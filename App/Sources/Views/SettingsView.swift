@@ -8,6 +8,10 @@ struct SettingsView: View {
     @State private var tab = Tab.schoology
     @State private var feedText = ""
     @State private var restoreURL: URL?
+    @State private var restorePassword = ""
+    @State private var encryptBackup = false
+    @State private var password = ""
+    @State private var passwordAgain = ""
 
     var body: some View {
         VStack(spacing: 0) {
@@ -26,10 +30,15 @@ struct SettingsView: View {
             }
             .formStyle(.grouped)
         }
-        .confirmationDialog("Restore this backup?", isPresented: Binding(get: { restoreURL != nil }, set: { if !$0 { restoreURL = nil } })) {
-            Button("Replace Current Data", role: .destructive) { if let url = restoreURL { model.restore(url) } }
+        .alert("Restore this backup?", isPresented: Binding(get: { restoreURL != nil }, set: { if !$0 { restoreURL = nil } })) {
+            if let url = restoreURL, Backup.isEncrypted(url) { SecureField("Backup password", text: $restorePassword) }
+            Button("Replace Current Data", role: .destructive) {
+                if let url = restoreURL { model.restore(url, password: restorePassword.isEmpty ? nil : restorePassword) }
+                restorePassword = ""
+            }
+            Button("Cancel", role: .cancel) { restorePassword = "" }
         } message: {
-            Text("Everything in Nexus Desk is replaced with the backup. A copy of your current data is saved first.")
+            Text("Everything in Nexus Desk is replaced with the backup. A copy of your current data is saved first, without encryption, in the data folder.")
         }
     }
 
@@ -56,6 +65,14 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var schoology: some View {
+        SwiftUI.Section("School time zone") {
+            Picker("Deadlines are written in", selection: Binding(get: { model.data.preferences.schoolTimeZone ?? "" },
+                                                                 set: { model.setSchoolTimeZone($0.isEmpty ? nil : $0) })) {
+                Text("Not set").tag("")
+                ForEach(TimeZone.knownTimeZoneIdentifiers, id: \.self) { Text($0.replacingOccurrences(of: "_", with: " ")).tag($0) }
+            }
+            Hint("The time zone your school’s Schoology shows, not where you are. Until it is set, deadlines the extension reads as text keep only their day.")
+        }
         SwiftUI.Section("Calendar feed (iCal)") {
             if model.hasFeedURL {
                 LabeledContent("Feed address", value: "Saved in your keychain")
@@ -186,8 +203,21 @@ struct SettingsView: View {
 
     @ViewBuilder private var data: some View {
         SwiftUI.Section("Backup") {
+            Toggle("Encrypt exported backup with a password", isOn: $encryptBackup)
+            if encryptBackup {
+                SecureField("Password (at least \(Backup.minimumPasswordLength) characters)", text: $password)
+                SecureField("Repeat password", text: $passwordAgain)
+                Hint("There is no way to recover a forgotten password.")
+            } else {
+                Label("An unencrypted backup can be read by anyone who has the file.", systemImage: "lock.open")
+                    .foregroundStyle(Theme.warm)
+            }
             HStack {
-                Button("Export Backup…") { model.exportBackup() }
+                Button("Export Backup…") {
+                    model.exportBackup(password: encryptBackup ? password : nil)
+                    password = ""; passwordAgain = ""
+                }
+                .disabled(encryptBackup && (password.count < Backup.minimumPasswordLength || password != passwordAgain))
                 Button("Restore…") {
                     let panel = NSOpenPanel()
                     panel.allowedContentTypes = [UTType(filenameExtension: "nexusbackup") ?? .data]
@@ -197,7 +227,7 @@ struct SettingsView: View {
                 Spacer()
                 Button("Show Data Folder") { NSWorkspace.shared.open(AppPaths.root) }
             }
-            Hint("A backup is also made automatically each day (the last 14 are kept). The feed address is never included.")
+            Hint("A backup is also made automatically each day (the last 14 are kept). Automatic backups are not encrypted. The feed address is never included.")
         }
         SwiftUI.Section("Recently deleted") {
             let tasks = model.data.tasks.filter { $0.deletedAt != nil }

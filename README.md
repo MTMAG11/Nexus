@@ -14,7 +14,7 @@ that collects assignments from your own Schoology pages. No account, server or s
 | Projects | Icon, colour, deadline, milestones, tasks, notes, progress |
 | Capture & search | Quick capture (⌃⌥Space) with simple date phrases; search across everything (⌘K) |
 | Schoology | iCal feed importer, Chrome extension, one record per assignment across both |
-| Safety | Atomic saves, daily backups, export and restore, recently deleted |
+| Safety | Atomic saves, daily backups, optional encrypted export, restore, recently deleted |
 
 ## Requirements
 
@@ -35,6 +35,9 @@ This builds a release copy and puts it in `/Applications`. The app is signed for
 2. In Chrome open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**, select the `extension` folder.
 3. Reload any open Schoology tabs, and pin the extension.
 
+After updating the project, rebuild and install the app **and** click reload on the extension in
+`chrome://extensions`. They are meant to run as a pair.
+
 Keep the `extension` folder where it is; Chrome loads it from there.
 
 ### Using it
@@ -43,11 +46,20 @@ Keep the `extension` folder where it is; Chrome loads it from there.
 - Open the popup. **Scan page** also presses the list's "more" link until everything is loaded.
 - **Get missing details** opens undated assignments in the background (up to 40). Newer-style pages can't be read that way; open them yourself.
 - Tick what you want and **Send to Nexus Desk**. Undated entries start unticked.
+- A sent assignment is **queued** until the app confirms it, then **imported**. **Failed** ones keep the reason
+  and can be sent again. With the app closed they stay queued until you open it.
 - Optional: **Automatically send changes** keeps assignments you've already sent up to date as you browse. New ones still wait for you.
 - If the direct connection fails, use **Export file**, then **Settings › Schoology › Import File…**.
 
 It collects only what your signed-in pages show, keeps it in Chrome until you send it, and does not use Schoology's API.
 It runs only on `*.schoology.com`.
+
+## Set your school's time zone
+
+**Settings › Schoology › School time zone**: pick the zone your school's Schoology shows (not necessarily
+where you are). Deadlines then stay at the same moment wherever the Mac is. Until it is set, a deadline the
+extension reads as text keeps only its day, and the dashboard says so. Changing the setting recalculates them.
+All-day deadlines are calendar days and don't move with time zones.
 
 ## Connect the Schoology iCal feed
 
@@ -56,7 +68,13 @@ It runs only on `*.schoology.com`.
 
 The address is stored only in your login keychain and is never logged or backed up. It refreshes on the
 interval you choose. A feed entry that links to a Schoology assignment becomes an assignment; anything else
-becomes a school event, and you can reclassify either one. Assignments more than two weeks old on first sight are filed as completed.
+becomes a school event, and you can reclassify either one.
+
+Assignments already more than two weeks old when first seen are listed under **School › Earlier**. They are
+not marked completed (the feed doesn't say whether you did them) and don't show as overdue.
+
+If any entry can't be read, the sync is reported as partial and nothing is marked as removed.
+Only public `https` servers are contacted.
 
 ## Apple Calendar, Reminders, notifications
 
@@ -65,12 +83,20 @@ Calendar events are read live and never copied. Reminders are linked by identifi
 Settings › **Notifications**: off until you turn them on.
 
 After rebuilding the app, macOS may ask again for calendar or keychain access, because the local signature changes.
+The feed address is read once per launch; if asked for your keychain password, choose **Always Allow**.
 
 ## Backup and recovery
 
-- Data: `~/Library/Application Support/NexusDesk/nexus.sqlite`.
-- A daily backup goes to `…/NexusDesk/Backups` (14 kept). **Settings › Data** exports or restores; restoring first saves what you have.
+- Data: `~/Library/Application Support/NexusDesk/nexus.sqlite`, readable only by your user account. It is not
+  encrypted by the app; FileVault protects it when the Mac is off.
+- **Settings › Data** exports or restores. An export can be **password protected** (AES-256-GCM, key from
+  PBKDF2-SHA256). Without a password it is readable JSON. A forgotten password cannot be recovered.
+- The daily automatic backup in `…/NexusDesk/Backups` (14 kept) and the copy saved before a restore are
+  **not encrypted**.
+- A backup holds your tasks, assignments, events, notes, projects, courses, sync history and settings.
+  It does not hold the feed address.
 - Deleted tasks, assignments and events can be restored under **Settings › Data › Recently deleted**. Projects and notes are deleted permanently.
+- Before a database upgrade, a copy is kept beside it as `nexus.pre-migration-v*.sqlite`.
 - If the database won't open, the app changes nothing and shows the folder. To recover: quit, move `nexus.sqlite` aside, reopen, restore the newest backup.
 - Imports from the extension are kept in `…/NexusDesk/Inbox/Processed` (last 30) and `Inbox/Failed`; either can be re-imported.
 
@@ -79,6 +105,11 @@ After rebuilding the app, macOS may ask again for calendar or keychain access, b
 ```bash
 ./scripts/test.sh
 ```
+
+It runs the static checks, Swift tests and extension tests (in headless Chrome) and ends with a summary.
+It exits 0 only if all ran and passed, 1 on failure, and 2 if something could not run. GitHub Actions runs the
+same script and builds the app on macOS. Neither covers real Chrome or Schoology: see the checklist in
+[docs/verification.md](docs/verification.md).
 
 ```bash
 ./scripts/build.sh

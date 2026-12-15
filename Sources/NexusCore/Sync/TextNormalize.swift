@@ -18,24 +18,38 @@ public enum TextNormalize {
         return String(text[range])
     }
 
-    /// Returns the URL only if it is a plain web link.
+    /// Returns the URL only if it is a plain web link: http(s), with a host, no embedded credentials.
     public static func webURL(_ text: String?) -> String? {
-        guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty,
+        guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty, text.count <= 2048,
+              text.rangeOfCharacter(from: .controlCharacters.union(.whitespacesAndNewlines)) == nil,
               let url = URL(string: text), let scheme = url.scheme?.lowercased(),
-              scheme == "https" || scheme == "http", url.host != nil else { return nil }
+              scheme == "https" || scheme == "http", let host = url.host, !host.isEmpty,
+              url.user == nil, url.password == nil else { return nil }
         return text
     }
 
-    /// Comparable form of an item link. Nil for links too generic to identify one item.
+    /// A link on schoology.com or one of its school subdomains, always returned as https.
+    /// Schoology's own calendar feed writes these as http.
+    public static func schoologyURL(_ text: String?) -> String? {
+        guard let text = webURL(text), var parts = URLComponents(string: text), let host = parts.host?.lowercased(),
+              host == "schoology.com" || host.hasSuffix(".schoology.com"), parts.port == nil else { return nil }
+        parts.scheme = "https"
+        return parts.string
+    }
+
+    private static let itemPath = #"^/(?:assignments?|assessments?|event|discussion/view|common-assessment-delivery/start)/\d{4,}"#
+
+    /// Comparable form of a link that identifies one item. Nil for any other link, so that two
+    /// assignments sharing a course page or a document are never treated as one.
     public static func canonicalURL(_ text: String?) -> String? {
-        guard let text = webURL(text), var parts = URLComponents(string: text) else { return nil }
+        guard let text = webURL(text), var parts = URLComponents(string: text),
+              parts.path.range(of: itemPath, options: .regularExpression) != nil else { return nil }
         parts.scheme = "https"
         parts.host = parts.host?.lowercased()
         parts.fragment = nil
         var path = parts.path
         while path.hasSuffix("/") { path.removeLast() }
         parts.path = path
-        guard path.range(of: #"\d{4,}"#, options: .regularExpression) != nil else { return nil }
         return parts.string
     }
 }

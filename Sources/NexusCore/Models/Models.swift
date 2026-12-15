@@ -130,12 +130,6 @@ public struct DueValue: Codable, Equatable, Sendable {
     public var date: Date
     public var hasTime: Bool
     public init(date: Date, hasTime: Bool) { self.date = date; self.hasTime = hasTime }
-
-    /// A date-only value agrees with any time on the same day.
-    public func agrees(with other: DueValue, calendar: Calendar) -> Bool {
-        if hasTime && other.hasTime { return abs(date.timeIntervalSince(other.date)) < 60 }
-        return calendar.isDate(date, inSameDayAs: other.date)
-    }
 }
 
 /// What one source last told us about an assignment.
@@ -150,6 +144,12 @@ public struct SourceState: Codable, Equatable, Sendable {
     public var lastVerified: Date
     /// Set only when this source *changed* its due date after first reporting it.
     public var dueChangedAt: Date?
+    /// The deadline as written in school-local time, independent of any time-zone setting.
+    public var wall: String?
+    /// True when `due` came from a real timestamp.
+    public var exact: Bool?
+    /// The deadline exactly as Schoology displayed it.
+    public var dueText: String?
     public init(firstSeen: Date) { self.firstSeen = firstSeen; self.lastVerified = firstSeen }
 }
 
@@ -178,6 +178,8 @@ public struct Assignment: Record {
     public var priority = Priority.none
     public var estimatedMinutes: Int?
     public var completedAt: Date?
+    /// Set on work that was already long past when first imported. It is neither completed nor overdue.
+    public var archivedAt: Date?
     public var priorityDay: Date?
     public var origin = ItemSource.manual
 
@@ -199,8 +201,11 @@ public struct Assignment: Record {
         self.title = title; self.dueDate = dueDate; self.hasTime = hasTime
     }
     public var isCompleted: Bool { completedAt != nil }
+    public var isArchived: Bool { archivedAt != nil && completedAt == nil }
+    /// Still something to do: not finished and not merely historical.
+    public var isOpen: Bool { completedAt == nil && archivedAt == nil }
     public func isOverdue(now: Date = Date(), calendar: Calendar = .current) -> Bool {
-        DueDate.isOverdue(dueDate, hasTime: hasTime, completed: isCompleted, now: now, calendar: calendar)
+        DueDate.isOverdue(dueDate, hasTime: hasTime, completed: !isOpen, now: now, calendar: calendar)
     }
     public func source(_ s: SyncSource) -> SourceState? { sources[s.rawValue] }
 }
@@ -309,6 +314,8 @@ public struct Preferences: Record {
     public var id = Preferences.fixedID
     public var onboardingDone = false
     public var icalRefreshMinutes = 30
+    /// IANA identifier of the school's time zone, e.g. "America/Los_Angeles".
+    public var schoolTimeZone: String?
     public var selectedCalendarIDs: [String] = []
     public var remindersListIDs: [String] = []
     /// Reminders list that receives tasks created in Nexus Desk; nil = don't export.

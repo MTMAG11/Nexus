@@ -196,11 +196,11 @@ struct AssignmentEditor: View {
                 }
                 TextField("Description", text: $draft.details, axis: .vertical).lineLimit(3...10)
                 TextField("Link", text: Binding(get: { draft.url ?? "" }, set: { draft.url = $0.isEmpty ? nil : $0 }))
-                if let link = draft.url, let url = URL(string: link), url.scheme?.hasPrefix("http") == true {
+                if let link = TextNormalize.webURL(draft.url), let url = URL(string: link) {
                     Link("Open assignment", destination: url)
                 }
                 ForEach(draft.resources, id: \.self) { r in
-                    if let url = URL(string: r.url) { Link(destination: url) { Label(r.title.isEmpty ? r.url : r.title, systemImage: "paperclip") } }
+                    if let link = TextNormalize.webURL(r.url), let url = URL(string: link) { Link(destination: url) { Label(r.title.isEmpty ? r.url : r.title, systemImage: "paperclip") } }
                 }
             }
             SwiftUI.Section {

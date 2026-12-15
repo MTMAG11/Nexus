@@ -55,7 +55,7 @@ final class PersistenceTests: XCTestCase {
         XCTAssertEqual(try Store(url: dbURL, migrations: next).data.tasks.count, 1)
         _ = try Store(url: dbURL, migrations: next)
         XCTAssertEqual(runs, 1)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: dir.appendingPathComponent("nexus.pre-migration-v1.sqlite").path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: dir.appendingPathComponent("nexus.pre-migration-v\(Store.currentSchemaVersion).sqlite").path))
         XCTAssertThrowsError(try Store(url: dbURL), "An older app must not open a newer database")
     }
 

@@ -44,6 +44,9 @@ public enum AssignmentActions {
         apply(\.priority)
         apply(\.estimatedMinutes)
         apply(\.completedAt)
+        apply(\.archivedAt)
+        // Finishing historical work, or giving it a new date, takes it out of history.
+        if new.completedAt != old.completedAt || new.dueDate != old.dueDate { new.archivedAt = nil }
         apply(\.priorityDay)
         apply(\.resources, .resources)
         data.assignments[i] = new
@@ -82,7 +85,8 @@ public enum AssignmentActions {
         let state = [SyncSource.browserExtension, .ical].compactMap { a.source($0) }
         switch field {
         case .dueDate:
-            if let due = state.compactMap(\.due).first { a.dueDate = due.date; a.hasTime = due.hasTime }
+            let dues = state.compactMap(\.due)
+            if let due = dues.first(where: \.hasTime) ?? dues.first { a.dueDate = due.date; a.hasTime = due.hasTime }
         case .title: a.title = state.compactMap(\.title).first ?? a.title
         case .details: a.details = state.compactMap(\.details).first ?? a.details
         case .courseName: a.courseName = state.compactMap(\.courseName).first ?? a.courseName
@@ -113,6 +117,7 @@ public enum AssignmentActions {
         if !other.notes.isEmpty { keep.notes = [keep.notes, other.notes].filter { !$0.isEmpty }.joined(separator: "\n\n") }
         keep.priority = max(keep.priority, other.priority)
         keep.completedAt = keep.completedAt ?? other.completedAt
+        if other.archivedAt == nil { keep.archivedAt = nil }
         data.assignments[k] = keep
         if clash {
             other.deletedAt = now

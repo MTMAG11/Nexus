@@ -7,7 +7,16 @@ struct Migration {
     static let all: [Migration] = [
         Migration { db in
             try db.execute("CREATE TABLE records (kind TEXT NOT NULL, id TEXT NOT NULL, json BLOB NOT NULL, PRIMARY KEY (kind, id))")
-        }
+        },
+        Migration { db in
+            // Records that can't be read are left exactly as they are.
+            for row in try db.query("SELECT json FROM records WHERE kind = 'assignment'") {
+                guard var assignment = try? JSONDecoder().decode(Assignment.self, from: row[0]) else { continue }
+                DataRepair.toSchema2(&assignment)
+                try db.query("UPDATE records SET json = ? WHERE kind = 'assignment' AND id = ?",
+                             [try JSONEncoder().encode(assignment), assignment.id.uuidString])
+            }
+        },
     ]
 }
 
@@ -32,22 +41,25 @@ public final class Store {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         }
         db = try SQLiteDB(path: url?.path ?? ":memory:", readOnly: readOnly)
+        if let url, !readOnly { FilePermissions.restrict(url) }
         let version = try db.userVersion()
         if version > migrations.count {
             throw StoreError("This database was written by a newer version of Nexus Desk. Update the app to open it.")
         }
         if version < migrations.count {
-            guard !readOnly else { throw StoreError("Database has not been initialised yet.") }
-            if version > 0, let url {
+            // The bridge only reads; an older database is still safe to look at.
+            guard !readOnly || version > 0 else { throw StoreError("Database has not been initialised yet.") }
+            if version > 0, !readOnly, let url {
                 // Keep an untouched copy before changing an existing database.
                 let copy = url.deletingPathExtension().appendingPathExtension("pre-migration-v\(version).sqlite")
                 try? FileManager.default.removeItem(at: copy)
                 try db.query("VACUUM INTO ?", [copy.path])
+                FilePermissions.restrict(copy)
             }
-            try db.transaction {
+            if !readOnly { try db.transaction {
                 for index in version..<migrations.count { try migrations[index].apply(db) }
                 try db.execute("PRAGMA user_version = \(migrations.count)")
-            }
+            } }
         }
         try load()
     }

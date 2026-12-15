@@ -2,49 +2,94 @@ import XCTest
 @testable import NexusCore
 
 private final class StubProtocol: URLProtocol {
-    static var replies: [(Int, String)] = []
-    static var requests = 0
+    enum Reply { case page(Int, String), offline, redirect(String) }
+    static var replies: [Reply] = []
+    static var requested: [URL] = []
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
     override func startLoading() {
-        Self.requests += 1
-        let (status, body) = Self.replies.isEmpty ? (500, "") : Self.replies.removeFirst()
-        if status == 0 {
+        Self.requested.append(request.url!)
+        switch Self.replies.isEmpty ? .page(500, "") : Self.replies.removeFirst() {
+        case .offline:
             client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
-            return
+        case .redirect(let target):
+            let response = HTTPURLResponse(url: request.url!, statusCode: 302, httpVersion: nil, headerFields: ["Location": target])!
+            client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: URL(string: target)!), redirectResponse: response)
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocolDidFinishLoading(self)
+        case .page(let status, let body):
+            client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(body.utf8))
+            client?.urlProtocolDidFinishLoading(self)
         }
-        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(body.utf8))
-        client?.urlProtocolDidFinishLoading(self)
     }
 }
 
 final class FetchTests: XCTestCase {
     let url = URL(string: "https://feeds.example.com/calendar/secret-token-123.ics")!
 
-    func fetch(_ replies: [(Int, String)]) async -> Result<String, Error> {
+    private func fetch(_ replies: [StubProtocol.Reply], limit: Int = 1000,
+                       resolve: @escaping FeedFetcher.Resolver = { _ in ["93.184.216.34"] }) async -> Result<String, Error> {
         StubProtocol.replies = replies
-        StubProtocol.requests = 0
+        StubProtocol.requested = []
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubProtocol.self]
-        do { return .success(try await FeedFetcher.fetch(url, session: URLSession(configuration: configuration), retryDelay: 0.01)) }
-        catch { return .failure(error) }
+        do {
+            return .success(try await FeedFetcher.fetch(url, configuration: configuration, maxBytes: limit,
+                                                        retryDelay: 0.01, resolve: resolve))
+        } catch { return .failure(error) }
     }
 
     func testRetriesTemporaryFailures() async throws {
-        let result = await fetch([(0, ""), (503, ""), (200, "BEGIN")])
+        let result = await fetch([.offline, .page(503, ""), .page(200, "BEGIN")])
         XCTAssertEqual(try result.get(), "BEGIN")
-        XCTAssertEqual(StubProtocol.requests, 3)
+        XCTAssertEqual(StubProtocol.requested.count, 3)
     }
 
     func testRejectedAddressIsNotRetriedAndNeverAppearsInErrors() async {
-        for replies in [[(404, "")], [(0, ""), (0, ""), (0, "")], [(500, ""), (500, ""), (500, "")]] {
+        for replies: [StubProtocol.Reply] in [[.page(404, "")], [.offline, .offline, .offline], [.redirect("https://127.0.0.1/x")]] {
             guard case .failure(let error) = await fetch(replies) else { return XCTFail("expected failure") }
             XCTAssertFalse(error.localizedDescription.contains("secret-token"))
             XCTAssertFalse(error.localizedDescription.contains("example.com"))
         }
-        _ = await fetch([(404, "")])
-        XCTAssertEqual(StubProtocol.requests, 1)
+        _ = await fetch([.page(404, "")])
+        XCTAssertEqual(StubProtocol.requested.count, 1)
+    }
+
+    func testOversizedResponseIsStopped() async {
+        guard case .failure(let error) = await fetch([.page(200, String(repeating: "x", count: 5000))]) else {
+            return XCTFail("expected failure")
+        }
+        XCTAssertTrue(error.localizedDescription.contains("too large"))
+    }
+
+    func testRedirectsAreValidated() async throws {
+        let safe = await fetch([.redirect("https://other.example.com/a.ics"), .page(200, "OK")])
+        XCTAssertEqual(try safe.get(), "OK")
+        for target in ["http://other.example.com/a.ics", "https://127.0.0.1/a", "https://192.168.1.1/a", "https://localhost/a"] {
+            guard case .failure = await fetch([.redirect(target), .page(200, "SECRET")]) else { return XCTFail(target) }
+            XCTAssertEqual(StubProtocol.requested.count, 1, target)
+        }
+    }
+
+    func testNamesThatResolveInwardsAreRefusedBeforeConnecting() async {
+        guard case .failure = await fetch([.page(200, "x")], resolve: { _ in ["93.184.216.34", "10.0.0.5"] }) else {
+            return XCTFail("expected failure")
+        }
+        XCTAssertTrue(StubProtocol.requested.isEmpty)
+    }
+
+    func testAddressRules() {
+        for bad in ["http://a.example.com/x", "https://localhost/x", "https://printer.local/x", "https://router/x",
+                    "https://127.0.0.1/x", "https://127.1/x", "https://2130706433/x", "https://0x7f.0.0.1/x",
+                    "https://10.1.2.3/x", "https://172.20.0.1/x", "https://169.254.169.254/x", "https://100.64.0.1/x",
+                    "https://[::1]/x", "https://[fe80::1]/x", "https://[fd00::1]/x", "https://[::ffff:192.168.0.1]/x",
+                    "https://user:pass@a.example.com/x", "https://a.example.com:8443/x", "file:///etc/passwd", "ftp://a.example.com/x"] {
+            XCTAssertNil(FeedFetcher.normalize(bad), bad)
+        }
+        for good in ["https://school.schoology.com/calendar/x.ics", "webcal://lms.school.edu/feed", "https://93.184.216.34/x"] {
+            XCTAssertNotNil(FeedFetcher.normalize(good), good)
+        }
     }
 }

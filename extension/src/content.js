@@ -6,10 +6,8 @@
   let lastSignature = '';
   let timer = null;
 
-  const offset = async () => (await chrome.storage.local.get('offsetMinutes')).offsetMinutes;
-
   async function scan(report = true) {
-    const result = globalThis.NexusParser.parse(document, location.href, { offsetMinutes: await offset() });
+    const result = globalThis.NexusParser.parse(document, location.href);
     const signature = JSON.stringify([result.pageType, result.items, result.warnings]);
     if (report && (signature !== lastSignature)) {
       lastSignature = signature;
@@ -45,15 +43,21 @@
   /** Reads assignment pages on this site, one at a time and gently, with your session. */
   async function details(urls) {
     const found = [], failed = [];
-    const offsetMinutes = await offset();
     for (const url of urls.slice(0, 40)) {
       try {
         const target = new URL(url);
         if (target.origin !== location.origin || !/^\/assignment\/\d+$/.test(target.pathname)) continue;
         const response = await fetch(target.href, { credentials: 'same-origin' });
         if (!response.ok) { failed.push(url); continue; }
+        // A redirect (sign-in, "access denied", another assignment) must not be read as this one.
+        const landed = new URL(response.url || target.href);
+        const id = target.pathname.split('/').pop();
+        if (landed.origin !== location.origin || !new RegExp(`^/assignments?/${id}(/info)?/?$`).test(landed.pathname)) {
+          failed.push(url);
+          continue;
+        }
         const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
-        const result = globalThis.NexusParser.parse(doc, response.url, { offsetMinutes });
+        const result = globalThis.NexusParser.parse(doc, landed.href);
         // Some pages only fill in once scripts run; those have to be opened by hand.
         if (result.items[0]?.due || result.items[0]?.description) found.push(result.items[0]);
         else failed.push(url);

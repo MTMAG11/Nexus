@@ -12,7 +12,7 @@ struct DashboardView: View {
         let tomorrow = cal.date(byAdding: .day, value: 1, to: today)!
         let weekEnd = cal.date(byAdding: .day, value: 8, to: today)!
         let tasks = model.data.tasks.filter { $0.deletedAt == nil && !$0.isCompleted }
-        let work = model.data.assignments.filter { $0.deletedAt == nil && !$0.isCompleted }
+        let work = model.data.assignments.filter { $0.deletedAt == nil && $0.isOpen }
         let overdueTasks = tasks.filter { $0.isOverdue(now: now) }.sorted { $0.dueDate! < $1.dueDate! }
         let overdueWork = work.filter { $0.isOverdue(now: now) }.sorted { $0.dueDate! < $1.dueDate! }
         let dueToday = tasks.filter { t in t.dueDate.map { cal.isDateInToday($0) } == true && !t.isOverdue(now: now) }
@@ -53,6 +53,10 @@ struct DashboardView: View {
                 let warnings = Attention.warnings(model.data, feedConnected: model.hasFeedURL, now: now)
                 if let problem = warnings.feed {
                     notice(problem + " New or changed assignments may be missing.", "wifi.exclamationmark", "Check Settings") { model.section = .settings }
+                }
+                if warnings.needsTimeZone > 0 {
+                    notice("Set your school’s time zone to get the time of \(warnings.needsTimeZone) deadline\(warnings.needsTimeZone == 1 ? "" : "s").",
+                           "globe", "Set Time Zone") { model.section = .settings }
                 }
                 if warnings.needsReview > 0 {
                     notice("\(warnings.needsReview) assignment\(warnings.needsReview == 1 ? " has" : "s have") conflicting information.",

@@ -11,6 +11,10 @@ public struct ImportedAssignment: Equatable, Sendable {
     public var details: String?
     public var due: DueValue?
     public var resources: [ResourceLink]
+    /// Written school-local time, whether `due` is a real instant, and the text Schoology displayed.
+    public var wall: String?
+    public var exact = false
+    public var dueText: String?
 
     public init(source: SyncSource, title: String, schoologyID: String? = nil, icalUID: String? = nil, url: String? = nil,
                 courseName: String? = nil, details: String? = nil, due: DueValue? = nil, resources: [ResourceLink] = []) {
@@ -46,8 +50,10 @@ public enum ImportOutcome: Equatable {
 public struct Reconciler {
     public var calendar: Calendar
     public var now: Date
-    /// Records already matched by the fallback rule in this batch.
+    /// Records already matched in this batch.
     private var claimed = Set<UUID>()
+    /// How many reports in this batch share a title and day; more than one can't be told apart.
+    private var expected: [String: Int] = [:]
     /// Titles that looked like more than one existing record, so nothing was merged.
     public private(set) var ambiguous: [String] = []
 
@@ -64,13 +70,30 @@ public struct Reconciler {
         return false
     }
 
-    private func sameDay(_ a: Date?, _ b: Date?) -> Bool {
-        guard let a, let b else { return false }
-        return calendar.isDate(a, inSameDayAs: b)
+    private func dayKey(_ item: ImportedAssignment, _ data: AppData) -> String {
+        let day = item.due.map { SchoolTime.day($0, zone: SchoolTime.zone(data.preferences), calendar: calendar) }
+        return "\(item.source.rawValue)|\(TextNormalize.key(item.title))|\(day?.month ?? 0)-\(day?.day ?? 0)"
     }
 
-    /// Title, course and date must all be compatible.
-    private func fallbackMatches(_ a: Assignment, _ item: ImportedAssignment) -> Bool {
+    /// Call with every report of a batch before applying them.
+    public mutating func expect(_ items: [ImportedAssignment], in data: AppData) {
+        for item in items { expected[dayKey(item, data), default: 0] += 1 }
+    }
+
+    /// The same source repeating, word for word, something it reported without any identifier.
+    private func isExactRepeat(_ a: Assignment, _ item: ImportedAssignment, zone: TimeZone?) -> Bool {
+        guard item.schoologyID == nil, item.icalUID == nil, let state = a.source(item.source),
+              state.title == item.title, state.courseName == item.courseName else { return false }
+        switch (state.due, item.due) {
+        case (nil, nil): return true
+        case let (old?, new?): return SchoolTime.agree(old, new, zone: zone, calendar: calendar)
+        default: return false
+        }
+    }
+
+    /// Title alone is never enough. Reports are joined only when the date agrees and either the course
+    /// is the same, or (course unknown on one side) the exact time of day is the same.
+    private func fallbackMatches(_ a: Assignment, _ item: ImportedAssignment, zone: TimeZone?) -> Bool {
         let title = TextNormalize.key(item.title)
         let titles = [a.title] + a.sources.values.compactMap(\.title)
         guard !title.isEmpty, titles.contains(where: { TextNormalize.key($0) == title }) else { return false }
@@ -78,14 +101,20 @@ public struct Reconciler {
         let newCourse = TextNormalize.key(item.courseName ?? "")
         let bothCourses = !existingCourse.isEmpty && !newCourse.isEmpty
         if bothCourses && existingCourse != newCourse { return false }
-        let dates = [a.dueDate] + a.sources.values.map { $0.due?.date }
-        if let due = item.due?.date, dates.contains(where: { $0 != nil }) {
-            return dates.contains { sameDay($0, due) }
+        guard let due = item.due else { return false }
+        let dues = (a.dueDate.map { [DueValue(date: $0, hasTime: a.hasTime)] } ?? []) + a.sources.values.compactMap(\.due)
+        return dues.contains { old in
+            SchoolTime.agree(old, due, zone: zone, calendar: calendar) && (bothCourses || (old.hasTime && due.hasTime))
         }
-        return bothCourses
     }
 
     public mutating func match(_ item: ImportedAssignment, in data: AppData) -> Int? {
+        let found = find(item, in: data)
+        if let found { claimed.insert(data.assignments[found].id) }
+        return found
+    }
+
+    private mutating func find(_ item: ImportedAssignment, in data: AppData) -> Int? {
         let list = data.assignments
         if let id = item.schoologyID, let i = list.firstIndex(where: { $0.schoologyID == id }) { return i }
         if let uid = item.icalUID, let i = list.firstIndex(where: { $0.icalUID == uid }) { return i }
@@ -94,14 +123,13 @@ public struct Reconciler {
                !identifiersClash(a, item) &&
                ([a.url] + a.sources.values.map(\.url)).contains { TextNormalize.canonicalURL($0) == url }
            }) { return i }
-        let candidates = list.indices.filter {
-            !claimed.contains(list[$0].id) && !identifiersClash(list[$0], item) && fallbackMatches(list[$0], item)
-        }
-        if candidates.count == 1 {
-            claimed.insert(list[candidates[0]].id)
-            return candidates[0]
-        }
-        if candidates.count > 1 { ambiguous.append(item.title) }
+        let zone = SchoolTime.zone(data.preferences)
+        let free = list.indices.filter { !claimed.contains(list[$0].id) && !identifiersClash(list[$0], item) }
+        // Identical twins are interchangeable, so a repeat import takes them in turn instead of adding a third.
+        if let repeated = free.first(where: { isExactRepeat(list[$0], item, zone: zone) }) { return repeated }
+        let candidates = free.filter { fallbackMatches(list[$0], item, zone: zone) }
+        if candidates.count == 1 && expected[dayKey(item, data), default: 1] == 1 { return candidates[0] }
+        if !candidates.isEmpty { ambiguous.append(item.title) }
         return nil
     }
 
@@ -135,6 +163,7 @@ public struct Reconciler {
     private func comparable(_ a: Assignment) -> Assignment {
         var copy = a
         copy.lastSyncedAt = nil
+        copy.modifiedAt = .distantPast
         for key in copy.sources.keys {
             copy.sources[key]?.lastVerified = .distantPast
             copy.sources[key]?.firstSeen = .distantPast
@@ -157,7 +186,9 @@ public struct Reconciler {
             let e = data.events[i]
             guard e.source == .ical, e.deletedAt == nil, e.externalKey != nil else { return false }
             if let id = item.schoologyID, TextNormalize.schoologyID(in: e.url) == id { return true }
-            return TextNormalize.key(e.title) == TextNormalize.key(item.title) && sameDay(e.start, item.due?.date)
+            // Without an identifier, only an identical title at the identical time is safe to join.
+            guard let due = item.due, due.hasTime, !e.allDay else { return false }
+            return TextNormalize.key(e.title) == TextNormalize.key(item.title) && abs(e.start.timeIntervalSince(due.date)) < 60
         }
         guard matches.count == 1 else { return }
         let event = data.events.remove(at: matches[0])
@@ -166,7 +197,9 @@ public struct Reconciler {
         state.title = event.title
         state.details = event.notes.nonEmpty
         state.url = event.url
-        state.due = DueValue(date: event.start, hasTime: !event.allDay)
+        state.due = DueValue(date: event.allDay ? SchoolTime.dayAnchor(event.start, calendar: calendar) : event.start,
+                             hasTime: !event.allDay)
+        state.exact = !event.allDay
         a.sources[SyncSource.ical.rawValue] = state
     }
 
@@ -186,12 +219,25 @@ public struct Reconciler {
         state.url = item.url ?? state.url
         if !item.resources.isEmpty { state.resources = item.resources }
         if var due = item.due {
+            var exact = item.exact
+            var wall = item.wall
             if let old = state.due {
-                if !old.agrees(with: due, calendar: calendar) { state.dueChangedAt = now }
-                else if old.hasTime && !due.hasTime { due = old }
+                // Written local times are compared as written, so a time-zone setting can't look like a new deadline.
+                let zone = SchoolTime.zone(data.preferences)
+                // With no zone and nothing written to compare, a printed time close to the known instant is the same one.
+                let unplaceable = zone == nil && old.hasTime && !due.hasTime && wall?.contains("T") == true
+                    && abs(old.date.timeIntervalSince(due.date)) <= 36 * 3600
+                let same = (state.wall != nil && wall != nil) ? state.wall == wall
+                    : unplaceable || SchoolTime.agree(old, due, zone: zone, calendar: calendar)
+                if !same { state.dueChangedAt = now }
+                else if old.hasTime && !due.hasTime { due = old; exact = state.exact ?? false; wall = wall ?? state.wall }
+                else { wall = wall ?? state.wall }
             }
             state.due = due
+            state.exact = exact
+            state.wall = wall
         }
+        state.dueText = item.dueText ?? state.dueText
         a.sources[key] = state
 
         // Richer extension data wins over the feed for text and links.
@@ -206,7 +252,9 @@ public struct Reconciler {
         if let resources = ordered.map(\.resources).first(where: { !$0.isEmpty }), !a.lockedFields.contains(.resources) {
             a.resources = resources
         }
-        resolveDue(&a, previous: previous, state: state, source: item.source)
+        resolveDue(&a, previous: previous, state: state, source: item.source, data: data)
+        // A deadline that moves back into view makes historical work current again.
+        if a.archivedAt != nil, let due = a.dueDate, due >= calendar.date(byAdding: .day, value: -1, to: now)! { a.archivedAt = nil }
 
         if !a.courseName.isEmpty && !a.lockedFields.contains(.courseName) {
             a.courseID = CourseDirectory.findOrCreate(a.courseName, in: &data, now: now)
@@ -225,23 +273,33 @@ public struct Reconciler {
         }
     }
 
-    private func resolveDue(_ a: inout Assignment, previous: SourceState?, state: SourceState, source: SyncSource) {
-        let reports = [SyncSource.browserExtension, .ical].compactMap { s in
+    private func resolveDue(_ a: inout Assignment, previous: SourceState?, state: SourceState, source: SyncSource, data: AppData) {
+        let zone = SchoolTime.zone(data.preferences)
+        func agree(_ x: DueValue, _ y: DueValue) -> Bool { SchoolTime.agree(x, y, zone: zone, calendar: calendar) }
+        var reports = [SyncSource.browserExtension, .ical].compactMap { s in
             a.sources[s.rawValue].flatMap { st in st.due.map { (source: s, due: $0, state: st) } }
         }
         guard !reports.isEmpty else { return }
+        // A time still waiting for the school zone yields to a real one, unless they are clearly different days.
+        let precise = reports.filter { !SchoolTime.isAwaitingZone($0.state) }
+        if !precise.isEmpty {
+            reports = reports.filter { report in
+                !SchoolTime.isAwaitingZone(report.state)
+                    || precise.allSatisfy { abs($0.due.date.timeIntervalSince(report.due.date)) > 36 * 3600 }
+            }
+        }
         let current = a.dueDate.map { DueValue(date: $0, hasTime: a.hasTime) }
 
         if a.lockedFields.contains(.dueDate) {
-            if let new = state.due, previous?.due.map({ !$0.agrees(with: new, calendar: calendar) }) ?? true,
-               current.map({ !$0.agrees(with: new, calendar: calendar) }) ?? true {
+            if let new = state.due, previous?.due.map({ !agree($0, new) }) ?? true,
+               current.map({ !agree($0, new) }) ?? true {
                 raise(.dueDate, ["you": current.map(describe) ?? "No due date", source.label: describe(new)], on: &a)
             }
             return
         }
 
         let first = reports[0].due
-        if reports.allSatisfy({ $0.due.agrees(with: first, calendar: calendar) }) {
+        if reports.allSatisfy({ agree($0.due, first) }) {
             let best = reports.first { $0.due.hasTime }?.due ?? first
             a.dueDate = best.date
             a.hasTime = best.hasTime
@@ -261,7 +319,7 @@ public struct Reconciler {
             a.hasTime = winner.due.hasTime
             // Unresolved only if someone who disagrees has been checked since the change.
             needsReview = reports.contains {
-                !$0.due.agrees(with: winner.due, calendar: calendar) && $0.state.lastVerified >= winner.state.dueChangedAt!
+                !agree($0.due, winner.due) && $0.state.lastVerified >= winner.state.dueChangedAt!
             }
         } else if current == nil {
             a.dueDate = first.date
@@ -286,6 +344,7 @@ public struct Reconciler {
         f.timeZone = calendar.timeZone
         f.dateStyle = .medium
         f.timeStyle = due.hasTime ? .short : .none
+        if !due.hasTime && SchoolTime.isDayAnchor(due.date) { f.timeZone = TimeZone(identifier: "UTC") }
         return f.string(from: due.date)
     }
 }

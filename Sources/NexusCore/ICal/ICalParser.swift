@@ -13,6 +13,8 @@ public struct FeedItem: Equatable, Sendable {
     public var end: Date
     public var allDay: Bool
     public var cancelled: Bool
+    /// Set for a timed entry with no time zone of its own: "yyyy-MM-ddTHH:mm" as written.
+    public var wall: String? = nil
     public var key: String { instance.map { "\(uid)#\($0)" } ?? uid }
 }
 
@@ -43,11 +45,20 @@ public enum ICalParser {
       if (root.name !== 'vcalendar') throw new Error('Not an iCalendar feed');
       root.getAllSubcomponents('vtimezone').forEach(function (z) { ICAL.TimezoneService.register(z); });
       var masters = {}, order = [], exceptions = [], items = [], skipped = 0;
+      // A repeated identical entry loses nothing; two different ones under one id might.
+      function same(a, b) {
+        return ['summary', 'dtstart', 'dtend', 'description', 'rrule'].every(function (name) {
+          return String(a.getFirstPropertyValue(name)) === String(b.getFirstPropertyValue(name));
+        });
+      }
       root.getAllSubcomponents('vevent').forEach(function (c) {
-        var uid = c.getFirstPropertyValue('uid');
-        if (!uid || !c.getFirstPropertyValue('dtstart')) { skipped++; return; }
-        if (c.getFirstProperty('recurrence-id')) exceptions.push(c);
-        else if (!masters[uid]) { masters[uid] = c; order.push(uid); }
+        try {
+          var uid = c.getFirstPropertyValue('uid');
+          if (!uid || !c.getFirstPropertyValue('dtstart')) { skipped++; return; }
+          if (c.getFirstProperty('recurrence-id')) exceptions.push(c);
+          else if (!masters[uid]) { masters[uid] = c; order.push(uid); }
+          else if (same(masters[uid], c) === false) skipped++;
+        } catch (e) { skipped++; }
       });
       function time(t, prop) {
         return { y: t.year, mo: t.month, d: t.day, h: t.hour, mi: t.minute, s: t.second, date: !!t.isDate,
@@ -55,6 +66,9 @@ public enum ICalParser {
           utc: !!(t.zone && t.zone.tzid === 'UTC'), unix: t.toUnixTime() };
       }
       function emit(ev, instance, start, end) {
+        // A date that can't be read, or a runaway series, makes the feed incomplete.
+        if (items.length >= 20000 || !isFinite(start.toUnixTime()) || !start.year || !start.month || !start.day) { skipped++; return; }
+        if (end && !isFinite(end.toUnixTime())) end = null;
         var c = ev.component, p = c.getFirstProperty('dtstart'), url = c.getFirstPropertyValue('url');
         items.push({ uid: String(c.getFirstPropertyValue('uid')), instance: instance,
           title: ev.summary || '', details: ev.description || '', location: ev.location || '',
@@ -67,8 +81,9 @@ public enum ICalParser {
           var ev = new ICAL.Event(masters[uid], { exceptions: own, strictExceptions: true });
           if (!ev.isRecurring()) { emit(ev, null, ev.startDate, ev.endDate); return; }
           var it = ev.iterator(), next, n = 0;
-          while ((next = it.next()) && n++ < 5000) {
+          while ((next = it.next())) {
             if (next.toUnixTime() > toUnix) break;
+            if (++n > 5000) { skipped++; break; }
             var o = ev.getOccurrenceDetails(next);
             if (o.endDate.toUnixTime() < fromUnix) continue;
             emit(o.item, o.recurrenceId.toString(), o.startDate, o.endDate);
@@ -129,7 +144,9 @@ public enum ICalParser {
             let start = date(r.start)
             return FeedItem(uid: r.uid, instance: r.instance, title: r.title.nonEmpty ?? "Untitled", details: r.details,
                             location: r.location, url: TextNormalize.webURL(r.url), start: start,
-                            end: max(date(r.end), start), allDay: r.start.date, cancelled: r.cancelled)
+                            end: max(date(r.end), start), allDay: r.start.date, cancelled: r.cancelled,
+                            wall: r.start.date || r.start.utc || r.start.tzid != nil ? nil
+                                : String(format: "%04d-%02d-%02dT%02d:%02d", r.start.y, r.start.mo, r.start.d, r.start.h, r.start.mi))
         }
         return ParsedFeed(items: items, skipped: raw.skipped)
     }

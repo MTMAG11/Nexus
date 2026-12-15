@@ -71,7 +71,7 @@ final class AppModel {
     var selectedCourseID: UUID?
     var syncingFeed = false
     var feedError: String?
-    var hasFeedURL = Keychain.feedURL() != nil
+    var hasFeedURL = false
     var hotKeyUnavailable = false
     /// Bumped when Apple Calendar changes so views re-read it.
     private(set) var calendarRevision = 0
@@ -81,6 +81,8 @@ final class AppModel {
     init(store: Store) {
         self.store = store
         self.data = store.data
+        do { hasFeedURL = try Keychain.feedURL() != nil }
+        catch { feedError = error.localizedDescription }
         if !store.loadWarnings.isEmpty {
             errorMessage = "\(store.loadWarnings.count) saved records could not be read. They were left untouched on disk."
         }
@@ -103,6 +105,7 @@ final class AppModel {
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
+        FilePermissions.restrictAll(in: AppPaths.root)
         do { try Backup.autoBackup(store, directory: AppPaths.backups) }
         catch { errorMessage = "Automatic backup failed: \(error.localizedDescription)" }
         refreshBridgeManifest()
@@ -140,13 +143,14 @@ final class AppModel {
 
     /// The only way the UI changes data.
     func edit(_ change: (inout AppData) -> Void) {
-        do {
-            try store.mutate { change(&$0) }
-            data = store.data
-            reschedule()
-        } catch {
-            errorMessage = "Your change could not be saved: \(error.localizedDescription)"
-        }
+        do { try save(change) }
+        catch { errorMessage = "Your change could not be saved: \(error.localizedDescription)" }
+    }
+
+    private func save(_ change: (inout AppData) -> Void) throws {
+        try store.mutate { change(&$0) }
+        data = store.data
+        reschedule()
     }
 
     private func reschedule() {
@@ -203,7 +207,20 @@ final class AppModel {
         edit { data in
             guard let i = data.assignments.firstIndex(where: { $0.id == id }) else { return }
             data.assignments[i].completedAt = data.assignments[i].isCompleted ? nil : Date()
+            data.assignments[i].archivedAt = nil
         }
+    }
+
+    /// For historical work that turns out to be unfinished.
+    func reopenAssignment(_ id: UUID) {
+        edit { data in
+            guard let i = data.assignments.firstIndex(where: { $0.id == id }) else { return }
+            data.assignments[i].archivedAt = nil
+        }
+    }
+
+    func setSchoolTimeZone(_ identifier: String?) {
+        edit { SchoolTime.setZone(identifier, in: &$0) }
     }
 
     func open(_ item: AgendaItem) {
@@ -265,7 +282,21 @@ final class AppModel {
     }
 
     func syncFeed() async {
-        guard !syncingFeed, let text = Keychain.feedURL(), let url = FeedFetcher.normalize(text) else { return }
+        guard !syncingFeed else { return }
+        let text: String
+        do {
+            guard let stored = try Keychain.feedURL() else { return }
+            text = stored
+        } catch {
+            lastFeedAttempt = Date()
+            feedError = error.localizedDescription
+            return
+        }
+        guard let url = FeedFetcher.normalize(text) else {
+            lastFeedAttempt = Date()
+            feedError = "The saved feed address is not a valid public https link. Remove it and paste it again."
+            return
+        }
         syncingFeed = true
         lastFeedAttempt = Date()
         defer { syncingFeed = false }
@@ -273,7 +304,7 @@ final class AppModel {
             let body = try await FeedFetcher.fetch(url)
             let feed = try await Task.detached { try ICalParser.parse(body) }.value
             // The address may have been removed or replaced while downloading.
-            guard Keychain.feedURL() == text else { return }
+            guard (try? Keychain.feedURL()) == text else { return }
             edit { FeedImporter.apply(feed, to: &$0) }
             feedError = nil
         } catch {
@@ -284,41 +315,32 @@ final class AppModel {
 
     // MARK: Extension imports
 
-    /// Files queued by the bridge. Applying is idempotent, so a crash mid-way is harmless.
+    /// Files queued by the bridge. Each gets a receipt the extension can ask for.
     private func processInbox() {
-        let fm = FileManager.default
-        guard let files = try? fm.contentsOfDirectory(at: AppPaths.inbox, includingPropertiesForKeys: nil)
-            .filter({ $0.pathExtension == "json" }).sorted(by: { $0.lastPathComponent < $1.lastPathComponent }),
-              !files.isEmpty else { return }
-        for file in files {
-            let ok = importFile(file)
-            let folder = AppPaths.inbox.appendingPathComponent(ok ? "Processed" : "Failed")
-            try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
-            do { try fm.moveItem(at: file, to: folder.appendingPathComponent(file.lastPathComponent)) }
-            catch { try? fm.removeItem(at: file) }
-            let kept = ((try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
-                .sorted { $0.lastPathComponent > $1.lastPathComponent }
-            kept.dropFirst(30).forEach { try? fm.removeItem(at: $0) }
-        }
+        Inbox.process(AppPaths.inbox) { try apply($0) }
     }
 
-    @discardableResult
-    func importFile(_ url: URL) -> Bool {
+    /// Throws unless the import reached the database.
+    private func apply(_ payload: ImportPayload) throws -> SyncRun {
         do {
-            let payload = try ExtensionImport.decode(Data(contentsOf: url))
             var run: SyncRun?
-            edit { run = ExtensionImport.apply(payload, to: &$0) }
-            // Only report success if the change actually reached the database.
-            if let saved = run, !data.syncRuns.contains(where: { $0.id == saved.id }) { run = nil }
-            if let run {
-                statusMessage = "Imported from Schoology: \(run.added) new, \(run.updated) updated, \(run.unchanged) unchanged"
-                    + (run.conflicts > 0 ? ", \(run.conflicts) need review" : "")
-            }
-            return run != nil
+            try save { run = ExtensionImport.apply(payload, to: &$0) }
+            guard let run else { throw StoreError("The import was not applied.") }
+            statusMessage = "Imported from Schoology: \(run.added) new, \(run.updated) updated, \(run.unchanged) unchanged"
+                + (run.conflicts > 0 ? ", \(run.conflicts) need review" : "")
+            return run
         } catch {
             errorMessage = error.localizedDescription
             edit { SyncHistory.record(SyncRun(date: Date(), source: .browserExtension, status: .failed, message: error.localizedDescription), in: &$0) }
-            return false
+            throw error
+        }
+    }
+
+    func importFile(_ url: URL) {
+        do {
+            _ = try apply(ExtensionImport.decode(BoundedFile.read(url, limit: ExtensionImport.maxBytes)))
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 
@@ -438,18 +460,22 @@ final class AppModel {
         edit { $0.preferences.notificationsEnabled = enabled }
     }
 
-    func exportBackup() {
+    /// Without a password the backup is readable by anyone who gets the file.
+    func exportBackup(password: String?) {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "NexusDesk-\(Date().formatted(.iso8601.year().month().day())).nexusbackup"
+        panel.message = password == nil ? "This backup is NOT encrypted." : "This backup will be encrypted with your password."
         if panel.runModal() == .OK, let url = panel.url {
-            do { try Backup.export(store, to: url); statusMessage = "Backup saved." }
-            catch { errorMessage = "Backup failed: \(error.localizedDescription)" }
+            do {
+                try Backup.export(store, to: url, password: password)
+                statusMessage = password == nil ? "Unencrypted backup saved." : "Encrypted backup saved."
+            } catch { errorMessage = "Backup failed: \(error.localizedDescription)" }
         }
     }
 
-    func restore(_ url: URL) {
+    func restore(_ url: URL, password: String? = nil) {
         do {
-            let safety = try Backup.restore(url, into: store, safetyDirectory: AppPaths.backups)
+            let safety = try Backup.restore(url, into: store, password: password, safetyDirectory: AppPaths.backups)
             data = store.data
             reschedule()
             applyHotKeySetting()

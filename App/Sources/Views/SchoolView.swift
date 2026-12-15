@@ -4,6 +4,7 @@ import NexusCore
 struct SchoolView: View {
     @Environment(AppModel.self) private var model
     @State private var showCompleted = false
+    @State private var showEarlier = false
     @State private var editingCourse: Course?
 
     var body: some View {
@@ -11,7 +12,8 @@ struct SchoolView: View {
         let courses = model.data.courses.filter { !$0.archived }.sorted { $0.name < $1.name }
         let selected = all.filter { model.selectedCourseID == nil || $0.courseID == model.selectedCourseID }
         let review = selected.filter { !$0.conflicts.isEmpty }
-        let open = selected.filter { !$0.isCompleted && $0.conflicts.isEmpty }.sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
+        let open = selected.filter { $0.isOpen && $0.conflicts.isEmpty }.sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
+        let earlier = selected.filter { $0.isArchived && $0.conflicts.isEmpty }.sorted { ($0.dueDate ?? .distantPast) > ($1.dueDate ?? .distantPast) }
         let done = selected.filter(\.isCompleted).sorted { $0.completedAt! > $1.completedAt! }
 
         VStack(spacing: 0) {
@@ -58,6 +60,15 @@ struct SchoolView: View {
                         if open.isEmpty { Hint("Nothing outstanding.") }
                         ForEach(open) { AssignmentRow(assignment: $0) }
                     }
+                    if !earlier.isEmpty {
+                        SwiftUI.Section {
+                            if showEarlier { ForEach(earlier) { AssignmentRow(assignment: $0) } }
+                        } header: {
+                            Button("\(showEarlier ? "Hide" : "Show") earlier (\(earlier.count))") { withAnimation { showEarlier.toggle() } }
+                                .buttonStyle(.link)
+                                .help("Work that was already more than two weeks old when it was first imported.")
+                        }
+                    }
                     if !done.isEmpty {
                         SwiftUI.Section {
                             if showCompleted { ForEach(done) { AssignmentRow(assignment: $0) } }
@@ -81,7 +92,7 @@ struct SchoolView: View {
 
     private func courseCard(_ course: Course?, _ all: [Assignment]) -> some View {
         let mine = course.map { c in all.filter { $0.courseID == c.id } } ?? all
-        let open = mine.filter { !$0.isCompleted }
+        let open = mine.filter(\.isOpen)
         let next = open.compactMap(\.dueDate).filter { $0 >= model.now }.min()
         let color = Color(hex: course?.colorHex ?? "#5B5BD6")
         let selected = model.selectedCourseID == course?.id

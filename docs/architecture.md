@@ -29,9 +29,11 @@ The host never writes the database: it compares against a read-only snapshot and
 
 ## How one assignment stays one record
 
-Matching, in order: Schoology ID, feed UID, assignment link, then exact normalised title with compatible
-course and same day. Records with different identifiers are never merged, and an ambiguous fallback creates
-a new record and says so in the sync history.
+Matching, in order: Schoology ID, feed UID, a link to the item itself (not a course page or document), then a
+cautious fallback. The fallback needs the same title and the same day, plus either the same course or, when one
+side doesn't know the course, the same exact time. It gives up when two records, or two incoming reports, fit:
+a duplicate can be merged by hand, a wrong merge can't easily be undone. Records with different identifiers are
+never merged.
 
 Each source's last report is kept beside the merged record:
 
@@ -39,4 +41,24 @@ Each source's last report is kept beside the merged record:
 - Due dates: agreement wins. Otherwise the source that most recently *changed* its date wins; if a disagreeing
   source has been checked since, or neither ever changed, the assignment is flagged for review.
 - A field you edit is locked. Later source changes are offered, not applied.
-- Deleting keeps a marker so imports don't bring it back. Feed removals are flagged, not deleted.
+- Deleting keeps a marker so imports don't bring it back. Feed removals are flagged, not deleted, and only
+  when the whole feed was read.
+
+## Time
+
+A timed deadline is stored as an instant. When a source gives a written time, that text is stored too
+(`SourceState.wall`) and converted with the school's IANA zone, never the Mac's. Sources are compared by the
+written time, so changing the setting is not mistaken for a new deadline. An all-day deadline is anchored at
+noon UTC so it stays on its day from UTC−11 to UTC+11.
+
+## Trust boundaries
+
+Page content, the feed, import files and backups are untrusted. Each is size-limited before it is read, and
+links are kept only if they are plain http(s). The bridge reads the database but never writes it, serves only
+this extension's ID, and accepts only batch names it generated. The extension's content script can report
+what it saw and nothing else.
+
+## Schema
+
+Version 2 added historical ("Earlier") assignments. Its migration reverses version 1's automatic completion of
+old feed assignments and anchors synced all-day dates.

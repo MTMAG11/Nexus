@@ -39,7 +39,7 @@ public enum NotificationPlanner {
         }
 
         if prefs.notifyAssignments {
-            for a in data.assignments where a.deletedAt == nil && !a.isCompleted {
+            for a in data.assignments where a.deletedAt == nil && a.isOpen {
                 if let due = a.dueDate { deadline("assignment-\(a.id)", due: due, hasTime: a.hasTime, kind: "Assignment", title: a.title) }
             }
         }

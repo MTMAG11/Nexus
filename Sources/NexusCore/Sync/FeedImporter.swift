@@ -12,10 +12,14 @@ public enum SyncHistory {
 }
 
 public enum FeedImporter {
-    private static func firstLink(in text: String) -> String? {
+    /// The Schoology item the description points to, only if it points to exactly one. Other links
+    /// (documents, course pages) stay in the text and are never treated as the assignment's address.
+    static func itemLink(in text: String) -> String? {
         guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return nil }
-        let links = detector.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { $0.url?.absoluteString }
-        return links.first { TextNormalize.schoologyID(in: $0) != nil } ?? links.first { TextNormalize.webURL($0) != nil }
+        let links = detector.matches(in: text, range: NSRange(text.startIndex..., in: text))
+            .compactMap { TextNormalize.schoologyURL($0.url?.absoluteString) }
+            .filter { TextNormalize.schoologyID(in: $0) != nil }
+        return Set(links.compactMap { TextNormalize.schoologyID(in: $0) }).count == 1 ? links.first : nil
     }
 
     /// Applies a successfully parsed feed. Never deletes assignments.
@@ -24,19 +28,40 @@ public enum FeedImporter {
         var run = SyncRun(date: now, source: .ical, status: .success)
         var reconciler = Reconciler(now: now, calendar: calendar)
         var seen = Set<String>()
+        var firstWithKey: [String: FeedItem] = [:]
         var conflicted = Set<UUID>()
-        var filedAsDone = 0
+        var archived = 0
+        var duplicates = 0
         let oldWork = calendar.date(byAdding: .day, value: -14, to: calendar.startOfDay(for: now))!
         let hadItems = data.assignments.contains { $0.sources[SyncSource.ical.rawValue] != nil }
             || data.events.contains { $0.source == .ical }
 
-        for item in feed.items where !item.cancelled {
-            guard seen.insert(item.key).inserted else { continue }
-            let link = item.url ?? firstLink(in: item.details)
-            let schoologyID = TextNormalize.schoologyID(in: link) ?? TextNormalize.schoologyID(in: item.details)
-            let imported = ImportedAssignment(source: .ical, title: item.title, schoologyID: schoologyID, icalUID: item.key,
-                                              url: link, details: item.details,
-                                              due: DueValue(date: item.start, hasTime: !item.allDay))
+        // Built first so the matcher knows when two entries are indistinguishable.
+        let prepared: [(FeedItem, ImportedAssignment)] = feed.items.filter { !$0.cancelled }.compactMap { item in
+            guard seen.insert(item.key).inserted else {
+                if firstWithKey[item.key] != item { duplicates += 1 }
+                return nil
+            }
+            firstWithKey[item.key] = item
+            let own = item.url.map { TextNormalize.schoologyURL($0) ?? $0 }
+            let link = TextNormalize.schoologyID(in: own) != nil ? own : (itemLink(in: item.details) ?? own)
+            var due = DueValue(date: item.start, hasTime: !item.allDay)
+            if item.allDay { due.date = SchoolTime.dayAnchor(item.start, calendar: calendar) }
+            var imported = ImportedAssignment(source: .ical, title: item.title,
+                                              schoologyID: TextNormalize.schoologyID(in: link), icalUID: item.key,
+                                              url: link, details: item.details, due: due)
+            imported.exact = !item.allDay && item.wall == nil
+            if let wall = item.wall, let parsed = SchoolTime.parse(wall, zone: SchoolTime.zone(data.preferences)) {
+                imported.due = parsed.due
+                imported.wall = parsed.wall
+            }
+            return (item, imported)
+        }
+        reconciler.expect(prepared.map(\.1), in: data)
+
+        for (item, imported) in prepared {
+            let link = imported.url
+            let schoologyID = imported.schoologyID
             let override = data.preferences.feedOverrides[item.key]
             let linked = data.assignments.contains { $0.icalUID == item.key }
             var isAssignment = override ?? (linked || schoologyID != nil)
@@ -51,10 +76,12 @@ public enum FeedImporter {
                 switch reconciler.apply(imported, to: &data) {
                 case .added(let id):
                     run.added += 1
-                    // A first sync brings the whole school year; long-past work shouldn't all show as overdue.
-                    if item.start < oldWork, let i = data.assignments.firstIndex(where: { $0.id == id }) {
-                        data.assignments[i].completedAt = item.start
-                        filedAsDone += 1
+                    // A first sync brings the whole school year. Long-past work is kept as history:
+                    // age says nothing about whether it was finished.
+                    if item.start < oldWork, let i = data.assignments.firstIndex(where: { $0.id == id }),
+                       data.assignments[i].completedAt == nil {
+                        data.assignments[i].archivedAt = now
+                        archived += 1
                     }
                 case .updated: run.updated += 1
                 case .unchanged, .deletedByUser: run.unchanged += 1
@@ -83,7 +110,14 @@ public enum FeedImporter {
             }
         }
 
-        if seen.isEmpty && hadItems {
+        // Absence only means something when the whole feed was read.
+        let unread = feed.skipped + duplicates
+        if unread > 0 {
+            // Entries that are present again can be cleared, but nothing new is marked as removed.
+            for i in data.events.indices where data.events[i].source == .ical && seen.contains(data.events[i].externalKey ?? "") {
+                data.events[i].missingFromFeed = false
+            }
+        } else if seen.isEmpty && hadItems {
             run.status = .partial
             run.message = "The feed came back empty, so nothing was marked as removed."
         } else {
@@ -108,12 +142,12 @@ public enum FeedImporter {
 
         run.conflicts = conflicted.count
         var notes = run.message.isEmpty ? [] : [run.message]
-        if filedAsDone > 0 {
-            notes.append("\(filedAsDone) assignments more than two weeks old were filed under Completed.")
+        if archived > 0 {
+            notes.append("\(archived) assignments more than two weeks old were listed under Earlier.")
         }
-        if feed.skipped > 0 {
+        if unread > 0 {
             run.status = .partial
-            notes.append("\(feed.skipped) feed entries could not be read.")
+            notes.append("\(unread) feed entries could not be read, so nothing was marked as removed.")
         }
         if !reconciler.ambiguous.isEmpty {
             notes.append("Possible duplicates were kept separate: \(reconciler.ambiguous.prefix(5).joined(separator: ", "))")
@@ -129,8 +163,11 @@ public enum FeedImporter {
         let e = data.events.remove(at: i)
         data.preferences.feedOverrides[key] = true
         var reconciler = Reconciler(now: now, calendar: calendar)
-        reconciler.apply(ImportedAssignment(source: .ical, title: e.title, icalUID: key, url: e.url, details: e.notes,
-                                            due: DueValue(date: e.start, hasTime: !e.allDay)), to: &data)
+        var imported = ImportedAssignment(source: .ical, title: e.title, icalUID: key, url: e.url, details: e.notes,
+                                          due: DueValue(date: e.allDay ? SchoolTime.dayAnchor(e.start, calendar: calendar) : e.start,
+                                                        hasTime: !e.allDay))
+        imported.exact = !e.allDay
+        reconciler.apply(imported, to: &data)
     }
 
     public static func reclassifyAsEvent(assignmentID: UUID, in data: inout AppData) {

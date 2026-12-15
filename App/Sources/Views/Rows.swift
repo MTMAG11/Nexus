@@ -78,6 +78,7 @@ struct AssignmentRow: View {
                     }
                     if let course { Chip(course.name, color: Color(hex: course.colorHex)) }
                     if !assignment.conflicts.isEmpty { Chip("Needs review", color: Theme.warm, icon: "exclamationmark.triangle.fill") }
+                    if assignment.isArchived { Chip("Earlier", color: .gray, icon: "clock.arrow.circlepath") }
                     if assignment.missingFromFeed { Chip("Removed from feed", color: .red, icon: "minus.circle") }
                 }
                 .font(.caption)
@@ -85,13 +86,14 @@ struct AssignmentRow: View {
             }
             Spacer(minLength: 0)
             if isPriority { Image(systemName: "star.fill").foregroundStyle(Theme.warm) }
-            if let link = assignment.url, let url = URL(string: link) {
+            if let link = TextNormalize.webURL(assignment.url), let url = URL(string: link) {
                 Link(destination: url) { Image(systemName: "arrow.up.right.square") }.help("Open in browser")
             }
         }
         .hoverRow()
         .onTapGesture { model.editor = .assignment(assignment, isNew: false) }
         .contextMenu {
+            if assignment.isArchived { Button("Move to Open") { model.reopenAssignment(assignment.id) } }
             Button(isPriority ? "Remove from Today's Priorities" : "Make a Priority for Today") {
                 model.edit { d in if let i = d.assignments.firstIndex(where: { $0.id == assignment.id }) { d.assignments[i].priorityDay = isPriority ? nil : today } }
             }

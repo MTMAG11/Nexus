@@ -3,6 +3,8 @@ const $ = (id) => document.getElementById(id);
 const send = (message) => chrome.runtime.sendMessage(message);
 let items = [];
 let statuses = {};
+let failures = {};
+let polling = 0;
 let selected = new Set();
 let touched = false;
 let connected = false;
@@ -18,6 +20,7 @@ const toTab = async (message) => chrome.tabs.sendMessage((await activeTab()).id,
 
 function formatDue(due) {
   if (!due) return 'No due date yet';
+  // A written time has no zone, so it is shown exactly as Schoology wrote it.
   const timed = due.includes('T');
   const date = new Date(timed ? due : `${due}T12:00`);
   return 'Due ' + date.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', ...(timed ? { hour: 'numeric', minute: '2-digit' } : {}) });
@@ -38,20 +41,26 @@ function row(item) {
   });
   const body = Object.assign(document.createElement('details'), { className: 'body' });
   body.append(Object.assign(document.createElement('summary'), { textContent: item.title }));
-  const meta = [item.courseName, formatDue(item.due), item.resources?.length ? `${item.resources.length} attachment(s)` : ''].filter(Boolean).join(' · ');
+  const meta = [item.courseName, formatDue(NexusShared.schoolDue(item)), item.resources?.length ? `${item.resources.length} attachment(s)` : ''].filter(Boolean).join(' · ');
   const extra = Object.assign(document.createElement('div'), { className: 'desc', textContent: item.description || 'No description read yet.' });
-  const link = Object.assign(document.createElement('a'), { href: item.url, textContent: 'Open in Schoology', target: '_blank' });
-  body.append(extra, link);
+  body.append(extra);
+  if (/^https:\/\/([a-z0-9-]+\.)*schoology\.com\//i.test(item.url || '')) {
+    body.append(Object.assign(document.createElement('a'), { href: item.url, textContent: 'Open in Schoology', target: '_blank', rel: 'noreferrer' }));
+  }
   const wrap = Object.assign(document.createElement('div'), { className: 'body' });
   wrap.append(body, Object.assign(document.createElement('div'), { className: 'meta', textContent: meta }));
-  const status = statuses[item.schoologyId] || 'new';
+  const status = statuses[item.schoologyId] || 'review';
+  if (status === 'failed') wrap.append(Object.assign(document.createElement('div'), { className: 'meta error', textContent: failures[item.schoologyId]?.error || '' }));
   li.append(box, wrap, Object.assign(document.createElement('span'), { className: `tag ${status}`, textContent: status }));
   return li;
 }
 
+const sendable = () => [...selected].filter((id) => !['queued', 'approved'].includes(statuses[id]));
+
 function updateButtons() {
-  $('send').disabled = !connected || !selected.size;
-  $('send').textContent = selected.size ? `Send ${selected.size} to Nexus Desk` : 'Send to Nexus Desk';
+  const count = sendable().length;
+  $('send').disabled = !connected || !count;
+  $('send').textContent = count ? `Send ${count} to Nexus Desk` : 'Send to Nexus Desk';
   $('export').disabled = !selected.size;
   $('all').checked = items.length > 0 && selected.size === items.length;
 }
@@ -62,47 +71,48 @@ function exportPayload() {
 }
 
 async function refresh() {
-  const stored = await chrome.storage.local.get(['items', 'sent', 'lastScan', 'autoSend', 'lastAutoSend']);
-  $('auto').checked = !!stored.autoSend;
-  $('autoStatus').textContent = stored.lastAutoSend
-    ? `Last automatic update: ${stored.lastAutoSend.count} on ${new Date(stored.lastAutoSend.at).toLocaleString()}` : '';
-  items = Object.values(stored.items || {}).sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
   const ping = await send({ type: 'native', message: { type: 'ping' } });
   connected = !!ping.ok;
   $('connection').textContent = connected
     ? 'Connected to Nexus Desk'
     : ping.unavailable ? 'Not connected. In Nexus Desk: Settings › Schoology › Install Connection' : `Nexus Desk: ${ping.error}`;
+  if (connected) await send({ type: 'reconcile' });
 
-  statuses = {};
-  let compared = false;
+  const stored = await chrome.storage.local.get(['items', 'sent', 'pending', 'failed', 'lastScan', 'autoSend', 'lastAutoSend']);
+  $('auto').checked = !!stored.autoSend;
+  $('autoStatus').textContent = stored.lastAutoSend
+    ? `Last automatic update: ${stored.lastAutoSend.count} on ${new Date(stored.lastAutoSend.at).toLocaleString()}` : '';
+  failures = stored.failed || {};
+  items = Object.values(stored.items || {}).sort((a, b) => (NexusShared.schoolDue(a) || '9999').localeCompare(NexusShared.schoolDue(b) || '9999'));
+
+  let preview = [];
   if (connected && items.length) {
     const reply = await send({ type: 'native', message: { type: 'preview', payload: NexusShared.payload(items.slice(0, 2000), '1', true, []) } });
-    if (reply.ok) {
-      items.forEach((item, i) => (statuses[item.schoologyId] = reply.statuses[i]));
-      compared = true;
-    }
+    if (reply.ok) preview = reply.statuses;
   }
-  if (!compared) {
-    for (const item of items) {
-      const before = (stored.sent || {})[item.schoologyId];
-      statuses[item.schoologyId] = !before ? 'new' : before === NexusShared.fingerprint(item) ? 'synced' : 'updated';
-    }
-  }
-  // Undated entries (old items in course lists) start unticked, as do things already imported.
-  if (!touched) selected = new Set(items.filter((i) => i.due && ['new', 'updated'].includes(statuses[i.schoologyId])).map((i) => i.schoologyId));
+  statuses = {};
+  items.forEach((item, i) => (statuses[item.schoologyId] = NexusShared.status(item, stored, preview[i])));
+  // Undated entries (old items in course lists) start unticked, as do things already handled.
+  if (!touched) selected = new Set(items.filter((i) => i.due && ['review', 'changed', 'failed'].includes(statuses[i.schoologyId])).map((i) => i.schoologyId));
 
-  const count = (s) => Object.values(statuses).filter((v) => v === s).length;
+  const count = (...wanted) => Object.values(statuses).filter((v) => wanted.includes(v)).length;
   $('total').textContent = items.length;
-  $('new').textContent = count('new');
-  $('updated').textContent = count('updated');
-  $('synced').textContent = count('synced');
+  $('review').textContent = count('review', 'changed');
+  $('queued').textContent = count('approved', 'queued');
+  $('synced').textContent = count('imported', 'synced');
+  $('failed').textContent = count('failed');
   const last = stored.lastScan;
   $('lastScan').textContent = last ? `Last scan ${new Date(last.at).toLocaleString()} · ${last.found} on ${last.pageType} · parser ${last.parserVersion}` : 'Nothing scanned yet';
   warnings = last?.warnings || [];
   $('list').replaceChildren(...items.map(row));
   $('allRow').hidden = !items.length;
   updateButtons();
+
+  // While something is waiting on the app, keep asking for a while.
+  clearTimeout(polling);
+  if (connected && count('queued') && refresh.tries++ < 15) polling = setTimeout(refresh, 2000);
 }
+refresh.tries = 0;
 
 async function scan(loadAll) {
   $('message').textContent = 'Scanning…';
@@ -166,17 +176,14 @@ $('all').addEventListener('change', (e) => {
 
 $('send').addEventListener('click', async () => {
   $('send').disabled = true;
-  const ids = [...selected];
-  const reply = await send({ type: 'native', message: { type: 'import', payload: exportPayload() } });
-  if (reply.ok) {
-    await send({ type: 'markSent', ids });
-    touched = false;
-    $('message').textContent = `Sent ${reply.queued}. Nexus Desk adds them within a few seconds (or when you next open it).`;
-    setTimeout(refresh, 6500);
-  } else {
-    showErrors([`Not sent: ${reply.error}`]);
-    updateButtons();
-  }
+  const reply = await send({ type: 'send', ids: sendable(), parserVersion: chrome.runtime.getManifest().version,
+    complete: scanComplete, warnings: warnings.slice(0, 5) });
+  touched = false;
+  showErrors(reply.ok ? [] : [`Not sent: ${reply.error}`]);
+  $('message').textContent = reply.ok
+    ? `Queued ${reply.queued}. They count as imported once Nexus Desk confirms; open it if it isn't running.` : '';
+  refresh.tries = 0;
+  await refresh();
 });
 
 $('export').addEventListener('click', () => {

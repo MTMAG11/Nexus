@@ -82,17 +82,6 @@ final class ImportTests: XCTestCase {
         XCTAssertEqual(run.removed, 0)
     }
 
-    func testLongPastFeedAssignmentsAreFiledAsCompleted() throws {
-        var data = AppData()
-        let old = vevent("old", "September quiz", "DTSTART:20260910T150000Z", extra: ["URL:https://x.schoology.com/assignment/5550001"])
-        let run = apply(try parse(ics([old, assignmentEvent])), to: &data)
-        XCTAssertEqual(data.assignments.filter(\.isCompleted).map(\.title), ["September quiz"])
-        XCTAssertTrue(run.message.contains("filed under Completed"))
-        data.assignments[0].completedAt = nil
-        _ = apply(try parse(ics([old, assignmentEvent])), to: &data)
-        XCTAssertFalse(data.assignments[0].isCompleted, "Only applied when first seen")
-    }
-
     func payload(_ items: [ImportPayload.Item], complete: Bool = true) -> ImportPayload {
         ImportPayload(format: "nexusdesk-import", formatVersion: 1, parserVersion: "1", complete: complete, warnings: nil, assignments: items)
     }
@@ -102,6 +91,7 @@ final class ImportTests: XCTestCase {
 
     func testExtensionClaimsFeedEventWithoutDuplicating() throws {
         var data = AppData()
+        data.preferences.schoolTimeZone = T.calendar.timeZone.identifier
         _ = apply(try parse(ics([vevent("e9", "Lab report", "DTSTART:20261219T045900Z")])), to: &data)
         XCTAssertEqual(data.events.count, 1)
         ExtensionImport.apply(payload([item("Lab report", id: "8800123", url: "https://x.schoology.com/assignment/8800123")]),
@@ -133,13 +123,14 @@ final class ImportTests: XCTestCase {
         XCTAssertThrowsError(try ExtensionImport.decode(Data("{}".utf8)))
         XCTAssertThrowsError(try ExtensionImport.decode(Data(#"{"format":"nexusdesk-import","formatVersion":9,"assignments":[]}"#.utf8)))
         XCTAssertThrowsError(try ExtensionImport.decode(Data(#"{"format":"nexusdesk-import","formatVersion":1}"#.utf8)))
-        XCTAssertNil(ExtensionImport.parseDue("2026-02-31", calendar: T.calendar))
-        XCTAssertNil(ExtensionImport.parseDue("Friday", calendar: T.calendar))
-        XCTAssertEqual(ExtensionImport.parseDue("2026-12-18", calendar: T.calendar)?.hasTime, false)
-
-        XCTAssertEqual(ExtensionImport.parseDue("2026-12-16T21:00:00Z", calendar: T.calendar)?.date, T.day(16, 16))
+        let zone = T.calendar.timeZone
+        XCTAssertNil(ExtensionImport.parseDue("2026-02-31", zone: zone))
+        XCTAssertNil(ExtensionImport.parseDue("Friday", zone: zone))
+        XCTAssertEqual(ExtensionImport.parseDue("2026-12-18", zone: zone)?.hasTime, false)
+        XCTAssertEqual(ExtensionImport.parseDue("2026-12-16T21:00:00Z", zone: zone)?.date, T.day(16, 16))
 
         var data = AppData()
+        data.preferences.schoolTimeZone = T.calendar.timeZone.identifier
         let first = payload([item("A", id: "10001"), item("")])
         XCTAssertEqual(ExtensionImport.preview(first, against: data, now: T.day(14), calendar: T.calendar), ["new", "invalid"])
         XCTAssertTrue(data.assignments.isEmpty)

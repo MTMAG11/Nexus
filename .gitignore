@@ -10,4 +10,14 @@ xcuserdata/
 *.nexusbackup
 nexus-import*.json
 private/
+# Local databases and application data
+*.sqlite
+*.sqlite-*
+*.db
+Inbox/
+Backups/
+# Environment and credentials
 .env
+.env.*
+*.pem
+*.key

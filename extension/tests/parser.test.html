@@ -53,11 +53,17 @@
 <script>
 // Stand-ins for the Chrome APIs the service worker uses.
 const store = {}, sentToApp = [];
+const app = { receipts: {}, down: false, refuse: null, batches: 0 };
 let onMessage;
 window.importScripts = () => {};
 window.chrome = {
   runtime: { id: 'x', lastError: null, onMessage: { addListener: (f) => (onMessage = f) },
-    sendNativeMessage: (host, message, done) => { sentToApp.push(message); done({ ok: true, queued: 1 }); } },
+    sendNativeMessage: (host, message, done) => {
+      if (app.down) { window.chrome.runtime.lastError = { message: 'host not found' }; done(); window.chrome.runtime.lastError = null; return; }
+      if (message.type === 'status') return done({ ok: true, receipts: Object.fromEntries(message.batches.map((b) => [b, app.receipts[b] || { status: 'queued' }])) });
+      sentToApp.push(message);
+      done(app.refuse ? { ok: false, error: app.refuse } : { ok: true, queued: message.payload.assignments.length, batch: 'batch' + ++app.batches });
+    } },
   storage: { local: {
     get: async (keys) => Object.fromEntries([].concat(keys).filter((k) => k in store).map((k) => [k, structuredClone(store[k])])),
     set: async (values) => Object.assign(store, structuredClone(values)),
@@ -65,7 +71,7 @@ window.chrome = {
   } },
   action: { setBadgeText: async () => {}, setBadgeBackgroundColor: async () => {} },
 };
-const tell = (message) => new Promise((done) => onMessage(message, { id: 'x' }, done));
+const tell = (message, sender = { id: 'x' }) => new Promise((done) => { if (!onMessage(message, sender, done)) done('ignored'); });
 </script>
 <script src="../src/parser.js"></script>
 <script src="../src/shared.js"></script>
@@ -85,7 +91,7 @@ const load = (id) => {
   return doc;
 };
 const base = 'https://school.schoology.com';
-const parse = (id, path, options) => NexusParser.parse(load(id), base + path, options);
+const parse = (id, path) => NexusParser.parse(load(id), base + path);
 
 try {
   const home = parse('home', '/home');
@@ -94,7 +100,7 @@ try {
   check('home exact due', home.items[0].due, '2026-12-16T21:00:00Z');
   check('home course', home.items.map((i) => i.courseName), ['English 9: Section 2', 'Biology: Section 1']);
   check('home url', home.items[0].url, base + '/assignment/7000001');
-  check('time zone learned', home.offsetMinutes, -480);
+  check('home keeps the written school time', [home.items[0].dueLocal, home.items[0].dueText], ['2026-12-16T13:00', 'Due Wednesday, December 16, 2026 at 1:00 pm']);
   check('home no warnings', home.warnings, []);
 
   const list = parse('list', '/course/6000001/materials');
@@ -106,18 +112,18 @@ try {
   check('list knows more remain', list.hasMore, true);
   check('markup stays text', list.items[1].title, '<img src=x onerror=alert(1)>');
 
-  const classic = parse('classic', '/assignment/7000005/info', { offsetMinutes: -480 });
+  const classic = parse('classic', '/assignment/7000005/info');
   check('classic title', classic.items[0].title, 'Final project');
-  check('classic due uses account zone', classic.items[0].due, '2026-12-16T22:59:00Z');
+  check('classic due is the written school time', classic.items[0].due, '2026-12-16T14:59');
+  check('classic keeps the displayed text', classic.items[0].dueText, 'Due: Wednesday, December 16, 2026 at 2:59 pm');
   check('classic course', classic.items[0].courseName, 'Algebra: Section 3');
   check('classic description', classic.items[0].description, 'Build a model.\nSubmit a photo.');
   check('classic links', classic.items[0].resources.map((r) => r.url), ['https://example.com/rubric', base + '/attachment/99/source/guide.pdf']);
-  check('classic without known zone stays local', parse('classic', '/assignment/7000005/info').items[0].due, '2026-12-16T14:59');
 
-  const newer = parse('newer', '/assignments/7000006/info', { offsetMinutes: -480 });
+  const newer = parse('newer', '/assignments/7000006/info');
   check('newer title', newer.items[0].title, 'Reflection');
   check('newer course', newer.items[0].courseName, 'Spanish 2');
-  check('newer due', newer.items[0].due, '2026-12-16T21:00:00Z');
+  check('newer due', newer.items[0].due, '2026-12-16T13:00');
   check('newer description', newer.items[0].description, 'Write one page.\nDue by final exam.');
 
   const changed = parse('changed', '/home');
@@ -127,24 +133,79 @@ try {
   check('impossible date', NexusParser.parseDateText('Due soon'), null);
   check('noon and midnight', [NexusParser.parseDateText('May 1, 2027 at 12:00 pm').hour, NexusParser.parseDateText('May 1, 2027 at 12:30 am').hour], [12, 0]);
 
-  const m = NexusShared.mergeItem;
-  const exact = m(null, { schoologyId: '1', title: 'A', due: '2026-12-16T21:00:00Z', dueExact: true, description: 'Full description of the task' }, 1);
-  const after = m(exact, { schoologyId: '1', title: 'A', due: '2026-12-16T13:00', description: '', courseName: 'C' }, 2);
-  check('merge keeps exact time and description', [after.due, after.description, after.courseName], ['2026-12-16T21:00:00Z', 'Full description of the task', 'C']);
-  check('payload shape', Object.keys(NexusShared.payload([after], '1.0', true, [])), ['format', 'formatVersion', 'parserVersion', 'complete', 'warnings', 'assignments']);
+  const link = (href) => NexusParser.cleanLink(href, base);
+  check('unsafe links are dropped', ['javascript:alert(1)', 'data:text/html,x', 'https://school.schoology.com@evil.example/', '/link?path=javascript%3Aalert(1)'].map(link), [null, null, null, null]);
 
+  const m = NexusShared.mergeItem;
+  const exact = m(null, { schoologyId: '1', title: 'A', due: '2026-12-16T21:00:00Z', dueExact: true, dueLocal: '2026-12-16T13:00', description: 'Full description of the task' }, 1);
+  const same = m(exact, { schoologyId: '1', title: 'A', due: '2026-12-16T13:00', description: '', courseName: 'C' }, 2);
+  check('a printed time that agrees keeps the exact one', [same.due, same.description, same.courseName], ['2026-12-16T21:00:00Z', 'Full description of the task', 'C']);
+  const moved = m(exact, { schoologyId: '1', title: 'A', due: '2026-12-18T13:00' }, 3);
+  check('a newer printed deadline replaces a stale exact one', [moved.due, moved.dueExact, moved.dueLocal], ['2026-12-18T13:00', false, undefined]);
+  check('the same deadline in either form is not a change', NexusShared.fingerprint(exact) === NexusShared.fingerprint(m(null, { schoologyId: '1', title: 'A', due: '2026-12-16T13:00', description: 'Full description of the task' }, 1)), true);
+  const sentOne = NexusShared.payload([exact], '1', true, []).assignments[0];
+  check('payload carries exact and written time', [sentOne.due, sentOne.dueLocal], ['2026-12-16T21:00:00Z', '2026-12-16T13:00']);
+
+  // Acknowledgement lifecycle, through the real service worker.
   const seen = (id, due) => tell({ type: 'remember', items: [{ schoologyId: id, title: 'T' + id, due, url: 'u' }] });
+  const statusOf = (id, preview) => NexusShared.status(store.items[id], store, preview);
+  const send = (...ids) => tell({ type: 'send', ids, parserVersion: '1', complete: true, warnings: [] });
+
   await seen('1', '2026-12-18');
-  await tell({ type: 'markSent', ids: ['1'] });
+  check('discovered, awaiting review', [statusOf('1', 'new'), sentToApp.length], ['review', 0]);
+  check('approved while being sent', NexusShared.status(store.items['1'], { pending: { 1: { batch: null, fingerprint: NexusShared.fingerprint(store.items['1']) } } }), 'approved');
+  await send('1');
+  check('accepted by the bridge is only queued', [statusOf('1', 'new'), store.sent?.['1']], ['queued', undefined]);
+  await send('1');
+  check('a queued assignment is not sent again', sentToApp.length, 1);
+  await tell({ type: 'reconcile' });
+  check('still queued until the app answers', statusOf('1'), 'queued');
+  app.receipts.batch1 = { status: 'failed', message: 'Disk is full' };
+  await tell({ type: 'reconcile' });
+  check('failure is reported', [statusOf('1', 'new'), store.failed['1'].error], ['failed', 'Disk is full']);
+  await send('1');
+  app.receipts.batch2 = { status: 'imported' };
+  await tell({ type: 'reconcile' });
+  check('retry then confirmation', [statusOf('1', 'synced'), Object.keys(store.failed), Object.keys(store.pending)], ['imported', [], []]);
+  check('already in the app by another route', statusOf('1', 'synced') === 'imported' && NexusShared.status(store.items['1'], {}, 'synced'), 'synced');
+
+  await seen('2', '2026-12-18');
+  await send('2');
+  app.receipts.batch3 = { status: 'imported', rejected: ['2'] };
+  await tell({ type: 'reconcile' });
+  check('a rejected entry is failed, not imported', [statusOf('2'), store.sent['2']], ['failed', undefined]);
+  app.refuse = 'Nothing to import';
+  check('a refused send is reported', (await send('2')).ok, false);
+  check('and can be retried', statusOf('2'), 'failed');
+  app.refuse = null;
+  await send('2');
+  app.receipts.batch4 = { status: 'unknown' };
+  await tell({ type: 'reconcile' });
+  check('a lost import is not assumed to have worked', statusOf('2'), 'failed');
+
+  const count = () => sentToApp.length;
+  let before = count();
   await seen('1', '2026-12-19');
-  check('nothing is sent automatically by default', sentToApp.length, 0);
+  check('nothing is sent automatically by default', count(), before);
   await tell({ type: 'autoSend', on: true });
-  check('turning it on sends pending changes', sentToApp.map((m) => m.payload.assignments.map((a) => a.due)), [['2026-12-19']]);
+  check('turning it on sends changes to imported items only', sentToApp.at(-1).payload.assignments.map((a) => a.due), ['2026-12-19']);
+  before = count();
   await seen('1', '2026-12-19');
-  await seen('2', '2026-12-20');
-  check('unchanged and never-approved items are not sent', sentToApp.length, 1);
-  await seen('1', '2026-12-21');
-  check('a later change is sent', sentToApp.length, 2);
+  check('a change already queued is not repeated', count(), before);
+  app.receipts['batch' + app.batches] = { status: 'imported' };
+  await tell({ type: 'reconcile' });
+  app.down = true;
+  await seen('1', '2026-12-20');
+  check('app unavailable: left as changed, to be retried', [statusOf('1'), store.failed['1']], ['changed', undefined]);
+  app.down = false;
+  await seen('1', '2026-12-20');
+  check('retried once the app is back', statusOf('1'), 'queued');
+
+  const fromPage = { id: 'x', tab: { id: 1 } };
+  before = count();
+  check('page scripts cannot send or erase', [await tell({ type: 'send', ids: ['2'] }, fromPage), await tell({ type: 'clear' }, fromPage), count()], ['ignored', 'ignored', before]);
+  check('the popup cannot relay arbitrary requests', await tell({ type: 'native', message: { type: 'import', payload: {} } }), 'ignored');
+
 } catch (error) {
   failures++;
   results.push('FAIL exception ' + error.stack);

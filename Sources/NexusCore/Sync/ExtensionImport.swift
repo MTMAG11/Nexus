@@ -6,8 +6,12 @@ public struct ImportPayload: Codable {
         public var schoologyId: String?
         public var title: String
         public var courseName: String?
-        /// "yyyy-MM-dd", local "yyyy-MM-ddTHH:mm", or absolute "yyyy-MM-ddTHH:mm:ssZ" (or ±hh:mm).
+        /// "yyyy-MM-dd", school-local "yyyy-MM-ddTHH:mm", or absolute "yyyy-MM-ddTHH:mm:ssZ" (or ±hh:mm).
         public var due: String?
+        /// For an absolute `due`: the same deadline as written in school-local time.
+        public var dueLocal: String?
+        /// The deadline exactly as Schoology displayed it.
+        public var dueText: String?
         public var description: String?
         public var url: String?
         public var resources: [ResourceLink]?
@@ -25,9 +29,11 @@ public struct ImportPayload: Codable {
 
 public enum ExtensionImport {
     public static let maxBytes = 5_000_000
+    public static let maxItems = 2000
 
     public static func decode(_ data: Data) throws -> ImportPayload {
         guard data.count <= maxBytes else { throw StoreError("The import file is too large.") }
+        try JSONGuard.checkDepth(data, limit: 8)
         struct Header: Decodable { var format: String; var formatVersion: Int }
         guard let header = try? JSONDecoder().decode(Header.self, from: data), header.format == ImportPayload.formatName else {
             throw StoreError("This is not a Nexus Desk import file.")
@@ -37,37 +43,45 @@ public enum ExtensionImport {
         }
         do {
             let payload = try JSONDecoder().decode(ImportPayload.self, from: data)
-            guard payload.assignments.count <= 2000 else { throw StoreError("The import has too many items.") }
+            guard payload.assignments.count <= maxItems else { throw StoreError("The import has too many items.") }
             return payload
         } catch let error as StoreError { throw error }
         catch { throw StoreError("The import data is incomplete or malformed. Nothing was changed.") }
     }
 
-    public static func parseDue(_ text: String?, calendar: Calendar = .current) -> DueValue? {
-        guard let text = text?.nonEmpty else { return nil }
-        if text.count > 19, let exact = ISO8601DateFormatter().date(from: text) { return DueValue(date: exact, hasTime: true) }
-        guard let regex = try? NSRegularExpression(pattern: #"^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::\d{2})?)?$"#),
-              let m = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return nil }
-        func number(_ i: Int) -> Int? { Range(m.range(at: i), in: text).flatMap { Int(text[$0]) } }
-        var parts = DateComponents(year: number(1), month: number(2), day: number(3))
-        parts.hour = number(4)
-        parts.minute = number(5)
-        guard let month = parts.month, (1...12).contains(month), let day = parts.day, (1...31).contains(day),
-              let date = calendar.date(from: parts), calendar.component(.day, from: date) == day else { return nil }
-        return DueValue(date: date, hasTime: parts.hour != nil)
+    public static func parseDue(_ text: String?, zone: TimeZone?) -> DueValue? {
+        SchoolTime.parse(text, zone: zone)?.due
     }
 
-    static func imported(_ item: ImportPayload.Item, calendar: Calendar) -> ImportedAssignment? {
+    private static func clip(_ text: String?, _ length: Int) -> String? { text.map { String($0.prefix(length)) } }
+
+    /// Schoology ids are plain numbers; anything else is ignored rather than trusted.
+    static func validID(_ id: String?) -> String? {
+        guard let id, (4...20).contains(id.count), id.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+        return id
+    }
+
+    static func imported(_ item: ImportPayload.Item, zone: TimeZone?) -> ImportedAssignment? {
         guard item.title.nonEmpty != nil else { return nil }
-        return ImportedAssignment(
+        let due = SchoolTime.parse(item.due, zone: zone)
+        var result = ImportedAssignment(
             source: .browserExtension,
             title: String(item.title.prefix(500)),
-            schoologyID: item.schoologyId,
-            url: item.url,
-            courseName: item.courseName.map { String($0.prefix(200)) },
-            details: item.description.map { String($0.prefix(20_000)) },
-            due: parseDue(item.due, calendar: calendar),
-            resources: Array((item.resources ?? []).prefix(50)))
+            schoologyID: validID(item.schoologyId),
+            // The assignment's own address must be on Schoology; attachments may point elsewhere.
+            url: TextNormalize.schoologyURL(item.url),
+            courseName: clip(item.courseName, 200),
+            details: clip(item.description, 20_000),
+            due: due?.due,
+            resources: (item.resources ?? []).prefix(50).compactMap { link in
+                TextNormalize.webURL(link.url).map { ResourceLink(title: String(link.title.prefix(200)), url: $0) }
+            })
+        result.exact = due?.exact ?? false
+        result.wall = due?.wall
+        // An exact time can also carry the written one, which lets changes be compared without a zone.
+        if result.exact, let local = SchoolTime.parse(item.dueLocal, zone: nil) { result.wall = local.wall }
+        result.dueText = clip(item.dueText, 200)
+        return result
     }
 
     @discardableResult
@@ -76,8 +90,11 @@ public enum ExtensionImport {
         var reconciler = Reconciler(now: now, calendar: calendar)
         var rejected = 0
         var conflicted = Set<UUID>()
-        for item in payload.assignments {
-            guard let assignment = imported(item, calendar: calendar) else { rejected += 1; continue }
+        let zone = SchoolTime.zone(data.preferences)
+        let incoming = payload.assignments.map { imported($0, zone: zone) }
+        reconciler.expect(incoming.compactMap { $0 }, in: data)
+        for entry in incoming {
+            guard let assignment = entry else { rejected += 1; continue }
             let outcome = reconciler.apply(assignment, to: &data)
             switch outcome {
             case .added: run.added += 1
@@ -92,6 +109,9 @@ public enum ExtensionImport {
         var notes: [String] = []
         if rejected > 0 { notes.append("\(rejected) entries had no title and were skipped.") }
         if payload.complete == false { notes.append("The scan was incomplete.") }
+        if zone == nil && incoming.contains(where: { $0?.wall?.contains("T") == true && $0?.exact == false }) {
+            notes.append("Set your school’s time zone in Settings to get the times of some deadlines.")
+        }
         notes += (payload.warnings ?? []).prefix(5).map { String($0.prefix(200)) }
         if !reconciler.ambiguous.isEmpty {
             notes.append("Possible duplicates were kept separate: \(reconciler.ambiguous.prefix(5).joined(separator: ", "))")
@@ -111,8 +131,11 @@ public enum ExtensionImport {
     public static func preview(_ payload: ImportPayload, against data: AppData, now: Date = Date(), calendar: Calendar = .current) -> [String] {
         var copy = data
         var reconciler = Reconciler(now: now, calendar: calendar)
-        return payload.assignments.map { item in
-            guard let assignment = imported(item, calendar: calendar) else { return "invalid" }
+        let zone = SchoolTime.zone(data.preferences)
+        let incoming = payload.assignments.map { imported($0, zone: zone) }
+        reconciler.expect(incoming.compactMap { $0 }, in: data)
+        return incoming.map { entry in
+            guard let assignment = entry else { return "invalid" }
             switch reconciler.apply(assignment, to: &copy) {
             case .added: return "new"
             case .updated: return "updated"

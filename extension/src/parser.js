@@ -20,7 +20,8 @@
     listMore: '.s-js-materials-filter-more-link',
     pageTitle: '#center-top h1.page-title, .page-title, #center-top h2, h1',
     // Assignment page, classic layout.
-    classicDue: '.assignment-details .due-date, p.due-date',
+    // The assignment's own field first: a teacher's description may contain the same class name.
+    classicDue: ['.assignment-details .due-date', 'p.due-date'],
     classicDescription: '.info-container .info-text, .info-container .info-body',
     // Assignment page, newer layout.
     newBody: '[data-sgy-component="content-box-body"]',
@@ -51,31 +52,24 @@
     return parts;
   }
 
-  /** Text dates are in the Schoology account's time zone. When the offset is known, make them absolute. */
-  function dueFromParts(p, offsetMinutes) {
+  /**
+   * The printed deadline as school-local time: "yyyy-MM-ddTHH:mm", or "yyyy-MM-dd" without a time.
+   * The Mac converts it with the school's time zone; this code never guesses one.
+   */
+  function localFromParts(p) {
     if (!p) return null;
     const day = `${p.year}-${pad(p.month)}-${pad(p.day)}`;
-    if (p.hour === null) return day;
-    if (typeof offsetMinutes !== 'number') return `${day}T${pad(p.hour)}:${pad(p.minute)}`;
-    const utc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - offsetMinutes * 60000;
-    return new Date(utc).toISOString().replace('.000Z', 'Z');
+    return p.hour === null ? day : `${day}T${pad(p.hour)}:${pad(p.minute)}`;
   }
 
   const dueFromTimestamp = (seconds) => new Date(seconds * 1000).toISOString().replace('.000Z', 'Z');
-
-  /** Account time zone offset, learned where a timestamp and its printed date appear together. */
-  function offsetFrom(parts, seconds) {
-    if (!parts || parts.hour === null) return null;
-    const wall = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute);
-    const offset = Math.round((wall - seconds * 1000) / 60000 / 15) * 15;
-    return Math.abs(offset) <= 14 * 60 ? offset : null;
-  }
 
   /** Schoology routes outside links through /link?path=<real address>. */
   function cleanLink(href, base) {
     try {
       const url = new URL(href, base);
       if (url.pathname === '/link' && url.searchParams.get('path')) return cleanLink(url.searchParams.get('path'), base);
+      if (url.username || url.password) return null; // "https://schoology.com@elsewhere" style links.
       return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null;
     } catch (_) {
       return null;
@@ -113,8 +107,11 @@
         if (Number.isFinite(seconds) && seconds > 0) {
           item.due = dueFromTimestamp(seconds);
           item.dueExact = true;
-          const offset = offsetFrom(parseDateText(subtitles[0]), seconds);
-          if (offset !== null) result.offsetMinutes = offset;
+          const printed = localFromParts(parseDateText(subtitles[0]));
+          if (printed) {
+            item.dueLocal = printed;
+            item.dueText = subtitles[0];
+          }
         }
         result.items.push(item);
       });
@@ -136,13 +133,13 @@
     result.hasMore = !!doc.querySelector(SELECTORS.listMore);
   }
 
-  function parseAssignment(doc, base, id, result, offsetMinutes) {
+  function parseAssignment(doc, base, id, result) {
     const url = new URL(base);
     const title = text(doc.querySelector('[class*="heading1-root"]')) || text(doc.querySelector('#center-top h1, #center-top h2, .page-title, h1'));
     const courseLink = [...doc.querySelectorAll('a[href]')].find((a) =>
       /^\/course\/\d+\/?$/.test(a.getAttribute('href') || '') && a.closest('.course-title, [class*="breadcrumb"]'));
     // The description can contain an empty element with the same class, so take the first with text.
-    let dueText = [...doc.querySelectorAll(SELECTORS.classicDue)].map(text).find(Boolean) || '';
+    let dueText = SELECTORS.classicDue.map((s) => [...doc.querySelectorAll(s)].map(text).find(Boolean)).find(Boolean) || '';
     if (!dueText) {
       doc.querySelectorAll(SELECTORS.newBody).forEach((body) => {
         const label = [...body.querySelectorAll('strong, p')].find((el) => /^Due:/i.test(text(el)));
@@ -154,17 +151,20 @@
       result.warnings.push('The assignment title was not found.');
       return;
     }
-    const due = dueFromParts(parseDateText(dueText), offsetMinutes);
+    const due = localFromParts(parseDateText(dueText));
     if (dueText && !due) result.warnings.push('A due date was shown but could not be read.');
     const item = { schoologyId: id, title, courseName: text(courseLink), description, url: `${url.origin}/assignment/${id}`,
       resources: resources(doc.querySelector('#main-inner, #content-wrapper') || doc, base) };
-    if (due) item.due = due;
+    if (due) {
+      item.due = due;
+      item.dueText = dueText;
+    }
     result.items.push(item);
   }
 
-  function parse(doc, pageUrl, options = {}) {
+  function parse(doc, pageUrl) {
     const url = new URL(pageUrl);
-    const result = { parserVersion: VERSION, pageType: 'unsupported', course: '', items: [], warnings: [], hasMore: false, offsetMinutes: null };
+    const result = { parserVersion: VERSION, pageType: 'unsupported', course: '', items: [], warnings: [], hasMore: false };
     if (/^\/login/.test(url.pathname) || doc.querySelector('input[type="password"]')) {
       result.pageType = 'login';
       return result;
@@ -172,7 +172,7 @@
     const id = /^\/assignments?\/(\d{4,})(?:\/info)?\/?$/.exec(url.pathname)?.[1];
     if (id) {
       result.pageType = 'assignment';
-      parseAssignment(doc, pageUrl, id, result, options.offsetMinutes);
+      parseAssignment(doc, pageUrl, id, result);
       result.course = result.items[0]?.courseName || '';
     } else {
       const inCourse = /^\/course\/\d+/.test(url.pathname);
@@ -202,5 +202,5 @@
     return result;
   }
 
-  root.NexusParser = { VERSION, SELECTORS, parse, parseDateText, dueFromParts, offsetFrom, assignmentId, cleanLink };
+  root.NexusParser = { VERSION, SELECTORS, parse, parseDateText, localFromParts, assignmentId, cleanLink };
 })(globalThis);
