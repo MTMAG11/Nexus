@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import NexusCore
 
 extension Theme {
@@ -86,4 +87,42 @@ struct EditorSection<Content: View>: View {
 func clockText(_ minute: Int) -> String {
     let date = Calendar.current.date(bySettingHour: minute / 60 % 24, minute: minute % 60, second: 0, of: Date()) ?? Date()
     return date.formatted(date: .omitted, time: .shortened)
+}
+
+/// Two-finger horizontal swipe on the trackpad moves to the previous or next day (or week), like a calendar.
+struct HorizontalSwipe: NSViewRepresentable {
+    var onSwipe: (Int) -> Void
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        context.coordinator.install(view: view)
+        context.coordinator.onSwipe = onSwipe
+        return view
+    }
+    func updateNSView(_ view: NSView, context: Context) { context.coordinator.onSwipe = onSwipe }
+    static func dismantleNSView(_ view: NSView, coordinator: Coordinator) { coordinator.remove() }
+
+    final class Coordinator {
+        var onSwipe: (Int) -> Void = { _ in }
+        private var monitor: Any?
+        private var travelled: CGFloat = 0
+        private var fired = false
+        func install(view: NSView) {
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self, weak view] event in
+                guard let self, let view, let window = view.window, event.window === window else { return event }
+                let point = view.convert(event.locationInWindow, from: nil)
+                guard view.bounds.contains(point) else { return event }
+                if event.phase == .began { self.travelled = 0; self.fired = false }
+                guard abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) else { return event }
+                self.travelled += event.scrollingDeltaX
+                if !self.fired, abs(self.travelled) > 60 {
+                    self.fired = true
+                    // Dragging content to the right reveals what came before.
+                    self.onSwipe(self.travelled > 0 ? -1 : 1)
+                }
+                return nil
+            }
+        }
+        func remove() { if let monitor { NSEvent.removeMonitor(monitor) } }
+    }
 }

@@ -28,7 +28,7 @@ struct ScheduleTimeline: View {
     var days: [LocalDate]
     /// 0 fits the visible hours to the window; anything else is points per hour.
     @AppStorage("scheduleHourHeight") private var storedHeight = 0.0
-    @AppStorage("scheduleFullDay") private var fullDay = false
+    @AppStorage("scheduleFullDay") private var fullDay = true
     private let gutter: CGFloat = 58
 
     private var zone: TimeZone { model.schoolZone }
@@ -43,14 +43,15 @@ struct ScheduleTimeline: View {
             GeometryReader { geo in
                 let hours = CGFloat(range.end - range.start) / 60
                 let fit = max(36, min(110, (geo.size.height - 8) / max(1, hours)))
-                let hh = storedHeight > 0 ? CGFloat(storedHeight) : fit
+                // Zoomed out to the whole day, an hour keeps a readable height and the day scrolls.
+                let hh = storedHeight > 0 ? CGFloat(storedHeight) : (fullDay ? 56 : fit)
                 ScrollViewReader { proxy in
                     ScrollView(.vertical, showsIndicators: true) {
                         grid(columns, range: range, width: geo.size.width, hourHeight: hh, minHeight: geo.size.height)
                     }
                     .onAppear { jump(proxy, columns, range, hh, geo.size.height, animated: false) }
                     .onChange(of: model.scheduleJump) { jump(proxy, columns, range, hh, geo.size.height, animated: true) }
-                    .onChange(of: days) { proxy.scrollTo("top", anchor: .top) }
+                    .onChange(of: days) { jump(proxy, columns, range, hh, geo.size.height, animated: false) }
                 }
             }
         }
@@ -79,11 +80,11 @@ struct ScheduleTimeline: View {
     }
 
     private func jump(_ proxy: ScrollViewProxy, _ columns: [DayColumn], _ range: (start: Int, end: Int), _ hh: CGFloat, _ height: CGFloat, animated: Bool) {
-        guard storedHeight > 0 || fullDay, columns.contains(where: { DayTimeline.nowMinute(model.now, on: $0.day, zone: zone) != nil }) else {
-            if animated { proxy.scrollTo("top", anchor: .top) }
-            return
-        }
-        if animated { withAnimation { proxy.scrollTo("now", anchor: .center) } } else { proxy.scrollTo("now", anchor: .center) }
+        let hasNow = columns.contains { DayTimeline.nowMinute(model.now, on: $0.day, zone: zone) != nil }
+        // Today opens at the current time; any other day opens at its first entry (or the morning).
+        let target = hasNow ? "now" : "first"
+        let anchor: UnitPoint = hasNow ? .center : .top
+        if animated { withAnimation { proxy.scrollTo(target, anchor: anchor) } } else { proxy.scrollTo(target, anchor: anchor) }
     }
 
     // MARK: Headers
@@ -155,6 +156,8 @@ struct ScheduleTimeline: View {
         func y(_ minute: Double) -> CGFloat { CGFloat(minute - Double(range.start)) / 60 * hh }
         return ZStack(alignment: .topLeading) {
             Color.clear.frame(width: width, height: max(total + 8, minHeight)).id("top")
+            let firstMinute = columns.flatMap(\.placements).map(\.startMinute).min() ?? 8 * 60
+            Color.clear.frame(width: 1, height: 1).padding(.top, max(0, y(Double(max(range.start, firstMinute - 45))))).id("first")
             // Hour lines and labels.
             ForEach(Array(stride(from: range.start, through: range.end, by: 60)), id: \.self) { minute in
                 Rectangle().fill(Color.primary.opacity(0.10)).frame(width: width - gutter, height: 1)
@@ -189,7 +192,7 @@ struct ScheduleTimeline: View {
             .fill(today ? Theme.accent.opacity(0.05) : (school || !model.hasTimetable ? Color.clear : Color.primary.opacity(0.035)))
             .frame(width: width, height: total + 8).offset(x: x, y: 0)
             .contentShape(Rectangle())
-            .gesture(SpatialTapGesture(count: 2).onEnded { v in
+            .gesture(SpatialTapGesture(count: 1).onEnded { v in
                 let minute = Int((Double(v.location.y - 4) / Double(hh)) * 60) + range.start
                 let rounded = max(0, min(24 * 60 - 15, minute / 15 * 15))
                 model.editor = .newEvent(c.day.instant(minute: rounded, in: zone))
@@ -221,7 +224,7 @@ struct ScheduleTimeline: View {
             Text(model.schoolTime(model.now)).font(.system(size: 9, weight: .bold)).monospacedDigit().foregroundStyle(.white)
                 .padding(.horizontal, 3).padding(.vertical, 1).background(Color.red, in: RoundedRectangle(cornerRadius: 3))
                 .offset(x: x - gutter + 2, y: y - 7)
-            Color.clear.frame(width: 1, height: 1).offset(x: x, y: y).id("now")
+            Color.clear.frame(width: 1, height: 1).padding(.top, y).id("now")
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)

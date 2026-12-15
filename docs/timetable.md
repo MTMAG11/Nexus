@@ -86,12 +86,13 @@ Angeles, so an 08:00 class is 6 h 30 min away.
 
 Day and week views draw an hour axis with entries placed at their real start and end times and sized by length,
 so a 50-minute class is taller than a 5-minute break and gaps are visible as space. Overlapping entries (classes,
-personal events, work sessions, Apple Calendar events) share the width; nothing is hidden or moved. The visible
-hours follow what is scheduled (with before- and after-school entries and a little room), not all 24; "Show the
-Whole Day", zoom and "Fit to Window" are in the Timeline menu. The red current-time line appears only on today
+personal events, work sessions, Apple Calendar events) share the width; nothing is hidden or moved. The whole
+24 hours are there by default and the day scrolls (it opens at the current time, or at the first entry); the
+Timeline menu can limit the view to the hours with something in them, zoom, or fit to the window. Click empty
+space to add an event at that time; swipe two fingers sideways or use ⌘← ⌘→ to change day. The red current-time line appears only on today
 in the school's zone and never moves the view unless you choose Jump to Now (⌘J). A strip under the title says
 what is on and what is next with a countdown only when one is true: before school, in a class, between entries,
-after school, holiday, weekend, no timetable. Double-click empty space to add an event at that time. The layout
+after school, holiday, weekend, no timetable. The layout
 numbers are in `Timeline.swift` (`DayTimeline`, `ScheduleStatus`) and are unit tested.
 
 ## Custom entries

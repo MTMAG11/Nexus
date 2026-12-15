@@ -5,7 +5,7 @@ import NexusCore
 struct ScheduleView: View {
     @Environment(AppModel.self) private var model
     @AppStorage("scheduleHourHeight") private var hourHeight = 0.0
-    @AppStorage("scheduleFullDay") private var fullDay = false
+    @AppStorage("scheduleFullDay") private var fullDay = true
     private var cal: Calendar { .current }
 
     var body: some View {
@@ -16,6 +16,7 @@ struct ScheduleView: View {
             titleRow(day, resolved)
             if !model.hasTimetable { setupCard }
             ScheduleTimeline(days: model.scheduleMode == .day ? [day] : weekDays)
+                .background(HorizontalSwipe { move($0) })
         }
         .toolbar {
             ToolbarItem(placement: .principal) {
@@ -25,9 +26,11 @@ struct ScheduleView: View {
             }
             ToolbarItemGroup(placement: .navigation) {
                 Button { move(-1) } label: { Image(systemName: "chevron.left") }.keyboardShortcut("[", modifiers: .command)
+                    .background(Button("") { move(-1) }.keyboardShortcut(.leftArrow, modifiers: .command).opacity(0).accessibilityHidden(true))
                     .help("Previous \(model.scheduleMode == .day ? "day" : "week") (⌘[)").accessibilityLabel("Previous")
                 Button("Today") { model.goToSchoolToday() }.keyboardShortcut("t", modifiers: .command).help("Go to today (⌘T)")
                 Button { move(1) } label: { Image(systemName: "chevron.right") }.keyboardShortcut("]", modifiers: .command)
+                    .background(Button("") { move(1) }.keyboardShortcut(.rightArrow, modifiers: .command).opacity(0).accessibilityHidden(true))
                     .help("Next \(model.scheduleMode == .day ? "day" : "week") (⌘])").accessibilityLabel("Next")
             }
             ToolbarItemGroup(placement: .primaryAction) {
@@ -118,6 +121,7 @@ struct ScheduleView: View {
             Button("Zoom Out") { hourHeight = max(32, (hourHeight == 0 ? 56 : hourHeight) / 1.25) }.keyboardShortcut("-", modifiers: .command)
             Divider()
             Toggle("Show the Whole Day", isOn: $fullDay)
+            Text("Off shows only the hours with something in them.")
         } label: { Label("Timeline", systemImage: "arrow.up.and.down.text.horizontal") }
             .help("Zoom, show the whole day, or jump to the current time")
     }
