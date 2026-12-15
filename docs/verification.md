@@ -114,3 +114,16 @@ new permission), click **Install Connection** and set the school time zone.
 8. Settings › Classes: turn on class notifications; remove a school day and check that its alerts are gone.
 9. New Event repeating on Mon/Wed/Fri; edit one occurrence: only that one changes. Edit "This and following".
 10. Backup, then restore: the timetable returns. Open a V1.3 database copy: sessions and events are all there.
+
+## 1.4.1 checks in the app
+1. Schedule › Set Up Timetable…: type classes for 7 periods; step 4 with Day 2 set to `6-3` shows "5 periods for
+   7 class slots" and the preview shows the periods in that order with lunch unchanged. Close the window and reopen:
+   the draft is still there. Weekday chips and step buttons are readable in light and dark mode, and selected
+   ones show a tick.
+2. Edit Day › Edit the Recurring Day 1 Schedule…: reorder with drag and with the arrows; "Times stay in place" vs
+   "Times move with the entry"; Copy From… another day; type `6 7 1 2 3` and Apply Sequence: only class slots change.
+3. Same editor with "Only <date>": the other Day 1 dates are unchanged and the rotation does not move.
+4. Edit Day › Use a Special Schedule…: from nothing, from a copy of a day, from a saved one; Apply and Edit.
+5. Edit Timetable: rename a period's class once; every day using the period follows. Custom entries list.
+6. Calendar shows the same times as Schedule; personal events and assignments are unchanged.
+7. Backup and restore keep periods and custom entries. A database made by 1.4 opens unchanged.

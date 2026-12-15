@@ -227,7 +227,9 @@ public enum Backup {
         for p in data.projects { try check([p.name, p.details, p.notes] + p.milestones.map(\.title), [p.deadline]) }
         for n in data.notes { try check([n.title, n.body], []) }
         for t in data.timetables {
-            try check([t.name] + t.classes.flatMap { [$0.name, $0.room, $0.teacher, $0.notes] } + t.exceptions.map(\.name), [])
+            try check([t.name] + t.classes.flatMap { [$0.name, $0.room, $0.teacher, $0.notes] } + t.exceptions.map(\.name)
+                      + t.periods.flatMap { [$0.label, $0.name ?? ""] } + t.activities.flatMap { [$0.name, $0.location ?? "", $0.notes ?? ""] }, [])
+            guard t.periods.count <= 200, t.activities.count <= 200 else { throw bad }
             guard t.templates.count <= 200, t.classes.count <= 200, t.exceptions.count <= 5000, t.rotationDays.count <= 60,
                   t.templates.allSatisfy({ $0.blocks.count <= 100 && $0.blocks.allSatisfy { (0...1440).contains($0.startMinute) && (0...1440).contains($0.endMinute) } }),
                   t.start.isValid, t.end?.isValid ?? true, (1...52).contains(t.cycleWeeks) else { throw bad }

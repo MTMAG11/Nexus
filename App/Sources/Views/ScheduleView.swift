@@ -66,7 +66,8 @@ struct ScheduleView: View {
     private var setupCard: some View {
         Card(title: "Your school timetable", tint: Theme.moss) {
             Hint("Add your periods, classes and how your school's days rotate, and Schedule shows what is on, what is next and which day it is. You can also use Schedule just for your own events.")
-            Button("Set Up Timetable…") { model.timetableSheet = .setup }.buttonStyle(.borderedProminent)
+            Button(model.setupPlan == nil ? "Set Up Timetable…" : "Continue Setting Up…") { model.timetableSheet = .setup }.buttonStyle(.borderedProminent)
+            if model.setupPlan != nil { Hint("Your earlier setup is saved. Pick up where you left off.") }
         }
     }
 
@@ -90,36 +91,68 @@ struct ScheduleView: View {
         }
     }
 
-    @ViewBuilder private func dayMenu(_ day: LocalDate, _ resolved: ResolvedDay) -> some View {
-        Menu {
-            if model.hasTimetable {
-                if let t = model.timetable(on: day) {
-                    if resolved.state == .school {
-                        Button("Remove This School Day…") { model.timetableSheet = .removeDay(day) }
-                        Button("Use a Special Schedule…") { model.timetableSheet = .special(day) }
-                        if t.pattern == .rotation { Button("Correct the Rotation Day…") { model.timetableSheet = .correct(day) } }
-                    } else {
-                        Button("Hold School on This Day…") { model.timetableSheet = .special(day) }
-                    }
-                    ForEach(exceptions(on: day, in: t)) { e in
-                        Button("Undo “\(e.name)” on This Day") {
-                            model.changeTimetable(on: day, "Undo Exception", announce: "Restored the usual schedule") { $0.removingException(e.id) }
-                        }
-                    }
-                    Divider()
-                    Button("Edit Timetable…") { model.timetableSheet = .edit(t.id) }
-                    Button("Start a New Term…") { model.timetableSheet = .newTerm(t.id) }
-                }
-                Button("Add Another Timetable…") { model.timetableSheet = .setup }
-            } else {
-                Button("Set Up Timetable…") { model.timetableSheet = .setup }
-            }
-        } label: { Label("Timetable", systemImage: "slider.horizontal.3") }
-        .fixedSize()
+    private func dayMenu(_ day: LocalDate, _ resolved: ResolvedDay) -> some View {
+        Menu { DayActions(day: day) } label: { Label("Edit Day", systemImage: "slider.horizontal.3") }
+            .fixedSize()
+            .help("Change this date, every date like it, or the whole timetable")
+    }
+}
+
+/// Everything you can change about a day, grouped by how far the change reaches. Used by the Edit Day menu,
+/// by right-clicking a day or a class, and from a class's detail.
+struct DayActions: View {
+    @Environment(AppModel.self) private var model
+    var day: LocalDate
+    /// Closes the window this is shown in before opening a dialog.
+    var dismissFirst: (() -> Void)?
+
+    private func open(_ sheet: TimetableSheet) {
+        dismissFirst?()
+        DispatchQueue.main.async { model.timetableSheet = sheet }
     }
 
-    private func exceptions(on day: LocalDate, in t: Timetable) -> [ScheduleException] {
-        t.exceptions.filter { $0.covers(day) }
+    var body: some View {
+        let resolved = model.resolved(day)
+        if let t = model.timetable(on: day) {
+            SwiftUI.Section("Only \(model.date(day).formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))") {
+                if resolved.state == .school {
+                    if resolved.templateID != nil { Button("Edit This Day's Schedule…") { dismissFirst?(); DispatchQueue.main.async { model.editDay(day, recurring: false) } } }
+                    Button("Make a Custom Schedule for This Date") { dismissFirst?(); DispatchQueue.main.async { model.customizeDay(day) } }
+                    Button("Use a Special Schedule…") { open(.special(day)) }
+                    Button("Mark as No School…") { open(.removeDay(day)) }
+                    if t.pattern == .rotation { Button("Change the Rotation Day…") { open(.correct(day)) } }
+                } else {
+                    Button("Hold School on This Day…") { open(.special(day)) }
+                }
+                ForEach(t.exceptions.filter { $0.covers(day) }) { e in
+                    Button("Restore the Normal Schedule (remove “\(e.name)”)") {
+                        dismissFirst?()
+                        model.changeTimetable(on: day, "Remove Exception", announce: "Restored the usual schedule. Undo with ⌘Z.") { $0.removingException(e.id) }
+                    }
+                }
+            }
+            if let recurring = t.recurringTemplateID(on: day), resolved.state == .school {
+                SwiftUI.Section("Every date like this") {
+                    Button("Edit the Recurring \(recurringName(t, resolved)) Schedule…") { dismissFirst?(); DispatchQueue.main.async { model.editDay(day, recurring: true) } }
+                    let uses = t.usages(of: recurring).count
+                    if uses > 1 { Text("Shared by \(uses) days") }
+                }
+            }
+            SwiftUI.Section("Whole timetable") {
+                Button("Periods and Classes…") { open(.edit(t.id)) }
+                Button("Edit Timetable…") { open(.edit(t.id)) }
+                Button("Start a New Term…") { open(.newTerm(t.id)) }
+                Button("Add Another Timetable…") { open(.setup) }
+            }
+        } else {
+            Button("Set Up Timetable…") { open(.setup) }
+        }
+    }
+
+    private func recurringName(_ t: Timetable, _ r: ResolvedDay) -> String {
+        if t.pattern == .rotation, let i = r.rotationIndex, t.rotationDays.indices.contains(i) { return t.rotationDays[i].label }
+        if t.pattern == .rotation { return t.rotationDays[min(max(0, t.rotationPosition(on: r.date)), t.rotationLength - 1)].label }
+        return Calendar.current.weekdaySymbols[r.date.weekday - 1]
     }
 }
 
@@ -256,6 +289,7 @@ struct BlockRow: View {
         .background(live ? Color(hex: block.colorHex).opacity(0.14) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
         .contentShape(Rectangle())
         .onTapGesture { model.editor = .classBlock(block) }
+        .contextMenu { DayActions(day: block.date) }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(block.title), \(model.schoolTime(block.start)) to \(model.schoolTime(block.end))" + (live ? ", now" : ""))
     }

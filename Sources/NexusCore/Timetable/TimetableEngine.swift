@@ -9,9 +9,14 @@ public struct ResolvedBlock: Identifiable, Equatable, Sendable {
     public var schoolClass: SchoolClass?
     public var start: Date
     public var end: Date
+    /// Set for a custom entry such as Community Time.
+    public var activity: TimetableActivity?
+    /// The period's name ("Period 3") when the entry belongs to one.
+    public var periodName: String?
     public var title: String { schoolClass?.name ?? block.label }
     public var room: String { block.room ?? schoolClass?.room ?? "" }
-    public var colorHex: String { schoolClass?.colorHex ?? "#8B8D98" }
+    public var notes: String { activity?.notes ?? schoolClass?.notes ?? "" }
+    public var colorHex: String { activity?.colorHex ?? schoolClass?.colorHex ?? "#8B8D98" }
     public var isClass: Bool { block.kind == .classPeriod }
 }
 
@@ -26,6 +31,7 @@ public struct ResolvedDay: Equatable, Sendable {
     public var rotationIndex: Int?
     public var exceptionName: String?
     public var templateName: String?
+    public var templateID: UUID?
     public var blocks: [ResolvedBlock] = []
     public var hasSchool: Bool { state == .school }
 }
@@ -162,12 +168,29 @@ extension Timetable {
             day.label = [day.label, e.name].compactMap { $0 }.joined(separator: " · ")
         }
         day.templateName = chosen?.name
-        day.blocks = (chosen?.blocks ?? []).sorted { ($0.startMinute, $0.endMinute) < ($1.startMinute, $1.endMinute) }.map { block in
-            ResolvedBlock(id: "\(id.uuidString)|\(date)|\(block.id.uuidString)", timetableID: id, date: date, block: block,
-                          schoolClass: schoolClass(block.classID), start: date.instant(minute: block.startMinute, in: zone),
-                          end: date.instant(minute: block.endMinute, in: zone))
+        day.templateID = chosen?.id
+        day.blocks = (chosen?.blocks ?? []).sorted { ($0.startMinute, $0.endMinute) < ($1.startMinute, $1.endMinute) }.map { raw in
+            let r = effective(raw)
+            return ResolvedBlock(id: "\(id.uuidString)|\(date)|\(raw.id.uuidString)", timetableID: id, date: date, block: r.block,
+                                 schoolClass: r.schoolClass, start: date.instant(minute: raw.startMinute, in: zone),
+                                 end: date.instant(minute: raw.endMinute, in: zone), activity: r.activity, periodName: r.periodName)
         }
         return day
+    }
+
+    /// What an entry shows once its period, class and activity are looked up.
+    public func effective(_ raw: TimetableBlock) -> (block: TimetableBlock, schoolClass: SchoolClass?, activity: TimetableActivity?, periodName: String?) {
+        var block = raw
+        if let activity = activity(raw.activityID) {
+            block.label = activity.name; block.kind = activity.kind
+            if block.room == nil { block.room = activity.location }
+            return (block, nil, activity, nil)
+        }
+        guard raw.kind == .classPeriod else { return (block, nil, nil, nil) }
+        let period = period(raw.period)
+        let cls = schoolClass(raw.classID) ?? schoolClass(period?.classID)
+        if let raw = raw.period { block.label = period?.displayName ?? "Period \(raw)" }
+        return (block, cls, nil, raw.period == nil ? nil : block.label)
     }
 
     // MARK: Changes
@@ -240,7 +263,12 @@ extension Timetable {
                 add("“\(a.label)” and “\(b.label)” overlap in \(t.name).", error: false)
             }
             if t.blocks.contains(where: { $0.classID != nil && schoolClass($0.classID) == nil }) { add("\(t.name) refers to a class that no longer exists.") }
+            if let b = t.blocks.first(where: { $0.activityID != nil && activity($0.activityID) == nil }) { add("“\(b.label)” in \(t.name) uses an entry that no longer exists.") }
+            if let b = t.blocks.first(where: { $0.period != nil && period($0.period) == nil }) { add("\(t.name) uses period \(b.period ?? "") which is not in your period list.") }
         }
+        let labels = periods.map { $0.label.lowercased() }
+        if Set(labels).count != labels.count { add("Two periods have the same label.") }
+        if periods.contains(where: { $0.classID != nil && schoolClass($0.classID) == nil }) { add("A period is assigned to a class that no longer exists.") }
         if let e = exceptions.first(where: { $0.kind == .special && template($0.templateID) == nil }) { add("“\(e.name)” uses a schedule that no longer exists.") }
         return found
     }

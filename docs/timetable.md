@@ -72,20 +72,46 @@ Repeat daily, weekly (on chosen weekdays), monthly or yearly, with an optional l
 event asks whether the change is for this event, this and the following events, or all of them. Repeating
 events do not depend on the rotation.
 
-## Setting up a three-day rotation (example)
+## Setting up a three-day rotation with seven periods (example)
 
-Schedule › **Set Up Timetable…**
+Schedule › **Set Up Timetable…**. Five steps; the steps along the top are clickable, nothing is lost going back,
+and closing the window keeps your draft (the button then reads "Continue Setting Up…").
 
-1. Type **Rotation**, 3 days, the number of periods, start date, school days Monday to Friday, then Next.
-2. Name classes (Classes), set each rotation day's periods and times, add lunch (Day schedules). Copy Times
-   From another day saves retyping when the bells are the same.
-3. On the last step choose a date you are sure of and its rotation day (for example, "Monday 14 December is Day 1").
-   Add any holidays you know, choosing Pause or Keep going for each. The preview lists the next two weeks.
-4. Create Timetable. When the school adds a snow day later, use **Timetable › Remove This School Day…**. The
-   dialog explains both choices, lists the days that would change, and can be undone with ⌘Z.
+1. **School days**: Rotating days, 3 days, Monday to Friday (selected days show a tick and a filled chip).
+2. **Periods and classes**: 7 periods; type the class for each (Math, English…). Do this once. Optionally pick a
+   Schoology course, which copies its colour and lets the class open the course.
+3. **Day structure**: lay out 7 class slots with bell times, then add Lunch or Community Time and drag or use the
+   arrows to put them in order. Class slots are placeholders; the periods go in next.
+4. **Period sequences**: per day, type the periods, for example Day 1 `1 2 3 4 5 6 7`, Day 2 `6 7 1 2 3 4 5`.
+   Ranges such as `6-3` wrap around. Too few or too many periods is explained and never silently discarded.
+   "Fill Every Day In Order" is an optional shortcut and is never assumed. The preview on the right updates live.
+5. **Start and holidays**: pick a date you are sure of and its rotation day; add known breaks and choose whether
+   each pauses the rotation or keeps it going. Create Timetable.
+
+## Changing things later
+
+`Edit Day` (and right-clicking a day or class) groups changes by how far they reach:
+
+- **Only this date**: edit this day's schedule, make a custom schedule for this date, use a special schedule,
+  mark no school, change the rotation day, restore the normal schedule.
+- **Every date like this**: edit the recurring Day N schedule. The editor says how many dates use it, and a
+  scope switch limits a change to one date (the rotation position is kept).
+- **Whole timetable**: Periods and Classes (changing a class here changes every day using that period), custom
+  entries, saved special schedules, terms.
+
+In the day editor: drag entries or use the arrows to reorder (choose whether times stay in place or move with
+the entry), **Copy From…** copies another day's entries, times or period sequence (always an independent copy),
+"Shift times" moves things earlier or later without ever creating an overlap, and the period sequence box
+refills class slots while leaving Lunch and the bell times alone. Rotation days that share one schedule are
+marked "shared with…" with a button to make a separate copy.
+
+Custom entries (Community Time, Assembly…) are made in the editor with a name, category, optional colour, usual
+length, location and notes, and reused anywhere. Special schedules can start from nothing, from a copy of any day
+or from a saved one, and say whether the day counts in the rotation.
 
 ## Where things are tested
 
 `Tests/NexusCoreTests/TimetableTests.swift` (engine, rotation, exceptions, terms, time zones),
-`ScheduleIntegrationTests.swift` (calendar projection, independence of other records, recurrence, completion
+`ScheduleUsabilityTests.swift` (period mapping, autofill, reordering, copying, single-date and template edits,
+special schedules, setup plan), `ScheduleIntegrationTests.swift` (calendar projection, independence of other records, recurrence, completion
 counts, migration, backup, undo, class notifications). The interface is checked by hand: see `verification.md`.

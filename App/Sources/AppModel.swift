@@ -39,6 +39,8 @@ enum ScheduleMode: String, CaseIterable { case day = "Day", week = "Week" }
 /// The timetable dialogs, each about one day.
 enum TimetableSheet: Identifiable {
     case setup, edit(UUID), removeDay(LocalDate), special(LocalDate), correct(LocalDate), newTerm(UUID)
+    /// A schedule (timetable, schedule), optionally from a date so a change can be limited to it.
+    case editDay(UUID, UUID, LocalDate?)
     var id: String {
         switch self {
         case .setup: return "setup"
@@ -47,6 +49,7 @@ enum TimetableSheet: Identifiable {
         case .special(let d): return "special\(d)"
         case .correct(let d): return "correct\(d)"
         case .newTerm(let id): return "term\(id)"
+        case .editDay(let t, let s, let d): return "day\(t)\(s)\(d.map { "\($0)" } ?? "")"
         }
     }
 }
@@ -106,6 +109,9 @@ final class AppModel {
     var scheduleDate = Date()
     var scheduleMode = ScheduleMode.day
     var showPlanning = false
+    /// A half-finished timetable setup, kept so closing the window does not lose it.
+    var setupPlan: SetupPlan?
+    var setupStep = 0
     /// The date of the occurrence being opened, when a repeating event is opened from the calendar.
     var occurrenceStart: Date?
     var timetableSheet: TimetableSheet?

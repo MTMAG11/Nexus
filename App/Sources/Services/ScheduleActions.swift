@@ -30,14 +30,28 @@ extension AppModel {
         return date.formatted(style)
     }
 
+    /// Starts a special schedule for one date from a copy of what it shows now, then opens it to edit.
+    func customizeDay(_ day: LocalDate) {
+        guard let current = timetable(on: day) else { return }
+        let (updated, id) = current.customizing(day, name: "Custom schedule", zone: schoolZone)
+        saveTimetable(updated, name: "Custom Schedule", announce: "Made a schedule for just this date")
+        timetableSheet = .editDay(current.id, id, day)
+    }
+
+    func editDay(_ day: LocalDate, recurring: Bool) {
+        guard let t = timetable(on: day) else { return }
+        let id = recurring ? t.recurringTemplateID(on: day) : resolved(day).templateID
+        if let id { timetableSheet = .editDay(t.id, id, recurring ? nil : day) }
+    }
+
     func goToSchoolToday() { scheduleDate = date(schoolToday) }
 
     func addTimetable(_ t: Timetable) {
         perform("Add Timetable", announce: "Timetable added") { $0.timetables.append(t) }
     }
 
-    func saveTimetable(_ t: Timetable) {
-        perform("Edit Timetable") { d in
+    func saveTimetable(_ t: Timetable, name: String = "Edit Timetable", announce: String? = nil) {
+        perform(name, announce: announce) { d in
             if let i = d.timetables.firstIndex(where: { $0.id == t.id }) { d.timetables[i] = t } else { d.timetables.append(t) }
         }
     }

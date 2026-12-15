@@ -73,45 +73,95 @@ struct RemoveDaySheet: View {
 }
 
 struct SpecialScheduleSheet: View {
+    enum Source: String, CaseIterable { case saved = "A saved special schedule", copy = "A copy of a day", blank = "Start from nothing" }
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     var day: LocalDate
-    @State private var name = "Special schedule"
-    @State private var templateID: UUID?
+    @State private var name = ""
+    @State private var source = Source.copy
+    @State private var chosen: UUID?
+    @State private var multi = false
+    @State private var lastDay = Date()
     @State private var effect = RotationEffect.keep
 
     var body: some View {
         let t = model.timetable(on: day)
-        let id = templateID ?? t?.templates.first?.id
         VStack(alignment: .leading, spacing: 12) {
-            Text("Special schedule for \(model.date(day).formatted(.dateTime.weekday(.wide).month().day()))").font(.headline)
+            Text("Special schedule for \(model.date(day).formatted(.dateTime.weekday(.wide).month().day()))").font(.title3.weight(.semibold))
             if let t {
-                TextField("Name (for example Early dismissal)", text: $name)
-                Picker("Use this day's schedule", selection: Binding(get: { id }, set: { templateID = $0 })) {
-                    ForEach(t.templates) { Text($0.name).tag(UUID?.some($0.id)) }
+                let saved = t.specialTemplates
+                let copyable = t.templates.filter { tpl in !saved.contains { $0.id == tpl.id } }
+                let tid = chosenID(t, saved: saved, copyable: copyable)
+                Picker("Start from", selection: $source) { ForEach(Source.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).labelsHidden()
+                switch source {
+                case .saved:
+                    if saved.isEmpty { Text("No saved special schedules yet. Make one by copying a day or starting from nothing; it is saved for next time.").foregroundStyle(.secondary) }
+                    else { Picker("Schedule", selection: Binding(get: { tid }, set: { chosen = $0 })) { ForEach(saved) { Text($0.name).tag(UUID?.some($0.id)) } } }
+                case .copy:
+                    Picker("Copy of", selection: Binding(get: { tid }, set: { chosen = $0 })) { ForEach(copyable) { Text(label(t, $0)).tag(UUID?.some($0.id)) } }
+                    Text("You get your own copy to change. The day it came from is not touched.").font(.callout).foregroundStyle(.secondary)
+                case .blank:
+                    Text("An empty day. Add class slots, Lunch and anything else, then set the times.").font(.callout).foregroundStyle(.secondary)
                 }
+                if source != .saved { TextField("Name, for example Early dismissal", text: $name).scheduleField() }
+                Toggle("A range of days", isOn: $multi)
+                if multi { DatePicker("Through", selection: $lastDay, in: model.date(day)..., displayedComponents: .date) }
                 if t.pattern == .rotation {
                     Picker("In the rotation", selection: $effect) {
-                        Text("It counts as a rotation day").tag(RotationEffect.keep)
-                        Text("It does not count").tag(RotationEffect.pause)
+                        Text("It counts as a rotation day: the next school day moves on").tag(RotationEffect.keep)
+                        Text("It does not count: the next school day gets the day this one would have had").tag(RotationEffect.pause)
                     }.pickerStyle(.radioGroup)
-                    Text("Counting means the next school day moves on to the following rotation day.").font(.callout).foregroundStyle(.secondary)
                 }
-                if let id {
-                    ChangePreview(timetable: t, from: day) { $0 = $0.special(from: day, name: name, templateID: id, rotation: effect) }
-                    HStack {
-                        Spacer()
-                        Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                        Button("Apply") {
-                            model.changeTimetable(on: day, "Special Schedule", announce: "Applied \(name). Undo with ⌘Z.") { $0.special(from: day, name: name.isEmpty ? "Special schedule" : name, templateID: id, rotation: effect) }
-                            dismiss()
-                        }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
-                    }
+                if let id = tid ?? (source == .blank ? UUID() : nil) {
+                    ChangePreview(timetable: t, from: day) { $0 = $0.special(from: day, to: end, name: finalName(t, id), templateID: id, rotation: effect) }
+                }
+                Spacer(minLength: 0)
+                HStack {
+                    Spacer()
+                    Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                    Button(source == .saved ? "Apply" : "Apply Unchanged") { apply(t, tid, edit: false) }.disabled(source == .blank || tid == nil)
+                    Button(source == .blank ? "Create and Edit…" : "Apply and Edit…") { apply(t, tid, edit: true) }
+                        .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).disabled(source != .blank && tid == nil)
                 }
             }
-            Spacer(minLength: 0)
         }
-        .padding(20).frame(width: 520, height: 440)
+        .padding(20).frame(width: 600, height: 560)
+    }
+
+    private var end: LocalDate? { multi ? max(model.localDate(lastDay), day) : nil }
+
+    private func chosenID(_ t: Timetable, saved: [DayTemplate], copyable: [DayTemplate]) -> UUID? {
+        let list = source == .saved ? saved : copyable
+        if source == .blank { return nil }
+        if let chosen, list.contains(where: { $0.id == chosen }) { return chosen }
+        return list.first?.id
+    }
+
+    private func label(_ t: Timetable, _ tpl: DayTemplate) -> String {
+        if case .rotationDay(let d)? = t.usages(of: tpl.id).first { return "\(d) · \(tpl.name)" }
+        return tpl.name
+    }
+
+    private func finalName(_ t: Timetable, _ id: UUID) -> String {
+        if source == .saved { return t.template(id)?.name ?? "Special schedule" }
+        return name.trimmingCharacters(in: .whitespaces).isEmpty ? "Special schedule" : name
+    }
+
+    private func apply(_ t: Timetable, _ id: UUID?, edit: Bool) {
+        var updated = t
+        var target = id
+        if source != .saved {
+            let title = finalName(t, id ?? UUID())
+            var clone = (id.flatMap { t.template($0) } ?? DayTemplate(name: title)).copy(named: title)
+            clone.special = true
+            updated = updated.addingTemplate(clone)
+            target = clone.id
+        }
+        guard let target else { return }
+        updated = updated.special(from: day, to: end, name: finalName(updated, target), templateID: target, rotation: effect)
+        model.saveTimetable(updated, name: "Special Schedule", announce: "Applied \(finalName(updated, target)). Undo with ⌘Z.")
+        dismiss()
+        if edit { DispatchQueue.main.async { model.timetableSheet = .editDay(t.id, target, day) } }
     }
 }
 
@@ -171,13 +221,9 @@ struct ClassBlockSheet: View {
             if let t, let cls, !cls.teacher.isEmpty { LabeledContent("Teacher", value: cls.teacher) }
             Divider()
             Text("Classes come from your timetable, so changing one here would change them all. Choose what to change:").font(.callout).foregroundStyle(.secondary)
-            if let t {
+            if t != nil {
                 let day = model.localDate(block.start)
-                HStack {
-                    Button("No School This Day…") { dismiss(); model.timetableSheet = .removeDay(day) }
-                    Button("Special Schedule…") { dismiss(); model.timetableSheet = .special(day) }
-                    Button("Edit Timetable…") { dismiss(); model.timetableSheet = .edit(t.id) }
-                }
+                Menu("Edit This Day…") { DayActions(day: day, dismissFirst: { dismiss() }) }.fixedSize()
             }
             if let courseID = cls?.courseID, let course = model.data.courses.first(where: { $0.id == courseID }) {
                 Button("Open \(course.name) in School") { dismiss(); model.selectedCourseID = course.id; model.section = .school }

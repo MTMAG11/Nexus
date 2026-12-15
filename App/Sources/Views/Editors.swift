@@ -392,10 +392,7 @@ struct EventEditor: View {
                         if recurrence == .weekly {
                             HStack {
                                 Text("On")
-                                ForEach([2, 3, 4, 5, 6, 7, 1], id: \.self) { d in
-                                    Toggle(Calendar.current.veryShortWeekdaySymbols[d - 1], isOn: Binding(get: { weekdays.contains(d) }, set: { if $0 { weekdays.insert(d) } else { weekdays.remove(d) } }))
-                                        .toggleStyle(.button).controlSize(.small).accessibilityLabel(Calendar.current.weekdaySymbols[d - 1])
-                                }
+                                WeekdayChips(selection: Binding(get: { weekdays.sorted() }, set: { weekdays = Set($0) }))
                             }
                         }
                         if recurrence != nil {

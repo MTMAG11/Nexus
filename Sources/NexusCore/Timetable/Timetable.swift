@@ -38,10 +38,44 @@ public struct TimetableBlock: Codable, Equatable, Identifiable, Sendable {
     public var startMinute: Int
     public var endMinute: Int
     public var room: String?
+    /// The period this slot is for ("1", "B"…). The class comes from the timetable's period list unless `classID` overrides it.
+    public var period: String?
+    /// A reusable custom entry (Community Time, Assembly…). Its name, colour and place come from the activity.
+    public var activityID: UUID?
     public init(label: String, kind: BlockKind = .classPeriod, classID: UUID? = nil, startMinute: Int, endMinute: Int) {
         self.label = label; self.kind = kind; self.classID = classID; self.startMinute = startMinute; self.endMinute = endMinute
     }
     public var minutes: Int { endMinute - startMinute }
+}
+
+/// A period of the school day and the class you have in it. One place to say "period 1 is Math".
+public struct PeriodDef: Codable, Equatable, Identifiable, Sendable {
+    /// What the schedule calls it: "1", "A", "Block 3". Unique within a timetable.
+    public var label: String
+    /// A longer name if the label alone is not enough.
+    public var name: String?
+    public var classID: UUID?
+    public var id: String { label }
+    public init(label: String, name: String? = nil, classID: UUID? = nil) { self.label = label; self.name = name; self.classID = classID }
+    public var displayName: String {
+        if let name, !name.isEmpty { return name }
+        // "1" and "B" read as "Period 1" and "Period B"; anything longer is already a name.
+        return label.count <= 2 ? "Period \(label)" : label
+    }
+}
+
+/// A reusable entry that is not a class: Community Time, Lunch, Assembly…
+public struct TimetableActivity: Codable, Equatable, Identifiable, Sendable {
+    public var id = UUID()
+    public var name: String
+    public var kind: BlockKind
+    public var colorHex: String?
+    public var defaultMinutes: Int?
+    public var location: String?
+    public var notes: String?
+    public init(name: String, kind: BlockKind = .other, colorHex: String? = nil, defaultMinutes: Int? = nil, location: String? = nil, notes: String? = nil) {
+        self.name = name; self.kind = kind; self.colorHex = colorHex; self.defaultMinutes = defaultMinutes; self.location = location; self.notes = notes
+    }
 }
 
 /// The shape of a day (its bell schedule and what is in each slot). Rotation days and special schedules use one each.
@@ -49,6 +83,8 @@ public struct DayTemplate: Codable, Equatable, Identifiable, Sendable {
     public var id = UUID()
     public var name: String
     public var blocks: [TimetableBlock] = []
+    /// A saved special schedule, kept for reuse rather than belonging to a rotation day.
+    public var special: Bool?
     public init(name: String, blocks: [TimetableBlock] = []) { self.name = name; self.blocks = blocks }
 }
 
@@ -135,10 +171,31 @@ public struct Timetable: Record {
     public var archivedAt: Date?
     public var createdAt = Date()
     public var modifiedAt = Date()
+    // Stored optionally so timetables saved by older versions still read.
+    var periodsStored: [PeriodDef]?
+    var activitiesStored: [TimetableActivity]?
+    /// The periods of the day and the class for each. Entries that name a period show its class.
+    public var periods: [PeriodDef] {
+        get { periodsStored ?? [] }
+        set { periodsStored = newValue.isEmpty ? nil : newValue }
+    }
+    /// Custom entries you can drop into any day.
+    public var activities: [TimetableActivity] {
+        get { activitiesStored ?? [] }
+        set { activitiesStored = newValue.isEmpty ? nil : newValue }
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, start, end, schoolWeekdays, pattern, rotationDays, cycleWeeks, weeklyTemplates, anchors, templates, classes
+        case exceptions, defaultClosure, archivedAt, createdAt, modifiedAt
+        case periodsStored = "periods", activitiesStored = "activities"
+    }
 
     public init(name: String, start: LocalDate, end: LocalDate? = nil) { self.name = name; self.start = start; self.end = end }
 
     public func template(_ id: UUID?) -> DayTemplate? { id.flatMap { id in templates.first { $0.id == id } } }
+    public func period(_ label: String?) -> PeriodDef? { label.flatMap { l in periods.first { $0.label.caseInsensitiveCompare(l) == .orderedSame } } }
+    public func activity(_ id: UUID?) -> TimetableActivity? { id.flatMap { id in activities.first { $0.id == id } } }
     public func schoolClass(_ id: UUID?) -> SchoolClass? { id.flatMap { id in classes.first { $0.id == id } } }
     public var rotationLength: Int { max(1, rotationDays.count) }
     public func contains(_ date: LocalDate) -> Bool { date >= start && (end.map { date <= $0 } ?? true) }
