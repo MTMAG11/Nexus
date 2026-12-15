@@ -3,7 +3,7 @@ import Foundation
 /// The request/response side of the native messaging host.
 public enum BridgeHost {
     public static let hostName = "com.nexusdesk.bridge"
-    /// Derived from the public key in extension/manifest.json.
+    /// Derived from the public key in NexusExtension/manifest.json.
     public static let extensionID = "dnbacdgjknkfkiokddeebkfkaeeblbdd"
 
     struct Request: Decodable {

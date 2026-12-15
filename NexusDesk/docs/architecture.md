@@ -1,8 +1,10 @@
 # Architecture
 
 ```
-extension/              Chrome MV3. parser.js holds all knowledge of Schoology's markup, scanner.js walks
-                        the courses, offscreen.html runs it, background.js keeps the results.
+(the Chrome extension is a separate product: ../NexusExtension. parser.js holds all knowledge of Schoology's
+ markup, scanner.js walks the courses, offscreen.html runs it, background.js keeps the results. The boundary
+ between the two is described in ../docs/integration.md.)
+
 Sources/NexusCore/      Everything without a UI, covered by tests.
   Models/               Plain value types
   Persistence/          SQLite store, migrations, backup

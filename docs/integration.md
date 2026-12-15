@@ -1,0 +1,67 @@
+# How Nexus Desk and Nexus Extension talk to each other
+
+The two products are developed and versioned independently. This page is the contract between them: change
+either side without keeping it true and the other stops working. The payload itself is specified in
+[import-format.md](import-format.md).
+
+## Transport: Chrome Native Messaging
+
+There is no server and no open port. The extension calls `chrome.runtime.sendNativeMessage` with the host name
+`com.nexusdesk.bridge`. Chrome starts the helper program `nexus-bridge`, which is built into the app at
+`Nexus Desk.app/Contents/Helpers/nexus-bridge`, and exchanges length-prefixed JSON messages over stdin/stdout.
+
+| Piece | Where | Defined in |
+|---|---|---|
+| Host name `com.nexusdesk.bridge` | both | `NexusExtension/src/background.js` (`HOST`), `NexusDesk/Sources/NexusCore/Sync/BridgeHost.swift` (`hostName`) |
+| Extension ID | both | derived from the public `key` in `NexusExtension/manifest.json`; copied to `BridgeHost.extensionID` |
+| Host manifest | `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.nexusdesk.bridge.json` | written by the app: **Settings › Schoology › Install Connection** |
+| Message framing, size limits | app | `NexusDesk/Sources/NexusCore/Sync/` (`NativeMessaging`, `ExtensionImport.maxBytes`) |
+
+## Requests and replies
+
+Every request is `{ "type": ..., ... }` and every reply has `ok` plus, on failure, an `error` string. Messages
+over the size limit, nested more than nine levels, or that do not decode are refused.
+
+| `type` | Sends | Reply |
+|---|---|---|
+| `ping` | nothing | `ok`, `lastImport` (time of the last successful import from the extension) |
+| `preview` | `payload` (import format) | `statuses` (what each assignment would do), `conflicts`, `conflicted`, `lastImport`. Changes nothing |
+| `import` | `payload` | `queued` (count), `batch` (a name), `lastImport`. The payload is validated and **queued**, not yet applied |
+| `status` | `batches` (up to 200 names the app issued) | `receipts`: for each batch, what the app did with it |
+
+**Acknowledgements.** `import` only queues. The app applies a batch when it is running and later reports it through
+`status`. The extension shows an assignment as *queued* until a receipt says otherwise, then *in the app* or
+*failed* with the reason. A reply without `batch` means an app too old to acknowledge, and the extension reports
+that instead of assuming success. With the app closed, batches stay queued in the app's inbox.
+
+**Errors.** `unavailable` on the extension side means the host could not be started (not installed, app moved,
+Chrome not restarted). Everything else is an `ok: false` reply with a plain-language `error`.
+
+## Versions
+
+- Each product has its own version number (`NexusDesk/App/project.yml` `MARKETING_VERSION`; `NexusExtension/manifest.json` `version`). They are not meant to match.
+- Compatibility is carried by the import format (`formatVersion`, currently 1) and by the request types above.
+  New optional fields may be added; changing or removing a field, a request type or a reply field needs a new
+  `formatVersion` and an app that still understands the old one.
+- `parserVersion` in the payload records which extension parser produced it; it is information, not a gate.
+
+## Security requirements
+
+- The host manifest lists exactly one `allowed_origins` entry, the extension's ID, and the bridge checks the
+  calling origin again. Do not widen either to make something connect.
+- Changing the manifest `key` changes the extension ID and breaks the connection until the app's
+  `BridgeHost.extensionID` is changed to match, the app is rebuilt, and **Install Connection** is pressed.
+  The ID does **not** depend on the folder the extension is loaded from.
+- An extension ID is identity by convention, not authentication; see [NexusDesk/docs/security.md](../NexusDesk/docs/security.md).
+- The extension asks only for Schoology and `storage`, `nativeMessaging`, `offscreen`, `alarms`. Both product
+  check scripts fail if that changes.
+- No cookies, passwords, tokens or raw Schoology responses cross the boundary or are stored by the app.
+
+## Tests that guard the boundary
+
+- `NexusExtension/tests/fixtures/sync-payload.js` is produced by the extension's own test from made-up pages. The
+  Swift test `testWholePipelineFromTheExtensionsPayload` reads it from `NexusDesk/Tests/NexusCoreTests/SchoologySyncTests.swift`
+  and runs it through the bridge, inbox, database and lists. This is the one deliberate file dependency from the
+  app on the extension; both CI workflows watch it.
+- `NexusDesk/Tests/NexusCoreTests/BridgeTests.swift` covers framing, limits, the allowed origin and acknowledgements.
+- Real Chrome with a signed-in Schoology account is not automated: [NexusDesk/docs/verification.md](../NexusDesk/docs/verification.md).

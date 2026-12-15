@@ -1,6 +1,6 @@
 import Foundation
 
-/// The documented data format shared with the browser extension (see docs/import-format.md).
+/// The documented data format shared with the browser extension (see docs/import-format.md at the repository root).
 public struct ImportPayload: Codable {
     public struct Item: Codable {
         public var schoologyId: String?

@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 command -v xcodegen >/dev/null || { echo "XcodeGen is required: brew install xcodegen"; exit 1; }
 if [ ! -f App/Resources/AppIcon.icns ]; then
-  swift scripts/make_icons.swift build/AppIcon.iconset extension/icons
+  swift scripts/make_icons.swift build/AppIcon.iconset build/extension-icons
   iconutil -c icns build/AppIcon.iconset -o App/Resources/AppIcon.icns
 fi
 xcodegen generate --spec App/project.yml --quiet

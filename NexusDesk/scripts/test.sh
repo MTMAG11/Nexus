@@ -1,10 +1,8 @@
 #!/bin/bash
-# Runs every automated check and says exactly what ran.
+# Runs Nexus Desk's automated checks and says exactly what ran. The extension has its own: ../NexusExtension/scripts/test.sh.
 # Exit: 0 everything passed, 1 something failed, 2 nothing failed but something could not run.
-# Chrome is found in /Applications, or set CHROME to its executable.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-CHROME="${CHROME-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 summary=()
 result=0
 record() { # name, status (PASSED | FAILED | NOT RUN), detail
@@ -37,20 +35,6 @@ else
   record "Swift tests" "NOT RUN" "swift not found"
 fi
 
-if [ -x "$CHROME" ]; then
-  for page in parser sync; do
-    PROFILE="$(mktemp -d)"
-    OUT="$("$CHROME" --headless=new --disable-gpu --no-first-run --virtual-time-budget=20000 --user-data-dir="$PROFILE" \
-          --dump-dom "file://$PWD/extension/tests/$page.test.html" 2>/dev/null)"
-    rm -rf "$PROFILE"
-    echo "$OUT" | sed -n '/<pre id="out">/,/<\/pre>/p' | sed 's/<[^>]*>//g'
-    line="$(echo "$OUT" | grep -oE 'RESULT: [0-9]+ checks, [0-9]+ failures' | head -1)"
-    if [[ "$line" == *" 0 failures" ]]; then record "Extension $page" PASSED "${line#RESULT: }"
-    else record "Extension $page" FAILED "${line:-the test page did not finish}"; fi
-  done
-else
-  record "Extension tests" "NOT RUN" "Google Chrome not found"
-fi
 rm -f "$LOG"
 echo
 echo "==================== Summary ===================="

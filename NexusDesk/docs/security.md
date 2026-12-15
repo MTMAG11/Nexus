@@ -31,7 +31,7 @@ The bridge helper accepts messages only from the extension ID registered in its 
 framed size limit, validates every field, and hands data to the app through a queue in the private data folder.
 An extension ID is not cryptographic authentication: another extension cannot claim this ID, but a program
 running as you could write to the queue folder. Everything imported is validated the same way as a file import,
-and unusual removals are held back (see import-format.md).
+and unusual removals are held back (see ../docs/import-format.md).
 
 ## Stored data
 The database is an ordinary SQLite file in your private Application Support folder (permissions 0700/0600).

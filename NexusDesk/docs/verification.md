@@ -1,13 +1,14 @@
 # What has and hasn't been verified
 
-## Automated (`./scripts/test.sh`)
-- Static checks: script syntax, JavaScript syntax, extension permissions, unsafe DOM APIs, committed secrets.
+## Automated
+`NexusDesk/scripts/test.sh` (Mac app) and `NexusExtension/scripts/test.sh` (extension); `make test` at the repository root runs both.
+- Static checks: script syntax, committed private data and secrets, nested repositories (Desk); JavaScript syntax, extension permissions, unsafe DOM APIs (extension).
 - Swift tests: reconciliation and ambiguous matches, partial and empty feeds, historical work from both
   sources, undo and redo, bulk changes, list grouping, time zones, message framing, acknowledgements, limits,
   encrypted backups (tampering, wrong password, converting old copies), database recovery, the schema upgrade,
   Keychain failures, URL and redirect rules, persistence, quick capture, recurrence, agenda, search,
   notifications, reminders.
-- Extension tests in headless Chrome: parsers, course scanning (login, locked and failing pages, throttling,
+- Extension tests in headless Chrome (run from `NexusExtension`): parsers, course scanning (login, locked and failing pages, throttling,
   cancelling, redirects, quick sync), merge rules and the service worker with a stand-in app, on made-up pages
   that copy the observed structure. **Synthetic tests**: no real Schoology or app.
 - One pipeline test takes the payload the extension tests produce through the bridge, inbox, database and

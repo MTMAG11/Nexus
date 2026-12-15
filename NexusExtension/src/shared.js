@@ -128,7 +128,7 @@
     checkedAt: i.checkedAt ? new Date(i.checkedAt).toISOString().replace(/\.\d+Z$/, 'Z') : undefined,
   });
 
-  /** The document Nexus Desk imports (docs/import-format.md). */
+  /** The document Nexus Desk imports (docs/import-format.md at the repository root). */
   function payload(items, parserVersion, complete, warnings, extra = {}) {
     // Only the courses these assignments belong to are described.
     const ids = new Set(items.map((i) => i.courseId).filter(Boolean));

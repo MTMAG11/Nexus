@@ -1,0 +1,19 @@
+# Repository-wide checks: private data, credentials, nested repositories.
+# Deliberately has no path filter, so it runs for every change and can be a required check without ever
+# staying pending (the product workflows are path-filtered).
+name: Repository
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    name: Repository checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: ./scripts/check-repo.sh

@@ -1,5 +1,5 @@
 // Draws the Nexus Desk mark (three linked nodes) at every size needed.
-// Usage: swift scripts/make_icons.swift <iconset dir> <extension icon dir>
+// Usage: swift scripts/make_icons.swift <iconset dir> <extra icon dir (16, 48 and 128 px copies for the browser extension)>
 import AppKit
 
 func draw(_ size: Int) -> Data {

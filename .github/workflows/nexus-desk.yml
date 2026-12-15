@@ -1,0 +1,51 @@
+# Nexus Desk (the Mac app): Swift tests and a release build. Runs without a Schoology account; it does not replace
+# the manual checks in NexusDesk/docs/verification.md.
+# Paths: the app itself, plus anything that is a contract with the extension (the sync fixture the pipeline test reads,
+# the manifest whose key fixes the extension ID, the written protocol) and the shared scripts and workflows.
+name: Nexus Desk
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'NexusDesk/**'
+      - 'NexusExtension/tests/fixtures/**'
+      - 'NexusExtension/manifest.json'
+      - 'docs/import-format.md'
+      - 'docs/integration.md'
+      - 'scripts/**'
+      - '.github/workflows/nexus-desk.yml'
+  pull_request:
+    paths:
+      - 'NexusDesk/**'
+      - 'NexusExtension/tests/fixtures/**'
+      - 'NexusExtension/manifest.json'
+      - 'docs/import-format.md'
+      - 'docs/integration.md'
+      - 'scripts/**'
+      - '.github/workflows/nexus-desk.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    name: Desk checks and tests
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Versions
+        run: sw_vers; swift --version
+      - name: Static checks and Swift tests
+        run: ./scripts/test.sh
+        working-directory: NexusDesk
+  build:
+    name: Build the app
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Build
+        run: ./scripts/build.sh
+        working-directory: NexusDesk

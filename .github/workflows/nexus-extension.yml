@@ -1,0 +1,43 @@
+# Nexus Extension (Chrome): static and security checks, the headless-Chrome test pages, packaging.
+# Paths: the extension, plus what it must stay compatible with (the written protocol and the app's bridge code)
+# and the shared scripts and workflows. Nothing here publishes anything.
+name: Nexus Extension
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'NexusExtension/**'
+      - 'NexusDesk/Sources/NexusCore/Sync/**'
+      - 'docs/import-format.md'
+      - 'docs/integration.md'
+      - 'scripts/**'
+      - '.github/workflows/nexus-extension.yml'
+  pull_request:
+    paths:
+      - 'NexusExtension/**'
+      - 'NexusDesk/Sources/NexusCore/Sync/**'
+      - 'docs/import-format.md'
+      - 'docs/integration.md'
+      - 'scripts/**'
+      - '.github/workflows/nexus-extension.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    name: Extension checks, tests and package
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Extension checks, tests and packaging
+        run: ./scripts/test.sh
+        working-directory: NexusExtension
+      - name: Keep the package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexus-extension-package
+          path: NexusExtension/build/*.zip
+          if-no-files-found: ignore
+          retention-days: 14
