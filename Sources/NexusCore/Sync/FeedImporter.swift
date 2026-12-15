@@ -30,9 +30,8 @@ public enum FeedImporter {
         var seen = Set<String>()
         var firstWithKey: [String: FeedItem] = [:]
         var conflicted = Set<UUID>()
-        var archived = 0
+        let earlierBefore = Set(data.assignments.filter(\.isArchived).map(\.id))
         var duplicates = 0
-        let oldWork = calendar.date(byAdding: .day, value: -14, to: calendar.startOfDay(for: now))!
         let hadItems = data.assignments.contains { $0.sources[SyncSource.ical.rawValue] != nil }
             || data.events.contains { $0.source == .ical }
 
@@ -74,15 +73,7 @@ public enum FeedImporter {
             if isAssignment {
                 data.events.removeAll { $0.source == .ical && $0.externalKey == item.key }
                 switch reconciler.apply(imported, to: &data) {
-                case .added(let id):
-                    run.added += 1
-                    // A first sync brings the whole school year. Long-past work is kept as history:
-                    // age says nothing about whether it was finished.
-                    if item.start < oldWork, let i = data.assignments.firstIndex(where: { $0.id == id }),
-                       data.assignments[i].completedAt == nil {
-                        data.assignments[i].archivedAt = now
-                        archived += 1
-                    }
+                case .added: run.added += 1
                 case .updated: run.updated += 1
                 case .unchanged, .deletedByUser: run.unchanged += 1
                 }
@@ -142,6 +133,7 @@ public enum FeedImporter {
 
         run.conflicts = conflicted.count
         var notes = run.message.isEmpty ? [] : [run.message]
+        let archived = data.assignments.filter { $0.isArchived && !earlierBefore.contains($0.id) }.count
         if archived > 0 {
             notes.append("\(archived) assignments more than two weeks old were listed under Earlier.")
         }

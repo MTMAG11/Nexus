@@ -96,7 +96,7 @@ struct TaskEditor: View {
 
     var body: some View {
         SheetFrame(title: isNew ? "New Task" : "Task", canSave: !draft.title.trimmingCharacters(in: .whitespaces).isEmpty, height: 600,
-                   delete: isNew ? nil : { model.edit { d in
+                   delete: isNew ? nil : { model.perform("Delete Task", announce: "Deleted “\(base.title)”") { d in
                        if let i = d.tasks.firstIndex(where: { $0.id == base.id }) { d.tasks[i].deletedAt = Date() } } },
                    save: save) {
             SwiftUI.Section {
@@ -140,7 +140,7 @@ struct TaskEditor: View {
     }
 
     private func save() {
-        model.edit { data in
+        model.perform(isNew ? "Add Task" : "Edit Task") { data in
             if isNew { data.tasks.append(draft) }
             else { TaskActions.saveEdit(draft, base: base, in: &data) }
         }
@@ -164,7 +164,7 @@ struct AssignmentEditor: View {
     var body: some View {
         SheetFrame(title: isNew ? "New Assignment" : "Assignment", canSave: !draft.title.trimmingCharacters(in: .whitespaces).isEmpty,
                    height: 640,
-                   delete: isNew ? nil : { model.edit { d in
+                   delete: isNew ? nil : { model.perform("Delete Assignment", announce: "Deleted “\(base.title)”") { d in
                        if let i = d.assignments.firstIndex(where: { $0.id == base.id }) { d.assignments[i].deletedAt = Date() } } },
                    save: save) {
             if let current = model.data.assignments.first(where: { $0.id == base.id }), !current.conflicts.isEmpty {
@@ -220,7 +220,7 @@ struct AssignmentEditor: View {
                     ForEach(base.lockedFields.sorted { $0.rawValue < $1.rawValue }, id: \.self) { field in
                         LabeledContent("\(field.label) is protected (you edited it)") {
                             Button("Resume Updates") {
-                                model.edit { AssignmentActions.unlock(field, for: base.id, in: &$0) }
+                                model.perform("Resume Updates") { AssignmentActions.unlock(field, for: base.id, in: &$0) }
                                 dismiss()
                             }
                         }
@@ -232,12 +232,12 @@ struct AssignmentEditor: View {
 
     /// Resolving is immediate; reload so the draft matches.
     private func resolve(_ field: AssignmentField, _ source: SyncSource?) {
-        model.edit { AssignmentActions.resolve(field, choosing: source, for: base.id, in: &$0) }
+        model.perform("Resolve Conflict") { AssignmentActions.resolve(field, choosing: source, for: base.id, in: &$0) }
         dismiss()
     }
 
     private func save() {
-        model.edit { data in
+        model.perform(isNew ? "Add Assignment" : "Edit Assignment") { data in
             var edited = draft
             if edited.courseName != base.courseName || isNew {
                 edited.courseID = edited.courseName.trimmingCharacters(in: .whitespaces).isEmpty
@@ -305,7 +305,7 @@ struct EventEditor: View {
                 SwiftUI.Section {
                     Label("From your Schoology feed. It updates automatically and can't be edited here.", systemImage: "lock")
                     Button("This Is Actually an Assignment") {
-                        model.edit { FeedImporter.reclassifyAsAssignment(eventID: local!.id, in: &$0) }
+                        model.perform("Change to Assignment") { FeedImporter.reclassifyAsAssignment(eventID: local!.id, in: &$0) }
                         dismiss()
                     }
                 }
@@ -360,7 +360,7 @@ struct EventEditor: View {
         event.notes = draft.notes
         event.category = category
         event.recurrence = recurrence.map { RecurrenceRule(frequency: $0, interval: local?.recurrence?.interval ?? 1) }
-        model.edit { data in
+        model.perform(isNew ? "Add Event" : "Edit Event") { data in
             if let i = data.events.firstIndex(where: { $0.id == event.id }) { data.events[i] = event } else { data.events.append(event) }
         }
     }
@@ -369,7 +369,9 @@ struct EventEditor: View {
         if let apple {
             do { try model.calendar.delete(apple) } catch { model.errorMessage = error.localizedDescription }
         } else if let local {
-            model.edit { d in if let i = d.events.firstIndex(where: { $0.id == local.id }) { d.events[i].deletedAt = Date() } }
+            model.perform("Delete Event", announce: "Deleted “\(local.title)”") { d in
+                if let i = d.events.firstIndex(where: { $0.id == local.id }) { d.events[i].deletedAt = Date() }
+            }
         }
     }
 }
@@ -409,7 +411,7 @@ struct ProjectEditor: View {
     }
 
     private func save() {
-        model.edit { data in
+        model.perform(isNew ? "Add Project" : "Edit Project") { data in
             if let i = data.projects.firstIndex(where: { $0.id == project.id }) {
                 // Notes and milestones are edited on the project page, not here.
                 var new = project
@@ -431,7 +433,7 @@ struct NoteEditor: View {
 
     var body: some View {
         SheetFrame(title: isNew ? "New Note" : "Note", canSave: !(note.title + note.body).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                   delete: isNew ? nil : { model.edit { d in d.notes.removeAll { $0.id == note.id } } }, save: save) {
+                   delete: isNew ? nil : { model.perform("Delete Note", announce: "Deleted “\(note.title)”") { d in d.notes.removeAll { $0.id == note.id } } }, save: save) {
             TextField("Title", text: $note.title)
             TextEditor(text: $note.body).frame(minHeight: 260)
             Picker("Project", selection: $note.projectID) {
@@ -444,7 +446,7 @@ struct NoteEditor: View {
     private func save() {
         var saved = note
         if saved.title.isEmpty { saved.title = String(saved.body.split(separator: "\n").first?.prefix(60) ?? "Note") }
-        model.edit { data in
+        model.perform(isNew ? "Add Note" : "Edit Note") { data in
             if let i = data.notes.firstIndex(where: { $0.id == saved.id }) { data.notes[i] = saved } else { data.notes.append(saved) }
         }
     }

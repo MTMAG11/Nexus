@@ -3,23 +3,24 @@ import NexusCore
 
 struct SchoolView: View {
     @Environment(AppModel.self) private var model
-    @State private var showCompleted = false
-    @State private var showEarlier = false
+    @State private var selection = Set<UUID>()
+    @State private var query = ""
     @State private var editingCourse: Course?
 
     var body: some View {
+        @Bindable var model = model
         let all = model.data.assignments.filter { $0.deletedAt == nil }
         let courses = model.data.courses.filter { !$0.archived }.sorted { $0.name < $1.name }
-        let selected = all.filter { model.selectedCourseID == nil || $0.courseID == model.selectedCourseID }
-        let review = selected.filter { !$0.conflicts.isEmpty }
-        let open = selected.filter { $0.isOpen && $0.conflicts.isEmpty }.sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
-        let earlier = selected.filter { $0.isArchived && $0.conflicts.isEmpty }.sorted { ($0.dueDate ?? .distantPast) > ($1.dueDate ?? .distantPast) }
-        let done = selected.filter(\.isCompleted).sorted { $0.completedAt! > $1.completedAt! }
+        let filter = model.assignmentFilter
+        let groups = AssignmentGroup.make(all, filter: filter, courseID: model.selectedCourseID, query: query, now: model.now)
+        // Only what is on screen can be acted on.
+        let selected = selection.intersection(groups.flatMap { $0.items.map(\.id) })
 
         VStack(spacing: 0) {
             PageHeader(title: "School", subtitle: subtitle) {
+                TextField("Filter", text: $query).textFieldStyle(.roundedBorder).frame(width: 160)
                 if model.hasFeedURL {
-                    Button { Task { await model.syncFeed() } } label: {
+                    Button { Task { await model.syncFeed(announce: true) } } label: {
                         if model.syncingFeed { ProgressView().controlSize(.small) }
                         else { Label("Sync", systemImage: "arrow.clockwise") }
                     }
@@ -34,60 +35,94 @@ struct SchoolView: View {
                 Label(error, systemImage: "wifi.exclamationmark").foregroundStyle(.red)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).padding(.bottom, 6)
             }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    courseCard(nil, all)
-                    ForEach(courses) { course in
-                        courseCard(course, all)
-                            .contextMenu {
-                                Button("Edit Course…") { editingCourse = course }
-                            }
-                    }
-                }
-                .padding(.horizontal, 24)
-            }
-            .padding(.bottom, 8)
-
-            if selected.isEmpty {
-                ContentUnavailableView("No assignments yet", systemImage: "graduationcap",
-                                       description: Text("Connect your Schoology calendar feed or the browser extension in Settings, or add one by hand."))
-            } else {
-                List {
-                    if !review.isEmpty {
-                        SwiftUI.Section("Needs review") { ForEach(review) { AssignmentRow(assignment: $0) } }
-                    }
-                    SwiftUI.Section("Open (\(open.count))") {
-                        if open.isEmpty { Hint("Nothing outstanding.") }
-                        ForEach(open) { AssignmentRow(assignment: $0) }
-                    }
-                    if !earlier.isEmpty {
-                        SwiftUI.Section {
-                            if showEarlier { ForEach(earlier) { AssignmentRow(assignment: $0) } }
-                        } header: {
-                            Button("\(showEarlier ? "Hide" : "Show") earlier (\(earlier.count))") { withAnimation { showEarlier.toggle() } }
-                                .buttonStyle(.link)
-                                .help("Work that was already more than two weeks old when it was first imported.")
+            if !courses.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        courseCard(nil, all)
+                        ForEach(courses) { course in
+                            courseCard(course, all)
+                                .contextMenu { Button("Edit Course…") { editingCourse = course } }
                         }
                     }
-                    if !done.isEmpty {
-                        SwiftUI.Section {
-                            if showCompleted { ForEach(done) { AssignmentRow(assignment: $0) } }
-                        } header: {
-                            Button("\(showCompleted ? "Hide" : "Show") completed (\(done.count))") { withAnimation { showCompleted.toggle() } }
-                                .buttonStyle(.link)
+                    .padding(.horizontal, 24)
+                }
+                .padding(.bottom, 8)
+            }
+            HStack {
+                Picker("Show", selection: $model.assignmentFilter) {
+                    ForEach(AssignmentFilter.allCases, id: \.self) { f in
+                        let count = all.filter { f.includes($0, now: model.now) && (model.selectedCourseID == nil || $0.courseID == model.selectedCourseID) }.count
+                        Text("\(f.rawValue) \(count)").tag(f)
+                    }
+                }
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
+                Spacer()
+                Text("Double-click to open · select several to change them together")
+                    .font(.caption).foregroundStyle(.tertiary).lineLimit(1)
+            }
+            .padding(.horizontal, 24)
+            .padding(.bottom, 4)
+
+            if groups.isEmpty {
+                empty(filter, hasAny: !all.isEmpty)
+            } else {
+                List(selection: $selection) {
+                    ForEach(groups) { group in
+                        SwiftUI.Section("\(group.kind.rawValue) (\(group.items.count))") {
+                            ForEach(group.items) { AssignmentRow(assignment: $0, selectable: true).tag($0.id) }
                         }
                     }
                 }
                 .listStyle(.inset)
                 .scrollContentBackground(.hidden)
+                .contextMenu(forSelectionType: UUID.self) { ids in
+                    AssignmentMenu(ids: ids)
+                } primaryAction: { ids in
+                    if ids.count == 1, let a = all.first(where: { $0.id == ids.first }) { model.editor = .assignment(a, isNew: false) }
+                }
+                .onDeleteCommand { if !selected.isEmpty { model.bulk(.delete, selected) } }
             }
+            if selected.count > 1 { selectionBar(selected) }
         }
+        .onChange(of: model.assignmentFilter) { selection = [] }
         .sheet(item: $editingCourse) { CourseEditor(course: $0).environment(model) }
     }
 
     private var subtitle: String {
         guard model.hasFeedURL else { return "Schoology calendar not connected" }
         return "Feed last synced \(Format.stamp(SyncHistory.lastSuccess(.ical, in: model.data)))"
+    }
+
+    private func empty(_ filter: AssignmentFilter, hasAny: Bool) -> some View {
+        let message = emptyMessage(filter, hasAny: hasAny)
+        return ContentUnavailableView(message.title, systemImage: message.icon, description: Text(message.text))
+    }
+
+    private func emptyMessage(_ filter: AssignmentFilter, hasAny: Bool) -> (title: String, icon: String, text: String) {
+        if !hasAny {
+            return ("No assignments yet", "graduationcap",
+                    "Connect your Schoology calendar feed or the browser extension in Settings, or add one by hand.")
+        }
+        if !query.isEmpty { return ("No matches", "magnifyingglass", "Nothing here matches “\(query)”.") }
+        switch filter {
+        case .open: return ("Nothing outstanding", "checkmark.seal", "New work appears here as it syncs.")
+        case .overdue: return ("Nothing overdue", "checkmark.seal", "You’re caught up.")
+        case .earlier: return ("No earlier work", "clock.arrow.circlepath", "Old work from before you started tracking it is kept here.")
+        case .completed: return ("Nothing completed yet", "checkmark.circle", "Finished assignments are listed here.")
+        }
+    }
+
+    private func selectionBar(_ ids: Set<UUID>) -> some View {
+        HStack(spacing: 10) {
+            Text("\(ids.count) selected").fontWeight(.medium).monospacedDigit()
+            Spacer()
+            Button("Mark Done") { model.bulk(.complete, ids) }.buttonStyle(.borderedProminent)
+            CourseMenu(ids: ids).fixedSize()
+            Menu("More") { AssignmentMenu(ids: ids) }.fixedSize()
+            Button("Clear") { selection = [] }.buttonStyle(.borderless)
+        }
+        .padding(10)
+        .background(.bar)
     }
 
     private func courseCard(_ course: Course?, _ all: [Assignment]) -> some View {
@@ -109,6 +144,70 @@ struct SchoolView: View {
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(color.opacity(selected ? 0.8 : 0.15), lineWidth: selected ? 1.5 : 1))
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Moving assignments to a course. The calendar feed doesn't name courses, so this is often needed.
+struct CourseMenu: View {
+    @Environment(AppModel.self) private var model
+    var ids: Set<UUID>
+
+    var body: some View {
+        Menu("Set Course") {
+            ForEach(model.data.courses.filter { !$0.archived }.sorted { $0.name < $1.name }) { course in
+                Button(course.name) { model.bulk(.course(course.name), ids) }
+            }
+            Divider()
+            Button("New Course…") { model.newCourseFor = ids }
+            Button("No Course") { model.bulk(.course(""), ids) }
+        }
+    }
+}
+
+/// The actions for one assignment or a selection of them.
+struct AssignmentMenu: View {
+    @Environment(AppModel.self) private var model
+    var ids: Set<UUID>
+
+    var body: some View {
+        let chosen = model.data.assignments.filter { ids.contains($0.id) }
+        let today = Calendar.current.startOfDay(for: model.now)
+        let isPriority = !chosen.isEmpty && chosen.allSatisfy { a in a.priorityDay.map { Calendar.current.isDate($0, inSameDayAs: today) } ?? false }
+        if let one = chosen.first {
+            if chosen.count == 1 {
+                Button("Open") { model.editor = .assignment(one, isNew: false) }
+                Divider()
+            }
+            if chosen.contains(where: { !$0.isCompleted }) { Button("Mark Done") { model.bulk(.complete, ids) } }
+            if chosen.contains(where: \.isCompleted) { Button("Mark Not Done") { model.bulk(.reopen, ids) } }
+            if chosen.contains(where: \.isArchived) { Button("Move to Open") { model.bulk(.reopen, ids) } }
+            if chosen.allSatisfy({ $0.isOverdue(now: model.now) }) {
+                Button("Move to Earlier") { model.bulk(.moveToEarlier, ids) }
+            }
+            Button(isPriority ? "Remove from Today's Priorities" : "Make a Priority for Today") {
+                model.bulk(.priorityToday(isPriority ? nil : today), ids)
+            }
+            CourseMenu(ids: ids)
+            if chosen.count == 1 {
+                if one.icalUID != nil && one.source(.browserExtension) == nil {
+                    Button("This Is an Event, Not an Assignment") {
+                        model.perform("Change to Event") { FeedImporter.reclassifyAsEvent(assignmentID: one.id, in: &$0) }
+                    }
+                }
+                Menu("Merge a Duplicate Into This") {
+                    ForEach(model.data.assignments.filter { $0.id != one.id && $0.deletedAt == nil }
+                        .sorted { abs(($0.dueDate ?? .distantFuture).timeIntervalSince(one.dueDate ?? model.now))
+                            < abs(($1.dueDate ?? .distantFuture).timeIntervalSince(one.dueDate ?? model.now)) }
+                        .prefix(12)) { other in
+                        Button("\(other.title)\(other.dueDate.map { " — " + Format.day($0) } ?? "")") {
+                            model.perform("Merge Assignments") { AssignmentActions.merge(other.id, into: one.id, in: &$0) }
+                        }
+                    }
+                }
+            }
+            Divider()
+            Button("Delete", role: .destructive) { model.bulk(.delete, ids) }
+        }
     }
 }
 
@@ -137,7 +236,7 @@ struct CourseEditor: View {
     }
 
     private func save() {
-        model.edit { data in
+        model.perform("Edit Course") { data in
             guard let i = data.courses.firstIndex(where: { $0.id == course.id }) else { return }
             var new = course
             // The old name stays an alias so later imports still find this course.
@@ -151,7 +250,7 @@ struct CourseEditor: View {
     }
 
     private func merge(_ other: Course) {
-        model.edit { data in
+        model.perform("Merge Courses") { data in
             guard let i = data.courses.firstIndex(where: { $0.id == course.id }) else { return }
             data.courses[i].aliases += [other.name] + other.aliases
             let name = data.courses[i].name

@@ -10,18 +10,29 @@ public struct BackupFile: Codable {
     public var data: AppData
 }
 
-/// A password-protected backup: PBKDF2-HMAC-SHA256 derives the key, AES-256-GCM encrypts and authenticates.
+/// A password-protected backup, sealed with AES-256-GCM.
+/// Version 1 (manual export): the key comes from the password by PBKDF2-HMAC-SHA256.
+/// Version 2 (automatic): a one-time X25519 key agreement with the protection public key; the matching
+/// private key travels in the file, locked by the password.
 struct EncryptedBackup: Codable {
     static let formatName = "nexusdesk-backup-encrypted"
-    static let version = 1
+    static let newestVersion = 2
     var format = EncryptedBackup.formatName
-    var version = EncryptedBackup.version
+    var version = 1
     var iterations: Int
     var salt: Data
     var sealed: Data
+    var lockedPrivateKey: Data?
+    var oneTimeKey: Data?
 
     /// Authenticated alongside the ciphertext, so the header can't be altered unnoticed.
-    var header: Data { Data("\(format)|\(version)|\(iterations)|\(salt.base64EncodedString())".utf8) }
+    var header: Data {
+        var text = "\(format)|\(version)|\(iterations)|\(salt.base64EncodedString())"
+        if let lockedPrivateKey, let oneTimeKey {
+            text += "|\(lockedPrivateKey.base64EncodedString())|\(oneTimeKey.base64EncodedString())"
+        }
+        return Data(text.utf8)
+    }
 }
 
 public enum Backup {
@@ -42,26 +53,103 @@ public enum Backup {
         return SymmetricKey(data: derived)
     }
 
-    /// Without a password the file is readable JSON.
-    public static func export(_ store: Store, to url: URL, password: String? = nil, now: Date = Date()) throws {
-        let file = BackupFile(schemaVersion: Store.currentSchemaVersion, createdAt: now, data: store.data)
-        var bytes = try JSONEncoder().encode(file)
-        if let password {
-            guard password.count >= minimumPasswordLength else {
-                throw StoreError("Use a password of at least \(minimumPasswordLength) characters.")
-            }
-            var envelope = EncryptedBackup(iterations: iterations, salt: SymmetricKey(size: .bits128).withUnsafeBytes { Data($0) },
-                                           sealed: Data())
-            let box = try AES.GCM.seal(bytes, using: key(password, salt: envelope.salt, iterations: iterations),
-                                       authenticating: envelope.header)
-            envelope.sealed = box.combined!
-            bytes = try JSONEncoder().encode(envelope)
+    private static func randomSalt() -> Data { SymmetricKey(size: .bits128).withUnsafeBytes { Data($0) } }
+
+    private static func checkLength(_ password: String) throws {
+        guard password.count >= minimumPasswordLength else {
+            throw StoreError("Use a password of at least \(minimumPasswordLength) characters.")
         }
-        let folder = url.deletingLastPathComponent()
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
+    /// Sets up password protection for backups made without anyone present.
+    public static func makeProtection(password: String) throws -> BackupProtection {
+        try checkLength(password)
+        let salt = randomSalt()
+        let privateKey = Curve25519.KeyAgreement.PrivateKey()
+        let locked = try AES.GCM.seal(privateKey.rawRepresentation, using: key(password, salt: salt, iterations: iterations))
+        return BackupProtection(publicKey: privateKey.publicKey.rawRepresentation, salt: salt, iterations: iterations,
+                                lockedPrivateKey: locked.combined!)
+    }
+
+    private static func sharedKey(_ secret: SharedSecret, salt: Data) -> SymmetricKey {
+        secret.hkdfDerivedSymmetricKey(using: SHA256.self, salt: salt, sharedInfo: Data("nexusdesk-backup-v2".utf8),
+                                       outputByteCount: 32)
+    }
+
+    private static func seal(_ bytes: Data, for protection: BackupProtection) throws -> Data {
+        let oneTime = Curve25519.KeyAgreement.PrivateKey()
+        let recipient = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: protection.publicKey)
+        var envelope = EncryptedBackup(version: 2, iterations: protection.iterations, salt: protection.salt, sealed: Data(),
+                                       lockedPrivateKey: protection.lockedPrivateKey,
+                                       oneTimeKey: oneTime.publicKey.rawRepresentation)
+        let secret = try oneTime.sharedSecretFromKeyAgreement(with: recipient)
+        envelope.sealed = try AES.GCM.seal(bytes, using: sharedKey(secret, salt: protection.salt),
+                                           authenticating: envelope.header).combined!
+        return try JSONEncoder().encode(envelope)
+    }
+
+    private static func open(_ envelope: EncryptedBackup, password: String) throws -> Data {
+        let damaged = StoreError("The encrypted backup is damaged and was not restored.")
+        let refused = StoreError("Wrong password, or the backup has been changed. Nothing was restored.")
+        guard (100_000...10_000_000).contains(envelope.iterations), (8...64).contains(envelope.salt.count),
+              let box = try? AES.GCM.SealedBox(combined: envelope.sealed) else { throw damaged }
+        var content = try key(password, salt: envelope.salt, iterations: envelope.iterations)
+        if envelope.version == 2 {
+            guard let locked = envelope.lockedPrivateKey, let lockedBox = try? AES.GCM.SealedBox(combined: locked),
+                  let oneTime = envelope.oneTimeKey.flatMap({ try? Curve25519.KeyAgreement.PublicKey(rawRepresentation: $0) })
+            else { throw damaged }
+            guard let raw = try? AES.GCM.open(lockedBox, using: content),
+                  let privateKey = try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: raw),
+                  let secret = try? privateKey.sharedSecretFromKeyAgreement(with: oneTime) else { throw refused }
+            content = sharedKey(secret, salt: envelope.salt)
+        }
+        guard let opened = try? AES.GCM.open(box, using: content, authenticating: envelope.header) else { throw refused }
+        return opened
+    }
+
+    private static func write(_ bytes: Data, to url: URL) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         // Atomic: the system writes a temporary file beside the target and renames or removes it.
         try bytes.write(to: url, options: .atomic)
         FilePermissions.restrict(url)
+    }
+
+    /// With a password or protection the file is encrypted; with neither it is readable JSON.
+    public static func export(_ store: Store, to url: URL, password: String? = nil, protection: BackupProtection? = nil,
+                              now: Date = Date()) throws {
+        let file = BackupFile(schemaVersion: Store.currentSchemaVersion, createdAt: now, data: store.data)
+        var bytes = try JSONEncoder().encode(file)
+        if let password {
+            try checkLength(password)
+            var envelope = EncryptedBackup(iterations: iterations, salt: randomSalt(), sealed: Data())
+            envelope.sealed = try AES.GCM.seal(bytes, using: key(password, salt: envelope.salt, iterations: iterations),
+                                               authenticating: envelope.header).combined!
+            bytes = try JSONEncoder().encode(envelope)
+        } else if let protection {
+            bytes = try seal(bytes, for: protection)
+        }
+        try write(bytes, to: url)
+    }
+
+    /// Encrypts the unencrypted copies the app made earlier. Each is replaced only after the encrypted
+    /// version has been opened again with the password and found identical. Returns how many changed.
+    @discardableResult
+    public static func protectExisting(in directory: URL, with protection: BackupProtection, password: String) throws -> Int {
+        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        var changed = 0
+        for url in files where url.pathExtension == "nexusbackup"
+            && (url.lastPathComponent.hasPrefix("auto-") || url.lastPathComponent.hasPrefix("before-restore-"))
+            && !isEncrypted(url) {
+            let original = try BoundedFile.read(url, limit: maxBytes)
+            let sealed = try seal(original, for: protection)
+            let envelope = try JSONDecoder().decode(EncryptedBackup.self, from: sealed)
+            guard try open(envelope, password: password) == original else {
+                throw StoreError("\(url.lastPathComponent) could not be encrypted and was left as it was.")
+            }
+            try write(sealed, to: url)
+            changed += 1
+        }
+        return changed
     }
 
     private struct Header: Decodable { var format: String; var schemaVersion: Int?; var version: Int? }
@@ -79,20 +167,14 @@ public enum Backup {
             throw StoreError("That file is not a Nexus Desk backup, or it is damaged.")
         }
         if header.format == EncryptedBackup.formatName {
-            guard header.version == EncryptedBackup.version else {
+            guard let version = header.version, (1...EncryptedBackup.newestVersion).contains(version) else {
                 throw StoreError("This encrypted backup uses a newer format. Update Nexus Desk.")
             }
             guard let password, !password.isEmpty else { throw StoreError("This backup is encrypted. Enter its password.") }
-            guard let envelope = try? JSONDecoder().decode(EncryptedBackup.self, from: bytes),
-                  (100_000...10_000_000).contains(envelope.iterations), (8...64).contains(envelope.salt.count),
-                  let box = try? AES.GCM.SealedBox(combined: envelope.sealed) else {
+            guard let envelope = try? JSONDecoder().decode(EncryptedBackup.self, from: bytes) else {
                 throw StoreError("The encrypted backup is damaged and was not restored.")
             }
-            let key = try key(password, salt: envelope.salt, iterations: envelope.iterations)
-            guard let opened = try? AES.GCM.open(box, using: key, authenticating: envelope.header) else {
-                throw StoreError("Wrong password, or the backup has been changed. Nothing was restored.")
-            }
-            bytes = opened
+            bytes = try open(envelope, password: password)
             try JSONGuard.checkDepth(bytes)
             guard let inner = try? JSONDecoder().decode(Header.self, from: bytes) else {
                 throw StoreError("The backup is damaged and was not restored.")
@@ -161,17 +243,21 @@ public enum Backup {
         let file = try read(url, password: password)
         let safety = safetyDirectory.appendingPathComponent("before-restore-\(stamp(now, "yyyy-MM-dd-HHmmss")).nexusbackup")
         try FilePermissions.createPrivateDirectory(safetyDirectory)
-        try export(store, to: safety, now: now)
-        try store.mutate { $0 = file.data }
+        let protection = store.data.preferences.backupProtection
+        try export(store, to: safety, protection: protection, now: now)
+        var restored = file.data
+        // Restoring older data must not quietly turn backup protection off.
+        if let protection { restored.preferences.backupProtection = protection }
+        try store.mutate { $0 = restored }
         return safety
     }
 
-    /// One automatic backup per day, keeping the newest `keep`. These are not encrypted.
+    /// One automatic backup per day, keeping the newest `keep`. Encrypted when protection is set up.
     public static func autoBackup(_ store: Store, directory: URL, keep: Int = 14, now: Date = Date()) throws {
         let target = directory.appendingPathComponent("auto-\(stamp(now, "yyyy-MM-dd")).nexusbackup")
         try FilePermissions.createPrivateDirectory(directory)
         guard !FileManager.default.fileExists(atPath: target.path) else { return }
-        try export(store, to: target, now: now)
+        try export(store, to: target, protection: store.data.preferences.backupProtection, now: now)
         let old = (try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil))
             .filter { $0.lastPathComponent.hasPrefix("auto-") }
             .sorted { $0.lastPathComponent > $1.lastPathComponent }

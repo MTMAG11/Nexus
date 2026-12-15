@@ -3,7 +3,7 @@
 // so a layout change should only require editing this file (bump VERSION when you do).
 (function (root) {
   'use strict';
-  const VERSION = '1.1.0';
+  const VERSION = '1.1.1';
 
   const SELECTORS = {
     // Home and course sidebars: "Upcoming" and "Overdue" boxes.
@@ -104,6 +104,8 @@
         const course = row.querySelector(SELECTORS.sidebarCourse);
         const courseName = text(course && (course.querySelector(SELECTORS.sidebarCourseName) || course)) || subtitles[1] || '';
         const item = { schoologyId: id, title: text(link), courseName, url: `${origin}/assignment/${id}` };
+        // The box it is listed in says whether Schoology still expects it.
+        item.overdue = box.matches('.overdue-submissions');
         if (Number.isFinite(seconds) && seconds > 0) {
           item.due = dueFromTimestamp(seconds);
           item.dueExact = true;
@@ -191,7 +193,10 @@
     for (const item of result.items) {
       if (!item.title) { result.warnings.push('An entry without a title was skipped.'); continue; }
       const previous = unique.get(item.schoologyId) || {};
-      for (const [k, v] of Object.entries(item)) if (v !== '' && !(Array.isArray(v) && !v.length)) previous[k] = v;
+      for (const [k, v] of Object.entries(item)) {
+        if (k === 'overdue') previous.overdue = previous.overdue || v;
+        else if (v !== '' && !(Array.isArray(v) && !v.length)) previous[k] = v;
+      }
       unique.set(item.schoologyId, previous);
     }
     result.items = [...unique.values()];

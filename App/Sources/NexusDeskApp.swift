@@ -10,15 +10,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct NexusDeskApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var model: AppModel?
-    private let failure: String?
+    @State private var failure: String?
 
     init() {
         do {
             let model = try AppModel(store: Store(url: AppPaths.database))
             _model = State(initialValue: model)
-            failure = nil
         } catch {
-            failure = error.localizedDescription
+            _failure = State(initialValue: error.localizedDescription)
         }
     }
 
@@ -31,15 +30,11 @@ struct NexusDeskApp: App {
                     .frame(minWidth: 940, minHeight: 620)
                     .onAppear { model.start() }
             } else {
-                // Never replace data that can't be opened; tell the user where it is.
-                ContentUnavailableView {
-                    Label("Your data couldn't be opened", systemImage: "externaldrive.badge.exclamationmark")
-                } description: {
-                    Text("\(failure ?? "")\n\nNothing was changed. The database and backups are in \(AppPaths.root.path).")
-                } actions: {
-                    Button("Show in Finder") { NSWorkspace.shared.open(AppPaths.root) }
+                RecoveryView(failure: failure ?? "") {
+                    do {
+                        model = try AppModel(store: Store(url: AppPaths.database))
+                    } catch { failure = error.localizedDescription }
                 }
-                .frame(width: 560, height: 360)
             }
         }
         .defaultSize(width: 1200, height: 780)
@@ -65,6 +60,55 @@ struct NexusDeskApp: App {
                     Button("Sync Schoology Now") { Task { await model.syncFeed() } }.keyboardShortcut("r").disabled(!model.hasFeedURL)
                 }
             }
+        }
+    }
+}
+
+/// Shown when the database can't be opened. Nothing is changed unless the person asks, and the
+/// damaged file is kept.
+private struct RecoveryView: View {
+    var failure: String
+    var reopen: () -> Void
+    @State private var password = ""
+    @State private var problem: String?
+    @State private var confirming = false
+
+    var body: some View {
+        let latest = Recovery.backups(in: AppPaths.backups).first
+        let locked = latest.map(Backup.isEncrypted) ?? false
+        VStack(spacing: 14) {
+            Image(systemName: "externaldrive.badge.exclamationmark").font(.system(size: 40)).foregroundStyle(Theme.warm)
+            Text("Your data couldn’t be opened").font(.title2.weight(.semibold))
+            Text("\(failure)\n\nNothing has been changed. The database and backups are in \(AppPaths.root.path).")
+                .multilineTextAlignment(.center).foregroundStyle(.secondary).textSelection(.enabled)
+            if let latest {
+                let made = (try? latest.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+                Text("Newest backup: \(Format.stamp(made))")
+                if locked { SecureField("Backup password", text: $password).frame(width: 260).textFieldStyle(.roundedBorder) }
+            }
+            if let problem { Text(problem).foregroundStyle(.red).multilineTextAlignment(.center) }
+            HStack {
+                Button("Show in Finder") { NSWorkspace.shared.open(AppPaths.root) }
+                Button("Try Again", action: reopen)
+                if latest != nil {
+                    Button("Restore Newest Backup…") { confirming = true }
+                        .buttonStyle(.borderedProminent).disabled(locked && password.isEmpty)
+                }
+            }
+        }
+        .padding(30)
+        .frame(width: 560)
+        .frame(minHeight: 380)
+        .confirmationDialog("Restore the newest backup?", isPresented: $confirming) {
+            Button("Restore") {
+                guard let latest else { return }
+                do {
+                    try Recovery.recover(database: AppPaths.database, from: latest, password: locked ? password : nil)
+                    reopen()
+                } catch { problem = error.localizedDescription }
+            }
+        } message: {
+            Text("The database that can’t be opened is renamed and kept beside the new one.")
         }
     }
 }

@@ -45,9 +45,9 @@ struct TasksView: View {
             guard a.deletedAt == nil else { return false }
             if !key.isEmpty && !TextNormalize.key("\(a.title) \(a.courseName) \(a.details)").contains(key) { return false }
             switch filter {
-            case .open: return !a.isCompleted
-            case .today: return !a.isCompleted && a.dueDate.map { $0 < tomorrow } == true
-            case .upcoming: return !a.isCompleted && a.dueDate.map { $0 >= tomorrow } == true
+            case .open: return a.isOpen
+            case .today: return a.isOpen && a.dueDate.map { $0 < tomorrow } == true
+            case .upcoming: return a.isOpen && a.dueDate.map { $0 >= tomorrow } == true
             case .overdue: return a.isOverdue(now: model.now)
             case .completed: return a.isCompleted
             }

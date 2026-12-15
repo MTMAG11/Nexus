@@ -2,21 +2,21 @@
 
 ## Automated (`./scripts/test.sh`)
 - Static checks: script syntax, JavaScript syntax, extension permissions, unsafe DOM APIs, committed secrets.
-- Swift tests: reconciliation and ambiguous matches, partial and empty feeds, historical work, time zones and
-  daylight saving, message framing, the acknowledgement lifecycle, import and backup limits, encrypted backup
-  tampering, the schema upgrade, Keychain update failures (and one round trip in the real login keychain),
-  URL and redirect rules, persistence, quick capture, recurrence, agenda, search, notifications, reminders.
+- Swift tests: reconciliation and ambiguous matches, partial and empty feeds, historical work from both
+  sources, undo and redo, bulk changes, list grouping, time zones, message framing, acknowledgements, limits,
+  encrypted backups (tampering, wrong password, converting old copies), database recovery, the schema upgrade,
+  Keychain failures, URL and redirect rules, persistence, quick capture, recurrence, agenda, search,
+  notifications, reminders.
 - Extension tests in headless Chrome: parser, merge rules and the service worker with a stand-in app, on
-  made-up pages that copy the observed structure.
+  made-up pages that copy the observed structure. **Synthetic integration tests**: no real Schoology or app.
 
-These are synthetic. They do not show that today's Schoology pages parse or that Chrome launches the bridge.
+## Checked by hand (1.1.1)
+In a separate copy of the app with made-up data: dashboard time-zone suggestion and accepting it, overdue
+link, School filters and row selection, completing with Undo and Redo, Data settings, and restoring over a
+deliberately broken database. The popup was driven with stand-in Chrome APIs.
 
-## Checked by hand
-- Release build passes `codesign --verify`.
-- In a separate test copy with made-up data: dashboard time-zone notice, School "Earlier" list, time-zone
-  setting, Data settings.
-- Popup with stand-in Chrome APIs: send, queued, then imported and failed.
-- The schema upgrade on a copy of a real database: record counts unchanged, automatic completions reversed.
+Not clicked through: selecting several rows and the bar that appears, typing a backup password, the Set
+Course and New Course menus, right-click menus.
 
 ## Real-world checklist (needs your account)
 
@@ -40,17 +40,21 @@ time zone, and export a backup.
 | 13 | Compare feed and extension records for the same work | One record each |
 | 14 | Change the Mac's time zone, reopen the app | Deadlines are the same instants; all-day ones keep their day |
 | 15 | Restart Chrome, then the Mac | Popup list survives; app syncs; nothing doubled |
+| 16 | With an item in Schoology's Overdue box, open the home page and send | It is under School › Overdue, not Earlier |
+| 17 | After step 7, before choosing a time zone | The dashboard suggests the school's zone |
 
 ## Still unverified
 - The current extension in real Chrome, including its reduced permissions.
 - Real pages with attachments, locked pages and long paginated lists.
 - Whether the real feed repeats identifiers (which would make every sync "partial").
 - Apple Calendar, Reminders, notifications, global shortcut, open at login, the encrypted export dialog.
-- The GitHub Actions workflow, until it has run on GitHub.
 
 ## Known limitations and risks
 - The app and extension are not sandboxed or notarised; the app is signed ad hoc.
-- The database, automatic backups and the extension's collected list are not encrypted by the app.
+- The database, its pre-upgrade copy and the extension's collected list are not encrypted by the app. Automatic
+  backups are only when you set a password.
+- The overdue mark comes from the Upcoming and Overdue boxes; work you hand in disappears from them, and the
+  mark is ignored after a week without being seen again.
 - The keychain item asks for device-only access, but the login keychain used by an ad-hoc app doesn't enforce
   that attribute. It is not synced to iCloud.
 - An unpacked extension that copies this one's public `key` gets the same ID and could talk to the bridge.

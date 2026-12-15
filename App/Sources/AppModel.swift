@@ -69,6 +69,13 @@ final class AppModel {
     var calendarDate = Date()
     var selectedProjectID: UUID?
     var selectedCourseID: UUID?
+    var assignmentFilter = AssignmentFilter.open
+    /// Assignments waiting for the name of a new course.
+    var newCourseFor: Set<UUID>?
+    /// The message in the status bar can be undone.
+    var statusOffersUndo = false
+    /// The window's undo manager, so Edit › Undo works as it does everywhere on the Mac.
+    @ObservationIgnored var undoManager: UndoManager?
     var syncingFeed = false
     var feedError: String?
     var hasFeedURL = false
@@ -141,7 +148,34 @@ final class AppModel {
 
     // MARK: Data
 
-    /// The only way the UI changes data.
+    /// Something the person did: saved, and reversible with ⌘Z.
+    func perform(_ name: String, announce: String? = nil, _ change: (inout AppData) -> Void) {
+        let before = data
+        edit(change)
+        register(UndoChange(before: before, after: data), name)
+        if let announce, before != data { show(announce, undo: undoManager != nil) }
+    }
+
+    func show(_ message: String, undo: Bool = false) {
+        statusOffersUndo = undo
+        statusMessage = message
+    }
+
+    private func register(_ change: UndoChange, _ name: String) {
+        guard let undoManager, !change.isEmpty else { return }
+        undoManager.registerUndo(withTarget: self) { model in
+            MainActor.assumeIsolated {
+                let before = model.data
+                model.edit { change.revert(&$0) }
+                // Registered while undoing, so this becomes Redo.
+                model.register(UndoChange(before: before, after: model.data), name)
+                model.statusMessage = nil
+            }
+        }
+        undoManager.setActionName(name)
+    }
+
+    /// Changes the app makes by itself (syncing, imports) go through here and are not undoable.
     func edit(_ change: (inout AppData) -> Void) {
         do { try save(change) }
         catch { errorMessage = "Your change could not be saved: \(error.localizedDescription)" }
@@ -178,7 +212,7 @@ final class AppModel {
     // MARK: Actions
 
     func capture(_ text: String) {
-        edit { QuickCaptureParser.add(text, to: &$0) }
+        perform("Add Task") { QuickCaptureParser.add(text, to: &$0) }
     }
 
     func showQuickCapture() { capturePanel.show(model: self) }
@@ -199,24 +233,35 @@ final class AppModel {
 
     func toggleTask(_ id: UUID) {
         guard let task = data.tasks.first(where: { $0.id == id }) else { return }
-        edit { TaskActions.setCompleted(!task.isCompleted, task: id, in: &$0) }
+        perform(task.isCompleted ? "Reopen Task" : "Complete Task", announce: task.isCompleted ? nil : "Completed “\(task.title)”") {
+            TaskActions.setCompleted(!task.isCompleted, task: id, in: &$0)
+        }
         if task.reminderID != nil { Task { await syncReminders() } }
     }
 
     func toggleAssignment(_ id: UUID) {
-        edit { data in
-            guard let i = data.assignments.firstIndex(where: { $0.id == id }) else { return }
-            data.assignments[i].completedAt = data.assignments[i].isCompleted ? nil : Date()
-            data.assignments[i].archivedAt = nil
-        }
+        guard let a = data.assignments.first(where: { $0.id == id }) else { return }
+        bulk(a.isCompleted ? .reopen : .complete, [id])
     }
 
-    /// For historical work that turns out to be unfinished.
-    func reopenAssignment(_ id: UUID) {
-        edit { data in
-            guard let i = data.assignments.firstIndex(where: { $0.id == id }) else { return }
-            data.assignments[i].archivedAt = nil
+    func bulk(_ change: AssignmentActions.BulkChange, _ ids: Set<UUID>) {
+        guard !ids.isEmpty else { return }
+        let what = ids.count == 1 ? data.assignments.first { ids.contains($0.id) }.map { "“\($0.title)”" } ?? "assignment" : "\(ids.count) assignments"
+        let (name, message): (String, String?)
+        switch change {
+        case .complete: (name, message) = ("Mark Done", "Completed \(what)")
+        case .reopen: (name, message) = ("Mark Not Done", nil)
+        case .moveToEarlier: (name, message) = ("Move to Earlier", "Moved \(what) to Earlier")
+        case .delete: (name, message) = ("Delete", "Deleted \(what)")
+        case .course(let course): (name, message) = ("Set Course", course.isEmpty ? "Removed the course from \(what)" : "Moved \(what) to \(course)")
+        case .priorityToday: (name, message) = ("Change Priority", nil)
         }
+        perform(name, announce: message) { AssignmentActions.apply(change, to: ids, in: &$0) }
+    }
+
+    /// The zone that matches the times Schoology itself has shown, while none is set.
+    var suggestedTimeZone: String? {
+        data.preferences.schoolTimeZone == nil ? SchoolTime.suggestedZones(for: data).first : nil
     }
 
     func setSchoolTimeZone(_ identifier: String?) {
@@ -281,7 +326,7 @@ final class AppModel {
         } catch { errorMessage = error.localizedDescription }
     }
 
-    func syncFeed() async {
+    func syncFeed(announce: Bool = false) async {
         guard !syncingFeed else { return }
         let text: String
         do {
@@ -305,8 +350,13 @@ final class AppModel {
             let feed = try await Task.detached { try ICalParser.parse(body) }.value
             // The address may have been removed or replaced while downloading.
             guard (try? Keychain.feedURL()) == text else { return }
-            edit { FeedImporter.apply(feed, to: &$0) }
+            var run: SyncRun?
+            edit { run = FeedImporter.apply(feed, to: &$0) }
             feedError = nil
+            if announce, let run {
+                show(run.status == .partial ? "Schoology sync was incomplete. See Settings › Schoology."
+                     : "Schoology synced: \(run.added) new, \(run.updated) updated, \(run.removed) removed")
+            }
         } catch {
             feedError = error.localizedDescription
             edit { SyncHistory.record(SyncRun(date: Date(), source: .ical, status: .failed, message: error.localizedDescription), in: &$0) }
@@ -326,6 +376,7 @@ final class AppModel {
             var run: SyncRun?
             try save { run = ExtensionImport.apply(payload, to: &$0) }
             guard let run else { throw StoreError("The import was not applied.") }
+            statusOffersUndo = false
             statusMessage = "Imported from Schoology: \(run.added) new, \(run.updated) updated, \(run.unchanged) unchanged"
                 + (run.conflicts > 0 ? ", \(run.conflicts) need review" : "")
             return run
@@ -460,6 +511,22 @@ final class AppModel {
         edit { $0.preferences.notificationsEnabled = enabled }
     }
 
+    /// Turns on password protection for automatic backups and encrypts the ones already on disk.
+    func protectBackups(password: String) {
+        do {
+            let protection = try Backup.makeProtection(password: password)
+            try save { $0.preferences.backupProtection = protection }
+            let count = try Backup.protectExisting(in: AppPaths.backups, with: protection, password: password)
+            show("Automatic backups are now encrypted" + (count > 0 ? ", including \(count) existing." : "."))
+        } catch { errorMessage = "Backup protection: \(error.localizedDescription)" }
+    }
+
+    /// Backups already encrypted stay encrypted.
+    func stopProtectingBackups() {
+        edit { $0.preferences.backupProtection = nil }
+        show("New automatic backups will not be encrypted.")
+    }
+
     /// Without a password the backup is readable by anyone who gets the file.
     func exportBackup(password: String?) {
         let panel = NSSavePanel()
@@ -477,6 +544,8 @@ final class AppModel {
         do {
             let safety = try Backup.restore(url, into: store, password: password, safetyDirectory: AppPaths.backups)
             data = store.data
+            // Earlier undo steps belong to the replaced data.
+            undoManager?.removeAllActions(withTarget: self)
             reschedule()
             applyHotKeySetting()
             statusMessage = "Restored. Your previous data was saved as \(safety.lastPathComponent)."

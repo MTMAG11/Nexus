@@ -10,6 +10,17 @@ let touched = false;
 let connected = false;
 let scanComplete = true;
 let warnings = [];
+let unread = {};
+let filter = 'all';
+
+const FILTERS = {
+  all: () => true,
+  review: (i) => ['review', 'changed'].includes(statuses[i.schoologyId]),
+  queued: (i) => ['approved', 'queued'].includes(statuses[i.schoologyId]),
+  synced: (i) => ['imported', 'synced'].includes(statuses[i.schoologyId]),
+  failed: (i) => statuses[i.schoologyId] === 'failed',
+  incomplete: (i) => !!NexusShared.missing(i, unread),
+};
 
 async function activeTab() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -19,7 +30,6 @@ async function activeTab() {
 const toTab = async (message) => chrome.tabs.sendMessage((await activeTab()).id, message);
 
 function formatDue(due) {
-  if (!due) return 'No due date yet';
   // A written time has no zone, so it is shown exactly as Schoology wrote it.
   const timed = due.includes('T');
   const date = new Date(timed ? due : `${due}T12:00`);
@@ -41,7 +51,7 @@ function row(item) {
   });
   const body = Object.assign(document.createElement('details'), { className: 'body' });
   body.append(Object.assign(document.createElement('summary'), { textContent: item.title }));
-  const meta = [item.courseName, formatDue(NexusShared.schoolDue(item)), item.resources?.length ? `${item.resources.length} attachment(s)` : ''].filter(Boolean).join(' · ');
+  const meta = [item.courseName, NexusShared.schoolDue(item) ? formatDue(NexusShared.schoolDue(item)) : '', item.resources?.length ? `${item.resources.length} attachment(s)` : ''].filter(Boolean).join(' · ');
   const extra = Object.assign(document.createElement('div'), { className: 'desc', textContent: item.description || 'No description read yet.' });
   body.append(extra);
   if (/^https:\/\/([a-z0-9-]+\.)*schoology\.com\//i.test(item.url || '')) {
@@ -50,6 +60,9 @@ function row(item) {
   const wrap = Object.assign(document.createElement('div'), { className: 'body' });
   wrap.append(body, Object.assign(document.createElement('div'), { className: 'meta', textContent: meta }));
   const status = statuses[item.schoologyId] || 'review';
+  const gap = NexusShared.missing(item, unread);
+  if (gap) wrap.append(Object.assign(document.createElement('div'), { className: 'meta missing', textContent: gap }));
+  if (status === 'deleted') wrap.append(Object.assign(document.createElement('div'), { className: 'meta', textContent: 'You deleted this in Nexus Desk, so it stays deleted.' }));
   if (status === 'failed') wrap.append(Object.assign(document.createElement('div'), { className: 'meta error', textContent: failures[item.schoologyId]?.error || '' }));
   li.append(box, wrap, Object.assign(document.createElement('span'), { className: `tag ${status}`, textContent: status }));
   return li;
@@ -57,12 +70,23 @@ function row(item) {
 
 const sendable = () => [...selected].filter((id) => !['queued', 'approved'].includes(statuses[id]));
 
+/** Only the list follows the filter; what is ticked stays ticked. */
+function showList() {
+  const shown = items.filter(FILTERS[filter]);
+  $('list').replaceChildren(...shown.map(row));
+  for (const button of document.querySelectorAll('[data-filter]')) button.setAttribute('aria-pressed', String(button.dataset.filter === filter));
+  $('empty').hidden = !!shown.length;
+  $('empty').textContent = items.length ? 'Nothing in this group.' : 'Nothing collected yet. Open your Schoology home page or a course’s Assignments.';
+  $('allRow').hidden = !shown.length;
+}
+
 function updateButtons() {
   const count = sendable().length;
   $('send').disabled = !connected || !count;
   $('send').textContent = count ? `Send ${count} to Nexus Desk` : 'Send to Nexus Desk';
   $('export').disabled = !selected.size;
-  $('all').checked = items.length > 0 && selected.size === items.length;
+  const shown = items.filter(FILTERS[filter]);
+  $('all').checked = shown.length > 0 && shown.every((i) => selected.has(i.schoologyId));
 }
 
 function exportPayload() {
@@ -78,11 +102,12 @@ async function refresh() {
     : ping.unavailable ? 'Not connected. In Nexus Desk: Settings › Schoology › Install Connection' : `Nexus Desk: ${ping.error}`;
   if (connected) await send({ type: 'reconcile' });
 
-  const stored = await chrome.storage.local.get(['items', 'sent', 'pending', 'failed', 'lastScan', 'autoSend', 'lastAutoSend']);
+  const stored = await chrome.storage.local.get(['items', 'sent', 'pending', 'failed', 'unread', 'lastScan', 'autoSend', 'lastAutoSend']);
   $('auto').checked = !!stored.autoSend;
   $('autoStatus').textContent = stored.lastAutoSend
     ? `Last automatic update: ${stored.lastAutoSend.count} on ${new Date(stored.lastAutoSend.at).toLocaleString()}` : '';
   failures = stored.failed || {};
+  unread = stored.unread || {};
   items = Object.values(stored.items || {}).sort((a, b) => (NexusShared.schoolDue(a) || '9999').localeCompare(NexusShared.schoolDue(b) || '9999'));
 
   let preview = [];
@@ -104,8 +129,12 @@ async function refresh() {
   const last = stored.lastScan;
   $('lastScan').textContent = last ? `Last scan ${new Date(last.at).toLocaleString()} · ${last.found} on ${last.pageType} · parser ${last.parserVersion}` : 'Nothing scanned yet';
   warnings = last?.warnings || [];
-  $('list').replaceChildren(...items.map(row));
-  $('allRow').hidden = !items.length;
+  showErrors(warnings.concat(last?.hasMore ? ['The last page had more assignments. Press “Scan page” to load them all.'] : []));
+  const gaps = items.filter(FILTERS.incomplete).length;
+  $('incomplete').hidden = !gaps;
+  $('incomplete').textContent = `${gaps} could not be read completely. Show them`;
+  if (filter === 'incomplete' && !gaps) filter = 'all';
+  showList();
   updateButtons();
 
   // While something is waiting on the app, keep asking for a while.
@@ -137,7 +166,6 @@ async function scan(loadAll) {
     }
     await new Promise((done) => setTimeout(done, 150));
     await refresh();
-    showErrors(r.warnings);
   } catch (_) {
     $('pageStatus').textContent = 'No Schoology page detected in this tab.';
     $('message').textContent = 'Open Schoology (reload the tab if you just installed the extension).';
@@ -158,6 +186,7 @@ $('details').addEventListener('click', async () => {
     const reply = await toTab({ type: 'details', urls });
     if (!reply?.ok) throw new Error(reply?.error || 'The page did not answer.');
     await send({ type: 'remember', items: reply.found });
+    await send({ type: 'unread', ids: reply.failed.map((url) => url.split('/').pop()) });
     $('message').textContent = `Read ${reply.found.length}.` + (reply.failed.length ? ` ${reply.failed.length} must be opened in the browser to be read.` : '');
     await refresh();
   } catch (_) {
@@ -169,8 +198,11 @@ $('details').addEventListener('click', async () => {
 
 $('all').addEventListener('change', (e) => {
   touched = true;
-  selected = new Set(e.target.checked ? items.map((i) => i.schoologyId) : []);
-  $('list').replaceChildren(...items.map(row));
+  for (const item of items.filter(FILTERS[filter])) {
+    if (e.target.checked) selected.add(item.schoologyId);
+    else selected.delete(item.schoologyId);
+  }
+  showList();
   updateButtons();
 });
 
@@ -179,9 +211,8 @@ $('send').addEventListener('click', async () => {
   const reply = await send({ type: 'send', ids: sendable(), parserVersion: chrome.runtime.getManifest().version,
     complete: scanComplete, warnings: warnings.slice(0, 5) });
   touched = false;
-  showErrors(reply.ok ? [] : [`Not sent: ${reply.error}`]);
   $('message').textContent = reply.ok
-    ? `Queued ${reply.queued}. They count as imported once Nexus Desk confirms; open it if it isn't running.` : '';
+    ? `Queued ${reply.queued}. They count as imported once Nexus Desk confirms; open it if it isn't running.` : `Not sent: ${reply.error}`;
   refresh.tries = 0;
   await refresh();
 });
@@ -202,9 +233,17 @@ $('auto').addEventListener('change', async (e) => {
 $('clear').addEventListener('click', async () => {
   await send({ type: 'clear' });
   touched = false;
-  showErrors([]);
+  filter = 'all';
   $('message').textContent = 'List cleared.';
   await refresh();
 });
+
+for (const button of document.querySelectorAll('[data-filter]')) {
+  button.addEventListener('click', () => {
+    filter = filter === button.dataset.filter ? 'all' : button.dataset.filter;
+    showList();
+    updateButtons();
+  });
+}
 
 scan(false);

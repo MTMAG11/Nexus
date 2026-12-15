@@ -58,7 +58,23 @@ links are kept only if they are plain http(s). The bridge reads the database but
 this extension's ID, and accepts only batch names it generated. The extension's content script can report
 what it saw and nothing else.
 
+## History, undo and backups
+
+Whether work is history is decided in one place (`Reconciler.classify`) for every import, new record or old,
+measured from when the record was made. `keptOpen` records the person's own answer and overrides it.
+
+Undo stores the data before and after one user action and reverts field by field, only where the field still
+holds what that action gave it, so a sync in between is not rolled back. Sync, reminders and imports don't
+register undo steps.
+
+Automatic backups use public-key encryption so no password or keychain item is needed to write them: a
+one-time X25519 key agreement per file, HKDF-SHA256, AES-256-GCM. The private key is stored only locked by a
+key derived from the password (PBKDF2-SHA256, 600,000 rounds). Anyone who can write to the data folder could
+also forge such a file; they could equally edit the database.
+
 ## Schema
 
 Version 2 added historical ("Earlier") assignments. Its migration reverses version 1's automatic completion of
 old feed assignments and anchors synced all-day dates.
+1.1.1 adds only optional fields, so it needs no migration. Version 1.1 can still open the database, though it
+drops those fields from records it rewrites.

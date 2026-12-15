@@ -47,9 +47,49 @@ public enum AssignmentActions {
         apply(\.archivedAt)
         // Finishing historical work, or giving it a new date, takes it out of history.
         if new.completedAt != old.completedAt || new.dueDate != old.dueDate { new.archivedAt = nil }
+        // Choosing a date, or saying it isn't done after all, makes it current work.
+        if new.dueDate != old.dueDate || (old.completedAt != nil && new.completedAt == nil) { new.keptOpen = true }
         apply(\.priorityDay)
         apply(\.resources, .resources)
         data.assignments[i] = new
+    }
+
+    /// One change applied to several assignments at once.
+    public enum BulkChange: Equatable {
+        case complete, reopen, moveToEarlier, delete
+        case course(String)
+        case priorityToday(Date?)
+    }
+
+    public static func apply(_ change: BulkChange, to ids: Set<UUID>, in data: inout AppData, now: Date = Date()) {
+        var courseID: UUID?
+        if case .course(let name) = change, name.nonEmpty != nil { courseID = CourseDirectory.findOrCreate(name, in: &data, now: now) }
+        for i in data.assignments.indices where ids.contains(data.assignments[i].id) {
+            var a = data.assignments[i]
+            switch change {
+            case .complete:
+                if a.completedAt == nil { a.completedAt = now }
+                a.archivedAt = nil
+            case .reopen:
+                a.completedAt = nil
+                a.archivedAt = nil
+                a.keptOpen = true
+            case .moveToEarlier:
+                a.completedAt = nil
+                a.archivedAt = now
+                a.keptOpen = false
+                a.priorityDay = nil
+            case .delete: a.deletedAt = now
+            case .course(let name):
+                a.courseID = courseID
+                a.courseName = courseID.flatMap { id in data.courses.first { $0.id == id }?.name } ?? name
+                // A course you chose is kept when imports disagree.
+                if !a.sources.isEmpty { a.lockedFields.insert(.courseName) }
+                a.conflicts.removeAll { $0.field == .courseName }
+            case .priorityToday(let day): a.priorityDay = day
+            }
+            data.assignments[i] = a
+        }
     }
 
     /// Settles a conflict. `choice` is a source, or nil to keep the current value.

@@ -86,6 +86,31 @@ public enum SchoolTime {
         state.exact != true && state.wall?.contains("T") == true && state.due?.hasTime == false
     }
 
+    private static let preferredZones = [
+        "America/Los_Angeles", "America/Denver", "America/Chicago", "America/New_York", "America/Phoenix",
+        "America/Anchorage", "Pacific/Honolulu", "America/Halifax", "Europe/London", "Europe/Paris", "Asia/Dubai",
+        "Asia/Kolkata", "Asia/Singapore", "Asia/Hong_Kong", "Asia/Tokyo", "Australia/Sydney", "Pacific/Auckland",
+    ]
+
+    /// Zones that match what Schoology itself showed: the same deadline as an exact instant and as
+    /// printed text gives the offset. Empty until the extension has reported both.
+    public static func suggestedZones(for data: AppData) -> [String] {
+        let samples: [(due: Date, offset: Int)] = data.assignments.flatMap { a in
+            a.sources.values.compactMap { state in
+                guard state.exact == true, let due = state.due, due.hasTime, state.wall?.contains("T") == true,
+                      let written = parse(state.wall, zone: utc)?.due.date else { return nil }
+                return (due.date, Int((written.timeIntervalSince(due.date) / 60).rounded()) * 60)
+            }
+        }
+        guard !samples.isEmpty else { return [] }
+        return preferredZones.filter { identifier in
+            guard let zone = TimeZone(identifier: identifier) else { return false }
+            // Nearly all must match, so one oddly printed entry can't hide the answer.
+            let matching = samples.filter { zone.secondsFromGMT(for: $0.due) == $0.offset }.count
+            return matching * 10 >= samples.count * 9
+        }
+    }
+
     /// Changes the school zone and recalculates every deadline that came from a written local time.
     /// This is a correction, not a schedule change, so it raises no conflicts.
     public static func setZone(_ identifier: String?, in data: inout AppData, calendar: Calendar = .current) {
@@ -101,14 +126,15 @@ public enum SchoolTime {
                 assignment.sources[key] = state
                 changed = true
             }
-            guard changed else { continue }
+            // A disagreement can exist only because no zone was set, so those are looked at again too.
+            guard changed || assignment.conflicts.contains(where: { $0.field == .dueDate }) else { continue }
             if !assignment.lockedFields.contains(.dueDate) {
                 let states = [SyncSource.browserExtension, .ical].compactMap { assignment.sources[$0.rawValue] }
                 let dues = states.filter { !isAwaitingZone($0) }.compactMap(\.due) + states.compactMap(\.due)
                 if let due = dues.first(where: \.hasTime) ?? dues.first {
                     assignment.dueDate = due.date
                     assignment.hasTime = due.hasTime
-                    if dues.allSatisfy({ agree($0, due, zone: zone, calendar: calendar) }) {
+                    if zone != nil && dues.allSatisfy({ agree($0, due, zone: zone, calendar: calendar) }) {
                         assignment.conflicts.removeAll { $0.field == .dueDate }
                     }
                 }

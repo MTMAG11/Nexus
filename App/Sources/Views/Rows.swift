@@ -35,19 +35,21 @@ struct TaskRow: View {
         .onTapGesture { model.editor = .task(task, isNew: false) }
         .contextMenu {
             Button(isPriority ? "Remove from Today's Priorities" : "Make a Priority for Today") {
-                model.edit { d in if let i = d.tasks.firstIndex(where: { $0.id == task.id }) { d.tasks[i].priorityDay = isPriority ? nil : today } }
+                model.perform("Change Priority") { d in if let i = d.tasks.firstIndex(where: { $0.id == task.id }) { d.tasks[i].priorityDay = isPriority ? nil : today } }
             }
             Menu("Reschedule") {
                 ForEach([("Today", 0), ("Tomorrow", 1), ("In 3 Days", 3), ("Next Week", 7)], id: \.0) { name, offset in
                     Button(name) {
                         let day = Calendar.current.date(byAdding: .day, value: offset, to: today)!
-                        model.edit { TaskActions.reschedule(task.id, to: day, in: &$0) }
+                        model.perform("Reschedule") { TaskActions.reschedule(task.id, to: day, in: &$0) }
                     }
                 }
-                Button("No Date") { model.edit { TaskActions.reschedule(task.id, to: nil, in: &$0) } }
+                Button("No Date") { model.perform("Reschedule") { TaskActions.reschedule(task.id, to: nil, in: &$0) } }
             }
             Button("Delete", role: .destructive) {
-                model.edit { d in if let i = d.tasks.firstIndex(where: { $0.id == task.id }) { d.tasks[i].deletedAt = Date() } }
+                model.perform("Delete Task", announce: "Deleted “\(task.title)”") { d in
+                    if let i = d.tasks.firstIndex(where: { $0.id == task.id }) { d.tasks[i].deletedAt = Date() }
+                }
             }
         }
     }
@@ -56,6 +58,8 @@ struct TaskRow: View {
 struct AssignmentRow: View {
     @Environment(AppModel.self) private var model
     var assignment: Assignment
+    /// In a selectable list, clicking selects and the list supplies the menu.
+    var selectable = false
 
     var body: some View {
         let today = Calendar.current.startOfDay(for: model.now)
@@ -91,30 +95,22 @@ struct AssignmentRow: View {
             }
         }
         .hoverRow()
-        .onTapGesture { model.editor = .assignment(assignment, isNew: false) }
-        .contextMenu {
-            if assignment.isArchived { Button("Move to Open") { model.reopenAssignment(assignment.id) } }
-            Button(isPriority ? "Remove from Today's Priorities" : "Make a Priority for Today") {
-                model.edit { d in if let i = d.assignments.firstIndex(where: { $0.id == assignment.id }) { d.assignments[i].priorityDay = isPriority ? nil : today } }
-            }
-            if assignment.icalUID != nil && assignment.source(.browserExtension) == nil {
-                Button("This Is an Event, Not an Assignment") {
-                    model.edit { FeedImporter.reclassifyAsEvent(assignmentID: assignment.id, in: &$0) }
-                }
-            }
-            Menu("Merge a Duplicate Into This") {
-                ForEach(model.data.assignments.filter { $0.id != assignment.id && $0.deletedAt == nil }
-                    .sorted { abs(($0.dueDate ?? .distantFuture).timeIntervalSince(assignment.dueDate ?? model.now))
-                        < abs(($1.dueDate ?? .distantFuture).timeIntervalSince(assignment.dueDate ?? model.now)) }
-                    .prefix(12)) { other in
-                    Button("\(other.title)\(other.dueDate.map { " — " + Format.day($0) } ?? "")") {
-                        model.edit { AssignmentActions.merge(other.id, into: assignment.id, in: &$0) }
-                    }
-                }
-            }
-            Button("Delete", role: .destructive) {
-                model.edit { d in if let i = d.assignments.firstIndex(where: { $0.id == assignment.id }) { d.assignments[i].deletedAt = Date() } }
-            }
+        .modifier(OpenOnClick(assignment: assignment, enabled: !selectable))
+    }
+}
+
+private struct OpenOnClick: ViewModifier {
+    @Environment(AppModel.self) private var model
+    var assignment: Assignment
+    var enabled: Bool
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .onTapGesture { model.editor = .assignment(assignment, isNew: false) }
+                .contextMenu { AssignmentMenu(ids: [assignment.id]) }
+        } else {
+            content
         }
     }
 }

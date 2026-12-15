@@ -12,6 +12,9 @@ struct SettingsView: View {
     @State private var encryptBackup = false
     @State private var password = ""
     @State private var passwordAgain = ""
+    @State private var protecting = false
+    @State private var protectPassword = ""
+    @State private var protectAgain = ""
 
     var body: some View {
         VStack(spacing: 0) {
@@ -38,7 +41,7 @@ struct SettingsView: View {
             }
             Button("Cancel", role: .cancel) { restorePassword = "" }
         } message: {
-            Text("Everything in Nexus Desk is replaced with the backup. A copy of your current data is saved first, without encryption, in the data folder.")
+            Text("Everything in Nexus Desk is replaced with the backup. A copy of your current data is saved first in the data folder, \(model.data.preferences.backupProtection == nil ? "without encryption" : "encrypted like your automatic backups").")
         }
     }
 
@@ -227,7 +230,31 @@ struct SettingsView: View {
                 Spacer()
                 Button("Show Data Folder") { NSWorkspace.shared.open(AppPaths.root) }
             }
-            Hint("A backup is also made automatically each day (the last 14 are kept). Automatic backups are not encrypted. The feed address is never included.")
+            Hint("Backups never include the feed address.")
+        }
+        SwiftUI.Section("Automatic backups") {
+            let on = model.data.preferences.backupProtection != nil
+            LabeledContent("Protection", value: on ? "Encrypted with your password" : "Not encrypted")
+            if on {
+                Button("Stop Encrypting New Backups") { model.stopProtectingBackups() }
+            } else if protecting {
+                SecureField("Password (at least \(Backup.minimumPasswordLength) characters)", text: $protectPassword)
+                SecureField("Repeat password", text: $protectAgain)
+                Label("If you forget this password, these backups cannot be opened by anyone.", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(Theme.warm)
+                HStack {
+                    Button("Encrypt Backups") {
+                        model.protectBackups(password: protectPassword)
+                        protecting = false; protectPassword = ""; protectAgain = ""
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(protectPassword.count < Backup.minimumPasswordLength || protectPassword != protectAgain)
+                    Button("Cancel") { protecting = false; protectPassword = ""; protectAgain = "" }
+                }
+            } else {
+                Button("Protect with a Password…") { protecting = true }
+            }
+            Hint("A backup is made each day and before a restore; the last 14 daily ones are kept. You are only asked for the password when restoring. The database itself is not encrypted by Nexus Desk; FileVault protects it.")
         }
         SwiftUI.Section("Recently deleted") {
             let tasks = model.data.tasks.filter { $0.deletedAt != nil }
@@ -242,7 +269,7 @@ struct SettingsView: View {
 
     private func deleted(_ kind: String, _ title: String, restore: @escaping (inout AppData) -> Void) -> some View {
         LabeledContent {
-            Button("Restore") { model.edit(restore) }
+            Button("Restore") { model.perform("Restore", restore) }
         } label: {
             Text(title)
             Text(kind)

@@ -150,6 +150,8 @@ public struct SourceState: Codable, Equatable, Sendable {
     public var exact: Bool?
     /// The deadline exactly as Schoology displayed it.
     public var dueText: String?
+    /// Schoology listed it as overdue the last time this source saw it, so it is still to be done.
+    public var outstanding: Bool?
     public init(firstSeen: Date) { self.firstSeen = firstSeen; self.lastVerified = firstSeen }
 }
 
@@ -181,6 +183,8 @@ public struct Assignment: Record {
     /// Set on work that was already long past when first imported. It is neither completed nor overdue.
     public var archivedAt: Date?
     public var priorityDay: Date?
+    /// The person said this is current work, so age never files it away again.
+    public var keptOpen: Bool?
     public var origin = ItemSource.manual
 
     public var schoologyID: String?
@@ -309,6 +313,15 @@ public struct SyncRun: Record {
     }
 }
 
+/// What automatic backups are encrypted with. The private key is stored only locked by the password,
+/// so backups can be made without asking for it, and opening one needs it. Nothing goes in the keychain.
+public struct BackupProtection: Codable, Equatable, Sendable {
+    public var publicKey: Data
+    public var salt: Data
+    public var iterations: Int
+    public var lockedPrivateKey: Data
+}
+
 public struct Preferences: Record {
     public static let fixedID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
     public var id = Preferences.fixedID
@@ -329,6 +342,7 @@ public struct Preferences: Record {
     public var eventLeadMinutes = 15
     public var morningHour = 8
     public var quickCaptureEnabled = true
+    public var backupProtection: BackupProtection?
     /// Feed item keys the user reclassified: true = assignment, false = plain event.
     public var feedOverrides: [String: Bool] = [:]
     public var modifiedAt = Date()

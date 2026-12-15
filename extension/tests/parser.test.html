@@ -102,6 +102,7 @@ try {
   check('home url', home.items[0].url, base + '/assignment/7000001');
   check('home keeps the written school time', [home.items[0].dueLocal, home.items[0].dueText], ['2026-12-16T13:00', 'Due Wednesday, December 16, 2026 at 1:00 pm']);
   check('home no warnings', home.warnings, []);
+  check('home knows what Schoology calls overdue', home.items.map((i) => i.overdue), [false, true]);
 
   const list = parse('list', '/course/6000001/materials');
   check('list type', list.pageType, 'course assignment list');
@@ -145,6 +146,15 @@ try {
   check('the same deadline in either form is not a change', NexusShared.fingerprint(exact) === NexusShared.fingerprint(m(null, { schoologyId: '1', title: 'A', due: '2026-12-16T13:00', description: 'Full description of the task' }, 1)), true);
   const sentOne = NexusShared.payload([exact], '1', true, []).assignments[0];
   check('payload carries exact and written time', [sentOne.due, sentOne.dueLocal], ['2026-12-16T21:00:00Z', '2026-12-16T13:00']);
+
+  const late = m(null, { schoologyId: '2', title: 'B', overdue: true }, 1000);
+  check('overdue is remembered when another page says nothing', m(late, { schoologyId: '2', title: 'B' }, 2000).overdueAt, 1000);
+  check('and cleared when the item is listed as upcoming', m(late, { schoologyId: '2', title: 'B', overdue: false }, 3000).overdueAt, 0);
+  check('a fresh overdue mark reaches the app', NexusShared.payload([m(null, { schoologyId: '2', title: 'B', overdue: true }, Date.now())], '1', true, []).assignments[0].overdue, true);
+  check('an old one is not believed', NexusShared.payload([late], '1', true, []).assignments[0].overdue, undefined);
+  check('becoming overdue is a change worth sending', NexusShared.fingerprint(late) !== NexusShared.fingerprint(m(null, { schoologyId: '2', title: 'B' }, 1)), true);
+  check('what could not be read is named', [NexusShared.missing({ schoologyId: '2' }, {}), NexusShared.missing({ schoologyId: '2' }, { 2: 1 }).startsWith('Its page'), NexusShared.missing({ schoologyId: '2', due: '2026-12-18' }, {})],
+    ['No due date read yet.', true, '']);
 
   // Acknowledgement lifecycle, through the real service worker.
   const seen = (id, due) => tell({ type: 'remember', items: [{ schoologyId: id, title: 'T' + id, due, url: 'u' }] });
@@ -200,6 +210,16 @@ try {
   app.down = false;
   await seen('1', '2026-12-20');
   check('retried once the app is back', statusOf('1'), 'queued');
+
+  await seen('3', undefined);
+  await tell({ type: 'unread', ids: ['3', 'not-collected'] });
+  check('unreadable pages are recorded for collected items', Object.keys(store.unread), ['3']);
+  await seen('3', '2026-12-22');
+  check('and cleared once read', Object.keys(store.unread), []);
+  // The test browser's clock can stand still, so make the older entries visibly older.
+  for (const old of Object.values(store.items)) old.seenAt = 0;
+  await tell({ type: 'remember', items: Array.from({ length: 1600 }, (_, i) => ({ schoologyId: String(9000000 + i), title: 'Many', due: '2026-12-18', url: 'u' })) });
+  check('the list is kept within storage limits', [Object.keys(store.items).length, store.sent['1']], [1500, undefined]);
 
   const fromPage = { id: 'x', tab: { id: 1 } };
   before = count();

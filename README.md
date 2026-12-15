@@ -10,11 +10,11 @@ that collects assignments from your own Schoology pages. No account, server or s
 | Dashboard | Warnings for a failing feed or conflicts, overdue, today's priorities, due today, this week's assignments, schedule, upcoming events, deadlines, project progress |
 | Calendar | Day, week and month views; assignments, tasks, events, milestones; create and edit; selected Apple calendars |
 | Tasks | Priority, category, project, course, recurrence, estimate, filtering, sorting, completed history, rescheduling |
-| School | Separate assignment records, per-course views, conflict review, merge duplicates, protected manual edits |
+| School | Open, Overdue, Earlier and Completed views, search, multi-select changes, course assignment, conflict review, merge duplicates |
 | Projects | Icon, colour, deadline, milestones, tasks, notes, progress |
 | Capture & search | Quick capture (⌃⌥Space) with simple date phrases; search across everything (⌘K) |
 | Schoology | iCal feed importer, Chrome extension, one record per assignment across both |
-| Safety | Atomic saves, daily backups, optional encrypted export, restore, recently deleted |
+| Safety | Undo and redo, atomic saves, daily backups with optional password encryption, restore and recovery, recently deleted |
 
 ## Requirements
 
@@ -46,6 +46,7 @@ Keep the `extension` folder where it is; Chrome loads it from there.
 - Open the popup. **Scan page** also presses the list's "more" link until everything is loaded.
 - **Get missing details** opens undated assignments in the background (up to 40). Newer-style pages can't be read that way; open them yourself.
 - Tick what you want and **Send to Nexus Desk**. Undated entries start unticked.
+- The counts at the top filter the list. A separate line shows entries that couldn't be read completely.
 - A sent assignment is **queued** until the app confirms it, then **imported**. **Failed** ones keep the reason
   and can be sent again. With the app closed they stay queued until you open it.
 - Optional: **Automatically send changes** keeps assignments you've already sent up to date as you browse. New ones still wait for you.
@@ -70,8 +71,19 @@ The address is stored only in your login keychain and is never logged or backed 
 interval you choose. A feed entry that links to a Schoology assignment becomes an assignment; anything else
 becomes a school event, and you can reclassify either one.
 
-Assignments already more than two weeks old when first seen are listed under **School › Earlier**. They are
-not marked completed (the feed doesn't say whether you did them) and don't show as overdue.
+Work that was already more than two weeks past due when Nexus Desk first recorded it goes to
+**School › Earlier**, however it arrived. It is not marked completed (nothing says whether you did it) and
+doesn't show as overdue. Work you were already tracking stays overdue, anything Schoology lists as overdue
+stays open, and **Move to Open** is remembered.
+
+The feed doesn't name courses. Select assignments in **School** and use **Set Course**, or visit a course's
+Assignments page with the extension.
+
+## Changing things
+
+Click to select in School, double-click to open. Select several (⌘-click, ⇧-click, ⌘A) to mark them done,
+set a course, move them to Earlier or delete them. **⌘Z** undoes what you did; syncing is never undone, and a
+field a sync changed since keeps the newer value.
 
 If any entry can't be read, the sync is reported as partial and nothing is marked as removed.
 Only public `https` servers are contacted.
@@ -90,14 +102,16 @@ The feed address is read once per launch; if asked for your keychain password, c
 - Data: `~/Library/Application Support/NexusDesk/nexus.sqlite`, readable only by your user account. It is not
   encrypted by the app; FileVault protects it when the Mac is off.
 - **Settings › Data** exports or restores. An export can be **password protected** (AES-256-GCM, key from
-  PBKDF2-SHA256). Without a password it is readable JSON. A forgotten password cannot be recovered.
-- The daily automatic backup in `…/NexusDesk/Backups` (14 kept) and the copy saved before a restore are
-  **not encrypted**.
+  PBKDF2-SHA256). Without a password it is readable JSON.
+- The daily backup in `…/NexusDesk/Backups` (14 kept) and the copy made before a restore are readable unless
+  you turn on **Automatic backups › Protect with a Password**. You are asked for the password only when
+  restoring. Turning it on also encrypts the automatic copies already there.
+- **A forgotten password cannot be recovered**, for exports or automatic backups.
 - A backup holds your tasks, assignments, events, notes, projects, courses, sync history and settings.
   It does not hold the feed address.
 - Deleted tasks, assignments and events can be restored under **Settings › Data › Recently deleted**. Projects and notes are deleted permanently.
 - Before a database upgrade, a copy is kept beside it as `nexus.pre-migration-v*.sqlite`.
-- If the database won't open, the app changes nothing and shows the folder. To recover: quit, move `nexus.sqlite` aside, reopen, restore the newest backup.
+- If the database won't open, the app changes nothing and offers to restore the newest backup. The unreadable file is renamed `nexus.damaged-…sqlite` and kept.
 - Imports from the extension are kept in `…/NexusDesk/Inbox/Processed` (last 30) and `Inbox/Failed`; either can be re-imported.
 
 ## Development

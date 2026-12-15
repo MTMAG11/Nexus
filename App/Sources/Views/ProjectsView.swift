@@ -144,7 +144,7 @@ struct ProjectDetailView: View {
     }
 
     private func change(_ body: @escaping (inout Project) -> Void) {
-        model.edit { data in
+        model.perform("Edit Project") { data in
             if let i = data.projects.firstIndex(where: { $0.id == project.id }) { body(&data.projects[i]) }
         }
     }
@@ -155,7 +155,7 @@ struct ProjectDetailView: View {
 
     private func addTask() {
         guard !newTask.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-        model.edit { data in
+        model.perform("Add Task") { data in
             if let id = QuickCaptureParser.add(newTask, to: &data), let i = data.tasks.firstIndex(where: { $0.id == id }) {
                 data.tasks[i].projectID = project.id
             }
@@ -197,7 +197,7 @@ struct ProjectDetailView: View {
 
     private func delete() {
         model.selectedProjectID = nil
-        model.edit { data in
+        model.perform("Delete Project", announce: "Deleted “\(project.name)”") { data in
             data.projects.removeAll { $0.id == project.id }
             for i in data.tasks.indices where data.tasks[i].projectID == project.id { data.tasks[i].projectID = nil }
             for i in data.notes.indices where data.notes[i].projectID == project.id { data.notes[i].projectID = nil }

@@ -15,6 +15,8 @@ public struct ImportPayload: Codable {
         public var description: String?
         public var url: String?
         public var resources: [ResourceLink]?
+        /// True when Schoology listed it under Overdue.
+        public var overdue: Bool?
     }
     public static let formatName = "nexusdesk-import"
     public static let formatVersion = 1
@@ -81,6 +83,7 @@ public enum ExtensionImport {
         // An exact time can also carry the written one, which lets changes be compared without a zone.
         if result.exact, let local = SchoolTime.parse(item.dueLocal, zone: nil) { result.wall = local.wall }
         result.dueText = clip(item.dueText, 200)
+        result.outstanding = item.overdue == true
         return result
     }
 

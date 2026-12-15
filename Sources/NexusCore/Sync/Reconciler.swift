@@ -15,6 +15,8 @@ public struct ImportedAssignment: Equatable, Sendable {
     public var wall: String?
     public var exact = false
     public var dueText: String?
+    /// Schoology showed it in its overdue list.
+    public var outstanding = false
 
     public init(source: SyncSource, title: String, schoologyID: String? = nil, icalUID: String? = nil, url: String? = nil,
                 courseName: String? = nil, details: String? = nil, due: DueValue? = nil, resources: [ResourceLink] = []) {
@@ -142,6 +144,7 @@ public struct Reconciler {
             let before = comparable(a)
             if a.sources.isEmpty && a.origin == .manual { lockHandEntered(&a) }
             merge(item, into: &a, data: &data)
+            classify(&a)
             a.lastSyncedAt = now
             let changed = comparable(a) != before
             data.assignments[index] = a
@@ -154,6 +157,7 @@ public struct Reconciler {
         a.modifiedAt = now
         absorbFeedEvent(for: item, into: &a, data: &data)
         merge(item, into: &a, data: &data)
+        classify(&a)
         a.lastSyncedAt = now
         claimed.insert(a.id)
         data.assignments.append(a)
@@ -238,6 +242,7 @@ public struct Reconciler {
             state.wall = wall
         }
         state.dueText = item.dueText ?? state.dueText
+        if item.source == .browserExtension { state.outstanding = item.outstanding ? true : nil }
         a.sources[key] = state
 
         // Richer extension data wins over the feed for text and links.
@@ -253,12 +258,27 @@ public struct Reconciler {
             a.resources = resources
         }
         resolveDue(&a, previous: previous, state: state, source: item.source, data: data)
-        // A deadline that moves back into view makes historical work current again.
-        if a.archivedAt != nil, let due = a.dueDate, due >= calendar.date(byAdding: .day, value: -1, to: now)! { a.archivedAt = nil }
-
         if !a.courseName.isEmpty && !a.lockedFields.contains(.courseName) {
             a.courseID = CourseDirectory.findOrCreate(a.courseName, in: &data, now: now)
         }
+    }
+
+    /// How long before it was first recorded a deadline must have passed to count as history.
+    public static let historyDays = 14
+
+    /// Decides whether imported work is history or something still to do. It runs for new and existing
+    /// records alike. It never marks anything completed: age says nothing about whether it was done.
+    private func classify(_ a: inout Assignment) {
+        guard a.completedAt == nil else { return }
+        guard let due = a.dueDate else { return }
+        // A deadline that moves back into view makes historical work current again.
+        if due >= calendar.date(byAdding: .day, value: -1, to: now)! { a.archivedAt = nil; return }
+        // Schoology calling it overdue beats our guess, but not a person's own decision.
+        if a.source(.browserExtension)?.outstanding == true && a.keptOpen != false { a.archivedAt = nil; return }
+        guard a.archivedAt == nil, a.keptOpen != true, a.priorityDay == nil else { return }
+        // Measured from when the record was made, so work you were already tracking stays overdue.
+        let cutoff = calendar.date(byAdding: .day, value: -Self.historyDays, to: calendar.startOfDay(for: a.createdAt))!
+        if due < cutoff { a.archivedAt = now }
     }
 
     private func applyText(_ field: AssignmentField, _ value: String?, _ target: WritableKeyPath<Assignment, String>,

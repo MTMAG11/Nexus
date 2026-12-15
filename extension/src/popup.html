@@ -15,13 +15,15 @@
     <button id="scan">Scan page</button>
     <button id="details" title="Opens each assignment missing a due date and reads it">Get missing details</button>
   </div>
-  <section class="counts">
-    <div><b id="total">0</b><span>found</span></div>
-    <div><b id="review">0</b><span>to review</span></div>
-    <div><b id="queued">0</b><span>queued</span></div>
-    <div><b id="synced">0</b><span>synced</span></div>
-    <div><b id="failed">0</b><span>failed</span></div>
+  <section class="counts" aria-label="Show">
+    <button data-filter="all" aria-pressed="true"><b id="total">0</b><span>found</span></button>
+    <button data-filter="review" aria-pressed="false"><b id="review">0</b><span>to review</span></button>
+    <button data-filter="queued" aria-pressed="false"><b id="queued">0</b><span>queued</span></button>
+    <button data-filter="synced" aria-pressed="false"><b id="synced">0</b><span>synced</span></button>
+    <button data-filter="failed" aria-pressed="false"><b id="failed">0</b><span>failed</span></button>
   </section>
+  <button id="incomplete" class="notice" data-filter="incomplete" aria-pressed="false" hidden></button>
+  <p id="empty" class="muted" hidden></p>
   <p id="message" role="status"></p>
   <ul id="errors"></ul>
   <label class="all" id="allRow" hidden><input type="checkbox" id="all"> Select all</label>

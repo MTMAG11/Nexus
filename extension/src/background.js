@@ -7,15 +7,23 @@ let queue = Promise.resolve();
 const locked = (work) => (queue = queue.then(work, work));
 
 const state = async () => ({
-  items: {}, sent: {}, pending: {}, failed: {},
-  ...(await chrome.storage.local.get(['items', 'sent', 'pending', 'failed', 'lastScan'])),
+  items: {}, sent: {}, pending: {}, failed: {}, unread: {},
+  ...(await chrome.storage.local.get(['items', 'sent', 'pending', 'failed', 'unread', 'lastScan'])),
 });
 
+/** Chrome gives an extension limited storage, so the list keeps the most recently seen. */
+const KEEP = 1500;
+
 async function remember(found, extra = {}) {
-  const { items } = await state();
+  const { items, sent, pending, failed, unread } = await state();
   const now = Date.now();
-  for (const item of found) items[item.schoologyId] = NexusShared.mergeItem(items[item.schoologyId], item, now);
-  await chrome.storage.local.set({ items, ...extra });
+  for (const item of found) {
+    items[item.schoologyId] = NexusShared.mergeItem(items[item.schoologyId], item, now);
+    if (item.due || item.description) delete unread[item.schoologyId];
+  }
+  const stale = Object.keys(items).sort((a, b) => items[b].seenAt - items[a].seenAt).slice(KEEP);
+  for (const id of stale) for (const map of [items, sent, pending, failed, unread]) delete map[id];
+  await chrome.storage.local.set({ items, sent, pending, failed, unread, ...extra });
 }
 
 function native(message) {
@@ -125,7 +133,8 @@ const handlers = {
   async scanned({ result: r }, sender) {
     const extra = {};
     if (r.pageType !== 'unsupported' && r.pageType !== 'login') {
-      extra.lastScan = { at: Date.now(), pageType: r.pageType, course: r.course, found: r.items.length, warnings: r.warnings, parserVersion: r.parserVersion };
+      extra.lastScan = { at: Date.now(), pageType: r.pageType, course: r.course, found: r.items.length, warnings: r.warnings,
+        parserVersion: r.parserVersion, hasMore: !!r.hasMore };
     }
     await remember(r.items, extra);
     await reconcile();
@@ -136,13 +145,19 @@ const handlers = {
     await remember(items);
     await autoSend();
   },
+  /** Pages that were opened for details and gave nothing back. */
+  async unread({ ids }) {
+    const { items, unread } = await state();
+    for (const id of ids) if (items[id]) unread[id] = Date.now();
+    await chrome.storage.local.set({ unread });
+  },
   send: ({ ids, parserVersion, complete, warnings }) => deliver(ids, parserVersion, complete, warnings),
   reconcile,
   async autoSend({ on }) {
     await chrome.storage.local.set({ autoSend: on });
     await autoSend();
   },
-  clear: () => chrome.storage.local.remove(['items', 'sent', 'pending', 'failed', 'lastScan', 'lastAutoSend']),
+  clear: () => chrome.storage.local.remove(['items', 'sent', 'pending', 'failed', 'unread', 'lastScan', 'lastAutoSend']),
 };
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {

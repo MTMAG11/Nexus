@@ -54,7 +54,10 @@ struct DashboardView: View {
                 if let problem = warnings.feed {
                     notice(problem + " New or changed assignments may be missing.", "wifi.exclamationmark", "Check Settings") { model.section = .settings }
                 }
-                if warnings.needsTimeZone > 0 {
+                if let zone = model.suggestedTimeZone {
+                    notice("Schoology’s times match \(TimeZone(identifier: zone)?.localizedName(for: .generic, locale: .current) ?? zone). Use that as your school’s time zone?",
+                           "globe", "Use \(zone.replacingOccurrences(of: "_", with: " "))") { model.setSchoolTimeZone(zone) }
+                } else if warnings.needsTimeZone > 0 {
                     notice("Set your school’s time zone to get the time of \(warnings.needsTimeZone) deadline\(warnings.needsTimeZone == 1 ? "" : "s").",
                            "globe", "Set Time Zone") { model.section = .settings }
                 }
@@ -67,9 +70,17 @@ struct DashboardView: View {
                     Card(title: "Overdue", icon: "exclamationmark.circle.fill", count: overdueTasks.count + overdueWork.count, tint: .red) {
                         ForEach(overdueWork.prefix(5)) { AssignmentRow(assignment: $0) }
                         ForEach(overdueTasks.prefix(5)) { TaskRow(task: $0) }
-                        if overdueWork.count > 5 || overdueTasks.count > 5 {
-                            Button("Show all in Tasks") { model.section = .tasks }.buttonStyle(.link)
+                        HStack(spacing: 16) {
+                            if !overdueWork.isEmpty {
+                                Button("Review all \(overdueWork.count) overdue assignments") {
+                                    model.selectedCourseID = nil
+                                    model.assignmentFilter = .overdue
+                                    model.section = .school
+                                }
+                            }
+                            if overdueTasks.count > 5 { Button("Show all tasks") { model.section = .tasks } }
                         }
+                        .buttonStyle(.link)
                     }
                 }
 
@@ -89,7 +100,7 @@ struct DashboardView: View {
                         Card(title: "Assignments this week", icon: "book.closed.fill", count: upcomingWork.count) {
                             if upcomingWork.isEmpty { Hint("Nothing due in the next seven days.") }
                             ForEach(upcomingWork.prefix(7)) { AssignmentRow(assignment: $0) }
-                            if upcomingWork.count > 7 { Button("Show all") { model.section = .school }.buttonStyle(.link) }
+                            if upcomingWork.count > 7 { Button("Show all") { model.assignmentFilter = .open; model.selectedCourseID = nil; model.section = .school }.buttonStyle(.link) }
                         }
                     }
                     VStack(spacing: 16) {

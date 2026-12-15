@@ -13,7 +13,11 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 button.primary:hover:not(:disabled) { filter: brightness(1.12); background: var(--accent); }
 button.link { border: 0; margin-left: auto; color: GrayText; }
 .counts { display: grid; grid-template-columns: repeat(5, 1fr); margin: 10px 0; text-align: center; border: 1px solid var(--line); border-radius: 8px; }
-.counts div { padding: 6px 0; }
+.counts button { padding: 6px 0; border: 0; border-radius: 7px; }
+.counts button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.notice { width: 100%; margin-bottom: 6px; text-align: left; font-size: 12px; border-color: #e8912d; }
+.notice[aria-pressed="true"] { background: color-mix(in srgb, #e8912d 22%, transparent); }
+.meta.missing { color: #b26a12; }
 .counts b { display: block; font-size: 18px; }
 .counts span { color: GrayText; font-size: 11px; }
 ul { list-style: none; margin: 0; padding: 0; }

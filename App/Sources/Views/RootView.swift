@@ -3,6 +3,8 @@ import NexusCore
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.undoManager) private var undoManager
+    @State private var courseName = ""
 
     var body: some View {
         @Bindable var model = model
@@ -48,7 +50,11 @@ struct RootView: View {
                         Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent)
                         Text(status).lineLimit(2)
                         Spacer()
-                        Button("Dismiss") { model.statusMessage = nil }.buttonStyle(.borderless)
+                        if model.statusOffersUndo {
+                            Button("Undo") { undoManager?.undo() }
+                        }
+                        Button { model.statusMessage = nil } label: { Image(systemName: "xmark") }
+                            .buttonStyle(.borderless).accessibilityLabel("Dismiss")
                     }
                     .padding(10)
                     .background(.bar)
@@ -56,6 +62,23 @@ struct RootView: View {
                 }
             }
             .animation(.easeInOut(duration: 0.2), value: model.statusMessage)
+            // Messages clear themselves so the bar doesn't linger.
+            .task(id: model.statusMessage) {
+                guard model.statusMessage != nil else { return }
+                try? await Task.sleep(nanoseconds: 8_000_000_000)
+                if !Task.isCancelled { model.statusMessage = nil }
+            }
+        }
+        .onAppear { model.undoManager = undoManager }
+        .onChange(of: undoManager) { model.undoManager = undoManager }
+        .alert("New course", isPresented: Binding(get: { model.newCourseFor != nil }, set: { if !$0 { model.newCourseFor = nil } })) {
+            TextField("Course name", text: $courseName)
+            Button("Add") {
+                let name = courseName.trimmingCharacters(in: .whitespacesAndNewlines)
+                if let ids = model.newCourseFor, !name.isEmpty { model.bulk(.course(name), ids) }
+                courseName = ""
+            }
+            Button("Cancel", role: .cancel) { courseName = "" }
         }
         .sheet(item: $model.editor) { editor in
             EditorSheet(editor: editor).environment(model)
