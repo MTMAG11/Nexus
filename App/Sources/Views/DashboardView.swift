@@ -40,12 +40,12 @@ struct DashboardView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(greeting(now)).font(.system(size: 30, weight: .bold, design: .rounded))
+                    Text(greeting(now)).font(.system(size: 28, weight: .semibold))
                     Text(now.formatted(.dateTime.weekday(.wide).month(.wide).day()) + " · " + summary(overdueTasks.count + overdueWork.count, dueToday.count, schedule.count))
                         .foregroundStyle(.secondary)
                 }
                 HStack {
-                    Image(systemName: "plus.circle.fill").foregroundStyle(Theme.accent)
+                    Image(systemName: "plus").foregroundStyle(.secondary)
                     TextField("Quick add…  “Review rocket sensor logs tomorrow”", text: $capture)
                         .textFieldStyle(.plain)
                         .onSubmit { model.capture(capture); capture = "" }
@@ -53,7 +53,7 @@ struct DashboardView: View {
                 }
                 .padding(12)
                 .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.accent.opacity(0.3)))
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.07)))
 
                 let warnings = Attention.warnings(model.data, feedConnected: model.hasFeedURL, now: now)
                 if let problem = warnings.feed {
@@ -76,7 +76,7 @@ struct DashboardView: View {
                 }
 
                 if !overdueTasks.isEmpty || !overdueWork.isEmpty {
-                    Card(title: "Overdue", icon: "exclamationmark.circle.fill", count: overdueTasks.count + overdueWork.count, tint: .red) {
+                    Card(title: "Overdue", count: overdueTasks.count + overdueWork.count) {
                         ForEach(overdueWork.prefix(5)) { AssignmentRow(assignment: $0) }
                         ForEach(overdueTasks.prefix(5)) { TaskRow(task: $0) }
                         HStack(spacing: 16) {
@@ -95,44 +95,44 @@ struct DashboardView: View {
 
                 HStack(alignment: .top, spacing: 16) {
                     VStack(spacing: 16) {
-                        Card(title: "Today's priorities", icon: "star.fill", tint: Theme.warm) {
+                        Card(title: "Today's priorities") {
                             if priorityTasks.isEmpty && priorityWork.isEmpty {
                                 Hint("Right-click a task or assignment to make it a priority for today.")
                             }
                             ForEach(priorityWork) { AssignmentRow(assignment: $0) }
                             ForEach(priorityTasks) { TaskRow(task: $0) }
                         }
-                        Card(title: "Due today", icon: "checklist", count: dueTodayRest.count) {
+                        Card(title: "Due today", count: dueTodayRest.count) {
                             if dueTodayRest.isEmpty { Hint(dueToday.isEmpty ? "No tasks due today." : "Everything due today is in your priorities.") }
                             ForEach(dueTodayRest) { TaskRow(task: $0) }
                         }
-                        Card(title: "Assignments this week", icon: "book.closed.fill", count: upcomingWork.count) {
+                        Card(title: "Assignments this week", count: upcomingWork.count) {
                             if upcomingWork.isEmpty { Hint("Nothing due in the next seven days.") }
                             ForEach(upcomingWork.prefix(7)) { AssignmentRow(assignment: $0) }
                             if upcomingWork.count > 7 { Button("Show all") { model.assignmentFilter = .open; model.selectedCourseID = nil; model.section = .school }.buttonStyle(.link) }
                         }
                     }
                     VStack(spacing: 16) {
-                        Card(title: "Today's schedule", icon: "clock.fill", count: schedule.count) {
+                        Card(title: "Today's schedule", count: schedule.count) {
                             if schedule.isEmpty { Hint("No events today.") }
                             ForEach(schedule) { AgendaRow(item: $0) }
                         }
-                        Card(title: "Coming up", icon: "calendar", count: upcomingEvents.count) {
+                        Card(title: "Coming up", count: upcomingEvents.count) {
                             if upcomingEvents.isEmpty { Hint("No events in the next week.") }
                             ForEach(upcomingEvents.prefix(5)) { AgendaRow(item: $0, showDay: true) }
                         }
                         if !assessments.isEmpty {
-                            Card(title: "Assessments coming up", icon: "star.square.fill", count: assessments.count, tint: Theme.warm) {
+                            Card(title: "Assessments coming up", count: assessments.count) {
                                 ForEach(assessments.prefix(5)) { AssignmentRow(assignment: $0) }
                             }
                         }
                         if !deadlines.isEmpty {
-                            Card(title: "Important deadlines", icon: "flag.checkered", tint: Theme.warm) {
+                            Card(title: "Important deadlines") {
                                 ForEach(deadlines.prefix(5)) { AgendaRow(item: $0, showDay: true) }
                             }
                         }
                         if !projects.isEmpty {
-                            Card(title: "Projects", icon: "square.stack.3d.up.fill") {
+                            Card(title: "Projects") {
                                 ForEach(projects.prefix(5)) { p in
                                     let fraction = ProjectProgress.fraction(of: p, tasks: model.data.tasks)
                                     HStack {
@@ -159,13 +159,13 @@ struct DashboardView: View {
 
     private func notice(_ text: String, _ icon: String, _ button: String, action: @escaping () -> Void) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: icon).foregroundStyle(Theme.warm)
+            Image(systemName: icon).foregroundStyle(.secondary)
             Text(text)
             Spacer()
             Button(button, action: action)
         }
         .padding(12)
-        .background(Theme.warm.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
     }
 
     private func greeting(_ now: Date) -> String {

@@ -19,7 +19,7 @@ struct RootView: View {
             .navigationSplitViewColumnWidth(min: 170, ideal: 200)
             .safeAreaInset(edge: .bottom) {
                 VStack(alignment: .leading, spacing: 8) {
-                    if model.isTestData { Chip("Test data", color: Theme.warm, icon: "flask") }
+                    if model.isTestData { Chip("Test data", color: Theme.warm) }
                     Button { model.showSearch = true } label: {
                         HStack { Image(systemName: "magnifyingglass"); Text("Search"); Spacer(); Text("⌘K").foregroundStyle(.tertiary) }
                     }

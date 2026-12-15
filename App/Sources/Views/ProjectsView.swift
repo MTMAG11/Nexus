@@ -43,7 +43,7 @@ struct ProjectsView: View {
                     Image(systemName: p.icon).font(.title2).foregroundStyle(color)
                     Spacer()
                     if p.archived { Chip("Archived", color: .secondary) }
-                    else if let d = p.deadline { Chip(Format.day(d), color: color, icon: "flag.fill") }
+                    else if let d = p.deadline { Chip(Format.day(d), color: color) }
                 }
                 Text(p.name).font(.headline).lineLimit(1)
                 Text(p.details.isEmpty ? "No description" : p.details).font(.callout).foregroundStyle(.secondary).lineLimit(2, reservesSpace: true)
@@ -83,7 +83,7 @@ struct ProjectDetailView: View {
                 HStack(spacing: 12) {
                     Image(systemName: project.icon).font(.largeTitle).foregroundStyle(color)
                     VStack(alignment: .leading) {
-                        Text(project.name).font(.system(size: 26, weight: .bold, design: .rounded))
+                        Text(project.name).font(.system(size: 26, weight: .bold))
                         if !project.details.isEmpty { Text(project.details).foregroundStyle(.secondary) }
                     }
                     Spacer()
@@ -93,11 +93,11 @@ struct ProjectDetailView: View {
                 HStack(spacing: 12) {
                     ProgressView(value: fraction ?? 0).tint(color)
                     Text(fraction.map { $0.formatted(.percent.precision(.fractionLength(0))) } ?? "No work yet").monospacedDigit()
-                    if let d = project.deadline { Chip("Due \(Format.day(d))", color: color, icon: "flag.fill") }
+                    if let d = project.deadline { Chip("Due \(Format.day(d))", color: color) }
                 }
                 HStack(alignment: .top, spacing: 16) {
                     VStack(spacing: 16) {
-                        Card(title: "Tasks", icon: "checklist", count: open.count, tint: color) {
+                        Card(title: "Tasks", count: open.count) {
                             ForEach(open) { TaskRow(task: $0, showProject: false) }
                             TextField("Add a task and press Return", text: $newTask)
                                 .textFieldStyle(.roundedBorder)
@@ -108,7 +108,7 @@ struct ProjectDetailView: View {
                         }
                     }
                     VStack(spacing: 16) {
-                        Card(title: "Milestones", icon: "diamond.fill", tint: color) {
+                        Card(title: "Milestones") {
                             ForEach(project.milestones.sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }) { m in
                                 milestoneRow(m, color)
                             }
@@ -116,7 +116,7 @@ struct ProjectDetailView: View {
                                 .textFieldStyle(.roundedBorder)
                                 .onSubmit { addMilestone() }
                         }
-                        Card(title: "Notes", icon: "note.text", tint: color) {
+                        Card(title: "Notes") {
                             TextEditor(text: $notes).font(.body).frame(minHeight: 120).scrollContentBackground(.hidden)
                                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.primary.opacity(0.1)))
                             ForEach(linkedNotes) { n in

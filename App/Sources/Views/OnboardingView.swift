@@ -7,7 +7,7 @@ struct OnboardingView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             Image(systemName: "point.3.connected.trianglepath.dotted").font(.system(size: 44)).foregroundStyle(Theme.accent)
-            Text("Welcome to Nexus Desk").font(.system(size: 28, weight: .bold, design: .rounded))
+            Text("Welcome to Nexus Desk").font(.system(size: 28, weight: .bold))
             Text("School, projects and everyday life in one place. Everything stays on this Mac.").foregroundStyle(.secondary)
             row("tray.and.arrow.down", "Capture from anywhere", "Press ⌃⌥Space and type “Finish essay Thursday”.")
             row("graduationcap", "Connect Schoology", "Add your calendar feed, the browser extension, or both.")

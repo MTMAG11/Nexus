@@ -20,8 +20,8 @@ struct TaskRow: View {
                     }
                     if task.recurrence != nil { Image(systemName: "repeat") }
                     if let m = task.estimatedMinutes { Label("\(m)m", systemImage: "timer") }
-                    if showProject, let p = model.project(task.projectID) { Chip(p.name, color: Color(hex: p.colorHex), icon: p.icon) }
-                    if let c = model.course(task.courseID) { Chip(c.name, color: Color(hex: c.colorHex)) }
+                    if showProject, let p = model.project(task.projectID) { Chip(p.name, color: Color(hex: p.colorHex)) }
+                    if let c = model.course(task.courseID) { Chip(model.courseLabel(c), color: Color(hex: c.colorHex)) }
                     if !task.category.isEmpty { Chip(task.category, color: .secondary) }
                     if task.source == .reminders { Image(systemName: "list.bullet.circle").help("From Apple Reminders") }
                 }
@@ -69,42 +69,52 @@ struct AssignmentRow: View {
             CheckButton(done: assignment.isCompleted, color: Theme.priority(assignment.priority), label: assignment.title) {
                 model.toggleAssignment(assignment.id)
             }
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 5) {
-                    Image(systemName: "book.closed.fill").font(.caption).foregroundStyle(Color(hex: course?.colorHex ?? "#5B5BD6"))
-                    Text(assignment.title).strikethrough(assignment.isCompleted)
-                        .foregroundStyle(assignment.isCompleted ? .secondary : .primary).lineLimit(2)
-                }
-                HStack(spacing: 6) {
-                    if let due = assignment.dueDate {
-                        Text(Format.due(due, hasTime: assignment.hasTime))
-                            .foregroundStyle(assignment.isOverdue(now: model.now) ? Color.red : .secondary)
-                    }
-                    if let course { Chip(course.name, color: Color(hex: course.colorHex)) }
-                    if assignment.isAssessment { Chip(assignment.school?.category ?? "Assessment", color: Theme.warm, icon: "star.square.fill") }
-                    if let submission = assignment.school?.submission, !assignment.isCompleted, !assignment.isArchived {
-                        Chip(submission.label, color: submission == .submitted ? .green : Theme.warm,
-                             icon: submission.handedIn ? "tray.and.arrow.up.fill" : "tray")
-                    }
-                    if let grade = assignment.school?.grade { Chip(grade, color: .secondary, icon: "checkmark.seal") }
-                    if !assignment.conflicts.isEmpty { Chip("Needs review", color: Theme.warm, icon: "exclamationmark.triangle.fill") }
-                    if assignment.isArchived { Chip("Earlier", color: .gray, icon: "clock.arrow.circlepath") }
-                    if let updated = assignment.updatedBySyncAt, model.now.timeIntervalSince(updated) < 2 * 86400, !assignment.isArchived {
-                        Chip("Updated", color: Theme.accent, icon: "arrow.triangle.2.circlepath")
-                    }
-                    if assignment.missingFromFeed { Chip("Removed from feed", color: .red, icon: "minus.circle") }
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(assignment.title).strikethrough(assignment.isCompleted)
+                    .foregroundStyle(assignment.isCompleted ? .secondary : .primary).lineLimit(2)
+                details(course)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
             Spacer(minLength: 0)
             if isPriority { Image(systemName: "star.fill").foregroundStyle(Theme.warm) }
             if let link = TextNormalize.webURL(assignment.url), let url = URL(string: link) {
-                Link(destination: url) { Image(systemName: "arrow.up.right.square") }.help("Open in browser")
+                Link(destination: url) { Image(systemName: "arrow.up.right.square").imageScale(.small) }
+                    .foregroundStyle(.secondary).help("Open in browser")
             }
         }
         .hoverRow()
         .modifier(OpenOnClick(assignment: assignment, enabled: !selectable))
+    }
+}
+
+extension AssignmentRow {
+    /// Due date, course and state as one quiet line.
+    fileprivate func details(_ course: Course?) -> Text {
+        var parts: [Text] = []
+        if let due = assignment.dueDate {
+            let late = assignment.isOverdue(now: model.now)
+            parts.append(Text(Format.due(due, hasTime: assignment.hasTime)).foregroundStyle(late ? Color.red : .secondary))
+        }
+        if let course {
+            let dot = Text(Image(systemName: "circle.fill")).font(.system(size: 6)).baselineOffset(1).foregroundStyle(Color(hex: course.colorHex))
+            parts.append(dot + Text(" " + model.courseLabel(course)))
+        }
+        if assignment.isAssessment { parts.append(Text(assignment.school?.category ?? "Assessment").foregroundStyle(Theme.warm)) }
+        if let submission = assignment.school?.submission, !assignment.isCompleted, !assignment.isArchived {
+            parts.append(Text(submission.label).foregroundStyle(submission == .submitted ? Color.green : .secondary))
+        }
+        if let grade = assignment.school?.grade { parts.append(Text(grade)) }
+        if !assignment.conflicts.isEmpty { parts.append(Text("Needs review").foregroundStyle(Theme.warm)) }
+        if assignment.isArchived { parts.append(Text("Earlier")) }
+        if let updated = assignment.updatedBySyncAt, model.now.timeIntervalSince(updated) < 2 * 86400, !assignment.isArchived {
+            parts.append(Text("Updated").foregroundStyle(Theme.accent))
+        }
+        if assignment.missingFromFeed { parts.append(Text("Removed from feed").foregroundStyle(Color.red)) }
+        guard var line = parts.first else { return Text("") }
+        for part in parts.dropFirst() { line = line + Text("  ·  ") + part }
+        return line
     }
 }
 
@@ -134,7 +144,7 @@ struct AgendaRow: View {
             RoundedRectangle(cornerRadius: 2).fill(Color(hex: item.colorHex)).frame(width: 4, height: 30)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
-                    if let icon = item.icon { Image(systemName: icon).font(.caption).foregroundStyle(Color(hex: item.colorHex)) }
+                    if let icon = item.icon { Image(systemName: icon).font(.caption).foregroundStyle(.secondary) }
                     Text(item.title).strikethrough(item.completed).lineLimit(1)
                 }
                 Text(item.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -156,7 +166,7 @@ extension AgendaItem {
     /// Deadlines carry a symbol; events are just events.
     var icon: String? {
         switch kind {
-        case .assignment: return isAssessment ? "star.square.fill" : "book.closed.fill"
+        case .assignment: return isAssessment ? "star.square.fill" : "book.closed"
         case .task: return "checkmark.circle"
         case .projectDeadline: return "flag.checkered"
         case .milestone: return "diamond.fill"

@@ -2,9 +2,9 @@ import SwiftUI
 import NexusCore
 
 enum Theme {
-    static let accent = Color(hex: "#5B5BD6")
+    static let accent = Color.accentColor
     static let warm = Color(hex: "#E8912D")
-    static let cardRadius: CGFloat = 14
+    static let cardRadius: CGFloat = 10
     static func priority(_ p: Priority) -> Color {
         switch p {
         case .none: return .secondary
@@ -38,44 +38,41 @@ enum Format {
     static func stamp(_ date: Date?) -> String { date.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "Never" }
 }
 
+/// A short label. Plain text with a faint backing, so a row doesn't turn into a row of buttons.
 struct Chip: View {
     var text: String
     var color: Color
-    var icon: String?
-    init(_ text: String, color: Color, icon: String? = nil) { self.text = text; self.color = color; self.icon = icon }
+    init(_ text: String, color: Color) { self.text = text; self.color = color }
     var body: some View {
-        HStack(spacing: 3) {
-            if let icon { Image(systemName: icon) }
-            Text(text).lineLimit(1)
-        }
-        .font(.caption.weight(.medium))
-        .padding(.horizontal, 7)
-        .padding(.vertical, 2)
-        .background(color.opacity(0.14), in: Capsule())
-        .foregroundStyle(color)
+        Text(text)
+            .lineLimit(1)
+            .font(.caption)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 1)
+            .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 4))
+            .foregroundStyle(color)
     }
 }
 
 struct Card<Content: View>: View {
     var title: String
-    var icon: String
     var count: Int?
-    var tint: Color = Theme.accent
     @ViewBuilder var content: Content
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 7) {
-                Image(systemName: icon).foregroundStyle(tint)
-                Text(title).font(.headline)
-                if let count, count > 0 { Text("\(count)").font(.callout).foregroundStyle(.secondary).monospacedDigit() }
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Text(title).font(.subheadline.weight(.semibold))
+                if let count, count > 0 { Text("\(count)").font(.subheadline).foregroundStyle(.secondary).monospacedDigit() }
                 Spacer()
             }
+            .padding(.horizontal, 8)
             content
         }
-        .padding(16)
+        .padding(.vertical, 12)
+        .padding(.horizontal, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: Theme.cardRadius))
-        .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Color.primary.opacity(0.08)))
+        .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Color.primary.opacity(0.07)))
     }
 }
 
@@ -134,6 +131,15 @@ struct PageHeader<Actions: View>: View {
         }
         .padding(.horizontal, 24)
         .padding(.top, 18)
-        .padding(.bottom, 10)
+        .padding(.bottom, 12)
+    }
+}
+
+/// A course's name without the section code Schoology adds, unless two courses would then look the same.
+extension AppModel {
+    func courseLabel(_ course: Course) -> String {
+        let base = course.name.components(separatedBy: " : ").first ?? course.name
+        let twins = data.courses.filter { !$0.archived && $0.id != course.id && ($0.name.components(separatedBy: " : ").first ?? $0.name) == base }
+        return twins.isEmpty ? base : course.name
     }
 }

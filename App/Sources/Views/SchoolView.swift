@@ -40,7 +40,7 @@ struct SchoolView: View {
             }
             if !courses.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: 2) {
                         courseCard(nil, all)
                         ForEach(courses) { course in
                             courseCard(course, all)
@@ -49,7 +49,7 @@ struct SchoolView: View {
                     }
                     .padding(.horizontal, 24)
                 }
-                .padding(.bottom, 8)
+                .padding(.bottom, 10)
             }
             HStack {
                 Picker("Show", selection: $model.assignmentFilter) {
@@ -67,7 +67,7 @@ struct SchoolView: View {
                 }
             }
             .padding(.horizontal, 24)
-            .padding(.bottom, 4)
+            .padding(.bottom, 8)
             if let course = model.course(model.selectedCourseID), let scanned = course.lastScannedAt {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Course pages synced \(Format.stamp(scanned))\(course.scanComplete == false ? " · incomplete" : "")")
@@ -83,8 +83,14 @@ struct SchoolView: View {
             } else {
                 List(selection: $selection) {
                     ForEach(groups) { group in
-                        SwiftUI.Section("\(group.kind.rawValue) (\(group.items.count))") {
+                        SwiftUI.Section {
                             ForEach(group.items) { AssignmentRow(assignment: $0, selectable: true).tag($0.id) }
+                        } header: {
+                            HStack(spacing: 6) {
+                                Text(group.kind.rawValue).font(.subheadline.weight(.semibold))
+                                Text("\(group.items.count)").foregroundStyle(.secondary).monospacedDigit()
+                            }
+                            .textCase(nil)
                         }
                     }
                 }
@@ -145,21 +151,22 @@ struct SchoolView: View {
         let mine = course.map { c in all.filter { $0.courseID == c.id } } ?? all
         let open = mine.filter(\.isOpen)
         let next = open.compactMap(\.dueDate).filter { $0 >= model.now }.min()
-        let color = Color(hex: course?.colorHex ?? "#5B5BD6")
         let selected = model.selectedCourseID == course?.id
         return Button {
-            withAnimation(.easeOut(duration: 0.15)) { model.selectedCourseID = course?.id }
+            model.selectedCourseID = course?.id
         } label: {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(course?.name ?? "All courses").font(.callout.weight(.semibold)).lineLimit(1)
-                Text("\(open.count) open" + (next.map { " · next \(Format.day($0))" } ?? "")).font(.caption).foregroundStyle(.secondary)
+            HStack(spacing: 6) {
+                if let course { Circle().fill(Color(hex: course.colorHex)).frame(width: 7, height: 7) }
+                Text(course.map { model.courseLabel($0) } ?? "All courses").fontWeight(selected ? .semibold : .regular).lineLimit(1)
+                Text("\(open.count)").foregroundStyle(.secondary).monospacedDigit()
             }
-            .padding(10)
-            .frame(width: 190, alignment: .leading)
-            .background(color.opacity(selected ? 0.2 : 0.07), in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(color.opacity(selected ? 0.8 : 0.15), lineWidth: selected ? 1.5 : 1))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(Color.primary.opacity(selected ? 0.1 : 0), in: RoundedRectangle(cornerRadius: 6))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .help((course?.name ?? "All courses") + (next.map { " · next due \(Format.day($0))" } ?? ""))
     }
 }
 

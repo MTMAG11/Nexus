@@ -109,9 +109,9 @@ struct CapturePreview: View {
         HStack(spacing: 8) {
             if !text.isEmpty {
                 Text(parsed.title).lineLimit(1)
-                if let due = parsed.due { Chip(Format.due(due, hasTime: parsed.hasTime), color: Theme.accent, icon: "calendar") }
-                if parsed.priority != .none { Chip(parsed.priority.label, color: Theme.priority(parsed.priority), icon: "flag.fill") }
-                if let p = parsed.projectName { Chip(p, color: .secondary, icon: "folder") }
+                if let due = parsed.due { Chip(Format.due(due, hasTime: parsed.hasTime), color: Theme.accent) }
+                if parsed.priority != .none { Chip(parsed.priority.label, color: Theme.priority(parsed.priority)) }
+                if let p = parsed.projectName { Chip(p, color: .secondary) }
             }
         }
         .font(.callout)
