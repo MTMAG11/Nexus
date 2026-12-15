@@ -138,8 +138,8 @@ The feed address is read once per launch; if asked for your keychain password, c
 ```
 
 It runs the static checks, Swift tests and extension tests (in headless Chrome) and ends with a summary.
-It exits 0 only if all ran and passed, 1 on failure, and 2 if something could not run. It does not cover
-real Chrome or Schoology: see the checklist in
+It exits 0 only if all ran and passed, 1 on failure, and 2 if something could not run. GitHub Actions runs the
+same script and builds the app on macOS. Neither covers real Chrome or Schoology: see the checklist in
 [docs/verification.md](docs/verification.md).
 
 ```bash
