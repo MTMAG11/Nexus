@@ -120,6 +120,23 @@
 .nx .cover::before{width:150px;height:150px;right:-40px;top:-60px}.nx .cover::after{width:90px;height:90px;right:46px;top:46px;background:rgba(0,0,0,.08)}
 .nx .cover.img::before,.nx .cover.img::after{display:none}
 .nx .cover .glyph{font-size:34px;line-height:1;position:relative;text-shadow:0 1px 2px rgba(0,0,0,.25)}
+.nx .cimg{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.nx .cimg img,.nx .cimg canvas{width:100%;height:100%;display:block}
+.nx .cimg.failed{display:none}
+.nx .cshade{position:absolute;inset:0;pointer-events:none}
+.nx .cover>*:not(.cimg):not(.cshade),.nx .cheader .banner>*:not(.cimg):not(.cshade){position:relative}
+.nx .cover .menubtn,.nx .cover .pinned{position:absolute}
+.nx .modalback{position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center;z-index:2147483000;padding:16px}
+.nx .modal{background:var(--nx-surface);color:var(--nx-text);border-radius:calc(var(--rl) + 4px);box-shadow:0 24px 64px rgba(0,0,0,.4);width:min(860px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:18px 20px;display:flex;flex-direction:column;gap:14px;outline:0}
+.nx .coveredit{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px}
+@media (max-width:720px){.nx .coveredit{grid-template-columns:1fr}}
+.nx .cpreview .ccard{pointer-events:none}
+.nx .dropzone{border:2px dashed var(--nx-border);border-radius:var(--rl);padding:16px;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;cursor:pointer;background:var(--nx-surface2)}
+.nx .dropzone:hover,.nx .dropzone.over,.nx .dropzone:focus-visible{border-color:var(--nx-accent)}
+.nx .notice{border:1px solid var(--nx-accent);border-radius:var(--rl);padding:12px 14px;background:color-mix(in srgb,var(--nx-accent) 8%,var(--nx-surface))}
+.nx .field.sl{display:grid;grid-template-columns:130px 1fr 54px;align-items:center;gap:8px}
+.nx .adv{border:1px solid var(--nx-border);border-radius:var(--rl);padding:8px 12px}
+.nx .adv summary{cursor:pointer;font-weight:600}
 .nx .cover .menubtn{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.35);color:#fff;border:0;border-radius:999px;width:30px;height:30px;display:grid;place-items:center;cursor:pointer;z-index:1}
 .nx .cover .photobtn{right:44px}
 .nx .cover .menubtn:hover{background:rgba(0,0,0,.55)}

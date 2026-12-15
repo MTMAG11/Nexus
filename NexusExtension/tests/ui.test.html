@@ -14,11 +14,11 @@ const area = {
   async getBytesInUse() { return JSON.stringify(mem).length; },
 };
 window.chrome = { storage: { local: area, onChanged: { addListener: (f) => listeners.push(f), removeListener: (f) => listeners.splice(listeners.indexOf(f), 1) } },
-  runtime: { getManifest: () => ({ version: '1.5.0', version_name: '1.0.0' }) }, permissions: { request: async () => true } };
+  runtime: { getManifest: () => ({ version: '1.5.0', version_name: '1.0.0' }), getURL: (x) => 'chrome-extension://x/' + x }, permissions: { request: async () => true } };
 </script>
 <script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/themes.js"></script>
-<script src="../src/core/settings.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/search.js"></script>
-<script src="../src/ui/styles.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/views-tools.js"></script>
+<script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/search.js"></script>
+<script src="../src/ui/styles.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-cover.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/views-tools.js"></script>
 <script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/app-core.js"></script>
 <script>
 (async () => {
@@ -30,6 +30,8 @@ const SCOPE = 'school.schoology.com|1';
 const send = async (message) => {   // what the background worker does with these messages
   if (message.type === 'nxOp') { await store.mutateData(SCOPE, (d) => NexusOps.apply(d, message.name, message.args)); return { ok: true }; }
   if (message.type === 'nxSettings') { if (message.reset) { await store.setSettings(() => NexusSettings.sanitize(undefined)); return { ok: true }; } const s = await store.setSettings((c) => NexusSettings.merge(c, message.patch)); return { ok: true, settings: s }; }
+  if (message.type === 'nxCover') { try { await store.setCover(SCOPE, message.id, message.change); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; } }
+  if (message.type === 'nxSweepImages') return { ok: true, removed: await store.sweep(SCOPE) };
   if (message.type === 'nxBackground') { await store.setBackground(message.dataUrl); return { ok: true }; }
   if (message.type === 'nxEraseAll') { Object.keys(mem).forEach((k) => delete mem[k]); await store.init(); return { ok: true }; }
   if (message.type === 'startSync') { mem.__sync = message; return { ok: true }; }
@@ -49,8 +51,8 @@ mem.items = {
 };
 mem.courses = [{ id: '10', name: 'English 9', listed: true }, { id: '20', name: 'Biology', listed: true }];
 mem.lastSync = { at: NOW - 3600000, mode: 'quick', status: 'done' }; mem.origin = 'https://school.schoology.com';
-mem['nx:schema'] = 1; mem['nx:scope'] = SCOPE;
-mem['nx:settings'] = NexusSettings.sanitize({ onboarded: true, mode: 'redesigned' });
+mem['nx:schema'] = 2; mem['nx:scope'] = SCOPE;
+mem['nx:settings'] = NexusSettings.sanitize({ onboarded: true, mode: 'redesigned', seenVersion: '1.0.0' });
 const itemsBefore = JSON.stringify(mem.items);
 
 const host = document.getElementById('host');
@@ -110,7 +112,7 @@ app.go('home'); await wait(100);
 click(all('article.ccard')[0].querySelector('button[aria-expanded]')); await wait(100);
 check('the card menu opens', !!find('.ccard .swatches'), true);
 check('every card shows a photo button', all('article.ccard').every((c) => !!c.querySelector('.photobtn')), true);
-check('the menu offers Add photo', !!all('.ccard button').find((b) => b.textContent === 'Add photo'), true);
+check('the menu offers a cover editor', !!all('.ccard button').find((b) => b.textContent === 'Add a cover…'), true);
 click(all('.swatch-btn')[3]); await wait(300);
 const cid = all('article.ccard')[0].getAttribute('data-course');
 check('a card colour is saved locally', /^#[0-9a-f]{6}$/.test(data().courses[cid].color), true);
@@ -125,16 +127,73 @@ click(buttonByText('Hide')); await wait(300);
 check('hiding removes the card and lists it under hidden courses', [all('article.ccard').length, /Hidden courses \(1\)/.test(text())], [1, true]);
 click(buttonByText('Restore')); await wait(300);
 check('restoring brings the card back', all('article.ccard').length, 2);
-await send({ type: 'nxOp', name: 'setCourse', args: { id: cid, patch: { cover: 'javascript:alert(1)' } } }); await wait(300);
-check('a cover that is not a small image data URL is refused', data().courses[cid].cover, '');
-const gif = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-await send({ type: 'nxOp', name: 'setCourse', args: { id: cid, patch: { cover: gif } } }); await wait(300);
-check('an animated GIF cover is kept as it is', data().courses[cid].cover, gif);
+
+// ---- cover pictures: the editor, local files, links, adjustments and what is kept
+const GIF = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAQAAAgJEAQA7';
+const b64 = (u) => Uint8Array.from(atob(u.slice(u.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+const gifFile = () => new File([b64(GIF)], 'cover.gif', { type: 'image/gif' });
+await send({ type: 'nxOp', name: 'setCourse', args: { id: cid, patch: { cover: 'https://evil.example/x.gif' } } }); await wait(200);
+check('a cover can no longer be set through an ordinary course change', data().courses[cid].cover || '', '');
+click(find('article.ccard[data-course="' + cid + '"] .photobtn')); await wait(150);
+check('the camera opens the cover editor', !!find('[role=dialog]'), true);
+check('the editor offers a file, a link and a live preview', [!!find('.dropzone'), !!find('input[type=url]'), !!find('.cpreview .ccard')], [true, true, true]);
+await NexusViewsCover.loadFile(app.state.ctx, gifFile()); await wait(200);
+check('a chosen GIF is read and nothing is saved yet', [data().courses[cid].cover || '', /Animated GIF ready/.test(text())], ['', true]);
+click(buttonByText('Cancel')); await wait(150);
+check('Cancel closes the editor and leaves the course as it was', [!!find('[role=dialog]'), data().courses[cid].cover || ''], [false, '']);
+click(find('article.ccard[data-course="' + cid + '"] .photobtn')); await wait(150);
+await NexusViewsCover.loadFile(app.state.ctx, gifFile()); await wait(200);
+const zoom = all('input[type=range]').find((r) => r.getAttribute('aria-label') === 'Zoom');
+check('the adjustments are offered once there is a picture', !!zoom, true);
+zoom.value = '1.5'; zoom.dispatchEvent(new Event('input', { bubbles: true })); await wait(100);
+check('the live preview follows the zoom', find('.cpreview .cimg img').style.transform, 'scale(1.5)');
+check('the picture element sends no referrer', find('.cpreview .cimg img').getAttribute('referrerpolicy'), 'no-referrer');
+click(buttonByText('Save')); await wait(400);
+const stored = data().courses[cid];
+check('Save stores the GIF as a separate asset, byte for byte', [/^asset:[a-f0-9]{24}$/.test(stored.cover), mem['nx:img:' + SCOPE + ':' + stored.cover.slice(6)]], [true, GIF]);
+check('the display adjustments are saved with the course', stored.coverStyle.zoom, 1.5);
+app.go('home'); await wait(200);
+const shown = find('article.ccard[data-course="' + cid + '"] .cover .cimg img');
+check('the course card actually shows the picture, still an animated GIF', [!!shown, shown && shown.src === GIF], [true, true]);
+check('the picture on the card is drawn without a referrer', shown.getAttribute('referrerpolicy'), 'no-referrer');
+// a second card chooses the same picture: it is stored once
+const cid2 = ['10', '20'].find((x) => x !== cid);
+await send({ type: 'nxCover', id: cid2, change: { kind: 'data', dataUrl: GIF } }); await wait(200);
+check('the same picture is stored once', Object.keys(mem).filter((x) => x.startsWith('nx:img:' + SCOPE)).length, 1);
+await send({ type: 'nxCover', id: cid2, change: { kind: 'clear' } }); await wait(200);
+check('removing one use keeps the picture the other card still needs', Object.keys(mem).filter((x) => x.startsWith('nx:img:' + SCOPE)).length, 1);
+await send({ type: 'nxCover', id: cid, change: { kind: 'clear' } }); await wait(200);
+check('removing the last use deletes the stored picture', Object.keys(mem).filter((x) => x.startsWith('nx:img:')).length, 0);
+check('oversized and damaged pictures are refused and nothing is left', [(await send({ type: 'nxCover', id: cid, change: { kind: 'data', dataUrl: 'data:image/gif;base64,R0lGOD' + 'A'.repeat(3000000) } })).ok, (await send({ type: 'nxCover', id: cid, change: { kind: 'data', dataUrl: 'data:image/png;base64,R0lGODlhAQABAA==' } })).ok, Object.keys(mem).filter((x) => x.startsWith('nx:img:')).length], [false, false, 0]);
+// links
+await send({ type: 'nxCover', id: cid, change: { kind: 'url', url: 'https://media.giphy.com/media/x/giphy.gif' } }); await wait(200);
+app.go('home'); await wait(200);
+check('pictures from the internet are off by default: the card shows its colour and says why', [!find('article.ccard[data-course="' + cid + '"] .cimg'), /Linked picture is off/.test(find('article.ccard[data-course="' + cid + '"] .cover').getAttribute('title') || '')], [true, true]);
+check('the saved link is kept while linked pictures are off', data().courses[cid].cover, 'https://media.giphy.com/media/x/giphy.gif');
+await send({ type: 'nxSettings', patch: { images: { remote: true } } }); await wait(300);
+app.go('home'); await wait(200);
+const linked = find('article.ccard[data-course="' + cid + '"] .cover .cimg img');
+check('allowing them draws the linked picture with no referrer', [!!linked, linked && linked.getAttribute('referrerpolicy')], [true, 'no-referrer']);
+await wait(1500);
+check('a link that cannot load is hidden, never shown as a broken picture', find('article.ccard[data-course="' + cid + '"] .cover .cimg').classList.contains('failed'), true);
+await send({ type: 'nxSettings', patch: { images: { remote: false } } }); await wait(300);
+check('turning them off again keeps the link', data().courses[cid].cover, 'https://media.giphy.com/media/x/giphy.gif');
+await send({ type: 'nxCover', id: cid, change: { kind: 'url', url: 'javascript:alert(1)' } }); await wait(100);
+check('an unsafe link is never stored', data().courses[cid].cover, 'https://media.giphy.com/media/x/giphy.gif');
+await send({ type: 'nxCover', id: cid, change: { kind: 'clear' } }); await wait(200);
+// settings and what's new
+app.go('settings', { tab: 'appearance' }); await wait(200);
+check('Settings has a Course pictures section with the internet switch off', [/Course pictures/.test(text()), find('.card input[type=checkbox][aria-label], .card input[type=checkbox]') !== null, NexusSettings.sanitize({}).images.remote], [true, true, false]);
+await send({ type: 'nxSettings', patch: { seenVersion: '' } }); await wait(300);
+app.go('home'); await wait(200);
+check('after an update a small What’s new notice appears on the dashboard', !!find('[aria-label="What is new"]'), true);
+click(find('[aria-label="What is new"] button')); await wait(300);
+check('dismissing it is remembered and the welcome tour does not restart', [!!find('[aria-label="What is new"]'), (await store.getSettings()).seenVersion, (await store.getSettings()).onboarded], [false, '1.0.0', true]);
+app.go('settings', { tab: 'about' }); await wait(200);
+check('About lists the version history and a diagnostic copy button', [/Version 1\.0\.3/.test(text()), !!buttonByText('Copy diagnostic information')], [true, true]);
+const diag = NexusViewsSettings.diagnostics(app.state.ctx);
+check('diagnostics contain no names, grades, courses, notes or addresses', [/Biology|English|18\/20|school\.schoology|Lab report|12345/.test(diag), /Mode: redesigned/.test(diag)], [false, true]);
 app.go('home'); await wait(150);
-check('the course card actually shows the picture', find('article.ccard[data-course="' + cid + '"] .cover').getAttribute('style').includes('data:image/gif'), true);
-await send({ type: 'nxOp', name: 'setCourse', args: { id: cid, patch: { cover: 'data:image/gif;base64,' + 'A'.repeat(1500000) } } }); await wait(300);
-check('a GIF over the size limit is never stored', data().courses[cid].cover, '');
-await send({ type: 'nxOp', name: 'setCourse', args: { id: cid, patch: { cover: '' } } }); await wait(300);
 check('no text node says null or undefined', /\bnull\b|\bundefined\b/.test(host.textContent), false);
 
 // ---- search
@@ -208,7 +267,7 @@ check('skipping marks it done and the app is usable', [NexusSettings.sanitize(me
 check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(mem['nx:settings']).features.desk, false);
 
 // ---- empty state (a brand-new install)
-Object.keys(mem).forEach((k) => delete mem[k]); await store.init(); mem['nx:settings'] = NexusSettings.sanitize({ onboarded: true }); mem['nx:schema'] = 1;
+Object.keys(mem).forEach((k) => delete mem[k]); await store.init(); mem['nx:settings'] = NexusSettings.sanitize({ onboarded: true }); mem['nx:schema'] = 2;
 await wait(450);
 for (const [id] of NexusApp.NAV) { app.go(id); await wait(60); check('empty install: ' + id + ' draws without errors', [!!find('h1'), !!find('.notice.bad')], [true, false]); }
 app.go('home'); await wait(60);

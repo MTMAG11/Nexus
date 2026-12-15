@@ -78,7 +78,7 @@
     return new Promise((resolve, reject) => {
       if (!file || !/^image\/(png|jpeg|webp|gif)$/.test(file.type)) return reject(new Error('Choose a PNG, JPEG, WebP or GIF picture.'));
       if (file.type === 'image/gif') {        // a GIF is kept exactly as it is, so it stays animated
-        if (file.size > 1000000) return reject(new Error('That GIF is over 1 MB. Pick a smaller one.'));
+        if (file.size > root.NexusImages.LIMITS.gifBytes) return reject(new Error('That GIF is over 2 MB.'));
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result));
         reader.onerror = () => reject(new Error('That picture could not be read.'));

@@ -12,6 +12,7 @@
     v: 1,
     onboarded: false,
     modeChangedAt: 0,         // set whenever the student picks a mode, so a pick always takes effect, even after "Show original"
+    seenVersion: '',          // the version whose "What's new" the student has seen or dismissed (empty: not yet)
     onboardingStep: 0,        // where the welcome tour is; kept so changing a theme never restarts it
     enabled: true,            // master switch: off leaves Schoology exactly as the school made it
     safeMode: false,          // on: no interface changes at all, data kept
@@ -25,6 +26,7 @@
     nav: { hidden: [] },
     notifications: { hideValues: true },
     gpa: { levels: { honors: 0.5, ap: 1 } },
+    images: { remote: false, animate: 'system', covers: 'everywhere' },   // remote: pictures from the internet are off until the student allows them
     page: { rounded: true, zoom: 1 },   // how Schoology's own pages are dressed in Enhanced and Redesigned
     disabledPages: [],        // page kinds where the student turned the redesign off
   });
@@ -36,6 +38,7 @@
     const out = clone(DEFAULTS);
     out.onboarded = s.onboarded === true;
     out.modeChangedAt = Number.isFinite(s.modeChangedAt) && s.modeChangedAt > 0 ? Math.floor(s.modeChangedAt) : 0;
+    out.seenVersion = typeof s.seenVersion === 'string' && /^[\w.-]{1,20}$/.test(s.seenVersion) ? s.seenVersion : '';
     out.onboardingStep = Number.isInteger(s.onboardingStep) ? U.clamp(s.onboardingStep, 0, 6) : 0;
     out.enabled = s.enabled !== false;
     out.safeMode = s.safeMode === true;
@@ -63,6 +66,11 @@
     if (U.isObject(s.notifications)) out.notifications.hideValues = s.notifications.hideValues !== false;
     if (U.isObject(s.gpa) && U.isObject(s.gpa.levels)) {
       for (const [k, v] of Object.entries(s.gpa.levels)) if (/^[a-z0-9]{1,12}$/i.test(k) && U.num(v) !== null) out.gpa.levels[k] = U.clamp(v, 0, 2);
+    }
+    if (U.isObject(s.images)) {
+      out.images.remote = s.images.remote === true;
+      if (['system', 'always', 'never'].includes(s.images.animate)) out.images.animate = s.images.animate;
+      if (['everywhere', 'dashboard'].includes(s.images.covers)) out.images.covers = s.images.covers;
     }
     if (U.isObject(s.page)) {
       if (typeof s.page.rounded === 'boolean') out.page.rounded = s.page.rounded;

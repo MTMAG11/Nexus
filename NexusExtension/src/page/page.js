@@ -293,11 +293,11 @@ html[data-nexus-rail] body{margin-left:84px!important}
       const base = `${location.origin}/course/${id}`;
       const dash = `${location.origin}/home`;
       const style = { 'background-color': c.color };
-      if (c.cover && /^data:image\/(png|jpeg|webp|gif);base64,/.test(c.cover)) style['background-image'] = `url("${c.cover}")`;
+      const showArt = ctx.settings.images.covers === 'everywhere';
       return h('section', { class: 'page', 'aria-label': 'Course ' + c.name, style: { 'padding-bottom': '0' } },
         h('p', { class: 'small muted' }, h('a', { href: dash + NexusKit.formatHash('home') }, 'Dashboard'), ' › ', h('a', { href: dash + NexusKit.formatHash('courses') }, 'Courses'), ' › ', c.name),
         h('div', { class: 'cheader', style: { 'margin-top': '8px' } },
-          h('div', { class: 'banner' + (c.cover ? ' img' : ''), style }, c.icon ? h('span', { style: { 'font-size': '30px', position: 'relative' }, 'aria-hidden': 'true' }, c.icon) : null, h('h1', {}, c.name)),
+          h('div', { class: 'banner' + (c.cover && showArt ? ' img' : ''), style }, showArt ? NexusViewsCover.art(ctx, c) : null, c.icon ? h('span', { style: { 'font-size': '30px', position: 'relative' }, 'aria-hidden': 'true' }, c.icon) : null, h('h1', {}, c.name)),
           h('div', { class: 'links' },
             h('a', { href: base + '/materials' }, ico('materials', 16), 'Materials'),
             h('a', { href: dash + NexusKit.formatHash('assignments', { courseId: id, view: 'all' }) }, ico('assignments', 16), 'Assignments'),

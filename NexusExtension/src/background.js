@@ -1,5 +1,5 @@
 // The only writer of the collected list, and the only code that talks to the Mac app.
-importScripts('shared.js', 'core/util.js', 'core/grades.js', 'core/themes.js', 'core/settings.js', 'core/store.js', 'core/scope.js', 'core/ops.js');
+importScripts('shared.js', 'core/util.js', 'core/grades.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/store.js', 'core/scope.js', 'core/ops.js');
 const HOST = 'com.nexusdesk.bridge';
 let queue = Promise.resolve();
 
@@ -351,7 +351,7 @@ async function onAlarm() {
   await startSync({ mode: !lastSync?.fullAt || Date.now() - lastSync.fullAt > week ? 'full' : 'quick' });
 }
 
-const PAGE_MESSAGES = new Set(['scanned', 'nxOp', 'nxSettings', 'openPage', 'nxRefresh', 'nxCancel']);
+const PAGE_MESSAGES = new Set(['scanned', 'nxOp', 'nxCover', 'nxSweepImages', 'nxSettings', 'openPage', 'nxRefresh', 'nxCancel']);
 const OWN_PAGES = new Set(['app/app.html', 'manage.html', 'desk.html']);
 
 const handlers = {
@@ -434,6 +434,21 @@ const handlers = {
     if (!who.scope) return { ok: false, error: 'Nexus could not confirm which Schoology account this is, so it saved nothing.' };
     await nx.mutateData(who.scope, (d) => NexusOps.apply(d, name, args));
     return { ok: true };
+  },
+  /** Sets, changes or clears a course's picture (and optionally its display adjustments and colour) for the account this tab shows. */
+  async nxCover({ id, change, userId }, sender) {
+    await ready;
+    if (!/^[\w-]{1,40}$/.test(String(id)) || !NexusUtil.isObject(change)) return { ok: false, error: 'Nothing was saved.' };
+    const who = await scopeFor(userId, sender);
+    if (!who.scope) return { ok: false, error: 'Nexus could not confirm which Schoology account this is, so it saved nothing.' };
+    try { await nx.setCover(who.scope, String(id), change); return { ok: true }; }
+    catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  },
+  async nxSweepImages({ userId }, sender) {
+    await ready;
+    const who = await scopeFor(userId, sender);
+    if (!who.scope) return { ok: false, error: 'Nexus could not confirm which Schoology account this is.' };
+    return { ok: true, removed: await nx.sweep(who.scope) };
   },
   async nxBackground({ dataUrl }) {
     await ready;

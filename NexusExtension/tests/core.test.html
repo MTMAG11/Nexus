@@ -7,7 +7,7 @@
 <script src="../src/core/gpa.js"></script>
 <script src="../src/core/themes.js"></script>
 <script src="../src/core/settings.js"></script>
-<script src="../src/core/store.js"></script>
+<script src="../src/core/images.js"></script><script src="../src/core/store.js"></script>
 <script src="../src/core/scope.js"></script>
 <script src="../src/core/assignments.js"></script>
 <script src="../src/core/search.js"></script>
@@ -171,9 +171,9 @@ check('new installs have Nexus Desk integration off', S.DEFAULTS.features.desk, 
 check('grade history and notifications are off by default', [S.DEFAULTS.features.gradeHistory, S.DEFAULTS.features.notifications, S.DEFAULTS.notifications.hideValues], [false, false, true]);
 
 // ---------- storage: migrations, scoping, limits
-const fakeArea = (initial) => { const d = { ...initial }; return { d, async get(k) { const keys = Array.isArray(k) ? k : [k]; const o = {}; for (const x of keys) if (x in d) o[x] = JSON.parse(JSON.stringify(d[x])); return o; }, async set(o) { Object.assign(d, JSON.parse(JSON.stringify(o))); }, async remove(k) { delete d[k]; } }; };
+const fakeArea = (initial) => { const d = { ...initial }; return { d, async get(k) { const keys = k === null ? Object.keys(d) : Array.isArray(k) ? k : [k]; const o = {}; for (const x of keys) if (x in d) o[x] = JSON.parse(JSON.stringify(d[x])); return o; }, async set(o) { Object.assign(d, JSON.parse(JSON.stringify(o))); }, async remove(k) { for (const x of [].concat(k)) delete d[x]; } }; };
 const fresh = fakeArea({}); const s1 = NexusStore.create(fresh); await s1.init();
-check('a fresh install gets default settings, Desk off', [(await s1.getSettings()).features.desk, fresh.d['nx:schema']], [false, 1]);
+check('a fresh install gets default settings, Desk off', [(await s1.getSettings()).features.desk, fresh.d['nx:schema']], [false, 2]);
 const upgraded = fakeArea({ items: { 1: { title: 'x' } }, sent: { 1: 'f' }, lastSync: { at: 1 }, settings: { interval: 0 } }); await NexusStore.create(upgraded).init();
 const us = await NexusStore.create(upgraded).getSettings();
 check('an upgrade from the integration-only extension keeps Nexus Desk on and the page untouched (classic)', [us.features.desk, us.mode], [true, 'classic']);
@@ -192,7 +192,7 @@ check('the signed-in user is read from the header profile link', NexusScope.dete
 check('no profile link gives no user', NexusScope.detectUser(new DOMParser().parseFromString('<p>hi</p>', 'text/html')), null);
 const huge = NexusStore.sanitizeData({ notes: { 'a:1': { text: 'x'.repeat(99999) }, 'bad key': { text: 'y' }, '__proto__': { text: 'z' } }, bookmarks: [{ title: 'ok', url: 'https://a.schoology.com/x' }, { title: 'bad', url: 'javascript:alert(1)' }, { title: 5 }] });
 check('stored notes are size-limited, odd keys dropped, javascript: bookmarks dropped', [huge.notes['a:1'].text.length, Object.keys(huge.notes), huge.bookmarks.map((b) => b.title)], [5000, ['a:1'], ['ok']]);
-check('course appearance is validated', NexusStore.sanitizeData({ courses: { 5: { nickname: 'Bio', color: 'url(x)', pinned: true } } }).courses[5], { nickname: 'Bio', color: '', icon: '', pinned: true, hidden: false, order: null, cover: '' });
+check('course appearance is validated', NexusStore.sanitizeData({ courses: { 5: { nickname: 'Bio', color: 'url(x)', pinned: true } } }).courses[5], { nickname: 'Bio', color: '', icon: '', pinned: true, hidden: false, order: null, cover: '', coverStyle: NexusImages.STYLE_DEFAULTS });
 
 // ---------- assignments
 const NOW = new Date(2026, 11, 15, 10, 0).getTime();
@@ -210,7 +210,7 @@ const all = A.dedupe(A.rows(items, courseList, data, NOW));
 check('two assignments with the same title and deadline but different ids are both kept', [all.length, all.filter((r) => r.title === 'Essay').map((r) => r.id).sort()], [6, ['1', '5']]);
 check('look-alikes are reported, never merged', A.lookAlikes(all), { 1: ['5'], 5: ['1'] });
 check('the same id is one row', A.rows({ 1: items[1] }, courseList, data, NOW).length, 1);
-check('course nickname is local and the original name stays available', A.courseView(courseList[1], data.courses[20]), { id: '20', original: 'Biology', name: 'Bio', nickname: 'Bio', color: '#ff0000', icon: '', cover: '', pinned: false, hidden: false, order: null, section: '', code: '' });
+check('course nickname is local and the original name stays available', A.courseView(courseList[1], data.courses[20]), { id: '20', original: 'Biology', name: 'Bio', nickname: 'Bio', color: '#ff0000', icon: '', cover: '', coverStyle: NexusImages.STYLE_DEFAULTS, pinned: false, hidden: false, order: null, section: '', code: '' });
 const ids = (view, extra) => A.select(all, { view, ...extra }, 'due', NOW).map((r) => r.id);
 check('upcoming: future, not done, not submitted, soonest first', ids('upcoming'), ['1', '5']);
 check('due today lists today whatever the time', ids('today').sort(), ['2', '3']);
@@ -283,6 +283,92 @@ check('h(): text stays text, handlers and javascript: links are refused', [box.q
 check('safeUrl allows http(s) only', [U.safeUrl('javascript:alert(1)'), U.safeUrl('data:text/html,x'), U.safeUrl('/course/1', 'https://a.schoology.com'), U.safeUrl('https://x.test/')], ['', '', 'https://a.schoology.com/course/1', 'https://x.test/']);
 check('only schoology.com is accepted as Schoology', [U.isSchoologyUrl('https://app.schoology.com/x'), U.isSchoologyUrl('https://schoology.com.evil.example/'), U.isSchoologyUrl('http://a.schoology.com/'), U.isSchoologyUrl('https://notschoology.com/')], [true, false, false, false]);
 check('parseJSON refuses prototype keys and oversize', [U.parseJSON('{"a":{"__proto__":1}}'), U.parseJSON('{"a":1}'), U.parseJSON('x'.repeat(10), 5)], [undefined, { a: 1 }, undefined]);
+
+// ---------- V1.0.3: pictures, links, assets, migration, themes
+const IM = NexusImages;
+const okUrl = (u) => IM.parseRemoteUrl(u);
+check('a direct https GIF link is accepted', [okUrl('https://media.giphy.com/media/abc/giphy.gif').ok, okUrl('https://media.giphy.com/media/abc/giphy.gif').animated, okUrl('https://i.imgur.com/a.png').ok, okUrl('https://example-cdn.org/pic.webp?x=1').ok], [true, true, true, true]);
+check('a Tenor media link is accepted', okUrl('https://media.tenor.com/abc/x.gif').ok, true);
+check('only https is accepted: http, javascript, data, file, blob and others are refused', ['http://a.org/x.gif', 'javascript:alert(1)', 'data:image/gif;base64,AAAA', 'file:///etc/passwd', 'blob:https://a.org/1', 'ftp://a.org/x.gif', 'chrome://settings', 'JaVaScRiPt:alert(1)'].map((u) => okUrl(u).ok), [false, false, false, false, false, false, false, false]);
+check('giphy and tenor share pages are explained, not guessed at', [okUrl('https://giphy.com/gifs/funny-abc123'), okUrl('https://tenor.com/view/cat-gif-123')].map((r) => [r.ok, r.code, /Copy Image Address/.test(r.help)]), [[false, 'page', true], [false, 'page', true]]);
+check('malicious strings are refused', ['https://a.org/x.gif" onerror="alert(1)', 'https://a.org/x\'),url(javascript:1', 'https://user:pw@a.org/x.gif', 'https://127.0.0.1/x.gif', 'https://localhost/x.gif', 'https://10.0.0.1/a.png', 'https://[::1]/a.png', 'https://intranet/a.png', '‮https://a.org/a.gif', 'https://a.org/a b.gif', ''].map((u) => okUrl(u).ok), Array(11).fill(false));
+check('a long address is refused', okUrl('https://a.org/' + 'a'.repeat(2100)).code, 'long');
+check('an address without a scheme gets https and is normalised', okUrl('media.giphy.com/media/a/giphy.gif').url, 'https://media.giphy.com/media/a/giphy.gif');
+check('the fragment is dropped and stored links must be exactly normalised', [okUrl('https://a.org/p.png#frag').url, IM.validStoredUrl('https://a.org/p.png'), IM.validStoredUrl('https://A.org/p.png#x'), IM.validStoredUrl('javascript:1')], ['https://a.org/p.png', true, false, false]);
+const GIF1 = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAQAAAgJEAQA7';
+check('a real GIF passes the check; a GIF claiming to be PNG, and a non-image, do not', [IM.checkDataUrl(GIF1).ok, IM.checkDataUrl(GIF1.replace('image/gif', 'image/png')).ok, IM.checkDataUrl('data:image/png;base64,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA').ok, IM.checkDataUrl('data:text/html;base64,PGI+').ok, IM.checkDataUrl('data:image/gif;base64,@@@').ok], [true, false, false, false, false]);
+check('GIFs up to 2 MB fit; larger ones are refused with a size reason', [IM.checkDataUrl('data:image/gif;base64,R0lGODlh' + 'A'.repeat(2.9e6)).tooLarge, IM.checkDataUrl('data:image/gif;base64,R0lGODlh' + 'A'.repeat(2.6e6)).ok], [true, true]);
+check('the display adjustments are clamped', IM.sanitizeStyle({ fit: 'x', x: -5, y: 500, zoom: 99, brightness: 0, overlay: 4 }), { fit: 'cover', x: 0, y: 100, zoom: 3, brightness: 0.4, overlay: 0.7 });
+check('pictures from the internet are off by default and animation follows the system', [S.sanitize({}).images, S.sanitize({ images: { remote: 'yes', animate: 'x', covers: 5 } }).images], [{ remote: false, animate: 'system', covers: 'everywhere' }, { remote: false, animate: 'system', covers: 'everywhere' }]);
+check('stored covers: asset ids and https links survive, anything else is dropped', ['asset:' + 'a'.repeat(24), 'asset:zz', 'https://a.org/p.gif', 'http://a.org/p.gif', 'javascript:1', 'https://a.org/x"y'].map((c) => NexusStore.sanitizeData({ courses: { 1: { cover: c } } }).courses[1].cover), ['asset:' + 'a'.repeat(24), '', 'https://a.org/p.gif', '', '', '']);
+
+// assets: write, share, replace, clean up, accounts, quota, failure
+const mk = () => { const a = fakeArea({}); return { a, st: NexusStore.create(a) }; };
+{
+  const { a, st } = mk(); await st.init();
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==';
+  await st.setCover('a|1', '7', { kind: 'data', dataUrl: png });
+  const d1 = await st.getData('a|1'); const id1 = d1.courses[7].cover;
+  check('a local picture is stored as its own asset and the course refers to it', [/^asset:/.test(id1), a.d['nx:img:a|1:' + id1.slice(6)] === png], [true, true]);
+  check('another account does not have it', [Object.keys(a.d).filter((k) => k.startsWith('nx:img:b|2:')).length, (await st.getAssets('b|2', [id1.slice(6)]))[id1.slice(6)]], [0, undefined]);
+  await st.setCover('a|1', '7', { kind: 'data', dataUrl: GIF1 });
+  check('replacing a picture leaves no orphan behind', Object.keys(a.d).filter((k) => k.startsWith('nx:img:a|1:')).length, 1);
+  await st.setCover('a|1', '7', { kind: 'url', url: 'https://a.org/p.gif' });
+  check('switching to a link removes the stored picture it replaces', [Object.keys(a.d).filter((k) => k.startsWith('nx:img:')).length, (await st.getData('a|1')).courses[7].cover], [0, 'https://a.org/p.gif']);
+  await st.setCover('a|1', '7', { kind: 'keep', style: { zoom: 2 } });
+  check('adjusting without changing the picture keeps the picture', [(await st.getData('a|1')).courses[7].cover, (await st.getData('a|1')).courses[7].coverStyle.zoom], ['https://a.org/p.gif', 2]);
+  let err = ''; try { await st.setCover('a|1', '7', { kind: 'data', dataUrl: 'data:image/png;base64,R0lGODlhAQABAA==' }); } catch (e) { err = e.message; }
+  check('a corrupt or mislabelled picture is refused and the previous cover stays', [/not really/.test(err), (await st.getData('a|1')).courses[7].cover], [true, 'https://a.org/p.gif']);
+  // a picture that arrives while the budget is nearly used
+  const big = 'data:image/gif;base64,R0lGODlh' + 'A'.repeat(1400000);
+  for (let i = 1; i <= 3; i++) await st.setCover('a|1', 'c' + i, { kind: 'data', dataUrl: big.slice(0, -2) + String(i).repeat(2) });
+  err = ''; try { await st.setCover('a|1', 'c4', { kind: 'data', dataUrl: big.slice(0, -2) + '44' }); } catch (e) { err = e.message; }
+  check('the total of stored pictures is capped, with a plain explanation', [/no room left/.test(err), (await st.assetUsage('a|1')).count], [true, 3]);
+  await st.setCover('a|1', 'c1', { kind: 'clear' });
+  await st.setCover('a|1', 'c4', { kind: 'data', dataUrl: big.slice(0, -2) + '44' });
+  check('freeing one makes room again', (await st.assetUsage('a|1')).count, 3);
+  a.d['nx:img:a|1:' + 'f'.repeat(24)] = GIF1;
+  check('an unreferenced picture is found and removed by the cleanup', [await st.sweep('a|1'), a.d['nx:img:a|1:' + 'f'.repeat(24)]], [1, undefined]);
+  await st.clearData('a|1');
+  check('clearing an account removes its pictures too', Object.keys(a.d).filter((k) => k.startsWith('nx:img:a|1:')).length, 0);
+}
+{ // a write that fails must not leave a half-saved cover
+  const { a, st } = mk(); await st.init(); const realSet = a.set;
+  await st.setCover('a|1', '1', { kind: 'data', dataUrl: GIF1 });
+  const before = JSON.stringify((await st.getData('a|1')).courses[1]);
+  a.set = async (v) => { if (Object.keys(v).some((k) => k.startsWith('nx:data:'))) throw new Error('QUOTA'); return realSet.call(a, v); };
+  let err = ''; try { await st.setCover('a|1', '1', { kind: 'data', dataUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==' }); } catch (e) { err = e.message; }
+  a.set = realSet;
+  check('a failed save reports it, keeps the old cover and deletes the new file', [/could not save/.test(err), JSON.stringify((await st.getData('a|1')).courses[1]) === before, Object.keys(a.d).filter((k) => k.startsWith('nx:img:a|1:')).length], [true, true, 1]);
+}
+{ // migration from 1.0.2: pictures held inside the data move into assets, settings and everything else are untouched
+  const legacy = fakeArea({ 'nx:schema': 1, 'nx:settings': { ...S.sanitize({ onboarded: true, mode: 'redesigned', themeId: 'rose' }) }, 'nx:scope': 's|1',
+    'nx:data:s|1': { courses: { 5: { nickname: 'Bio', color: '#ff0000', cover: GIF1, pinned: true }, 6: { cover: GIF1 } }, notes: { 'a:1': { text: 'private', at: 1 } }, bookmarks: [], completed: { 9: 1 } },
+    'nx:data:t|2': { courses: { 5: { cover: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==' } } } });
+  const st = NexusStore.create(legacy); await st.init();
+  const d = await st.getData('s|1'); const t = await st.getData('t|2');
+  check('upgrading from 1.0.2 moves pictures into assets and keeps every course setting', [d.courses[5].cover.startsWith('asset:'), d.courses[5].nickname, d.courses[5].color, d.courses[5].pinned, d.notes['a:1'].text, d.completed[9]], [true, 'Bio', '#ff0000', true, 'private', 1]);
+  check('the same picture on two courses is stored once, per account', [d.courses[5].cover === d.courses[6].cover, Object.keys(legacy.d).filter((k) => k.startsWith('nx:img:s|1:')).length, Object.keys(legacy.d).filter((k) => k.startsWith('nx:img:t|2:')).length], [true, 1, 1]);
+  check('the GIF survives the move byte for byte', legacy.d['nx:img:s|1:' + d.courses[5].cover.slice(6)], GIF1);
+  check('settings, mode and theme are preserved, and the schema is current', [(await st.getSettings()).mode, (await st.getSettings()).themeId, (await st.getSettings()).onboarded, legacy.d['nx:schema']], ['redesigned', 'rose', true, 2]);
+  check('another account’s pictures stay in its own account', [t.courses[5].cover.startsWith('asset:'), (await st.getAssets('s|1', [t.courses[5].cover.slice(6)]))[t.courses[5].cover.slice(6)]], [true, undefined]);
+  const again = JSON.stringify(legacy.d); await NexusStore.create(legacy).init();
+  check('running the migration again changes nothing', JSON.stringify(legacy.d), again);
+}
+{ // a failed migration write keeps the picture where it was
+  const legacy = fakeArea({ 'nx:schema': 1, 'nx:data:s|1': { courses: { 5: { cover: GIF1 } } } }); const real = legacy.set;
+  legacy.set = async (v) => { if (Object.keys(v).some((k) => k.startsWith('nx:img:'))) throw new Error('QUOTA'); return real.call(legacy, v); };
+  await NexusStore.create(legacy).init(); legacy.set = real;
+  check('if moving a picture fails it is kept as it was and still displays', (await NexusStore.create(legacy).getData('s|1')).courses[5].cover, GIF1);
+}
+// themes: shared files carry looks only
+const ev = T.importTheme(JSON.stringify({ format: 'nexus-theme', version: 1, name: 'Evil', base: 'dark', colors: { accent: 'url(https://evil.example/x)', bg: '#112233;background:url(x)' }, background: { enabled: true, image: 'https://evil.example/bg.png', url: 'https://evil.example/t.gif' }, css: 'body{display:none}', script: 'alert(1)', cover: 'https://evil.example/c.gif', radius: 99 }));
+check('a malicious theme file is rejected with reasons', [ev.ok, ev.errors.length > 0], [false, true]);
+const mild = T.importTheme(JSON.stringify({ format: 'nexus-theme', version: 1, name: 'Mild <b>x</b>', base: 'dark', colors: { accent: '#ff00aa' }, background: { enabled: true, image: 'https://evil.example/bg.png', url: 'https://evil.example/t.gif', opacity: 0.4 }, css: 'body{display:none}', cover: 'https://evil.example/c.gif', courses: { 1: { cover: 'https://evil.example/c.gif' } } }));
+check('unknown fields (css, links, covers, courses) are dropped, never loaded or kept', [mild.ok, JSON.stringify(mild.theme).includes('evil.example'), JSON.stringify(mild.theme).includes('display'), mild.theme.background.enabled, mild.theme.name.includes('<')], [true, false, false, true, false]);
+check('an exported theme contains no picture links, covers or account data', ((x) => [/https?:/.test(x), (x.match(/"(cover|courses?|notes?|grades?|bookmarks?)"\s*:/i) || [''])[0], JSON.parse(x).background.enabled])(T.exportTheme({ ...T.BUILTIN[3], customNote: 'x' })), [false, '', false]);
+check('an old exported theme still imports', T.importTheme(T.exportTheme(T.BUILTIN[1])).ok, true);
+check('theme files over the size limit and prototype tricks are refused', [T.importTheme('{"format":"nexus-theme","version":1,"name":"a","__proto__":{"x":1},"colors":{"__proto__":{}}}').ok, T.importTheme('x'.repeat(300000)).ok], [false, false]);
 } catch (error) { failures++; results.push('FAIL exception ' + error.stack); }
 document.getElementById('out').textContent = results.join('\n') + `\nRESULT: ${results.length} checks, ${failures} failures`;
 })();

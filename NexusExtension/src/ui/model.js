@@ -27,7 +27,18 @@
     const A = root.NexusAssignments;
     const offset = restricted ? null : A.schoolOffset(raw.items || {});
     const rows = A.rows(items, courses, restricted ? root.NexusStore.emptyData() : data, now);
-    const courseViews = A.courseList(courses, restricted ? {} : data.courses);
+    const rawViews = A.courseList(courses, restricted ? {} : data.courses);
+    // Resolve each cover to something that can be drawn: a picture kept on this device, a linked picture (only when allowed), or nothing.
+    const wantIds = restricted ? [] : rawViews.map((v) => v.cover).filter((v) => root.NexusImages.ASSET_RE.test(v)).map((v) => v.slice(6));
+    const assetKeys = wantIds.map((id) => root.NexusStore.KEYS.asset(scope, id));
+    const assets = assetKeys.length ? await area.get(assetKeys) : {};
+    const courseViews = rawViews.map((v) => {
+      let src = '', kind = '', blocked = '';
+      if (root.NexusImages.ASSET_RE.test(v.cover)) { src = assets[root.NexusStore.KEYS.asset(scope, v.cover.slice(6))] || ''; kind = src ? 'local' : ''; if (!src) blocked = 'missing'; }
+      else if (v.cover.startsWith('https://')) { if (settings.images.remote) { src = v.cover; kind = 'remote'; } else blocked = 'remote-off'; }
+      else if (v.cover) { src = v.cover; kind = 'local'; }
+      return { ...v, coverRef: v.cover, cover: src, coverKind: kind, coverBlocked: blocked };
+    });
     return { settings, scope: scope || stored, data: restricted ? root.NexusStore.emptyData() : data, items, courses, courseViews, rows, now, restricted, restrictedWhy: why, origin: raw.origin || '',
       lastSync: raw.lastSync || null, lastScan: raw.lastScan || null, sync: raw.sync || null, needsLogin: !!raw.needsLogin, background: raw[K().bg] || '',
       identity: identity || null, offset, prefersDark: !!(root.matchMedia && root.matchMedia('(prefers-color-scheme: dark)').matches) };

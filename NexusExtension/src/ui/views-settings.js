@@ -81,6 +81,55 @@
       h('div', { class: 'card row between' }, h('div', {}, h('b', {}, 'Run the welcome tour again')), btn('Restart', () => ctx.act.settings({ onboarded: false, onboardingStep: 0 }))));
   }
 
+  const manifest = () => ((root.chrome && chrome.runtime && chrome.runtime.getManifest) ? chrome.runtime.getManifest() : {});
+  const versionName = () => manifest().version_name || manifest().version || '';
+
+  /** A short, honest history. Newest first. */
+  const CHANGES = [
+    ['1.0.3', ['Course covers can come from a link (https only, off until you allow pictures from the internet) as well as a file, a drop or a paste.',
+      'A cover editor with a live preview: zoom, position, fill or whole picture, brightness and a text-readability overlay.',
+      'Pictures from files are kept in their own storage, with a larger 2 MB limit for animated GIFs, and unused ones are cleaned up.',
+      'Animation preference: follow your system, always, or never. Covers can be limited to the dashboard.',
+      'What’s new, and a Copy diagnostic information button (nothing is sent anywhere).']],
+    ['1.0.2', ['Nexus Desk link is optional and off by default; the extension works without the app.', 'Course pictures and animated GIFs, a side rail with an Activity tab, and a quick Appearance panel.']],
+  ];
+
+  /** A small dismissible notice after an update. Never shown during the welcome tour or to someone who has seen it. */
+  function whatsNew(ctx, k) {
+    const v = versionName();
+    if (!v || !ctx.settings.onboarded || ctx.settings.seenVersion === v) return null;
+    const { h, btn } = k; const first = CHANGES[0];
+    return h('div', { class: 'notice', role: 'region', 'aria-label': 'What is new' },
+      h('div', { class: 'row between' }, h('strong', {}, 'Nexus Extension ' + v + ' — what’s new'), btn('Dismiss', () => ctx.act.settings({ seenVersion: v }), { kind: 'quiet' })),
+      h('ul', { class: 'small' }, first[1].slice(0, 3).map((t) => h('li', {}, t))),
+      h('div', { class: 'row' }, btn('See everything', () => { ctx.act.settings({ seenVersion: v }); ctx.act.go('settings', { tab: 'about' }); }, { kind: 'quiet' })));
+  }
+
+  /** Version, browser and which features are on. No names, grades, courses, notes, account ids or addresses. */
+  function diagnostics(ctx) {
+    const m = manifest(); const s = ctx.settings;
+    const chromeVer = (/Chrome\/([\d.]+)/.exec((ctx.doc.defaultView.navigator || {}).userAgent || '') || [])[1] || 'unknown';
+    const builtin = T.BUILTIN.some((t) => t.id === s.themeId) || s.themeId === 'system';
+    return ['Nexus Extension ' + (m.version_name || '') + ' (technical ' + (m.version || '') + ')', 'Chrome ' + chromeVer, 'Mode: ' + s.mode, 'Theme: ' + (builtin ? s.themeId : 'custom'),
+      'On: ' + S.FEATURES.filter((f) => s.features[f]).join(', '), 'Pictures from the internet: ' + (s.images.remote ? 'allowed' : 'off') + '; animation: ' + s.images.animate + '; covers: ' + s.images.covers,
+      'Page: rounded ' + s.page.rounded + ', zoom ' + s.page.zoom, 'Welcome tour finished: ' + s.onboarded].join('\n');
+  }
+
+  function pictures(ctx, k) {
+    const { h, btn } = k; const s = ctx.settings; const set = (patch) => ctx.act.settings({ images: patch });
+    const usage = h('span', {}, '…');
+    ctx.act.bytes().then((n) => { usage.textContent = n === null ? 'unknown' : (n / 1048576).toFixed(2) + ' MB of about 10 MB'; });
+    const seg = (key, items) => h('div', { class: 'seg', role: 'group' }, items.map(([v, label]) => h('button', { type: 'button', 'aria-pressed': String(s.images[key] === v), on: { click: () => set({ [key]: v }) } }, label)));
+    return h('div', { class: 'card stack' }, h('h2', {}, 'Course pictures'),
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.images.remote, on: { change: (e) => set({ remote: e.target.checked }) } }),
+        h('span', {}, h('b', {}, 'Allow pictures from the internet'), h('br'), h('span', { class: 'small muted' }, 'Needed to use a link as a cover. Your browser then contacts the site that hosts the picture, which can see your internet address. Nexus sends no Schoology information and no referrer. Off: linked covers show your course colour instead; the links are kept.'))),
+      h('div', { class: 'row' }, h('span', {}, 'Animated covers'), seg('animate', [['system', 'Follow my system'], ['always', 'Always'], ['never', 'Never (still picture)']])),
+      h('p', { class: 'small muted' }, 'A GIF that is already playing cannot be paused, so “never” shows a still picture instead. Browsers slow or stop animation in tabs you are not looking at.'),
+      h('div', { class: 'row' }, h('span', {}, 'Show cover pictures'), seg('covers', [['everywhere', 'On the dashboard and course pages'], ['dashboard', 'Dashboard only']])),
+      h('div', { class: 'row' }, h('span', { class: 'small muted' }, 'Storage used by this extension: ', usage), btn('Remove unused pictures', async () => { const r = await ctx.act.sweepImages(); ctx.act.toast(r && r.ok ? (r.removed ? r.removed + ' unused picture' + (r.removed === 1 ? '' : 's') + ' removed.' : 'Nothing unused to remove.') : 'Could not check.'); }, { kind: 'quiet' })),
+      h('p', { class: 'small muted' }, 'Covers belong to your account on this device. They are never part of a shared theme.'));
+  }
+
   function appearance(ctx, k) {
     const { h, field, btn, badge } = k; const s = ctx.settings;
     const all = T.allThemes(s.customThemes);
@@ -146,7 +195,8 @@
           s.customThemes.some((t) => t.id === s.themeId) ? btn('Export', () => download(ctx.doc, (current.name || 'theme').replace(/[^\w-]+/g, '-') + '.nexus-theme.json', T.exportTheme(current))) : null,
           s.customThemes.some((t) => t.id === s.themeId) ? btn('Delete', () => ctx.act.settings({ customThemes: s.customThemes.filter((t) => t.id !== s.themeId), themeId: 'system' }), { kind: 'danger' }) : null),
         h('div', { class: 'row' }, h('span', {}, 'Import a theme file: '), importer), msg,
-        h('p', { class: 'small muted' }, 'Theme files only contain colours, fonts and sizes. They cannot contain code, and anything unexpected is rejected.')),
+        h('p', { class: 'small muted' }, 'A theme file is only the look of Nexus: colours, fonts and sizes. It cannot contain code, pictures from the internet or anything about your courses, and anything unexpected is rejected. Course covers are saved separately, for your account only.')),
+      pictures(ctx, k),
       ctx.ui.draft ? editor() : null);
     if (ctx.ui.draft) setTimeout(paint, 0);
     return body;
@@ -198,7 +248,8 @@
 
   function about(ctx, k) {
     const { h } = k; const m = (root.chrome && chrome.runtime && chrome.runtime.getManifest) ? chrome.runtime.getManifest() : {};
-    return h('div', { class: 'card stack' }, h('h2', {}, 'Nexus Extension ' + (m.version_name || m.version || '')),
+    const diag = h('p', { class: 'small', role: 'status' });
+    return h('div', { class: 'stack' }, h('div', { class: 'card stack' }, h('h2', {}, 'Nexus Extension ' + (m.version_name || m.version || '')),
       h('p', {}, 'Technical version ' + (m.version || '') + '. Independent of Nexus Desk’s version.'),
       h('p', {}, 'Not affiliated with, endorsed by, or sponsored by Schoology or PowerSchool. “Schoology” is a trademark of its owner.'),
       h('h3', {}, 'Known limits'), h('ul', { class: 'small stack' },
@@ -206,7 +257,11 @@
         h('li', {}, '• Grade calculations are estimates. Schoology’s own grade is the official one, and schools differ in how they calculate it.'),
         h('li', {}, '• Account detection is best effort. Data is kept per school and, when possible, per account.'),
         h('li', {}, '• It has not been verified against every school’s Schoology setup. Pages Schoology changes may need an update.'),
-        h('li', {}, '• Your teachers’ and school’s settings, such as hidden grades, are respected: if Schoology does not show something, it is not available here.')));
+        h('li', {}, '• Your teachers’ and school’s settings, such as hidden grades, are respected: if Schoology does not show something, it is not available here.'))),
+      h('div', { class: 'card stack' }, h('h2', {}, 'What’s new'), CHANGES.map(([v, list]) => h('div', {}, h('h3', {}, 'Version ' + v), h('ul', { class: 'small' }, list.map((t) => h('li', {}, t)))))),
+      h('div', { class: 'card stack' }, h('h2', {}, 'Reporting a problem'),
+        h('p', { class: 'small' }, 'Tell whoever gave you Nexus what you did, what you expected and what happened, and which page it was on. A screenshot is useful if it shows no names or grades. “Copy diagnostic information” copies the extension version, browser version and which features are on. It contains no names, grades, courses, notes, account ids or web addresses, and nothing is sent anywhere: you choose whether to paste it.'),
+        h('div', { class: 'row' }, k.btn('Copy diagnostic information', async () => { try { await ctx.doc.defaultView.navigator.clipboard.writeText(diagnostics(ctx)); diag.textContent = 'Copied. Check it, then paste it where you are reporting the problem.'; } catch (_) { diag.textContent = diagnostics(ctx); } })), diag));
   }
 
   // ---------- first run
@@ -257,7 +312,7 @@
     const k = make(ctx.doc); const { h, btn } = k;
     const step = Math.min(Math.max(ctx.settings.onboardingStep || 0, 0), STEPS - 1);
     const go = (n) => ctx.act.settings({ onboardingStep: n });
-    const finish = () => ctx.act.settings({ onboarded: true, onboardingStep: 0 });
+    const finish = () => ctx.act.settings({ onboarded: true, onboardingStep: 0, seenVersion: versionName() });
     const f = ctx.settings.features;
     const pages = [
       () => [h('h2', {}, 'Welcome to Nexus Extension'), h('p', {}, 'Nexus makes the Schoology you already use clearer: a course dashboard, a calendar, search, notes, bookmarks, and grade calculators. It reads only what Schoology already shows you.'),
@@ -281,5 +336,5 @@
           step < STEPS - 1 ? btn('Next', () => go(step + 1), { kind: 'primary' }) : btn('Finish', finish, { kind: 'primary' }))));
   }
 
-  root.NexusViewsSettings = { settings, onboarding, lookPanel, MODE_INFO };
+  root.NexusViewsSettings = { settings, onboarding, lookPanel, MODE_INFO, whatsNew, diagnostics, CHANGES };
 })(globalThis);

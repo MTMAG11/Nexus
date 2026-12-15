@@ -29,6 +29,8 @@
       settings: (patch) => send({ type: 'nxSettings', patch }),
       resetSettings: () => send({ type: 'nxSettings', reset: true }),
       eraseAll: () => send({ type: 'nxEraseAll' }).then(() => reload()),
+      cover: (id, change) => send({ type: 'nxCover', id, change, userId: options.userId ? options.userId() : undefined }),
+      sweepImages: () => send({ type: 'nxSweepImages', userId: options.userId ? options.userId() : undefined }),
       setBackground: (dataUrl) => send({ type: 'nxBackground', dataUrl }),
       go(view, params, replace, silent) {
         state.view = view; state.params = params || {};
@@ -77,8 +79,9 @@
       const bgLayer = bg ? h('div', { 'aria-hidden': 'true', style: { position: 'fixed', inset: '0', 'background-image': `url("${ctx.background}")`, 'background-size': 'var(--nx-bg-fit)', 'background-position': 'var(--nx-bg-pos)', opacity: 'var(--nx-bg-opacity)', filter: 'blur(var(--nx-bg-blur))', 'pointer-events': 'none' } }) : null;
       const look = ctx.ui.lookOpen ? h('div', { class: 'lookpop', style: options.chrome === 'flow' ? { top: '64px', right: '20px' } : { left: '232px', bottom: '16px' } },
         root.NexusViewsSettings.lookPanel(ctx, k, { close: k.btn(k.ico('close', 16), () => { ctx.ui.lookOpen = false; draw(); }, { kind: 'quiet', aria: 'Close appearance' }), link: k.btn('All appearance settings', () => { ctx.ui.lookOpen = false; act.go('settings', { tab: 'appearance' }); }, { kind: 'quiet' }) })) : null;
+      const coverModal = root.NexusViewsCover.editor(ctx, k);
       if (options.chrome === 'flow') {
-        U.setChildren(host, bgLayer, h('main', { class: 'page', id: 'nx-main', tabindex: '-1' }, body), look);
+        U.setChildren(host, bgLayer, h('main', { class: 'page', id: 'nx-main', tabindex: '-1' }, body), look, coverModal);
       } else {
         const pinned = ctx.courseViews.filter((x) => x.pinned && !x.hidden);
         U.setChildren(host, bgLayer,
@@ -90,9 +93,10 @@
               h('div', { style: { 'margin-top': '14px' } }, h('button', { type: 'button', class: 'navbtn', 'aria-expanded': String(!!ctx.ui.lookOpen), on: { click: () => { ctx.ui.lookOpen = !ctx.ui.lookOpen; draw(); } } }, k.ico('palette', 16), 'Appearance')),
               options.sideExtra ? options.sideExtra(ctx) : null),
             h('main', { class: 'main', id: 'nx-main' }, body)),
-          look,
+          look, coverModal,
           options.onboarding !== false && !ctx.settings.onboarded ? root.NexusViewsSettings.onboarding(ctx) : null);
       }
+      if (coverModal) { const dlg = coverModal.querySelector('[role=dialog]'); if (dlg && !host.contains(host.getRootNode().activeElement || null)) dlg.focus({ preventScroll: true }); }
       if (options.scroller) options.scroller.scrollTop = scrollTop;
       if (options.afterDraw) options.afterDraw(ctx);
     }

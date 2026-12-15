@@ -70,7 +70,7 @@
   function courseView(course, local) {
     const l = local || {};
     return { id: course.id, original: course.name, name: (l.nickname || '').trim() || course.name, nickname: l.nickname || '', color: l.color || defaultColor(course.id),
-      icon: l.icon || '', cover: l.cover || '', pinned: !!l.pinned, hidden: !!l.hidden, order: Number.isFinite(l.order) ? l.order : null, section: course.section || '', code: course.code || '' };
+      icon: l.icon || '', cover: l.cover || '', coverStyle: root.NexusImages ? root.NexusImages.sanitizeStyle(l.coverStyle) : undefined, pinned: !!l.pinned, hidden: !!l.hidden, order: Number.isFinite(l.order) ? l.order : null, section: course.section || '', code: course.code || '' };
   }
 
   function courseList(courses, localCourses) {

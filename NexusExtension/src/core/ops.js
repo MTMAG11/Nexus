@@ -27,7 +27,8 @@
     setCourse(d, { id, patch }) {
       if (!ID.test(String(id)) || !U.isObject(patch)) return;
       const c = d.courses[id] || { nickname: '', color: '', icon: '', pinned: false, hidden: false, order: null };
-      for (const k of ['nickname', 'color', 'icon', 'pinned', 'hidden', 'order', 'cover']) if (k in patch) c[k] = patch[k];
+      // Pictures change only through the cover handler, which also looks after the stored picture files.
+      for (const k of ['nickname', 'color', 'icon', 'pinned', 'hidden', 'order']) if (k in patch) c[k] = patch[k];
       d.courses[id] = c;
     },
     reorderCourses(d, { ids }) { (Array.isArray(ids) ? ids : []).forEach((id, i) => { if (ID.test(String(id))) { d.courses[id] = { nickname: '', color: '', icon: '', pinned: false, hidden: false, order: null, ...(d.courses[id] || {}), order: i }; } }); },
