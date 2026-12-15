@@ -5,7 +5,7 @@ Needs: macOS Google Chrome 136 or newer (or set CHROME), python3, openssl. It us
 temporary self-signed certificate, serves only synthetic pages from 127.0.0.1, and touches no real Schoology account.
 Usage: tests/e2e/run.py <extracted-package-folder> <screenshot-folder>
 """
-import sys, time, tempfile, json, base64, os, subprocess, ssl, threading, http.server
+import sys, time, tempfile, json, base64, os, subprocess, ssl, threading, http.server, struct
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cdp import CDP
 PAGES = {
@@ -14,13 +14,26 @@ PAGES = {
  '/assignment/9001': '<div id="header" style="background:#2b5d9b;color:#fff;padding:12px"><a class="profile" href="/user/{UID}/info" style="color:#fff">Alex Student</a></div><div id="body" style="padding:20px"><h2>Cell lab</h2><form id="submit-form"><input type="file"><button>Submit</button></form></div>',
  '/course/101/quiz/5/take': '<div id="body"><h2>Quiz</h2></div>',
 }
+def anim_gif():
+    # two 1x1 frames, red then blue, 7/100 s and 11/100 s, looping forever: if it is really animating, successive screenshots differ
+    frame = lambda k, data: b'\x21\xf9\x04\x00' + struct.pack('<H', 7 + 4 * k) + b'\x00\x00' + b'\x2c' + struct.pack('<HHHHB', 0, 0, 1, 1, 0) + b'\x02\x02' + data + b'\x00'
+    return (b'GIF89a' + struct.pack('<HHBBB', 1, 1, 0x80, 0, 0) + bytes([255, 0, 0, 0, 0, 255]) + b'\x21\xff\x0bNETSCAPE2.0\x03\x01\x00\x00\x00'
+            + frame(0, b'\x44\x01') + frame(1, b'\x4c\x01') + b'\x3b')
+ANIM = anim_gif()
+SEEN = []      # (host, path, referer) for every picture request, so the tests can prove what the browser sent
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         p = self.path.split('?')[0]
+        if p.endswith('.gif') and p != '/missing.gif':
+            SEEN.append((self.headers.get('Host', ''), p, self.headers.get('Referer')))
+            self.send_response(200); self.send_header('Content-Type', 'image/gif'); self.send_header('Content-Length', str(len(ANIM))); self.end_headers(); self.wfile.write(ANIM); return
+        if p == '/missing.gif':
+            SEEN.append((self.headers.get('Host', ''), p, self.headers.get('Referer'))); self.send_response(404); self.end_headers(); return
         body = PAGES.get(p)
         if body: body = body.replace('{UID}', '99999' if 'u=2' in self.path else '12345')
         self.send_response(200 if body else 404)
         self.send_header('Content-Type', 'text/html; charset=utf-8')
+        if 'csp=1' in self.path: self.send_header('Content-Security-Policy', "img-src 'self' data:")
         self.end_headers()
         self.wfile.write(('<!doctype html><title>%s | Schoology</title><body style="margin:0;font:14px Arial">%s</body>' % (p, body or 'not found')).encode())
     def log_message(self, *a): pass
@@ -51,7 +64,7 @@ try:
     s_sw = c.attach(sw['targetId'])
     man = c.ev(s_sw, 'JSON.stringify(chrome.runtime.getManifest())')
     man = json.loads(man)
-    check('manifest version 1.5.2 / 1.0.2', (man['version'], man['version_name']) == ('1.5.2', '1.0.2'), (man['version'], man['version_name']))
+    check('manifest version 1.5.3 / 1.0.3', (man['version'], man['version_name']) == ('1.5.3', '1.0.3'), (man['version'], man['version_name']))
     perms = c.ev(s_sw, 'chrome.permissions.getAll().then(p=>JSON.stringify(p))')
     perms = json.loads(perms)
     check('granted permissions are only storage, offscreen, alarms and Schoology', sorted(perms['permissions']) == ['alarms', 'offscreen', 'storage'] and perms['origins'] == ['https://*.schoology.com/*'], perms)
@@ -102,17 +115,90 @@ try:
     check('popup: theme dot works', c.ev(ps, "(()=>{const b=document.querySelector('.themedot[aria-label=\"Theme Nexus Midnight\"]');if(!b)return false;b.click();return true})()")); time.sleep(2)
     check('theme applied to the page', c.ev(s, "document.documentElement.getAttribute('data-nexus-theme')") == 'midnight')
     c.shot(s, OUT + '/e2e-4-midnight.png')
-    # course photo
-    gif = base64.b64decode('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'); gifpath = os.path.join(tempfile.mkdtemp(), 'tiny.gif')
-    open(gifpath, 'wb').write(gif)
-    doc = c.send('Runtime.evaluate', {'expression': "document.getElementById('nexus-ext-workspace').shadowRoot.querySelector('article.ccard input[type=file]')"}, s)
-    oid = doc['result']['objectId']
-    c.send('DOM.setFileInputFiles', {'files': [gifpath], 'objectId': oid}, s); time.sleep(2)
-    allstore = json.loads(c.ev(s_sw, "chrome.storage.local.get(null).then(r=>JSON.stringify(r))"))
-    check('choosing a GIF as a course picture saves it for that account', 'data:image/gif;base64,' in json.dumps({k: v for k, v in allstore.items() if k.startswith('nx:data')}), [k for k in allstore])
-    bg = c.ev(s, "(()=>{const k=[...document.getElementById('nexus-ext-workspace').shadowRoot.querySelectorAll('article.ccard .cover')].map(e=>(e.getAttribute('style')||'').slice(0,160));return JSON.stringify(k)})()")
-    check('the card now shows that picture', 'data:image/gif' in bg, bg)
+    # ---- course covers through the real editor (shadow DOM), with a real animated GIF
+    animpath = os.path.join(tempfile.mkdtemp(), 'anim.gif'); open(animpath, 'wb').write(ANIM)
+    WS = "document.getElementById('nexus-ext-workspace').shadowRoot"
+    def wsq(expr): return c.ev(s, "(()=>{const R=%s; %s})()" % (WS, expr))
+    def card_rect(i=0):
+        return json.loads(wsq("const r=R.querySelectorAll('article.ccard .cover')[%d].getBoundingClientRect();return JSON.stringify({x:r.x,y:r.y,width:r.width,height:r.height})" % i))
+    def frames(n=14, gap=0.06, i=0):
+        c.send('Target.activateTarget', {'targetId': tid}); time.sleep(0.4)
+        r = card_rect(i); out = []
+        for _ in range(n):
+            out.append(c.send('Page.captureScreenshot', {'format': 'png', 'clip': {**{k: r[k] for k in ('x', 'y', 'width', 'height')}, 'scale': 0.2}}, s)['data']); time.sleep(gap * (0.4 + (len(out) * 0.37) % 1.3))
+        return out
+    def press(label, root='R'): return wsq("const b=[...%s.querySelectorAll('button')].find(x=>x.textContent.trim()==='%s');if(!b)return false;b.click();return true" % (root, label))
+    def setfile(path):
+        oid = c.send('Runtime.evaluate', {'expression': "document.getElementById('nexus-ext-workspace').shadowRoot.querySelector('[role=dialog] input[type=file]')"}, s)['result']['objectId']
+        c.send('DOM.setFileInputFiles', {'files': [path], 'objectId': oid}, s)
+    c.ev(s_sw, "chrome.storage.local.set({'nx:settings': Object.assign({}, (await chrome.storage.local.get('nx:settings'))['nx:settings'])}).then(()=>1)") if False else None
+    check('the card has an edit-cover button', wsq("return !!R.querySelector('article.ccard .photobtn')"))
+    wsq("R.querySelector('article.ccard .photobtn').click();return true"); time.sleep(0.8)
+    check('the editor opens with a file area, a link field and a preview', wsq("return !!R.querySelector('[role=dialog] .dropzone') && !!R.querySelector('[role=dialog] input[type=url]') && !!R.querySelector('[role=dialog] .cpreview .ccard')"))
+    c.shot(s, OUT + '/e2e-4a-editor.png')
+    setfile(animpath); time.sleep(1.5)
+    check('a chosen animated GIF is previewed before anything is saved', wsq("return !!R.querySelector('[role=dialog] .cpreview img')") and not [k for k in json.loads(c.ev(s_sw, "chrome.storage.local.get(null).then(r=>JSON.stringify(Object.keys(r)))")) if k.startswith('nx:img:')])
+    check('Save stores it as a separate asset, not inside the account data', press("Save", "R.querySelector('[role=dialog]')") and (time.sleep(1.5) or True))
+    allkeys = json.loads(c.ev(s_sw, "chrome.storage.local.get(null).then(r=>JSON.stringify(Object.keys(r)))"))
+    imgkeys = [k for k in allkeys if k.startswith('nx:img:')]
+    datakey = [k for k in allkeys if k.startswith('nx:data:')][0]
+    dcover = storage(datakey)['courses']['101']['cover']
+    asset = storage(imgkeys[0]) if imgkeys else ''
+    check('the account data holds only a short reference; the picture is its own key, byte for byte', len(imgkeys) == 1 and dcover.startswith('asset:') and asset.startswith('data:image/gif;base64,') and base64.b64decode(asset.split(',')[1]) == ANIM, (imgkeys, dcover[:20]))
+    check('the card now shows the picture as an <img> with no referrer policy leak', wsq("const i=R.querySelector('article.ccard .cover .cimg img');return !!i && i.naturalWidth>0 && i.getAttribute('referrerpolicy')==='no-referrer'"))
+    fr = frames(); distinct = len(set(fr))
+    check('the picture is really animating on the card (successive screenshots change)', distinct >= 2, (distinct, wsq("return R.querySelector('article.ccard .cover .cimg').dataset.state"), c.ev(s, "matchMedia('(prefers-reduced-motion: reduce)').matches")))
     c.shot(s, OUT + '/e2e-4b-gif-cover.png')
+    # animation preference: Never shows a still picture
+    c.ev(ps, "chrome.runtime.sendMessage({type:'nxSettings', patch:{images:{animate:'never'}}}).then(r=>JSON.stringify(r))"); time.sleep(2)
+    fr2 = frames()
+    check('animation “never” shows a still picture (screenshots identical, canvas used)', len(set(fr2)) == 1 and wsq("return R.querySelector('article.ccard .cover .cimg').dataset.state") == 'still', (len(set(fr2)), wsq("return R.querySelector('article.ccard .cover .cimg').dataset.state")))
+    c.ev(ps, "chrome.runtime.sendMessage({type:'nxSettings', patch:{images:{animate:'always'}}}).then(r=>JSON.stringify(r))"); time.sleep(2)
+    check('animation “always” plays again', len(set(frames())) >= 2)
+    # a linked picture: consent first, no request before it, no referrer, then shown and animating
+    IMG = 'https://images.cdn-nexus-test.com:8443/anim.gif'
+    wsq("R.querySelector('article.ccard .photobtn').click();return true"); time.sleep(0.8)
+    c.ev(s, "(()=>{const R=%s;const i=R.querySelector('[role=dialog] input[type=url]');const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(i,%s);i.dispatchEvent(new Event('input',{bubbles:true}));return true})()" % (WS, json.dumps(IMG)))
+    press('Check link', "R.querySelector('[role=dialog]')"); time.sleep(1)
+    check('before consent: the editor asks, and the image host was not contacted', 'Allow pictures from the internet' in wsq("return R.querySelector('[role=dialog]').textContent") and not [x for x in SEEN if 'images.cdn' in x[0]], SEEN)
+    check('pictures from the internet are still off in settings', storage('nx:settings')['images']['remote'] is False)
+    press('Allow and check the link', "R.querySelector('[role=dialog]')"); time.sleep(2.5)
+    check('after consent the link loads and the preview shows it', 'Loaded from images.cdn-nexus-test.com' in wsq("return R.querySelector('[role=dialog]').textContent"), wsq("return R.querySelector('[role=dialog]').textContent.slice(0,400)"))
+    check('the image host saw the request without a Referer header', SEEN and all(x[2] is None for x in SEEN if 'images.cdn' in x[0]) and any('images.cdn' in x[0] for x in SEEN), SEEN)
+    press('Save', "R.querySelector('[role=dialog]')"); time.sleep(1.5)
+    check('the link is saved as the cover (only the address is stored) and the old picture file was removed', storage(datakey)['courses']['101']['cover'] == IMG and not [k for k in json.loads(c.ev(s_sw, "chrome.storage.local.get(null).then(r=>JSON.stringify(Object.keys(r)))")) if k.startswith('nx:img:')])
+    check('the linked picture is displayed and animating', wsq("const i=R.querySelector('article.ccard .cover .cimg img');return !!i && i.naturalWidth>0") and len(set(frames())) >= 2)
+    c.shot(s, OUT + '/e2e-4c-linked-cover.png')
+    n_before = len(SEEN)
+    c.ev(ps, "chrome.runtime.sendMessage({type:'nxSettings', patch:{images:{remote:false}}}).then(r=>JSON.stringify(r))"); time.sleep(2.5)
+    check('turning internet pictures off removes the picture, keeps the link, and loads nothing more', wsq("return !R.querySelector('article.ccard .cover .cimg')") and storage(datakey)['courses']['101']['cover'] == IMG and len(SEEN) == n_before, (n_before, len(SEEN)))
+    c.ev(ps, "chrome.runtime.sendMessage({type:'nxSettings', patch:{images:{remote:true}}}).then(r=>JSON.stringify(r))"); time.sleep(2.5)
+    # a link that does not load: the old cover is kept
+    wsq("R.querySelector('article.ccard .photobtn').click();return true"); time.sleep(0.8)
+    c.ev(s, "(()=>{const R=%s;const i=R.querySelector('[role=dialog] input[type=url]');const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(i,'https://images.cdn-nexus-test.com:8443/missing.gif');i.dispatchEvent(new Event('input',{bubbles:true}));return true})()" % WS)
+    press('Check link', "R.querySelector('[role=dialog]')"); time.sleep(2.5)
+    txt = wsq("return R.querySelector('[role=dialog]').textContent")
+    check('a link that fails says so, offers the file route, and Save keeps the working picture', 'did not load' in txt and 'choose the file' in txt and storage(datakey)['courses']['101']['cover'] == IMG, txt[-300:])
+    press('Cancel', "R.querySelector('[role=dialog]')"); time.sleep(0.6)
+    # share-page links are explained, not fetched
+    wsq("R.querySelector('article.ccard .photobtn').click();return true"); time.sleep(0.8)
+    c.ev(s, "(()=>{const R=%s;const i=R.querySelector('[role=dialog] input[type=url]');const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(i,'https://giphy.com/gifs/funny-abc123');i.dispatchEvent(new Event('input',{bubbles:true}));return true})()" % WS)
+    n2 = len(SEEN); press('Check link', "R.querySelector('[role=dialog]')"); time.sleep(0.8)
+    check('a Giphy page link is explained with “Copy Image Address” and nothing is fetched', 'Copy Image Address' in wsq("return R.querySelector('[role=dialog]').textContent") and len(SEEN) == n2)
+    press('Cancel', "R.querySelector('[role=dialog]')"); time.sleep(0.6)
+    # restore the picture as a local GIF for the rest of the run
+    wsq("R.querySelector('article.ccard .photobtn').click();return true"); time.sleep(0.8)
+    setfile(animpath); time.sleep(1.2); press('Save', "R.querySelector('[role=dialog]')"); time.sleep(1.5)
+    # a page whose own security policy forbids outside pictures: the card must fall back to its colour, not break
+    cur = storage(datakey); cur['courses']['101']['cover'] = IMG
+    c.ev(s_sw, "chrome.storage.local.set({%s: %s}).then(()=>1)" % (json.dumps(datakey), json.dumps(cur))); time.sleep(1)
+    ctid, cs = page(BASE + '/home?csp=1'); time.sleep(2)
+    cspstate = c.ev(cs, "(()=>{const w=document.getElementById('nexus-ext-workspace');if(!w)return 'no workspace';const e=w.shadowRoot.querySelector('article.ccard .cover .cimg');return e?e.dataset.state+(e.classList.contains('failed')?' failed':''):'no picture layer'})()")
+    print('   info: linked picture on a page whose policy is img-src self data ->', cspstate, flush=True)
+    check('on a page whose own policy says img-src self data: the dashboard still works (Chrome did not apply that policy to the extension’s picture: %s)' % cspstate, 'nexus-ext-workspace' in parts(cs) and c.ev(cs, "document.getElementById('nexus-ext-workspace').shadowRoot.querySelectorAll('article.ccard').length") == 2, cspstate)
+    c.send('Target.closeTarget', {'targetId': ctid})
+    cur['courses']['101']['cover'] = ''
+    c.ev(s_sw, "chrome.storage.local.set({%s: %s}).then(()=>1)" % (json.dumps(datakey), json.dumps(cur))); time.sleep(1)
     # rail navigation
     rail = lambda label: c.ev(s, "(()=>{const b=[...document.getElementById('nexus-ext-rail').shadowRoot.querySelectorAll('a,button')].find(x=>x.textContent.trim()==='%s');if(!b)return false;b.click();return true})()" % label)
     check('rail: Activity shows the native feed untouched', rail('Activity') and (time.sleep(1.5) or True) and c.ev(s, "document.getElementById('native-feed').offsetParent!==null && !document.getElementById('nexus-ext-workspace')"))
@@ -141,6 +227,39 @@ try:
     check('assignment page: summary shown and the native submission form is untouched and visible', 'nexus-ext-chrome' in parts(a) and c.ev(a, "(()=>{const f=document.getElementById('submit-form');return f.offsetParent!==null && !f.closest('[data-nx-hidden]')})()"), parts(a))
     qtid, q = page(BASE + '/course/101/quiz/5/take')
     check('quiz/test page: Nexus adds nothing', json.loads(parts(q)) == [] and not c.ev(q, "document.documentElement.hasAttribute('data-nexus-mode')"))
+    # ---- performance: many animated covers, repeated customisation, storage growth
+    c.send('Target.activateTarget', {'targetId': tid})
+    cur = storage(datakey)
+    many = {'nx:settings': storage('nx:settings')}
+    many['courses'] = [{'id': str(200 + i), 'name': 'Course %d' % i, 'listed': True} for i in range(12)]
+    c.ev(s_sw, "chrome.storage.local.set(%s).then(()=>1)" % json.dumps({'courses': many['courses']}))
+    ext_app_tid, apx = page('chrome-extension://%s/src/app/app.html' % ext)
+    for i in range(12):
+        c.ev(apx, "chrome.runtime.sendMessage({type:'nxCover', id:'%d', change:{kind:'data', dataUrl:%s}}).then(r=>JSON.stringify(r))" % (200 + i, json.dumps('data:image/gif;base64,' + base64.b64encode(ANIM).decode())))
+    time.sleep(1.5)
+    imgkeys = [k for k in json.loads(c.ev(s_sw, "chrome.storage.local.get(null).then(r=>JSON.stringify(Object.keys(r)))")) if k.startswith('nx:img:')]
+    check('twelve covers with the same GIF are stored once', len(imgkeys) == 1, imgkeys)
+    bytes0 = c.ev(s_sw, "chrome.storage.local.getBytesInUse(null)")
+    t0 = time.time(); c.send('Page.reload', session=s); 
+    for _ in range(60):
+        n = c.ev(s, "(()=>{const w=document.getElementById('nexus-ext-workspace');return w?w.shadowRoot.querySelectorAll('article.ccard .cimg img').length:0})()")
+        if n >= 12: break
+        time.sleep(0.1)
+    dash_ms = int((time.time() - t0) * 1000)
+    c.send('Performance.enable', session=s); m = {x['name']: x['value'] for x in c.send('Performance.getMetrics', session=s)['metrics']}
+    print('   info: dashboard with 12 animated covers: %d cards drawn %d ms after reload; JS heap %.1f MB, DOM nodes %d, storage %d bytes' % (n, dash_ms, m.get('JSHeapUsedSize', 0) / 1048576, m.get('Nodes', 0), bytes0), flush=True)
+    check('a dashboard with twelve animated covers draws them all', n >= 12, n)
+    for i in range(20):
+        c.ev(apx, "chrome.runtime.sendMessage({type:'nxCover', id:'200', change:{kind:'keep', style:{zoom:%s}}}).then(r=>1)" % (1 + (i % 10) / 10))
+    bytes1 = c.ev(s_sw, "chrome.storage.local.getBytesInUse(null)")
+    check('repeating customisation twenty times does not grow storage', abs(bytes1 - bytes0) < 2000, (bytes0, bytes1))
+    t1 = time.time(); c.ev(ps, "chrome.runtime.sendMessage({type:'nxSettings', patch:{themeId:'ocean'}}).then(r=>1)")
+    for _ in range(40):
+        if c.ev(s, "document.documentElement.getAttribute('data-nexus-theme')") == 'ocean': break
+        time.sleep(0.05)
+    print('   info: theme switch took about %d ms with the animated covers on screen' % int((time.time() - t1) * 1000), flush=True)
+    c.send('Target.closeTarget', {'targetId': ext_app_tid})
+    cur_ = storage('nx:settings')
     # app page
     app_tid, ap = page('chrome-extension://%s/src/app/app.html' % ext)
     check('extension page (Open Nexus) renders the dashboard', 'AP Biology' in c.ev(ap, "document.body.innerText") or 'Dashboard' in c.ev(ap, "document.body.innerText"))

@@ -159,9 +159,9 @@
       h('p', { class: 'small' }, 'To show a linked picture, your browser contacts the website that hosts it. That site can see your internet address and that someone loaded the picture. Nexus sends it no Schoology information, no course, no grades and no referrer. You can turn this off at any time in Settings › Appearance, and your saved links are kept.'),
       h('div', { class: 'row' }, btn('Allow and check the link', async () => { await ctx.act.settings({ images: { remote: true } }); ctx.settings.images.remote = true; d.consent = false; d.consentGiven = true; checkLink(ctx); }), btn('Not now', () => { d.consent = false; ctx.act.rerender(); }, { kind: 'quiet' }))) : null;
     const urlRow = h('div', { class: 'row' },
-      h('input', { type: 'url', class: 'grow', inputmode: 'url', placeholder: 'https://… link to a picture or GIF', 'aria-label': 'Picture link', value: d.urlInput, maxlength: 2000,
+      h('input', { type: 'url', class: 'grow', style: { flex: '1', 'min-width': '0' }, inputmode: 'url', placeholder: 'https://… link to a picture or GIF', 'aria-label': 'Picture link', value: d.urlInput, maxlength: 2000,
         on: { input: (e) => { d.urlInput = e.target.value; }, keydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); checkLink(ctx); } } } }),
-      d.busy && s.kind !== 'data' ? btn('Cancel', () => cancelCheck(ctx), { kind: 'quiet' }) : btn('Check link', () => checkLink(ctx), { disabled: d.busy || !d.urlInput.trim() }));
+      d.busy && s.kind !== 'data' ? btn('Cancel', () => cancelCheck(ctx), { kind: 'quiet' }) : btn('Check link', () => checkLink(ctx), { disabled: d.busy }));
     const sourceNote = s.kind === 'keep' ? (c.cover ? (c.coverKind === 'remote' ? 'Current: a linked picture' : 'Current: a picture saved in Nexus') : (c.coverBlocked ? note(c) : 'No picture yet')) : s.kind === 'clear' ? 'The picture will be removed when you save.' : s.kind === 'url' ? 'New: linked picture from ' + s.host : 'New: ' + (s.name || 'picture');
     const dialog = h('div', { class: 'modalback', on: { mousedown: (e) => { if (e.target === e.currentTarget) close(ctx); } } },
       h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Course cover for ' + c.name, tabindex: '-1', on: { paste: fromClipboard, keydown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(ctx); } } } },

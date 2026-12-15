@@ -7,7 +7,7 @@ class CDP:
             os.dup2(a_r, 3); os.dup2(b_w, 4)
         args = [CHROME, '--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--user-data-dir=' + profile,
                 '--enable-unsafe-extension-debugging', '--remote-debugging-pipe', '--window-size=1400,900',
-                '--host-resolver-rules=MAP test.schoology.com 127.0.0.1', '--ignore-certificate-errors', *extra, 'about:blank']
+                '--host-resolver-rules=MAP test.schoology.com 127.0.0.1, MAP images.cdn-nexus-test.com 127.0.0.1', '--ignore-certificate-errors', *extra, 'about:blank']
         self.p = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, preexec_fn=pre, close_fds=True, pass_fds=(3, 4))
         os.close(a_r); os.close(b_w)
         self.w = a_w; self.r = b_r; self.buf = b''; self.id = 0; self.events = []

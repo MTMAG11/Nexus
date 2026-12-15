@@ -51,6 +51,8 @@ content-script match applies). It touches no real Schoology account and no real 
 ```bash
 ./scripts/package.sh && rm -rf /tmp/nx-ext && mkdir /tmp/nx-ext && unzip -q build/nexus-extension-*.zip -d /tmp/nx-ext
 python3 tests/e2e/run.py /tmp/nx-ext /tmp/nx-shots
+# update from the previous package, in place (needs the old ZIP):
+python3 tests/e2e/update.py <old>.zip build/nexus-extension-1.5.3.zip /tmp/nx-shots
 ```
 
 It checks install and extension ID, granted permissions, that Native Messaging is unavailable, first-run onboarding,

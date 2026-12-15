@@ -6,7 +6,7 @@ Required: `storage`, `alarms` (optional automatic refresh), `offscreen` (hidden 
 **V1.0.2: `nativeMessaging` is optional.** Chrome therefore no longer shows "communicate with cooperating native applications" at install, and a standalone install never has the API at all (checked in a real Chrome: `chrome.runtime.sendNativeMessage` is undefined until the link is allowed). Turning the link on asks for the permission on an extension page; turning it off gives it back. Someone who already had the link on must switch it on once more in Settings, under Nexus Desk. Without the permission the background reports a plain "not allowed yet" message and never throws.
 
 ## Data
-Everything stays in `chrome.storage.local` on the device. It is not encrypted by the extension. No accounts, analytics, ads or remote services; the interface layers contain no network calls (checked by `check.sh`). The only network reads are the existing same-origin Schoology reads the sync already did. Nothing is sent to Nexus Desk unless the link is on and the student sends it.
+Everything stays in `chrome.storage.local` on the device. It is not encrypted by the extension. No accounts, analytics, ads or remote services; the interface layers contain no fetches (checked by `check.sh`). The only network reads are the existing same-origin Schoology reads the sync already did, **and, only if the student turns on “Allow pictures from the internet” and pastes a link, the browser loading that one picture from its host** (see below). Nothing is sent to Nexus Desk unless the link is on and the student sends it.
 
 ## Untrusted content
 Schoology page text is treated as data: DOM is built with `textContent`/text nodes (`innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, `new Function` are banned by `check.sh`); URLs are limited to http(s) and bookmarks to `https://*.schoology.com`; storage reads are re-sanitised; JSON parsing rejects `__proto__`/`constructor`/`prototype` keys and oversize input; settings patches ignore unsafe keys.
@@ -30,3 +30,22 @@ Account separation is best effort (the user id is read from a profile link when 
   only as small PNG/JPEG/WebP data URLs.
 - Pages where Nexus would be risky (tests, submissions, uploads, embedded tools, logins, framed pages) are left untouched.
 - The recolour of native elements changes attributes only and is fully reversible; it skips images, media, frames and editors.
+
+## Pictures from the internet (V1.0.3, optional, off by default)
+- A course cover can be an `https://` link. Only the address is stored. The browser loads it directly with an `<img>`
+  element (`referrerpolicy="no-referrer"`); the extension downloads nothing itself and has no new permission.
+- The picture's host can see the student's internet address and browser type. This is the one case where a third party is
+  contacted, and only for an address the student chose. Nexus sends it no Schoology page, course, grade or account detail.
+- It is off until the student allows it (the first time they check a link, or in Settings › Appearance). Turning it off
+  stops all such loads at once and keeps the saved links.
+- Accepted: https only; real URL parsing; no embedded login; no IP addresses or private host names; at most 2000
+  characters; no quotes, angle brackets or whitespace. The address is never put in CSS text and never in HTML.
+- Not accepted or followed: pages (Giphy, Tenor, Imgur, search and social pages are explained, not scraped), redirects
+  that the host performs are the browser's own business. No image search service or backend is used.
+- Themes never carry picture links: export omits them and import drops unknown fields, so a shared file cannot make
+  anyone's browser contact a server. Course covers are per account and not part of a theme.
+- Local pictures are checked by their actual bytes (not the file name), limited in size, stored in separate keys per
+  account, and unreferenced ones are deleted.
+- Verified in Chrome 159 with a synthetic page: a content-script picture was **not** blocked by a page policy of
+  `img-src 'self' data:`. That is only a test page; **Schoology's real policy is unverified**, and Chrome could change.
+  If a host blocks the picture, the editor says so and suggests using the file instead.

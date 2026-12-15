@@ -6,6 +6,8 @@ Last updated: [date]
 
 **Where it goes.** Nowhere. It is stored in your browser's extension storage on your computer. It is not encrypted by the extension. The extension has no server, accounts, advertising or analytics and does not send data to the developer or any third party.
 
+**Optional pictures from the internet.** If you turn this on and use a link as a course picture, your browser loads that picture from the website that hosts it, and that website can see your internet address. The extension sends it no Schoology information and no referrer. This is off until you turn it on.
+
 **Optional link to Nexus Desk.** If you turn on this link, you can send collected assignments to the Nexus Desk app installed on your own Mac, through Chrome's native messaging. Nothing is sent unless you choose to send it.
 
 **Your password.** The extension never sees or stores your Schoology password.

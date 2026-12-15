@@ -1,6 +1,6 @@
 # Future ideas inspired by Better Canvas (research only)
 
-Status: **not built**. Nothing here is part of V1.0.2. This is a feature comparison to guide later work.
+Status: research. Image links and the cover editor from this study were built in V1.0.3; the rest is a plan.
 
 ## Licence and independence
 
@@ -14,38 +14,50 @@ under **AGPL-3.0 with an additional restriction: no commercial use**. Nexus must
 - If the owner ever wants to reuse something specific, get explicit permission from the author and re-check licence
   compatibility first.
 
-## Comparison (from the public README and from using the product; not from copying code)
+## Licence check (re-verified for V1.0.3)
 
-| Better Canvas feature | Nexus today (V1.0.2) | Possible Schoology adaptation |
-|---|---|---|
-| Dark mode, premade palettes, scheduling | Six themes plus system light/dark, custom themes | Auto light/dark by time of day |
-| Dashboard card colours, names, images | Done: colour, icon, nickname, local picture or GIF | Remote picture links (see below) |
-| Gradient / condensed cards | Not present | Compact card density option |
-| Themes made by users | Export/import of colours only | A safe theme file with a preview before importing |
-| Custom fonts | Theme font choice | More font choices |
-| Assignments due list / better to-do | Done (dashboard To do, Assignments, Calendar) | Grouping by course colour |
-| Dashboard grades | Estimated grades per course | Show only when Schoology provides them (see `gradebook-evidence.md`) |
-| GPA calculator | Done | None needed |
-| Reminders / notifications | Optional grade notifications | Due-soon reminders using the optional notifications permission |
-| Dashboard notes | Per-assignment private notes | A free-form dashboard note |
-| Preview assignments from the dashboard | Not present | A side panel preview from collected data |
-| Works on any school's Canvas domain (custom domain list) | Only `*.schoology.com` | A user-managed list of school addresses, requested as an optional permission per site |
+GitHub reports the repository as AGPL-3.0, and its README adds: commercial use is prohibited. That is not a standard
+open-source licence, and it is not compatible with keeping Nexus free to take any direction. Nothing from it is copied.
+V1.0.3 was designed from observed behaviour and its README feature list only.
 
-## Future animated and remote pictures (design notes)
+## Comparison (feature list from its README and observed behaviour; no code reused)
 
-1. **Local animated images**: done in V1.0.2 (a GIF up to 1 MB, chosen, dropped or pasted as a file).
-2. **Direct HTTPS image links**: store only the link text. Show it with an `<img>` that sends no referrer. Accept only
-   `https:` links, of limited length, with no embedded login. Never `data:`, `javascript:` or `http:`.
-3. **Explicit opt-in**: a switch, off by default, that says plainly that the image host will see the student's IP address
-   and browser type each time the card loads. Update the privacy text and any store disclosure before shipping it.
-4. **Validation**: try to load the picture when it is pasted and say clearly if it fails.
-5. **Theme import/export**: exported themes never include picture links, and imported themes are never allowed to set one.
-6. **Reduced motion**: when the system asks for less motion, show the first frame or a still colour instead of a GIF.
-7. **Limits**: cap how many remote pictures a page may load and the size of local ones, so a dashboard stays fast.
+| Better Canvas feature | Nexus status (V1.0.3) | Translates to Schoology? | Notes / future |
+|---|---|---|---|
+| Card colours and palettes | Done: colour per course, 10 swatches in the cover editor | Yes | More palettes later |
+| Card images | **Improved in 1.0.3**: file, drop, paste or link; live preview; zoom, position, fill/whole, brightness, overlay | Yes | |
+| Animated card images (GIF) | **Improved in 1.0.3**: up to 2 MB locally, or by link; animation preference; still fallback | Yes | Larger files by link |
+| Image from a link | **New in 1.0.3**, stricter: https only, off until allowed, no referrer, never inside shared themes | Yes (verified on a synthetic page only) | Real Schoology policy unverified |
+| Dark mode, premade palettes | Done: six themes plus system | Yes | |
+| Dark mode scheduling | Not present (follows the system) | Yes | Candidate: time-of-day switch |
+| Themes made by users | Safe, versioned file: colours, font, size only | Yes | In-app gallery needs a service: out of scope |
+| Custom fonts | Five font families | Yes | Bundled fonts later |
+| Condensed cards | Dashboard density option | Yes | |
+| Gradient cards | Not present | Yes | Candidate: gradient colour in the cover editor |
+| Background images | Done (theme background, not exported) | Yes | |
+| Better to-do list, due list | Done (dashboard To do, Assignments, Calendar) | Yes, from collected data | Grouping by course colour |
+| Dashboard notes | Per-assignment private notes | Yes | Free-form dashboard note |
+| Dashboard grades | Estimated grades | Partly: only what Schoology shows | Official gradebook extraction is out of scope |
+| GPA calculator | Done (high school and weights) | Yes | |
+| Assignment reminders (browser-wide) | Optional grade notifications only | Yes | Due-soon reminders; optional permission |
+| Preview assignments from the dashboard | Not present | Yes, from collected data | Side-panel preview |
+| Customisable card links | Fixed three links | Yes | Choose which links a card shows |
+| Works on any school domain | Only `*.schoology.com` | Needs per-site optional permission | Later |
+| Remove sidebar logo etc. | Nav item hiding in settings | Yes | |
 
-Findings about how Better Canvas handles this (observed, not copied): it needs no special permission and the browser loads
-the picture straight from its host; links are not restricted to https, are not escaped, can arrive inside shared themes and
-send the page address as a referrer. Nexus should be stricter on all four.
+Canvas integration itself is not planned in this product line yet.
+
+## What V1.0.3 did with this research
+
+Implemented: image links, a real cover editor with preview and adjustments, larger local GIFs, animation preference,
+safer sharing rules, What's new, diagnostics. Not implemented (recommended next, in order): gradient and time-of-day
+themes, free-form dashboard note, due-soon reminders, choose-your-card-links.
+
+## Remote pictures: design (implemented in V1.0.3)
+
+See `docs/v1.0.3.md` and `docs/security-and-privacy.md`. The design written here earlier was followed: only the address
+is stored, an `<img>` with no referrer draws it, https only with length limits, a default-off switch with a plain
+explanation, no pictures in exported or imported themes, and a still fallback for reduced motion.
 
 ## Out of scope for now
 

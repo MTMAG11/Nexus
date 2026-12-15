@@ -54,3 +54,28 @@ names, or your Schoology feed address.
 It reads pages you already have open or can open in Schoology, saves them in your browser, and shows them back to you.
 It does not send anything to the people who made it or to anyone else. There are no accounts and no analytics. See
 `docs/security-and-privacy.md` for the details.
+
+## Updating to a newer build (keeps your settings)
+
+Replacing a file in Google Drive does **not** update Chrome. To update:
+
+1. Download and extract the new ZIP. Open `chrome://extensions` and note the folder Nexus is loaded from (under the
+   extension, "Details" shows its location; or just remember where you extracted it).
+2. Easiest: delete the contents of that **same folder** and put the new files in it (so `manifest.json` is directly inside),
+   then click the circular **reload** arrow on the Nexus Extension card. Your themes, covers, notes and bookmarks stay,
+   because the extension keeps the same identity.
+3. Do **not** click Remove: that deletes everything Nexus saved.
+4. If you load the new files from a different folder, Chrome treats it as a second copy: remove the old one only after
+   you have copied anything you need (Settings › Data and privacy › Export).
+
+After an update a small "What's new" note appears once on the dashboard. Dismiss it; it does not come back.
+
+## Pictures from the internet (new in 1.0.3)
+
+On a course card press the camera, then paste a link to a picture or GIF. Nexus asks before loading anything from the
+internet, because the website that hosts the picture can see your internet address. Use the address of the picture itself
+(right-click the GIF, "Copy Image Address"), not the address of the page it is on. The Giphy "share" page, for example,
+will not work, and Nexus will tell you what to do. If a link will not load, choose the file instead.
+
+Settings › About has **Copy diagnostic information** for bug reports (version, browser, which features are on; no names,
+grades, notes or addresses; nothing is sent anywhere).
