@@ -45,42 +45,55 @@ All can be started by hand (**Actions › Run workflow**). Nothing publishes any
 path-filtered, so they are not suitable as *required* status checks; if branch protection is ever added, require
 **Repository checks** (never skipped) or turn the filters into a changed-files step first.
 
-## Parallel work with git worktrees
+## Stable checkout and development worktree
 
-Two sessions must never edit the same folder. A worktree is a second checkout of the same repository, on its own
-branch, in its own folder, sharing one `.git`. Suggested layout (siblings of the main checkout):
+Two folders, one repository (one `.git`, one GitHub repo):
 
 ```
 Github/
-├── Nexus/                 main checkout, branch main: integration, releases, cross-product work
-├── Nexus-Desk-Dev/        worktree, branch dev/desk       -> Mac app work
-└── Nexus-Extension-Dev/   worktree, branch dev/extension  -> extension work
+├── Nexus/       stable checkout, branch main: approved code, installs, releases
+└── Nexus-Dev/   development worktree, branch dev: experiments, upcoming updates, work awaiting approval
 ```
 
+Both products live in both folders. Only one session changes `Nexus-Dev` at a time; work on whichever product is
+relevant, inside its own folder, and keep cross-product changes deliberate.
+
 ```bash
-cd Nexus
-git worktree add ../Nexus-Desk-Dev -b dev/desk main
-git worktree add ../Nexus-Extension-Dev -b dev/extension main
+# one-time setup (from Nexus/)
+git worktree add ../Nexus-Dev -b dev main
 git worktree list
 ```
 
-- **Update a worktree from main:** `git fetch origin && git merge origin/main` (or `git rebase origin/main` for a
-  branch nobody else uses) inside the worktree.
-- **Integrate finished work:** from the worktree push the branch (`git push -u origin dev/desk`) and open a pull
-  request into `main`, or from `Nexus/` run `git merge --no-ff dev/desk` after checking `git log main..dev/desk`.
-  Never merge unfinished work; never force-push.
-- **Remove:** `git worktree remove ../Nexus-Desk-Dev` (refuses if there are uncommitted changes), then
-  `git branch -d dev/desk` once merged. `git worktree prune` clears records of folders deleted by hand.
-- **Recreate:** run the `git worktree add` line again; use `-b` only if the branch no longer exists.
-- A branch can be checked out in only one worktree at a time.
+- **Work:** open `Nexus-Dev`, start from an up-to-date `dev` (below), change the product, run its tests and build,
+  commit. `git push origin dev` lets CI check it (the workflows run on pushes to `dev` and on pull requests).
+- **Keep dev current:** in `Nexus-Dev`, `git fetch origin && git merge origin/main`.
+- **Promote approved work:** after review and testing, open a pull request from `dev` into `main`, or from `Nexus/`
+  run `git merge --no-ff dev` and `git push origin main`. Never merge unapproved work into `main`; never force-push.
+  Every merge to `main` keeps each product's own version: bump a product's version only when that product is
+  being released.
+- **Remove and recreate:** `git worktree remove ../Nexus-Dev` (refuses if there are uncommitted changes); the `dev`
+  branch stays. Recreate with `git worktree add ../Nexus-Dev dev`. `git worktree prune` clears records of folders
+  deleted by hand. A branch can be checked out in only one folder at a time.
 
-What worktrees do **not** isolate: merge conflicts still happen when both branches touch the same files (keep
-cross-product changes in `docs/integration.md`, `docs/import-format.md`, the fixture and `BridgeHost.swift`
-deliberate and rare), and they share your Mac: the installed `/Applications/Nexus Desk.app`, its data in
-`~/Library/Application Support/NexusDesk`, the registered native messaging host and the extension loaded in Chrome.
-To keep a development build from touching your real data, launch it with `NEXUSDESK_HOME=<scratch folder>`
-(the sidebar then shows "Test data"), and only run `build.sh --install` from the main checkout. Build output
-(`NexusDesk/build`, `NexusExtension/build`) is per worktree, so builds do not collide.
+### Stable and development installs
+
+A worktree isolates files, not your Mac. Stable and development builds share the installed
+`/Applications/Nexus Desk.app`, its data in `~/Library/Application Support/NexusDesk`, the registered native messaging
+host, the Keychain and Chrome.
+
+- **Never** run `build.sh --install` from `Nexus-Dev`; installing is done from `Nexus/` after promoting.
+- **Try a development build without touching stable data:** `make desk-dev` (in `Nexus-Dev`) builds and opens it on
+  separate data in `~/Library/Application Support/NexusDesk-Dev` (override with `NEXUSDESK_HOME`). The sidebar shows
+  "Test data", and that mode also leaves the native messaging registration and global shortcuts alone. Build output
+  is per folder (`NexusDesk/build`), so it does not collide with the stable build. The dev copy shares the stable
+  app's bundle ID, so macOS permissions and the Keychain item for a calendar feed are shared.
+- **The extension has one ID** (from its manifest key), so Chrome can hold only one unpacked copy at a time, and the
+  installed app's host manifest points at the stable app. Normally leave Chrome loading `Nexus/NexusExtension`. To
+  try a development extension, remove that entry in `chrome://extensions`, **Load unpacked** `Nexus-Dev/NexusExtension`,
+  and switch back afterwards. Either copy talks to the installed stable app (the allowed ID is the same), and each
+  switch clears the extension's own Chrome storage, which a sync repopulates. The development build of the app is
+  not registered with Chrome, so extension-to-app testing of unreleased app code needs a deliberate
+  **Install Connection** from that build and then again from the stable app afterwards.
 
 ## Local-only files
 

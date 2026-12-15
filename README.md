@@ -53,10 +53,10 @@ make desk-install    # build Nexus Desk and put it in /Applications (quit the ap
 Then load the extension (`NexusExtension/`) unpacked in Chrome and press **Install Connection** in Nexus Desk's
 settings; the steps are in [NexusExtension/README.md](NexusExtension/README.md). Each product can also be built and
 tested on its own from its folder; see [docs/development.md](docs/development.md), which also explains the git
-worktree workflow for developing the Mac app and the extension in parallel.
+stable-checkout and development-worktree workflow.
 
 ## Documentation
 
-- [Developing Nexus](docs/development.md): build, test, CI, worktrees
+- [Developing Nexus](docs/development.md): build, test, CI, the `dev` worktree
 - [How the app and extension connect](docs/integration.md) and the [import format](docs/import-format.md)
 - Nexus Desk: [architecture](NexusDesk/docs/architecture.md), [timetable](NexusDesk/docs/timetable.md), [security](NexusDesk/docs/security.md), [verification](NexusDesk/docs/verification.md)

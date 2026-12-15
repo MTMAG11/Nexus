@@ -5,7 +5,7 @@
 name: Nexus Desk
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
     paths:
       - 'NexusDesk/**'
       - 'NexusExtension/tests/fixtures/**'
