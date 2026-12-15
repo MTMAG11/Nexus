@@ -111,13 +111,14 @@ final class SchoologySyncTests: XCTestCase {
         XCTAssertFalse(data.assignments[0].isCompleted, "reopening it sticks")
     }
 
-    func testHandedInWorkIsNotOverdueAndGetsItsOwnGroup() {
+    func testHandedInWorkStaysOpenAndOverdueUntilYouFinishIt() {
         var data = AppData()
         apply(payload([item("8000002") { $0.due = "2026-12-10"; $0.submission = "submitted" },
                        item("8000003", "Lab") { $0.due = "2026-12-10"; $0.submission = "missing" }]), to: &data)
         let groups = AssignmentGroup.make(data.assignments, filter: .open, now: now, calendar: calendar)
-        XCTAssertEqual(groups.map(\.kind), [.overdue, .handedIn])
-        XCTAssertEqual(data.assignments.filter { $0.isOverdue(now: now, calendar: calendar) }.map(\.title), ["Lab"])
+        XCTAssertEqual(groups.map(\.kind), [.overdue])
+        XCTAssertEqual(groups[0].items.count, 2)
+        XCTAssertEqual(Set(data.assignments.filter { $0.isOverdue(now: now, calendar: calendar) }.map(\.title)), ["Essay", "Lab"])
     }
 
     func testCoursesJoinByIdOrNameAndSectionButSeparateSectionsStayApart() {

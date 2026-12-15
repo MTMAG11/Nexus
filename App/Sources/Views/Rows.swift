@@ -16,7 +16,7 @@ struct TaskRow: View {
                 HStack(spacing: 6) {
                     if let due = task.dueDate {
                         Label(Format.due(due, hasTime: task.hasTime), systemImage: "calendar")
-                            .foregroundStyle(task.isOverdue(now: model.now) ? Color.red : .secondary)
+                            .foregroundStyle(task.isCompleted ? Color.secondary : Theme.dueColor(due, overdue: task.isOverdue(now: model.now), now: model.now))
                     }
                     if task.recurrence != nil { Image(systemName: "repeat") }
                     if let m = task.estimatedMinutes { Label("\(m)m", systemImage: "timer") }
@@ -66,7 +66,7 @@ struct AssignmentRow: View {
         let isPriority = assignment.priorityDay.map { Calendar.current.isDate($0, inSameDayAs: today) } ?? false
         let course = model.course(assignment.courseID)
         HStack(spacing: 10) {
-            CheckButton(done: assignment.isCompleted, color: Theme.priority(assignment.priority), label: assignment.title) {
+            CheckButton(done: assignment.isCompleted, color: assignment.priority == .none ? Color(hex: course?.colorHex ?? "#8E8E93") : Theme.priority(assignment.priority), label: assignment.title) {
                 model.toggleAssignment(assignment.id)
             }
             VStack(alignment: .leading, spacing: 2) {
@@ -95,7 +95,7 @@ extension AssignmentRow {
         var parts: [Text] = []
         if let due = assignment.dueDate {
             let late = assignment.isOverdue(now: model.now)
-            parts.append(Text(Format.due(due, hasTime: assignment.hasTime)).foregroundStyle(late ? Color.red : .secondary))
+            parts.append(Text(Format.due(due, hasTime: assignment.hasTime)).foregroundStyle(assignment.isCompleted ? Color.secondary : Theme.dueColor(due, overdue: late, now: model.now)))
         }
         if let course {
             let dot = Text(Image(systemName: "circle.fill")).font(.system(size: 6)).baselineOffset(1).foregroundStyle(Color(hex: course.colorHex))

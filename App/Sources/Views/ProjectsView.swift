@@ -97,7 +97,7 @@ struct ProjectDetailView: View {
                 }
                 HStack(alignment: .top, spacing: 16) {
                     VStack(spacing: 16) {
-                        Card(title: "Tasks", count: open.count) {
+                        Card(title: "Tasks", count: open.count, tint: color) {
                             ForEach(open) { TaskRow(task: $0, showProject: false) }
                             TextField("Add a task and press Return", text: $newTask)
                                 .textFieldStyle(.roundedBorder)
@@ -108,7 +108,7 @@ struct ProjectDetailView: View {
                         }
                     }
                     VStack(spacing: 16) {
-                        Card(title: "Milestones") {
+                        Card(title: "Milestones", tint: color) {
                             ForEach(project.milestones.sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }) { m in
                                 milestoneRow(m, color)
                             }
@@ -116,7 +116,7 @@ struct ProjectDetailView: View {
                                 .textFieldStyle(.roundedBorder)
                                 .onSubmit { addMilestone() }
                         }
-                        Card(title: "Notes") {
+                        Card(title: "Notes", tint: color) {
                             TextEditor(text: $notes).font(.body).frame(minHeight: 120).scrollContentBackground(.hidden)
                                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.primary.opacity(0.1)))
                             ForEach(linkedNotes) { n in

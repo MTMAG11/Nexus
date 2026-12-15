@@ -11,7 +11,7 @@ struct RootView: View {
         NavigationSplitView {
             List(selection: Binding(get: { model.section }, set: { if let s = $0 { model.section = s } })) {
                 ForEach(Section.allCases) { section in
-                    Label(section.rawValue, systemImage: section.icon)
+                    Label { Text(section.rawValue) } icon: { Image(systemName: section.icon).foregroundStyle(section.color) }
                         .badge(badge(section))
                         .tag(section)
                 }

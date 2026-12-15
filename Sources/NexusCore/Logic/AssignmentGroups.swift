@@ -19,7 +19,6 @@ public struct AssignmentGroup: Identifiable, Equatable {
     public enum Kind: String, Sendable {
         case review = "Needs review", overdue = "Overdue", today = "Today", tomorrow = "Tomorrow"
         case week = "Next 7 days", later = "Later", undated = "No due date"
-        case handedIn = "Handed in — not marked done"
         case earlier = "Earlier", completed = "Completed"
     }
     public var kind: Kind
@@ -47,14 +46,12 @@ public struct AssignmentGroup: Identifiable, Equatable {
             if !a.conflicts.isEmpty && filter == .open { return .review }
             if a.isOverdue(now: now, calendar: calendar) { return .overdue }
             guard let due = a.dueDate else { return .undated }
-            // Past its date but not overdue can only mean it was handed in.
-            if due < today && a.awaitingYourTick { return .handedIn }
             if due < tomorrow { return .today }
             if due < dayAfter { return .tomorrow }
             return due < weekEnd ? .week : .later
         }
         let grouped = Dictionary(grouping: chosen, by: kind)
-        let order: [Kind] = [.review, .overdue, .today, .tomorrow, .week, .later, .undated, .handedIn, .earlier, .completed]
+        let order: [Kind] = [.review, .overdue, .today, .tomorrow, .week, .later, .undated, .earlier, .completed]
         return order.compactMap { key in
             guard let items = grouped[key] else { return nil }
             // What is coming is soonest first; what is past is most recent first.

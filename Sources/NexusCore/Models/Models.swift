@@ -257,10 +257,9 @@ public struct Assignment: Record {
     public var isArchived: Bool { archivedAt != nil && completedAt == nil }
     /// Still something to do: not finished and not merely historical.
     public var isOpen: Bool { completedAt == nil && archivedAt == nil }
-    /// Past due and, as far as Schoology has said, not handed in.
+    /// Past due and not done. Handing work in doesn't finish it: only you say when it's done.
     public func isOverdue(now: Date = Date(), calendar: Calendar = .current) -> Bool {
-        school?.submission?.handedIn != true
-            && DueDate.isOverdue(dueDate, hasTime: hasTime, completed: !isOpen, now: now, calendar: calendar)
+        DueDate.isOverdue(dueDate, hasTime: hasTime, completed: !isOpen, now: now, calendar: calendar)
     }
     /// Handed in according to Schoology but not yet marked done here.
     public var awaitingYourTick: Bool { isOpen && school?.submission?.handedIn == true }

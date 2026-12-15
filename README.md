@@ -68,8 +68,9 @@ pages under `*.schoology.com`. Check that your school allows this before turning
 ### What the app does with it
 
 - Shows the course, folder, category, grading period, submission status and score when Schoology gives them.
-- **Handed in** is kept apart from **done**. Handed-in work stops showing as overdue and is listed separately
-  until you tick it off, or turn on **Mark work done when Schoology first shows it as handed in**.
+- **Handed in** is only a label. Handing something in doesn't finish it, so it stays open, and overdue if it
+  is late, until you tick it off. To change that, turn on **Mark work done when Schoology first shows it as
+  handed in**; reopening an assignment afterwards sticks.
 - Work in a test, quiz or assessment category is marked as an assessment; you can change it per assignment.
 
 ## Set your school's time zone

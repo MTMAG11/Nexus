@@ -31,9 +31,8 @@ struct DashboardView: View {
             }
         }
         let projects = model.data.projects.filter { !$0.archived }
-        let handedIn = work.filter(\.awaitingYourTick)
         let assessments = work.filter { a in
-            a.isAssessment && a.school?.submission?.handedIn != true
+            a.isAssessment
                 && a.dueDate.map { $0 >= today && $0 < cal.date(byAdding: .day, value: 22, to: today)! } == true
         }.sorted { $0.dueDate! < $1.dueDate! }
 
@@ -42,10 +41,10 @@ struct DashboardView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(greeting(now)).font(.system(size: 28, weight: .semibold))
                     Text(now.formatted(.dateTime.weekday(.wide).month(.wide).day()) + " · " + summary(overdueTasks.count + overdueWork.count, dueToday.count, schedule.count))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.accent)
                 }
                 HStack {
-                    Image(systemName: "plus").foregroundStyle(.secondary)
+                    Image(systemName: "plus").foregroundStyle(Theme.accent)
                     TextField("Quick add…  “Review rocket sensor logs tomorrow”", text: $capture)
                         .textFieldStyle(.plain)
                         .onSubmit { model.capture(capture); capture = "" }
@@ -66,17 +65,13 @@ struct DashboardView: View {
                     notice("Set your school’s time zone to get the time of \(warnings.needsTimeZone) deadline\(warnings.needsTimeZone == 1 ? "" : "s").",
                            "globe", "Set Time Zone") { model.section = .settings }
                 }
-                if !handedIn.isEmpty {
-                    notice("Schoology shows \(handedIn.count) assignment\(handedIn.count == 1 ? "" : "s") as handed in that you haven’t marked done.",
-                           "tray.and.arrow.up.fill", "Mark Done") { model.bulk(.complete, Set(handedIn.map(\.id))) }
-                }
                 if warnings.needsReview > 0 {
                     notice("\(warnings.needsReview) assignment\(warnings.needsReview == 1 ? " has" : "s have") conflicting information.",
                            "exclamationmark.triangle.fill", "Review") { model.selectedCourseID = nil; model.section = .school }
                 }
 
                 if !overdueTasks.isEmpty || !overdueWork.isEmpty {
-                    Card(title: "Overdue", count: overdueTasks.count + overdueWork.count) {
+                    Card(title: "Overdue", count: overdueTasks.count + overdueWork.count, tint: .red) {
                         ForEach(overdueWork.prefix(5)) { AssignmentRow(assignment: $0) }
                         ForEach(overdueTasks.prefix(5)) { TaskRow(task: $0) }
                         HStack(spacing: 16) {
@@ -95,44 +90,44 @@ struct DashboardView: View {
 
                 HStack(alignment: .top, spacing: 16) {
                     VStack(spacing: 16) {
-                        Card(title: "Today's priorities") {
+                        Card(title: "Today's priorities", tint: Theme.warm) {
                             if priorityTasks.isEmpty && priorityWork.isEmpty {
                                 Hint("Right-click a task or assignment to make it a priority for today.")
                             }
                             ForEach(priorityWork) { AssignmentRow(assignment: $0) }
                             ForEach(priorityTasks) { TaskRow(task: $0) }
                         }
-                        Card(title: "Due today", count: dueTodayRest.count) {
+                        Card(title: "Due today", count: dueTodayRest.count, tint: Theme.sky) {
                             if dueTodayRest.isEmpty { Hint(dueToday.isEmpty ? "No tasks due today." : "Everything due today is in your priorities.") }
                             ForEach(dueTodayRest) { TaskRow(task: $0) }
                         }
-                        Card(title: "Assignments this week", count: upcomingWork.count) {
+                        Card(title: "Assignments this week", count: upcomingWork.count, tint: Theme.accent) {
                             if upcomingWork.isEmpty { Hint("Nothing due in the next seven days.") }
                             ForEach(upcomingWork.prefix(7)) { AssignmentRow(assignment: $0) }
                             if upcomingWork.count > 7 { Button("Show all") { model.assignmentFilter = .open; model.selectedCourseID = nil; model.section = .school }.buttonStyle(.link) }
                         }
                     }
                     VStack(spacing: 16) {
-                        Card(title: "Today's schedule", count: schedule.count) {
+                        Card(title: "Today's schedule", count: schedule.count, tint: Theme.violet) {
                             if schedule.isEmpty { Hint("No events today.") }
                             ForEach(schedule) { AgendaRow(item: $0) }
                         }
-                        Card(title: "Coming up", count: upcomingEvents.count) {
+                        Card(title: "Coming up", count: upcomingEvents.count, tint: Theme.sky) {
                             if upcomingEvents.isEmpty { Hint("No events in the next week.") }
                             ForEach(upcomingEvents.prefix(5)) { AgendaRow(item: $0, showDay: true) }
                         }
                         if !assessments.isEmpty {
-                            Card(title: "Assessments coming up", count: assessments.count) {
+                            Card(title: "Assessments coming up", count: assessments.count, tint: Theme.warm) {
                                 ForEach(assessments.prefix(5)) { AssignmentRow(assignment: $0) }
                             }
                         }
                         if !deadlines.isEmpty {
-                            Card(title: "Important deadlines") {
+                            Card(title: "Important deadlines", tint: Theme.rose) {
                                 ForEach(deadlines.prefix(5)) { AgendaRow(item: $0, showDay: true) }
                             }
                         }
                         if !projects.isEmpty {
-                            Card(title: "Projects") {
+                            Card(title: "Projects", tint: Theme.violet) {
                                 ForEach(projects.prefix(5)) { p in
                                     let fraction = ProjectProgress.fraction(of: p, tasks: model.data.tasks)
                                     HStack {
@@ -159,13 +154,13 @@ struct DashboardView: View {
 
     private func notice(_ text: String, _ icon: String, _ button: String, action: @escaping () -> Void) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: icon).foregroundStyle(.secondary)
+            Image(systemName: icon).foregroundStyle(Theme.warm)
             Text(text)
             Spacer()
             Button(button, action: action)
         }
         .padding(12)
-        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
+        .background(Theme.warm.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
     }
 
     private func greeting(_ now: Date) -> String {

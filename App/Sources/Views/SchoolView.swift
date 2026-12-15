@@ -63,7 +63,7 @@ struct SchoolView: View {
                 Spacer()
                 if filter == .open && !handedIn.isEmpty {
                     Button("Mark \(handedIn.count) Handed In as Done") { model.bulk(.complete, handedIn) }
-                        .help("Schoology shows these as handed in. ⌘Z undoes.")
+                        .help("Marks everything Schoology shows as handed in as done. ⌘Z undoes.")
                 }
             }
             .padding(.horizontal, 24)
@@ -88,6 +88,7 @@ struct SchoolView: View {
                         } header: {
                             HStack(spacing: 6) {
                                 Text(group.kind.rawValue).font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(group.kind == .overdue ? Color.red : .primary)
                                 Text("\(group.items.count)").foregroundStyle(.secondary).monospacedDigit()
                             }
                             .textCase(nil)
@@ -162,7 +163,7 @@ struct SchoolView: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(Color.primary.opacity(selected ? 0.1 : 0), in: RoundedRectangle(cornerRadius: 6))
+            .background((course.map { Color(hex: $0.colorHex) } ?? Theme.accent).opacity(selected ? 0.16 : 0), in: RoundedRectangle(cornerRadius: 6))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

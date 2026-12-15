@@ -2,8 +2,26 @@ import SwiftUI
 import NexusCore
 
 enum Theme {
-    static let accent = Color.accentColor
+    /// A deep teal that brightens in dark mode. The one colour the app owns; the rest are plain system colours.
+    static let accent = Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(srgbRed: 0.30, green: 0.74, blue: 0.62, alpha: 1)
+            : NSColor(srgbRed: 0.09, green: 0.51, blue: 0.43, alpha: 1)
+    })
     static let warm = Color(hex: "#E8912D")
+    static let sky = Color(hex: "#3E8EDE")
+    static let rose = Color(hex: "#D9547A")
+    static let violet = Color(hex: "#8A6BD1")
+    static let moss = Color(hex: "#5FA05A")
+
+    /// Deadlines get warmer as they get closer.
+    static func dueColor(_ date: Date, overdue: Bool, now: Date) -> Color {
+        if overdue { return .red }
+        let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: now), to: Calendar.current.startOfDay(for: date)).day ?? 9
+        if days <= 0 { return warm }
+        if days == 1 { return Color(hex: "#C9A227") }
+        return .secondary
+    }
     static let cardRadius: CGFloat = 10
     static func priority(_ p: Priority) -> Color {
         switch p {
@@ -57,12 +75,14 @@ struct Chip: View {
 struct Card<Content: View>: View {
     var title: String
     var count: Int?
+    var tint: Color = Theme.accent
     @ViewBuilder var content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
+            HStack(spacing: 7) {
+                RoundedRectangle(cornerRadius: 1.5).fill(tint).frame(width: 3, height: 13)
                 Text(title).font(.subheadline.weight(.semibold))
-                if let count, count > 0 { Text("\(count)").font(.subheadline).foregroundStyle(.secondary).monospacedDigit() }
+                if let count, count > 0 { Text("\(count)").font(.subheadline).foregroundStyle(tint).monospacedDigit() }
                 Spacer()
             }
             .padding(.horizontal, 8)

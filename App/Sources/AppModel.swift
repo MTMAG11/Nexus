@@ -18,6 +18,17 @@ enum Section: String, CaseIterable, Identifiable {
         case .settings: return "gearshape"
         }
     }
+    var color: Color {
+        switch self {
+        case .dashboard: return Theme.sky
+        case .calendar: return .red
+        case .tasks: return Theme.warm
+        case .school: return Theme.accent
+        case .projects: return Theme.violet
+        case .inbox: return Theme.rose
+        case .settings: return .secondary
+        }
+    }
 }
 
 enum CalendarMode: String, CaseIterable { case day = "Day", week = "Week", month = "Month" }
