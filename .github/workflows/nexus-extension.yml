@@ -26,8 +26,12 @@ permissions:
 jobs:
   test:
     name: Extension checks, tests and package
-    runs-on: macos-15
+    # The tests need Chrome and a shell, not macOS. Linux runners are plentiful; the macOS runners were not being
+    # scheduled at all ("job was not acquired by Runner"), which cancelled earlier runs before any step started.
+    runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      CHROME_FLAGS: --no-sandbox
     steps:
       - uses: actions/checkout@v5
       - name: Extension checks, tests and packaging

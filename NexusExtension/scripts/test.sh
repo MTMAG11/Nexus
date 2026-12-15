@@ -1,10 +1,14 @@
 #!/bin/bash
 # Runs the Nexus Extension checks and says exactly what ran.
 # Exit: 0 everything passed, 1 something failed, 2 nothing failed but something could not run.
-# Chrome is found in /Applications, or set CHROME to its executable.
+# Chrome is found in /Applications or on the PATH, or set CHROME to its executable. CHROME_FLAGS adds browser flags
+# (CI on Linux needs --no-sandbox). Every test page is limited to 5 minutes of real time, so a hung browser is reported as a failure.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-CHROME="${CHROME-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
+if [ -z "${CHROME-}" ]; then
+  CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+  if [ ! -x "$CHROME" ]; then for c in google-chrome google-chrome-stable chromium chromium-browser; do if command -v "$c" >/dev/null 2>&1; then CHROME="$(command -v "$c")"; break; fi; done; fi
+fi
 summary=()
 result=0
 record() { # name, status (PASSED | FAILED | NOT RUN), detail
@@ -25,7 +29,8 @@ esac
 if [ -x "$CHROME" ]; then
   for page in parser sync core ui page; do
     PROFILE="$(mktemp -d)"
-    OUT="$("$CHROME" --headless=new --disable-gpu --no-first-run --virtual-time-budget=600000 --user-data-dir="$PROFILE" \
+    # shellcheck disable=SC2086
+    OUT="$(perl -e 'alarm 300; exec @ARGV' "$CHROME" --headless=new --disable-gpu --no-first-run ${CHROME_FLAGS:-} --virtual-time-budget=600000 --user-data-dir="$PROFILE" \
           --dump-dom "file://$PWD/tests/$page.test.html" 2>/dev/null)"
     rm -rf "$PROFILE"
     echo "$OUT" | sed -n '/<pre id="out">/,/<\/pre>/p' | sed 's/<[^>]*>//g'
