@@ -5,12 +5,13 @@ import UniformTypeIdentifiers
 import NexusCore
 
 enum Section: String, CaseIterable, Identifiable {
-    case dashboard = "Dashboard", calendar = "Calendar", tasks = "Tasks", school = "School", projects = "Projects", inbox = "Inbox", settings = "Settings"
+    case dashboard = "Dashboard", calendar = "Calendar", plan = "Plan", tasks = "Tasks", school = "School", projects = "Projects", inbox = "Inbox", settings = "Settings"
     var id: String { rawValue }
     var icon: String {
         switch self {
         case .dashboard: return "square.grid.2x2"
         case .calendar: return "calendar"
+        case .plan: return "chart.bar.xaxis"
         case .tasks: return "checklist"
         case .school: return "graduationcap"
         case .projects: return "square.stack.3d.up"
@@ -22,6 +23,7 @@ enum Section: String, CaseIterable, Identifiable {
         switch self {
         case .dashboard: return Theme.sky
         case .calendar: return .red
+        case .plan: return Theme.moss
         case .tasks: return Theme.warm
         case .school: return Theme.accent
         case .projects: return Theme.violet
@@ -42,6 +44,7 @@ enum Editor: Identifiable {
     case newEvent(Date)
     case project(Project, isNew: Bool)
     case note(Note, isNew: Bool)
+    case session(WorkSession, isNew: Bool)
 
     var id: String {
         switch self {
@@ -52,6 +55,7 @@ enum Editor: Identifiable {
         case .newEvent(let d): return "n\(d)"
         case .project(let p, _): return "p\(p.id)"
         case .note(let n, _): return "o\(n.id)"
+        case .session(let s, _): return "w\(s.id)"
         }
     }
 }
@@ -78,6 +82,8 @@ final class AppModel {
     var statusMessage: String?
     var calendarMode = CalendarMode.week
     var calendarDate = Date()
+    /// Time suggested for your work, waiting for you to accept or dismiss each block.
+    var plan: Planner.Plan?
     var selectedProjectID: UUID?
     var selectedCourseID: UUID?
     var assignmentFilter = AssignmentFilter.open
@@ -290,6 +296,8 @@ final class AppModel {
         case .appleEvent(let id):
             if let e = externalEvents(from: item.start.addingTimeInterval(-1), to: item.end.addingTimeInterval(1))
                 .first(where: { $0.id == id && $0.start == item.start }) { editor = .appleEvent(e) }
+        case .workSession(let id):
+            if let s = data.workSessions.first(where: { $0.id == id }) { editor = .session(s, isNew: false) }
         case .projectDeadline(let id), .milestone(let id, _):
             selectedProjectID = id
             section = .projects

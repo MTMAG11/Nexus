@@ -196,6 +196,9 @@ public struct SourceState: Codable, Equatable, Sendable {
     public var outstanding: Bool?
     /// True once `details` is the whole description rather than a list's preview of it.
     public var detailsComplete: Bool?
+    /// When a complete page was read and showed this field ("details", "resources") to be empty.
+    /// Provenance for a removal: without it, a missing value only ever means "not retrieved".
+    public var absentAt: [String: Date]?
     public init(firstSeen: Date) { self.firstSeen = firstSeen; self.lastVerified = firstSeen }
 }
 
@@ -418,6 +421,10 @@ public struct Preferences: Record {
     public var completeWhenSubmitted: Bool?
     /// Feed item keys the user reclassified: true = assignment, false = plain event.
     public var feedOverrides: [String: Bool] = [:]
+    /// When you can work. Nil until chosen; planning then uses `WeeklyAvailability.standard` and says so.
+    public var availability: WeeklyAvailability?
+    /// Minutes assumed for work with no estimate, by kind of work. Nil means unknown stays unknown.
+    public var defaultEstimates: [String: Int]?
     public var modifiedAt = Date()
     public init() {}
 }
@@ -438,6 +445,7 @@ public struct AppData: Codable, Equatable {
     public var events: [EventItem] = []
     public var notes: [Note] = []
     public var syncRuns: [SyncRun] = []
+    public var workSessions: [WorkSession] = []
     public var preferences = Preferences()
     public init() {}
 }

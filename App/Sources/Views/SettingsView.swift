@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 import NexusCore
 
 struct SettingsView: View {
-    enum Tab: String, CaseIterable { case general = "General", schoology = "Schoology", apple = "Calendar & Reminders", notifications = "Notifications", data = "Data" }
+    enum Tab: String, CaseIterable { case general = "General", planning = "Planning", schoology = "Schoology", apple = "Calendar & Reminders", notifications = "Notifications", data = "Data" }
     @Environment(AppModel.self) private var model
     @State private var tab = Tab.schoology
     @State private var feedText = ""
@@ -15,6 +15,9 @@ struct SettingsView: View {
     @State private var protecting = false
     @State private var protectPassword = ""
     @State private var protectAgain = ""
+    @State private var checkPassword = ""
+    @State private var checked: [URL: Recovery.BackupInfo] = [:]
+    @AppStorage("menuBarEnabled") private var menuBarEnabled = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -25,6 +28,7 @@ struct SettingsView: View {
             Form {
                 switch tab {
                 case .general: general
+                case .planning: planning
                 case .schoology: schoology
                 case .apple: apple
                 case .notifications: notifications
@@ -47,6 +51,65 @@ struct SettingsView: View {
 
     private func pref<V>(_ path: WritableKeyPath<Preferences, V>) -> Binding<V> {
         Binding(get: { model.data.preferences[keyPath: path] }, set: { value in model.edit { $0.preferences[keyPath: path] = value } })
+    }
+
+    @ViewBuilder private var planning: some View {
+        SwiftUI.Section("When you can work") {
+            let availability = model.availability
+            if availability.isDefault { Hint("These are starting suggestions, not something Nexus Desk knows about you. Change them to match your week.") }
+            ForEach([2, 3, 4, 5, 6, 7, 1], id: \.self) { weekday in
+                let window = availability.days[weekday]?.first
+                HStack {
+                    Text(Calendar.current.weekdaySymbols[weekday - 1]).frame(width: 100, alignment: .leading)
+                    Toggle("Available", isOn: Binding(get: { window != nil }, set: { on in
+                        var next = availability
+                        next.days[weekday] = on ? [.init(startMinute: 16 * 60, endMinute: 20 * 60)] : []
+                        model.setAvailability(next)
+                    })).labelsHidden()
+                    if let window {
+                        Picker("From", selection: Binding(get: { window.startMinute }, set: { setWindow(weekday, start: $0, end: max($0 + 30, window.endMinute)) })) {
+                            ForEach(Array(stride(from: 0, to: 24 * 60, by: 30)), id: \.self) { Text(clock($0)).tag($0) }
+                        }.labelsHidden().fixedSize()
+                        Text("to")
+                        Picker("To", selection: Binding(get: { window.endMinute }, set: { setWindow(weekday, start: min(window.startMinute, $0 - 30), end: $0) })) {
+                            ForEach(Array(stride(from: 30, through: 24 * 60, by: 30)), id: \.self) { Text(clock($0)).tag($0) }
+                        }.labelsHidden().fixedSize()
+                    } else { Text("Not working").foregroundStyle(.secondary) }
+                    Spacer()
+                }
+            }
+            Hint("Planning only uses these hours, minus anything on your calendar. Free calendar time outside them is never treated as work time.")
+        }
+        SwiftUI.Section("Estimates for work with none") {
+            ForEach([("assignment", "Assignments"), ("assessment", "Tests and quizzes"), ("task", "Tasks")], id: \.0) { key, name in
+                Picker(name, selection: Binding(get: { model.data.preferences.defaultEstimates?[key] }, set: { value in
+                    model.edit { d in
+                        var map = d.preferences.defaultEstimates ?? [:]
+                        map[key] = value
+                        d.preferences.defaultEstimates = map.isEmpty ? nil : map
+                    }
+                })) {
+                    Text("No default").tag(Int?.none)
+                    ForEach(EffortEstimator.presets, id: \.self) { Text(Workload.hours($0)).tag(Int?.some($0)) }
+                }
+            }
+            Hint("With no default, work without an estimate counts as unknown, never as zero. After you finish three similar assignments with estimates, the median is used.")
+        }
+        SwiftUI.Section("Menu bar") {
+            Toggle("Show Nexus Desk in the menu bar", isOn: $menuBarEnabled)
+            Hint("Shows your next deadline, what is due today and your current work session. It never shows Schoology as connected; it only knows what was last imported.")
+        }
+    }
+
+    private func setWindow(_ weekday: Int, start: Int, end: Int) {
+        var next = model.availability
+        next.days[weekday] = [.init(startMinute: max(0, start), endMinute: min(24 * 60, end))]
+        model.setAvailability(next)
+    }
+
+    private func clock(_ minute: Int) -> String {
+        let d = Calendar.current.date(bySettingHour: minute / 60 % 24, minute: minute % 60, second: 0, of: Date()) ?? Date()
+        return minute >= 24 * 60 ? "Midnight" : d.formatted(date: .omitted, time: .shortened)
     }
 
     @ViewBuilder private var general: some View {
@@ -273,6 +336,32 @@ struct SettingsView: View {
                 Button("Protect with a Password…") { protecting = true }
             }
             Hint("A backup is made each day and before a restore; the last 14 daily ones are kept. You are only asked for the password when restoring. The database itself is not encrypted by Nexus Desk; FileVault protects it.")
+        }
+        SwiftUI.Section("Restore from a backup") {
+            let backups = Recovery.backups(in: AppPaths.backups)
+            if backups.isEmpty { Hint("No backups yet.") }
+            if backups.contains(where: Backup.isEncrypted) {
+                SecureField("Password, to check encrypted backups", text: $checkPassword).textFieldStyle(.roundedBorder)
+            }
+            ForEach(backups.prefix(20), id: \.self) { url in
+                let info = checked[url] ?? Recovery.BackupInfo(url: url, date: (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast,
+                                                              encrypted: Backup.isEncrypted(url), valid: nil, summary: "Not checked yet.")
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text(Format.stamp(info.date))
+                            if info.encrypted { Chip("Encrypted", color: Theme.violet) }
+                            if info.valid == true { Chip("Checked", color: Theme.accent) }
+                            if info.valid == false { Chip("Unreadable", color: .red) }
+                        }
+                        Text(info.summary).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Check") { checked[url] = Recovery.inspect(url, password: checkPassword.isEmpty ? nil : checkPassword) }
+                    Button("Restore…") { restoreURL = url }.disabled(info.valid == false)
+                }
+            }
+            Hint("Checking reads the backup and changes nothing. Restoring first saves a copy of your current data, and your data is only replaced once the backup has been read in full.")
         }
         SwiftUI.Section("Recently deleted") {
             let tasks = model.data.tasks.filter { $0.deletedAt != nil }

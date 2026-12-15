@@ -21,8 +21,16 @@
     return new Blob(chunks).text();
   }
 
-  async function direct(url, { timeout, maxBytes }) {
-    const response = await fetch(url, { credentials: 'include', signal: AbortSignal.timeout(timeout) });
+  /**
+   * Requests never follow a redirect on their own: a browser only reveals where one led after it has been
+   * made. A redirect is therefore noticed, then repeated once with redirects followed, and the page that
+   * answers is checked against the address that was asked for (same origin, same assignment or folder, not
+   * a sign-in page) before anything is read from it. This detects redirects; it cannot prevent the request. What remains is that a redirect Schoology itself issues to another site
+   * would still be requested, with that site's own cookies only; nothing is read from it or sent to it.
+   */
+  async function direct(url, { timeout, maxBytes }, follow = false) {
+    const response = await fetch(url, { credentials: 'include', redirect: follow ? 'follow' : 'manual', signal: AbortSignal.timeout(timeout) });
+    if (response.type === 'opaqueredirect') return { status: 0, url, redirected: true, text: '' };
     return { status: response.status, url: response.url, retryAfter: Number(response.headers.get('retry-after')) || 0,
       text: await limitedText(response, maxBytes) };
   }
@@ -33,7 +41,8 @@
     let viaTab = false;
     async function fetchPage(url, limits) {
       if (!viaTab) {
-        const reply = await direct(url, limits);
+        let reply = await direct(url, limits);
+        if (reply.redirected) reply = await direct(url, limits, true);
         // Some browser settings keep the sign-in from extension requests; an open Schoology tab still has it.
         if (!(url.endsWith('/courses') && signedOut(reply))) return reply;
         const other = await chrome.runtime.sendMessage({ target: 'worker', type: 'tabFetch', url });

@@ -200,7 +200,7 @@ public enum Backup {
     /// Refuses data that could not have come from the app, and drops links that are unsafe to open.
     static func validate(_ data: inout AppData) throws {
         let bad = StoreError("The backup contains invalid data and was not restored.")
-        let kinds: [[any Record]] = [data.tasks, data.assignments, data.projects, data.courses, data.events, data.notes, data.syncRuns]
+        let kinds: [[any Record]] = [data.tasks, data.assignments, data.projects, data.courses, data.events, data.notes, data.syncRuns, data.workSessions]
         for records in kinds {
             guard records.count <= maxRecords, Set(records.map { $0.id }).count == records.count else { throw bad }
         }
@@ -226,6 +226,12 @@ public enum Backup {
         }
         for p in data.projects { try check([p.name, p.details, p.notes] + p.milestones.map(\.title), [p.deadline]) }
         for n in data.notes { try check([n.title, n.body], []) }
+        for s in data.workSessions {
+            try check([s.title, s.notes], [s.start, s.end, s.completedAt])
+            // A session that ends before it starts, or lasts days, could not have come from the app.
+            guard s.end >= s.start, s.end.timeIntervalSince(s.start) <= 86400 else { throw bad }
+            if let minutes = s.actualMinutes, !(0...1440).contains(minutes) { throw bad }
+        }
         // Out-of-range numbers would overflow or produce impossible dates later.
         func clamp(_ value: inout Int, _ range: ClosedRange<Int>) { value = min(max(value, range.lowerBound), range.upperBound) }
         clamp(&data.preferences.icalRefreshMinutes, 15...1440)

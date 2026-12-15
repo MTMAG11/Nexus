@@ -38,6 +38,7 @@
     <h2>Last sync</h2>
     <p id="summary" class="muted"></p>
     <p id="performance" class="muted"></p>
+    <p id="coverage" class="muted"></p>
     <ul id="skipped"></ul>
   </section>
 
@@ -57,6 +58,10 @@
     <p class="muted">Syncing only reads your own courses with your normal sign-in, a few pages at a time. It never submits or changes anything.
       Check that your school allows it before turning on automatic syncing.</p>
     <p id="school" class="muted"></p>
+    <p class="muted">Quick and full syncs read each assignment again only once it is old enough to have changed, sooner for work due soon.
+      Force Refresh reads every assignment page again right now; it takes as long as a first sync.</p>
+    <button id="force">Force Refresh</button>
+    <p id="storage" class="muted"></p>
     <button id="clear">Clear Collected List</button>
   </section>
   <script src="shared.js"></script>

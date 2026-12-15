@@ -16,6 +16,7 @@ public struct UndoChange {
     public var isEmpty: Bool {
         before.tasks == after.tasks && before.assignments == after.assignments && before.projects == after.projects
             && before.courses == after.courses && before.events == after.events && before.notes == after.notes
+            && before.workSessions == after.workSessions
     }
 
     public func revert(_ data: inout AppData) {
@@ -25,6 +26,7 @@ public struct UndoChange {
         Self.revert(&data.courses, before.courses, after.courses)
         Self.revert(&data.events, before.events, after.events)
         Self.revert(&data.notes, before.notes, after.notes)
+        Self.revert(&data.workSessions, before.workSessions, after.workSessions)
     }
 
     private static func revert<T: Record>(_ current: inout [T], _ before: [T], _ after: [T]) {

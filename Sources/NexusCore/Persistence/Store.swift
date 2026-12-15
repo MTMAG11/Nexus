@@ -17,6 +17,10 @@ struct Migration {
                              [try JSONEncoder().encode(assignment), assignment.id.uuidString])
             }
         },
+        Migration { _ in
+            // Version 1.3 stores work sessions as a new kind of record. Nothing existing changes. Raising the
+            // version makes an older app refuse the file instead of opening it and silently ignoring sessions.
+        },
     ]
 }
 
@@ -80,6 +84,7 @@ public final class Store {
         data.notes = try loadRecords("note")
         data.syncRuns = try loadRecords("syncRun")
         data.syncRuns.sort { $0.date < $1.date }
+        data.workSessions = try loadRecords("workSession")
         let prefs: [Preferences] = try loadRecords("preferences")
         data.preferences = prefs.first ?? Preferences()
     }
@@ -108,6 +113,7 @@ public final class Store {
             try write("event", old: data.events, new: &next.events)
             try write("note", old: data.notes, new: &next.notes)
             try write("syncRun", old: data.syncRuns, new: &next.syncRuns)
+            try write("workSession", old: data.workSessions, new: &next.workSessions)
             if next.preferences != data.preferences {
                 next.preferences.modifiedAt = Date()
                 try upsert("preferences", next.preferences)

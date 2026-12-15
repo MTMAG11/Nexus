@@ -16,6 +16,23 @@
   };
 
   const DAY = 86400000;
+  const HOUR = 3600000;
+
+  /**
+   * How long a read of an assignment's own page is trusted, by how much it matters right now: due within a
+   * week or just past (hot), within three weeks or a fortnight past (warm), or neither (cold). Teachers edit
+   * instructions, attachments and grades without touching the folder listing, so nothing is trusted forever.
+   */
+  const MAX_AGE_HOURS = { hot: 6, warm: 24, cold: 168 };
+  /** A full sync looks at old work more often than a quick one does. */
+  const FULL_COLD_HOURS = 72;
+
+  function tier(due, now) {
+    if (!(due >= 0)) return 'warm';
+    if (due >= now - 3 * DAY && due <= now + 7 * DAY) return 'hot';
+    if (due >= now - 14 * DAY && due <= now + 21 * DAY) return 'warm';
+    return 'cold';
+  }
 
   /** The only addresses the scanner will ever request. */
   function allowed(url, origin) {
@@ -37,16 +54,26 @@
 
   const dueTime = (item) => (item.due ? Date.parse(item.due.length === 10 ? `${item.due}T12:00` : item.due) : NaN);
 
+  /** The longest a read stays fresh, in ms; 0 means always read again. */
+  function maxAge(item, cached, mode, now) {
+    if (mode === 'force') return 0;
+    // Pages the scripts draw can't be read; trying again often would only repeat the failure.
+    if (cached?.scriptDrawn) return MAX_AGE_HOURS.cold * HOUR;
+    const level = tier(dueTime(item.due ? item : cached || {}), now);
+    return (level === 'cold' && mode === 'full' ? FULL_COLD_HOURS : MAX_AGE_HOURS[level]) * HOUR;
+  }
+
   /** Does this assignment's own page need reading? */
   function needsDetail(item, cached, mode, now, wanted) {
     if (item.kind === 'discussion') return false;
     if (wanted) return wanted.has(item.schoologyId);
-    const due = dueTime(item.due ? item : cached || {});
-    const near = due >= now - 7 * DAY && due <= now + 21 * DAY;
-    if (!cached?.checkedAt) return mode !== 'quick' || near || !cached;
+    if (mode === 'force') return true;
+    if (!cached?.checkedAt) {
+      const level = tier(dueTime(item.due ? item : cached || {}), now);
+      return mode !== 'quick' || level !== 'cold' || !cached;
+    }
     if (cached.rowPrint && rowPrint(item) !== cached.rowPrint && item.fromFolder) return true;
-    // Hand-ins and grades change around the deadline, so look again while it is near.
-    return near && !cached.grade && now - cached.checkedAt > (mode === 'quick' ? 3 : 1) * 3600000;
+    return now - cached.checkedAt >= maxAge(item, cached, mode, now);
   }
 
   async function run(options) {
@@ -55,11 +82,12 @@
     const now = options.now || Date.now;
     const sleep = options.sleep || ((ms) => new Promise((r) => setTimeout(r, ms)));
     const started = now();
-    const stats = { requests: 0, bytes: 0, courses: 0, folders: 0, assignments: 0, details: 0, detailsSkipped: 0, failed: 0, limited: 0 };
+    const stats = { requests: 0, bytes: 0, courses: 0, folders: 0, assignments: 0, details: 0, detailsSkipped: 0, detailsFailed: 0, detailsRemaining: 0, failed: 0, limited: 0 };
     const skipped = [];
     const items = new Map();
     const coursesOut = [];
     let listed = [];
+    let listedFromPage = false;
     let stop = null;
     let throttled = 0;
     let phase = 'courses';
@@ -209,7 +237,7 @@
       queue.push(async () => {
         currentName = item.courseName;
         const page = await get(item.url, null);
-        if (!page) { item.unreadable = true; return; }
+        if (!page) { item.unreadable = true; stats.detailsFailed++; return; }
         const parsed = P().parse(parseHTML(page.text), page.url);
         if (parsed.pageType === 'login') throw new Stop((stop = 'login'));
         const detail = parsed.items[0];
@@ -217,6 +245,7 @@
           // Schoology's newer assignment pages are drawn by scripts. What the folder listed is kept, and
           // opening the page yourself lets the extension read the rest.
           item.unreadable = true;
+          item.scriptDrawn = true;
           item.checkedAt = now();
           stats.limited++;
           return;
@@ -232,6 +261,7 @@
         }
         if (detail.descriptionComplete) { item.description = detail.description || ''; delete item.truncated; }
         item.checkedAt = now();
+        item.scriptDrawn = false;
         stats.details++;
         if (stats.details % 20 === 0) options.onItems?.([...items.values()].filter((i) => i.checkedAt));
       });
@@ -246,6 +276,7 @@
         const doc = parseHTML(page.text);
         if (doc.querySelector('input[type="password"]')) throw new Stop((stop = 'login'));
         listed = P().parseCourses(doc) || [];
+        listedFromPage = listed.length > 0;
       }
       if (!listed.length) {
         // Fall back to the courses saved from an earlier sync.
@@ -301,20 +332,29 @@
       const details = [];
       todo.slice(0, limits.maxDetails).forEach((item) => detailJob(details, item));
       stats.detailsPlanned = details.length;
+      // Work beyond the limit is not lost: it is still due for a read, so the next sync continues with it.
+      stats.detailsRemaining = Math.max(0, todo.length - details.length);
+      if (stats.detailsRemaining) skipped.push({ path: '', reason: `${stats.detailsRemaining} assignment pages are left for the next sync (the limit for one sync was reached).` });
       await drain(details);
     } catch (error) {
       if (error instanceof Stop) status = error.reason;
       else { status = 'failed'; skipped.push({ path: '', reason: String(error?.message || error).slice(0, 200) }); }
     }
-    if (status === 'done' && (stats.failed || coursesOut.some((c) => !c.complete))) status = 'partial';
+    if (status === 'done' && (stats.failed || stats.detailsRemaining || coursesOut.some((c) => !c.complete))) status = 'partial';
     const complete = status === 'done';
+    // What was and wasn't covered, separately, so "partial" says which part.
+    const coverage = {
+      courses: listedFromPage ? 'complete' : 'partial',
+      folders: !coursesOut.length || coursesOut.every((c) => c.complete) && !['cancelled', 'login', 'rate-limited', 'failed'].includes(status) ? 'complete' : 'partial',
+      details: stats.detailsRemaining || stats.detailsFailed || ['cancelled', 'login', 'rate-limited', 'failed'].includes(status) ? 'partial' : 'complete',
+    };
     return {
-      status, complete, mode, stats: { ...stats, seconds: Math.round((now() - started) / 1000) }, skipped,
+      status, complete, mode, coverage, stats: { ...stats, seconds: Math.round((now() - started) / 1000) }, skipped,
       listed, items: [...items.values()],
       courses: coursesOut.map((c) => ({ id: c.id, name: c.name, section: c.section, code: c.code, count: c.count,
         complete: c.complete && !['cancelled', 'login', 'rate-limited', 'failed'].includes(status), warnings: [...new Set(c.warnings)].slice(0, 5), folders: [...c.seenFolders] })),
     };
   }
 
-  root.NexusScanner = { run, allowed, needsDetail, rowPrint, LIMITS };
+  root.NexusScanner = { run, allowed, needsDetail, maxAge, tier, rowPrint, LIMITS, MAX_AGE_HOURS };
 })(globalThis);

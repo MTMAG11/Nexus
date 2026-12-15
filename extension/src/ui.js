@@ -7,11 +7,12 @@
     return node;
   };
   const when = (at) => (at ? new Date(at).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'never');
-  const MODES = { full: 'Full sync', quick: 'Quick sync', current: 'Course sync', details: 'Details refresh' };
+  const MODES = { full: 'Full sync', quick: 'Quick sync', current: 'Course sync', details: 'Details refresh', force: 'Forced refresh' };
   const ENDINGS = {
     done: 'finished',
     partial: 'finished with gaps',
     cancelled: 'was cancelled',
+    interrupted: 'was interrupted. Sync again to continue where it stopped',
     login: 'stopped: sign in to Schoology, then sync again',
     'rate-limited': 'stopped: Schoology asked for fewer requests. Try again later',
     'no-courses': 'stopped: your course list could not be read',

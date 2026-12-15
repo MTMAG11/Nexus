@@ -105,11 +105,16 @@ function showReport() {
   $('summary').textContent = NexusUI.summary(last);
   const s = last?.stats;
   $('performance').textContent = s?.requests ? `${s.requests} pages, ${(s.bytes / 1e6).toFixed(1)} MB, ${s.seconds} seconds · ${s.folders} folders · ${s.details} assignment pages read, ${s.detailsSkipped} unchanged` : '';
+  const cover = last?.coverage;
+  $('coverage').textContent = cover ? `Courses ${cover.courses} · folders ${cover.folders} · assignment pages ${cover.details}${s?.detailsRemaining ? ` · ${s.detailsRemaining} left for next time` : ''}` : '';
+  const note = state.storageNote;
+  $('storage').textContent = !note ? '' : note.full ? 'The collected list is at its storage limit; clear it to make room.'
+    : `To stay within Chrome's storage limit, ${note.dropped} older assignments already sent were dropped from this list. Nothing waiting to be sent was dropped.`;
   $('skipped').replaceChildren(...(last?.skipped || []).map((x) => el('li', { textContent: x.path ? `${x.reason} (${x.path})` : x.reason })));
 }
 
 async function load() {
-  state = await chrome.storage.local.get(['items', 'sent', 'pending', 'failed', 'unread', 'courses', 'origin', 'lastSync', 'sync', 'settings', 'autoSend']);
+  state = await chrome.storage.local.get(['items', 'sent', 'pending', 'failed', 'unread', 'courses', 'origin', 'lastSync', 'sync', 'settings', 'autoSend', 'storageNote']);
   items = Object.values(state.items || {}).sort((a, b) => (NexusShared.schoolDue(b) || '').localeCompare(NexusShared.schoolDue(a) || ''));
   const ping = await send({ type: 'native', message: { type: 'ping' } });
   connected = !!ping.ok;
@@ -152,6 +157,11 @@ $('send').addEventListener('click', async () => {
 $('refresh').addEventListener('click', async () => {
   const reply = await send({ type: 'startSync', mode: 'details', ids: [...selected] });
   $('message').textContent = reply.ok ? 'Reading the chosen assignment pages…' : reply.error;
+});
+$('force').addEventListener('click', async () => {
+  if (!confirm('Read every assignment page again? This takes as long as a first sync.')) return;
+  const reply = await send({ type: 'startSync', mode: 'force' });
+  $('message').textContent = reply.ok ? 'Reading every assignment page again…' : reply.error;
 });
 $('export').addEventListener('click', () => {
   const data = NexusShared.payload(items.filter((i) => selected.has(i.schoologyId)), chrome.runtime.getManifest().version,

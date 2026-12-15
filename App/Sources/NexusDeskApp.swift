@@ -11,6 +11,7 @@ struct NexusDeskApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var model: AppModel?
     @State private var failure: String?
+    @AppStorage("menuBarEnabled") private var menuBarEnabled = false
 
     init() {
         do {
@@ -38,6 +39,10 @@ struct NexusDeskApp: App {
             }
         }
         .defaultSize(width: 1200, height: 780)
+        MenuBarExtra("Nexus Desk", systemImage: "checklist", isInserted: $menuBarEnabled) {
+            if let model { MenuBarContent().environment(model) } else { Text("Nexus Desk couldn’t open its data.") }
+        }
+        .menuBarExtraStyle(.window)
         .commands {
             if let model {
                 CommandGroup(replacing: .newItem) {

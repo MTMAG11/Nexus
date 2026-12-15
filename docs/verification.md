@@ -88,3 +88,15 @@ new permission), click **Install Connection** and set the school time zone.
   without a date are left out, as are documents and pages that aren't work to do.
 - Only `*.schoology.com` pages and assignment links.
 - Repeating local events are edited as a series. No undo. Attachments are links.
+
+## 1.3 checks that need a real Chrome and Schoology
+1. Install the extension, run a Full Sync, then a Quick Sync: the second reads far fewer assignment pages.
+2. Edit an assignment's instructions as a teacher (or ask one), wait for the age limit (6 h for work due soon)
+   or press **Force Refresh** in the extension's Settings: the change reaches Nexus Desk.
+3. Remove an attachment on a test assignment: after the next read it disappears in Nexus Desk, and an
+   assignment whose notes you wrote yourself keeps them.
+4. Close Chrome in the middle of a sync: the next open shows "was interrupted"; sync again continues.
+5. In Nexus Desk: Plan shows the week; add estimates; Suggest Time; accept; sessions appear in Calendar and the
+   menu bar item (Settings › Planning) shows the next session.
+6. Settings › Data › Restore from a backup: Check each backup, then restore one and confirm a copy of your
+   current data was saved first.

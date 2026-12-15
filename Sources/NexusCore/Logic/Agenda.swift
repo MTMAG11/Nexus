@@ -24,7 +24,7 @@ public struct ExternalEvent: Identifiable, Equatable, Sendable {
 /// Anything that can appear on the calendar.
 public struct AgendaItem: Identifiable, Equatable {
     public enum Kind: Equatable {
-        case event(UUID), appleEvent(String), assignment(UUID), task(UUID), projectDeadline(UUID), milestone(project: UUID, milestone: UUID)
+        case event(UUID), appleEvent(String), assignment(UUID), task(UUID), projectDeadline(UUID), milestone(project: UUID, milestone: UUID), workSession(UUID)
     }
     public var kind: Kind
     public var title: String
@@ -39,7 +39,7 @@ public struct AgendaItem: Identifiable, Equatable {
     /// True for things that are due, as opposed to things that happen.
     public var isDeadline: Bool {
         switch kind {
-        case .event, .appleEvent: return false
+        case .event, .appleEvent, .workSession: return false
         default: return true
         }
     }
@@ -74,6 +74,15 @@ public enum Agenda {
                                          subtitle: e.location.isEmpty ? e.category.label : e.location,
                                          start: start, end: end, allDay: e.allDay, colorHex: e.category.colorHex))
             }
+        }
+
+        // Planned time to work. Shown with what it is for; never a second copy of the deadline.
+        for s in data.workSessions where s.deletedAt == nil && overlaps(s.start, s.end) {
+            let a = data.assignments.first { $0.id == s.assignmentID }, t = data.tasks.first { $0.id == s.taskID }
+            let course = a.flatMap { x in data.courses.first { $0.id == x.courseID } }
+            let name = s.title.isEmpty ? (a?.title ?? t?.title ?? "Work session") : s.title
+            result.append(AgendaItem(kind: .workSession(s.id), title: name, subtitle: s.isCompleted ? "Work session · done" : "Work session",
+                                     start: s.start, end: s.end, allDay: false, colorHex: course?.colorHex ?? "#2E9E83", completed: s.isCompleted))
         }
 
         for e in external {

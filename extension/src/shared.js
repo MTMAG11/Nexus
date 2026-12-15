@@ -20,7 +20,14 @@
         && merged.description.startsWith(item.description.slice(0, 40));
       if (!shorter) merged.description = item.description;
     }
-    if (item.descriptionComplete) merged.descriptionComplete = true;
+    if (item.descriptionComplete) {
+      merged.descriptionComplete = true;
+      // A whole page that shows no description, or no attachments, is evidence they are gone.
+      // A listing or a page that could not be read says nothing either way.
+      merged.absent = item.absent || [];
+      if (merged.absent.includes('description') && !item.description) merged.description = '';
+      if (merged.absent.includes('resources')) merged.resources = [];
+    }
     if (item.due) {
       // A printed time that says the same as an exact timestamp adds nothing. Anything else is newer and wins.
       const same = !item.dueExact && merged.dueExact && merged.dueLocal && merged.dueLocal.startsWith(item.due);
@@ -43,9 +50,45 @@
   /** The deadline in the school's local time when known. */
   const schoolDue = (i) => i.dueLocal || i.due || '';
 
-  const fingerprint = (i) => JSON.stringify([i.title, i.courseName || '', schoolDue(i), i.description || '', (i.resources || []).map((r) => r.url)]
+  /** The fingerprint 1.2 stored, still recognised so an upgrade doesn't mark everything as changed. */
+  const legacyFingerprint = (i) => JSON.stringify([i.title, i.courseName || '', schoolDue(i), i.description || '', (i.resources || []).map((r) => r.url)]
     .concat(i.overdueAt ? ['overdue'] : [],
       [i.category, i.grade, i.submission, i.folder?.join('/')].some(Boolean) ? [[i.category || '', i.grade || '', i.submission || '', i.folder?.join('/') || '']] : []));
+
+  const squash = (v) => String(v ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
+
+  /**
+   * Everything about an assignment that is worth importing, in one fixed order and spelling. Anything
+   * that is only a fact about the scan (when it was seen, whether a page was readable) is left out, and
+   * so are differences in whitespace, so two readings of the same page give the same text.
+   */
+  function canonical(i) {
+    return JSON.stringify([
+      squash(i.title), squash(i.courseName), i.courseId || '', i.kind || '',
+      schoolDue(i),
+      squash(i.description), i.descriptionComplete ? 1 : 0,
+      (i.resources || []).map((r) => `${squash(r.title)}\t${r.url}`).sort(),
+      (i.folder || []).map(squash), squash(i.category), squash(i.period), squash(i.grade), i.submission || '',
+      i.overdueAt ? 1 : 0, [...(i.absent || [])].sort(),
+    ]);
+  }
+
+  /** 53-bit hash (cyrb53), so thousands of fingerprints stay small in storage. */
+  function hash(text) {
+    let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (let k = 0; k < text.length; k++) {
+      const ch = text.charCodeAt(k);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+  }
+
+  const fingerprint = (i) => 'v2:' + hash(canonical(i));
+  /** Is a stored fingerprint (current or from 1.2) what this assignment looks like now? */
+  const same = (stored, i) => !!stored && (stored === fingerprint(i) || stored === legacyFingerprint(i));
 
   /**
    * Where one assignment stands. Only an acknowledgement from the app makes it "imported".
@@ -53,18 +96,17 @@
    */
   function status(item, state, preview) {
     const id = item.schoologyId;
-    const print = fingerprint(item);
     const pending = (state.pending || {})[id];
-    if (pending && pending.fingerprint === print) return pending.batch ? 'queued' : 'approved';
+    if (same(pending?.fingerprint, item)) return pending.batch ? 'queued' : 'approved';
     const failure = (state.failed || {})[id];
-    if (failure && failure.fingerprint === print) return 'failed';
+    if (same(failure?.fingerprint, item)) return 'failed';
     const sent = (state.sent || {})[id];
     if (preview === 'deleted') return 'deleted';
-    if (preview === 'synced') return sent === print ? 'imported' : 'synced';
+    if (preview === 'synced') return same(sent, item) ? 'imported' : 'synced';
     if (preview === 'updated') return 'changed';
     if (preview) return 'review';
     // Without the app there is nothing to compare with except what it has confirmed before.
-    return !sent ? 'review' : sent === print ? 'imported' : 'changed';
+    return !sent ? 'review' : same(sent, item) ? 'imported' : 'changed';
   }
 
   /** What could not be read about an assignment, in words, or ''. */
@@ -82,6 +124,7 @@
     kind: i.kind, courseId: i.courseId, host: host || undefined, folder: i.folder?.length ? i.folder : undefined,
     category: i.category, period: i.period, grade: i.grade, submission: i.submission,
     descriptionComplete: i.descriptionComplete || undefined,
+    absent: i.absent?.length ? i.absent : undefined,
     checkedAt: i.checkedAt ? new Date(i.checkedAt).toISOString().replace(/\.\d+Z$/, 'Z') : undefined,
   });
 
@@ -115,5 +158,5 @@
     return out;
   }
 
-  root.NexusShared = { mergeItem, schoolDue, fingerprint, status, payload, missing, chunks };
+  root.NexusShared = { mergeItem, schoolDue, fingerprint, legacyFingerprint, same, canonical, status, payload, missing, chunks };
 })(globalThis);

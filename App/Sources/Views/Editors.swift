@@ -12,6 +12,7 @@ struct EditorSheet: View {
         case .newEvent(let d): EventEditor(start: d)
         case .project(let p, let isNew): ProjectEditor(project: p, isNew: isNew)
         case .note(let n, let isNew): NoteEditor(note: n, isNew: isNew)
+        case .session(let s, let isNew): SessionEditor(base: s, isNew: isNew)
         }
     }
 }
@@ -63,7 +64,7 @@ private struct DueFields: View {
     }
 }
 
-private struct EstimateField: View {
+struct EstimateField: View {
     @Binding var minutes: Int?
     var body: some View {
         Picker("Estimated time", selection: $minutes) {
@@ -477,5 +478,69 @@ struct NoteEditor: View {
         model.perform(isNew ? "Add Note" : "Edit Note") { data in
             if let i = data.notes.firstIndex(where: { $0.id == saved.id }) { data.notes[i] = saved } else { data.notes.append(saved) }
         }
+    }
+}
+
+struct SessionEditor: View {
+    @Environment(AppModel.self) private var model
+    var base: WorkSession
+    var isNew: Bool
+    @State private var draft: WorkSession
+
+    init(base: WorkSession, isNew: Bool) { self.base = base; self.isNew = isNew; _draft = State(initialValue: base) }
+
+    private enum Target: Hashable { case none, assignment(UUID), task(UUID) }
+    private var target: Binding<Target> {
+        Binding(get: {
+            if let a = draft.assignmentID { return .assignment(a) }
+            if let t = draft.taskID { return .task(t) }
+            return .none
+        }, set: { value in
+            draft.assignmentID = nil; draft.taskID = nil
+            switch value {
+            case .assignment(let id): draft.assignmentID = id
+            case .task(let id): draft.taskID = id
+            case .none: break
+            }
+        })
+    }
+
+    var body: some View {
+        SheetFrame(title: isNew ? "New Work Session" : "Work Session", canSave: draft.end > draft.start, height: 520,
+                   delete: isNew ? nil : { model.deleteSession(base.id) },
+                   save: { model.saveSession(draft, isNew: isNew) }) {
+            SwiftUI.Section {
+                Picker("Working on", selection: target) {
+                    Text("General work time").tag(Target.none)
+                    ForEach(model.data.assignments.filter { $0.deletedAt == nil && $0.isOpen }) { Text($0.title).tag(Target.assignment($0.id)) }
+                    ForEach(model.data.tasks.filter { $0.deletedAt == nil && !$0.isCompleted }) { Text($0.title).tag(Target.task($0.id)) }
+                }
+                TextField("Label (optional)", text: $draft.title)
+            }
+            SwiftUI.Section {
+                DatePicker("Starts", selection: $draft.start)
+                DatePicker("Ends", selection: $draft.end, in: draft.start...)
+                LabeledContent("Planned", value: Workload.hours(draft.plannedMinutes))
+                if let due = dueNote { Hint(due) }
+            }
+            SwiftUI.Section {
+                Toggle("Done", isOn: Binding(get: { draft.isCompleted }, set: { draft.completedAt = $0 ? Date() : nil; if !$0 { draft.actualMinutes = nil } }))
+                if draft.isCompleted {
+                    Stepper(value: Binding(get: { draft.actualMinutes ?? draft.plannedMinutes }, set: { draft.actualMinutes = $0 }), in: 5...600, step: 5) {
+                        Text("Time actually spent: \(Workload.hours(draft.actualMinutes ?? draft.plannedMinutes))")
+                    }
+                }
+                TextField("Notes", text: $draft.notes, axis: .vertical).lineLimit(2...5)
+            }
+        }
+    }
+
+    /// Reminds, never blocks: a session can be after its deadline if that is what you want.
+    private var dueNote: String? {
+        let cal = Calendar.current
+        let due: (Date?, Bool)? = draft.assignmentID.flatMap { id in model.data.assignments.first { $0.id == id }.map { ($0.dueDate, $0.hasTime) } }
+            ?? draft.taskID.flatMap { id in model.data.tasks.first { $0.id == id }.map { ($0.dueDate, $0.hasTime) } }
+        guard let due, let deadline = Workload.deadline(due.0, hasTime: due.1, calendar: cal), draft.end > deadline else { return nil }
+        return "This ends after the deadline (\(Format.due(due.0 ?? deadline, hasTime: due.1)))."
     }
 }

@@ -14,8 +14,50 @@ const state = async () => ({
   ...(await chrome.storage.local.get(KEYS)),
 });
 
-/** Chrome gives an extension limited storage, so the list keeps the most recently seen. */
-const KEEP = 1500;
+/**
+ * Chrome gives an extension about 10 MB, and what counts is bytes, not records: one long description can
+ * outweigh fifty short ones. The collected list may use this much; the rest is left for everything else.
+ */
+const BUDGET_BYTES = 6_000_000;
+const sizeOf = (value) => JSON.stringify(value).length;
+
+/**
+ * Frees room by forgetting what is easiest to collect again: assignments the app has already confirmed, oldest
+ * first, then ones never sent. Anything waiting to be imported, or that failed and awaits a retry, is never
+ * dropped for space, because nothing else holds it. Returns the ids dropped and whether it fits now.
+ */
+function trimToBudget(items, maps, budget = BUDGET_BYTES) {
+  const sizes = new Map(Object.entries(items).map(([id, item]) => [id, id.length + sizeOf(item) + 4]));
+  let total = [...sizes.values()].reduce((a, b) => a + b, 0);
+  const dropped = [];
+  if (total <= budget) return { dropped, fits: true, total };
+  const { sent, pending, failed } = maps;
+  const protectedId = (id) => !!pending[id] || !!failed[id];
+  const order = (confirmed) => Object.keys(items).filter((id) => !protectedId(id) && !!sent[id] === confirmed)
+    .sort((a, b) => items[a].seenAt - items[b].seenAt);
+  for (const id of [...order(true), ...order(false)]) {
+    if (total <= budget) break;
+    total -= sizes.get(id);
+    dropped.push(id);
+    for (const map of Object.values(maps)) delete map[id];
+    delete items[id];
+  }
+  return { dropped, fits: total <= budget, total };
+}
+
+/** Storage writes that cope with the quota: make room once and retry, and say so if that isn't enough. */
+async function save(values) {
+  try {
+    await chrome.storage.local.set(values);
+  } catch (error) {
+    if (!/quota/i.test(String(error?.message || error))) throw error;
+    // What was about to be written counts: the new work must be kept, and so must what is waiting.
+    const now = { ...(await state()), ...values };
+    const result = trimToBudget(now.items, now, Math.floor(BUDGET_BYTES / 2));
+    await chrome.storage.local.set({ ...values, items: now.items, sent: now.sent, unread: now.unread });
+    await chrome.storage.local.set({ storageNote: { at: Date.now(), dropped: result.dropped.length } }).catch(() => {});
+  }
+}
 
 async function remember(found, extra = {}) {
   const { items, sent, pending, failed, unread } = await state();
@@ -26,9 +68,9 @@ async function remember(found, extra = {}) {
     if (item.descriptionComplete || item.category || (!item.fromFolder && (item.due || item.description))) delete unread[item.schoologyId];
     if (item.unreadable) unread[item.schoologyId] = now;
   }
-  const stale = Object.keys(items).sort((a, b) => items[b].seenAt - items[a].seenAt).slice(KEEP);
-  for (const id of stale) for (const map of [items, sent, pending, failed, unread]) delete map[id];
-  await chrome.storage.local.set({ items, sent, pending, failed, unread, ...extra });
+  const { dropped, fits } = trimToBudget(items, { sent, pending, failed, unread });
+  await save({ items, sent, pending, failed, unread, ...extra,
+    storageNote: dropped.length || !fits ? { at: now, dropped: dropped.length, full: !fits } : null });
 }
 
 function native(message) {
@@ -50,7 +92,7 @@ async function deliver(ids, parserVersion, complete, warnings) {
   const stored = await state();
   const { items, pending, failed } = stored;
   // Something already on its way isn't sent twice.
-  const chosen = ids.filter((id) => items[id] && pending[id]?.fingerprint !== NexusShared.fingerprint(items[id]));
+  const chosen = ids.filter((id) => items[id] && !NexusShared.same(pending[id]?.fingerprint, items[id]));
   if (!chosen.length) return { ok: true, queued: 0 };
   let queued = 0, error = null, unavailable = false;
   for (const list of NexusShared.chunks(chosen.map((id) => items[id]))) {
@@ -116,14 +158,18 @@ async function preview() {
   const stored = await state();
   const list = Object.values(stored.items);
   const answers = {};
-  let conflicts = 0;
+  const conflicted = new Set();
+  let conflicts = 0, legacyApp = false;
   for (const part of NexusShared.chunks(list)) {
     const reply = await native({ type: 'preview', payload: NexusShared.payload(part, '1', true, [], context(stored)) });
     if (!reply.ok) return { ok: false, error: reply.error, unavailable: reply.unavailable };
     part.forEach((item, i) => (answers[item.schoologyId] = reply.statuses[i]));
-    conflicts = reply.conflicts || 0;
+    // Batches are added up by assignment, so splitting a big list never changes the count. An older app
+    // can only give one overall number, which is the best available then.
+    if (reply.conflicted) reply.conflicted.forEach((id) => conflicted.add(id));
+    else { legacyApp = true; conflicts = Math.max(conflicts, reply.conflicts || 0); }
   }
-  return { ok: true, answers, conflicts };
+  return { ok: true, answers, conflicts: legacyApp ? conflicts : conflicted.size };
 }
 
 /** Opt-in: keeps what you approved up to date, and with autoImport sends new work too. */
@@ -132,9 +178,8 @@ async function autoSend() {
   if (!approved && !settings.autoImport) return;
   let changed = Object.keys(settings.autoImport ? items : sent).filter((id) => {
     if (!items[id]) return false;
-    const print = NexusShared.fingerprint(items[id]);
     // A version the app already refused waits for you rather than being retried on every page.
-    return print !== sent[id] && failed[id]?.fingerprint !== print && pending[id]?.fingerprint !== print;
+    return !NexusShared.same(sent[id], items[id]) && !NexusShared.same(failed[id]?.fingerprint, items[id]) && !NexusShared.same(pending[id]?.fingerprint, items[id]);
   });
   if (!changed.length) return;
   if (settings.autoImport) {
@@ -189,11 +234,27 @@ async function offscreen() {
   }
 }
 
+/**
+ * A sync whose page stopped answering (Chrome quit, the computer slept, the page crashed) is recorded as
+ * interrupted. What it had read was already saved as it went, so running it again picks up from there:
+ * assignments read recently are not fetched again.
+ */
+async function noteInterrupted() {
+  const { sync, lastSync } = await state();
+  if (!sync?.running) return;
+  const progress = sync.progress || {};
+  await chrome.storage.local.set({ sync: { running: false }, lastSync: {
+    ...(lastSync || {}), at: Date.now(), mode: sync.mode, status: 'interrupted', stats: { ...progress, failed: 0 },
+    new: 0, changed: 0, unchanged: 0, skipped: [],
+  } });
+}
+
 async function startSync({ mode = 'full', ids, only }) {
-  const stored = await state();
+  let stored = await state();
   if (isRunning(stored.sync)) return { ok: false, error: 'A sync is already running.' };
+  if (stored.sync?.running) { await noteInterrupted(); stored = await state(); }
   if (!stored.origin) return { ok: false, error: 'Open your Schoology home page once, so Nexus Desk knows your school.' };
-  if (!['full', 'quick', 'current', 'details'].includes(mode)) return { ok: false, error: 'Unknown kind of sync.' };
+  if (!['full', 'quick', 'current', 'details', 'force'].includes(mode)) return { ok: false, error: 'Unknown kind of sync.' };
   const now = Date.now();
   // What was here before, so results saved along the way still count as new or changed at the end.
   const before = Object.fromEntries(Object.entries(stored.items).map(([id, item]) => [id, NexusShared.fingerprint(item)]));
@@ -243,7 +304,7 @@ async function finishSync(result) {
   const changed = items.filter((i) => i.schoologyId in old && old[i.schoologyId] !== NexusShared.fingerprint(after.items[i.schoologyId])).length;
   const courses = mergeCourses(before.courses, result.listed || [], result.courses || [], now, result.mode);
   const lastSync = {
-    at: now, mode: result.mode, status: result.status, stats: result.stats, skipped: (result.skipped || []).slice(0, 30),
+    at: now, mode: result.mode, status: result.status, stats: result.stats, coverage: result.coverage, skipped: (result.skipped || []).slice(0, 30),
     new: added, changed, unchanged: items.length - added - changed,
   };
   // One locked folder mustn't make every automatic sync a full one.
@@ -374,6 +435,6 @@ chrome.alarms?.onAlarm.addListener((alarm) => { if (alarm.name === 'nexus-sync')
 chrome.runtime.onInstalled?.addListener(() => locked(schedule));
 chrome.runtime.onStartup?.addListener(() => locked(async () => {
   // A sync can't survive the browser closing.
-  await chrome.storage.local.set({ sync: { running: false } });
+  await noteInterrupted();
   await schedule();
 }));

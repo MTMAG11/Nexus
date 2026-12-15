@@ -36,6 +36,7 @@ struct RootView: View {
                 switch model.section {
                 case .dashboard: DashboardView()
                 case .calendar: CalendarView()
+                case .plan: PlanView()
                 case .tasks: TasksView()
                 case .school: SchoolView()
                 case .projects: ProjectsView()

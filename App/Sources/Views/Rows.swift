@@ -170,6 +170,7 @@ extension AgendaItem {
         case .task: return "checkmark.circle"
         case .projectDeadline: return "flag.checkered"
         case .milestone: return "diamond.fill"
+        case .workSession: return "timer"
         case .event, .appleEvent: return nil
         }
     }

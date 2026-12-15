@@ -6,7 +6,7 @@ Used by the extension's export file and the native messaging bridge.
 {
   "format": "nexusdesk-import",
   "formatVersion": 1,
-  "parserVersion": "1.2",
+  "parserVersion": "1.3",
   "complete": true,
   "warnings": [],
   "courses": [{ "id": "100", "name": "World History", "section": "HIST1-A", "complete": true,
@@ -32,6 +32,7 @@ Used by the extension's export file and the native messaging bridge.
       "grade": "18/20",
       "submission": "submitted",
       "descriptionComplete": true,
+      "absent": ["resources"],
       "checkedAt": "2026-12-15T12:00:00Z"
     }
   ]
@@ -65,3 +66,22 @@ Host `com.nexusdesk.bridge`, standard Native Messaging framing.
 | `{"type": "status", "batches": [...]}` | `receipts`: per batch `status` `queued`, `imported`, `failed` or `unknown`, plus `message` and `rejected` ids |
 
 The app writes a receipt after it has saved (or failed to save) each batch and keeps the last 200.
+
+## Missing, empty and removed
+
+A field that is missing from an item means **not retrieved**: Nexus Desk keeps whatever it already has.
+A field is only treated as removed when the item says so explicitly:
+
+- `descriptionComplete: true` says the assignment's own page was read in full.
+- `absent` then lists what that page showed to be empty: `"description"`, `"resources"`.
+
+Nexus Desk honours `absent` only for the browser extension, only together with `descriptionComplete`, and
+ignores it if the same item carries a value for that field. Text you wrote or edited yourself (a locked
+field) is never removed. Each removal keeps its evidence (`absentAt`) on the source record. If an import
+would remove descriptions or attachments from more than twelve assignments at once, and from over 30% of
+the pages it read, none of the removals are applied and the import is reported as partial.
+
+## Native messaging replies
+
+`preview` answers with `statuses`, `conflicts` (an overall count) and `conflicted` (the Schoology ids that
+have open conflicts). The extension adds the ids up across batches, so a large scan counts each once.

@@ -70,6 +70,32 @@ struct DashboardView: View {
                            "exclamationmark.triangle.fill", "Review") { model.selectedCourseID = nil; model.section = .school }
                 }
 
+                let ranked = Prioritizer.rank(model.data, now: now, calendar: cal)
+                let events = model.planningEvents(days: 8)
+                let load = Workload.days(model.data, external: events, from: now, count: 7, now: now, calendar: cal)
+                let loadWarnings = Workload.warnings(model.data, external: events, now: now, calendar: cal).filter { $0.kind != .unknownEffort }
+                if let next = ranked.first {
+                    Card(title: "What to do next", tint: Theme.accent) {
+                        HStack(alignment: .firstTextBaseline) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(next.item.title).font(.title3.weight(.semibold)).lineLimit(2)
+                                Text("Because it's " + next.reasons.prefix(3).joined(separator: ", ") + (next.item.hasEstimate ? "" : ". No estimate yet.")).font(.callout).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button("Open") { open(next.item) }
+                            Button("Schedule Time") { model.newSession(for: next.item.id, kind: next.item.kind) }
+                        }
+                        if ranked.count > 1 {
+                            Text("Then: " + ranked.dropFirst().prefix(3).map(\.item.title).joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
+                }
+                Card(title: "Workload", tint: loadWarnings.isEmpty ? Theme.sky : .red) {
+                    WorkloadBars(days: load)
+                    if loadWarnings.isEmpty { Hint("This week fits the time you have.") } else { WarningsList(warnings: Array(loadWarnings.prefix(3))) }
+                    Button("Open Plan") { model.section = .plan }.buttonStyle(.link)
+                }
+
                 if !overdueTasks.isEmpty || !overdueWork.isEmpty {
                     Card(title: "Overdue", count: overdueTasks.count + overdueWork.count, tint: .red) {
                         ForEach(overdueWork.prefix(5)) { AssignmentRow(assignment: $0) }
@@ -86,6 +112,22 @@ struct DashboardView: View {
                         }
                         .buttonStyle(.link)
                     }
+                }
+
+                let doneToday = model.data.assignments.filter { $0.deletedAt == nil && $0.completedAt.map { cal.isDateInToday($0) } == true }.count
+                    + model.data.tasks.filter { $0.deletedAt == nil && $0.completedAt.map { cal.isDateInToday($0) } == true }.count
+                let workedToday = model.data.workSessions.filter { $0.deletedAt == nil && $0.completedAt.map { cal.isDateInToday($0) } == true }.map(\.workedMinutes).reduce(0, +)
+                let lastRun = model.data.syncRuns.last { $0.status != .failed && ($0.added + $0.updated) > 0 }
+                if doneToday > 0 || workedToday > 0 || lastRun != nil {
+                    HStack(spacing: 18) {
+                        if doneToday > 0 || workedToday > 0 {
+                            Label("Today: \(doneToday) finished" + (workedToday > 0 ? ", \(Workload.hours(workedToday)) worked" : ""), systemImage: "checkmark.circle").foregroundStyle(Theme.accent)
+                        }
+                        if let run = lastRun {
+                            Label("Last import \(run.date.formatted(.relative(presentation: .named))): \(run.added) new, \(run.updated) changed", systemImage: "arrow.triangle.2.circlepath").foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                    }.font(.callout)
                 }
 
                 HStack(alignment: .top, spacing: 16) {
@@ -149,6 +191,13 @@ struct DashboardView: View {
             .padding(24)
             .frame(maxWidth: 1100)
             .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func open(_ item: WorkItem) {
+        switch item.kind {
+        case .assignment: if let a = model.data.assignments.first(where: { $0.id == item.id }) { model.editor = .assignment(a, isNew: false) }
+        case .task: if let t = model.data.tasks.first(where: { $0.id == item.id }) { model.editor = .task(t, isNew: false) }
         }
     }
 

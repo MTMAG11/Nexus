@@ -20,6 +20,9 @@ public struct ImportedAssignment: Equatable, Sendable {
     /// Nil when the source doesn't say; false when `details` is only a preview.
     public var detailsComplete: Bool?
     public var school: SchoologyInfo?
+    /// Fields a whole, successfully read page showed to be empty, so an old value may be removed.
+    /// Absent from this set means "not retrieved", never "empty".
+    public var absent: Set<AssignmentField> = []
 
     public init(source: SyncSource, title: String, schoologyID: String? = nil, icalUID: String? = nil, url: String? = nil,
                 courseName: String? = nil, details: String? = nil, due: DueValue? = nil, resources: [ResourceLink] = []) {
@@ -196,6 +199,7 @@ public struct Reconciler {
         if old.school == nil { return a.dueDate != old.dueDate || a.title != old.title }
         return a.title != old.title || a.dueDate != old.dueDate || a.school?.grade != old.school?.grade
             || a.school?.submission != old.school?.submission || (!old.hasPreviewOnly && a.details != old.details)
+            || a.resources != old.resources
     }
 
     /// Only the moment Schoology first shows a hand-in counts, so reopening the work sticks.
@@ -279,6 +283,7 @@ public struct Reconciler {
         state.dueText = item.dueText ?? state.dueText
         if item.source == .browserExtension { state.outstanding = item.outstanding ? true : nil }
         a.sources[key] = state
+        applyAbsence(item, to: &a, key: key)
         if let school = item.school {
             var merged = a.school ?? SchoologyInfo()
             merged.merge(school)
@@ -297,6 +302,10 @@ public struct Reconciler {
            let preview = page.details, let feed = a.sources[SyncSource.ical.rawValue]?.details, feed.count > preview.count {
             details = feed
         }
+        // A page read in full and found empty outranks the feed's older copy of the text.
+        if let page = a.sources[SyncSource.browserExtension.rawValue], page.details == nil, page.absentAt?[AssignmentField.details.rawValue] != nil {
+            details = nil
+        }
         applyText(.details, details, \.details, \.details, &a, previous, state, item.source)
 
         if let url = resolved(\.url), !a.lockedFields.contains(.url) { a.url = url }
@@ -307,6 +316,29 @@ public struct Reconciler {
         if !a.courseName.isEmpty && !a.lockedFields.contains(.courseName) {
             a.courseID = CourseDirectory.findOrCreate(a.courseName, in: &data, now: now)
         }
+    }
+
+    /// A whole page that shows no description, or no attachments, removes what an earlier read had. The feed's
+    /// copy goes too when it is the same stale text. Anything you wrote or edited yourself stays.
+    private func applyAbsence(_ item: ImportedAssignment, to a: inout Assignment, key: String) {
+        guard item.source == .browserExtension, !item.absent.isEmpty, var state = a.sources[key] else { return }
+        var proof = state.absentAt ?? [:]
+        if item.absent.contains(.details) {
+            if !a.lockedFields.contains(.details) {
+                if var feed = a.sources[SyncSource.ical.rawValue], feed.details == a.details { feed.details = nil; a.sources[SyncSource.ical.rawValue] = feed }
+                a.details = ""
+            }
+            state.details = nil
+            state.detailsComplete = true
+            proof[AssignmentField.details.rawValue] = now
+        }
+        if item.absent.contains(.resources) {
+            state.resources = []
+            if !a.lockedFields.contains(.resources) { a.resources = [] }
+            proof[AssignmentField.resources.rawValue] = now
+        }
+        state.absentAt = proof
+        a.sources[key] = state
     }
 
     /// How long before it was first recorded a deadline must have passed to count as history.

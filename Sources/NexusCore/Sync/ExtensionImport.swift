@@ -28,6 +28,9 @@ public struct ImportPayload: Codable {
         /// "missing", "submitted" or "late"; anything else is ignored.
         public var submission: String?
         public var descriptionComplete: Bool?
+        /// Fields the whole page was read and found empty: "description", "resources". Honoured only together
+        /// with `descriptionComplete`, since a listing or a half-read page says nothing about what is missing.
+        public var absent: [String]?
         /// ISO 8601: when the assignment's own page was read.
         public var checkedAt: String?
     }
@@ -127,10 +130,16 @@ public enum ExtensionImport {
                 ([course.name] + course.aliases).contains { TextNormalize.key($0) == TextNormalize.key(text) }
             }
             var index = data.courses.firstIndex { $0.schoologyIDs?.contains(id) == true }
-                ?? data.courses.firstIndex { matches($0, full) }
-                ?? data.courses.firstIndex { $0.schoologyIDs == nil && matches($0, name) }
+                // A name alone doesn't tell two sections apart, so it only joins a course that has no ids of its own.
+                // A name with a section label is specific enough to recognise the same section under a new id.
+                ?? (section == nil ? nil : data.courses.firstIndex { matches($0, full) })
+                ?? data.courses.firstIndex { ($0.schoologyIDs ?? []).isEmpty && (matches($0, full) || matches($0, name)) }
             if index == nil {
-                var course = Course(name: data.courses.contains { matches($0, name) } ? full : name, colorHex: Palette.color(for: name))
+                // Two sections can share a name; each must still be told apart in lists, so the second takes its
+                // section, and failing that its Schoology id.
+                var title = data.courses.contains { matches($0, name) } ? full : name
+                if data.courses.contains(where: { matches($0, title) }) { title = "\(name) (\(id))" }
+                var course = Course(name: title, colorHex: Palette.color(for: title))
                 course.createdAt = now
                 data.courses.append(course)
                 index = data.courses.count - 1
@@ -174,7 +183,31 @@ public enum ExtensionImport {
         result.school = school(item)
         // Anything that doesn't say it is whole is treated as a preview once course pages are involved.
         result.detailsComplete = item.descriptionComplete == true ? true : (item.courseId == nil ? nil : false)
+        if item.descriptionComplete == true {
+            for name in item.absent ?? [] {
+                // Contradicting evidence in the same record wins over the claim.
+                if name == "description", result.details == nil { result.absent.insert(.details) }
+                if name == "resources", result.resources.isEmpty { result.absent.insert(.resources) }
+            }
+        }
         return result
+    }
+
+    /// Removing is the one change an import can make that loses information, so an import that suddenly
+    /// removes things from many assignments at once is not believed: it is more likely a page that changed
+    /// shape than a teacher clearing dozens of assignments. Those claims are dropped, and what was kept is said.
+    public static let massRemovalFloor = 12
+
+    static func withoutSuspectRemovals(_ items: [ImportedAssignment?], data: AppData) -> (items: [ImportedAssignment?], dropped: Int) {
+        func wouldErase(_ item: ImportedAssignment) -> Bool {
+            guard !item.absent.isEmpty, let id = item.schoologyID,
+                  let existing = data.assignments.first(where: { $0.schoologyID == id }) else { return false }
+            return (item.absent.contains(.details) && !existing.details.isEmpty) || (item.absent.contains(.resources) && !existing.resources.isEmpty)
+        }
+        let erasing = items.compactMap { $0 }.filter(wouldErase).count
+        let readable = items.compactMap { $0 }.filter { $0.detailsComplete == true }.count
+        guard erasing > massRemovalFloor, Double(erasing) > 0.3 * Double(max(readable, 1)) else { return (items, 0) }
+        return (items.map { entry in entry.map { var copy = $0; copy.absent = []; return copy } }, erasing)
     }
 
     @discardableResult
@@ -185,7 +218,8 @@ public enum ExtensionImport {
         var conflicted = Set<UUID>()
         let zone = SchoolTime.zone(data.preferences)
         let courses = resolveCourses(payload, in: &data, now: now)
-        let incoming = payload.assignments.map { imported($0, zone: zone, courses: courses) }
+        let screened = withoutSuspectRemovals(payload.assignments.map { imported($0, zone: zone, courses: courses) }, data: data)
+        let incoming = screened.items
         reconciler.expect(incoming.compactMap { $0 }, in: data)
         for entry in incoming {
             guard let assignment = entry else { rejected += 1; continue }
@@ -203,6 +237,10 @@ public enum ExtensionImport {
         var notes: [String] = []
         if rejected > 0 { notes.append("\(rejected) entries had no title and were skipped.") }
         if payload.complete == false { notes.append("The scan was incomplete.") }
+        if screened.dropped > 0 {
+            notes.append("\(screened.dropped) assignments seemed to have their descriptions or attachments removed at once. Nothing was removed; sync again to confirm.")
+            run.status = .partial
+        }
         if zone == nil && incoming.contains(where: { $0?.wall?.contains("T") == true && $0?.exact == false }) {
             notes.append("Set your school’s time zone in Settings to get the times of some deadlines.")
         }
@@ -227,7 +265,7 @@ public enum ExtensionImport {
         var reconciler = Reconciler(now: now, calendar: calendar)
         let zone = SchoolTime.zone(data.preferences)
         let courses = resolveCourses(payload, in: &copy, now: now)
-        let incoming = payload.assignments.map { imported($0, zone: zone, courses: courses) }
+        let incoming = withoutSuspectRemovals(payload.assignments.map { imported($0, zone: zone, courses: courses) }, data: copy).items
         reconciler.expect(incoming.compactMap { $0 }, in: copy)
         return incoming.map { entry in
             guard let assignment = entry else { return "invalid" }

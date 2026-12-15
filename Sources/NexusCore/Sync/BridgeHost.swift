@@ -22,6 +22,8 @@ public enum BridgeHost {
         public var receipts: [String: ImportReceipt]?
         /// Open assignments waiting for you to choose between disagreeing sources.
         public var conflicts: Int?
+        /// Which of the previewed assignments are among them, so batches can be added up without counting twice.
+        public var conflicted: [String]?
     }
 
     public static func handle(_ message: Data, database: URL = AppPaths.database, inbox: URL = AppPaths.inbox,
@@ -44,8 +46,11 @@ public enum BridgeHost {
                 let checked = try ExtensionImport.decode(encoded)
                 if request.type == "preview" {
                     let conflicts = data.assignments.filter { $0.deletedAt == nil && !$0.isCompleted && !$0.conflicts.isEmpty }.count
+                    let asked = Set(checked.assignments.compactMap(\.schoologyId))
+                    let conflicted = data.assignments.filter { $0.deletedAt == nil && !$0.isCompleted && !$0.conflicts.isEmpty }
+                        .compactMap(\.schoologyID).filter { asked.contains($0) }
                     return Response(ok: true, statuses: ExtensionImport.preview(checked, against: data, now: now), lastImport: last,
-                                    conflicts: conflicts)
+                                    conflicts: conflicts, conflicted: conflicted)
                 }
                 guard !checked.assignments.isEmpty else { throw StoreError("There is nothing to import.") }
                 let batch = try Inbox.queue(encoded, in: inbox, now: now)

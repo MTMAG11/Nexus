@@ -3,7 +3,7 @@
 // so a layout change should only require editing this file (bump VERSION when you do).
 (function (root) {
   'use strict';
-  const VERSION = '1.2.0';
+  const VERSION = '1.3.0';
 
   const SELECTORS = {
     // Home and course sidebars: "Upcoming" and "Overdue" boxes.
@@ -54,7 +54,17 @@
   };
 
   const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
-  const text = (el) => (el ? el.textContent.replace(/\s+/g, ' ').trim() : '');
+  // Text a reader would see: what a page's scripts and styles contain is code, never content.
+  const HIDDEN = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE']);
+  function visible(node) {
+    let out = '';
+    for (const child of node.childNodes) {
+      if (child.nodeType === 3) out += child.nodeValue;
+      else if (child.nodeType === 1 && !HIDDEN.has(child.tagName)) out += visible(child);
+    }
+    return out;
+  }
+  const text = (el) => (el ? visible(el).replace(/\s+/g, ' ').trim() : '');
   const pad = (n) => String(n).padStart(2, '0');
 
   function assignmentId(href) {
@@ -200,10 +210,14 @@
     const title = cleanText(doc.querySelector('[class*="heading1-root"]')) || cleanText(doc.querySelector('#center-top h1, #center-top h2, .page-title, h1'));
     const courseLink = [...doc.querySelectorAll('a[href]')].find((a) =>
       /^\/course\/\d+\/?$/.test(a.getAttribute('href') || '') && a.closest('.course-title, [class*="breadcrumb"]'));
-    // The description can contain an empty element with the same class, so take the first with text.
-    let dueText = SELECTORS.classicDue.map((s) => [...doc.querySelectorAll(s)].map(text).find(Boolean)).find(Boolean) || '';
+    // A description is written by a teacher and can contain anything, including markup that looks like the
+    // page's own deadline, category or grade. Those are only read from the page with its description removed.
+    const frame = doc.cloneNode(true);
+    frame.querySelectorAll(`${SELECTORS.newDescription}, ${SELECTORS.classicDescription}`).forEach((n) => n.remove());
+    // An empty element with the same class can remain, so take the first with text.
+    let dueText = SELECTORS.classicDue.map((s) => [...frame.querySelectorAll(s)].map(text).find(Boolean)).find(Boolean) || '';
     if (!dueText) {
-      doc.querySelectorAll(SELECTORS.newBody).forEach((body) => {
+      frame.querySelectorAll(SELECTORS.newBody).forEach((body) => {
         const label = [...body.querySelectorAll('strong, p')].find((el) => /^Due:/i.test(text(el)));
         if (label && !dueText) dueText = text(label);
       });
@@ -216,9 +230,9 @@
     const due = localFromParts(parseDateText(dueText));
     if (dueText && !due) result.warnings.push('A due date was shown but could not be read.');
     const item = { schoologyId: id, title, courseName: text(courseLink), description, url: `${url.origin}/assignment/${id}`,
-      resources: resources(doc.querySelector('#main-inner, #content-wrapper') || doc, base), ...submissionInfo(doc) };
-    const category = parameter(doc, SELECTORS.category);
-    const period = parameter(doc, SELECTORS.period);
+      resources: resources(doc.querySelector('#main-inner, #content-wrapper') || doc, base), ...submissionInfo(frame) };
+    const category = parameter(frame, SELECTORS.category);
+    const period = parameter(frame, SELECTORS.period);
     if (category) item.category = category;
     if (period) item.period = period;
     // Only a page whose description area was actually there gives the whole description.
@@ -226,6 +240,14 @@
     if (due) {
       item.due = due;
       item.dueText = dueText;
+    }
+    // What a whole, normally drawn page leaves out has been removed, not just missed. The grading
+    // fields only appear on such pages, so they are what makes missing attachments believable.
+    if (item.descriptionComplete) {
+      const absent = [];
+      if (!description) absent.push('description');
+      if (!item.resources.length && (category || period || item.submission)) absent.push('resources');
+      if (absent.length) item.absent = absent;
     }
     result.items.push(item);
   }

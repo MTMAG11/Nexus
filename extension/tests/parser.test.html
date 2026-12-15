@@ -218,8 +218,15 @@ try {
   check('and cleared once read', Object.keys(store.unread), []);
   // The test browser's clock can stand still, so make the older entries visibly older.
   for (const old of Object.values(store.items)) old.seenAt = 0;
-  await tell({ type: 'remember', items: Array.from({ length: 1600 }, (_, i) => ({ schoologyId: String(9000000 + i), title: 'Many', due: '2026-12-18', url: 'u' })) });
-  check('the list is kept within storage limits', [Object.keys(store.items).length, store.sent['1']], [1500, undefined]);
+  await tell({ type: 'remember', items: Array.from({ length: 1600 }, (_, i) => ({ schoologyId: String(9000000 + i), title: 'Many', due: '2026-12-18', url: 'u', description: 'x'.repeat(5000) })) });
+  const used = JSON.stringify(store.items).length;
+  check('the list is kept within a byte budget', [used <= 6_000_000, Object.keys(store.items).length < 1600], [true, true]);
+  const keep = { a: { seenAt: 1, d: 'x'.repeat(100) }, b: { seenAt: 2, d: 'x'.repeat(100) }, c: { seenAt: 3, d: 'x'.repeat(100) }, d: { seenAt: 0, d: 'x'.repeat(100) } };
+  const maps = { sent: { a: 'p' }, pending: { d: { fingerprint: 'q' } }, failed: { c: { fingerprint: 'r' } }, unread: {} };
+  const outcome = trimToBudget(keep, maps, 250);
+  check('space is made from confirmed work first, and nothing waiting to be imported is dropped', [outcome.dropped, Object.keys(keep).sort(), outcome.fits], [['a', 'b'], ['c', 'd'], true]);
+  const tight = trimToBudget({ c: { seenAt: 3, d: 'x'.repeat(100) }, d: { seenAt: 0, d: 'x'.repeat(100) } }, { sent: {}, pending: { d: {} }, failed: { c: {} }, unread: {} }, 50);
+  check('pending and failed imports are kept even when they do not fit, and that is reported', [tight.dropped, tight.fits], [[], false]);
 
   const fromPage = { id: 'x', tab: { id: 1 } };
   before = count();

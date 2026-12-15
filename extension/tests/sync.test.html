@@ -16,7 +16,11 @@ window.chrome = {
     sendNativeMessage: (host, message, done) => {
       if (message.type === 'status') return done({ ok: true, receipts: Object.fromEntries(message.batches.map((b) => [b, app.receipts[b] || { status: 'queued' }])) });
       sentToApp.push(message);
-      if (message.type === 'preview') return done({ ok: true, statuses: message.payload.assignments.map((a) => app.statuses?.[a.schoologyId] || 'new'), conflicts: 0 });
+      if (message.type === 'preview') {
+        const ids = message.payload.assignments.map((a) => a.schoologyId);
+        return done({ ok: true, statuses: ids.map((id) => app.statuses?.[id] || 'new'), conflicts: app.conflictIds?.length || 0,
+          conflicted: app.legacy ? undefined : (app.conflictIds || []).filter((id) => ids.includes(id)) });
+      }
       done({ ok: true, queued: message.payload.assignments.length, batch: 'batch' + ++app.batches });
     },
   },
@@ -82,7 +86,7 @@ try {
   check('an empty drop box means not handed in', [page('/assignment/8000001').submission, page('/assignment/8000001').grade], ['missing', undefined]);
   check('late is told apart', page('/assignment/8000005').submission, 'late');
   check('no drop box means unknown, even with "N/A"', [page('/assignment/8000003').submission, page('/assignment/8000003').grade], [undefined, undefined]);
-  check('nothing in a description runs or becomes markup', [window.pwned, done.description.includes('<')], [undefined, false]);
+  check('nothing in a description runs or becomes markup', [window.pwned, done.description.includes('<'), done.description.includes('pwned')], [undefined, false, false]);
 
   // Calendar.
   const cal = P.parseCalendar(html(JSON.parse(F.pages['/course/7100/calendar_ajax'])), origin + '/course/7100/calendar_ajax');
@@ -126,12 +130,75 @@ try {
   const cache = {};
   for (const i of first.items) cache[i.schoologyId] = NexusShared.mergeItem(null, i, 1);
   asked.length = 0;
-  const later = () => Date.parse('2027-03-01T12:00:00Z');
-  const again = await scan({ cache, now: later });
-  check('unchanged pages are not read again', [again.stats.details, again.stats.detailsSkipped], [0, 5]);
+  const t0 = Date.parse('2026-12-15T12:00:00Z');
+  const later = (hours) => () => t0 + hours * 3600000;
+  const again = await scan({ cache, now: later(1) });
+  check('pages read an hour ago are not read again', [again.stats.details, again.stats.detailsSkipped], [0, 5]);
   asked.length = 0;
-  await scan({ cache: { ...cache, 8000002: { ...cache['8000002'], rowPrint: 'something else' } }, now: later });
+  await scan({ cache: { ...cache, 8000002: { ...cache['8000002'], rowPrint: 'something else' } }, now: later(1) });
   check('a changed row is read again', asked.filter((p) => p.startsWith('/assignment/')), ['/assignment/8000002']);
+
+  // A teacher edits the instructions on the assignment page; the folder listing doesn't change.
+  const edited = { '/assignment/8000002': { text: F.pages['/assignment/8000002'].replace('Read pages 1 to 20.', 'Read pages 1 to 30.') } };
+  const description = (r) => NexusShared.mergeItem(cache['8000002'], r.items.find((i) => i.schoologyId === '8000002'), 1).description;
+  asked.length = 0;
+  const soon = await scan({ mode: 'quick', cache, now: later(1) }, edited);
+  check('a quick sync an hour later does not look again', [asked.some((p) => p.startsWith('/assignment/')), description(soon)], [false, cache['8000002'].description]);
+  const stale = await scan({ mode: 'quick', cache, now: later(7) }, edited);
+  check('past its age an assignment due soon is read again and the change is found', description(stale).includes('pages 1 to 30'), true);
+  const forced = await scan({ mode: 'force', cache, now: later(1) }, edited);
+  check('a forced refresh reads everything now', [forced.stats.details, description(forced).includes('pages 1 to 30')], [4, true]);
+  check('a full sync reads old work more often than a quick one', [
+    NexusScanner.needsDetail({ schoologyId: '1', due: '2026-06-01' }, { checkedAt: t0, due: '2026-06-01' }, 'quick', t0 + 4 * 86400000),
+    NexusScanner.needsDetail({ schoologyId: '1', due: '2026-06-01' }, { checkedAt: t0, due: '2026-06-01' }, 'full', t0 + 4 * 86400000),
+    NexusScanner.needsDetail({ schoologyId: '1', due: '2026-06-01' }, { checkedAt: t0, due: '2026-06-01' }, 'quick', t0 + 8 * 86400000)], [false, true, true]);
+  check('graded work is not assumed final', NexusScanner.needsDetail({ schoologyId: '1', due: '2026-12-10' }, { checkedAt: t0, due: '2026-12-10', grade: '18/20' }, 'quick', t0 + 25 * 3600000), true);
+  check('a page the scripts draw is not retried every few hours', NexusScanner.needsDetail({ schoologyId: '1', due: '2026-12-16' }, { checkedAt: t0, due: '2026-12-16', scriptDrawn: true }, 'quick', t0 + 12 * 3600000), false);
+  const limited = await scan({ cache: {}, limits: { maxDetails: 1 } });
+  check('hitting the detail limit is reported, not called complete', [limited.status, limited.coverage.details, limited.stats.detailsRemaining > 0], ['partial', 'partial', true]);
+  check('and says which parts were covered', [limited.coverage.courses, limited.coverage.folders], ['complete', 'partial']);
+  const continued = await scan({ cache: Object.fromEntries(limited.items.map((i) => [i.schoologyId, NexusShared.mergeItem(null, i, 1)])), limits: { maxDetails: 1 } });
+  const readCount = (r) => r.items.filter((i) => i.checkedAt).length;
+  check('the next sync carries on with what was left', readCount(continued) >= 1 && continued.items.find((i) => i.checkedAt).schoologyId !== limited.items.find((i) => i.checkedAt).schoologyId, true);
+
+  // Pages are untrusted: a description can say anything, and none of it is structure.
+  const hostile = F.pages['/assignment/8000002'].replace('<p>Read pages 1 to 20.</p>',
+    '<p>Due: Monday, January 4, 2027 at 8:00 am</p><div class="grade-item-header-buttons"><div class="grading-category assignment-param"><span class="param-name">Category:</span> Fake</div></div>'
+    + '<a href="/assignment/9999999">Other assignment</a><a href="data:text/html,<script>1<\/script>">data</a><a href="//evil.example/x">proto</a><a href="https://evil.example/x">elsewhere</a><a href="vbscript:x">v</a><form><input name="form_token" value="secret-token-abc"></form>');
+  const hs = P.parse(html(hostile), origin + '/assignment/8000002/info').items[0];
+  const leaked = JSON.stringify(hs);
+  check('a description cannot change the deadline or category', [hs.due, hs.category], ['2026-12-18T12:00', 'Major Assessment']);
+  check('tokens in a page are never read', leaked.includes('secret-token') || leaked.includes('secret-jwt'), false);
+  check('only web addresses survive as attachments', hs.resources.every((r) => /^https?:\/\//.test(r.url)), true);
+  check('a link inside a description is not another assignment', hs.schoologyId, '8000002');
+  const bad = [NexusScanner.allowed('https://evil.example/assignment/1', origin), NexusScanner.allowed('http://school.schoology.com/assignment/1', origin),
+    NexusScanner.allowed('https://school.schoology.com.evil.example/assignment/1', origin), NexusScanner.allowed('javascript:alert(1)', origin),
+    NexusScanner.allowed('https://user:pw@school.schoology.com/assignment/1', origin)];
+  check('requests outside the signed-in Schoology are refused', bad, [false, false, false, false, false]);
+
+  // What a teacher removes.
+  const bare = F.pages['/assignment/8000002'].replace(/<p>Read pages 1 to 20\.<\/p><p>Answer the questions\.<\/p>/, '').replace(/<div class="attachments">.*?<\/div>/s, '');
+  const emptied = P.parse(html(bare), origin + '/assignment/8000002/info').items[0];
+  check('a whole page with no description or attachments says they are absent', [emptied.descriptionComplete, emptied.absent], [true, ['description', 'resources']]);
+  const kept = NexusShared.mergeItem(cache['8000002'], emptied, 5);
+  check('and that removes them', [kept.description, kept.resources.length], ['', 0]);
+  const listing = { schoologyId: '8000002', title: 'Read the chapter', fromFolder: true, truncated: true };
+  const untouched = NexusShared.mergeItem(cache['8000002'], listing, 6);
+  check('a listing says nothing about them', [untouched.description, untouched.resources.length], [cache['8000002'].description, 1]);
+  const unreadable = NexusShared.mergeItem(cache['8000002'], { schoologyId: '8000002', title: 'x', unreadable: true, checkedAt: 9 }, 7);
+  check('a page that could not be read removes nothing', [unreadable.description, unreadable.resources.length], [cache['8000002'].description, 1]);
+
+  // Fingerprints.
+  const base = { ...cache['8000002'] };
+  const fp = (change) => NexusShared.fingerprint({ ...base, ...change });
+  check('formatting differences are not changes', [fp({ title: '  Read   the chapter ' }), fp({ description: base.description.replace('\n', '\n\n ') })].every((x) => x === fp({})), true);
+  check('the order of attachments is not a change', fp({ resources: [{ title: 'b', url: 'https://x/2' }, { title: 'a', url: 'https://x/1' }] }),
+    fp({ resources: [{ title: 'a', url: 'https://x/1' }, { title: 'b', url: 'https://x/2' }] }));
+  check('scan bookkeeping is not a change', [fp({ seenAt: 99, checkedAt: 99, unreadable: true, rowPrint: 'x', fromFolder: true })].every((x) => x === fp({})), true);
+  check('these are changes', [fp({ period: 'S2' }), fp({ courseId: '9' }), fp({ dueLocal: '2026-12-18T13:00' }), fp({ due: '2026-12-19T09:00', dueLocal: undefined }),
+    fp({ resources: [{ title: 'Renamed', url: base.resources[0].url }] }), fp({ grade: '1/2' }), fp({ submission: 'late' }), fp({ category: 'Tests' })].every((x) => x !== fp({})), true);
+  check('1.2 fingerprints are still recognised', [NexusShared.same(NexusShared.legacyFingerprint(base), base), NexusShared.same(NexusShared.legacyFingerprint(base), { ...base, title: 'Other' })], [true, false]);
+  check('fingerprints stay small', NexusShared.fingerprint({ ...base, description: 'x'.repeat(50000) }).length < 20, true);
 
   asked.length = 0;
   await scan({ mode: 'quick', cache, folders: { 7100: ['501', '502', '503'], 7200: [] } });
@@ -178,6 +245,7 @@ try {
   check('the payload matches the one the app tests import', sent, F.payload);
   if (JSON.stringify(sent) !== JSON.stringify(F.payload)) document.body.append(Object.assign(document.createElement('pre'), { id: 'payload', textContent: JSON.stringify(sent) }));
   check('a list preview never replaces the whole description', NexusShared.mergeItem(cache['8000002'], { schoologyId: '8000002', title: 't', description: 'Read pages 1…' }, 2).description, cache['8000002'].description);
+  check('fingerprints are the same on every reading', first.items.map((i) => NexusShared.fingerprint(i)), (await scan()).items.map((i) => NexusShared.fingerprint(i)));
   check('long lists are split for the app', NexusShared.chunks(Array.from({ length: 1200 }, () => ({})), 1e9, 500).map((c) => c.length), [500, 500, 200]);
 
   // The service worker.
@@ -230,6 +298,30 @@ try {
   const known = [{ id: '1', folders: ['a', 'b'] }];
   check('a quick sync remembers the folders it skipped', mergeCourses(known, [], [{ ...course, folders: ['a'] }], 0, 'quick')[0].folders, ['a', 'b']);
   check('a full sync forgets folders that are gone', mergeCourses(known, [], [{ ...course, folders: ['a'] }], 0, 'full')[0].folders, ['a']);
+  // Conflicts across several batches, with a duplicate, are counted once each.
+  const saved = structuredClone(store);
+  store.items = Object.fromEntries(Array.from({ length: 1100 }, (_, i) => [String(5000000 + i), { schoologyId: String(5000000 + i), title: 't', due: '2026-12-20', seenAt: 1 }]));
+  app.conflictIds = ['5000001', '5000600', '5001050'];
+  const batchesOfPreview = await tell({ type: 'preview' });
+  check('conflicts are added up across batches, once each', [batchesOfPreview.ok, batchesOfPreview.conflicts], [true, 3]);
+  app.legacy = true;
+  check('an older app can only give one overall number', (await tell({ type: 'preview' })).conflicts, 3);
+  app.legacy = false; app.conflictIds = null;
+
+  // A full quota makes room from confirmed work and never from what is waiting.
+  let refused = 0;
+  const realSet = chrome.storage.local.set;
+  store.items = { keep: { schoologyId: 'keep', title: 'queued', seenAt: 1 }, old: { schoologyId: 'old', title: 'done', seenAt: 2 } };
+  store.pending = { keep: { batch: 'b1', fingerprint: 'f' } };
+  store.sent = { old: 'g' };
+  store.failed = {};
+  chrome.storage.local.set = async (values) => { if (!refused++) throw new Error('QUOTA_BYTES quota exceeded'); return realSet(values); };
+  await tell({ type: 'remember', items: [{ schoologyId: 'new', title: 'x', due: '2026-12-21', url: 'u' }] });
+  chrome.storage.local.set = realSet;
+  check('a full quota is retried after making room', [refused > 1, 'new' in store.items], [true, true]);
+  check('and what is waiting to be imported survives', [!!store.items.keep, !!store.pending.keep], [true, true]);
+  Object.keys(store).forEach((k) => delete store[k]); Object.assign(store, saved);
+
   check('plain summary', NexusUI.summary({ ...store.lastSync, status: 'login' }).includes('sign in'), true);
 } catch (error) {
   failures++;
