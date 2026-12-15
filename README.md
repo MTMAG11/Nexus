@@ -1,0 +1,88 @@
+# Nexus Desk
+
+A local-first macOS app for assignments, tasks, projects, calendar and notes, with a Chrome extension
+that collects assignments from your own Schoology pages. No account, server or subscription.
+
+## What it does
+
+| Area | Summary |
+|---|---|
+| Dashboard | Warnings for a failing feed or conflicts, overdue, today's priorities, due today, this week's assignments, schedule, upcoming events, deadlines, project progress |
+| Calendar | Day, week and month views; assignments, tasks, events, milestones; create and edit; selected Apple calendars |
+| Tasks | Priority, category, project, course, recurrence, estimate, filtering, sorting, completed history, rescheduling |
+| School | Separate assignment records, per-course views, conflict review, merge duplicates, protected manual edits |
+| Projects | Icon, colour, deadline, milestones, tasks, notes, progress |
+| Capture & search | Quick capture (⌃⌥Space) with simple date phrases; search across everything (⌘K) |
+| Schoology | iCal feed importer, Chrome extension, one record per assignment across both |
+| Safety | Atomic saves, daily backups, export and restore, recently deleted |
+
+## Requirements
+
+macOS 14 or later (built and tested on macOS 27.2 with Xcode 27.2 only), [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`), Google Chrome for the extension.
+
+## Install the app
+
+```bash
+./scripts/build.sh --install
+```
+
+This builds a release copy and puts it in `/Applications`. The app is signed for this Mac only
+(no Apple developer account), so build it on the Mac that will run it.
+
+## Install the Chrome extension
+
+1. In Nexus Desk: **Settings › Schoology › Install Connection**.
+2. In Chrome open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**, select the `extension` folder.
+3. Reload any open Schoology tabs, and pin the extension.
+
+Keep the `extension` folder where it is; Chrome loads it from there.
+
+### Using it
+
+- Browse normally. It reads the home page Upcoming and Overdue boxes, a course's **Assignments** filter, and assignment pages.
+- Open the popup. **Scan page** also presses the list's "more" link until everything is loaded.
+- **Get missing details** opens undated assignments in the background (up to 40). Newer-style pages can't be read that way; open them yourself.
+- Tick what you want and **Send to Nexus Desk**. Undated entries start unticked.
+- Optional: **Automatically send changes** keeps assignments you've already sent up to date as you browse. New ones still wait for you.
+- If the direct connection fails, use **Export file**, then **Settings › Schoology › Import File…**.
+
+It collects only what your signed-in pages show, keeps it in Chrome until you send it, and does not use Schoology's API.
+It runs only on `*.schoology.com`.
+
+## Connect the Schoology iCal feed
+
+1. In Schoology open **Calendar** and find the export / iCal link for your calendar.
+2. In Nexus Desk: **Settings › Schoology**, paste it, **Connect**.
+
+The address is stored only in your login keychain and is never logged or backed up. It refreshes on the
+interval you choose. A feed entry that links to a Schoology assignment becomes an assignment; anything else
+becomes a school event, and you can reclassify either one. Assignments more than two weeks old on first sight are filed as completed.
+
+## Apple Calendar, Reminders, notifications
+
+Settings › **Calendar & Reminders**: allow access, then switch on only the calendars and reminder lists you want.
+Calendar events are read live and never copied. Reminders are linked by identifier, so they can't loop.
+Settings › **Notifications**: off until you turn them on.
+
+After rebuilding the app, macOS may ask again for calendar or keychain access, because the local signature changes.
+
+## Backup and recovery
+
+- Data: `~/Library/Application Support/NexusDesk/nexus.sqlite`.
+- A daily backup goes to `…/NexusDesk/Backups` (14 kept). **Settings › Data** exports or restores; restoring first saves what you have.
+- Deleted tasks, assignments and events can be restored under **Settings › Data › Recently deleted**. Projects and notes are deleted permanently.
+- If the database won't open, the app changes nothing and shows the folder. To recover: quit, move `nexus.sqlite` aside, reopen, restore the newest backup.
+- Imports from the extension are kept in `…/NexusDesk/Inbox/Processed` (last 30) and `Inbox/Failed`; either can be re-imported.
+
+## Development
+
+```bash
+./scripts/test.sh
+```
+
+```bash
+./scripts/build.sh
+```
+
+Set `NEXUSDESK_HOME=/some/folder` when launching to use throwaway data (the sidebar shows "Test data").
+See [docs/architecture.md](docs/architecture.md), [docs/import-format.md](docs/import-format.md) and [docs/verification.md](docs/verification.md).

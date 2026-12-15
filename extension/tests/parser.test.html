@@ -1,0 +1,154 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Parser tests</title>
+<pre id="out">running</pre>
+<!-- Fixtures mirror the structure of real Schoology pages (December 2026). All content is made up. -->
+<template id="home">
+  <div class="upcoming-submissions upcoming-submissions-wrapper"><h3 class="submissions-title">UPCOMING</h3><div class="upcoming-list">
+    <div id="upcoming_submissions" class="date-header first hidden"><div class="upcoming-date-title">Wednesday, December 16, 2026</div></div>
+    <div class="upcoming-event upcoming-event-block course-event" data-start="1797454800"><div class="upcoming-item-content">
+      <span class="infotip"><span class="mini-icon grade-item-icon"><span class="visually-hidden">Assignment.</span></span>
+        <span class="event-title"><a href="/assignment/7000001">Reading response</a><span>
+          <span class="readonly-title event-subtitle">Due Wednesday, December 16, 2026 at 1:00 pm</span>
+          <span class="readonly-title event-subtitle">English 9</span>
+          <span class="infotip-content"><div class="realm-title-course"><div class="realm-icon"></div><div class="realm-title-course-title"><div class="realm-main-titles">English 9: Section 2</div></div></div></span>
+        </span></span></span></div></div>
+    <div class="upcoming-event upcoming-event-block course-event" data-start="1797465599"><div class="upcoming-item-content">
+      <span class="event-title"><a href="/event/5550001">Spirit day</a></span></div></div>
+  </div></div>
+  <div id="overdue-submissions" class="overdue-submissions"><div class="upcoming-list">
+    <div class="upcoming-event hidden-important course-event" data-start="1797283800">
+      <span class="event-title"><a href="/assignment/7000002">Lab notes</a><span><span class="readonly-title event-subtitle">2 days overdue</span></span></span>
+      <div class="realm-title-course-csl"><div class="realm-main-titles"><span class="realm-title-course">Biology: Section 1</span></div></div></div>
+  </div></div>
+</template>
+<template id="list">
+  <h2 class="page-title">Algebra: Section 3</h2>
+  <div class="s-js-materials-body filtered-view"><div class="s-js-filtered-view-list">
+    <div class="filtered-view-list-row"><div class="s-common-block">
+      <div class="s-common-block_media"><span class="inline-icon assignment-icon"></span></div>
+      <div class="s-common-block_content"><div class="s-common-block_title"><a href="/assignment/7000003">Worksheet 4</a></div>
+        <div class="s-common-block_copy"><p>Odd problems only.</p><p>Show work.</p></div></div></div></div>
+    <div class="filtered-view-list-row"><div class="s-common-block_title"><a href="/assignment/7000004">&lt;img src=x onerror=alert(1)&gt;</a></div></div>
+  </div><a class="s-js-materials-filter-more-link">More</a></div>
+</template>
+<template id="classic">
+  <div id="center-top"><h2 class="page-title">Final project</h2></div>
+  <span class="course-title"><a href="/course/6000001">Algebra: Section 3</a> <a href="/course/6000001/materials/assignments">Assignments</a></span>
+  <div id="main-inner"><div class="info-text"><p class="due-date"></p></div><div class="assignment-details"><p class="due-date">Due: Wednesday, December 16, 2026 at 2:59 pm</p></div>
+    <div class="info-container"><div class="info-text"><p class="due-date"></p><p>Build a model.</p><p>Submit a photo.</p></div></div>
+    <div class="attachments"><div class="attachments-link"><a href="/link?path=https%3A%2F%2Fexample.com%2Frubric&a=1">Rubric</a></div>
+      <div class="attachments-file"><a href="/attachment/99/source/guide.pdf">guide.pdf</a></div><a href="javascript:alert(1)">bad</a></div></div>
+</template>
+<template id="newer">
+  <div id="content-wrapper"><nav class="nav-breadcrumb-nav-1"><a href="/home">Home</a><a href="/course/6000002">Spanish 2</a><a href="/course/6000002/materials?f=1">Unit 3</a></nav>
+    <h1 class="heading1-root-1">Reflection</h1>
+    <div class="content-box-container-1"><h2>Description</h2><div data-sgy-component="content-box-body">
+      <p><strong>Due: Wednesday, December 16, 2026 at 1:00 pm</strong></p>
+      <div id="immersiveReaderLtiAssignmentContent"><p>Write one page.</p><p>Due by final exam.</p></div></div></div></div>
+</template>
+<template id="changed"><div class="upcoming-submissions"><a href="/assignment/7000009">Renamed layout</a></div></template>
+<template id="login"><form><input type="password"></form></template>
+
+<script>
+// Stand-ins for the Chrome APIs the service worker uses.
+const store = {}, sentToApp = [];
+let onMessage;
+window.importScripts = () => {};
+window.chrome = {
+  runtime: { id: 'x', lastError: null, onMessage: { addListener: (f) => (onMessage = f) },
+    sendNativeMessage: (host, message, done) => { sentToApp.push(message); done({ ok: true, queued: 1 }); } },
+  storage: { local: {
+    get: async (keys) => Object.fromEntries([].concat(keys).filter((k) => k in store).map((k) => [k, structuredClone(store[k])])),
+    set: async (values) => Object.assign(store, structuredClone(values)),
+    remove: async (keys) => [].concat(keys).forEach((k) => delete store[k]),
+  } },
+  action: { setBadgeText: async () => {}, setBadgeBackgroundColor: async () => {} },
+};
+const tell = (message) => new Promise((done) => onMessage(message, { id: 'x' }, done));
+</script>
+<script src="../src/parser.js"></script>
+<script src="../src/shared.js"></script>
+<script src="../src/background.js"></script>
+<script>
+(async () => {
+const results = [];
+let failures = 0;
+function check(name, actual, expected) {
+  const ok = JSON.stringify(actual) === JSON.stringify(expected);
+  if (!ok) failures++;
+  results.push(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ` -> got ${JSON.stringify(actual)}`}`);
+}
+const load = (id) => {
+  const doc = document.implementation.createHTMLDocument('t');
+  doc.body.append(doc.importNode(document.getElementById(id).content, true));
+  return doc;
+};
+const base = 'https://school.schoology.com';
+const parse = (id, path, options) => NexusParser.parse(load(id), base + path, options);
+
+try {
+  const home = parse('home', '/home');
+  check('home page type', home.pageType, 'home');
+  check('home finds assignments only', home.items.map((i) => i.schoologyId), ['7000001', '7000002']);
+  check('home exact due', home.items[0].due, '2026-12-16T21:00:00Z');
+  check('home course', home.items.map((i) => i.courseName), ['English 9: Section 2', 'Biology: Section 1']);
+  check('home url', home.items[0].url, base + '/assignment/7000001');
+  check('time zone learned', home.offsetMinutes, -480);
+  check('home no warnings', home.warnings, []);
+
+  const list = parse('list', '/course/6000001/materials');
+  check('list type', list.pageType, 'course assignment list');
+  check('list course', list.course, 'Algebra: Section 3');
+  check('list items', list.items.map((i) => i.schoologyId), ['7000003', '7000004']);
+  check('list description', list.items[0].description, 'Odd problems only.\nShow work.');
+  check('list has no invented due date', list.items[0].due, undefined);
+  check('list knows more remain', list.hasMore, true);
+  check('markup stays text', list.items[1].title, '<img src=x onerror=alert(1)>');
+
+  const classic = parse('classic', '/assignment/7000005/info', { offsetMinutes: -480 });
+  check('classic title', classic.items[0].title, 'Final project');
+  check('classic due uses account zone', classic.items[0].due, '2026-12-16T22:59:00Z');
+  check('classic course', classic.items[0].courseName, 'Algebra: Section 3');
+  check('classic description', classic.items[0].description, 'Build a model.\nSubmit a photo.');
+  check('classic links', classic.items[0].resources.map((r) => r.url), ['https://example.com/rubric', base + '/attachment/99/source/guide.pdf']);
+  check('classic without known zone stays local', parse('classic', '/assignment/7000005/info').items[0].due, '2026-12-16T14:59');
+
+  const newer = parse('newer', '/assignments/7000006/info', { offsetMinutes: -480 });
+  check('newer title', newer.items[0].title, 'Reflection');
+  check('newer course', newer.items[0].courseName, 'Spanish 2');
+  check('newer due', newer.items[0].due, '2026-12-16T21:00:00Z');
+  check('newer description', newer.items[0].description, 'Write one page.\nDue by final exam.');
+
+  const changed = parse('changed', '/home');
+  check('layout change is reported', [changed.items.length, changed.warnings.length], [0, 1]);
+  check('login detected', parse('login', '/login').pageType, 'login');
+  check('other page', parse('login', '/resources').items, []);
+  check('impossible date', NexusParser.parseDateText('Due soon'), null);
+  check('noon and midnight', [NexusParser.parseDateText('May 1, 2027 at 12:00 pm').hour, NexusParser.parseDateText('May 1, 2027 at 12:30 am').hour], [12, 0]);
+
+  const m = NexusShared.mergeItem;
+  const exact = m(null, { schoologyId: '1', title: 'A', due: '2026-12-16T21:00:00Z', dueExact: true, description: 'Full description of the task' }, 1);
+  const after = m(exact, { schoologyId: '1', title: 'A', due: '2026-12-16T13:00', description: '', courseName: 'C' }, 2);
+  check('merge keeps exact time and description', [after.due, after.description, after.courseName], ['2026-12-16T21:00:00Z', 'Full description of the task', 'C']);
+  check('payload shape', Object.keys(NexusShared.payload([after], '1.0', true, [])), ['format', 'formatVersion', 'parserVersion', 'complete', 'warnings', 'assignments']);
+
+  const seen = (id, due) => tell({ type: 'remember', items: [{ schoologyId: id, title: 'T' + id, due, url: 'u' }] });
+  await seen('1', '2026-12-18');
+  await tell({ type: 'markSent', ids: ['1'] });
+  await seen('1', '2026-12-19');
+  check('nothing is sent automatically by default', sentToApp.length, 0);
+  await tell({ type: 'autoSend', on: true });
+  check('turning it on sends pending changes', sentToApp.map((m) => m.payload.assignments.map((a) => a.due)), [['2026-12-19']]);
+  await seen('1', '2026-12-19');
+  await seen('2', '2026-12-20');
+  check('unchanged and never-approved items are not sent', sentToApp.length, 1);
+  await seen('1', '2026-12-21');
+  check('a later change is sent', sentToApp.length, 2);
+} catch (error) {
+  failures++;
+  results.push('FAIL exception ' + error.stack);
+}
+document.getElementById('out').textContent = results.join('\n') + `\nRESULT: ${results.length} checks, ${failures} failures`;
+})();
+</script>

@@ -1,0 +1,13 @@
+.DS_Store
+.build/
+build/
+DerivedData/
+*.xcodeproj/
+App/Info.plist
+xcuserdata/
+# Never commit private data: feed URLs, exports, saved school pages
+*.ics
+*.nexusbackup
+nexus-import*.json
+private/
+.env

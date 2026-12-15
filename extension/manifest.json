@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Nexus Desk for Schoology",
+  "description": "Collects the assignments shown on your own Schoology pages and sends the ones you approve to Nexus Desk.",
+  "version": "1.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAt19w0GkYM5qWOZ3x/tHzt/fLWergmZt+GiXMMGEDdYAP3fb3rjgX1TlliDOqeiDhosTSxcKxyQf3vLGxSGUfFnO9qvW7ldoHfW+ENx0Mp2DjB6r4N5FIR+tcnAUiNnQvz7DVKqoTfjsMqdDRnMe59LARIWn8Vl4BrIFj+xxnRjJlrPfFz0X38djzbXW3EUKSfE4ZHdPZFoy9yOREDCGHacyqNrDsXlWWdzyI/sHiDXRaW2qyYEn2y1SnEPprDhO3mFQh2122p+BY4q+P/KrIR5izvF5Q+yulynW38Uv2+QRAkoUlTP7t/u5KFtNvDyRwqpiBbIuk7kVau9OmE29jnQIDAQAB",
+  "permissions": ["storage", "nativeMessaging", "activeTab"],
+  "host_permissions": ["https://*.schoology.com/*"],
+  "background": { "service_worker": "src/background.js" },
+  "content_scripts": [
+    { "matches": ["https://*.schoology.com/*"], "js": ["src/parser.js", "src/content.js"], "run_at": "document_idle" }
+  ],
+  "action": { "default_popup": "src/popup.html", "default_title": "Nexus Desk", "default_icon": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" } },
+  "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+}

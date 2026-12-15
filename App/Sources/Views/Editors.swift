@@ -1,0 +1,451 @@
+import SwiftUI
+import NexusCore
+
+struct EditorSheet: View {
+    var editor: Editor
+    var body: some View {
+        switch editor {
+        case .task(let t, let isNew): TaskEditor(base: t, isNew: isNew)
+        case .assignment(let a, let isNew): AssignmentEditor(base: a, isNew: isNew)
+        case .localEvent(let e, let isNew): EventEditor(local: e, isNewLocal: isNew)
+        case .appleEvent(let e): EventEditor(apple: e)
+        case .newEvent(let d): EventEditor(start: d)
+        case .project(let p, let isNew): ProjectEditor(project: p, isNew: isNew)
+        case .note(let n, let isNew): NoteEditor(note: n, isNew: isNew)
+        }
+    }
+}
+
+/// Common sheet layout: a form above Delete / Cancel / Save.
+private struct SheetFrame<Content: View>: View {
+    @Environment(\.dismiss) private var dismiss
+    var title: String
+    var canSave: Bool
+    var height: CGFloat = 520
+    var delete: (() -> Void)?
+    var save: () -> Void
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text(title).font(.headline).padding(.top, 14)
+            Form { content }.formStyle(.grouped)
+            Divider()
+            HStack {
+                if let delete { Button("Delete", role: .destructive) { delete(); dismiss() } }
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Save") { save(); dismiss() }.keyboardShortcut("s").buttonStyle(.borderedProminent).disabled(!canSave)
+            }
+            .padding(12)
+        }
+        .frame(width: 540, height: height)
+    }
+}
+
+private struct DueFields: View {
+    @Binding var date: Date?
+    @Binding var hasTime: Bool
+    var body: some View {
+        Toggle("Due date", isOn: Binding(get: { date != nil }, set: { on in
+            date = on ? Calendar.current.startOfDay(for: Date()) : nil
+            if !on { hasTime = false }
+        }))
+        if let value = date {
+            DatePicker("Date", selection: Binding(get: { value }, set: { date = $0 }), displayedComponents: .date)
+            Toggle("At a specific time", isOn: Binding(get: { hasTime }, set: { on in
+                hasTime = on
+                let cal = Calendar.current
+                date = on ? cal.date(bySettingHour: 17, minute: 0, second: 0, of: value) : cal.startOfDay(for: value)
+            }))
+            if hasTime { DatePicker("Time", selection: Binding(get: { value }, set: { date = $0 }), displayedComponents: .hourAndMinute) }
+        }
+    }
+}
+
+private struct EstimateField: View {
+    @Binding var minutes: Int?
+    var body: some View {
+        Picker("Estimated time", selection: $minutes) {
+            Text("Not set").tag(Int?.none)
+            ForEach(Array(Set([15, 30, 45, 60, 90, 120, 180, 240, 480] + [minutes].compactMap { $0 })).sorted(), id: \.self) { m in
+                Text(m < 60 ? "\(m) min" : "\((Double(m) / 60).formatted()) h").tag(Int?.some(m))
+            }
+        }
+    }
+}
+
+private struct PriorityField: View {
+    @Binding var priority: Priority
+    var body: some View {
+        Picker("Priority", selection: $priority) { ForEach(Priority.allCases, id: \.self) { Text($0.label) } }
+    }
+}
+
+struct TaskEditor: View {
+    @Environment(AppModel.self) private var model
+    var base: TaskItem
+    var isNew: Bool
+    @State private var draft: TaskItem
+
+    init(base: TaskItem, isNew: Bool) {
+        self.base = base
+        self.isNew = isNew
+        _draft = State(initialValue: base)
+    }
+
+    var body: some View {
+        SheetFrame(title: isNew ? "New Task" : "Task", canSave: !draft.title.trimmingCharacters(in: .whitespaces).isEmpty, height: 600,
+                   delete: isNew ? nil : { model.edit { d in
+                       if let i = d.tasks.firstIndex(where: { $0.id == base.id }) { d.tasks[i].deletedAt = Date() } } },
+                   save: save) {
+            SwiftUI.Section {
+                TextField("Title", text: $draft.title)
+                TextField("Description", text: $draft.notes, axis: .vertical).lineLimit(3...8)
+            }
+            SwiftUI.Section {
+                DueFields(date: $draft.dueDate, hasTime: $draft.hasTime)
+                Picker("Repeats", selection: Binding(get: { draft.recurrence?.frequency }, set: { f in
+                    draft.recurrence = f.map { RecurrenceRule(frequency: $0, interval: draft.recurrence?.interval ?? 1) }
+                })) {
+                    Text("Never").tag(RecurrenceRule.Frequency?.none)
+                    ForEach(RecurrenceRule.Frequency.allCases, id: \.self) { Text($0.rawValue.capitalized).tag(Optional($0)) }
+                }
+                if let rule = draft.recurrence, rule.frequency != .weekdays {
+                    Stepper("Every \(rule.interval)", value: Binding(get: { rule.interval }, set: { draft.recurrence?.interval = $0 }), in: 1...30)
+                }
+            }
+            SwiftUI.Section {
+                PriorityField(priority: $draft.priority)
+                TextField("Category", text: $draft.category)
+                Picker("Project", selection: $draft.projectID) {
+                    Text("None").tag(UUID?.none)
+                    ForEach(model.data.projects) { Text($0.name).tag(UUID?.some($0.id)) }
+                }
+                Picker("Course", selection: $draft.courseID) {
+                    Text("None").tag(UUID?.none)
+                    ForEach(model.data.courses) { Text($0.name).tag(UUID?.some($0.id)) }
+                }
+                EstimateField(minutes: $draft.estimatedMinutes)
+            }
+            if !isNew {
+                SwiftUI.Section {
+                    Toggle("Completed", isOn: Binding(get: { draft.isCompleted }, set: { draft.completedAt = $0 ? Date() : nil }))
+                    LabeledContent("Source", value: base.source.label)
+                    LabeledContent("Created", value: Format.stamp(base.createdAt))
+                    LabeledContent("Modified", value: Format.stamp(base.modifiedAt))
+                }
+            }
+        }
+    }
+
+    private func save() {
+        model.edit { data in
+            if isNew { data.tasks.append(draft) }
+            else { TaskActions.saveEdit(draft, base: base, in: &data) }
+        }
+        if base.reminderID != nil || model.data.preferences.remindersExportListID != nil { Task { await model.syncReminders() } }
+    }
+}
+
+struct AssignmentEditor: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    var base: Assignment
+    var isNew: Bool
+    @State private var draft: Assignment
+
+    init(base: Assignment, isNew: Bool) {
+        self.base = base
+        self.isNew = isNew
+        _draft = State(initialValue: base)
+    }
+
+    var body: some View {
+        SheetFrame(title: isNew ? "New Assignment" : "Assignment", canSave: !draft.title.trimmingCharacters(in: .whitespaces).isEmpty,
+                   height: 640,
+                   delete: isNew ? nil : { model.edit { d in
+                       if let i = d.assignments.firstIndex(where: { $0.id == base.id }) { d.assignments[i].deletedAt = Date() } } },
+                   save: save) {
+            if let current = model.data.assignments.first(where: { $0.id == base.id }), !current.conflicts.isEmpty {
+                SwiftUI.Section("Sources disagree") {
+                    ForEach(current.conflicts) { conflict in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label(conflict.field.label, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Theme.warm)
+                            ForEach(conflict.values.sorted(by: { $0.key < $1.key }), id: \.key) { key, value in
+                                LabeledContent(key == "you" ? "Yours" : key) { Text(value).lineLimit(4) }
+                            }
+                            HStack {
+                                Button("Keep Current") { resolve(conflict.field, nil) }
+                                ForEach(SyncSource.allCases.filter { conflict.values[$0.label] != nil }, id: \.self) { source in
+                                    Button("Use \(source.label)") { resolve(conflict.field, source) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            SwiftUI.Section {
+                TextField("Title", text: $draft.title)
+                HStack {
+                    TextField("Course", text: $draft.courseName)
+                    Menu("") {
+                        ForEach(model.data.courses) { c in Button(c.name) { draft.courseName = c.name; draft.courseID = c.id } }
+                    }
+                    .fixedSize()
+                }
+                TextField("Description", text: $draft.details, axis: .vertical).lineLimit(3...10)
+                TextField("Link", text: Binding(get: { draft.url ?? "" }, set: { draft.url = $0.isEmpty ? nil : $0 }))
+                if let link = draft.url, let url = URL(string: link), url.scheme?.hasPrefix("http") == true {
+                    Link("Open assignment", destination: url)
+                }
+                ForEach(draft.resources, id: \.self) { r in
+                    if let url = URL(string: r.url) { Link(destination: url) { Label(r.title.isEmpty ? r.url : r.title, systemImage: "paperclip") } }
+                }
+            }
+            SwiftUI.Section {
+                DueFields(date: $draft.dueDate, hasTime: $draft.hasTime)
+                PriorityField(priority: $draft.priority)
+                EstimateField(minutes: $draft.estimatedMinutes)
+                Toggle("Completed", isOn: Binding(get: { draft.isCompleted }, set: { draft.completedAt = $0 ? Date() : nil }))
+                TextField("Your notes", text: $draft.notes, axis: .vertical).lineLimit(2...8)
+            }
+            if !isNew {
+                SwiftUI.Section("Sync") {
+                    LabeledContent("Added from", value: base.origin.label)
+                    ForEach(SyncSource.allCases, id: \.self) { s in
+                        if let state = base.source(s) { LabeledContent("\(s.label) last checked", value: Format.stamp(state.lastVerified)) }
+                    }
+                    LabeledContent("Last synchronised", value: Format.stamp(base.lastSyncedAt))
+                    ForEach(base.lockedFields.sorted { $0.rawValue < $1.rawValue }, id: \.self) { field in
+                        LabeledContent("\(field.label) is protected (you edited it)") {
+                            Button("Resume Updates") {
+                                model.edit { AssignmentActions.unlock(field, for: base.id, in: &$0) }
+                                dismiss()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Resolving is immediate; reload so the draft matches.
+    private func resolve(_ field: AssignmentField, _ source: SyncSource?) {
+        model.edit { AssignmentActions.resolve(field, choosing: source, for: base.id, in: &$0) }
+        dismiss()
+    }
+
+    private func save() {
+        model.edit { data in
+            var edited = draft
+            if edited.courseName != base.courseName || isNew {
+                edited.courseID = edited.courseName.trimmingCharacters(in: .whitespaces).isEmpty
+                    ? nil : CourseDirectory.findOrCreate(edited.courseName, in: &data)
+            }
+            if isNew { data.assignments.append(edited) }
+            else { AssignmentActions.saveEdit(edited, base: base, in: &data) }
+        }
+    }
+}
+
+struct EventEditor: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    private let local: EventItem?
+    private let apple: ExternalEvent?
+    private let isNew: Bool
+    @State private var draft: EventDraft
+    @State private var category: EventCategory
+    @State private var recurrence: RecurrenceRule.Frequency?
+    /// Empty string means a Nexus Desk event.
+    @State private var calendarID: String
+
+    init(local: EventItem, isNewLocal: Bool) {
+        self.local = local
+        apple = nil
+        isNew = isNewLocal
+        _draft = State(initialValue: EventDraft(title: local.title, start: local.start, end: local.end, allDay: local.allDay,
+                                                location: local.location, notes: local.notes))
+        _category = State(initialValue: local.category)
+        _recurrence = State(initialValue: local.recurrence?.frequency)
+        _calendarID = State(initialValue: "")
+    }
+    init(apple: ExternalEvent) {
+        local = nil
+        self.apple = apple
+        isNew = false
+        _draft = State(initialValue: EventDraft(title: apple.title, start: apple.start, end: apple.end, allDay: apple.allDay,
+                                                location: apple.location, notes: apple.notes))
+        _category = State(initialValue: .personal)
+        _recurrence = State(initialValue: nil)
+        _calendarID = State(initialValue: apple.calendarID)
+    }
+    init(start: Date) {
+        local = nil
+        apple = nil
+        isNew = true
+        let cal = Calendar.current
+        let rounded = cal.date(bySetting: .minute, value: 0, of: start) ?? start
+        _draft = State(initialValue: EventDraft(start: rounded, end: rounded.addingTimeInterval(3600)))
+        _category = State(initialValue: .personal)
+        _recurrence = State(initialValue: nil)
+        _calendarID = State(initialValue: "")
+    }
+
+    private var fromFeed: Bool { local?.source == .ical }
+    private var readOnly: Bool { fromFeed || apple?.editable == false }
+
+    var body: some View {
+        let writable = model.calendar.calendars().filter { $0.writable && model.data.preferences.selectedCalendarIDs.contains($0.id) }
+        SheetFrame(title: isNew ? "New Event" : "Event",
+                   canSave: !readOnly && !draft.title.trimmingCharacters(in: .whitespaces).isEmpty && draft.end >= draft.start,
+                   height: 560, delete: isNew || apple?.editable == false ? nil : delete, save: save) {
+            if fromFeed {
+                SwiftUI.Section {
+                    Label("From your Schoology feed. It updates automatically and can't be edited here.", systemImage: "lock")
+                    Button("This Is Actually an Assignment") {
+                        model.edit { FeedImporter.reclassifyAsAssignment(eventID: local!.id, in: &$0) }
+                        dismiss()
+                    }
+                }
+            }
+            SwiftUI.Section {
+                TextField("Title", text: $draft.title)
+                Toggle("All day", isOn: $draft.allDay)
+                DatePicker("Starts", selection: Binding(get: { draft.start }, set: { new in
+                    let duration = draft.end.timeIntervalSince(draft.start)
+                    draft.start = new
+                    draft.end = new.addingTimeInterval(duration)
+                }), displayedComponents: draft.allDay ? [.date] : [.date, .hourAndMinute])
+                DatePicker("Ends", selection: $draft.end, in: draft.start..., displayedComponents: draft.allDay ? [.date] : [.date, .hourAndMinute])
+                TextField("Location", text: $draft.location)
+                TextField("Notes", text: $draft.notes, axis: .vertical).lineLimit(2...8)
+            }
+            .disabled(readOnly)
+            SwiftUI.Section {
+                Picker("Calendar", selection: $calendarID) {
+                    if apple == nil { Text("Nexus Desk").tag("") }
+                    ForEach(writable) { Text("\($0.title) (\($0.account))").tag($0.id) }
+                    if let apple, !writable.contains(where: { $0.id == apple.calendarID }) { Text(apple.calendarName).tag(apple.calendarID) }
+                }
+                .disabled(!isNew && local != nil)
+                if calendarID.isEmpty {
+                    Picker("Category", selection: $category) { ForEach(EventCategory.allCases, id: \.self) { Text($0.label) } }
+                    Picker("Repeats", selection: $recurrence) {
+                        Text("Never").tag(RecurrenceRule.Frequency?.none)
+                        ForEach(RecurrenceRule.Frequency.allCases, id: \.self) { Text($0.rawValue.capitalized).tag(Optional($0)) }
+                    }
+                }
+                if local?.recurrence != nil { Hint("Changes apply to every occurrence.") }
+                if apple != nil { Hint("For a repeating Apple event, changes apply to this occurrence only.") }
+            }
+            .disabled(readOnly)
+        }
+    }
+
+    private func save() {
+        if !calendarID.isEmpty {
+            do { try model.calendar.save(draft, replacing: apple, calendarID: calendarID) }
+            catch { model.errorMessage = error.localizedDescription }
+            return
+        }
+        var event = local ?? EventItem(title: "", start: draft.start, end: draft.end)
+        // Keep the original first date when editing a later occurrence of a repeating event.
+        event.title = draft.title
+        event.start = draft.start
+        event.end = draft.end
+        event.allDay = draft.allDay
+        event.location = draft.location
+        event.notes = draft.notes
+        event.category = category
+        event.recurrence = recurrence.map { RecurrenceRule(frequency: $0, interval: local?.recurrence?.interval ?? 1) }
+        model.edit { data in
+            if let i = data.events.firstIndex(where: { $0.id == event.id }) { data.events[i] = event } else { data.events.append(event) }
+        }
+    }
+
+    private func delete() {
+        if let apple {
+            do { try model.calendar.delete(apple) } catch { model.errorMessage = error.localizedDescription }
+        } else if let local {
+            model.edit { d in if let i = d.events.firstIndex(where: { $0.id == local.id }) { d.events[i].deletedAt = Date() } }
+        }
+    }
+}
+
+struct ProjectEditor: View {
+    @Environment(AppModel.self) private var model
+    @State var project: Project
+    var isNew: Bool
+    static let icons = ["folder.fill", "hammer.fill", "cpu.fill", "airplane", "book.fill", "paintbrush.fill", "music.note",
+                        "figure.run", "leaf.fill", "star.fill", "gearshape.2.fill", "chevron.left.forwardslash.chevron.right"]
+
+    var body: some View {
+        SheetFrame(title: isNew ? "New Project" : "Edit Project", canSave: !project.name.trimmingCharacters(in: .whitespaces).isEmpty,
+                   save: save) {
+            TextField("Name", text: $project.name)
+            TextField("Description", text: $project.details, axis: .vertical).lineLimit(2...6)
+            LabeledContent("Icon") {
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(30)), count: 6)) {
+                    ForEach(Self.icons, id: \.self) { icon in
+                        Image(systemName: icon)
+                            .frame(width: 28, height: 28)
+                            .background(Color(hex: project.colorHex).opacity(project.icon == icon ? 0.25 : 0), in: RoundedRectangle(cornerRadius: 6))
+                            .contentShape(Rectangle())
+                            .onTapGesture { project.icon = icon }
+                    }
+                }
+            }
+            ColorSwatches(selection: $project.colorHex)
+            Toggle("Has a deadline", isOn: Binding(get: { project.deadline != nil }, set: {
+                project.deadline = $0 ? Calendar.current.date(byAdding: .day, value: 14, to: Calendar.current.startOfDay(for: Date())) : nil
+            }))
+            if let deadline = project.deadline {
+                DatePicker("Deadline", selection: Binding(get: { deadline }, set: { project.deadline = $0 }), displayedComponents: .date)
+            }
+            if !isNew { Toggle("Archived", isOn: $project.archived) }
+        }
+    }
+
+    private func save() {
+        model.edit { data in
+            if let i = data.projects.firstIndex(where: { $0.id == project.id }) {
+                // Notes and milestones are edited on the project page, not here.
+                var new = project
+                new.notes = data.projects[i].notes
+                new.milestones = data.projects[i].milestones
+                data.projects[i] = new
+            } else {
+                data.projects.append(project)
+            }
+        }
+        if isNew { model.selectedProjectID = project.id }
+    }
+}
+
+struct NoteEditor: View {
+    @Environment(AppModel.self) private var model
+    @State var note: Note
+    var isNew: Bool
+
+    var body: some View {
+        SheetFrame(title: isNew ? "New Note" : "Note", canSave: !(note.title + note.body).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                   delete: isNew ? nil : { model.edit { d in d.notes.removeAll { $0.id == note.id } } }, save: save) {
+            TextField("Title", text: $note.title)
+            TextEditor(text: $note.body).frame(minHeight: 260)
+            Picker("Project", selection: $note.projectID) {
+                Text("None").tag(UUID?.none)
+                ForEach(model.data.projects) { Text($0.name).tag(UUID?.some($0.id)) }
+            }
+        }
+    }
+
+    private func save() {
+        var saved = note
+        if saved.title.isEmpty { saved.title = String(saved.body.split(separator: "\n").first?.prefix(60) ?? "Note") }
+        model.edit { data in
+            if let i = data.notes.firstIndex(where: { $0.id == saved.id }) { data.notes[i] = saved } else { data.notes.append(saved) }
+        }
+    }
+}

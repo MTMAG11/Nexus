@@ -1,0 +1,459 @@
+import SwiftUI
+import EventKit
+import ServiceManagement
+import UniformTypeIdentifiers
+import NexusCore
+
+enum Section: String, CaseIterable, Identifiable {
+    case dashboard = "Dashboard", calendar = "Calendar", tasks = "Tasks", school = "School", projects = "Projects", inbox = "Inbox", settings = "Settings"
+    var id: String { rawValue }
+    var icon: String {
+        switch self {
+        case .dashboard: return "square.grid.2x2"
+        case .calendar: return "calendar"
+        case .tasks: return "checklist"
+        case .school: return "graduationcap"
+        case .projects: return "square.stack.3d.up"
+        case .inbox: return "tray"
+        case .settings: return "gearshape"
+        }
+    }
+}
+
+enum CalendarMode: String, CaseIterable { case day = "Day", week = "Week", month = "Month" }
+
+/// What the editor sheet is showing.
+enum Editor: Identifiable {
+    case task(TaskItem, isNew: Bool)
+    case assignment(Assignment, isNew: Bool)
+    case localEvent(EventItem, isNew: Bool)
+    case appleEvent(ExternalEvent)
+    case newEvent(Date)
+    case project(Project, isNew: Bool)
+    case note(Note, isNew: Bool)
+
+    var id: String {
+        switch self {
+        case .task(let t, _): return "t\(t.id)"
+        case .assignment(let a, _): return "a\(a.id)"
+        case .localEvent(let e, _): return "e\(e.id)"
+        case .appleEvent(let e): return "x\(e.id)\(e.start)"
+        case .newEvent(let d): return "n\(d)"
+        case .project(let p, _): return "p\(p.id)"
+        case .note(let n, _): return "o\(n.id)"
+        }
+    }
+}
+
+@MainActor
+@Observable
+final class AppModel {
+    private(set) var data: AppData
+    @ObservationIgnored let store: Store
+    @ObservationIgnored let calendar = CalendarService()
+    @ObservationIgnored let notifications = NotificationService()
+    @ObservationIgnored private let capturePanel = QuickCaptureController()
+    @ObservationIgnored private var hotKey: HotKey?
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var lastFeedAttempt = Date.distantPast
+    @ObservationIgnored private var lastReminderSync = Date.distantPast
+    @ObservationIgnored private var reminderSyncRunning = false
+    @ObservationIgnored private var eventCache: [String: [ExternalEvent]] = [:]
+
+    var section: Section = .dashboard
+    var editor: Editor?
+    var showSearch = false
+    var errorMessage: String?
+    var statusMessage: String?
+    var calendarMode = CalendarMode.week
+    var calendarDate = Date()
+    var selectedProjectID: UUID?
+    var selectedCourseID: UUID?
+    var syncingFeed = false
+    var feedError: String?
+    var hasFeedURL = Keychain.feedURL() != nil
+    var hotKeyUnavailable = false
+    /// Bumped when Apple Calendar changes so views re-read it.
+    private(set) var calendarRevision = 0
+    /// Changes every minute so "today" and overdue states stay current.
+    private(set) var now = Date()
+
+    init(store: Store) {
+        self.store = store
+        self.data = store.data
+        if !store.loadWarnings.isEmpty {
+            errorMessage = "\(store.loadWarnings.count) saved records could not be read. They were left untouched on disk."
+        }
+    }
+
+    var isTestData: Bool { ProcessInfo.processInfo.environment["NEXUSDESK_HOME"] != nil }
+
+    // MARK: Lifecycle
+
+    func start() {
+        guard timer == nil else { return }
+        notifications.start()
+        hotKey = HotKey { [weak self] in
+            MainActor.assumeIsolated { self?.showQuickCapture() }
+        }
+        applyHotKeySetting()
+        NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: calendar.store, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.externalChanged() }
+        }
+        NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }
+        do { try Backup.autoBackup(store, directory: AppPaths.backups) }
+        catch { errorMessage = "Automatic backup failed: \(error.localizedDescription)" }
+        refreshBridgeManifest()
+        timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }
+        tick()
+        reschedule()
+    }
+
+    private func tick() {
+        let current = Date()
+        if current.timeIntervalSince(now) >= 60 || !Calendar.current.isDate(current, inSameDayAs: now) {
+            let newDay = !Calendar.current.isDate(current, inSameDayAs: now)
+            now = current
+            if newDay {
+                try? Backup.autoBackup(store, directory: AppPaths.backups)
+                reschedule()
+            }
+        }
+        processInbox()
+        if hasFeedURL && current.timeIntervalSince(lastFeedAttempt) >= Double(max(5, data.preferences.icalRefreshMinutes) * 60) {
+            Task { await syncFeed() }
+        }
+        if current.timeIntervalSince(lastReminderSync) >= 120 { Task { await syncReminders() } }
+    }
+
+    private func externalChanged() {
+        eventCache = [:]
+        calendarRevision += 1
+        Task { await syncReminders() }
+    }
+
+    // MARK: Data
+
+    /// The only way the UI changes data.
+    func edit(_ change: (inout AppData) -> Void) {
+        do {
+            try store.mutate { change(&$0) }
+            data = store.data
+            reschedule()
+        } catch {
+            errorMessage = "Your change could not be saved: \(error.localizedDescription)"
+        }
+    }
+
+    private func reschedule() {
+        guard data.preferences.notificationsEnabled else { notifications.schedule([]); return }
+        notifications.schedule(NotificationPlanner.plan(data))
+    }
+
+    func externalEvents(from: Date, to: Date) -> [ExternalEvent] {
+        _ = calendarRevision
+        let ids = data.preferences.selectedCalendarIDs
+        let key = "\(from.timeIntervalSince1970)-\(to.timeIntervalSince1970)-\(ids.joined())"
+        if let cached = eventCache[key] { return cached }
+        let events = calendar.events(from: from, to: to, calendarIDs: ids)
+        eventCache[key] = events
+        return events
+    }
+
+    func agenda(from: Date, to: Date) -> [AgendaItem] {
+        Agenda.items(data, external: externalEvents(from: from, to: to), from: from, to: to)
+    }
+
+    func course(_ id: UUID?) -> Course? { data.courses.first { $0.id == id } }
+    func project(_ id: UUID?) -> Project? { data.projects.first { $0.id == id } }
+
+    // MARK: Actions
+
+    func capture(_ text: String) {
+        edit { QuickCaptureParser.add(text, to: &$0) }
+    }
+
+    func showQuickCapture() { capturePanel.show(model: self) }
+
+    func newTask(project: UUID? = nil, course: UUID? = nil, due: Date? = nil) {
+        var task = TaskItem(title: "", dueDate: due)
+        task.projectID = project
+        task.courseID = course
+        editor = .task(task, isNew: true)
+    }
+
+    func newAssignment(course: Course? = nil) {
+        var a = Assignment(title: "", dueDate: Calendar.current.startOfDay(for: Date().addingTimeInterval(86400)))
+        a.courseID = course?.id
+        a.courseName = course?.name ?? ""
+        editor = .assignment(a, isNew: true)
+    }
+
+    func toggleTask(_ id: UUID) {
+        guard let task = data.tasks.first(where: { $0.id == id }) else { return }
+        edit { TaskActions.setCompleted(!task.isCompleted, task: id, in: &$0) }
+        if task.reminderID != nil { Task { await syncReminders() } }
+    }
+
+    func toggleAssignment(_ id: UUID) {
+        edit { data in
+            guard let i = data.assignments.firstIndex(where: { $0.id == id }) else { return }
+            data.assignments[i].completedAt = data.assignments[i].isCompleted ? nil : Date()
+        }
+    }
+
+    func open(_ item: AgendaItem) {
+        switch item.kind {
+        case .task(let id):
+            if let t = data.tasks.first(where: { $0.id == id }) { editor = .task(t, isNew: false) }
+        case .assignment(let id):
+            if let a = data.assignments.first(where: { $0.id == id }) { editor = .assignment(a, isNew: false) }
+        case .event(let id):
+            if let e = data.events.first(where: { $0.id == id }) { editor = .localEvent(e, isNew: false) }
+        case .appleEvent(let id):
+            if let e = externalEvents(from: item.start.addingTimeInterval(-1), to: item.end.addingTimeInterval(1))
+                .first(where: { $0.id == id && $0.start == item.start }) { editor = .appleEvent(e) }
+        case .projectDeadline(let id), .milestone(let id, _):
+            selectedProjectID = id
+            section = .projects
+        }
+    }
+
+    func open(_ result: SearchResult) {
+        showSearch = false
+        switch result.kind {
+        case .task:
+            if let t = data.tasks.first(where: { $0.id == result.recordID }) { section = .tasks; editor = .task(t, isNew: false) }
+        case .assignment:
+            if let a = data.assignments.first(where: { $0.id == result.recordID }) { section = .school; editor = .assignment(a, isNew: false) }
+        case .project:
+            selectedProjectID = result.recordID
+            section = .projects
+        case .event:
+            if let date = result.date { calendarDate = date; calendarMode = .day }
+            section = .calendar
+            if let e = data.events.first(where: { $0.id == result.recordID }) { editor = .localEvent(e, isNew: false) }
+        case .note:
+            if let n = data.notes.first(where: { $0.id == result.recordID }) { section = .inbox; editor = .note(n, isNew: false) }
+        }
+    }
+
+    // MARK: Schoology iCal
+
+    func setFeedURL(_ text: String) {
+        do {
+            guard let url = FeedFetcher.normalize(text) else { throw StoreError("Enter the https:// or webcal:// link Schoology gave you.") }
+            try Keychain.setFeedURL(url.absoluteString)
+            hasFeedURL = true
+            feedError = nil
+            Task { await syncFeed() }
+        } catch {
+            feedError = error.localizedDescription
+        }
+    }
+
+    func removeFeedURL() {
+        do {
+            try Keychain.setFeedURL(nil)
+            hasFeedURL = false
+            feedError = nil
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    func syncFeed() async {
+        guard !syncingFeed, let text = Keychain.feedURL(), let url = FeedFetcher.normalize(text) else { return }
+        syncingFeed = true
+        lastFeedAttempt = Date()
+        defer { syncingFeed = false }
+        do {
+            let body = try await FeedFetcher.fetch(url)
+            let feed = try await Task.detached { try ICalParser.parse(body) }.value
+            // The address may have been removed or replaced while downloading.
+            guard Keychain.feedURL() == text else { return }
+            edit { FeedImporter.apply(feed, to: &$0) }
+            feedError = nil
+        } catch {
+            feedError = error.localizedDescription
+            edit { SyncHistory.record(SyncRun(date: Date(), source: .ical, status: .failed, message: error.localizedDescription), in: &$0) }
+        }
+    }
+
+    // MARK: Extension imports
+
+    /// Files queued by the bridge. Applying is idempotent, so a crash mid-way is harmless.
+    private func processInbox() {
+        let fm = FileManager.default
+        guard let files = try? fm.contentsOfDirectory(at: AppPaths.inbox, includingPropertiesForKeys: nil)
+            .filter({ $0.pathExtension == "json" }).sorted(by: { $0.lastPathComponent < $1.lastPathComponent }),
+              !files.isEmpty else { return }
+        for file in files {
+            let ok = importFile(file)
+            let folder = AppPaths.inbox.appendingPathComponent(ok ? "Processed" : "Failed")
+            try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
+            do { try fm.moveItem(at: file, to: folder.appendingPathComponent(file.lastPathComponent)) }
+            catch { try? fm.removeItem(at: file) }
+            let kept = ((try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
+                .sorted { $0.lastPathComponent > $1.lastPathComponent }
+            kept.dropFirst(30).forEach { try? fm.removeItem(at: $0) }
+        }
+    }
+
+    @discardableResult
+    func importFile(_ url: URL) -> Bool {
+        do {
+            let payload = try ExtensionImport.decode(Data(contentsOf: url))
+            var run: SyncRun?
+            edit { run = ExtensionImport.apply(payload, to: &$0) }
+            // Only report success if the change actually reached the database.
+            if let saved = run, !data.syncRuns.contains(where: { $0.id == saved.id }) { run = nil }
+            if let run {
+                statusMessage = "Imported from Schoology: \(run.added) new, \(run.updated) updated, \(run.unchanged) unchanged"
+                    + (run.conflicts > 0 ? ", \(run.conflicts) need review" : "")
+            }
+            return run != nil
+        } catch {
+            errorMessage = error.localizedDescription
+            edit { SyncHistory.record(SyncRun(date: Date(), source: .browserExtension, status: .failed, message: error.localizedDescription), in: &$0) }
+            return false
+        }
+    }
+
+    func chooseImportFile() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.message = "Choose a file exported by the Nexus Desk browser extension"
+        if panel.runModal() == .OK, let url = panel.url { importFile(url) }
+    }
+
+    // MARK: Browser bridge
+
+    static var bridgeDirectory: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Google/Chrome/NativeMessagingHosts", isDirectory: true)
+    }
+    private var bridgeExecutable: URL { Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/nexus-bridge") }
+    var bridgeManifest: URL { Self.bridgeDirectory.appendingPathComponent("\(BridgeHost.hostName).json") }
+    var bridgeInstalled: Bool {
+        _ = statusMessage
+        return FileManager.default.fileExists(atPath: bridgeManifest.path)
+    }
+
+    func installBridge() {
+        do {
+            _ = try BridgeHost.install(executable: bridgeExecutable, directory: Self.bridgeDirectory)
+            statusMessage = "Browser connection installed. Restart Chrome if the extension can't connect."
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    func removeBridge() {
+        try? FileManager.default.removeItem(at: bridgeManifest)
+        statusMessage = "Browser connection removed."
+    }
+
+    /// Keeps the path right if the app was moved since installing.
+    private func refreshBridgeManifest() {
+        guard !isTestData, FileManager.default.fileExists(atPath: bridgeManifest.path) else { return }
+        _ = try? BridgeHost.install(executable: bridgeExecutable, directory: Self.bridgeDirectory)
+    }
+
+    // MARK: Apple
+
+    func enableCalendars() async {
+        do { try await calendar.requestCalendarAccess() } catch { errorMessage = error.localizedDescription }
+        externalChanged()
+    }
+
+    func enableReminders() async {
+        do { try await calendar.requestReminderAccess() } catch { errorMessage = error.localizedDescription }
+        externalChanged()
+    }
+
+    func syncReminders() async {
+        lastReminderSync = Date()
+        var ids = Set(data.preferences.remindersListIDs)
+        if let export = data.preferences.remindersExportListID { ids.insert(export) }
+        guard !reminderSyncRunning, !ids.isEmpty, calendar.reminderAccess else { return }
+        reminderSyncRunning = true
+        defer { reminderSyncRunning = false }
+        guard let records = await calendar.reminders(listIDs: ids) else { return }
+        var plan = ReminderPlan()
+        edit { plan = ReminderSync.merge(records, listIDs: ids, into: &$0) }
+        // Write to Reminders first, then record the links, so a database transaction never waits on EventKit.
+        var failure: String?
+        var written: [UUID: (reminderID: String, fields: ReminderSnapshot)] = [:]
+        for task in data.tasks {
+            let fields = ReminderSync.snapshot(of: task)
+            do {
+                if plan.push.contains(task.id), let rid = task.reminderID {
+                    try calendar.update(reminderID: rid, fields)
+                    written[task.id] = (rid, fields)
+                } else if plan.create.contains(task.id), let list = data.preferences.remindersExportListID {
+                    written[task.id] = (try calendar.createReminder(fields, listID: list), fields)
+                }
+            } catch { failure = error.localizedDescription }
+        }
+        edit { data in
+            for i in data.tasks.indices {
+                guard let link = written[data.tasks[i].id] else { continue }
+                data.tasks[i].reminderID = link.reminderID
+                data.tasks[i].reminderSnapshot = link.fields
+            }
+        }
+        if let failure { errorMessage = "Reminders sync problem: \(failure)" }
+    }
+
+    // MARK: Settings
+
+    func applyHotKeySetting() {
+        if data.preferences.quickCaptureEnabled && !isTestData {
+            hotKeyUnavailable = !(hotKey?.register() ?? true)
+        } else {
+            hotKey?.unregister()
+            hotKeyUnavailable = false
+        }
+    }
+
+    var launchAtLogin: Bool {
+        get { _ = statusMessage; return SMAppService.mainApp.status == .enabled }
+        set {
+            do {
+                if newValue { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+                statusMessage = newValue ? "Nexus Desk will open at login." : "Nexus Desk will not open at login."
+            } catch { errorMessage = "Could not change the login setting: \(error.localizedDescription)" }
+        }
+    }
+
+    func setNotifications(_ enabled: Bool) async {
+        if enabled {
+            let granted = await notifications.requestPermission()
+            if !granted {
+                errorMessage = "Notifications are turned off for Nexus Desk. Allow them in System Settings › Notifications."
+                return
+            }
+        }
+        edit { $0.preferences.notificationsEnabled = enabled }
+    }
+
+    func exportBackup() {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "NexusDesk-\(Date().formatted(.iso8601.year().month().day())).nexusbackup"
+        if panel.runModal() == .OK, let url = panel.url {
+            do { try Backup.export(store, to: url); statusMessage = "Backup saved." }
+            catch { errorMessage = "Backup failed: \(error.localizedDescription)" }
+        }
+    }
+
+    func restore(_ url: URL) {
+        do {
+            let safety = try Backup.restore(url, into: store, safetyDirectory: AppPaths.backups)
+            data = store.data
+            reschedule()
+            applyHotKeySetting()
+            statusMessage = "Restored. Your previous data was saved as \(safety.lastPathComponent)."
+        } catch { errorMessage = error.localizedDescription }
+    }
+}

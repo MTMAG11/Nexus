@@ -1,0 +1,129 @@
+import Foundation
+
+/// A schema step. `apply` runs inside a transaction; index + 1 is the version it produces.
+struct Migration {
+    let apply: (SQLiteDB) throws -> Void
+
+    static let all: [Migration] = [
+        Migration { db in
+            try db.execute("CREATE TABLE records (kind TEXT NOT NULL, id TEXT NOT NULL, json BLOB NOT NULL, PRIMARY KEY (kind, id))")
+        }
+    ]
+}
+
+/// The single owner of persisted data. All writes go through `mutate`, which is atomic:
+/// either every changed record reaches disk or nothing changes, in memory or on disk.
+public final class Store {
+    public private(set) var data = AppData()
+    /// Records that could not be decoded. They are left untouched on disk.
+    public private(set) var loadWarnings: [String] = []
+    public let url: URL?
+    private let db: SQLiteDB
+
+    public static var currentSchemaVersion: Int { Migration.all.count }
+
+    public convenience init(url: URL?) throws {
+        try self.init(url: url, migrations: Migration.all)
+    }
+
+    init(url: URL?, migrations: [Migration], readOnly: Bool = false) throws {
+        self.url = url
+        if let url, !readOnly {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        }
+        db = try SQLiteDB(path: url?.path ?? ":memory:", readOnly: readOnly)
+        let version = try db.userVersion()
+        if version > migrations.count {
+            throw StoreError("This database was written by a newer version of Nexus Desk. Update the app to open it.")
+        }
+        if version < migrations.count {
+            guard !readOnly else { throw StoreError("Database has not been initialised yet.") }
+            if version > 0, let url {
+                // Keep an untouched copy before changing an existing database.
+                let copy = url.deletingPathExtension().appendingPathExtension("pre-migration-v\(version).sqlite")
+                try? FileManager.default.removeItem(at: copy)
+                try db.query("VACUUM INTO ?", [copy.path])
+            }
+            try db.transaction {
+                for index in version..<migrations.count { try migrations[index].apply(db) }
+                try db.execute("PRAGMA user_version = \(migrations.count)")
+            }
+        }
+        try load()
+    }
+
+    /// Read-only snapshot for the browser bridge.
+    public static func snapshot(of url: URL) throws -> AppData {
+        try Store(url: url, migrations: Migration.all, readOnly: true).data
+    }
+
+    private func load() throws {
+        data = AppData()
+        loadWarnings = []
+        data.tasks = try loadRecords("task")
+        data.assignments = try loadRecords("assignment")
+        data.projects = try loadRecords("project")
+        data.courses = try loadRecords("course")
+        data.events = try loadRecords("event")
+        data.notes = try loadRecords("note")
+        data.syncRuns = try loadRecords("syncRun")
+        data.syncRuns.sort { $0.date < $1.date }
+        let prefs: [Preferences] = try loadRecords("preferences")
+        data.preferences = prefs.first ?? Preferences()
+    }
+
+    private func loadRecords<T: Record>(_ kind: String) throws -> [T] {
+        let decoder = JSONDecoder()
+        return try db.query("SELECT json FROM records WHERE kind = ? ORDER BY rowid", [kind]).compactMap { row in
+            do { return try decoder.decode(T.self, from: row[0]) }
+            catch {
+                loadWarnings.append("A \(kind) record could not be read: \(error.localizedDescription)")
+                return nil
+            }
+        }
+    }
+
+    @discardableResult
+    public func mutate<T>(_ body: (inout AppData) throws -> T) throws -> T {
+        var next = data
+        let result = try body(&next)
+        guard next != data else { return result }
+        try db.transaction {
+            try write("task", old: data.tasks, new: &next.tasks)
+            try write("assignment", old: data.assignments, new: &next.assignments)
+            try write("project", old: data.projects, new: &next.projects)
+            try write("course", old: data.courses, new: &next.courses)
+            try write("event", old: data.events, new: &next.events)
+            try write("note", old: data.notes, new: &next.notes)
+            try write("syncRun", old: data.syncRuns, new: &next.syncRuns)
+            if next.preferences != data.preferences {
+                next.preferences.modifiedAt = Date()
+                try upsert("preferences", next.preferences)
+            }
+        }
+        data = next
+        return result
+    }
+
+    private func write<T: Record>(_ kind: String, old: [T], new: inout [T]) throws {
+        if old == new { return }
+        let previous = Dictionary(old.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        var seen = Set<UUID>()
+        for index in new.indices {
+            seen.insert(new[index].id)
+            let before = previous[new[index].id]
+            if before == new[index] { continue }
+            if before != nil { new[index].modifiedAt = Date() }
+            try upsert(kind, new[index])
+        }
+        for id in previous.keys where !seen.contains(id) {
+            try db.query("DELETE FROM records WHERE kind = ? AND id = ?", [kind, id.uuidString])
+        }
+    }
+
+    private func upsert<T: Record>(_ kind: String, _ record: T) throws {
+        let json = try JSONEncoder().encode(record)
+        try db.query("INSERT INTO records (kind, id, json) VALUES (?, ?, ?) ON CONFLICT(kind, id) DO UPDATE SET json = excluded.json",
+                     [kind, record.id.uuidString, json])
+    }
+}

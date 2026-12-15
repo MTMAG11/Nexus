@@ -1,0 +1,57 @@
+name: NexusDesk
+options:
+  deploymentTarget:
+    macOS: "14.0"
+packages:
+  NexusCore:
+    path: ..
+settings:
+  base:
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    DEVELOPMENT_TEAM: ""
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  NexusDesk:
+    type: application
+    platform: macOS
+    sources:
+      - Sources
+      - path: Resources/AppIcon.icns
+    dependencies:
+      - package: NexusCore
+      - target: nexus-bridge
+        embed: true
+        link: false
+        copy:
+          destination: wrapper
+          subpath: Contents/Helpers
+    info:
+      path: Info.plist
+      properties:
+        CFBundleName: Nexus Desk
+        CFBundleDisplayName: Nexus Desk
+        CFBundleIconFile: AppIcon
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.productivity
+        NSCalendarsFullAccessUsageDescription: Nexus Desk shows and edits events in the calendars you select.
+        NSRemindersFullAccessUsageDescription: Nexus Desk keeps the reminder lists you select in step with your tasks.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nexusdesk.app
+        PRODUCT_NAME: Nexus Desk
+        PRODUCT_MODULE_NAME: NexusDesk
+  nexus-bridge:
+    type: tool
+    platform: macOS
+    sources:
+      - path: ../Sources/NexusBridge
+    dependencies:
+      - package: NexusCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nexusdesk.bridge
+        PRODUCT_NAME: nexus-bridge

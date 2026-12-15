@@ -1,0 +1,29 @@
+:root { color-scheme: light dark; --accent: #5b5bd6; --line: color-mix(in srgb, currentColor 14%, transparent); }
+body { width: 380px; margin: 0; padding: 14px; font: 13px/1.4 -apple-system, BlinkMacSystemFont, sans-serif; }
+header { display: flex; gap: 10px; align-items: center; }
+h1 { font-size: 15px; margin: 0; }
+p { margin: 2px 0; }
+.muted, header p, .meta { color: GrayText; font-size: 12px; }
+.page { margin: 10px 0; }
+.buttons, footer { display: flex; gap: 8px; }
+button { font: inherit; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+button:hover:not(:disabled) { background: var(--line); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary:hover:not(:disabled) { filter: brightness(1.12); background: var(--accent); }
+button.link { border: 0; margin-left: auto; color: GrayText; }
+.counts { display: grid; grid-template-columns: repeat(4, 1fr); margin: 10px 0; text-align: center; border: 1px solid var(--line); border-radius: 8px; }
+.counts div { padding: 6px 0; }
+.counts b { display: block; font-size: 18px; }
+.counts span { color: GrayText; font-size: 11px; }
+ul { list-style: none; margin: 0; padding: 0; }
+#errors li { color: #d93025; margin: 3px 0; }
+#list { max-height: 260px; overflow-y: auto; margin: 6px 0 10px; }
+#list li { display: flex; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); }
+#list .body { flex: 1; min-width: 0; }
+#list summary { cursor: pointer; }
+.desc { white-space: pre-wrap; max-height: 110px; overflow-y: auto; font-size: 12px; margin-top: 4px; }
+.auto { display: flex; gap: 6px; align-items: flex-start; margin-bottom: 8px; }
+.tag { font-size: 10px; text-transform: uppercase; border-radius: 4px; padding: 1px 5px; align-self: flex-start; background: var(--line); }
+.tag.new { background: var(--accent); color: #fff; }
+.tag.updated { background: #e8912d; color: #fff; }

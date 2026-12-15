@@ -1,0 +1,349 @@
+import Foundation
+
+public protocol Record: Codable, Identifiable, Equatable where ID == UUID {
+    var id: UUID { get }
+    var modifiedAt: Date { get set }
+}
+
+public enum Priority: Int, Codable, CaseIterable, Comparable, Sendable {
+    case none = 0, low, medium, high
+    public static func < (a: Priority, b: Priority) -> Bool { a.rawValue < b.rawValue }
+    public var label: String { ["None", "Low", "Medium", "High"][rawValue] }
+}
+
+public enum ItemSource: String, Codable, Sendable {
+    case manual, quickCapture, reminders, ical, browserExtension
+    public var label: String {
+        switch self {
+        case .manual: return "Manual"
+        case .quickCapture: return "Quick Capture"
+        case .reminders: return "Apple Reminders"
+        case .ical: return "Schoology iCal"
+        case .browserExtension: return "Browser Extension"
+        }
+    }
+}
+
+public struct RecurrenceRule: Codable, Equatable, Sendable {
+    public enum Frequency: String, Codable, CaseIterable, Sendable { case daily, weekdays, weekly, monthly, yearly }
+    public var frequency: Frequency
+    public var interval: Int
+    public init(frequency: Frequency, interval: Int = 1) {
+        self.frequency = frequency
+        self.interval = max(1, interval)
+    }
+
+    public func next(after date: Date, calendar: Calendar = .current) -> Date {
+        let n = max(1, interval)
+        switch frequency {
+        case .daily: return calendar.date(byAdding: .day, value: n, to: date)!
+        case .weekly: return calendar.date(byAdding: .weekOfYear, value: n, to: date)!
+        case .monthly: return calendar.date(byAdding: .month, value: n, to: date)!
+        case .yearly: return calendar.date(byAdding: .year, value: n, to: date)!
+        case .weekdays:
+            var d = date
+            repeat { d = calendar.date(byAdding: .day, value: 1, to: d)! } while calendar.isDateInWeekend(d)
+            return d
+        }
+    }
+}
+
+/// Snapshot of a linked Apple Reminder at the last successful sync (the merge base).
+public struct ReminderSnapshot: Codable, Equatable, Sendable {
+    public var title: String
+    public var notes: String
+    public var dueDate: Date?
+    public var hasTime: Bool
+    public var completed: Bool
+    public init(title: String, notes: String, dueDate: Date?, hasTime: Bool, completed: Bool) {
+        self.title = title; self.notes = notes; self.dueDate = dueDate
+        self.hasTime = hasTime; self.completed = completed
+    }
+}
+
+public struct TaskItem: Record {
+    public var id = UUID()
+    public var title: String
+    public var notes = ""
+    public var dueDate: Date?
+    public var hasTime = false
+    public var priority = Priority.none
+    public var category = ""
+    public var projectID: UUID?
+    public var courseID: UUID?
+    public var completedAt: Date?
+    public var recurrence: RecurrenceRule?
+    /// The occurrence created when this recurring task was completed.
+    public var spawnedID: UUID?
+    public var estimatedMinutes: Int?
+    public var source = ItemSource.manual
+    /// The day this task was picked as a daily priority.
+    public var priorityDay: Date?
+    public var reminderID: String?
+    public var reminderSnapshot: ReminderSnapshot?
+    public var deletedAt: Date?
+    public var createdAt = Date()
+    public var modifiedAt = Date()
+
+    public init(title: String, dueDate: Date? = nil, hasTime: Bool = false) {
+        self.title = title; self.dueDate = dueDate; self.hasTime = hasTime
+    }
+    public var isCompleted: Bool { completedAt != nil }
+    public func isOverdue(now: Date = Date(), calendar: Calendar = .current) -> Bool {
+        DueDate.isOverdue(dueDate, hasTime: hasTime, completed: isCompleted, now: now, calendar: calendar)
+    }
+}
+
+public enum DueDate {
+    public static func isOverdue(_ due: Date?, hasTime: Bool, completed: Bool, now: Date, calendar: Calendar) -> Bool {
+        guard let due, !completed else { return false }
+        return hasTime ? due < now : calendar.startOfDay(for: due) < calendar.startOfDay(for: now)
+    }
+}
+
+public struct ResourceLink: Codable, Equatable, Hashable, Sendable {
+    public var title: String
+    public var url: String
+    public init(title: String, url: String) { self.title = title; self.url = url }
+}
+
+public enum SyncSource: String, Codable, CaseIterable, Sendable {
+    case ical, browserExtension
+    public var label: String { self == .ical ? "iCal feed" : "Browser extension" }
+}
+
+public enum AssignmentField: String, Codable, CaseIterable, Sendable {
+    case title, courseName, details, dueDate, url, resources
+    public var label: String {
+        switch self {
+        case .title: return "Title"
+        case .courseName: return "Course"
+        case .details: return "Description"
+        case .dueDate: return "Due date"
+        case .url: return "Link"
+        case .resources: return "Resources"
+        }
+    }
+}
+
+public struct DueValue: Codable, Equatable, Sendable {
+    public var date: Date
+    public var hasTime: Bool
+    public init(date: Date, hasTime: Bool) { self.date = date; self.hasTime = hasTime }
+
+    /// A date-only value agrees with any time on the same day.
+    public func agrees(with other: DueValue, calendar: Calendar) -> Bool {
+        if hasTime && other.hasTime { return abs(date.timeIntervalSince(other.date)) < 60 }
+        return calendar.isDate(date, inSameDayAs: other.date)
+    }
+}
+
+/// What one source last told us about an assignment.
+public struct SourceState: Codable, Equatable, Sendable {
+    public var title: String?
+    public var courseName: String?
+    public var details: String?
+    public var due: DueValue?
+    public var url: String?
+    public var resources: [ResourceLink] = []
+    public var firstSeen: Date
+    public var lastVerified: Date
+    /// Set only when this source *changed* its due date after first reporting it.
+    public var dueChangedAt: Date?
+    public init(firstSeen: Date) { self.firstSeen = firstSeen; self.lastVerified = firstSeen }
+}
+
+public struct FieldConflict: Codable, Equatable, Identifiable, Sendable {
+    public var field: AssignmentField
+    /// Human readable competing values, keyed by source (or "you").
+    public var values: [String: String]
+    public var detectedAt: Date
+    public var id: String { field.rawValue }
+    public init(field: AssignmentField, values: [String: String], detectedAt: Date) {
+        self.field = field; self.values = values; self.detectedAt = detectedAt
+    }
+}
+
+public struct Assignment: Record {
+    public var id = UUID()
+    public var title: String
+    public var courseID: UUID?
+    public var courseName = ""
+    public var details = ""
+    public var dueDate: Date?
+    public var hasTime = false
+    public var url: String?
+    public var resources: [ResourceLink] = []
+    public var notes = ""
+    public var priority = Priority.none
+    public var estimatedMinutes: Int?
+    public var completedAt: Date?
+    public var priorityDay: Date?
+    public var origin = ItemSource.manual
+
+    public var schoologyID: String?
+    public var icalUID: String?
+    public var sources: [String: SourceState] = [:]
+    /// Fields the user edited by hand; imports never overwrite them.
+    public var lockedFields: Set<AssignmentField> = []
+    public var conflicts: [FieldConflict] = []
+    /// Conflicts the user already decided, so they are not raised again.
+    public var dismissedConflicts: [String: [String: String]] = [:]
+    public var lastSyncedAt: Date?
+    public var missingFromFeed = false
+    public var deletedAt: Date?
+    public var createdAt = Date()
+    public var modifiedAt = Date()
+
+    public init(title: String, dueDate: Date? = nil, hasTime: Bool = false) {
+        self.title = title; self.dueDate = dueDate; self.hasTime = hasTime
+    }
+    public var isCompleted: Bool { completedAt != nil }
+    public func isOverdue(now: Date = Date(), calendar: Calendar = .current) -> Bool {
+        DueDate.isOverdue(dueDate, hasTime: hasTime, completed: isCompleted, now: now, calendar: calendar)
+    }
+    public func source(_ s: SyncSource) -> SourceState? { sources[s.rawValue] }
+}
+
+public struct Course: Record {
+    public var id = UUID()
+    public var name: String
+    public var colorHex: String
+    public var aliases: [String] = []
+    public var archived = false
+    public var createdAt = Date()
+    public var modifiedAt = Date()
+    public init(name: String, colorHex: String) { self.name = name; self.colorHex = colorHex }
+}
+
+public struct Milestone: Codable, Equatable, Identifiable, Sendable {
+    public var id = UUID()
+    public var title: String
+    public var dueDate: Date?
+    public var completedAt: Date?
+    public init(title: String, dueDate: Date? = nil) { self.title = title; self.dueDate = dueDate }
+}
+
+public struct Project: Record {
+    public var id = UUID()
+    public var name: String
+    public var details = ""
+    public var icon = "folder.fill"
+    public var colorHex = Palette.colors[0]
+    public var deadline: Date?
+    public var notes = ""
+    public var milestones: [Milestone] = []
+    public var archived = false
+    public var createdAt = Date()
+    public var modifiedAt = Date()
+    public init(name: String) { self.name = name }
+}
+
+public enum EventCategory: String, Codable, CaseIterable, Sendable {
+    case personal, school, work, other
+    public var label: String { rawValue.capitalized }
+    public var colorHex: String {
+        switch self {
+        case .personal: return "#2E9E83"
+        case .school: return "#5B5BD6"
+        case .work: return "#D9822B"
+        case .other: return "#8B8D98"
+        }
+    }
+}
+
+/// Events owned by Nexus Desk: created by hand, or mirrored from the iCal feed.
+/// Apple Calendar events are read live from EventKit and never stored here.
+public struct EventItem: Record {
+    public var id = UUID()
+    public var title: String
+    public var start: Date
+    public var end: Date
+    public var allDay = false
+    public var notes = ""
+    public var location = ""
+    public var url: String?
+    public var category = EventCategory.personal
+    public var source = ItemSource.manual
+    public var externalKey: String?
+    public var recurrence: RecurrenceRule?
+    public var missingFromFeed = false
+    public var deletedAt: Date?
+    public var createdAt = Date()
+    public var modifiedAt = Date()
+    public init(title: String, start: Date, end: Date, allDay: Bool = false) {
+        self.title = title; self.start = start; self.end = end; self.allDay = allDay
+    }
+}
+
+public struct Note: Record {
+    public var id = UUID()
+    public var title: String
+    public var body = ""
+    public var projectID: UUID?
+    public var createdAt = Date()
+    public var modifiedAt = Date()
+    public init(title: String) { self.title = title }
+}
+
+public struct SyncRun: Record {
+    public enum Status: String, Codable, Sendable { case success, partial, failed }
+    public var id = UUID()
+    public var date: Date
+    public var source: SyncSource
+    public var status: Status
+    public var added = 0
+    public var updated = 0
+    public var unchanged = 0
+    public var removed = 0
+    public var conflicts = 0
+    public var message = ""
+    public var modifiedAt = Date()
+    public init(date: Date, source: SyncSource, status: Status, message: String = "") {
+        self.date = date; self.source = source; self.status = status; self.message = message
+    }
+}
+
+public struct Preferences: Record {
+    public static let fixedID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
+    public var id = Preferences.fixedID
+    public var onboardingDone = false
+    public var icalRefreshMinutes = 30
+    public var selectedCalendarIDs: [String] = []
+    public var remindersListIDs: [String] = []
+    /// Reminders list that receives tasks created in Nexus Desk; nil = don't export.
+    public var remindersExportListID: String?
+    public var notificationsEnabled = false
+    public var notifyAssignments = true
+    public var notifyTasks = true
+    public var notifyEvents = true
+    public var notifyMilestones = true
+    public var leadHours = 24
+    public var eventLeadMinutes = 15
+    public var morningHour = 8
+    public var quickCaptureEnabled = true
+    /// Feed item keys the user reclassified: true = assignment, false = plain event.
+    public var feedOverrides: [String: Bool] = [:]
+    public var modifiedAt = Date()
+    public init() {}
+}
+
+public enum Palette {
+    public static let colors = ["#5B5BD6", "#2E9E83", "#D9822B", "#D6409F", "#0090FF", "#E5484D", "#8E4EC6", "#46A758"]
+    public static func color(for text: String) -> String {
+        let sum = text.lowercased().unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFFFF }
+        return colors[sum % colors.count]
+    }
+}
+
+public struct AppData: Codable, Equatable {
+    public var tasks: [TaskItem] = []
+    public var assignments: [Assignment] = []
+    public var projects: [Project] = []
+    public var courses: [Course] = []
+    public var events: [EventItem] = []
+    public var notes: [Note] = []
+    public var syncRuns: [SyncRun] = []
+    public var preferences = Preferences()
+    public init() {}
+}

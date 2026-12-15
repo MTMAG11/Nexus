@@ -1,0 +1,83 @@
+import Foundation
+
+/// An Apple Reminder, reduced to the fields that are kept in step.
+public struct ReminderRecord: Equatable, Sendable {
+    public var id: String
+    public var listID: String
+    public var fields: ReminderSnapshot
+    public var modified: Date
+    public init(id: String, listID: String, fields: ReminderSnapshot, modified: Date) {
+        self.id = id; self.listID = listID; self.fields = fields; self.modified = modified
+    }
+}
+
+public struct ReminderPlan: Equatable {
+    /// Tasks whose linked reminder must be rewritten.
+    public var push: [UUID] = []
+    /// Tasks that need a new reminder in the export list.
+    public var create: [UUID] = []
+    public init() {}
+}
+
+/// Three-way merge between tasks and reminders, using the last synced snapshot as the base.
+/// Items are linked by identifier, so an item can never re-import or re-export itself.
+public enum ReminderSync {
+    public static func snapshot(of task: TaskItem) -> ReminderSnapshot {
+        ReminderSnapshot(title: task.title, notes: task.notes, dueDate: task.dueDate, hasTime: task.hasTime, completed: task.isCompleted)
+    }
+
+    static func same(_ a: ReminderSnapshot, _ b: ReminderSnapshot) -> Bool {
+        let dates: Bool
+        switch (a.dueDate, b.dueDate) {
+        case (nil, nil): dates = true
+        case let (x?, y?): dates = abs(x.timeIntervalSince(y)) < 60 && a.hasTime == b.hasTime
+        default: dates = false
+        }
+        return dates && a.title == b.title && a.notes == b.notes && a.completed == b.completed
+    }
+
+    /// Applies remote changes to `data` and returns what must be written to Reminders.
+    /// `reminders` must be the complete contents of `listIDs`.
+    public static func merge(_ reminders: [ReminderRecord], listIDs: Set<String>, into data: inout AppData,
+                             now: Date = Date(), calendar: Calendar = .current) -> ReminderPlan {
+        var plan = ReminderPlan()
+        var byID = Dictionary(reminders.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        for index in data.tasks.indices {
+            let task = data.tasks[index]
+            guard let rid = task.reminderID else { continue }
+            guard let remote = byID.removeValue(forKey: rid) else { continue }
+            if task.deletedAt != nil { continue }
+            let base = task.reminderSnapshot ?? snapshot(of: task)
+            let localChanged = !same(snapshot(of: task), base)
+            let remoteChanged = !same(remote.fields, base)
+            if remoteChanged && (!localChanged || remote.modified > task.modifiedAt) {
+                data.tasks[index].title = remote.fields.title
+                data.tasks[index].notes = remote.fields.notes
+                data.tasks[index].dueDate = remote.fields.dueDate
+                data.tasks[index].hasTime = remote.fields.hasTime
+                data.tasks[index].completedAt = remote.fields.completed ? (task.completedAt ?? now) : nil
+                data.tasks[index].reminderSnapshot = remote.fields
+            } else if localChanged {
+                plan.push.append(task.id)
+            }
+        }
+        // Unlinked reminders become tasks. Old completed ones are not worth importing.
+        for remote in reminders where byID[remote.id] != nil && !remote.fields.completed && listIDs.contains(remote.listID) {
+            var task = TaskItem(title: remote.fields.title, dueDate: remote.fields.dueDate, hasTime: remote.fields.hasTime)
+            task.notes = remote.fields.notes
+            task.source = .reminders
+            task.reminderID = remote.id
+            task.reminderSnapshot = remote.fields
+            task.createdAt = now
+            task.modifiedAt = now
+            data.tasks.append(task)
+        }
+        if data.preferences.remindersExportListID != nil {
+            plan.create = data.tasks.filter {
+                $0.reminderID == nil && $0.deletedAt == nil && !$0.isCompleted
+                    && ($0.source == .manual || $0.source == .quickCapture)
+            }.map(\.id)
+        }
+        return plan
+    }
+}

@@ -1,0 +1,275 @@
+import SwiftUI
+import NexusCore
+
+struct CalendarView: View {
+    @Environment(AppModel.self) private var model
+    private var cal: Calendar { .current }
+
+    var body: some View {
+        @Bindable var model = model
+        VStack(spacing: 0) {
+            PageHeader(title: title) {
+                Picker("View", selection: $model.calendarMode) { ForEach(CalendarMode.allCases, id: \.self) { Text($0.rawValue) } }
+                    .pickerStyle(.segmented).labelsHidden().fixedSize()
+                HStack(spacing: 2) {
+                    Button { move(-1) } label: { Image(systemName: "chevron.left") }.keyboardShortcut("[", modifiers: .command)
+                    Button("Today") { model.calendarDate = Date() }.keyboardShortcut("t", modifiers: .command)
+                    Button { move(1) } label: { Image(systemName: "chevron.right") }.keyboardShortcut("]", modifiers: .command)
+                }
+                DatePicker("Go to", selection: $model.calendarDate, displayedComponents: .date).labelsHidden()
+                Button { model.editor = .newEvent(model.calendarDate) } label: { Label("New Event", systemImage: "plus") }
+                    .buttonStyle(.borderedProminent)
+            }
+            switch model.calendarMode {
+            case .day: TimeGrid(days: [cal.startOfDay(for: model.calendarDate)])
+            case .week: TimeGrid(days: weekDays)
+            case .month: MonthGrid()
+            }
+        }
+    }
+
+    private var weekDays: [Date] {
+        let start = cal.dateInterval(of: .weekOfYear, for: model.calendarDate)!.start
+        return (0..<7).map { cal.date(byAdding: .day, value: $0, to: start)! }
+    }
+
+    private var title: String {
+        switch model.calendarMode {
+        case .day: return model.calendarDate.formatted(.dateTime.weekday(.wide).month(.wide).day())
+        case .week:
+            let days = weekDays
+            return "\(days[0].formatted(.dateTime.month().day())) – \(days[6].formatted(.dateTime.month().day().year()))"
+        case .month: return model.calendarDate.formatted(.dateTime.month(.wide).year())
+        }
+    }
+
+    private func move(_ direction: Int) {
+        let unit: Calendar.Component = model.calendarMode == .day ? .day : model.calendarMode == .week ? .weekOfYear : .month
+        model.calendarDate = cal.date(byAdding: unit, value: direction, to: model.calendarDate)!
+    }
+}
+
+private struct ItemChip: View {
+    @Environment(AppModel.self) private var model
+    var item: AgendaItem
+    var showTime = false
+
+    var body: some View {
+        let color = Color(hex: item.colorHex)
+        HStack(spacing: 3) {
+            if let icon = item.icon { Image(systemName: icon).font(.system(size: 9)) }
+            Text(item.title).strikethrough(item.completed).lineLimit(1)
+            if showTime && !item.allDay { Text(Format.time(item.start)).foregroundStyle(.secondary).lineLimit(1) }
+            Spacer(minLength: 0)
+        }
+        .font(.caption)
+        .padding(.horizontal, 5)
+        .padding(.vertical, 2)
+        // Events are filled; deadlines are outlined so the two are easy to tell apart.
+        .background(color.opacity(item.isDeadline ? 0.06 : 0.22), in: RoundedRectangle(cornerRadius: 4))
+        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(color.opacity(item.isDeadline ? 0.8 : 0), style: StrokeStyle(lineWidth: 1, dash: [3, 2])))
+        .opacity(item.completed ? 0.5 : 1)
+        .contentShape(Rectangle())
+        .onTapGesture { model.open(item) }
+        .help("\(item.title) — \(item.subtitle)")
+    }
+}
+
+private struct TimeGrid: View {
+    @Environment(AppModel.self) private var model
+    var days: [Date]
+    private let hourHeight: CGFloat = 48
+    private let gutter: CGFloat = 54
+    private var cal: Calendar { .current }
+
+    /// Deadlines and all-day items sit in the top strip; timed events go on the grid.
+    private func isBanner(_ item: AgendaItem) -> Bool { item.allDay || item.isDeadline }
+
+    var body: some View {
+        let end = cal.date(byAdding: .day, value: 1, to: days.last!)!
+        let items = model.agenda(from: days.first!, to: end)
+        VStack(spacing: 0) {
+            HStack(alignment: .top, spacing: 0) {
+                Color.clear.frame(width: gutter, height: 1)
+                ForEach(days, id: \.self) { day in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(day.formatted(.dateTime.weekday(.abbreviated).day()))
+                            .font(.callout.weight(cal.isDateInToday(day) ? .bold : .regular))
+                            .foregroundStyle(cal.isDateInToday(day) ? Theme.accent : .primary)
+                            .frame(maxWidth: .infinity)
+                            .onTapGesture { model.calendarDate = day; model.calendarMode = .day }
+                        let banners = items.filter { isBanner($0) && covers($0, day) }
+                        ForEach(banners.prefix(days.count == 1 ? 20 : 4)) { ItemChip(item: $0, showTime: true) }
+                        if days.count > 1 && banners.count > 4 {
+                            Button("+\(banners.count - 4) more") { model.calendarDate = day; model.calendarMode = .day }
+                                .buttonStyle(.link).font(.caption)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 2)
+                }
+            }
+            .padding(.bottom, 6)
+            Divider()
+            ScrollViewReader { proxy in
+                ScrollView {
+                    HStack(alignment: .top, spacing: 0) {
+                        VStack(spacing: 0) {
+                            ForEach(0..<24, id: \.self) { hour in
+                                Text(cal.date(bySettingHour: hour, minute: 0, second: 0, of: days[0])!.formatted(.dateTime.hour()))
+                                    .font(.caption2).foregroundStyle(.secondary)
+                                    .frame(width: gutter - 6, height: hourHeight, alignment: .topTrailing)
+                                    .padding(.trailing, 6)
+                                    .id(hour)
+                            }
+                        }
+                        ForEach(days, id: \.self) { day in
+                            column(day, items.filter { !isBanner($0) && covers($0, day) })
+                        }
+                    }
+                }
+                .onAppear { proxy.scrollTo(7, anchor: .top) }
+            }
+        }
+    }
+
+    private func covers(_ item: AgendaItem, _ day: Date) -> Bool {
+        let next = cal.date(byAdding: .day, value: 1, to: day)!
+        return item.start < next && (item.end > day || item.start >= day)
+    }
+
+    /// Splits overlapping events into side-by-side lanes.
+    private func lanes(_ items: [AgendaItem]) -> [(AgendaItem, Int, Int)] {
+        var result: [(AgendaItem, Int, Int)] = []
+        var cluster: [(AgendaItem, Int)] = []
+        var laneEnds: [Date] = []
+        var clusterEnd = Date.distantPast
+        func flush() {
+            result += cluster.map { ($0.0, $0.1, laneEnds.count) }
+            cluster = []
+            laneEnds = []
+        }
+        for item in items.sorted(by: { $0.start < $1.start }) {
+            if item.start >= clusterEnd { flush() }
+            let end = max(item.end, item.start.addingTimeInterval(1800))
+            if let free = laneEnds.firstIndex(where: { $0 <= item.start }) {
+                laneEnds[free] = end
+                cluster.append((item, free))
+            } else {
+                cluster.append((item, laneEnds.count))
+                laneEnds.append(end)
+            }
+            clusterEnd = max(clusterEnd, end)
+        }
+        flush()
+        return result
+    }
+
+    private func column(_ day: Date, _ items: [AgendaItem]) -> some View {
+        GeometryReader { geo in
+            ZStack(alignment: .topLeading) {
+                VStack(spacing: 0) {
+                    ForEach(0..<24, id: \.self) { hour in
+                        Rectangle().fill(Color.clear).frame(height: hourHeight)
+                            .overlay(alignment: .top) { Divider().opacity(0.6) }
+                            .contentShape(Rectangle())
+                            .onTapGesture(count: 2) {
+                                model.editor = .newEvent(cal.date(bySettingHour: hour, minute: 0, second: 0, of: day)!)
+                            }
+                    }
+                }
+                ForEach(lanes(items), id: \.0.id) { item, lane, count in
+                    let top = max(0, item.start.timeIntervalSince(day) / 3600) * hourHeight
+                    let bottom = min(24, item.end.timeIntervalSince(day) / 3600) * hourHeight
+                    let width = geo.size.width / CGFloat(count)
+                    let color = Color(hex: item.colorHex)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(item.title).font(.caption.weight(.semibold))
+                        Text(Format.time(item.start)).font(.caption2).foregroundStyle(.secondary)
+                    }
+                    .padding(4)
+                    .frame(width: width - 3, height: max(22, bottom - top - 1), alignment: .topLeading)
+                    .background(color.opacity(0.22), in: RoundedRectangle(cornerRadius: 6))
+                    .overlay(alignment: .leading) { RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 3) }
+                    .clipped()
+                    .contentShape(Rectangle())
+                    .onTapGesture { model.open(item) }
+                    .offset(x: CGFloat(lane) * width + 1, y: top)
+                }
+                if cal.isDateInToday(day) {
+                    Rectangle().fill(.red).frame(height: 1.5)
+                        .offset(y: model.now.timeIntervalSince(day) / 3600 * hourHeight)
+                        .allowsHitTesting(false)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: hourHeight * 24)
+        .overlay(alignment: .leading) { Divider() }
+    }
+}
+
+private struct MonthGrid: View {
+    @Environment(AppModel.self) private var model
+    private var cal: Calendar { .current }
+
+    var body: some View {
+        let month = cal.dateInterval(of: .month, for: model.calendarDate)!
+        let start = cal.dateInterval(of: .weekOfYear, for: month.start)!.start
+        let lastWeek = cal.dateInterval(of: .weekOfYear, for: month.end.addingTimeInterval(-1))!.end
+        let count = cal.dateComponents([.day], from: start, to: lastWeek).day!
+        let days = (0..<count).map { cal.date(byAdding: .day, value: $0, to: start)! }
+        let items = model.agenda(from: start, to: lastWeek)
+
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                ForEach(days.prefix(7), id: \.self) { d in
+                    Text(d.formatted(.dateTime.weekday(.abbreviated))).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                }
+            }
+            .padding(.bottom, 4)
+            GeometryReader { geo in
+                let weeks = count / 7
+                let height = geo.size.height / CGFloat(weeks)
+                let visible = max(1, Int((height - 30) / 20))
+                VStack(spacing: 0) {
+                    ForEach(0..<weeks, id: \.self) { week in
+                        HStack(spacing: 0) {
+                            ForEach(days[(week * 7)..<(week * 7 + 7)], id: \.self) { day in
+                                cell(day, items, inMonth: month.contains(day), visible: visible)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: height)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 8)
+    }
+
+    private func cell(_ day: Date, _ items: [AgendaItem], inMonth: Bool, visible: Int) -> some View {
+        let next = cal.date(byAdding: .day, value: 1, to: day)!
+        let mine = items.filter { $0.start < next && ($0.end > day || $0.start >= day) }
+        return VStack(alignment: .leading, spacing: 2) {
+            Text("\(cal.component(.day, from: day))")
+                .font(.callout.weight(cal.isDateInToday(day) ? .bold : .regular))
+                .foregroundStyle(cal.isDateInToday(day) ? .white : inMonth ? .primary : .secondary)
+                .frame(width: 22, height: 22)
+                .background(Circle().fill(cal.isDateInToday(day) ? Theme.accent : .clear))
+            ForEach(mine.prefix(mine.count > visible ? visible - 1 : visible)) { ItemChip(item: $0) }
+            if mine.count > visible {
+                Text("+\(mine.count - max(0, visible - 1)) more").font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(3)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(inMonth ? Color.clear : Color.primary.opacity(0.025))
+        .overlay(Rectangle().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+        .contentShape(Rectangle())
+        .clipped()
+        .onTapGesture(count: 2) { model.editor = .newEvent(cal.date(bySettingHour: 9, minute: 0, second: 0, of: day)!) }
+        .onTapGesture { model.calendarDate = day; model.calendarMode = .day }
+    }
+}

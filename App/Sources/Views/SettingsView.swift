@@ -1,0 +1,221 @@
+import SwiftUI
+import UniformTypeIdentifiers
+import NexusCore
+
+struct SettingsView: View {
+    enum Tab: String, CaseIterable { case general = "General", schoology = "Schoology", apple = "Calendar & Reminders", notifications = "Notifications", data = "Data" }
+    @Environment(AppModel.self) private var model
+    @State private var tab = Tab.schoology
+    @State private var feedText = ""
+    @State private var restoreURL: URL?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            PageHeader(title: "Settings") {
+                Picker("Section", selection: $tab) { ForEach(Tab.allCases, id: \.self) { Text($0.rawValue) } }
+                    .pickerStyle(.segmented).labelsHidden().fixedSize()
+            }
+            Form {
+                switch tab {
+                case .general: general
+                case .schoology: schoology
+                case .apple: apple
+                case .notifications: notifications
+                case .data: data
+                }
+            }
+            .formStyle(.grouped)
+        }
+        .confirmationDialog("Restore this backup?", isPresented: Binding(get: { restoreURL != nil }, set: { if !$0 { restoreURL = nil } })) {
+            Button("Replace Current Data", role: .destructive) { if let url = restoreURL { model.restore(url) } }
+        } message: {
+            Text("Everything in Nexus Desk is replaced with the backup. A copy of your current data is saved first.")
+        }
+    }
+
+    private func pref<V>(_ path: WritableKeyPath<Preferences, V>) -> Binding<V> {
+        Binding(get: { model.data.preferences[keyPath: path] }, set: { value in model.edit { $0.preferences[keyPath: path] = value } })
+    }
+
+    @ViewBuilder private var general: some View {
+        SwiftUI.Section("Quick capture") {
+            Toggle("Global shortcut ⌃⌥Space", isOn: Binding(get: { model.data.preferences.quickCaptureEnabled }, set: { on in
+                model.edit { $0.preferences.quickCaptureEnabled = on }
+                model.applyHotKeySetting()
+            }))
+            if model.hotKeyUnavailable { Label("Another app is already using ⌃⌥Space.", systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
+            Toggle("Open Nexus Desk at login", isOn: Binding(get: { model.launchAtLogin }, set: { model.launchAtLogin = $0 }))
+            Hint("The shortcut works while Nexus Desk is running, even with its window closed.")
+        }
+        SwiftUI.Section("Keyboard") {
+            ForEach([("Search", "⌘K"), ("New task", "⌘N"), ("New event", "⇧⌘N"), ("New assignment", "⇧⌘A"), ("Quick capture", "⇧⌘K"),
+                     ("Switch section", "⌘1 – ⌘7"), ("Calendar back / today / forward", "⌘[  ⌘T  ⌘]"), ("Sync Schoology", "⌘R")], id: \.0) {
+                LabeledContent($0.0, value: $0.1)
+            }
+        }
+    }
+
+    @ViewBuilder private var schoology: some View {
+        SwiftUI.Section("Calendar feed (iCal)") {
+            if model.hasFeedURL {
+                LabeledContent("Feed address", value: "Saved in your keychain")
+                LabeledContent("Last successful sync", value: Format.stamp(SyncHistory.lastSuccess(.ical, in: model.data)))
+                Picker("Refresh every", selection: pref(\.icalRefreshMinutes)) {
+                    Text("15 minutes").tag(15); Text("30 minutes").tag(30); Text("1 hour").tag(60); Text("4 hours").tag(240); Text("Daily").tag(1440)
+                }
+                HStack {
+                    Button(model.syncingFeed ? "Syncing…" : "Sync Now") { Task { await model.syncFeed() } }.disabled(model.syncingFeed)
+                    Spacer()
+                    Button("Remove Feed", role: .destructive) { model.removeFeedURL() }
+                }
+            } else {
+                SecureField("Paste your Schoology iCal link", text: $feedText)
+                Button("Connect") { model.setFeedURL(feedText); if model.hasFeedURL { feedText = "" } }.disabled(feedText.isEmpty)
+                Hint("In Schoology, open Calendar and look for the export or iCal link. Treat it like a password.")
+            }
+            if let error = model.feedError { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
+        }
+        SwiftUI.Section("Browser extension") {
+            LabeledContent("Direct connection to Chrome", value: model.bridgeInstalled ? "Installed" : "Not installed")
+            HStack {
+                Button(model.bridgeInstalled ? "Reinstall" : "Install Connection") { model.installBridge() }
+                if model.bridgeInstalled { Button("Remove") { model.removeBridge() } }
+                Spacer()
+                Button("Import File…") { model.chooseImportFile() }
+            }
+            LabeledContent("Last import", value: Format.stamp(SyncHistory.lastSuccess(.browserExtension, in: model.data)))
+            Hint("Load the “extension” folder of the project in chrome://extensions with Developer mode on. “Import File…” reads an export from the extension if the direct connection isn't available.")
+        }
+        SwiftUI.Section("History") {
+            if model.data.syncRuns.isEmpty { Hint("No imports yet.") }
+            ForEach(model.data.syncRuns.reversed().prefix(20)) { run in
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Image(systemName: run.status == .success ? "checkmark.circle.fill" : run.status == .partial ? "exclamationmark.circle.fill" : "xmark.circle.fill")
+                            .foregroundStyle(run.status == .success ? .green : run.status == .partial ? Theme.warm : .red)
+                        Text(run.source.label)
+                        Spacer()
+                        Text(Format.stamp(run.date)).foregroundStyle(.secondary)
+                    }
+                    Text(run.status == .failed ? run.message
+                         : "\(run.added) new · \(run.updated) updated · \(run.unchanged) unchanged · \(run.removed) removed · \(run.conflicts) to review")
+                        .font(.caption).foregroundStyle(.secondary)
+                    if run.status != .failed && !run.message.isEmpty { Text(run.message).font(.caption).foregroundStyle(.secondary) }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var apple: some View {
+        let service = model.calendar
+        SwiftUI.Section("Apple Calendar") {
+            if service.calendarAccess {
+                Hint("Only the calendars you switch on are shown.")
+                ForEach(service.calendars()) { c in
+                    Toggle(isOn: Binding(get: { model.data.preferences.selectedCalendarIDs.contains(c.id) }, set: { on in
+                        model.edit { d in
+                            d.preferences.selectedCalendarIDs.removeAll { $0 == c.id }
+                            if on { d.preferences.selectedCalendarIDs.append(c.id) }
+                        }
+                    })) {
+                        HStack { Circle().fill(Color(hex: c.colorHex)).frame(width: 9, height: 9); Text(c.title); Text(c.account).foregroundStyle(.secondary) }
+                    }
+                }
+            } else if service.calendarDenied {
+                Hint("Access was declined. Allow Nexus Desk under System Settings › Privacy & Security › Calendars.")
+            } else {
+                Button("Allow Calendar Access…") { Task { await model.enableCalendars() } }
+            }
+        }
+        SwiftUI.Section("Apple Reminders") {
+            if service.reminderAccess {
+                let lists = service.reminderLists()
+                Hint("Reminders from switched-on lists appear as tasks and stay in step both ways.")
+                ForEach(lists) { list in
+                    Toggle(list.title, isOn: Binding(get: { model.data.preferences.remindersListIDs.contains(list.id) }, set: { on in
+                        model.edit { d in
+                            d.preferences.remindersListIDs.removeAll { $0 == list.id }
+                            if on { d.preferences.remindersListIDs.append(list.id) }
+                        }
+                        Task { await model.syncReminders() }
+                    }))
+                }
+                Picker("Send new Nexus Desk tasks to", selection: Binding(get: { model.data.preferences.remindersExportListID }, set: { id in
+                    model.edit { $0.preferences.remindersExportListID = id }
+                    Task { await model.syncReminders() }
+                })) {
+                    Text("Don't send").tag(String?.none)
+                    ForEach(lists.filter(\.writable)) { Text($0.title).tag(String?.some($0.id)) }
+                }
+                Hint("Choosing a list copies your open tasks into it.")
+            } else if service.reminderDenied {
+                Hint("Access was declined. Allow Nexus Desk under System Settings › Privacy & Security › Reminders.")
+            } else {
+                Button("Allow Reminders Access…") { Task { await model.enableReminders() } }
+            }
+        }
+    }
+
+    @ViewBuilder private var notifications: some View {
+        SwiftUI.Section {
+            Toggle("Notifications", isOn: Binding(get: { model.data.preferences.notificationsEnabled }, set: { on in
+                Task { await model.setNotifications(on) }
+            }))
+        }
+        SwiftUI.Section("Notify me about") {
+            Toggle("Assignment deadlines", isOn: pref(\.notifyAssignments))
+            Toggle("Tasks", isOn: pref(\.notifyTasks))
+            Toggle("Events", isOn: pref(\.notifyEvents))
+            Toggle("Project milestones and deadlines", isOn: pref(\.notifyMilestones))
+        }
+        .disabled(!model.data.preferences.notificationsEnabled)
+        SwiftUI.Section("Timing") {
+            Picker("Deadline warning", selection: pref(\.leadHours)) {
+                Text("3 hours before").tag(3); Text("1 day before").tag(24); Text("2 days before").tag(48); Text("3 days before").tag(72)
+            }
+            Picker("Event reminder", selection: pref(\.eventLeadMinutes)) {
+                Text("At start").tag(0); Text("5 minutes before").tag(5); Text("15 minutes before").tag(15); Text("1 hour before").tag(60)
+            }
+            Picker("Morning summary time", selection: pref(\.morningHour)) {
+                ForEach(5..<12, id: \.self) { Text("\($0):00").tag($0) }
+            }
+            Hint("Apple Calendar events and linked reminders use their own alerts, so you aren't told twice.")
+        }
+        .disabled(!model.data.preferences.notificationsEnabled)
+    }
+
+    @ViewBuilder private var data: some View {
+        SwiftUI.Section("Backup") {
+            HStack {
+                Button("Export Backup…") { model.exportBackup() }
+                Button("Restore…") {
+                    let panel = NSOpenPanel()
+                    panel.allowedContentTypes = [UTType(filenameExtension: "nexusbackup") ?? .data]
+                    panel.directoryURL = AppPaths.backups
+                    if panel.runModal() == .OK { restoreURL = panel.url }
+                }
+                Spacer()
+                Button("Show Data Folder") { NSWorkspace.shared.open(AppPaths.root) }
+            }
+            Hint("A backup is also made automatically each day (the last 14 are kept). The feed address is never included.")
+        }
+        SwiftUI.Section("Recently deleted") {
+            let tasks = model.data.tasks.filter { $0.deletedAt != nil }
+            let assignments = model.data.assignments.filter { $0.deletedAt != nil }
+            let events = model.data.events.filter { $0.deletedAt != nil }
+            if tasks.isEmpty && assignments.isEmpty && events.isEmpty { Hint("Nothing here.") }
+            ForEach(tasks) { t in deleted("Task", t.title) { d in if let i = d.tasks.firstIndex(where: { $0.id == t.id }) { d.tasks[i].deletedAt = nil } } }
+            ForEach(assignments) { a in deleted("Assignment", a.title) { d in if let i = d.assignments.firstIndex(where: { $0.id == a.id }) { d.assignments[i].deletedAt = nil } } }
+            ForEach(events) { e in deleted("Event", e.title) { d in if let i = d.events.firstIndex(where: { $0.id == e.id }) { d.events[i].deletedAt = nil } } }
+        }
+    }
+
+    private func deleted(_ kind: String, _ title: String, restore: @escaping (inout AppData) -> Void) -> some View {
+        LabeledContent {
+            Button("Restore") { model.edit(restore) }
+        } label: {
+            Text(title)
+            Text(kind)
+        }
+    }
+}
