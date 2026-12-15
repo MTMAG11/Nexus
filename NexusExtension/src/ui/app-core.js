@@ -42,6 +42,7 @@
       toast(text) { const t = U.h(doc, 'div', { class: 'toast', role: 'status' }, text); host.append(t); life.timeout(() => t.remove(), 3500); },
       async bytes() { try { return await c.storage.local.getBytesInUse(null); } catch (_) { return null; } },
       async requestPermission(name) { try { return await c.permissions.request({ permissions: [name] }); } catch (_) { return false; } },
+      async dropPermission(name) { try { return await c.permissions.remove({ permissions: [name] }); } catch (_) { return false; } },
       pingDesk: () => send({ type: 'native', message: { type: 'ping' } }),
       openPage: (path) => send({ type: 'openPage', path }),
       setFallback: options.setFallback || null,

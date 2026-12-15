@@ -56,8 +56,9 @@ Chrome not restarted). Everything else is an `ok: false` reply with a plain-lang
   `BridgeHost.extensionID` is changed to match, the app is rebuilt, and **Install Connection** is pressed.
   The ID does **not** depend on the folder the extension is loaded from.
 - An extension ID is identity by convention, not authentication; see [NexusDesk/docs/security.md](../NexusDesk/docs/security.md).
-- The extension asks only for Schoology and `storage`, `nativeMessaging`, `offscreen`, `alarms`. Both product
-  check scripts fail if that changes.
+- The extension asks only for Schoology and `storage`, `offscreen`, `alarms`; `nativeMessaging` and `notifications` are
+  optional permissions requested only when the student turns the Desk link or notifications on (extension 1.5.2 and later).
+  Both product check scripts fail if that changes.
 - No cookies, passwords, tokens or raw Schoology responses cross the boundary or are stored by the app.
 
 ## Tests that guard the boundary

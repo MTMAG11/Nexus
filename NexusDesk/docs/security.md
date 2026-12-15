@@ -22,7 +22,7 @@ from the page with the description removed, text inside scripts and styles is ne
 
 ## Permissions
 The extension asks for `https://*.schoology.com/*` (hosted Schoology), `storage`, `alarms`, `offscreen` and
-`nativeMessaging`. Narrowing this to one school's address through optional permissions was considered; it
+`nativeMessaging` (optional from extension 1.5.2: requested when the Desk link is turned on). Narrowing this to one school's address through optional permissions was considered; it
 changes how Chrome installs and updates the extension and cannot be checked without a real installation, so it
 is not part of 1.3. The extension only requests the single host it has seen you use.
 

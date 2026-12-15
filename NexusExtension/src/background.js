@@ -87,10 +87,14 @@ async function native(message) {
 
 function nativeCall(message) {
   return new Promise((resolve) => {
-    chrome.runtime.sendNativeMessage(HOST, message, (response) => {
-      if (chrome.runtime.lastError) resolve({ ok: false, unavailable: true, error: chrome.runtime.lastError.message });
-      else resolve(response || { ok: false, error: 'Nexus Desk sent no reply.' });
-    });
+    // nativeMessaging is an optional permission: until the student allows the link, this API does not exist at all.
+    if (typeof chrome.runtime.sendNativeMessage !== 'function') { resolve({ ok: false, unavailable: true, error: 'The Nexus Desk link is not allowed yet. Turn it on in Settings, under Nexus Desk.' }); return; }
+    try {
+      chrome.runtime.sendNativeMessage(HOST, message, (response) => {
+        if (chrome.runtime.lastError) resolve({ ok: false, unavailable: true, error: chrome.runtime.lastError.message });
+        else resolve(response || { ok: false, error: 'Nexus Desk sent no reply.' });
+      });
+    } catch (error) { resolve({ ok: false, unavailable: true, error: String(error && error.message || error) }); }
   });
 }
 

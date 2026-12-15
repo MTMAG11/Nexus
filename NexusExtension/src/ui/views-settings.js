@@ -45,6 +45,16 @@
     });
   }
 
+  /** Turns the Nexus Desk link on or off. The permission is only asked for here, on an extension page, where Chrome can show its prompt. */
+  async function setDesk(ctx, on) {
+    if (on) {
+      if (ctx.env === 'page' || !ctx.act.requestPermission) { ctx.act.toast && ctx.act.toast('To link Nexus Desk, open Nexus from the toolbar icon, then Settings › Nexus Desk.'); return ctx.act.rerender(); }
+      const granted = await ctx.act.requestPermission('nativeMessaging');
+      if (!granted) { ctx.act.toast('The link needs that permission, so it stays off.'); return ctx.act.rerender(); }
+    } else if (ctx.env !== 'page' && ctx.act.dropPermission) await ctx.act.dropPermission('nativeMessaging');
+    return ctx.act.settings({ features: { desk: on } });
+  }
+
   function general(ctx, k) {
     const { h, field, btn } = k; const s = ctx.settings;
     const patchFeature = async (f, on) => {
@@ -52,6 +62,7 @@
         const granted = await ctx.act.requestPermission('notifications');
         if (!granted) { ctx.act.toast('Notifications were not allowed, so they stay off.'); return ctx.act.rerender(); }
       }
+      if (f === 'desk') return setDesk(ctx, on);
       ctx.act.settings({ features: { [f]: on } });
     };
     return h('div', { class: 'stack' },
@@ -160,7 +171,7 @@
       h('div', { class: 'card' }, h('h2', {}, 'What the extension is allowed to do'), h('ul', { class: 'small stack' },
         h('li', {}, '• Read and add to pages on schoology.com (the sites your school uses), to collect your own assignments and apply your theme.'),
         h('li', {}, '• Store data on this device (storage).'), h('li', {}, '• Run a background timer for optional automatic refresh (alarms) and read pages in a hidden tab (offscreen).'),
-        h('li', {}, '• Talk to the Nexus Desk Mac app (nativeMessaging), only if you turn that link on.'), h('li', {}, '• Show grade notifications (notifications), only if you allow it.'))));
+        h('li', {}, '• Talk to the Nexus Desk Mac app (nativeMessaging, an optional permission that is only requested when you turn that link on).'), h('li', {}, '• Show grade notifications (notifications), only if you allow it.'))));
   }
 
   function desk(ctx, k) {
@@ -169,7 +180,7 @@
     return h('div', { class: 'stack' }, h('div', { class: 'head' }, h('h1', {}, 'Nexus Desk link')),
       h('div', { class: 'card stack' },
         h('p', {}, 'Nexus Desk is a separate Mac app. This extension works fully without it. If you use both, the link lets you review what was collected and send it to the app. Nothing is sent unless you press Send (or choose automatic sending in the sync page).'),
-        h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: on, on: { change: (e) => ctx.act.settings({ features: { desk: e.target.checked } }) } }), h('b', {}, 'Enable the Nexus Desk link')),
+        h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: on, on: { change: (e) => setDesk(ctx, e.target.checked) } }), h('b', {}, 'Enable the Nexus Desk link')),
         on ? h('div', { class: 'row' }, btn('Check connection', async () => { status.textContent = 'Checking…'; const r = await ctx.act.pingDesk(); status.textContent = r.ok ? 'Connected to Nexus Desk.' : (r.error || 'Nexus Desk did not answer. Is the app installed and open at least once?'); }),
           btn('Open sync and review', () => ctx.act.openPage('manage.html#review'), { kind: 'primary' }), btn('Open sync panel', () => ctx.act.openPage('desk.html'))) : h('p', { class: 'muted small' }, 'Off: the extension makes no attempt to contact the Mac app.'),
         status));
@@ -259,9 +270,9 @@
       () => [h('h2', {}, 'Optional features'), h('p', { class: 'small muted' }, 'Everything here is off or on at your choice, and each can be changed later.'),
         h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: f.search, on: { change: (e) => ctx.act.settings({ features: { search: e.target.checked } }) } }), h('span', {}, h('b', {}, 'Search'), h('div', { class: 'small muted' }, 'Ctrl+K or ⌘K on Schoology pages.'))),
         h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: f.notes, on: { change: (e) => ctx.act.settings({ features: { notes: e.target.checked } }) } }), h('span', {}, h('b', {}, 'Private notes and bookmarks'), h('div', { class: 'small muted' }, 'Stored only on this device.'))),
-        h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: f.desk, on: { change: (e) => ctx.act.settings({ features: { desk: e.target.checked } }) } }), h('span', {}, h('b', {}, 'I also use the Nexus Desk Mac app'), h('div', { class: 'small muted' }, 'Turns on the optional link to it. Leave this off if you do not use it.')))],
+        h('p', { class: 'small muted' }, 'Nexus works fully on its own. If you also use the Nexus Desk Mac app, you can link it later in Settings › Nexus Desk.')],
       () => [h('h2', {}, 'Your data stays here'), h('ul', { class: 'list' }, ['Everything is stored in this browser on this device.', 'Nothing is sent to us or to any server. There are no accounts or analytics.', 'Notes, bookmarks and course colours belong to the Schoology account you are signed in as.', 'You can export or erase all of it in Settings.'].map((t) => h('li', {}, k.ico('check', 16), h('span', {}, t))))],
-      () => [h('h2', {}, 'You are set'), h('p', {}, 'Find Settings from the Nexus button at the bottom right of any Schoology page, or the Nexus menu bar on the dashboard.'),
+      () => [h('h2', {}, 'You are set'), h('p', {}, 'Find Appearance and Settings in the side rail (Redesigned) or the Nexus button at the bottom right of any Schoology page.'),
         h('p', {}, 'Press “Show original Schoology” in that menu at any time to see the page exactly as your school made it.'), h('p', { class: 'small muted' }, 'Next, open your Schoology home page and refresh Nexus to collect your courses.')],
     ];
     return h('div', { class: 'palette', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Welcome to Nexus', 'data-nx-onboarding': String(step) },

@@ -40,3 +40,21 @@ What is **not** covered by automation: loading the packed extension into Chrome 
 | forced refresh | 12 | 13,090 | 4 |
 
 These describe the fixture only. The scanning algorithm and its caching are unchanged from V1.0, so no speed-up is claimed.
+
+## Real-Chrome test of the packaged extension (V1.0.2)
+
+`tests/e2e/run.py` loads the **packaged** extension into a real Chrome through the DevTools protocol
+(`Extensions.loadUnpacked`, Chrome 136 or newer) with a throwaway profile, and drives it against a synthetic
+Schoology-like site served from `127.0.0.1` over a temporary self-signed certificate (so the real `*.schoology.com`
+content-script match applies). It touches no real Schoology account and no real data.
+
+```bash
+./scripts/package.sh && rm -rf /tmp/nx-ext && mkdir /tmp/nx-ext && unzip -q build/nexus-extension-*.zip -d /tmp/nx-ext
+python3 tests/e2e/run.py /tmp/nx-ext /tmp/nx-shots
+```
+
+It checks install and extension ID, granted permissions, that Native Messaging is unavailable, first-run onboarding,
+the popup, Classic / Enhanced / Redesigned, theme switching, course cards and GIF pictures, the side rail and Activity tab,
+Original and "bring Nexus back", assignment pages with a native submission form, a test page that must stay untouched,
+the extension pages, Refresh against a page with no courses, settings persistence, the Desk page with the link off, and
+account switching. It is not part of CI (it needs a desktop Chrome). It does **not** test a real school's Schoology.

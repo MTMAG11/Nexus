@@ -1,9 +1,9 @@
 # Security and privacy notes (Nexus Extension)
 
 ## Permissions
-`storage`, `alarms` (optional automatic refresh), `offscreen` (hidden page for background reading), `nativeMessaging` (Nexus Desk link), host access only to `https://*.schoology.com/*`. Optional: `notifications`, requested only when the student turns notifications on. No `tabs`, `history`, `cookies`, `webRequest`, `scripting`, `declarativeNetRequest`; no `web_accessible_resources`; no custom CSP (MV3 default: no remote or inline script). `scripts/check.sh` fails the build if any of this changes.
+Required: `storage`, `alarms` (optional automatic refresh), `offscreen` (hidden page for background reading), host access only to `https://*.schoology.com/*`. Optional, each requested only when the student turns the matching feature on, from an extension page: `notifications` (grade notifications) and `nativeMessaging` (the Nexus Desk link). No `tabs`, `history`, `cookies`, `webRequest`, `scripting`, `declarativeNetRequest`; no `web_accessible_resources`; no custom CSP; no remote code.
 
-`nativeMessaging` is still a required permission, so Chrome shows its warning at install even for people who never use Nexus Desk. Making it optional is a possible improvement; it was not done because it could not be verified in a real browser here and could break upgrades for existing Desk users. Decision for the owner.
+**V1.0.2: `nativeMessaging` is optional.** Chrome therefore no longer shows "communicate with cooperating native applications" at install, and a standalone install never has the API at all (checked in a real Chrome: `chrome.runtime.sendNativeMessage` is undefined until the link is allowed). Turning the link on asks for the permission on an extension page; turning it off gives it back. Someone who already had the link on must switch it on once more in Settings, under Nexus Desk. Without the permission the background reports a plain "not allowed yet" message and never throws.
 
 ## Data
 Everything stays in `chrome.storage.local` on the device. It is not encrypted by the extension. No accounts, analytics, ads or remote services; the interface layers contain no network calls (checked by `check.sh`). The only network reads are the existing same-origin Schoology reads the sync already did. Nothing is sent to Nexus Desk unless the link is on and the student sends it.

@@ -6,7 +6,7 @@
 | `storage` | Saves settings, themes, notes, bookmarks and the collected assignment list on the device. |
 | `alarms` | Optional automatic refresh on a timer the user chooses. Off by default. |
 | `offscreen` | Reads the user's course pages in a hidden page during a refresh, so it can proceed without a visible tab. |
-| `nativeMessaging` | Only for the optional link to the Nexus Desk Mac app. Unused unless the user turns the link on. (Possible future change: make it an optional permission.) |
+| `nativeMessaging` (optional) | Only for the optional link to the Nexus Desk Mac app. Requested only when the user turns the link on. |
 | `notifications` (optional) | Requested only if the user turns on grade-change notifications. |
 | Remote code | None. All code is in the package. |
 

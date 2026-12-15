@@ -1,0 +1,50 @@
+import json, os, subprocess, sys, time, tempfile, base64, select, shutil
+CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+class CDP:
+    def __init__(self, profile, extra=()):
+        a_r, a_w = os.pipe(); b_r, b_w = os.pipe()   # a: we write -> chrome fd3 ; b: chrome fd4 -> we read
+        def pre():
+            os.dup2(a_r, 3); os.dup2(b_w, 4)
+        args = [CHROME, '--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--user-data-dir=' + profile,
+                '--enable-unsafe-extension-debugging', '--remote-debugging-pipe', '--window-size=1400,900',
+                '--host-resolver-rules=MAP test.schoology.com 127.0.0.1', '--ignore-certificate-errors', *extra, 'about:blank']
+        self.p = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, preexec_fn=pre, close_fds=True, pass_fds=(3, 4))
+        os.close(a_r); os.close(b_w)
+        self.w = a_w; self.r = b_r; self.buf = b''; self.id = 0; self.events = []
+    def send(self, method, params=None, session=None, timeout=30):
+        self.id += 1; mid = self.id
+        msg = {'id': mid, 'method': method, 'params': params or {}}
+        if session: msg['sessionId'] = session
+        os.write(self.w, json.dumps(msg).encode() + b'\0')
+        end = time.time() + timeout
+        while time.time() < end:
+            m = self.read(end - time.time())
+            if m is None: continue
+            if m.get('id') == mid:
+                if 'error' in m: raise RuntimeError(method + ': ' + json.dumps(m['error']))
+                return m.get('result', {})
+            self.events.append(m)
+        raise TimeoutError(method)
+    def read(self, timeout):
+        while b'\0' not in self.buf:
+            rr, _, _ = select.select([self.r], [], [], max(0, min(timeout, 1)))
+            if not rr: return None
+            d = os.read(self.r, 1 << 20)
+            if not d: raise EOFError
+            self.buf += d
+        line, self.buf = self.buf.split(b'\0', 1)
+        return json.loads(line)
+    def attach(self, target_id):
+        return self.send('Target.attachToTarget', {'targetId': target_id, 'flatten': True})['sessionId']
+    def ev(self, session, expr, await_=True):
+        r = self.send('Runtime.evaluate', {'expression': expr, 'awaitPromise': await_, 'returnByValue': True}, session)
+        if 'exceptionDetails' in r: raise RuntimeError(json.dumps(r['exceptionDetails'])[:400])
+        return r['result'].get('value')
+    def shot(self, session, path):
+        d = self.send('Page.captureScreenshot', {'format': 'png'}, session)['data']
+        open(path, 'wb').write(base64.b64decode(d))
+    def close(self):
+        try: self.send('Browser.close', timeout=5)
+        except Exception: pass
+        try: self.p.wait(5)
+        except Exception: self.p.kill()

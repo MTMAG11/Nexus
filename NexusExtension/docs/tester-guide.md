@@ -1,0 +1,56 @@
+# Nexus Extension beta: how to install and test
+
+Thanks for trying Nexus Extension. It changes how Schoology looks and adds a few tools (a course dashboard, search,
+assignments, grade calculators, notes and bookmarks). **You do not need the Nexus Desk Mac app, an account or a login
+of any kind.** Everything stays inside your own Chrome on your own computer.
+
+## Install (about 2 minutes)
+
+1. Download the ZIP file you were sent and **extract it** (double-click it on a Mac; right-click, Extract All on Windows).
+   You should get a folder that has a file called `manifest.json` directly inside it.
+2. Open Chrome and go to `chrome://extensions` (type it in the address bar).
+3. Turn on **Developer mode** (top right). If you cannot find the switch, your school or computer does not allow it.
+   Please do not try to get around that. Ask whoever manages the computer, or test on a personal computer.
+4. Click **Load unpacked**.
+5. Choose the extracted folder (the one that contains `manifest.json`) and click Select.
+6. Open your Schoology home page. A short welcome tour appears. Go through it, or skip it.
+7. Pin the extension if you like: the puzzle-piece icon in Chrome, then the pin next to Nexus Extension.
+
+Chrome may remind you at startup that a "developer mode" extension is installed. That is normal for this kind of install.
+
+Use Nexus Extension for a few days as you normally use Schoology.
+
+## The three looks
+
+- **Classic**: Schoology as your school made it, plus a small Nexus button.
+- **Enhanced**: Schoology's own layout with your theme and rounded corners.
+- **Redesigned**: a dashboard of course cards with a side rail (Dashboard, **Activity**, Courses, Calendar, Assignments,
+  Grades, Search, Appearance, Settings, Original). Activity is Schoology's normal feed.
+
+Change the look, theme and colours any time with the **Appearance** button, or from the toolbar icon.
+
+## If something looks wrong
+
+- Click **Original** in the side rail (or "Show original Schoology on this tab" in the toolbar popup). That puts Schoology
+  back exactly as it was on that tab.
+- To pause Nexus everywhere: toolbar icon, then tick **Turn Nexus off everywhere**.
+- To remove it: `chrome://extensions`, then **Remove** on Nexus Extension. Removing it also deletes what it saved.
+- Tests and assignment submission pages are never changed by Nexus.
+
+## Reporting a bug (please keep it private)
+
+Send the person who gave you the ZIP:
+
+- What you did, what you expected, and what happened instead.
+- Which look you were using (Classic, Enhanced, Redesigned) and which page (for example "a course page").
+- Your Chrome version (`chrome://settings/help`) and whether it is Windows, Mac or a Chromebook.
+- A screenshot only if you have **covered up names, grades and anything personal**.
+
+**Never send** your password, anything copied from the address bar that contains a long code, grades, other students'
+names, or your Schoology feed address.
+
+## What Nexus does with your information
+
+It reads pages you already have open or can open in Schoology, saves them in your browser, and shows them back to you.
+It does not send anything to the people who made it or to anyone else. There are no accounts and no analytics. See
+`docs/security-and-privacy.md` for the details.

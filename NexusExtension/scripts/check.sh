@@ -10,15 +10,17 @@ for f in scripts/*.sh; do bash -n "$f" || fail "syntax error in $f"; done
 JSC=/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc
 if [ -x "$JSC" ]; then
   while IFS= read -r f; do "$JSC" -e "checkSyntax('$f')" >/dev/null 2>&1 || fail "syntax error in $f"; done < <(find src -name '*.js' | sort)
+elif command -v node >/dev/null 2>&1; then
+  while IFS= read -r f; do node --check "$f" >/dev/null 2>&1 || fail "syntax error in $f"; done < <(find src -name '*.js' | sort)
 else
-  echo "NOT RUN: JavaScript syntax check (jsc not found)"; failed=2
+  echo "NOT RUN: JavaScript syntax check (neither jsc nor node found)"; failed=2
 fi
 
 python3 -I - <<'PY' || fail "extension manifest"
 import json, os, re, sys
 m = json.load(open('manifest.json'))
-if (set(m.get('permissions', [])) != {'storage', 'nativeMessaging', 'offscreen', 'alarms'}
-        or m.get('optional_permissions', []) != ['notifications']
+if (set(m.get('permissions', [])) != {'storage', 'offscreen', 'alarms'}
+        or sorted(m.get('optional_permissions', [])) != ['nativeMessaging', 'notifications']
         or m.get('host_permissions') != ['https://*.schoology.com/*'] or m.get('externally_connectable')):
     sys.exit("the extension asks for more than it needs")
 if m.get('optional_host_permissions') or m.get('web_accessible_resources') or m.get('content_security_policy'):

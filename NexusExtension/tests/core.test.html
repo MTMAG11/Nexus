@@ -210,7 +210,7 @@ const all = A.dedupe(A.rows(items, courseList, data, NOW));
 check('two assignments with the same title and deadline but different ids are both kept', [all.length, all.filter((r) => r.title === 'Essay').map((r) => r.id).sort()], [6, ['1', '5']]);
 check('look-alikes are reported, never merged', A.lookAlikes(all), { 1: ['5'], 5: ['1'] });
 check('the same id is one row', A.rows({ 1: items[1] }, courseList, data, NOW).length, 1);
-check('course nickname is local and the original name stays available', A.courseView(courseList[1], data.courses[20]), { id: '20', original: 'Biology', name: 'Bio', nickname: 'Bio', color: '#ff0000', icon: '', pinned: false, hidden: false, order: null, section: '', code: '' });
+check('course nickname is local and the original name stays available', A.courseView(courseList[1], data.courses[20]), { id: '20', original: 'Biology', name: 'Bio', nickname: 'Bio', color: '#ff0000', icon: '', cover: '', pinned: false, hidden: false, order: null, section: '', code: '' });
 const ids = (view, extra) => A.select(all, { view, ...extra }, 'due', NOW).map((r) => r.id);
 check('upcoming: future, not done, not submitted, soonest first', ids('upcoming'), ['1', '5']);
 check('due today lists today whatever the time', ids('today').sort(), ['2', '3']);
