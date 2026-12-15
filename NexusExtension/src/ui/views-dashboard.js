@@ -58,19 +58,26 @@
     return style;
   }
 
+  // Reads a chosen or dropped picture, shrinks it and saves it as the course cover.
+  async function takePhoto(ctx, c, file, say) {
+    try { await ctx.act.op('setCourse', { id: c.id, patch: { cover: await root.NexusKit.shrinkImage(ctx.doc, file, 640, 150000) } }); }
+    catch (err) { if (say) say.textContent = err.message; else ctx.ui.photoError = { id: c.id, text: err.message }, ctx.ui.cardMenu = c.id, ctx.act.rerender(); }
+  }
+  function photoPicker(ctx, k, c, say) {
+    return k.h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', style: { display: 'none' }, 'aria-label': 'Photo for ' + c.name, on: { change: (e) => { const f = e.target.files[0]; if (f) takePhoto(ctx, c, f, say); e.target.value = ''; } } });
+  }
+
   function cardMenu(ctx, k, c, ids) {
     const { h, btn, field } = k;
     const set = (patch) => ctx.act.op('setCourse', { id: c.id, patch });
     const move = (d) => { const o = [...ids]; const i = o.indexOf(c.id); const j = i + d; if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; ctx.act.op('reorderCourses', { ids: o }); };
-    const msg = h('p', { class: 'small', role: 'status' });
+    const msg = h('p', { class: 'small', role: 'status' }, ctx.ui.photoError && ctx.ui.photoError.id === c.id ? ctx.ui.photoError.text : '');
+    ctx.ui.photoError = null;
     return h('div', { class: 'stack', style: { padding: '12px 14px', 'border-top': '1px solid var(--nx-border)' } },
       h('div', { class: 'swatches', role: 'group', 'aria-label': 'Colour' }, COVER_COLORS.map((col) => h('button', { type: 'button', class: 'swatch-btn', style: { background: col }, 'aria-label': 'Colour ' + col, 'aria-pressed': String(c.color === col), on: { click: () => set({ color: col }) } }))),
       h('div', { class: 'row' }, field('Name (only here)', h('input', { type: 'text', value: c.nickname, maxlength: 60, placeholder: c.original, on: { change: (e) => set({ nickname: e.target.value.trim() }) } })),
         field('Icon', h('input', { type: 'text', value: c.icon, maxlength: 2, size: 3, placeholder: '📘', on: { change: (e) => set({ icon: e.target.value.trim() }) } }))),
-      h('div', { class: 'row' }, h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', 'aria-label': 'Cover picture for ' + c.name, on: { change: async (e) => {
-        const f = e.target.files[0]; if (!f) return;
-        try { set({ cover: await root.NexusKit.shrinkImage(ctx.doc, f, 640, 150000) }); } catch (err) { msg.textContent = err.message; }
-      } } }), c.cover ? btn('Remove cover', () => set({ cover: '' }), { kind: 'quiet' }) : null),
+      h('div', { class: 'row' }, (() => { const pick = photoPicker(ctx, k, c, msg); return [pick, btn(c.cover ? 'Change photo' : 'Add photo', () => pick.click()), c.cover ? btn('Remove photo', () => set({ cover: '' }), { kind: 'quiet' }) : null]; })()),
       h('div', { class: 'row' }, btn(c.pinned ? 'Unpin' : 'Pin to top', () => set({ pinned: !c.pinned })), btn('Hide', () => set({ hidden: true }), { title: 'Hides it here only. You can restore it below the courses.' }),
         btn('Earlier', () => move(-1)), btn('Later', () => move(1)), btn('Done', () => { ctx.ui.cardMenu = null; ctx.act.rerender(); })), msg);
   }
@@ -84,10 +91,12 @@
       on: {
         dragstart: (e) => { ctx.ui.dragging = c.id; card.classList.add('dragging'); try { e.dataTransfer.setData('text/plain', c.id); e.dataTransfer.effectAllowed = 'move'; } catch (_) { /* synthetic event */ } },
         dragend: () => { ctx.ui.dragging = null; card.classList.remove('dragging'); },
-        dragover: (e) => { if (ctx.ui.dragging && ctx.ui.dragging !== c.id) { e.preventDefault(); card.classList.add('drop'); } },
+        dragover: (e) => { const hasFile = e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files'); if (hasFile || (ctx.ui.dragging && ctx.ui.dragging !== c.id)) { e.preventDefault(); card.classList.add('drop'); } },
         dragleave: () => card.classList.remove('drop'),
         drop: (e) => {
           e.preventDefault(); card.classList.remove('drop');
+          const pic = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          if (pic && !ctx.ui.dragging) { takePhoto(ctx, c, pic); return; }
           const from = ctx.ui.dragging; ctx.ui.dragging = null;
           if (!from || from === c.id) return;
           const o = ids.filter((x) => x !== from); o.splice(o.indexOf(c.id), 0, from);
@@ -96,6 +105,7 @@
       } },
       h('div', { class: 'cover' + (c.cover ? ' img' : ''), style: coverStyle(c) },
         c.pinned ? h('span', { class: 'pinned' }, 'Pinned') : null,
+        (() => { const pick = photoPicker(ctx, k, c); return [pick, h('button', { type: 'button', class: 'menubtn photobtn', title: c.cover ? 'Change photo' : 'Add a photo', 'aria-label': (c.cover ? 'Change photo for ' : 'Add a photo to ') + c.name, on: { click: () => pick.click() } }, ico('camera', 18))]; })(),
         h('button', { type: 'button', class: 'menubtn', 'aria-label': 'Customize ' + c.name, 'aria-expanded': String(open), on: { click: () => { ctx.ui.cardMenu = open ? null : c.id; ctx.act.rerender(); } } }, ico('more', 18)),
         c.icon ? h('span', { class: 'glyph', 'aria-hidden': 'true' }, c.icon) : null),
       h('div', { class: 'cbody' },

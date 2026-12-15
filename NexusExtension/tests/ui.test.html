@@ -107,8 +107,10 @@ check('a pinned course appears in the navigation', all('nav a').some((a) => a.ge
 
 // ---- course cards: customise, pin, reorder, hide and restore
 app.go('home'); await wait(100);
-click(all('article.ccard')[0].querySelector('button.menubtn')); await wait(100);
+click(all('article.ccard')[0].querySelector('button[aria-expanded]')); await wait(100);
 check('the card menu opens', !!find('.ccard .swatches'), true);
+check('every card shows a photo button', all('article.ccard').every((c) => !!c.querySelector('.photobtn')), true);
+check('the menu offers Add photo', !!all('.ccard button').find((b) => b.textContent === 'Add photo'), true);
 click(all('.swatch-btn')[3]); await wait(300);
 const cid = all('article.ccard')[0].getAttribute('data-course');
 check('a card colour is saved locally', /^#[0-9a-f]{6}$/.test(data().courses[cid].color), true);

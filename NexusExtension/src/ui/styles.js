@@ -100,6 +100,7 @@
 .nx .cover.img::before,.nx .cover.img::after{display:none}
 .nx .cover .glyph{font-size:34px;line-height:1;position:relative;text-shadow:0 1px 2px rgba(0,0,0,.25)}
 .nx .cover .menubtn{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.35);color:#fff;border:0;border-radius:999px;width:30px;height:30px;display:grid;place-items:center;cursor:pointer;z-index:1}
+.nx .cover .photobtn{right:44px}
 .nx .cover .menubtn:hover{background:rgba(0,0,0,.55)}
 .nx .cover .pinned{position:absolute;top:10px;left:12px;background:rgba(0,0,0,.35);border-radius:999px;padding:2px 9px;font-size:.78em;z-index:1}
 .nx .cbody{padding:calc(12px*var(--s)) calc(14px*var(--s)) calc(8px*var(--s));flex:1;display:flex;flex-direction:column;gap:5px}
