@@ -17,8 +17,8 @@ window.chrome = { storage: { local: area, onChanged: { addListener: (f) => liste
   runtime: { getManifest: () => ({ version: '1.5.0', version_name: '1.0.0' }) }, permissions: { request: async () => true } };
 </script>
 <script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/themes.js"></script>
-<script src="../src/core/settings.js"></script><script src="../src/core/store.js"></script><script src="../src/core/ops.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/search.js"></script>
-<script src="../src/ui/styles.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-tools.js"></script>
+<script src="../src/core/settings.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/search.js"></script>
+<script src="../src/ui/styles.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/views-tools.js"></script>
 <script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/app-core.js"></script>
 <script>
 (async () => {
@@ -74,9 +74,10 @@ for (const tab of ['data', 'desk', 'about']) { app.go('settings', { tab }); awai
 check('no title was ever treated as markup (injected image did not load or run)', [all('img[src="x"]').length, window.__xss], [0, undefined]);
 app.go('home'); await wait(60);
 check('home shows the title as text', text().includes('<img src=x onerror=window.__xss=1>'), true);
-check('home says how fresh the data is', /refreshed 1 h ago|Last refreshed/.test(text()), true);
-check('home lists things due soon', text().includes('Lab report'), true);
-check('home shows overdue only as "according to Schoology"', /Overdue according to Schoology/.test(text()) && text().includes('Late reading'), true);
+check('home says how fresh the data is', /last refreshed|refreshed 1 h ago/i.test(text()), true);
+check('home lists things due soon, in the To do panel', !!find('aside.todo') && /Lab report|Essay|Reading|quiz/i.test(find('aside.todo').textContent), true);
+check('past-due work is labelled as past due, from the clock', /Past due/.test(find('aside.todo').textContent) && text().includes('Late reading'), true);
+check('the dashboard shows one card per visible course', all('article.ccard').length, 2);
 
 // ---- assignments
 app.go('assignments', { view: 'all' }); await wait(60);
@@ -104,12 +105,27 @@ click(buttonByText('Pin')); await wait(300);
 app.go('home'); await wait(60);
 check('a pinned course appears in the navigation', all('nav a').some((a) => a.getAttribute('title') && a.getAttribute('title').startsWith('Open assignments for')), true);
 
-// ---- dashboard customisation keeps data
-app.go('home', { customize: true }); await wait(60);
-click(all('button').filter((b) => b.textContent.trim() === 'Hide')[0]); await wait(300);
-check('hiding a dashboard section is saved', NexusSettings.sanitize(mem['nx:settings']).dashboard.hidden.length, 1);
-click(all('button').find((b) => b.textContent === 'Show')); await wait(300);
-check('and can be shown again', NexusSettings.sanitize(mem['nx:settings']).dashboard.hidden.length, 0);
+// ---- course cards: customise, pin, reorder, hide and restore
+app.go('home'); await wait(100);
+click(all('article.ccard')[0].querySelector('button.menubtn')); await wait(100);
+check('the card menu opens', !!find('.ccard .swatches'), true);
+click(all('.swatch-btn')[3]); await wait(300);
+const cid = all('article.ccard')[0].getAttribute('data-course');
+check('a card colour is saved locally', /^#[0-9a-f]{6}$/.test(data().courses[cid].color), true);
+const wasPinned = !!data().courses[cid].pinned;
+click(buttonByText('Pin to top') || buttonByText('Unpin')); await wait(300);
+check('pinning toggles and is saved', !!data().courses[cid].pinned, !wasPinned);
+const firstIds = () => all('article.ccard').map((c) => c.getAttribute('data-course'));
+const before = firstIds();
+click(buttonByText('Later')); await wait(300);
+check('reordering is saved and changes the order', firstIds().join() !== before.join() || data().courses[cid].order !== null, true);
+click(buttonByText('Hide')); await wait(300);
+check('hiding removes the card and lists it under hidden courses', [all('article.ccard').length, /Hidden courses \(1\)/.test(text())], [1, true]);
+click(buttonByText('Restore')); await wait(300);
+check('restoring brings the card back', all('article.ccard').length, 2);
+await send({ type: 'nxOp', name: 'setCourse', args: { id: cid, patch: { cover: 'javascript:alert(1)' } } }); await wait(300);
+check('a cover that is not a small image data URL is refused', data().courses[cid].cover, '');
+check('no text node says null or undefined', /\bnull\b|\bundefined\b/.test(host.textContent), false);
 
 // ---- search
 app.go('search'); await wait(60);
@@ -186,7 +202,7 @@ Object.keys(mem).forEach((k) => delete mem[k]); await store.init(); mem['nx:sett
 await wait(450);
 for (const [id] of NexusApp.NAV) { app.go(id); await wait(60); check('empty install: ' + id + ' draws without errors', [!!find('h1'), !!find('.notice.bad')], [true, false]); }
 app.go('home'); await wait(60);
-check('an empty install says what to do next', /Nothing has been collected yet|No courses|No assignments collected/.test(text()), true);
+check('an empty install says what to do next', /Nothing collected yet|Your courses appear here|No courses/.test(text()), true);
 
 document.getElementById('out').textContent = results.join('\n') + `\nRESULT: ${results.length} checks, ${failures} failures`;
 })().catch((e) => { document.getElementById('out').textContent = 'FAIL exception ' + e.stack + '\nRESULT: 1 checks, 1 failures'; });

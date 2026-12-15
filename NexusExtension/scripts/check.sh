@@ -47,6 +47,8 @@ for root, _, names in os.walk('src'):
             if not os.path.exists(os.path.normpath(os.path.join(root, ref))): sys.exit("missing script %s in %s" % (ref, path))
 PY
 
+# replaceChildren(null) writes the word "null" into the page: every interface file uses NexusUtil.setChildren instead
+if grep -rnE '\.replaceChildren\(' src/ui src/page src/popup.js src/app; then fail "use NexusUtil.setChildren instead of replaceChildren"; fi
 grep -rnE '\.(innerHTML|outerHTML)\s*=|insertAdjacentHTML|document\.write|\beval\(|new Function|importScripts\(.https?:' src --include=*.js && fail "unsafe DOM or code API in the extension"
 # The interface layers make no network requests of their own: no calls out, no analytics, no remote code.
 grep -rnE '\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource' src/core src/ui src/page src/app src/popup.js && fail "network access in the interface layers"

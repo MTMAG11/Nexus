@@ -347,7 +347,7 @@ async function onAlarm() {
   await startSync({ mode: !lastSync?.fullAt || Date.now() - lastSync.fullAt > week ? 'full' : 'quick' });
 }
 
-const PAGE_MESSAGES = new Set(['scanned', 'nxOp', 'nxSettings', 'openPage', 'nxRefresh']);
+const PAGE_MESSAGES = new Set(['scanned', 'nxOp', 'nxSettings', 'openPage', 'nxRefresh', 'nxCancel']);
 const OWN_PAGES = new Set(['app/app.html', 'manage.html', 'desk.html']);
 
 const handlers = {
@@ -359,8 +359,10 @@ const handlers = {
     return { ok: true };
   },
   async scanned({ result: r, userId }, sender) {
+    const who = await trackScope(schoolOrigin(sender.url || sender.tab?.url || ''), userId);
+    // Cannot tell whose page this is: do not mix it into anyone's collected list.
+    if (who.state === 'uncertain') return;
     await useOrigin(schoolOrigin(sender.url || sender.tab?.url || ''));
-    await trackScope(schoolOrigin(sender.url || sender.tab?.url || ''), userId);
     const extra = {};
     if (r.pageType !== 'unsupported' && r.pageType !== 'login') {
       extra.lastScan = { at: Date.now(), pageType: r.pageType, course: r.course, found: r.items.length, warnings: r.warnings,
@@ -405,6 +407,7 @@ const handlers = {
   startSync: (message) => startSync(message),
   /** The in-page Refresh button: a quick sync and nothing else. */
   nxRefresh: () => startSync({ mode: 'quick' }),
+  nxCancel: () => handlers.cancelSync(),
   async cancelSync() {
     const { sync } = await state();
     const reply = await chrome.runtime.sendMessage({ target: 'offscreen', type: 'cancel' }).catch(() => null);
@@ -420,10 +423,12 @@ const handlers = {
     await afterSettings(next);
     return { ok: true, settings: next };
   },
-  async nxOp({ name, args }) {
+  async nxOp({ name, args, userId }, sender) {
     await ready;
-    const scope = await currentScope();
-    await nx.mutateData(scope, (d) => NexusOps.apply(d, name, args));
+    // The account is the one THIS tab shows, never a globally selected one, so a slow request cannot land in another account.
+    const who = await scopeFor(userId, sender);
+    if (!who.scope) return { ok: false, error: 'Nexus could not confirm which Schoology account this is, so it saved nothing.' };
+    await nx.mutateData(who.scope, (d) => NexusOps.apply(d, name, args));
     return { ok: true };
   },
   async nxBackground({ dataUrl }) {
@@ -445,23 +450,43 @@ const handlers = {
 const NO_SCOPE = 'local|unknown-user';
 async function currentScope() { return (await nx.getScope()) || NO_SCOPE; }
 
+async function idHosts() { return ((await chrome.storage.local.get('nx:idHosts'))['nx:idHosts']) || {}; }
+
 /**
- * Which account is signed in. When it changes (another student, another school) what was collected for the
- * previous one is dropped, so one person's courses are never shown as another's. Personal notes stay under
- * the account they were written for.
+ * The account a message is about. Pages are resolved from their own address and the account id they read; the
+ * extension's own pages use the account last confirmed. Returns { state, scope } (scope is null when uncertain).
+ */
+async function scopeFor(userId, sender) {
+  const url = sender?.url || sender?.tab?.url || '';
+  if (!sender?.tab || url.startsWith(chrome.runtime.getURL(''))) return { state: 'own', scope: await currentScope() };
+  let host = '';
+  try { host = new URL(url).host; } catch (_) { /* uncertain */ }
+  return NexusScope.resolve(await idHosts(), host, userId);
+}
+
+/**
+ * Records the account a Schoology page shows. When it changes (another student, another school) what was collected
+ * for the previous one is dropped, so one person's courses are never shown as another's. Personal notes stay under
+ * the account they were written for. When the account cannot be told, nothing is changed and the caller must not
+ * store what it saw.
  */
 async function trackScope(origin, userId) {
-  if (!origin) return;
   await ready;
+  let host = '';
+  try { host = new URL(origin).host; } catch (_) { return { state: 'uncertain', scope: null }; }
+  const hosts = await idHosts();
+  const who = NexusScope.resolve(hosts, host, userId);
+  if (who.state === 'verified' && !hosts[who.host]) await chrome.storage.local.set({ 'nx:idHosts': { ...hosts, [who.host]: true } });
+  if (!who.scope) return who;
   const previous = await nx.getScope();
-  let next = NexusScope.scopeKey(origin, userId);
-  // The user id is not always readable: stay with the known account on the same school.
-  if (previous && previous.split('|')[0] === next.split('|')[0] && next.endsWith('|unknown-user')) next = previous;
-  if (previous === next) return;
-  if (NexusScope.changed(previous, next)) {
+  if (previous === who.scope) return who;
+  // No id readable and none ever has been at this school: keep the account already recorded for it rather than downgrading it.
+  if (who.state === 'host-only' && previous && previous.split('|')[0] === who.host) return who;
+  if (NexusScope.changed(previous, who.scope)) {
     await chrome.storage.local.remove([...MAPS, 'lastScan', 'lastSync', 'lastAutoSend', 'courses', 'needsLogin', 'autoSend']);
   }
-  await nx.setScope(next);
+  await nx.setScope(who.scope);
+  return who;
 }
 
 async function afterSettings(settings) {

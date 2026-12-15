@@ -6,8 +6,8 @@
 
   const MODE_INFO = {
     classic: ['Classic', 'Schoology looks exactly as your school made it. Nexus adds its tools (search, bookmarks, notes) in a small button.'],
-    enhanced: ['Enhanced', 'Schoology keeps its layout. Nexus applies your theme, fonts and spacing and adds a side rail for your courses.'],
-    redesigned: ['Redesigned', 'Your Schoology home page is replaced by the Nexus dashboard. The original page is one click away at any time.'],
+    enhanced: ['Enhanced', 'Schoology keeps its layout. Nexus applies your theme to the page and adds the Nexus button, with the dashboard a click away.'],
+    redesigned: ['Redesigned', 'Nexus adds a navigation bar and a course-card dashboard, and a header on course and assignment pages. Schoology’s own pages stay underneath, and the original is one click away.'],
   };
   const FEATURE_INFO = {
     navigation: ['Course rail and quick navigation', 'Pinned and recent courses beside Schoology pages.'],
@@ -67,7 +67,7 @@
         S.FEATURES.map((f) => h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: s.features[f], on: { change: (e) => patchFeature(f, e.target.checked) } }), h('span', {}, h('b', {}, FEATURE_INFO[f][0]), ' ', h('span', { class: 'muted small' }, FEATURE_INFO[f][1]))))),
       s.features.notifications ? h('div', { class: 'card' }, h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: s.notifications.hideValues, on: { change: (e) => ctx.act.settings({ notifications: { hideValues: e.target.checked } }) } }), 'Hide the grade itself in notifications (recommended on shared screens)')) : null,
       h('div', { class: 'card stack' }, h('h2', {}, 'GPA level bonuses'), h('div', { class: 'row' }, Object.entries({ honors: 0.5, ap: 1, ...s.gpa.levels }).map(([n, v]) => field(n, h('input', { type: 'number', step: 0.1, min: 0, max: 2, value: v, style: { width: '80px' }, on: { change: (e) => ctx.act.settings({ gpa: { levels: { ...s.gpa.levels, [n]: Number(e.target.value) } } }) } }))))),
-      h('div', { class: 'card row between' }, h('div', {}, h('b', {}, 'Run the welcome tour again')), btn('Restart', () => ctx.act.settings({ onboarded: false }))));
+      h('div', { class: 'card row between' }, h('div', {}, h('b', {}, 'Run the welcome tour again')), btn('Restart', () => ctx.act.settings({ onboarded: false, onboardingStep: 0 }))));
   }
 
   function appearance(ctx, k) {
@@ -89,12 +89,12 @@
     const paint = () => {
       if (!ctx.ui.draft) return;
       const v = T.validate(ctx.ui.draft);
-      if (!v.ok) { warnList.replaceChildren(...v.errors.map((e) => h('li', { class: 'badge bad' }, e))); return; }
+      if (!v.ok) { U.setChildren(warnList, v.errors.map((e) => h('li', { class: 'badge bad' }, e))); return; }
       root.NexusStyles.themeElement(preview, v.theme);
-      preview.replaceChildren(h('div', { class: 'card' }, h('h3', {}, 'Preview'), h('p', {}, 'Body text on a card. ', h('a', { href: '#' }, 'A link')), h('p', { class: 'muted small' }, 'Muted text'),
+      U.setChildren(preview, h('div', { class: 'card' }, h('h3', {}, 'Preview'), h('p', {}, 'Body text on a card. ', h('a', { href: '#' }, 'A link')), h('p', { class: 'muted small' }, 'Muted text'),
         h('div', { class: 'row' }, h('span', { class: 'btn primary' }, 'Primary'), h('span', { class: 'btn' }, 'Button'), h('span', { class: 'badge ok' }, 'Good'), h('span', { class: 'badge warn' }, 'Careful'), h('span', { class: 'badge bad' }, 'Problem'))));
       const w = T.warnings(v.theme);
-      warnList.replaceChildren(...(w.length ? w.map((x) => h('li', { class: 'badge warn' }, x)) : [h('li', { class: 'badge ok' }, 'Text contrast looks readable.')]));
+      U.setChildren(warnList, (w.length ? w.map((x) => h('li', { class: 'badge warn' }, x)) : [h('li', { class: 'badge ok' }, 'Text contrast looks readable.')]));
     };
     const editor = () => {
       const d = ctx.ui.draft;
@@ -202,21 +202,48 @@
   }
 
   // ---------- first run
+  /** A small page drawn with a theme's own variables: what the real interface will look like. */
+  function themeTile(ctx, k, theme, selected, choose) {
+    const { h } = k;
+    const tile = h('button', { type: 'button', class: 'tile', 'aria-pressed': String(selected), 'aria-label': 'Theme ' + theme.name, on: { click: choose } },
+      h('div', { class: 'tbar' }), h('div', { class: 'tbody' }, h('div', { class: 'tcard' }, h('b', {}, 'Course name'), h('div', { class: 'tmuted' }, 'Next: Essay · tomorrow')), h('span', { class: 'tbtn' }, 'Open')),
+      h('div', { class: 'tname' }, theme.name));
+    root.NexusStyles.themeElement(tile, theme);     // the same variables the real pages use
+    return tile;
+  }
+
+  const STEPS = 6;
+  /**
+   * First-run tour. It works in every mode and is its own piece of state: where you are is saved in the settings
+   * (onboardingStep), so choosing a theme or mode never sends you back to the start, and finishing or skipping is
+   * remembered. Nothing in it needs the Mac app.
+   */
   function onboarding(ctx) {
     const k = make(ctx.doc); const { h, btn } = k;
-    const step = ctx.ui.step || 0;
-    const next = () => { ctx.ui.step = step + 1; ctx.act.rerender(); };
-    const finish = () => { ctx.ui.step = 0; ctx.act.settings({ onboarded: true }); };
+    const step = Math.min(Math.max(ctx.settings.onboardingStep || 0, 0), STEPS - 1);
+    const go = (n) => ctx.act.settings({ onboardingStep: n });
+    const finish = () => ctx.act.settings({ onboarded: true, onboardingStep: 0 });
+    const f = ctx.settings.features;
     const pages = [
-      () => [h('h2', {}, 'Welcome to Nexus Extension'), h('p', {}, 'Tools for the Schoology you already use: a clearer home page, search, notes, bookmarks and grade calculators. It works on its own, keeps your data on this device, and you can switch every change off.'),
-        h('p', { class: 'muted small' }, 'This takes under a minute and you can skip it.')],
-      () => [h('h2', {}, 'How much should Schoology change?'), h('div', { class: 'stack' }, S.MODES.map((m) => h('label', { class: 'card flat row', style: { cursor: 'pointer' } }, h('input', { type: 'radio', name: 'mode', checked: ctx.settings.mode === m, on: { change: () => ctx.act.settings({ mode: m }) } }), h('div', {}, h('b', {}, MODE_INFO[m][0]), h('div', { class: 'small muted' }, MODE_INFO[m][1])))))],
-      () => [h('h2', {}, 'Pick a look'), h('div', { class: 'chips' }, [['system', 'Match my system'], ...T.BUILTIN.map((t) => [t.id, t.name])].map(([id, name]) => k.chip(name, ctx.settings.themeId === id, () => ctx.act.settings({ themeId: id }))))],
-      () => [h('h2', {}, 'Optional'), h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: ctx.settings.features.desk, on: { change: (e) => ctx.act.settings({ features: { desk: e.target.checked } }) } }), h('span', {}, h('b', {}, 'I also use the Nexus Desk Mac app'), h('div', { class: 'small muted' }, 'Turns on the optional link to it. Leave this off if you do not.'))),
-        h('p', { class: 'small muted' }, 'Next: open Schoology and press Refresh in the Nexus window to collect your assignments.')],
+      () => [h('h2', {}, 'Welcome to Nexus Extension'), h('p', {}, 'Nexus makes the Schoology you already use clearer: a course dashboard, a calendar, search, notes, bookmarks, and grade calculators. It reads only what Schoology already shows you.'),
+        h('p', { class: 'muted small' }, 'This takes about a minute. You can skip it now and run it again from Settings.')],
+      () => [h('h2', {}, 'How much should Schoology change?'), h('div', { class: 'stack' }, S.MODES.map((m) => h('label', { class: 'card flat row', style: { cursor: 'pointer' } },
+        h('input', { type: 'radio', name: 'nx-mode', checked: ctx.settings.mode === m, on: { change: () => ctx.act.settings({ mode: m }) } }), h('div', {}, h('b', {}, MODE_INFO[m][0]), h('div', { class: 'small muted' }, MODE_INFO[m][1])))))],
+      () => [h('h2', {}, 'Pick a look'), h('p', { class: 'small muted' }, 'You can change this any time. Your place in this tour is kept.'),
+        h('div', { class: 'cgrid', style: { 'grid-template-columns': 'repeat(auto-fill,minmax(150px,1fr))' } }, [['system', null], ...T.BUILTIN.map((t) => [t.id, t])].map(([id, t]) => themeTile(ctx, k, t || T.resolve({ ...ctx.settings, themeId: 'system' }, ctx.prefersDark), ctx.settings.themeId === id, () => ctx.act.settings({ themeId: id })))
+          .map((tile, i) => { if (i === 0) tile.querySelector('.tname').textContent = 'Match my system'; return tile; }))],
+      () => [h('h2', {}, 'Optional features'), h('p', { class: 'small muted' }, 'Everything here is off or on at your choice, and each can be changed later.'),
+        h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: f.search, on: { change: (e) => ctx.act.settings({ features: { search: e.target.checked } }) } }), h('span', {}, h('b', {}, 'Search'), h('div', { class: 'small muted' }, 'Ctrl+K or ⌘K on Schoology pages.'))),
+        h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: f.notes, on: { change: (e) => ctx.act.settings({ features: { notes: e.target.checked } }) } }), h('span', {}, h('b', {}, 'Private notes and bookmarks'), h('div', { class: 'small muted' }, 'Stored only on this device.'))),
+        h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: f.desk, on: { change: (e) => ctx.act.settings({ features: { desk: e.target.checked } }) } }), h('span', {}, h('b', {}, 'I also use the Nexus Desk Mac app'), h('div', { class: 'small muted' }, 'Turns on the optional link to it. Leave this off if you do not use it.')))],
+      () => [h('h2', {}, 'Your data stays here'), h('ul', { class: 'list' }, ['Everything is stored in this browser on this device.', 'Nothing is sent to us or to any server. There are no accounts or analytics.', 'Notes, bookmarks and course colours belong to the Schoology account you are signed in as.', 'You can export or erase all of it in Settings.'].map((t) => h('li', {}, k.ico('check', 16), h('span', {}, t))))],
+      () => [h('h2', {}, 'You are set'), h('p', {}, 'Find Settings from the Nexus button at the bottom right of any Schoology page, or the Nexus menu bar on the dashboard.'),
+        h('p', {}, 'Press “Show original Schoology” in that menu at any time to see the page exactly as your school made it.'), h('p', { class: 'small muted' }, 'Next, open your Schoology home page and refresh Nexus to collect your courses.')],
     ];
-    return h('div', { class: 'palette', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Welcome' }, h('div', { class: 'box stack' }, pages[Math.min(step, pages.length - 1)](),
-      h('div', { class: 'row between' }, btn('Skip', finish, { kind: 'quiet' }), step < pages.length - 1 ? btn('Next', next, { kind: 'primary' }) : btn('Finish', finish, { kind: 'primary' }))));
+    return h('div', { class: 'palette', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Welcome to Nexus', 'data-nx-onboarding': String(step) },
+      h('div', { class: 'box stack' }, h('p', { class: 'small muted' }, `Step ${step + 1} of ${STEPS}`), pages[step](),
+        h('div', { class: 'row between' }, h('span', { class: 'row' }, btn('Skip', finish, { kind: 'quiet' }), step > 0 ? btn('Back', () => go(step - 1), { kind: 'quiet' }) : null),
+          step < STEPS - 1 ? btn('Next', () => go(step + 1), { kind: 'primary' }) : btn('Finish', finish, { kind: 'primary' }))));
   }
 
   root.NexusViewsSettings = { settings, onboarding, MODE_INFO };

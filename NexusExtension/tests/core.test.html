@@ -157,7 +157,7 @@ check('contrast warnings name the problem', T.warnings(T.validate({ ...good, col
 near('contrast: black on white is 21:1', T.contrast('#000000', '#ffffff'), 21, 0.01);
 check('system theme follows the browser preference', [T.resolve({ themeId: 'system', customThemes: [] }, true).id, T.resolve({ themeId: 'system', customThemes: [] }, false).id], ['nexus-dark', 'nexus-light']);
 check('an unknown theme id falls back to the first built-in', T.resolve({ themeId: 'gone', customThemes: [] }, false).id, 'nexus-light');
-check('accent override is applied and sanitised', [T.resolve({ themeId: 'nexus-light', overrides: { accent: '#ff0000' } }).colors.accent, T.resolve({ themeId: 'nexus-light', overrides: { accent: 'red' } }).colors.accent], ['#ff0000', '#4f46e5']);
+check('accent override is applied and sanitised', [T.resolve({ themeId: 'nexus-light', overrides: { accent: '#ff0000' } }).colors.accent, T.resolve({ themeId: 'nexus-light', overrides: { accent: 'red' } }).colors.accent], ['#ff0000', '#4338ca']);
 check('a custom theme is selectable', T.resolve({ themeId: 'mine', customThemes: [{ ...T.BUILTIN[1], id: 'mine', name: 'Mine' }] }).name, 'Mine');
 
 // ---------- settings
@@ -192,7 +192,7 @@ check('the signed-in user is read from the header profile link', NexusScope.dete
 check('no profile link gives no user', NexusScope.detectUser(new DOMParser().parseFromString('<p>hi</p>', 'text/html')), null);
 const huge = NexusStore.sanitizeData({ notes: { 'a:1': { text: 'x'.repeat(99999) }, 'bad key': { text: 'y' }, '__proto__': { text: 'z' } }, bookmarks: [{ title: 'ok', url: 'https://a.schoology.com/x' }, { title: 'bad', url: 'javascript:alert(1)' }, { title: 5 }] });
 check('stored notes are size-limited, odd keys dropped, javascript: bookmarks dropped', [huge.notes['a:1'].text.length, Object.keys(huge.notes), huge.bookmarks.map((b) => b.title)], [5000, ['a:1'], ['ok']]);
-check('course appearance is validated', NexusStore.sanitizeData({ courses: { 5: { nickname: 'Bio', color: 'url(x)', pinned: true } } }).courses[5], { nickname: 'Bio', color: '', icon: '', pinned: true, hidden: false, order: null });
+check('course appearance is validated', NexusStore.sanitizeData({ courses: { 5: { nickname: 'Bio', color: 'url(x)', pinned: true } } }).courses[5], { nickname: 'Bio', color: '', icon: '', pinned: true, hidden: false, order: null, cover: '' });
 
 // ---------- assignments
 const NOW = new Date(2026, 11, 15, 10, 0).getTime();
@@ -207,12 +207,15 @@ const items = {
 const courseList = [{ id: '10', name: 'English 9' }, { id: '20', name: 'Biology' }, { id: '30', name: 'Art', listed: false }];
 const data = { completed: { 3: NOW }, courses: { 20: { nickname: 'Bio', color: '#ff0000', hidden: false } } };
 const all = A.dedupe(A.rows(items, courseList, data, NOW));
-check('duplicates (same course, title, deadline) are merged and counted', [all.length, all.find((r) => r.title === 'Essay').duplicates], [5, 1]);
+check('two assignments with the same title and deadline but different ids are both kept', [all.length, all.filter((r) => r.title === 'Essay').map((r) => r.id).sort()], [6, ['1', '5']]);
+check('look-alikes are reported, never merged', A.lookAlikes(all), { 1: ['5'], 5: ['1'] });
+check('the same id is one row', A.rows({ 1: items[1] }, courseList, data, NOW).length, 1);
 check('course nickname is local and the original name stays available', A.courseView(courseList[1], data.courses[20]), { id: '20', original: 'Biology', name: 'Bio', nickname: 'Bio', color: '#ff0000', icon: '', pinned: false, hidden: false, order: null, section: '', code: '' });
 const ids = (view, extra) => A.select(all, { view, ...extra }, 'due', NOW).map((r) => r.id);
-check('upcoming: future, not done, not submitted, soonest first', ids('upcoming'), ['1']);
+check('upcoming: future, not done, not submitted, soonest first', ids('upcoming'), ['1', '5']);
 check('due today lists today whatever the time', ids('today').sort(), ['2', '3']);
-check('overdue means Schoology listed it as overdue (and it is not submitted or marked done)', ids('overdue'), ['6']);
+check('past due comes from the clock, not from Schoology\'s flag', ids('overdue'), ['6']);
+check('Schoology\'s own overdue flag is kept separately', A.select(all, { view: 'flagged' }, 'due', NOW).map((r) => r.id), ['6']);
 check('submitted comes only from Schoology', ids('submitted'), ['2']);
 check('marked done is local and separate', ids('completed'), ['3']);
 check('a locally completed item is never shown as submitted', all.find((r) => r.id === '3').submission, '');
@@ -220,13 +223,42 @@ check('graded uses the grade Schoology showed', ids('graded'), ['2']);
 check('no due date', ids('nodue'), ['4']);
 check('a missing due date stays unknown (no invented date)', all.find((r) => r.id === '4').due, null);
 check('filter by course and by text', [ids('all', { courseIds: ['20'] }).sort(), ids('all', { text: 'write' })], [['2', '4', '6'], ['1']]);
-check('filter by date range', ids('all', { from: '2026-12-16', to: '2026-12-16' }), ['1']);
+check('filter by date range', ids('all', { from: '2026-12-16', to: '2026-12-16' }), ['1', '5']);
 check('a hidden course is left out unless asked for', [A.select(A.rows(items, courseList, { ...data, courses: { 20: { hidden: true } } }, NOW), { view: 'all' }, 'due', NOW).length, A.select(A.rows(items, courseList, { ...data, courses: { 20: { hidden: true } } }, NOW), { view: 'all', includeHidden: true }, 'due', NOW).length], [3, 6]);
 check('sort by due puts undated work last', A.select(all, { view: 'all' }, 'due', NOW).map((r) => r.id).pop(), '4');
-check('agenda groups by day', A.agenda(A.select(all, { view: 'all' }, 'due', NOW)).map((g) => [g.date, g.items.length]), [['2026-12-10', 1], ['2026-12-15', 2], ['2026-12-16', 1], ['none', 1]]);
+check('agenda groups by day', A.agenda(A.select(all, { view: 'all' }, 'due', NOW)).map((g) => [g.date, g.items.length]), [['2026-12-10', 1], ['2026-12-15', 2], ['2026-12-16', 2], ['none', 1]]);
 check('stable keys: the same assignment gets the same key after a refresh', A.rows({ 1: { ...items[1], description: 'changed', seenAt: 99 } }, courseList, data, NOW)[0].key, 'a:1');
-check('counts per view', A.counts(all, NOW).all, 5);
+check('counts per view', A.counts(all, NOW).all, 6);
 check('the grade text is parsed for display', all.find((r) => r.id === '2').score, { score: 18, max: 20 });
+
+// ---- deadlines are compared with the clock, in the school's time
+{
+  const at = (iso) => Date.parse(iso);
+  const NOWU = at('2026-12-15T15:00:00Z');                 // 10:00 in a school at UTC-5
+  const mk = (id, extra) => ({ schoologyId: id, title: 'T' + id, courseId: '10', courseName: 'English 9', ...extra });
+  const set = {
+    1: mk('1', { due: '2026-12-15T14:00:00Z', dueExact: true, dueLocal: '2026-12-15T09:00' }),   // 09:00 school time: passed an hour ago
+    2: mk('2', { due: '2026-12-15T17:00:00Z', dueExact: true, dueLocal: '2026-12-15T12:00' }),   // 12:00: in two hours
+    3: mk('3', { due: '2026-12-20', overdueAt: NOWU - 1000 }),                                   // Schoology says overdue, deadline is in the future
+    4: mk('4', { due: '2026-12-15' }),                                                            // date only, today: ends at the end of the day
+    5: mk('5', { due: '2026-12-14T23:59', submission: 'submitted' }),
+    6: mk('6', { due: '2026-12-10T08:00' }),
+  };
+  check('school offset is read from items that have both an instant and the printed time', A.schoolOffset(set), -5 * 3600000);
+  const rs = A.rows(set, courseList, { completed: {} }, NOWU);
+  const by = (id) => rs.find((r) => r.id === id);
+  check('a passed exact deadline is past due; a future one is not', [by('1').pastDue, by('2').pastDue], [true, false]);
+  check('Schoology says overdue but the deadline has not passed: flagged as a discrepancy, not past due', [by('3').officialOverdue, by('3').pastDue, by('3').discrepancy], [true, false, true]);
+  check('a date with no time ends at the end of that day, not at midnight', [by('4').pastDue, by('4').deadline], [false, 'future']);
+  check('submitted work is never past due', [by('5').pastDue, by('5').submission], [false, 'submitted']);
+  check('an old deadline with no submission is past due', by('6').pastDue, true);
+  const sel = (v) => A.select(rs, { view: v, offset: A.schoolOffset(set) }, 'due', NOWU).map((r) => r.id).sort();
+  check('Upcoming and Past due never share an item', sel('upcoming').filter((id) => sel('overdue').includes(id)), []);
+  check('upcoming list', sel('upcoming'), ['2', '3', '4']);
+  check('past due list', sel('overdue'), ['1', '6']);
+  check('every row explains why it is where it is', rs.every((r) => A.why(r).length > 10), true);
+  check('with only a UTC instant the school clock is used, not the digits', A.deadlineOf({ due: '2026-12-15T14:00:00Z', dueExact: true }, -5 * 3600000, NOWU).due.key, '2026-12-15T09:00');
+}
 
 // ---------- search
 const notes = { 'a:1': { text: 'ask about the thesis statement' } };

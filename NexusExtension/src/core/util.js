@@ -82,5 +82,30 @@
 
   const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 
-  root.NexusUtil = { isObject, clamp, num, uid, parseJSON, safeUrl, isSchoologyUrl, h, highlight, debounce };
+
+  /** Children for a DOM call: nulls, undefined and false are dropped (replaceChildren(null) would write the word "null"). Arrays are flattened. */
+  function kids(list) {
+    return [list].flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false && c !== true && !(typeof c === 'number' && Number.isNaN(c)));
+  }
+  /** Replaces an element's contents safely. Use this instead of replaceChildren. */
+  function setChildren(el, ...children) {
+    el.replaceChildren(...kids(children).map((c) => (c.nodeType ? c : el.ownerDocument.createTextNode(String(c)))));
+    return el;
+  }
+
+  /** Cleanup ownership: everything a component starts (listeners, timers, observers) is registered here and undone together. */
+  function life() {
+    const undo = [];
+    let done = false;
+    return {
+      add(fn) { if (done) { try { fn(); } catch (_) { /* already gone */ } } else undo.push(fn); return fn; },
+      listen(target, type, fn, opts) { target.addEventListener(type, fn, opts); return this.add(() => target.removeEventListener(type, fn, opts)); },
+      timeout(fn, ms) { const id = setTimeout(fn, ms); this.add(() => clearTimeout(id)); return id; },
+      interval(fn, ms) { const id = setInterval(fn, ms); this.add(() => clearInterval(id)); return id; },
+      get disposed() { return done; },
+      dispose() { if (done) return; done = true; while (undo.length) { try { undo.pop()(); } catch (_) { /* keep tearing down */ } } },
+    };
+  }
+
+  root.NexusUtil = { kids, setChildren, life, isObject, clamp, num, uid, parseJSON, safeUrl, isSchoologyUrl, h, highlight, debounce };
 })(globalThis);

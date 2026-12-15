@@ -17,7 +17,7 @@
     const count = Object.keys(raw.items || {}).length;
     const patch = (p) => send({ type: 'nxSettings', patch: p });
     const host = raw.origin ? new URL(raw.origin).host : '';
-    root.replaceChildren(
+    NexusUtil.setChildren(root,
       h('div', { class: 'row between' }, h('div', { class: 'row' }, h('img', { src: '../icons/icon48.png', width: 28, height: 28, alt: '' }), h('b', {}, 'Nexus Extension')),
         s.enabled && !s.safeMode ? badge('On', 'ok') : badge(s.safeMode ? 'Safe mode' : 'Off', 'warn')),
       h('div', { class: 'stack', style: { 'margin-top': '10px' } },

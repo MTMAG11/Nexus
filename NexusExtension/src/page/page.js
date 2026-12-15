@@ -1,7 +1,13 @@
-// The part of Nexus that runs on Schoology pages. Rules it follows:
-//  - Nothing here hides or removes Schoology's own content. The redesigned home is drawn ON TOP of the page, only
-//    after it has drawn successfully, and is one click from gone.
-//  - Anything that goes wrong removes everything this script added and leaves Schoology exactly as it was.
+// The part of Nexus that runs on Schoology pages.
+//
+// How it is built:
+//  - One controller decides, from the settings and the page, which PARTS should exist (theme, launcher, workspace,
+//    page chrome, welcome tour, palette). A settings change updates parts in place; it never tears everything down,
+//    so a theme change cannot lose your place in the tour, your scroll position or the open screen.
+//  - Every part owns what it starts (listeners, timers, observers, DOM) and removes all of it when it is destroyed.
+//  - The redesigned workspace is part of the page flow (below Schoology's own header), not a layer over it. Native
+//    content is hidden only after the workspace has drawn, only with one reversible attribute, and is restored by one
+//    function that every "Show original Schoology" control uses.
 //  - It does no network requests of its own and never reads more than the page already shows.
 (() => {
   'use strict';
@@ -11,20 +17,53 @@
   const U = NexusUtil, S = NexusSettings, T = NexusThemes;
   const KEY = NexusStore.KEYS.settings;
   const FLAG = 'nexus-ext-original';          // per-tab "show the original" switch
-  const send = (message) => new Promise((resolve) => { try { chrome.runtime.sendMessage(message, (r) => resolve(chrome.runtime.lastError ? { ok: false } : r)); } catch (_) { resolve({ ok: false }); } });
+  const HIDDEN = 'data-nx-hidden';
+  const sendRaw = (message) => new Promise((resolve) => { try { chrome.runtime.sendMessage(message, (r) => resolve(chrome.runtime.lastError ? { ok: false } : r)); } catch (_) { resolve({ ok: false }); } });
+  const identity = () => ({ host: globalThis.__nexusTestHost || location.host, userId: NexusScope.detectUser(document) });   // the override exists only so tests can stand in for a school
+  /** Every request that changes data says which account THIS tab shows, so a slow request cannot land in another account. */
+  const send = (message) => sendRaw(message.type === 'nxOp' ? { ...message, userId: identity().userId } : message);
 
-  const state = { settings: S.sanitize(undefined), parts: new Set(), overlay: null, launcher: null, palette: null, sheet: null, href: '', recorded: '', failed: false };
+  const ctl = { settings: S.sanitize(undefined), parts: new Map(), href: '', recorded: '', busy: false, again: false, failed: false, sheet: null, life: U.life() };
+  globalThis.__nexusController = ctl;     // read by the tests
 
+  const testPath = () => globalThis.__nexusTestPath;
+  const path = () => testPath() || location.pathname;
   function pageKind() {
-    const p = globalThis.__nexusTestPath || location.pathname;   // the override exists only so tests can stand in for Schoology paths
+    const p = path();
     if (p === '/' || /^\/home\/?$/.test(p)) return 'home';
     if (/^\/course\/\d+/.test(p)) return 'course';
     if (/^\/assignment\/\d+/.test(p)) return 'assignment';
     return 'other';
   }
-  const assignmentId = () => (/^\/assignment\/(\d+)/.exec(location.pathname) || [])[1];
+  /** Pages where Nexus must not put anything of its own: tests, submissions, uploads and embedded tools keep Schoology's own screen. */
+  const protectedPage = () => window.top !== window || /\/(take|submit|submission|quiz|test|exam|upload|embed|lti|external_tool|iframe)(\/|$|\?)/i.test(path()) || /^\/(login|logout|register|iapi|api)/.test(path());
+  const assignmentId = () => (/^\/assignment\/(\d+)/.exec(path()) || [])[1];
+  const courseId = () => (/^\/course\/(\d+)/.exec(path()) || [])[1];
+
   const originalShown = () => { try { return sessionStorage.getItem(FLAG) === '1'; } catch (_) { return false; } };
-  const setOriginal = (on) => { try { if (on) sessionStorage.setItem(FLAG, '1'); else sessionStorage.removeItem(FLAG); } catch (_) { /* private mode */ } };
+  const writeOriginal = (on) => { try { if (on) sessionStorage.setItem(FLAG, '1'); else sessionStorage.removeItem(FLAG); } catch (_) { /* private mode */ } };
+  const navigate = (url) => (globalThis.__nexusNavigate || ((u) => location.assign(u)))(url);
+
+  // ---- the route of the Nexus workspace: /home#nexus/<view>
+  const route = () => (pageKind() === 'home' ? NexusKit.parseHash(location.hash) : null);
+  function writeRoute(view, params, replace) {
+    const next = location.pathname + location.search + NexusKit.formatHash(view, params);
+    try { history[replace ? 'replaceState' : 'pushState'](null, '', next); } catch (_) { /* not allowed here */ }
+  }
+  function clearRoute() { if (/^#nexus\//.test(location.hash)) { try { history.replaceState(null, '', location.pathname + location.search); } catch (_) { /* ignore */ } } }
+
+  /** One way to see the original Schoology again. Everything that offers it calls this. */
+  function showOriginal(on = true) {
+    writeOriginal(on);
+    if (on) clearRoute();
+    reconcile();
+  }
+  /** Opens the Nexus workspace from any page in any mode. */
+  function openNexus(view = 'home', params = {}) {
+    writeOriginal(false);
+    if (pageKind() === 'home') { writeRoute(view, params, false); reconcile(); return; }
+    navigate(location.origin + '/home' + NexusKit.formatHash(view, params));
+  }
 
   /** A shadow-DOM host for our own interface, so Schoology's CSS can't reach in and ours can't leak out. */
   function shadowHost(id, style) {
@@ -32,141 +71,254 @@
     const host = document.createElement('div');
     host.id = id;
     host.setAttribute('style', 'all:initial;' + style);
-    const root = host.attachShadow({ mode: 'open' });
+    const shadow = host.attachShadow({ mode: 'open' });
     const inner = document.createElement('div');
-    root.append(inner);
-    document.documentElement.append(host);
-    state.parts.add(host);
-    return { host, root, inner };
+    shadow.append(inner);
+    NexusStyles.install(shadow);
+    inner.classList.add('nx');
+    return { host, shadow, inner };
   }
+  const fixedHost = (id, style) => { const p = shadowHost(id, style); p.inner.style.background = 'transparent'; document.documentElement.append(p.host); return p; };
 
-  // ---- the page theme: only variables and a few conservative rules; never layout
-  function pageStyle(theme, dark) {
-    const html = document.documentElement;
-    for (const [k, v] of Object.entries(T.variables(theme))) html.style.setProperty(k, v);
-    html.dataset.nexusMode = state.settings.mode;
-    if (dark) html.dataset.nexusDark = ''; else delete html.dataset.nexusDark;
-    const css = `
+  // ---- the page theme: variables, and a reversible recolour of native elements. No filter, no inversion.
+  const PAGE_CSS = `
 html[data-nexus-mode]{accent-color:var(--nx-accent)}
-html[data-nexus-mode] body{font-family:var(--nx-font)}
 html[data-nexus-mode] ::selection{background:color-mix(in srgb,var(--nx-accent) 35%,transparent)}
 html[data-nexus-mode] :focus-visible{outline-color:var(--nx-accent)}
-html[data-nexus-dark]{filter:invert(1) hue-rotate(180deg);background:#fff}
-html[data-nexus-dark] :is(img,video,canvas,picture,iframe,svg image,[style*="background-image"]){filter:invert(1) hue-rotate(180deg)}
-html[data-nexus-dark] #nexus-ext-launcher,html[data-nexus-dark] #nexus-ext-overlay,html[data-nexus-dark] #nexus-ext-palette{filter:invert(1) hue-rotate(180deg)}`;
+html[data-nexus-dark]{color-scheme:dark}
+html[data-nexus-mode] body{background-color:var(--nx-bg)!important}
+html[data-nexus-theme] [data-nx-bg=surface]{background-color:var(--nx-surface)!important}
+html[data-nexus-theme] [data-nx-bg=surface2]{background-color:var(--nx-surface2)!important}
+html[data-nexus-theme] [data-nx-fg=text]{color:var(--nx-text)!important}
+html[data-nexus-theme] [data-nx-fg=muted]{color:var(--nx-text-muted)!important}
+html[data-nexus-theme] [data-nx-bd]{border-color:var(--nx-border)!important}
+html[data-nexus-dark] [data-nx-bg] a:not([data-nx-fg]):not([class*=btn]):not([class*=button]){color:var(--nx-accent)}
+[${HIDDEN}]{display:none!important}`;
+  function ensureSheet() {
     try {
-      if (!state.sheet) { state.sheet = new CSSStyleSheet(); }
-      state.sheet.replaceSync(css);
-      if (!document.adoptedStyleSheets.includes(state.sheet)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, state.sheet];
-    } catch (_) { /* no constructable sheets: the variables alone are harmless */ }
+      if (!ctl.sheet) { ctl.sheet = new CSSStyleSheet(); ctl.sheet.replaceSync(PAGE_CSS); }
+      if (!document.adoptedStyleSheets.includes(ctl.sheet)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, ctl.sheet];
+    } catch (_) { /* no constructable sheets: native hiding then uses inline style below */ }
   }
-  function clearPageStyle() {
-    const html = document.documentElement;
-    for (const k of [...html.style]) if (k.startsWith('--nx-')) html.style.removeProperty(k);
-    delete html.dataset.nexusMode; delete html.dataset.nexusDark;
-    if (state.sheet) document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== state.sheet);
-  }
+  function dropSheet() { if (ctl.sheet) document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== ctl.sheet); }
 
-  function teardown() {
-    for (const part of state.parts) part.remove();
-    state.parts.clear();
-    state.overlay = null; state.launcher = null; state.palette = null;
-    clearPageStyle();
+  // ---------------------------------------------------------------- parts
+  // A part is { update(ctx, settings), destroy() }. destroy() must undo everything the part did.
+
+  function themePart(ctx, settings) {
+    const html = document.documentElement;
+    const recolor = NexusRecolor.create(document);
+    let last = '';
+    const part = {
+      update(c, s) {
+        const theme = T.resolve(s, c.prefersDark);
+        const dark = theme.base === 'dark';
+        const sig = JSON.stringify([theme, s.mode]);
+        if (sig === last) return;
+        last = sig;
+        for (const [k, v] of Object.entries(T.variables(theme))) html.style.setProperty(k, v);
+        html.setAttribute('data-nexus-mode', s.mode);
+        html.setAttribute('data-nexus-theme', theme.id);
+        if (dark) html.setAttribute('data-nexus-dark', ''); else html.removeAttribute('data-nexus-dark');
+        ensureSheet();
+        recolor.update(dark);          // restarts only when light/dark changed; otherwise the attributes already point at tokens
+      },
+      destroy() {
+        recolor.stop();
+        for (const k of [...html.style]) if (k.startsWith('--nx-')) html.style.removeProperty(k);
+        for (const a of ['data-nexus-mode', 'data-nexus-theme', 'data-nexus-dark']) html.removeAttribute(a);
+        if (!ctl.parts.has('workspace')) dropSheet();
+      },
+    };
+    part.update(ctx, settings);
+    return part;
   }
 
   // ---- launcher button and panel
-  function launcher(first) {
-    let ctx = first;
-    const { host, root, inner } = shadowHost('nexus-ext-launcher', 'position:fixed;right:16px;bottom:16px;z-index:2147483000;');
-    NexusStyles.install(root);
-    inner.classList.add('nx'); inner.style.background = 'transparent';
-    const theme = T.resolve(ctx.settings, ctx.prefersDark);
-    NexusStyles.themeElement(inner, theme);
+  function noteBox(k, ctx, row) {
+    const { h, btn } = k;
+    const existing = ctx.data.notes[row.key];
+    const area = h('textarea', { 'aria-label': 'Private note', placeholder: 'A private note about this assignment', maxlength: 5000 });
+    area.value = existing ? existing.text : '';
+    return h('div', { class: 'stack' }, area, btn('Save note', () => send({ type: 'nxOp', name: 'setNote', args: { key: row.key, text: area.value } })));
+  }
+
+  function launcherPart(ctx0) {
+    const { host, shadow, inner } = fixedHost('nexus-ext-launcher', 'position:fixed;right:16px;bottom:16px;z-index:2147483000;');
+    let ctx = ctx0, open = false;
     const k = NexusKit.make(document); const { h, btn, chip } = k;
-    let open = false;
-    const send2 = (op, args) => send({ type: 'nxOp', name: op, args });
     const url = location.href.split('#')[0];
     const draw = () => {
+      NexusStyles.themeElement(inner, T.resolve(ctx.settings, ctx.prefersDark));
       const f = ctx.settings.features;
       const pinned = ctx.courseViews.filter((c) => c.pinned && !c.hidden).slice(0, 6);
       const aid = assignmentId();
       const row = aid ? ctx.rows.find((r) => r.id === aid) : null;
       const bookmarked = ctx.data.bookmarks.some((b) => b.url === url);
-      inner.replaceChildren(
-        open ? h('div', { class: 'card stack', style: { width: '270px', 'margin-bottom': '8px', 'box-shadow': '0 8px 28px rgba(0,0,0,.3)' }, role: 'dialog', 'aria-label': 'Nexus' },
+      U.setChildren(inner,
+        open ? h('div', { class: 'card stack', style: { width: '280px', 'margin-bottom': '8px', 'box-shadow': '0 8px 28px rgba(0,0,0,.3)', 'max-height': '70vh', overflow: 'auto' }, role: 'dialog', 'aria-label': 'Nexus' },
           h('div', { class: 'row between' }, h('b', {}, 'Nexus'), btn('Close', () => { open = false; draw(); }, { kind: 'quiet' })),
           h('div', { class: 'stack' },
-            btn('Open Nexus', () => { open = false; showOverlay(ctx, true); draw(); }, { kind: 'primary' }),
-            f.search ? btn('Search  (Ctrl/⌘ K)', () => { open = false; openPalette(ctx); draw(); }) : null,
-            f.bookmarks ? btn(bookmarked ? 'Bookmarked ✓ (remove)' : 'Bookmark this page', () => { const b = ctx.data.bookmarks.find((x) => x.url === url); if (b) send2('removeBookmark', { id: b.id }); else send2('addBookmark', { title: document.title.slice(0, 200) || url, url, courseId: (/^\/course\/(\d+)/.exec(location.pathname) || [])[1] || '' }); }) : null,
-            row && f.assignments ? btn(row.completedLocal ? 'Marked done on this device ✓ (undo)' : 'Mark done on this device', () => send2('toggleComplete', { id: row.id, done: !row.completedLocal }), { title: 'This does not submit anything to Schoology.' }) : null,
-            row && f.notes ? h('div', { class: 'stack' }, noteBox(k, ctx, row)) : null),
+            btn('Open Nexus', () => { open = false; draw(); openNexus('home'); }, { kind: 'primary' }),
+            f.search ? btn('Search  (Ctrl/⌘ K)', () => { open = false; draw(); openPalette(); }) : null,
+            f.bookmarks ? btn(bookmarked ? 'Bookmarked ✓ (remove)' : 'Bookmark this page', () => { const b = ctx.data.bookmarks.find((x) => x.url === url); if (b) send({ type: 'nxOp', name: 'removeBookmark', args: { id: b.id } }); else send({ type: 'nxOp', name: 'addBookmark', args: { title: document.title.slice(0, 200) || url, url, courseId: courseId() || '' } }); }) : null,
+            row && f.assignments ? btn(row.completedLocal ? 'Marked done on this device ✓ (undo)' : 'Mark done on this device', () => send({ type: 'nxOp', name: 'toggleComplete', args: { id: row.id, done: !row.completedLocal } }), { title: 'This does not submit anything to Schoology.' }) : null,
+            row && f.notes ? noteBox(k, ctx, row) : null,
+            btn('Settings', () => send({ type: 'openPage', path: 'app/app.html#settings' }))),
           f.navigation && pinned.length ? h('div', {}, h('div', { class: 'small muted' }, 'Pinned courses'), pinned.map((c) => h('div', {}, h('a', { href: `${location.origin}/course/${c.id}/materials` }, c.name)))) : null,
           f.navigation && ctx.data.recent.length ? h('div', {}, h('div', { class: 'small muted' }, 'Recently opened'), ctx.data.recent.slice(0, 4).map((r) => h('div', {}, h('a', { href: r.url }, r.title || r.url)))) : null,
           h('div', {}, h('div', { class: 'small muted' }, 'Look'), h('div', { class: 'chips' }, S.MODES.map((m) => chip(NexusViewsSettings.MODE_INFO[m][0], ctx.settings.mode === m, () => send({ type: 'nxSettings', patch: { mode: m } }))))),
-          h('div', { class: 'row' }, btn('Show original Schoology', () => { setOriginal(true); apply(); }, { title: 'Removes every Nexus change from this tab until you reload' })))
-        : null,
+          h('div', { class: 'row' }, btn('Show original Schoology', () => showOriginal(true), { title: 'Removes every Nexus change from this tab until you turn Nexus on again' })))
+          : null,
         h('button', { type: 'button', class: 'btn primary', 'aria-label': 'Nexus menu', 'aria-expanded': String(open), style: { 'border-radius': '999px', 'box-shadow': '0 2px 10px rgba(0,0,0,.3)' }, on: { click: () => { open = !open; draw(); } } }, '◆ Nexus'));
     };
     draw();
-    state.launcher = { host, update(next) { Object.assign(next, { doc: document }); ctx = next; if (!(root.activeElement && root.activeElement.tagName === 'TEXTAREA')) draw(); } };
+    return {
+      update(next) { Object.assign(next, { doc: document }); ctx = next; if (!(shadow.activeElement && shadow.activeElement.tagName === 'TEXTAREA')) draw(); },
+      destroy() { host.remove(); },
+    };
   }
 
-  function noteBox(k, ctx, row) {
-    const { h, btn } = k;
-    const key = row.key; const existing = ctx.data.notes[key];
-    const area = h('textarea', { 'aria-label': 'Private note', placeholder: 'A private note about this assignment', maxlength: 5000 });
-    area.value = existing ? existing.text : '';
-    return h('div', { class: 'stack' }, area, btn('Save note', () => send({ type: 'nxOp', name: 'setNote', args: { key, text: area.value } })));
+  // ---- the workspace: Nexus views in the page flow
+  /** The element Schoology draws its top bar in, if there is one. */
+  const nativeHeader = () => document.getElementById('header');
+  function hideNative(host) {
+    const keep = (el) => el === host || /^(SCRIPT|STYLE|LINK|NOSCRIPT|TEMPLATE)$/.test(el.tagName) || (el.id || '').startsWith('nexus-ext') || el.hasAttribute(HIDDEN);
+    const anchor = nativeHeader() || host;
+    for (let el = anchor; el && el !== document.body; el = el.parentElement) {
+      for (const sib of el.parentElement ? [...el.parentElement.children] : []) {
+        if (sib === el || keep(sib)) continue;
+        sib.setAttribute(HIDDEN, '');
+      }
+    }
+  }
+  function showNative() { for (const el of document.querySelectorAll(`[${HIDDEN}]`)) el.removeAttribute(HIDDEN); }
+
+  function workspacePart(ctx0) {
+    const { host, shadow, inner } = shadowHost('nexus-ext-workspace', 'display:block;');
+    const header = nativeHeader();
+    if (header && header.parentElement) header.after(host); else document.body.prepend(host);
+    ensureSheet();
+    let drawn = false, dead = false;
+    const life = U.life();
+    const start = route();
+    const app = NexusApp.mount({
+      doc: document, host: inner, styleTarget: shadow, env: 'page', chrome: 'topnav', onboarding: false, send, area: chrome.storage.local,
+      view: start ? start.view : 'home', params: start ? start.params : {},
+      identity, userId: () => identity().userId, scroller: document.scrollingElement || document.documentElement,
+      onRoute: (view, params, replace) => writeRoute(view, params, replace),
+      navExtra: (ctx, k) => k.h('span', { class: 'row' }, k.h('button', { type: 'button', class: 'navbtn', title: 'See Schoology exactly as your school made it', on: { click: () => showOriginal(true) } }, 'Show original Schoology')),
+      refreshButton: (ctx, k) => k.btn('Refresh', () => send({ type: 'nxRefresh' })),
+      afterDraw: () => { if (!drawn && !dead) { drawn = true; hideNative(host); host.setAttribute('role', 'region'); host.setAttribute('aria-label', 'Nexus'); } },
+    });
+    // If it has not drawn in a few seconds, nothing was hidden and the original page stays.
+    life.timeout(() => { if (!drawn) { dead = true; ctl.failedWorkspace = true; reconcile(); } }, 6000);
+    life.listen(window, 'hashchange', () => { const r = route(); if (r) app.act.go(r.view, r.params, false, true); else reconcile(); });
+    life.listen(window, 'popstate', () => { const r = route(); if (r) app.act.go(r.view, r.params, false, true); else reconcile(); });
+    return {
+      app,
+      update() { /* the app listens to storage itself */ },
+      destroy() { dead = true; life.dispose(); app.destroy(); showNative(); host.remove(); if (!ctl.parts.has('theme')) dropSheet(); },
+    };
   }
 
-  // ---- full interface drawn over the page
-  function showOverlay(ctx, manual) {
-    if (state.overlay) { state.overlay.host.style.display = ''; return; }
-    const { host, root, inner } = shadowHost('nexus-ext-overlay', 'position:fixed;inset:0;z-index:2147482000;overflow:auto;display:none;');
-    inner.style.minHeight = '100%';
-    let shown = false;
-    const app = NexusApp.mount({ doc: document, host: inner, styleTarget: root, env: 'page', send, area: chrome.storage.local, view: 'home',
-      sideExtra: () => NexusKit.make(document).h('div', { class: 'stack', style: { 'margin-top': '14px' } },
-        NexusKit.make(document).btn('Show original Schoology', () => hideOverlay(), { kind: 'primary' })),
-      afterDraw: () => { if (!shown) { shown = true; host.id = 'nexus-ext-overlay'; host.style.display = ''; host.setAttribute('role', 'region'); host.setAttribute('aria-label', 'Nexus'); } } });
-    state.overlay = { host, app };
-    // If the interface has not drawn in a few seconds, the original page stays: nothing was hidden.
-    setTimeout(() => { if (!shown) { host.remove(); state.parts.delete(host); state.overlay = null; } }, 6000);
-  }
-  function hideOverlay() { if (!state.overlay) return; state.overlay.app.destroy(); state.overlay.host.remove(); state.parts.delete(state.overlay.host); state.overlay = null; showPill(); }
+  // ---- page chrome in redesigned mode on pages that are not the dashboard: the navigation bar and a course / assignment header
+  function chromePart(ctx0, settings) {
+    const { host, shadow, inner } = shadowHost('nexus-ext-chrome', 'display:block;');
+    const header = nativeHeader();
+    if (header && header.parentElement) header.after(host); else document.body.prepend(host);
+    inner.classList.add('flow');
+    const k = NexusKit.make(document); const { h, btn, badge, ico } = k;
+    let ctx = ctx0;
+    const dueText = (r) => (r.due ? NexusKit.dueLabel(r.due) : 'No due date');
 
-  /** After "show original" on the redesigned home: a small way back, so nothing is a dead end. */
-  function showPill() {
-    if (state.settings.mode !== 'redesigned' || pageKind() !== 'home') return;
-    const { inner } = shadowHost('nexus-ext-pill', 'position:fixed;right:16px;bottom:64px;z-index:2147483000;');
-    const doc = document; const k = NexusKit.make(doc);
-    inner.classList.add('nx'); inner.style.background = 'transparent';
-    NexusStyles.install(inner.getRootNode());
-    NexusStyles.themeElement(inner, T.resolve(state.settings, false));
-    inner.append(k.btn('Back to the Nexus home', () => { inner.getRootNode().host.remove(); apply(); }, { kind: 'primary' }));
+    const courseHeader = () => {
+      const id = courseId(); const c = ctx.courseViews.find((x) => x.id === id);
+      if (!c) return null;
+      const mine = ctx.rows.filter((r) => r.courseId === id);
+      const next = mine.filter((r) => r.deadline === 'future' && !r.completedLocal && !NexusAssignments.isSubmitted(r)).sort(NexusAssignments.SORTS.due).slice(0, 3);
+      const past = mine.filter((r) => r.pastDue).length;
+      const base = `${location.origin}/course/${id}`;
+      const dash = `${location.origin}/home`;
+      const style = { 'background-color': c.color };
+      if (c.cover && /^data:image\/(png|jpeg|webp);base64,/.test(c.cover)) style['background-image'] = `url("${c.cover}")`;
+      return h('section', { class: 'page', 'aria-label': 'Course ' + c.name, style: { 'padding-bottom': '0' } },
+        h('p', { class: 'small muted' }, h('a', { href: dash + NexusKit.formatHash('home') }, 'Dashboard'), ' › ', h('a', { href: dash + NexusKit.formatHash('courses') }, 'Courses'), ' › ', c.name),
+        h('div', { class: 'cheader', style: { 'margin-top': '8px' } },
+          h('div', { class: 'banner' + (c.cover ? ' img' : ''), style }, c.icon ? h('span', { style: { 'font-size': '30px', position: 'relative' }, 'aria-hidden': 'true' }, c.icon) : null, h('h1', {}, c.name)),
+          h('div', { class: 'links' },
+            h('a', { href: base + '/materials' }, ico('materials', 16), 'Materials'),
+            h('a', { href: dash + NexusKit.formatHash('assignments', { courseId: id, view: 'all' }) }, ico('assignments', 16), 'Assignments'),
+            ctx.settings.features.grades ? h('a', { href: dash + NexusKit.formatHash('grades', { courseId: id }) }, ico('grades', 16), 'Grades') : null,
+            ctx.settings.features.search ? h('form', { role: 'search', on: { submit: (e) => { e.preventDefault(); const q = e.target.elements.q.value.trim(); if (q) openNexus('search', { q, courseId: id }); } } }, h('input', { type: 'search', name: 'q', placeholder: 'Search this course', 'aria-label': 'Search this course' })) : null),
+          next.length || past ? h('div', { class: 'row', style: { padding: '10px 16px', 'border-top': '1px solid var(--nx-border)' } },
+            past ? badge(`${past} past due`, 'bad') : null,
+            next.map((r) => h('span', { class: 'small' }, (r.url ? h('a', { href: r.url }, r.title) : r.title), h('span', { class: 'muted' }, ' · ' + dueText(r))))) : null));
+    };
+
+    const assignmentHeader = () => {
+      const r = ctx.rows.find((x) => x.id === assignmentId());
+      if (!r) return null;
+      const f = ctx.settings.features;
+      const existing = ctx.data.notes[r.key];
+      return h('section', { class: 'page', 'aria-label': 'Assignment summary', style: { 'padding-bottom': '0' } }, h('div', { class: 'card stack' },
+        h('div', { class: 'row between' }, h('div', {}, h('div', { class: 'small muted row' }, k.dot(r.courseColor), r.courseName), h('h2', {}, r.title)),
+          h('div', { class: 'row' }, r.pastDue ? badge('Past due', 'bad') : null, r.officialOverdue ? badge('Overdue (Schoology)', 'warn') : null, r.submission ? badge(r.submission === 'late' ? 'Submitted late (Schoology)' : 'Submitted (Schoology)', 'ok') : null, r.grade ? badge('Grade: ' + r.grade) : null, r.completedLocal ? badge('Done by me') : null)),
+        h('p', { class: 'small' }, dueText(r), ' · ', h('span', { class: 'muted' }, NexusAssignments.why(r))),
+        f.assignments ? h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: r.completedLocal, on: { change: (e) => send({ type: 'nxOp', name: 'toggleComplete', args: { id: r.id, done: e.target.checked } }) } }), 'Mark done on this device (does not submit anything)') : null,
+        f.notes ? h('div', {}, existing ? h('p', { class: 'small muted' }, 'Your note: ' + existing.text.slice(0, 200)) : null, noteBox(k, ctx, r)) : null));
+    };
+
+    const draw = () => {
+      NexusStyles.themeElement(inner, T.resolve(ctx.settings, ctx.prefersDark));
+      const kind = pageKind();
+      if (ctx.restricted) { U.setChildren(inner, NexusApp.topnav(document, ctx, null, {})); return; }
+      U.setChildren(inner,
+        NexusApp.topnav(document, ctx, null, { extra: h('button', { type: 'button', class: 'navbtn', title: 'See Schoology exactly as your school made it', on: { click: () => showOriginal(true) } }, 'Show original Schoology') }),
+        kind === 'course' ? courseHeader() : null, kind === 'assignment' ? assignmentHeader() : null);
+    };
+    draw();
+    return { update(next) { Object.assign(next, { doc: document }); ctx = next; if (!(shadow.activeElement && /TEXTAREA|INPUT/.test(shadow.activeElement.tagName))) draw(); }, destroy() { host.remove(); } };
   }
 
-  // ---- command palette
-  async function openPalette(ctx) {
-    if (state.palette) return;
-    const { host, root, inner } = shadowHost('nexus-ext-palette', 'position:fixed;inset:0;z-index:2147483600;');
-    NexusStyles.install(root); inner.classList.add('nx'); inner.style.background = 'transparent'; NexusStyles.themeElement(inner, T.resolve(ctx.settings, ctx.prefersDark));
-    const k = NexusKit.make(document); const { h } = k;
+  // ---- the welcome tour (every mode). Its position is in the settings, so redraws never reset it.
+  function onboardingPart(ctx0) {
+    const { host, shadow, inner } = fixedHost('nexus-ext-welcome', 'position:fixed;inset:0;z-index:2147483500;');
+    let ctx = ctx0, sig = '';
+    const act = { settings: (patch) => send({ type: 'nxSettings', patch }), rerender: () => {} };
+    const draw = () => { NexusStyles.themeElement(inner, T.resolve(ctx.settings, ctx.prefersDark)); Object.assign(ctx, { doc: document, act, ui: {} }); U.setChildren(inner, NexusViewsSettings.onboarding(ctx)); };
+    draw();
+    return {
+      update(next) {
+        const s = JSON.stringify([next.settings.mode, next.settings.themeId, next.settings.onboardingStep, next.settings.features, next.prefersDark]);
+        ctx = next; if (s === sig) return; sig = s; draw();
+      },
+      destroy() { host.remove(); },
+    };
+  }
+
+  // ---- command palette (opened on demand; not a standing part)
+  async function openPalette() {
+    if (ctl.parts.has('palette')) return;
+    const ctx = await NexusModel.load(chrome.storage.local, Date.now(), identity()); Object.assign(ctx, { doc: document });
+    const { host, inner } = fixedHost('nexus-ext-palette', 'position:fixed;inset:0;z-index:2147483600;');
+    NexusStyles.themeElement(inner, T.resolve(ctx.settings, ctx.prefersDark));
+    const { h } = NexusKit.make(document);
     const index = NexusViewsTools.searchIndex(ctx);
-    const commands = [['Open Nexus', () => showOverlay(ctx, true)], ['Open Nexus settings', () => send({ type: 'openPage', path: 'app/app.html#settings' })],
-      ...S.MODES.map((m) => ['Look: ' + NexusViewsSettings.MODE_INFO[m][0], () => send({ type: 'nxSettings', patch: { mode: m } })]), ['Show original Schoology (this tab)', () => { setOriginal(true); apply(); }]];
+    const commands = [['Open Nexus', () => openNexus('home')], ['Open Nexus settings', () => send({ type: 'openPage', path: 'app/app.html#settings' })],
+      ...S.MODES.map((m) => ['Look: ' + NexusViewsSettings.MODE_INFO[m][0], () => send({ type: 'nxSettings', patch: { mode: m } })]), ['Show original Schoology (this tab)', () => showOriginal(true)]];
     let results = [], at = 0;
     const list = h('ul', { role: 'listbox', 'aria-label': 'Results' });
     const input = h('input', { type: 'search', placeholder: 'Search courses, assignments, files… or type a command', 'aria-label': 'Search Nexus' });
-    const close = () => { host.remove(); state.parts.delete(host); state.palette = null; };
-    const choose = (r) => { close(); if (r.run) r.run(); else if (r.url) location.assign(NexusUtil.safeUrl(r.url, location.origin) || location.href); };
+    const part = { destroy() { host.remove(); } };
+    const close = () => { ctl.parts.delete('palette'); part.destroy(); };
+    const choose = (r) => { close(); if (r.run) r.run(); else if (r.url) navigate(U.safeUrl(r.url, location.origin) || location.href); };
     const draw = () => {
       const q = input.value;
       const found = NexusSearch.query(index, q, { limit: 8 }).results;
       const cmds = commands.filter(([name]) => q && name.toLowerCase().includes(q.trim().toLowerCase())).map(([title, run]) => ({ title, extra: 'Command', run }));
       results = [...cmds, ...found]; at = Math.min(at, Math.max(0, results.length - 1));
-      list.replaceChildren(...(results.length ? results.map((r, i) => h('li', { role: 'option', 'aria-selected': String(i === at), on: { click: () => choose(r) } }, h('b', {}, r.title), h('span', { class: 'small muted' }, r.extra || ''), h('span', { class: 'badge' }, NexusViewsTools.TYPES[r.type] || r.extra))) : [h('li', { class: 'muted' }, q ? 'Nothing found in what has been collected.' : 'Start typing.')]));
+      U.setChildren(list, results.length ? results.map((r, i) => h('li', { role: 'option', 'aria-selected': String(i === at), on: { click: () => choose(r) } }, h('b', {}, r.title), h('span', { class: 'small muted' }, r.extra || ''), h('span', { class: 'badge' }, NexusViewsTools.TYPES[r.type] || r.extra))) : [h('li', { class: 'muted' }, q ? 'Nothing found in what has been collected.' : 'Start typing.')]);
     };
     input.addEventListener('input', () => { at = 0; draw(); });
     input.addEventListener('keydown', (e) => {
@@ -177,67 +329,114 @@ html[data-nexus-dark] #nexus-ext-launcher,html[data-nexus-dark] #nexus-ext-overl
     });
     inner.append(h('div', { class: 'palette', on: { click: (e) => { if (e.target.classList.contains('palette')) close(); } } }, h('div', { class: 'box stack', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Search' }, input, list,
       h('p', { class: 'small muted' }, NexusSearch.coverage(ctx.courseViews, ctx.rows, ctx.lastSync && ctx.lastSync.at).text))));
-    state.palette = { host };
+    ctl.parts.set('palette', part);
     draw(); input.focus();
   }
 
-  // ---- put it together
-  let applying = false, again = false;
-  async function apply() {
-    if (applying) { again = true; return; }
-    applying = true;
-    try {
-      teardown();
-      const raw = await chrome.storage.local.get(KEY);
-      state.settings = S.sanitize(raw[KEY]);
-      const kind = pageKind();
-      if (!S.active(state.settings, kind) || originalShown()) { if (originalShown() && S.active(state.settings, kind)) restorePill(); return; }
-      const ctx = await NexusModel.load(chrome.storage.local);
-      Object.assign(ctx, { doc: document });
-      const theme = T.resolve(state.settings, ctx.prefersDark);
-      if (state.settings.mode !== 'classic') pageStyle(theme, theme.base === 'dark');
-      launcher(ctx);
-      if (state.settings.mode === 'redesigned' && kind === 'home') showOverlay(ctx, false);
-      recordVisit(ctx, kind);
-    } catch (error) {
-      // Anything unexpected: remove everything we added so Schoology is untouched.
-      teardown(); state.failed = true;
-    } finally {
-      applying = false;
-      if (again) { again = false; apply(); }
-    }
-  }
-  function restorePill() {
-    const { inner } = shadowHost('nexus-ext-pill', 'position:fixed;right:16px;bottom:16px;z-index:2147483000;');
-    inner.classList.add('nx'); inner.style.background = 'transparent'; NexusStyles.install(inner.getRootNode()); NexusStyles.themeElement(inner, T.resolve(state.settings, false));
-    inner.append(NexusKit.make(document).btn('Nexus is off on this tab. Turn on', () => { setOriginal(false); apply(); }));
-  }
-  /** Remembers pages you open, for the Recent list. */
-  function recordVisit(ctx, kind) {
-    if (!ctx.settings.features.navigation || kind === 'home' || kind === 'other') return;
-    const url = location.href.split('#')[0];
-    if (state.recorded === url) return;
-    state.recorded = url;
-    setTimeout(() => send({ type: 'nxOp', name: 'addRecent', args: { key: kind, title: document.title.replace(/\s*\|\s*Schoology.*$/i, '').slice(0, 150), url } }), 1500);
+  /** When Nexus is off for this tab: one small way back, so nothing is a dead end. */
+  function pillPart(settings) {
+    const { host, inner } = fixedHost('nexus-ext-pill', 'position:fixed;right:16px;bottom:16px;z-index:2147483000;');
+    NexusStyles.themeElement(inner, T.resolve(settings, false));
+    inner.append(NexusKit.make(document).btn('Nexus is off on this tab. Turn on', () => showOriginal(false)));
+    return { update() {}, destroy() { host.remove(); } };
   }
 
-  // Settings changed in the popup or the Nexus page: redraw. Schoology navigating without a reload: redraw too.
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local') return;
-    if (changes[KEY]) { apply(); return; }
-    if (state.launcher && Object.keys(changes).some((k) => k.startsWith('nx:data:') || k === 'courses' || k === 'items' || k === 'nx:scope')) {
-      clearTimeout(state.refreshTimer);
-      state.refreshTimer = setTimeout(async () => { if (!applying && state.launcher) state.launcher.update(await NexusModel.load(chrome.storage.local)); }, 400);
+  // ---------------------------------------------------------------- the controller
+  /** Which parts should exist right now. */
+  function wanted(settings) {
+    const kind = pageKind();
+    const active = S.active(settings, kind) && !protectedPage() && !ctl.failed;
+    const original = originalShown();
+    const r = route();
+    const out = new Set();
+    if (!active) return out;
+    if (original) { out.add('pill'); return out; }
+    const ws = !ctl.failedWorkspace && (!!r || (settings.mode === 'redesigned' && kind === 'home'));
+    if (settings.mode !== 'classic') out.add('theme');
+    if (ws) out.add('workspace');
+    else out.add('launcher');
+    if (settings.mode === 'redesigned' && !ws) out.add('chrome');
+    if (!settings.onboarded) out.add('onboarding');
+    return out;
+  }
+
+  const MOUNT = { theme: themePart, launcher: launcherPart, workspace: workspacePart, chrome: chromePart, onboarding: onboardingPart, pill: pillPart };
+  function drop(name) { const p = ctl.parts.get(name); if (!p) return; ctl.parts.delete(name); try { p.destroy(); } catch (_) { /* keep going */ } }
+
+  async function reconcile() {
+    if (ctl.busy) { ctl.again = true; return; }
+    ctl.busy = true;
+    try {
+      const raw = await chrome.storage.local.get(KEY);
+      ctl.settings = S.sanitize(raw[KEY]);
+      const want = wanted(ctl.settings);
+      for (const name of [...ctl.parts.keys()]) if (name !== 'palette' && !want.has(name)) drop(name);
+      if (want.size) {
+        const ctx = await NexusModel.load(chrome.storage.local, Date.now(), identity());
+        Object.assign(ctx, { doc: document });
+        for (const name of want) {
+          const part = ctl.parts.get(name);
+          if (part) part.update(ctx, ctl.settings);
+          else ctl.parts.set(name, MOUNT[name](ctx, ctl.settings));
+        }
+        recordVisit(ctx);
+      }
+    } catch (error) {
+      // Anything unexpected: remove everything we added so Schoology is untouched.
+      ctl.failed = true; ctl.lastError = String(error && error.stack || error);
+      for (const name of [...ctl.parts.keys()]) drop(name);
+      showNative();
+    } finally {
+      ctl.busy = false;
+      if (ctl.again) { ctl.again = false; reconcile(); }
     }
-  });
-  setInterval(() => { if (location.href !== state.href) { const was = state.href; state.href = location.href; if (was) apply(); } }, 1000);
-  state.href = location.href;
-  addEventListener('keydown', async (e) => {
+  }
+
+  /** Remembers pages you open, for the Recent list. */
+  function recordVisit(ctx) {
+    const kind = pageKind();
+    if (!ctx.settings.features.navigation || ctx.restricted || kind === 'home' || kind === 'other') return;
+    const url = location.href.split('#')[0];
+    if (ctl.recorded === url) return;
+    ctl.recorded = url;
+    ctl.life.timeout(() => send({ type: 'nxOp', name: 'addRecent', args: { key: kind, title: document.title.replace(/\s*\|\s*Schoology.*$/i, '').slice(0, 150), url } }), 1500);
+  }
+
+  /** Removes everything this script added and everything it started. */
+  function destroyAll() {
+    for (const name of [...ctl.parts.keys()]) drop(name);
+    showNative();
+    ctl.life.dispose();
+    globalThis.__nexusExtensionPage = false;
+  }
+  ctl.destroy = destroyAll; ctl.reconcile = reconcile; ctl.showOriginal = showOriginal; ctl.openNexus = openNexus;
+
+  // One storage listener for the whole script: settings changes reconcile; data changes refresh the parts that show data.
+  let dataTimer = 0;
+  const onStorage = (changes, area) => {
+    if (area !== 'local') return;
+    if (changes[KEY]) { reconcile(); return; }
+    if (Object.keys(changes).some((k) => k.startsWith('nx:data:') || k === 'courses' || k === 'items' || k === 'nx:scope' || k === 'sync' || k === 'lastSync' || k === 'nx:idHosts')) {
+      clearTimeout(dataTimer);
+      dataTimer = setTimeout(async () => {
+        const live = [...ctl.parts].filter(([n]) => n === 'launcher' || n === 'chrome' || n === 'onboarding');
+        if (!live.length || ctl.busy) return;
+        const ctx = await NexusModel.load(chrome.storage.local, Date.now(), identity());
+        for (const [, p] of live) p.update(ctx, ctl.settings);
+      }, 400);
+    }
+  };
+  chrome.storage.onChanged.addListener(onStorage);
+  ctl.life.add(() => { chrome.storage.onChanged.removeListener(onStorage); clearTimeout(dataTimer); });
+
+  // Schoology moving to another page without a reload, or the account changing under us.
+  ctl.href = location.href;
+  ctl.life.interval(() => { if (location.href.split('#')[0] !== ctl.href.split('#')[0]) { ctl.href = location.href; ctl.failedWorkspace = false; reconcile(); } }, 1000);
+  ctl.life.listen(window, 'keydown', (e) => {
     if (!((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k')) return;
-    if (!state.launcher || !state.settings.features.search || state.palette) return;
+    if (!ctl.settings.features.search || !S.active(ctl.settings, pageKind()) || originalShown() || ctl.parts.has('palette') || !ctl.parts.size) return;
     e.preventDefault(); e.stopPropagation();
-    const ctx = await NexusModel.load(chrome.storage.local); Object.assign(ctx, { doc: document });
-    openPalette(ctx);
+    openPalette();
   }, true);
-  apply();
+  reconcile();
 })();

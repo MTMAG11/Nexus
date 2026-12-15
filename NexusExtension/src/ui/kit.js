@@ -18,7 +18,8 @@
     };
     const tabs = (items, current, onPick, label) => h('div', { class: 'tabs', role: 'tablist', 'aria-label': label || '' },
       items.map(([id, text]) => h('button', { type: 'button', role: 'tab', 'aria-selected': id === current ? 'true' : 'false', on: { click: () => onPick(id) } }, text)));
-    return { h, btn, chip, field, dot, badge, empty, link, tabs };
+    const ico = (name, size) => icon(doc, name, size);
+    return { h, btn, chip, field, dot, badge, empty, link, tabs, ico };
   };
 
   /** "Tue, Dec 16 at 1:00 PM" from a parsed due ({date,time}); never converts time zones. */
@@ -40,5 +41,55 @@
   };
   const pct = (v, d = 1) => (v === null || v === undefined || !Number.isFinite(v) ? '—' : (Math.round(v * 10 ** d) / 10 ** d) + '%');
 
-  root.NexusKit = { make, dueLabel, ago, pct };
+
+  // ---- icons: small stroke icons drawn with SVG elements (no markup strings)
+  const ICONS = {
+    home: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z', courses: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+    calendar: 'M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4', assignments: 'M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2',
+    grades: 'M5 20V10M12 20V4M19 20v-7', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4', bookmark: 'M6 3h12v18l-6-4-6 4z',
+    settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4', materials: 'M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z',
+    more: 'M5 12h.01M12 12h.01M19 12h.01', pin: 'M12 17v5M8 3h8l-1 7 3 3v2H6v-2l3-3z', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+    refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7', back: 'M15 5l-7 7 7 7', info: 'M12 8h.01M11 12h1v5h1M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', check: 'M5 12l5 5 9-10', close: 'M6 6l12 12M18 6L6 18',
+  };
+  function icon(doc, name, size = 18) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = doc.createElementNS(NS, 'svg');
+    for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' })) svg.setAttribute(k, String(v));
+    const path = doc.createElementNS(NS, 'path');
+    path.setAttribute('d', ICONS[name] || ICONS.info);
+    svg.append(path);
+    svg.classList.add('ico');
+    return svg;
+  }
+
+  // ---- the address of a Nexus view: /home#nexus/<view>?<json>. Works with back, forward, reload and bookmarks.
+  const VIEW_NAMES = ['home', 'courses', 'assignments', 'calendar', 'search', 'library', 'grades', 'gpa', 'settings'];
+  function parseHash(hash) {
+    const m = /^#nexus\/([a-z]+)(?:\?(.*))?$/.exec(hash || '');
+    if (!m || !VIEW_NAMES.includes(m[1])) return null;
+    let params = {};
+    if (m[2]) { try { const p = root.NexusUtil.parseJSON(decodeURIComponent(m[2]), 20000); if (root.NexusUtil.isObject(p)) params = p; } catch (_) { /* ignore */ } }
+    return { view: m[1], params };
+  }
+  const formatHash = (view, params) => '#nexus/' + view + (params && Object.keys(params).length ? '?' + encodeURIComponent(JSON.stringify(params)) : '');
+
+  /** Shrinks a chosen picture to a modest JPEG data URL (it never leaves the device). */
+  function shrinkImage(doc, file, maxSide, maxChars) {
+    return new Promise((resolve, reject) => {
+      if (!file || !/^image\/(png|jpeg|webp)$/.test(file.type)) return reject(new Error('Choose a PNG, JPEG or WebP picture.'));
+      const url = URL.createObjectURL(file); const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const c = doc.createElement('canvas'); c.width = Math.max(1, Math.round(img.width * scale)); c.height = Math.max(1, Math.round(img.height * scale));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        let q = 0.82, out = c.toDataURL('image/jpeg', q);
+        while (out.length > maxChars && q > 0.3) { q -= 0.12; out = c.toDataURL('image/jpeg', q); }
+        out.length > maxChars ? reject(new Error('That picture is too large.')) : resolve(out);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('That picture could not be read.')); };
+      img.src = url;
+    });
+  }
+
+  root.NexusKit = { icon, ICONS, parseHash, formatHash, VIEW_NAMES, shrinkImage, make, dueLabel, ago, pct };
 })(globalThis);

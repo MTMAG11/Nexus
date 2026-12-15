@@ -28,7 +28,7 @@
     const input = h('input', { type: 'search', value: p.q, placeholder: 'Search your courses, assignments, files, bookmarks and notes', 'aria-label': 'Search', style: { width: '100%' } });
     const draw = () => {
       const { terms, results } = Q.query(index, input.value, { types: p.types, limit: 80 });
-      out.replaceChildren(!terms.length
+      U.setChildren(out, !terms.length
         ? h('div', {}, ctx.data.searches.length ? h('div', { class: 'stack' }, h('h3', {}, 'Recent searches'), h('div', { class: 'chips' }, ctx.data.searches.map((s) => chip(s, false, () => { input.value = s; draw(); }))),
             h('button', { class: 'btn quiet', type: 'button', on: { click: () => ctx.act.op('clearSearches', {}) } }, 'Clear recent searches')) : empty('Type to search.'))
         : results.length ? h('ul', { class: 'list card' }, results.map((r) => resultLine(ctx, k, r, terms))) : empty('Nothing found. Search only covers what has already been collected: ' + cov.text));

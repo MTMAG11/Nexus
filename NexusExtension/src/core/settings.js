@@ -11,6 +11,7 @@
   const DEFAULTS = Object.freeze({
     v: 1,
     onboarded: false,
+    onboardingStep: 0,        // where the welcome tour is; kept so changing a theme never restarts it
     enabled: true,            // master switch: off leaves Schoology exactly as the school made it
     safeMode: false,          // on: no interface changes at all, data kept
     mode: 'enhanced',
@@ -32,6 +33,7 @@
     const s = U.isObject(input) ? input : {};
     const out = clone(DEFAULTS);
     out.onboarded = s.onboarded === true;
+    out.onboardingStep = Number.isInteger(s.onboardingStep) ? U.clamp(s.onboardingStep, 0, 6) : 0;
     out.enabled = s.enabled !== false;
     out.safeMode = s.safeMode === true;
     if (MODES.includes(s.mode)) out.mode = s.mode;

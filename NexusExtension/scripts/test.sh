@@ -25,7 +25,7 @@ esac
 if [ -x "$CHROME" ]; then
   for page in parser sync core ui page; do
     PROFILE="$(mktemp -d)"
-    OUT="$("$CHROME" --headless=new --disable-gpu --no-first-run --virtual-time-budget=20000 --user-data-dir="$PROFILE" \
+    OUT="$("$CHROME" --headless=new --disable-gpu --no-first-run --virtual-time-budget=600000 --user-data-dir="$PROFILE" \
           --dump-dom "file://$PWD/tests/$page.test.html" 2>/dev/null)"
     rm -rf "$PROFILE"
     echo "$OUT" | sed -n '/<pre id="out">/,/<\/pre>/p' | sed 's/<[^>]*>//g'

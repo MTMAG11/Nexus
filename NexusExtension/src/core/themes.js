@@ -14,22 +14,24 @@
   };
   const DENSITY = { compact: 0.82, comfortable: 1, spacious: 1.2 };
 
-  const light = { accent: '#4f46e5', bg: '#f6f7fb', surface: '#ffffff', surface2: '#eef0f7', text: '#1b1f2a', textMuted: '#5a6275', border: '#d9dcea',
-    sidebar: '#1f2340', sidebarText: '#e8eaf6', positive: '#157f55', warning: '#9a5b00', danger: '#c0352b' };
-  const dark = { accent: '#8b8cff', bg: '#12141c', surface: '#1b1e2a', surface2: '#242838', text: '#e9ebf5', textMuted: '#a2a8bd', border: '#323750',
-    sidebar: '#0e1018', sidebarText: '#d8dbee', positive: '#4cc38a', warning: '#e0a43c', danger: '#ff7a70' };
+  const light = { accent: '#4338ca', bg: '#f3f5fa', surface: '#ffffff', surface2: '#eaedf6', text: '#171b26', textMuted: '#545d73', border: '#d5dae8',
+    sidebar: '#1d2140', sidebarText: '#eceefb', positive: '#146c47', warning: '#8f5300', danger: '#b42f26' };
+  const dark = { accent: '#9a9bff', bg: '#13161d', surface: '#1b1f29', surface2: '#252a37', text: '#e8eaf4', textMuted: '#a5abc0', border: '#323849',
+    sidebar: '#0f1117', sidebarText: '#dadcf0', positive: '#4cc38a', warning: '#e0a43c', danger: '#ff7f75' };
 
   const make = (id, name, base, colors) => ({ format: 'nexus-theme', version: 1, id, name, base, builtin: true,
     colors: { ...(base === 'dark' ? dark : light), ...colors }, density: 'comfortable', radius: 10, fontScale: 1, font: 'system',
     background: { enabled: false, opacity: 0.25, blur: 0, fit: 'cover', position: 'center' } });
 
+  // Each theme has its own identity: neutral light, slate dark, true black, a rose palette, forest green, deep ocean.
   const BUILTIN = [
     make('nexus-light', 'Nexus Light', 'light', {}),
     make('nexus-dark', 'Nexus Dark', 'dark', {}),
-    make('midnight', 'Midnight (true black)', 'dark', { bg: '#000000', surface: '#0b0b0f', surface2: '#15151c', border: '#26262f', sidebar: '#000000', accent: '#7dd3fc' }),
-    make('forest', 'Forest', 'light', { accent: '#2f7d5b', bg: '#f3f7f4', surface: '#ffffff', surface2: '#e6efe9', border: '#cfdcd3', sidebar: '#183a2c', sidebarText: '#e4f1ea' }),
-    make('rose', 'Rose', 'light', { accent: '#c2410c', bg: '#fbf6f3', surface: '#ffffff', surface2: '#f5e9e3', border: '#e6d3c9', sidebar: '#3b1d14', sidebarText: '#f7e6df' }),
-    make('ocean', 'Ocean', 'dark', { accent: '#38bdf8', bg: '#0c1822', surface: '#122434', surface2: '#18304a', border: '#244661', sidebar: '#08111a', sidebarText: '#d4e9f7' }),
+    make('midnight', 'Nexus Midnight', 'dark', { bg: '#000000', surface: '#0a0a0e', surface2: '#14141b', border: '#24242e', sidebar: '#000000', accent: '#7dd3fc', text: '#f1f3fa', textMuted: '#a3a8bb' }),
+    make('rose', 'Nexus Rose', 'light', { accent: '#be185d', bg: '#fff1f4', surface: '#ffffff', surface2: '#fde4ea', text: '#3a1522', textMuted: '#79465a', border: '#f0c4d1',
+      sidebar: '#4a0f29', sidebarText: '#ffe4ec', positive: '#166534', warning: '#8a4b00', danger: '#b91c1c' }),
+    make('forest', 'Forest', 'light', { accent: '#2f7d5b', bg: '#f1f6f2', surface: '#ffffff', surface2: '#e3eee7', border: '#c9dacf', sidebar: '#16382a', sidebarText: '#e4f1ea' }),
+    make('ocean', 'Ocean', 'dark', { accent: '#38bdf8', bg: '#0b1721', surface: '#112332', surface2: '#18304a', border: '#244661', sidebar: '#07101a', sidebarText: '#d4e9f7' }),
   ];
 
   const normaliseColor = (v) => {
@@ -128,6 +130,13 @@
   function variables(theme) {
     const v = {};
     for (const k of COLOR_KEYS) v['--nx-' + k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase())] = theme.colors[k];
+    // Derived tokens, so every component states hover, selection, links and inputs the same way.
+    v['--nx-link'] = 'var(--nx-accent)';
+    v['--nx-hover'] = 'color-mix(in srgb, var(--nx-text) 8%, transparent)';
+    v['--nx-selected'] = 'color-mix(in srgb, var(--nx-accent) 16%, transparent)';
+    v['--nx-input-bg'] = 'var(--nx-surface)';
+    v['--nx-raised'] = 'var(--nx-surface)';
+    v['--nx-focus'] = 'var(--nx-accent)';
     v['--nx-radius'] = theme.radius + 'px';
     v['--nx-space'] = String(DENSITY[theme.density] || 1);
     v['--nx-font'] = FONTS[theme.font] || FONTS.system;

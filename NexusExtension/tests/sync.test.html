@@ -351,7 +351,7 @@ try {
   check('the pollution key is ignored', (await tell({ type: 'nxSettings', patch: JSON.parse('{"__proto__":{"polluted":true},"features":{"__proto__":{"polluted":true}}}') }, own)).ok && ({}).polluted === undefined, true);
   store['nx:scope'] = 'school.schoology.com|1';
   await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:7', text: 'remember this' } }, own);
-  await tell({ type: 'nxOp', name: 'toggleComplete', args: { id: '7', done: true } }, schoologyPage);
+  await tell({ type: 'nxOp', name: 'toggleComplete', args: { id: '7', done: true }, userId: '1' }, schoologyPage);
   const mine = store['nx:data:school.schoology.com|1'];
   check('notes and completion are saved under the signed-in account', [mine.notes['a:7'].text, typeof mine.completed['7']], ['remember this', 'number']);
   check('an unknown operation does nothing', (await tell({ type: 'nxOp', name: 'constructor', args: {} }, own)).ok, true);
@@ -376,10 +376,31 @@ try {
   check('another account on the same school clears what was collected', [Object.keys(store.items).length, store.courses, store['nx:scope']], [0, undefined, 'school.schoology.com|2']);
   check('the first account’s notes are kept for when they return', store['nx:data:school.schoology.com|1'].notes['a:7'].text, 'remember this');
 
+  // ---- account isolation (release-blocking): every operation is about the account of the tab that sent it
+  const scanItems = (url, userId, items) => tell({ type: 'scanned', userId, result: { pageType: 'home', course: '', items, warnings: [], parserVersion: '1' } }, { id: 'x', tab: { id: 1 }, url });
+  const keyOf = (u) => 'nx:data:school.schoology.com|' + u;
+  await scanAs(origin + '/home', '2');
+  const before2 = JSON.stringify(Object.keys(store.items));
+  await scanItems(origin + '/home', null, [{ schoologyId: 'zz1', title: 'Someone else', url: 'u', courseId: '9', courseName: 'X', seenAt: 1 }]);
+  check('a page where the account cannot be read (after it was readable) is not stored under anyone', [JSON.stringify(Object.keys(store.items)) === before2, store['nx:scope']], [true, 'school.schoology.com|2']);
+  const refusedOp = await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:1', text: 'wrong account?' }, userId: null }, schoologyPage);
+  check('a write from a tab whose account is unknown is refused', [refusedOp.ok, JSON.stringify(store[keyOf('2')] || {}).includes('wrong account?'), JSON.stringify(store[keyOf('unknown-user')] || {}).includes('wrong account?')], [false, false, false]);
+  await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:1', text: 'for account 1' }, userId: '1' }, schoologyPage);
+  check('a write goes to the account its own tab shows, not the globally selected one', [(store[keyOf('1')].notes['a:1'] || {}).text, ((store[keyOf('2')] || { notes: {} }).notes['a:1'] || {}).text], ['for account 1', undefined]);
+  await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:2', text: 'for account 2' }, userId: '2' }, schoologyPage);
+  check('two tabs for two accounts keep separate notes', [((store[keyOf('1')] || { notes: {} }).notes['a:2'] || {}).text, (store[keyOf('2')].notes['a:2'] || {}).text], [undefined, 'for account 2']);
+  const other = await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:3', text: 'other school' }, userId: '2' }, { id: 'x', tab: { id: 5 }, url: 'https://other.schoology.com/home' });
+  check('another school is a different scope even with the same user number', [other.ok, Object.keys(store['nx:data:other.schoology.com|2'].notes), Object.keys(store[keyOf('2')].notes).includes('a:3')], [true, ['a:3'], false]);
+  await scanAs(origin + '/home', '1');
+  check('signing in as the other account switches the collected list and clears the previous one', [store['nx:scope'], Object.keys(store.items).length], ['school.schoology.com|1', 0]);
+  await scanAs(origin + '/home', '2');
+  check('the extension’s own pages use the last confirmed account', (await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:9', text: 'from app page' } }, own)).ok && !!store[keyOf('2')].notes['a:9'], true);
+  check('a malformed account id is never accepted as an account', (await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:8', text: 'x' }, userId: '../../1' }, schoologyPage)).ok, false);
+
   // ---- grade history is only kept when turned on, and only for observed changes
   store['nx:settings'] = { features: { desk: true, gradeHistory: false } };
   await tell({ type: 'remember', items: [{ schoologyId: 'g1', title: 'Quiz', courseId: '1', courseName: 'Bio', grade: '8/10', url: 'u' }] });
-  check('history off: nothing recorded', (store['nx:data:school.schoology.com|2'] || {}).history, undefined);
+  check('history off: nothing recorded', ((store['nx:data:school.schoology.com|2'] || {}).history || []).length, 0);
   store['nx:settings'] = { features: { desk: true, gradeHistory: true } };
   await tell({ type: 'remember', items: [{ schoologyId: 'g1', title: 'Quiz', courseId: '1', courseName: 'Bio', grade: '9/10', url: 'u' }] });
   await tell({ type: 'remember', items: [{ schoologyId: 'g1', title: 'Quiz', courseId: '1', courseName: 'Bio', grade: '9/10', url: 'u' }] });

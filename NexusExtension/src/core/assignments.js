@@ -10,7 +10,7 @@
   const defaultColor = (courseId) => PALETTE[hashOf(courseId) % PALETTE.length];
 
   /** The school's own wording of the deadline, as a sortable "YYYY-MM-DD[THH:MM]" string, or ''. */
-  const dueOf = (i) => i.dueLocal || i.due || '';
+  const dueOf = (i) => i.dueLocal || (i.due && !/Z$/.test(i.due) ? i.due : '') || '';
 
   /** Splits a deadline string into a date and (optional) time without any time-zone conversion. */
   function parseDue(text) {
@@ -19,9 +19,52 @@
     return { date: `${m[1]}-${m[2]}-${m[3]}`, time: m[4] ? `${m[4]}:${m[5]}` : null, key: `${m[1]}-${m[2]}-${m[3]}T${m[4] || '23'}:${m[5] || '59'}` };
   }
   const pad = (n) => String(n).padStart(2, '0');
-  /** The current moment in the same wall-clock form as a deadline. */
-  const nowKey = (now) => { const d = new Date(now); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-  const todayDate = (now) => nowKey(now).slice(0, 10);
+  const wallMs = (p) => { const [y, mo, d] = p.date.split('-').map(Number); const [h, mi] = (p.time || '23:59').split(':').map(Number); return Date.UTC(y, mo - 1, d, h, mi, p.time ? 0 : 59, p.time ? 0 : 999); };
+  const wallKey = (ms) => { const t = new Date(ms); return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}T${pad(t.getUTCHours())}:${pad(t.getUTCMinutes())}`; };
+  const browserOffset = (now) => -new Date(now).getTimezoneOffset() * 60000;
+
+  /**
+   * The school's clock relative to UTC, in ms, from items that carry both an exact instant and the school's printed
+   * time. null when no item has both (then the browser's clock is used and results are marked approximate).
+   */
+  function schoolOffset(items) {
+    const diffs = [];
+    for (const i of Object.values(items || {})) {
+      if (i.dueExact && /Z$/.test(i.due || '') && i.dueLocal) {
+        const p = parseDue(i.dueLocal); const t = Date.parse(i.due);
+        if (p && p.time && Number.isFinite(t)) diffs.push(wallMs(p) - t);
+      }
+    }
+    if (!diffs.length) return null;
+    diffs.sort((a, b) => a - b);
+    return diffs[Math.floor(diffs.length / 2)];
+  }
+
+  /**
+   * The deadline of one assignment: the printed due (school wall clock), the absolute instant it falls at, and whether
+   * the instant is exact. A date with no time ends at the end of that day, never at midnight that morning.
+   */
+  function deadlineOf(i, offset, now) {
+    const off = offset ?? browserOffset(now);
+    const exact = !!(i.dueExact && /Z$/.test(i.due || ''));
+    let p = parseDue(dueOf(i));
+    let instant = null;
+    if (exact) {
+      instant = Date.parse(i.due);
+      if (!p && Number.isFinite(instant)) p = parseDue(wallKey(instant + off));
+    } else if (p) {
+      instant = wallMs(p) - off;
+    } else if (/Z$/.test(i.due || '')) {
+      instant = Date.parse(i.due);
+      if (Number.isFinite(instant)) p = parseDue(wallKey(instant + off));
+    }
+    if (!Number.isFinite(instant)) return { due: null, instant: null, exact: false, timeKnown: false, approx: false };
+    return { due: p, instant, exact, timeKnown: !!(p && p.time) || exact, approx: !exact && offset === null };
+  }
+
+  /** The current moment on the school's wall clock as "YYYY-MM-DDTHH:MM". */
+  const nowKey = (now, offset) => wallKey(now + (offset ?? browserOffset(now)));
+  const todayDate = (now, offset) => nowKey(now, offset).slice(0, 10);
 
   /** Course display data: Schoology's name stays; the nickname, colour and icon are only ever local. */
   function courseView(course, local) {
@@ -35,53 +78,83 @@
     return views.sort((a, b) => (b.pinned - a.pinned) || ((a.order ?? 1e9) - (b.order ?? 1e9)) || a.name.localeCompare(b.name));
   }
 
-  /** One row per assignment. `data` is the per-account local data; `courses` the course list. */
+  /**
+   * One row per assignment, keyed by Schoology's own id. Two assignments are never merged because they look alike.
+   * Each row says plainly what is known: the deadline (as a fact about the clock), what Schoology reported
+   * (submitted, overdue, grade) and what the student marked locally. These are kept separate on purpose.
+   */
   function rows(items, courses, data, now) {
     const d = data || { completed: {} };
+    const offset = schoolOffset(items);
     const byId = new Map((courseList(courses, d.courses) || []).map((c) => [c.id, c]));
     const out = [];
     for (const i of Object.values(items || {})) {
-      const due = parseDue(dueOf(i));
+      const dl = deadlineOf(i, offset, now);
       const course = byId.get(i.courseId) || (i.courseName ? { id: i.courseId || '', name: i.courseName, original: i.courseName, color: defaultColor(i.courseId || i.courseName), hidden: false } : null);
       const score = G().parseScore(i.grade);
+      const submission = i.submission || '';
+      const officialOverdue = !!(i.overdueAt && (now - i.overdueAt) < 7 * 86400000);
+      const deadline = dl.instant === null ? 'none' : dl.instant < now ? 'past' : 'future';
+      const completedLocal = !!(d.completed || {})[i.schoologyId];
+      const handled = !!submission || completedLocal;
       out.push({
         key: 'a:' + i.schoologyId, id: i.schoologyId, title: i.title || '(untitled)', kind: i.kind || 'assignment',
         courseId: i.courseId || '', courseName: course ? course.name : '', courseColor: course ? course.color : '#64748b', courseHidden: !!(course && course.hidden),
-        due, dueText: i.dueText || '', description: i.description || '', url: i.url || '', resources: i.resources || [], folder: i.folder || [],
+        due: dl.due, instant: dl.instant, timeKnown: dl.timeKnown, approxClock: dl.approx, dueText: i.dueText || '', description: i.description || '', url: i.url || '', resources: i.resources || [], folder: i.folder || [],
         category: i.category || '', period: i.period || '',
-        submission: i.submission || '',            // official: 'submitted' | 'late' | ''
-        grade: i.grade || '', score,               // as Schoology showed it
-        officialOverdue: !!(i.overdueAt && (now - i.overdueAt) < 7 * 86400000),
-        completedLocal: !!(d.completed || {})[i.schoologyId], seenAt: i.seenAt || 0,
+        submission,                                  // Schoology: 'submitted' | 'late' | ''
+        grade: i.grade || '', score,                 // as Schoology showed it
+        officialOverdue,                             // Schoology's own flag, kept separate from the clock
+        deadline,                                    // 'future' | 'past' | 'none': from the clock only
+        pastDue: deadline === 'past' && !handled && !i.grade,
+        discrepancy: officialOverdue && deadline === 'future' && !submission,   // Schoology says overdue but the deadline has not passed
+        completedLocal, seenAt: i.seenAt || 0,
       });
     }
     return out;
   }
 
-  /** Same work listed twice under different ids (a course with linked sections): keeps the first, counts the rest. */
-  function dedupe(list) {
-    const seen = new Map(); const out = [];
+  /** Ids of other assignments that look the same (course, title, deadline). They are listed, never merged. */
+  function lookAlikes(list) {
+    const groups = new Map();
     for (const r of list) {
       const key = [r.courseId || r.courseName, r.title.trim().toLowerCase(), r.due ? r.due.key : ''].join('|');
-      if (seen.has(key)) { seen.get(key).duplicates = (seen.get(key).duplicates || 0) + 1; continue; }
-      seen.set(key, r); out.push(r);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(r.id);
     }
+    const out = {};
+    for (const ids of groups.values()) if (ids.length > 1) for (const id of ids) out[id] = ids.filter((x) => x !== id);
     return out;
   }
+  /** Kept for callers that expect it: rows are already one per Schoology id, so nothing is merged or dropped. */
+  const dedupe = (list) => list;
 
   const isSubmitted = (r) => r.submission === 'submitted' || r.submission === 'late';
   const isGraded = (r) => !!r.grade;
 
   const VIEWS = {
-    upcoming: { label: 'Upcoming', test: (r, now) => !!r.due && r.due.key >= nowKey(now) && !r.completedLocal && !isSubmitted(r) },
-    today: { label: 'Due today', test: (r, now) => !!r.due && r.due.date === todayDate(now) },
-    overdue: { label: 'Overdue (per Schoology)', test: (r) => r.officialOverdue && !r.completedLocal && !isSubmitted(r) },
+    upcoming: { label: 'Upcoming', test: (r) => r.deadline === 'future' && !r.completedLocal && !isSubmitted(r) },
+    today: { label: 'Due today', test: (r, now, off) => !!r.due && r.due.date === todayDate(now, off) },
+    overdue: { label: 'Past due', test: (r) => r.pastDue },
+    flagged: { label: 'Marked overdue by Schoology', test: (r) => r.officialOverdue && !r.completedLocal && !isSubmitted(r) },
     submitted: { label: 'Submitted', test: (r) => isSubmitted(r) },
     completed: { label: 'Marked done by me', test: (r) => r.completedLocal },
     graded: { label: 'Graded', test: (r) => isGraded(r) },
-    nodue: { label: 'No due date', test: (r) => !r.due },
+    nodue: { label: 'No due date', test: (r) => r.deadline === 'none' },
     all: { label: 'All', test: () => true },
   };
+
+  /** Why this row is where it is, in one sentence. */
+  function why(r) {
+    if (r.submission === 'late') return 'Schoology shows it as submitted late.';
+    if (r.submission === 'submitted') return 'Schoology shows it as submitted.';
+    if (r.completedLocal) return 'You marked it done on this device. Schoology may not show it as submitted.';
+    if (r.grade) return 'Schoology shows a grade for it.';
+    if (r.deadline === 'none') return 'No due date was found.';
+    if (r.deadline === 'past') return r.officialOverdue ? 'The due date has passed, and Schoology lists it as overdue.' : 'The due date has passed and nothing shows it as submitted.';
+    if (r.discrepancy) return 'Schoology lists this as overdue, but its due date has not passed yet.';
+    return r.timeKnown ? 'Due in the future.' : 'Due on a future day (no time was given).';
+  }
 
   const SORTS = {
     due: (a, b) => (a.due ? a.due.key : '9999') < (b.due ? b.due.key : '9999') ? -1 : (a.due ? a.due.key : '9999') > (b.due ? b.due.key : '9999') ? 1 : a.title.localeCompare(b.title),
@@ -97,7 +170,7 @@
     const text = (f.text || '').trim().toLowerCase();
     return list.filter((r) => {
       if (!f.includeHidden && r.courseHidden) return false;
-      if (!view.test(r, now)) return false;
+      if (!view.test(r, now, f.offset)) return false;
       if (f.courseIds && f.courseIds.length && !f.courseIds.includes(r.courseId)) return false;
       if (f.from && (!r.due || r.due.date < f.from)) return false;
       if (f.to && (!r.due || r.due.date > f.to)) return false;
@@ -113,7 +186,7 @@
     return [...groups.entries()].map(([date, items]) => ({ date, items }));
   }
 
-  const counts = (list, now) => Object.fromEntries(Object.entries(VIEWS).map(([k, v]) => [k, list.filter((r) => v.test(r, now)).length]));
+  const counts = (list, now, offset) => Object.fromEntries(Object.entries(VIEWS).map(([k, v]) => [k, list.filter((r) => v.test(r, now, offset)).length]));
 
-  root.NexusAssignments = { PALETTE, defaultColor, dueOf, parseDue, nowKey, courseView, courseList, rows, dedupe, isSubmitted, isGraded, VIEWS, SORTS, select, agenda, counts };
+  root.NexusAssignments = { PALETTE, defaultColor, dueOf, parseDue, nowKey, todayDate, schoolOffset, deadlineOf, why, lookAlikes, courseView, courseList, rows, dedupe, isSubmitted, isGraded, VIEWS, SORTS, select, agenda, counts };
 })(globalThis);

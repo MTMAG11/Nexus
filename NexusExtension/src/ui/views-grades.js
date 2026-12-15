@@ -98,7 +98,7 @@
     const calc = () => {
       ctx.ui.target = tgt.value; ctx.ui.tmax = tmax.value;
       const r = G.neededScore(base, Number(tgt.value), { max: Number(tmax.value), categoryId: tcat ? tcat.value : undefined });
-      tout.replaceChildren(!r.ok ? h('p', { class: 'notice' }, r.reason) : r.alreadyThere ? h('p', {}, 'You are already at or above that target with the grades Schoology showed, even with a zero on the next one.')
+      U.setChildren(tout, !r.ok ? h('p', { class: 'notice' }, r.reason) : r.alreadyThere ? h('p', {}, 'You are already at or above that target with the grades Schoology showed, even with a zero on the next one.')
         : r.achievable ? h('p', {}, `You would need ${r.needed.toFixed(1)} out of ${tmax.value} (${(r.needed / Number(tmax.value) * 100).toFixed(1)}%) on one more assignment${tcat ? ' in that category' : ''}.`)
         : h('p', { class: 'notice' }, `That target cannot be reached with one more assignment of ${tmax.value} points. The best it could give is ${pct(r.best)}.`),
         h('ul', { class: 'small muted' }, (r.assumptions || []).map((a) => h('li', {}, '• ' + a))));
