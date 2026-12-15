@@ -12,8 +12,9 @@ const area = {
   async set(values) { const ch = {}; for (const [k, v] of Object.entries(values)) { ch[k] = { oldValue: mem[k], newValue: v }; mem[k] = structuredClone(v); } listeners.forEach((f) => f(ch, 'local')); },
   async remove(keys) { [].concat(keys).forEach((k) => delete mem[k]); },
 };
+const msgListeners = []; globalThis.__nexusStub = { sendTab: (m, cb) => msgListeners.forEach((f) => f(m, {}, cb)) };
 window.chrome = { storage: { local: area, onChanged: { addListener: (f) => listeners.push(f), removeListener: (f) => { const i = listeners.indexOf(f); if (i >= 0) listeners.splice(i, 1); } } },
-  runtime: { getManifest: () => ({}), sendMessage: (message, cb) => { sent.push(message); if (message.type === 'nxSettings' && message.patch) setTimeout(() => area.set({ 'nx:settings': NexusSettings.merge(NexusSettings.sanitize(mem['nx:settings']), message.patch) }), 0); cb && cb({ ok: true }); } } };
+  runtime: { onMessage: { addListener: (f) => msgListeners.push(f), removeListener: (f) => { const i = msgListeners.indexOf(f); if (i >= 0) msgListeners.splice(i, 1); } }, getManifest: () => ({}), sendMessage: (message, cb) => { sent.push(message); if (message.type === 'nxSettings' && message.patch) setTimeout(() => area.set({ 'nx:settings': NexusSettings.merge(NexusSettings.sanitize(mem['nx:settings']), 'mode' in message.patch ? { ...message.patch, modeChangedAt: Date.now() } : message.patch) }), 0); cb && cb({ ok: true }); } } };
 globalThis.__nexusTestHost = 'school.schoology.com';
 </script>
 <script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/themes.js"></script>
@@ -26,7 +27,7 @@ const results = []; window.__results = results; let failures = 0;
 const check = (name, actual, expected) => { const ok = JSON.stringify(actual) === JSON.stringify(expected); if (!ok) failures++; results.push((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : ` -> got ${JSON.stringify(actual)}`)); };
 const wait = (ms = 400) => new Promise((r) => setTimeout(r, ms));
 const html = document.documentElement;
-const IDS = ['nexus-ext-launcher', 'nexus-ext-workspace', 'nexus-ext-chrome', 'nexus-ext-welcome', 'nexus-ext-palette', 'nexus-ext-pill'];
+const IDS = ['nexus-ext-launcher', 'nexus-ext-workspace', 'nexus-ext-chrome', 'nexus-ext-rail', 'nexus-ext-welcome', 'nexus-ext-palette', 'nexus-ext-pill'];
 const ours = () => IDS.filter((id) => document.getElementById(id));
 const varsSet = () => [...html.style].filter((k) => k.startsWith('--nx-')).length;
 const settings = (patch) => { mem['nx:settings'] = NexusSettings.sanitize({ onboarded: true, ...patch }); };
@@ -71,7 +72,7 @@ for (const mode of ['classic', 'enhanced', 'redesigned']) {
   check(`${mode}: the workspace shows course cards and no literal null`, [sroot('nexus-ext-workspace').querySelectorAll('article.ccard').length, /\bnull\b|\bundefined\b/.test(shadowText('nexus-ext-workspace'))], [2, false]);
   check(`${mode}: the launcher does not sit on top of the workspace`, ours().includes('nexus-ext-launcher'), false);
   // ---- 3. one fallback
-  byText(sroot('nexus-ext-workspace'), 'Show original Schoology').click(); await wait(700);
+  byText(sroot('nexus-ext-rail'), 'Original').click(); await wait(700);
   check(`${mode}: Show original restores everything`, [ours(), hiddenCount(), location.hash, document.getElementById('schoology-content').outerHTML === nativeBefore], [['nexus-ext-pill'], 0, '', true]);
   settings({ mode, themeId: 'midnight' }); await apply();
   check(`${mode}: changing a setting does not bring the redesign back`, [ours(), hiddenCount()], [['nexus-ext-pill'], 0]);
@@ -81,10 +82,10 @@ for (const mode of ['classic', 'enhanced', 'redesigned']) {
 
 // ---- 3b. Picking a mode after "Show original" takes effect (even the same mode)
 settings({ mode: 'redesigned' }); globalThis.__nexusTestPath = '/home'; await fresh();
-byText(sroot('nexus-ext-workspace'), 'Show original Schoology').click(); await wait(600);
+byText(sroot('nexus-ext-rail'), 'Original').click(); await wait(600);
 mem['nx:settings'] = NexusSettings.merge(NexusSettings.sanitize(mem['nx:settings']), { mode: 'redesigned', modeChangedAt: Date.now() }); await apply();
 check('choosing a mode after Show original brings Nexus back', [ours().includes('nexus-ext-workspace'), ours().includes('nexus-ext-pill')], [true, false]);
-byText(sroot('nexus-ext-workspace'), 'Show original Schoology').click(); await wait(600);
+byText(sroot('nexus-ext-rail'), 'Original').click(); await wait(600);
 mem['nx:settings'] = NexusSettings.merge(NexusSettings.sanitize(mem['nx:settings']), { mode: 'classic', modeChangedAt: Date.now() }); await apply();
 check('choosing Classic after Show original shows the launcher', ours(), ['nexus-ext-launcher']);
 
@@ -152,11 +153,38 @@ settings({ mode: 'redesigned', themeId: 'nexus-light' }); globalThis.__nexusTest
 check('redesigned home: the dashboard is the home page, with real course cards and a to-do panel', [ours().includes('nexus-ext-workspace'), sroot('nexus-ext-workspace').querySelectorAll('article.ccard').length, !!sroot('nexus-ext-workspace').querySelector('aside.todo')], [true, 2, true]);
 check('both assignments with the same title and deadline are listed (never merged)', (shadowText('nexus-ext-workspace').match(/Lab report/g) || []).length >= 2, true);
 globalThis.__nexusTestPath = '/course/20/materials'; await fresh();
-check('redesigned course page: navigation bar and course header, native page still visible', [ours().includes('nexus-ext-chrome'), /Biology/.test(shadowText('nexus-ext-chrome')), hiddenCount(), !!sroot('nexus-ext-chrome').querySelector('nav.topnav')], [true, true, 0, true]);
+check('redesigned course page: navigation bar and course header, native page still visible', [ours().includes('nexus-ext-chrome'), /Biology/.test(shadowText('nexus-ext-chrome')), hiddenCount(), ours().includes('nexus-ext-rail')], [true, true, 0, true]);
 globalThis.__nexusTestPath = '/assignment/1'; await fresh();
 check('redesigned assignment page: summary above the native submission area', [/Lab report/.test(shadowText('nexus-ext-chrome')), hiddenCount()], [true, 0]);
 globalThis.__nexusTestPath = '/course/20/test/5/take'; await fresh();
 check('quiz/test pages keep Schoology’s own screen untouched', [ours()], [[]]);
+
+// ---- 8b. The side rail, the Activity tab and the quick appearance panel
+settings({ mode: 'redesigned', themeId: 'nexus-light' }); globalThis.__nexusTestPath = '/home'; await fresh();
+const rail = () => sroot('nexus-ext-rail');
+check('redesigned: a side rail with Activity, Appearance and Original is shown, and the page makes room for it', [!!byText(rail(), 'Activity'), !!byText(rail(), 'Appearance'), !!byText(rail(), 'Original'), html.hasAttribute('data-nexus-rail')], [true, true, true, true]);
+byText(rail(), 'Activity').click(); await wait(700);
+check('Activity shows Schoology’s own feed under the rail (workspace gone, nothing hidden)', [ours().includes('nexus-ext-workspace'), ours().includes('nexus-ext-rail'), hiddenCount(), location.hash.startsWith('#nexus/activity'), rail().querySelector('[aria-current=page]').textContent], [false, true, 0, true, 'Activity']);
+byText(rail(), 'Dashboard').click(); await wait(700);
+check('the Dashboard tab brings the dashboard back', [ours().includes('nexus-ext-workspace'), hiddenCount() > 0], [true, true]);
+byText(rail(), 'Assignments').click(); await wait(500);
+check('the rail changes the open screen', [/Assignments/.test(shadowText('nexus-ext-workspace')), rail().querySelector('[aria-current=page]').textContent], [true, 'Assignments']);
+byText(rail(), 'Appearance').click(); await wait(200);
+check('Appearance opens a panel with look, themes and accent colours', [!!rail().querySelector('.lookpanel'), rail().querySelectorAll('.tile').length >= 7, !!byText(rail().querySelector('.lookpanel'), 'Enhanced')], [true, true, true]);
+rail().querySelector('.tile[aria-label="Theme Nexus Midnight"]').click(); await wait(800);
+check('picking a theme there applies it at once and keeps the panel and the open screen', [html.getAttribute('data-nexus-theme'), !!rail().querySelector('.lookpanel'), /Assignments/.test(shadowText('nexus-ext-workspace'))], ['midnight', true, true]);
+byText(rail().querySelector('.lookpanel'), 'Enhanced').click(); await wait(800);
+check('picking Enhanced from the panel leaves the workspace and the rail', [ours().includes('nexus-ext-workspace'), ours().includes('nexus-ext-rail'), html.hasAttribute('data-nexus-rail')], [false, false, false]);
+settings({ mode: 'redesigned', themeId: 'nexus-light', page: { rounded: false, zoom: 1.1 } }); globalThis.__nexusTestPath = '/home'; await fresh();
+check('page size and rounded corners follow the settings', [html.hasAttribute('data-nexus-rounded'), html.getAttribute('data-nexus-zoom') !== null, html.style.getPropertyValue('--nx-zoom')], [false, true, '1.1']);
+await globalThis.__nexusController.destroy();
+check('destroying removes the rail, the page margin and every page attribute', [ours(), html.hasAttribute('data-nexus-rail'), html.hasAttribute('data-nexus-zoom'), varsSet()], [[], false, false, 0]);
+// the toolbar popup asks the tab what it shows
+let reply = null; settings({ mode: 'redesigned' }); globalThis.__nexusTestPath = '/home'; await fresh();
+globalThis.__nexusStub.sendTab({ type: 'nxTabAction', action: 'original' }, (r) => { reply = r; }); await wait(500);
+check('the popup is told the original is showing after Show original', [reply && reply.original, ours()], [true, ['nexus-ext-pill']]);
+globalThis.__nexusStub.sendTab({ type: 'nxTabAction', action: 'restore' }, (r) => { reply = r; }); await wait(700);
+check('and Bring Nexus back restores it', [reply && reply.original, ours().includes('nexus-ext-workspace')], [false, true]);
 
 // ---- 9. Account isolation on the page
 mem['nx:idHosts'] = { 'school.schoology.com': true }; globalThis.__nexusTestUser = 'none';

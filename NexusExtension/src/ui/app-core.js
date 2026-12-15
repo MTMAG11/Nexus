@@ -13,23 +13,6 @@
   ];
   const visibleNav = (features) => NAV.filter(([, , , show]) => show(features));
 
-  /**
-   * The top navigation bar, used by the Schoology page. Real links (/home#nexus/<view>), so back, forward, reload
-   * and "open in new tab" all work. `native` items keep Schoology's own messages and account menus in Schoology's header.
-   */
-  function topnav(doc, ctx, active, options = {}) {
-    const k = root.NexusKit.make(doc); const { h, ico } = k;
-    const base = (ctx.origin || (doc.defaultView && doc.defaultView.location.origin) || '') + '/home';
-    return h('nav', { class: 'topnav', 'aria-label': 'Nexus' },
-      h('a', { class: 'brand', href: base + root.NexusKit.formatHash('home'), on: { click: (e) => options.go && (e.preventDefault(), options.go('home')) } }, h('span', { class: 'brandmark', 'aria-hidden': 'true' }, 'N'), 'Nexus'),
-      visibleNav(ctx.settings.features).filter(([id]) => id !== 'settings').map(([id, label, icon]) => h('a', { class: 'item', href: base + root.NexusKit.formatHash(id), title: label, 'aria-current': id === active ? 'page' : null,
-        on: { click: (e) => { if (options.go && !(e.ctrlKey || e.metaKey || e.shiftKey || e.button)) { e.preventDefault(); options.go(id); } } } }, ico(icon, 17), h('span', { class: 'lbl' }, label))),
-      h('span', { class: 'spacer' }),
-      options.extra || null,
-      h('a', { class: 'item', href: base + root.NexusKit.formatHash('settings'), title: 'Settings', 'aria-current': active === 'settings' ? 'page' : null,
-        on: { click: (e) => { if (options.go && !(e.ctrlKey || e.metaKey || e.shiftKey || e.button)) { e.preventDefault(); options.go('settings'); } } } }, ico('settings', 17), h('span', { class: 'lbl' }, 'Settings')));
-  }
-
   function mount(options) {
     const { doc, host, env, send, area } = options;
     const life = U.life();
@@ -38,7 +21,7 @@
 
     root.NexusStyles.install(options.styleTarget || doc);
     host.classList.add('nx');
-    if (options.chrome === 'topnav') host.classList.add('flow');
+    if (options.chrome === 'flow') host.classList.add('flow');
 
     const refreshOp = (mode) => send(env === 'page' ? { type: 'nxRefresh' } : { type: 'startSync', mode });
     const act = {
@@ -91,10 +74,10 @@
       else try { body = root[ns][fn](ctx, state.params); } catch (error) { body = h('div', { class: 'errorbox' }, h('p', {}, 'This screen could not be drawn: ' + String(error.message || error)), h('p', { class: 'small' }, 'Your data is safe. Try another screen, or show the original Schoology page.')); }
       const bg = theme.background.enabled && ctx.background && /^data:image\/(png|jpeg|webp);base64,/.test(ctx.background);
       const bgLayer = bg ? h('div', { 'aria-hidden': 'true', style: { position: 'fixed', inset: '0', 'background-image': `url("${ctx.background}")`, 'background-size': 'var(--nx-bg-fit)', 'background-position': 'var(--nx-bg-pos)', opacity: 'var(--nx-bg-opacity)', filter: 'blur(var(--nx-bg-blur))', 'pointer-events': 'none' } }) : null;
-      if (options.chrome === 'topnav') {
-        U.setChildren(host, bgLayer,
-          topnav(doc, ctx, state.view, { go: (id) => act.go(id), extra: options.navExtra ? options.navExtra(ctx, k) : null }),
-          h('main', { class: 'page', id: 'nx-main', tabindex: '-1' }, body));
+      const look = ctx.ui.lookOpen ? h('div', { class: 'lookpop', style: options.chrome === 'flow' ? { top: '64px', right: '20px' } : { left: '232px', bottom: '16px' } },
+        root.NexusViewsSettings.lookPanel(ctx, k, { close: k.btn(k.ico('close', 16), () => { ctx.ui.lookOpen = false; draw(); }, { kind: 'quiet', aria: 'Close appearance' }), link: k.btn('All appearance settings', () => { ctx.ui.lookOpen = false; act.go('settings', { tab: 'appearance' }); }, { kind: 'quiet' }) })) : null;
+      if (options.chrome === 'flow') {
+        U.setChildren(host, bgLayer, h('main', { class: 'page', id: 'nx-main', tabindex: '-1' }, body), look);
       } else {
         const pinned = ctx.courseViews.filter((x) => x.pinned && !x.hidden);
         U.setChildren(host, bgLayer,
@@ -103,8 +86,10 @@
               h('div', { class: 'brand' }, h('span', { 'aria-hidden': 'true' }, '◆'), 'Nexus'),
               nav.map(([id, label, icon]) => h('a', { href: '#' + id, 'aria-current': id === state.view ? 'page' : null, on: { click: (e) => { e.preventDefault(); act.go(id); } } }, k.ico(icon, 16), label)),
               features.navigation && pinned.length ? [h('h3', {}, 'Pinned courses'), pinned.map((x) => h('a', { href: '#courses', title: 'Open assignments for ' + x.name, on: { click: (e) => { e.preventDefault(); act.go('assignments', { courseId: x.id, view: 'all' }); } } }, k.dot(x.color), x.name))] : null,
+              h('div', { style: { 'margin-top': '14px' } }, h('button', { type: 'button', class: 'navbtn', 'aria-expanded': String(!!ctx.ui.lookOpen), on: { click: () => { ctx.ui.lookOpen = !ctx.ui.lookOpen; draw(); } } }, k.ico('palette', 16), 'Appearance')),
               options.sideExtra ? options.sideExtra(ctx) : null),
             h('main', { class: 'main', id: 'nx-main' }, body)),
+          look,
           options.onboarding !== false && !ctx.settings.onboarded ? root.NexusViewsSettings.onboarding(ctx) : null);
       }
       if (options.scroller) options.scroller.scrollTop = scrollTop;
@@ -138,5 +123,5 @@
     };
   }
 
-  root.NexusApp = { mount, NAV, topnav, visibleNav };
+  root.NexusApp = { mount, NAV, visibleNav };
 })(globalThis);

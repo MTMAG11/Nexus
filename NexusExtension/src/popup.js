@@ -9,27 +9,49 @@
   const open = (path) => chrome.tabs.create({ url: chrome.runtime.getURL('src/' + path) }).then(() => window.close());
   const { h, btn, chip, badge } = NexusKit.make(document);
 
+  /** What the current tab is showing, asked of the page itself: null when it is not a Schoology page Nexus runs on. */
+  async function tabState(action) {
+    try {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (!tab || tab.id === undefined) return null;
+      const r = await chrome.tabs.sendMessage(tab.id, action ? { type: 'nxTabAction', action } : { type: 'nxTabState' });
+      return r && r.ok ? r : null;
+    } catch (_) { return null; }
+  }
+  const LOOKS = { classic: 'Classic', enhanced: 'Enhanced', redesigned: 'Redesigned' };
+
   async function draw() {
     const raw = await chrome.storage.local.get(['items', 'courses', 'lastSync', 'sync', 'origin', 'needsLogin', K.settings]);
     const s = NexusSettings.sanitize(raw[K.settings]);
-    NexusStyles.themeElement(root, NexusThemes.resolve(s, matchMedia('(prefers-color-scheme: dark)').matches));
+    const tab = await tabState();
+    const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+    NexusStyles.themeElement(root, NexusThemes.resolve(s, dark));
     const running = !!(raw.sync && raw.sync.running && Date.now() - (raw.sync.heartbeat || 0) < 90000);
     const count = Object.keys(raw.items || {}).length;
     const patch = (p) => send({ type: 'nxSettings', patch: p });
     const host = raw.origin ? new URL(raw.origin).host : '';
+    const original = !!(tab && tab.original);
+    const themes = [{ id: 'system', name: 'Match my system', colors: NexusThemes.resolve({ ...s, themeId: 'system' }, dark).colors }, ...NexusThemes.allThemes(s.customThemes)];
     NexusUtil.setChildren(root,
-      h('div', { class: 'row between' }, h('div', { class: 'row' }, h('img', { src: '../icons/icon48.png', width: 28, height: 28, alt: '' }), h('b', {}, 'Nexus Extension')),
+      h('div', { class: 'row between' },
+        h('div', { class: 'hero' }, h('img', { src: chrome.runtime.getURL('icons/icon48.png'), width: 40, height: 40, alt: '' }), h('div', {}, h('b', {}, 'Nexus'), h('div', { class: 'small muted' }, host || 'Open Schoology once'))),
         s.enabled && !s.safeMode ? badge('On', 'ok') : badge(s.safeMode ? 'Safe mode' : 'Off', 'warn')),
-      h('div', { class: 'stack', style: { 'margin-top': '10px' } },
-        h('p', { class: 'small muted', role: 'status' }, host ? `School: ${host}` : 'Open your Schoology page once so Nexus can find your school.'),
-        h('p', { class: 'small', role: 'status' }, running ? NexusUI.progressText(raw.sync.progress) : raw.lastSync ? `${count} assignments · refreshed ${NexusKit.ago(raw.lastSync.at)}${Date.now() - raw.lastSync.at > 86400000 ? ' (may be out of date)' : ''}` : `${count} assignments collected so far`),
-        raw.needsLogin ? h('p', { class: 'notice small' }, 'Sign in to Schoology, then refresh.') : null,
+      h('div', { class: 'stack', style: { 'margin-top': '12px' } },
+        original ? h('div', { class: 'banner stack', role: 'status' }, h('div', {}, h('b', {}, 'Original Schoology is showing on this tab.'), h('div', { class: 'small' }, 'Nexus is paused here until you bring it back or pick a look.')),
+          btn('Bring Nexus back', async () => { await tabState('restore'); draw(); }, { kind: 'primary' })) : null,
+        h('div', {}, h('div', { class: 'small muted' }, original ? 'Look (none is showing on this tab)' : 'Look'), h('div', { class: 'seg', role: 'group', 'aria-label': 'Look on Schoology' },
+          NexusSettings.MODES.map((m) => chip(LOOKS[m], !original && s.mode === m, async () => { await patch({ mode: m }); draw(); })))),
+        h('div', {}, h('div', { class: 'small muted' }, 'Theme'), h('div', { class: 'themedots', role: 'group', 'aria-label': 'Theme' },
+          themes.map((t) => h('button', { type: 'button', class: 'themedot', title: t.name, 'aria-label': 'Theme ' + t.name, 'aria-pressed': String(s.themeId === t.id), style: { background: t.colors.bg }, on: { click: async () => { await patch({ themeId: t.id }); draw(); } } },
+            h('i', { style: { background: t.colors.accent } }))))),
         h('div', { class: 'row' }, running ? btn('Cancel', () => send({ type: 'cancelSync' })) : btn('Refresh', async () => { const r = await send({ type: 'startSync', mode: 'quick' }); if (!r || !r.ok) alert((r && r.error) || 'Could not start.'); }, { kind: 'primary', disabled: !raw.origin }),
           btn('Open Nexus', () => open('app/app.html'))),
-        h('div', {}, h('div', { class: 'small muted' }, 'Look on Schoology'), h('div', { class: 'chips' }, NexusSettings.MODES.map((m) => chip(m[0].toUpperCase() + m.slice(1), s.mode === m, () => patch({ mode: m }))))),
-        h('div', { class: 'row' }, btn('Assignments', () => open('app/app.html#assignments')), btn('Search', () => open('app/app.html#search')), btn('Grades', () => open('app/app.html#grades')), btn('Settings', () => open('app/app.html#settings'))),
-        h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: !s.enabled, on: { change: (e) => patch({ enabled: !e.target.checked }) } }), 'Show Schoology exactly as it is (changes off)'),
-        h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: s.safeMode, on: { change: (e) => patch({ safeMode: e.target.checked }) } }), 'Safe mode (no Nexus on Schoology pages)'),
+        h('p', { class: 'small muted', role: 'status' }, running ? NexusUI.progressText(raw.sync.progress) : raw.lastSync ? `${count} assignments · refreshed ${NexusKit.ago(raw.lastSync.at)}${Date.now() - raw.lastSync.at > 86400000 ? ' (may be out of date)' : ''}` : `${count} assignments collected so far`),
+        raw.needsLogin ? h('p', { class: 'notice small' }, 'Sign in to Schoology, then refresh.') : null,
+        h('div', { class: 'links' }, btn('Assignments', () => open('app/app.html#assignments')), btn('Grades', () => open('app/app.html#grades')), btn('Search', () => open('app/app.html#search')), btn('Settings', () => open('app/app.html#settings'))),
+        tab && !original ? btn('Show original Schoology on this tab', async () => { await tabState('original'); draw(); }) : null,
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !s.enabled, on: { change: (e) => patch({ enabled: !e.target.checked }) } }), h('span', {}, 'Turn Nexus off everywhere ', h('span', { class: 'small muted' }, '(Schoology exactly as your school made it)'))),
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.safeMode, on: { change: (e) => patch({ safeMode: e.target.checked }) } }), h('span', {}, 'Safe mode ', h('span', { class: 'small muted' }, '(no Nexus on Schoology pages)'))),
         s.features.desk ? h('div', { class: 'row' }, h('span', { class: 'small muted' }, 'Nexus Desk link is on'), btn('Sync panel', () => open('desk.html'), { kind: 'quiet' })) : null));
   }
   chrome.storage.onChanged.addListener(() => draw());

@@ -125,10 +125,7 @@
     };
     const startDraft = (from, isNew) => { const copy = JSON.parse(JSON.stringify(from)); copy.isNew = isNew; if (isNew) { copy.id = U.uid('theme'); copy.name = from.name + ' copy'; } ctx.ui.draft = copy; ctx.act.rerender(); };
     const body = h('div', { class: 'stack' },
-      h('div', { class: 'card stack' }, h('h2', {}, 'Theme'),
-        h('div', { class: 'grid' }, [{ id: 'system', name: 'Match my system', colors: current.colors }, ...all].map((t) => h('label', { class: 'card flat', style: { cursor: 'pointer' } },
-          h('div', { class: 'row' }, h('input', { type: 'radio', name: 'theme', checked: s.themeId === t.id, on: { change: () => ctx.act.settings({ themeId: t.id }) } }), h('b', {}, t.name),
-            h('span', { class: 'swatch', 'aria-hidden': 'true' }, [t.colors.bg, t.colors.surface, t.colors.text, t.colors.accent].map((c) => h('span', { style: { background: c } }))), s.customThemes.some((c) => c.id === t.id) ? badge('yours') : null)))),
+      h('div', { class: 'card stack' }, lookPanel(ctx, k),
         h('div', { class: 'row' }, field('Accent colour', h('input', { type: 'color', value: current.colors.accent, on: { change: (e) => ctx.act.settings({ overrides: { ...s.overrides, accent: e.target.value } }) } })),
           field('Density', h('select', { on: { change: (e) => ctx.act.settings({ overrides: { ...s.overrides, density: e.target.value } }) } }, Object.keys(T.DENSITY).map((d2) => h('option', { value: d2, selected: current.density === d2 }, d2)))),
           field('Text size', h('input', { type: 'range', min: 0.8, max: 1.5, step: 0.05, value: current.fontScale, on: { change: (e) => ctx.act.settings({ overrides: { ...s.overrides, fontScale: Number(e.target.value) } }) } })),
@@ -180,10 +177,10 @@
 
   function settings(ctx, params) {
     const k = make(ctx.doc); const { h, tabs } = k;
-    const tab = (params && params.tab) || 'general';
+    const tab = (params && params.tab) || 'appearance';
     const panes = { general, appearance, data, desk: (c, kk) => desk(c, kk), about };
     return h('div', { class: 'stack' }, h('div', { class: 'head' }, h('h1', {}, 'Settings')),
-      tabs([['general', 'General'], ['appearance', 'Appearance'], ['data', 'Data and privacy'], ['desk', 'Nexus Desk'], ['about', 'About']], tab, (t) => ctx.act.go('settings', { tab: t }), 'Settings sections'),
+      tabs([['appearance', 'Appearance'], ['general', 'General'], ['data', 'Data and privacy'], ['desk', 'Nexus Desk'], ['about', 'About']], tab, (t) => ctx.act.go('settings', { tab: t }), 'Settings sections'),
       h('div', {}, panes[tab](ctx, k)),
       h('div', { class: 'row' }, k.btn('Reset all settings', () => { if (ctx.act.confirm('Reset every setting to its default? Your notes and bookmarks are kept.')) ctx.act.resetSettings(); }, { kind: 'danger' })));
   }
@@ -202,6 +199,33 @@
   }
 
   // ---------- first run
+  const ACCENTS = ['#4338ca', '#0e7490', '#15803d', '#b45309', '#be123c', '#7c3aed', '#0369a1', '#475569'];
+  const LOOK_WORDS = { classic: 'Schoology exactly as your school made it.', enhanced: 'Schoology’s own layout, with your theme and rounded corners.', redesigned: 'A Canvas-style dashboard, with the Activity feed one tab away.' };
+
+  /**
+   * The quick appearance panel: look, theme, accent and page style in one place. Used by the dashboard, the page
+   * navigation and the toolbar popup, so changing how it looks never means digging through Settings.
+   */
+  function lookPanel(ctx, k, more) {
+    const { h, chip } = k; const s = ctx.settings;
+    const all = T.allThemes(s.customThemes);
+    const set = (patch) => ctx.act.settings(patch);
+    const system = T.resolve({ ...s, themeId: 'system' }, ctx.prefersDark);
+    const tiles = [['system', { ...system, name: 'Match my system' }], ...all.map((t) => [t.id, t])].map(([id, t]) => themeTile(ctx, k, t, s.themeId === id, () => set({ themeId: id })));
+    const cur = T.resolve(s, ctx.prefersDark);
+    return h('div', { class: 'stack lookpanel', role: 'dialog', 'aria-label': 'Appearance' },
+      h('div', { class: 'row between' }, h('h2', {}, 'Appearance'), more ? more.close : null),
+      h('div', {}, h('div', { class: 'small muted' }, 'Look'), h('div', { class: 'seg', role: 'group', 'aria-label': 'Look on Schoology' }, S.MODES.map((m) => chip(MODE_INFO[m][0], s.mode === m, () => set({ mode: m })))), h('p', { class: 'small muted', style: { 'margin-top': '4px' } }, LOOK_WORDS[s.mode])),
+      h('div', {}, h('div', { class: 'small muted' }, 'Theme'), h('div', { class: 'tilegrid' }, tiles)),
+      h('div', {}, h('div', { class: 'small muted' }, 'Accent colour'), h('div', { class: 'swatches', role: 'group', 'aria-label': 'Accent colour' },
+        ACCENTS.map((col) => h('button', { type: 'button', class: 'swatch-btn', style: { background: col }, 'aria-label': 'Accent ' + col, 'aria-pressed': String(cur.colors.accent.toLowerCase() === col), on: { click: () => set({ overrides: { ...s.overrides, accent: col } }) } })),
+        h('button', { type: 'button', class: 'chip', on: { click: () => set({ overrides: {} }) } }, 'Theme default'))),
+      s.mode !== 'classic' ? h('div', { class: 'stack' },
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.page.rounded, on: { change: (e) => set({ page: { rounded: e.target.checked } }) } }), h('span', {}, 'Round the corners of Schoology’s boxes')),
+        h('label', { class: 'field' }, h('span', {}, 'Page size'), h('select', { on: { change: (e) => set({ page: { zoom: Number(e.target.value) } }) } }, [0.9, 1, 1.1, 1.2].map((z) => h('option', { value: z, selected: s.page.zoom === z }, Math.round(z * 100) + '%'))))) : null,
+      more ? more.link : null);
+  }
+
   /** A small page drawn with a theme's own variables: what the real interface will look like. */
   function themeTile(ctx, k, theme, selected, choose) {
     const { h } = k;
@@ -246,5 +270,5 @@
           step < STEPS - 1 ? btn('Next', () => go(step + 1), { kind: 'primary' }) : btn('Finish', finish, { kind: 'primary' }))));
   }
 
-  root.NexusViewsSettings = { settings, onboarding, MODE_INFO };
+  root.NexusViewsSettings = { settings, onboarding, lookPanel, MODE_INFO };
 })(globalThis);

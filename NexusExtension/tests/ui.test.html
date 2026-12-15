@@ -170,7 +170,7 @@ app.go('gpa'); await wait(60);
 check('GPA fills courses from calculated grades, marked as calculated', [all('tbody tr').length, text().includes('calculated'), /hypothetical/.test(text())], [2, true, true]);
 
 // ---- settings
-app.go('settings'); await wait(60);
+app.go('settings', { tab: 'general' }); await wait(60);
 const radios = all('input[name=mode]'); radios[0].checked = true; change(radios[0]); await wait(300);
 check('switching to Classic is saved and loses nothing', [NexusSettings.sanitize(mem['nx:settings']).mode, Object.keys(data().notes).length, data().bookmarks.length], ['classic', 1, 1]);
 const safe = all('input[type=checkbox]').find((c) => c.parentElement.textContent.startsWith('Safe mode')); safe.checked = true; change(safe); await wait(300);

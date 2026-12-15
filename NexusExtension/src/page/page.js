@@ -93,6 +93,9 @@ html[data-nexus-theme] [data-nx-fg=text]{color:var(--nx-text)!important}
 html[data-nexus-theme] [data-nx-fg=muted]{color:var(--nx-text-muted)!important}
 html[data-nexus-theme] [data-nx-bd]{border-color:var(--nx-border)!important}
 html[data-nexus-dark] [data-nx-bg] a:not([data-nx-fg]):not([class*=btn]):not([class*=button]){color:var(--nx-accent)}
+html[data-nexus-rounded] [data-nx-bg=surface],html[data-nexus-rounded] [data-nx-bg=surface2]{border-radius:calc(var(--nx-radius) + 4px)!important}
+html[data-nexus-zoom] body{zoom:var(--nx-zoom)}
+html[data-nexus-rail] body{margin-left:84px!important}
 [${HIDDEN}]{display:none!important}`;
   function ensureSheet() {
     try {
@@ -100,7 +103,7 @@ html[data-nexus-dark] [data-nx-bg] a:not([data-nx-fg]):not([class*=btn]):not([cl
       if (!document.adoptedStyleSheets.includes(ctl.sheet)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, ctl.sheet];
     } catch (_) { /* no constructable sheets: native hiding then uses inline style below */ }
   }
-  function dropSheet() { if (ctl.sheet) document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== ctl.sheet); }
+  function dropSheet() { if (!ctl.parts.has('theme') && !ctl.parts.has('workspace') && !ctl.parts.has('rail') && ctl.sheet) document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== ctl.sheet); }
 
   // ---------------------------------------------------------------- parts
   // A part is { update(ctx, settings), destroy() }. destroy() must undo everything the part did.
@@ -113,21 +116,23 @@ html[data-nexus-dark] [data-nx-bg] a:not([data-nx-fg]):not([class*=btn]):not([cl
       update(c, s) {
         const theme = T.resolve(s, c.prefersDark);
         const dark = theme.base === 'dark';
-        const sig = JSON.stringify([theme, s.mode]);
+        const sig = JSON.stringify([theme, s.mode, s.page]);
         if (sig === last) return;
         last = sig;
         for (const [k, v] of Object.entries(T.variables(theme))) html.style.setProperty(k, v);
         html.setAttribute('data-nexus-mode', s.mode);
         html.setAttribute('data-nexus-theme', theme.id);
         if (dark) html.setAttribute('data-nexus-dark', ''); else html.removeAttribute('data-nexus-dark');
+        if (s.page.rounded) html.setAttribute('data-nexus-rounded', ''); else html.removeAttribute('data-nexus-rounded');
+        if (s.page.zoom !== 1) { html.setAttribute('data-nexus-zoom', ''); html.style.setProperty('--nx-zoom', String(s.page.zoom)); } else html.removeAttribute('data-nexus-zoom');
         ensureSheet();
         recolor.update(dark);          // restarts only when light/dark changed; otherwise the attributes already point at tokens
       },
       destroy() {
         recolor.stop();
         for (const k of [...html.style]) if (k.startsWith('--nx-')) html.style.removeProperty(k);
-        for (const a of ['data-nexus-mode', 'data-nexus-theme', 'data-nexus-dark']) html.removeAttribute(a);
-        if (!ctl.parts.has('workspace')) dropSheet();
+        for (const a of ['data-nexus-mode', 'data-nexus-theme', 'data-nexus-dark', 'data-nexus-rounded', 'data-nexus-zoom']) html.removeAttribute(a);
+        ctl.parts.delete('theme'); dropSheet();
       },
     };
     part.update(ctx, settings);
@@ -203,11 +208,10 @@ html[data-nexus-dark] [data-nx-bg] a:not([data-nx-fg]):not([class*=btn]):not([cl
     const life = U.life();
     const start = route();
     const app = NexusApp.mount({
-      doc: document, host: inner, styleTarget: shadow, env: 'page', chrome: 'topnav', onboarding: false, send, area: chrome.storage.local,
+      doc: document, host: inner, styleTarget: shadow, env: 'page', chrome: 'flow', onboarding: false, send, area: chrome.storage.local,
       view: start ? start.view : 'home', params: start ? start.params : {},
       identity, userId: () => identity().userId, scroller: document.scrollingElement || document.documentElement,
-      onRoute: (view, params, replace) => writeRoute(view, params, replace),
-      navExtra: (ctx, k) => k.h('span', { class: 'row' }, k.h('button', { type: 'button', class: 'navbtn', title: 'See Schoology exactly as your school made it', on: { click: () => showOriginal(true) } }, 'Show original Schoology')),
+      onRoute: (view, params, replace) => { writeRoute(view, params, replace); const rail = ctl.parts.get('rail'); if (rail) rail.draw(); },
       refreshButton: (ctx, k) => k.btn('Refresh', () => send({ type: 'nxRefresh' })),
       afterDraw: () => { if (!drawn && !dead) { drawn = true; hideNative(host); host.setAttribute('role', 'region'); host.setAttribute('aria-label', 'Nexus'); } },
     });
@@ -217,8 +221,56 @@ html[data-nexus-dark] [data-nx-bg] a:not([data-nx-fg]):not([class*=btn]):not([cl
     life.listen(window, 'popstate', () => { const r = route(); if (r) app.act.go(r.view, r.params, false, true); else reconcile(); });
     return {
       app,
-      update() { /* the app listens to storage itself */ },
-      destroy() { dead = true; life.dispose(); app.destroy(); showNative(); host.remove(); if (!ctl.parts.has('theme')) dropSheet(); },
+      update() {      // the app listens to storage itself; here it only follows the address (the side rail changes it from outside)
+        const r = route(); const view = r ? r.view : 'home'; const params = r ? r.params : {};
+        if (app.state.view !== view || JSON.stringify(app.state.params) !== JSON.stringify(params)) app.act.go(view, params, false, true);
+      },
+      destroy() { dead = true; life.dispose(); app.destroy(); showNative(); host.remove(); ctl.parts.delete('workspace'); dropSheet(); },
+    };
+  }
+
+  // ---- the side rail (Redesigned, and whenever the Nexus workspace is open): where everything is, on every page
+  function railPart(ctx0) {
+    const { host, inner } = fixedHost('nexus-ext-rail', 'position:fixed;left:0;top:0;bottom:0;width:84px;z-index:2147482000;');
+    inner.style.height = '100%';
+    document.documentElement.setAttribute('data-nexus-rail', '');
+    ensureSheet();
+    const life = U.life();
+    const k = NexusKit.make(document); const { h, ico, btn } = k;
+    let ctx = ctx0, open = false;
+    const base = location.origin + '/home';
+    const items = () => {
+      const out = [];
+      for (const n of NexusApp.visibleNav(ctx.settings.features)) { if (n[0] === 'settings') continue; out.push(n); if (n[0] === 'home') out.push(['activity', 'Activity', 'activity']); }
+      return out;
+    };
+    const current = () => { const r = route(); if (r) return r.view; return pageKind() === 'home' ? 'home' : null; };
+    const plain = (e) => !(e.ctrlKey || e.metaKey || e.shiftKey || e.button);
+    const draw = () => {
+      NexusStyles.themeElement(inner, T.resolve(ctx.settings, ctx.prefersDark));
+      const cur = current();
+      const link = (id, label, icon, params) => h('a', { class: 'ritem', href: base + NexusKit.formatHash(id, params), title: label, 'aria-current': id === cur ? 'page' : null,
+        on: { click: (e) => { if (plain(e)) { e.preventDefault(); open = false; openNexus(id, params || {}); draw(); } } } }, ico(icon, 22), h('span', {}, label));
+      const lctx = Object.assign({}, ctx, { doc: document, act: { settings: (patch) => send({ type: 'nxSettings', patch }) } });
+      U.setChildren(inner,
+        h('nav', { class: 'rail', 'aria-label': 'Nexus' },
+          h('a', { class: 'logo', href: base + NexusKit.formatHash('home'), 'aria-label': 'Nexus dashboard', on: { click: (e) => { if (plain(e)) { e.preventDefault(); open = false; openNexus('home'); draw(); } } } }, 'N'),
+          items().map(([id, label, icon]) => link(id, label, icon)),
+          h('div', { class: 'grow' }),
+          h('button', { type: 'button', class: 'ritem', title: 'Look, theme and colour', 'aria-pressed': String(open), on: { click: () => { open = !open; draw(); } } }, ico('palette', 22), h('span', {}, 'Appearance')),
+          link('settings', 'Settings', 'settings'),
+          h('button', { type: 'button', class: 'ritem', title: 'See Schoology exactly as your school made it, on this tab', on: { click: () => showOriginal(true) } }, ico('eye', 22), h('span', {}, 'Original'))),
+        open ? h('div', { class: 'lookpop', style: { left: '92px', bottom: '12px' } }, NexusViewsSettings.lookPanel(lctx, k, {
+          close: btn(ico('close', 16), () => { open = false; draw(); }, { kind: 'quiet', aria: 'Close appearance' }),
+          link: btn('All appearance settings', () => { open = false; openNexus('settings', { tab: 'appearance' }); draw(); }, { kind: 'quiet' }) })) : null);
+    };
+    life.listen(document, 'mousedown', (e) => { if (open && !e.composedPath().includes(host)) { open = false; draw(); } }, true);
+    life.listen(window, 'keydown', (e) => { if (open && e.key === 'Escape') { open = false; draw(); } }, true);
+    draw();
+    return {
+      draw,
+      update(next) { Object.assign(next, { doc: document }); ctx = next; draw(); },
+      destroy() { life.dispose(); host.remove(); document.documentElement.removeAttribute('data-nexus-rail'); ctl.parts.delete('rail'); dropSheet(); },
     };
   }
 
@@ -272,9 +324,8 @@ html[data-nexus-dark] [data-nx-bg] a:not([data-nx-fg]):not([class*=btn]):not([cl
     const draw = () => {
       NexusStyles.themeElement(inner, T.resolve(ctx.settings, ctx.prefersDark));
       const kind = pageKind();
-      if (ctx.restricted) { U.setChildren(inner, NexusApp.topnav(document, ctx, null, {})); return; }
+      if (ctx.restricted) { U.setChildren(inner); return; }
       U.setChildren(inner,
-        NexusApp.topnav(document, ctx, null, { extra: h('button', { type: 'button', class: 'navbtn', title: 'See Schoology exactly as your school made it', on: { click: () => showOriginal(true) } }, 'Show original Schoology') }),
         kind === 'course' ? courseHeader() : null, kind === 'assignment' ? assignmentHeader() : null);
     };
     draw();
@@ -351,16 +402,19 @@ html[data-nexus-dark] [data-nx-bg] a:not([data-nx-fg]):not([class*=btn]):not([cl
     const out = new Set();
     if (!active) return out;
     if (original) { out.add('pill'); return out; }
-    const ws = !ctl.failedWorkspace && (!!r || (settings.mode === 'redesigned' && kind === 'home'));
+    const redesigned = settings.mode === 'redesigned';
+    const feed = !!r && r.view === 'activity';              // "Activity" is Schoology's own feed, shown under the Nexus rail
+    const ws = !ctl.failedWorkspace && !(feed && redesigned) && (!!r || (redesigned && kind === 'home'));
     if (settings.mode !== 'classic') out.add('theme');
     if (ws) out.add('workspace');
     else out.add('launcher');
-    if (settings.mode === 'redesigned' && !ws) out.add('chrome');
+    if (redesigned || ws) out.add('rail');
+    if (redesigned && !ws && (kind === 'course' || kind === 'assignment')) out.add('chrome');
     if (!settings.onboarded) out.add('onboarding');
     return out;
   }
 
-  const MOUNT = { theme: themePart, launcher: launcherPart, workspace: workspacePart, chrome: chromePart, onboarding: onboardingPart, pill: pillPart };
+  const MOUNT = { theme: themePart, launcher: launcherPart, workspace: workspacePart, rail: railPart, chrome: chromePart, onboarding: onboardingPart, pill: pillPart };
   function drop(name) { const p = ctl.parts.get(name); if (!p) return; ctl.parts.delete(name); try { p.destroy(); } catch (_) { /* keep going */ } }
 
   async function reconcile() {
@@ -442,5 +496,16 @@ html[data-nexus-dark] [data-nx-bg] a:not([data-nx-fg]):not([class*=btn]):not([cl
     e.preventDefault(); e.stopPropagation();
     openPalette();
   }, true);
+  // The toolbar popup asks this tab what it is showing, so its buttons tell the truth (for example after "Show original").
+  if (window.top === window && chrome.runtime.onMessage) {
+    const onMessage = (m, _sender, reply) => {
+      if (!m || (m.type !== 'nxTabState' && m.type !== 'nxTabAction')) return false;
+      if (m.type === 'nxTabAction') { if (m.action === 'original') showOriginal(true); else if (m.action === 'restore') showOriginal(false); }
+      reply({ ok: true, original: originalShown(), active: ctl.parts.size > 0, parts: [...ctl.parts.keys()] });
+      return false;
+    };
+    chrome.runtime.onMessage.addListener(onMessage);
+    ctl.life.add(() => { try { chrome.runtime.onMessage.removeListener(onMessage); } catch (_) { /* gone */ } });
+  }
   reconcile();
 })();

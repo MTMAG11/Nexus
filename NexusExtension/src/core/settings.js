@@ -25,6 +25,7 @@
     nav: { hidden: [] },
     notifications: { hideValues: true },
     gpa: { levels: { honors: 0.5, ap: 1 } },
+    page: { rounded: true, zoom: 1 },   // how Schoology's own pages are dressed in Enhanced and Redesigned
     disabledPages: [],        // page kinds where the student turned the redesign off
   });
 
@@ -62,6 +63,10 @@
     if (U.isObject(s.notifications)) out.notifications.hideValues = s.notifications.hideValues !== false;
     if (U.isObject(s.gpa) && U.isObject(s.gpa.levels)) {
       for (const [k, v] of Object.entries(s.gpa.levels)) if (/^[a-z0-9]{1,12}$/i.test(k) && U.num(v) !== null) out.gpa.levels[k] = U.clamp(v, 0, 2);
+    }
+    if (U.isObject(s.page)) {
+      if (typeof s.page.rounded === 'boolean') out.page.rounded = s.page.rounded;
+      if (U.num(s.page.zoom) !== null) out.page.zoom = U.clamp(Math.round(s.page.zoom * 20) / 20, 0.85, 1.3);
     }
     if (Array.isArray(s.disabledPages)) out.disabledPages = s.disabledPages.filter((k) => /^[a-z-]{1,20}$/.test(k)).slice(0, 20);
     return out;

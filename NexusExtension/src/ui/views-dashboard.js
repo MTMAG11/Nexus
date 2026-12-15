@@ -146,7 +146,8 @@
     const grid = visible.length ? h('div', { class: 'cgrid', role: 'list' }, visible.map((c) => h('div', { role: 'listitem', style: { display: 'contents' } }, courseCard(ctx, k, c, ids))))
       : ctx.restricted ? null : empty(ctx.courses.length ? 'All courses are hidden. Restore them below.' : 'Your courses appear here after the first refresh. Open your Schoology home page, then press refresh.');
     return h('div', { class: 'stack' },
-      h('div', { class: 'head' }, h('div', {}, h('h1', {}, 'Dashboard'), status(ctx, k))),
+      h('div', { class: 'head' }, h('div', {}, h('h1', {}, 'Dashboard'), status(ctx, k)),
+        ctx.env === 'page' ? btn([k.ico('palette', 16), 'Appearance'], () => { ctx.ui.lookOpen = !ctx.ui.lookOpen; ctx.act.rerender(); }, { title: 'Look, theme and colour' }) : null),
       h('div', { class: 'dash' },
         h('div', { class: 'stack' }, h('div', { class: 'row between' }, h('h2', {}, 'Courses'), h('span', { class: 'small muted' }, visible.length > 1 ? 'Drag to reorder, or use ⋯ on a card' : '')), grid,
           hidden.length ? h('details', { class: 'card' }, h('summary', {}, `Hidden courses (${hidden.length})`), h('ul', { class: 'list' }, hidden.map((c) => h('li', {}, h('div', { class: 'grow' }, c.name), btn('Restore', () => ctx.act.op('setCourse', { id: c.id, patch: { hidden: false } }))))))

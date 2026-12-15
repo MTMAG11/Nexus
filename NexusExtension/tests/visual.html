@@ -46,5 +46,5 @@ if (q.get('shot') === 'course' && q.get('mode') !== 'redesigned') globalThis.__n
 mem['nx:settings'] = NexusSettings.sanitize(mem['nx:settings']);
 mem[dataKey] = NexusStore.sanitizeData(mem[dataKey]);
 if (q.get('view')) { history.replaceState(null, '', location.pathname + location.search + '#nexus/' + q.get('view')); globalThis.__nexusTestPath = '/home'; }
-const el = document.createElement('script'); el.src = '../src/page/recolor.js'; el.onload = () => { const e2 = document.createElement('script'); e2.src = '../src/page/page.js'; document.head.append(e2); }; document.head.append(el);
+const el = document.createElement('script'); el.src = '../src/page/recolor.js'; el.onload = () => { const e2 = document.createElement('script'); e2.src = '../src/page/page.js'; document.head.append(e2); if (q.get('panel')) setTimeout(() => { const r = document.getElementById('nexus-ext-rail').shadowRoot; [...r.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Appearance').click(); }, 1500); }; document.head.append(el);
 </script>
