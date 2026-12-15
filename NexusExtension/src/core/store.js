@@ -51,7 +51,7 @@
       if (!/^[\w-]{1,40}$/.test(id) || !U.isObject(c)) continue;
       d.courses[id] = { nickname: typeof c.nickname === 'string' ? c.nickname.slice(0, 60) : '', color: root.NexusThemes && root.NexusThemes.normaliseColor(c.color) || '', icon: typeof c.icon === 'string' ? c.icon.slice(0, 4) : '',
         pinned: c.pinned === true, hidden: c.hidden === true, order: U.num(c.order),
-        cover: typeof c.cover === 'string' && c.cover.length <= 220000 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(c.cover) ? c.cover : '' };
+        cover: typeof c.cover === 'string' && c.cover.length <= (c.cover.startsWith('data:image/gif') ? 1400000 : 220000) && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(c.cover) ? c.cover : '' };
     }
     if (U.isObject(s.sims)) for (const [id, list] of Object.entries(s.sims)) if (/^[\w-]{1,40}$/.test(id) && Array.isArray(list)) d.sims[id] = list.filter(U.isObject).slice(0, LIMITS.sims).map(sanitizeScenario);
     if (U.isObject(s.official)) for (const [id, v] of Object.entries(s.official)) if (/^[\w-]{1,40}$/.test(id) && U.num(v) !== null) d.official[id] = v;

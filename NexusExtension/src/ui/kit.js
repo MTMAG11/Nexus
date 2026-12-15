@@ -76,7 +76,15 @@
   /** Shrinks a chosen picture to a modest JPEG data URL (it never leaves the device). */
   function shrinkImage(doc, file, maxSide, maxChars) {
     return new Promise((resolve, reject) => {
-      if (!file || !/^image\/(png|jpeg|webp)$/.test(file.type)) return reject(new Error('Choose a PNG, JPEG or WebP picture.'));
+      if (!file || !/^image\/(png|jpeg|webp|gif)$/.test(file.type)) return reject(new Error('Choose a PNG, JPEG, WebP or GIF picture.'));
+      if (file.type === 'image/gif') {        // a GIF is kept exactly as it is, so it stays animated
+        if (file.size > 1000000) return reject(new Error('That GIF is over 1 MB. Pick a smaller one.'));
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error('That picture could not be read.'));
+        reader.readAsDataURL(file);
+        return;
+      }
       const url = URL.createObjectURL(file); const img = new Image();
       img.onload = () => {
         const scale = Math.min(1, maxSide / Math.max(img.width, img.height));

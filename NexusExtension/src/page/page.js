@@ -293,7 +293,7 @@ html[data-nexus-rail] body{margin-left:84px!important}
       const base = `${location.origin}/course/${id}`;
       const dash = `${location.origin}/home`;
       const style = { 'background-color': c.color };
-      if (c.cover && /^data:image\/(png|jpeg|webp);base64,/.test(c.cover)) style['background-image'] = `url("${c.cover}")`;
+      if (c.cover && /^data:image\/(png|jpeg|webp|gif);base64,/.test(c.cover)) style['background-image'] = `url("${c.cover}")`;
       return h('section', { class: 'page', 'aria-label': 'Course ' + c.name, style: { 'padding-bottom': '0' } },
         h('p', { class: 'small muted' }, h('a', { href: dash + NexusKit.formatHash('home') }, 'Dashboard'), ' › ', h('a', { href: dash + NexusKit.formatHash('courses') }, 'Courses'), ' › ', c.name),
         h('div', { class: 'cheader', style: { 'margin-top': '8px' } },

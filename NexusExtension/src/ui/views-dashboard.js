@@ -54,7 +54,7 @@
 
   function coverStyle(c) {
     const style = { 'background-color': c.color };
-    if (c.cover && /^data:image\/(png|jpeg|webp);base64,/.test(c.cover)) style['background-image'] = `url("${c.cover}")`;
+    if (c.cover && /^data:image\/(png|jpeg|webp|gif);base64,/.test(c.cover)) style['background-image'] = `url("${c.cover}")`;
     return style;
   }
 
@@ -64,7 +64,7 @@
     catch (err) { if (say) say.textContent = err.message; else ctx.ui.photoError = { id: c.id, text: err.message }, ctx.ui.cardMenu = c.id, ctx.act.rerender(); }
   }
   function photoPicker(ctx, k, c, say) {
-    return k.h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', style: { display: 'none' }, 'aria-label': 'Photo for ' + c.name, on: { change: (e) => { const f = e.target.files[0]; if (f) takePhoto(ctx, c, f, say); e.target.value = ''; } } });
+    return k.h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', style: { display: 'none' }, 'aria-label': 'Photo for ' + c.name, on: { change: (e) => { const f = e.target.files[0]; if (f) takePhoto(ctx, c, f, say); e.target.value = ''; } } });
   }
 
   function cardMenu(ctx, k, c, ids) {
@@ -77,6 +77,13 @@
       h('div', { class: 'swatches', role: 'group', 'aria-label': 'Colour' }, COVER_COLORS.map((col) => h('button', { type: 'button', class: 'swatch-btn', style: { background: col }, 'aria-label': 'Colour ' + col, 'aria-pressed': String(c.color === col), on: { click: () => set({ color: col }) } }))),
       h('div', { class: 'row' }, field('Name (only here)', h('input', { type: 'text', value: c.nickname, maxlength: 60, placeholder: c.original, on: { change: (e) => set({ nickname: e.target.value.trim() }) } })),
         field('Icon', h('input', { type: 'text', value: c.icon, maxlength: 2, size: 3, placeholder: '📘', on: { change: (e) => set({ icon: e.target.value.trim() }) } }))),
+      h('input', { type: 'text', class: 'pastebox', placeholder: 'Paste a picture or GIF here (Ctrl/⌘ V)', 'aria-label': 'Paste a picture for ' + c.name, on: {
+        paste: (e) => {
+          const cd = e.clipboardData; const f = cd && Array.from(cd.files || []).find((x) => /^image\//.test(x.type));
+          e.preventDefault();
+          if (f) takePhoto(ctx, c, f, msg);
+          else msg.textContent = 'Nexus does not download pictures from the internet. Save the GIF to your computer, then choose it, drop it on the card or paste the file.';
+        } } }),
       h('div', { class: 'row' }, (() => { const pick = photoPicker(ctx, k, c, msg); return [pick, btn(c.cover ? 'Change photo' : 'Add photo', () => pick.click()), c.cover ? btn('Remove photo', () => set({ cover: '' }), { kind: 'quiet' }) : null]; })()),
       h('div', { class: 'row' }, btn(c.pinned ? 'Unpin' : 'Pin to top', () => set({ pinned: !c.pinned })), btn('Hide', () => set({ hidden: true }), { title: 'Hides it here only. You can restore it below the courses.' }),
         btn('Earlier', () => move(-1)), btn('Later', () => move(1)), btn('Done', () => { ctx.ui.cardMenu = null; ctx.act.rerender(); })), msg);

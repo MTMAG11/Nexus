@@ -127,6 +127,12 @@ click(buttonByText('Restore')); await wait(300);
 check('restoring brings the card back', all('article.ccard').length, 2);
 await send({ type: 'nxOp', name: 'setCourse', args: { id: cid, patch: { cover: 'javascript:alert(1)' } } }); await wait(300);
 check('a cover that is not a small image data URL is refused', data().courses[cid].cover, '');
+const gif = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+await send({ type: 'nxOp', name: 'setCourse', args: { id: cid, patch: { cover: gif } } }); await wait(300);
+check('an animated GIF cover is kept as it is', data().courses[cid].cover, gif);
+await send({ type: 'nxOp', name: 'setCourse', args: { id: cid, patch: { cover: 'data:image/gif;base64,' + 'A'.repeat(1500000) } } }); await wait(300);
+check('a GIF over the size limit is never stored', data().courses[cid].cover, '');
+await send({ type: 'nxOp', name: 'setCourse', args: { id: cid, patch: { cover: '' } } }); await wait(300);
 check('no text node says null or undefined', /\bnull\b|\bundefined\b/.test(host.textContent), false);
 
 // ---- search
