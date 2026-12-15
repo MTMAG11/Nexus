@@ -141,3 +141,10 @@ new permission), click **Install Connection** and set the school time zone.
 5. New custom entry: only name, colour, length, location, notes. Existing entries still show in Schedule and Calendar.
 6. Setup step 1 › Divide the year (optional) creates the periods; skipping it changes nothing for a one-timetable year.
 7. Undo (⌘Z) after dividing a year removes the new periods; backup and restore keep them.
+
+## 1.4.3 checks in the app
+1. Schedule: press on empty time, a block appears, drag to stretch it, release: the form opens beside it. Add an Event
+   and a To-do; both show on the timeline. The to-do is on the Dashboard under To-dos due today.
+2. To-do linked to an assignment: the row shows "for <assignment>"; completing the to-do leaves the assignment open.
+3. Dashboard › Customize: move To-dos to the top, hide a section, switch to one column, Reset. Right-click a card to
+   move or hide it. Quit and reopen: the layout is kept.

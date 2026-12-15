@@ -80,6 +80,10 @@ public struct TaskItem: Record {
     /// The occurrence created when this recurring task was completed.
     public var spawnedID: UUID?
     public var estimatedMinutes: Int?
+    /// The assignment this to-do is for ("do math homework" for Math HW). A link only: nothing is completed for you.
+    public var assignmentID: UUID?
+    /// When the to-do was given a block of time, where that block ends. It starts at `dueDate`.
+    public var blockEnd: Date?
     public var source = ItemSource.manual
     /// The day this task was picked as a daily priority.
     public var priorityDay: Date?
@@ -94,7 +98,8 @@ public struct TaskItem: Record {
     }
     public var isCompleted: Bool { completedAt != nil }
     public func isOverdue(now: Date = Date(), calendar: Calendar = .current) -> Bool {
-        DueDate.isOverdue(dueDate, hasTime: hasTime, completed: isCompleted, now: now, calendar: calendar)
+        // A to-do with a block of time is on time until the block is over.
+        DueDate.isOverdue(blockEnd ?? dueDate, hasTime: hasTime, completed: isCompleted, now: now, calendar: calendar)
     }
 }
 
@@ -438,6 +443,10 @@ public struct Preferences: Record {
     public var showEstimates: Bool?
     /// Calendar categories you chose to hide (see `CalendarCategory`). Nothing is hidden by default.
     public var hiddenCalendarCategories: [String]?
+    /// Dashboard sections in the order you chose, and the ones you hid. Nil means the standard layout.
+    public var dashboardOrder: [String]?
+    public var dashboardHidden: [String]?
+    public var dashboardOneColumn: Bool?
     /// Tell me when a class is about to start. Off unless chosen.
     public var notifyClasses: Bool?
     public var classLeadMinutes: Int?

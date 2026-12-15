@@ -29,6 +29,9 @@ struct ScheduleTimeline: View {
     /// 0 fits the visible hours to the window; anything else is points per hour.
     @AppStorage("scheduleHourHeight") private var storedHeight = 0.0
     @AppStorage("scheduleFullDay") private var fullDay = true
+    /// The block being drawn, and whether its details form is open.
+    @State private var quick: QuickBlock?
+    @State private var quickOpen = false
     private let gutter: CGFloat = 58
 
     private var zone: TimeZone { model.schoolZone }
@@ -177,6 +180,36 @@ struct ScheduleTimeline: View {
         .padding(.bottom, 4)
     }
 
+    @ViewBuilder
+    private func quickView(_ q: QuickBlock, x: CGFloat, width: CGFloat, hourHeight hh: CGFloat, y: (Double) -> CGFloat) -> some View {
+        let top: CGFloat = y(Double(q.startMinute)) + 5
+        let height: CGFloat = max(CGFloat(q.endMinute - q.startMinute) / 60 * hh - 1.5, 8)
+        let label: String = "New · " + clock(q.startMinute) + "–" + clock(q.endMinute)
+        let open = Binding<Bool>(get: { quickOpen }, set: { isOpen in
+            quickOpen = isOpen
+            if !isOpen { quick = nil }
+        })
+        RoundedRectangle(cornerRadius: 6).fill(Theme.accent.opacity(0.25))
+            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.accent, lineWidth: 1.5))
+            .overlay(alignment: .topLeading) {
+                Text(label).font(.caption.weight(.semibold)).foregroundStyle(Theme.accent).padding(6)
+            }
+            .overlay(alignment: .center) {
+                // Anchored mid-block so the form has room on either side and is never pushed off-screen.
+                Color.clear.frame(width: 24, height: min(height, 40))
+                    .popover(isPresented: open, arrowEdge: .trailing) {
+                        QuickAddForm(block: q, zone: zone) { quickOpen = false; quick = nil }
+                    }
+            }
+            .frame(width: width - 8, height: height)
+            .offset(x: x + 4, y: top)
+            .allowsHitTesting(false)
+    }
+
+    private func clock(_ minute: Int) -> String {
+        let h = minute / 60 % 24, m = minute % 60
+        return String(format: "%d:%02d %@", h % 12 == 0 ? 12 : h % 12, m, h < 12 ? "AM" : "PM")
+    }
     private func hourLabel(_ minute: Int) -> String {
         let h = minute / 60 % 24
         return Calendar.current.date(from: DateComponents(hour: h))!.formatted(.dateTime.hour())
@@ -192,12 +225,19 @@ struct ScheduleTimeline: View {
             .fill(today ? Theme.accent.opacity(0.05) : (school || !model.hasTimetable ? Color.clear : Color.primary.opacity(0.035)))
             .frame(width: width, height: total + 8).offset(x: x, y: 0)
             .contentShape(Rectangle())
-            .gesture(SpatialTapGesture(count: 1).onEnded { v in
-                let minute = Int((Double(v.location.y - 4) / Double(hh)) * 60) + range.start
-                let rounded = max(0, min(24 * 60 - 15, minute / 15 * 15))
-                model.editor = .newEvent(c.day.instant(minute: rounded, in: zone))
-            })
+            // Press to put down a block (an hour by default), drag to stretch it, let go to fill in the details.
+            .gesture(DragGesture(minimumDistance: 0).onChanged { v in
+                func minute(_ yy: CGFloat) -> Int { Int((Double(yy - 4) / Double(hh)) * 60) + range.start }
+                let start = max(0, min(24 * 60 - 15, minute(v.startLocation.y) / 15 * 15))
+                var end = min(24 * 60, start + 60)
+                if abs(v.translation.height) > 6 { end = max(start + 15, min(24 * 60, (minute(v.location.y) + 14) / 15 * 15)) }
+                quick = QuickBlock(day: c.day, startMinute: start, endMinute: end)
+                quickOpen = false
+            }.onEnded { _ in if quick != nil { quickOpen = true } })
             .contextMenu { DayActions(day: c.day) }
+        if let q = quick, q.day == c.day {
+            quickView(q, x: x, width: width, hourHeight: hh, y: y)
+        }
         if columnsSeparator { Rectangle().fill(Color.primary.opacity(0.08)).frame(width: 1, height: total + 8).offset(x: x, y: 0) }
         ForEach(c.placements) { p in
             if let thing = c.things.first(where: { $0.id == p.id }) {

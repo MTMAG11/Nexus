@@ -50,6 +50,8 @@ public struct AgendaItem: Identifiable, Equatable {
     public var colorHex: String
     public var completed = false
     public var isAssessment = false
+    /// A to-do that was given a block of time: it happens, rather than being due.
+    public var isTimedTask = false
     public var category: CalendarCategory {
         switch kind {
         case .classBlock: return .school
@@ -65,6 +67,7 @@ public struct AgendaItem: Identifiable, Equatable {
     public var isDeadline: Bool {
         switch kind {
         case .classBlock, .event, .appleEvent, .workSession: return false
+        case .task: return !isTimedTask
         default: return true
         }
     }
@@ -128,8 +131,18 @@ public enum Agenda {
         }
 
         for t in data.tasks where t.deletedAt == nil {
-            guard let due = t.dueDate, overlaps(due, due) else { continue }
+            guard let due = t.dueDate else { continue }
             let project = data.projects.first { $0.id == t.projectID }
+            let course = data.courses.first { $0.id == t.courseID }
+            if t.hasTime, let end = t.blockEnd, end > due {
+                guard overlaps(due, end) else { continue }
+                var item = AgendaItem(kind: .task(t.id), title: t.title, subtitle: data.assignments.first { $0.id == t.assignmentID }.map { "To-do · for \($0.title)" } ?? "To-do",
+                                      start: due, end: end, allDay: false, colorHex: course?.colorHex ?? project?.colorHex ?? "#0090FF", completed: t.isCompleted)
+                item.isTimedTask = true
+                result.append(item)
+                continue
+            }
+            guard overlaps(due, due) else { continue }
             result.append(AgendaItem(kind: .task(t.id), title: t.title, subtitle: project?.name ?? "Task", start: due, end: due,
                                      allDay: !t.hasTime, colorHex: project?.colorHex ?? "#0090FF", completed: t.isCompleted))
         }

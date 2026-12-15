@@ -22,6 +22,9 @@ struct TaskRow: View {
                     if let m = task.estimatedMinutes { Label("\(m)m", systemImage: "timer") }
                     if showProject, let p = model.project(task.projectID) { Chip(p.name, color: Color(hex: p.colorHex)) }
                     if let c = model.course(task.courseID) { Chip(model.courseLabel(c), color: Color(hex: c.colorHex)) }
+                    if let a = model.data.assignments.first(where: { $0.id == task.assignmentID }) {
+                        Label("for " + a.title, systemImage: "link").lineLimit(1)
+                    }
                     if !task.category.isEmpty { Chip(task.category, color: .secondary) }
                     if task.source == .reminders { Image(systemName: "list.bullet.circle").help("From Apple Reminders") }
                 }

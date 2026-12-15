@@ -96,6 +96,12 @@ struct TaskEditor: View {
         _draft = State(initialValue: base)
     }
 
+    /// Open assignments, plus the one already linked even if it has since been finished.
+    private var linkable: [Assignment] {
+        model.data.assignments.filter { $0.deletedAt == nil && ($0.isOpen || $0.id == draft.assignmentID) }
+            .sorted { ($0.dueDate ?? .distantFuture, $0.title) < ($1.dueDate ?? .distantFuture, $1.title) }
+    }
+
     var body: some View {
         SheetFrame(title: isNew ? "New Task" : "Task", canSave: !draft.title.trimmingCharacters(in: .whitespaces).isEmpty, height: 600,
                    delete: isNew ? nil : { model.perform("Delete Task", announce: "Deleted “\(base.title)”") { d in
@@ -129,6 +135,28 @@ struct TaskEditor: View {
                     ForEach(model.data.courses) { Text($0.name).tag(UUID?.some($0.id)) }
                 }
                 EstimateField(minutes: $draft.estimatedMinutes)
+            }
+            SwiftUI.Section {
+                Picker("For assignment", selection: Binding(get: { draft.assignmentID }, set: { id in
+                    draft.assignmentID = id
+                    if let id, let a = model.data.assignments.first(where: { $0.id == id }), draft.courseID == nil { draft.courseID = a.courseID }
+                })) {
+                    Text("Not linked").tag(UUID?.none)
+                    ForEach(linkable) { a in
+                        Text(a.title + (a.dueDate.map { " · due " + Format.due($0, hasTime: a.hasTime) } ?? "")).tag(UUID?.some(a.id))
+                    }
+                }
+                if draft.hasTime, draft.dueDate != nil {
+                    Toggle("Has a block of time", isOn: Binding(get: { draft.blockEnd != nil }, set: { on in
+                        draft.blockEnd = on ? draft.dueDate.map { $0.addingTimeInterval(3600) } : nil
+                    }))
+                    if let due = draft.dueDate, let end = draft.blockEnd {
+                        DatePicker("Until", selection: Binding(get: { end }, set: { draft.blockEnd = max($0, due.addingTimeInterval(900)) }),
+                                   displayedComponents: [.hourAndMinute])
+                    }
+                }
+            } footer: {
+                Text("Linking connects the to-do to the assignment. Finishing the to-do does not mark the assignment done.").font(.caption).foregroundStyle(.secondary)
             }
             if !isNew {
                 SwiftUI.Section {

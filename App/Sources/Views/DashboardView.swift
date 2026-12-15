@@ -4,6 +4,18 @@ import NexusCore
 struct DashboardView: View {
     @Environment(AppModel.self) private var model
     @State private var capture = ""
+    @State private var customizing = false
+
+    /// One section, with a menu to move or hide it right where it is.
+    private func sectionView(_ section: DashboardSection, _ cards: (DashboardSection) -> AnyView?) -> some View {
+        cards(section).contextMenu {
+            Button("Move to Top") { model.edit { DashboardLayout.moveToTop(&$0.preferences, section) } }
+            Button("Move Up") { model.edit { DashboardLayout.moving(&$0.preferences, section, by: -1) } }
+            Button("Move Down") { model.edit { DashboardLayout.moving(&$0.preferences, section, by: 1) } }
+            Divider()
+            Button("Hide This Section") { model.edit { DashboardLayout.setHidden(&$0.preferences, section, true) } }
+        }
+    }
 
     var body: some View {
         let cal = Calendar.current
@@ -37,12 +49,99 @@ struct DashboardView: View {
                 && a.dueDate.map { $0 >= today && $0 < cal.date(byAdding: .day, value: 22, to: today)! } == true
         }.sorted { $0.dueDate! < $1.dueDate! }
 
+        let cards: (DashboardSection) -> AnyView? = { section in
+            switch section {
+            case .overdue:
+                guard !overdueTasks.isEmpty || !overdueWork.isEmpty else { return nil }
+                return AnyView(Card(title: "Overdue", count: overdueTasks.count + overdueWork.count, tint: .red) {
+                    ForEach(overdueWork.prefix(5)) { AssignmentRow(assignment: $0) }
+                    ForEach(overdueTasks.prefix(5)) { TaskRow(task: $0) }
+                    HStack(spacing: 16) {
+                        if !overdueWork.isEmpty {
+                            Button("Review all \(overdueWork.count) overdue assignments") {
+                                model.selectedCourseID = nil
+                                model.assignmentFilter = .overdue
+                                model.section = .school
+                            }
+                        }
+                        if overdueTasks.count > 5 { Button("Show all tasks") { model.section = .tasks } }
+                    }
+                    .buttonStyle(.link)
+                })
+            case .classes:
+                guard model.hasTimetable else { return nil }
+                return AnyView(TodayTimetable())
+            case .priorities:
+                return AnyView(Card(title: "Today's priorities", tint: Theme.warm) {
+                    if priorityTasks.isEmpty && priorityWork.isEmpty {
+                        Hint("Right-click a task or assignment to make it a priority for today.")
+                    }
+                    ForEach(priorityWork) { AssignmentRow(assignment: $0) }
+                    ForEach(priorityTasks) { TaskRow(task: $0) }
+                })
+            case .todos:
+                return AnyView(Card(title: "To-dos due today", count: dueTodayRest.count, tint: Theme.sky) {
+                    if dueTodayRest.isEmpty { Hint(dueToday.isEmpty ? "No to-dos due today." : "Everything due today is in your priorities.") }
+                    ForEach(dueTodayRest.sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }) { TaskRow(task: $0) }
+                })
+            case .assignments:
+                return AnyView(Card(title: "Assignments this week", count: upcomingWork.count, tint: Theme.accent) {
+                    if upcomingWork.isEmpty { Hint("Nothing due in the next seven days.") }
+                    ForEach(upcomingWork.prefix(7)) { AssignmentRow(assignment: $0) }
+                    if upcomingWork.count > 7 { Button("Show all") { model.assignmentFilter = .open; model.selectedCourseID = nil; model.section = .school }.buttonStyle(.link) }
+                })
+            case .events:
+                return AnyView(Card(title: "Today's events", count: schedule.count, tint: Theme.violet) {
+                    if schedule.isEmpty { Hint("No events today.") }
+                    ForEach(schedule) { AgendaRow(item: $0) }
+                })
+            case .comingUp:
+                return AnyView(Card(title: "Coming up", count: upcomingEvents.count, tint: Theme.sky) {
+                    if upcomingEvents.isEmpty { Hint("No events in the next week.") }
+                    ForEach(upcomingEvents.prefix(5)) { AgendaRow(item: $0, showDay: true) }
+                })
+            case .assessments:
+                guard !assessments.isEmpty else { return nil }
+                return AnyView(Card(title: "Assessments coming up", count: assessments.count, tint: Theme.warm) {
+                    ForEach(assessments.prefix(5)) { AssignmentRow(assignment: $0) }
+                })
+            case .deadlines:
+                guard !deadlines.isEmpty else { return nil }
+                return AnyView(Card(title: "Important deadlines", tint: Theme.rose) {
+                    ForEach(deadlines.prefix(5)) { AgendaRow(item: $0, showDay: true) }
+                })
+            case .projects:
+                guard !projects.isEmpty else { return nil }
+                return AnyView(Card(title: "Projects", tint: Theme.violet) {
+                    ForEach(projects.prefix(5)) { p in
+                        let fraction = ProjectProgress.fraction(of: p, tasks: model.data.tasks)
+                        HStack {
+                            Image(systemName: p.icon).foregroundStyle(Color(hex: p.colorHex)).frame(width: 20)
+                            Text(p.name).lineLimit(1)
+                            Spacer()
+                            ProgressView(value: fraction ?? 0).tint(Color(hex: p.colorHex)).frame(width: 110)
+                            Text(fraction.map { $0.formatted(.percent.precision(.fractionLength(0))) } ?? "—")
+                                .font(.caption).monospacedDigit().foregroundStyle(.secondary).frame(width: 36, alignment: .trailing)
+                        }
+                        .hoverRow()
+                        .onTapGesture { model.selectedProjectID = p.id; model.section = .projects }
+                    }
+                })
+            }
+        }
+
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(greeting(now)).font(.system(size: 28, weight: .semibold))
                     Text(now.formatted(.dateTime.weekday(.wide).month(.wide).day()) + " · " + summary(overdueTasks.count + overdueWork.count, dueToday.count + upcomingWork.filter { cal.isDateInToday($0.dueDate!) }.count, schedule.count, classesToday))
                         .foregroundStyle(Theme.accent)
+                }
+                    Spacer()
+                    Button { customizing = true } label: { Label("Customize", systemImage: "slider.horizontal.3") }
+                        .help("Choose which sections show and in what order")
+                        .popover(isPresented: $customizing, arrowEdge: .bottom) { DashboardCustomizer() }
                 }
                 HStack {
                     Image(systemName: "plus").foregroundStyle(Theme.accent)
@@ -71,26 +170,6 @@ struct DashboardView: View {
                            "exclamationmark.triangle.fill", "Review") { model.selectedCourseID = nil; model.section = .school }
                 }
 
-                TodayTimetable()
-
-                if !overdueTasks.isEmpty || !overdueWork.isEmpty {
-                    Card(title: "Overdue", count: overdueTasks.count + overdueWork.count, tint: .red) {
-                        ForEach(overdueWork.prefix(5)) { AssignmentRow(assignment: $0) }
-                        ForEach(overdueTasks.prefix(5)) { TaskRow(task: $0) }
-                        HStack(spacing: 16) {
-                            if !overdueWork.isEmpty {
-                                Button("Review all \(overdueWork.count) overdue assignments") {
-                                    model.selectedCourseID = nil
-                                    model.assignmentFilter = .overdue
-                                    model.section = .school
-                                }
-                            }
-                            if overdueTasks.count > 5 { Button("Show all tasks") { model.section = .tasks } }
-                        }
-                        .buttonStyle(.link)
-                    }
-                }
-
                 // Only work you ticked off yourself today: imports and bulk clean-ups are not something you did today.
                 let doneToday = Activity.finishedToday(model.data, now: now, calendar: cal)
                 let workedToday = model.data.workSessions.filter { $0.deletedAt == nil && $0.completedAt.map { cal.isDateInToday($0) } == true }.map(\.workedMinutes).reduce(0, +)
@@ -107,60 +186,16 @@ struct DashboardView: View {
                     }.font(.callout)
                 }
 
+                let shown = DashboardLayout.visible(model.data.preferences) { cards($0) != nil }
+                let cols = DashboardLayout.columns(shown, oneColumn: model.data.preferences.dashboardOneColumn ?? false)
+                if shown.isEmpty { Hint("Every section is hidden. Customize brings them back.") }
                 HStack(alignment: .top, spacing: 16) {
                     VStack(spacing: 16) {
-                        Card(title: "Today's priorities", tint: Theme.warm) {
-                            if priorityTasks.isEmpty && priorityWork.isEmpty {
-                                Hint("Right-click a task or assignment to make it a priority for today.")
-                            }
-                            ForEach(priorityWork) { AssignmentRow(assignment: $0) }
-                            ForEach(priorityTasks) { TaskRow(task: $0) }
-                        }
-                        Card(title: "Due today", count: dueTodayRest.count, tint: Theme.sky) {
-                            if dueTodayRest.isEmpty { Hint(dueToday.isEmpty ? "No tasks due today." : "Everything due today is in your priorities.") }
-                            ForEach(dueTodayRest) { TaskRow(task: $0) }
-                        }
-                        Card(title: "Assignments this week", count: upcomingWork.count, tint: Theme.accent) {
-                            if upcomingWork.isEmpty { Hint("Nothing due in the next seven days.") }
-                            ForEach(upcomingWork.prefix(7)) { AssignmentRow(assignment: $0) }
-                            if upcomingWork.count > 7 { Button("Show all") { model.assignmentFilter = .open; model.selectedCourseID = nil; model.section = .school }.buttonStyle(.link) }
-                        }
+                        ForEach(cols.left) { sectionView($0, cards) }
                     }
-                    VStack(spacing: 16) {
-                        Card(title: "Today's events", count: schedule.count, tint: Theme.violet) {
-                            if schedule.isEmpty { Hint("No events today.") }
-                            ForEach(schedule) { AgendaRow(item: $0) }
-                        }
-                        Card(title: "Coming up", count: upcomingEvents.count, tint: Theme.sky) {
-                            if upcomingEvents.isEmpty { Hint("No events in the next week.") }
-                            ForEach(upcomingEvents.prefix(5)) { AgendaRow(item: $0, showDay: true) }
-                        }
-                        if !assessments.isEmpty {
-                            Card(title: "Assessments coming up", count: assessments.count, tint: Theme.warm) {
-                                ForEach(assessments.prefix(5)) { AssignmentRow(assignment: $0) }
-                            }
-                        }
-                        if !deadlines.isEmpty {
-                            Card(title: "Important deadlines", tint: Theme.rose) {
-                                ForEach(deadlines.prefix(5)) { AgendaRow(item: $0, showDay: true) }
-                            }
-                        }
-                        if !projects.isEmpty {
-                            Card(title: "Projects", tint: Theme.violet) {
-                                ForEach(projects.prefix(5)) { p in
-                                    let fraction = ProjectProgress.fraction(of: p, tasks: model.data.tasks)
-                                    HStack {
-                                        Image(systemName: p.icon).foregroundStyle(Color(hex: p.colorHex)).frame(width: 20)
-                                        Text(p.name).lineLimit(1)
-                                        Spacer()
-                                        ProgressView(value: fraction ?? 0).tint(Color(hex: p.colorHex)).frame(width: 110)
-                                        Text(fraction.map { $0.formatted(.percent.precision(.fractionLength(0))) } ?? "—")
-                                            .font(.caption).monospacedDigit().foregroundStyle(.secondary).frame(width: 36, alignment: .trailing)
-                                    }
-                                    .hoverRow()
-                                    .onTapGesture { model.selectedProjectID = p.id; model.section = .projects }
-                                }
-                            }
+                    if !cols.right.isEmpty {
+                        VStack(spacing: 16) {
+                            ForEach(cols.right) { sectionView($0, cards) }
                         }
                     }
                 }

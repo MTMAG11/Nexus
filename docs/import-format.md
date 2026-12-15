@@ -6,7 +6,7 @@ Used by the extension's export file and the native messaging bridge.
 {
   "format": "nexusdesk-import",
   "formatVersion": 1,
-  "parserVersion": "1.4.2",
+  "parserVersion": "1.4.3",
   "complete": true,
   "warnings": [],
   "courses": [{ "id": "100", "name": "World History", "section": "HIST1-A", "complete": true,

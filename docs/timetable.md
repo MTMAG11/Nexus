@@ -95,6 +95,15 @@ what is on and what is next with a countdown only when one is true: before schoo
 after school, holiday, weekend, no timetable. The layout
 numbers are in `Timeline.swift` (`DayTimeline`, `ScheduleStatus`) and are unit tested.
 
+## Adding from the timeline
+
+Press on empty time: a block (an hour) appears there; drag to make it shorter or longer, then let go. A small form
+opens beside it with **Event** or **To-do**, a title, the times and notes. An event can have a location. A to-do can
+be linked to an assignment ("Do math homework" for Math HW 4.2); the link only connects them, so finishing the
+to-do never marks the assignment done and changing one never changes the other. A to-do made this way keeps its block
+of time: it shows on the timeline and on the Dashboard (To-dos due today) and in Tasks, and is not overdue until the
+block is over. The to-do editor has the same link and block fields.
+
 ## Custom entries
 
 Name, optional colour, usual length, location and notes. There is no required category. Entries made by earlier
