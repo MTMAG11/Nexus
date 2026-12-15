@@ -11,6 +11,7 @@
   const DEFAULTS = Object.freeze({
     v: 1,
     onboarded: false,
+    modeChangedAt: 0,         // set whenever the student picks a mode, so a pick always takes effect, even after "Show original"
     onboardingStep: 0,        // where the welcome tour is; kept so changing a theme never restarts it
     enabled: true,            // master switch: off leaves Schoology exactly as the school made it
     safeMode: false,          // on: no interface changes at all, data kept
@@ -33,6 +34,7 @@
     const s = U.isObject(input) ? input : {};
     const out = clone(DEFAULTS);
     out.onboarded = s.onboarded === true;
+    out.modeChangedAt = Number.isFinite(s.modeChangedAt) && s.modeChangedAt > 0 ? Math.floor(s.modeChangedAt) : 0;
     out.onboardingStep = Number.isInteger(s.onboardingStep) ? U.clamp(s.onboardingStep, 0, 6) : 0;
     out.enabled = s.enabled !== false;
     out.safeMode = s.safeMode === true;

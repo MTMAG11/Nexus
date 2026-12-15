@@ -79,6 +79,19 @@ for (const mode of ['classic', 'enhanced', 'redesigned']) {
   check(`${mode}: turning Nexus back on works`, ours().includes('nexus-ext-pill') === false && ours().length > 0, true);
 }
 
+// ---- 3b. Picking a mode after "Show original" takes effect (even the same mode)
+settings({ mode: 'redesigned' }); globalThis.__nexusTestPath = '/home'; await fresh();
+byText(sroot('nexus-ext-workspace'), 'Show original Schoology').click(); await wait(600);
+mem['nx:settings'] = NexusSettings.merge(NexusSettings.sanitize(mem['nx:settings']), { mode: 'redesigned', modeChangedAt: Date.now() }); await apply();
+check('choosing a mode after Show original brings Nexus back', [ours().includes('nexus-ext-workspace'), ours().includes('nexus-ext-pill')], [true, false]);
+byText(sroot('nexus-ext-workspace'), 'Show original Schoology').click(); await wait(600);
+mem['nx:settings'] = NexusSettings.merge(NexusSettings.sanitize(mem['nx:settings']), { mode: 'classic', modeChangedAt: Date.now() }); await apply();
+check('choosing Classic after Show original shows the launcher', ours(), ['nexus-ext-launcher']);
+
+settings({ mode: 'enhanced' }); globalThis.__nexusTestPath = '/home'; await fresh(); globalThis.__nexusController.openNexus('settings'); await wait(800);
+mem['nx:settings'] = NexusSettings.merge(NexusSettings.sanitize(mem['nx:settings']), { mode: 'classic', modeChangedAt: Date.now() }); await apply();
+check('picking Classic while the workspace is open closes it and shows the launcher', [ours(), hiddenCount(), location.hash], [['nexus-ext-launcher'], 0, '']);
+
 // ---- 4. First-run tour: every mode, saved progress, skippable, resettable
 for (const mode of ['classic', 'enhanced', 'redesigned']) {
   mem['nx:settings'] = NexusSettings.sanitize({ onboarded: false, mode }); globalThis.__nexusTestPath = '/course/20/materials'; await fresh();

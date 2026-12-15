@@ -368,7 +368,11 @@ html[data-nexus-dark] [data-nx-bg] a:not([data-nx-fg]):not([class*=btn]):not([cl
     ctl.busy = true;
     try {
       const raw = await chrome.storage.local.get(KEY);
+      const prev = ctl.settings;
       ctl.settings = S.sanitize(raw[KEY]);
+      // Picking a look (popup, launcher or settings) is an explicit choice: it ends "Show original" for this tab.
+      if (ctl.settings.modeChangedAt !== prev.modeChangedAt && ctl.seenSettings) { writeOriginal(false); if (ctl.settings.mode !== 'redesigned') clearRoute(); }   // Classic and Enhanced leave the workspace when picked
+      ctl.seenSettings = true;
       const want = wanted(ctl.settings);
       for (const name of [...ctl.parts.keys()]) if (name !== 'palette' && !want.has(name)) drop(name);
       if (want.size) {

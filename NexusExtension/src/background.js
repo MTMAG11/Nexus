@@ -419,7 +419,7 @@ const handlers = {
   async nxSettings({ patch, reset }) {
     await ready;
     if (reset) { await nx.setSettings(() => NexusSettings.sanitize(undefined)); return { ok: true }; }
-    const next = await nx.setSettings((current) => NexusSettings.merge(current, patch));
+    const next = await nx.setSettings((current) => NexusSettings.merge(current, patch && 'mode' in patch ? { ...patch, modeChangedAt: Date.now() } : patch));
     await afterSettings(next);
     return { ok: true, settings: next };
   },
