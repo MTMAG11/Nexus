@@ -152,6 +152,11 @@ try {
   check('past its age an assignment due soon is read again and the change is found', description(stale).includes('pages 1 to 30'), true);
   const forced = await scan({ mode: 'force', cache, now: later(1) }, edited);
   check('a forced refresh reads everything now', [forced.stats.details, description(forced).includes('pages 1 to 30')], [4, true]);
+  // Measurements on the synthetic fixture school (2 courses, 5 assignments). They describe this fixture only, never a real school.
+  for (const [label, opts, ch] of [['full scan, nothing cached', { mode: 'full' }], ['full scan, cached an hour ago', { mode: 'full', cache, now: later(1) }], ['quick refresh, cached an hour ago', { mode: 'quick', cache, now: later(1) }], ['quick refresh, cached 7 hours ago', { mode: 'quick', cache, now: later(7) }], ['forced refresh', { mode: 'force', cache, now: later(1) }]]) {
+    const r = await scan(opts, ch);
+    results.push(`ok   MEASURE (synthetic fixture) ${label}: requests=${r.stats.requests} bytes=${r.stats.bytes} assignmentPagesRead=${r.stats.details} assignmentPagesSkipped=${r.stats.detailsSkipped} folders=${r.stats.folders} courses=${r.stats.courses} status=${r.status}`);
+  }
   check('a full sync reads old work more often than a quick one', [
     NexusScanner.needsDetail({ schoologyId: '1', due: '2026-06-01' }, { checkedAt: t0, due: '2026-06-01' }, 'quick', t0 + 4 * 86400000),
     NexusScanner.needsDetail({ schoologyId: '1', due: '2026-06-01' }, { checkedAt: t0, due: '2026-06-01' }, 'full', t0 + 4 * 86400000),

@@ -27,7 +27,7 @@
     const out = h('div', { class: 'stack' });
     const input = h('input', { type: 'search', value: p.q, placeholder: 'Search your courses, assignments, files, bookmarks and notes', 'aria-label': 'Search', style: { width: '100%' } });
     const draw = () => {
-      const { terms, results } = Q.query(index, input.value, { types: p.types, limit: 80 });
+      const { terms, results } = Q.query(index, input.value, { types: p.types, courseId: p.courseId, limit: 80 });
       U.setChildren(out, !terms.length
         ? h('div', {}, ctx.data.searches.length ? h('div', { class: 'stack' }, h('h3', {}, 'Recent searches'), h('div', { class: 'chips' }, ctx.data.searches.map((s) => chip(s, false, () => { input.value = s; draw(); }))),
             h('button', { class: 'btn quiet', type: 'button', on: { click: () => ctx.act.op('clearSearches', {}) } }, 'Clear recent searches')) : empty('Type to search.'))
@@ -36,7 +36,7 @@
     let timer; input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(draw, 120); });
     input.addEventListener('change', () => { if (input.value.trim()) ctx.act.op('addSearch', { q: input.value }, { quiet: true }); });
     draw();
-    return h('div', { class: 'stack' }, h('div', { class: 'head' }, h('h1', {}, 'Search')), input,
+    return h('div', { class: 'stack' }, h('div', { class: 'head' }, h('h1', {}, 'Search'), p.courseId ? h('p', { class: 'small muted' }, 'Only in this course. ', h('a', { href: '#search', on: { click: (e) => { e.preventDefault(); ctx.act.go('search', { q: input.value }); } } }, 'Search everything')) : null), input,
       h('div', { class: 'chips', role: 'group', 'aria-label': 'Limit to' }, Object.entries(TYPES).map(([t, label]) => chip(label, p.types.includes(t), () => ctx.act.go('search', { q: input.value, types: p.types.includes(t) ? p.types.filter((x) => x !== t) : [...p.types, t] })))),
       h('p', { class: `notice ${cov.complete ? 'info' : ''} small`, role: 'status' }, cov.text), out);
   }

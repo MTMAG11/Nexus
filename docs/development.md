@@ -5,7 +5,7 @@ One repository, several products, each in its own folder with its own scripts, t
 | Folder | Product | Status |
 |---|---|---|
 | `NexusDesk/` | Mac app (SwiftUI, Swift package `NexusCore`, XcodeGen project) | in development, V1.4.3 |
-| `NexusExtension/` | Chrome extension for Schoology (Manifest V3, plain JavaScript) | V1.0.0 in development (technical version 1.5.0) |
+| `NexusExtension/` | Chrome extension for Schoology (Manifest V3, plain JavaScript) | V1.0.1 in development (technical version 1.5.1) |
 | `NexusMobile/`, `Shared/`, `Website/` | iPhone app, shared code, website | **not started**; folders are created when the work begins |
 
 `docs/` holds what belongs to more than one product: [integration.md](integration.md) and [import-format.md](import-format.md).

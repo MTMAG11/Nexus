@@ -40,7 +40,7 @@ Chrome not restarted). Everything else is an `ok: false` reply with a plain-lang
 ## Versions
 
 - The Nexus Desk link is an optional module of Nexus Extension (off by default, `features.desk`). With it off the extension never calls `sendNativeMessage`. Existing installs that had synced data keep it on.
-- Nexus Extension V1.0.0 uses manifest `version` 1.5.0 (`version_name` 1.0.0) so Chrome's version ordering stays monotonic; nothing in this protocol depends on it.
+- Nexus Extension V1.0.1 uses manifest `version` 1.5.1 (`version_name` 1.0.1) so Chrome's version ordering stays monotonic; nothing in this protocol depends on it.
 - The Chrome Web Store assigns its own extension ID; a store-installed copy needs a deliberate allowlist change in the app. See `NexusExtension/store/release-checklist.md`.
 - Each product has its own version number (`NexusDesk/App/project.yml` `MARKETING_VERSION`; `NexusExtension/manifest.json` `version`). They are not meant to match.
 - Compatibility is carried by the import format (`formatVersion`, currently 1) and by the request types above.

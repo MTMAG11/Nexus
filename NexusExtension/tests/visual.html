@@ -1,0 +1,49 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Visual check page (synthetic data only)</title>
+<style>
+body{margin:0;font:14px Arial,sans-serif;background:#f4f6f9;color:#2d3b4e}
+#header{background:#2b5d9b;color:#fff;padding:12px 20px;display:flex;gap:18px;align-items:center}#header a{color:#fff;text-decoration:none}
+.panel{background:#fff;border:1px solid #d9dfe7;margin:16px 20px;padding:14px;color:#33415c}.panel h2{margin:0 0 8px;font-size:17px;color:#1d2b45}
+.panel table{width:100%;border-collapse:collapse}.panel td,.panel th{border:1px solid #e3e7ee;padding:7px;text-align:left}
+.panel a{color:#1d5bbf}.crumbs{margin:12px 20px;font-size:12px;color:#5b6a82}
+</style>
+<pre id="out" style="display:none">running</pre>
+<div id="wrapper"><div id="header"><b>school</b> <a class="profile" href="/user/1/info">Alex Student</a> <a href="/messages">Messages</a> <a href="/notifications">Notifications</a></div>
+<div id="body"><div class="crumbs">Courses › Biology › Materials</div>
+<div class="panel"><h2>Materials</h2><table><tr><th>Name</th><th>Due</th><th>Status</th></tr><tr><td><a href="#">Cell structure lab</a></td><td>Dec 18</td><td>Not submitted</td></tr><tr><td><a href="#">Unit 3 reading</a></td><td>Dec 20</td><td>Submitted</td></tr><tr><td><a href="#">Photosynthesis quiz</a></td><td>Jan 6</td><td>—</td></tr></table></div>
+<div class="panel"><h2>Announcements</h2><p>Remember to bring your lab notebook on Thursday.</p><button>Reply</button></div></div></div>
+<script>
+const listeners = [], mem = {};
+const area = {
+  async get(keys) { const list = keys === null ? Object.keys(mem) : [].concat(keys); return Object.fromEntries(list.filter((k) => k in mem).map((k) => [k, structuredClone(mem[k])])); },
+  async set(values) { const ch = {}; for (const [k, v] of Object.entries(values)) { ch[k] = { oldValue: mem[k], newValue: v }; mem[k] = structuredClone(v); } listeners.forEach((f) => f(ch, 'local')); },
+  async remove(keys) { [].concat(keys).forEach((k) => delete mem[k]); },
+};
+window.chrome = { storage: { local: area, onChanged: { addListener: (f) => listeners.push(f), removeListener: (f) => { const i = listeners.indexOf(f); if (i >= 0) listeners.splice(i, 1); } } },
+  runtime: { getManifest: () => ({}), sendMessage: (m, cb) => { cb && cb({ ok: true }); } } };
+globalThis.__nexusTestHost = 'school.schoology.com';
+</script>
+<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/themes.js"></script>
+<script src="../src/core/settings.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/search.js"></script>
+<script src="../src/ui/styles.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/views-tools.js"></script>
+<script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/app-core.js"></script><script src="../src/page/recolor.js"></script>
+<script>
+// Synthetic data only. ?theme=midnight&mode=redesigned&shot=home|course|native|onboarding
+const q = new URLSearchParams(location.search);
+const day = (n, h = 23, m = 59) => { const d = new Date(Date.now() + n * 86400000); const p = (x) => String(x).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(h)}:${p(m)}`; };
+const courses = [['101', 'AP Biology', '#2f7d5b', '🧬'], ['102', 'English 10', '#be123c', '📖'], ['103', 'Algebra II', '#4338ca', '📐'], ['104', 'World History', '#b45309', '🌍'], ['105', 'Studio Art', '#7c3aed', '🎨'], ['106', 'Spanish III', '#0e7490', '']];
+mem.courses = courses.map(([id, name]) => ({ id, name, listed: true })); mem.origin = 'https://school.schoology.com'; mem['nx:scope'] = 'school.schoology.com|1';
+mem['nx:idHosts'] = { 'school.schoology.com': true };
+mem.lastSync = { at: Date.now() - 600000, status: 'done', mode: 'quick' };
+const titles = ['Cell structure lab', 'Essay draft', 'Problem set 7', 'Chapter 12 reading', 'Gallery critique', 'Vocabulary quiz', 'Unit test review', 'Lab notebook check'];
+mem.items = {}; titles.forEach((t, i) => { const c = courses[i % 6]; mem.items[1000 + i] = { schoologyId: String(1000 + i), title: t, courseId: c[0], courseName: c[1], due: day(i - 1), url: 'https://school.schoology.com/assignment/' + (1000 + i), seenAt: i }; });
+const dataKey = 'nx:data:school.schoology.com|1';
+mem[dataKey] = { courses: Object.fromEntries(courses.map(([id, , color, icon], i) => [id, { color, icon, order: i }])) };
+mem['nx:settings'] = { onboarded: q.get('shot') !== 'onboarding', onboardingStep: q.get('shot') === 'onboarding' ? 2 : 0, mode: q.get('mode') || 'redesigned', themeId: q.get('theme') || 'nexus-light' };
+globalThis.__nexusTestPath = q.get('shot') === 'home' ? '/home' : '/course/101/materials';
+if (q.get('shot') === 'course' && q.get('mode') !== 'redesigned') globalThis.__nexusTestPath = '/course/101/materials';
+mem['nx:settings'] = NexusSettings.sanitize(mem['nx:settings']);
+mem[dataKey] = NexusStore.sanitizeData(mem[dataKey]);
+const el = document.createElement('script'); el.src = '../src/page/recolor.js'; el.onload = () => { const e2 = document.createElement('script'); e2.src = '../src/page/page.js'; document.head.append(e2); }; document.head.append(el);
+</script>

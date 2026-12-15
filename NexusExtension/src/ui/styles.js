@@ -68,6 +68,7 @@
 .nx .palette{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;justify-content:center;align-items:flex-start;padding-top:12vh;z-index:2147483000}
 .nx .palette .box{width:min(640px,92vw);max-height:70vh;overflow:auto;background:var(--nx-surface);color:var(--nx-text);border:1px solid var(--nx-border);border-radius:calc(var(--nx-radius) + 4px);padding:14px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
 .nx .palette input{width:100%;font-size:1.1em}
+.nx .palette[data-nx-onboarding]{align-items:center;padding-top:0}.nx .palette[data-nx-onboarding] .box{max-height:94vh}
 .nx .palette li{padding:8px;border-radius:var(--nx-radius);cursor:pointer;display:flex;gap:8px;align-items:baseline}
 .nx .palette li[aria-selected=true]{background:var(--nx-surface2);outline:1px solid var(--nx-accent)}
 .nx.overlay{position:fixed;inset:0;z-index:2147482000;overflow:auto}
