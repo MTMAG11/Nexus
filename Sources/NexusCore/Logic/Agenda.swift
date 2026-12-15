@@ -34,6 +34,7 @@ public struct AgendaItem: Identifiable, Equatable {
     public var allDay: Bool
     public var colorHex: String
     public var completed = false
+    public var isAssessment = false
     public var id: String { "\(kind)@\(start.timeIntervalSince1970)" }
     /// True for things that are due, as opposed to things that happen.
     public var isDeadline: Bool {
@@ -63,7 +64,7 @@ public enum Agenda {
             let course = data.courses.first { $0.id == a.courseID }
             result.append(AgendaItem(kind: .assignment(a.id), title: a.title, subtitle: course?.name ?? "Assignment",
                                      start: due, end: due, allDay: !a.hasTime, colorHex: course?.colorHex ?? "#5B5BD6",
-                                     completed: a.isCompleted))
+                                     completed: a.isCompleted, isAssessment: a.isAssessment))
         }
 
         for e in data.events where e.deletedAt == nil && !e.missingFromFeed {

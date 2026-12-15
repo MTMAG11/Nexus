@@ -38,14 +38,16 @@ else
 fi
 
 if [ -x "$CHROME" ]; then
-  PROFILE="$(mktemp -d)"
-  OUT="$("$CHROME" --headless=new --disable-gpu --no-first-run --virtual-time-budget=10000 --user-data-dir="$PROFILE" \
-        --dump-dom "file://$PWD/extension/tests/parser.test.html" 2>/dev/null)"
-  rm -rf "$PROFILE"
-  echo "$OUT" | sed -n '/<pre id="out">/,/<\/pre>/p' | sed 's/<[^>]*>//g'
-  line="$(echo "$OUT" | grep -oE 'RESULT: [0-9]+ checks, [0-9]+ failures' | head -1)"
-  if [[ "$line" == *" 0 failures" ]]; then record "Extension tests" PASSED "${line#RESULT: }"
-  else record "Extension tests" FAILED "${line:-the test page did not finish}"; fi
+  for page in parser sync; do
+    PROFILE="$(mktemp -d)"
+    OUT="$("$CHROME" --headless=new --disable-gpu --no-first-run --virtual-time-budget=20000 --user-data-dir="$PROFILE" \
+          --dump-dom "file://$PWD/extension/tests/$page.test.html" 2>/dev/null)"
+    rm -rf "$PROFILE"
+    echo "$OUT" | sed -n '/<pre id="out">/,/<\/pre>/p' | sed 's/<[^>]*>//g'
+    line="$(echo "$OUT" | grep -oE 'RESULT: [0-9]+ checks, [0-9]+ failures' | head -1)"
+    if [[ "$line" == *" 0 failures" ]]; then record "Extension $page" PASSED "${line#RESULT: }"
+    else record "Extension $page" FAILED "${line:-the test page did not finish}"; fi
+  done
 else
   record "Extension tests" "NOT RUN" "Google Chrome not found"
 fi

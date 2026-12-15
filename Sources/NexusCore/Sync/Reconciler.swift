@@ -17,6 +17,9 @@ public struct ImportedAssignment: Equatable, Sendable {
     public var dueText: String?
     /// Schoology showed it in its overdue list.
     public var outstanding = false
+    /// Nil when the source doesn't say; false when `details` is only a preview.
+    public var detailsComplete: Bool?
+    public var school: SchoologyInfo?
 
     public init(source: SyncSource, title: String, schoologyID: String? = nil, icalUID: String? = nil, url: String? = nil,
                 courseName: String? = nil, details: String? = nil, due: DueValue? = nil, resources: [ResourceLink] = []) {
@@ -69,6 +72,12 @@ public struct Reconciler {
     private func identifiersClash(_ a: Assignment, _ item: ImportedAssignment) -> Bool {
         if let x = a.schoologyID, let y = item.schoologyID, x != y { return true }
         if let x = a.icalUID, let y = item.icalUID, x != y { return true }
+        return otherSchool(a, item)
+    }
+
+    /// Ids are only unique within one school's Schoology.
+    private func otherSchool(_ a: Assignment, _ item: ImportedAssignment) -> Bool {
+        if let x = a.school?.host, let y = item.school?.host, x != y { return true }
         return false
     }
 
@@ -118,7 +127,7 @@ public struct Reconciler {
 
     private mutating func find(_ item: ImportedAssignment, in data: AppData) -> Int? {
         let list = data.assignments
-        if let id = item.schoologyID, let i = list.firstIndex(where: { $0.schoologyID == id }) { return i }
+        if let id = item.schoologyID, let i = list.firstIndex(where: { $0.schoologyID == id && !otherSchool($0, item) }) { return i }
         if let uid = item.icalUID, let i = list.firstIndex(where: { $0.icalUID == uid }) { return i }
         if let url = TextNormalize.canonicalURL(item.url),
            let i = list.firstIndex(where: { a in
@@ -143,10 +152,13 @@ public struct Reconciler {
             var a = data.assignments[index]
             let before = comparable(a)
             if a.sources.isEmpty && a.origin == .manual { lockHandEntered(&a) }
+            let previous = a
             merge(item, into: &a, data: &data)
             classify(&a)
+            completeIfHandedIn(&a, was: previous.school?.submission, data: data)
             a.lastSyncedAt = now
             let changed = comparable(a) != before
+            if significant(a, comparedWith: previous) { a.updatedBySyncAt = now }
             data.assignments[index] = a
             if a.deletedAt != nil { return .deletedByUser(a.id) }
             return changed ? .updated(a.id) : .unchanged(a.id)
@@ -158,6 +170,7 @@ public struct Reconciler {
         absorbFeedEvent(for: item, into: &a, data: &data)
         merge(item, into: &a, data: &data)
         classify(&a)
+        completeIfHandedIn(&a, was: nil, data: data)
         a.lastSyncedAt = now
         claimed.insert(a.id)
         data.assignments.append(a)
@@ -167,12 +180,30 @@ public struct Reconciler {
     private func comparable(_ a: Assignment) -> Assignment {
         var copy = a
         copy.lastSyncedAt = nil
+        copy.updatedBySyncAt = nil
+        copy.school?.checkedAt = nil
         copy.modifiedAt = .distantPast
         for key in copy.sources.keys {
             copy.sources[key]?.lastVerified = .distantPast
             copy.sources[key]?.firstSeen = .distantPast
         }
         return copy
+    }
+
+    /// Changes worth pointing out, as opposed to bookkeeping.
+    private func significant(_ a: Assignment, comparedWith old: Assignment) -> Bool {
+        // The first time the course pages are read, everything would otherwise count as news.
+        if old.school == nil { return a.dueDate != old.dueDate || a.title != old.title }
+        return a.title != old.title || a.dueDate != old.dueDate || a.school?.grade != old.school?.grade
+            || a.school?.submission != old.school?.submission || (!old.hasPreviewOnly && a.details != old.details)
+    }
+
+    /// Only the moment Schoology first shows a hand-in counts, so reopening the work sticks.
+    private func completeIfHandedIn(_ a: inout Assignment, was: SubmissionStatus?, data: AppData) {
+        guard data.preferences.completeWhenSubmitted == true, a.completedAt == nil, a.keptOpen != true,
+              a.school?.submission?.handedIn == true, was?.handedIn != true else { return }
+        a.completedAt = now
+        a.archivedAt = nil
     }
 
     private func lockHandEntered(_ a: inout Assignment) {
@@ -219,7 +250,11 @@ public struct Reconciler {
         // A missing value never erases something this source reported before.
         state.title = item.title.nonEmpty ?? state.title
         state.courseName = item.courseName ?? state.courseName
-        state.details = item.details ?? state.details
+        // A preview from a list never replaces the whole description.
+        if let details = item.details, item.detailsComplete != false || state.detailsComplete != true {
+            state.details = details
+            state.detailsComplete = item.detailsComplete ?? state.detailsComplete
+        }
         state.url = item.url ?? state.url
         if !item.resources.isEmpty { state.resources = item.resources }
         if var due = item.due {
@@ -244,6 +279,11 @@ public struct Reconciler {
         state.dueText = item.dueText ?? state.dueText
         if item.source == .browserExtension { state.outstanding = item.outstanding ? true : nil }
         a.sources[key] = state
+        if let school = item.school {
+            var merged = a.school ?? SchoologyInfo()
+            merged.merge(school)
+            a.school = merged
+        }
 
         // Richer extension data wins over the feed for text and links.
         let ordered = [SyncSource.browserExtension, .ical].compactMap { a.sources[$0.rawValue] }
@@ -251,7 +291,13 @@ public struct Reconciler {
 
         applyText(.title, resolved(\.title), \.title, \.title, &a, previous, state, item.source)
         applyText(.courseName, resolved(\.courseName), \.courseName, \.courseName, &a, previous, state, item.source)
-        applyText(.details, resolved(\.details), \.details, \.details, &a, previous, state, item.source)
+        // Until the assignment's page has been read, the feed's longer text beats a list preview of it.
+        var details = resolved(\.details)
+        if let page = a.sources[SyncSource.browserExtension.rawValue], page.detailsComplete != true,
+           let preview = page.details, let feed = a.sources[SyncSource.ical.rawValue]?.details, feed.count > preview.count {
+            details = feed
+        }
+        applyText(.details, details, \.details, \.details, &a, previous, state, item.source)
 
         if let url = resolved(\.url), !a.lockedFields.contains(.url) { a.url = url }
         if let resources = ordered.map(\.resources).first(where: { !$0.isEmpty }), !a.lockedFields.contains(.resources) {

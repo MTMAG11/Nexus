@@ -1,7 +1,8 @@
 # Architecture
 
 ```
-extension/              Chrome MV3. parser.js holds all knowledge of Schoology's markup.
+extension/              Chrome MV3. parser.js holds all knowledge of Schoology's markup, scanner.js walks
+                        the courses, offscreen.html runs it, background.js keeps the results.
 Sources/NexusCore/      Everything without a UI, covered by tests.
   Models/               Plain value types
   Persistence/          SQLite store, migrations, backup
@@ -26,6 +27,20 @@ recurrence and exceptions are left to a maintained parser.
 The host never writes the database: it compares against a read-only snapshot and queues approved imports as files.
 
 **Apple Calendar is never copied**, so it cannot create duplicates of itself.
+
+## Syncing all courses
+
+The course list, then per course the materials folders and the calendar, then the pages of the assignments
+that need them, nearest deadline first. It runs in an offscreen document, because a service worker has no
+HTML parser and may be stopped mid-run; partial results are saved as it goes.
+
+The scanner can request only a fixed set of paths on the school's own origin, two at a time with a pause,
+with limits on pages, depth, size and time. Signing out or repeated throttling stops the run. A page that
+can't be read is reported and nothing already known is removed. Quick sync visits folders with recent work
+and folders it hasn't seen; a full one visits all of them.
+
+Where sources disagree about the same assignment, a whole description beats a listing's preview, and a
+calendar timestamp is trusted only when it is consistent with the time printed beside it.
 
 ## How one assignment stays one record
 
@@ -76,5 +91,5 @@ also forge such a file; they could equally edit the database.
 
 Version 2 added historical ("Earlier") assignments. Its migration reverses version 1's automatic completion of
 old feed assignments and anchors synced all-day dates.
-1.1.1 adds only optional fields, so it needs no migration. Version 1.1 can still open the database, though it
-drops those fields from records it rewrites.
+1.1.1 and 1.2 add only optional fields, so they need no migration. An older version can still open the
+database, though it drops those fields from records it rewrites.

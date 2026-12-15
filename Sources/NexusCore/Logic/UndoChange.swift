@@ -31,8 +31,13 @@ public struct UndoChange {
         if before == after { return }
         let old = Dictionary(before.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let new = Dictionary(after.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        // Records the change created are removed.
-        current.removeAll { old[$0.id] == nil && new[$0.id] != nil }
+        // Records the change created are removed, unless a sync has since found the same work: then it is
+        // Schoology's record too, and removing it would undo the sync.
+        current.removeAll { record in
+            guard old[record.id] == nil, let created = new[record.id] else { return false }
+            if let now = record as? Assignment, let then = created as? Assignment, then.sources.isEmpty, !now.sources.isEmpty { return false }
+            return true
+        }
         for (position, record) in before.enumerated() {
             guard let changed = new[record.id] else {
                 // Records the change removed come back where they were.

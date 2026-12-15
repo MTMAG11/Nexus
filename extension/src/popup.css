@@ -4,7 +4,6 @@ header { display: flex; gap: 10px; align-items: center; }
 h1 { font-size: 15px; margin: 0; }
 p { margin: 2px 0; }
 .muted, header p, .meta { color: GrayText; font-size: 12px; }
-.page { margin: 10px 0; }
 .buttons, footer { display: flex; gap: 8px; }
 button { font: inherit; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
 button:hover:not(:disabled) { background: var(--line); }
@@ -33,3 +32,26 @@ ul { list-style: none; margin: 0; padding: 0; }
 .tag.failed { background: #d93025; color: #fff; }
 .meta.error { color: #d93025; }
 .tag.changed { background: #e8912d; color: #fff; }
+header .link { margin-left: auto; }
+.wide { width: 100%; margin: 10px 0 8px; padding: 8px; font-weight: 600; }
+.buttons button { flex: 1; }
+footer { flex-wrap: wrap; margin-top: 8px; }
+progress { width: 100%; margin-top: 10px; accent-color: var(--accent); }
+dl.counts { grid-template-columns: repeat(4, 1fr); padding: 6px 0; margin: 12px 0 8px; }
+dl.counts dt { color: GrayText; font-size: 11px; }
+dl.counts dd { margin: 0; font-size: 18px; font-weight: 600; order: -1; }
+dl.counts div { display: flex; flex-direction: column; }
+p.notice { border: 1px solid #e8912d; border-radius: 6px; padding: 5px 8px; box-sizing: border-box; }
+body.page { width: auto; max-width: 760px; margin: 0 auto; padding: 24px; }
+body.page section { margin-top: 28px; }
+body.page h2 { font-size: 16px; margin: 0 0 8px; }
+body.page #list { max-height: none; }
+body.page ul li { display: flex; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+body.page #skipped li { color: GrayText; }
+nav { display: flex; gap: 16px; margin-top: 14px; }
+nav a { color: var(--accent); }
+.filters, .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.filters button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.toolbar input[type="search"] { flex: 1; min-width: 140px; font: inherit; padding: 4px 8px; }
+.option { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+select { font: inherit; }

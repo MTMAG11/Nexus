@@ -20,6 +20,8 @@ public enum BridgeHost {
         /// The name of a queued import, to ask about later.
         public var batch: String?
         public var receipts: [String: ImportReceipt]?
+        /// Open assignments waiting for you to choose between disagreeing sources.
+        public var conflicts: Int?
     }
 
     public static func handle(_ message: Data, database: URL = AppPaths.database, inbox: URL = AppPaths.inbox,
@@ -41,7 +43,9 @@ public enum BridgeHost {
                 let encoded = try JSONEncoder().encode(payload)
                 let checked = try ExtensionImport.decode(encoded)
                 if request.type == "preview" {
-                    return Response(ok: true, statuses: ExtensionImport.preview(checked, against: data, now: now), lastImport: last)
+                    let conflicts = data.assignments.filter { $0.deletedAt == nil && !$0.isCompleted && !$0.conflicts.isEmpty }.count
+                    return Response(ok: true, statuses: ExtensionImport.preview(checked, against: data, now: now), lastImport: last,
+                                    conflicts: conflicts)
                 }
                 guard !checked.assignments.isEmpty else { throw StoreError("There is nothing to import.") }
                 let batch = try Inbox.queue(encoded, in: inbox, now: now)

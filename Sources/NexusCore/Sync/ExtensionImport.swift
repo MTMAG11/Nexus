@@ -17,6 +17,27 @@ public struct ImportPayload: Codable {
         public var resources: [ResourceLink]?
         /// True when Schoology listed it under Overdue.
         public var overdue: Bool?
+        public var kind: String?
+        /// The Schoology section it was found in.
+        public var courseId: String?
+        public var host: String?
+        public var folder: [String]?
+        public var category: String?
+        public var period: String?
+        public var grade: String?
+        /// "missing", "submitted" or "late"; anything else is ignored.
+        public var submission: String?
+        public var descriptionComplete: Bool?
+        /// ISO 8601: when the assignment's own page was read.
+        public var checkedAt: String?
+    }
+    public struct CourseInfo: Codable {
+        public var id: String
+        public var name: String
+        public var section: String?
+        public var complete: Bool?
+        public var scannedAt: String?
+        public var warnings: [String]?
     }
     public static let formatName = "nexusdesk-import"
     public static let formatVersion = 1
@@ -26,6 +47,7 @@ public struct ImportPayload: Codable {
     /// False when the scan is known to be missing pages or fields.
     public var complete: Bool?
     public var warnings: [String]?
+    public var courses: [CourseInfo]?
     public var assignments: [Item]
 }
 
@@ -63,16 +85,81 @@ public enum ExtensionImport {
         return id
     }
 
-    static func imported(_ item: ImportPayload.Item, zone: TimeZone?) -> ImportedAssignment? {
-        guard item.title.nonEmpty != nil else { return nil }
+    private static func host(_ text: String?) -> String? {
+        guard let text = text?.lowercased(), text == "schoology.com" || text.hasSuffix(".schoology.com"), text.count <= 200 else { return nil }
+        return text
+    }
+
+    private static func date(_ text: String?) -> Date? { text.flatMap { ISO8601DateFormatter().date(from: $0) } }
+
+    private static func school(_ item: ImportPayload.Item) -> SchoologyInfo? {
+        var info = SchoologyInfo()
+        info.kind = item.kind.flatMap { ["assignment", "assessment", "discussion"].contains($0) ? $0 : nil }
+        info.host = host(item.host) ?? host(TextNormalize.schoologyURL(item.url).flatMap { URL(string: $0)?.host })
+        info.courseID = validID(item.courseId)
+        info.folder = item.folder.map { $0.prefix(10).map { String($0.prefix(200)) } }
+        info.category = clip(item.category?.nonEmpty, 120)
+        info.period = clip(item.period?.nonEmpty, 120)
+        info.grade = clip(item.grade?.nonEmpty, 60)
+        info.submission = item.submission.flatMap(SubmissionStatus.init(rawValue:))
+        info.checkedAt = date(item.checkedAt)
+        // A bare host says nothing about the work itself.
+        var bare = SchoologyInfo()
+        bare.host = info.host
+        return info == bare ? nil : info
+    }
+
+    /// Schoology's headings carry a hidden "0 lesson plans" button that older versions read as text.
+    static func cleanTitle(_ title: String) -> String {
+        title.replacingOccurrences(of: #"\s*\d+\s*lesson plans?\s*$"#, with: "", options: [.regularExpression, .caseInsensitive])
+    }
+
+    /// Finds or makes the course for each section that was scanned, and returns the name to use for it.
+    /// Sections are joined only by their id or by the same name and section, so two sections of one
+    /// subject stay apart.
+    static func resolveCourses(_ payload: ImportPayload, in data: inout AppData, now: Date) -> [String: String] {
+        var names: [String: String] = [:]
+        for info in (payload.courses ?? []).prefix(100) {
+            guard let id = validID(info.id), let name = clip(info.name.nonEmpty, 150) else { continue }
+            let section = clip(info.section?.nonEmpty, 100)
+            let full = section.map { "\(name) : \($0)" } ?? name
+            func matches(_ course: Course, _ text: String) -> Bool {
+                ([course.name] + course.aliases).contains { TextNormalize.key($0) == TextNormalize.key(text) }
+            }
+            var index = data.courses.firstIndex { $0.schoologyIDs?.contains(id) == true }
+                ?? data.courses.firstIndex { matches($0, full) }
+                ?? data.courses.firstIndex { $0.schoologyIDs == nil && matches($0, name) }
+            if index == nil {
+                var course = Course(name: data.courses.contains { matches($0, name) } ? full : name, colorHex: Palette.color(for: name))
+                course.createdAt = now
+                data.courses.append(course)
+                index = data.courses.count - 1
+            }
+            var course = data.courses[index!]
+            course.schoologyIDs = Array(Set((course.schoologyIDs ?? []) + [id])).sorted()
+            if !matches(course, full) { course.aliases.append(full) }
+            if let scanned = date(info.scannedAt) {
+                course.lastScannedAt = scanned
+                course.scanComplete = info.complete ?? true
+                let warnings = (info.warnings ?? []).prefix(5).map { String($0.prefix(200)) }
+                course.scanWarnings = warnings.isEmpty ? nil : warnings
+            }
+            data.courses[index!] = course
+            names[id] = course.name
+        }
+        return names
+    }
+
+    static func imported(_ item: ImportPayload.Item, zone: TimeZone?, courses: [String: String] = [:]) -> ImportedAssignment? {
+        guard cleanTitle(item.title).nonEmpty != nil else { return nil }
         let due = SchoolTime.parse(item.due, zone: zone)
         var result = ImportedAssignment(
             source: .browserExtension,
-            title: String(item.title.prefix(500)),
+            title: String(cleanTitle(item.title).prefix(500)),
             schoologyID: validID(item.schoologyId),
             // The assignment's own address must be on Schoology; attachments may point elsewhere.
             url: TextNormalize.schoologyURL(item.url),
-            courseName: clip(item.courseName, 200),
+            courseName: validID(item.courseId).flatMap { courses[$0] } ?? clip(item.courseName, 200),
             details: clip(item.description, 20_000),
             due: due?.due,
             resources: (item.resources ?? []).prefix(50).compactMap { link in
@@ -84,6 +171,9 @@ public enum ExtensionImport {
         if result.exact, let local = SchoolTime.parse(item.dueLocal, zone: nil) { result.wall = local.wall }
         result.dueText = clip(item.dueText, 200)
         result.outstanding = item.overdue == true
+        result.school = school(item)
+        // Anything that doesn't say it is whole is treated as a preview once course pages are involved.
+        result.detailsComplete = item.descriptionComplete == true ? true : (item.courseId == nil ? nil : false)
         return result
     }
 
@@ -94,7 +184,8 @@ public enum ExtensionImport {
         var rejected = 0
         var conflicted = Set<UUID>()
         let zone = SchoolTime.zone(data.preferences)
-        let incoming = payload.assignments.map { imported($0, zone: zone) }
+        let courses = resolveCourses(payload, in: &data, now: now)
+        let incoming = payload.assignments.map { imported($0, zone: zone, courses: courses) }
         reconciler.expect(incoming.compactMap { $0 }, in: data)
         for entry in incoming {
             guard let assignment = entry else { rejected += 1; continue }
@@ -135,8 +226,9 @@ public enum ExtensionImport {
         var copy = data
         var reconciler = Reconciler(now: now, calendar: calendar)
         let zone = SchoolTime.zone(data.preferences)
-        let incoming = payload.assignments.map { imported($0, zone: zone) }
-        reconciler.expect(incoming.compactMap { $0 }, in: data)
+        let courses = resolveCourses(payload, in: &copy, now: now)
+        let incoming = payload.assignments.map { imported($0, zone: zone, courses: courses) }
+        reconciler.expect(incoming.compactMap { $0 }, in: copy)
         return incoming.map { entry in
             guard let assignment = entry else { return "invalid" }
             switch reconciler.apply(assignment, to: &copy) {

@@ -6,9 +6,12 @@ let queue = Promise.resolve();
 /** Serialises storage updates so two tabs can't overwrite each other. */
 const locked = (work) => (queue = queue.then(work, work));
 
+const MAPS = ['items', 'sent', 'pending', 'failed', 'unread'];
+const KEYS = [...MAPS, 'courses', 'origin', 'lastScan', 'lastSync', 'sync', 'settings', 'needsLogin', 'autoSend'];
+
 const state = async () => ({
-  items: {}, sent: {}, pending: {}, failed: {}, unread: {},
-  ...(await chrome.storage.local.get(['items', 'sent', 'pending', 'failed', 'unread', 'lastScan'])),
+  items: {}, sent: {}, pending: {}, failed: {}, unread: {}, courses: [], settings: {},
+  ...(await chrome.storage.local.get(KEYS)),
 });
 
 /** Chrome gives an extension limited storage, so the list keeps the most recently seen. */
@@ -19,7 +22,9 @@ async function remember(found, extra = {}) {
   const now = Date.now();
   for (const item of found) {
     items[item.schoologyId] = NexusShared.mergeItem(items[item.schoologyId], item, now);
-    if (item.due || item.description) delete unread[item.schoologyId];
+    // A folder listing alone doesn't mean the assignment's own page could be read.
+    if (item.descriptionComplete || item.category || (!item.fromFolder && (item.due || item.description))) delete unread[item.schoologyId];
+    if (item.unreadable) unread[item.schoologyId] = now;
   }
   const stale = Object.keys(items).sort((a, b) => items[b].seenAt - items[a].seenAt).slice(KEEP);
   for (const id of stale) for (const map of [items, sent, pending, failed, unread]) delete map[id];
@@ -35,36 +40,41 @@ function native(message) {
   });
 }
 
+const context = (stored) => ({ courses: stored.courses, host: stored.origin ? new URL(stored.origin).host : undefined });
+
 /**
  * Hands assignments to the app. They are "queued" until the app says what happened.
  * Callers hold the lock.
  */
 async function deliver(ids, parserVersion, complete, warnings) {
-  const { items, pending, failed } = await state();
+  const stored = await state();
+  const { items, pending, failed } = stored;
   // Something already on its way isn't sent twice.
-  const chosen = ids.filter((id) => items[id] && pending[id]?.fingerprint !== NexusShared.fingerprint(items[id])).slice(0, 2000);
+  const chosen = ids.filter((id) => items[id] && pending[id]?.fingerprint !== NexusShared.fingerprint(items[id]));
   if (!chosen.length) return { ok: true, queued: 0 };
-  const list = chosen.map((id) => items[id]);
-  for (const item of list) {
-    pending[item.schoologyId] = { batch: null, fingerprint: NexusShared.fingerprint(item), at: Date.now() };
-    delete failed[item.schoologyId];
-  }
-  await chrome.storage.local.set({ pending, failed });
-
-  const reply = await native({ type: 'import', payload: NexusShared.payload(list, parserVersion, complete, warnings) });
-  const error = !reply.ok ? reply.error
-    : !reply.batch ? 'This copy of Nexus Desk is too old to confirm imports. Install the current app.' : null;
-  for (const item of list) {
-    const id = item.schoologyId;
-    if (error) {
-      failed[id] = { fingerprint: pending[id].fingerprint, error };
-      delete pending[id];
-    } else {
-      pending[id].batch = reply.batch;
+  let queued = 0, error = null, unavailable = false;
+  for (const list of NexusShared.chunks(chosen.map((id) => items[id]))) {
+    for (const item of list) {
+      pending[item.schoologyId] = { batch: null, fingerprint: NexusShared.fingerprint(item), at: Date.now() };
+      delete failed[item.schoologyId];
     }
+    await chrome.storage.local.set({ pending, failed });
+    const reply = await native({ type: 'import', payload: NexusShared.payload(list, parserVersion, complete, warnings, context(stored)) });
+    const problem = !reply.ok ? reply.error
+      : !reply.batch ? 'This copy of Nexus Desk is too old to confirm imports. Install the current app.' : null;
+    for (const item of list) {
+      const id = item.schoologyId;
+      if (problem) {
+        failed[id] = { fingerprint: pending[id].fingerprint, error: problem };
+        delete pending[id];
+      } else {
+        pending[id].batch = reply.batch;
+      }
+    }
+    await chrome.storage.local.set({ pending, failed });
+    if (problem) { error = problem; unavailable = !!reply.unavailable; } else queued += list.length;
   }
-  await chrome.storage.local.set({ pending, failed });
-  return error ? { ok: false, error, unavailable: reply.unavailable } : { ok: true, queued: chosen.length };
+  return error ? { ok: false, error, unavailable, queued } : { ok: true, queued };
 }
 
 /** Asks the app what became of queued imports. Callers hold the lock. */
@@ -101,17 +111,38 @@ async function reconcile() {
   await chrome.storage.local.set({ sent, pending, failed });
 }
 
-/** Opt-in: keeps assignments you already approved up to date. New ones always wait for review. */
+/** What the app would make of everything collected: new, updated, synced or deleted, by id. */
+async function preview() {
+  const stored = await state();
+  const list = Object.values(stored.items);
+  const answers = {};
+  let conflicts = 0;
+  for (const part of NexusShared.chunks(list)) {
+    const reply = await native({ type: 'preview', payload: NexusShared.payload(part, '1', true, [], context(stored)) });
+    if (!reply.ok) return { ok: false, error: reply.error, unavailable: reply.unavailable };
+    part.forEach((item, i) => (answers[item.schoologyId] = reply.statuses[i]));
+    conflicts = reply.conflicts || 0;
+  }
+  return { ok: true, answers, conflicts };
+}
+
+/** Opt-in: keeps what you approved up to date, and with autoImport sends new work too. */
 async function autoSend() {
-  if (!(await chrome.storage.local.get('autoSend')).autoSend) return;
-  const { items, sent, failed } = await state();
-  const changed = Object.keys(sent).filter((id) => {
+  const { items, sent, failed, pending, settings, autoSend: approved } = await state();
+  if (!approved && !settings.autoImport) return;
+  let changed = Object.keys(settings.autoImport ? items : sent).filter((id) => {
     if (!items[id]) return false;
     const print = NexusShared.fingerprint(items[id]);
     // A version the app already refused waits for you rather than being retried on every page.
-    return print !== sent[id] && failed[id]?.fingerprint !== print;
+    return print !== sent[id] && failed[id]?.fingerprint !== print && pending[id]?.fingerprint !== print;
   });
   if (!changed.length) return;
+  if (settings.autoImport) {
+    // Don't send what the app already has or you deleted there.
+    const known = await preview();
+    if (known.ok) changed = changed.filter((id) => !['synced', 'deleted'].includes(known.answers[id]));
+    if (!changed.length) return;
+  }
   const result = await deliver(changed, 'auto', true, []);
   if (result.unavailable) {
     // The app couldn't be reached at all, so try again next time.
@@ -124,17 +155,132 @@ async function autoSend() {
 }
 
 async function setBadge(tabId, count) {
-  if (tabId === undefined) return;
   await chrome.action.setBadgeBackgroundColor({ color: '#5B5BD6' });
-  await chrome.action.setBadgeText({ tabId, text: count ? String(count) : '' });
+  await chrome.action.setBadgeText({ ...(tabId === undefined ? {} : { tabId }), text: count ? String(count) : '' });
+}
+
+// ---- Sync ----
+
+const STALE = 90000;
+const isRunning = (sync) => !!sync?.running && Date.now() - sync.heartbeat < STALE;
+
+/** The school's address is learned from the Schoology page you use, never built in. */
+function schoolOrigin(url) {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' && /^(?!www\.)[a-z0-9-]+\.schoology\.com$/i.test(u.hostname) ? u.origin : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function useOrigin(origin) {
+  const { origin: current } = await state();
+  if (!origin || origin === current) return;
+  // Another school's ids mean something else, so its list is not mixed in.
+  if (current) await chrome.storage.local.remove([...MAPS, 'courses', 'lastSync']);
+  await chrome.storage.local.set({ origin });
+}
+
+async function offscreen() {
+  if (!(await chrome.offscreen.hasDocument())) {
+    await chrome.offscreen.createDocument({ url: 'src/offscreen.html', reasons: ['DOM_PARSER'],
+      justification: 'Read your own Schoology course pages during a sync.' });
+  }
+}
+
+async function startSync({ mode = 'full', ids, only }) {
+  const stored = await state();
+  if (isRunning(stored.sync)) return { ok: false, error: 'A sync is already running.' };
+  if (!stored.origin) return { ok: false, error: 'Open your Schoology home page once, so Nexus Desk knows your school.' };
+  if (!['full', 'quick', 'current', 'details'].includes(mode)) return { ok: false, error: 'Unknown kind of sync.' };
+  const now = Date.now();
+  // What was here before, so results saved along the way still count as new or changed at the end.
+  const before = Object.fromEntries(Object.entries(stored.items).map(([id, item]) => [id, NexusShared.fingerprint(item)]));
+  await chrome.storage.local.set({ sync: { running: true, mode, startedAt: now, heartbeat: now, progress: { phase: 'courses' }, before } });
+  try {
+    await offscreen();
+    await chrome.runtime.sendMessage({ target: 'offscreen', type: 'run', options: {
+      origin: stored.origin, mode, ids, only, cache: stored.items,
+      courses: stored.courses.filter((c) => c.listed !== false),
+      excluded: stored.courses.filter((c) => c.excluded).map((c) => c.id),
+      folders: Object.fromEntries(stored.courses.map((c) => [c.id, c.folders || []])),
+    } });
+  } catch (error) {
+    await chrome.storage.local.set({ sync: { running: false } });
+    return { ok: false, error: String(error?.message || error) };
+  }
+  return { ok: true };
+}
+
+/** Courses are remembered with your choices; ones no longer listed are kept but not scanned. */
+// A quick sync skips quiet folders, so what it visited adds to what is known rather than replacing it.
+function mergeCourses(saved, listed, scanned, now, mode) {
+  const byId = new Map(saved.map((c) => [c.id, { ...c, listed: listed.length ? false : c.listed }]));
+  const first = !saved.length;
+  for (const course of listed) {
+    const known = byId.get(course.id);
+    byId.set(course.id, { ...known, ...course, listed: true, isNew: known ? known.isNew : !first });
+  }
+  for (const course of scanned) {
+    const known = byId.get(course.id);
+    if (!known) continue;
+    const folders = [...new Set([...(course.complete && mode !== 'quick' ? [] : known.folders || []), ...course.folders])];
+    byId.set(course.id, { ...known, lastSync: now, complete: course.complete, warnings: course.warnings, count: course.count || known.count || 0, folders });
+  }
+  return [...byId.values()];
+}
+
+async function finishSync(result) {
+  const before = await state();
+  const now = Date.now();
+  const items = result.items || [];
+  const old = before.sync?.before
+    || Object.fromEntries(Object.entries(before.items).map(([id, item]) => [id, NexusShared.fingerprint(item)]));
+  const added = items.filter((i) => !(i.schoologyId in old)).length;
+  await remember(items);
+  const after = await state();
+  const changed = items.filter((i) => i.schoologyId in old && old[i.schoologyId] !== NexusShared.fingerprint(after.items[i.schoologyId])).length;
+  const courses = mergeCourses(before.courses, result.listed || [], result.courses || [], now, result.mode);
+  const lastSync = {
+    at: now, mode: result.mode, status: result.status, stats: result.stats, skipped: (result.skipped || []).slice(0, 30),
+    new: added, changed, unchanged: items.length - added - changed,
+  };
+  // One locked folder mustn't make every automatic sync a full one.
+  if (result.mode === 'full' && ['done', 'partial'].includes(result.status)) lastSync.fullAt = now;
+  else lastSync.fullAt = before.lastSync?.fullAt;
+  await chrome.storage.local.set({ courses, lastSync, sync: { running: false }, needsLogin: result.status === 'login' });
+  await reconcile();
+  await autoSend();
+  const { items: all, sent } = await state();
+  await setBadge(undefined, Object.keys(all).filter((id) => !sent[id]).length);
+  await chrome.offscreen.closeDocument().catch(() => {});
+}
+
+async function schedule() {
+  const { settings } = await state();
+  const period = settings.interval > 0 ? Math.max(60, settings.interval) : 0;
+  if (!period) return chrome.alarms.clear('nexus-sync');
+  // Keep a running timer: starting over on every launch would mean a long interval never came round.
+  if ((await chrome.alarms.get('nexus-sync'))?.periodInMinutes !== period) chrome.alarms.create('nexus-sync', { periodInMinutes: period });
+}
+
+/** Automatic syncing only happens when you turned it on, and pauses once you're signed out. */
+async function onAlarm() {
+  const { settings, needsLogin, lastSync, sync } = await state();
+  if (!(settings.interval > 0) || needsLogin || isRunning(sync)) return;
+  const week = 7 * 86400000;
+  await startSync({ mode: !lastSync?.fullAt || Date.now() - lastSync.fullAt > week ? 'full' : 'quick' });
 }
 
 const handlers = {
   async scanned({ result: r }, sender) {
+    await useOrigin(schoolOrigin(sender.url || sender.tab?.url || ''));
     const extra = {};
     if (r.pageType !== 'unsupported' && r.pageType !== 'login') {
       extra.lastScan = { at: Date.now(), pageType: r.pageType, course: r.course, found: r.items.length, warnings: r.warnings,
         parserVersion: r.parserVersion, hasMore: !!r.hasMore };
+      extra.needsLogin = false;
     }
     await remember(r.items, extra);
     await reconcile();
@@ -153,19 +299,66 @@ const handlers = {
   },
   send: ({ ids, parserVersion, complete, warnings }) => deliver(ids, parserVersion, complete, warnings),
   reconcile,
+  preview,
   async autoSend({ on }) {
     await chrome.storage.local.set({ autoSend: on });
     await autoSend();
   },
-  clear: () => chrome.storage.local.remove(['items', 'sent', 'pending', 'failed', 'unread', 'lastScan', 'lastAutoSend']),
+  async settings({ values }) {
+    const { settings } = await state();
+    const next = { ...settings };
+    if ('interval' in values) next.interval = [0, 60, 180, 360, 720, 1440].includes(values.interval) ? values.interval : 0;
+    if ('autoImport' in values) next.autoImport = !!values.autoImport;
+    await chrome.storage.local.set({ settings: next });
+    await schedule();
+    await autoSend();
+  },
+  async course({ id, excluded }) {
+    const { courses } = await state();
+    await chrome.storage.local.set({ courses: courses.map((c) => (c.id === id ? { ...c, excluded: !!excluded, isNew: false } : c)) });
+  },
+  startSync: (message) => startSync(message),
+  async cancelSync() {
+    const { sync } = await state();
+    const reply = await chrome.runtime.sendMessage({ target: 'offscreen', type: 'cancel' }).catch(() => null);
+    // Nothing is running it any more, so just clear the flag.
+    if (!reply?.ok && sync) await chrome.storage.local.set({ sync: { running: false } });
+  },
+  clear: () => chrome.storage.local.remove([...MAPS, 'lastScan', 'lastSync', 'lastAutoSend', 'courses', 'needsLogin']),
 };
 
+/** Messages from the hidden sync page. */
+const fromSync = {
+  async progress({ progress }) {
+    const { sync } = await state();
+    if (sync?.running) await chrome.storage.local.set({ sync: { ...sync, heartbeat: Date.now(), progress } });
+  },
+  partial: ({ items }) => remember(items),
+  finished: ({ result }) => finishSync(result),
+};
+
+/** Reads one page through an open Schoology tab, for when the sync page isn't signed in. */
+async function tabFetch(url) {
+  const { origin } = await state();
+  if (!origin || new URL(url).origin !== origin) return { ok: false };
+  for (const tab of await chrome.tabs.query({ url: `${origin}/*` })) {
+    const reply = await chrome.tabs.sendMessage(tab.id, { type: 'fetch', url }).catch(() => null);
+    if (reply?.ok) return reply;
+  }
+  return { ok: false };
+}
+
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
-  if (sender.id !== chrome.runtime.id) return;
-  // Pages' content scripts may only report what they saw; everything else comes from the popup.
-  if (sender.tab && message.type !== 'scanned') return;
-  if (message.type === 'native') {
-    if (!['ping', 'preview'].includes(message.message?.type)) return;
+  if (sender.id !== chrome.runtime.id || message.target === 'offscreen') return;
+  const ownPage = !sender.tab || (sender.url || '').startsWith(chrome.runtime.getURL(''));
+  // Pages' content scripts may only report what they saw; everything else comes from our own pages.
+  if (!ownPage && message.type !== 'scanned') return;
+  if (message.target === 'worker') {
+    if (message.type === 'tabFetch') { tabFetch(message.url).then(reply); return true; }
+    if (!Object.hasOwn(fromSync, message.type)) return;
+    locked(() => fromSync[message.type](message)).then(() => reply({ ok: true }), (error) => reply({ ok: false, error: String(error) }));
+  } else if (message.type === 'native') {
+    if (message.message?.type !== 'ping') return;
     native(message.message).then(reply);
   } else if (Object.hasOwn(handlers, message.type)) {
     locked(() => handlers[message.type](message, sender)).then(
@@ -176,3 +369,11 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   }
   return true;
 });
+
+chrome.alarms?.onAlarm.addListener((alarm) => { if (alarm.name === 'nexus-sync') locked(onAlarm); });
+chrome.runtime.onInstalled?.addListener(() => locked(schedule));
+chrome.runtime.onStartup?.addListener(() => locked(async () => {
+  // A sync can't survive the browser closing.
+  await chrome.storage.local.set({ sync: { running: false } });
+  await schedule();
+}));

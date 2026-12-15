@@ -3,7 +3,7 @@
 // so a layout change should only require editing this file (bump VERSION when you do).
 (function (root) {
   'use strict';
-  const VERSION = '1.1.1';
+  const VERSION = '1.2.0';
 
   const SELECTORS = {
     // Home and course sidebars: "Upcoming" and "Overdue" boxes.
@@ -27,6 +27,30 @@
     newBody: '[data-sgy-component="content-box-body"]',
     newDescription: '#immersiveReaderLtiAssignmentContent, [class*="assignment-info-tab-description"]',
     attachments: '.attachments a[href], [class*="attachments-"] a[href]',
+    // Assignment page extras.
+    titleNoise: '.content-top-below-title, .visually-hidden, .discussion-unread-counter, button, script, style',
+    category: '.grading-category',
+    period: '.grading-period',
+    grade: '.grading-grade',
+    revisions: '#dropbox-revisions a.dropbox-view-link',
+    submitLink: 'a.dropbox-submit',
+    // My Courses.
+    courseRow: 'li.course-item',
+    courseName: '.course-title',
+    courseCode: '.course-code',
+    courseSection: '.section-item',
+    // Course materials folders.
+    folderTable: '#folder-contents-table',
+    folderRow: 'tr',
+    folderLink: '.folder-title a[href]',
+    materialTitle: '.item-title a[href]',
+    materialBody: '.item-body',
+    // In order of preference: the date on its own, then the whole line under the title.
+    materialDue: ['.item-subtitle .small.gray', '.item-subtitle'],
+    // Course calendar.
+    calendarEvent: '.upcoming-event',
+    calendarDay: '.date-header',
+    calendarTime: '.upcoming-time',
   };
 
   const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
@@ -135,9 +159,45 @@
     result.hasMore = !!doc.querySelector(SELECTORS.listMore);
   }
 
+  /** Text of an element without icons, counters and buttons Schoology puts inside headings and links. */
+  function cleanText(el) {
+    if (!el) return '';
+    const copy = el.cloneNode(true);
+    copy.querySelectorAll(SELECTORS.titleNoise).forEach((n) => n.remove());
+    return text(copy);
+  }
+
+  /** "Category: Major Assessment" -> "Major Assessment" */
+  function parameter(doc, selector) {
+    const el = doc.querySelector(selector);
+    if (!el) return '';
+    const copy = el.cloneNode(true);
+    copy.querySelectorAll('.param-name').forEach((n) => n.remove());
+    return text(copy).slice(0, 120);
+  }
+
+  /** What Schoology says about your own hand-in and grade. Anything unclear is left out. */
+  function submissionInfo(doc) {
+    const info = {};
+    const revisions = [...doc.querySelectorAll(SELECTORS.revisions)];
+    if (revisions.length) {
+      const number = (a) => Number(/revision=(\d+)/.exec(a.getAttribute('href') || '')?.[1] || 0);
+      const latest = revisions.sort((a, b) => number(a) - number(b))[revisions.length - 1];
+      const status = latest.querySelector('.submission-status');
+      info.submission = status && (status.classList.contains('late') || /\blate\b/i.test(text(status))) ? 'late' : 'submitted';
+    } else if (doc.querySelector(SELECTORS.submitLink)) {
+      info.submission = 'missing'; // There is an online drop box and nothing is in it.
+    }
+    // Only the score: the same block can carry the teacher's comment.
+    const grade = doc.querySelector(SELECTORS.grade);
+    const received = text(grade?.querySelector('.received-grade'));
+    if (received) info.grade = (received + text(grade.querySelector('.max-points'))).slice(0, 40);
+    return info;
+  }
+
   function parseAssignment(doc, base, id, result) {
     const url = new URL(base);
-    const title = text(doc.querySelector('[class*="heading1-root"]')) || text(doc.querySelector('#center-top h1, #center-top h2, .page-title, h1'));
+    const title = cleanText(doc.querySelector('[class*="heading1-root"]')) || cleanText(doc.querySelector('#center-top h1, #center-top h2, .page-title, h1'));
     const courseLink = [...doc.querySelectorAll('a[href]')].find((a) =>
       /^\/course\/\d+\/?$/.test(a.getAttribute('href') || '') && a.closest('.course-title, [class*="breadcrumb"]'));
     // The description can contain an empty element with the same class, so take the first with text.
@@ -156,12 +216,135 @@
     const due = localFromParts(parseDateText(dueText));
     if (dueText && !due) result.warnings.push('A due date was shown but could not be read.');
     const item = { schoologyId: id, title, courseName: text(courseLink), description, url: `${url.origin}/assignment/${id}`,
-      resources: resources(doc.querySelector('#main-inner, #content-wrapper') || doc, base) };
+      resources: resources(doc.querySelector('#main-inner, #content-wrapper') || doc, base), ...submissionInfo(doc) };
+    const category = parameter(doc, SELECTORS.category);
+    const period = parameter(doc, SELECTORS.period);
+    if (category) item.category = category;
+    if (period) item.period = period;
+    // Only a page whose description area was actually there gives the whole description.
+    if (description || doc.querySelector('.info-container, ' + SELECTORS.newDescription)) item.descriptionComplete = true;
     if (due) {
       item.due = due;
       item.dueText = dueText;
     }
     result.items.push(item);
+  }
+
+  const truncated = (value) => /(\u2026|\.\.\.)$/.test(value.trim());
+
+  /** The courses listed on My Courses, or null when the page is not that list. */
+  function parseCourses(doc) {
+    const rows = [...doc.querySelectorAll(SELECTORS.courseRow)];
+    if (!rows.length) return null;
+    const courses = [];
+    for (const row of rows) {
+      const name = text(row.querySelector(SELECTORS.courseName));
+      row.querySelectorAll(SELECTORS.courseSection).forEach((section) => {
+        const link = section.querySelector('a[href]');
+        const id = /^\/course\/(\d+)\/?$/.exec(link?.getAttribute('href') || '')?.[1];
+        if (!id || !name || courses.some((c) => c.id === id)) return;
+        courses.push({ id, name, section: cleanText(section).slice(0, 120), code: text(row.querySelector(SELECTORS.courseCode)),
+          parentId: /(\d{4,})$/.exec(row.id || '')?.[1] || '' });
+      });
+    }
+    return courses;
+  }
+
+  const MATERIAL_KINDS = [[/\btype-assignment\b/, 'assignment'], [/\btype-(common-)?(assessment|quiz)\w*/, 'assessment'], [/\btype-discussion\b/, 'discussion']];
+
+  /** One materials page: its sub-folders and the work listed in it. `found` is false for other layouts. */
+  function parseFolder(doc, base) {
+    const result = { found: false, folders: [], items: [], other: 0, login: !!doc.querySelector('input[type="password"]') };
+    const table = doc.querySelector(SELECTORS.folderTable);
+    if (!table) return result;
+    result.found = true;
+    const origin = new URL(base).origin;
+    for (const row of table.querySelectorAll(SELECTORS.folderRow)) {
+      if (row.closest('table') !== table) continue;
+      if (row.classList.contains('material-row-folder')) {
+        const link = row.querySelector(SELECTORS.folderLink);
+        let url;
+        try { url = new URL(link.getAttribute('href'), base); } catch (_) { continue; }
+        const id = url.searchParams.get('f');
+        if (url.origin !== origin || !/^\/course\/\d+\/materials$/.test(url.pathname) || !/^\d+$/.test(id || '')) continue;
+        result.folders.push({ id, name: cleanText(link).slice(0, 200), url: `${origin}${url.pathname}?f=${id}` });
+        continue;
+      }
+      const link = row.querySelector(SELECTORS.materialTitle);
+      if (!link) continue;
+      const href = link.getAttribute('href') || '';
+      const kind = MATERIAL_KINDS.find(([pattern]) => pattern.test(row.className))?.[1];
+      const id = assignmentId(href) || (kind === 'discussion' ? /\/discussion\/view\/(\d{4,})/.exec(href)?.[1] : null);
+      const subtitle = text(SELECTORS.materialDue.map((s) => row.querySelector(s)).find(Boolean));
+      const dueText = /^Due\b/i.test(subtitle) ? subtitle.replace(/\s*·.*$/, '') : '';
+      const due = localFromParts(parseDateText(dueText));
+      // Documents and pages aren't work to do, and a discussion only counts when it has a deadline.
+      if (!id || !kind || (kind === 'discussion' && !due)) { result.other++; continue; }
+      const url = cleanLink(href, base);
+      if (!url || new URL(url).origin !== origin) continue;
+      const item = { schoologyId: id, kind, title: cleanText(link).slice(0, 500), url };
+      if (due) { item.due = due; item.dueText = dueText.slice(0, 200); }
+      const body = row.querySelector(SELECTORS.materialBody);
+      if (body) {
+        const copy = body.cloneNode(true);
+        copy.querySelectorAll('.attachments, [class*="attachments-"], script, style').forEach((n) => n.remove());
+        const preview = readableText(copy);
+        if (preview) { item.description = preview; item.truncated = truncated(preview); }
+      }
+      const files = resources(row, base);
+      if (files.length) item.resources = files;
+      result.items.push(item);
+    }
+    return result;
+  }
+
+  /**
+   * The "upcoming" list a course's calendar returns. The timestamp is only trusted when it differs from
+   * the printed time by a believable time-zone offset; otherwise the printed time is kept on its own.
+   */
+  function parseCalendar(doc, base) {
+    const origin = new URL(base).origin;
+    const result = { found: !!doc.querySelector('.upcoming-events, .upcoming-list'), items: [], warnings: [] };
+    let day = '';
+    for (const node of doc.querySelectorAll(`${SELECTORS.calendarDay}, ${SELECTORS.calendarEvent}`)) {
+      if (node.matches(SELECTORS.calendarDay)) { day = text(node); continue; }
+      const link = [...node.querySelectorAll('a[href]')].find((a) => assignmentId(a.getAttribute('href')));
+      if (!link) continue;
+      const id = assignmentId(link.getAttribute('href'));
+      const item = { schoologyId: id, title: cleanText(link).slice(0, 500), url: `${origin}/assignment/${id}` };
+      const time = text(node.querySelector(SELECTORS.calendarTime));
+      const parts = parseDateText(time ? `${day} at ${time}` : day);
+      const printed = localFromParts(parts);
+      const seconds = Number(node.getAttribute('data-start'));
+      const believable = Number.isFinite(seconds) && seconds > 946684800 && seconds < 4102444800;
+      let offset = null;
+      if (believable && printed && parts.hour !== null) {
+        offset = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute) / 1000 - seconds;
+        if (Math.abs(offset) > 14 * 3600 || offset % 900 !== 0) {
+          result.warnings.push(`"${item.title.slice(0, 80)}" shows a time that doesn't match its timestamp.`);
+          offset = null;
+        }
+      }
+      if (offset !== null) {
+        Object.assign(item, { due: dueFromTimestamp(seconds), dueExact: true, dueLocal: printed, dueText: `Due ${day} at ${time}`, offset });
+      } else if (printed) {
+        Object.assign(item, { due: printed, dueText: `Due ${day}${time ? ` at ${time}` : ''}` });
+      }
+      result.items.push(item);
+    }
+    // One school has one clock: an entry an hour or more from all the others is not trusted either.
+    const offsets = result.items.map((i) => i.offset).filter((o) => o !== undefined).sort((a, b) => a - b);
+    const usual = offsets[Math.floor(offsets.length / 2)];
+    for (const item of result.items) {
+      if (item.offset !== undefined && offsets.length > 2 && Math.abs(item.offset - usual) > 3600) {
+        result.warnings.push(`"${item.title.slice(0, 80)}" has a timestamp that disagrees with its printed time.`);
+        item.due = item.dueLocal;
+        delete item.dueExact;
+        delete item.dueLocal;
+      }
+      delete item.offset;
+    }
+    return result;
   }
 
   function parse(doc, pageUrl) {
@@ -207,5 +390,5 @@
     return result;
   }
 
-  root.NexusParser = { VERSION, SELECTORS, parse, parseDateText, localFromParts, assignmentId, cleanLink };
+  root.NexusParser = { VERSION, SELECTORS, parse, parseCourses, parseFolder, parseCalendar, parseDateText, localFromParts, assignmentId, cleanLink };
 })(globalThis);

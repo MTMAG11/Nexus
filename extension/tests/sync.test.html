@@ -1,0 +1,240 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Sync tests</title>
+<pre id="out">running</pre>
+<!-- Made-up pages that copy the structure of real Schoology course, folder, assignment and calendar pages. -->
+<script>
+const store = {}, sentToApp = [], toOffscreen = [], alarms = [], badges = [];
+const app = { receipts: {}, batches: 0, statuses: null };
+let onMessage, alarmFired, offscreenOpen = false;
+window.importScripts = () => {};
+window.chrome = {
+  runtime: {
+    id: 'x', lastError: null, onMessage: { addListener: (f) => (onMessage = f) }, onInstalled: { addListener() {} }, onStartup: { addListener() {} },
+    getURL: (path) => 'chrome-extension://x/' + path,
+    sendMessage: async (message) => { toOffscreen.push(message); return { ok: true }; },
+    sendNativeMessage: (host, message, done) => {
+      if (message.type === 'status') return done({ ok: true, receipts: Object.fromEntries(message.batches.map((b) => [b, app.receipts[b] || { status: 'queued' }])) });
+      sentToApp.push(message);
+      if (message.type === 'preview') return done({ ok: true, statuses: message.payload.assignments.map((a) => app.statuses?.[a.schoologyId] || 'new'), conflicts: 0 });
+      done({ ok: true, queued: message.payload.assignments.length, batch: 'batch' + ++app.batches });
+    },
+  },
+  storage: { local: {
+    get: async (keys) => Object.fromEntries([].concat(keys).filter((k) => k in store).map((k) => [k, structuredClone(store[k])])),
+    set: async (values) => Object.assign(store, structuredClone(values)),
+    remove: async (keys) => [].concat(keys).forEach((k) => delete store[k]),
+  } },
+  action: { setBadgeText: async (b) => badges.push(b.text), setBadgeBackgroundColor: async () => {} },
+  offscreen: { hasDocument: async () => offscreenOpen, createDocument: async () => { offscreenOpen = true; }, closeDocument: async () => { offscreenOpen = false; } },
+  alarms: { create: (name, info) => alarms.push({ name, ...info }), clear: async () => { alarms.length = 0; }, get: async (name) => alarms.findLast((a) => a.name === name), onAlarm: { addListener: (f) => (alarmFired = f) } },
+  tabs: { query: async () => [], sendMessage: async () => null },
+};
+const tell = (message, sender = { id: 'x' }) => new Promise((done) => { if (!onMessage(message, sender, done)) done('ignored'); });
+</script>
+<script src="../src/parser.js"></script>
+<script src="../src/scanner.js"></script>
+<script src="../src/shared.js"></script>
+<script src="../src/ui.js"></script>
+<script src="../src/background.js"></script>
+<script src="fixtures/schoology-pages.js"></script>
+<script src="fixtures/sync-payload.js"></script>
+<script>
+(async () => {
+const results = [];
+let failures = 0;
+function check(name, actual, expected) {
+  const ok = JSON.stringify(actual) === JSON.stringify(expected);
+  if (!ok) failures++;
+  results.push(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ` -> got ${JSON.stringify(actual)}`}`);
+}
+const F = window.SchoologyFixtures;
+const origin = F.origin;
+const html = (t) => new DOMParser().parseFromString(t, 'text/html');
+
+try {
+  const P = NexusParser;
+  // My Courses.
+  const courses = P.parseCourses(html(F.pages['/courses']));
+  check('courses listed', courses.map((c) => [c.id, c.name, c.section, c.parentId]), [['7100', 'World History', 'HIST1-S1-A', '7000'], ['7200', 'Biology', 'BIO1-S1-B', '7001']]);
+  check('a page without the list is not "no courses"', P.parseCourses(html('<p>hi</p>')), null);
+
+  // Folders.
+  const root = P.parseFolder(html(F.pages['/course/7100/materials']), origin + '/course/7100/materials');
+  check('folders come only from the material list', root.folders.map((f) => [f.id, f.name]), [['501', 'Unit 1'], ['502', 'Locked unit']]);
+  check('documents and undated discussions are not work', [root.items.map((i) => i.schoologyId), root.other], [['8000001'], 2]);
+  const unit = P.parseFolder(html(F.pages['/course/7100/materials?f=501']), origin + '/course/7100/materials?f=501');
+  check('assignments, assessments and dated discussions', unit.items.map((i) => [i.schoologyId, i.kind]), [['8000002', 'assignment'], ['8000003', 'assessment'], ['8000004', 'discussion']]);
+  check('a row gives title, deadline and preview', [unit.items[0].title, unit.items[0].due, unit.items[0].truncated], ['Read the chapter', '2026-12-18T12:00', true]);
+  check('a counter inside a link is not part of the title', unit.items[2].title, 'Debate thread');
+  check('a missing deadline is not invented', unit.items[1].due, undefined);
+  check('an unfamiliar layout is reported, not read as empty', P.parseFolder(html('<div id="main-inner"></div>'), origin + '/course/1/materials').found, false);
+
+  // Assignment pages.
+  const page = (path) => P.parse(html(F.pages[path]), origin + path + '/info').items[0];
+  const done = page('/assignment/8000002');
+  check('heading buttons are not part of the title', done.title, 'Read the chapter');
+  check('the empty due element is skipped', done.due, '2026-12-18T12:00');
+  check('category and period', [done.category, done.period], ['Major Assessment', 'S1 26-27']);
+  check('handed in on time, and the score without the comment', [done.submission, done.grade], ['submitted', '18/20']);
+  check('full description', [done.description, done.descriptionComplete], ['Read pages 1 to 20.\nAnswer the questions.', true]);
+  check('resource links', done.resources.map((r) => r.url), ['https://docs.google.com/document/d/abc']);
+  check('an empty drop box means not handed in', [page('/assignment/8000001').submission, page('/assignment/8000001').grade], ['missing', undefined]);
+  check('late is told apart', page('/assignment/8000005').submission, 'late');
+  check('no drop box means unknown, even with "N/A"', [page('/assignment/8000003').submission, page('/assignment/8000003').grade], [undefined, undefined]);
+  check('nothing in a description runs or becomes markup', [window.pwned, done.description.includes('<')], [undefined, false]);
+
+  // Calendar.
+  const cal = P.parseCalendar(html(JSON.parse(F.pages['/course/7100/calendar_ajax'])), origin + '/course/7100/calendar_ajax');
+  check('timestamps that agree with the printed time are used', cal.items.slice(0, 2).map((i) => [i.schoologyId, i.due, i.dueLocal]),
+    [['8000002', '2026-12-18T20:00:00Z', '2026-12-18T12:00'], ['8000001', '2026-12-16T21:30:00Z', '2026-12-16T13:30']]);
+  check('one that disagrees keeps only the printed time, and says so', [cal.items[2].due, cal.items[2].dueExact, cal.warnings.length], ['2026-12-17T09:00', undefined, 1]);
+  check('an impossible timestamp is ignored', cal.items[3].dueExact, undefined);
+
+  // The scanner.
+  check('only pages a sync needs may be requested', ['/courses', '/course/1/materials?f=2', '/assignment/5/info', '/logout', '/course/1/grades', '/messages'].map((p) => NexusScanner.allowed(origin + p, origin)),
+    [true, true, true, false, false, false]);
+  check('other sites and plain http are refused', ['https://evil.example/courses', 'http://school.schoology.com/courses', origin + '.evil.example/courses'].map((u) => NexusScanner.allowed(u, origin)), [false, false, false]);
+
+  const asked = [];
+  const locked = { '/course/7100/materials?f=502': { status: 403 } };
+  const fetcher = (changes) => async (url) => {
+    changes = { ...locked, ...changes };
+    const u = new URL(url);
+    asked.push(u.pathname + u.search);
+    let key = u.pathname + (u.pathname.endsWith('materials') ? u.search : '');
+    if (key in changes) { const change = changes[key]; return typeof change === 'function' ? change(url) : { url, text: '', status: 200, ...change }; }
+    const final = key.startsWith('/assignment/') ? url + '/info' : url;
+    return key in F.pages ? { status: 200, url: final, text: F.pages[key] } : { status: 404, url, text: '' };
+  };
+  const scan = (extra = {}, changes) => NexusScanner.run({ origin, mode: 'full', parseHTML: html, fetchPage: fetcher(changes), sleep: async () => {},
+    now: () => Date.parse('2026-12-15T12:00:00Z'), ...extra });
+
+  const first = await scan();
+  const byId = Object.fromEntries(first.items.map((i) => [i.schoologyId, i]));
+  check('a full scan finds everything once, across nested folders', Object.keys(byId).sort(), ['8000001', '8000002', '8000003', '8000004', '8000005']);
+  check('folder paths are kept', [byId['8000002'].folder, byId['8000005'].folder], [['Unit 1'], ['Unit 1', 'Homework']]);
+  check('a folder that links back to its parent is visited once', asked.filter((p) => p.includes('f=501')).length, 1);
+  check('a locked folder is skipped and reported', [first.status, first.skipped.some((s) => s.reason.includes('did not allow'))], ['partial', true]);
+  check('only the course with the problem is marked incomplete', first.courses.map((c) => c.complete), [false, true]);
+  check('each course keeps its own work', [byId['8000002'].courseId, byId['8000002'].courseName], ['7100', 'World History']);
+  check('the calendar gives exact times', [byId['8000002'].dueExact, byId['8000002'].due], [true, '2026-12-18T20:00:00Z']);
+  check('pages fill in the details', [byId['8000002'].submission, byId['8000002'].category], ['submitted', 'Major Assessment']);
+  check('discussions have no assignment page to read', asked.some((p) => p.includes('8000004')), false);
+  check('progress is counted', [first.stats.courses, first.stats.folders, first.stats.details], [2, 4, 4]);
+
+  const cache = {};
+  for (const i of first.items) cache[i.schoologyId] = NexusShared.mergeItem(null, i, 1);
+  asked.length = 0;
+  const later = () => Date.parse('2027-03-01T12:00:00Z');
+  const again = await scan({ cache, now: later });
+  check('unchanged pages are not read again', [again.stats.details, again.stats.detailsSkipped], [0, 5]);
+  asked.length = 0;
+  await scan({ cache: { ...cache, 8000002: { ...cache['8000002'], rowPrint: 'something else' } }, now: later });
+  check('a changed row is read again', asked.filter((p) => p.startsWith('/assignment/')), ['/assignment/8000002']);
+
+  asked.length = 0;
+  await scan({ mode: 'quick', cache, folders: { 7100: ['501', '502', '503'], 7200: [] } });
+  check('a quick sync skips folders with nothing recent', [asked.some((p) => p.includes('f=502')), asked.some((p) => p.includes('f=501')), asked.some((p) => p.includes('calendar_ajax'))], [false, true, true]);
+
+  asked.length = 0;
+  const one = await scan({ only: ['7200'] });
+  check('one course can be synced', [one.courses.map((c) => c.id), asked.some((p) => p.startsWith('/course/7100'))], [['7200'], false]);
+  asked.length = 0;
+  await scan({ excluded: ['7100'] });
+  check('excluded courses are left alone', asked.some((p) => p.startsWith('/course/7100')), false);
+  asked.length = 0;
+  await scan({ mode: 'details', ids: ['8000002'], cache });
+  check('refreshing details reads just those pages', asked, ['/courses', '/assignment/8000002']);
+
+  const signedOut = await scan({}, { '/courses': { url: origin + '/login', text: '<input type="password">' } });
+  check('a signed-out session stops the sync', [signedOut.status, signedOut.items.length], ['login', 0]);
+  const expired = await scan({}, { '/course/7100/materials?f=501': (url) => ({ status: 200, url: origin + '/login/ldap', text: '' }) });
+  check('signing out half-way stops it too, keeping what was read', [expired.status, expired.items.length > 0], ['login', true]);
+  const wandering = await scan({}, { '/assignment/8000002': () => ({ status: 200, url: 'https://evil.example/assignment/8000002', text: F.pages['/assignment/8000002'] }) });
+  check('a redirect to another site is not followed up', wandering.status, 'login');
+  const swapped = await scan({}, { '/assignment/8000002': () => ({ status: 200, url: origin + '/assignment/8000001/info', text: F.pages['/assignment/8000001'] }) });
+  check('a redirect to another assignment is not read as this one', swapped.items.find((i) => i.schoologyId === '8000002').submission, undefined);
+  const busy = await scan({}, { '/course/7100/materials': { status: 429 } });
+  check('persistent throttling stops the sync', busy.status, 'rate-limited');
+  let stop = false;
+  const cancelled = await scan({ isCancelled: () => stop, onProgress: (p) => { if (p.folders >= 1) stop = true; } });
+  check('a sync can be cancelled', [cancelled.status, cancelled.complete], ['cancelled', false]);
+  let tries = 0;
+  const flaky = await scan({ only: ['7200'] }, { '/course/7200/materials': (url) => (++tries < 2 ? { status: 503, url, text: '' } : { status: 200, url, text: F.pages['/course/7200/materials'] }) });
+  check('a passing server error is retried', [flaky.status, tries], ['done', 2]);
+  const huge = await scan({ only: ['7200'] }, { '/course/7200/materials': () => { throw Object.assign(new Error(), { tooLarge: true }); } });
+  check('an oversized page is skipped', [huge.status, huge.skipped[0].reason], ['partial', 'A page was too large to read.']);
+  const scripted = await scan({ only: ['7200'] }, { '/assignment/8000005': (url) => ({ status: 200, url: origin + '/assignments/8000005/info', text: '' }) });
+  const newStyle = await scan({}, { '/assignment/8000005': () => ({ status: 200, url: origin + '/assignments/8000005/info', text: '<h1 class="page-title">x</h1>' }) });
+  check('a script-drawn page keeps the listing and is not a failure', [newStyle.stats.limited, newStyle.items.find((i) => i.schoologyId === '8000005').title], [1, 'Lab write-up']);
+  check('no session material is kept', /token|cookie|password|secret-jwt/i.test(JSON.stringify(first.items)), false);
+
+  // The payload the app receives.
+  const merged = first.items.map((i) => NexusShared.mergeItem(null, i, Date.parse('2026-12-15T12:00:00Z'))).sort((a, b) => a.schoologyId.localeCompare(b.schoologyId));
+  const scanned = first.courses.map((c) => ({ ...c, lastSync: Date.parse('2026-12-15T12:00:00Z') }));
+  const sent = JSON.parse(JSON.stringify(NexusShared.payload(merged, '1.2', false, [], { courses: scanned, host: 'school.schoology.com' })));
+  // Swift tests import the same file, which ties the two halves together.
+  check('the payload matches the one the app tests import', sent, F.payload);
+  if (JSON.stringify(sent) !== JSON.stringify(F.payload)) document.body.append(Object.assign(document.createElement('pre'), { id: 'payload', textContent: JSON.stringify(sent) }));
+  check('a list preview never replaces the whole description', NexusShared.mergeItem(cache['8000002'], { schoologyId: '8000002', title: 't', description: 'Read pages 1…' }, 2).description, cache['8000002'].description);
+  check('long lists are split for the app', NexusShared.chunks(Array.from({ length: 1200 }, () => ({})), 1e9, 500).map((c) => c.length), [500, 500, 200]);
+
+  // The service worker.
+  const content = { id: 'x', tab: { id: 1 }, url: origin + '/home' };
+  check('a sync needs to know the school first', (await tell({ type: 'startSync', mode: 'full' })).ok, false);
+  await tell({ type: 'scanned', result: { pageType: 'home', course: '', items: [], warnings: [], parserVersion: '1.2' } }, content);
+  check('the school is learned from the page you use', store.origin, origin);
+  check('page scripts cannot start a sync', await tell({ type: 'startSync', mode: 'full' }, content), 'ignored');
+  check('or report one', await tell({ target: 'worker', type: 'finished', result: first }, content), 'ignored');
+  check('a sync is handed to the hidden page', [(await tell({ type: 'startSync', mode: 'full' })).ok, toOffscreen.at(-1).options.origin, offscreenOpen], [true, origin, true]);
+  check('two syncs never overlap', (await tell({ type: 'startSync', mode: 'quick' })).ok, false);
+  await tell({ target: 'worker', type: 'progress', progress: { phase: 'folders', folders: 2 } });
+  check('progress is recorded', store.sync.progress.folders, 2);
+  await tell({ target: 'worker', type: 'partial', items: first.items });
+  await tell({ target: 'worker', type: 'finished', result: first });
+  check('a finished sync is summarised', [store.sync.running, store.lastSync.new, store.lastSync.changed, store.lastSync.status, offscreenOpen], [false, 5, 0, 'partial', false]);
+  check('nothing is sent without being asked', sentToApp.filter((m) => m.type === 'import').length, 0);
+  check('courses are remembered with their folders', store.courses.map((c) => [c.id, c.folders.length > 0, c.isNew]), [['7100', true, false], ['7200', false, false]]);
+  await tell({ type: 'course', id: '7200', excluded: true });
+  await tell({ type: 'startSync', mode: 'quick' });
+  check('your course choice reaches the scanner', toOffscreen.at(-1).options.excluded, ['7200']);
+  await tell({ target: 'worker', type: 'finished', result: { ...first, items: [], courses: [], listed: [first.listed[0]] } });
+  check('a course no longer listed is kept but not scanned', store.courses.find((c) => c.id === '7200').listed, false);
+  check('a later failure deletes nothing', Object.keys(store.items).length, 5);
+  await tell({ type: 'startSync', mode: 'full' });
+  await tell({ target: 'worker', type: 'finished', result: { ...first, status: 'login', items: [], courses: [] } });
+  check('signing out is remembered', store.needsLogin, true);
+
+  await tell({ type: 'settings', values: { interval: 180 } });
+  check('automatic sync is scheduled only when chosen', alarms.map((a) => [a.name, a.periodInMinutes]), [['nexus-sync', 180]]);
+  const before = toOffscreen.length;
+  alarmFired({ name: 'nexus-sync' });
+  await tell({ type: 'reconcile' });
+  check('and pauses while signed out', toOffscreen.length, before);
+  store.needsLogin = false;
+  alarmFired({ name: 'nexus-sync' });
+  await tell({ type: 'reconcile' });
+  check('then runs', toOffscreen.at(-1).type, 'run');
+  await tell({ type: 'cancelSync' });
+  check('cancel reaches the hidden page', toOffscreen.at(-1).type, 'cancel');
+  store.sync = { running: false };
+
+  app.statuses = { 8000001: 'synced', 8000002: 'deleted' };
+  await tell({ type: 'settings', values: { interval: 0, autoImport: true } });
+  const imported = sentToApp.filter((m) => m.type === 'import').flatMap((m) => m.payload.assignments.map((a) => a.schoologyId));
+  check('sending automatically skips what the app has or you deleted', imported.sort(), ['8000003', '8000004', '8000005']);
+  check('switching it off removes the schedule', alarms.length, 0);
+
+  const course = { id: '1', name: 'x', complete: true, warnings: [], count: 1 };
+  const known = [{ id: '1', folders: ['a', 'b'] }];
+  check('a quick sync remembers the folders it skipped', mergeCourses(known, [], [{ ...course, folders: ['a'] }], 0, 'quick')[0].folders, ['a', 'b']);
+  check('a full sync forgets folders that are gone', mergeCourses(known, [], [{ ...course, folders: ['a'] }], 0, 'full')[0].folders, ['a']);
+  check('plain summary', NexusUI.summary({ ...store.lastSync, status: 'login' }).includes('sign in'), true);
+} catch (error) {
+  failures++;
+  results.push('FAIL exception ' + error.stack);
+}
+document.getElementById('out').textContent = results.join('\n') + `\nRESULT: ${results.length} checks, ${failures} failures`;
+})();
+</script>

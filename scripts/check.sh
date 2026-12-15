@@ -17,7 +17,8 @@ fi
 python3 -I - <<'PY' || fail "extension manifest"
 import json, sys
 m = json.load(open('extension/manifest.json'))
-if set(m.get('permissions', [])) != {'storage', 'nativeMessaging'} or m.get('host_permissions') or m.get('externally_connectable'):
+if (set(m.get('permissions', [])) != {'storage', 'nativeMessaging', 'offscreen', 'alarms'}
+        or m.get('host_permissions') != ['https://*.schoology.com/*'] or m.get('externally_connectable')):
     sys.exit("the extension asks for more than it needs")
 if any(x != 'https://*.schoology.com/*' for c in m['content_scripts'] for x in c['matches']):
     sys.exit("content scripts must only run on Schoology")

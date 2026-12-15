@@ -5,37 +5,44 @@
   <header>
     <img src="../icons/icon48.png" alt="" width="28" height="28">
     <div><h1>Nexus Desk</h1><p id="connection">Checking…</p></div>
+    <button id="settings" class="link">Settings</button>
   </header>
-  <section class="page">
-    <p id="pageStatus">Checking this tab…</p>
-    <p id="course" class="muted"></p>
-    <p id="lastScan" class="muted"></p>
-  </section>
-  <div class="buttons">
-    <button id="scan">Scan page</button>
-    <button id="details" title="Opens each assignment missing a due date and reads it">Get missing details</button>
+
+  <p id="school" class="muted"></p>
+  <p id="last" class="muted"></p>
+  <p id="next" class="muted" hidden></p>
+
+  <div id="running" hidden>
+    <progress id="bar"></progress>
+    <p id="progress" role="status"></p>
+    <button id="cancel">Cancel</button>
   </div>
-  <section class="counts" aria-label="Show">
-    <button data-filter="all" aria-pressed="true"><b id="total">0</b><span>found</span></button>
-    <button data-filter="review" aria-pressed="false"><b id="review">0</b><span>to review</span></button>
-    <button data-filter="queued" aria-pressed="false"><b id="queued">0</b><span>queued</span></button>
-    <button data-filter="synced" aria-pressed="false"><b id="synced">0</b><span>synced</span></button>
-    <button data-filter="failed" aria-pressed="false"><b id="failed">0</b><span>failed</span></button>
-  </section>
-  <button id="incomplete" class="notice" data-filter="incomplete" aria-pressed="false" hidden></button>
-  <p id="empty" class="muted" hidden></p>
+
+  <div id="idle">
+    <button id="full" class="primary wide">Sync All Courses</button>
+    <div class="buttons">
+      <button id="quick" title="Upcoming and recently relevant work">Quick Sync</button>
+      <button id="current" title="The course open in this tab" disabled>This Course</button>
+    </div>
+  </div>
+
+  <dl class="counts">
+    <div><dt>found</dt><dd id="total">0</dd></div>
+    <div><dt>to send</dt><dd id="review">0</dd></div>
+    <div><dt>in the app</dt><dd id="synced">0</dd></div>
+    <div><dt>failed</dt><dd id="failed">0</dd></div>
+  </dl>
+
+  <p id="conflicts" class="notice" hidden></p>
   <p id="message" role="status"></p>
-  <ul id="errors"></ul>
-  <label class="all" id="allRow" hidden><input type="checkbox" id="all"> Select all</label>
-  <ul id="list"></ul>
-  <label class="auto"><input type="checkbox" id="auto"> Automatically send changes to assignments I've already sent</label>
-  <p id="autoStatus" class="muted"></p>
+
   <footer>
     <button id="send" class="primary" disabled>Send to Nexus Desk</button>
-    <button id="export" disabled>Export file</button>
-    <button id="clear" class="link">Clear list</button>
+    <button id="manage">Review Changes</button>
+    <button id="retry" hidden>Retry Failed</button>
   </footer>
   <script src="shared.js"></script>
+  <script src="ui.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

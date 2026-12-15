@@ -132,6 +132,48 @@ public struct DueValue: Codable, Equatable, Sendable {
     public init(date: Date, hasTime: Bool) { self.date = date; self.hasTime = hasTime }
 }
 
+/// What Schoology says about your own hand-in. Separate from whether you consider the work done.
+public enum SubmissionStatus: String, Codable, Sendable {
+    case missing, submitted, late
+    public var label: String {
+        switch self {
+        case .missing: return "Not handed in"
+        case .submitted: return "Handed in"
+        case .late: return "Handed in late"
+        }
+    }
+    public var handedIn: Bool { self != .missing }
+}
+
+/// Details only Schoology's own pages carry. A missing value means "not known", never "none".
+public struct SchoologyInfo: Codable, Equatable, Sendable {
+    /// "assignment", "assessment" or "discussion", as listed in the course materials.
+    public var kind: String?
+    /// The school's site, since ids from different schools mean different things.
+    public var host: String?
+    public var courseID: String?
+    public var folder: [String]?
+    public var category: String?
+    public var period: String?
+    public var grade: String?
+    public var submission: SubmissionStatus?
+    /// When the assignment's own page was last read.
+    public var checkedAt: Date?
+    public init() {}
+
+    mutating func merge(_ new: SchoologyInfo) {
+        kind = new.kind ?? kind
+        host = new.host ?? host
+        courseID = new.courseID ?? courseID
+        folder = new.folder ?? folder
+        category = new.category ?? category
+        period = new.period ?? period
+        grade = new.grade ?? grade
+        submission = new.submission ?? submission
+        checkedAt = new.checkedAt ?? checkedAt
+    }
+}
+
 /// What one source last told us about an assignment.
 public struct SourceState: Codable, Equatable, Sendable {
     public var title: String?
@@ -152,6 +194,8 @@ public struct SourceState: Codable, Equatable, Sendable {
     public var dueText: String?
     /// Schoology listed it as overdue the last time this source saw it, so it is still to be done.
     public var outstanding: Bool?
+    /// True once `details` is the whole description rather than a list's preview of it.
+    public var detailsComplete: Bool?
     public init(firstSeen: Date) { self.firstSeen = firstSeen; self.lastVerified = firstSeen }
 }
 
@@ -185,6 +229,11 @@ public struct Assignment: Record {
     public var priorityDay: Date?
     /// The person said this is current work, so age never files it away again.
     public var keptOpen: Bool?
+    public var school: SchoologyInfo?
+    /// Your own answer to "is this a major assessment?"; nil follows the category.
+    public var assessmentOverride: Bool?
+    /// When a sync last changed something about work already recorded.
+    public var updatedBySyncAt: Date?
     public var origin = ItemSource.manual
 
     public var schoologyID: String?
@@ -208,8 +257,26 @@ public struct Assignment: Record {
     public var isArchived: Bool { archivedAt != nil && completedAt == nil }
     /// Still something to do: not finished and not merely historical.
     public var isOpen: Bool { completedAt == nil && archivedAt == nil }
+    /// Past due and, as far as Schoology has said, not handed in.
     public func isOverdue(now: Date = Date(), calendar: Calendar = .current) -> Bool {
-        DueDate.isOverdue(dueDate, hasTime: hasTime, completed: !isOpen, now: now, calendar: calendar)
+        school?.submission?.handedIn != true
+            && DueDate.isOverdue(dueDate, hasTime: hasTime, completed: !isOpen, now: now, calendar: calendar)
+    }
+    /// Handed in according to Schoology but not yet marked done here.
+    public var awaitingYourTick: Bool { isOpen && school?.submission?.handedIn == true }
+    public var isAssessment: Bool {
+        if let assessmentOverride { return assessmentOverride }
+        if school?.kind == "assessment" { return true }
+        // Schools name their categories differently, so look for the usual words.
+        let category = school?.category?.lowercased() ?? ""
+        // A category that lumps homework in with quizzes says nothing about this one item.
+        if ["homework", "assignments", "classwork", "class work"].contains(where: category.contains) { return false }
+        return ["assessment", "test", "quiz", "exam"].contains { category.contains($0) }
+    }
+    /// True while only a list's preview of the description has been read.
+    public var hasPreviewOnly: Bool {
+        guard let state = source(.browserExtension), state.detailsComplete != true else { return false }
+        return state.details != nil && state.details == details
     }
     public func source(_ s: SyncSource) -> SourceState? { sources[s.rawValue] }
 }
@@ -220,6 +287,11 @@ public struct Course: Record {
     public var colorHex: String
     public var aliases: [String] = []
     public var archived = false
+    /// The Schoology section ids this course has been seen under.
+    public var schoologyIDs: [String]?
+    public var lastScannedAt: Date?
+    public var scanComplete: Bool?
+    public var scanWarnings: [String]?
     public var createdAt = Date()
     public var modifiedAt = Date()
     public init(name: String, colorHex: String) { self.name = name; self.colorHex = colorHex }
@@ -343,6 +415,8 @@ public struct Preferences: Record {
     public var morningHour = 8
     public var quickCaptureEnabled = true
     public var backupProtection: BackupProtection?
+    /// Mark work done when Schoology first shows it as handed in. Off unless chosen.
+    public var completeWhenSubmitted: Bool?
     /// Feed item keys the user reclassified: true = assignment, false = plain event.
     public var feedOverrides: [String: Bool] = [:]
     public var modifiedAt = Date()

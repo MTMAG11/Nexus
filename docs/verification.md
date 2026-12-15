@@ -7,54 +7,73 @@
   encrypted backups (tampering, wrong password, converting old copies), database recovery, the schema upgrade,
   Keychain failures, URL and redirect rules, persistence, quick capture, recurrence, agenda, search,
   notifications, reminders.
-- Extension tests in headless Chrome: parser, merge rules and the service worker with a stand-in app, on
-  made-up pages that copy the observed structure. **Synthetic integration tests**: no real Schoology or app.
+- Extension tests in headless Chrome: parsers, course scanning (login, locked and failing pages, throttling,
+  cancelling, redirects, quick sync), merge rules and the service worker with a stand-in app, on made-up pages
+  that copy the observed structure. **Synthetic tests**: no real Schoology or app.
+- One pipeline test takes the payload the extension tests produce through the bridge, inbox, database and
+  the app's assignment lists.
+
+## Checked against a real account (1.2 development)
+
+Read-only, by running the parser and scanner code inside a signed-in Schoology page in a test browser. This is
+**not** the installed extension.
+
+- Full scan of 7 courses: 337 requests, 77 MB, 207 s, 241 items; 230 whole descriptions, 230 categories.
+  10 assignment pages were script-drawn and could not be read.
+- A later quick scan: 76 requests, 13 MB, 40 s.
+- The result was imported into a copy of an existing 1.1.1 database: one assignment added, the rest matched,
+  none left without a course, and a second import changed nothing. The copy was deleted afterwards.
+- The scans ran before the last fixes to grades and the listed due text; those are covered by tests only.
+
+## Checked by hand (1.2)
+
+The popup, the review page, the service worker and the scanning page wired together with stand-in Chrome
+APIs. In a separate copy of the app with made-up data: dashboard, School list, assignment details and
+Schoology settings.
 
 ## Checked by hand (1.1.1)
 In a separate copy of the app with made-up data: dashboard time-zone suggestion and accepting it, overdue
 link, School filters and row selection, completing with Undo and Redo, Data settings, and restoring over a
-deliberately broken database. The popup was driven with stand-in Chrome APIs.
+deliberately broken database.
 
 Not clicked through: selecting several rows and the bar that appears, typing a backup password, the Set
-Course and New Course menus, right-click menus.
+Course and New Course menus, right-click menus, the backup picker on the recovery screen.
 
 ## Real-world checklist (needs your account)
 
-Before starting: install the current app, reload the extension, click **Install Connection**, set the school
-time zone, and export a backup.
+Before starting: export a backup, install the current app, reload the extension (Chrome asks you to allow its
+new permission), click **Install Connection** and set the school time zone.
 
 | # | Do | Expect |
 |---|---|---|
-| 1 | Open your Schoology home page in Chrome, then the popup | "Connected to Nexus Desk" and a count |
-| 2 | Open a course's Assignments filter, **Scan page** | The course name; every row found |
-| 3 | Compare three assignments' descriptions | They match Schoology |
-| 4 | Compare their due dates, one near midnight | Same as Schoology in the school's time zone |
-| 5 | Scan a course with a "more" link | All pages loaded, no "more remain" |
-| 6 | **Get missing details** | Dates fill in; unreadable pages are reported, not guessed |
-| 7 | **Send**, with the app open | queued, then imported |
-| 8 | **Send** with the app quit, then open it | Stays queued, then imported; no duplicates |
-| 9 | Scan and send again | Nothing new; School shows no duplicates |
-| 10 | Find an assignment whose deadline your teacher changed (or edit nothing and wait for one) | "changed", then the new date, or a conflict to review |
-| 11 | Open a locked or removed assignment | No wrong data; a warning at most |
-| 12 | **Settings › Schoology › Sync Now** | Success. "Partial" means some entries were unreadable |
-| 13 | Compare feed and extension records for the same work | One record each |
-| 14 | Change the Mac's time zone, reopen the app | Deadlines are the same instants; all-day ones keep their day |
-| 15 | Restart Chrome, then the Mac | Popup list survives; app syncs; nothing doubled |
-| 16 | With an item in Schoology's Overdue box, open the home page and send | It is under School › Overdue, not Earlier |
-| 17 | After step 7, before choosing a time zone | The dashboard suggests the school's zone |
+| 1 | Sign in to Schoology, open the popup | "Connected to Nexus Desk" and your school's address |
+| 2 | **Sync All Courses**, close the popup, reopen it | Progress carries on; finishes with counts |
+| 3 | **Review Changes** | Every current course; folders and categories on the entries |
+| 4 | Compare three descriptions and three due dates, one near midnight | Same as Schoology in the school's time zone |
+| 5 | Compare a handed-in, a late and a missing assignment | The same status, or none |
+| 6 | **Send**, with the app open | queued, then in the app; no duplicates in School |
+| 7 | **Quick Sync**, then **Send** | Little or nothing new |
+| 8 | Start a sync and **Cancel** | Stops; nothing removed |
+| 9 | Sign out of Schoology, then sync | Asks you to sign in |
+| 10 | **This Course** on a course page | Only that course is read |
+| 11 | Turn on a 3-hour automatic sync, leave Chrome open | It runs; no overlapping runs |
+| 12 | **Send** with the app quit, then open it | Stays queued, then imported |
+| 13 | **Settings › Schoology › Sync Now** (feed) afterwards | One record per assignment |
 
 ## Still unverified
-- The current extension in real Chrome, including its reduced permissions.
-- Real pages with attachments, locked pages and long paginated lists.
-- Whether the real feed repeats identifiers (which would make every sync "partial").
+- The 1.2 extension installed in real Chrome: the offscreen page, alarms, and whether its requests carry your
+  sign-in without an open Schoology tab (it falls back to asking an open tab).
+- Real locked pages, throttling and sign-out; past or archived courses (none were visible).
+- Whether the real feed repeats identifiers (which would make every feed sync "partial").
 - Apple Calendar, Reminders, notifications, global shortcut, open at login, the encrypted export dialog.
 
 ## Known limitations and risks
 - The app and extension are not sandboxed or notarised; the app is signed ad hoc.
 - The database, its pre-upgrade copy and the extension's collected list are not encrypted by the app. Automatic
   backups are only when you set a password.
-- The overdue mark comes from the Upcoming and Overdue boxes; work you hand in disappears from them, and the
-  mark is ignored after a week without being seen again.
+- Submission status is read only where the assignment page shows it. A resubmission isn't detected.
+- Script-drawn assignment pages are not read in the background; rubrics and teacher comments are not collected.
+- Automatic syncing needs Chrome open.
 - The keychain item asks for device-only access, but the login keychain used by an ad-hoc app doesn't enforce
   that attribute. It is not synced to iCloud.
 - An unpacked extension that copies this one's public `key` gets the same ID and could talk to the bridge.
@@ -65,6 +84,7 @@ time zone, and export a backup.
   response is discarded. Proxied connections are checked by name only.
 - Times display in the Mac's zone. Zones beyond UTC±11 can shift all-day dates by a day.
 - A time skipped or repeated by daylight saving is moved forward, or read as the first occurrence.
-- Course folders, quiz and discussion pages are not parsed; the course Assignments list shows no due dates.
+- Quiz and discussion pages are not opened; they appear with what the folder or calendar lists. Discussions
+  without a date are left out, as are documents and pages that aren't work to do.
 - Only `*.schoology.com` pages and assignment links.
 - Repeating local events are edited as a series. No undo. Attachments are links.

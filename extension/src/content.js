@@ -72,6 +72,13 @@
   chrome.runtime.onMessage.addListener((message, sender, reply) => {
     if (sender.id !== chrome.runtime.id) return;
     (async () => {
+      if (message.type === 'fetch') {
+        // For a sync whose own request wasn't signed in. Only the pages a sync reads.
+        if (!globalThis.NexusScanner.allowed(message.url, location.origin)) return reply({ ok: false });
+        const response = await fetch(message.url, { credentials: 'same-origin', signal: AbortSignal.timeout(20000) });
+        const text = await response.text();
+        return reply({ ok: text.length <= 3_000_000, status: response.status, url: response.url, text });
+      }
       if (message.type === 'scan') {
         await settled(400, 4000);
         let complete = true;

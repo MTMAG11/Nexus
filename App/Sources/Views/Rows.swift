@@ -81,8 +81,17 @@ struct AssignmentRow: View {
                             .foregroundStyle(assignment.isOverdue(now: model.now) ? Color.red : .secondary)
                     }
                     if let course { Chip(course.name, color: Color(hex: course.colorHex)) }
+                    if assignment.isAssessment { Chip(assignment.school?.category ?? "Assessment", color: Theme.warm, icon: "star.square.fill") }
+                    if let submission = assignment.school?.submission, !assignment.isCompleted, !assignment.isArchived {
+                        Chip(submission.label, color: submission == .submitted ? .green : Theme.warm,
+                             icon: submission.handedIn ? "tray.and.arrow.up.fill" : "tray")
+                    }
+                    if let grade = assignment.school?.grade { Chip(grade, color: .secondary, icon: "checkmark.seal") }
                     if !assignment.conflicts.isEmpty { Chip("Needs review", color: Theme.warm, icon: "exclamationmark.triangle.fill") }
                     if assignment.isArchived { Chip("Earlier", color: .gray, icon: "clock.arrow.circlepath") }
+                    if let updated = assignment.updatedBySyncAt, model.now.timeIntervalSince(updated) < 2 * 86400, !assignment.isArchived {
+                        Chip("Updated", color: Theme.accent, icon: "arrow.triangle.2.circlepath")
+                    }
                     if assignment.missingFromFeed { Chip("Removed from feed", color: .red, icon: "minus.circle") }
                 }
                 .font(.caption)
@@ -147,7 +156,7 @@ extension AgendaItem {
     /// Deadlines carry a symbol; events are just events.
     var icon: String? {
         switch kind {
-        case .assignment: return "book.closed.fill"
+        case .assignment: return isAssessment ? "star.square.fill" : "book.closed.fill"
         case .task: return "checkmark.circle"
         case .projectDeadline: return "flag.checkered"
         case .milestone: return "diamond.fill"

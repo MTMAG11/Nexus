@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Nexus Desk</title><link rel="stylesheet" href="popup.css"></head>
+<body class="page">
+  <header>
+    <img src="../icons/icon48.png" alt="" width="32" height="32">
+    <div><h1>Nexus Desk for Schoology</h1><p id="connection">Checking…</p></div>
+  </header>
+  <nav>
+    <a href="#review">Review</a>
+    <a href="#courses">Courses</a>
+    <a href="#report">Last sync</a>
+    <a href="#settings">Settings</a>
+  </nav>
+  <p id="message" role="status"></p>
+
+  <section id="review">
+    <h2>Review</h2>
+    <div class="filters" id="filters"></div>
+    <div class="toolbar">
+      <label><input type="checkbox" id="all"> Select all shown</label>
+      <input type="search" id="search" placeholder="Search" aria-label="Search">
+      <button id="refresh">Refresh Details</button>
+      <button id="export">Export File</button>
+      <button id="send" class="primary" disabled>Send to Nexus Desk</button>
+    </div>
+    <p id="empty" class="muted" hidden></p>
+    <ul id="list"></ul>
+  </section>
+
+  <section id="courses">
+    <h2>Courses</h2>
+    <p class="muted">Untick a course to leave it out of syncing. Nothing already in Nexus Desk is removed.</p>
+    <ul id="courseList"></ul>
+  </section>
+
+  <section id="report">
+    <h2>Last sync</h2>
+    <p id="summary" class="muted"></p>
+    <p id="performance" class="muted"></p>
+    <ul id="skipped"></ul>
+  </section>
+
+  <section id="settings">
+    <h2>Settings</h2>
+    <label class="option">Sync automatically while Chrome is open
+      <select id="interval">
+        <option value="0">Off</option>
+        <option value="180">Every 3 hours</option>
+        <option value="360">Every 6 hours</option>
+        <option value="720">Every 12 hours</option>
+        <option value="1440">Once a day</option>
+      </select>
+    </label>
+    <label class="option"><input type="checkbox" id="autoImport"> Send new and changed work to Nexus Desk without asking</label>
+    <label class="option"><input type="checkbox" id="auto"> Keep assignments I've already sent up to date</label>
+    <p class="muted">Syncing only reads your own courses with your normal sign-in, a few pages at a time. It never submits or changes anything.
+      Check that your school allows it before turning on automatic syncing.</p>
+    <p id="school" class="muted"></p>
+    <button id="clear">Clear Collected List</button>
+  </section>
+  <script src="shared.js"></script>
+  <script src="ui.js"></script>
+  <script src="manage.js"></script>
+</body>
+</html>

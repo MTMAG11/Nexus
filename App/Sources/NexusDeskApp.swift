@@ -72,18 +72,26 @@ private struct RecoveryView: View {
     @State private var password = ""
     @State private var problem: String?
     @State private var confirming = false
+    @State private var chosen: URL?
 
     var body: some View {
-        let latest = Recovery.backups(in: AppPaths.backups).first
+        let backups = Recovery.backups(in: AppPaths.backups)
+        // The newest is offered first, but a damaged one must not be a dead end.
+        let latest = chosen ?? backups.first
         let locked = latest.map(Backup.isEncrypted) ?? false
         VStack(spacing: 14) {
             Image(systemName: "externaldrive.badge.exclamationmark").font(.system(size: 40)).foregroundStyle(Theme.warm)
             Text("Your data couldn’t be opened").font(.title2.weight(.semibold))
             Text("\(failure)\n\nNothing has been changed. The database and backups are in \(AppPaths.root.path).")
                 .multilineTextAlignment(.center).foregroundStyle(.secondary).textSelection(.enabled)
-            if let latest {
-                let made = (try? latest.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
-                Text("Newest backup: \(Format.stamp(made))")
+            if !backups.isEmpty {
+                Picker("Backup", selection: Binding(get: { latest }, set: { chosen = $0; problem = nil })) {
+                    ForEach(backups, id: \.self) { url in
+                        let made = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+                        Text("\(Format.stamp(made)) · \(url.deletingPathExtension().lastPathComponent)").tag(URL?.some(url))
+                    }
+                }
+                .frame(width: 440)
                 if locked { SecureField("Backup password", text: $password).frame(width: 260).textFieldStyle(.roundedBorder) }
             }
             if let problem { Text(problem).foregroundStyle(.red).multilineTextAlignment(.center) }
@@ -91,7 +99,7 @@ private struct RecoveryView: View {
                 Button("Show in Finder") { NSWorkspace.shared.open(AppPaths.root) }
                 Button("Try Again", action: reopen)
                 if latest != nil {
-                    Button("Restore Newest Backup…") { confirming = true }
+                    Button("Restore Backup…") { confirming = true }
                         .buttonStyle(.borderedProminent).disabled(locked && password.isEmpty)
                 }
             }
@@ -99,7 +107,7 @@ private struct RecoveryView: View {
         .padding(30)
         .frame(width: 560)
         .frame(minHeight: 380)
-        .confirmationDialog("Restore the newest backup?", isPresented: $confirming) {
+        .confirmationDialog("Restore this backup?", isPresented: $confirming) {
             Button("Restore") {
                 guard let latest else { return }
                 do {

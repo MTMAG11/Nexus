@@ -104,7 +104,25 @@ struct SettingsView: View {
                 Button("Import File…") { model.chooseImportFile() }
             }
             LabeledContent("Last import", value: Format.stamp(SyncHistory.lastSuccess(.browserExtension, in: model.data)))
-            Hint("Load the “extension” folder of the project in chrome://extensions with Developer mode on. “Import File…” reads an export from the extension if the direct connection isn't available.")
+            Toggle("Mark work done when Schoology first shows it as handed in", isOn: Binding(
+                get: { model.data.preferences.completeWhenSubmitted == true },
+                set: { on in model.edit { $0.preferences.completeWhenSubmitted = on } }))
+            Hint("Load the “extension” folder of the project in chrome://extensions with Developer mode on, then press Sync All Courses in its popup. “Import File…” reads an export from the extension if the direct connection isn't available.")
+        }
+        let scanned = model.data.courses.filter { $0.lastScannedAt != nil && !$0.archived }.sorted { $0.name < $1.name }
+        if !scanned.isEmpty {
+            SwiftUI.Section("Course coverage") {
+                ForEach(scanned) { course in
+                    let count = model.data.assignments.filter { $0.courseID == course.id && $0.deletedAt == nil }.count
+                    VStack(alignment: .leading, spacing: 2) {
+                        LabeledContent(course.name) {
+                            Text("\(count) assignment\(count == 1 ? "" : "s") · \(Format.stamp(course.lastScannedAt))")
+                        }
+                        if course.scanComplete == false { Text("The last sync of this course was incomplete.").font(.caption).foregroundStyle(Theme.warm) }
+                        ForEach(course.scanWarnings ?? [], id: \.self) { Text($0).font(.caption).foregroundStyle(.secondary) }
+                    }
+                }
+            }
         }
         SwiftUI.Section("History") {
             if model.data.syncRuns.isEmpty { Hint("No imports yet.") }

@@ -1,7 +1,7 @@
 # Nexus Desk
 
 A local-first macOS app for assignments, tasks, projects, calendar and notes, with a Chrome extension
-that collects assignments from your own Schoology pages. No account, server or subscription.
+that syncs assignments from your own Schoology courses. No account, server or subscription.
 
 ## What it does
 
@@ -13,7 +13,7 @@ that collects assignments from your own Schoology pages. No account, server or s
 | School | Open, Overdue, Earlier and Completed views, search, multi-select changes, course assignment, conflict review, merge duplicates |
 | Projects | Icon, colour, deadline, milestones, tasks, notes, progress |
 | Capture & search | Quick capture (⌃⌥Space) with simple date phrases; search across everything (⌘K) |
-| Schoology | iCal feed importer, Chrome extension, one record per assignment across both |
+| Schoology | One-click sync of every course, iCal feed importer, one record per assignment across both |
 | Safety | Undo and redo, atomic saves, daily backups with optional password encryption, restore and recovery, recently deleted |
 
 ## Requirements
@@ -42,18 +42,35 @@ Keep the `extension` folder where it is; Chrome loads it from there.
 
 ### Using it
 
-- Browse normally. It reads the home page Upcoming and Overdue boxes, a course's **Assignments** filter, and assignment pages.
-- Open the popup. **Scan page** also presses the list's "more" link until everything is loaded.
-- **Get missing details** opens undated assignments in the background (up to 40). Newer-style pages can't be read that way; open them yourself.
-- Tick what you want and **Send to Nexus Desk**. Undated entries start unticked.
-- The counts at the top filter the list. A separate line shows entries that couldn't be read completely.
-- A sent assignment is **queued** until the app confirms it, then **imported**. **Failed** ones keep the reason
-  and can be sent again. With the app closed they stay queued until you open it.
-- Optional: **Automatically send changes** keeps assignments you've already sent up to date as you browse. New ones still wait for you.
-- If the direct connection fails, use **Export file**, then **Settings › Schoology › Import File…**.
+1. Sign in to Schoology in Chrome as usual and leave a Schoology tab open for the first sync.
+2. Open the popup and press **Sync All Courses**. It reads your course list, each course's folders, the course
+   calendar and the assignment pages. You can close the popup; **Cancel** stops it.
+3. **Review Changes** lists what was found, with filters and search. Nothing reaches the app until you send it.
+4. **Send to Nexus Desk**. An entry is **queued** until the app confirms it, then **in the app**. Failed ones
+   keep the reason and can be sent again. With the app closed they stay queued until you open it.
 
-It collects only what your signed-in pages show, keeps it in Chrome until you send it, and does not use Schoology's API.
-It runs only on `*.schoology.com`.
+- **Quick Sync** skips folders with no recent work. **This Course** reads only the course you are looking at.
+  Run a full sync now and then: new work added to an old folder can be missed by the quick one.
+- A large account takes a few minutes the first time (one real account: 7 courses, about 240 assignments,
+  about 3½ minutes; a quick sync afterwards took 40 seconds).
+- Courses can be left out under **Settings** in the extension. Nothing already in the app is removed.
+- Optional, off by default: sync every few hours while Chrome is open, send changes without asking, and keep
+  already-sent assignments up to date.
+- Some newer-style assignment pages are drawn by scripts and can't be read in the background. They keep what
+  the folder listed; open one yourself and the extension reads the rest.
+- Browsing Schoology normally still collects what you look at.
+- If the direct connection fails, use **Export File**, then **Settings › Schoology › Import File…**.
+
+It reads with your normal sign-in, a few pages at a time, and never submits or changes anything on Schoology.
+It does not read or store your password or cookies, does not use Schoology's developer API, and requests only
+pages under `*.schoology.com`. Check that your school allows this before turning on automatic syncing.
+
+### What the app does with it
+
+- Shows the course, folder, category, grading period, submission status and score when Schoology gives them.
+- **Handed in** is kept apart from **done**. Handed-in work stops showing as overdue and is listed separately
+  until you tick it off, or turn on **Mark work done when Schoology first shows it as handed in**.
+- Work in a test, quiz or assessment category is marked as an assessment; you can change it per assignment.
 
 ## Set your school's time zone
 
@@ -76,8 +93,7 @@ Work that was already more than two weeks past due when Nexus Desk first recorde
 doesn't show as overdue. Work you were already tracking stays overdue, anything Schoology lists as overdue
 stays open, and **Move to Open** is remembered.
 
-The feed doesn't name courses. Select assignments in **School** and use **Set Course**, or visit a course's
-Assignments page with the extension.
+The feed doesn't name courses. Syncing with the extension fills them in.
 
 ## Changing things
 

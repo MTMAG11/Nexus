@@ -57,7 +57,7 @@ const app = { receipts: {}, down: false, refuse: null, batches: 0 };
 let onMessage;
 window.importScripts = () => {};
 window.chrome = {
-  runtime: { id: 'x', lastError: null, onMessage: { addListener: (f) => (onMessage = f) },
+  runtime: { id: 'x', lastError: null, onMessage: { addListener: (f) => (onMessage = f) }, getURL: (p) => 'chrome-extension://x/' + p,
     sendNativeMessage: (host, message, done) => {
       if (app.down) { window.chrome.runtime.lastError = { message: 'host not found' }; done(); window.chrome.runtime.lastError = null; return; }
       if (message.type === 'status') return done({ ok: true, receipts: Object.fromEntries(message.batches.map((b) => [b, app.receipts[b] || { status: 'queued' }])) });
@@ -153,7 +153,7 @@ try {
   check('a fresh overdue mark reaches the app', NexusShared.payload([m(null, { schoologyId: '2', title: 'B', overdue: true }, Date.now())], '1', true, []).assignments[0].overdue, true);
   check('an old one is not believed', NexusShared.payload([late], '1', true, []).assignments[0].overdue, undefined);
   check('becoming overdue is a change worth sending', NexusShared.fingerprint(late) !== NexusShared.fingerprint(m(null, { schoologyId: '2', title: 'B' }, 1)), true);
-  check('what could not be read is named', [NexusShared.missing({ schoologyId: '2' }, {}), NexusShared.missing({ schoologyId: '2' }, { 2: 1 }).startsWith('Its page'), NexusShared.missing({ schoologyId: '2', due: '2026-12-18' }, {})],
+  check('what could not be read is named', [NexusShared.missing({ schoologyId: '2' }, {}), NexusShared.missing({ schoologyId: '2' }, { 2: 1 }).startsWith('Only the folder'), NexusShared.missing({ schoologyId: '2', due: '2026-12-18' }, {})],
     ['No due date read yet.', true, '']);
 
   // Acknowledgement lifecycle, through the real service worker.

@@ -194,20 +194,29 @@ struct AssignmentEditor: View {
                     }
                     .fixedSize()
                 }
-                TextField("Description", text: $draft.details, axis: .vertical).lineLimit(3...10)
+                TextField("Description", text: $draft.details, axis: .vertical).lineLimit(3...14)
+                if base.hasPreviewOnly {
+                    Hint("Only a preview of the description has been read. Sync it again from the extension, or open it in Schoology.")
+                }
                 TextField("Link", text: Binding(get: { draft.url ?? "" }, set: { draft.url = $0.isEmpty ? nil : $0 }))
                 if let link = TextNormalize.webURL(draft.url), let url = URL(string: link) {
-                    Link("Open assignment", destination: url)
+                    Link(link.contains("schoology.com") ? "Open in Schoology" : "Open assignment", destination: url)
                 }
                 ForEach(draft.resources, id: \.self) { r in
                     if let link = TextNormalize.webURL(r.url), let url = URL(string: link) { Link(destination: url) { Label(r.title.isEmpty ? r.url : r.title, systemImage: "paperclip") } }
                 }
             }
+            if let info = base.school { schoology(info) }
             SwiftUI.Section {
                 DueFields(date: $draft.dueDate, hasTime: $draft.hasTime)
                 PriorityField(priority: $draft.priority)
                 EstimateField(minutes: $draft.estimatedMinutes)
                 Toggle("Completed", isOn: Binding(get: { draft.isCompleted }, set: { draft.completedAt = $0 ? Date() : nil }))
+                Picker("Major assessment", selection: $draft.assessmentOverride) {
+                    Text("Follow the category").tag(Bool?.none)
+                    Text("Yes").tag(Bool?.some(true))
+                    Text("No").tag(Bool?.some(false))
+                }
                 TextField("Your notes", text: $draft.notes, axis: .vertical).lineLimit(2...8)
             }
             if !isNew {
@@ -227,6 +236,25 @@ struct AssignmentEditor: View {
                     }
                 }
             }
+        }
+    }
+
+    /// What Schoology's own pages say. Read-only: completion above is yours to decide.
+    private func schoology(_ info: SchoologyInfo) -> some View {
+        SwiftUI.Section("From Schoology") {
+            if let folder = info.folder, !folder.isEmpty { LabeledContent("Folder", value: folder.joined(separator: " › ")) }
+            if let category = info.category { LabeledContent("Category", value: category) }
+            if let period = info.period { LabeledContent("Grading period", value: period) }
+            if let submission = info.submission {
+                LabeledContent("Submission") {
+                    HStack {
+                        Text(submission.label).foregroundStyle(submission == .submitted ? Color.secondary : Theme.warm)
+                        if submission.handedIn && !draft.isCompleted { Button("Mark Done") { draft.completedAt = Date() } }
+                    }
+                }
+            }
+            if let grade = info.grade { LabeledContent("Grade", value: grade) }
+            if let checked = info.checkedAt { LabeledContent("Assignment page read", value: Format.stamp(checked)) }
         }
     }
 

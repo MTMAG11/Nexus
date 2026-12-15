@@ -1,0 +1,78 @@
+// Runs a sync in a hidden page, so it carries on when the popup closes. It uses your existing
+// Schoology sign-in; no cookie, password or token is ever read or kept.
+(() => {
+  'use strict';
+  let cancelled = false;
+  let running = false;
+  const tell = (message) => chrome.runtime.sendMessage({ target: 'worker', ...message }).catch(() => {});
+
+  /** Reads a reply without ever holding more than the limit. */
+  async function limitedText(response, maxBytes) {
+    const reader = response.body.getReader();
+    const chunks = [];
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > maxBytes) { reader.cancel(); throw Object.assign(new Error('too large'), { tooLarge: true }); }
+      chunks.push(value);
+    }
+    return new Blob(chunks).text();
+  }
+
+  async function direct(url, { timeout, maxBytes }) {
+    const response = await fetch(url, { credentials: 'include', signal: AbortSignal.timeout(timeout) });
+    return { status: response.status, url: response.url, retryAfter: Number(response.headers.get('retry-after')) || 0,
+      text: await limitedText(response, maxBytes) };
+  }
+
+  const signedOut = (reply) => /\/(login|sso)\b/.test(new URL(reply.url).pathname) || reply.status === 401 || reply.status === 403;
+
+  async function start(options) {
+    let viaTab = false;
+    async function fetchPage(url, limits) {
+      if (!viaTab) {
+        const reply = await direct(url, limits);
+        // Some browser settings keep the sign-in from extension requests; an open Schoology tab still has it.
+        if (!(url.endsWith('/courses') && signedOut(reply))) return reply;
+        const other = await chrome.runtime.sendMessage({ target: 'worker', type: 'tabFetch', url });
+        if (other?.ok && !signedOut(other)) { viaTab = true; return other; }
+        return reply;
+      }
+      const reply = await chrome.runtime.sendMessage({ target: 'worker', type: 'tabFetch', url });
+      return reply?.ok ? reply : { status: 0, url, text: '' };
+    }
+    try {
+      const result = await NexusScanner.run({
+        ...options,
+        fetchPage,
+        parseHTML: (text) => new DOMParser().parseFromString(text, 'text/html'),
+        isCancelled: () => cancelled,
+        onProgress: (progress) => tell({ type: 'progress', progress }),
+        onItems: (items) => tell({ type: 'partial', items }),
+      });
+      await tell({ type: 'finished', result });
+    } catch (error) {
+      await tell({ type: 'finished', result: { status: 'failed', complete: false, mode: options.mode, stats: {}, items: [], courses: [], listed: [],
+        skipped: [{ path: '', reason: String(error?.message || error).slice(0, 200) }] } });
+    } finally {
+      running = false;
+    }
+  }
+
+  chrome.runtime.onMessage.addListener((message, sender, reply) => {
+    if (sender.id !== chrome.runtime.id || message?.target !== 'offscreen') return;
+    if (message.type === 'run' && !running) {
+      running = true;
+      cancelled = false;
+      start(message.options);
+      reply({ ok: true });
+    } else if (message.type === 'cancel') {
+      cancelled = true;
+      reply({ ok: true });
+    } else {
+      reply({ ok: false, error: 'A sync is already running.' });
+    }
+  });
+})();

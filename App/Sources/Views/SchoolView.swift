@@ -6,13 +6,16 @@ struct SchoolView: View {
     @State private var selection = Set<UUID>()
     @State private var query = ""
     @State private var editingCourse: Course?
+    @State private var assessmentsOnly = false
 
     var body: some View {
         @Bindable var model = model
         let all = model.data.assignments.filter { $0.deletedAt == nil }
         let courses = model.data.courses.filter { !$0.archived }.sorted { $0.name < $1.name }
         let filter = model.assignmentFilter
-        let groups = AssignmentGroup.make(all, filter: filter, courseID: model.selectedCourseID, query: query, now: model.now)
+        let groups = AssignmentGroup.make(all, filter: filter, courseID: model.selectedCourseID, query: query,
+                                          assessmentsOnly: assessmentsOnly, now: model.now)
+        let handedIn = Set(all.filter { $0.awaitingYourTick && (model.selectedCourseID == nil || $0.courseID == model.selectedCourseID) }.map(\.id))
         // Only what is on screen can be acted on.
         let selected = selection.intersection(groups.flatMap { $0.items.map(\.id) })
 
@@ -56,12 +59,24 @@ struct SchoolView: View {
                     }
                 }
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
+                Toggle("Assessments only", isOn: $assessmentsOnly).toggleStyle(.checkbox)
                 Spacer()
-                Text("Double-click to open · select several to change them together")
-                    .font(.caption).foregroundStyle(.tertiary).lineLimit(1)
+                if filter == .open && !handedIn.isEmpty {
+                    Button("Mark \(handedIn.count) Handed In as Done") { model.bulk(.complete, handedIn) }
+                        .help("Schoology shows these as handed in. ⌘Z undoes.")
+                }
             }
             .padding(.horizontal, 24)
             .padding(.bottom, 4)
+            if let course = model.course(model.selectedCourseID), let scanned = course.lastScannedAt {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Course pages synced \(Format.stamp(scanned))\(course.scanComplete == false ? " · incomplete" : "")")
+                    ForEach(course.scanWarnings ?? [], id: \.self) { Text($0).foregroundStyle(Theme.warm) }
+                }
+                .font(.caption).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 24).padding(.bottom, 4)
+            }
 
             if groups.isEmpty {
                 empty(filter, hasAny: !all.isEmpty)
@@ -104,6 +119,7 @@ struct SchoolView: View {
                     "Connect your Schoology calendar feed or the browser extension in Settings, or add one by hand.")
         }
         if !query.isEmpty { return ("No matches", "magnifyingglass", "Nothing here matches “\(query)”.") }
+        if assessmentsOnly { return ("No assessments here", "star.square", "Work is listed as an assessment by its grading category, or when you mark it as one.") }
         switch filter {
         case .open: return ("Nothing outstanding", "checkmark.seal", "New work appears here as it syncs.")
         case .overdue: return ("Nothing overdue", "checkmark.seal", "You’re caught up.")

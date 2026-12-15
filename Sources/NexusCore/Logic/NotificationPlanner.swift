@@ -39,7 +39,8 @@ public enum NotificationPlanner {
         }
 
         if prefs.notifyAssignments {
-            for a in data.assignments where a.deletedAt == nil && a.isOpen {
+            // No reminder to do what Schoology says is already handed in.
+            for a in data.assignments where a.deletedAt == nil && a.isOpen && a.school?.submission?.handedIn != true {
                 if let due = a.dueDate { deadline("assignment-\(a.id)", due: due, hasTime: a.hasTime, kind: "Assignment", title: a.title) }
             }
         }

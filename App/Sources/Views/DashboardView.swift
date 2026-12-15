@@ -31,6 +31,11 @@ struct DashboardView: View {
             }
         }
         let projects = model.data.projects.filter { !$0.archived }
+        let handedIn = work.filter(\.awaitingYourTick)
+        let assessments = work.filter { a in
+            a.isAssessment && a.school?.submission?.handedIn != true
+                && a.dueDate.map { $0 >= today && $0 < cal.date(byAdding: .day, value: 22, to: today)! } == true
+        }.sorted { $0.dueDate! < $1.dueDate! }
 
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -60,6 +65,10 @@ struct DashboardView: View {
                 } else if warnings.needsTimeZone > 0 {
                     notice("Set your school’s time zone to get the time of \(warnings.needsTimeZone) deadline\(warnings.needsTimeZone == 1 ? "" : "s").",
                            "globe", "Set Time Zone") { model.section = .settings }
+                }
+                if !handedIn.isEmpty {
+                    notice("Schoology shows \(handedIn.count) assignment\(handedIn.count == 1 ? "" : "s") as handed in that you haven’t marked done.",
+                           "tray.and.arrow.up.fill", "Mark Done") { model.bulk(.complete, Set(handedIn.map(\.id))) }
                 }
                 if warnings.needsReview > 0 {
                     notice("\(warnings.needsReview) assignment\(warnings.needsReview == 1 ? " has" : "s have") conflicting information.",
@@ -111,6 +120,11 @@ struct DashboardView: View {
                         Card(title: "Coming up", icon: "calendar", count: upcomingEvents.count) {
                             if upcomingEvents.isEmpty { Hint("No events in the next week.") }
                             ForEach(upcomingEvents.prefix(5)) { AgendaRow(item: $0, showDay: true) }
+                        }
+                        if !assessments.isEmpty {
+                            Card(title: "Assessments coming up", icon: "star.square.fill", count: assessments.count, tint: Theme.warm) {
+                                ForEach(assessments.prefix(5)) { AssignmentRow(assignment: $0) }
+                            }
                         }
                         if !deadlines.isEmpty {
                             Card(title: "Important deadlines", icon: "flag.checkered", tint: Theme.warm) {

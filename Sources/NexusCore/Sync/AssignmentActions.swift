@@ -50,6 +50,7 @@ public enum AssignmentActions {
         // Choosing a date, or saying it isn't done after all, makes it current work.
         if new.dueDate != old.dueDate || (old.completedAt != nil && new.completedAt == nil) { new.keptOpen = true }
         apply(\.priorityDay)
+        apply(\.assessmentOverride)
         apply(\.resources, .resources)
         data.assignments[i] = new
     }
