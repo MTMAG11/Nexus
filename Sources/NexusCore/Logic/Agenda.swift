@@ -21,10 +21,25 @@ public struct ExternalEvent: Identifiable, Equatable, Sendable {
     }
 }
 
+/// What the calendar and Schedule can be filtered by.
+public enum CalendarCategory: String, CaseIterable, Codable, Sendable {
+    case school, deadlines, personal, external, workSessions, projects
+    public var label: String {
+        switch self {
+        case .school: return "School timetable"
+        case .deadlines: return "Assignments and tasks"
+        case .personal: return "Personal events"
+        case .external: return "Apple Calendar"
+        case .workSessions: return "Work sessions"
+        case .projects: return "Project deadlines"
+        }
+    }
+}
+
 /// Anything that can appear on the calendar.
 public struct AgendaItem: Identifiable, Equatable {
     public enum Kind: Equatable {
-        case event(UUID), appleEvent(String), assignment(UUID), task(UUID), projectDeadline(UUID), milestone(project: UUID, milestone: UUID), workSession(UUID)
+        case classBlock(String), event(UUID), appleEvent(String), assignment(UUID), task(UUID), projectDeadline(UUID), milestone(project: UUID, milestone: UUID), workSession(UUID)
     }
     public var kind: Kind
     public var title: String
@@ -35,11 +50,21 @@ public struct AgendaItem: Identifiable, Equatable {
     public var colorHex: String
     public var completed = false
     public var isAssessment = false
+    public var category: CalendarCategory {
+        switch kind {
+        case .classBlock: return .school
+        case .event: return .personal
+        case .appleEvent: return .external
+        case .assignment, .task: return .deadlines
+        case .projectDeadline, .milestone: return .projects
+        case .workSession: return .workSessions
+        }
+    }
     public var id: String { "\(kind)@\(start.timeIntervalSince1970)" }
     /// True for things that are due, as opposed to things that happen.
     public var isDeadline: Bool {
         switch kind {
-        case .event, .appleEvent, .workSession: return false
+        case .classBlock, .event, .appleEvent, .workSession: return false
         default: return true
         }
     }
@@ -74,6 +99,15 @@ public enum Agenda {
                                          subtitle: e.location.isEmpty ? e.category.label : e.location,
                                          start: start, end: end, allDay: e.allDay, colorHex: e.category.colorHex))
             }
+        }
+
+        // School classes are worked out for the dates asked for; none are stored.
+        let zone = SchoolTime.zone(data.preferences) ?? calendar.timeZone
+        for b in TimetableEngine.blocks(from: from, to: to, in: data.timetables, zone: zone) where ![.free, .passing, .breakTime].contains(b.block.kind) {
+            let day = TimetableEngine.day(b.date, in: data.timetables, zone: zone)
+            let detail = [b.block.label == b.title ? nil : b.block.label, day.label, b.room.isEmpty ? nil : b.room].compactMap { $0 }.joined(separator: " · ")
+            result.append(AgendaItem(kind: .classBlock(b.id), title: b.title, subtitle: detail.isEmpty ? "Class" : detail,
+                                     start: b.start, end: b.end, allDay: false, colorHex: b.colorHex))
         }
 
         // Planned time to work. Shown with what it is for; never a second copy of the deadline.
@@ -125,8 +159,28 @@ public enum Agenda {
         var result: [(Date, Date)] = []
         var start = e.start
         var count = 0
+        let skipped = Set((e.skipped ?? []).map { $0.timeIntervalSince1970 })
+        // Selected weekdays: each week in the cycle has one occurrence per chosen weekday.
+        if rule.frequency == .weekly, let days = rule.weekdays, !days.isEmpty {
+            let weekStart = calendar.dateInterval(of: .weekOfYear, for: e.start)?.start ?? e.start
+            var week = 0
+            while count < 5000 {
+                guard let base = calendar.date(byAdding: .weekOfYear, value: week * rule.interval, to: weekStart), base < to else { break }
+                for weekday in days.sorted() {
+                    guard let day = calendar.date(byAdding: .day, value: (weekday - calendar.firstWeekday + 7) % 7, to: base) else { continue }
+                    let parts = calendar.dateComponents([.hour, .minute, .second], from: e.start)
+                    guard let s = calendar.date(bySettingHour: parts.hour ?? 0, minute: parts.minute ?? 0, second: parts.second ?? 0, of: day),
+                          s >= e.start, rule.until.map({ s <= $0 }) ?? true, !skipped.contains(s.timeIntervalSince1970) else { continue }
+                    if overlaps(s) { result.append((s, s.addingTimeInterval(duration))) }
+                    count += 1
+                }
+                week += 1
+            }
+            return result.sorted { $0.0 < $1.0 }
+        }
         while start < to && count < 5000 {
-            if overlaps(start) { result.append((start, start.addingTimeInterval(duration))) }
+            if let until = rule.until, start > until { break }
+            if overlaps(start), !skipped.contains(start.timeIntervalSince1970) { result.append((start, start.addingTimeInterval(duration))) }
             count += 1
             // Monthly and yearly steps are measured from the first date so the 31st doesn't drift.
             switch rule.frequency {

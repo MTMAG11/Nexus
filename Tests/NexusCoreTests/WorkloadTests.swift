@@ -31,26 +31,21 @@ final class WorkloadTests: XCTestCase {
         XCTAssertEqual(items.last?.estimate.basis, .unknown)
     }
 
-    func testEstimatesComeFromYouThenHistoryThenYourDefaults() {
+    func testEstimatesAreOnlyWhatYouEnteredNeverGuessed() {
         var data = AppData()
         let course = Course(name: "Bio", colorHex: "#000000")
         data.courses = [course]
         func done(_ minutes: Int) -> Assignment {
-            var a = assignment("done", due: at(2026, 12, 1, 12), minutes: minutes); a.courseID = course.id; a.completedAt = at(2026, 12, 1, 10); return a
+            var a = assignment("Essay", due: at(2026, 12, 1, 12), minutes: minutes); a.courseID = course.id; a.completedAt = at(2026, 12, 1, 10); return a
         }
-        var target = assignment("new", due: at(2026, 12, 20, 12)); target.courseID = course.id
-        data.assignments = [done(30), done(45), target]
-        XCTAssertEqual(EffortEstimator.estimate(for: target, in: data).basis, .unknown, "two samples are too few to guess from")
-        data.assignments.append(done(60))
-        let guess = EffortEstimator.estimate(for: target, in: data)
-        XCTAssertEqual(guess.minutes, 45)
-        XCTAssertEqual(guess.basis, .history(samples: 3))
-        XCTAssertTrue(guess.explanation.contains("3 similar"))
+        var target = assignment("Essay", due: at(2026, 12, 20, 12)); target.courseID = course.id
+        data.assignments = [done(30), done(45), done(60), done(60), target]
+        let none = EffortEstimator.estimate(for: target, in: data)
+        XCTAssertNil(none.minutes, "similar finished work never becomes an estimate")
+        XCTAssertEqual(none.basis, .unknown)
         target.estimatedMinutes = 90
         XCTAssertEqual(EffortEstimator.estimate(for: target, in: data).basis, .yours)
-        var other = AppData()
-        other.preferences.defaultEstimates = ["assignment": 30]
-        XCTAssertEqual(EffortEstimator.estimate(for: assignment("x", due: now), in: other).basis, .assumed)
+        XCTAssertEqual(EffortEstimator.estimate(for: TaskItem(title: "Read chapter 3 for the exam"), in: data).minutes, nil, "titles say nothing about duration")
     }
 
     func testAvailabilityIsNotJustFreeCalendarTime() {
@@ -259,28 +254,6 @@ final class WorkloadTests: XCTestCase {
         XCTAssertTrue(SessionConflicts.find(data, now: now, calendar: cal).contains { $0.kind == .overfullDay })
     }
 
-    // MARK: Prioritising
-
-    func testPrioritiesAreExplainedAndNothingIsHidden() {
-        var data = AppData()
-        data.assignments = [assignment("Far", due: at(2027, 1, 30, 12), minutes: 30), assignment("Today", due: at(2026, 12, 15, 20), minutes: 30), assignment("Late", due: at(2026, 12, 14, 9), minutes: 30)]
-        data.tasks = [TaskItem(title: "Undated")]
-        let ranked = Prioritizer.rank(data, now: now, calendar: cal)
-        XCTAssertEqual(ranked.count, 4)
-        XCTAssertEqual(ranked.map(\.item.title), ["Late", "Today", "Far", "Undated"])
-        XCTAssertTrue(ranked[0].reasons.contains("overdue"))
-        XCTAssertTrue(ranked[1].reasons.contains("due today"))
-    }
-
-    func testAManualPickWinsAndIsSaid() {
-        var data = AppData()
-        var pick = assignment("Pick", due: at(2027, 1, 30, 12), minutes: 30); pick.priorityDay = cal.startOfDay(for: now)
-        data.assignments = [pick, assignment("Urgent", due: at(2026, 12, 15, 20), minutes: 30)]
-        let ranked = Prioritizer.rank(data, now: now, calendar: cal)
-        XCTAssertEqual(ranked[0].item.title, "Pick")
-        XCTAssertEqual(ranked[0].reasons.first, "you picked it for today")
-    }
-
     // MARK: Review and menu bar
 
     func testWeeklyReviewCountsOnlyThatWeek() {
@@ -321,6 +294,7 @@ final class WorkloadTests: XCTestCase {
         XCTAssertNotNil(state.currentSession)
         XCTAssertNotNil(state.nextSession)
         XCTAssertEqual(state.lastSync, "Not synced yet")
+        XCTAssertNil(state.title("class"), "no timetable, nothing to show")
         XCTAssertFalse(state.lastSync.lowercased().contains("connected"))
     }
 

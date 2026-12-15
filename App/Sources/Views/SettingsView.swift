@@ -80,24 +80,25 @@ struct SettingsView: View {
             }
             Hint("Planning only uses these hours, minus anything on your calendar. Free calendar time outside them is never treated as work time.")
         }
-        SwiftUI.Section("Estimates for work with none") {
-            ForEach([("assignment", "Assignments"), ("assessment", "Tests and quizzes"), ("task", "Tasks")], id: \.0) { key, name in
-                Picker(name, selection: Binding(get: { model.data.preferences.defaultEstimates?[key] }, set: { value in
-                    model.edit { d in
-                        var map = d.preferences.defaultEstimates ?? [:]
-                        map[key] = value
-                        d.preferences.defaultEstimates = map.isEmpty ? nil : map
-                    }
-                })) {
-                    Text("No default").tag(Int?.none)
-                    ForEach(EffortEstimator.presets, id: \.self) { Text(Workload.hours($0)).tag(Int?.some($0)) }
-                }
-            }
-            Hint("With no default, work without an estimate counts as unknown, never as zero. After you finish three similar assignments with estimates, the median is used.")
+        SwiftUI.Section("Estimates") {
+            Toggle("Show estimates in lists", isOn: Binding(get: { model.data.preferences.showEstimates == true }, set: { on in model.edit { $0.preferences.showEstimates = on ? true : nil } }))
+            Hint("Estimates are optional and only what you type into an assignment or task. They are never guessed, and a missing estimate stays unknown.")
         }
         SwiftUI.Section("Menu bar") {
             Toggle("Show Nexus Desk in the menu bar", isOn: $menuBarEnabled)
-            Hint("Shows your next deadline, what is due today and your current work session. It never shows Schoology as connected; it only knows what was last imported.")
+            Picker("Text beside the icon", selection: Binding(get: { model.data.preferences.menuBarTitle ?? "none" }, set: { v in model.edit { $0.preferences.menuBarTitle = v == "none" ? nil : v } })) {
+                Text("Nothing").tag("none"); Text("Current or next class").tag("class"); Text("Next deadline").tag("deadline"); Text("Rotation day").tag("rotation")
+            }
+            Hint("Shows your current and next class, rotation day, next deadline and current work session. It never shows Schoology as connected; it only knows what was last imported.")
+        }
+        SwiftUI.Section("Classes") {
+            Toggle("Notify before a class starts", isOn: Binding(get: { model.data.preferences.notifyClasses == true }, set: { on in model.edit { $0.preferences.notifyClasses = on ? true : nil }; model.refreshNotifications() }))
+            if model.data.preferences.notifyClasses == true {
+                Picker("Minutes before", selection: Binding(get: { model.data.preferences.classLeadMinutes ?? 5 }, set: { v in model.edit { $0.preferences.classLeadMinutes = v }; model.refreshNotifications() })) {
+                    ForEach([0, 2, 5, 10, 15], id: \.self) { Text("\($0)").tag($0) }
+                }
+            }
+            Hint("Off by default. Alerts follow your timetable, so a holiday removes them.")
         }
     }
 

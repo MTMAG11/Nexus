@@ -9,6 +9,7 @@ Sources/NexusCore/      Everything without a UI, covered by tests.
   Sync/                 Matching and reconciliation, feed and extension importers, bridge
   ICal/                 ical.js in JavaScriptCore
   Logic/                Quick capture, recurrence, agenda, search, notification plan, reminder merge
+  Timetable/            School timetables: dates, rotation engine, exceptions, terms (no UI, see timetable.md)
 Sources/NexusBridge/    The native messaging host Chrome launches
 App/Sources/            SwiftUI views, EventKit, notifications, keychain, hot key
 ```

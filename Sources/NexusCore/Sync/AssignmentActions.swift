@@ -69,7 +69,7 @@ public enum AssignmentActions {
             var a = data.assignments[i]
             switch change {
             case .complete:
-                if a.completedAt == nil { a.completedAt = now }
+                if a.completedAt == nil { a.completedAt = now; a.completionOrigin = ids.count == 1 ? .you : .bulk }
                 a.archivedAt = nil
             case .reopen:
                 a.completedAt = nil

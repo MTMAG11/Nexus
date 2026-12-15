@@ -62,6 +62,21 @@ public enum NotificationPlanner {
                 }
             }
         }
+        // Classes are worked out from the timetable each time, so a holiday or a changed rotation removes the
+        // alerts for classes that are no longer on. Off unless chosen.
+        if prefs.notifyClasses == true {
+            let zone = SchoolTime.zone(prefs) ?? calendar.timeZone
+            let lead = -Double(prefs.classLeadMinutes ?? 5) * 60
+            let soon = calendar.date(byAdding: .day, value: 3, to: now)!
+            for b in TimetableEngine.blocks(from: now, to: soon, in: data.timetables, zone: zone) where b.isClass {
+                add("class-\(b.id)", b.start.addingTimeInterval(lead), "\(b.title) starts soon", [b.block.label, b.room].filter { !$0.isEmpty }.joined(separator: " · ") + " · " + time.string(from: b.start))
+            }
+        }
+        if prefs.notifyEvents {
+            for s in data.workSessions where s.deletedAt == nil && !s.isCompleted {
+                add("session-\(s.id)", s.start.addingTimeInterval(-Double(prefs.eventLeadMinutes) * 60), s.title.isEmpty ? "Work session" : s.title, time.string(from: s.start))
+            }
+        }
         if prefs.notifyMilestones {
             for p in data.projects where !p.archived {
                 if let d = p.deadline { deadline("project-\(p.id)", due: d, hasTime: false, kind: "Project deadline", title: p.name) }

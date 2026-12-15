@@ -71,3 +71,53 @@ public enum ProjectProgress {
         return Double(done) / Double(total)
     }
 }
+
+/// Changing part of a repeating event without touching the rest.
+public enum EventSeries {
+    /// Removes one occurrence.
+    public static func skip(_ occurrence: Date, of id: UUID, in data: inout AppData) {
+        guard let i = data.events.firstIndex(where: { $0.id == id }) else { return }
+        data.events[i].skipped = (data.events[i].skipped ?? []) + [occurrence]
+    }
+
+    /// Edits one occurrence: it is removed from the series and becomes an ordinary event.
+    @discardableResult
+    public static func detach(_ occurrence: Date, of id: UUID, in data: inout AppData, edit: (inout EventItem) -> Void) -> UUID? {
+        guard let original = data.events.first(where: { $0.id == id }) else { return nil }
+        skip(occurrence, of: id, in: &data)
+        var copy = original
+        copy.id = UUID(); copy.recurrence = nil; copy.skipped = nil; copy.externalKey = nil; copy.createdAt = Date()
+        let length = original.end.timeIntervalSince(original.start)
+        copy.start = occurrence; copy.end = occurrence.addingTimeInterval(length)
+        edit(&copy)
+        data.events.append(copy)
+        return copy.id
+    }
+
+    /// Edits this occurrence and all later ones: the old series ends the day before and a new one starts here.
+    @discardableResult
+    public static func splitFuture(from occurrence: Date, of id: UUID, in data: inout AppData, calendar: Calendar = .current,
+                                   edit: (inout EventItem) -> Void) -> UUID? {
+        guard let i = data.events.firstIndex(where: { $0.id == id }), data.events[i].recurrence != nil else { return nil }
+        var future = data.events[i]
+        let length = future.end.timeIntervalSince(future.start)
+        data.events[i].recurrence?.until = calendar.date(byAdding: .second, value: -1, to: occurrence)
+        future.id = UUID(); future.externalKey = nil; future.createdAt = Date()
+        future.start = occurrence; future.end = occurrence.addingTimeInterval(length)
+        future.skipped = future.skipped?.filter { $0 >= occurrence }
+        edit(&future)
+        data.events.append(future)
+        return future.id
+    }
+}
+
+/// Counts of things that really happened, for statements like "finished today".
+public enum Activity {
+    /// Work you ticked off yourself today. Bulk clean-ups and imports record when work was marked done,
+    /// but are not something you did today, so they are not counted. Older records with no origin are not counted either.
+    public static func finishedToday(_ data: AppData, now: Date, calendar: Calendar) -> Int {
+        let assignments = data.assignments.filter { $0.deletedAt == nil && $0.completionOrigin == .you && $0.completedAt.map { calendar.isDate($0, inSameDayAs: now) } == true }.count
+        let tasks = data.tasks.filter { $0.deletedAt == nil && $0.source == .manual && $0.completedAt.map { calendar.isDate($0, inSameDayAs: now) } == true }.count
+        return assignments + tasks
+    }
+}

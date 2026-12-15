@@ -67,16 +67,31 @@ public enum WeeklyReview {
 
 /// What a menu bar item shows. Computed from stored data only, so it never claims Schoology is reachable.
 public struct MenuBarState: Equatable {
+    public var snapshot: DaySnapshot
     public var nextDeadline: (title: String, due: Date)?
     public var dueToday = 0
     public var overdue = 0
     public var currentSession: WorkSession?
     public var nextSession: WorkSession?
+    public var nextEvent: AgendaItem?
     public var lastSync: String
 
     public static func == (a: MenuBarState, b: MenuBarState) -> Bool {
-        a.nextDeadline?.title == b.nextDeadline?.title && a.nextDeadline?.due == b.nextDeadline?.due && a.dueToday == b.dueToday
-            && a.overdue == b.overdue && a.currentSession == b.currentSession && a.nextSession == b.nextSession && a.lastSync == b.lastSync
+        a.snapshot == b.snapshot && a.nextDeadline?.title == b.nextDeadline?.title && a.nextDeadline?.due == b.nextDeadline?.due && a.dueToday == b.dueToday
+            && a.overdue == b.overdue && a.currentSession == b.currentSession && a.nextSession == b.nextSession && a.nextEvent == b.nextEvent && a.lastSync == b.lastSync
+    }
+
+    /// The short text beside the icon, as chosen: "class", "deadline", "rotation" or nothing.
+    public func title(_ choice: String?) -> String? {
+        switch choice {
+        case "class":
+            if let c = snapshot.current { return "\(c.title) · \(snapshot.minutesLeft ?? 0)m" }
+            if let n = snapshot.next, snapshot.nextIsToday, let m = snapshot.minutesUntilNext { return "\(n.title) in \(m < 60 ? "\(m)m" : "\(m / 60)h")" }
+            return nil
+        case "deadline": return nextDeadline.map { String($0.title.prefix(24)) }
+        case "rotation": return snapshot.rotationLabel
+        default: return nil
+        }
     }
 
     public static func make(_ data: AppData, now: Date, calendar: Calendar) -> MenuBarState {
@@ -89,12 +104,14 @@ public struct MenuBarState: Equatable {
             let f = RelativeDateTimeFormatter(); f.unitsStyle = .short
             sync = "Last import \(f.localizedString(for: run.date, relativeTo: now))"
         }
-        var state = MenuBarState(lastSync: sync)
+        var state = MenuBarState(snapshot: DaySnapshot.make(data, now: now, calendar: calendar), lastSync: sync)
         state.nextDeadline = due.first { $0.1 > now }.map { ($0.0.title, $0.0.due ?? $0.1) }
         state.overdue = due.filter { $0.1 <= now }.count
         state.dueToday = due.filter { $0.1 > now && calendar.isDate($0.1.addingTimeInterval(-1), inSameDayAs: now) }.count
         state.currentSession = sessions.first { $0.start <= now && $0.end > now }
         state.nextSession = sessions.first { $0.start > now }
+        let end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now
+        state.nextEvent = Agenda.items(data, from: now, to: end, calendar: calendar).first { !$0.isDeadline && $0.category != .school && $0.category != .workSessions && !$0.allDay && $0.start > now }
         return state
     }
 }

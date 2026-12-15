@@ -39,8 +39,10 @@ struct NexusDeskApp: App {
             }
         }
         .defaultSize(width: 1200, height: 780)
-        MenuBarExtra("Nexus Desk", systemImage: "checklist", isInserted: $menuBarEnabled) {
+        MenuBarExtra(isInserted: $menuBarEnabled) {
             if let model { MenuBarContent().environment(model) } else { Text("Nexus Desk couldn’t open its data.") }
+        } label: {
+            if let model { MenuBarLabel().environment(model) } else { Image(systemName: "checklist") }
         }
         .menuBarExtraStyle(.window)
         .commands {

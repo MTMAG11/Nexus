@@ -17,6 +17,8 @@ struct CalendarView: View {
                     Button { move(1) } label: { Image(systemName: "chevron.right") }.keyboardShortcut("]", modifiers: .command)
                 }
                 DatePicker("Go to", selection: $model.calendarDate, displayedComponents: .date).labelsHidden()
+                CategoryFilter()
+                Button { model.showPlanning = true } label: { Label("Planning", systemImage: "chart.bar.xaxis") }.help("Estimates, work sessions and workload. Optional.")
                 Button { model.editor = .newEvent(model.calendarDate) } label: { Label("New Event", systemImage: "plus") }
                     .buttonStyle(.borderedProminent)
             }
@@ -87,7 +89,7 @@ private struct TimeGrid: View {
 
     var body: some View {
         let end = cal.date(byAdding: .day, value: 1, to: days.last!)!
-        let items = model.agenda(from: days.first!, to: end)
+        let items = model.visibleAgenda(from: days.first!, to: end)
         VStack(spacing: 0) {
             HStack(alignment: .top, spacing: 0) {
                 Color.clear.frame(width: gutter, height: 1)
@@ -219,7 +221,7 @@ private struct MonthGrid: View {
         let lastWeek = cal.dateInterval(of: .weekOfYear, for: month.end.addingTimeInterval(-1))!.end
         let count = cal.dateComponents([.day], from: start, to: lastWeek).day!
         let days = (0..<count).map { cal.date(byAdding: .day, value: $0, to: start)! }
-        let items = model.agenda(from: start, to: lastWeek)
+        let items = model.visibleAgenda(from: start, to: lastWeek)
 
         VStack(spacing: 0) {
             HStack(spacing: 0) {

@@ -207,6 +207,7 @@ public struct Reconciler {
         guard data.preferences.completeWhenSubmitted == true, a.completedAt == nil, a.keptOpen != true,
               a.school?.submission?.handedIn == true, was?.handedIn != true else { return }
         a.completedAt = now
+        a.completionOrigin = .imported
         a.archivedAt = nil
     }
 

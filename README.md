@@ -7,8 +7,9 @@ that syncs assignments from your own Schoology courses. No account, server or su
 
 | Area | Summary |
 |---|---|
-| Dashboard | Warnings for a failing feed or conflicts, overdue, today's priorities, due today, this week's assignments, schedule, upcoming events, deadlines, project progress |
-| Calendar | Day, week and month views; assignments, tasks, events, milestones; create and edit; selected Apple calendars |
+| Dashboard | Today's classes with the current and next one, warnings for a failing feed or conflicts, overdue, today's priorities, due today, this week's assignments, events, deadlines, project progress |
+| Schedule | Your school timetable for any day: rotation day, classes, lunch and breaks, time left, personal events. Any rotation length, weekly and alternating-week patterns, holidays that pause or keep the rotation, special schedules, terms ([docs/timetable.md](docs/timetable.md)) |
+| Calendar | Day, week and month views; classes, assignments, tasks, events, milestones; filter by category; create and edit; selected Apple calendars; optional planning (estimates, work sessions) |
 | Tasks | Priority, category, project, course, recurrence, estimate, filtering, sorting, completed history, rescheduling |
 | School | Open, Overdue, Earlier and Completed views, search, multi-select changes, course assignment, conflict review, merge duplicates |
 | Projects | Icon, colour, deadline, milestones, tasks, notes, progress |

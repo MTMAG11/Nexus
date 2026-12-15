@@ -4,9 +4,7 @@ import Foundation
 /// is never counted as zero.
 public struct EffortEstimate: Equatable, Sendable {
     public enum Basis: Equatable, Sendable {
-        case yours                    // you entered it
-        case history(samples: Int)    // the median of similar work you finished
-        case assumed                  // a default you configured for this kind of work
+        case yours      // you entered it
         case unknown
     }
     public var minutes: Int?
@@ -41,38 +39,16 @@ public struct WorkItem: Identifiable, Equatable, Sendable {
 public enum EffortEstimator {
     public static let presets = [15, 30, 45, 60, 90, 120, 180]
 
-    /// Kinds of work a default can be set for. Keys are stored in preferences.
-    public static func kind(of assignment: Assignment) -> String { assignment.isAssessment ? "assessment" : "assignment" }
-
+    /// Only what you entered. Nothing is ever guessed from a title, description, category or history,
+    /// so a missing estimate stays unknown.
     public static func estimate(for assignment: Assignment, in data: AppData) -> EffortEstimate {
-        if let minutes = assignment.estimatedMinutes { return EffortEstimate(minutes: minutes, basis: .yours, explanation: "Your estimate.") }
-        // Similar finished work: the same course and kind, with a time you recorded.
-        let samples = data.assignments.compactMap { other -> Int? in
-            guard other.id != assignment.id, other.deletedAt == nil, other.isCompleted, other.courseID == assignment.courseID,
-                  other.isAssessment == assignment.isAssessment, other.school?.category == assignment.school?.category else { return nil }
-            return other.estimatedMinutes
-        }
-        if samples.count >= 3 {
-            return EffortEstimate(minutes: median(samples), basis: .history(samples: samples.count),
-                                  explanation: "The median of \(samples.count) similar assignments you estimated and finished.")
-        }
-        if let fallback = data.preferences.defaultEstimates?[kind(of: assignment)] {
-            return EffortEstimate(minutes: fallback, basis: .assumed, explanation: "Your default for \(kind(of: assignment))s.")
-        }
-        return EffortEstimate(minutes: nil, basis: .unknown, explanation: "No estimate yet.")
+        assignment.estimatedMinutes.map { EffortEstimate(minutes: $0, basis: .yours, explanation: "Your estimate.") }
+            ?? EffortEstimate(minutes: nil, basis: .unknown, explanation: "No estimate.")
     }
 
     public static func estimate(for task: TaskItem, in data: AppData) -> EffortEstimate {
-        if let minutes = task.estimatedMinutes { return EffortEstimate(minutes: minutes, basis: .yours, explanation: "Your estimate.") }
-        if let fallback = data.preferences.defaultEstimates?["task"] { return EffortEstimate(minutes: fallback, basis: .assumed, explanation: "Your default for tasks.") }
-        return EffortEstimate(minutes: nil, basis: .unknown, explanation: "No estimate yet.")
-    }
-
-    static func median(_ values: [Int]) -> Int {
-        let sorted = values.sorted()
-        let middle = sorted.count / 2
-        let value = sorted.count % 2 == 1 ? Double(sorted[middle]) : Double(sorted[middle - 1] + sorted[middle]) / 2
-        return Int((value / 5).rounded()) * 5
+        task.estimatedMinutes.map { EffortEstimate(minutes: $0, basis: .yours, explanation: "Your estimate.") }
+            ?? EffortEstimate(minutes: nil, basis: .unknown, explanation: "No estimate.")
     }
 }
 

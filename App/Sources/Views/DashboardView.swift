@@ -22,7 +22,8 @@ struct DashboardView: View {
         let dueTodayRest = dueToday.filter { t in !priorityTasks.contains { $0.id == t.id } }
         let upcomingWork = work.filter { a in a.dueDate.map { $0 >= today && $0 < weekEnd } == true && !a.isOverdue(now: now) }
             .sorted { $0.dueDate! < $1.dueDate! }
-        let schedule = model.agenda(from: today, to: tomorrow).filter { !$0.isDeadline }
+        let schedule = model.visibleAgenda(from: today, to: tomorrow).filter { !$0.isDeadline && $0.category != .school && $0.category != .workSessions }
+        let classesToday = model.visibleAgenda(from: today, to: tomorrow).filter { $0.category == .school }.count
         let upcomingEvents = model.agenda(from: tomorrow, to: weekEnd).filter { !$0.isDeadline }
         let deadlines = model.agenda(from: today, to: cal.date(byAdding: .day, value: 30, to: today)!).filter {
             switch $0.kind {
@@ -40,7 +41,7 @@ struct DashboardView: View {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(greeting(now)).font(.system(size: 28, weight: .semibold))
-                    Text(now.formatted(.dateTime.weekday(.wide).month(.wide).day()) + " · " + summary(overdueTasks.count + overdueWork.count, dueToday.count, schedule.count))
+                    Text(now.formatted(.dateTime.weekday(.wide).month(.wide).day()) + " · " + summary(overdueTasks.count + overdueWork.count, dueToday.count + upcomingWork.filter { cal.isDateInToday($0.dueDate!) }.count, schedule.count, classesToday))
                         .foregroundStyle(Theme.accent)
                 }
                 HStack {
@@ -70,31 +71,7 @@ struct DashboardView: View {
                            "exclamationmark.triangle.fill", "Review") { model.selectedCourseID = nil; model.section = .school }
                 }
 
-                let ranked = Prioritizer.rank(model.data, now: now, calendar: cal)
-                let events = model.planningEvents(days: 8)
-                let load = Workload.days(model.data, external: events, from: now, count: 7, now: now, calendar: cal)
-                let loadWarnings = Workload.warnings(model.data, external: events, now: now, calendar: cal).filter { $0.kind != .unknownEffort }
-                if let next = ranked.first {
-                    Card(title: "What to do next", tint: Theme.accent) {
-                        HStack(alignment: .firstTextBaseline) {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(next.item.title).font(.title3.weight(.semibold)).lineLimit(2)
-                                Text("Because it's " + next.reasons.prefix(3).joined(separator: ", ") + (next.item.hasEstimate ? "" : ". No estimate yet.")).font(.callout).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Button("Open") { open(next.item) }
-                            Button("Schedule Time") { model.newSession(for: next.item.id, kind: next.item.kind) }
-                        }
-                        if ranked.count > 1 {
-                            Text("Then: " + ranked.dropFirst().prefix(3).map(\.item.title).joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                    }
-                }
-                Card(title: "Workload", tint: loadWarnings.isEmpty ? Theme.sky : .red) {
-                    WorkloadBars(days: load)
-                    if loadWarnings.isEmpty { Hint("This week fits the time you have.") } else { WarningsList(warnings: Array(loadWarnings.prefix(3))) }
-                    Button("Open Plan") { model.section = .plan }.buttonStyle(.link)
-                }
+                TodayTimetable()
 
                 if !overdueTasks.isEmpty || !overdueWork.isEmpty {
                     Card(title: "Overdue", count: overdueTasks.count + overdueWork.count, tint: .red) {
@@ -114,8 +91,8 @@ struct DashboardView: View {
                     }
                 }
 
-                let doneToday = model.data.assignments.filter { $0.deletedAt == nil && $0.completedAt.map { cal.isDateInToday($0) } == true }.count
-                    + model.data.tasks.filter { $0.deletedAt == nil && $0.completedAt.map { cal.isDateInToday($0) } == true }.count
+                // Only work you ticked off yourself today: imports and bulk clean-ups are not something you did today.
+                let doneToday = Activity.finishedToday(model.data, now: now, calendar: cal)
                 let workedToday = model.data.workSessions.filter { $0.deletedAt == nil && $0.completedAt.map { cal.isDateInToday($0) } == true }.map(\.workedMinutes).reduce(0, +)
                 let lastRun = model.data.syncRuns.last { $0.status != .failed && ($0.added + $0.updated) > 0 }
                 if doneToday > 0 || workedToday > 0 || lastRun != nil {
@@ -150,7 +127,7 @@ struct DashboardView: View {
                         }
                     }
                     VStack(spacing: 16) {
-                        Card(title: "Today's schedule", count: schedule.count, tint: Theme.violet) {
+                        Card(title: "Today's events", count: schedule.count, tint: Theme.violet) {
                             if schedule.isEmpty { Hint("No events today.") }
                             ForEach(schedule) { AgendaRow(item: $0) }
                         }
@@ -194,13 +171,6 @@ struct DashboardView: View {
         }
     }
 
-    private func open(_ item: WorkItem) {
-        switch item.kind {
-        case .assignment: if let a = model.data.assignments.first(where: { $0.id == item.id }) { model.editor = .assignment(a, isNew: false) }
-        case .task: if let t = model.data.tasks.first(where: { $0.id == item.id }) { model.editor = .task(t, isNew: false) }
-        }
-    }
-
     private func notice(_ text: String, _ icon: String, _ button: String, action: @escaping () -> Void) -> some View {
         HStack(spacing: 10) {
             Image(systemName: icon).foregroundStyle(Theme.warm)
@@ -220,11 +190,33 @@ struct DashboardView: View {
         }
     }
 
-    private func summary(_ overdue: Int, _ today: Int, _ events: Int) -> String {
+    private func summary(_ overdue: Int, _ today: Int, _ events: Int, _ classes: Int) -> String {
         var parts: [String] = []
+        if classes > 0 { parts.append("\(classes) class\(classes == 1 ? "" : "es")") }
         if overdue > 0 { parts.append("\(overdue) overdue") }
         if today > 0 { parts.append("\(today) due today") }
         if events > 0 { parts.append("\(events) event\(events == 1 ? "" : "s")") }
         return parts.isEmpty ? "A clear day" : parts.joined(separator: ", ")
+    }
+}
+
+
+/// Today's classes as they stand: what is on now, what is next, and the rest of the day.
+private struct TodayTimetable: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        if model.hasTimetable {
+            let today = model.resolved(model.schoolToday)
+            Card(title: "Today's classes", tint: Theme.moss) {
+                HStack {
+                    if let label = today.label { Text(label).font(.callout.weight(.semibold)) }
+                    if let name = today.exceptionName, today.state != .school { Text(name).foregroundStyle(.secondary) }
+                    Spacer()
+                    Button("Open Schedule") { model.goToSchoolToday(); model.section = .schedule }.buttonStyle(.link)
+                }
+                if today.state == .school { NowAndNext(); ScheduleDay(day: model.schoolToday, compact: true) }
+                else { Hint(today.state == .closed ? "No school today." : "No classes today.") }
+            }
+        }
     }
 }

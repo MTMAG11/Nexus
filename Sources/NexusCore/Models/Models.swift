@@ -28,6 +28,10 @@ public struct RecurrenceRule: Codable, Equatable, Sendable {
     public enum Frequency: String, Codable, CaseIterable, Sendable { case daily, weekdays, weekly, monthly, yearly }
     public var frequency: Frequency
     public var interval: Int
+    /// For weekly repeats: the weekdays it happens on (1 = Sunday … 7 = Saturday). Nil means the start's weekday.
+    public var weekdays: [Int]?
+    /// The last day it can happen. Nil repeats forever.
+    public var until: Date?
     public init(frequency: Frequency, interval: Int = 1) {
         self.frequency = frequency
         self.interval = max(1, interval)
@@ -213,6 +217,8 @@ public struct FieldConflict: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
+public enum CompletionOrigin: String, Codable, Sendable { case you, bulk, imported }
+
 public struct Assignment: Record {
     public var id = UUID()
     public var title: String
@@ -227,6 +233,9 @@ public struct Assignment: Record {
     public var priority = Priority.none
     public var estimatedMinutes: Int?
     public var completedAt: Date?
+    /// How it came to be completed. Only work you ticked off yourself counts as done "today";
+    /// bulk clean-ups and imports record when, but are not activity.
+    public var completionOrigin: CompletionOrigin?
     /// Set on work that was already long past when first imported. It is neither completed nor overdue.
     public var archivedAt: Date?
     public var priorityDay: Date?
@@ -351,6 +360,8 @@ public struct EventItem: Record {
     public var externalKey: String?
     public var recurrence: RecurrenceRule?
     public var missingFromFeed = false
+    /// Starts of occurrences removed from a repeating event ("delete this one").
+    public var skipped: [Date]?
     public var deletedAt: Date?
     public var createdAt = Date()
     public var modifiedAt = Date()
@@ -423,8 +434,17 @@ public struct Preferences: Record {
     public var feedOverrides: [String: Bool] = [:]
     /// When you can work. Nil until chosen; planning then uses `WeeklyAvailability.standard` and says so.
     public var availability: WeeklyAvailability?
-    /// Minutes assumed for work with no estimate, by kind of work. Nil means unknown stays unknown.
-    public var defaultEstimates: [String: Int]?
+    /// Show your own time estimates in lists. Off by default; estimates live in an item's details.
+    public var showEstimates: Bool?
+    /// Calendar categories you chose to hide (see `CalendarCategory`). Nothing is hidden by default.
+    public var hiddenCalendarCategories: [String]?
+    /// Tell me when a class is about to start. Off unless chosen.
+    public var notifyClasses: Bool?
+    public var classLeadMinutes: Int?
+    /// What the menu bar item shows beside its icon: "none", "class", "deadline", "rotation".
+    public var menuBarTitle: String?
+    /// The school-day label (Day 2) is shown beside dates.
+    public var showRotationDay: Bool?
     public var modifiedAt = Date()
     public init() {}
 }
@@ -446,6 +466,7 @@ public struct AppData: Codable, Equatable {
     public var notes: [Note] = []
     public var syncRuns: [SyncRun] = []
     public var workSessions: [WorkSession] = []
+    public var timetables: [Timetable] = []
     public var preferences = Preferences()
     public init() {}
 }

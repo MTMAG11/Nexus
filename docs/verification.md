@@ -96,7 +96,21 @@ new permission), click **Install Connection** and set the school time zone.
 3. Remove an attachment on a test assignment: after the next read it disappears in Nexus Desk, and an
    assignment whose notes you wrote yourself keeps them.
 4. Close Chrome in the middle of a sync: the next open shows "was interrupted"; sync again continues.
-5. In Nexus Desk: Plan shows the week; add estimates; Suggest Time; accept; sessions appear in Calendar and the
-   menu bar item (Settings › Planning) shows the next session.
+5. In Nexus Desk: Calendar › Planning shows the week; add estimates; Suggest Time; accept; sessions appear in
+   Calendar and the menu bar item (Settings › Planning) shows the next session.
 6. Settings › Data › Restore from a backup: Check each backup, then restore one and confirm a copy of your
    current data was saved first.
+
+## 1.4 checks in the app
+1. Schedule › Set Up Timetable…: create a 3-day rotation, Monday as Day 1. The preview shows Day 1, 2, 3, 1, 2 then
+   nothing on the weekend, and Monday after is Day 3.
+2. Timetable › Remove This School Day… on a Monday. Pause lists Tuesday as Day 1; Keep going leaves Tuesday as Day 2.
+   ⌘Z restores the original days.
+3. Add a winter break as a range, then remove it with "Undo" from the Timetable menu; later days return to normal.
+4. Timetable › Use a Special Schedule… on one day; Calendar shows the different times and no other day changes.
+5. Change your Mac's time zone: class times stay on school time. Wake the Mac from sleep: the Now tile is correct.
+6. Dashboard: no workload card, no "What to do next". "Today: N finished" counts only work you ticked yourself.
+7. Settings › Menu bar: choose "Current or next class"; the icon shows the class and minutes left.
+8. Settings › Classes: turn on class notifications; remove a school day and check that its alerts are gone.
+9. New Event repeating on Mon/Wed/Fri; edit one occurrence: only that one changes. Edit "This and following".
+10. Backup, then restore: the timetable returns. Open a V1.3 database copy: sessions and events are all there.

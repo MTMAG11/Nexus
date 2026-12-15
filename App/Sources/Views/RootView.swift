@@ -35,8 +35,8 @@ struct RootView: View {
             Group {
                 switch model.section {
                 case .dashboard: DashboardView()
+                case .schedule: ScheduleView()
                 case .calendar: CalendarView()
-                case .plan: PlanView()
                 case .tasks: TasksView()
                 case .school: SchoolView()
                 case .projects: ProjectsView()
@@ -84,6 +84,19 @@ struct RootView: View {
         .sheet(item: $model.editor) { editor in
             EditorSheet(editor: editor).environment(model)
         }
+        .sheet(item: $model.timetableSheet) { sheet in
+            Group {
+                switch sheet {
+                case .setup: TimetableSetupSheet()
+                case .edit(let id): TimetableEditSheet(id: id)
+                case .removeDay(let d): RemoveDaySheet(day: d)
+                case .special(let d): SpecialScheduleSheet(day: d)
+                case .correct(let d): CorrectRotationSheet(day: d)
+                case .newTerm(let id): NewTermSheet(from: id)
+                }
+            }.environment(model)
+        }
+        .sheet(isPresented: $model.showPlanning) { PlanningSheet().environment(model) }
         .sheet(isPresented: $model.showSearch) { SearchView().environment(model) }
         .sheet(isPresented: Binding(get: { !model.data.preferences.onboardingDone }, set: { _ in })) {
             OnboardingView().environment(model)

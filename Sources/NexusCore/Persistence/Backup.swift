@@ -200,7 +200,7 @@ public enum Backup {
     /// Refuses data that could not have come from the app, and drops links that are unsafe to open.
     static func validate(_ data: inout AppData) throws {
         let bad = StoreError("The backup contains invalid data and was not restored.")
-        let kinds: [[any Record]] = [data.tasks, data.assignments, data.projects, data.courses, data.events, data.notes, data.syncRuns, data.workSessions]
+        let kinds: [[any Record]] = [data.tasks, data.assignments, data.projects, data.courses, data.events, data.notes, data.syncRuns, data.workSessions, data.timetables]
         for records in kinds {
             guard records.count <= maxRecords, Set(records.map { $0.id }).count == records.count else { throw bad }
         }
@@ -226,6 +226,12 @@ public enum Backup {
         }
         for p in data.projects { try check([p.name, p.details, p.notes] + p.milestones.map(\.title), [p.deadline]) }
         for n in data.notes { try check([n.title, n.body], []) }
+        for t in data.timetables {
+            try check([t.name] + t.classes.flatMap { [$0.name, $0.room, $0.teacher, $0.notes] } + t.exceptions.map(\.name), [])
+            guard t.templates.count <= 200, t.classes.count <= 200, t.exceptions.count <= 5000, t.rotationDays.count <= 60,
+                  t.templates.allSatisfy({ $0.blocks.count <= 100 && $0.blocks.allSatisfy { (0...1440).contains($0.startMinute) && (0...1440).contains($0.endMinute) } }),
+                  t.start.isValid, t.end?.isValid ?? true, (1...52).contains(t.cycleWeeks) else { throw bad }
+        }
         for s in data.workSessions {
             try check([s.title, s.notes], [s.start, s.end, s.completedAt])
             // A session that ends before it starts, or lasts days, could not have come from the app.

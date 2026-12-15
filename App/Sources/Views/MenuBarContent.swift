@@ -9,6 +9,31 @@ struct MenuBarContent: View {
     var body: some View {
         let state = MenuBarState.make(model.data, now: Date(), calendar: Calendar.current)
         VStack(alignment: .leading, spacing: 10) {
+            if let label = state.snapshot.rotationLabel, state.snapshot.day.state == .school {
+                Text(label).font(.caption).foregroundStyle(.secondary)
+            }
+            if let c = state.snapshot.current {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Now").font(.caption).foregroundStyle(.secondary)
+                    Text(c.title).font(.headline).lineLimit(1)
+                    Text("until \(model.schoolTime(c.end)) · \(state.snapshot.minutesLeft ?? 0) min left").font(.callout).foregroundStyle(.secondary)
+                }
+            }
+            if let n = state.snapshot.next {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Next class").font(.caption).foregroundStyle(.secondary)
+                    Text(n.title).font(.headline).lineLimit(1)
+                    Text(state.snapshot.nextIsToday ? "\(model.schoolTime(n.start))" + (n.room.isEmpty ? "" : " · \(n.room)") : "\(Format.day(n.start)), \(model.schoolTime(n.start))").font(.callout).foregroundStyle(.secondary)
+                }
+            }
+            if let e = state.nextEvent {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Next event").font(.caption).foregroundStyle(.secondary)
+                    Text(e.title).lineLimit(1)
+                    Text(Format.time(e.start)).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            if state.snapshot.current != nil || state.snapshot.next != nil || state.nextEvent != nil { Divider() }
             if let next = state.nextDeadline {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Next deadline").font(.caption).foregroundStyle(.secondary)
@@ -36,7 +61,7 @@ struct MenuBarContent: View {
             Text(state.lastSync).font(.caption).foregroundStyle(.secondary)
             HStack {
                 Button("Open") { activate(.dashboard) }
-                Button("Plan") { activate(.plan) }
+                Button("Schedule") { activate(.schedule) }
                 Button("New Task") { model.showQuickCapture() }
             }
             HStack {
@@ -57,5 +82,22 @@ struct MenuBarContent: View {
         if let section { model.section = section }
         openWindow(id: "main")
         NSApp.activate(ignoringOtherApps: true)
+    }
+}
+
+
+/// The text beside the menu bar icon. It re-reads once a minute, only while the item is on screen.
+struct MenuBarLabel: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        let choice = model.data.preferences.menuBarTitle
+        if choice == nil {
+            Image(systemName: "checklist")
+        } else {
+            TimelineView(.periodic(from: .now, by: 60)) { context in
+                let state = MenuBarState.make(model.data, now: context.date, calendar: .current)
+                if let text = state.title(choice) { Label(text, systemImage: "checklist") } else { Image(systemName: "checklist") }
+            }
+        }
     }
 }

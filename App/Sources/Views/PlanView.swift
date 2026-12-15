@@ -71,7 +71,7 @@ struct PlanView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader(title: "Plan", subtitle: "What you have to do, and the time you have to do it") {
+            PageHeader(title: "Workload and sessions") {
                 Picker("View", selection: $tab) { ForEach(Tab.allCases, id: \.self) { Text($0.rawValue) } }
                     .pickerStyle(.segmented).labelsHidden().fixedSize()
                 Button { model.newSession() } label: { Label("Add Session", systemImage: "plus") }

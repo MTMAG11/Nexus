@@ -21,6 +21,10 @@ struct Migration {
             // Version 1.3 stores work sessions as a new kind of record. Nothing existing changes. Raising the
             // version makes an older app refuse the file instead of opening it and silently ignoring sessions.
         },
+        Migration { _ in
+            // Version 1.4 adds school timetables (a new kind of record). Work sessions, estimates, events and
+            // assignments are untouched. Raising the version keeps 1.3 from opening a file and ignoring them.
+        },
     ]
 }
 
@@ -85,6 +89,7 @@ public final class Store {
         data.syncRuns = try loadRecords("syncRun")
         data.syncRuns.sort { $0.date < $1.date }
         data.workSessions = try loadRecords("workSession")
+        data.timetables = try loadRecords("timetable")
         let prefs: [Preferences] = try loadRecords("preferences")
         data.preferences = prefs.first ?? Preferences()
     }
@@ -114,6 +119,7 @@ public final class Store {
             try write("note", old: data.notes, new: &next.notes)
             try write("syncRun", old: data.syncRuns, new: &next.syncRuns)
             try write("workSession", old: data.workSessions, new: &next.workSessions)
+            try write("timetable", old: data.timetables, new: &next.timetables)
             if next.preferences != data.preferences {
                 next.preferences.modifiedAt = Date()
                 try upsert("preferences", next.preferences)

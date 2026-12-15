@@ -5,13 +5,13 @@ import UniformTypeIdentifiers
 import NexusCore
 
 enum Section: String, CaseIterable, Identifiable {
-    case dashboard = "Dashboard", calendar = "Calendar", plan = "Plan", tasks = "Tasks", school = "School", projects = "Projects", inbox = "Inbox", settings = "Settings"
+    case dashboard = "Dashboard", schedule = "Schedule", calendar = "Calendar", tasks = "Tasks", school = "School", projects = "Projects", inbox = "Inbox", settings = "Settings"
     var id: String { rawValue }
     var icon: String {
         switch self {
         case .dashboard: return "square.grid.2x2"
+        case .schedule: return "clock"
         case .calendar: return "calendar"
-        case .plan: return "chart.bar.xaxis"
         case .tasks: return "checklist"
         case .school: return "graduationcap"
         case .projects: return "square.stack.3d.up"
@@ -22,8 +22,8 @@ enum Section: String, CaseIterable, Identifiable {
     var color: Color {
         switch self {
         case .dashboard: return Theme.sky
+        case .schedule: return Theme.moss
         case .calendar: return .red
-        case .plan: return Theme.moss
         case .tasks: return Theme.warm
         case .school: return Theme.accent
         case .projects: return Theme.violet
@@ -34,6 +34,22 @@ enum Section: String, CaseIterable, Identifiable {
 }
 
 enum CalendarMode: String, CaseIterable { case day = "Day", week = "Week", month = "Month" }
+enum ScheduleMode: String, CaseIterable { case day = "Day", week = "Week" }
+
+/// The timetable dialogs, each about one day.
+enum TimetableSheet: Identifiable {
+    case setup, edit(UUID), removeDay(LocalDate), special(LocalDate), correct(LocalDate), newTerm(UUID)
+    var id: String {
+        switch self {
+        case .setup: return "setup"
+        case .edit(let id): return "edit\(id)"
+        case .removeDay(let d): return "remove\(d)"
+        case .special(let d): return "special\(d)"
+        case .correct(let d): return "correct\(d)"
+        case .newTerm(let id): return "term\(id)"
+        }
+    }
+}
 
 /// What the editor sheet is showing.
 enum Editor: Identifiable {
@@ -45,6 +61,7 @@ enum Editor: Identifiable {
     case project(Project, isNew: Bool)
     case note(Note, isNew: Bool)
     case session(WorkSession, isNew: Bool)
+    case classBlock(ResolvedBlock)
 
     var id: String {
         switch self {
@@ -56,6 +73,7 @@ enum Editor: Identifiable {
         case .project(let p, _): return "p\(p.id)"
         case .note(let n, _): return "o\(n.id)"
         case .session(let s, _): return "w\(s.id)"
+        case .classBlock(let b): return "c\(b.id)"
         }
     }
 }
@@ -84,6 +102,13 @@ final class AppModel {
     var calendarDate = Date()
     /// Time suggested for your work, waiting for you to accept or dismiss each block.
     var plan: Planner.Plan?
+    /// The day Schedule is showing.
+    var scheduleDate = Date()
+    var scheduleMode = ScheduleMode.day
+    var showPlanning = false
+    /// The date of the occurrence being opened, when a repeating event is opened from the calendar.
+    var occurrenceStart: Date?
+    var timetableSheet: TimetableSheet?
     var selectedProjectID: UUID?
     var selectedCourseID: UUID?
     var assignmentFilter = AssignmentFilter.open
@@ -129,6 +154,16 @@ final class AppModel {
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
+        // After sleep or a change of zone, "now" and the pending alerts must be recomputed from the clock.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.clockChanged() }
+        }
+        NotificationCenter.default.addObserver(forName: .NSSystemTimeZoneDidChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.clockChanged() }
+        }
+        NotificationCenter.default.addObserver(forName: .NSSystemClockDidChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.clockChanged() }
+        }
         FilePermissions.restrictAll(in: AppPaths.root)
         do { try Backup.autoBackup(store, directory: AppPaths.backups) }
         catch { errorMessage = "Automatic backup failed: \(error.localizedDescription)" }
@@ -137,6 +172,13 @@ final class AppModel {
             MainActor.assumeIsolated { self?.tick() }
         }
         tick()
+        reschedule()
+    }
+
+    private func clockChanged() {
+        now = Date()
+        eventCache = [:]
+        calendarRevision += 1
         reschedule()
     }
 
@@ -204,9 +246,11 @@ final class AppModel {
         reschedule()
     }
 
+    func refreshNotifications() { reschedule() }
+
     private func reschedule() {
         guard data.preferences.notificationsEnabled else { notifications.schedule([]); return }
-        notifications.schedule(NotificationPlanner.plan(data))
+        notifications.schedule(NotificationPlanner.plan(data, external: []))
     }
 
     func externalEvents(from: Date, to: Date) -> [ExternalEvent] {
@@ -222,6 +266,15 @@ final class AppModel {
     func agenda(from: Date, to: Date) -> [AgendaItem] {
         Agenda.items(data, external: externalEvents(from: from, to: to), from: from, to: to)
     }
+
+    /// The same, less the categories hidden in Calendar and Schedule.
+    func visibleAgenda(from: Date, to: Date) -> [AgendaItem] {
+        let hidden = Set(data.preferences.hiddenCalendarCategories ?? [])
+        return agenda(from: from, to: to).filter { !hidden.contains($0.category.rawValue) }
+    }
+
+    /// Times for classes are the school's, not the Mac's.
+    var schoolZone: TimeZone { SchoolTime.zone(data.preferences) ?? TimeZone.current }
 
     func course(_ id: UUID?) -> Course? { data.courses.first { $0.id == id } }
     func project(_ id: UUID?) -> Project? { data.projects.first { $0.id == id } }
@@ -292,10 +345,13 @@ final class AppModel {
         case .assignment(let id):
             if let a = data.assignments.first(where: { $0.id == id }) { editor = .assignment(a, isNew: false) }
         case .event(let id):
-            if let e = data.events.first(where: { $0.id == id }) { editor = .localEvent(e, isNew: false) }
+            if let e = data.events.first(where: { $0.id == id }) { occurrenceStart = e.recurrence == nil ? nil : item.start; editor = .localEvent(e, isNew: false) }
         case .appleEvent(let id):
             if let e = externalEvents(from: item.start.addingTimeInterval(-1), to: item.end.addingTimeInterval(1))
                 .first(where: { $0.id == id && $0.start == item.start }) { editor = .appleEvent(e) }
+        case .classBlock(let id):
+            let zone = schoolZone
+            if let b = TimetableEngine.blocks(from: item.start.addingTimeInterval(-1), to: item.end.addingTimeInterval(1), in: data.timetables, zone: zone).first(where: { $0.id == id }) { editor = .classBlock(b) }
         case .workSession(let id):
             if let s = data.workSessions.first(where: { $0.id == id }) { editor = .session(s, isNew: false) }
         case .projectDeadline(let id), .milestone(let id, _):

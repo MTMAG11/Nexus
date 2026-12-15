@@ -13,6 +13,7 @@ struct EditorSheet: View {
         case .project(let p, let isNew): ProjectEditor(project: p, isNew: isNew)
         case .note(let n, let isNew): NoteEditor(note: n, isNew: isNew)
         case .session(let s, let isNew): SessionEditor(base: s, isNew: isNew)
+        case .classBlock(let b): ClassBlockSheet(block: b)
         }
     }
 }
@@ -212,7 +213,7 @@ struct AssignmentEditor: View {
                 DueFields(date: $draft.dueDate, hasTime: $draft.hasTime)
                 PriorityField(priority: $draft.priority)
                 EstimateField(minutes: $draft.estimatedMinutes)
-                Toggle("Completed", isOn: Binding(get: { draft.isCompleted }, set: { draft.completedAt = $0 ? Date() : nil }))
+                Toggle("Completed", isOn: Binding(get: { draft.isCompleted }, set: { draft.completedAt = $0 ? Date() : nil; draft.completionOrigin = $0 ? .you : nil }))
                 Picker("Major assessment", selection: $draft.assessmentOverride) {
                     Text("Follow the category").tag(Bool?.none)
                     Text("Yes").tag(Bool?.some(true))
@@ -250,7 +251,7 @@ struct AssignmentEditor: View {
                 LabeledContent("Submission") {
                     HStack {
                         Text(submission.label).foregroundStyle(submission == .submitted ? Color.secondary : Theme.warm)
-                        if submission.handedIn && !draft.isCompleted { Button("Mark Done") { draft.completedAt = Date() } }
+                        if submission.handedIn && !draft.isCompleted { Button("Mark Done") { draft.completedAt = Date(); draft.completionOrigin = .you } }
                     }
                 }
             }
@@ -287,6 +288,12 @@ struct EventEditor: View {
     @State private var draft: EventDraft
     @State private var category: EventCategory
     @State private var recurrence: RecurrenceRule.Frequency?
+    @State private var weekdays: Set<Int>
+    @State private var hasUntil: Bool
+    @State private var until: Date
+    @State private var scope = EditScope.all
+    @State private var occurrence: Date?
+    enum EditScope: String, CaseIterable { case this = "This event", following = "This and following events", all = "All events" }
     /// Empty string means a Nexus Desk event.
     @State private var calendarID: String
 
@@ -298,6 +305,10 @@ struct EventEditor: View {
                                                 location: local.location, notes: local.notes))
         _category = State(initialValue: local.category)
         _recurrence = State(initialValue: local.recurrence?.frequency)
+        _weekdays = State(initialValue: Set(local.recurrence?.weekdays ?? []))
+        _hasUntil = State(initialValue: local.recurrence?.until != nil)
+        _until = State(initialValue: local.recurrence?.until ?? Calendar.current.date(byAdding: .month, value: 3, to: local.start) ?? local.start)
+        _occurrence = State(initialValue: nil)
         _calendarID = State(initialValue: "")
     }
     init(apple: ExternalEvent) {
@@ -308,6 +319,10 @@ struct EventEditor: View {
                                                 location: apple.location, notes: apple.notes))
         _category = State(initialValue: .personal)
         _recurrence = State(initialValue: nil)
+        _weekdays = State(initialValue: [])
+        _hasUntil = State(initialValue: false)
+        _until = State(initialValue: Date())
+        _occurrence = State(initialValue: nil)
         _calendarID = State(initialValue: apple.calendarID)
     }
     init(start: Date) {
@@ -319,9 +334,14 @@ struct EventEditor: View {
         _draft = State(initialValue: EventDraft(start: rounded, end: rounded.addingTimeInterval(3600)))
         _category = State(initialValue: .personal)
         _recurrence = State(initialValue: nil)
+        _weekdays = State(initialValue: [])
+        _hasUntil = State(initialValue: false)
+        _until = State(initialValue: cal.date(byAdding: .month, value: 3, to: rounded) ?? rounded)
+        _occurrence = State(initialValue: nil)
         _calendarID = State(initialValue: "")
     }
 
+    private var isRepeating: Bool { local?.recurrence != nil && occurrence != nil }
     private var fromFeed: Bool { local?.source == .ical }
     private var readOnly: Bool { fromFeed || apple?.editable == false }
 
@@ -361,15 +381,36 @@ struct EventEditor: View {
                 .disabled(!isNew && local != nil)
                 if calendarID.isEmpty {
                     Picker("Category", selection: $category) { ForEach(EventCategory.allCases, id: \.self) { Text($0.label) } }
-                    Picker("Repeats", selection: $recurrence) {
-                        Text("Never").tag(RecurrenceRule.Frequency?.none)
-                        ForEach(RecurrenceRule.Frequency.allCases, id: \.self) { Text($0.rawValue.capitalized).tag(Optional($0)) }
+                    if isRepeating {
+                        Picker("Change", selection: $scope) { ForEach(EditScope.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                    }
+                    if !isRepeating || scope != .this {
+                        Picker("Repeats", selection: $recurrence) {
+                            Text("Never").tag(RecurrenceRule.Frequency?.none)
+                            ForEach(RecurrenceRule.Frequency.allCases, id: \.self) { Text($0.rawValue.capitalized).tag(Optional($0)) }
+                        }
+                        if recurrence == .weekly {
+                            HStack {
+                                Text("On")
+                                ForEach([2, 3, 4, 5, 6, 7, 1], id: \.self) { d in
+                                    Toggle(Calendar.current.veryShortWeekdaySymbols[d - 1], isOn: Binding(get: { weekdays.contains(d) }, set: { if $0 { weekdays.insert(d) } else { weekdays.remove(d) } }))
+                                        .toggleStyle(.button).controlSize(.small).accessibilityLabel(Calendar.current.weekdaySymbols[d - 1])
+                                }
+                            }
+                        }
+                        if recurrence != nil {
+                            Toggle("Stop repeating on a date", isOn: $hasUntil)
+                            if hasUntil { DatePicker("Last day", selection: $until, displayedComponents: .date) }
+                        }
                     }
                 }
-                if local?.recurrence != nil { Hint("Changes apply to every occurrence.") }
                 if apple != nil { Hint("For a repeating Apple event, changes apply to this occurrence only.") }
             }
             .disabled(readOnly)
+        }
+        .onAppear {
+            if local?.recurrence != nil, let start = model.occurrenceStart { occurrence = start; scope = .this }
+            model.occurrenceStart = nil
         }
     }
 
@@ -380,7 +421,22 @@ struct EventEditor: View {
             return
         }
         var event = local ?? EventItem(title: "", start: draft.start, end: draft.end)
-        // Keep the original first date when editing a later occurrence of a repeating event.
+        var rule = recurrence.map { RecurrenceRule(frequency: $0, interval: local?.recurrence?.interval ?? 1) }
+        rule?.weekdays = recurrence == .weekly && !weekdays.isEmpty ? weekdays.sorted() : nil
+        rule?.until = recurrence != nil && hasUntil ? Calendar.current.date(bySettingHour: 23, minute: 59, second: 0, of: until) : nil
+        if let local, let occurrence, local.recurrence != nil, scope != .all {
+            // Editing part of a repeating series: the series itself keeps its other occurrences.
+            let apply: (inout EventItem) -> Void = { e in
+                e.title = draft.title; e.start = draft.start; e.end = draft.end; e.allDay = draft.allDay
+                e.location = draft.location; e.notes = draft.notes; e.category = category
+                e.recurrence = scope == .this ? nil : rule
+            }
+            model.perform("Edit Event") { data in
+                if scope == .this { _ = EventSeries.detach(occurrence, of: local.id, in: &data, edit: apply) }
+                else { _ = EventSeries.splitFuture(from: occurrence, of: local.id, in: &data, edit: apply) }
+            }
+            return
+        }
         event.title = draft.title
         event.start = draft.start
         event.end = draft.end
@@ -388,7 +444,7 @@ struct EventEditor: View {
         event.location = draft.location
         event.notes = draft.notes
         event.category = category
-        event.recurrence = recurrence.map { RecurrenceRule(frequency: $0, interval: local?.recurrence?.interval ?? 1) }
+        event.recurrence = rule
         model.perform(isNew ? "Add Event" : "Edit Event") { data in
             if let i = data.events.firstIndex(where: { $0.id == event.id }) { data.events[i] = event } else { data.events.append(event) }
         }
@@ -397,6 +453,11 @@ struct EventEditor: View {
     private func delete() {
         if let apple {
             do { try model.calendar.delete(apple) } catch { model.errorMessage = error.localizedDescription }
+        } else if let local, let occurrence, local.recurrence != nil, scope != .all {
+            model.perform("Delete Event", announce: scope == .this ? "Removed this occurrence" : "Ended the series") { d in
+                if scope == .this { EventSeries.skip(occurrence, of: local.id, in: &d) }
+                else if let i = d.events.firstIndex(where: { $0.id == local.id }) { d.events[i].recurrence?.until = occurrence.addingTimeInterval(-1) }
+            }
         } else if let local {
             model.perform("Delete Event", announce: "Deleted “\(local.title)”") { d in
                 if let i = d.events.firstIndex(where: { $0.id == local.id }) { d.events[i].deletedAt = Date() }
