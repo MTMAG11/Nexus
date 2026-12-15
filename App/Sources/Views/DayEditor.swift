@@ -76,7 +76,16 @@ struct DayEditorSheet: View {
             case .exception(_, let name, let start, let end): return "\(name) on \(start == end ? "\(model.date(start).formatted(.dateTime.month(.abbreviated).day()))" : "\(model.date(start).formatted(.dateTime.month(.abbreviated).day()))–\(model.date(end).formatted(.dateTime.month(.abbreviated).day()))")"
             }
         }
-        return "Used by: " + parts.joined(separator: ", ") + (uses.count > 1 ? ". These days share this schedule, so changing it changes all of them." : ".")
+        return "Used by: " + parts.joined(separator: ", ") + (uses.count > 1 ? ". These days share this schedule, so changing it changes all of them." : ".") + academicScope(t)
+    }
+
+    /// Which academic period a change reaches, so editing never silently touches a wider stretch of the year.
+    private func academicScope(_ t: Timetable) -> String {
+        let all = model.data.timetables
+        let kids = all.filter { $0.parentID == t.id && $0.archivedAt == nil }.count
+        if t.isInheriting { return " Saved for \(t.name) only; \(all.first { $0.id == t.parentID }?.name ?? "its parent") keeps its own version." }
+        if kids > 0 { return " This is \(t.name)'s schedule, so periods inside it that have not changed it follow." }
+        return ""
     }
 
     private func reach(_ t: Timetable) -> String {
@@ -196,7 +205,7 @@ struct DayEditorSheet: View {
     }
 
     private func load() {
-        guard let found = model.data.timetables.first(where: { $0.id == timetableID }), let template = found.template(templateID) else { return }
+        guard let found = model.resolvedTimetable(timetableID), let template = found.template(templateID) else { return }
         t = found
         loaded = true
         var d = template; d.blocks = template.sortedBlocks
@@ -383,7 +392,7 @@ private struct EntryRow: View {
     @ViewBuilder private func content(_ resolved: (block: TimetableBlock, schoolClass: SchoolClass?, activity: TimetableActivity?, periodName: String?)) -> some View {
         if let id = block.activityID {
             Button { editActivity(id) } label: { Text(resolved.block.label).fontWeight(.medium) }.buttonStyle(.link).help("Edit this entry")
-            Text(resolved.block.kind.label).font(.caption).foregroundStyle(.secondary)
+            if let place = resolved.activity?.location ?? resolved.block.room, !place.isEmpty { Text(place).font(.caption).foregroundStyle(.secondary) }
         } else if block.kind == .classPeriod && !showPeriods {
             Text("Class slot").fontWeight(.medium)
             Text("filled from each day's period sequence").font(.caption).foregroundStyle(.secondary)
@@ -403,7 +412,6 @@ private struct EntryRow: View {
             } label: { Image(systemName: "ellipsis.circle") }.menuStyle(.borderlessButton).fixedSize().help("Choose a different class for just this slot")
         } else {
             TextField("Name", text: $block.label).scheduleField().frame(width: 150)
-            Picker("Kind", selection: $block.kind) { ForEach(BlockKind.allCases, id: \.self) { Text($0.label).tag($0) } }.labelsHidden().frame(width: 110)
         }
     }
 }
@@ -432,15 +440,16 @@ struct ActivityEditorSheet: View {
             Text("Name it once, then add it to any day or special schedule. Changing it here changes it everywhere it is used.").font(.callout).foregroundStyle(.secondary)
             Form {
                 TextField("Name", text: $activity.name, prompt: Text("Community Time"))
-                Picker("Category", selection: $activity.kind) {
-                    ForEach(BlockKind.allCases.filter { $0 != .classPeriod && $0 != .passing }, id: \.self) { Text($0.label).tag($0) }
-                }
                 Toggle("Colour", isOn: $hasColor)
                 if hasColor { ColorPicker("Colour", selection: $color, supportsOpacity: false).labelsHidden() }
                 Toggle("Usual length", isOn: $hasDuration)
                 if hasDuration { Stepper("\(activity.defaultMinutes ?? 30) minutes", value: Binding(get: { activity.defaultMinutes ?? 30 }, set: { activity.defaultMinutes = $0 }), in: 5...240, step: 5) }
                 TextField("Location", text: Binding(get: { activity.location ?? "" }, set: { activity.location = $0.isEmpty ? nil : $0 }))
                 TextField("Notes", text: Binding(get: { activity.notes ?? "" }, set: { activity.notes = $0.isEmpty ? nil : $0 }), axis: .vertical).lineLimit(1...4)
+                DisclosureGroup("More") {
+                    Toggle("Keep it off Calendar", isOn: Binding(get: { activity.isQuiet }, set: { activity.isQuiet = $0 }))
+                    Text("For breaks and free time you would rather not see in Calendar. Schedule still shows it.").font(.caption).foregroundStyle(.secondary)
+                }
             }.formStyle(.grouped)
             HStack {
                 Spacer()
@@ -453,7 +462,7 @@ struct ActivityEditorSheet: View {
                 }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).disabled(activity.name.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
-        .padding(20).frame(width: 460, height: 480)
+        .padding(20).frame(width: 460, height: 460)
     }
 }
 

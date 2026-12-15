@@ -174,6 +174,22 @@ public struct Timetable: Record {
     // Stored optionally so timetables saved by older versions still read.
     var periodsStored: [PeriodDef]?
     var activitiesStored: [TimetableActivity]?
+    // Academic structure (all optional, so timetables saved before it existed read unchanged).
+    /// The academic period this one sits inside (a semester inside a year, a quarter inside a semester).
+    public var parentID: UUID?
+    /// What the school calls it: "Semester", "Quarter", "Trimester"… Only a label.
+    public var periodKind: String?
+    /// True when this period takes its schedule, periods and classes from its parent and stores only what it changes.
+    public var inherits: Bool?
+    /// True when an inheriting period uses its own school days and rotation instead of its parent's.
+    public var ownDays: Bool?
+    /// True when the rotation starts again at the first day at this period's start. Otherwise it carries on.
+    public var restartRotation: Bool?
+    /// Things the parent has that this period does not want (ids), and parent periods it removes (labels).
+    public var removedIDs: [UUID]?
+    public var removedPeriods: [String]?
+    /// Set only on a resolved copy: where week parity counts from, so an inherited alternating-week cycle carries on.
+    var cycleReference: LocalDate?
     /// The periods of the day and the class for each. Entries that name a period show its class.
     public var periods: [PeriodDef] {
         get { periodsStored ?? [] }
@@ -189,6 +205,7 @@ public struct Timetable: Record {
         case id, name, start, end, schoolWeekdays, pattern, rotationDays, cycleWeeks, weeklyTemplates, anchors, templates, classes
         case exceptions, defaultClosure, archivedAt, createdAt, modifiedAt
         case periodsStored = "periods", activitiesStored = "activities"
+        case parentID, periodKind, inherits, ownDays, restartRotation, removedIDs, removedPeriods
     }
 
     public init(name: String, start: LocalDate, end: LocalDate? = nil) { self.name = name; self.start = start; self.end = end }

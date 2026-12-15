@@ -132,13 +132,19 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var schoology: some View {
+        if model.hasTimetable {
+            SwiftUI.Section("Timetable") {
+                Button("Academic Periods…") { model.timetableSheet = .academic }
+                Hint("Semesters, trimesters, quarters and other divisions of the year, each able to change classes or the schedule. Optional.")
+            }
+        }
         SwiftUI.Section("School time zone") {
-            Picker("Deadlines are written in", selection: Binding(get: { model.data.preferences.schoolTimeZone ?? "" },
+            Picker("Class times and deadlines follow", selection: Binding(get: { model.data.preferences.schoolTimeZone ?? "" },
                                                                  set: { model.setSchoolTimeZone($0.isEmpty ? nil : $0) })) {
                 Text("Not set").tag("")
                 ForEach(TimeZone.knownTimeZoneIdentifiers, id: \.self) { Text($0.replacingOccurrences(of: "_", with: " ")).tag($0) }
             }
-            Hint("The time zone your school’s Schoology shows, not where you are. Until it is set, deadlines the extension reads as text keep only their day.")
+            Hint("The clock your school runs on, not where you are. Class times in Schedule and deadlines from Schoology use it, so they stay right when you travel. Until it is set, deadlines the extension reads as text keep only their day.")
         }
         SwiftUI.Section("Calendar feed (iCal)") {
             if model.hasFeedURL {

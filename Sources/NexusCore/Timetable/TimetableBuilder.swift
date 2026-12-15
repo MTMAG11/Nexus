@@ -40,6 +40,10 @@ public struct SetupPlan: Equatable, Sendable {
     public var anchorDate: LocalDate
     public var anchorPosition = 0
     public var closures: [ScheduleException] = []
+    /// Optional: divide the year into semesters, trimesters or quarters. Nothing is divided when nil.
+    public var academicStarter: AcademicStarter?
+    /// Whether the rotation starts again at the first day in each new period (otherwise it carries on).
+    public var restartEachPeriod = false
 
     public init(start: LocalDate) { self.start = start; anchorDate = start }
 
@@ -112,7 +116,19 @@ public struct SetupPlan: Equatable, Sendable {
         }
         let ordered = structure.sorted { $0.startMinute < $1.startMinute }
         for (a, b) in zip(ordered, ordered.dropFirst()) where b.startMinute < a.endMinute { found.append(Issue(message: "Two entries overlap.", isError: false)); break }
+        if academicStarter != nil {
+            if end == nil { found.append(Issue(message: "Give the year an end date to divide it into semesters or quarters.", isError: true)) }
+            else if let end, start.days(until: end) < 60 { found.append(Issue(message: "The year is too short to divide.", isError: true)) }
+        }
         return found
+    }
+
+    /// The year and, when a starter is chosen, the periods inside it. The periods take everything from the year
+    /// until they are changed, so nothing is copied.
+    public func buildAll() -> [Timetable] {
+        let year = build()
+        guard let academicStarter, year.end != nil else { return [year] }
+        return [year] + academicStarter.periods(in: year, restartRotation: restartEachPeriod)
     }
 
     // MARK: Building

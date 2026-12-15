@@ -38,9 +38,14 @@ public struct ResolvedDay: Equatable, Sendable {
 
 public enum TimetableEngine {
     /// Which timetable applies to a day: the one whose term contains it, and if terms overlap, the one that began last.
+    /// Academic periods nest, so a period that contains another one gives way to it on the days they share.
     public static func active(on date: LocalDate, in timetables: [Timetable]) -> Timetable? {
-        timetables.filter { $0.archivedAt == nil && $0.contains(date) }
-            .max { ($0.start, $0.createdAt) < ($1.start, $1.createdAt) }
+        let live = timetables.filter { $0.archivedAt == nil && $0.contains(date) }
+        // Anything that is an ancestor of another live candidate steps aside.
+        let outer = Set(live.flatMap { $0.ancestorIDs(in: timetables) })
+        let inner = live.filter { !outer.contains($0.id) }
+        return (inner.isEmpty ? live : inner).max { ($0.start, $0.createdAt, $0.id.uuidString) < ($1.start, $1.createdAt, $1.id.uuidString) }?
+            .resolved(in: timetables)
     }
 
     public static func day(_ date: LocalDate, in timetables: [Timetable], zone: TimeZone) -> ResolvedDay {
@@ -107,7 +112,8 @@ extension Timetable {
 
     /// Whether the day uses up a rotation position. A paused day does not, so the next school day gets its position.
     func consumes(_ date: LocalDate) -> Bool {
-        guard contains(date) else { return false }
+        // An inherited period counts from where its parent began, so the rotation carries on across its start.
+        guard date >= (cycleReference ?? start), end.map({ date <= $0 }) ?? true else { return false }
         guard let e = exception(on: date) else { return heldNormally(date) }
         switch e.kind {
         case .closed: return heldNormally(date) && e.rotation == .keep
@@ -134,7 +140,7 @@ extension Timetable {
     }
 
     func weekIndex(of date: LocalDate) -> Int {
-        let reference = start.adding(days: -(start.weekday - 1))
+        let reference = (cycleReference ?? start).adding(days: -((cycleReference ?? start).weekday - 1))
         let weeks = Int((Double(reference.days(until: date)) / 7).rounded(.down))
         let cycle = max(1, cycleWeeks)
         return ((weeks % cycle) + cycle) % cycle

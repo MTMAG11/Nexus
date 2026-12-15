@@ -1,9 +1,11 @@
 import SwiftUI
 import NexusCore
 
-/// The structure of a day: classes, periods, lunch and breaks, with personal events beside them.
+/// The structure of a day: classes, periods, lunch and breaks on a timeline, with personal events beside them.
 struct ScheduleView: View {
     @Environment(AppModel.self) private var model
+    @AppStorage("scheduleHourHeight") private var hourHeight = 0.0
+    @AppStorage("scheduleFullDay") private var fullDay = false
     private var cal: Calendar { .current }
 
     var body: some View {
@@ -11,51 +13,95 @@ struct ScheduleView: View {
         let day = model.localDate(model.scheduleDate)
         let resolved = model.resolved(day)
         VStack(spacing: 0) {
-            PageHeader(title: title(for: model.scheduleDate), subtitle: subtitle(day, resolved)) {
+            titleRow(day, resolved)
+            if !model.hasTimetable { setupCard }
+            ScheduleTimeline(days: model.scheduleMode == .day ? [day] : weekDays)
+        }
+        .toolbar {
+            ToolbarItem(placement: .principal) {
                 Picker("View", selection: $model.scheduleMode) { ForEach(ScheduleMode.allCases, id: \.self) { Text($0.rawValue) } }
                     .pickerStyle(.segmented).labelsHidden().fixedSize()
-                HStack(spacing: 2) {
-                    Button { move(-1) } label: { Image(systemName: "chevron.left") }.keyboardShortcut("[", modifiers: .command).accessibilityLabel("Previous")
-                    Button("Today") { model.goToSchoolToday() }.keyboardShortcut("t", modifiers: .command)
-                    Button { move(1) } label: { Image(systemName: "chevron.right") }.keyboardShortcut("]", modifiers: .command).accessibilityLabel("Next")
-                }
-                DatePicker("Go to", selection: $model.scheduleDate, displayedComponents: .date).labelsHidden()
-                CategoryFilter()
-                dayMenu(day, resolved)
-                Button { model.editor = .newEvent(model.scheduleDate) } label: { Label("New Event", systemImage: "plus") }.buttonStyle(.borderedProminent)
+                    .help("Show one day or the whole week")
             }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    if !model.hasTimetable { setupCard }
-                    switch model.scheduleMode {
-                    case .day: ScheduleDay(day: day, showNow: true)
-                    case .week: weekGrid
-                    }
-                }
-                .padding(24)
-                .frame(maxWidth: model.scheduleMode == .week ? 1300 : 760, alignment: .leading)
-                .frame(maxWidth: .infinity)
+            ToolbarItemGroup(placement: .navigation) {
+                Button { move(-1) } label: { Image(systemName: "chevron.left") }.keyboardShortcut("[", modifiers: .command)
+                    .help("Previous \(model.scheduleMode == .day ? "day" : "week") (⌘[)").accessibilityLabel("Previous")
+                Button("Today") { model.goToSchoolToday() }.keyboardShortcut("t", modifiers: .command).help("Go to today (⌘T)")
+                Button { move(1) } label: { Image(systemName: "chevron.right") }.keyboardShortcut("]", modifiers: .command)
+                    .help("Next \(model.scheduleMode == .day ? "day" : "week") (⌘])").accessibilityLabel("Next")
+            }
+            ToolbarItemGroup(placement: .primaryAction) {
+                DatePicker("Go to", selection: $model.scheduleDate, displayedComponents: .date).labelsHidden().help("Go to a date")
+                CategoryFilter()
+                zoomMenu
+                Menu { DayActions(day: day) } label: { Label("Edit Day", systemImage: "slider.horizontal.3") }
+                    .help("Change this date, every date like it, or the whole timetable")
+                Button { model.editor = .newEvent(model.scheduleDate) } label: { Label("New Event", systemImage: "plus") }
+                    .help("Add an event")
             }
         }
     }
 
-    private func title(for date: Date) -> String {
-        model.scheduleMode == .day ? date.formatted(.dateTime.weekday(.wide).month(.wide).day())
+    // MARK: Title
+
+    private func titleRow(_ day: LocalDate, _ resolved: ResolvedDay) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(title).font(.system(size: 24, weight: .bold, design: .rounded))
+                if model.scheduleMode == .day, day == model.schoolToday { Chip("Today", color: Theme.accent) }
+                Spacer()
+            }
+            HStack(spacing: 8) {
+                let line = subtitle(day, resolved)
+                if !line.isEmpty { Text(line).foregroundStyle(.secondary) }
+                if let period = academicLine(day) { Text("·").foregroundStyle(.tertiary); Text(period).foregroundStyle(.secondary) }
+                if let note = model.zoneNote {
+                    Label("School time · \(note.school.localizedName(for: .shortStandard, locale: .current) ?? note.school.identifier)", systemImage: "globe")
+                        .font(.caption).padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Theme.warm.opacity(0.18), in: Capsule())
+                        .help("Class times follow the school's clock (\(note.school.identifier)). Your Mac is on \(note.device.identifier), \(offsetText(note)) the school's. Change it in Settings › Planning.")
+                }
+            }.font(.callout)
+        }
+        .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func offsetText(_ note: ZoneNote) -> String {
+        let m = -note.offsetMinutes(at: model.now)
+        let h = abs(m) / 60, rest = abs(m) % 60
+        let amount = rest == 0 ? "\(h) h" : "\(h) h \(rest) min"
+        return m == 0 ? "the same as" : "\(amount) \(m > 0 ? "ahead of" : "behind")"
+    }
+
+    private var weekDays: [LocalDate] { (0..<7).map { model.localDate(cal.date(byAdding: .day, value: $0, to: weekStart)!) } }
+
+    private var title: String {
+        model.scheduleMode == .day ? model.scheduleDate.formatted(.dateTime.weekday(.wide).month(.wide).day())
             : "Week of \(weekStart.formatted(.dateTime.month(.abbreviated).day()))"
     }
 
     private func subtitle(_ day: LocalDate, _ resolved: ResolvedDay) -> String {
         guard model.scheduleMode == .day else { return "" }
         switch resolved.state {
-        case .school: return [resolved.label, "\(resolved.blocks.filter(\.isClass).count) classes"].compactMap { $0 }.joined(separator: " · ")
+        case .school:
+            let classes = resolved.blocks.filter(\.isClass).count
+            return [resolved.label, classes == 0 ? nil : "\(classes) class\(classes == 1 ? "" : "es")"].compactMap { $0 }.joined(separator: " · ")
         case .closed: return resolved.exceptionName.map { "No school · \($0)" } ?? "No school"
         case .none: return model.hasTimetable ? "No school" : ""
         }
     }
 
+    /// "Semester 2 › Quarter 3" when the day sits inside a nested academic period.
+    private func academicLine(_ day: LocalDate) -> String? {
+        guard model.scheduleMode == .day, let t = model.timetable(on: day) else { return nil }
+        let path = t.path(in: model.data.timetables)
+        guard path.count > 1 else { return nil }
+        return path.dropFirst().map(\.name).joined(separator: " › ")
+    }
+
     private var weekStart: Date {
-        let c = Calendar.current
-        return c.dateInterval(of: .weekOfYear, for: model.scheduleDate)?.start ?? model.scheduleDate
+        cal.dateInterval(of: .weekOfYear, for: model.scheduleDate)?.start ?? model.scheduleDate
     }
 
     private func move(_ direction: Int) {
@@ -63,38 +109,29 @@ struct ScheduleView: View {
         model.scheduleDate = cal.date(byAdding: unit, value: direction, to: model.scheduleDate) ?? model.scheduleDate
     }
 
+    private var zoomMenu: some View {
+        Menu {
+            Button("Jump to Now") { model.goToSchoolToday(); model.scheduleJump += 1 }.keyboardShortcut("j", modifiers: .command)
+            Divider()
+            Button("Fit to Window") { hourHeight = 0 }.disabled(hourHeight == 0)
+            Button("Zoom In") { hourHeight = min(160, (hourHeight == 0 ? 56 : hourHeight) * 1.25) }.keyboardShortcut("+", modifiers: .command)
+            Button("Zoom Out") { hourHeight = max(32, (hourHeight == 0 ? 56 : hourHeight) / 1.25) }.keyboardShortcut("-", modifiers: .command)
+            Divider()
+            Toggle("Show the Whole Day", isOn: $fullDay)
+        } label: { Label("Timeline", systemImage: "arrow.up.and.down.text.horizontal") }
+            .help("Zoom, show the whole day, or jump to the current time")
+    }
+
     private var setupCard: some View {
-        Card(title: "Your school timetable", tint: Theme.moss) {
-            Hint("Add your periods, classes and how your school's days rotate, and Schedule shows what is on, what is next and which day it is. You can also use Schedule just for your own events.")
+        HStack(spacing: 12) {
+            Image(systemName: "calendar.badge.clock").foregroundStyle(Theme.moss)
+            Text("Add your periods, classes and how your school's days rotate, and Schedule shows what is on, what is next and which day it is.")
+                .font(.callout).foregroundStyle(.secondary)
+            Spacer()
             Button(model.setupPlan == nil ? "Set Up Timetable…" : "Continue Setting Up…") { model.timetableSheet = .setup }.buttonStyle(.borderedProminent)
-            if model.setupPlan != nil { Hint("Your earlier setup is saved. Pick up where you left off.") }
         }
-    }
-
-    private var weekGrid: some View {
-        let days = (0..<7).map { cal.date(byAdding: .day, value: $0, to: weekStart)! }
-        return HStack(alignment: .top, spacing: 10) {
-            ForEach(days, id: \.self) { date in
-                let day = model.localDate(date)
-                VStack(alignment: .leading, spacing: 6) {
-                    Button { model.scheduleDate = date; model.scheduleMode = .day } label: {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(date.formatted(.dateTime.weekday(.abbreviated).day())).font(.callout.weight(.semibold))
-                                .foregroundStyle(day == model.schoolToday ? Theme.accent : .primary)
-                            if let label = model.resolved(day).label { Text(label).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
-                        }
-                    }.buttonStyle(.plain)
-                    ScheduleDay(day: day, compact: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .topLeading)
-            }
-        }
-    }
-
-    private func dayMenu(_ day: LocalDate, _ resolved: ResolvedDay) -> some View {
-        Menu { DayActions(day: day) } label: { Label("Edit Day", systemImage: "slider.horizontal.3") }
-            .fixedSize()
-            .help("Change this date, every date like it, or the whole timetable")
+        .padding(10).background(Theme.moss.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+        .padding(.horizontal, 20).padding(.bottom, 6)
     }
 }
 
@@ -140,8 +177,9 @@ struct DayActions: View {
             }
             SwiftUI.Section("Whole timetable") {
                 Button("Periods and Classes…") { open(.edit(t.id)) }
-                Button("Edit Timetable…") { open(.edit(t.id)) }
-                Button("Start a New Term…") { open(.newTerm(t.id)) }
+                Button("Edit \(t.name)…") { open(.edit(t.id)) }
+                Button("Academic Periods…") { open(.academic) }
+                Button("Copy into a New Period…") { open(.newTerm(t.id)) }
                 Button("Add Another Timetable…") { open(.setup) }
             }
         } else {

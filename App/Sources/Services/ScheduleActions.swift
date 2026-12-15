@@ -19,6 +19,27 @@ extension AppModel {
         Calendar.current.date(from: DateComponents(year: day.year, month: day.month, day: day.day, hour: 12)) ?? Date()
     }
 
+    /// A period with everything it inherits filled in, for showing and editing.
+    func resolvedTimetable(_ id: UUID) -> Timetable? { data.timetables.first { $0.id == id }?.resolved(in: data.timetables) }
+
+    func addAcademicPeriods(_ periods: [Timetable], _ name: String = "Add Academic Periods") {
+        perform(name, announce: "Added \(periods.count) academic period\(periods.count == 1 ? "" : "s")") { $0.timetables += periods }
+    }
+
+    /// How the school's clock compares with the Mac's, when they differ.
+    var zoneNote: ZoneNote? {
+        let note = ZoneNote(school: schoolZone, device: .current, at: now)
+        return note.differs ? note : nil
+    }
+
+    /// The first entry of the next school day after `day`, within two weeks.
+    func firstBlock(after day: LocalDate) -> ResolvedBlock? {
+        for offset in 1...14 {
+            if let b = resolved(day.adding(days: offset)).blocks.first(where: { $0.block.kind != .passing }) { return b }
+        }
+        return nil
+    }
+
     func timetable(on day: LocalDate) -> Timetable? { TimetableEngine.active(on: day, in: data.timetables) }
     func resolved(_ day: LocalDate) -> ResolvedDay { TimetableEngine.day(day, in: data.timetables, zone: schoolZone) }
     var schoolToday: LocalDate { LocalDate(now, zone: schoolZone) }
@@ -52,7 +73,9 @@ extension AppModel {
 
     func saveTimetable(_ t: Timetable, name: String = "Edit Timetable", announce: String? = nil) {
         perform(name, announce: announce) { d in
-            if let i = d.timetables.firstIndex(where: { $0.id == t.id }) { d.timetables[i] = t } else { d.timetables.append(t) }
+            // A period that inherits keeps only what differs from its parent.
+            let stored = Timetable.storing(t, in: d.timetables)
+            if let i = d.timetables.firstIndex(where: { $0.id == t.id }) { d.timetables[i] = stored } else { d.timetables.append(stored) }
         }
     }
 
@@ -60,7 +83,10 @@ extension AppModel {
     func changeTimetable(on day: LocalDate, _ name: String, announce: String? = nil, _ change: (Timetable) -> Timetable) {
         guard let current = timetable(on: day) else { return }
         perform(name, announce: announce) { d in
-            if let i = d.timetables.firstIndex(where: { $0.id == current.id }) { d.timetables[i] = change(d.timetables[i]) }
+            if let i = d.timetables.firstIndex(where: { $0.id == current.id }) {
+                let all = d.timetables
+                d.timetables[i] = Timetable.storing(change(all[i].resolved(in: all)), in: all)
+            }
         }
     }
 
@@ -71,7 +97,17 @@ extension AppModel {
     }
 
     func deleteTimetable(_ id: UUID) {
-        perform("Delete Timetable", announce: "Deleted the timetable") { $0.timetables.removeAll { $0.id == id } }
+        perform("Delete Timetable", announce: "Deleted the timetable") { d in
+            // Periods inside it keep working: each becomes a complete timetable of its own, outside any parent.
+            let all = d.timetables
+            for i in d.timetables.indices where d.timetables[i].parentID == id {
+                var child = all[i].resolved(in: all)
+                child.parentID = nil; child.inherits = nil; child.ownDays = nil; child.restartRotation = nil
+                child.removedIDs = nil; child.removedPeriods = nil
+                d.timetables[i] = child
+            }
+            d.timetables.removeAll { $0.id == id }
+        }
     }
 
     func setDefaultClosure(_ effect: RotationEffect) {

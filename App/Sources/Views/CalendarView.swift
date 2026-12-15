@@ -8,7 +8,7 @@ struct CalendarView: View {
     var body: some View {
         @Bindable var model = model
         VStack(spacing: 0) {
-            PageHeader(title: title) {
+            PageHeader(title: title, subtitle: model.zoneNote.map { _ in "Times are on your Mac's clock. Class times follow the school's clock, so they read differently here and in Schedule." } ?? "") {
                 Picker("View", selection: $model.calendarMode) { ForEach(CalendarMode.allCases, id: \.self) { Text($0.rawValue) } }
                     .pickerStyle(.segmented).labelsHidden().fixedSize()
                 HStack(spacing: 2) {
@@ -140,31 +140,12 @@ private struct TimeGrid: View {
         return item.start < next && (item.end > day || item.start >= day)
     }
 
-    /// Splits overlapping events into side-by-side lanes.
-    private func lanes(_ items: [AgendaItem]) -> [(AgendaItem, Int, Int)] {
-        var result: [(AgendaItem, Int, Int)] = []
-        var cluster: [(AgendaItem, Int)] = []
-        var laneEnds: [Date] = []
-        var clusterEnd = Date.distantPast
-        func flush() {
-            result += cluster.map { ($0.0, $0.1, laneEnds.count) }
-            cluster = []
-            laneEnds = []
-        }
-        for item in items.sorted(by: { $0.start < $1.start }) {
-            if item.start >= clusterEnd { flush() }
-            let end = max(item.end, item.start.addingTimeInterval(1800))
-            if let free = laneEnds.firstIndex(where: { $0 <= item.start }) {
-                laneEnds[free] = end
-                cluster.append((item, free))
-            } else {
-                cluster.append((item, laneEnds.count))
-                laneEnds.append(end)
-            }
-            clusterEnd = max(clusterEnd, end)
-        }
-        flush()
-        return result
+    /// Splits overlapping events into side-by-side lanes, with the same rule Schedule uses.
+    private func lanes(_ items: [AgendaItem], on day: Date) -> [(AgendaItem, Int, Int)] {
+        let zone = cal.timeZone
+        let placed = DayTimeline.place(items.map { TimelineEntry(id: $0.id, start: $0.start, end: $0.end) },
+                                       on: LocalDate(day, zone: zone), zone: zone, minimumMinutes: 30)
+        return placed.compactMap { p in items.first { $0.id == p.id }.map { ($0, p.lane, p.laneCount) } }
     }
 
     private func column(_ day: Date, _ items: [AgendaItem]) -> some View {
@@ -180,7 +161,7 @@ private struct TimeGrid: View {
                             }
                     }
                 }
-                ForEach(lanes(items), id: \.0.id) { item, lane, count in
+                ForEach(lanes(items, on: day), id: \.0.id) { item, lane, count in
                     let top = max(0, item.start.timeIntervalSince(day) / 3600) * hourHeight
                     let bottom = min(24, item.end.timeIntervalSince(day) / 3600) * hourHeight
                     let width = geo.size.width / CGFloat(count)

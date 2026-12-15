@@ -127,3 +127,17 @@ new permission), click **Install Connection** and set the school time zone.
 5. Edit Timetable: rename a period's class once; every day using the period follows. Custom entries list.
 6. Calendar shows the same times as Schedule; personal events and assignments are unchanged.
 7. Backup and restore keep periods and custom entries. A database made by 1.4 opens unchanged.
+
+## 1.4.2 checks in the app
+1. Schedule day view: hour axis, entries sized by length, gaps visible, red now-line only on today, status strip
+   under the title. Resize the window: the hours refit; Timeline › Zoom In and Jump to Now (⌘J) work and the view
+   does not scroll by itself afterwards.
+2. Week view: day columns with rotation labels, weekends dimmed, today highlighted, same colours as the day view.
+3. Set the Mac's time zone different from the school's: the "School time" badge appears, the axis and countdown
+   follow the school's clock, Calendar says it uses the Mac's clock.
+4. Settings › Schoology › Timetable › Academic Periods…: divide the year into two semesters, then one semester
+   into quarters; the day's subtitle shows "Semester 1"; edit Semester 2 and change period 4's class: Semester 1
+   and the year are unchanged. Turn "Start again at the first day" on and check the rotation day at the boundary.
+5. New custom entry: only name, colour, length, location, notes. Existing entries still show in Schedule and Calendar.
+6. Setup step 1 › Divide the year (optional) creates the periods; skipping it changes nothing for a one-timetable year.
+7. Undo (⌘Z) after dividing a year removes the new periods; backup and restore keep them.

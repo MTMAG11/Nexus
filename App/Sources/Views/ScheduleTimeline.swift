@@ -1,0 +1,450 @@
+import SwiftUI
+import NexusCore
+
+/// One thing on the timeline: a school entry or something of your own.
+private enum TimelineThing: Identifiable {
+    case block(ResolvedBlock)
+    case item(AgendaItem)
+    var id: String { switch self { case .block(let b): return b.id; case .item(let i): return i.id } }
+    var start: Date { switch self { case .block(let b): return b.start; case .item(let i): return i.start } }
+    var end: Date { switch self { case .block(let b): return b.end; case .item(let i): return i.end } }
+}
+
+/// What a day column needs, worked out once per redraw.
+private struct DayColumn: Identifiable {
+    var day: LocalDate
+    var resolved: ResolvedDay
+    var things: [TimelineThing]
+    var banners: [AgendaItem]
+    var placements: [TimelinePlacement]
+    var id: LocalDate { day }
+}
+
+/// Schedule's visual timeline for one day or a week: an hour axis, entries placed by their real times and
+/// sized by their length, a live current-time line, and the same colours in both views.
+struct ScheduleTimeline: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var scheme
+    var days: [LocalDate]
+    /// 0 fits the visible hours to the window; anything else is points per hour.
+    @AppStorage("scheduleHourHeight") private var storedHeight = 0.0
+    @AppStorage("scheduleFullDay") private var fullDay = false
+    private let gutter: CGFloat = 58
+
+    private var zone: TimeZone { model.schoolZone }
+    private var week: Bool { days.count > 1 }
+
+    var body: some View {
+        let columns = makeColumns()
+        let range = visibleRange(columns)
+        VStack(spacing: 0) {
+            if week { weekHeader(columns) } else if let only = columns.first { dayHeader(only) }
+            Divider()
+            GeometryReader { geo in
+                let hours = CGFloat(range.end - range.start) / 60
+                let fit = max(36, min(110, (geo.size.height - 8) / max(1, hours)))
+                let hh = storedHeight > 0 ? CGFloat(storedHeight) : fit
+                ScrollViewReader { proxy in
+                    ScrollView(.vertical, showsIndicators: true) {
+                        grid(columns, range: range, width: geo.size.width, hourHeight: hh, minHeight: geo.size.height)
+                    }
+                    .onAppear { jump(proxy, columns, range, hh, geo.size.height, animated: false) }
+                    .onChange(of: model.scheduleJump) { jump(proxy, columns, range, hh, geo.size.height, animated: true) }
+                    .onChange(of: days) { proxy.scrollTo("top", anchor: .top) }
+                }
+            }
+        }
+    }
+
+    // MARK: Data
+
+    private func makeColumns() -> [DayColumn] {
+        let hiddenSchool = (model.data.preferences.hiddenCalendarCategories ?? []).contains(CalendarCategory.school.rawValue)
+        return days.map { day in
+            let resolved = model.resolved(day)
+            let start = day.instant(minute: 0, in: zone), end = day.adding(days: 1).instant(minute: 0, in: zone)
+            let others = model.visibleAgenda(from: start, to: end).filter { $0.category != .school }
+            let timed = others.filter { !$0.allDay && !$0.isDeadline }
+            let banners = others.filter { $0.allDay || $0.isDeadline }
+            let blocks = hiddenSchool ? [] : resolved.blocks
+            let things = (blocks.map(TimelineThing.block) + timed.map(TimelineThing.item)).sorted { ($0.start, $0.id) < ($1.start, $1.id) }
+            let placements = DayTimeline.place(things.map { TimelineEntry(id: $0.id, start: $0.start, end: $0.end) }, on: day, zone: zone, minimumMinutes: 20)
+            return DayColumn(day: day, resolved: resolved, things: things, banners: banners, placements: placements)
+        }
+    }
+
+    private func visibleRange(_ columns: [DayColumn]) -> (start: Int, end: Int) {
+        if fullDay { return (0, 24 * 60) }
+        return DayTimeline.visibleRange(columns.flatMap(\.placements))
+    }
+
+    private func jump(_ proxy: ScrollViewProxy, _ columns: [DayColumn], _ range: (start: Int, end: Int), _ hh: CGFloat, _ height: CGFloat, animated: Bool) {
+        guard storedHeight > 0 || fullDay, columns.contains(where: { DayTimeline.nowMinute(model.now, on: $0.day, zone: zone) != nil }) else {
+            if animated { proxy.scrollTo("top", anchor: .top) }
+            return
+        }
+        if animated { withAnimation { proxy.scrollTo("now", anchor: .center) } } else { proxy.scrollTo("now", anchor: .center) }
+    }
+
+    // MARK: Headers
+
+    private func dayHeader(_ column: DayColumn) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            StatusStrip(day: column.day, resolved: column.resolved)
+            if column.resolved.state == .closed {
+                headerNote(column.resolved.exceptionName.map { "No school: \($0)" } ?? "No school", "moon.zzz")
+            } else if column.resolved.state == .none && model.hasTimetable {
+                headerNote("No school", "moon.zzz")
+            }
+            if !column.banners.isEmpty {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(column.banners.prefix(5)) { AgendaRow(item: $0) }
+                    if column.banners.count > 5 { Text("+\(column.banners.count - 5) more in Calendar").font(.caption).foregroundStyle(.secondary) }
+                }
+            }
+        }
+        .padding(.horizontal, 20).padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .empty(when: !model.hasTimetable && column.banners.isEmpty)
+    }
+
+    private func headerNote(_ text: String, _ icon: String) -> some View {
+        Label(text, systemImage: icon).font(.callout).foregroundStyle(.secondary)
+    }
+
+    private func weekHeader(_ columns: [DayColumn]) -> some View {
+        HStack(alignment: .top, spacing: 0) {
+            Color.clear.frame(width: gutter, height: 1)
+            ForEach(columns) { c in
+                let today = c.day == model.schoolToday
+                Button { model.scheduleDate = model.date(c.day); model.scheduleMode = .day } label: {
+                    VStack(spacing: 2) {
+                        HStack(spacing: 4) {
+                            Text(model.date(c.day).formatted(.dateTime.weekday(.abbreviated))).font(.caption.weight(.medium)).foregroundStyle(today ? Theme.accent : .secondary)
+                            Text(model.date(c.day).formatted(.dateTime.day()))
+                                .font(.callout.weight(.semibold)).foregroundStyle(today ? Theme.onAccent : .primary)
+                                .padding(.horizontal, 6).padding(.vertical, 1)
+                                .background(today ? Theme.accent : Color.clear, in: Capsule())
+                        }
+                        Text(dayCaption(c)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                        if !c.banners.isEmpty { Label("\(c.banners.count) due", systemImage: "flag").font(.caption2).foregroundStyle(.secondary) }
+                    }
+                    .frame(maxWidth: .infinity).padding(.vertical, 4).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(model.date(c.day).formatted(.dateTime.weekday(.wide).month().day())), \(dayCaption(c))")
+                .help("Open this day")
+            }
+        }
+        .padding(.top, 6).padding(.bottom, 4)
+    }
+
+    private func dayCaption(_ c: DayColumn) -> String {
+        switch c.resolved.state {
+        case .closed: return c.resolved.exceptionName ?? "No school"
+        case .none: return model.hasTimetable ? "No school" : " "
+        case .school: return c.resolved.label ?? " "
+        }
+    }
+
+    // MARK: Grid
+
+    private func grid(_ columns: [DayColumn], range: (start: Int, end: Int), width: CGFloat, hourHeight hh: CGFloat, minHeight: CGFloat) -> some View {
+        let total = CGFloat(range.end - range.start) / 60 * hh
+        let colWidth = max(40, (width - gutter - 8) / CGFloat(columns.count))
+        func y(_ minute: Double) -> CGFloat { CGFloat(minute - Double(range.start)) / 60 * hh }
+        return ZStack(alignment: .topLeading) {
+            Color.clear.frame(width: width, height: max(total + 8, minHeight)).id("top")
+            // Hour lines and labels.
+            ForEach(Array(stride(from: range.start, through: range.end, by: 60)), id: \.self) { minute in
+                Rectangle().fill(Color.primary.opacity(0.10)).frame(width: width - gutter, height: 1)
+                    .offset(x: gutter, y: y(Double(minute)) + 4)
+                if minute < range.end || range.end == 24 * 60 {
+                    Text(hourLabel(minute)).font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+                        .frame(width: gutter - 8, alignment: .trailing)
+                        .offset(x: 0, y: y(Double(minute)) - 2)
+                }
+            }
+            ForEach(Array(columns.enumerated()), id: \.element.id) { i, c in
+                let x = gutter + CGFloat(i) * colWidth
+                column(c, x: x, width: colWidth, range: range, hourHeight: hh, y: y, total: total)
+            }
+        }
+        .frame(width: width, alignment: .topLeading)
+        .padding(.bottom, 4)
+    }
+
+    private func hourLabel(_ minute: Int) -> String {
+        let h = minute / 60 % 24
+        return Calendar.current.date(from: DateComponents(hour: h))!.formatted(.dateTime.hour())
+    }
+
+    @ViewBuilder
+    private func column(_ c: DayColumn, x: CGFloat, width: CGFloat, range: (start: Int, end: Int), hourHeight hh: CGFloat, y: @escaping (Double) -> CGFloat, total: CGFloat) -> some View {
+        let school = c.resolved.state == .school
+        let today = c.day == model.schoolToday
+        let nextBlock = nextBlockID(c)
+        // Background: days without school are quieter, today is slightly tinted.
+        Rectangle()
+            .fill(today ? Theme.accent.opacity(0.05) : (school || !model.hasTimetable ? Color.clear : Color.primary.opacity(0.035)))
+            .frame(width: width, height: total + 8).offset(x: x, y: 0)
+            .contentShape(Rectangle())
+            .gesture(SpatialTapGesture(count: 2).onEnded { v in
+                let minute = Int((Double(v.location.y - 4) / Double(hh)) * 60) + range.start
+                let rounded = max(0, min(24 * 60 - 15, minute / 15 * 15))
+                model.editor = .newEvent(c.day.instant(minute: rounded, in: zone))
+            })
+            .contextMenu { DayActions(day: c.day) }
+        if columnsSeparator { Rectangle().fill(Color.primary.opacity(0.08)).frame(width: 1, height: total + 8).offset(x: x, y: 0) }
+        ForEach(c.placements) { p in
+            if let thing = c.things.first(where: { $0.id == p.id }) {
+                let laneWidth = (width - 6) / CGFloat(p.laneCount)
+                let top = y(Double(p.startMinute)) + 5
+                let height = max(CGFloat(p.minutes) / 60 * hh - 1.5, 6)
+                TimelineEntryView(thing: thing, height: height, width: laneWidth - 2,
+                                  isNow: isLive(thing), isNext: thing.id == nextBlock, continuesBefore: p.continuesFromBefore, continuesAfter: p.continuesAfter)
+                    .frame(width: laneWidth - 2, height: height)
+                    .offset(x: x + 3 + CGFloat(p.lane) * laneWidth, y: top)
+            }
+        }
+        if let m = DayTimeline.nowMinute(model.now, on: c.day, zone: zone), Double(range.start) <= m, m <= Double(range.end) {
+            nowLine(x: x, width: width, y: y(m) + 4, today: true)
+        }
+    }
+
+    private var columnsSeparator: Bool { week }
+
+    private func nowLine(x: CGFloat, width: CGFloat, y: CGFloat, today: Bool) -> some View {
+        ZStack(alignment: .topLeading) {
+            Rectangle().fill(Color.red).frame(width: width, height: 1.5).offset(x: x, y: y)
+            Circle().fill(Color.red).frame(width: 8, height: 8).offset(x: x - 4, y: y - 3)
+            Text(model.schoolTime(model.now)).font(.system(size: 9, weight: .bold)).monospacedDigit().foregroundStyle(.white)
+                .padding(.horizontal, 3).padding(.vertical, 1).background(Color.red, in: RoundedRectangle(cornerRadius: 3))
+                .offset(x: x - gutter + 2, y: y - 7)
+            Color.clear.frame(width: 1, height: 1).offset(x: x, y: y).id("now")
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func isLive(_ thing: TimelineThing) -> Bool {
+        thing.start <= model.now && model.now < thing.end
+    }
+
+    /// The next real entry today, so it can be marked on the timeline.
+    private func nextBlockID(_ c: DayColumn) -> String? {
+        guard c.day == model.schoolToday else { return nil }
+        let status = ScheduleStatus.make(day: c.resolved, now: model.now, zone: zone, hasTimetable: true)
+        return status.next?.id
+    }
+}
+
+private extension View {
+    @ViewBuilder func empty(when hide: Bool) -> some View { if hide { EmptyView() } else { self } }
+}
+
+// MARK: One entry
+
+private struct TimelineEntryView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var scheme
+    var thing: TimelineThing
+    var height: CGFloat
+    var width: CGFloat
+    var isNow: Bool
+    var isNext: Bool
+    var continuesBefore: Bool
+    var continuesAfter: Bool
+
+    var body: some View {
+        let style = Style(thing, model)
+        let color = Color(hex: style.colorHex)
+        let fill = scheme == .dark ? 0.30 : 0.20
+        let roomy = height >= 44, medium = height >= 28
+        VStack(alignment: .leading, spacing: 1) {
+            if medium || !style.time.isEmpty && height >= 16 {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    if let icon = style.icon, medium { Image(systemName: icon).font(.system(size: 9)).foregroundStyle(.secondary) }
+                    Text(style.title).font(.system(size: roomy ? 12.5 : 11.5, weight: .semibold)).lineLimit(1).strikethrough(style.struck)
+                    if !medium { Text(style.shortTime).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1) }
+                    Spacer(minLength: 0)
+                    if isNow { Text("NOW").font(.system(size: 8, weight: .heavy)).foregroundStyle(Theme.onAccent).padding(.horizontal, 3).background(Theme.accent, in: Capsule()) }
+                    else if isNext && medium { Text("NEXT").font(.system(size: 8, weight: .bold)).foregroundStyle(.secondary).padding(.horizontal, 3).overlay(Capsule().strokeBorder(Color.secondary.opacity(0.6))) }
+                }
+            } else {
+                Text(style.title).font(.system(size: 10, weight: .semibold)).lineLimit(1)
+            }
+            if medium {
+                Text(style.detail(roomy: roomy, width: width)).font(.system(size: 10.5)).foregroundStyle(.secondary).lineLimit(1)
+            }
+            if roomy, let extra = style.location, height >= 62 {
+                Label(extra, systemImage: "mappin").font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 7).padding(.vertical, height >= 20 ? 3 : 0)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(background(color: color, fill: fill, style: style))
+        .overlay(alignment: .leading) { RoundedRectangle(cornerRadius: 2).fill(color.opacity(style.quiet ? 0.5 : 1)).frame(width: 3.5).padding(.vertical, 1) }
+        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(border(color: color, style: style), style: StrokeStyle(lineWidth: isNow ? 2 : 1, dash: style.dashed && !isNow ? [4, 3] : [])))
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .opacity(style.struck ? 0.6 : 1)
+        .contentShape(Rectangle())
+        .onTapGesture { open() }
+        .contextMenu {
+            switch thing {
+            case .block(let b): DayActions(day: b.date)
+            case .item(let i): Button("Open") { model.open(i) }
+            }
+        }
+        .help(style.help)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(style.help + (isNow ? ", now" : isNext ? ", next" : ""))
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private func background(color: Color, fill: Double, style: Style) -> some View {
+        ZStack {
+            if style.personal { Color(nsColor: .textBackgroundColor).opacity(scheme == .dark ? 0.35 : 0.9) }
+            color.opacity(style.quiet ? 0.07 : (style.personal ? 0.10 : (style.custom ? fill * 0.55 : fill)) + (isNow ? 0.10 : 0))
+        }
+    }
+
+    private func border(color: Color, style: Style) -> Color {
+        if isNow { return Theme.accent }
+        return color.opacity(style.custom || style.personal ? 0.75 : (style.quiet ? 0.35 : 0.0))
+    }
+
+    private func open() {
+        switch thing {
+        case .block(let b): model.editor = .classBlock(b)
+        case .item(let i): model.open(i)
+        }
+    }
+
+    /// How an entry reads: class blocks are filled, your own entries (Lunch, Community Time) are outlined,
+    /// personal events sit on a plain card, and breaks and free time are faint.
+    private struct Style {
+        var title: String
+        var period: String?
+        var periodName: String?
+        var times: String
+        var shortTime: String
+        var colorHex: String
+        var room: String?
+        var icon: String?
+        var quiet = false
+        var custom = false
+        var personal = false
+        var dashed = false
+        var struck = false
+        var location: String? { room?.isEmpty == false ? room : nil }
+        var time: String { times }
+
+        @MainActor init(_ thing: TimelineThing, _ model: AppModel) {
+            switch thing {
+            case .block(let b):
+                title = b.title
+                // "Period 3" reads as P3; named periods keep their name.
+                periodName = b.isClass ? b.periodName : nil
+                period = b.periodName.map { $0.hasPrefix("Period ") ? "P" + $0.dropFirst(7) : $0 }
+                times = "\(model.schoolTime(b.start))–\(model.schoolTime(b.end))"
+                shortTime = model.schoolTime(b.start)
+                colorHex = b.colorHex
+                room = b.room
+                let kind = b.block.kind
+                quiet = [.free, .passing, .breakTime].contains(kind)
+                custom = !b.isClass && !quiet
+                dashed = custom || quiet
+                icon = kind == .lunch ? "fork.knife" : (custom ? "circle.dotted" : nil)
+            case .item(let i):
+                title = i.title
+                // The axis is the school's clock, so everything on it is labelled with that clock.
+                times = "\(model.schoolTime(i.start))–\(model.schoolTime(i.end))"
+                shortTime = model.schoolTime(i.start)
+                colorHex = i.colorHex
+                personal = true
+                struck = i.completed
+                icon = i.icon
+                subtitle = i.subtitle
+            }
+        }
+        var subtitle: String?
+
+        func detail(roomy: Bool, width: CGFloat) -> String {
+            var parts: [String] = []
+            if let period, width > 90 { parts.append(period) }
+            parts.append(width > 120 || !roomy ? times : shortTime)
+            if roomy, let location, width > 150 { parts.append(location) }
+            if let subtitle, personal, width > 150, !subtitle.isEmpty { parts.append(subtitle) }
+            return parts.joined(separator: " · ")
+        }
+        var help: String { [title, periodName, times, location].compactMap { $0 }.joined(separator: ", ") }
+    }
+}
+
+// MARK: Current and next
+
+/// One quiet line that says what is on and what is next, using only facts from the clock and the timetable.
+struct StatusStrip: View {
+    @Environment(AppModel.self) private var model
+    var day: LocalDate
+    var resolved: ResolvedDay
+
+    var body: some View {
+        let status = ScheduleStatus.make(day: resolved, now: model.now, zone: model.schoolZone, hasTimetable: model.hasTimetable,
+                                         upcoming: model.hasTimetable ? model.firstBlock(after: day) : nil)
+        if let line = lines(status) {
+            HStack(spacing: 10) {
+                if let color = line.color { RoundedRectangle(cornerRadius: 2).fill(Color(hex: color)).frame(width: 4, height: 30) }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(line.primary).font(.callout.weight(.semibold))
+                    if let secondary = line.secondary { Text(secondary).font(.caption).foregroundStyle(.secondary) }
+                }
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private struct Line { var primary: String; var secondary: String?; var color: String? }
+
+    private func lines(_ s: ScheduleStatus) -> Line? {
+        switch s.phase {
+        case .notToday, .noTimetable: return nil
+        case .closed(let name): return Line(primary: name.map { "No school today · \($0)" } ?? "No school today", secondary: upcoming(s), color: nil)
+        case .noSchool: return Line(primary: "No school today", secondary: upcoming(s), color: nil)
+        case .nothingScheduled: return Line(primary: "Nothing is scheduled today", secondary: nil, color: nil)
+        case .beforeSchool:
+            guard let n = s.next else { return nil }
+            return Line(primary: "School starts at \(model.schoolTime(n.start)) · \(away(s.minutesUntilNext))", secondary: "First: \(describe(n))", color: n.colorHex)
+        case .inEntry:
+            guard let c = s.current else { return nil }
+            var second = s.next.map { "Next: \(describe($0)) at \(model.schoolTime($0.start))" }
+            if s.next == nil { second = "Last of the day" }
+            return Line(primary: "\(describe(c)) · \(minutes(s.minutesLeft)) left", secondary: second, color: c.colorHex)
+        case .between:
+            guard let n = s.next else { return nil }
+            return Line(primary: "Next: \(describe(n)) at \(model.schoolTime(n.start)) · \(away(s.minutesUntilNext))", secondary: nil, color: n.colorHex)
+        case .afterSchool:
+            return Line(primary: "School is over for today", secondary: upcoming(s), color: nil)
+        }
+    }
+
+    private func upcoming(_ s: ScheduleStatus) -> String? {
+        guard let u = s.upcoming else { return nil }
+        let when = u.date == model.schoolToday.adding(days: 1) ? "Tomorrow" : model.date(u.date).formatted(.dateTime.weekday(.wide))
+        return "Next: \(when), \(describe(u)) at \(model.schoolTime(u.start))"
+    }
+
+    private func describe(_ b: ResolvedBlock) -> String {
+        if let p = b.periodName, b.isClass { return "\(b.title) (\(p))" }
+        return b.title
+    }
+
+    private func minutes(_ m: Int?) -> String {
+        guard let m else { return "" }
+        return m < 60 ? "\(m) min" : (m % 60 == 0 ? "\(m / 60) h" : "\(m / 60) h \(m % 60) min")
+    }
+    private func away(_ m: Int?) -> String { "in \(minutes(m))" }
+}

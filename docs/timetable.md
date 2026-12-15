@@ -43,19 +43,62 @@ Every change is stored as configuration (an exception or an anchor on the timeta
 so it is one undo step and a term of 180 days costs nothing to store. Dates before the first anchor are counted
 backwards from it.
 
-## Terms
+## Academic periods
 
-Each timetable is a term. Start a new one from **Schedule › Timetable › Start a New Term**: it copies classes
-and schedules, lets you carry the rotation on from where the old term ends or start again, and ends the old one
-the day before. Old terms keep their own dates, so past days never change. Overlapping terms are reported and
-the one that began last applies. Gaps between terms are days with no school. Terms can be archived or deleted.
+Every timetable is an academic period, and one can sit inside another: a year, semesters inside it, quarters
+inside those, or trimesters, or four independent quarters, or any names and dates you choose. Nothing is required:
+a year with one timetable needs none of it. Open it from Settings › Schoology › Timetable › **Academic Periods…**
+or Schedule › Edit Day › Academic Periods…, or divide the year while setting up (step 1, optional).
+
+- **Inherits** (the default for periods you add inside another): it takes the parent's school days, rotation,
+  daily structures, periods, classes and custom entries, and stores only what you change. A period with nothing
+  changed is simply a grading period.
+- **Independent copy**: a complete timetable of its own, with the parent kept only for nesting.
+- **Overrides**: change a period's class in one semester, add a class, hide an inherited period, edit a day's
+  schedule or add a holiday there. Only that period is changed; the parent keeps its own. Changes to the parent
+  reach every period inside it that has not changed the same thing (periods match by label, classes and
+  schedules by id).
+- **Rotation**: carries on across a boundary by default; "Start again at the first day" restarts it. Holidays in
+  the parent still pause or keep the rotation inside a child.
+- **Which period applies to a day**: the innermost one whose dates contain it; periods that merely overlap
+  (siblings, or unrelated terms) use the one that starts later. The same input always gives the same answer.
+  Overlaps, dates outside the parent, a missing parent or a loop are reported in Academic Periods.
+- **History**: a period's own days never change when a later one is edited. To start a new year from an old one
+  without any link, use Edit Day › Copy Into a New Period.
+- **Terminology**: "period" in Schedule means a class period (Period 1). Semester, quarter and so on are
+  academic periods. A grading period needs no different timetable.
+
+Editing says which it reaches: the day editor and the timetable editor name the academic period a change is saved
+for, and the date scope switch still limits a change to one date.
 
 ## Time zones
 
 School days are plain calendar dates (`LocalDate`) and class times are minutes after midnight in the **school's**
 time zone (Settings › Schoology › School time zone). A class at 8:10 stays at 8:10 school time when your Mac is
 in another zone, and daylight saving never moves a class. Clock, zone and wake events recompute what is shown
-and the pending notifications.
+and the pending notifications. Schedule's timeline, its current-time line and its countdowns all use the school's
+clock, and a "School time" badge appears next to the date whenever it differs from the Mac's clock (hover for the
+two zones). Calendar uses the Mac's clock and says so. So a countdown to a morning class shown on a Mac whose
+local clock reads afternoon is correct when the school is many hours behind: 15:00 in India is 01:30 in Los
+Angeles, so an 08:00 class is 6 h 30 min away.
+
+## The Schedule timeline
+
+Day and week views draw an hour axis with entries placed at their real start and end times and sized by length,
+so a 50-minute class is taller than a 5-minute break and gaps are visible as space. Overlapping entries (classes,
+personal events, work sessions, Apple Calendar events) share the width; nothing is hidden or moved. The visible
+hours follow what is scheduled (with before- and after-school entries and a little room), not all 24; "Show the
+Whole Day", zoom and "Fit to Window" are in the Timeline menu. The red current-time line appears only on today
+in the school's zone and never moves the view unless you choose Jump to Now (⌘J). A strip under the title says
+what is on and what is next with a countdown only when one is true: before school, in a class, between entries,
+after school, holiday, weekend, no timetable. Double-click empty space to add an event at that time. The layout
+numbers are in `Timeline.swift` (`DayTimeline`, `ScheduleStatus`) and are unit tested.
+
+## Custom entries
+
+Name, optional colour, usual length, location and notes. There is no required category. Entries made by earlier
+versions keep theirs: it is stored but only decides whether Calendar shows them (breaks and free time are kept
+off Calendar), which is now one checkbox, "Keep it off Calendar", under More.
 
 ## What Schedule and Calendar share
 
@@ -112,6 +155,7 @@ or from a saved one, and say whether the day counts in the rotation.
 ## Where things are tested
 
 `Tests/NexusCoreTests/TimetableTests.swift` (engine, rotation, exceptions, terms, time zones),
+`AcademicAndTimelineTests.swift` (academic structure, inheritance, the timeline and the clock),
 `ScheduleUsabilityTests.swift` (period mapping, autofill, reordering, copying, single-date and template edits,
 special schedules, setup plan), `ScheduleIntegrationTests.swift` (calendar projection, independence of other records, recurrence, completion
 counts, migration, backup, undo, class notifications). The interface is checked by hand: see `verification.md`.

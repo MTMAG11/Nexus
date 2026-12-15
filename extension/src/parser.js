@@ -3,7 +3,7 @@
 // so a layout change should only require editing this file (bump VERSION when you do).
 (function (root) {
   'use strict';
-  const VERSION = '1.4.1';
+  const VERSION = '1.4.2';
 
   const SELECTORS = {
     // Home and course sidebars: "Upcoming" and "Overdue" boxes.

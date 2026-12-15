@@ -250,6 +250,21 @@ struct TimetableSetupSheet: View {
                 Toggle("Has an end date", isOn: Binding(get: { p.wrappedValue.end != nil }, set: { p.wrappedValue.end = $0 ? p.wrappedValue.start.adding(days: 180) : nil }))
                 if let end = p.wrappedValue.end { DatePicker("Ends", selection: Binding(get: { model.date(end) }, set: { p.wrappedValue.end = model.localDate($0) }), displayedComponents: .date) }
             }
+            EditorSection(title: "Semesters, trimesters or quarters (optional)", help: "Skip this if your timetable is the same all year. You can add periods later from Schedule › Edit Day › Academic Periods.") {
+                DisclosureGroup("Divide the year") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Picker("Divide into", selection: Binding(get: { p.wrappedValue.academicStarter }, set: { p.wrappedValue.academicStarter = $0 })) {
+                            Text("Not divided").tag(AcademicStarter?.none)
+                            ForEach(AcademicStarter.allCases, id: \.self) { Text($0.label).tag(AcademicStarter?.some($0)) }
+                        }
+                        if p.wrappedValue.academicStarter != nil {
+                            if p.wrappedValue.end == nil { Label("Turn on “Has an end date” above so the year can be divided.", systemImage: "info.circle").font(.callout).foregroundStyle(Theme.warm) }
+                            Toggle("Start the rotation again at its first day in each period", isOn: p.restartEachPeriod)
+                            Text("The periods start with the same classes and schedule as the year. You can change any of them later without rebuilding anything.").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }.padding(.top, 6)
+                }
+            }
             if model.data.preferences.schoolTimeZone == nil {
                 EditorSection(title: "Time zone", help: "Class times are in your school's time zone, so they stay right when you travel.") {
                     Picker("Your school's time zone", selection: $zoneID) {
@@ -425,10 +440,11 @@ struct TimetableSetupSheet: View {
     }
 
     private func finish() {
-        var made = plan.wrappedValue.build()
-        made.modifiedAt = Date()
+        var made = plan.wrappedValue.buildAll()
+        made[0].modifiedAt = Date()
         if model.data.preferences.schoolTimeZone == nil { model.setSchoolTimeZone(zoneID) }
-        model.addTimetable(made)
+        let count = made.count - 1
+        model.perform("Add Timetable", announce: count > 0 ? "Timetable added with \(count) academic period\(count == 1 ? "" : "s")" : "Timetable added") { $0.timetables += made }
         model.setupPlan = nil; model.setupStep = 0
         model.section = .schedule
         dismiss()
@@ -456,7 +472,8 @@ struct TimetableEditSheet: View {
                 if t != nil {
                     VStack(alignment: .leading, spacing: 14) {
                         term
-                        EditorSection(title: "Periods and classes", help: "Which class is in each period. Changing one here changes every day that uses that period.") {
+                        academic
+                        EditorSection(title: "Periods and classes", help: periodsHelp) {
                             PeriodsEditor(periods: Binding(get: { t!.periods }, set: { t!.periods = $0 }), classes: Binding(get: { t!.classes }, set: { t!.classes = $0 }))
                         }
                         if t!.pattern == .rotation { rotation } else { weeks }
@@ -489,13 +506,15 @@ struct TimetableEditSheet: View {
         }
         .confirmationDialog("Delete this timetable?", isPresented: $confirmDelete) {
             Button("Delete Timetable", role: .destructive) { model.deleteTimetable(id); dismiss() }
-        } message: { Text("Its classes, periods and special days are removed. You can undo this right after with ⌘Z. Your assignments and events are not touched.") }
+        } message: {
+            Text("Its classes, periods and special days are removed" + (childCount > 0 ? ", and the \(childCount) period\(childCount == 1 ? "" : "s") inside it become timetables of their own" : "") + ". You can undo this right after with ⌘Z. Your assignments and events are not touched.")
+        }
     }
 
     private struct Wrapper: Identifiable { var id: UUID }
 
     private func reload() {
-        t = model.data.timetables.first { $0.id == id }
+        t = model.resolvedTimetable(id)
         originalLabels = t?.periods.map(\.label) ?? []
     }
 
@@ -525,10 +544,43 @@ struct TimetableEditSheet: View {
             Toggle("Has an end date", isOn: Binding(get: { t!.end != nil }, set: { t!.end = $0 ? t!.start.adding(days: 180) : nil }))
             if let end = t!.end { DatePicker("Ends", selection: Binding(get: { model.date(end) }, set: { t!.end = model.localDate($0) }), displayedComponents: .date) }
             Text("School days").font(.subheadline.weight(.semibold))
-            WeekdayChips(selection: Binding(get: { t!.schoolWeekdays }, set: { t!.schoolWeekdays = $0 }))
+            WeekdayChips(selection: Binding(get: { t!.schoolWeekdays }, set: { t!.schoolWeekdays = $0 })).disabled(locked)
             Picker("When a school day is removed", selection: Binding(get: { t!.defaultClosure }, set: { t!.defaultClosure = $0 })) {
                 Text("Pause the rotation").tag(RotationEffect.pause)
                 Text("Keep the rotation going").tag(RotationEffect.keep)
+            }.disabled(locked)
+            if locked { Text("Same as \(parentName). Turn on “Use its own school days and rotation” below to change them for this period.").font(.caption).foregroundStyle(.secondary) }
+        }
+    }
+
+    private var locked: Bool { t?.isInheriting == true && t?.ownsDays != true }
+    private var parentName: String { model.data.timetables.first { $0.id == t?.parentID }?.name ?? "its parent" }
+    private var childCount: Int { model.data.timetables.filter { $0.parentID == id && $0.archivedAt == nil }.count }
+
+    private var periodsHelp: String {
+        if t?.isInheriting == true { return "Which class is in each period. Changes here apply to \(t!.name) only; \(parentName) keeps its own." }
+        if childCount > 0 { return "Which class is in each period. Changes here also reach the \(childCount) period\(childCount == 1 ? "" : "s") inside it that have not changed the same thing." }
+        return "Which class is in each period. Changing one here changes every day that uses that period."
+    }
+
+    /// Only shown where it matters: a period inside another, or one that contains others.
+    @ViewBuilder private var academic: some View {
+        if t!.parentID != nil || childCount > 0 || t!.periodKind != nil {
+            EditorSection(title: "Academic period", help: "Where \(t!.name) sits in the school year. A grading period needs no timetable of its own: leave everything inherited.") {
+                if t!.parentID != nil {
+                    Toggle("Takes its schedule, periods and classes from \(parentName)", isOn: Binding(get: { t!.inherits == true }, set: { t!.inherits = $0 ? true : nil }))
+                    Text(t!.inherits == true ? "Only what you change here is kept for this period. Changes to \(parentName) reach it automatically."
+                         : "This is a complete timetable of its own. Changes to \(parentName) do not reach it.").font(.caption).foregroundStyle(.secondary)
+                }
+                if t!.isInheriting && t!.pattern == .rotation {
+                    Picker("Rotation at its start", selection: Binding(get: { t!.restartRotation == true }, set: { t!.restartRotation = $0 ? true : nil })) {
+                        Text("Carry on from the days before").tag(false)
+                        Text("Start again at the first day").tag(true)
+                    }.pickerStyle(.radioGroup).disabled(t!.ownsDays)
+                    Toggle("Use its own school days and rotation", isOn: Binding(get: { t!.ownsDays }, set: { t!.ownDays = $0 ? true : nil }))
+                }
+                TextField("What it is called (optional)", text: Binding(get: { t!.periodKind ?? "" }, set: { t!.periodKind = $0.isEmpty ? nil : $0 }), prompt: Text("Semester, Quarter, Trimester…")).scheduleField()
+                if childCount > 0 { Text("\(childCount) period\(childCount == 1 ? "" : "s") inside it. Manage them from Schedule › Edit Day › Academic Periods.").font(.caption).foregroundStyle(.secondary) }
             }
         }
     }
@@ -538,19 +590,19 @@ struct TimetableEditSheet: View {
             ForEach(t!.rotationDays) { day in
                 let shared = t!.rotationDays.filter { $0.id != day.id && $0.templateID != nil && $0.templateID == day.templateID }.map(\.label)
                 HStack {
-                    TextField("Day name", text: Binding(get: { day.label }, set: { v in if let i = t!.rotationDays.firstIndex(where: { $0.id == day.id }) { t!.rotationDays[i].label = v } })).scheduleField().frame(width: 140)
+                    TextField("Day name", text: Binding(get: { day.label }, set: { v in if let i = t!.rotationDays.firstIndex(where: { $0.id == day.id }) { t!.rotationDays[i].label = v } })).scheduleField().frame(width: 140).disabled(locked)
                     Picker("Schedule", selection: Binding(get: { day.templateID }, set: { v in if let i = t!.rotationDays.firstIndex(where: { $0.id == day.id }) { t!.rotationDays[i].templateID = v } })) {
                         Text("None").tag(UUID?.none)
                         ForEach(t!.templates) { Text($0.name).tag(UUID?.some($0.id)) }
-                    }.labelsHidden().frame(width: 200)
+                    }.labelsHidden().frame(width: 200).disabled(locked)
                     Button("Edit…") { if let id = day.templateID { openDay(id) } }.disabled(day.templateID == nil)
                     if !shared.isEmpty {
                         Text("shared with \(shared.joined(separator: ", "))").font(.caption).foregroundStyle(Theme.warm)
-                        Button("Make Separate Copy") { t = t!.unlinkingRotationDay(day.id) }
+                        Button("Make Separate Copy") { t = t!.unlinkingRotationDay(day.id) }.disabled(locked)
                     }
                     Spacer()
                     Button(role: .destructive) { t!.rotationDays.removeAll { $0.id == day.id } } label: { Image(systemName: "minus.circle") }
-                        .buttonStyle(.borderless).disabled(t!.rotationDays.count <= 1).accessibilityLabel("Remove day")
+                        .buttonStyle(.borderless).disabled(t!.rotationDays.count <= 1 || locked).accessibilityLabel("Remove day")
                 }
             }
             HStack {
@@ -558,7 +610,7 @@ struct TimetableEditSheet: View {
                     let copy = (t!.templates.last ?? DayTemplate(name: "Day")).copy(named: "Day \(t!.rotationDays.count + 1)")
                     t!.templates.append(copy)
                     t!.rotationDays.append(RotationDay(label: copy.name, templateID: copy.id))
-                } label: { Label("Add Rotation Day", systemImage: "plus") }
+                } label: { Label("Add Rotation Day", systemImage: "plus") }.disabled(locked)
                 Text("Starts as a copy of the last day.").font(.callout).foregroundStyle(.secondary)
             }
         }
@@ -590,13 +642,13 @@ struct TimetableEditSheet: View {
                 HStack {
                     Circle().fill(a.colorHex.map(Color.init(hex:)) ?? Color.secondary.opacity(0.5)).frame(width: 10, height: 10)
                     Text(a.name).fontWeight(.medium)
-                    Text(a.kind.label + (a.defaultMinutes.map { " · \($0) min" } ?? "")).font(.caption).foregroundStyle(.secondary)
+                    Text([a.defaultMinutes.map { "\($0) min" }, a.location].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
                     Spacer()
                     Button("Edit…") { activityIsNew = false; activityDraft = a }
                     Button(role: .destructive) { remove(a) } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless).accessibilityLabel("Remove \(a.name)")
                 }
             }
-            Button { activityIsNew = true; activityDraft = TimetableActivity(name: "", kind: .other, defaultMinutes: 30) } label: { Label("New Custom Entry…", systemImage: "plus") }
+            Button { activityIsNew = true; activityDraft = TimetableActivity(name: "", defaultMinutes: 30) } label: { Label("New Custom Entry…", systemImage: "plus") }
         }
     }
 
@@ -678,8 +730,8 @@ struct NewTermSheet: View {
     var body: some View {
         let old = model.data.timetables.first { $0.id == from }
         VStack(alignment: .leading, spacing: 12) {
-            Text("Start a New Term").font(.headline)
-            Text("This copies “\(old?.name ?? "")” so you can change the classes or times for the new term. The old term keeps its dates and its past days do not change.")
+            Text("Copy Into a New Period").font(.headline)
+            Text("This makes an independent copy of “\(old?.name ?? "")” for a new stretch of time, so you can change its classes or times without touching the old one. Past days do not change. To keep following the old one instead, add a period inside it from Academic Periods.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             TextField("Name", text: $name)
             DatePicker("Starts", selection: $start, displayedComponents: .date)
@@ -703,18 +755,10 @@ struct NewTermSheet: View {
     private func create(_ old: Timetable?) {
         guard let old else { return }
         let day = model.localDate(start)
-        var term = old
-        term.id = UUID(); term.name = name; term.start = day; term.end = nil; term.archivedAt = nil; term.createdAt = Date()
-        term.exceptions = old.exceptions.filter { $0.start >= day }
-        term.templates = old.templates.map { var t = $0; t.blocks = t.blocks.map { var b = $0; b.id = UUID(); return b }; return t }
-        // New ids for copied entries must be mapped across rotation days and weeks.
-        for (a, b) in zip(old.templates, term.templates) {
-            for i in term.rotationDays.indices where term.rotationDays[i].templateID == a.id { term.rotationDays[i].templateID = b.id }
-            for (k, v) in term.weeklyTemplates where v == a.id { term.weeklyTemplates[k] = b.id }
-            for i in term.exceptions.indices where term.exceptions[i].templateID == a.id { term.exceptions[i].templateID = b.id }
-            for i in term.templates.indices where term.templates[i].id == b.id { for j in term.templates[i].blocks.indices { term.templates[i].blocks[j].id = b.blocks[j].id } }
-        }
-        let position = carryOn ? old.continuingPosition(on: day) : 0
+        let all = model.data.timetables
+        // An independent, complete copy of what the old period shows (inherited parts included).
+        var term = old.detachedCopy(in: all, name: name, start: day, end: nil, parentID: old.parentID)
+        let position = carryOn ? old.resolved(in: all).continuingPosition(on: day) : 0
         term.anchors = [RotationAnchor(date: day, position: position)]
         model.perform("New Term", announce: "Created “\(name)”") { d in
             d.timetables.append(term)
