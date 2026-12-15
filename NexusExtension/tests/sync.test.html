@@ -15,6 +15,7 @@ window.chrome = {
     sendMessage: async (message) => { toOffscreen.push(message); return { ok: true }; },
     sendNativeMessage: (host, message, done) => {
       if (message.type === 'status') return done({ ok: true, receipts: Object.fromEntries(message.batches.map((b) => [b, app.receipts[b] || { status: 'queued' }])) });
+      if (message.type === 'ping') return done({ ok: true });
       sentToApp.push(message);
       if (message.type === 'preview') {
         const ids = message.payload.assignments.map((a) => a.schoologyId);
@@ -28,11 +29,12 @@ window.chrome = {
     get: async (keys) => Object.fromEntries([].concat(keys).filter((k) => k in store).map((k) => [k, structuredClone(store[k])])),
     set: async (values) => Object.assign(store, structuredClone(values)),
     remove: async (keys) => [].concat(keys).forEach((k) => delete store[k]),
+    clear: async () => Object.keys(store).forEach((k) => delete store[k]),
   } },
   action: { setBadgeText: async (b) => badges.push(b.text), setBadgeBackgroundColor: async () => {} },
   offscreen: { hasDocument: async () => offscreenOpen, createDocument: async () => { offscreenOpen = true; }, closeDocument: async () => { offscreenOpen = false; } },
   alarms: { create: (name, info) => alarms.push({ name, ...info }), clear: async () => { alarms.length = 0; }, get: async (name) => alarms.findLast((a) => a.name === name), onAlarm: { addListener: (f) => (alarmFired = f) } },
-  tabs: { query: async () => [], sendMessage: async () => null },
+  tabs: { query: async () => [], sendMessage: async () => null, create: async () => ({}) },
 };
 const tell = (message, sender = { id: 'x' }) => new Promise((done) => { if (!onMessage(message, sender, done)) done('ignored'); });
 </script>
@@ -40,6 +42,8 @@ const tell = (message, sender = { id: 'x' }) => new Promise((done) => { if (!onM
 <script src="../src/scanner.js"></script>
 <script src="../src/shared.js"></script>
 <script src="../src/ui.js"></script>
+<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/themes.js"></script><script src="../src/core/settings.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script>
+<script>store["nx:schema"] = 1; store["nx:settings"] = { features: { desk: true } };</script>
 <script src="../src/background.js"></script>
 <script src="fixtures/schoology-pages.js"></script>
 <script src="fixtures/sync-payload.js"></script>
@@ -323,6 +327,67 @@ try {
   Object.keys(store).forEach((k) => delete store[k]); Object.assign(store, saved);
 
   check('plain summary', NexusUI.summary({ ...store.lastSync, status: 'login' }).includes('sign in'), true);
+
+  // ---- The Nexus Desk link is optional: off means no contact with the app at all.
+  const own = { id: 'x', url: 'chrome-extension://x/src/app/app.html' };
+  const schoologyPage = { id: 'x', tab: { id: 1 }, url: origin + '/home' };
+  const saved2 = {}; Object.assign(saved2, store);
+  store['nx:settings'] = { features: { desk: false } };
+  store.items = { a1: { schoologyId: 'a1', title: 'Essay', due: '2026-12-21', url: 'u', seenAt: 1 } };
+  const contacts = sentToApp.length;
+  const off = await tell({ type: 'send', ids: ['a1'], parserVersion: '1', complete: true, warnings: [] });
+  const offPreview = await tell({ type: 'preview' });
+  const offPing = await tell({ type: 'native', message: { type: 'ping' } });
+  check('Desk off: sending is refused and says why', [off.ok, off.disabled === true || /switched off/.test(off.error || '')], [false, true]);
+  check('Desk off: preview and ping are refused', [offPreview.ok, offPing.ok], [false, false]);
+  check('Desk off: the app is never contacted', sentToApp.length, contacts);
+  store['nx:settings'] = { features: { desk: true } };
+  check('Desk on: contact works again', (await tell({ type: 'native', message: { type: 'ping' } })).ok, true);
+
+  // ---- settings and personal data are changed only through validated operations
+  const s1 = await tell({ type: 'nxSettings', patch: { mode: 'redesigned', features: { notes: false }, bogus: 1 } }, own);
+  check('settings patch is merged and validated', [s1.ok, s1.settings.mode, s1.settings.features.notes, s1.settings.features.search, 'bogus' in s1.settings], [true, 'redesigned', false, true, false]);
+  check('a bad mode cannot be stored', (await tell({ type: 'nxSettings', patch: { mode: '<script>' } }, own)).settings.mode, 'enhanced');
+  check('the pollution key is ignored', (await tell({ type: 'nxSettings', patch: JSON.parse('{"__proto__":{"polluted":true},"features":{"__proto__":{"polluted":true}}}') }, own)).ok && ({}).polluted === undefined, true);
+  store['nx:scope'] = 'school.schoology.com|1';
+  await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:7', text: 'remember this' } }, own);
+  await tell({ type: 'nxOp', name: 'toggleComplete', args: { id: '7', done: true } }, schoologyPage);
+  const mine = store['nx:data:school.schoology.com|1'];
+  check('notes and completion are saved under the signed-in account', [mine.notes['a:7'].text, typeof mine.completed['7']], ['remember this', 'number']);
+  check('an unknown operation does nothing', (await tell({ type: 'nxOp', name: 'constructor', args: {} }, own)).ok, true);
+  await tell({ type: 'nxOp', name: 'addBookmark', args: { title: 'x', url: 'javascript:alert(1)' } }, own);
+  await tell({ type: 'nxOp', name: 'addBookmark', args: { title: 'x', url: 'https://evil.example/' } }, own);
+  check('bookmarks must be Schoology addresses', store['nx:data:school.schoology.com|1'].bookmarks, []);
+  check('a page cannot erase data, replace the background or start a custom sync', [
+    await tell({ type: 'nxEraseAll' }, schoologyPage), await tell({ type: 'nxBackground', dataUrl: 'data:image/png;base64,AAAA' }, schoologyPage), await tell({ type: 'startSync', mode: 'full' }, schoologyPage)], ['ignored', 'ignored', 'ignored']);
+  check('a page outside Schoology cannot use the in-page messages', await tell({ type: 'nxOp', name: 'clearAll', args: {} }, { id: 'x', tab: { id: 2 }, url: 'https://evil.example/' }), 'ignored');
+  check('only the extension’s own pages can be opened', [(await tell({ type: 'openPage', path: 'app/app.html#settings' }, own)).ok, (await tell({ type: 'openPage', path: '../../x.html' }, own)).ok], [true, false]);
+  check('a background picture must be a small image data URL', [(await tell({ type: 'nxBackground', dataUrl: 'https://evil.example/x.png' }, own)).ok, (await tell({ type: 'nxBackground', dataUrl: 'data:image/png;base64,iVBORw0KGgo=' }, own)).ok], [false, true]);
+
+  // ---- switching to another account or school never shows the first one's courses
+  store.items = { a1: { schoologyId: 'a1', title: 'Essay', due: '2026-12-21', url: 'u', seenAt: 1 } }; store.courses = [{ id: '1', name: 'Bio' }];
+  store['nx:scope'] = 'school.schoology.com|1';
+  const scanAs = (url, userId) => tell({ type: 'scanned', userId, result: { pageType: 'home', course: '', items: [], warnings: [], parserVersion: '1' } }, { id: 'x', tab: { id: 1 }, url });
+  await scanAs(origin + '/home', null);
+  check('an unreadable user id on the same school keeps the data', [Object.keys(store.items).length, store['nx:scope']], [1, 'school.schoology.com|1']);
+  await scanAs(origin + '/home', '1');
+  check('the same account keeps it', Object.keys(store.items).length, 1);
+  await scanAs(origin + '/home', '2');
+  check('another account on the same school clears what was collected', [Object.keys(store.items).length, store.courses, store['nx:scope']], [0, undefined, 'school.schoology.com|2']);
+  check('the first account’s notes are kept for when they return', store['nx:data:school.schoology.com|1'].notes['a:7'].text, 'remember this');
+
+  // ---- grade history is only kept when turned on, and only for observed changes
+  store['nx:settings'] = { features: { desk: true, gradeHistory: false } };
+  await tell({ type: 'remember', items: [{ schoologyId: 'g1', title: 'Quiz', courseId: '1', courseName: 'Bio', grade: '8/10', url: 'u' }] });
+  check('history off: nothing recorded', (store['nx:data:school.schoology.com|2'] || {}).history, undefined);
+  store['nx:settings'] = { features: { desk: true, gradeHistory: true } };
+  await tell({ type: 'remember', items: [{ schoologyId: 'g1', title: 'Quiz', courseId: '1', courseName: 'Bio', grade: '9/10', url: 'u' }] });
+  await tell({ type: 'remember', items: [{ schoologyId: 'g1', title: 'Quiz', courseId: '1', courseName: 'Bio', grade: '9/10', url: 'u' }] });
+  const hist = store['nx:data:school.schoology.com|2'].history;
+  check('history on: one event for the observed change, none for seeing the same grade again', [hist.length, hist[0].from, hist[0].to], [1, '', '9/10']);
+  await tell({ type: 'remember', items: [{ schoologyId: 'g1', title: 'Quiz', courseId: '1', courseName: 'Bio', grade: '10/10', url: 'u' }] });
+  check('a later change records from and to', store['nx:data:school.schoology.com|2'].history.map((e) => [e.from, e.to]), [['', '9/10'], ['9/10', '10/10']]);
+  check('erase everything (from the extension page) removes it all and sets safe defaults again', [(await tell({ type: 'nxEraseAll' }, own)).ok, Object.keys(store).filter((k) => k.startsWith('nx:data')).length, store['nx:settings'].features.desk], [true, 0, false]);
 } catch (error) {
   failures++;
   results.push('FAIL exception ' + error.stack);

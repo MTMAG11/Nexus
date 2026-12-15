@@ -1,0 +1,70 @@
+// Every change to a person's local data is one of these named operations. The background worker applies them one at a
+// time, so two tabs cannot overwrite each other, and each is validated again on the way in.
+(function (root) {
+  'use strict';
+  const U = root.NexusUtil;
+  const ID = /^[\w-]{1,40}$/;
+  const itemKey = (k) => typeof k === 'string' && /^[ac]:[\w-]{1,40}$/.test(k);
+
+  const OPS = {
+    toggleComplete(d, { id, done }) {
+      if (!ID.test(String(id))) return;
+      if (done) d.completed[id] = Date.now(); else delete d.completed[id];
+    },
+    setNote(d, { key, text }) {
+      if (!itemKey(key)) return;
+      const t = String(text ?? '').slice(0, root.NexusStore.LIMITS.noteChars);
+      if (!t.trim()) delete d.notes[key]; else d.notes[key] = { text: t, at: Date.now() };
+    },
+    addBookmark(d, { key, title, url, courseId, label }) {
+      const safe = U.safeUrl(url);
+      if (!safe || !U.isSchoologyUrl(safe) || typeof title !== 'string') return;
+      if (d.bookmarks.some((b) => b.url === safe)) return;
+      d.bookmarks.unshift({ id: U.uid('b'), key: key || '', title: title.slice(0, 200), url: safe, courseId: courseId || '', label: String(label || '').slice(0, 40), at: Date.now() });
+    },
+    removeBookmark(d, { id }) { d.bookmarks = d.bookmarks.filter((b) => b.id !== id); },
+    setBookmarkLabel(d, { id, label }) { const b = d.bookmarks.find((x) => x.id === id); if (b) b.label = String(label || '').slice(0, 40); },
+    setCourse(d, { id, patch }) {
+      if (!ID.test(String(id)) || !U.isObject(patch)) return;
+      const c = d.courses[id] || { nickname: '', color: '', icon: '', pinned: false, hidden: false, order: null };
+      for (const k of ['nickname', 'color', 'icon', 'pinned', 'hidden', 'order']) if (k in patch) c[k] = patch[k];
+      d.courses[id] = c;
+    },
+    reorderCourses(d, { ids }) { (Array.isArray(ids) ? ids : []).forEach((id, i) => { if (ID.test(String(id))) { d.courses[id] = { nickname: '', color: '', icon: '', pinned: false, hidden: false, order: null, ...(d.courses[id] || {}), order: i }; } }); },
+    saveSim(d, { courseId, sim }) {
+      if (!ID.test(String(courseId)) || !U.isObject(sim)) return;
+      const list = d.sims[courseId] || [];
+      const i = list.findIndex((s) => s.id === sim.id);
+      const next = { id: sim.id || U.uid('s'), name: String(sim.name || 'Scenario').slice(0, 60), changes: sim.changes || {}, added: sim.added || [], removed: sim.removed || [] };
+      if (i >= 0) list[i] = next; else list.push(next);
+      d.sims[courseId] = list;
+    },
+    deleteSim(d, { courseId, id }) { if (d.sims[courseId]) d.sims[courseId] = d.sims[courseId].filter((s) => s.id !== id); },
+    setOfficial(d, { courseId, percent }) { if (!ID.test(String(courseId))) return; if (U.num(percent) === null) delete d.official[courseId]; else d.official[courseId] = U.clamp(percent, 0, 1000); },
+    setGradeConfig(d, { courseId, config }) { if (ID.test(String(courseId)) && U.isObject(config)) d.gradeConfig[courseId] = config; },
+    setGpaCourses(d, { courses }) { if (Array.isArray(courses)) d.gpaCourses = courses.slice(0, 200); },
+    addRecent(d, { key, title, url }) {
+      if (!U.isSchoologyUrl(U.safeUrl(url))) return;
+      d.recent = [{ key, title: String(title || '').slice(0, 150), url, at: Date.now() }, ...d.recent.filter((r) => r.url !== url)].slice(0, root.NexusStore.LIMITS.recent);
+    },
+    addSearch(d, { q }) { const s = String(q || '').trim().slice(0, 80); if (s) d.searches = [s, ...d.searches.filter((x) => x !== s)].slice(0, root.NexusStore.LIMITS.searches); },
+    clearSearches(d) { d.searches = []; },
+    clearNotes(d) { d.notes = {}; },
+    clearBookmarks(d) { d.bookmarks = []; },
+    clearHistory(d) { d.history = []; d.seenGrades = {}; },
+    clearSims(d) { d.sims = {}; },
+    clearCompleted(d) { d.completed = {}; },
+    clearAll(d) { Object.assign(d, root.NexusStore.emptyData()); },
+    pushHistory(d, { events }) { if (Array.isArray(events)) d.history = [...d.history, ...events.filter(U.isObject)].slice(-root.NexusStore.LIMITS.history); },
+    markSeenGrades(d, { map }) { if (U.isObject(map)) Object.assign(d.seenGrades, map); },
+  };
+
+  /** Applies one operation by name. Unknown names do nothing. */
+  function apply(d, name, args) {
+    if (!Object.prototype.hasOwnProperty.call(OPS, name)) return d;
+    OPS[name](d, U.isObject(args) ? args : {});
+    return d;
+  }
+
+  root.NexusOps = { names: Object.keys(OPS), apply };
+})(globalThis);

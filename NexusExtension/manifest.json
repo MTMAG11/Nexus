@@ -1,15 +1,78 @@
 {
   "manifest_version": 3,
-  "name": "Nexus Desk for Schoology",
-  "description": "Syncs the assignments in your own Schoology courses to Nexus Desk, using your normal sign-in. Read-only.",
-  "version": "1.4.3",
+  "name": "Nexus Extension",
+  "description": "Search, notes, bookmarks, grade tools and a customizable look for the Schoology site you already use. Private: everything stays on your device.",
+  "version": "1.5.0",
+  "version_name": "1.0.0",
+  "minimum_chrome_version": "116",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAt19w0GkYM5qWOZ3x/tHzt/fLWergmZt+GiXMMGEDdYAP3fb3rjgX1TlliDOqeiDhosTSxcKxyQf3vLGxSGUfFnO9qvW7ldoHfW+ENx0Mp2DjB6r4N5FIR+tcnAUiNnQvz7DVKqoTfjsMqdDRnMe59LARIWn8Vl4BrIFj+xxnRjJlrPfFz0X38djzbXW3EUKSfE4ZHdPZFoy9yOREDCGHacyqNrDsXlWWdzyI/sHiDXRaW2qyYEn2y1SnEPprDhO3mFQh2122p+BY4q+P/KrIR5izvF5Q+yulynW38Uv2+QRAkoUlTP7t/u5KFtNvDyRwqpiBbIuk7kVau9OmE29jnQIDAQAB",
-  "permissions": ["storage", "nativeMessaging", "offscreen", "alarms"],
-  "host_permissions": ["https://*.schoology.com/*"],
-  "background": { "service_worker": "src/background.js" },
-  "content_scripts": [
-    { "matches": ["https://*.schoology.com/*"], "js": ["src/parser.js", "src/scanner.js", "src/content.js"], "run_at": "document_idle" }
+  "permissions": [
+    "storage",
+    "nativeMessaging",
+    "offscreen",
+    "alarms"
   ],
-  "action": { "default_popup": "src/popup.html", "default_title": "Nexus Desk", "default_icon": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" } },
-  "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+  "host_permissions": [
+    "https://*.schoology.com/*"
+  ],
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.schoology.com/*"
+      ],
+      "js": [
+        "src/core/util.js",
+        "src/core/scope.js",
+        "src/parser.js",
+        "src/scanner.js",
+        "src/content.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.schoology.com/*"
+      ],
+      "js": [
+        "src/core/util.js",
+        "src/core/grades.js",
+        "src/core/gpa.js",
+        "src/core/themes.js",
+        "src/core/settings.js",
+        "src/core/store.js",
+        "src/core/assignments.js",
+        "src/core/search.js",
+        "src/ui/styles.js",
+        "src/ui/kit.js",
+        "src/ui/model.js",
+        "src/ui/views-home.js",
+        "src/ui/views-tools.js",
+        "src/ui/views-grades.js",
+        "src/ui/views-settings.js",
+        "src/ui/app-core.js",
+        "src/page/page.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "src/popup.html",
+    "default_title": "Nexus Extension",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "optional_permissions": [
+    "notifications"
+  ]
 }

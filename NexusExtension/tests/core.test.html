@@ -1,0 +1,257 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Core tests: grades, GPA, themes, settings, storage, assignments, search</title>
+<pre id="out">running</pre>
+<script src="../src/core/util.js"></script>
+<script src="../src/core/grades.js"></script>
+<script src="../src/core/gpa.js"></script>
+<script src="../src/core/themes.js"></script>
+<script src="../src/core/settings.js"></script>
+<script src="../src/core/store.js"></script>
+<script src="../src/core/scope.js"></script>
+<script src="../src/core/assignments.js"></script>
+<script src="../src/core/search.js"></script>
+<script>
+(async () => {
+const results = []; let failures = 0;
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const check = (name, actual, expected) => { const ok = same(actual, expected); if (!ok) failures++; results.push((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : `\n       got      ${JSON.stringify(actual)}\n       expected ${JSON.stringify(expected)}`)); };
+const near = (name, actual, expected, eps = 0.005) => { const ok = typeof actual === 'number' && Math.abs(actual - expected) <= eps; if (!ok) failures++; results.push((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : `\n       got ${actual} expected ${expected}`)); };
+const deepFreeze = (o) => { Object.values(o).forEach((v) => v && typeof v === 'object' && deepFreeze(v)); return Object.freeze(o); };
+const G = NexusGrades, P = NexusGPA, T = NexusThemes, S = NexusSettings, A = NexusAssignments, Q = NexusSearch, U = NexusUtil;
+const a = (id, categoryId, score, max, extra = {}) => ({ id, name: id, categoryId, score, max, status: 'graded', ...extra });
+
+try {
+// ---------- grade engine: total points
+const pts = { model: 'points', categories: [], assignments: [a('a', null, 18, 20), a('b', null, 45, 50), a('c', null, 7, 10)] };
+near('total points: earned over possible', G.compute(pts).percent, (70 / 80) * 100);
+check('total points: letter on the rounded grade (87.5 -> 88 -> B+)', [G.compute(pts).rounded, G.compute(pts).letter], [88, 'B+']);
+check('nothing graded gives no grade, not zero', [G.compute({ model: 'points', assignments: [a('x', null, null, 10, { status: 'ungraded' })] }).percent, G.compute({ model: 'points', assignments: [] }).percent], [null, null]);
+near('ungraded work is left out', G.compute({ model: 'points', assignments: [a('a', null, 10, 10), a('b', null, null, 100, { status: 'ungraded' })] }).percent, 100);
+near('exempt work is left out', G.compute({ model: 'points', assignments: [a('a', null, 8, 10), a('b', null, 0, 100, { status: 'exempt' })] }).percent, 80);
+near('missing work counts as zero by default', G.compute({ model: 'points', assignments: [a('a', null, 10, 10), a('b', null, null, 10, { status: 'missing' })] }).percent, 50);
+near('missing work can be ignored instead', G.compute({ model: 'points', missingPolicy: 'ignore', assignments: [a('a', null, 10, 10), a('b', null, null, 10, { status: 'missing' })] }).percent, 100);
+near('extra credit adds points earned but not points possible', G.compute({ model: 'points', assignments: [a('a', null, 9, 10), a('b', null, 2, 5, { extraCredit: true })] }).percent, 110);
+check('a zero-point assignment that is not extra credit is left out (no divide by zero)', G.classify(a('z', null, 3, 0)).kind, 'excluded');
+check('a negative or missing maximum is left out', [G.classify(a('z', null, 3, -1)).kind, G.classify(a('z', null, 3, undefined)).kind], ['excluded', 'excluded']);
+
+// ---------- rounding and letters
+check('rounding: half rounds up (89.5 -> 90), at zero decimals', G.round(89.5, { decimals: 0 }), 90);
+check('rounding: 89.49 stays 89', G.round(89.49, { decimals: 0 }), 89);
+check('rounding to one decimal', G.round(92.34, { decimals: 1 }), 92.3);
+near('rounding mode none leaves the value', G.round(92.3456, { mode: 'none' }), 92.3456, 1e-9);
+check('letter boundaries (default scale)', [G.letterFor(93), G.letterFor(92.99), G.letterFor(59.9), G.letterFor(0), G.letterFor(100)], ['A', 'A-', 'F', 'F', 'A']);
+check('a custom scale is used', G.letterFor(75, [{ min: 90, letter: 'E' }, { min: 70, letter: 'S' }, { min: 0, letter: 'N' }]), 'S');
+check('letter can follow the raw grade instead of the rounded one', [G.compute({ model: 'points', rounding: { decimals: 0 }, assignments: [a('a', null, 8949, 10000)] }).letter, G.compute({ model: 'points', letterOn: 'raw', rounding: { decimals: 0 }, assignments: [a('a', null, 8949, 10000)] }).letter], ['B+', 'B+']);
+check('rounding up across a boundary changes the letter only when the grade is rounded first', [G.compute({ model: 'points', rounding: { decimals: 0 }, assignments: [a('a', null, 8950, 10000)] }).letter, G.compute({ model: 'points', letterOn: 'raw', rounding: { decimals: 0 }, assignments: [a('a', null, 8950, 10000)] }).letter], ['A-', 'B+']);
+
+// ---------- weighted categories
+const wcats = [{ id: 'hw', name: 'Homework', weight: 20 }, { id: 'tests', name: 'Tests', weight: 50 }, { id: 'proj', name: 'Projects', weight: 30 }];
+const weighted = { model: 'weighted', categories: wcats, rounding: { decimals: 1 }, assignments: [
+  a('h1', 'hw', 9, 10), a('h2', 'hw', 10, 10), a('t1', 'tests', 80, 100), a('p1', 'proj', 45, 50)] };
+near('weighted: category percentages times weights', G.compute(weighted).percent, 95 * 0.2 + 80 * 0.5 + 90 * 0.3);
+near('weighted: a category with nothing graded is left out and weights scale up', G.compute({ ...weighted, assignments: [a('h1', 'hw', 10, 10), a('t1', 'tests', 80, 100)] }).percent, (100 * 20 + 80 * 50) / 70);
+check('weighted: says so when a category is empty', G.compute({ ...weighted, assignments: [a('h1', 'hw', 10, 10)] }).notes.some((n) => /nothing graded yet/.test(n)), true);
+check('weighted: weights that do not add to 100 are reported, not fixed', G.compute({ model: 'weighted', categories: [{ id: 'x', name: 'X', weight: 40 }, { id: 'y', name: 'Y', weight: 40 }], assignments: [a('1', 'x', 1, 1), a('2', 'y', 1, 1)] }).notes.some((n) => /add up to 80/.test(n)), true);
+const noWeight = G.compute({ model: 'weighted', categories: [{ id: 'x', name: 'X' }], assignments: [a('1', 'x', 1, 1)] });
+check('weighted: a category with no weight leaves the grade incomplete and unknown', [noWeight.percent, noWeight.complete], [null, false]);
+check('weighted: uncategorised work is reported and left out', G.compute({ ...weighted, assignments: [...weighted.assignments, a('u', null, 0, 10)] }).notes.some((n) => /no category/.test(n)), true);
+near('weighted: zero-weight categories do not matter', G.compute({ model: 'weighted', categories: [{ id: 'x', name: 'X', weight: 100 }, { id: 'y', name: 'Y', weight: 0 }], assignments: [a('1', 'x', 8, 10), a('2', 'y', 0, 10)] }).percent, 80);
+
+// ---------- dropping the lowest score
+const drops = { model: 'weighted', categories: [{ id: 'q', name: 'Quizzes', weight: 100, dropLowest: 1 }], assignments: [a('q1', 'q', 5, 10), a('q2', 'q', 9, 10), a('q3', 'q', 10, 10)] };
+near('drop lowest: the worst quiz does not count', G.compute(drops).percent, 95);
+check('drop lowest: reports which was dropped', G.compute(drops).categories[0].dropped, ['q1']);
+near('drop lowest: never drops the last remaining score', G.compute({ ...drops, categories: [{ id: 'q', name: 'Quizzes', weight: 100, dropLowest: 5 }] }).percent, 100);
+near('drop lowest compares percentages, not points', G.compute({ model: 'weighted', categories: [{ id: 'q', name: 'Q', weight: 100, dropLowest: 1 }], assignments: [a('x', 'q', 9, 10), a('y', 'q', 50, 100), a('z', 'q', 9, 10)] }).percent, 90);
+near('drop lowest: ties drop the earlier one, deterministically', G.compute({ model: 'weighted', categories: [{ id: 'q', name: 'Q', weight: 100, dropLowest: 1 }], assignments: [a('x', 'q', 5, 10), a('y', 'q', 5, 10), a('z', 'q', 10, 10)] }).percent, 75);
+near('a dropped missing assignment is the one that goes', G.compute({ model: 'weighted', categories: [{ id: 'q', name: 'Q', weight: 100, dropLowest: 1 }], assignments: [a('x', 'q', 10, 10), a('m', 'q', null, 10, { status: 'missing' })] }).percent, 100);
+
+// ---------- weighted grading periods and a final exam
+const q1 = { model: 'points', assignments: [a('a', null, 90, 100)] }, q2 = { model: 'points', assignments: [a('b', null, 70, 100)] };
+const periods = G.computePeriods([{ id: 'q1', name: 'Q1', weight: 40, course: q1 }, { id: 'q2', name: 'Q2', weight: 60, course: q2 }]);
+near('grading periods are weighted', periods.percent, 90 * 0.4 + 70 * 0.6);
+const partial = G.computePeriods([{ id: 'q1', name: 'Q1', weight: 40, course: q1 }, { id: 'q2', name: 'Q2', weight: 60, course: { model: 'points', assignments: [] } }]);
+near('a period with no grade yet is left out and the rest scale up', partial.percent, 90);
+check('and that is reported', partial.notes.some((n) => /scaled up/.test(n)), true);
+near('final exam weight', G.withFinal(88, 20, 70).percent, 88 * 0.8 + 70 * 0.2);
+check('final exam: bad input gives null, not NaN', [G.withFinal(null, 20, 70), G.withFinal(88, 120, 70), G.withFinal(88, 20, undefined)], [null, null, null]);
+near('needed on the final to reach a target', G.neededOnFinal(85, 25, 90).needed, (90 - 85 * 0.75) / 0.25);
+check('final exam: a target that cannot be reached says so', [G.neededOnFinal(50, 20, 90).achievable, G.neededOnFinal(50, 20, 90).bestPossible], [false, 50 * 0.8 + 100 * 0.2]);
+check('final exam: a target already met needs nothing', [G.neededOnFinal(100, 20, 75).alreadyThere, G.neededOnFinal(100, 20, 75).needed], [true, 0]);
+
+// ---------- simulation never touches the official record
+const official = deepFreeze({ model: 'weighted', categories: [{ id: 'hw', name: 'Homework', weight: 40 }, { id: 'ts', name: 'Tests', weight: 60 }],
+  assignments: [a('h1', 'hw', 8, 10), a('t1', 'ts', 70, 100), a('t2', 'ts', null, 100, { status: 'ungraded' }), a('h2', 'hw', null, 10, { status: 'missing' })] });
+const before = JSON.stringify(official);
+const sim = G.simulate(official, { changes: { t2: { score: 90 }, h2: { score: 10 } }, added: [a('new', 'ts', 100, 100)], removed: ['h1'] });
+check('simulate: the official course is untouched (frozen, unchanged)', JSON.stringify(official), before);
+check('simulate: a score on an ungraded or missing item makes it graded', [sim.assignments.find((x) => x.id === 't2').status, sim.assignments.find((x) => x.id === 'h2').status], ['graded', 'graded']);
+check('simulate: added work is marked hypothetical, removed work is gone', [sim.assignments.find((x) => x.id === 'new').hypothetical, sim.assignments.some((x) => x.id === 'h1')], [true, false]);
+check('simulate: official percent is unchanged after computing a simulation', [G.compute(official).percent === G.compute(JSON.parse(before)).percent], [true]);
+check('simulate: the copy does not share objects with the original', sim.assignments[0] !== official.assignments[0], true);
+check('simulate: resetting is just not applying changes', G.compute(G.simulate(official, {})).percent, G.compute(official).percent);
+check('simulate: a changed maximum is applied', G.simulate(official, { changes: { t1: { max: 200 } } }).assignments.find((x) => x.id === 't1').max, 200);
+check('simulate: a status can be set (exempt)', G.simulate(official, { changes: { t1: { status: 'exempt' } } }).assignments.find((x) => x.id === 't1').status, 'exempt');
+
+// ---------- target grade
+const tgt = { model: 'points', categories: [], assignments: [a('a', null, 80, 100)] };
+const need = G.neededScore(tgt, 90, { max: 100 });
+near('target: needed score on a 100-point test to reach 90 from 80/100', need.needed, 100, 0.01);
+const need2 = G.neededScore({ model: 'points', assignments: [a('a', null, 80, 100)] }, 85, { max: 50 });
+near('target: points needed on a 50-point assignment ((80+x)/150 = 85%)', need2.needed, 47.5, 0.01);
+const imp = G.neededScore(tgt, 99, { max: 10 });
+check('target: impossible goals are reported as impossible, with the best case', [imp.achievable, imp.needed, Math.round(imp.best * 100) / 100], [false, null, 81.82]);
+check('target: an already-met goal needs nothing (even a zero keeps 66.7% above 60%)', [G.neededScore(tgt, 60, { max: 20 }).alreadyThere, G.neededScore(tgt, 60, { max: 20 }).needed], [true, 0]);
+check('target: states its assumptions', G.neededScore(tgt, 85, { max: 50 }).assumptions.length > 0, true);
+check('target: refuses without a maximum', G.neededScore(tgt, 85, {}).ok, false);
+const wt = { model: 'weighted', categories: [{ id: 'h', name: 'H', weight: 30 }, { id: 't', name: 'T', weight: 70 }], assignments: [a('h1', 'h', 10, 10), a('t1', 't', 70, 100)] };
+const wneed = G.neededScore(wt, 85, { categoryId: 't', max: 100 });
+// grade = 100*0.3 + tests*0.7, tests = (70+x)/200 -> need tests% = 78.571 -> x = 87.14
+near('target: weighted category', wneed.needed, 87.15, 0.02);
+check('target: weighted course needs a category', G.neededScore(wt, 85, { max: 100 }).ok, false);
+check('target: weighted course with a missing weight refuses', G.neededScore({ ...wt, categories: [{ id: 'h', name: 'H' }, { id: 't', name: 'T', weight: 70 }] }, 85, { categoryId: 't', max: 100 }).ok, false);
+const dropTarget = { model: 'weighted', categories: [{ id: 'q', name: 'Q', weight: 100, dropLowest: 1 }], assignments: [a('x', 'q', 5, 10), a('y', 'q', 9, 10)] };
+const dn = G.neededScore(dropTarget, 85, { categoryId: 'q', max: 10 });
+check('target: works with dropped scores (the 5/10 is dropped once the new one is added)', dn.achievable && dn.needed <= 8, true);
+
+// ---------- baseline against the official grade
+check('compare: matches within tolerance, differs beyond it, unknown without data', [G.compareToOfficial(88.2, 88).matches, G.compareToOfficial(85, 88).matches, G.compareToOfficial(85, null).known], [true, false, false]);
+check('parse score text', [G.parseScore('18/20'), G.parseScore(' 7.5 / 10 '), G.parseScore('A'), G.parseScore(''), G.parseScore(null)], [{ score: 18, max: 20 }, { score: 7.5, max: 10 }, null, null, null]);
+
+// ---------- GPA
+check('GPA: points for letters, case-insensitive; unknown letters are null', [P.pointsFor('A-'), P.pointsFor('b+'), P.pointsFor('Z'), P.pointsFor('')], [3.7, 3.3, null, null]);
+const courses = [{ id: 1, letter: 'A', credits: 1, level: 'regular' }, { id: 2, letter: 'B', credits: 1, level: 'honors' }, { id: 3, letter: 'A-', credits: 0.5, level: 'ap' }, { id: 4, letter: 'F', credits: 1, level: 'ap' }];
+const gp = P.calculate(courses);
+near('GPA unweighted', gp.unweighted, (4 + 3 + 3.7 * 0.5 + 0) / 3.5, 0.001);
+near('GPA weighted: honors +0.5, AP +1, no bonus on an F', gp.weighted, (4 + 3.5 + 4.7 * 0.5 + 0) / 3.5, 0.001);
+check('GPA: excluded and ungraded courses are listed as skipped', P.calculate([{ id: 1, letter: 'A', include: false }, { id: 2, letter: '' }, { id: 3, letter: 'B', credits: 0 }]).skipped.map((s) => s.why), ['excluded', 'no grade', 'no credit']);
+check('GPA: nothing to count gives null', P.calculate([]).weighted, null);
+near('GPA: a weighted cap is honoured', P.calculate([{ id: 1, letter: 'A', level: 'ap' }], { scaleCap: 4 }).weighted, 4);
+near('GPA: a custom scale', P.calculate([{ id: 1, letter: 'S' }], { scale: [{ letter: 'S', points: 2 }] }).unweighted, 2);
+near('GPA: custom level points', P.calculate([{ id: 1, letter: 'B', level: 'ib' }], { levels: { ib: 0.75 } }).weighted, 3.75);
+const terms = P.byTerm([{ id: 1, letter: 'A', term: 'S1' }, { id: 2, letter: 'B', term: 'S2' }]);
+check('GPA by term and cumulative', [terms.terms.map((t) => t.unweighted), terms.cumulative.unweighted], [[4, 3], 3.5]);
+const gpaInput = deepFreeze([{ id: 1, letter: 'A', credits: 1 }]);
+P.calculate(gpaInput); check('GPA: input is not modified', gpaInput[0].letter, 'A');
+
+// ---------- themes: validation, safety, contrast, import/export
+const good = JSON.parse(T.exportTheme(T.BUILTIN[0]));
+check('every built-in theme validates', T.BUILTIN.map((t) => T.validate(t).ok).every(Boolean), true);
+check('every built-in theme meets text contrast', T.BUILTIN.map((t) => T.warnings(t)), T.BUILTIN.map(() => []));
+check('export then import round-trips', T.importTheme(JSON.stringify(good)).theme.colors, T.BUILTIN[0].colors);
+check('import gives a new id each time and never trusts the file id', (() => { const r = T.importTheme(JSON.stringify({ ...good, id: 'nexus-dark' })); return r.theme.id !== 'nexus-dark'; })(), true);
+check('export leaves the background image out', JSON.parse(T.exportTheme({ ...T.BUILTIN[0], background: { enabled: true, opacity: 0.4, blur: 3, fit: 'cover', position: 'center' } })).background.enabled, false);
+for (const [name, bad] of [
+  ['not JSON', 'nope'], ['an array', '[]'], ['wrong format', JSON.stringify({ ...good, format: 'x' })], ['wrong version', JSON.stringify({ ...good, version: 2 })],
+  ['no name', JSON.stringify({ ...good, name: '' })], ['a colour with a url()', JSON.stringify({ ...good, colors: { accent: 'url(https://evil.example/x)' } })],
+  ['a colour with script', JSON.stringify({ ...good, colors: { bg: 'red;}</style><script>alert(1)<\/script>' } })], ['radius out of range', JSON.stringify({ ...good, radius: 500 })],
+  ['font not on the list', JSON.stringify({ ...good, font: 'Evil; background:url(x)' })], ['density not on the list', JSON.stringify({ ...good, density: 'huge' })],
+  ['oversized', JSON.stringify({ ...good, pad: 'x'.repeat(250000) })], ['prototype pollution', '{"format":"nexus-theme","version":1,"name":"x","__proto__":{"polluted":1}}'],
+]) check('invalid theme refused: ' + name, T.importTheme(bad).ok, false);
+check('prototype pollution attempt did not pollute', ({}).polluted, undefined);
+check('an HTML name is cleaned and cannot become markup', T.importTheme(JSON.stringify({ ...good, name: '<img src=x onerror=alert(1)>Sea' })).theme.name.includes('<'), false);
+const css = T.cssText(T.validate({ ...good, name: 'x', colors: { accent: '#ABC' } }).theme, ':root');
+check('colours are normalised and CSS only contains known variables', [css.includes('--nx-accent:#aabbcc;'), /url\(|<|script|expression/i.test(css)], [true, false]);
+check('contrast warnings name the problem', T.warnings(T.validate({ ...good, colors: { text: '#cccccc', bg: '#ffffff', surface: '#ffffff' } }).theme).length > 0, true);
+near('contrast: black on white is 21:1', T.contrast('#000000', '#ffffff'), 21, 0.01);
+check('system theme follows the browser preference', [T.resolve({ themeId: 'system', customThemes: [] }, true).id, T.resolve({ themeId: 'system', customThemes: [] }, false).id], ['nexus-dark', 'nexus-light']);
+check('an unknown theme id falls back to the first built-in', T.resolve({ themeId: 'gone', customThemes: [] }, false).id, 'nexus-light');
+check('accent override is applied and sanitised', [T.resolve({ themeId: 'nexus-light', overrides: { accent: '#ff0000' } }).colors.accent, T.resolve({ themeId: 'nexus-light', overrides: { accent: 'red' } }).colors.accent], ['#ff0000', '#4f46e5']);
+check('a custom theme is selectable', T.resolve({ themeId: 'mine', customThemes: [{ ...T.BUILTIN[1], id: 'mine', name: 'Mine' }] }).name, 'Mine');
+
+// ---------- settings
+check('defaults are valid and complete', S.sanitize(undefined).mode, 'enhanced');
+check('garbage settings fall back to defaults', S.sanitize({ mode: 'weird', enabled: 'x', features: { search: 'yes' }, dashboard: { order: 'no' } }).features.search, true);
+check('feature flags are only booleans', S.sanitize({ features: { desk: true, search: false, bogus: true } }).features, { ...S.DEFAULTS.features, desk: true, search: false });
+check('the dashboard order keeps every section exactly once', S.sanitize({ dashboard: { order: ['recent', 'recent', 'zzz', 'upcoming'] } }).dashboard.order, ['recent', 'upcoming', 'overdue', 'recentGrades', 'courses', 'bookmarks']);
+check('safe mode and disabling switch the interface off', [S.active({ enabled: true, safeMode: false, disabledPages: [] }, 'home'), S.active({ enabled: true, safeMode: true, disabledPages: [] }, 'home'), S.active({ enabled: false, safeMode: false, disabledPages: [] }, 'home'), S.active({ enabled: true, safeMode: false, disabledPages: ['home'] }, 'home')], [true, false, false, false]);
+check('invalid custom themes in settings are dropped, valid ones kept', S.sanitize({ customThemes: [{ ...good, id: 'ok', name: 'Fine' }, { format: 'x' }, 5] }).customThemes.map((t) => t.name), ['Fine']);
+check('new installs have Nexus Desk integration off', S.DEFAULTS.features.desk, false);
+check('grade history and notifications are off by default', [S.DEFAULTS.features.gradeHistory, S.DEFAULTS.features.notifications, S.DEFAULTS.notifications.hideValues], [false, false, true]);
+
+// ---------- storage: migrations, scoping, limits
+const fakeArea = (initial) => { const d = { ...initial }; return { d, async get(k) { const keys = Array.isArray(k) ? k : [k]; const o = {}; for (const x of keys) if (x in d) o[x] = JSON.parse(JSON.stringify(d[x])); return o; }, async set(o) { Object.assign(d, JSON.parse(JSON.stringify(o))); }, async remove(k) { delete d[k]; } }; };
+const fresh = fakeArea({}); const s1 = NexusStore.create(fresh); await s1.init();
+check('a fresh install gets default settings, Desk off', [(await s1.getSettings()).features.desk, fresh.d['nx:schema']], [false, 1]);
+const upgraded = fakeArea({ items: { 1: { title: 'x' } }, sent: { 1: 'f' }, lastSync: { at: 1 }, settings: { interval: 0 } }); await NexusStore.create(upgraded).init();
+const us = await NexusStore.create(upgraded).getSettings();
+check('an upgrade from the integration-only extension keeps Nexus Desk on and the page untouched (classic)', [us.features.desk, us.mode], [true, 'classic']);
+check('the old extension data is left alone by the migration', [upgraded.d.items[1].title, upgraded.d.sent[1], upgraded.d.settings.interval], ['x', 'f', 0]);
+await NexusStore.create(upgraded).init(); check('running the migration again changes nothing', (await NexusStore.create(upgraded).getSettings()).features.desk, true);
+check('settings updates are validated', (await s1.setSettings({ mode: 'bogus', themeId: 'midnight' })).mode, 'enhanced');
+check('a function can update settings', (await s1.setSettings((s) => { s.features.notes = false; return s; })).features.notes, false);
+await s1.mutateData('school.schoology.com|1', (d) => { d.notes['a:100'] = { text: 'private', at: 1 }; d.completed['100'] = 5; });
+await s1.mutateData('school.schoology.com|2', (d) => { d.notes['a:100'] = { text: 'someone else', at: 1 }; });
+check('data is separated per account', [(await s1.getData('school.schoology.com|1')).notes['a:100'].text, (await s1.getData('school.schoology.com|2')).notes['a:100'].text, (await s1.getData('other.schoology.com|1')).notes], ['private', 'someone else', {}]);
+await s1.clearData('school.schoology.com|1');
+check('clearing one account leaves another', [Object.keys((await s1.getData('school.schoology.com|1')).notes).length, Object.keys((await s1.getData('school.schoology.com|2')).notes).length], [0, 1]);
+check('scope keys: host and user', [NexusScope.scopeKey('https://School.Schoology.com', '123'), NexusScope.scopeKey('https://x.schoology.com', 'abc'), NexusScope.scopeKey('garbage', null)], ['school.schoology.com|123', 'x.schoology.com|unknown-user', 'unknown|unknown-user']);
+const doc = new DOMParser().parseFromString('<div id="header"><a href="/user/4567/info">Me</a></div>', 'text/html');
+check('the signed-in user is read from the header profile link', NexusScope.detectUser(doc), '4567');
+check('no profile link gives no user', NexusScope.detectUser(new DOMParser().parseFromString('<p>hi</p>', 'text/html')), null);
+const huge = NexusStore.sanitizeData({ notes: { 'a:1': { text: 'x'.repeat(99999) }, 'bad key': { text: 'y' }, '__proto__': { text: 'z' } }, bookmarks: [{ title: 'ok', url: 'https://a.schoology.com/x' }, { title: 'bad', url: 'javascript:alert(1)' }, { title: 5 }] });
+check('stored notes are size-limited, odd keys dropped, javascript: bookmarks dropped', [huge.notes['a:1'].text.length, Object.keys(huge.notes), huge.bookmarks.map((b) => b.title)], [5000, ['a:1'], ['ok']]);
+check('course appearance is validated', NexusStore.sanitizeData({ courses: { 5: { nickname: 'Bio', color: 'url(x)', pinned: true } } }).courses[5], { nickname: 'Bio', color: '', icon: '', pinned: true, hidden: false, order: null });
+
+// ---------- assignments
+const NOW = new Date(2026, 11, 15, 10, 0).getTime();
+const items = {
+  1: { schoologyId: '1', title: 'Essay', courseId: '10', courseName: 'English 9', due: '2026-12-16T13:00', description: 'Write it', seenAt: 5 },
+  2: { schoologyId: '2', title: 'Lab', courseId: '20', courseName: 'Biology', due: '2026-12-15T09:00', dueExact: true, dueLocal: '2026-12-15T09:00', submission: 'submitted', grade: '18/20', overdueAt: NOW - 1000, seenAt: 4 },
+  3: { schoologyId: '3', title: 'Reading', courseId: '10', courseName: 'English 9', due: '2026-12-15', seenAt: 3 },
+  4: { schoologyId: '4', title: 'Open task', courseId: '20', courseName: 'Biology', seenAt: 2 },
+  5: { schoologyId: '5', title: 'Essay', courseId: '10', courseName: 'English 9', due: '2026-12-16T13:00', seenAt: 1 },
+  6: { schoologyId: '6', title: 'Quiz', courseId: '20', courseName: 'Biology', due: '2026-12-10T09:00', overdueAt: NOW - 1000, seenAt: 1 },
+};
+const courseList = [{ id: '10', name: 'English 9' }, { id: '20', name: 'Biology' }, { id: '30', name: 'Art', listed: false }];
+const data = { completed: { 3: NOW }, courses: { 20: { nickname: 'Bio', color: '#ff0000', hidden: false } } };
+const all = A.dedupe(A.rows(items, courseList, data, NOW));
+check('duplicates (same course, title, deadline) are merged and counted', [all.length, all.find((r) => r.title === 'Essay').duplicates], [5, 1]);
+check('course nickname is local and the original name stays available', A.courseView(courseList[1], data.courses[20]), { id: '20', original: 'Biology', name: 'Bio', nickname: 'Bio', color: '#ff0000', icon: '', pinned: false, hidden: false, order: null, section: '', code: '' });
+const ids = (view, extra) => A.select(all, { view, ...extra }, 'due', NOW).map((r) => r.id);
+check('upcoming: future, not done, not submitted, soonest first', ids('upcoming'), ['1']);
+check('due today lists today whatever the time', ids('today').sort(), ['2', '3']);
+check('overdue means Schoology listed it as overdue (and it is not submitted or marked done)', ids('overdue'), ['6']);
+check('submitted comes only from Schoology', ids('submitted'), ['2']);
+check('marked done is local and separate', ids('completed'), ['3']);
+check('a locally completed item is never shown as submitted', all.find((r) => r.id === '3').submission, '');
+check('graded uses the grade Schoology showed', ids('graded'), ['2']);
+check('no due date', ids('nodue'), ['4']);
+check('a missing due date stays unknown (no invented date)', all.find((r) => r.id === '4').due, null);
+check('filter by course and by text', [ids('all', { courseIds: ['20'] }).sort(), ids('all', { text: 'write' })], [['2', '4', '6'], ['1']]);
+check('filter by date range', ids('all', { from: '2026-12-16', to: '2026-12-16' }), ['1']);
+check('a hidden course is left out unless asked for', [A.select(A.rows(items, courseList, { ...data, courses: { 20: { hidden: true } } }, NOW), { view: 'all' }, 'due', NOW).length, A.select(A.rows(items, courseList, { ...data, courses: { 20: { hidden: true } } }, NOW), { view: 'all', includeHidden: true }, 'due', NOW).length], [3, 6]);
+check('sort by due puts undated work last', A.select(all, { view: 'all' }, 'due', NOW).map((r) => r.id).pop(), '4');
+check('agenda groups by day', A.agenda(A.select(all, { view: 'all' }, 'due', NOW)).map((g) => [g.date, g.items.length]), [['2026-12-10', 1], ['2026-12-15', 2], ['2026-12-16', 1], ['none', 1]]);
+check('stable keys: the same assignment gets the same key after a refresh', A.rows({ 1: { ...items[1], description: 'changed', seenAt: 99 } }, courseList, data, NOW)[0].key, 'a:1');
+check('counts per view', A.counts(all, NOW).all, 5);
+check('the grade text is parsed for display', all.find((r) => r.id === '2').score, { score: 18, max: 20 });
+
+// ---------- search
+const notes = { 'a:1': { text: 'ask about the thesis statement' } };
+const bookmarks = [{ id: 'b1', title: 'Study guide', url: 'https://a.schoology.com/x', label: 'exam' }];
+const withRes = A.rows({ ...items, 7: { schoologyId: '7', title: 'Poster', courseId: '20', courseName: 'Biology', folder: ['Unit 2', 'Cells'], resources: [{ title: 'Rubric PDF', url: 'https://a.schoology.com/r' }] } }, courseList, data, NOW);
+const index = Q.build({ rows: withRes, courses: A.courseList(courseList, data.courses), bookmarks, notes });
+const find = (q, o) => Q.query(index, q, o).results.map((r) => r.type + ':' + r.title);
+check('search finds assignments, courses, folders, resources, bookmarks and notes', [find('essay')[0], find('cells'), find('rubric'), find('study'), find('thesis'), find('bio').includes('course:Bio')], ['assignment:Essay', ['folder:Cells'], ['resource:Rubric PDF'], ['bookmark:Study guide'], ['note:Essay'], true]);
+check('all words must match, in any order', [find('english essay').length > 0, find('essay biology').length], [true, 0]);
+check('accents and case do not matter', [Q.norm('Café'), find('ESSAY').length > 0], ['cafe', true]);
+check('type filter and course filter', [find('e', { types: ['course'] }).every((x) => x.startsWith('course:')), find('lab', { courseId: '10' }).length], [true, 0]);
+check('empty query returns nothing', Q.query(index, '   ').results, []);
+check('title matches rank above body matches', Q.query(index, 'write').results[0].type, 'assignment');
+check('coverage says when courses are missing', [Q.coverage(courseList, withRes, 1).complete, Q.coverage(courseList, withRes.filter((r) => r.courseId === '10'), 1).text.includes('1 of 2')], [true, true]);
+check('coverage says when nothing was read', Q.coverage([], [], null).text.includes('No courses'), true);
+const doc2 = new DOMParser().parseFromString('<p></p>', 'text/html');
+check('highlighting returns nodes, not markup', U.highlight(doc2, 'Hello <b>World</b> hello', ['hello']).map((n) => n.nodeName), ['MARK', '#text', 'MARK']);
+
+// ---------- safe DOM building
+const box = U.h(doc2, 'div', { class: 'x', onclick: 'alert(1)', href: 'javascript:alert(1)', 'data-a': '1' }, '<img src=x onerror=alert(1)>', null, [U.h(doc2, 'a', { href: 'javascript:alert(2)' }, 'bad'), U.h(doc2, 'a', { href: 'https://a.schoology.com/' }, 'good')]);
+check('h(): text stays text, handlers and javascript: links are refused', [box.querySelector('img'), box.getAttribute('onclick'), box.querySelectorAll('a')[0].hasAttribute('href'), box.querySelectorAll('a')[1].getAttribute('href'), box.textContent.startsWith('<img')], [null, null, false, 'https://a.schoology.com/', true]);
+check('safeUrl allows http(s) only', [U.safeUrl('javascript:alert(1)'), U.safeUrl('data:text/html,x'), U.safeUrl('/course/1', 'https://a.schoology.com'), U.safeUrl('https://x.test/')], ['', '', 'https://a.schoology.com/course/1', 'https://x.test/']);
+check('only schoology.com is accepted as Schoology', [U.isSchoologyUrl('https://app.schoology.com/x'), U.isSchoologyUrl('https://schoology.com.evil.example/'), U.isSchoologyUrl('http://a.schoology.com/'), U.isSchoologyUrl('https://notschoology.com/')], [true, false, false, false]);
+check('parseJSON refuses prototype keys and oversize', [U.parseJSON('{"a":{"__proto__":1}}'), U.parseJSON('{"a":1}'), U.parseJSON('x'.repeat(10), 5)], [undefined, { a: 1 }, undefined]);
+} catch (error) { failures++; results.push('FAIL exception ' + error.stack); }
+document.getElementById('out').textContent = results.join('\n') + `\nRESULT: ${results.length} checks, ${failures} failures`;
+})();
+</script>

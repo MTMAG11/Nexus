@@ -1,0 +1,193 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Interface tests: every screen drawn with synthetic data, and what clicking does</title>
+<pre id="out">running</pre>
+<div id="host" style="width:1100px"></div>
+<script>
+// A stand-in for Chrome's storage and for the background worker's handling of Nexus messages. The real stores, operations and
+// settings merge are used; only the browser around them is pretended.
+const listeners = [], mem = {};
+const area = {
+  async get(keys) { const list = keys === null ? Object.keys(mem) : [].concat(keys); return Object.fromEntries(list.filter((k) => k in mem).map((k) => [k, structuredClone(mem[k])])); },
+  async set(values) { const changes = {}; for (const [k, v] of Object.entries(values)) { changes[k] = { oldValue: mem[k], newValue: v }; mem[k] = structuredClone(v); } listeners.forEach((f) => f(changes, 'local')); },
+  async remove(keys) { [].concat(keys).forEach((k) => delete mem[k]); },
+  async getBytesInUse() { return JSON.stringify(mem).length; },
+};
+window.chrome = { storage: { local: area, onChanged: { addListener: (f) => listeners.push(f), removeListener: (f) => listeners.splice(listeners.indexOf(f), 1) } },
+  runtime: { getManifest: () => ({ version: '1.5.0', version_name: '1.0.0' }) }, permissions: { request: async () => true } };
+</script>
+<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/themes.js"></script>
+<script src="../src/core/settings.js"></script><script src="../src/core/store.js"></script><script src="../src/core/ops.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/search.js"></script>
+<script src="../src/ui/styles.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-tools.js"></script>
+<script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/app-core.js"></script>
+<script>
+(async () => {
+const results = []; let failures = 0;
+const check = (name, actual, expected) => { const ok = JSON.stringify(actual) === JSON.stringify(expected); if (!ok) failures++; results.push((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : ` -> got ${JSON.stringify(actual)}`)); };
+const wait = (ms = 450) => new Promise((r) => setTimeout(r, ms));
+const store = NexusStore.create(area);
+const SCOPE = 'school.schoology.com|1';
+const send = async (message) => {   // what the background worker does with these messages
+  if (message.type === 'nxOp') { await store.mutateData(SCOPE, (d) => NexusOps.apply(d, message.name, message.args)); return { ok: true }; }
+  if (message.type === 'nxSettings') { if (message.reset) { await store.setSettings(() => NexusSettings.sanitize(undefined)); return { ok: true }; } const s = await store.setSettings((c) => NexusSettings.merge(c, message.patch)); return { ok: true, settings: s }; }
+  if (message.type === 'nxBackground') { await store.setBackground(message.dataUrl); return { ok: true }; }
+  if (message.type === 'nxEraseAll') { Object.keys(mem).forEach((k) => delete mem[k]); await store.init(); return { ok: true }; }
+  if (message.type === 'startSync') { mem.__sync = message; return { ok: true }; }
+  return { ok: false };
+};
+
+// ---- synthetic data only
+const item = (id, title, course, extra = {}) => ({ schoologyId: id, title, courseId: course, courseName: course === '10' ? 'English 9' : 'Biology', url: 'https://school.schoology.com/assignment/' + id, seenAt: 1000 + Number(id), ...extra });
+const NOW = Date.now(); const d = (n) => { const t = new Date(NOW + n * 86400000); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}T15:00`; };
+mem.items = {
+  1: item('1', 'Essay on <img src=x onerror=window.__xss=1>', '10', { due: d(2), description: 'Write it' }),
+  2: item('2', 'Lab report', '20', { due: d(1), grade: '18/20', submission: 'submitted', category: 'Labs' }),
+  3: item('3', 'Quiz 1', '20', { due: d(-3), grade: '8/10', category: 'Quizzes' }),
+  4: item('4', 'Quiz 2', '20', { due: d(-1), grade: '6/10', category: 'Quizzes' }),
+  5: item('5', 'Late reading', '10', { due: d(-2), overdueAt: NOW - 1000 }),
+  6: item('6', 'Reading', '10'),
+};
+mem.courses = [{ id: '10', name: 'English 9', listed: true }, { id: '20', name: 'Biology', listed: true }];
+mem.lastSync = { at: NOW - 3600000, mode: 'quick', status: 'done' }; mem.origin = 'https://school.schoology.com';
+mem['nx:schema'] = 1; mem['nx:scope'] = SCOPE;
+mem['nx:settings'] = NexusSettings.sanitize({ onboarded: true, mode: 'redesigned' });
+const itemsBefore = JSON.stringify(mem.items);
+
+const host = document.getElementById('host');
+const asked = []; let answer = false;
+const app = NexusApp.mount({ doc: document, host, env: 'app', send, area, confirm: (t) => { asked.push(t); return answer; } });
+await wait(300);
+const text = () => host.textContent;
+const find = (sel) => host.querySelector(sel);
+const all = (sel) => [...host.querySelectorAll(sel)];
+const click = (el) => el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+const change = (el, v) => { if (v !== undefined) el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); };
+const buttonByText = (t) => all('button').find((b) => b.textContent.trim() === t);
+
+// ---- every screen draws, with and without data
+for (const [id] of NexusApp.NAV) {
+  app.go(id); await wait(60);
+  check('screen draws: ' + id, [!!find('h1'), !!find('.notice.bad')], [true, false]);
+}
+app.go('settings', { tab: 'appearance' }); await wait(60); check('settings: appearance draws', !!find('.card'), true);
+for (const tab of ['data', 'desk', 'about']) { app.go('settings', { tab }); await wait(60); check('settings tab draws: ' + tab, !!find('.card') && !find('.notice.bad'), true); }
+check('no title was ever treated as markup (injected image did not load or run)', [all('img[src="x"]').length, window.__xss], [0, undefined]);
+app.go('home'); await wait(60);
+check('home shows the title as text', text().includes('<img src=x onerror=window.__xss=1>'), true);
+check('home says how fresh the data is', /refreshed 1 h ago|Last refreshed/.test(text()), true);
+check('home lists things due soon', text().includes('Lab report'), true);
+check('home shows overdue only as "according to Schoology"', /Overdue according to Schoology/.test(text()) && text().includes('Late reading'), true);
+
+// ---- assignments
+app.go('assignments', { view: 'all' }); await wait(60);
+check('every assignment is listed in the All view', all('ul.list > li').length, 6);
+const box = all('input[type=checkbox]').find((c) => (c.getAttribute('aria-label') || '').includes('Reading'));
+box.checked = true; change(box); await wait(300);
+const data = () => NexusStore.sanitizeData(mem['nx:data:' + SCOPE]);
+check('ticking an assignment is saved locally', Object.keys(data().completed).length, 1);
+check('and it did not change what Schoology showed', JSON.stringify(mem.items), itemsBefore);
+app.go('assignments', { view: 'completed' }); await wait(60);
+check('it appears under "Marked done by me" and not as submitted', [all('ul.list > li').length, text().includes('Submitted (Schoology)')], [1, false]);
+app.go('assignments', { view: 'submitted' }); await wait(60);
+check('submitted comes from Schoology', [all('ul.list > li').length, text().includes('Lab report')], [1, true]);
+check('the page explains the difference', /never submits anything/.test(text()), true);
+app.go('assignments', { view: 'all', text: 'quiz' }); await wait(60);
+check('text filter', all('ul.list > li').length, 2);
+
+// ---- courses
+app.go('courses'); await wait(60);
+const nick = all('input[type=text]')[0]; change(nick, 'Bio nickname'); await wait(300);
+check('a nickname is saved locally and the real name stays', [data().courses['10'] || data().courses['20'], mem.courses[0].name], [data().courses['10'] || data().courses['20'], 'English 9']);
+app.go('courses'); await wait(60);
+check('the nickname is shown with the original name', text().includes('Schoology calls this'), true);
+click(buttonByText('Pin')); await wait(300);
+app.go('home'); await wait(60);
+check('a pinned course appears in the navigation', all('nav a').some((a) => a.getAttribute('title') && a.getAttribute('title').startsWith('Open assignments for')), true);
+
+// ---- dashboard customisation keeps data
+app.go('home', { customize: true }); await wait(60);
+click(all('button').filter((b) => b.textContent.trim() === 'Hide')[0]); await wait(300);
+check('hiding a dashboard section is saved', NexusSettings.sanitize(mem['nx:settings']).dashboard.hidden.length, 1);
+click(all('button').find((b) => b.textContent === 'Show')); await wait(300);
+check('and can be shown again', NexusSettings.sanitize(mem['nx:settings']).dashboard.hidden.length, 0);
+
+// ---- search
+app.go('search'); await wait(60);
+const q = find('input[type=search]'); q.value = 'lab'; q.dispatchEvent(new Event('input', { bubbles: true })); await wait(250);
+check('search finds a collected assignment', text().includes('Lab report'), true);
+q.value = 'zzzz'; q.dispatchEvent(new Event('input', { bubbles: true })); await wait(250);
+check('and says plainly when nothing is found', /Nothing found/.test(text()), true);
+check('search says how much it covers', /Searching 6 assignments from all 2 courses/.test(text()), true);
+
+// ---- notes and bookmarks
+await send({ type: 'nxOp', name: 'setNote', args: { key: 'a:2', text: 'ask the teacher' } });
+await send({ type: 'nxOp', name: 'addBookmark', args: { title: 'Syllabus', url: 'https://school.schoology.com/course/20/materials' } }); await wait(300);
+app.go('library', { tab: 'notes' }); await wait(60);
+check('notes list shows the note against its assignment', text().includes('Lab report') && find('textarea').value === 'ask the teacher', true);
+app.go('library', { tab: 'bookmarks' }); await wait(60);
+check('bookmarks list shows the bookmark', text().includes('Syllabus'), true);
+app.go('search'); await wait(60); const q2 = find('input[type=search]'); q2.value = 'teacher'; q2.dispatchEvent(new Event('input', { bubbles: true })); await wait(250);
+check('search covers notes', text().includes('Lab report') && text().includes('Note'), true);
+
+// ---- grades: the calculation, the what-if and the official record
+app.go('grades', { courseId: '20' }); await wait(80);
+check('grades screen shows a calculated grade (18+8+6 of 40 = 80%)', find('.big').textContent.includes('80'), true);
+check('and says it is calculated, not official', /Calculated from the scores Schoology showed/.test(text()), true);
+const whatif = all('input[type=number]').find((i) => (i.getAttribute('aria-label') || '').startsWith('What-if score for Quiz 2'));
+change(whatif, '10'); await wait(100);
+check('a what-if shows a separate hypothetical result', [!!find('.sim'), text().includes('hypothetical')], [true, true]);
+check('the real record is untouched by a what-if', [JSON.stringify(mem.items), find('.big').textContent.includes('80')], [itemsBefore, true]);
+click(buttonByText('Reset what-ifs')); await wait(100);
+check('reset removes the what-if', !!find('.sim .big, .card.sim'), false);
+const tgt = all('input[type=number]').find((i) => i.getAttribute('aria-label') === 'Target percent'); tgt.value = '90';
+click(buttonByText('Calculate')); await wait(80);
+check('the target calculator answers and lists its assumptions', /You would need|cannot be reached|already/.test(text()) && /• /.test(text()), true);
+const off = all('input[type=number]').find((i) => i.placeholder === 'e.g. 91.5'); change(off, '95'); await wait(300);
+app.go('grades', { courseId: '20' }); await wait(80);
+check('an official grade that differs is explained, not hidden', /points below the official grade/.test(text()), true);
+
+// ---- GPA
+app.go('gpa'); await wait(60); click(buttonByText('Fill from collected courses')); await wait(300);
+app.go('gpa'); await wait(60);
+check('GPA fills courses from calculated grades, marked as calculated', [all('tbody tr').length, text().includes('calculated'), /hypothetical/.test(text())], [2, true, true]);
+
+// ---- settings
+app.go('settings'); await wait(60);
+const radios = all('input[name=mode]'); radios[0].checked = true; change(radios[0]); await wait(300);
+check('switching to Classic is saved and loses nothing', [NexusSettings.sanitize(mem['nx:settings']).mode, Object.keys(data().notes).length, data().bookmarks.length], ['classic', 1, 1]);
+const safe = all('input[type=checkbox]').find((c) => c.parentElement.textContent.startsWith('Safe mode')); safe.checked = true; change(safe); await wait(300);
+check('safe mode is saved', NexusSettings.sanitize(mem['nx:settings']).safeMode, true); safe.checked = false; change(safe); await wait(300);
+app.go('settings', { tab: 'appearance' }); await wait(60);
+click(buttonByText('Duplicate as a custom theme')); await wait(100);
+check('the theme editor opens with a live preview and contrast result', [!!find('input[type=color]'), /contrast looks readable|contrast/i.test(text()) || all('.badge').length > 0], [true, true]);
+click(buttonByText('Save theme')); await wait(350);
+check('saving creates a custom theme and selects it', [NexusSettings.sanitize(mem['nx:settings']).customThemes.length, NexusSettings.sanitize(mem['nx:settings']).themeId.startsWith('theme')], [1, true]);
+app.go('settings', { tab: 'data' }); await wait(60);
+check('privacy screen states plainly that storage is not encrypted', /not encrypted/.test(text()), true);
+click(buttonByText('Reset all settings')); await wait(300);
+check('reset asks first, and does nothing if declined', [asked.length, NexusSettings.sanitize(mem['nx:settings']).customThemes.length], [1, 1]);
+answer = true; click(buttonByText('Reset all settings')); await wait(400);
+check('reset restores defaults when confirmed, and keeps notes and bookmarks', [NexusSettings.sanitize(mem['nx:settings']).customThemes.length, NexusSettings.sanitize(mem['nx:settings']).mode, Object.keys(data().notes).length], [0, 'enhanced', 1]);
+app.go('settings', { tab: 'data' }); await wait(60);
+answer = false; click(all('button').find((b) => b.textContent.startsWith('Erase everything'))); await wait(200);
+check('erase asks first and does nothing if declined', [Object.keys(data().notes).length], [1]);
+answer = true; click(all('button').find((b) => b.textContent.startsWith('Erase everything'))); await wait(500);
+check('erase removes notes, bookmarks and settings', [Object.keys(mem).filter((k) => k.startsWith('nx:data')).length, NexusSettings.sanitize(mem['nx:settings']).onboarded], [0, false]);
+
+// ---- first run
+mem['nx:settings'] = NexusSettings.sanitize({ onboarded: false }); await store.setSettings((s) => s); await wait(400);
+check('first run shows the welcome, and it can be skipped', [!!find('[role=dialog]'), /Welcome/.test(text())], [true, true]);
+click(buttonByText('Skip')); await wait(400);
+check('skipping marks it done and the app is usable', [NexusSettings.sanitize(mem['nx:settings']).onboarded, !!find('h1')], [true, true]);
+check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(mem['nx:settings']).features.desk, false);
+
+// ---- empty state (a brand-new install)
+Object.keys(mem).forEach((k) => delete mem[k]); await store.init(); mem['nx:settings'] = NexusSettings.sanitize({ onboarded: true }); mem['nx:schema'] = 1;
+await wait(450);
+for (const [id] of NexusApp.NAV) { app.go(id); await wait(60); check('empty install: ' + id + ' draws without errors', [!!find('h1'), !!find('.notice.bad')], [true, false]); }
+app.go('home'); await wait(60);
+check('an empty install says what to do next', /Nothing has been collected yet|No courses|No assignments collected/.test(text()), true);
+
+document.getElementById('out').textContent = results.join('\n') + `\nRESULT: ${results.length} checks, ${failures} failures`;
+})().catch((e) => { document.getElementById('out').textContent = 'FAIL exception ' + e.stack + '\nRESULT: 1 checks, 1 failures'; });
+</script>

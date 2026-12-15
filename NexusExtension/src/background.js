@@ -1,5 +1,5 @@
 // The only writer of the collected list, and the only code that talks to the Mac app.
-importScripts('shared.js');
+importScripts('shared.js', 'core/util.js', 'core/grades.js', 'core/themes.js', 'core/settings.js', 'core/store.js', 'core/scope.js', 'core/ops.js');
 const HOST = 'com.nexusdesk.bridge';
 let queue = Promise.resolve();
 
@@ -62,6 +62,7 @@ async function save(values) {
 async function remember(found, extra = {}) {
   const { items, sent, pending, failed, unread } = await state();
   const now = Date.now();
+  await recordGrades(items, found, now).catch(() => {});
   for (const item of found) {
     items[item.schoologyId] = NexusShared.mergeItem(items[item.schoologyId], item, now);
     // A folder listing alone doesn't mean the assignment's own page could be read.
@@ -73,7 +74,18 @@ async function remember(found, extra = {}) {
     storageNote: dropped.length || !fits ? { at: now, dropped: dropped.length, full: !fits } : null });
 }
 
-function native(message) {
+// The Nexus Desk link is an optional module: nothing talks to the Mac app unless it was switched on.
+const nx = NexusStore.create(chrome.storage.local);
+const ready = nx.init();
+const DESK_OFF = { ok: false, disabled: true, unavailable: true, error: 'The Nexus Desk link is switched off. Turn it on in Settings.' };
+
+async function native(message) {
+  await ready;
+  if (!(await nx.getSettings()).features.desk) return DESK_OFF;
+  return nativeCall(message);
+}
+
+function nativeCall(message) {
   return new Promise((resolve) => {
     chrome.runtime.sendNativeMessage(HOST, message, (response) => {
       if (chrome.runtime.lastError) resolve({ ok: false, unavailable: true, error: chrome.runtime.lastError.message });
@@ -176,6 +188,7 @@ async function preview() {
 async function autoSend() {
   const { items, sent, failed, pending, settings, autoSend: approved } = await state();
   if (!approved && !settings.autoImport) return;
+  if (!(await nx.getSettings()).features.desk) return;
   let changed = Object.keys(settings.autoImport ? items : sent).filter((id) => {
     if (!items[id]) return false;
     // A version the app already refused waits for you rather than being retried on every page.
@@ -334,9 +347,20 @@ async function onAlarm() {
   await startSync({ mode: !lastSync?.fullAt || Date.now() - lastSync.fullAt > week ? 'full' : 'quick' });
 }
 
+const PAGE_MESSAGES = new Set(['scanned', 'nxOp', 'nxSettings', 'openPage', 'nxRefresh']);
+const OWN_PAGES = new Set(['app/app.html', 'manage.html', 'desk.html']);
+
 const handlers = {
-  async scanned({ result: r }, sender) {
+  /** Opens one of the extension's own pages in a tab (content scripts cannot). */
+  async openPage({ path }) {
+    const [file, hash] = String(path || '').split('#');
+    if (!OWN_PAGES.has(file)) return { ok: false, error: 'Unknown page.' };
+    await chrome.tabs.create({ url: chrome.runtime.getURL('src/' + file + (hash ? '#' + hash.replace(/[^\w?=%.,-]/g, '') : '')) });
+    return { ok: true };
+  },
+  async scanned({ result: r, userId }, sender) {
     await useOrigin(schoolOrigin(sender.url || sender.tab?.url || ''));
+    await trackScope(schoolOrigin(sender.url || sender.tab?.url || ''), userId);
     const extra = {};
     if (r.pageType !== 'unsupported' && r.pageType !== 'login') {
       extra.lastScan = { at: Date.now(), pageType: r.pageType, course: r.course, found: r.items.length, warnings: r.warnings,
@@ -379,6 +403,8 @@ const handlers = {
     await chrome.storage.local.set({ courses: courses.map((c) => (c.id === id ? { ...c, excluded: !!excluded, isNew: false } : c)) });
   },
   startSync: (message) => startSync(message),
+  /** The in-page Refresh button: a quick sync and nothing else. */
+  nxRefresh: () => startSync({ mode: 'quick' }),
   async cancelSync() {
     const { sync } = await state();
     const reply = await chrome.runtime.sendMessage({ target: 'offscreen', type: 'cancel' }).catch(() => null);
@@ -386,7 +412,98 @@ const handlers = {
     if (!reply?.ok && sync) await chrome.storage.local.set({ sync: { running: false } });
   },
   clear: () => chrome.storage.local.remove([...MAPS, 'lastScan', 'lastSync', 'lastAutoSend', 'courses', 'needsLogin']),
+  /** Nexus Extension settings (validated and merged), and the per-account data operations. */
+  async nxSettings({ patch, reset }) {
+    await ready;
+    if (reset) { await nx.setSettings(() => NexusSettings.sanitize(undefined)); return { ok: true }; }
+    const next = await nx.setSettings((current) => NexusSettings.merge(current, patch));
+    await afterSettings(next);
+    return { ok: true, settings: next };
+  },
+  async nxOp({ name, args }) {
+    await ready;
+    const scope = await currentScope();
+    await nx.mutateData(scope, (d) => NexusOps.apply(d, name, args));
+    return { ok: true };
+  },
+  async nxBackground({ dataUrl }) {
+    await ready;
+    if (dataUrl && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(dataUrl)) return { ok: false, error: 'That is not a usable image.' };
+    if (dataUrl && dataUrl.length > 1_500_000) return { ok: false, error: 'That image is too large. Use one under about 1 MB.' };
+    await nx.setBackground(dataUrl || null);
+    return { ok: true };
+  },
+  /** Deletes everything this extension keeps (settings, your notes, collected work). Asked for explicitly by the user. */
+  async nxEraseAll() {
+    await ready;
+    await chrome.storage.local.clear();
+    await nx.init();
+    return { ok: true };
+  },
 };
+
+const NO_SCOPE = 'local|unknown-user';
+async function currentScope() { return (await nx.getScope()) || NO_SCOPE; }
+
+/**
+ * Which account is signed in. When it changes (another student, another school) what was collected for the
+ * previous one is dropped, so one person's courses are never shown as another's. Personal notes stay under
+ * the account they were written for.
+ */
+async function trackScope(origin, userId) {
+  if (!origin) return;
+  await ready;
+  const previous = await nx.getScope();
+  let next = NexusScope.scopeKey(origin, userId);
+  // The user id is not always readable: stay with the known account on the same school.
+  if (previous && previous.split('|')[0] === next.split('|')[0] && next.endsWith('|unknown-user')) next = previous;
+  if (previous === next) return;
+  if (NexusScope.changed(previous, next)) {
+    await chrome.storage.local.remove([...MAPS, 'lastScan', 'lastSync', 'lastAutoSend', 'courses', 'needsLogin', 'autoSend']);
+  }
+  await nx.setScope(next);
+}
+
+async function afterSettings(settings) {
+  if (!settings.features.notifications) return;
+}
+
+/** Remembers each grade Schoology showed, and the changes between looks. Off unless the student turned it on. */
+async function recordGrades(known, found, now) {
+  await ready;
+  const s = await nx.getSettings();
+  if (!s.features.gradeHistory) return;
+  const scope = await currentScope();
+  const events = [];
+  const seen = {};
+  for (const item of found) {
+    if (!item.grade) continue;
+    const id = item.schoologyId;
+    seen[id] = item.grade;
+  }
+  await nx.mutateData(scope, (d) => {
+    for (const item of found) {
+      if (!item.grade) continue;
+      const id = item.schoologyId;
+      const before = d.seenGrades[id];
+      if (before === item.grade) continue;
+      events.push({ id, title: String(item.title || '').slice(0, 150), courseId: item.courseId || '', courseName: String(item.courseName || '').slice(0, 100), from: before || '', to: item.grade, at: now });
+    }
+    NexusOps.apply(d, 'markSeenGrades', { map: seen });
+    NexusOps.apply(d, 'pushHistory', { events });
+  });
+  if (events.length && s.features.notifications) await notifyGrades(events, s).catch(() => {});
+}
+
+/** Optional. Needs the notifications permission, which is requested only when the student turns this on. */
+async function notifyGrades(events, s) {
+  if (!chrome.notifications || !(await chrome.permissions.contains({ permissions: ['notifications'] }))) return;
+  const first = events.slice(0, 1)[0];
+  const message = s.notifications.hideValues
+    ? `${events.length} grade${events.length === 1 ? '' : 's'} updated. Open Nexus to see ${events.length === 1 ? 'it' : 'them'}.`
+    : `${first.title}: ${first.to}${events.length > 1 ? ` and ${events.length - 1} more` : ''}`;
+  chrome.notifications.create(`nexus-grades-${Date.now()}`, { type: 'basic', iconUrl: chrome.runtime.getURL('icons/icon128.png'), title: 'Nexus Extension', message });
+}
 
 /** Messages from the hidden sync page. */
 const fromSync = {
@@ -413,7 +530,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (sender.id !== chrome.runtime.id || message.target === 'offscreen') return;
   const ownPage = !sender.tab || (sender.url || '').startsWith(chrome.runtime.getURL(''));
   // Pages' content scripts may only report what they saw; everything else comes from our own pages.
-  if (!ownPage && message.type !== 'scanned') return;
+  // Pages may only report what they saw and make the small requests the in-page interface needs, and only from Schoology.
+  if (!ownPage && !(PAGE_MESSAGES.has(message.type) && NexusUtil.isSchoologyUrl(sender.url || sender.tab?.url || ''))) return;
   if (message.target === 'worker') {
     if (message.type === 'tabFetch') { tabFetch(message.url).then(reply); return true; }
     if (!Object.hasOwn(fromSync, message.type)) return;
@@ -432,7 +550,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 });
 
 chrome.alarms?.onAlarm.addListener((alarm) => { if (alarm.name === 'nexus-sync') locked(onAlarm); });
-chrome.runtime.onInstalled?.addListener(() => locked(schedule));
+chrome.runtime.onInstalled?.addListener(() => { ready.catch(() => {}); locked(schedule); });
 chrome.runtime.onStartup?.addListener(() => locked(async () => {
   // A sync can't survive the browser closing.
   await noteInterrupted();

@@ -1,99 +1,37 @@
-'use strict';
-const $ = (id) => document.getElementById(id);
-const send = (message) => chrome.runtime.sendMessage(message);
-let connected = false;
-let toSend = [];
-let failedIds = [];
-let polling = 0;
-let tries = 0;
+// The toolbar popup: a small control center. It reads local storage only; it never contacts Nexus Desk or Schoology.
+(async () => {
+  'use strict';
+  const root = document.getElementById('root');
+  root.className = 'nx popup';
+  NexusStyles.install(document);
+  const K = NexusStore.KEYS;
+  const send = (message) => new Promise((resolve) => chrome.runtime.sendMessage(message, (r) => resolve(chrome.runtime.lastError ? { ok: false } : r)));
+  const open = (path) => chrome.tabs.create({ url: chrome.runtime.getURL('src/' + path) }).then(() => window.close());
+  const { h, btn, chip, badge } = NexusKit.make(document);
 
-const open = (hash) => chrome.tabs.create({ url: chrome.runtime.getURL(`src/manage.html${hash}`) });
-
-async function currentCourse() {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  return /^https:\/\/[a-z0-9-]+\.schoology\.com\/course\/(\d+)/i.exec(tab?.url || '')?.[1] || null;
-}
-
-async function refresh() {
-  const stored = await chrome.storage.local.get(['items', 'sent', 'pending', 'failed', 'courses', 'origin', 'lastSync', 'sync', 'settings', 'needsLogin']);
-  const running = !!stored.sync?.running && Date.now() - stored.sync.heartbeat < 90000;
-  $('running').hidden = !running;
-  $('idle').hidden = running;
-  if (running) {
-    $('progress').textContent = NexusUI.progressText(stored.sync.progress);
-    const p = stored.sync.progress || {};
-    if (p.phase === 'details' && p.detailsPlanned) Object.assign($('bar'), { max: p.detailsPlanned, value: p.details });
-    else $('bar').removeAttribute('value');
+  async function draw() {
+    const raw = await chrome.storage.local.get(['items', 'courses', 'lastSync', 'sync', 'origin', 'needsLogin', K.settings]);
+    const s = NexusSettings.sanitize(raw[K.settings]);
+    NexusStyles.themeElement(root, NexusThemes.resolve(s, matchMedia('(prefers-color-scheme: dark)').matches));
+    const running = !!(raw.sync && raw.sync.running && Date.now() - (raw.sync.heartbeat || 0) < 90000);
+    const count = Object.keys(raw.items || {}).length;
+    const patch = (p) => send({ type: 'nxSettings', patch: p });
+    const host = raw.origin ? new URL(raw.origin).host : '';
+    root.replaceChildren(
+      h('div', { class: 'row between' }, h('div', { class: 'row' }, h('img', { src: '../icons/icon48.png', width: 28, height: 28, alt: '' }), h('b', {}, 'Nexus Extension')),
+        s.enabled && !s.safeMode ? badge('On', 'ok') : badge(s.safeMode ? 'Safe mode' : 'Off', 'warn')),
+      h('div', { class: 'stack', style: { 'margin-top': '10px' } },
+        h('p', { class: 'small muted', role: 'status' }, host ? `School: ${host}` : 'Open your Schoology page once so Nexus can find your school.'),
+        h('p', { class: 'small', role: 'status' }, running ? NexusUI.progressText(raw.sync.progress) : raw.lastSync ? `${count} assignments · refreshed ${NexusKit.ago(raw.lastSync.at)}${Date.now() - raw.lastSync.at > 86400000 ? ' (may be out of date)' : ''}` : `${count} assignments collected so far`),
+        raw.needsLogin ? h('p', { class: 'notice small' }, 'Sign in to Schoology, then refresh.') : null,
+        h('div', { class: 'row' }, running ? btn('Cancel', () => send({ type: 'cancelSync' })) : btn('Refresh', async () => { const r = await send({ type: 'startSync', mode: 'quick' }); if (!r || !r.ok) alert((r && r.error) || 'Could not start.'); }, { kind: 'primary', disabled: !raw.origin }),
+          btn('Open Nexus', () => open('app/app.html'))),
+        h('div', {}, h('div', { class: 'small muted' }, 'Look on Schoology'), h('div', { class: 'chips' }, NexusSettings.MODES.map((m) => chip(m[0].toUpperCase() + m.slice(1), s.mode === m, () => patch({ mode: m }))))),
+        h('div', { class: 'row' }, btn('Assignments', () => open('app/app.html#assignments')), btn('Search', () => open('app/app.html#search')), btn('Grades', () => open('app/app.html#grades')), btn('Settings', () => open('app/app.html#settings'))),
+        h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: !s.enabled, on: { change: (e) => patch({ enabled: !e.target.checked }) } }), 'Show Schoology exactly as it is (changes off)'),
+        h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: s.safeMode, on: { change: (e) => patch({ safeMode: e.target.checked }) } }), 'Safe mode (no Nexus on Schoology pages)'),
+        s.features.desk ? h('div', { class: 'row' }, h('span', { class: 'small muted' }, 'Nexus Desk link is on'), btn('Sync panel', () => open('desk.html'), { kind: 'quiet' })) : null));
   }
-  const courses = (stored.courses || []).filter((c) => c.listed !== false && !c.excluded);
-  $('school').textContent = !stored.origin ? 'Open your Schoology home page once to get started.'
-    : `${new URL(stored.origin).host}${courses.length ? ` · ${courses.length} courses` : ''}${stored.needsLogin ? ' · signed out' : ''}`;
-  $('last').textContent = NexusUI.summary(stored.lastSync);
-  const alarm = await chrome.alarms.get('nexus-sync');
-  $('next').hidden = !alarm;
-  if (alarm) $('next').textContent = stored.needsLogin ? 'Automatic sync is paused until you sign in.' : `Next automatic sync: ${NexusUI.when(alarm.scheduledTime)}`;
-  for (const id of ['full', 'quick']) $(id).disabled = !stored.origin;
-  $('current').disabled = !stored.origin || !(await currentCourse());
-
-  clearTimeout(polling);
-  // While a sync runs only its progress changes, and asking the app each second would be wasteful.
-  if (running) {
-    $('send').disabled = true;
-    polling = setTimeout(refresh, 1000);
-    return;
-  }
-
-  const ping = await send({ type: 'native', message: { type: 'ping' } });
-  connected = !!ping.ok;
-  $('connection').textContent = connected ? 'Connected to Nexus Desk'
-    : ping.unavailable ? 'Not connected. In Nexus Desk: Settings › Schoology' : `Nexus Desk: ${ping.error}`;
-  if (connected) await send({ type: 'reconcile' });
-
-  const state = await chrome.storage.local.get(['items', 'sent', 'pending', 'failed']);
-  const items = Object.values(state.items || {});
-  const known = connected && items.length ? await send({ type: 'preview' }) : null;
-  const statuses = items.map((i) => [i, NexusShared.status(i, state, known?.ok ? known.answers[i.schoologyId] : undefined)]);
-  const having = (...wanted) => statuses.filter(([, s]) => wanted.includes(s)).map(([i]) => i);
-  toSend = having('review', 'changed').filter((i) => i.due).map((i) => i.schoologyId);
-  failedIds = having('failed').map((i) => i.schoologyId);
-  $('total').textContent = items.length;
-  $('review').textContent = toSend.length;
-  $('synced').textContent = having('imported', 'synced').length;
-  $('failed').textContent = failedIds.length;
-  $('send').disabled = !connected || !toSend.length;
-  $('send').textContent = toSend.length ? `Send ${toSend.length} to Nexus Desk` : 'Send to Nexus Desk';
-  $('retry').hidden = !failedIds.length;
-  $('conflicts').hidden = !known?.conflicts;
-  $('conflicts').textContent = known?.conflicts ? `${known.conflicts} assignment(s) need your review in Nexus Desk.` : '';
-
-  if (connected && having('approved', 'queued').length && tries++ < 15) polling = setTimeout(refresh, 2000);
-}
-
-async function start(mode) {
-  $('message').textContent = '';
-  const only = mode === 'current' ? [await currentCourse()] : undefined;
-  const reply = await send({ type: 'startSync', mode, only });
-  if (!reply?.ok) $('message').textContent = reply?.error || 'The sync could not start.';
-  await refresh();
-}
-
-async function deliver(ids) {
-  const stored = await chrome.storage.local.get('lastSync');
-  const reply = await send({ type: 'send', ids, parserVersion: chrome.runtime.getManifest().version,
-    complete: stored.lastSync?.status !== 'partial', warnings: [] });
-  $('message').textContent = reply.ok
-    ? `Queued ${reply.queued}. They count as imported once Nexus Desk confirms; open it if it isn't running.` : `Not sent: ${reply.error}`;
-  tries = 0;
-  await refresh();
-}
-
-$('full').addEventListener('click', () => start('full'));
-$('quick').addEventListener('click', () => start('quick'));
-$('current').addEventListener('click', () => start('current'));
-$('cancel').addEventListener('click', async () => { await send({ type: 'cancelSync' }); await refresh(); });
-$('send').addEventListener('click', () => deliver(toSend));
-$('retry').addEventListener('click', () => deliver(failedIds));
-$('manage').addEventListener('click', () => open('#review'));
-$('settings').addEventListener('click', () => open('#settings'));
-
-refresh();
+  chrome.storage.onChanged.addListener(() => draw());
+  draw();
+})();

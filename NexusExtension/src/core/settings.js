@@ -1,0 +1,85 @@
+// Settings: one validated object. Anything unknown or out of range falls back to the default, so a damaged or
+// hand-edited value can never leave the extension unusable.
+(function (root) {
+  'use strict';
+  const U = root.NexusUtil;
+
+  const MODES = ['classic', 'enhanced', 'redesigned'];
+  const FEATURES = ['navigation', 'courseAppearance', 'assignments', 'search', 'bookmarks', 'notes', 'grades', 'gradeHistory', 'notifications', 'desk'];
+  const SECTIONS = ['upcoming', 'overdue', 'recentGrades', 'courses', 'bookmarks', 'recent'];
+
+  const DEFAULTS = Object.freeze({
+    v: 1,
+    onboarded: false,
+    enabled: true,            // master switch: off leaves Schoology exactly as the school made it
+    safeMode: false,          // on: no interface changes at all, data kept
+    mode: 'enhanced',
+    themeId: 'system',
+    overrides: {},
+    customThemes: [],
+    features: { navigation: true, courseAppearance: true, assignments: true, search: true, bookmarks: true, notes: true, grades: true,
+      gradeHistory: false, notifications: false, desk: false },
+    dashboard: { order: SECTIONS, hidden: [], density: 'comfortable' },
+    nav: { hidden: [] },
+    notifications: { hideValues: true },
+    gpa: { levels: { honors: 0.5, ap: 1 } },
+    disabledPages: [],        // page kinds where the student turned the redesign off
+  });
+
+  const clone = (v) => JSON.parse(JSON.stringify(v));
+
+  function sanitize(input) {
+    const s = U.isObject(input) ? input : {};
+    const out = clone(DEFAULTS);
+    out.onboarded = s.onboarded === true;
+    out.enabled = s.enabled !== false;
+    out.safeMode = s.safeMode === true;
+    if (MODES.includes(s.mode)) out.mode = s.mode;
+    if (typeof s.themeId === 'string' && /^[a-z0-9-_]{1,40}$/i.test(s.themeId)) out.themeId = s.themeId;
+    if (U.isObject(s.overrides)) {
+      if (root.NexusThemes && root.NexusThemes.normaliseColor(s.overrides.accent)) out.overrides.accent = root.NexusThemes.normaliseColor(s.overrides.accent);
+      if (['compact', 'comfortable', 'spacious'].includes(s.overrides.density)) out.overrides.density = s.overrides.density;
+      if (U.num(s.overrides.fontScale) !== null) out.overrides.fontScale = U.clamp(s.overrides.fontScale, 0.8, 1.5);
+    }
+    if (Array.isArray(s.customThemes) && root.NexusThemes) {
+      out.customThemes = s.customThemes.slice(0, 30).map((t) => root.NexusThemes.validate({ ...t, id: t && t.id })).filter((r) => r.ok).map((r) => r.theme);
+    }
+    if (U.isObject(s.features)) for (const f of FEATURES) if (typeof s.features[f] === 'boolean') out.features[f] = s.features[f];
+    if (U.isObject(s.dashboard)) {
+      if (Array.isArray(s.dashboard.order)) {
+        const seen = new Set(); const o = [];
+        for (const k of s.dashboard.order) if (SECTIONS.includes(k) && !seen.has(k)) { seen.add(k); o.push(k); }
+        out.dashboard.order = [...o, ...SECTIONS.filter((k) => !seen.has(k))];
+      }
+      if (Array.isArray(s.dashboard.hidden)) out.dashboard.hidden = [...new Set(s.dashboard.hidden.filter((k) => SECTIONS.includes(k)))];
+      if (['compact', 'comfortable'].includes(s.dashboard.density)) out.dashboard.density = s.dashboard.density;
+    }
+    if (U.isObject(s.nav) && Array.isArray(s.nav.hidden)) out.nav.hidden = [...new Set(s.nav.hidden.filter((k) => typeof k === 'string' && /^[a-z0-9-]{1,30}$/.test(k)))].slice(0, 30);
+    if (U.isObject(s.notifications)) out.notifications.hideValues = s.notifications.hideValues !== false;
+    if (U.isObject(s.gpa) && U.isObject(s.gpa.levels)) {
+      for (const [k, v] of Object.entries(s.gpa.levels)) if (/^[a-z0-9]{1,12}$/i.test(k) && U.num(v) !== null) out.gpa.levels[k] = U.clamp(v, 0, 2);
+    }
+    if (Array.isArray(s.disabledPages)) out.disabledPages = s.disabledPages.filter((k) => /^[a-z-]{1,20}$/.test(k)).slice(0, 20);
+    return out;
+  }
+
+  /** Is the interface allowed to change on this page right now? */
+  const active = (settings, pageKind) => settings.enabled && !settings.safeMode && !(settings.disabledPages || []).includes(pageKind);
+
+  /** Applies a partial change to settings. Objects merge one level at a time; arrays and values replace. Unsafe keys are ignored. */
+  function merge(current, patch) {
+    const bad = new Set(['__proto__', 'constructor', 'prototype']);
+    const out = JSON.parse(JSON.stringify(current));
+    if (!root.NexusUtil.isObject(patch)) return out;
+    for (const key of Object.keys(patch)) {
+      if (bad.has(key)) continue;
+      const v = patch[key];
+      if (root.NexusUtil.isObject(v) && root.NexusUtil.isObject(out[key]) && key !== 'overrides') {
+        for (const k of Object.keys(v)) if (!bad.has(k)) out[key][k] = v[k];
+      } else out[key] = v;
+    }
+    return out;
+  }
+
+  root.NexusSettings = { MODES, FEATURES, SECTIONS, DEFAULTS, sanitize, merge, active };
+})(globalThis);

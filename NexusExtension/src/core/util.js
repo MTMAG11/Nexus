@@ -1,0 +1,86 @@
+// Small helpers shared by every part of Nexus Extension. No browser APIs, so they run anywhere.
+(function (root) {
+  'use strict';
+
+  const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+  const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+  const num = (v, fallback = null) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
+
+  /** A random id that needs no crypto support. */
+  const uid = (prefix = 'n') => prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+  /**
+   * Parses JSON that came from outside (an imported theme, a message) and refuses anything that tries to
+   * reach an object's prototype. Returns undefined when it is not usable.
+   */
+  function parseJSON(text, maxBytes = 2_000_000) {
+    if (typeof text !== 'string' || text.length > maxBytes) return undefined;
+    try {
+      return JSON.parse(text, (key, value) => {
+        if (key === '__proto__' || key === 'constructor' || key === 'prototype') throw new Error('unsafe key');
+        return value;
+      });
+    } catch (_) { return undefined; }
+  }
+
+  /** Only web links (and relative ones, resolved against a base) are ever followed or shown as links. */
+  function safeUrl(url, base) {
+    try {
+      const u = new URL(String(url), base || 'https://invalid.invalid/');
+      return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : '';
+    } catch (_) { return ''; }
+  }
+
+  /** Is this a Schoology address the extension is allowed to open or read? */
+  const isSchoologyUrl = (url) => {
+    try { const u = new URL(url); return u.protocol === 'https:' && /(^|\.)schoology\.com$/i.test(u.hostname); } catch (_) { return false; }
+  };
+
+  /**
+   * Builds elements without ever parsing HTML: text goes in as text, attributes are set one by one, and anything
+   * that could run script (on* handlers, javascript: links) is refused. Schoology content is untrusted.
+   */
+  function h(doc, tag, attrs, ...children) {
+    const el = doc.createElement(tag);
+    for (const [key, value] of Object.entries(attrs || {})) {
+      if (value === undefined || value === null || value === false) continue;
+      if (key === 'class') el.className = value;
+      else if (key === 'text') el.textContent = value;
+      else if (key === 'on') for (const [name, fn] of Object.entries(value)) el.addEventListener(name, fn);
+      else if (key === 'style' && isObject(value)) for (const [p, v] of Object.entries(value)) el.style.setProperty(p, String(v));
+      else if (/^on/i.test(key) || key === 'srcdoc') continue;
+      else if ((key === 'href' || key === 'src') && !(safeUrl(value, doc.baseURI) || String(value).startsWith('#') || String(value).startsWith('chrome-extension://'))) continue;
+      else el.setAttribute(key, value === true ? '' : String(value));
+    }
+    for (const child of children.flat(Infinity)) {
+      if (child === null || child === undefined || child === false) continue;
+      el.append(child.nodeType ? child : doc.createTextNode(String(child)));
+    }
+    return el;
+  }
+
+  /** Text with the matching parts wrapped for highlighting, as nodes (never as HTML). */
+  function highlight(doc, text, terms) {
+    const source = String(text ?? '');
+    const wanted = (terms || []).map((t) => t.toLowerCase()).filter(Boolean);
+    if (!wanted.length) return [doc.createTextNode(source)];
+    const lower = source.toLowerCase();
+    const marks = [];
+    for (const t of wanted) { let i = lower.indexOf(t); while (i >= 0) { marks.push([i, i + t.length]); i = lower.indexOf(t, i + t.length); } }
+    marks.sort((a, b) => a[0] - b[0]);
+    const merged = [];
+    for (const m of marks) { const last = merged[merged.length - 1]; if (last && m[0] <= last[1]) last[1] = Math.max(last[1], m[1]); else merged.push([...m]); }
+    const out = []; let at = 0;
+    for (const [s, e] of merged) {
+      if (s > at) out.push(doc.createTextNode(source.slice(at, s)));
+      out.push(h(doc, 'mark', {}, source.slice(s, e)));
+      at = e;
+    }
+    if (at < source.length) out.push(doc.createTextNode(source.slice(at)));
+    return out;
+  }
+
+  const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+
+  root.NexusUtil = { isObject, clamp, num, uid, parseJSON, safeUrl, isSchoologyUrl, h, highlight, debounce };
+})(globalThis);

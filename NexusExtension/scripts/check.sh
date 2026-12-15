@@ -9,24 +9,47 @@ for f in scripts/*.sh; do bash -n "$f" || fail "syntax error in $f"; done
 
 JSC=/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc
 if [ -x "$JSC" ]; then
-  for f in src/*.js; do "$JSC" -e "checkSyntax('$f')" >/dev/null 2>&1 || fail "syntax error in $f"; done
+  while IFS= read -r f; do "$JSC" -e "checkSyntax('$f')" >/dev/null 2>&1 || fail "syntax error in $f"; done < <(find src -name '*.js' | sort)
 else
   echo "NOT RUN: JavaScript syntax check (jsc not found)"; failed=2
 fi
 
 python3 -I - <<'PY' || fail "extension manifest"
-import json, sys
+import json, os, re, sys
 m = json.load(open('manifest.json'))
 if (set(m.get('permissions', [])) != {'storage', 'nativeMessaging', 'offscreen', 'alarms'}
+        or m.get('optional_permissions', []) != ['notifications']
         or m.get('host_permissions') != ['https://*.schoology.com/*'] or m.get('externally_connectable')):
     sys.exit("the extension asks for more than it needs")
+if m.get('optional_host_permissions') or m.get('web_accessible_resources') or m.get('content_security_policy'):
+    sys.exit("no web-accessible resources, extra host access or custom CSP are expected")
 if any(x != 'https://*.schoology.com/*' for c in m['content_scripts'] for x in c['matches']):
     sys.exit("content scripts must only run on Schoology")
 if m.get('manifest_version') != 3 or not m.get('version') or not m.get('key'):
     sys.exit("manifest needs manifest_version 3, a version and the key that fixes the extension ID")
+if not re.fullmatch(r'\d+(\.\d+){1,3}', m['version']) or not m.get('version_name'):
+    sys.exit("version must be numeric and version_name set")
+if 'schoology' in m['name'].lower() or 'powerschool' in m['name'].lower():
+    sys.exit("the name must not suggest the extension is made by Schoology or PowerSchool")
+if not os.path.exists('icons/icon128.png'):
+    sys.exit("icons missing")
+# every script a page or content script loads must exist, and nothing may load from the network
+files = [i for c in m['content_scripts'] for i in c.get('js', [])]
+for f in files:
+    if not os.path.exists(f): sys.exit("content script missing: " + f)
+for root, _, names in os.walk('src'):
+    for n in names:
+        if not n.endswith('.html'): continue
+        path = os.path.join(root, n); text = open(path).read()
+        if re.search(r'<script(?![^>]*\ssrc=)[^>]*>', text): sys.exit("inline script in " + path)
+        if re.search(r'(src|href)="https?://', text) or re.search(r'on(click|load|error)=', text): sys.exit("remote or inline handler in " + path)
+        for ref in re.findall(r'<script[^>]*src="([^"]+)"', text):
+            if not os.path.exists(os.path.normpath(os.path.join(root, ref))): sys.exit("missing script %s in %s" % (ref, path))
 PY
 
-grep -nE '\.(innerHTML|outerHTML)\s*=|insertAdjacentHTML|document\.write|\beval\(|new Function' src/*.js && fail "unsafe DOM or code API in the extension"
+grep -rnE '\.(innerHTML|outerHTML)\s*=|insertAdjacentHTML|document\.write|\beval\(|new Function|importScripts\(.https?:' src --include=*.js && fail "unsafe DOM or code API in the extension"
+# The interface layers make no network requests of their own: no calls out, no analytics, no remote code.
+grep -rnE '\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource' src/core src/ui src/page src/app src/popup.js && fail "network access in the interface layers"
 
 [ $failed = 0 ] && echo "Extension static checks passed."
 exit $failed

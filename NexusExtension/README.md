@@ -1,45 +1,76 @@
 # Nexus Extension
 
-A Chrome (Manifest V3) extension that reads the assignments in your own Schoology courses, using your normal
-sign-in, and hands them to [Nexus Desk](../NexusDesk/README.md). It is read-only: it never submits or changes
-anything on Schoology.
+Tools for the Schoology site you already use: a clearer home page, universal search, assignment views, private
+notes and bookmarks, grade and GPA calculators, and a customizable look, with three appearance modes. It works on
+its own, on any computer that runs Chrome, and keeps everything on your device. Linking it to the
+[Nexus Desk](../NexusDesk/README.md) Mac app is an optional module.
 
-**Status:** in development and **not published**. It is loaded unpacked from this folder. A future version is
-planned to work on its own, without the Mac app; that work has not started and nothing here promises it.
+**Version:** Nexus Extension V1.0.0 (`version_name`); technical manifest version 1.5.0. Chrome requires the
+technical version to keep increasing, and the earlier integration-only builds were 1.4.x, so the manifest says
+1.5.0 while the product is called V1.0.0. It is independent of Nexus Desk's version.
+
+**Status:** in development on the `dev` branch, **not published**, not submitted to the Chrome Web Store.
+Not affiliated with, endorsed by or sponsored by Schoology or PowerSchool.
+
+## What it does
+
+| Area | Notes |
+|---|---|
+| Appearance modes | **Classic** (Schoology unchanged, plus a Nexus button), **Enhanced** (your theme and fonts applied to the page, a side menu of pinned and recent courses), **Redesigned** (the Schoology home page is replaced by the Nexus dashboard, drawn on top, one click from the original). Switching never deletes data. |
+| Safety | Master off switch, safe mode, "show original" per tab, per-page-kind off. Native content is never removed or edited. |
+| Themes | Built-in light, dark, true-black, three accents; custom editor with live preview and contrast warnings; local background picture; import/export of a validated data-only file. |
+| Assignments | Upcoming, due today, overdue (as Schoology listed it), submitted (as Schoology reports it), "done by me" (a private local tick, never shown as submitted), graded, no due date, all; filters, sort, agenda, calendar month. |
+| Courses | Local nicknames, colours, icons, order, pin, hide. Schoology is not changed. |
+| Search | Local index of what has been collected (assignments, courses, folders, files, bookmarks, notes), with a coverage line. Ctrl/⌘ K palette on Schoology pages. No network requests. |
+| Bookmarks, notes | Private, per account and school, stable ids. |
+| Grades | Calculator over the scores Schoology showed: total points or weighted categories, dropped lowest, extra credit, exempt/missing handling, rounding, letters, final-exam math, what-if scenarios (saved, never touching the real record), target-grade calculator, comparison with a typed-in official grade. |
+| GPA | Configurable scale, level bonuses, credits, terms, manual entry; clearly labelled hypothetical. |
+| Optional | Grade-change history (observed changes only) and notifications (optional permission, values hidden by default), both off. |
+| Nexus Desk link | Off by default. See [docs/integration.md](../docs/integration.md). |
+
+More: [docs/architecture.md](docs/architecture.md), [docs/security-and-privacy.md](docs/security-and-privacy.md),
+[docs/testing.md](docs/testing.md), Chrome Web Store drafts in [store/](store/).
 
 ## Layout
 
 ```
-manifest.json   permissions, content scripts, and the public key that fixes the extension's ID
-src/            parser.js (all knowledge of Schoology's markup), scanner.js (walks courses), offscreen.*
-                (runs the scan), background.js (service worker: storage, sync, native messaging), popup and manage UI
-icons/          toolbar and store icons
-tests/          test pages run in headless Chrome, with made-up Schoology pages in tests/fixtures
-scripts/        check.sh (static/security), test.sh (everything), package.sh (zip, publishes nothing)
+manifest.json   permissions, content scripts, public key (fixes the ID), version and version_name
+src/core/       pure logic with no browser calls: util, grades, gpa, themes, settings, store, scope, ops, assignments, search
+src/ui/         the interface as one component (app-core) with views, styles, kit; used by the Nexus page and the in-page overlay
+src/page/       page.js, the content script that adds the Nexus button, theme and overlay to Schoology pages
+src/app/        the Nexus page (opens in a tab) and the popup (src/popup.*)
+src/            parser.js, scanner.js, content.js, offscreen.*, background.js, shared.js: extraction and the service worker (existing)
+                desk.html/js, manage.html/js: the optional Nexus Desk sync panel and review page
+icons/          icons (source.svg is not packaged)
+tests/          headless-Chrome test pages with made-up data
+scripts/        check.sh (static/security), test.sh (everything), package.sh (zip; --store for the store upload)
+store/          draft listing, permission justifications, privacy policy, release checklist
 ```
 
-## Install the unpacked extension
+## Install the unpacked extension (development)
 
-1. In Nexus Desk: **Settings › Schoology › Install Connection** (see [../docs/integration.md](../docs/integration.md)).
-2. In Chrome open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**, and select this
-   folder: `NexusExtension` (the one containing `manifest.json`).
-3. Reload any open Schoology tabs, and pin the extension.
+1. In Chrome open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**, and select this
+   folder (the one containing `manifest.json`). Only one unpacked copy can be loaded at a time (same ID).
+2. Open your Schoology home page, then the toolbar popup, and press **Refresh**. The welcome tour appears on the
+   Nexus page the first time (**Open Nexus**).
+3. Choose a look in the popup (Classic, Enhanced, Redesigned) or under **Settings › General**.
+4. To go back to plain Schoology: popup › "Show Schoology exactly as it is", or **Show original Schoology** in the
+   Nexus button on any page, or Classic mode.
 
-Chrome remembers an unpacked extension by its folder. **If you loaded it from an older location** (for example
-the previous `extension` folder, or a differently named clone), that entry now points at a folder that no longer
-exists: remove it in `chrome://extensions` and load this folder instead. The extension's ID does not change,
-because it comes from the `key` in `manifest.json`, so the native messaging connection keeps working with no change
-in the app. Removing an unpacked extension also clears the extension's own Chrome storage (its list of collected
-assignments and its settings); anything already sent lives in Nexus Desk, and a sync collects the rest again.
-Chrome offers no way to carry that storage across; settings need to be set again.
+Chrome remembers an unpacked extension by its folder; if you loaded it from an older location, remove that entry
+and load this folder. The ID comes from `key`, so it does not change. Removing an unpacked extension clears its
+storage.
 
-After updating the project, click reload on the extension in `chrome://extensions`; if the app was rebuilt or moved,
-press **Install Connection** again.
+After updating the project, press reload on the extension in `chrome://extensions`.
 
-## Using it
+## Using the Nexus Desk link (optional)
+
+Turn it on under **Settings › Nexus Desk**. Install the connection from the Mac app first (see [../docs/integration.md](../docs/integration.md)). Until then the extension makes no attempt to contact the app. The sync panel is `desk.html` (**Settings › Nexus Desk › Open sync panel**).
+
+
 
 1. Sign in to Schoology in Chrome as usual and leave a Schoology tab open for the first sync.
-2. Open the popup and press **Sync All Courses**. It reads your course list, each course's folders, the course
+2. In the sync panel press **Sync All Courses**. It reads your course list, each course's folders, the course
    calendar and the assignment pages. You can close the popup; **Cancel** stops it.
 3. **Review Changes** lists what was found, with filters and search. Nothing reaches the app until you send it.
 4. **Send to Nexus Desk**. An entry is **queued** until the app confirms it, then **in the app**. Failed ones
@@ -64,15 +95,11 @@ pages under `*.schoology.com`. Check that your school allows this before turning
 ## Develop and test
 
 ```bash
-./scripts/test.sh      # static and security checks, the two headless-Chrome test pages, packaging
-./scripts/package.sh   # NexusExtension/build/nexus-extension-<version>.zip
+./scripts/test.sh            # static and security checks, five headless-Chrome test pages, packaging
+./scripts/package.sh         # build/nexus-extension-<version>.zip (development: keeps the key)
+./scripts/package.sh --store # build/nexus-extension-<version>-store.zip (no key; for a future store upload)
 ```
 
 `test.sh` needs Google Chrome (set `CHROME` if it is not in `/Applications`) and exits 0 only if everything ran and
-passed. The tests use made-up pages: they do not touch a real Schoology account. Real-account checks are listed in
-[../NexusDesk/docs/verification.md](../NexusDesk/docs/verification.md). Security notes:
-[../NexusDesk/docs/security.md](../NexusDesk/docs/security.md).
-
-The extension is versioned on its own (`manifest.json`); it is not tied to the Nexus Desk version. Keep the
-boundary in [../docs/integration.md](../docs/integration.md) compatible, and do not change `key`, host permissions or
-the `nativeMessaging` permission without a verified need.
+passed. Tests use made-up data and do not touch a real Schoology account; see [docs/testing.md](docs/testing.md) for
+what is and is not verified. Do not change `key`, host permissions or `nativeMessaging` without a verified need.

@@ -1,0 +1,223 @@
+// Settings, the theme editor, data and privacy, the Nexus Desk module, and first-run setup.
+(function (root) {
+  'use strict';
+  const { make, ago } = root.NexusKit;
+  const T = root.NexusThemes, S = root.NexusSettings, U = root.NexusUtil;
+
+  const MODE_INFO = {
+    classic: ['Classic', 'Schoology looks exactly as your school made it. Nexus adds its tools (search, bookmarks, notes) in a small button.'],
+    enhanced: ['Enhanced', 'Schoology keeps its layout. Nexus applies your theme, fonts and spacing and adds a side rail for your courses.'],
+    redesigned: ['Redesigned', 'Your Schoology home page is replaced by the Nexus dashboard. The original page is one click away at any time.'],
+  };
+  const FEATURE_INFO = {
+    navigation: ['Course rail and quick navigation', 'Pinned and recent courses beside Schoology pages.'],
+    courseAppearance: ['Course nicknames and colours', 'Applied on this device only.'],
+    assignments: ['Assignment dashboard', 'Views, filters and the “done by me” tick.'],
+    search: ['Search and command palette', 'Searches what is already collected. Press Ctrl+K (⌘K on Mac) on Schoology pages.'],
+    bookmarks: ['Bookmarks', 'Saved Schoology pages.'],
+    notes: ['Private notes', 'Notes on assignments, stored on this device.'],
+    grades: ['Grades and GPA tools', 'Calculators built on the scores Schoology showed.'],
+    gradeHistory: ['Remember grade changes', 'Keeps a local list of grades it saw change. Off by default.'],
+    notifications: ['Grade notifications', 'A browser notification when a grade changes. Off by default; needs a permission.'],
+    desk: ['Nexus Desk link', 'Send collected work to the Nexus Desk Mac app. Optional.'],
+  };
+
+  const download = (doc, name, text) => {
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    const a = doc.createElement('a'); a.href = url; a.download = name; doc.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+  };
+
+  /** Shrinks a chosen picture to a modest data URL. The image never leaves the device. */
+  function shrink(doc, file) {
+    return new Promise((resolve, reject) => {
+      if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return reject(new Error('Choose a PNG, JPEG or WebP picture.'));
+      const url = URL.createObjectURL(file); const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, 1280 / Math.max(img.width, img.height));
+        const c = doc.createElement('canvas'); c.width = Math.max(1, Math.round(img.width * scale)); c.height = Math.max(1, Math.round(img.height * scale));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        let out = c.toDataURL('image/jpeg', 0.8);
+        if (out.length > 1_400_000) out = c.toDataURL('image/jpeg', 0.5);
+        out.length > 1_450_000 ? reject(new Error('That picture is too large.')) : resolve(out);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('That picture could not be read.')); };
+      img.src = url;
+    });
+  }
+
+  function general(ctx, k) {
+    const { h, field, btn } = k; const s = ctx.settings;
+    const patchFeature = async (f, on) => {
+      if (f === 'notifications' && on) {
+        const granted = await ctx.act.requestPermission('notifications');
+        if (!granted) { ctx.act.toast('Notifications were not allowed, so they stay off.'); return ctx.act.rerender(); }
+      }
+      ctx.act.settings({ features: { [f]: on } });
+    };
+    return h('div', { class: 'stack' },
+      h('div', { class: 'card stack' }, h('h2', {}, 'Appearance mode'),
+        h('div', { class: 'grid' }, S.MODES.map((m) => h('label', { class: 'card flat', style: { cursor: 'pointer' } },
+          h('div', { class: 'row' }, h('input', { type: 'radio', name: 'mode', checked: s.mode === m, on: { change: () => ctx.act.settings({ mode: m }) } }), h('b', {}, MODE_INFO[m][0])), h('p', { class: 'small muted' }, MODE_INFO[m][1])))),
+        h('p', { class: 'small muted' }, 'Switching modes never deletes anything. Your notes, bookmarks, themes and settings are the same in every mode.')),
+      h('div', { class: 'card stack' }, h('h2', {}, 'Safety'),
+        h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: !s.enabled, on: { change: (e) => ctx.act.settings({ enabled: !e.target.checked }) } }), h('span', {}, h('b', {}, 'Turn all Schoology changes off'), ' Schoology looks exactly as the school made it. Nothing is deleted.')),
+        h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: s.safeMode, on: { change: (e) => ctx.act.settings({ safeMode: e.target.checked }) } }), h('span', {}, h('b', {}, 'Safe mode'), ' Same as above, and also stops Nexus from adding its button. Use it if a page looks wrong.')),
+        h('p', { class: 'small muted' }, 'You can also press “Show original” in the Nexus button on any Schoology page, or switch to Classic mode.')),
+      h('div', { class: 'card stack' }, h('h2', {}, 'Features'), h('p', { class: 'small muted' }, 'Turning a feature off hides it. It never deletes what you saved.'),
+        S.FEATURES.map((f) => h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: s.features[f], on: { change: (e) => patchFeature(f, e.target.checked) } }), h('span', {}, h('b', {}, FEATURE_INFO[f][0]), ' ', h('span', { class: 'muted small' }, FEATURE_INFO[f][1]))))),
+      s.features.notifications ? h('div', { class: 'card' }, h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: s.notifications.hideValues, on: { change: (e) => ctx.act.settings({ notifications: { hideValues: e.target.checked } }) } }), 'Hide the grade itself in notifications (recommended on shared screens)')) : null,
+      h('div', { class: 'card stack' }, h('h2', {}, 'GPA level bonuses'), h('div', { class: 'row' }, Object.entries({ honors: 0.5, ap: 1, ...s.gpa.levels }).map(([n, v]) => field(n, h('input', { type: 'number', step: 0.1, min: 0, max: 2, value: v, style: { width: '80px' }, on: { change: (e) => ctx.act.settings({ gpa: { levels: { ...s.gpa.levels, [n]: Number(e.target.value) } } }) } }))))),
+      h('div', { class: 'card row between' }, h('div', {}, h('b', {}, 'Run the welcome tour again')), btn('Restart', () => ctx.act.settings({ onboarded: false }))));
+  }
+
+  function appearance(ctx, k) {
+    const { h, field, btn, badge } = k; const s = ctx.settings;
+    const all = T.allThemes(s.customThemes);
+    const current = T.resolve(s, ctx.prefersDark);
+    const msg = h('p', { class: 'small', role: 'status' });
+    const importer = h('input', { type: 'file', accept: '.json,application/json', 'aria-label': 'Import a theme file', on: { change: async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      const r = T.importTheme(await f.text());
+      if (!r.ok) { msg.textContent = 'Not imported: ' + r.errors.join(' '); return; }
+      await ctx.act.settings({ customThemes: [...s.customThemes, r.theme], themeId: r.theme.id });
+      msg.textContent = 'Imported “' + r.theme.name + '”.';
+    } } });
+    // ---- draft for the custom editor
+    const draft = ctx.ui.draft = ctx.ui.draft || null;
+    const preview = h('div', { class: 'nx', style: { padding: '12px', 'border-radius': '8px', border: '1px solid var(--nx-border)' } });
+    const warnList = h('ul', { class: 'small' });
+    const paint = () => {
+      if (!ctx.ui.draft) return;
+      const v = T.validate(ctx.ui.draft);
+      if (!v.ok) { warnList.replaceChildren(...v.errors.map((e) => h('li', { class: 'badge bad' }, e))); return; }
+      root.NexusStyles.themeElement(preview, v.theme);
+      preview.replaceChildren(h('div', { class: 'card' }, h('h3', {}, 'Preview'), h('p', {}, 'Body text on a card. ', h('a', { href: '#' }, 'A link')), h('p', { class: 'muted small' }, 'Muted text'),
+        h('div', { class: 'row' }, h('span', { class: 'btn primary' }, 'Primary'), h('span', { class: 'btn' }, 'Button'), h('span', { class: 'badge ok' }, 'Good'), h('span', { class: 'badge warn' }, 'Careful'), h('span', { class: 'badge bad' }, 'Problem'))));
+      const w = T.warnings(v.theme);
+      warnList.replaceChildren(...(w.length ? w.map((x) => h('li', { class: 'badge warn' }, x)) : [h('li', { class: 'badge ok' }, 'Text contrast looks readable.')]));
+    };
+    const editor = () => {
+      const d = ctx.ui.draft;
+      const colorFields = T.COLOR_KEYS.map((key) => field(key, h('input', { type: 'color', value: T.normaliseColor(d.colors[key]) || '#000000', on: { input: (e) => { d.colors[key] = e.target.value; paint(); } } })));
+      return h('div', { class: 'card stack' }, h('h2', {}, d.isNew ? 'New theme' : 'Edit theme'),
+        h('div', { class: 'row' }, field('Name', h('input', { type: 'text', value: d.name, maxlength: 40, on: { input: (e) => { d.name = e.target.value; paint(); } } })),
+          field('Base', h('select', { on: { change: (e) => { d.base = e.target.value; paint(); } } }, ['light', 'dark'].map((b) => h('option', { value: b, selected: d.base === b }, b)))),
+          field('Font', h('select', { on: { change: (e) => { d.font = e.target.value; paint(); } } }, Object.keys(T.FONTS).map((f) => h('option', { value: f, selected: d.font === f }, f)))),
+          field('Density', h('select', { on: { change: (e) => { d.density = e.target.value; paint(); } } }, Object.keys(T.DENSITY).map((f) => h('option', { value: f, selected: d.density === f }, f)))),
+          field('Corner radius', h('input', { type: 'range', min: 0, max: 20, value: d.radius, on: { input: (e) => { d.radius = Number(e.target.value); paint(); } } })),
+          field('Text size', h('input', { type: 'range', min: 0.8, max: 1.5, step: 0.05, value: d.fontScale, on: { input: (e) => { d.fontScale = Number(e.target.value); paint(); } } }))),
+        h('div', { class: 'row' }, colorFields),
+        h('div', { class: 'stack' }, h('h3', {}, 'Background picture'), h('p', { class: 'small muted' }, 'Stays on this device. Not included when you export a theme.'),
+          h('div', { class: 'row' }, h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', 'aria-label': 'Background picture', on: { change: async (e) => {
+            const f = e.target.files[0]; if (!f) return;
+            try { const url = await shrink(ctx.doc, f); const r = await ctx.act.setBackground(url); msg.textContent = r.ok ? 'Picture saved.' : r.error; if (r.ok) { d.background.enabled = true; paint(); } } catch (err) { msg.textContent = err.message; }
+          } } }),
+            h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: d.background.enabled, on: { change: (e) => { d.background.enabled = e.target.checked; paint(); } } }), 'Use it'),
+            field('Opacity', h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: d.background.opacity, on: { input: (e) => { d.background.opacity = Number(e.target.value); paint(); } } })),
+            field('Blur', h('input', { type: 'range', min: 0, max: 24, value: d.background.blur, on: { input: (e) => { d.background.blur = Number(e.target.value); paint(); } } })),
+            btn('Remove picture', async () => { await ctx.act.setBackground(''); d.background.enabled = false; paint(); }, { kind: 'quiet' }))),
+        preview, warnList,
+        h('div', { class: 'row' }, btn('Save theme', async () => {
+          const v = T.validate({ ...d, id: d.id }); if (!v.ok) { msg.textContent = v.errors.join(' '); return; }
+          const list = s.customThemes.filter((t) => t.id !== v.theme.id).concat(v.theme);
+          await ctx.act.settings({ customThemes: list, themeId: v.theme.id }); ctx.ui.draft = null; ctx.act.rerender();
+        }, { kind: 'primary' }), btn('Cancel', () => { ctx.ui.draft = null; ctx.act.rerender(); })));
+    };
+    const startDraft = (from, isNew) => { const copy = JSON.parse(JSON.stringify(from)); copy.isNew = isNew; if (isNew) { copy.id = U.uid('theme'); copy.name = from.name + ' copy'; } ctx.ui.draft = copy; ctx.act.rerender(); };
+    const body = h('div', { class: 'stack' },
+      h('div', { class: 'card stack' }, h('h2', {}, 'Theme'),
+        h('div', { class: 'grid' }, [{ id: 'system', name: 'Match my system', colors: current.colors }, ...all].map((t) => h('label', { class: 'card flat', style: { cursor: 'pointer' } },
+          h('div', { class: 'row' }, h('input', { type: 'radio', name: 'theme', checked: s.themeId === t.id, on: { change: () => ctx.act.settings({ themeId: t.id }) } }), h('b', {}, t.name),
+            h('span', { class: 'swatch', 'aria-hidden': 'true' }, [t.colors.bg, t.colors.surface, t.colors.text, t.colors.accent].map((c) => h('span', { style: { background: c } }))), s.customThemes.some((c) => c.id === t.id) ? badge('yours') : null)))),
+        h('div', { class: 'row' }, field('Accent colour', h('input', { type: 'color', value: current.colors.accent, on: { change: (e) => ctx.act.settings({ overrides: { ...s.overrides, accent: e.target.value } }) } })),
+          field('Density', h('select', { on: { change: (e) => ctx.act.settings({ overrides: { ...s.overrides, density: e.target.value } }) } }, Object.keys(T.DENSITY).map((d2) => h('option', { value: d2, selected: current.density === d2 }, d2)))),
+          field('Text size', h('input', { type: 'range', min: 0.8, max: 1.5, step: 0.05, value: current.fontScale, on: { change: (e) => ctx.act.settings({ overrides: { ...s.overrides, fontScale: Number(e.target.value) } }) } })),
+          btn('Reset tweaks', () => ctx.act.settings({ overrides: {} }))),
+        h('div', { class: 'row' }, btn('Duplicate as a custom theme', () => startDraft(current, true)),
+          s.customThemes.some((t) => t.id === s.themeId) ? btn('Edit this theme', () => startDraft(s.customThemes.find((t) => t.id === s.themeId), false)) : null,
+          s.customThemes.some((t) => t.id === s.themeId) ? btn('Export', () => download(ctx.doc, (current.name || 'theme').replace(/[^\w-]+/g, '-') + '.nexus-theme.json', T.exportTheme(current))) : null,
+          s.customThemes.some((t) => t.id === s.themeId) ? btn('Delete', () => ctx.act.settings({ customThemes: s.customThemes.filter((t) => t.id !== s.themeId), themeId: 'system' }), { kind: 'danger' }) : null),
+        h('div', { class: 'row' }, h('span', {}, 'Import a theme file: '), importer), msg,
+        h('p', { class: 'small muted' }, 'Theme files only contain colours, fonts and sizes. They cannot contain code, and anything unexpected is rejected.')),
+      ctx.ui.draft ? editor() : null);
+    if (ctx.ui.draft) setTimeout(paint, 0);
+    return body;
+  }
+
+  function data(ctx, k) {
+    const { h, btn } = k; const d = ctx.data;
+    const counts = [['Assignments collected from Schoology', Object.keys(ctx.items).length, null], ['Courses collected', ctx.courses.length, null], ['Notes', Object.keys(d.notes).length, 'clearNotes'],
+      ['Bookmarks', d.bookmarks.length, 'clearBookmarks'], ['Assignments marked done by me', Object.keys(d.completed).length, 'clearCompleted'], ['What-if scenarios', Object.values(d.sims).reduce((n, l) => n + l.length, 0), 'clearSims'],
+      ['Remembered grade changes', d.history.length, 'clearHistory'], ['Recent searches and pages', d.searches.length + d.recent.length, 'clearSearches']];
+    const bytes = h('span', {}, '…');
+    ctx.act.bytes().then((n) => { bytes.textContent = n === null ? 'unknown' : (n / 1024 / 1024).toFixed(2) + ' MB'; });
+    return h('div', { class: 'stack' },
+      h('div', { class: 'card stack' }, h('h2', {}, 'What this extension keeps on this device'),
+        h('p', {}, 'Everything is stored in your browser’s extension storage on this computer. It is not encrypted by this extension, so anyone who can use this browser profile could read it. It is never sent anywhere unless you turn on the Nexus Desk link and send work yourself. There are no accounts, ads or analytics.'),
+        h('table', {}, h('tbody', {}, counts.map(([label, n, op]) => h('tr', {}, h('td', {}, label), h('td', { class: 'num' }, String(n)), h('td', {}, op ? btn('Clear', () => { if (ctx.act.confirm(`Delete ${label.toLowerCase()}? This cannot be undone.`)) ctx.act.op(op, {}); }, { kind: 'quiet', disabled: !n }) : null))))),
+        h('p', { class: 'small muted' }, 'Storage used: ', bytes, '. Data is kept separately for each Schoology account and school (this is: ' + ctx.scope.replace(/\|.*/, '') + (ctx.scope.endsWith('unknown-user') ? ', account not identified' : ', identified account') + ').')),
+      h('div', { class: 'card stack' }, h('h2', {}, 'Export or erase'),
+        h('div', { class: 'row' }, btn('Export my notes, bookmarks and settings', () => download(ctx.doc, 'nexus-extension-my-data.json', JSON.stringify({ format: 'nexus-extension-data', version: 1, settings: ctx.settings, data: { notes: d.notes, bookmarks: d.bookmarks, completed: d.completed, courses: d.courses, gradeConfig: d.gradeConfig, sims: d.sims, gpaCourses: d.gpaCourses } }, null, 2))),
+          btn('Erase everything this extension stores', () => { if (ctx.act.confirm('Erase all settings, notes, bookmarks and collected data from this extension? This cannot be undone. Nothing in Schoology or Nexus Desk is touched.')) ctx.act.eraseAll(); }, { kind: 'danger' })),
+        h('p', { class: 'small muted' }, 'The export contains your private notes and grade setups. Keep it somewhere safe. It does not contain your Schoology password, which this extension never sees.')),
+      h('div', { class: 'card' }, h('h2', {}, 'What the extension is allowed to do'), h('ul', { class: 'small stack' },
+        h('li', {}, '• Read and add to pages on schoology.com (the sites your school uses), to collect your own assignments and apply your theme.'),
+        h('li', {}, '• Store data on this device (storage).'), h('li', {}, '• Run a background timer for optional automatic refresh (alarms) and read pages in a hidden tab (offscreen).'),
+        h('li', {}, '• Talk to the Nexus Desk Mac app (nativeMessaging), only if you turn that link on.'), h('li', {}, '• Show grade notifications (notifications), only if you allow it.'))));
+  }
+
+  function desk(ctx, k) {
+    const { h, btn, badge } = k; const on = ctx.settings.features.desk;
+    const status = h('p', { class: 'small', role: 'status' }, on ? 'Not checked yet.' : '');
+    return h('div', { class: 'stack' }, h('div', { class: 'head' }, h('h1', {}, 'Nexus Desk link')),
+      h('div', { class: 'card stack' },
+        h('p', {}, 'Nexus Desk is a separate Mac app. This extension works fully without it. If you use both, the link lets you review what was collected and send it to the app. Nothing is sent unless you press Send (or choose automatic sending in the sync page).'),
+        h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: on, on: { change: (e) => ctx.act.settings({ features: { desk: e.target.checked } }) } }), h('b', {}, 'Enable the Nexus Desk link')),
+        on ? h('div', { class: 'row' }, btn('Check connection', async () => { status.textContent = 'Checking…'; const r = await ctx.act.pingDesk(); status.textContent = r.ok ? 'Connected to Nexus Desk.' : (r.error || 'Nexus Desk did not answer. Is the app installed and open at least once?'); }),
+          btn('Open sync and review', () => ctx.act.openPage('manage.html#review'), { kind: 'primary' }), btn('Open sync panel', () => ctx.act.openPage('desk.html'))) : h('p', { class: 'muted small' }, 'Off: the extension makes no attempt to contact the Mac app.'),
+        status));
+  }
+
+  function settings(ctx, params) {
+    const k = make(ctx.doc); const { h, tabs } = k;
+    const tab = (params && params.tab) || 'general';
+    const panes = { general, appearance, data, desk: (c, kk) => desk(c, kk), about };
+    return h('div', { class: 'stack' }, h('div', { class: 'head' }, h('h1', {}, 'Settings')),
+      tabs([['general', 'General'], ['appearance', 'Appearance'], ['data', 'Data and privacy'], ['desk', 'Nexus Desk'], ['about', 'About']], tab, (t) => ctx.act.go('settings', { tab: t }), 'Settings sections'),
+      h('div', {}, panes[tab](ctx, k)),
+      h('div', { class: 'row' }, k.btn('Reset all settings', () => { if (ctx.act.confirm('Reset every setting to its default? Your notes and bookmarks are kept.')) ctx.act.resetSettings(); }, { kind: 'danger' })));
+  }
+
+  function about(ctx, k) {
+    const { h } = k; const m = (root.chrome && chrome.runtime && chrome.runtime.getManifest) ? chrome.runtime.getManifest() : {};
+    return h('div', { class: 'card stack' }, h('h2', {}, 'Nexus Extension ' + (m.version_name || m.version || '')),
+      h('p', {}, 'Technical version ' + (m.version || '') + '. Independent of Nexus Desk’s version.'),
+      h('p', {}, 'Not affiliated with, endorsed by, or sponsored by Schoology or PowerSchool. “Schoology” is a trademark of its owner.'),
+      h('h3', {}, 'Known limits'), h('ul', { class: 'small stack' },
+        h('li', {}, '• It only knows what Schoology has shown it. Courses and scores it has not seen are not searched or counted.'),
+        h('li', {}, '• Grade calculations are estimates. Schoology’s own grade is the official one, and schools differ in how they calculate it.'),
+        h('li', {}, '• Account detection is best effort. Data is kept per school and, when possible, per account.'),
+        h('li', {}, '• It has not been verified against every school’s Schoology setup. Pages Schoology changes may need an update.'),
+        h('li', {}, '• Your teachers’ and school’s settings, such as hidden grades, are respected: if Schoology does not show something, it is not available here.')));
+  }
+
+  // ---------- first run
+  function onboarding(ctx) {
+    const k = make(ctx.doc); const { h, btn } = k;
+    const step = ctx.ui.step || 0;
+    const next = () => { ctx.ui.step = step + 1; ctx.act.rerender(); };
+    const finish = () => { ctx.ui.step = 0; ctx.act.settings({ onboarded: true }); };
+    const pages = [
+      () => [h('h2', {}, 'Welcome to Nexus Extension'), h('p', {}, 'Tools for the Schoology you already use: a clearer home page, search, notes, bookmarks and grade calculators. It works on its own, keeps your data on this device, and you can switch every change off.'),
+        h('p', { class: 'muted small' }, 'This takes under a minute and you can skip it.')],
+      () => [h('h2', {}, 'How much should Schoology change?'), h('div', { class: 'stack' }, S.MODES.map((m) => h('label', { class: 'card flat row', style: { cursor: 'pointer' } }, h('input', { type: 'radio', name: 'mode', checked: ctx.settings.mode === m, on: { change: () => ctx.act.settings({ mode: m }) } }), h('div', {}, h('b', {}, MODE_INFO[m][0]), h('div', { class: 'small muted' }, MODE_INFO[m][1])))))],
+      () => [h('h2', {}, 'Pick a look'), h('div', { class: 'chips' }, [['system', 'Match my system'], ...T.BUILTIN.map((t) => [t.id, t.name])].map(([id, name]) => k.chip(name, ctx.settings.themeId === id, () => ctx.act.settings({ themeId: id }))))],
+      () => [h('h2', {}, 'Optional'), h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: ctx.settings.features.desk, on: { change: (e) => ctx.act.settings({ features: { desk: e.target.checked } }) } }), h('span', {}, h('b', {}, 'I also use the Nexus Desk Mac app'), h('div', { class: 'small muted' }, 'Turns on the optional link to it. Leave this off if you do not.'))),
+        h('p', { class: 'small muted' }, 'Next: open Schoology and press Refresh in the Nexus window to collect your assignments.')],
+    ];
+    return h('div', { class: 'palette', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Welcome' }, h('div', { class: 'box stack' }, pages[Math.min(step, pages.length - 1)](),
+      h('div', { class: 'row between' }, btn('Skip', finish, { kind: 'quiet' }), step < pages.length - 1 ? btn('Next', next, { kind: 'primary' }) : btn('Finish', finish, { kind: 'primary' }))));
+  }
+
+  root.NexusViewsSettings = { settings, onboarding, MODE_INFO };
+})(globalThis);

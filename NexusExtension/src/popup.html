@@ -1,48 +1,9 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><link rel="stylesheet" href="popup.css"></head>
+<head><meta charset="utf-8"><title>Nexus Extension</title><style>html,body{margin:0}</style></head>
 <body>
-  <header>
-    <img src="../icons/icon48.png" alt="" width="28" height="28">
-    <div><h1>Nexus Desk</h1><p id="connection">Checking…</p></div>
-    <button id="settings" class="link">Settings</button>
-  </header>
-
-  <p id="school" class="muted"></p>
-  <p id="last" class="muted"></p>
-  <p id="next" class="muted" hidden></p>
-
-  <div id="running" hidden>
-    <progress id="bar"></progress>
-    <p id="progress" role="status"></p>
-    <button id="cancel">Cancel</button>
-  </div>
-
-  <div id="idle">
-    <button id="full" class="primary wide">Sync All Courses</button>
-    <div class="buttons">
-      <button id="quick" title="Upcoming and recently relevant work">Quick Sync</button>
-      <button id="current" title="The course open in this tab" disabled>This Course</button>
-    </div>
-  </div>
-
-  <dl class="counts">
-    <div><dt>found</dt><dd id="total">0</dd></div>
-    <div><dt>to send</dt><dd id="review">0</dd></div>
-    <div><dt>in the app</dt><dd id="synced">0</dd></div>
-    <div><dt>failed</dt><dd id="failed">0</dd></div>
-  </dl>
-
-  <p id="conflicts" class="notice" hidden></p>
-  <p id="message" role="status"></p>
-
-  <footer>
-    <button id="send" class="primary" disabled>Send to Nexus Desk</button>
-    <button id="manage">Review Changes</button>
-    <button id="retry" hidden>Retry Failed</button>
-  </footer>
-  <script src="shared.js"></script>
-  <script src="ui.js"></script>
-  <script src="popup.js"></script>
+  <div id="root"></div>
+  <script src="core/util.js"></script><script src="core/themes.js"></script><script src="core/settings.js"></script><script src="core/store.js"></script>
+  <script src="ui.js"></script><script src="ui/styles.js"></script><script src="ui/kit.js"></script><script src="popup.js"></script>
 </body>
 </html>

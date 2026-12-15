@@ -11,7 +11,7 @@
     const signature = JSON.stringify([result.pageType, result.items, result.warnings]);
     if (report && (signature !== lastSignature)) {
       lastSignature = signature;
-      await chrome.runtime.sendMessage({ type: 'scanned', result });
+      await chrome.runtime.sendMessage({ type: 'scanned', result, userId: globalThis.NexusScope ? globalThis.NexusScope.detectUser(document) : null });
     }
     return result;
   }

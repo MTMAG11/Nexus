@@ -1,0 +1,107 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>In-page tests: what Nexus does to a Schoology page, and what it never does</title>
+<pre id="out">running</pre>
+<div id="schoology-content"><h1>Native Schoology content</h1><a id="native-link" href="#">Native link</a></div>
+<script>
+const listeners = [], mem = {}, sent = [];
+const area = {
+  async get(keys) { const list = keys === null ? Object.keys(mem) : [].concat(keys); return Object.fromEntries(list.filter((k) => k in mem).map((k) => [k, structuredClone(mem[k])])); },
+  async set(values) { const ch = {}; for (const [k, v] of Object.entries(values)) { ch[k] = { oldValue: mem[k], newValue: v }; mem[k] = structuredClone(v); } listeners.forEach((f) => f(ch, 'local')); },
+  async remove(keys) { [].concat(keys).forEach((k) => delete mem[k]); },
+};
+window.chrome = { storage: { local: area, onChanged: { addListener: (f) => listeners.push(f), removeListener() {} } },
+  runtime: { getManifest: () => ({}), sendMessage: (message, cb) => { sent.push(message); cb && cb({ ok: true }); } } };
+</script>
+<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/themes.js"></script>
+<script src="../src/core/settings.js"></script><script src="../src/core/store.js"></script><script src="../src/core/ops.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/search.js"></script>
+<script src="../src/ui/styles.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-tools.js"></script>
+<script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/app-core.js"></script>
+<script>
+(async () => {
+const results = []; let failures = 0;
+const check = (name, actual, expected) => { const ok = JSON.stringify(actual) === JSON.stringify(expected); if (!ok) failures++; results.push((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : ` -> got ${JSON.stringify(actual)}`)); };
+const wait = (ms = 400) => new Promise((r) => setTimeout(r, ms));
+const html = document.documentElement;
+const ours = () => ['nexus-ext-launcher', 'nexus-ext-overlay', 'nexus-ext-palette', 'nexus-ext-pill'].filter((id) => document.getElementById(id));
+const varsSet = () => [...html.style].filter((k) => k.startsWith('--nx-')).length;
+const settings = (patch) => { mem['nx:settings'] = NexusSettings.sanitize({ onboarded: true, ...patch }); };
+const nativeBefore = document.getElementById('schoology-content').outerHTML;
+mem.items = { 1: { schoologyId: '1', title: 'Lab report', courseId: '20', courseName: 'Biology', due: '2099-01-01T10:00', url: 'https://school.schoology.com/assignment/1', seenAt: 1 } };
+mem.courses = [{ id: '20', name: 'Biology', listed: true }]; mem['nx:scope'] = 'school.schoology.com|1'; mem.origin = 'https://school.schoology.com';
+
+// The page script is loaded once, like Chrome would; the steps below change settings and it reacts.
+const load = () => new Promise((resolve) => { const el = document.createElement('script'); el.src = '../src/page/page.js'; el.onload = resolve; document.head.append(el); });
+const start = async () => { await load(); await wait(500); };
+const stop = async () => { await area.set({ 'nx:settings': mem['nx:settings'] }); };
+
+// 1. Classic: the tools button only; the page itself is unchanged.
+settings({ mode: 'classic' }); globalThis.__nexusTestPath = '/course/20/materials'; await start();
+check('classic: the Nexus button is there and nothing else', [ours(), html.hasAttribute('data-nexus-mode'), varsSet()], [['nexus-ext-launcher'], false, 0]);
+check('classic: Schoology’s own content is untouched', document.getElementById('schoology-content').outerHTML, nativeBefore);
+check('nothing was added inside the page body', document.body.querySelectorAll('[id^=nexus-ext]').length, 0);
+
+// 2. Enhanced: theme applied to the page, still no layout changes.
+settings({ mode: 'enhanced', themeId: 'nexus-light' }); await stop(); await wait(600);
+check('enhanced: the theme is applied through variables and an attribute', [html.dataset.nexusMode, varsSet() > 10, html.hasAttribute('data-nexus-dark')], ['enhanced', true, false]);
+settings({ mode: 'enhanced', themeId: 'midnight' }); await stop(); await wait(600);
+check('a dark theme marks the page dark (approximated)', html.hasAttribute('data-nexus-dark'), true);
+check('native content still untouched', document.getElementById('schoology-content').outerHTML, nativeBefore);
+
+// 3. Switching back to classic removes the page changes without a reload.
+settings({ mode: 'classic' }); await stop(); await wait(600);
+check('switching to classic removes the theme again', [html.hasAttribute('data-nexus-mode'), html.hasAttribute('data-nexus-dark'), varsSet()], [false, false, 0]);
+
+// 4. Safe mode and the master switch: nothing at all.
+settings({ mode: 'redesigned', safeMode: true }); await stop(); await wait(600);
+check('safe mode: nothing is added', [ours(), html.hasAttribute('data-nexus-mode'), varsSet()], [[], false, 0]);
+settings({ mode: 'redesigned', enabled: false }); await stop(); await wait(600);
+check('master switch off: nothing is added', ours(), []);
+settings({ mode: 'enhanced', disabledPages: ['course'] }); await stop(); await wait(600);
+check('a page kind the student turned off is left alone', ours(), []);
+
+// 5. Redesigned home: drawn over the page only once it has drawn, and removable.
+settings({ mode: 'redesigned', themeId: 'nexus-light' }); globalThis.__nexusTestPath = '/home'; await stop(); await wait(900);
+const ov = document.getElementById('nexus-ext-overlay');
+check('redesigned home: the overlay is up, built in a shadow root', [!!ov, !!(ov && ov.shadowRoot), ov && ov.style.display !== 'none'], [true, true, true]);
+check('and the original page underneath was not removed or edited', document.getElementById('schoology-content').outerHTML, nativeBefore);
+const shown = [...ov.shadowRoot.querySelectorAll('button')].find((b) => b.textContent === 'Show original Schoology');
+check('the overlay has a clear way back to the original', !!shown, true);
+shown.click(); await wait(300);
+check('"Show original" removes the overlay and offers a way back', [!!document.getElementById('nexus-ext-overlay'), !!document.getElementById('nexus-ext-pill')], [false, true]);
+
+// 6. "Show original" for this tab removes every change, and survives only for the tab.
+settings({ mode: 'enhanced', themeId: 'nexus-light' }); globalThis.__nexusTestPath = '/course/20/materials'; await stop(); await wait(600);
+const launcher = document.getElementById('nexus-ext-launcher');
+launcher.shadowRoot.querySelector('button[aria-label="Nexus menu"]').click(); await wait(100);
+[...launcher.shadowRoot.querySelectorAll('button')].find((b) => b.textContent === 'Show original Schoology').click(); await wait(600);
+check('show original: the page has none of our attributes, variables or buttons (only the restore pill)', [html.hasAttribute('data-nexus-mode'), varsSet(), ours()], [false, 0, ['nexus-ext-pill']]);
+sessionStorage.removeItem('nexus-ext-original');
+
+// 7. Failure: if drawing throws, everything is removed and Schoology is left as it was.
+const realLoad = NexusModel.load; NexusModel.load = async () => { throw new Error('boom'); };
+settings({ mode: 'redesigned', themeId: 'nexus-light' }); globalThis.__nexusTestPath = '/home'; await stop(); await wait(600);
+check('a failure leaves nothing behind', [ours(), html.hasAttribute('data-nexus-mode'), varsSet(), document.getElementById('schoology-content').outerHTML === nativeBefore], [[], false, 0, true]);
+NexusModel.load = realLoad;
+
+// 8. Command palette: search what is collected; open with the shortcut; Escape closes.
+settings({ mode: 'enhanced', themeId: 'nexus-light' }); globalThis.__nexusTestPath = '/course/20/materials'; await stop(); await wait(700);
+document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })); await wait(300);
+const pal = document.getElementById('nexus-ext-palette');
+check('Ctrl+K opens the search palette', !!pal, true);
+const input = pal.shadowRoot.querySelector('input'); input.value = 'lab'; input.dispatchEvent(new Event('input', { bubbles: true })); await wait(100);
+check('the palette finds collected work without any network request', [pal.shadowRoot.textContent.includes('Lab report'), sent.some((m) => /fetch|http/.test(JSON.stringify(m)) && m.type === 'fetch')], [true, false]);
+input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(100);
+check('Escape closes it', !!document.getElementById('nexus-ext-palette'), false);
+
+// 9. Messages the page sends are only the small set the background accepts from Schoology.
+const allowed = new Set(['scanned', 'nxOp', 'nxSettings', 'openPage', 'nxRefresh']);
+check('the page only sends messages the background accepts from pages', sent.every((m) => allowed.has(m.type)), true);
+
+// 10. Running the script twice does not double up.
+await load(); await wait(500);
+check('loading the script a second time does not double up (guarded)', document.querySelectorAll('#nexus-ext-launcher').length, 1);
+
+document.getElementById('out').textContent = results.join('\n') + `\nRESULT: ${results.length} checks, ${failures} failures`;
+})().catch((e) => { document.getElementById('out').textContent = 'FAIL exception ' + e.stack + '\nRESULT: 1 checks, 1 failures'; });
+</script>
