@@ -159,6 +159,11 @@
 .nx .swatch-btn{width:22px;height:22px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
 .nx .swatch-btn[aria-pressed=true]{border-color:var(--nx-text)}
 .nx .todo{position:sticky;top:12px}
+.nx .dashside{position:sticky;top:12px}
+.nx .dashside .todo{position:static}
+.nx .gpapanel h2{display:flex;justify-content:space-between;align-items:center;margin:0}
+.nx .gpapanel .row{gap:calc(24px*var(--s))}
+.nx .gpapanel p{margin:calc(6px*var(--s)) 0 0}
 .nx .todo h2{display:flex;justify-content:space-between;align-items:center}
 .nx .todo .grp{font-size:.78em;text-transform:uppercase;letter-spacing:.05em;color:var(--nx-text-muted);margin:calc(10px*var(--s)) 0 2px}
 .nx .status{display:flex;gap:10px;align-items:center;flex-wrap:wrap}

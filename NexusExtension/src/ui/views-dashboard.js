@@ -139,6 +139,22 @@
       upcoming.length ? [h('div', { class: 'grp' }, 'Coming up'), h('ul', { class: 'list' }, upcoming.map(line))] : (ctx.rows.length ? h('p', { class: 'muted' }, 'Nothing coming up that Schoology has shown.') : null));
   }
 
+  // ---------- GPA (off unless chosen): the same numbers as Grades > GPA
+  function gpaPanel(ctx, k) {
+    const { h, btn } = k;
+    if (!ctx.settings.dashboard.showGpa || !ctx.settings.features.grades || ctx.restricted) return null;
+    const { cfg, calc } = root.NexusViewsGrades.gpaSummary(ctx, ctx.courseViews.filter((c) => !c.hidden));
+    const value = (n) => (n === null ? '—' : n.toFixed(2));
+    const unlinked = (ctx.report && ctx.report.unmatched.length) || 0;
+    const figure = (label, n) => h('div', {}, h('div', { class: 'big' }, value(n)), h('div', { class: 'small muted' }, label));
+    return h('aside', { class: 'card gpapanel', 'aria-label': 'GPA' },
+      h('h2', {}, 'GPA', btn('Details', () => ctx.act.go('grades', { tab: 'gpa' }), { kind: 'quiet', aria: 'Open the GPA calculator' })),
+      h('div', { class: 'row' }, figure(cfg.weighted ? 'Unweighted' : 'Calculated by Nexus', calc.unweighted), cfg.weighted ? figure('Weighted', calc.weighted) : null),
+      h('p', { class: 'small muted' }, calc.unweighted === null ? 'No course has a grade to count yet.'
+        : `${cfg.period || 'All courses'} · ${calc.counted} of ${calc.eligible} courses counted${cfg.weighted ? ' · calculated by Nexus' : ''}`),
+      calc.incomplete || unlinked ? h('p', { class: 'small notice' }, [calc.incomplete ? 'Incomplete: some courses have no grade Nexus can count.' : '', unlinked ? `${unlinked} grade report entr${unlinked === 1 ? 'y is' : 'ies are'} not linked to a course.` : ''].filter(Boolean).join(' ')) : null);
+  }
+
   // ---------- the dashboard
   function dashboard(ctx) {
     const k = make(ctx.doc); const { h, btn, empty } = k;
@@ -154,7 +170,12 @@
         h('div', { class: 'stack' }, h('div', { class: 'row between' }, h('h2', {}, 'Courses'), h('span', { class: 'small muted' }, visible.length > 1 ? 'Drag to reorder, or use ⋯ on a card' : '')), grid,
           hidden.length ? h('details', { class: 'card' }, h('summary', {}, `Hidden courses (${hidden.length})`), h('ul', { class: 'list' }, hidden.map((c) => h('li', {}, h('div', { class: 'grow' }, c.name), btn('Restore', () => ctx.act.op('setCourse', { id: c.id, patch: { hidden: false } }))))))
             : null),
-        todo(ctx, k)));
+        sideColumn(ctx, k)));
+  }
+
+  function sideColumn(ctx, k) {
+    const gpa = gpaPanel(ctx, k);
+    return gpa ? k.h('div', { class: 'stack dashside' }, gpa, todo(ctx, k)) : todo(ctx, k);
   }
 
   root.NexusViewsDashboard = { dashboard, status, courseCard, todo, hrefFor, courseUrl, COVER_COLORS };

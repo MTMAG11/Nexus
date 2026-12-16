@@ -85,3 +85,5 @@ account switching. It is not part of CI (it needs a desktop Chrome). It does **n
 ## Official grades in the packaged extension (V1.3.0)
 `tests/e2e/grades.py <extracted-package> <screenshots>`: one request for the report, what is shown and stored, a redirect
 to another site, a sign-in page, the account lock and a second account. Synthetic data only.
+
+`tests/e2e/links.py <package> <screenshots>`: grade report numbers that differ from the course list, and the dashboard GPA panel.

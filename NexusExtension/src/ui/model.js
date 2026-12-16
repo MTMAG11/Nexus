@@ -48,7 +48,7 @@
       const got = await area.get([gk, root.NexusStore.KEYS.data(oldScope)]);
       const saved = root.NexusReport.restore(got[gk]);
       const last = raw['nx:gradesState'] && raw['nx:gradesState'].scope === scope ? raw['nx:gradesState'] : null;
-      report = { saved: !!saved, fetchedAt: saved ? saved.fetchedAt : 0, state: last, ...root.NexusReport.match(saved, courseViews.map((v) => v.id)) };
+      report = { saved: !!saved, fetchedAt: saved ? saved.fetchedAt : 0, state: last, ...root.NexusReport.match(saved, { courses, items: Object.values(items || {}), links: data.reportLinks }) };
       legacy = root.NexusScope.isVerified(scope) && !!got[root.NexusStore.KEYS.data(oldScope)];
     }
     return { report, legacy, settings, scope: scope || stored, data: restricted ? root.NexusStore.emptyData() : data, items, courses, courseViews, rows, now, restricted, restrictedWhy: why, origin: raw.origin || '',

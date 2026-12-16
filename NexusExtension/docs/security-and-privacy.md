@@ -78,3 +78,5 @@ Grade history is off by default, can be switched off and cleared in Grades › H
   gives an extension no way to inspect that for an `<img>`. The feature stays opt-in.
 - Local protection relies on the computer's user account and disk encryption (FileVault). No Keychain or encrypted
   backup is used; adding encryption would be a separate decision.
+
+Remembered report-to-course links are kept with the account's other data and are erased with it (see course-matching.md).

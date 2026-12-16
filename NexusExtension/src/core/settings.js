@@ -22,7 +22,7 @@
     customThemes: [],
     features: { navigation: true, courseAppearance: true, assignments: true, search: true, bookmarks: true, notes: true, grades: true,
       gradeHistory: false, notifications: false, desk: false },
-    dashboard: { order: SECTIONS, hidden: [], density: 'comfortable', coverHeight: 112, showCodes: false },
+    dashboard: { order: SECTIONS, hidden: [], density: 'comfortable', coverHeight: 112, showCodes: false, showGpa: false },
     nav: { hidden: [] },
     notifications: { hideValues: true },
     gpa: { levels: { honors: 0.5, ap: 1 } },
@@ -64,6 +64,7 @@
       if (['compact', 'comfortable'].includes(s.dashboard.density)) out.dashboard.density = s.dashboard.density;
       if (Number.isFinite(s.dashboard.coverHeight)) out.dashboard.coverHeight = Math.min(320, Math.max(60, Math.round(s.dashboard.coverHeight)));
       if (typeof s.dashboard.showCodes === 'boolean') out.dashboard.showCodes = s.dashboard.showCodes;
+      if (typeof s.dashboard.showGpa === 'boolean') out.dashboard.showGpa = s.dashboard.showGpa;
     }
     if (U.isObject(s.nav) && Array.isArray(s.nav.hidden)) out.nav.hidden = [...new Set(s.nav.hidden.filter((k) => typeof k === 'string' && /^[a-z0-9-]{1,30}$/.test(k)))].slice(0, 30);
     if (U.isObject(s.notifications)) out.notifications.hideValues = s.notifications.hideValues !== false;

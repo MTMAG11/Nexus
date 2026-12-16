@@ -87,6 +87,9 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
+    ['1.3.2', ['Courses whose grade report uses a different number than the course list now show their official grade, matched by name and section or by shared assignments.',
+      'A report entry Nexus cannot place safely is listed under Grades, where you can link it yourself.',
+      'Optional GPA panel on the dashboard: turn it on under Settings, Appearance.']],
     ['1.3.1', ['Fixes “Nexus cannot tell which account this is” on Schoology’s current header.',
       'If you have notes, pictures or course settings from an earlier version, press “Add to this account” on the dashboard.']],
     ['1.3.0', ['Official grades are read from your Schoology grade report: course and period grades, category weights and assessments, with letter-only grades kept as letters.',
@@ -143,7 +146,9 @@
       kinds[k] = (kinds[k] || 0) + 1;
     }
     const beat = sy && sy.running ? Math.round((Date.now() - (sy.heartbeat || 0)) / 1000) : null;
-    return ['Sync: auto-check ' + (s.sync.auto ? 'on' : 'off') + ', background indexing ' + (s.sync.index ? 'on' : 'off'),
+    const rs = ctx.report && ctx.report.saved && ctx.report.stats;
+    return [rs ? `Grade report: ${rs.courses} courses; matched by number ${rs.direct}, name and section ${rs.title}, shared assignments ${rs.assessments}, earlier match ${rs.saved}, your choice ${rs.user}; not linked ${rs.unresolved} (conflicting ${rs.conflicting})` : 'Grade report: not read',
+      'Sync: auto-check ' + (s.sync.auto ? 'on' : 'off') + ', background indexing ' + (s.sync.index ? 'on' : 'off'),
       'Now: ' + (sy && sy.running ? sy.mode + ' (last progress ' + beat + 's ago)' : 'idle'),
       'Courses: ' + ctx.courseViews.length + ', assignments: ' + ctx.rows.length,
       last ? 'Last run: ' + last.mode + ', ' + last.status + ', ' + (st.seconds || 0) + 's, ' + (st.requests || 0) + ' requests, ' + (st.failed || 0) + ' failed, ' + (st.timeouts || 0) + ' timed out, checked ' + Math.round((Date.now() - last.at) / 60000) + ' min ago' : 'Last run: none',
@@ -310,7 +315,8 @@
       h('div', { class: 'row' }, [['Compact', 76], ['Default', 112], ['Large', 168]].map(([t, v]) => btn(t, () => set({ coverHeight: v }), { kind: d.coverHeight === v ? 'primary' : 'quiet', 'aria-pressed': String(d.coverHeight === v) }))),
       field('Cover height', h('input', { type: 'range', min: 60, max: 320, step: 4, value: d.coverHeight, 'aria-label': 'Cover height for all course cards', on: { input: (e) => { const st = e.target.closest('.nx') || e.target.getRootNode(); if (st && st.style) st.style.setProperty('--nx-cover-h', e.target.value + 'px'); }, change: (e) => set({ coverHeight: Number(e.target.value) }) } })),
       h('p', { class: 'small muted' }, 'Applies to every card that has no height of its own. A course can have its own height from the ⋯ menu on its card. Pictures are scaled by the browser, never changed.'),
-      h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: d.showCodes, on: { change: (e) => set({ showCodes: e.target.checked }) } }), h('span', {}, 'Show course codes and section names on cards')));
+      h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: d.showCodes, on: { change: (e) => set({ showCodes: e.target.checked }) } }), h('span', {}, 'Show course codes and section names on cards')),
+      h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: d.showGpa, on: { change: (e) => set({ showGpa: e.target.checked }) } }), h('span', {}, 'Show my GPA on the dashboard')));
   }
 
   function about(ctx, k) {

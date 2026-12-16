@@ -536,6 +536,29 @@ try {
   check('signing out deletes nothing', !!store[gradeKey], true);
   await at('1');
   check('the same account signing in again unlocks it', [store['nx:locked'], (await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:1', text: 'mine' }, userId: '1' }, { id: 'x', tab: { id: 1 }, url: origin + '/home' })).ok], [undefined, true]);
+  // ---- V1.3.2: report numbers that differ from the course list's
+  {
+    const origin2 = origin, sender = { id: 'x', tab: { id: 1 }, url: origin2 + '/home' };
+    const course = (id, title, percent) => ({ id, linkId: '', title, grade: { percent, percentShown: percent + '%', letter: '' }, periods: [] });
+    store.courses = [{ id: '7301', name: 'Chemistry', section: 'S-1' }, { id: '7401', name: 'Advisory', section: 'H' }, { id: '7402', name: 'Advisory', section: 'H' }];
+    delete store['nx:gradesState'];
+    app.grades = async () => ({ ok: true, userId: '1', counts: {}, dropped: 0, courses: [course('7300', 'Chemistry: S-1', 90), course('7400', 'Advisory: H', 100)] });
+    await ask(true);
+    const data = () => store['nx:data:' + S1];
+    const seen = () => data().gradeHistory.filter((e) => e.c !== '7100').map((e) => [e.c, e.pct]);
+    check('a matched report course is remembered for this account and its history filed under the course list number', [data().reportLinks['7300']?.c, data().reportLinks['7300']?.m, data().reportLinks['7400'], seen()], ['7301', 'title', undefined, [['7301', 90]]]);
+    await at('1'); await at('1');
+    check('looking again records nothing twice', seen(), [['7301', 90]]);
+    await tell({ type: 'nxOp', name: 'linkReport', args: { reportId: '7400', courseId: '7402', heading: 'Advisory: H', meta: '', from: store[gradeKey].fetchedAt }, userId: '1' }, sender);
+    check('your own link is kept, and history starts from when the report was read', [data().reportLinks['7400'].c, seen(), data().gradeHistory.at(-1).at === store[gradeKey].fetchedAt], ['7402', [['7301', 90], ['7402', 100]], true]);
+    await tell({ type: 'nxOp', name: 'unlinkReport', args: { reportId: '7400' }, userId: '1' }, sender);
+    check('removing the link removes what it recorded, and nothing else', [data().reportLinks['7400'], seen()], [undefined, [['7301', 90]]]);
+    await at('2');
+    check('another account starts with no links', Object.keys(store['nx:data:school.schoology.com|2']?.reportLinks || {}), []);
+    await at('1');
+    check('Clear collected pages is accepted from a Schoology page', (await tell({ type: 'nxClearCollected', userId: '1' }, sender)) !== 'ignored', true);
+  }
+
   // Data filed before 1.3.0 under the school's address alone.
   const old = 'nx:data:school.schoology.com|unknown-user';
   store[old] = { ...NexusStore.emptyData(), notes: { 'a:1': { text: 'old version of mine', at: 1 }, 'a:2': { text: 'older note', at: 1 } } };

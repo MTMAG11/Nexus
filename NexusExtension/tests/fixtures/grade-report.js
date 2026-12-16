@@ -44,5 +44,36 @@
   ];
 
   const page = (list = courses, userId = '') => `<div id="header">${userId ? `<a href="/user/${userId}/info">Account</a>` : ''}</div><div id="main"><div class="gradebook-container">${list.map(course).join('')}</div></div>`;
-  root.GradeReportFixture = { courses, page, parts: { row, numeric, letter, both, none, points } };
+  // A whole school in the shape of the real account where V1.3.1 failed: the report numbers most courses differently
+  // from the course list, names each one only in a heading that expands it (href="#"), and lists them in another order.
+  // nav: the course list's number; rid: the report's; expect: the grade that course must end up with ('' = none).
+  const school = [
+    { nav: '5100000013', rid: '5100000012', name: 'Geometry', section: '3rd Rivera (S1)', grade: numeric('97'), expect: '97%', how: 'title', work: ['8201', '8202'] },
+    { nav: '5100000027', rid: '5100000021', name: 'Chemistry', section: 'SCIE101-S1-AA-1', grade: numeric('93.9'), expect: '93.9%', how: 'title', work: ['8211'] },
+    { nav: '5100000031', rid: '5100000030', name: 'Robotics I: Arduino', section: 'MATH101-S1-AA-2', grade: numeric('91'), expect: '91%', how: 'title', work: ['8221'] },
+    { nav: '5100000046', rid: '5100000040', name: 'Modern World History', section: 'HIST101-S1-AA-3', grade: numeric('90'), expect: '90%', how: 'title', work: [] },
+    { nav: '5100000050', rid: '5100000050', name: 'English 10', section: 'ENGL101-S1-AA-4', grade: letter('B+'), expect: 'B+', how: 'direct', work: [] },
+    { nav: '5100000061', rid: '5100000061', name: 'French 2', section: 'LANG101-S1-AA-5', grade: numeric('92'), expect: '92%', how: 'direct', work: [] },
+    { nav: '5100000078', rid: '5100000073', name: 'Weight Training', section: 'PHED101-S1-AA-6', grade: numeric('88.15'), expect: '88.15%', how: 'title', work: [] },
+    { nav: '5100000082', rid: '5100000081', name: 'Studio Art', section: 'ARTS101-S1-NEW', headed: 'Studio Art: ARTS101-S1-OLD', grade: numeric('85'), expect: '85%', how: 'assessments', work: ['8281', '8282'] },
+    // Two sections that look exactly alike, and nothing else to tell them apart.
+    { nav: '5100000095', rid: '5100000090', name: 'Advisory', section: 'HOME-1', grade: numeric('100'), expect: '', how: '', work: [] },
+    { nav: '5100000096', rid: '', name: 'Advisory', section: 'HOME-1', expect: '', how: '', work: [] },
+  ];
+  function schoolCourse(c) {
+    const items = c.work.map((id) => item(id, 'Task ' + id, points(9, 10)));
+    const periods = [
+      { id: '900', name: 'S1 26-27', weight: 100, grade: c.grade, hidden: true, categories: [{ id: '1', name: 'Practice', weight: 40, grade: numeric('80'), items }, { id: '2', name: 'Exams', weight: 60, grade: none, items: [] }] },
+      // The same work listed again in a second period: one assessment, not two.
+      { id: '901', name: 'Q1', weight: 0, grade: none, categories: [{ id: '1', name: 'Practice', weight: 40, grade: none, items: items.slice(0, 1) }] },
+    ];
+    const rows = course({ id: c.rid, title: '', grade: c.grade, periods }).match(/<tbody>[\s\S]*<\/tbody>/)[0];
+    const heading = c.headed || `${c.name}: ${c.section}`;
+    return `<li class="s-grades-course-item"><div class="gradebook-course-title"><a href="#"><span class="arrow"></span>${heading} <span class="visually-hidden">Course</span></a></div><div class="gradebook-course-grades"><table>${rows}</table></div></li>`;
+  }
+  const schoolReport = (list = school) => `<div id="main"><div class="gradebook"><ul class="s-grades-course-list">${[...list].reverse().filter((c) => c.rid).map(schoolCourse).join('')}</ul></div></div>`;
+  const schoolCourses = school.map((c) => ({ id: c.nav, name: c.name, section: c.section, listed: true }));
+  const schoolItems = school.flatMap((c) => c.work.map((id) => ({ schoologyId: id, courseId: c.nav, kind: 'assignment', title: 'Task ' + id, url: `https://school.schoology.com/assignment/${id}` })));
+
+  root.GradeReportFixture = { courses, page, school, schoolReport, schoolCourses, schoolItems, parts: { row, numeric, letter, both, none, points } };
 })(globalThis);

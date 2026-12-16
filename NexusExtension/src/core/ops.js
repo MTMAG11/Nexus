@@ -55,6 +55,19 @@
       d.officialGrades[courseId] = { letter: l, percent: p, period: per, at: Date.now(), src: src === 'schoology' ? 'schoology' : 'entered' };
       if (record) d.gradeHistory = G.observe(d.gradeHistory, { courseId, period: per, letter: l, percent: p, src });
     },
+    /** You say which course a report course is. */
+    linkReport(d, { reportId, courseId, heading, meta, from }) {
+      if (!ID.test(String(reportId)) || !ID.test(String(courseId))) return;
+      for (const [k, l] of Object.entries(d.reportLinks)) if (l.c === String(courseId)) delete d.reportLinks[k];
+      d.reportLinks[reportId] = { c: String(courseId), m: 'user', h: root.NexusReport.heading(heading), n: 0, meta: ID.test(String(meta)) ? String(meta) : '', from: U.num(from, 0), at: Date.now() };
+    },
+    /** Takes your choice back, with the history that was recorded for that course only because of it. */
+    unlinkReport(d, { reportId }) {
+      const l = d.reportLinks[reportId];
+      if (!l || l.m !== 'user') return;
+      delete d.reportLinks[reportId];
+      d.gradeHistory = d.gradeHistory.filter((e) => !(e.c === l.c && e.src === 'schoology' && e.at >= l.from));
+    },
     setGpaConfig(d, { config }) {
       if (!U.isObject(config)) return;
       const g = root.NexusGradebook.gpaConfig(config, d.gpaCourses, null);

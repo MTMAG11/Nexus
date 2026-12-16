@@ -377,6 +377,44 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   check('a redraw keeps the same picture element, so an animation is not restarted', [!!before, find('img') === before], [true, true]);
 }
 
+// ---- V1.3.2: differing numbers, unresolved entries and the dashboard GPA panel
+{
+  Object.keys(mem).forEach((k) => delete mem[k]); await store.init();
+  const F = GradeReportFixture;
+  mem['nx:scope'] = SCOPE; mem.courses = F.schoolCourses; mem.items = Object.fromEntries(F.schoolItems.map((i) => [i.schoologyId, i])); mem.origin = 'https://school.schoology.com';
+  mem['nx:settings'] = NexusSettings.sanitize({ onboarded: true, mode: 'redesigned' });
+  mem['nx:data:' + SCOPE] = { ...NexusStore.emptyData(), courses: { 5100000013: { nickname: 'Shapes', cover: 'data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==' } } };
+  const parsed = NexusReport.parse(new DOMParser().parseFromString('<!doctype html><body>' + F.schoolReport(), 'text/html'));
+  await area.set({ ['nx:grades:' + SCOPE]: { fetchedAt: Date.now() - 60000, courses: parsed.courses }, 'nx:gradesState': { scope: SCOPE, at: Date.now() - 60000, running: false, ok: true, why: '' } });
+  app.go('home'); await wait(500);
+  check('the GPA panel is off until chosen', !!find('.gpapanel'), false);
+  app.go('grades'); await wait(200);
+  const rowOf = (name) => all('.gradeRow').find((r) => r.querySelector('b').textContent === name);
+  check('a renamed course gets its own grade by its Schoology name', rowOf('Shapes')?.textContent.includes('97%'), true);
+  check('each course shows its own grade, not its neighbour’s', F.school.filter((c) => c.how).every((c) => rowOf(c.nav === '5100000013' ? 'Shapes' : c.name)?.textContent.includes(c.expect)), true);
+  check('the look-alike is listed once as unresolved, with a reason and a choice', [all('[data-nx-unlinked]').map((e) => e.getAttribute('data-nx-unlinked')), /More than one course here/.test(text()), !!find('select[aria-label^="Course for Advisory"]')], [['ambiguous'], true, true]);
+  await area.set({ 'nx:settings': NexusSettings.sanitize({ onboarded: true, mode: 'redesigned', dashboard: { showGpa: true } }) }); await wait(400);
+  app.go('gpa'); await wait(100);
+  const onScreen = find('.card .big').textContent;
+  app.go('home'); await wait(300);
+  const panel = () => find('.gpapanel');
+  check('the panel shows the same GPA as the GPA screen, and says what is missing', [panel()?.querySelector('.big').textContent === onScreen, onScreen !== '—', /8 of 10 courses counted/.test(panel()?.textContent), /Incomplete/.test(panel()?.textContent), /1 grade report entry is not linked/.test(panel()?.textContent), /Weighted/.test(panel()?.textContent)], [true, true, true, true, true, false]);
+  check('the course picture is still there', !!find('.cover img'), true);
+  app.go('grades'); await wait(150);
+  const pick = find('select[aria-label^="Course for Advisory"]'); pick.value = '5100000096';
+  click(all('[data-nx-unlinked] button')[0]); await wait(600);
+  check('confirming a choice links it, and removes it from the unresolved list', [all('[data-nx-unlinked]').length, (mem['nx:data:' + SCOPE].reportLinks || {})['5100000090']?.c], [0, '5100000096']);
+  app.go('grades', { courseId: '5100000096' }); await wait(150);
+  check('the course says how it was matched and offers to undo it', [/matched by your choice/.test(text()), !!buttonByText('Remove link')], [true, true]);
+  app.go('home'); await wait(300);
+  check('the panel follows', /9 of 10 courses counted/.test(panel()?.textContent), true);
+  mem['nx:data:' + SCOPE] = { ...mem['nx:data:' + SCOPE], gpaConfig: NexusGradebook.gpaConfig({ weighted: true }, [], null) };
+  await area.set({ lastScan: 3 }); await wait(500);
+  check('with weighting on, the panel shows both', [/Unweighted/.test(panel()?.textContent), /Weighted/.test(panel()?.textContent)], [true, true]);
+  click(panel().querySelector('button')); await wait(150);
+  check('Details opens the GPA calculator', /GPA \(calculated\)/.test(text()) && !!find('input[aria-label^="Grade for"]'), true);
+}
+
 // ---- empty state (a brand-new install)
 Object.keys(mem).forEach((k) => delete mem[k]); await store.init(); mem['nx:settings'] = NexusSettings.sanitize({ onboarded: true }); mem['nx:schema'] = 2;
 await wait(450);

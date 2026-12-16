@@ -76,13 +76,48 @@
     const g = B.gpa(courses.map((c) => ({ id: c.id, name: c.name, grade: officialOf(ctx, c.id), credits: 1, level: 'regular', include: true })), cfg);
     return h('div', { class: 'stack' },
       h('ul', { class: 'list card' }, rows),
-      ctx.report && ctx.report.unmatched.length ? h('div', { class: 'card stack' }, h('h2', {}, 'In your grade report, not linked to a course here'),
-        h('p', { class: 'small muted' }, 'Nexus links courses only by Schoology’s own numbers, never by name.'),
-        h('ul', { class: 'list' }, ctx.report.unmatched.map((c) => h('li', {}, h('div', { class: 'grow' }, c.title || 'Untitled course'), h('b', {}, B.describe(c.grade)))))) : null,
+      unlinkedCard(ctx, k, courses),
       h('p', { class: 'small muted' }, used === courses.length ? 'Every course has an official grade.' : `${used} of ${courses.length} courses have an official grade. Nexus does not guess one. You can type one on a course page.`),
       h('div', { class: 'card row between' }, h('div', {}, h('div', { class: 'small muted' }, 'GPA from official grades'),
         h('div', { class: 'big' }, g.unweighted === null ? '—' : g.unweighted.toFixed(2)), h('div', { class: 'small muted' }, g.counted ? `${g.counted} of ${g.eligible} courses${g.incomplete ? ' (incomplete)' : ''}` : 'No official grades yet')),
         btn('Open the GPA calculator', () => go('gpa'), { kind: 'quiet' })));
+  }
+
+  // ---------- report courses that could not be matched
+  const UNLINKED = {
+    conflict: 'Its assignments point to a different course than its number or name does.',
+    ambiguous: 'More than one course here has this name and section.',
+    duplicate: 'Another report entry points to the same course.',
+    none: 'Its number, name and section match no course here, and there are not enough shared assignments yet. Searching older materials may settle it.',
+  };
+  function unlinkedCard(ctx, k, courses) {
+    const { h, btn } = k;
+    const list = (ctx.report && ctx.report.unmatched) || [];
+    if (!list.length) return null;
+    const free = courses.filter((c) => !ctx.report.matched[c.id]);
+    const row = (rc) => {
+      const pick = free.length ? h('select', { 'aria-label': `Course for ${rc.title || 'this report entry'}` }, h('option', { value: '' }, 'Choose its course…'),
+        free.map((c) => h('option', { value: c.id }, c.original + (c.section ? ` (${c.section})` : '')))) : null;
+      const link = () => {
+        const course = free.find((c) => c.id === pick.value);
+        if (!course) return;
+        if (!ctx.act.confirm(`Show “${rc.title || 'this entry'}” (${B.describe(rc.grade)}) as the grade of ${course.original}? Only do this if you know they are the same course.`)) return;
+        ctx.act.op('linkReport', { reportId: rc.id, courseId: course.id, heading: rc.title, meta: rc.meta, from: ctx.report.fetchedAt });
+      };
+      return h('li', { 'data-nx-unlinked': rc.why }, h('div', { class: 'grow stack' }, h('div', {}, h('b', {}, rc.title || 'Untitled course')), h('div', { class: 'small muted' }, UNLINKED[rc.why] || UNLINKED.none),
+        pick ? h('div', { class: 'row' }, pick, btn('Link', link, { kind: 'quiet' })) : null), h('b', {}, B.describe(rc.grade)));
+    };
+    return h('div', { class: 'card stack' }, h('h2', {}, 'In your grade report, not linked to a course here'),
+      h('p', { class: 'small muted' }, 'Nexus does not guess. These are not counted in your GPA.'), h('ul', { class: 'list' }, list.map(row)));
+  }
+
+  const HOW = { direct: 'the same number', title: 'its name and section', assessments: 'shared assignments', saved: 'an earlier match', user: 'your choice' };
+  function linkNote(ctx, k, course) {
+    const { h, btn } = k;
+    const how = ctx.report && ctx.report.how[course.id], rc = root.NexusModel.reportCourse(ctx, course.id);
+    if (!how || !rc) return null;
+    return h('p', { class: 'small muted row' }, `In your grade report as “${rc.title || 'Untitled course'}”, matched by ${HOW[how.method]}.`,
+      how.method === 'user' ? btn('Remove link', () => ctx.act.op('unlinkReport', { reportId: rc.id }), { kind: 'quiet' }) : null);
   }
 
   // ---------- one course
@@ -215,7 +250,8 @@
   function reportCard(ctx, k, course, base) {
     const { h, badge, field } = k;
     const R = root.NexusReport, rc = root.NexusModel.reportCourse(ctx, course.id);
-    if (!rc || !rc.periods.length) return null;
+    if (!rc) return null;
+    if (!rc.periods.length) return h('div', { class: 'card stack' }, h('h2', {}, 'From your grade report'), linkNote(ctx, k, course));
     const itemGrade = (i) => (i.score !== null && i.max !== null ? `${i.score} / ${i.max}` : i.letter || i.percentShown || i.exception || '—');
     const items = (list) => h('ul', { class: 'list' }, list.map((i) => h('li', {}, h('div', { class: 'grow' }, i.title || 'Untitled', ' ',
       i.missing ? badge('Missing', 'bad') : null, i.pending ? badge('Grade pending', 'warn') : null, i.rubric ? h('span', { class: 'small muted' }, ' rubric') : null), h('span', {}, itemGrade(i)))));
@@ -234,6 +270,7 @@
     };
     recalc();
     return h('div', { class: 'card stack' }, h('div', { class: 'row between' }, h('h2', {}, 'From your grade report'), picker),
+      linkNote(ctx, k, course),
       h('p', { class: 'small' }, h('b', {}, shown.name || 'No grading period'), R.NAMED(shown) ? ' · ' + B.describe(shown.grade) : '', shown.weight ? ` · ${shown.weight}% of the course` : ''),
       shown.categories.length ? h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Category'), h('th', { class: 'num' }, 'Weight'), h('th', { class: 'num' }, 'Grade'), h('th', {}, 'What if %'))),
         h('tbody', {}, shown.categories.map((c) => h('tr', {}, h('td', {}, h('details', {}, h('summary', {}, c.name || 'Category'), items(c.items))),
@@ -270,14 +307,21 @@
     return rows;
   }
 
+  /** The one GPA calculation: the GPA screen and the dashboard panel both show exactly this. */
+  function gpaSummary(ctx, courses) {
+    const cfg = gpaState(ctx);
+    const rows = gpaRows(ctx, courses, cfg.period);
+    const calc = B.gpa(rows.map((r) => ({ id: r.id, name: r.name, grade: r.grade, credits: r.credits, level: r.level, period: r.period, include: r.include })), cfg, { period: cfg.period || undefined });
+    return { cfg, rows, calc };
+  }
+
   function gpaTab(ctx, k, courses) {
     const { h, btn, field, empty } = k;
     const cfg = gpaState(ctx);
     const saveCfg = (patch) => ctx.act.op('setGpaConfig', { config: { ...cfg, ...patch } });
     const reportPeriods = courses.flatMap((c) => { const rc = root.NexusModel.reportCourse(ctx, c.id); return rc ? rc.periods.filter(root.NexusReport.NAMED).map((p) => p.name) : []; });
     const allPeriods = [...new Set([...reportPeriods, ...cfg.periods])].filter(Boolean);
-    const rows = gpaRows(ctx, courses, cfg.period);
-    const calc = B.gpa(rows.map((r) => ({ id: r.id, name: r.name, grade: r.grade, credits: r.credits, level: r.level, period: r.period, include: r.include })), cfg, { period: cfg.period || undefined });
+    const { rows, calc } = gpaSummary(ctx, courses);
     const upsert = (r, patch) => {
       const list = ctx.data.gpaCourses.map((x) => ({ ...x }));
       const i = list.findIndex((x) => (r.manual ? x.id === r.id : x.courseId === r.courseId));
@@ -453,5 +497,5 @@
         h('span', {}, h('b', {}, 'These scales match my school'), h('br'), h('span', { class: 'small muted' }, 'Only removes the reminder on the GPA screen. It does not change any calculation.'))));
   }
 
-  root.NexusViewsGrades = { grades, gpa: (ctx, params) => grades(ctx, { ...(params || {}), tab: 'gpa' }) };
+  root.NexusViewsGrades = { grades, gpaSummary, gpa: (ctx, params) => grades(ctx, { ...(params || {}), tab: 'gpa' }) };
 })(globalThis);

@@ -68,7 +68,7 @@
     }
     return {
       id: String(row.getAttribute('data-id') || ''), category: categoryKey, title: titleOf(row, 'Assignment|Assessment|Discussion|Grade Item'),
-      assignmentId: assignment ? assignment[1] : '', score, max: score === null && max === null ? null : max,
+      assignmentId: assignment ? assignment[1] : '', key: materialKey(href), score, max: score === null && max === null ? null : max,
       percent: grade.percent, percentShown: grade.percentShown, letter: grade.letter, rubric, exception,
       missing: !!row.querySelector('.missing'), pending: !!row.querySelector('.grade-pending-icon'),
     };
@@ -95,6 +95,16 @@
     return best;
   }
 
+  /** The course's own heading in Schoology's markup: the control that opens its rows (href="#"), without hidden labels. */
+  function headingOf(row) {
+    const box = row.closest('.s-grades-course-item');
+    const control = box && [...box.querySelectorAll('a[href="#"]')].find((a) => !a.closest('table'));
+    if (!control) return '';
+    const copy = control.cloneNode(true);
+    for (const el of copy.querySelectorAll('.visually-hidden, .element-invisible, .awarded-grade, .grade, button, script, style')) el.remove();
+    return textOf(copy).slice(0, 200);
+  }
+
   /**
    * { ok, why, courses: [{ id, linkId, title, grade, periods: [{ id, name, weight, grade, categories: [{ id, key, name,
    * weight, grade, items }] , items }] }], counts, dropped }
@@ -115,7 +125,8 @@
       if (is('course-row')) {
         period = category = null; course = null;
         if (!ID.test(id) || counts.courses >= MAX.courses || byId.has(id)) { dropped++; continue; }
-        course = { id, ...surroundings(row), grade: gradeOf(row), periods: [] };
+        const around = surroundings(row);
+        course = { id, linkId: around.linkId, title: headingOf(row) || around.title, grade: gradeOf(row), periods: [] };
         courses.push(course); byId.set(id, course); counts.courses++;
       } else if (is('period-row')) {
         period = category = null;
@@ -144,18 +155,122 @@
     return { ok: true, why: '', courses, counts, dropped };
   }
 
-  /**
-   * Which of the courses Nexus knows each report course is. Only by identifier: the row's own id, or a course link
-   * around it. Never by name. Returns { matched: { knownId: reportCourse }, unmatched: [reportCourse] }.
-   */
-  function match(report, knownIds) {
-    const known = new Set((knownIds || []).map(String));
-    const matched = {}, unmatched = [];
-    for (const c of (report && report.courses) || []) {
-      const id = known.has(c.id) ? c.id : known.has(c.linkId) ? c.linkId : '';
-      if (id && !matched[id]) matched[id] = c; else unmatched.push(c);
+  // ---------- which course each report course is
+  // Schoology's report often uses a different number for a course than the course list does (observed: the same for two
+  // of seven courses). Numbers are only ever compared for equality, never for closeness or position.
+  const METHODS = ['user', 'title', 'assessments', 'saved'];
+  const STRENGTH = { direct: 4, user: 3, title: 2, assessments: 2, saved: 1 };
+  /** Names compared whole: spacing, case and colon spacing are ignored, every other character counts. */
+  const heading = (t) => clean(String(t || '').normalize('NFKC')).replace(/\s*:\s*/g, ': ').toLowerCase().slice(0, 300);
+  const headingsOf = (title) => { const h = heading(title); return h.endsWith(' course') ? [h, h.slice(0, -7).trim()] : [h]; };
+  /** A graded thing's identity: assignments and assessments share one numbering here, discussions have their own. */
+  function materialKey(href) {
+    const work = /\/(?:assignments?|assessments?)\/(\d{1,20})(?:\/|$|\?)/.exec(href || '');
+    if (work) return 'a:' + work[1];
+    const talk = /\/discussion\/view\/(\d{1,20})(?:\/|$|\?)/.exec(href || '');
+    return talk ? 'd:' + talk[1] : '';
+  }
+
+  /** Material key -> the known courses that list it. */
+  function ownersOf(items, known) {
+    const owners = new Map();
+    for (const i of items || []) {
+      const course = String((i && i.courseId) || '');
+      const key = materialKey(i && i.url) || (i && /^\d+$/.test(i.schoologyId || '') ? (i.kind === 'discussion' ? 'd:' : 'a:') + i.schoologyId : '');
+      if (!key || !known.has(course)) continue;
+      if (!owners.has(key)) owners.set(key, new Set());
+      owners.get(key).add(course);
     }
-    return { matched, unmatched };
+    return owners;
+  }
+
+  /** How many different assessments of this report course each known course lists. One that two courses list says nothing. */
+  function votesFor(rc, owners) {
+    const keys = new Set();
+    for (const p of rc.periods || []) for (const i of [...p.items, ...p.categories.flatMap((c) => c.items)]) { const k = i.key || (i.assignmentId ? 'a:' + i.assignmentId : ''); if (k) keys.add(k); }
+    const votes = new Map();
+    for (const k of keys) { const set = owners.get(k); if (set && set.size === 1) { const [id] = set; votes.set(id, (votes.get(id) || 0) + 1); } }
+    return votes;
+  }
+
+  /** The one course this report course points to, with the reason, or why none can be named. */
+  function claim(rc, ctx) {
+    const { courses, byId, owners, links } = ctx;
+    const names = headingsOf(rc.title);
+    const votes = votesFor(rc, owners);
+    const count = (id) => votes.get(id) || 0;
+    // Two or more different assessments somewhere else, at least as many as here, is evidence against a course.
+    const disputed = (id) => [...votes].some(([other, n]) => other !== id && n >= 2 && n >= count(id));
+    const same = courses.filter((c) => c.name && c.section && names.includes(heading(c.name + ': ' + c.section))).map((c) => c.id);
+    const meta = same.length === 1 ? same[0] : '';
+    const out = (id, method) => ({ id, method, n: count(id), meta, heading: names[0] });
+    const no = (why) => ({ id: '', method: '', why, meta, heading: names[0] });
+
+    const direct = byId.has(rc.id) ? rc.id : byId.has(rc.linkId) ? rc.linkId : '';
+    const sound = direct && !(count(direct) === 0 && disputed(direct));
+    if (sound) return out(direct, 'direct');
+
+    const saved = links[rc.id];
+    const still = !!saved && byId.has(saved.c) && names.includes(saved.h);
+    // Your own choice stands until the course, its heading, or what the course list says about it changes.
+    if (still && saved.m === 'user' && (!meta || meta === saved.c || meta === saved.meta)) return out(saved.c, 'user');
+    if (direct) return no('conflict');
+
+    if (meta) return disputed(meta) ? no('conflict') : out(meta, 'title');
+    const ranked = [...votes].sort((a, b) => b[1] - a[1]);
+    if (ranked.length === 1 && ranked[0][1] >= 2 && (!same.length || same.includes(ranked[0][0]))) return out(ranked[0][0], 'assessments');
+    if (ranked.length > 1 && ranked[0][1] >= 2) return no('conflict');
+    if (still && saved.m !== 'user' && !disputed(saved.c) && (!same.length || same.includes(saved.c))) return out(saved.c, 'saved');
+    return no(same.length > 1 ? 'ambiguous' : 'none');
+  }
+
+  /**
+   * Which of the courses Nexus knows each report course is.
+   * known: { courses: [{ id, name, section }] (Schoology's own names, never yours), items: collected work, links: saved }.
+   * Returns { matched: { knownId: reportCourse }, how: { knownId: claim }, unmatched: [reportCourse + why], stats }.
+   * Two report courses with equally good claims to one course both stay unlinked.
+   */
+  function match(report, known) {
+    const courses = ((known && known.courses) || []).filter((c) => c && c.id).map((c) => ({ id: String(c.id), name: c.name || '', section: c.section || '' }));
+    const byId = new Set(courses.map((c) => c.id));
+    const ctx = { courses, byId, owners: ownersOf(known && known.items, byId), links: (known && known.links) || {} };
+    const list = (report && report.courses) || [];
+    const claims = list.map((rc) => claim(rc, ctx));
+    const best = new Map();
+    for (const c of claims) {
+      if (!c.id) continue;
+      const top = best.get(c.id);
+      if (!top || STRENGTH[c.method] > top.s) best.set(c.id, { s: STRENGTH[c.method], n: 1 });
+      else if (STRENGTH[c.method] === top.s) top.n++;
+    }
+    const matched = {}, how = {}, unmatched = [];
+    const stats = { courses: list.length, direct: 0, user: 0, title: 0, assessments: 0, saved: 0, unresolved: 0, conflicting: 0 };
+    list.forEach((rc, i) => {
+      const c = claims[i];
+      const top = c.id ? best.get(c.id) : null;
+      if (top && STRENGTH[c.method] === top.s && top.n === 1) { matched[c.id] = rc; how[c.id] = { ...c, reportId: rc.id }; stats[c.method]++; return; }
+      const why = c.id ? 'duplicate' : c.why;
+      unmatched.push({ ...rc, why, heading: c.heading, meta: c.meta });
+      stats.unresolved++; if (why === 'conflict' || why === 'duplicate') stats.conflicting++;
+    });
+    return { matched, how, unmatched, stats };
+  }
+
+  /**
+   * What to remember after a match, or null when nothing changed. A course missing from today's report keeps its link;
+   * one that is in the report but could no longer be matched loses it.
+   */
+  function linksAfter(report, result, saved, at) {
+    const before = saved || {};
+    const next = { ...before };
+    for (const c of result.unmatched) delete next[c.id];
+    for (const [courseId, c] of Object.entries(result.how)) {
+      if (c.method === 'direct' || c.method === 'saved') continue;
+      const old = before[c.reportId];
+      if (old && old.c === courseId && old.h === c.heading && old.m === c.method && old.n === c.n) continue;
+      next[c.reportId] = old && old.c === courseId && c.method === 'user' ? { ...old, n: c.n } : { c: courseId, m: c.method, h: c.heading, n: c.n, meta: c.meta, from: report.fetchedAt || at, at };
+    }
+    return JSON.stringify(next) === JSON.stringify(before) ? null : next;
   }
 
   const hasGrade = (g) => !!g && (!!g.letter || typeof g.percent === 'number');
@@ -184,5 +299,5 @@
     return { fetchedAt: U.num(v.fetchedAt, 0), courses: v.courses.filter((c) => U.isObject(c) && ID.test(String(c.id)) && U.isObject(c.grade) && Array.isArray(c.periods) && c.periods.every(okPeriod)) };
   }
 
-  root.NexusReport = { PATH: '/grades/grades', parse, match, restore, fromCategories, hasGrade, NAMED };
+  root.NexusReport = { PATH: '/grades/grades', METHODS, parse, match, linksAfter, heading, materialKey, restore, fromCategories, hasGrade, NAMED };
 })(globalThis);

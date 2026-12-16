@@ -9,7 +9,7 @@
   const K = { schema: 'nx:schema', settings: 'nx:settings', scope: 'nx:scope', bg: 'nx:bg', data: (scope) => 'nx:data:' + scope, asset: (scope, id) => 'nx:img:' + scope + ':' + id, assetPrefix: (scope) => 'nx:img:' + scope + ':', grades: (scope) => 'nx:grades:' + scope };
   const LIMITS = { noteChars: 5000, notes: 1500, bookmarks: 600, history: 600, recent: 30, searches: 10, sims: 30 };
 
-  const emptyData = () => ({ v: 1, notes: {}, bookmarks: [], completed: {}, courses: {}, sims: {}, official: {}, gradeConfig: {}, gpaCourses: [], officialGrades: {}, gradeHistory: [], gpaConfig: null, history: [], recent: [], searches: [], seenGrades: {} });
+  const emptyData = () => ({ v: 1, notes: {}, bookmarks: [], completed: {}, courses: {}, sims: {}, official: {}, gradeConfig: {}, gpaCourses: [], officialGrades: {}, reportLinks: {}, gradeHistory: [], gpaConfig: null, history: [], recent: [], searches: [], seenGrades: {} });
 
 
   const ID_RE = /^[\w-]{1,40}$/;
@@ -74,6 +74,10 @@
       if (!/^[\w-]{1,40}$/.test(id) || !U.isObject(g)) continue;
       const letter = str(g.letter, 6).toUpperCase(), percent = numOr(g.percent) === undefined ? null : U.clamp(g.percent, 0, 1000);
       if (letter || percent !== null) d.officialGrades[id] = { letter, percent, period: str(g.period, 30), at: U.num(g.at, 0), src: g.src === 'schoology' ? 'schoology' : 'entered' };
+    }
+    if (U.isObject(s.reportLinks) && root.NexusReport) for (const [id, l] of Object.entries(s.reportLinks).slice(-200)) {
+      if (!/^[\w-]{1,40}$/.test(id) || !U.isObject(l) || !/^[\w-]{1,40}$/.test(String(l.c)) || !root.NexusReport.METHODS.includes(l.m)) continue;
+      d.reportLinks[id] = { c: String(l.c), m: l.m, h: str(l.h, 300), n: U.num(l.n, 0), meta: str(l.meta, 40), from: U.num(l.from, 0), at: U.num(l.at, 0) };
     }
     if (Array.isArray(s.gradeHistory)) d.gradeHistory = s.gradeHistory.filter((e) => U.isObject(e) && /^[\w-]{1,40}$/.test(String(e.c))).slice(-1500)
       .map((e) => ({ c: String(e.c), p: str(e.p, 30), l: str(e.l, 6), pct: numOr(e.pct) === undefined ? null : U.clamp(e.pct, 0, 1000), at: U.num(e.at, 0), src: e.src === 'schoology' ? 'schoology' : 'entered', ...(e.gap === true ? { gap: true } : {}) }));

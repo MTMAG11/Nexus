@@ -419,6 +419,7 @@ async function finishSync(result) {
   else write.indexRun = { at: now, status: result.status, stats: result.stats };
   await chrome.storage.local.set(write);
   await noteIndex(result, scope, (await nx.getSettings()));
+  await linkGrades(scope);
   await reconcile();
   await autoSend();
   const { items: all, sent } = await state();
@@ -445,7 +446,7 @@ async function onAlarm() {
   await startSync({ mode: !lastSync?.fullAt || Date.now() - lastSync.fullAt > week ? 'full' : 'quick' });
 }
 
-const PAGE_MESSAGES = new Set(['scanned', 'signedOut', 'nxGrades', 'nxAdoptLegacy', 'nxOp', 'nxCover', 'nxSweepImages', 'nxSettings', 'openPage', 'nxRefresh', 'nxCancel', 'nxEnsure', 'nxIndex']);
+const PAGE_MESSAGES = new Set(['scanned', 'signedOut', 'nxGrades', 'nxAdoptLegacy', 'nxClearCollected', 'nxOp', 'nxCover', 'nxSweepImages', 'nxSettings', 'openPage', 'nxRefresh', 'nxCancel', 'nxEnsure', 'nxIndex']);
 const OWN_PAGES = new Set(['app/app.html', 'manage.html', 'desk.html']);
 
 const handlers = {
@@ -468,6 +469,7 @@ const handlers = {
       extra.needsLogin = false;
     }
     await remember(r.items, extra);
+    if (who.scope) await linkGrades(who.scope);
     await reconcile();
     await autoSend();
     await setBadge(sender.tab?.id, r.items.length);
@@ -594,6 +596,7 @@ const handlers = {
     const who = await scopeFor(userId, sender);
     if (!who.scope) return { ok: false, error: 'Nexus could not confirm which Schoology account this is, so it saved nothing.' };
     await withRoom(() => nx.mutateData(who.scope, (d) => NexusOps.apply(d, name, args)));
+    if (name === 'linkReport' || name === 'unlinkReport') await linkGrades(who.scope);
     return { ok: true };
   },
   /** Sets, changes or clears a course's picture (and optionally its display adjustments and colour) for the account this tab shows. */
@@ -691,21 +694,39 @@ async function commitGrades(reply, { scope, gen, key }) {
     await chrome.storage.local.set({ 'nx:gradesState': { scope, at: now, running: false, ok: false, why: 'storage' } }).catch(() => {});
     return { ok: false, why: 'storage' };
   }
-  if ((await nx.getSettings()).features.gradeHistory) await observeOfficial(scope, reply.courses, now);
+  await linkGrades(scope);
   return { ok: true };
 }
 
-/** History gets what Schoology's report said, when it changed. Never anything typed in or calculated. */
-async function observeOfficial(scope, courses, at) {
-  const known = (await state()).courses.map((c) => c.id);
-  const { matched } = NexusReport.match({ courses }, known);
-  await withRoom(() => nx.mutateData(scope, (d) => {
-    for (const [courseId, c] of Object.entries(matched)) {
-      const seen = (grade, period) => { if (NexusReport.hasGrade(grade)) d.gradeHistory = NexusGradebook.observe(d.gradeHistory, { courseId, period, letter: grade.letter, percent: grade.percent, at, src: 'schoology' }); };
+/**
+ * Works out which course each report course is, from what is saved now, remembers it, and gives history what
+ * Schoology's report said, dated when the report was read. Runs again whenever more becomes known.
+ */
+async function linkGrades(scope) {
+  const key = NexusStore.KEYS.grades(scope);
+  const report = NexusReport.restore((await chrome.storage.local.get(key))[key]);
+  if (!report || (await currentScope()) !== scope) return;
+  const { courses, items } = await state();
+  const history = (await nx.getSettings()).features.gradeHistory;
+  // Worked out from the data as it is at the moment of writing, so a choice made meanwhile is never overwritten.
+  const apply = (d) => {
+    const result = NexusReport.match(report, { courses, items: Object.values(items), links: d.reportLinks });
+    const links = NexusReport.linksAfter(report, result, d.reportLinks, Date.now());
+    let list = d.gradeHistory;
+    if (history) for (const [courseId, c] of Object.entries(result.matched)) {
+      const seen = (grade, period) => {
+        if (!NexusReport.hasGrade(grade) || list.some((e) => e.c === courseId && e.p === period && e.at >= report.fetchedAt)) return;
+        list = NexusGradebook.observe(list, { courseId, period, letter: grade.letter, percent: grade.percent, at: report.fetchedAt, src: 'schoology' });
+      };
       seen(c.grade, '');
       for (const p of c.periods.filter(NexusReport.NAMED)) seen(p.grade, p.name);
     }
-  }));
+    const changed = !!links || list !== d.gradeHistory;
+    if (links) d.reportLinks = links;
+    d.gradeHistory = list;
+    return changed;
+  };
+  if (apply(await nx.getData(scope))) await withRoom(() => nx.mutateData(scope, (d) => { apply(d); }));
 }
 
 async function idHosts() { return ((await chrome.storage.local.get('nx:idHosts'))['nx:idHosts']) || {}; }

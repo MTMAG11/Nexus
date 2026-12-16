@@ -2,6 +2,14 @@
 
 Beta packages are built locally, kept on the owner's Desktop and not published.
 
+## 1.3.2 (manifest 1.8.2)
+- Official grades now reach courses whose grade report uses a different number than the course list. Matched by number,
+  then Schoology's own name and section, then shared assignments; anything unsafe stays listed under Grades, where you
+  can link it yourself and undo it. See [docs/course-matching.md](docs/course-matching.md).
+- Matched grades feed the GPA calculator, grade history and category what-ifs.
+- Optional GPA panel on the dashboard (off by default).
+- Fixed: "Clear collected pages" did nothing when pressed inside a Schoology page.
+
 ## 1.3.1 (manifest 1.8.1)
 Fixes account detection: Schoology's current header has no profile link until the name menu is opened, so 1.3.0 hid
 everything. The id is now read from the page's own navigation data.
