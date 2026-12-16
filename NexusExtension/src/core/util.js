@@ -108,21 +108,28 @@
   }
 
   // ---------- identity
-  /** Schoology numbers discussions apart from assignments and assessments, so the same number can mean two things. */
+  // One record is known by one id within its account: Schoology's number for an assignment or assessment (as ever, and
+  // what Nexus Desk matches on), and "d" plus the number for a discussion, which Schoology numbers apart from them. The id
+  // follows from the item alone, so the order things are collected in never matters. See docs/identity.md.
   const space = (item) => (/\/discussion\/view\//.test((item && item.url) || '') || (item && item.kind) === 'discussion' ? 'd' : 'a');
   const bareId = (id) => String(id).replace(/^[ad]/, '');
+  const idFor = (item) => (space(item) === 'd' ? 'd' : '') + bareId(item.schoologyId);
 
   /**
-   * The id one sighting is kept under. It is Schoology's number, unless that number is already used by the other kind of
-   * work: then the newcomer is set apart as "d123" or "a123". What was stored first never moves, so ticks and notes stay
-   * with it. `get(id)` returns what is stored under an id.
+   * What has to move for records stored by earlier versions, as [from, to] pairs, in order. `items` are the collected
+   * items by stored id. `stored` moves the collected records; `marks` moves what you made (ticks, notes, what-ifs).
+   * A mark is only moved when the collected item says which of the two it belongs to; otherwise it is left as it is.
    */
-  function idFor(get, item) {
-    const bare = bareId(item.schoologyId), mine = space(item);
-    const at = get(bare);
-    if (get(mine + bare)) return mine + bare;
-    return !at || space(at) === mine ? bare : mine + bare;
+  function identityMoves(items) {
+    const stored = [], marks = [], all = items || {};
+    for (const [id, item] of Object.entries(all)) if (/^\d+$/.test(id) && space(item) === 'd') stored.push([id, 'd' + id]);
+    // 1.3.4 set a colliding assignment apart as "a123" while the discussion held the number.
+    for (const [id, item] of Object.entries(all)) if (/^a\d+$/.test(id) && space(item) === 'a') stored.push([id, id.slice(1)]);
+    marks.push(...stored);
+    // Also when the collected record has already moved (an interrupted run, or another account's marks).
+    for (const [id, item] of Object.entries(all)) if (/^d\d+$/.test(id) && space(item) === 'd' && !all[id.slice(1)]) marks.push([id.slice(1), id]);
+    return { stored, marks };
   }
 
-  root.NexusUtil = { idFor, bareId, space, kids, setChildren, life, isObject, clamp, num, uid, parseJSON, safeUrl, isSchoologyUrl, h, highlight, debounce };
+  root.NexusUtil = { idFor, identityMoves, bareId, space, kids, setChildren, life, isObject, clamp, num, uid, parseJSON, safeUrl, isSchoologyUrl, h, highlight, debounce };
 })(globalThis);

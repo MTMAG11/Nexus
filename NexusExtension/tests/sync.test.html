@@ -120,7 +120,7 @@ try {
 
   const first = await scan();
   const byId = Object.fromEntries(first.items.map((i) => [i.schoologyId, i]));
-  check('a full scan finds everything once, across nested folders', Object.keys(byId).sort(), ['8000001', '8000002', '8000003', '8000004', '8000005']);
+  check('a full scan finds everything once, across nested folders', Object.keys(byId).sort(), ['8000001', '8000002', '8000003', '8000005', 'd8000004']);
   check('folder paths are kept', [byId['8000002'].folder, byId['8000005'].folder], [['Unit 1'], ['Unit 1', 'Homework']]);
   check('a folder that links back to its parent is visited once', asked.filter((p) => p.includes('f=501')).length, 1);
   check('a locked folder is skipped and reported', [first.status, first.skipped.some((s) => s.reason.includes('did not allow'))], ['partial', true]);
@@ -255,7 +255,7 @@ try {
   check('no session material is kept', /token|cookie|password|secret-jwt/i.test(JSON.stringify(first.items)), false);
 
   // The payload the app receives.
-  const merged = first.items.map((i) => NexusShared.mergeItem(null, i, Date.parse('2026-12-15T12:00:00Z'))).sort((a, b) => a.schoologyId.localeCompare(b.schoologyId));
+  const merged = first.items.map((i) => NexusShared.mergeItem(null, i, Date.parse('2026-12-15T12:00:00Z'))).sort((a, b) => NexusUtil.bareId(a.schoologyId).localeCompare(NexusUtil.bareId(b.schoologyId)));
   const scanned = first.courses.map((c) => ({ ...c, lastSync: Date.parse('2026-12-15T12:00:00Z') }));
   const sent = JSON.parse(JSON.stringify(NexusShared.payload(merged, '1.2', false, [], { courses: scanned, host: 'school.schoology.com' })));
   // Swift tests import the same file, which ties the two halves together.

@@ -100,6 +100,20 @@
     clearCompleted(d) { d.completed = {}; },
     clearAll(d) { Object.assign(d, root.NexusStore.emptyData()); },
     recordChanges(d, { found }) { if (Array.isArray(found)) d.gradeChanges = root.NexusInsights.record(d.gradeChanges, found); },
+    /** Moves what you made about an item to the id it has now. Never writes over something already there. */
+    adoptIds(d, { moves }) {
+      let moved = 0;
+      const move = (map, from, to) => { if (map && from in map && !(to in map)) { map[to] = map[from]; delete map[from]; moved++; } };
+      for (const [from, to] of Array.isArray(moves) ? moves : []) {
+        move(d.completed, from, to); move(d.seenGrades, from, to); move(d.notes, 'a:' + from, 'a:' + to);
+        for (const cfg of Object.values(d.gradeConfig)) move(cfg.assignCat, from, to);
+        for (const list of Object.values(d.sims)) for (const sim of list) {
+          move(sim.changes, from, to);
+          if (Array.isArray(sim.removed) && sim.removed.includes(from)) { sim.removed = sim.removed.map((x) => (x === from ? to : x)); moved++; }
+        }
+      }
+      return moved;
+    },
     pushHistory(d, { events }) { if (Array.isArray(events)) d.history = [...d.history, ...events.filter(U.isObject)].slice(-root.NexusStore.LIMITS.history); },
     markSeenGrades(d, { map }) { if (U.isObject(map)) Object.assign(d.seenGrades, map); },
   };

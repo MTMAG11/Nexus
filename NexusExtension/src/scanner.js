@@ -204,7 +204,7 @@
     }
 
     function collect(item, course) {
-      item = { ...item, schoologyId: NexusUtil.idFor((id) => items.get(id) || cache[id], item) };
+      item = { ...item, schoologyId: NexusUtil.idFor(item) };
       const known = items.get(item.schoologyId);
       if (!known) {
         const fresh = { ...item, courseName: course.name, courseId: course.id };

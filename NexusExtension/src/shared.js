@@ -128,8 +128,8 @@
   }
 
   const assignment = (i, host) => ({
-    // Nexus Desk takes digits only; an id set apart here is left out and the app matches by the assignment's address.
-    schoologyId: /^\d+$/.test(i.schoologyId) ? i.schoologyId : undefined, title: i.title, courseName: i.courseName || undefined, due: i.due || undefined,
+    // Nexus Desk knows Schoology's number. It reads the same number from the address, so nothing is lost or new to it.
+    schoologyId: root.NexusUtil.bareId(i.schoologyId), title: i.title, courseName: i.courseName || undefined, due: i.due || undefined,
     dueLocal: i.dueExact ? i.dueLocal : undefined, dueText: i.dueText || undefined,
     description: i.description || undefined, url: i.url, resources: i.resources || [],
     overdue: isOverdue(i) || undefined,

@@ -682,12 +682,31 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   check('ambiguous work is not listed as missing on its own', rows[9006], undefined);
   check('the reason is said', /more than one course/.test(A.why(rows[9001])), true);
 
-  const store = { 5000: { url: 'https://x.schoology.com/assignment/5000' } }, get = (id) => store[id];
-  const talk = { schoologyId: '5000', url: 'https://x.schoology.com/discussion/view/5000' };
-  check('a discussion with an assignment number gets an id of its own; the first one stays put', [U.idFor(get, talk), U.idFor(get, { schoologyId: '5000', url: 'https://x.schoology.com/assignment/5000' })], ['d5000', '5000']);
-  store.d5000 = talk;
-  check('it stays under that id, also when refreshed by it', [U.idFor(get, talk), U.idFor(get, { ...talk, schoologyId: 'd5000' })], ['d5000', 'd5000']);
-  check('the report still finds it by number', A.evidenceOf(report) && NexusShared.payload([{ ...talk, schoologyId: 'd5000', title: 'T' }, { ...items[9001] }], '1', true, []).assignments.map((x) => x.schoologyId), [undefined, '9001']);
+  const talk = { schoologyId: '5000', url: 'https://x.schoology.com/discussion/view/5000' }, work = { schoologyId: '5000', url: 'https://x.schoology.com/assignment/5000' };
+  check('a discussion and an assignment with one number have different ids, whichever is seen first', [U.idFor(talk), U.idFor(work), U.idFor({ ...talk, schoologyId: 'd5000' }), U.idFor({ ...work, schoologyId: 'a5000' })], ['d5000', '5000', 'd5000', '5000']);
+  check('Nexus Desk still receives Schoology’s number', NexusShared.payload([{ ...talk, schoologyId: 'd5000', title: 'T' }, { ...items[9001] }], '1', true, []).assignments.map((x) => x.schoologyId), ['5000', '9001']);
+
+  // records from earlier versions: a discussion stored under the bare number, and 1.3.4's "a" id after a collision
+  const oldItems = { 5000: talk, a5000: { ...work, schoologyId: 'a5000' }, 6000: { ...talk, schoologyId: '6000', url: 'https://x.schoology.com/discussion/view/6000' }, 9001: items[9001] };
+  const moves = U.identityMoves(oldItems);
+  check('what moves: discussions to their own ids, then the set-apart assignment back to its number', moves.stored, [['5000', 'd5000'], ['6000', 'd6000'], ['a5000', '5000']]);
+  const d = NexusStore.sanitizeData({ completed: { 5000: 1, a5000: 2, 6000: 3, 9001: 4, 7777: 5 }, notes: { 'a:5000': { text: 'talk' }, 'a:a5000': { text: 'work' }, 'a:9001': { text: 'keep' } }, seenGrades: { 6000: '1/2' } });
+  NexusOps.apply(d, 'adoptIds', { moves: moves.marks });
+  check('ticks, notes and seen grades follow their own item; unknown ones stay as they were', [d.completed, Object.fromEntries(Object.entries(d.notes).map(([k, v]) => [k, v.text])), d.seenGrades],
+    [{ 5000: 2, 9001: 4, 7777: 5, d5000: 1, d6000: 3 }, { 'a:9001': 'keep', 'a:d5000': 'talk', 'a:5000': 'work' }, { d6000: '1/2' }]);
+  const once = JSON.stringify(d), moved = { d5000: talk, 5000: work, d6000: oldItems[6000], 9001: items[9001] };
+  NexusOps.apply(d, 'adoptIds', { moves: U.identityMoves(moved).marks });
+  check('running it again moves and duplicates nothing', [JSON.stringify(d) === once, U.identityMoves(moved).stored], [true, []]);
+  const late = NexusStore.sanitizeData({ completed: { 6000: 3 } });
+  NexusOps.apply(late, 'adoptIds', { moves: U.identityMoves({ d6000: oldItems[6000] }).marks });
+  check('an interrupted run, or another account’s tick, is moved when its item is known', late.completed, { d6000: 3 });
+  const both = NexusStore.sanitizeData({ completed: { 6000: 3, d6000: 9 } });
+  NexusOps.apply(both, 'adoptIds', { moves: [['6000', 'd6000']] });
+  check('nothing already there is written over, and nothing is dropped', both.completed, { 6000: 3, d6000: 9 });
+
+  const rep = (items) => ({ courses: [{ id: 'r', periods: [{ id: '1', name: '', categories: [], items }] }] });
+  const row = (key, score) => ({ id: '1', key, title: key, score, max: 10, graded: true, missing: false, exempt: false });
+  check('a grade row that now links to other work is new work, not a changed score', NexusInsights.changes(rep([row('a:1', 5)]), rep([row('d:1', 8)]), { 7: rep([row('d:1', 8)]).courses[0] }, 1).map((e) => e.t), ['graded']);
 
   const merged = NexusShared.mergeItem({ submission: 'submitted', submissionAt: 1 }, { noDropbox: true }, 5);
   check('a page without its drop box keeps an earlier hand-in and marks it', [merged.submission, merged.submissionUnseen, merged.noDropbox], ['submitted', 5, undefined]);

@@ -94,7 +94,7 @@ async function save(values) {
 async function remember(found, extra = {}) {
   const { items, sent, pending, failed, unread } = await state();
   const now = Date.now();
-  found = found.map((item) => ({ ...item, schoologyId: NexusUtil.idFor((id) => items[id], item) }));
+  found = found.map((item) => ({ ...item, schoologyId: NexusUtil.idFor(item) }));
   await recordGrades(items, found, now).catch(() => {});
   for (const item of found) {
     items[item.schoologyId] = NexusShared.mergeItem(items[item.schoologyId], item, now);
@@ -105,11 +105,35 @@ async function remember(found, extra = {}) {
   const { dropped, fits } = trimToBudget(items, { sent, pending, failed, unread }, await cacheBudget());
   await save({ items, sent, pending, failed, unread, ...extra,
     storageNote: dropped.length || !fits ? { at: now, dropped: dropped.length, full: !fits } : null });
+  if (found.some((i) => NexusUtil.space(i) === 'd')) await migrateIds().catch(() => {});
 }
 
 // The Nexus Desk link is an optional module: nothing talks to the Mac app unless it was switched on.
 const nx = NexusStore.create(chrome.storage.local);
-const ready = nx.init();
+const ready = nx.init().then(() => locked(migrateIds)).catch(() => {});
+
+/**
+ * Brings records kept by earlier versions to the ids used now. Safe to run any number of times: moved records are no
+ * longer found, and nothing is ever written over. The collected records move first; if this is cut short, the next run
+ * moves the marks that still wait.
+ */
+async function migrateIds() {
+  const { items, sent, pending, failed, unread } = await state();
+  const moves = NexusUtil.identityMoves(items);
+  if (moves.stored.length) {
+    const maps = { items, sent, pending, failed, unread };
+    for (const [from, to] of moves.stored) {
+      for (const map of Object.values(maps)) if (from in map && !(to in map)) { map[to] = map[from]; delete map[from]; }
+      if (items[to]) items[to] = { ...items[to], schoologyId: to };
+    }
+    await chrome.storage.local.set(maps);
+  }
+  const scope = await currentScope();
+  if (!scope || !moves.marks.length) return;
+  // Written only when something of yours actually moves.
+  const probe = await nx.getData(scope), was = JSON.stringify(probe);
+  if (JSON.stringify(NexusOps.apply(probe, 'adoptIds', { moves: moves.marks })) !== was) await nx.mutateData(scope, (d) => { NexusOps.apply(d, 'adoptIds', { moves: moves.marks }); });
+}
 const DESK_OFF = { ok: false, disabled: true, unavailable: true, error: 'The Nexus Desk link is switched off. Turn it on in Settings.' };
 
 async function native(message) {

@@ -80,9 +80,12 @@
         const q = was.periods.find((x) => x.id === p.id);
         if (!q) continue;
         const add = (t, n, from, to) => out.push({ c: courseId, p: p.name || '', t, n: String(n || '').slice(0, 150), from: String(from || '').slice(0, 30), to: String(to || '').slice(0, 30), at });
-        const seen = new Map(itemsOf(q).map((i) => [i.id, i]));
+        // A row's identity is its number and the work it links to; a number reused for other work is not the same row.
+        const rows = new Map();
+        for (const i of itemsOf(q)) rows.set(i.id, [...(rows.get(i.id) || []), i]);
+        const earlier = (i) => (rows.get(i.id) || []).find((b) => !b.key || !i.key || b.key === i.key);
         for (const i of itemsOf(p)) {
-          const b = seen.get(i.id) || { graded: false, missing: false, exempt: false };
+          const b = earlier(i) || { graded: false, missing: false, exempt: false };
           const name = i.title || 'Untitled';
           if (i.graded && !b.graded) add('graded', name, '', valueOf(i));
           else if (i.graded && b.graded && valueOf(i) !== valueOf(b)) add('rescored', name, valueOf(b), valueOf(i));
