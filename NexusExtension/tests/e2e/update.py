@@ -54,9 +54,16 @@ try:
         dd['official'] = {'101': 91.5}
         dd['gpaCourses'] = [{'id': 'g1', 'courseId': '101', 'name': 'AP Biology', 'letter': 'A', 'percent': None, 'credits': 1, 'level': 'ap', 'include': True}]
         seed['nx:schema'] = 2; seed['nx:img:' + scope + ':' + ASSET] = GIF_URL
+    # a discussion with a tick and a note: from 1.3.5 it has an id of its own
+    seed['items']['9002'] = {'schoologyId': '9002', 'title': 'Debate', 'courseId': '102', 'courseName': 'English 10', 'kind': 'discussion', 'url': 'https://test.schoology.com/course/102/materials/discussion/view/9002', 'seenAt': 1}
+    seed['nx:data:' + scope]['completed']['9002'] = 456
+    seed['nx:data:' + scope]['notes']['a:9002'] = {'text': 'reply to two posts', 'at': 6}
     if HISTORY:
         cur['features']['gradeHistory'] = True
         seed['nx:data:' + scope]['gradeHistory'] = OBSERVATIONS
+        # a real grade next to an estimate the old GPA tool saved
+        seed['nx:data:' + scope]['officialGrades'] = {'102': {'letter': 'B+', 'percent': 88, 'period': '', 'at': 1, 'src': 'schoology'}}
+        seed['nx:data:' + scope]['gpaCourses'].append({'id': 'g2', 'courseId': '102', 'name': 'English 10', 'letter': 'A', 'percent': None, 'credits': 1, 'level': 'regular', 'include': True, 'calculated': True})
     c.ev(s, 'chrome.storage.local.set(%s).then(()=>1)' % json.dumps(seed))
     before = json.loads(c.ev(s, "chrome.storage.local.get(null).then(r=>JSON.stringify(Object.keys(r).sort()))"))
     check('the old install is on the expected storage format', json.loads(c.ev(s, "chrome.storage.local.get('nx:schema').then(r=>JSON.stringify(r['nx:schema']))")) == (2 if SCHEMA2 else 1))
@@ -87,7 +94,7 @@ try:
     check('pictures to remain off-network: pictures from the internet start disabled for upgraders', st['images']['remote'] is False)
     d = allv['nx:data:' + scope]
     check('course names, colours, pinning and order are preserved', [d['courses']['101'][k] for k in ('nickname', 'color', 'pinned', 'order')] == ['Bio', '#b91c1c', True, 0], d['courses']['101'])
-    check('notes, bookmarks, completion and what-if scenarios are preserved', d['notes']['a:9001']['text'] == 'bring goggles' and d['bookmarks'][0]['title'] == 'Syllabus' and d['completed'] == {'9001': 123} and d['sims']['101'][0]['name'] == 'What if')
+    check('notes, bookmarks, completion and what-if scenarios are preserved', d['notes']['a:9001']['text'] == 'bring goggles' and d['bookmarks'][0]['title'] == 'Syllabus' and d['completed'] == {'9001': 123, 'd9002': 456} and d['notes']['a:d9002']['text'] == 'reply to two posts' and 'a:9002' not in d['notes'] and sorted(allv['items']) == ['9001', 'd9002'] and d['sims']['101'][0]['name'] == 'What if')
     ids = [d['courses'][k]['cover'] for k in ('101', '102')]
     assets = {k: v for k, v in allv.items() if k.startswith('nx:img:')}
     check('both covers point at ONE stored copy of the GIF (no duplicate), byte for byte', ids[0] == ids[1] and ids[0].startswith('asset:') and len(assets) == 1 and base64.b64decode(list(assets.values())[0].split(',')[1]) == ANIM, (ids, list(assets)))
@@ -125,7 +132,38 @@ try:
         c.send('Extensions.loadUnpacked', {'path': folder}); time.sleep(3)
         wake = c.send('Target.createTarget', {'url': 'chrome-extension://%s/src/popup.html' % ext})['targetId']; s2 = c.attach(wake); c.send('Page.enable', session=s2); time.sleep(3)
         check('another reload changes and duplicates nothing', read() == now, read())
+    if HISTORY:
+        t = c.send('Target.createTarget', {'url': 'chrome-extension://%s/src/app/app.html' % ext})['targetId']; p = c.attach(t); c.send('Page.enable', session=p); time.sleep(3)
+        clicked('Grades'); time.sleep(1.5); clicked('GPA'); time.sleep(1.5)
+        body = c.ev(p, 'document.body.innerText')
+        check('GPA uses the Schoology grade, not the saved estimate', 'English 10' in body and 'Estimated from scores' not in body and 'estimates from scores' not in body, body[:600])
+        c.shot(p, OUT + '/update-gpa.png')
     after = json.loads(c.ev(s2, "chrome.storage.local.get(null).then(r=>JSON.stringify(Object.keys(r).sort()))"))
+    # a complete backup of the upgraded install, restored into a clean profile
+    saved = json.loads(c.ev(s2, "chrome.runtime.sendMessage({type:'nxBackup', everyAccount:true}).then(r=>JSON.stringify(r))"))
+    check('the upgraded install exports a complete backup', saved.get('ok') is True, saved.get('error'))
+    mine = json.loads(c.ev(s2, "chrome.storage.local.get(null).then(r=>JSON.stringify(r))"))
+    other = tempfile.mkdtemp(prefix='nexus-clean-'); zipfile.ZipFile(NEW).extractall(other)
+    c2 = CDP(tempfile.mkdtemp())
+    try:
+        c2.send('Extensions.loadUnpacked', {'path': other}); time.sleep(2)
+        t = c2.send('Target.createTarget', {'url': 'chrome-extension://%s/src/popup.html' % ext})['targetId']; q = c2.attach(t); c2.send('Page.enable', session=q); time.sleep(3)
+        got = json.loads(c2.ev(q, "chrome.runtime.sendMessage({type:'nxRestore', text:%s, prefer:'here', settings:true}).then(r=>JSON.stringify(r))" % json.dumps(saved['text'])))
+        check('it restores into a clean install', got.get('ok') is True, got.get('error'))
+        back = json.loads(c2.ev(q, "chrome.storage.local.get(null).then(r=>JSON.stringify(r))"))
+        a, b = mine['nx:data:' + scope], back.get('nx:data:' + scope, {})
+        fields = ['notes', 'bookmarks', 'completed', 'sims', 'official', 'officialGrades', 'gradeHistory', 'gradeChanges', 'gradeConfig']
+        diff = [f for f in fields if (a.get(f) or None) != (b.get(f) or None)]
+        check('every saved value comes back unchanged', not diff, {f: (a.get(f), b.get(f)) for f in diff})
+        pick = lambda x: {k: [v.get(n) for n in ('nickname', 'color', 'pinned', 'hidden', 'order', 'cover')] for k, v in x['courses'].items()}
+        gpa = lambda x: [[r.get(n) for n in ('courseId', 'letter', 'credits', 'level')] for r in x.get('gpaCourses', [])]
+        imgs = lambda x: {k: v for k, v in x.items() if k.startswith('nx:img:')}
+        prefs = lambda x: [x['nx:settings']['themeId'], x['nx:settings']['overrides'], x['nx:settings']['features'].get('gradeHistory', False)]
+        parts = {'courses': (pick(a), pick(b)), 'gpa': (gpa(a), gpa(b)), 'pictures': (sorted(imgs(mine)), sorted(imgs(back))), 'picture bytes': (imgs(mine) == imgs(back), True), 'settings': (prefs(mine), prefs(back))}
+        diff = {k: v for k, v in parts.items() if v[0] != v[1]}
+        check('course customisation, GPA entries, pictures and theme come back', not diff, diff)
+    finally:
+        c2.close(); shutil.rmtree(other, ignore_errors=True)
     check('no user data key was lost (only the new picture asset was added)', [k for k in before if k not in after] == [], [k for k in before if k not in after])
 finally:
     c.close()

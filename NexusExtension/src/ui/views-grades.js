@@ -362,7 +362,7 @@
       const asInput = (g) => ({ letter: g.letter, percent: g.letter ? null : g.percent });
       const grade = own ? asInput(ov) : off ? asInput(off) : stored ? asInput(ov) : null;
       const source = own ? 'override' : off ? (off.src === 'schoology' ? 'official' : 'recorded') : stored ? 'estimate' : 'none';
-      return { key: c.id, courseId: c.id, id: c.id, name: c.name, grade, source, official: off && own ? off : null, credits: ov.credits ?? 1, level: ov.level || 'regular', period: term && term.src === 'schoology' ? period : ov.period || '', include: ov.include !== false };
+      return { key: c.id, courseId: c.id, id: c.id, name: c.name, grade, source, official: off && own && off.src === 'schoology' ? off : null, credits: ov.credits ?? 1, level: ov.level || 'regular', period: term && term.src === 'schoology' ? period : ov.period || '', include: ov.include !== false };
     });
     for (const r of ctx.data.gpaCourses.filter((x) => !x.courseId)) rows.push({ key: r.id, courseId: '', id: r.id, name: r.name || 'Course', grade: r.letter || r.percent !== null ? { letter: r.letter, percent: r.letter ? null : r.percent } : null, source: 'manual', credits: r.credits ?? 1, level: r.level || 'regular', period: r.period || '', include: r.include !== false, manual: true });
     return rows;

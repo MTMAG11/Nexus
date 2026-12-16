@@ -77,7 +77,8 @@
       const images = {};
       let bad = 0;
       for (const [id, value] of Object.entries(U.isObject(a.images) ? a.images : {})) {
-        const ok = typeof value === 'string' && root.NexusImages.checkDataUrl(value).ok && (await root.NexusImages.assetId(value)) === id;
+        // The name is only a label chosen when the picture was saved; what counts is that it is one and really a picture.
+        const ok = /^[0-9a-f]{24}$/.test(id) && typeof value === 'string' && root.NexusImages.checkDataUrl(value).ok;
         if (ok) images[id] = value; else bad++;
       }
       if (bad) notes.push(`${bad} picture${bad === 1 ? '' : 's'} in the file ${bad === 1 ? 'is' : 'are'} damaged and will be left out.`);
@@ -153,6 +154,8 @@
     const next = { ...theirs };
     next.features = { ...theirs.features, desk: mine.features.desk, notifications: mine.features.notifications, gradeHistory: mine.features.gradeHistory || theirs.features.gradeHistory };
     next.images = { ...theirs.images, remote: mine.images.remote };
+    next.onboarded = mine.onboarded || theirs.onboarded;      // a tour already done here is not shown again
+    next.seenVersion = mine.seenVersion || theirs.seenVersion;
     next.customThemes = union(theirs.customThemes, mine.customThemes, (t) => t.id);
     return S().sanitize(next);
   }

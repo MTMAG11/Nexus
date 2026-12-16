@@ -110,7 +110,9 @@ async function remember(found, extra = {}) {
 
 // The Nexus Desk link is an optional module: nothing talks to the Mac app unless it was switched on.
 const nx = NexusStore.create(chrome.storage.local);
-const ready = nx.init().then(() => locked(migrateIds)).catch(() => {});
+// First in the queue: every later change waits its turn behind it. Code already in the queue must never queue again and
+// wait, so it calls migrateIds directly.
+const ready = locked(async () => { await nx.init(); await migrateIds(); }).catch(() => {});
 
 /**
  * Brings records kept by earlier versions to the ids used now. Safe to run any number of times: moved records are no
@@ -676,7 +678,7 @@ const handlers = {
     await nx.init();
     try { await nx.restore(got.backup, { prefer: prefer === 'file' ? 'file' : 'here', settings: settings !== false, currentScope: await currentScope() }); }
     catch (error) { return { ok: false, error: String(error.message || error) }; }
-    await locked(migrateIds).catch(() => {});
+    await migrateIds().catch(() => {});
     const scope = await currentScope();
     if (scope) await linkGrades(scope).catch(() => {});
     return { ok: true };

@@ -89,3 +89,7 @@ to another site, a sign-in page, the account lock and a second account. Syntheti
 `tests/e2e/links.py <package> <screenshots>`: grade report numbers that differ from the course list, and the dashboard GPA panel.
 
 `tests/e2e/history.py <extracted-package> <shots>` (1.3.3): 200 past items in the packaged extension, and the navigation layouts.
+
+## Backup and restore (V1.3.5)
+- `python3 tests/e2e/backup.py <extracted-package> <shots>`: choose a file on the Settings screen, read it, restore it.
+- `tests/e2e/update.py` also exports the upgraded install and restores it into a clean profile, comparing values.

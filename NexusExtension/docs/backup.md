@@ -27,4 +27,4 @@ to Schoology and let Nexus refresh once first; courses you excluded are only rem
 JSON: `format` `nexus-extension-backup`, `formatVersion` 1, `schema`, `product`, `createdAt`, `includes`, `settings`,
 `background`, `idHosts` and `accounts` (`scope` as `host|userId`, `data`, `images` by content hash, `excludedCourses`).
 Files are treated as untrusted: size and depth are limited, every value goes through the same checks as stored data,
-pictures must match their hash, and a newer format is refused.
+pictures must really be pictures, and a newer format is refused.

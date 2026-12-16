@@ -280,7 +280,7 @@
     const { h, btn } = k;
     const title = h('h2', {}, 'Back up and restore');
     if (ctx.env === 'page') return h('div', { class: 'card stack' }, title, h('p', {}, 'Backups are made and restored on the extension’s own page, not inside Schoology.'),
-      h('div', { class: 'row' }, btn('Open backup and restore', () => ctx.act.openPage('app/app.html#settings?tab=data'), { kind: 'primary' })));
+      h('div', { class: 'row' }, btn('Open backup and restore', () => ctx.act.openPage('app/app.html#settings?' + encodeURIComponent(JSON.stringify({ tab: 'data' }))), { kind: 'primary' })));
     const out = h('div', { class: 'stack', 'aria-live': 'polite' });
     const say = (text, alert) => U.setChildren(out, h('p', { class: alert ? 'notice' : 'small', role: alert ? 'alert' : 'status' }, text));
     const everyone = h('input', { type: 'checkbox' });
@@ -302,7 +302,9 @@
         say('Restoring…');
         const r = await ctx.act.restore({ text, prefer: prefer.value, settings: withSettings.checked });
         if (!r || !r.ok) return say((r && r.error) || 'Nothing was restored.', true);
-        say(s.accounts.some((a) => a.current) ? 'Restored and checked.' : 'Restored and checked. It appears once you sign in to that school account on Schoology.');
+        // The restored data redraws this screen, so the outcome is remembered for the redrawn one.
+        ctx.ui.restored = s.accounts.some((a) => a.current) ? 'Restored and checked.' : 'Restored and checked. It appears once you sign in to that school account on Schoology.';
+        ctx.act.rerender();
       };
       U.setChildren(out,
         h('p', {}, `Backup from ${s.createdAt ? new Date(s.createdAt).toLocaleString() : 'an unknown date'}${s.product ? ', Nexus ' + s.product : ''}, with ${s.pictures} picture${s.pictures === 1 ? '' : 's'}.`),
@@ -319,6 +321,7 @@
       const f = file.files && file.files[0];
       if (!f) return;
       if (f.size > 30_000_000) return say('That file is too large to be a Nexus backup.', true);
+      ctx.ui.restored = '';
       say('Reading…');
       const text = await f.text(), r = await ctx.act.readBackup(text);
       file.value = '';
@@ -329,7 +332,8 @@
       h('p', {}, 'A complete backup is one file with your grade history, grades and GPA setup, notes, bookmarks, completion marks, course pictures, calendar, themes and settings. It does not hold the pages collected from Schoology (a refresh brings them back), your password or any sign-in.'),
       h('label', { class: 'row' }, everyone, h('span', {}, 'Include other Schoology accounts saved in this browser')),
       h('div', { class: 'row' }, btn('Export complete backup', save, { kind: 'primary' })),
-      h('div', { class: 'row' }, h('span', {}, 'Restore backup: '), file), out);
+      h('div', { class: 'row' }, h('span', {}, 'Restore backup: '), file), out,
+      ctx.ui.restored ? h('p', { class: 'small', role: 'status' }, ctx.ui.restored) : null);
   }
 
   function data(ctx, k) {
