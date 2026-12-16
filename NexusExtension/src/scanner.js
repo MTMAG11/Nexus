@@ -11,8 +11,20 @@
     maxDepth: 8,
     maxDetails: 600,
     maxBytes: 3_000_000,
-    timeout: 20000,
-    retries: 2,
+    timeout: 15000,    // one request; a stalled page is given up on after this
+    retries: 1,        // transient failures (no answer, 5xx) are tried once more, after a pause
+    deadline: 1_800_000, // the whole run; a run that goes on longer ends as "timeout" and keeps what it read
+  };
+
+  /**
+   * What each kind of run is for. discover: the first run, just courses and the near future. quick: bounded
+   * refresh of what changed recently. index: background walk of older materials in small slices. full / current /
+   * details / force: the comprehensive operations the Nexus Desk link uses, unchanged.
+   */
+  const MODE_LIMITS = {
+    discover: { concurrency: 3, gap: 100, maxDetails: 25, deadline: 120_000 },
+    quick: { concurrency: 2, gap: 200, maxDetails: 60, deadline: 240_000 },
+    index: { concurrency: 1, gap: 500, maxPages: 40, deadline: 300_000 },
   };
 
   const DAY = 86400000;
@@ -67,6 +79,12 @@
   function needsDetail(item, cached, mode, now, wanted) {
     if (item.kind === 'discussion') return false;
     if (wanted) return wanted.has(item.schoologyId);
+    if (mode === 'index') return false;
+    if (mode === 'discover') {
+      // Only work that is due soon (or just past) gets its own page read; everything else waits for a quick refresh or for being opened.
+      if (tier(dueTime(item.due ? item : cached || {}), now) !== 'hot') return false;
+      return !cached?.checkedAt || now - cached.checkedAt >= maxAge(item, cached, mode, now);
+    }
     if (mode === 'force') return true;
     if (!cached?.checkedAt) {
       const level = tier(dueTime(item.due ? item : cached || {}), now);
@@ -77,12 +95,15 @@
   }
 
   async function run(options) {
-    const limits = { ...LIMITS, ...(options.limits || {}) };
-    const { origin, mode, fetchPage, parseHTML, cache = {} } = options;
+    const { origin, fetchPage, parseHTML, cache = {} } = options;
+    // A first quick refresh has nothing saved to be "quick" relative to, so it is a discovery run, not a walk of every folder.
+    const mode = options.mode === 'quick' && !Object.keys(cache).length ? 'discover' : options.mode;
+    const limits = { ...LIMITS, ...(MODE_LIMITS[mode] || {}), ...(options.limits || {}) };
     const now = options.now || Date.now;
     const sleep = options.sleep || ((ms) => new Promise((r) => setTimeout(r, ms)));
     const started = now();
-    const stats = { requests: 0, bytes: 0, courses: 0, folders: 0, assignments: 0, details: 0, detailsSkipped: 0, detailsFailed: 0, detailsRemaining: 0, failed: 0, limited: 0 };
+    const stats = { requests: 0, bytes: 0, courses: 0, folders: 0, assignments: 0, details: 0, detailsSkipped: 0, detailsFailed: 0, detailsRemaining: 0, failed: 0, limited: 0, timeouts: 0, shared: 0, calendars: 0 };
+    const deferred = [];
     const skipped = [];
     const items = new Map();
     const coursesOut = [];
@@ -93,7 +114,10 @@
     let phase = 'courses';
     let currentName = '';
 
-    const progress = () => options.onProgress?.({ phase, course: currentName, ...stats, found: items.size });
+    const progress = () => options.onProgress?.({ phase, course: currentName, ...stats, found: items.size, coursesTotal: chosenCount });
+    let chosenCount = 0;
+    const seen = new Set(options.frontier?.seen || []);
+    const bounded = mode === 'discover' || mode === 'quick' || mode === 'index';
     const skip = (url, reason, course) => {
       stats.failed++;
       if (skipped.length < 50) skipped.push({ path: new URL(url).pathname + new URL(url).search, reason });
@@ -101,11 +125,20 @@
     };
     const check = () => {
       if (stop) throw new Stop(stop);
+      if (now() - started > limits.deadline) throw new Stop((stop = 'timeout'));
       if (options.isCancelled?.()) throw new Stop((stop = 'cancelled'));
     };
 
     /** One page, or null with the reason recorded. Signing out or persistent throttling stops everything. */
-    async function get(url, course) {
+    const inflight = new Map();
+    function get(url, course) {
+      // The same address asked for twice at the same time is one request.
+      if (inflight.has(url)) { stats.shared++; return inflight.get(url); }
+      const p = fetchOnce(url, course).finally(() => inflight.delete(url));
+      inflight.set(url, p);
+      return p;
+    }
+    async function fetchOnce(url, course) {
       if (!allowed(url, origin)) { skip(url, 'An address outside your Schoology was ignored.', course); return null; }
       for (let attempt = 0; ; attempt++) {
         check();
@@ -113,6 +146,7 @@
         try {
           stats.requests++;
           reply = await fetchPage(url, { timeout: limits.timeout, maxBytes: limits.maxBytes });
+          if (reply.timedOut) stats.timeouts++;
         } catch (error) {
           if (error?.tooLarge) { skip(url, 'A page was too large to read.', course); return null; }
           reply = { status: 0 };
@@ -188,7 +222,11 @@
       const key = new URL(url).searchParams.get('f') || `root:${course.id}`;
       if (seen.has(key)) return;
       if (path.length > limits.maxDepth) { skip(url, 'Folders were nested too deeply.', course); return; }
-      if (stats.folders + queue.pendingFolders >= limits.maxPages) { skip(url, 'The folder limit for one sync was reached.', course); return; }
+      if (stats.folders + queue.pendingFolders >= limits.maxPages) {
+        // A background slice is small by design: what does not fit is kept for the next slice, not reported as a failure.
+        if (mode === 'index') { deferred.push({ course: course.id, url, path: path.slice() }); return; }
+        skip(url, 'The folder limit for one sync was reached.', course); return;
+      }
       seen.add(key);
       if (path.length) course.seenFolders.add(key);
       queue.pendingFolders++;
@@ -205,6 +243,7 @@
           return;
         }
         stats.folders++;
+        if (mode === 'index' && stats.folders % 8 === 0) options.onItems?.([...items.values()]);
         const folderId = new URL(url).searchParams.get('f') || '';
         for (const item of parsed.items) {
           const merged = collect({ ...item, folder: path.slice(), folderId, fromFolder: true }, course);
@@ -228,8 +267,11 @@
         if (html && typeof html === 'object') html = html.html;
         if (typeof html !== 'string') { course.warnings.push('The course calendar was not in the expected form.'); return; }
         const parsed = P().parseCalendar(parseHTML(html), url);
-        for (const item of parsed.items) collect(item, course);
+        const mine = parsed.items.map((item) => collect(item, course));
         course.warnings.push(...parsed.warnings.slice(0, 3));
+        stats.calendars++;
+        // Upcoming work is shown as soon as this course's calendar is read, not when the whole run ends.
+        if (mine.length) options.onItems?.(mine.map((i) => ({ ...i })));
       });
     }
 
@@ -263,15 +305,17 @@
         item.checkedAt = now();
         item.scriptDrawn = false;
         stats.details++;
-        if (stats.details % 20 === 0) options.onItems?.([...items.values()].filter((i) => i.checkedAt));
+        if (stats.details % (mode === 'discover' ? 5 : 20) === 0) options.onItems?.([...items.values()].filter((i) => i.checkedAt));
       });
     }
 
     let status = 'done';
     try {
       progress();
-      // 1. Which courses there are.
-      const page = await get(`${origin}/courses`, null);
+      // 1. Which courses there are. One request; the cards can be drawn as soon as it answers.
+      // A background slice reuses the saved course list: the list is not read again for every slice.
+      const reuse = mode === 'index' && (options.courses || []).length > 0;
+      const page = reuse ? null : await get(`${origin}/courses`, null);
       if (page) {
         const doc = parseHTML(page.text);
         if (doc.querySelector('input[type="password"]')) throw new Stop((stop = 'login'));
@@ -282,42 +326,56 @@
         // Fall back to the courses saved from an earlier sync.
         listed = options.courses || [];
         if (!listed.length) throw new Stop((stop = 'no-courses'));
-        skipped.push({ path: '/courses', reason: 'The course list could not be read, so your saved courses were used.' });
-      }
+        if (!reuse) skipped.push({ path: '/courses', reason: 'The course list could not be read, so your saved courses were used.' });
+      } else options.onCourses?.(listed.map((c) => ({ ...c })));
       const excluded = new Set(options.excluded || []);
       let chosen = listed.filter((c) => !excluded.has(c.id));
       if (options.only) chosen = listed.filter((c) => options.only.includes(c.id));
+      chosenCount = chosen.length;
 
       const wanted = options.ids ? new Set(options.ids) : null;
       const work = [];
       work.pendingFolders = 0;
-      const seen = new Set();
       if (wanted) {
         // Refreshing chosen assignments: no folders, just their pages.
         for (const id of wanted) if (cache[id]) items.set(id, { ...cache[id] });
       } else {
-        phase = 'folders';
-        for (const info of chosen) {
+        phase = mode === 'discover' ? 'calendar' : 'folders';
+        const byId = new Map(chosen.map((c) => [c.id, c]));
+        const courseState = (info) => {
           const mine = Object.values(cache).filter((i) => i.courseId === info.id);
-          const course = {
+          return {
             ...info, complete: true, warnings: [], count: 0,
             knownFolders: new Set((options.folders?.[info.id]) || []),
             activeFolders: new Set(mine.filter((i) => dueTime(i) >= now() - 7 * DAY).map((i) => i.folderId)),
             seenFolders: new Set(),
           };
-          coursesOut.push(course);
-          stats.courses++;
-          calendarJob(work, course);
-          folderJob(work, course, `${origin}/course/${course.id}/materials`, [], seen);
-          // Quick sync goes straight to folders that have had recent work.
-          if (mode === 'quick') {
-            for (const item of mine) {
-              if (!item.folderId || !course.activeFolders.has(item.folderId)) continue;
-              folderJob(work, course, `${origin}/course/${course.id}/materials?f=${item.folderId}`, item.folder || [], seen);
+        };
+        if (mode === 'index') {
+          // Older materials, a slice at a time. Picks up where the last slice stopped.
+          const states = new Map();
+          const stateFor = (id) => { if (!states.has(id) && byId.has(id)) { const st = courseState(byId.get(id)); states.set(id, st); coursesOut.push(st); stats.courses++; } return states.get(id); };
+          const start = options.frontier?.queue?.length ? options.frontier.queue : chosen.map((c) => ({ course: c.id, url: `${origin}/course/${c.id}/materials`, path: [] }));
+          for (const job of start) { const st = stateFor(job.course); if (st) folderJob(work, st, job.url, job.path || [], seen); }
+          await drain(work);
+        } else {
+          for (const info of chosen) {
+            const course = courseState(info);
+            coursesOut.push(course);
+            stats.courses++;
+            calendarJob(work, course);
+            if (mode === 'discover') continue;     // no folder walk: upcoming work comes from each course's calendar
+            folderJob(work, course, `${origin}/course/${course.id}/materials`, [], seen);
+            // Quick sync goes straight to folders that have had recent work.
+            if (mode === 'quick') {
+              for (const item of Object.values(cache).filter((i) => i.courseId === info.id)) {
+                if (!item.folderId || !course.activeFolders.has(item.folderId)) continue;
+                folderJob(work, course, `${origin}/course/${course.id}/materials?f=${item.folderId}`, item.folder || [], seen);
+              }
             }
           }
+          await drain(work);
         }
-        await drain(work);
       }
 
       // 2. The pages of the assignments that need them, soonest first.
@@ -334,25 +392,26 @@
       stats.detailsPlanned = details.length;
       // Work beyond the limit is not lost: it is still due for a read, so the next sync continues with it.
       stats.detailsRemaining = Math.max(0, todo.length - details.length);
-      if (stats.detailsRemaining) skipped.push({ path: '', reason: `${stats.detailsRemaining} assignment pages are left for the next sync (the limit for one sync was reached).` });
+      // The bounded runs leave older pages for later on purpose; that is not a gap to warn about.
+      if (stats.detailsRemaining && !bounded) skipped.push({ path: '', reason: `${stats.detailsRemaining} assignment pages are left for the next sync (the limit for one sync was reached).` });
       await drain(details);
     } catch (error) {
       if (error instanceof Stop) status = error.reason;
       else { status = 'failed'; skipped.push({ path: '', reason: String(error?.message || error).slice(0, 200) }); }
     }
-    if (status === 'done' && (stats.failed || stats.detailsRemaining || coursesOut.some((c) => !c.complete))) status = 'partial';
+    if (status === 'done' && (stats.failed || (stats.detailsRemaining && !bounded) || coursesOut.some((c) => !c.complete))) status = 'partial';
     const complete = status === 'done';
     // What was and wasn't covered, separately, so "partial" says which part.
-    const coverage = {
+    const coverage = mode === 'index' ? { courses: 'complete', folders: deferred.length ? 'partial' : 'complete', details: 'complete' } : {
       courses: listedFromPage ? 'complete' : 'partial',
-      folders: !coursesOut.length || coursesOut.every((c) => c.complete) && !['cancelled', 'login', 'rate-limited', 'failed'].includes(status) ? 'complete' : 'partial',
-      details: stats.detailsRemaining || stats.detailsFailed || ['cancelled', 'login', 'rate-limited', 'failed'].includes(status) ? 'partial' : 'complete',
+      folders: !coursesOut.length || coursesOut.every((c) => c.complete) && !['cancelled', 'login', 'rate-limited', 'failed', 'timeout'].includes(status) ? 'complete' : 'partial',
+      details: (stats.detailsRemaining && !bounded) || stats.detailsFailed || ['cancelled', 'login', 'rate-limited', 'failed', 'timeout'].includes(status) ? 'partial' : 'complete',
     };
     return {
-      status, complete, mode, coverage, stats: { ...stats, seconds: Math.round((now() - started) / 1000) }, skipped,
+      status, complete, mode: options.mode, effectiveMode: mode, coverage, frontier: mode === 'index' ? { queue: deferred, seen: [...seen] } : undefined, stats: { ...stats, seconds: Math.round((now() - started) / 1000) }, skipped,
       listed, items: [...items.values()],
       courses: coursesOut.map((c) => ({ id: c.id, name: c.name, section: c.section, code: c.code, count: c.count,
-        complete: c.complete && !['cancelled', 'login', 'rate-limited', 'failed'].includes(status), warnings: [...new Set(c.warnings)].slice(0, 5), folders: [...c.seenFolders] })),
+        complete: c.complete && !['cancelled', 'login', 'rate-limited', 'failed', 'timeout'].includes(status), warnings: [...new Set(c.warnings)].slice(0, 5), folders: [...c.seenFolders] })),
     };
   }
 

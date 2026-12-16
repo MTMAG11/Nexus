@@ -26,6 +26,7 @@
     nav: { hidden: [] },
     notifications: { hideValues: true },
     gpa: { levels: { honors: 0.5, ap: 1 } },
+    sync: { auto: true, index: true },   // auto: look for courses and recent work when Schoology opens; index: slowly read older materials in the background
     images: { remote: false, animate: 'system', covers: 'everywhere' },   // remote: pictures from the internet are off until the student allows them
     page: { rounded: true, zoom: 1 },   // how Schoology's own pages are dressed in Enhanced and Redesigned
     disabledPages: [],        // page kinds where the student turned the redesign off
@@ -66,6 +67,10 @@
     if (U.isObject(s.notifications)) out.notifications.hideValues = s.notifications.hideValues !== false;
     if (U.isObject(s.gpa) && U.isObject(s.gpa.levels)) {
       for (const [k, v] of Object.entries(s.gpa.levels)) if (/^[a-z0-9]{1,12}$/i.test(k) && U.num(v) !== null) out.gpa.levels[k] = U.clamp(v, 0, 2);
+    }
+    if (U.isObject(s.sync)) {
+      if (typeof s.sync.auto === 'boolean') out.sync.auto = s.sync.auto;
+      if (typeof s.sync.index === 'boolean') out.sync.index = s.sync.index;
     }
     if (U.isObject(s.images)) {
       out.images.remote = s.images.remote === true;

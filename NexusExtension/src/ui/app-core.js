@@ -39,6 +39,8 @@
       },
       rerender: () => draw(),
       refresh: (mode) => refreshOp(mode).then((r) => { if (!r || !r.ok) act.toast((r && r.error) || 'Could not start.'); }),
+      index: (action) => send({ type: 'nxIndex', action }),
+      retryRefresh: async () => { await act.cancelRefresh(); setTimeout(() => act.refresh('quick'), 1500); },
       cancelRefresh: () => send(env === 'page' ? { type: 'nxCancel' } : { type: 'cancelSync' }),
       confirm: (text) => (options.confirm ? options.confirm(text) : root.confirm(text)),
       toast(text) { const t = U.h(doc, 'div', { class: 'toast', role: 'status' }, text); host.append(t); life.timeout(() => t.remove(), 3500); },
@@ -50,13 +52,31 @@
       setFallback: options.setFallback || null,
     };
 
-    async function reload() {
+    async function reload(light) {
       if (state.destroyed) return;
       const token = ++state.token;
       const ctx = await root.NexusModel.load(area, Date.now(), options.identity ? options.identity() : undefined);
       if (token !== state.token || state.destroyed) return;     // a newer load, or this view is gone: never draw stale data
       Object.assign(ctx, { doc, act, ui: state.ui, env });
-      state.ctx = ctx; draw();
+      state.ctx = ctx;
+      if (light && lightUpdate(ctx)) return;
+      draw();
+    }
+
+    /**
+     * Only progress changed (a refresh is running): replace the status line, nothing else. The cards, their pictures, the scroll
+     * position and any open dialog are left exactly as they are.
+     */
+    function lightUpdate(ctx) {
+      if (ctx.restricted) return false;
+      const nodes = [...host.querySelectorAll('[data-nx-status]')];
+      if (!nodes.length) return true;          // this screen shows no progress
+      const k = root.NexusKit.make(doc);
+      for (const node of nodes) {
+        const fresh = node.getAttribute('data-nx-status') === 'home' ? root.NexusViewsHome.status(ctx, k) : root.NexusViewsDashboard.status(ctx, k);
+        node.replaceWith(fresh);
+      }
+      return true;
     }
 
     const VIEWS = { home: ['NexusViewsDashboard', 'dashboard'], assignments: ['NexusViewsHome', 'assignments'], calendar: ['NexusViewsHome', 'calendar'], courses: ['NexusViewsHome', 'courses'], search: ['NexusViewsTools', 'search'],
@@ -112,11 +132,15 @@
 
     // Storage changes redraw, but never while someone is typing: their text must not be wiped.
     const typing = () => { const a = (host.getRootNode && host.getRootNode().activeElement) || doc.activeElement; return a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /text|search|number/.test(a.type))) && host.contains(a); };
-    let timer = 0;
-    const onChange = (_, areaName) => {
+    let timer = 0, burst = 0, burstLight = true;
+    const LIGHT = new Set(['sync', 'nx:index', 'indexRun', 'autoAt']);     // changes that only move the progress line
+    const onChange = (changes, areaName) => {
       if (areaName !== 'local' || state.destroyed) return;
+      // Quiet for 150 ms, but never later than one second after the first change: a busy refresh must not freeze the screen.
+      if (!timer) { burst = Date.now(); burstLight = true; }
+      if (!Object.keys(changes || {}).every((key) => LIGHT.has(key))) burstLight = false;
       clearTimeout(timer);
-      timer = setTimeout(() => { timer = 0; if (typing()) { state.pending = true; return; } reload(); }, 150);
+      timer = setTimeout(() => { timer = 0; if (typing()) { state.pending = true; return; } reload(burstLight); }, Math.max(0, Math.min(150, burst + 1000 - Date.now())));
     };
     c.storage.onChanged.addListener(onChange);
     life.add(() => { c.storage.onChanged.removeListener(onChange); clearTimeout(timer); });

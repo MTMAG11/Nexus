@@ -99,4 +99,9 @@
     timer = setTimeout(() => scan().catch(() => {}), 1200);
   }).observe(document.body, { childList: true, subtree: true });
   settled().then(() => scan()).catch(() => {});
+  // Once per page load, tell the background this page is open. It alone decides whether anything needs reading (one run for the
+  // whole browser, never one per tab), and never on pages where a student is taking a test or submitting work.
+  if (window.top === window && !/\/(take|submit|dropbox|login|sso|logout)\b|\/assessment\/|\/quiz\//.test(location.pathname)) {
+    setTimeout(() => chrome.runtime.sendMessage({ type: 'nxEnsure', userId: globalThis.NexusScope ? globalThis.NexusScope.detectUser(document) : null }).catch(() => {}), 1500);
+  }
 })();

@@ -3,6 +3,7 @@
 (() => {
   'use strict';
   let cancelled = false;
+  let abortAll = new AbortController();     // cancelling stops requests that are already in flight, not only future ones
   let running = false;
   const tell = (message) => chrome.runtime.sendMessage({ target: 'worker', ...message }).catch(() => {});
 
@@ -29,7 +30,7 @@
    * would still be requested, with that site's own cookies only; nothing is read from it or sent to it.
    */
   async function direct(url, { timeout, maxBytes }, follow = false) {
-    const response = await fetch(url, { credentials: 'include', redirect: follow ? 'follow' : 'manual', signal: AbortSignal.timeout(timeout) });
+    const response = await fetch(url, { credentials: 'include', redirect: follow ? 'follow' : 'manual', signal: AbortSignal.any([AbortSignal.timeout(timeout), abortAll.signal]) });
     if (response.type === 'opaqueredirect') return { status: 0, url, redirected: true, text: '' };
     return { status: response.status, url: response.url, retryAfter: Number(response.headers.get('retry-after')) || 0,
       text: await limitedText(response, maxBytes) };
@@ -40,6 +41,15 @@
   async function start(options) {
     let viaTab = false;
     async function fetchPage(url, limits) {
+      try { return await fetchPage1(url, limits); }
+      catch (error) {
+        // A request that took too long, or was cancelled, is a clean "no answer", never an exception that ends the run.
+        if (error && error.name === 'TimeoutError') return { status: 0, url, text: '', timedOut: true };
+        if (error && error.name === 'AbortError') return { status: 0, url, text: '', aborted: true };
+        throw error;
+      }
+    }
+    async function fetchPage1(url, limits) {
       if (!viaTab) {
         let reply = await direct(url, limits);
         if (reply.redirected) reply = await direct(url, limits, true);
@@ -60,6 +70,7 @@
         isCancelled: () => cancelled,
         onProgress: (progress) => tell({ type: 'progress', progress }),
         onItems: (items) => tell({ type: 'partial', items }),
+        onCourses: (courses) => tell({ type: 'courses', courses }),
       });
       await tell({ type: 'finished', result });
     } catch (error) {
@@ -75,10 +86,12 @@
     if (message.type === 'run' && !running) {
       running = true;
       cancelled = false;
+      abortAll = new AbortController();
       start(message.options);
       reply({ ok: true });
     } else if (message.type === 'cancel') {
       cancelled = true;
+      abortAll.abort();
       reply({ ok: true });
     } else {
       reply({ ok: false, error: 'A sync is already running.' });

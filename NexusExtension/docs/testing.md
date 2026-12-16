@@ -52,7 +52,7 @@ content-script match applies). It touches no real Schoology account and no real 
 ./scripts/package.sh && rm -rf /tmp/nx-ext && mkdir /tmp/nx-ext && unzip -q build/nexus-extension-*.zip -d /tmp/nx-ext
 python3 tests/e2e/run.py /tmp/nx-ext /tmp/nx-shots
 # update from the previous package, in place (needs the old ZIP):
-python3 tests/e2e/update.py <old>.zip build/nexus-extension-1.5.3.zip /tmp/nx-shots
+python3 tests/e2e/update.py <old>.zip build/nexus-extension-1.6.0.zip /tmp/nx-shots
 ```
 
 It checks install and extension ID, granted permissions, that Native Messaging is unavailable, first-run onboarding,
@@ -60,3 +60,16 @@ the popup, Classic / Enhanced / Redesigned, theme switching, course cards and GI
 Original and "bring Nexus back", assignment pages with a native submission form, a test page that must stay untouched,
 the extension pages, Refresh against a page with no courses, settings persistence, the Desk page with the link off, and
 account switching. It is not part of CI (it needs a desktop Chrome). It does **not** test a real school's Schoology.
+
+## V1.1.0: first-run and extraction tests
+- `scripts/test.sh` adds scanner checks for the staged modes (discovery reports courses first and walks no folders; slices resume
+  from a saved frontier and together reach every folder once; a course that never answers does not stop the others; deadline;
+  no address requested twice; full scan semantics unchanged), service-worker checks (automatic first discovery, one run for
+  several tabs, courses saved while running, results of another account discarded, resumable walk, sign-out pauses it, silent
+  worker recorded as interrupted, account change forgets the walk) and UI checks for the honest status wording.
+- `tests/e2e/first_run.py <package-folder> <screenshots> [port]`: a real Chrome, fresh profile, no Nexus Desk, against a synthetic
+  school (`tests/perf/synth.py`). Covers a slow site, a course that never answers, a signed-out session, three tabs at once, a
+  reload in the middle of a scan, and Cancel.
+- `tests/perf/perf.py <package-folder> <small|typical|large> <latency-s> [--click] [cap=N] [port=N] [index=1]` prints one JSON line:
+  time to the interface, first card, all cards, first and upcoming assignments, scan end, index end, request counts and duplicates.
+  `--click` presses Refresh the way a V1.0.x user would. **Synthetic only**: it does not measure real Schoology.

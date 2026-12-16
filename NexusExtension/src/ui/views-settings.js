@@ -78,6 +78,7 @@
         S.FEATURES.map((f) => h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: s.features[f], on: { change: (e) => patchFeature(f, e.target.checked) } }), h('span', {}, h('b', {}, FEATURE_INFO[f][0]), ' ', h('span', { class: 'muted small' }, FEATURE_INFO[f][1]))))),
       s.features.notifications ? h('div', { class: 'card' }, h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: s.notifications.hideValues, on: { change: (e) => ctx.act.settings({ notifications: { hideValues: e.target.checked } }) } }), 'Hide the grade itself in notifications (recommended on shared screens)')) : null,
       h('div', { class: 'card stack' }, h('h2', {}, 'GPA level bonuses'), h('div', { class: 'row' }, Object.entries({ honors: 0.5, ap: 1, ...s.gpa.levels }).map(([n, v]) => field(n, h('input', { type: 'number', step: 0.1, min: 0, max: 2, value: v, style: { width: '80px' }, on: { change: (e) => ctx.act.settings({ gpa: { levels: { ...s.gpa.levels, [n]: Number(e.target.value) } } }) } }))))),
+      refreshing(ctx, k),
       h('div', { class: 'card row between' }, h('div', {}, h('b', {}, 'Run the welcome tour again')), btn('Restart', () => ctx.act.settings({ onboarded: false, onboardingStep: 0 }))));
   }
 
@@ -86,6 +87,11 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
+    ['1.1.0', ['Much faster first start: your courses appear as soon as Schoology lists them, and upcoming work follows within seconds. You can use Schoology and Nexus meanwhile.',
+      'Older materials are read slowly in the background, a few folders at a time, and can be paused. The refresh button only checks recent work.',
+      'The status says when Schoology was last checked and never claims to be up to date. A refresh that stalls can be retried or cancelled, and cached data is kept.',
+      'One refresh at a time for the whole browser, safe across tabs, restarts and account changes. A longer full scan is still available under More.',
+      'Copy diagnostic information now includes request counts and timings, with no names or private data.']],
     ['1.0.3', ['Course covers can come from a link (https only, off until you allow pictures from the internet) as well as a file, a drop or a paste.',
       'A cover editor with a live preview: zoom, position, fill or whole picture, brightness and a text-readability overlay.',
       'Pictures from files are kept in their own storage, with a larger 2 MB limit for animated GIFs, and unused ones are cleaned up.',
@@ -112,7 +118,35 @@
     const builtin = T.BUILTIN.some((t) => t.id === s.themeId) || s.themeId === 'system';
     return ['Nexus Extension ' + (m.version_name || '') + ' (technical ' + (m.version || '') + ')', 'Chrome ' + chromeVer, 'Mode: ' + s.mode, 'Theme: ' + (builtin ? s.themeId : 'custom'),
       'On: ' + S.FEATURES.filter((f) => s.features[f]).join(', '), 'Pictures from the internet: ' + (s.images.remote ? 'allowed' : 'off') + '; animation: ' + s.images.animate + '; covers: ' + s.images.covers,
-      'Page: rounded ' + s.page.rounded + ', zoom ' + s.page.zoom, 'Welcome tour finished: ' + s.onboarded].join('\n');
+      'Page: rounded ' + s.page.rounded + ', zoom ' + s.page.zoom, 'Welcome tour finished: ' + s.onboarded, ...syncDiagnostics(ctx)].join('\n');
+  }
+
+  /** Counts, timings and error categories only: no names, grades, course or assignment titles, account ids or addresses. */
+  function syncDiagnostics(ctx) {
+    const s = ctx.settings, last = ctx.lastSync, st = (last && last.stats) || {}, idx = ctx.index, sy = ctx.sync;
+    const kinds = {};
+    for (const x of (last && last.skipped) || []) {
+      const r = String(x.reason || '');
+      const k = /did not allow/.test(r) ? 'access denied' : /error 5\d\d/.test(r) ? 'server error' : /error 4\d\d/.test(r) ? 'page error' : /could not be reached/.test(r) ? 'no answer' : /redirect/.test(r) ? 'redirect' : /too large/.test(r) ? 'too large' : /nested|limit/.test(r) ? 'limit reached' : /list could not be read/.test(r) ? 'course list unreadable' : 'other';
+      kinds[k] = (kinds[k] || 0) + 1;
+    }
+    const beat = sy && sy.running ? Math.round((Date.now() - (sy.heartbeat || 0)) / 1000) : null;
+    return ['Sync: auto-check ' + (s.sync.auto ? 'on' : 'off') + ', background indexing ' + (s.sync.index ? 'on' : 'off'),
+      'Now: ' + (sy && sy.running ? sy.mode + ' (last progress ' + beat + 's ago)' : 'idle'),
+      'Courses: ' + ctx.courseViews.length + ', assignments: ' + ctx.rows.length,
+      last ? 'Last run: ' + last.mode + ', ' + last.status + ', ' + (st.seconds || 0) + 's, ' + (st.requests || 0) + ' requests, ' + (st.failed || 0) + ' failed, ' + (st.timeouts || 0) + ' timed out, checked ' + Math.round((Date.now() - last.at) / 60000) + ' min ago' : 'Last run: none',
+      'Errors: ' + (Object.keys(kinds).length ? Object.entries(kinds).map(([a, b]) => a + ' x' + b).join(', ') : 'none'),
+      'Older materials: ' + (idx ? idx.status + ', ' + (idx.done || 0) + ' folders read, ' + (idx.queue || []).length + ' waiting' + (idx.reason ? ', ' + idx.reason : '') : 'not started')];
+  }
+
+  function refreshing(ctx, k) {
+    const { h } = k; const s = ctx.settings; const set = (patch) => ctx.act.settings({ sync: patch });
+    return h('div', { class: 'card stack' }, h('h2', {}, 'Refreshing from Schoology'),
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.sync.auto, on: { change: (e) => set({ auto: e.target.checked }) } }),
+        h('span', {}, h('b', {}, 'Look for courses and recent work when Schoology opens'), h('br'), h('span', { class: 'small muted' }, 'Reads your course list and upcoming work, a few pages at a time, using your own signed-in session. It runs once for the whole browser, not once per tab, and not more than every few hours.'))),
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.sync.index, on: { change: (e) => set({ index: e.target.checked }) } }),
+        h('span', {}, h('b', {}, 'Slowly read older materials in the background'), h('br'), h('span', { class: 'small muted' }, 'Makes search cover older folders. It reads a few folders at a time with pauses, and you can pause it from the dashboard.'))),
+      h('p', { class: 'small muted' }, 'The refresh button only checks recent work. A full scan, which reads everything and can take a long time, is under More on the dashboard.'));
   }
 
   function pictures(ctx, k) {

@@ -1,4 +1,4 @@
-import json, os, subprocess, sys, time, tempfile, base64, select, shutil
+import json, os, subprocess, sys, time, tempfile, base64, select, shutil, atexit, signal
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 class CDP:
     def __init__(self, profile, extra=()):
@@ -10,6 +10,13 @@ class CDP:
                 '--host-resolver-rules=MAP test.schoology.com 127.0.0.1, MAP images.cdn-nexus-test.com 127.0.0.1', '--ignore-certificate-errors', *extra, 'about:blank']
         self.p = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, preexec_fn=pre, close_fds=True, pass_fds=(3, 4))
         os.close(a_r); os.close(b_w)
+        # Whatever happens to the script, the browser it started is killed (never a stray Chrome), and a script that runs longer
+        # than NEXUS_TEST_DEADLINE seconds (default 1500) stops itself with a clear message instead of hanging.
+        atexit.register(self._kill)
+        deadline = int(os.environ.get('NEXUS_TEST_DEADLINE', '1500'))
+        if deadline and hasattr(signal, 'SIGALRM'):
+            def late(*_): print('TIMEOUT: test run exceeded %d s' % deadline, flush=True); self._kill(); os._exit(124)
+            signal.signal(signal.SIGALRM, late); signal.alarm(deadline)
         self.w = a_w; self.r = b_r; self.buf = b''; self.id = 0; self.events = []
     def send(self, method, params=None, session=None, timeout=30):
         self.id += 1; mid = self.id
@@ -43,6 +50,10 @@ class CDP:
     def shot(self, session, path):
         d = self.send('Page.captureScreenshot', {'format': 'png'}, session)['data']
         open(path, 'wb').write(base64.b64decode(d))
+    def _kill(self):
+        try:
+            if self.p.poll() is None: self.p.kill()
+        except Exception: pass
     def close(self):
         try: self.send('Browser.close', timeout=5)
         except Exception: pass

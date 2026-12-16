@@ -26,3 +26,11 @@ Pages may send only `scanned`, `nxOp`, `nxSettings`, `openPage`, `nxRefresh`, an
 
 ## Grade engine
 `core/grades.js`. Models: total points, weighted categories. Weighted periods and final-exam weighting are engine functions (`computePeriods`, `withFinal`, `neededOnFinal`) covered by tests but have no screen (the final-exam helper is not exposed in the UI either). The official course grade is not extracted (see limitations), so the baseline is compared with a grade the student types in.
+
+## Extraction stages (V1.1.0)
+`scanner.js` has four bounded modes besides the Desk-oriented `full`: `discover` (courses, then one calendar per course, a few detail
+pages for imminent work), `quick` (bounded refresh), `index` (background slices over a persisted frontier, `nx:index`, per account)
+and the on-demand `details`. The scanner reports courses (`onCourses`) and items (`onItems`) as it goes; the worker stores them at
+once, so the screens fill in progressively. Each run records the account that started it and is discarded if the account changed.
+A one-minute watchdog alarm and the startup / reload hooks turn a run whose worker vanished into an `interrupted` result.
+Details and measurements: `docs/v1.1.0.md`.

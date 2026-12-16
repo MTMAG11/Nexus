@@ -23,7 +23,7 @@
     const k = make(ctx.doc); const { h, chip, field, empty } = k;
     const p = { q: '', types: [], ...(params || {}) };
     const index = searchIndex(ctx);
-    const cov = Q.coverage(ctx.courseViews.map((c) => ({ id: c.id })), ctx.rows, ctx.lastSync && ctx.lastSync.at);
+    const cov = Q.coverage(ctx.courseViews.map((c) => ({ id: c.id })), ctx.rows, ctx.lastSync && ctx.lastSync.at, ctx.index);
     const out = h('div', { class: 'stack' });
     const input = h('input', { type: 'search', value: p.q, placeholder: 'Search your courses, assignments, files, bookmarks and notes', 'aria-label': 'Search', style: { width: '100%' } });
     const draw = () => {
@@ -31,14 +31,14 @@
       U.setChildren(out, !terms.length
         ? h('div', {}, ctx.data.searches.length ? h('div', { class: 'stack' }, h('h3', {}, 'Recent searches'), h('div', { class: 'chips' }, ctx.data.searches.map((s) => chip(s, false, () => { input.value = s; draw(); }))),
             h('button', { class: 'btn quiet', type: 'button', on: { click: () => ctx.act.op('clearSearches', {}) } }, 'Clear recent searches')) : empty('Type to search.'))
-        : results.length ? h('ul', { class: 'list card' }, results.map((r) => resultLine(ctx, k, r, terms))) : empty('Nothing found. Search only covers what has already been collected: ' + cov.text));
+        : results.length ? h('ul', { class: 'list card' }, results.map((r) => resultLine(ctx, k, r, terms))) : empty('Nothing found. Search only covers what has already been collected: ' + cov.text + (cov.indexing ? ' ' + cov.indexing : '')));
     };
     let timer; input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(draw, 120); });
     input.addEventListener('change', () => { if (input.value.trim()) ctx.act.op('addSearch', { q: input.value }, { quiet: true }); });
     draw();
     return h('div', { class: 'stack' }, h('div', { class: 'head' }, h('h1', {}, 'Search'), p.courseId ? h('p', { class: 'small muted' }, 'Only in this course. ', h('a', { href: '#search', on: { click: (e) => { e.preventDefault(); ctx.act.go('search', { q: input.value }); } } }, 'Search everything')) : null), input,
       h('div', { class: 'chips', role: 'group', 'aria-label': 'Limit to' }, Object.entries(TYPES).map(([t, label]) => chip(label, p.types.includes(t), () => ctx.act.go('search', { q: input.value, types: p.types.includes(t) ? p.types.filter((x) => x !== t) : [...p.types, t] })))),
-      h('p', { class: `notice ${cov.complete ? 'info' : ''} small`, role: 'status' }, cov.text), out);
+      h('p', { class: `notice ${cov.complete ? 'info' : ''} small`, role: 'status' }, cov.text + (cov.indexing ? ' ' + cov.indexing : '')), out);
   }
 
   function library(ctx, params) {

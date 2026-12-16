@@ -11,39 +11,32 @@
   // ---------- refresh status
   function elapsed(since) { const s = Math.max(0, Math.round((Date.now() - since) / 1000)); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`; }
 
-  /** One honest sentence from what the scanner actually reported. */
-  function progressText(p) {
-    const part = [];
-    if (p.course) part.push(p.phase === 'details' ? `Reading ${p.course}` : `Scanning ${p.course}`);
-    else part.push(p.phase === 'courses' ? 'Finding your courses' : 'Working');
-    if (p.courses) part.push(`${p.courses} course${p.courses === 1 ? '' : 's'} done`);
-    if (p.found) part.push(`${p.found} assignment${p.found === 1 ? '' : 's'} found`);
-    if (p.requests) part.push(`${p.requests} requests`);
-    return part.join(' · ');
-  }
-
-  /** What is happening, what was found, whether what is shown is cached, and how it ended. No made-up percentages. */
+  /** What is happening, whether what is shown is saved information, and how the last check ended. No made-up percentages. */
   function status(ctx, k, opts = {}) {
     const { h, btn, badge, ico } = k;
-    const running = !!(ctx.sync && ctx.sync.running);
-    const last = ctx.lastSync;
-    const age = last ? Date.now() - last.at : null;
-    if (running) {
-      const p = ctx.sync.progress || {};
-      return h('div', { class: 'status', role: 'status', 'aria-live': 'polite' },
-        h('div', { class: 'progressbar', 'aria-hidden': 'true' }, h('span')),
-        h('span', { class: 'small' }, progressText(p)),
-        h('span', { class: 'small muted' }, `${ctx.sync.mode === 'full' ? 'Full scan' : 'Refresh'} · ${elapsed(ctx.sync.startedAt || Date.now())} · showing saved information meanwhile`),
-        btn('Cancel', () => ctx.act.cancelRefresh(), { kind: 'quiet' }));
+    const st = root.NexusKit.syncState(ctx);
+    const busy = st.kind === 'refreshing' || st.kind === 'stalled';
+    const parts = [];
+    if (busy) {
+      parts.push(h('div', { class: 'progressbar', 'aria-hidden': 'true' }, h('span')));
+      parts.push(h('span', { class: 'small' }, st.text));
+      if (!opts.compact) parts.push(h('span', { class: 'small muted' }, `${elapsed(Date.now() - st.elapsedMs)} · ${st.detail} · you can keep using Nexus`));
+      if (st.kind === 'stalled') parts.push(btn('Try again', () => ctx.act.retryRefresh(), { kind: 'quiet', title: 'Stops this attempt and starts a new one' }));
+      parts.push(btn('Cancel', () => ctx.act.cancelRefresh(), { kind: 'quiet' }));
+    } else {
+      parts.push(h('span', { class: 'small muted' }, st.kind === 'indexing' ? `${st.text} · ready to use` : `${st.text}${ctx.rows.length ? ` · ${ctx.rows.length} assignments saved` : ''}`));
+      if (st.stale) parts.push(badge('may be out of date', 'warn'));
+      if (st.kind === 'login') { parts.push(badge('sign in to Schoology', 'warn')); if (ctx.origin) parts.push(k.link('Open Schoology to sign in', ctx.origin + '/home', { same: false })); }
+      if (!opts.compact) {
+        parts.push(btn(ico('refresh', 16), () => ctx.act.refresh('quick'), { disabled: !ctx.origin, aria: 'Refresh recent work', title: 'Checks Schoology for recent work (not a full scan)' }));
+        if (st.index) parts.push(h('span', { class: 'small muted' }, st.index));
+        if (st.indexStatus === 'running' || st.indexStatus === 'pending') parts.push(btn('Pause', () => ctx.act.index('pause'), { kind: 'quiet' }));
+        else if (st.indexStatus === 'paused') parts.push(btn('Resume', () => ctx.act.index('resume'), { kind: 'quiet' }));
+        else if (!st.indexStatus && ctx.courseViews.length) parts.push(btn('Search older materials', () => ctx.act.index('resume'), { kind: 'quiet', title: 'Reads older folders in the background, a little at a time' }));
+        if (ctx.env === 'app') parts.push(h('details', { class: 'small' }, h('summary', {}, 'More'), btn('Full scan of all courses', () => { if (ctx.act.confirm('A full scan reads every course and folder, so it can take a long time. You can keep using Nexus meanwhile and cancel at any time. Continue?')) ctx.act.refresh('full'); }, { disabled: !ctx.origin })));
+      }
     }
-    const result = last ? (last.status === 'done' ? 'Up to date' : last.status === 'partial' ? 'Finished with gaps' : last.status === 'cancelled' ? 'Cancelled' : last.status === 'login' ? 'Sign in to Schoology' : last.status === 'rate-limited' ? 'Schoology asked for fewer requests' : last.status === 'interrupted' ? 'Interrupted' : 'Failed') : '';
-    return h('div', { class: 'status', role: 'status' },
-      last ? h('span', { class: 'small muted' }, `${result} · last refreshed ${ago(last.at)} · ${ctx.rows.length} assignments saved`) : h('span', { class: 'small muted' }, 'Nothing collected yet. Open Schoology, then refresh.'),
-      age !== null && age > 86400000 ? badge('may be out of date', 'warn') : null,
-      last && last.status === 'partial' ? badge('some pages could not be read', 'warn') : null,
-      ctx.needsLogin ? badge('sign in to Schoology to refresh', 'warn') : null,
-      opts.compact ? null : btn(ico('refresh', 16), () => ctx.act.refresh('quick'), { disabled: !ctx.origin, aria: 'Refresh recent work', title: 'Quick refresh: recent work only' }),
-      opts.compact || ctx.env !== 'app' ? null : h('details', { class: 'small' }, h('summary', {}, 'More'), btn('Full scan of all courses', () => { if (ctx.act.confirm('A full scan reads every course and folder. It can take several minutes. Continue?')) ctx.act.refresh('full'); }, { disabled: !ctx.origin })));
+    return h('div', { class: 'status', role: 'status', 'aria-live': 'polite', 'data-nx-status': 'dashboard' }, parts);
   }
 
   // ---------- course cards

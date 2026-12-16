@@ -49,3 +49,10 @@ Account separation is best effort (the user id is read from a profile link when 
 - Verified in Chrome 159 with a synthetic page: a content-script picture was **not** blocked by a page policy of
   `img-src 'self' data:`. That is only a test page; **Schoology's real policy is unverified**, and Chrome could change.
   If a host blocks the picture, the editor says so and suggests using the file instead.
+
+## Automatic reading when Schoology opens (V1.1.0)
+When a Schoology page is open, Nexus may read your course list and each course's upcoming-work calendar from your own Schoology,
+using your existing sign-in, the same pages and the same address allow-list a manual refresh uses. It runs once for the whole
+browser, at most every few hours (the first time as soon as there are no saved courses), and not on tests, submissions or
+sign-in pages. A slow background walk of older folders follows, a few pages at a time. Both can be switched off in Settings.
+Nothing is sent anywhere else. If you are signed out Nexus stops and says so; it never reads or stores a password, cookie or token.

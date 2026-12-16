@@ -76,8 +76,36 @@ for (const tab of ['data', 'desk', 'about']) { app.go('settings', { tab }); awai
 check('no title was ever treated as markup (injected image did not load or run)', [all('img[src="x"]').length, window.__xss], [0, undefined]);
 app.go('home'); await wait(60);
 check('home shows the title as text', text().includes('<img src=x onerror=window.__xss=1>'), true);
-check('home says how fresh the data is', /last refreshed|refreshed 1 h ago/i.test(text()), true);
+check('home says how fresh the data is', /last checked|checked 1 h ago|checked \d+ (min|h)/i.test(text()), true);
+{ // V1.1.0: the status never claims more than is known.
+  const K = NexusKit, T = Date.now(), base = { courseViews: [], rows: [], needsLogin: false };
+  const st = (c) => K.syncState({ ...base, ...c }, T);
+  check('a check made minutes ago says when, never "up to date"', [st({ lastSync: { at: T - 120000, status: 'done' } }).kind, /^Checked 2 min ago/.test(st({ lastSync: { at: T - 120000, status: 'done' } }).text), /up to date/i.test(st({ lastSync: { at: T - 120000, status: 'done' } }).text)], ['checked', true, false]);
+  const old = st({ lastSync: { at: T - 3 * 86400000, status: 'done' } });
+  check('old data is called saved information and flagged stale', [/Showing saved information/.test(old.text), old.stale], [true, true]);
+  const live = st({ sync: { running: true, mode: 'discover', startedAt: T - 5000, heartbeat: T - 1000, progress: { phase: 'calendar', calendars: 2, coursesTotal: 7, found: 4, requests: 9 } } });
+  check('a running refresh says what it is doing, with counts and no percentage', [live.kind, live.text, /%/.test(live.text + live.detail)], ['refreshing', 'Reading upcoming work · 2 of 7 courses', false]);
+  check('background indexing is not a blocking refresh', st({ sync: { running: true, mode: 'index', startedAt: T, heartbeat: T, progress: {} } }).kind, 'indexing');
+  check('a run that stopped reporting is shown as stalled so it can be retried or cancelled', st({ sync: { running: true, mode: 'quick', startedAt: T - 80000, heartbeat: T - 45000, progress: {} } }).kind, 'stalled');
+  check('one that stopped long ago is interrupted, never "reading" forever', st({ sync: { running: true, mode: 'quick', startedAt: T - 900000, heartbeat: T - 800000, progress: {} }, lastSync: { at: T - 900000, status: 'done' } }).kind, 'interrupted');
+  check('sign-in needed, failed and partial are each said plainly', [st({ needsLogin: true, lastSync: { at: T, status: 'login' } }).kind, st({ lastSync: { at: T - 1000, status: 'failed' } }).text.startsWith('The last refresh failed'), /some pages could not be read/.test(st({ lastSync: { at: T - 1000, status: 'partial' } }).text)], ['login', true, true]);
+  check('nothing read yet is said as such', st({}).kind, 'never');
+  check('a run that found no courses never says "Checked"', [/^No courses could be read/.test(st({ lastSync: { at: T - 60000, status: 'no-courses' } }).text), st({ lastSync: { at: T, status: 'weird' } }).text.includes('did not finish')], [true, true]);
+  check('indexing progress is described honestly', /being indexed in the background \(12 folders so far\)/.test(st({ lastSync: { at: T, status: 'done' }, index: { status: 'running', done: 12 } }).index), true);
+  const cov = NexusSearch.coverage([{ id: '1' }], [{ courseId: '1' }], T, { status: 'running' });
+  check('search says when older materials are still being indexed', /still being indexed/.test(cov.indexing), true);
+}
 check('home lists things due soon, in the To do panel', !!find('aside.todo') && /Lab report|Essay|Reading|quiz/i.test(find('aside.todo').textContent), true);
+{ // A running refresh only moves the status line: nothing else on the screen is rebuilt.
+  const todo = find('aside.todo'), before = text();
+  await area.set({ sync: { running: true, mode: 'discover', startedAt: Date.now(), heartbeat: Date.now(), progress: { phase: 'calendar', calendars: 1, coursesTotal: 5, found: 2 } } });
+  await wait(450);
+  check('progress changes only the status line; the rest of the screen is the same elements', [todo === find('aside.todo'), todo.isConnected, /Reading upcoming work · 1 of 5 courses/.test(text())], [true, true, true]);
+  await area.set({ sync: { running: false } }); await wait(450);
+  check('and when it ends the status says so', /Reading upcoming work/.test(text()), false);
+  await area.set({ items: { ...mem.items } }); await wait(450);
+  check('a change to the saved work does redraw the screen', todo === find('aside.todo'), false);
+}
 check('past-due work is labelled as past due, from the clock', /Past due/.test(find('aside.todo').textContent) && text().includes('Late reading'), true);
 check('the dashboard shows one card per visible course', all('article.ccard').length, 2);
 
@@ -193,6 +221,13 @@ app.go('settings', { tab: 'about' }); await wait(200);
 check('About lists the version history and a diagnostic copy button', [/Version 1\.0\.3/.test(text()), !!buttonByText('Copy diagnostic information')], [true, true]);
 const diag = NexusViewsSettings.diagnostics(app.state.ctx);
 check('diagnostics contain no names, grades, courses, notes or addresses', [/Biology|English|18\/20|school\.schoology|Lab report|12345/.test(diag), /Mode: redesigned/.test(diag)], [false, true]);
+{
+  const c2 = { ...app.state.ctx, lastSync: { at: Date.now() - 60000, mode: 'discover', status: 'partial', stats: { requests: 31, failed: 2, timeouts: 1, seconds: 9 }, skipped: [{ path: '/course/7100/materials', reason: 'A page returned error 500.' }, { path: '/x', reason: 'Biology Lab report was too large to read.' }] },
+    sync: { running: true, mode: 'index', heartbeat: Date.now() - 4000 }, index: { status: 'running', done: 12, queue: [1, 2, 3], reason: '' } };
+  const d2 = NexusViewsSettings.diagnostics(c2);
+  check('diagnostics describe the operation, counts, timings and error categories', [/Now: index/.test(d2), /Last run: discover, partial, 9s, 31 requests, 2 failed, 1 timed out/.test(d2), /server error x1/.test(d2), /Older materials: running, 12 folders read, 3 waiting/.test(d2)], [true, true, true, true]);
+  check('and still no names, titles, addresses or ids', /Biology|Lab report|7100|\/course|school\.schoology/.test(d2), false);
+}
 app.go('home'); await wait(150);
 check('no text node says null or undefined', /\bnull\b|\bundefined\b/.test(host.textContent), false);
 

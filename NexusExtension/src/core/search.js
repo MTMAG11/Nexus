@@ -54,14 +54,15 @@
   }
 
   /** How complete the index is, in words the student can act on. */
-  function coverage(courses, rows, lastSync) {
+  function coverage(courses, rows, lastSync, index) {
     const listed = (courses || []).filter((c) => c.listed !== false);
     const withWork = new Set((rows || []).map((r) => r.courseId));
     const indexed = listed.filter((c) => withWork.has(c.id)).length;
     return { courses: listed.length, indexed, complete: listed.length > 0 && indexed === listed.length, lastSync: lastSync || null,
       text: !listed.length ? 'No courses have been read yet. Open Schoology and run a refresh.'
         : indexed === listed.length ? `Searching ${rows.length} assignments from all ${listed.length} courses.`
-        : `Searching ${rows.length} assignments from ${indexed} of ${listed.length} courses. Courses not yet read are not searched.` };
+        : `Searching ${rows.length} assignments from ${indexed} of ${listed.length} courses. Courses not yet read are not searched.`,
+      indexing: index && index.status !== 'done' ? 'Older materials are still being indexed, so results may be missing some of them.' : '' };
   }
 
   root.NexusSearch = { norm, tokens, build, query, coverage };

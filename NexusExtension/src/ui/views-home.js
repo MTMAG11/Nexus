@@ -8,14 +8,13 @@
 
   function status(ctx, k) {
     const { h, btn, badge } = k;
-    const running = ctx.sync && ctx.sync.running;
-    const age = ctx.lastSync ? Date.now() - ctx.lastSync.at : null;
-    return h('div', { class: 'row between' },
-      h('p', { class: 'muted small', role: 'status' }, running ? 'Refreshing from Schoology…'
-        : ctx.lastSync ? `Last refreshed ${ago(ctx.lastSync.at)} · ${ctx.rows.length} assignments in this copy` : 'Nothing has been collected yet. Open Schoology and refresh.',
-      age !== null && age > 86400000 ? badge('may be out of date', 'warn') : null),
+    const st = root.NexusKit.syncState(ctx);
+    const busy = st.kind === 'refreshing' || st.kind === 'stalled';
+    return h('div', { class: 'row between', 'data-nx-status': 'home' },
+      h('p', { class: 'muted small', role: 'status' }, st.kind === 'never' ? 'Nothing has been read yet. Open Schoology and refresh.' : `${st.text} · ${ctx.rows.length} assignments in this copy`,
+        st.stale ? badge('may be out of date', 'warn') : null),
       ctx.needsLogin ? badge('sign in to Schoology to refresh', 'warn') : null,
-      btn(running ? 'Refreshing…' : 'Refresh', () => ctx.act.refresh('quick'), { disabled: running || !ctx.origin, title: ctx.origin ? 'Reads upcoming work from Schoology' : 'Open your Schoology home page once first' }));
+      btn(busy ? 'Refreshing…' : 'Refresh', () => ctx.act.refresh('quick'), { disabled: busy || !ctx.origin, title: ctx.origin ? 'Checks Schoology for recent work' : 'Open your Schoology home page once first' }));
   }
 
   function rowItem(ctx, k, r, opts = {}) {

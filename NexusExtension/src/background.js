@@ -7,7 +7,7 @@ let queue = Promise.resolve();
 const locked = (work) => (queue = queue.then(work, work));
 
 const MAPS = ['items', 'sent', 'pending', 'failed', 'unread'];
-const KEYS = [...MAPS, 'courses', 'origin', 'lastScan', 'lastSync', 'sync', 'settings', 'needsLogin', 'autoSend'];
+const KEYS = [...MAPS, 'courses', 'origin', 'lastScan', 'lastSync', 'sync', 'settings', 'needsLogin', 'autoSend', 'nx:index', 'autoAt'];
 
 const state = async () => ({
   items: {}, sent: {}, pending: {}, failed: {}, unread: {}, courses: [], settings: {},
@@ -224,6 +224,8 @@ async function setBadge(tabId, count) {
 // ---- Sync ----
 
 const STALE = 90000;
+const HOUR = 3600000;
+let lastBeat = 0;
 const isRunning = (sync) => !!sync?.running && Date.now() - sync.heartbeat < STALE;
 
 /** The school's address is learned from the Schoology page you use, never built in. */
@@ -260,6 +262,8 @@ async function noteInterrupted() {
   const { sync, lastSync } = await state();
   if (!sync?.running) return;
   const progress = sync.progress || {};
+  await chrome.storage.local.remove('autoAt');      // an interrupted run must not hold back the next automatic one
+  if (sync.mode === 'index') { await chrome.storage.local.set({ sync: { running: false } }); return; }
   await chrome.storage.local.set({ sync: { running: false }, lastSync: {
     ...(lastSync || {}), at: Date.now(), mode: sync.mode, status: 'interrupted', stats: { ...progress, failed: 0 },
     new: 0, changed: 0, unchanged: 0, skipped: [],
@@ -268,14 +272,17 @@ async function noteInterrupted() {
 
 async function startSync({ mode = 'full', ids, only }) {
   let stored = await state();
-  if (isRunning(stored.sync)) return { ok: false, error: 'A sync is already running.' };
+  if (isRunning(stored.sync)) return { ok: false, running: true, error: 'A sync is already running.' };
   if (stored.sync?.running) { await noteInterrupted(); stored = await state(); }
   if (!stored.origin) return { ok: false, error: 'Open your Schoology home page once, so Nexus Desk knows your school.' };
-  if (!['full', 'quick', 'current', 'details', 'force'].includes(mode)) return { ok: false, error: 'Unknown kind of sync.' };
+  if (!['full', 'quick', 'discover', 'index', 'current', 'details', 'force'].includes(mode)) return { ok: false, error: 'Unknown kind of sync.' };
   const now = Date.now();
   // What was here before, so results saved along the way still count as new or changed at the end.
   const before = Object.fromEntries(Object.entries(stored.items).map(([id, item]) => [id, NexusShared.fingerprint(item)]));
-  await chrome.storage.local.set({ sync: { running: true, mode, startedAt: now, heartbeat: now, progress: { phase: 'courses' }, before } });
+  const scope = await nx.getScope();
+  const idx = mode === 'index' ? stored['nx:index'] : null;
+  await chrome.storage.local.set({ sync: { running: true, mode, startedAt: now, heartbeat: now, progress: { phase: 'courses' }, before, scope } });
+  chrome.alarms?.create('nexus-watch', { delayInMinutes: 1 });
   try {
     await offscreen();
     await chrome.runtime.sendMessage({ target: 'offscreen', type: 'run', options: {
@@ -283,6 +290,7 @@ async function startSync({ mode = 'full', ids, only }) {
       courses: stored.courses.filter((c) => c.listed !== false),
       excluded: stored.courses.filter((c) => c.excluded).map((c) => c.id),
       folders: Object.fromEntries(stored.courses.map((c) => [c.id, c.folders || []])),
+      frontier: idx && idx.scope === scope && idx.queue.length ? { queue: idx.queue, seen: idx.seen } : (idx && idx.scope === scope ? { queue: [], seen: idx.seen || [] } : undefined),
     } });
   } catch (error) {
     await chrome.storage.local.set({ sync: { running: false } });
@@ -303,14 +311,51 @@ function mergeCourses(saved, listed, scanned, now, mode) {
   for (const course of scanned) {
     const known = byId.get(course.id);
     if (!known) continue;
+    if (mode === 'index') { byId.set(course.id, { ...known, folders: [...new Set([...(known.folders || []), ...course.folders])] }); continue; }
     const folders = [...new Set([...(course.complete && mode !== 'quick' ? [] : known.folders || []), ...course.folders])];
     byId.set(course.id, { ...known, lastSync: now, complete: course.complete, warnings: course.warnings, count: course.count || known.count || 0, folders });
   }
   return [...byId.values()];
 }
 
+/** A result belongs to the account that started the run. If the account changed since, it is thrown away, never stored. */
+async function sameAccount(sync) {
+  if (!sync?.running) return false;
+  return !sync.scope || sync.scope === (await nx.getScope());
+}
+
+const INDEX_RETRY = ['login', 'cancelled', 'rate-limited', 'failed', 'no-courses'];
+function scheduleIndex(minutes = 0.5) { chrome.alarms?.create('nexus-index', { delayInMinutes: minutes }); }
+
+/** Remembers how far the background walk of older materials has got (per account), so it survives restarts. */
+async function noteIndex(result, scope, settings) {
+  const prev = (await state())['nx:index'];
+  const mine = prev && prev.scope === scope ? prev : null;
+  if (result.mode === 'index') {
+    const f = result.frontier || { queue: [], seen: mine ? mine.seen : [] };
+    const failed = INDEX_RETRY.includes(result.status);
+    const more = f.queue.length > 0;
+    const idx = { scope, startedAt: (mine && mine.startedAt) || Date.now(), updatedAt: Date.now(), done: ((mine && mine.done) || 0) + (result.stats.folders || 0),
+      queue: failed && mine ? mine.queue : f.queue.slice(0, 3000), seen: (failed && mine ? mine.seen : f.seen).slice(0, 8000),
+      status: failed ? 'paused' : more ? 'running' : 'done', slices: ((mine && mine.slices) || 0) + 1, reason: failed ? result.status : '' };
+    await chrome.storage.local.set({ 'nx:index': idx });
+    if (idx.status === 'running' && settings.sync.index) scheduleIndex(0.75);
+  } else if (!mine && ['done', 'partial'].includes(result.status) && settings.sync.index) {
+    // First discovery finished: older materials are read later, in the background, a few folders at a time.
+    await chrome.storage.local.set({ 'nx:index': { scope, startedAt: Date.now(), updatedAt: Date.now(), done: 0, queue: [], seen: [], status: 'pending', slices: 0, reason: '' } });
+    scheduleIndex(0.5);
+  }
+}
+
 async function finishSync(result) {
   const before = await state();
+  if (!(await sameAccount(before.sync))) {
+    // The account changed (or nothing is running any more): this result is not stored, and nothing carries on for the old account.
+    await chrome.storage.local.set({ sync: { running: false } });
+    await chrome.offscreen.closeDocument().catch(() => {});
+    return;
+  }
+  const scope = before.sync.scope || (await nx.getScope());
   const now = Date.now();
   const items = result.items || [];
   const old = before.sync?.before
@@ -327,7 +372,12 @@ async function finishSync(result) {
   // One locked folder mustn't make every automatic sync a full one.
   if (result.mode === 'full' && ['done', 'partial'].includes(result.status)) lastSync.fullAt = now;
   else lastSync.fullAt = before.lastSync?.fullAt;
-  await chrome.storage.local.set({ courses, lastSync, sync: { running: false }, needsLogin: result.status === 'login' });
+  const write = { courses, sync: { running: false }, needsLogin: result.status === 'login' };
+  // A background slice of older materials is not a refresh of what is shown, so "last checked" keeps its meaning.
+  if (result.mode !== 'index') write.lastSync = lastSync;
+  else write.indexRun = { at: now, status: result.status, stats: result.stats };
+  await chrome.storage.local.set(write);
+  await noteIndex(result, scope, (await nx.getSettings()));
   await reconcile();
   await autoSend();
   const { items: all, sent } = await state();
@@ -351,7 +401,7 @@ async function onAlarm() {
   await startSync({ mode: !lastSync?.fullAt || Date.now() - lastSync.fullAt > week ? 'full' : 'quick' });
 }
 
-const PAGE_MESSAGES = new Set(['scanned', 'nxOp', 'nxCover', 'nxSweepImages', 'nxSettings', 'openPage', 'nxRefresh', 'nxCancel']);
+const PAGE_MESSAGES = new Set(['scanned', 'nxOp', 'nxCover', 'nxSweepImages', 'nxSettings', 'openPage', 'nxRefresh', 'nxCancel', 'nxEnsure', 'nxIndex']);
 const OWN_PAGES = new Set(['app/app.html', 'manage.html', 'desk.html']);
 
 const handlers = {
@@ -410,7 +460,52 @@ const handlers = {
   },
   startSync: (message) => startSync(message),
   /** The in-page Refresh button: a quick sync and nothing else. */
-  nxRefresh: () => startSync({ mode: 'quick' }),
+  /** The in-page Refresh button. Pressed twice, or from two tabs, it is still one run. The first time ever it only discovers. */
+  async nxRefresh() {
+    const st = await state();
+    if (isRunning(st.sync)) return { ok: true, already: true };
+    return startSync({ mode: st.courses.length ? 'quick' : 'discover' });
+  },
+  /**
+   * Sent once by each Schoology page after it knows whose account it shows. Decides, for the whole browser, whether anything
+   * should be read now: courses when there are none, recent work when the last check is old, never twice at once.
+   */
+  async nxEnsure({ userId }, sender) {
+    await ready;
+    const origin = schoolOrigin(sender.url || sender.tab?.url || '');
+    if (!origin) return { ok: false };
+    const who = await trackScope(origin, userId);
+    if (!who.scope || who.state === 'uncertain') return { ok: true, started: false, why: 'account' };
+    await useOrigin(origin);
+    const settings = await nx.getSettings();
+    const st = await state();
+    if (!settings.sync.auto || !settings.enabled || settings.safeMode) return { ok: true, started: false, why: 'off' };
+    if (isRunning(st.sync)) return { ok: true, started: false, why: 'running' };
+    const now = Date.now();
+    let mode = null;
+    if (!st.courses.length && (!st.autoAt || now - st.autoAt > 120000) && !st.needsLogin) mode = 'discover';
+    else if (st.courses.length && !st.needsLogin && (!st.autoAt || now - st.autoAt > 10 * 60000) && (!st.lastSync || !['done', 'partial', 'timeout'].includes(st.lastSync.status) || now - st.lastSync.at > 6 * HOUR)) mode = 'quick';
+    const idx = st['nx:index'];
+    if (!mode) { if (idx && ['pending', 'running'].includes(idx.status) && settings.sync.index) scheduleIndex(0.5); return { ok: true, started: false, why: 'fresh' }; }
+    await chrome.storage.local.set({ autoAt: now });
+    const r = await startSync({ mode });
+    return { ok: !!r.ok, started: !!r.ok, mode };
+  },
+  /** Start, pause or resume the background walk of older materials. */
+  async nxIndex({ action }) {
+    await ready;
+    const st = await state(); const scope = await nx.getScope();
+    let idx = st['nx:index'] && st['nx:index'].scope === scope ? st['nx:index'] : { scope, startedAt: Date.now(), updatedAt: Date.now(), done: 0, queue: [], seen: [], status: 'pending', slices: 0, reason: '' };
+    if (action === 'pause') {
+      await chrome.storage.local.set({ 'nx:index': { ...idx, status: 'paused', reason: 'paused' } });
+      if (isRunning(st.sync) && st.sync.mode === 'index') await handlers.cancelSync();
+      return { ok: true };
+    }
+    if (action === 'restart') idx = { ...idx, queue: [], seen: [], done: 0, slices: 0 };
+    await chrome.storage.local.set({ 'nx:index': { ...idx, status: idx.status === 'done' && action !== 'restart' ? 'done' : 'running', reason: '' } });
+    if (isRunning(st.sync)) return { ok: true, already: true };
+    return startSync({ mode: 'index' });
+  },
   nxCancel: () => handlers.cancelSync(),
   async cancelSync() {
     const { sync } = await state();
@@ -502,7 +597,9 @@ async function trackScope(origin, userId) {
   // No id readable and none ever has been at this school: keep the account already recorded for it rather than downgrading it.
   if (who.state === 'host-only' && previous && previous.split('|')[0] === who.host) return who;
   if (NexusScope.changed(previous, who.scope)) {
-    await chrome.storage.local.remove([...MAPS, 'lastScan', 'lastSync', 'lastAutoSend', 'courses', 'needsLogin', 'autoSend']);
+    // Nothing that belonged to the previous account carries on: its run is stopped and its walk of older materials is forgotten.
+    if ((await state()).sync?.running) await handlers.cancelSync();
+    await chrome.storage.local.remove([...MAPS, 'lastScan', 'lastSync', 'lastAutoSend', 'courses', 'needsLogin', 'autoSend', 'nx:index', 'indexRun', 'autoAt']);
   }
   await nx.setScope(who.scope);
   return who;
@@ -553,9 +650,17 @@ async function notifyGrades(events, s) {
 const fromSync = {
   async progress({ progress }) {
     const { sync } = await state();
-    if (sync?.running) await chrome.storage.local.set({ sync: { ...sync, heartbeat: Date.now(), progress } });
+    // Written at most about once a second (and at once when the phase changes): the screens redraw on every write.
+    const t = Date.now();
+    if (sync?.running && (t - lastBeat > 1000 || sync.progress?.phase !== progress.phase) && (await sameAccount(sync))) { lastBeat = t; await chrome.storage.local.set({ sync: { ...sync, heartbeat: t, progress } }); }
   },
-  partial: ({ items }) => remember(items),
+  async partial({ items }) { if (await sameAccount((await state()).sync)) await remember(items); },
+  /** The course list is saved the moment it is read, so the cards can be drawn long before the run ends. */
+  async courses({ courses }) {
+    const st = await state();
+    if (!(await sameAccount(st.sync)) || !Array.isArray(courses)) return;
+    await chrome.storage.local.set({ courses: mergeCourses(st.courses, courses, [], Date.now(), 'discover') });
+  },
   finished: ({ result }) => finishSync(result),
 };
 
@@ -593,10 +698,36 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   return true;
 });
 
-chrome.alarms?.onAlarm.addListener((alarm) => { if (alarm.name === 'nexus-sync') locked(onAlarm); });
-chrome.runtime.onInstalled?.addListener(() => { ready.catch(() => {}); locked(schedule); });
+/** Watches a running sync: one whose page stopped answering is recorded as interrupted instead of showing "reading" forever. */
+async function watchdog() {
+  const { sync } = await state();
+  if (!sync?.running) return;
+  if (isRunning(sync)) { chrome.alarms?.create('nexus-watch', { delayInMinutes: 1 }); return; }
+  await noteInterrupted();
+  await chrome.offscreen.closeDocument().catch(() => {});
+}
+
+/** One slice of the background walk, only when nothing else is running and the account is still the one it was for. */
+async function indexSlice() {
+  const st = await state(); const settings = await nx.getSettings();
+  const idx = st['nx:index'];
+  if (!settings.sync.index || !idx || !['pending', 'running'].includes(idx.status) || st.needsLogin || !st.origin || !st.courses.length) return;
+  if (idx.scope !== (await nx.getScope())) { await chrome.storage.local.remove('nx:index'); return; }
+  if (isRunning(st.sync)) { scheduleIndex(1); return; }
+  await startSync({ mode: 'index' });
+}
+
+chrome.alarms?.onAlarm.addListener((alarm) => {
+  if (alarm.name === 'nexus-sync') locked(onAlarm);
+  else if (alarm.name === 'nexus-watch') locked(watchdog);
+  else if (alarm.name === 'nexus-index') locked(indexSlice);
+});
+// A reload or update ends any run (its hidden page goes with it), so a run left marked as running is recorded as interrupted at once.
+chrome.runtime.onInstalled?.addListener(() => { ready.catch(() => {}); locked(async () => { await noteInterrupted(); await schedule(); const { 'nx:index': idx } = await state(); if (idx && ['pending', 'running'].includes(idx.status)) scheduleIndex(1); }); });
 chrome.runtime.onStartup?.addListener(() => locked(async () => {
   // A sync can't survive the browser closing.
   await noteInterrupted();
   await schedule();
+  const { 'nx:index': idx } = await state();
+  if (idx && ['pending', 'running'].includes(idx.status)) scheduleIndex(1);
 }));

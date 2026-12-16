@@ -100,5 +100,46 @@
     });
   }
 
-  root.NexusKit = { icon, ICONS, parseHash, formatHash, VIEW_NAMES, shrinkImage, make, dueLabel, ago, pct };
+  /**
+   * One honest description of where syncing stands, from what is stored. Never says "up to date": it says when Schoology was
+   * last checked. A run whose worker stopped answering is reported as interrupted, not as still running.
+   */
+  function syncState(ctx, now = Date.now()) {
+    const sync = ctx.sync, last = ctx.lastSync, idx = ctx.index;
+    const beat = (sync && (sync.heartbeat || sync.startedAt)) || 0;
+    const live = !!(sync && sync.running && now - beat < 90000);
+    const p = (sync && sync.progress) || {};
+    const idxText = !idx ? '' : idx.status === 'done' ? 'Older materials are indexed.' : idx.status === 'paused' ? 'Indexing older materials is paused.'
+      : `Older materials are being indexed in the background${idx.done ? ` (${idx.done} folder${idx.done === 1 ? '' : 's'} so far)` : ''}.`;
+    const base = { index: idxText, indexStatus: idx ? idx.status : '', stats: last && last.stats, last };
+    if (live) {
+      const stalled = now - beat > 30000;
+      const background = sync.mode === 'index';
+      const text = stalled ? 'Still working, but Schoology is slow to answer'
+        : background ? 'Reading older materials in the background'
+        : p.phase === 'courses' ? 'Finding your courses'
+        : p.phase === 'calendar' ? `Reading upcoming work${p.coursesTotal ? ` · ${p.calendars || 0} of ${p.coursesTotal} courses` : ''}`
+        : p.phase === 'details' ? 'Checking work that is due soon'
+        : p.course ? `Reading ${p.course}` : 'Refreshing';
+      return { ...base, kind: stalled ? 'stalled' : background ? 'indexing' : 'refreshing', text, background, elapsedMs: now - (sync.startedAt || now),
+        detail: `${p.found || 0} assignment${p.found === 1 ? '' : 's'} found · ${p.requests || 0} requests` };
+    }
+    if (sync && sync.running) return { ...base, kind: 'interrupted', text: 'The last refresh was interrupted. Showing saved information.' };
+    if (ctx.needsLogin) return { ...base, kind: 'login', text: 'Sign in to Schoology to refresh. Showing saved information.' };
+    if (!last) return { ...base, kind: 'never', text: ctx.courseViews && ctx.courseViews.length ? 'Courses found. Checking for upcoming work…' : 'Nothing has been read yet.' };
+    const ago = ctx.ago || root.NexusKit.ago;
+    const when = ago(last.at);
+    const text = last.status === 'failed' ? `The last refresh failed (${when}). Showing saved information.`
+      : last.status === 'cancelled' ? `The last refresh was cancelled (${when}). Showing saved information.`
+      : last.status === 'interrupted' ? `The last refresh was interrupted (${when}). Showing saved information.`
+      : last.status === 'rate-limited' ? `Schoology asked for fewer requests (${when}). Showing saved information.`
+      : last.status === 'no-courses' ? `No courses could be read (${when}). Showing saved information.`
+      : last.status === 'timeout' ? `Checked ${when}; it stopped early and kept what it read.`
+      : last.status === 'partial' ? `Checked ${when}; some pages could not be read.`
+      : !['done', 'partial', 'timeout'].includes(last.status) ? `The last refresh did not finish (${when}). Showing saved information.`
+      : now - last.at < 3600000 ? `Checked ${when}` : `Showing saved information · last checked ${when}`;
+    return { ...base, kind: ['done', 'partial', 'timeout'].includes(last.status) ? 'checked' : 'failed', text, ageMs: now - last.at, stale: now - last.at > 24 * 3600000 };
+  }
+
+  root.NexusKit = { syncState, icon, ICONS, parseHash, formatHash, VIEW_NAMES, shrinkImage, make, dueLabel, ago, pct };
 })(globalThis);

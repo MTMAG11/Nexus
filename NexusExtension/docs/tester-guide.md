@@ -79,3 +79,19 @@ will not work, and Nexus will tell you what to do. If a link will not load, choo
 
 Settings › About has **Copy diagnostic information** for bug reports (version, browser, which features are on; no names,
 grades, notes or addresses; nothing is sent anywhere).
+
+## Faster first start (new in 1.1.0)
+
+1. After updating (see "Updating to a newer build"), open your Schoology home page. Within a couple of seconds the Nexus button appears.
+2. Open **Nexus › Dashboard**. Your **course cards should appear within about 10 to 30 seconds**, followed by upcoming work. You do not
+   have to press Refresh the first time.
+3. Keep using Schoology. The line at the top says what Nexus is doing, for example "Reading upcoming work · 2 of 7 courses". Later it
+   may say "Older materials are being indexed in the background". That is slow and gentle on purpose; you can **Pause** it.
+4. The **refresh button** only checks recent work. A **Full scan** (More) still exists but is slow.
+5. It never says "Up to date". It says when Schoology was last checked, and "Showing saved information" if that was long ago.
+
+If the cards take longer than a minute, press **Try again** on the progress line. If it still hangs, go to Settings › About › **Copy
+diagnostic information** and send it to me. It contains counts and timings only (no names, grades or addresses). If your school signs
+you out, Nexus says "Sign in to Schoology" and stops asking; it never asks for your password.
+
+You can turn the automatic start off in Settings (“Look for courses and recent work when Schoology opens”).

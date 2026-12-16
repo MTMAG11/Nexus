@@ -10,7 +10,7 @@
    * list belongs to, no personal data is returned at all (`restricted`).
    */
   async function load(area, now = Date.now(), identity) {
-    const raw = await area.get(['items', 'courses', 'lastSync', 'lastScan', 'sync', 'origin', 'needsLogin', 'nx:idHosts', K().settings, K().scope, K().bg]);
+    const raw = await area.get(['items', 'courses', 'lastSync', 'lastScan', 'sync', 'origin', 'needsLogin', 'nx:idHosts', 'nx:index', 'indexRun', K().settings, K().scope, K().bg]);
     const settings = root.NexusSettings.sanitize(raw[K().settings]);
     const stored = raw[K().scope] || 'local|unknown-user';
     let scope = stored, restricted = false, why = '';
@@ -40,7 +40,7 @@
       return { ...v, coverRef: v.cover, cover: src, coverKind: kind, coverBlocked: blocked };
     });
     return { settings, scope: scope || stored, data: restricted ? root.NexusStore.emptyData() : data, items, courses, courseViews, rows, now, restricted, restrictedWhy: why, origin: raw.origin || '',
-      lastSync: raw.lastSync || null, lastScan: raw.lastScan || null, sync: raw.sync || null, needsLogin: !!raw.needsLogin, background: raw[K().bg] || '',
+      lastSync: raw.lastSync || null, lastScan: raw.lastScan || null, sync: raw.sync || null, index: raw['nx:index'] && (raw['nx:index'].scope === scope) ? raw['nx:index'] : null, indexRun: raw.indexRun || null, needsLogin: !!raw.needsLogin, background: raw[K().bg] || '',
       identity: identity || null, offset, prefersDark: !!(root.matchMedia && root.matchMedia('(prefers-color-scheme: dark)').matches) };
   }
 

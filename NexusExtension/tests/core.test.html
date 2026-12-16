@@ -300,6 +300,7 @@ check('a real GIF passes the check; a GIF claiming to be PNG, and a non-image, d
 check('GIFs up to 2 MB fit; larger ones are refused with a size reason', [IM.checkDataUrl('data:image/gif;base64,R0lGODlh' + 'A'.repeat(2.9e6)).tooLarge, IM.checkDataUrl('data:image/gif;base64,R0lGODlh' + 'A'.repeat(2.6e6)).ok], [true, true]);
 check('the display adjustments are clamped', IM.sanitizeStyle({ fit: 'x', x: -5, y: 500, zoom: 99, brightness: 0, overlay: 4 }), { fit: 'cover', x: 0, y: 100, zoom: 3, brightness: 0.4, overlay: 0.7 });
 check('pictures from the internet are off by default and animation follows the system', [S.sanitize({}).images, S.sanitize({ images: { remote: 'yes', animate: 'x', covers: 5 } }).images], [{ remote: false, animate: 'system', covers: 'everywhere' }, { remote: false, animate: 'system', covers: 'everywhere' }]);
+check('automatic discovery and background indexing are on by default and only accept true or false', [S.sanitize({}).sync, S.sanitize({ sync: { auto: false, index: 'no' } }).sync], [{ auto: true, index: true }, { auto: false, index: true }]);
 check('stored covers: asset ids and https links survive, anything else is dropped', ['asset:' + 'a'.repeat(24), 'asset:zz', 'https://a.org/p.gif', 'http://a.org/p.gif', 'javascript:1', 'https://a.org/x"y'].map((c) => NexusStore.sanitizeData({ courses: { 1: { cover: c } } }).courses[1].cover), ['asset:' + 'a'.repeat(24), '', 'https://a.org/p.gif', '', '', '']);
 
 // assets: write, share, replace, clean up, accounts, quota, failure

@@ -64,7 +64,7 @@ try:
     s_sw = c.attach(sw['targetId'])
     man = c.ev(s_sw, 'JSON.stringify(chrome.runtime.getManifest())')
     man = json.loads(man)
-    check('manifest version 1.5.3 / 1.0.3', (man['version'], man['version_name']) == ('1.5.3', '1.0.3'), (man['version'], man['version_name']))
+    check('manifest version 1.6.0 / 1.1.0', (man['version'], man['version_name']) == ('1.6.0', '1.1.0'), (man['version'], man['version_name']))
     perms = c.ev(s_sw, 'chrome.permissions.getAll().then(p=>JSON.stringify(p))')
     perms = json.loads(perms)
     check('granted permissions are only storage, offscreen, alarms and Schoology', sorted(perms['permissions']) == ['alarms', 'offscreen', 'storage'] and perms['origins'] == ['https://*.schoology.com/*'], perms)
@@ -124,6 +124,9 @@ try:
     def frames(n=14, gap=0.06, i=0):
         c.send('Target.activateTarget', {'targetId': tid}); time.sleep(0.4)
         r = card_rect(i); out = []
+        # Compare the inside of the cover: the rounded edge is anti-aliased and can differ by one colour level between captures when the card
+        # sits on a fractional pixel, which is rendering noise, while an animated picture changes the whole inside.
+        r = {'x': r['x'] + 12, 'y': r['y'] + 12, 'width': r['width'] - 24, 'height': r['height'] - 24}
         for _ in range(n):
             out.append(c.send('Page.captureScreenshot', {'format': 'png', 'clip': {**{k: r[k] for k in ('x', 'y', 'width', 'height')}, 'scale': 0.2}}, s)['data']); time.sleep(gap * (0.4 + (len(out) * 0.37) % 1.3))
         return out
@@ -280,7 +283,7 @@ try:
     btid, b = page(BASE + '/home?u=2')
     wtext = c.ev(b, "(document.getElementById('nexus-ext-workspace')||{shadowRoot:{textContent:''}}).shadowRoot.textContent")
     check('a different Schoology account sees none of the first account\'s courses or assignments', 'AP Biology' not in wtext and 'Cell lab' not in wtext and 'Essay draft' not in wtext, wtext[:200])
-    check('and gets a clean, honest empty dashboard (the earlier list was cleared on the switch)', 'Nothing collected yet' in wtext or 'different Schoology account' in wtext or 'cannot tell' in wtext, wtext[:200])
+    check('and gets a clean, honest empty dashboard (the earlier list was cleared on the switch)', 'Nothing collected yet' in wtext or 'Your courses appear here' in wtext or 'different Schoology account' in wtext or 'cannot tell' in wtext, wtext[:200])
     c.shot(b, OUT + '/e2e-10-other-account.png')
     # no native messaging was ever requested
     check('the Desk link stays off by default', storage('nx:settings')['features']['desk'] is False)

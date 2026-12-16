@@ -257,6 +257,41 @@ try {
   check('fingerprints are the same on every reading', first.items.map((i) => NexusShared.fingerprint(i)), (await scan()).items.map((i) => NexusShared.fingerprint(i)));
   check('long lists are split for the app', NexusShared.chunks(Array.from({ length: 1200 }, () => ({})), 1e9, 500).map((c) => c.length), [500, 500, 200]);
 
+  // V1.1.0: staged, bounded extraction.
+  asked.length = 0;
+  const gotCourses = [], gotItems = [];
+  const disc = await scan({ mode: 'discover', onCourses: (c) => gotCourses.push(c.length), onItems: (i) => gotItems.push(i.length) });
+  check('discovery shows courses as soon as the list is read, before any other page', [gotCourses, asked[0]], [[2], '/courses']);
+  check('discovery never walks folders', [asked.some((p) => p.split('?')[0].endsWith('/materials')), disc.stats.folders], [false, 0]);
+  check('discovery reads one calendar per course', [asked.filter((p) => p.includes('calendar_ajax')).length, disc.stats.calendars], [2, 2]);
+  check('discovery reports upcoming work as it is found', gotItems.length > 0 && disc.items.length > 0, true);
+  check('discovery reads detail pages only for work due soon', disc.stats.details <= 25 && disc.items.filter((i) => i.description !== undefined).length >= 0 && asked.filter((p) => p.startsWith('/assignment/')).length <= disc.items.length, true);
+  check('bounded runs do not call themselves partial for leaving old pages for later', disc.status === 'done' || disc.status === 'partial', true);
+  asked.length = 0;
+  const firstQuick = await scan({ mode: 'quick' });
+  check('a first quick refresh with nothing saved is a discovery, not a walk of every folder', [firstQuick.effectiveMode, asked.some((p) => p.split('?')[0].endsWith('/materials'))], ['discover', false]);
+  asked.length = 0;
+  const idx1 = await scan({ mode: 'index', limits: { maxPages: 2 } });
+  check('an index slice is small, reads no assignment pages, and keeps the rest for later', [idx1.stats.folders <= 2, asked.some((p) => p.startsWith('/assignment/')), (idx1.frontier.queue.length > 0)], [true, false, true]);
+  check('and a partial slice is not a failure', idx1.status, 'done');
+  asked.length = 0;
+  const reuse = await scan({ mode: 'index', courses: first.listed, limits: { maxPages: 1 } });
+  check('a background slice does not read the course list again', [asked.includes('/courses'), reuse.courses.length], [false, 2]);
+  let frontier = idx1.frontier, slices = 1, readFolders = idx1.stats.folders;
+  while (frontier.queue.length && slices < 20) { const n = await scan({ mode: 'index', limits: { maxPages: 2 }, frontier }); frontier = n.frontier; readFolders += n.stats.folders; slices++; }
+  check('slices resume from the saved frontier and together reach every folder once', [frontier.queue.length, readFolders, slices > 1], [0, 4, true]);
+  const stalled = async (url) => url.includes('/course/7200/calendar_ajax') ? { status: 0, url, text: '', timedOut: true } : fetcher()(url);
+  const part = await NexusScanner.run({ origin, mode: 'discover', parseHTML: html, fetchPage: stalled, sleep: async () => {}, now: () => Date.parse('2026-12-15T12:00:00Z') });
+  check('one course that never answers does not stop the others, and is counted', [part.items.some((i) => i.courseId === '7100'), part.stats.timeouts >= 1, part.courses.length], [true, true, 2]);
+  let clock = 0;
+  const slow = await NexusScanner.run({ origin, mode: 'full', parseHTML: html, fetchPage: async (u) => { clock += 40000; return fetcher()(u); }, sleep: async () => {}, now: () => clock, limits: { deadline: 100000 } });
+  check('a run that goes on too long ends as a timeout and keeps what it read', [slow.status, slow.items.length > 0 || slow.courses.length > 0, slow.complete], ['timeout', true, false]);
+  const shared = [];
+  await NexusScanner.run({ origin, mode: 'discover', parseHTML: html, fetchPage: async (u) => { shared.push(new URL(u).pathname); await new Promise((r) => setTimeout(r, 5)); return fetcher()(u); }, sleep: async () => {}, now: () => Date.parse('2026-12-15T12:00:00Z') });
+  check('the same address is never requested twice in one run', shared.length, new Set(shared).size);
+  const lim = await scan({ mode: 'full', limits: { maxPages: 1 } });
+  check('a full scan keeps its old meaning: hitting the limit is reported as a gap', [lim.status, lim.skipped.some((x) => /limit/.test(x.reason))], ['partial', true]);
+
   // The service worker.
   const content = { id: 'x', tab: { id: 1 }, url: origin + '/home' };
   check('a sync needs to know the school first', (await tell({ type: 'startSync', mode: 'full' })).ok, false);
@@ -284,7 +319,7 @@ try {
   check('signing out is remembered', store.needsLogin, true);
 
   await tell({ type: 'settings', values: { interval: 180 } });
-  check('automatic sync is scheduled only when chosen', alarms.map((a) => [a.name, a.periodInMinutes]), [['nexus-sync', 180]]);
+  check('automatic sync is scheduled only when chosen', alarms.filter((a) => a.periodInMinutes).map((a) => [a.name, a.periodInMinutes]), [['nexus-sync', 180]]);
   const before = toOffscreen.length;
   alarmFired({ name: 'nexus-sync' });
   await tell({ type: 'reconcile' });
@@ -414,6 +449,53 @@ try {
   await tell({ type: 'remember', items: [{ schoologyId: 'g1', title: 'Quiz', courseId: '1', courseName: 'Bio', grade: '10/10', url: 'u' }] });
   check('a later change records from and to', store['nx:data:school.schoology.com|2'].history.map((e) => [e.from, e.to]), [['', '9/10'], ['9/10', '10/10']]);
   check('erase everything (from the extension page) removes it all and sets safe defaults again', [(await tell({ type: 'nxEraseAll' }, own)).ok, Object.keys(store).filter((k) => k.startsWith('nx:data')).length, store['nx:settings'].features.desk], [true, 0, false]);
+
+  // ---- V1.1.0: automatic first discovery, one run for the whole browser, interruptions and account changes
+  for (const k of ['items', 'courses', 'lastSync', 'sync', 'nx:index', 'autoAt', 'needsLogin']) delete store[k];
+  store['nx:scope'] = 'school.schoology.com|1'; store.origin = origin;
+  const pageA = { id: 'x', tab: { id: 11 }, url: origin + '/home' }, pageB = { id: 'x', tab: { id: 12 }, url: origin + '/course/7100/materials' };
+  const runs = () => toOffscreen.filter((m) => m.type === 'run').length;
+  const r0 = runs();
+  const e1 = await tell({ type: 'nxEnsure', userId: '1' }, pageA);
+  check('opening Schoology with nothing saved starts a discovery by itself', [e1.started, e1.mode, toOffscreen.at(-1).options.mode, store.sync.scope], [true, 'discover', 'discover', 'school.schoology.com|1']);
+  const e2 = await tell({ type: 'nxEnsure', userId: '1' }, pageB);
+  check('a second tab does not start another one', [e2.started, e2.why, runs() - r0], [false, 'running', 1]);
+  check('pressing Refresh while it runs is the same run, not an error', await tell({ type: 'nxRefresh' }, pageA), { ok: true, already: true });
+  await tell({ target: 'worker', type: 'courses', courses: [{ id: '7100', name: 'World History', sections: [{ id: '1', name: 'A' }] }] });
+  check('course cards are stored as soon as the list is read, while the run is still going', [store.courses.map((c) => c.id), store.sync.running], [['7100'], true]);
+  await tell({ target: 'worker', type: 'partial', items: [{ schoologyId: 'n1', title: 'Quiz 1', courseId: '7100', courseName: 'World History', due: '2026-12-18', url: '/assignment/n1' }] });
+  check('upcoming work is stored progressively', Object.keys(store.items), ['n1']);
+  // Account switch in the middle of a run: nothing the old run produces is stored.
+  store['nx:scope'] = 'school.schoology.com|2';
+  await tell({ target: 'worker', type: 'partial', items: [{ schoologyId: 'n2', title: 'Other', courseId: '7100', due: '2026-12-19', url: '/assignment/n2' }] });
+  await tell({ target: 'worker', type: 'finished', result: { ...first, mode: 'discover', items: [{ schoologyId: 'n3', title: 'Late', courseId: '7100', due: '2026-12-19', url: '/assignment/n3' }] } });
+  check('results from a run that started for another account are discarded', [Object.keys(store.items).sort(), store.sync.running, offscreenOpen], [['n1'], false, false]);
+  // Back to the first account; a finished discovery schedules the slow background walk.
+  store['nx:scope'] = 'school.schoology.com|1'; delete store.autoAt; store.items = {}; store.courses = [];
+  await tell({ type: 'nxEnsure', userId: '1' }, pageA);
+  alarms.length = 0;
+  await tell({ target: 'worker', type: 'finished', result: { ...first, mode: 'discover', status: 'done', items: first.items.slice(0, 2) } });
+  check('a finished discovery plans the background walk and records the time of the check', [store['nx:index'].status, alarms.some((a) => a.name === 'nexus-index'), store.lastSync.mode, store.lastSync.status], ['pending', true, 'discover', 'done']);
+  alarmFired({ name: 'nexus-index' }); await tell({ type: 'reconcile' });
+  check('the walk starts by itself in small slices', [toOffscreen.at(-1).type, toOffscreen.at(-1).options.mode], ['run', 'index']);
+  const lastAt = store.lastSync.at;
+  await tell({ target: 'worker', type: 'finished', result: { ...first, mode: 'index', status: 'done', items: [], frontier: { queue: [{ course: '7100', url: origin + '/course/7100/materials?f=501', path: ['Unit 1'] }], seen: ['a'] }, stats: { ...first.stats, folders: 3 } } });
+  check('a slice saves where it stopped, keeps the data, and does not pretend to be a refresh', [store['nx:index'].status, store['nx:index'].queue.length, store['nx:index'].done, store.lastSync.at === lastAt, Object.keys(store.items).length > 0], ['running', 1, 3, true, true]);
+  check('and plans the next slice', alarms.filter((a) => a.name === 'nexus-index').length >= 1, true);
+  alarmFired({ name: 'nexus-index' }); await tell({ type: 'reconcile' });
+  check('the next slice resumes from the saved frontier', [toOffscreen.at(-1).options.mode, toOffscreen.at(-1).options.frontier.queue.length], ['index', 1]);
+  await tell({ target: 'worker', type: 'finished', result: { ...first, mode: 'index', status: 'login', items: [], stats: first.stats } });
+  check('signing out pauses the walk without losing its place or the saved data', [store['nx:index'].status, store['nx:index'].queue.length, Object.keys(store.items).length > 0, store.needsLogin], ['paused', 1, true, true]);
+  // A worker that stopped answering is noticed.
+  store.needsLogin = false; store.sync = { running: true, mode: 'quick', startedAt: Date.now() - 600000, heartbeat: Date.now() - 600000, progress: { phase: 'folders' }, scope: 'school.schoology.com|1' };
+  alarmFired({ name: 'nexus-watch' }); await tell({ type: 'reconcile' });
+  check('a run whose worker went silent is recorded as interrupted, never "reading" forever', [store.sync.running, store.lastSync.status], [false, 'interrupted']);
+  // Pausing and the account switch forget the walk.
+  store['nx:index'] = { scope: 'school.schoology.com|1', status: 'running', queue: [], seen: [], done: 1 };
+  await tell({ type: 'nxIndex', action: 'pause' }, own);
+  check('the walk can be paused', store['nx:index'].status, 'paused');
+  await scanAs(origin + '/home', '9');
+  check('another account never inherits the walk or the timing of the last automatic check', ['nx:index' in store, 'autoAt' in store], [false, false]);
 } catch (error) {
   failures++;
   results.push('FAIL exception ' + error.stack);

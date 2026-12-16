@@ -379,7 +379,7 @@ html[data-nexus-rail] body{margin-left:84px!important}
       else if (e.key === 'Enter' && results[at]) { e.preventDefault(); if (input.value.trim() && !results[at].run) send({ type: 'nxOp', name: 'addSearch', args: { q: input.value } }); choose(results[at]); }
     });
     inner.append(h('div', { class: 'palette', on: { click: (e) => { if (e.target.classList.contains('palette')) close(); } } }, h('div', { class: 'box stack', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Search' }, input, list,
-      h('p', { class: 'small muted' }, NexusSearch.coverage(ctx.courseViews, ctx.rows, ctx.lastSync && ctx.lastSync.at).text))));
+      h('p', { class: 'small muted' }, NexusSearch.coverage(ctx.courseViews, ctx.rows, ctx.lastSync && ctx.lastSync.at, ctx.index).text))));
     ctl.parts.set('palette', part);
     draw(); input.focus();
   }
@@ -470,18 +470,20 @@ html[data-nexus-rail] body{margin-left:84px!important}
   ctl.destroy = destroyAll; ctl.reconcile = reconcile; ctl.showOriginal = showOriginal; ctl.openNexus = openNexus;
 
   // One storage listener for the whole script: settings changes reconcile; data changes refresh the parts that show data.
-  let dataTimer = 0;
+  let dataTimer = 0, burstAt = 0;
   const onStorage = (changes, area) => {
     if (area !== 'local') return;
     if (changes[KEY]) { reconcile(); return; }
     if (Object.keys(changes).some((k) => k.startsWith('nx:data:') || k === 'courses' || k === 'items' || k === 'nx:scope' || k === 'sync' || k === 'lastSync' || k === 'nx:idHosts')) {
+      if (!dataTimer) burstAt = Date.now();
       clearTimeout(dataTimer);
       dataTimer = setTimeout(async () => {
+        dataTimer = 0;
         const live = [...ctl.parts].filter(([n]) => n === 'launcher' || n === 'chrome' || n === 'onboarding');
         if (!live.length || ctl.busy) return;
         const ctx = await NexusModel.load(chrome.storage.local, Date.now(), identity());
         for (const [, p] of live) p.update(ctx, ctl.settings);
-      }, 400);
+      }, Math.max(0, Math.min(400, burstAt + 1500 - Date.now())));      // quiet for 0.4 s, but never later than 1.5 s after the first change
     }
   };
   chrome.storage.onChanged.addListener(onStorage);
