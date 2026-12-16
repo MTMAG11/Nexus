@@ -28,7 +28,6 @@
     const A = root.NexusAssignments;
     const clock = A.schoolClock(items, settings.sync.timeZone);
     const offset = clock.known ? clock.at(now) : null;
-    const rows = A.rows(items, courses, restricted ? root.NexusStore.emptyData() : data, now, settings.sync.timeZone);
     const rawViews = A.courseList(courses, restricted ? {} : data.courses);
     // Resolve each cover to something that can be drawn: a picture kept on this device, a linked picture (only when allowed), or nothing.
     const wantIds = restricted ? [] : rawViews.map((v) => v.cover).filter((v) => root.NexusImages.ASSET_RE.test(v)).map((v) => v.slice(6));
@@ -51,6 +50,7 @@
       report = { saved: !!saved, fetchedAt: saved ? saved.fetchedAt : 0, state: last, ...root.NexusReport.match(saved, { courses, items: Object.values(items || {}), links: data.reportLinks }) };
       legacy = root.NexusScope.isVerified(scope) && !!got[root.NexusStore.KEYS.data(oldScope)];
     }
+    const rows = A.rows(items, courses, restricted ? root.NexusStore.emptyData() : data, now, settings.sync.timeZone, report);
     return { report, legacy, settings, scope: scope || stored, data: restricted ? root.NexusStore.emptyData() : data, items, courses, courseViews, rows, now, restricted, restrictedWhy: why, origin: raw.origin || '',
       lastSync: raw.lastSync || null, lastScan: raw.lastScan || null, sync: raw.sync || null, index: raw['nx:index'] && (raw['nx:index'].scope === scope) ? raw['nx:index'] : null, indexRun: raw.indexRun || null, needsLogin: !!raw.needsLogin, background: raw[K().bg] || '',
       identity: identity || null, offset, prefersDark: !!(root.matchMedia && root.matchMedia('(prefers-color-scheme: dark)').matches) };
@@ -90,10 +90,10 @@
       const assignments = items.map(([i, c]) => ({
         id: i.assignmentId || 'g' + i.id, name: i.title || 'Untitled', categoryId: c ? c.id : null, categoryName: c ? c.name : '',
         score: i.max !== null && i.score !== null ? i.score : null, max: i.max, gradeText: i.letter || i.percentShown || i.exception || '',
-        status: i.missing && i.score === null ? 'missing' : /exempt|excused/i.test(i.exception) ? 'exempt' : i.score !== null && i.max !== null ? 'graded' : 'ungraded',
+        status: i.exempt || /exempt|excused/i.test(i.exception) ? 'exempt' : i.missing && i.score === null ? 'missing' : i.score !== null && i.max !== null ? 'graded' : 'ungraded',
       }));
       return { source: 'report', period: period.id, periods: withWork.map((p) => ({ id: p.id, name: p.name || 'No grading period' })), model: categories.length ? 'weighted' : 'points', categories, assignments,
-        rounding: { decimals: Number.isInteger(cfg.decimals) ? cfg.decimals : 2 }, missingPolicy: cfg.missingPolicy === 'ignore' ? 'ignore' : 'zero', letterOn: 'rounded' };
+        rounding: { decimals: Number.isInteger(cfg.decimals) ? cfg.decimals : 2 }, missingPolicy: cfg.missingPolicy === 'zero' ? 'zero' : 'ignore', letterOn: 'rounded' };
     }
     const rows = ctx.rows.filter((r) => r.courseId === courseId);
     const categories = Array.isArray(cfg.categories) ? cfg.categories : [];

@@ -2,6 +2,14 @@
 
 Beta packages are built locally, kept on the owner's Desktop and not published.
 
+## 1.3.3 (manifest 1.8.3)
+- A passed deadline alone no longer counts as past due. Status now comes from evidence, including the grade report's
+  submitted-awaiting-grade, exempt and Missing markers. See [docs/assignment-status.md](docs/assignment-status.md).
+- Unread pages are named by kind; diagnostic information moved to the top of About; folder links into other courses are
+  ignored; conflicting account ids are not guessed between; space trimming is recorded.
+- Navigation can be full, icons only or hidden. Covers lost their circle decoration; calmer corners, type and palette.
+- Optional class countdown from an imported .ics file. See [docs/class-countdown.md](docs/class-countdown.md).
+
 ## 1.3.2 (manifest 1.8.2)
 - Official grades now reach courses whose grade report uses a different number than the course list. Matched by number,
   then Schoology's own name and section, then shared assignments; anything unsafe stays listed under Grades, where you

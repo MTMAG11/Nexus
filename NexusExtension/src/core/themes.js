@@ -20,7 +20,7 @@
     sidebar: '#0f1117', sidebarText: '#dadcf0', positive: '#4cc38a', warning: '#e0a43c', danger: '#ff7f75' };
 
   const make = (id, name, base, colors) => ({ format: 'nexus-theme', version: 1, id, name, base, builtin: true,
-    colors: { ...(base === 'dark' ? dark : light), ...colors }, density: 'comfortable', radius: 10, fontScale: 1, font: 'system',
+    colors: { ...(base === 'dark' ? dark : light), ...colors }, density: 'comfortable', radius: 6, fontScale: 1, font: 'system',
     background: { enabled: false, opacity: 0.25, blur: 0, fit: 'cover', position: 'center' } });
 
   // Each theme has its own identity: neutral light, slate dark, true black, a rose palette, forest green, deep ocean.

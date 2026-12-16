@@ -87,3 +87,5 @@ account switching. It is not part of CI (it needs a desktop Chrome). It does **n
 to another site, a sign-in page, the account lock and a second account. Synthetic data only.
 
 `tests/e2e/links.py <package> <screenshots>`: grade report numbers that differ from the course list, and the dashboard GPA panel.
+
+`tests/e2e/history.py <extracted-package> <shots>` (1.3.3): 200 past items in the packaged extension, and the navigation layouts.

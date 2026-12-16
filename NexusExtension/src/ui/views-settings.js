@@ -87,6 +87,11 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
+    ['1.3.3', ['A passed deadline alone no longer counts as overdue. Only missing or confirmed unfinished work does; older unconfirmed work is listed separately to check.',
+      'Submitted, waiting-for-grade, graded and exempt work is recognised from your grade report.',
+      'Unread pages are explained by kind, and diagnostic information is easier to find.',
+      'Navigation can be full, icons only or hidden (Settings, Appearance). Calmer course covers, corners and type.',
+      'Optional class countdown from a school calendar file you import.']],
     ['1.3.2', ['Courses whose grade report uses a different number than the course list now show their official grade, matched by name and section or by shared assignments.',
       'A report entry Nexus cannot place safely is listed under Grades, where you can link it yourself.',
       'Optional GPA panel on the dashboard: turn it on under Settings, Appearance.']],
@@ -151,6 +156,11 @@
       'Sync: auto-check ' + (s.sync.auto ? 'on' : 'off') + ', background indexing ' + (s.sync.index ? 'on' : 'off'),
       'Now: ' + (sy && sy.running ? sy.mode + ' (last progress ' + beat + 's ago)' : 'idle'),
       'Courses: ' + ctx.courseViews.length + ', assignments: ' + ctx.rows.length,
+      'Assignment status: ' + (Object.entries(ctx.rows.reduce((n, r) => ({ ...n, [r.official]: (n[r.official] || 0) + 1 }), {})).map(([a, b]) => a + ' ' + b).join(', ') || 'none'),
+      'Shown as: ' + (Object.entries(ctx.rows.reduce((n, r) => ({ ...n, [r.state]: (n[r.state] || 0) + 1 }), {})).map(([a, b]) => a + ' ' + b).join(', ') || 'none') + ', conflicts ' + ctx.rows.filter((r) => r.conflict || r.discrepancy).length,
+      'Grade report read: ' + (ctx.report && ctx.report.state ? (ctx.report.state.ok ? 'ok' : ctx.report.state.why || 'running') : 'not tried'),
+      'Problems: ' + (root.NexusKit.problems(last).map((p) => p.kind + ' x' + p.count + (p.retry ? ' (retryable)' : '')).join(', ') || 'none'),
+      'Coverage: ' + (last && last.coverage ? Object.entries(last.coverage).map(([a, b]) => a + ' ' + b).join(', ') : 'unknown'),
       last ? 'Last run: ' + last.mode + ', ' + last.status + ', ' + (st.seconds || 0) + 's, ' + (st.requests || 0) + ' requests, ' + (st.failed || 0) + ' failed, ' + (st.timeouts || 0) + ' timed out, checked ' + Math.round((Date.now() - last.at) / 60000) + ' min ago' : 'Last run: none',
       'Errors: ' + (Object.keys(kinds).length ? Object.entries(kinds).map(([a, b]) => a + ' x' + b).join(', ') : 'none'),
       'Older materials: ' + (idx ? idx.status + ', ' + (idx.done || 0) + ' folders read, ' + (idx.queue || []).length + ' waiting' + (idx.reason ? ', ' + idx.reason : '') : 'not started')];
@@ -300,11 +310,40 @@
   function settings(ctx, params) {
     const k = make(ctx.doc); const { h, tabs } = k;
     const tab = (params && params.tab) || 'appearance';
-    const panes = { general, appearance: (c, kk) => c.doc.createDocumentFragment ? kk.h('div', { class: 'stack' }, cards(c, kk), appearance(c, kk)) : appearance(c, kk), data, desk: (c, kk) => desk(c, kk), about };
+    const panes = { general, appearance: (c, kk) => c.doc.createDocumentFragment ? kk.h('div', { class: 'stack' }, navCard(c, kk), scheduleCard(c, kk), cards(c, kk), appearance(c, kk)) : appearance(c, kk), data, desk: (c, kk) => desk(c, kk), about };
     return h('div', { class: 'stack' }, h('div', { class: 'head' }, h('h1', {}, 'Settings')),
       tabs([['appearance', 'Appearance'], ['general', 'General'], ['data', 'Data and privacy'], ['desk', 'Nexus Desk'], ['about', 'About']], tab, (t) => ctx.act.go('settings', { tab: t }), 'Settings sections'),
       h('div', {}, panes[tab](ctx, k)),
       h('div', { class: 'row' }, k.btn('Reset all settings', () => { if (ctx.act.confirm('Reset every setting to its default? Your notes and bookmarks are kept.')) ctx.act.resetSettings(); }, { kind: 'danger' })));
+  }
+
+  const navCard = (ctx, k) => k.h('div', { class: 'card stack' }, k.h('h2', {}, 'Navigation'), navLayout(ctx, k));
+
+  /** The optional class countdown: a calendar file from the school, read on this device. */
+  function scheduleCard(ctx, k) {
+    const { h, btn } = k; const S2 = root.NexusSchedule; const sched = ctx.data.schedule; const d = ctx.settings.dashboard;
+    if (ctx.restricted) return null;
+    const msg = h('p', { class: 'small', role: 'status' }, ctx.ui.scheduleNote || '');
+    const file = h('input', { type: 'file', accept: '.ics,text/calendar', 'aria-label': 'Import a school calendar file', on: { change: async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      if (f.size > S2.LIMITS.fileChars) { msg.textContent = 'That file is too large.'; return; }
+      const r = S2.parse(await f.text());
+      if (!r.ok) { msg.textContent = r.why; return; }
+      ctx.ui.scheduleNote = `Imported ${r.events.length} calendar entr${r.events.length === 1 ? 'y' : 'ies'}${r.skipped ? `; ${r.skipped} without usable times were left out` : ''}.`;
+      await ctx.act.op('setSchedule', { events: r.events });
+    } } });
+    const courses = ctx.courseViews;
+    return h('div', { class: 'card stack' }, h('h2', {}, 'Class countdown'),
+      h('p', { class: 'small muted' }, 'Shows the current period and the time left on your dashboard. It needs a calendar file (.ics) of your school day with start and end times. The file is read on this device and no address is fetched.'),
+      file, msg,
+      sched ? h('div', { class: 'stack' },
+        h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: d.showPeriod, on: { change: (e) => ctx.act.settings({ dashboard: { ...d, showPeriod: e.target.checked } }) } }), h('span', {}, 'Show the countdown on the dashboard')),
+        h('details', {}, h('summary', {}, 'Which course is each period?'), h('ul', { class: 'list' }, S2.names(sched).map((name) => {
+          const current = S2.courseFor(sched, name, courses);
+          return h('li', {}, h('div', { class: 'grow' }, name), h('select', { 'aria-label': 'Course for ' + name, on: { change: (e) => ctx.act.op('setPeriodCourse', { name, courseId: e.target.value }) } },
+            h('option', { value: '', selected: !current }, 'Not a course'), courses.map((c) => h('option', { value: c.id, selected: c.id === current }, c.name))));
+        }))),
+        h('div', { class: 'row' }, btn('Remove this calendar', () => ctx.act.op('clearSchedule', {}), { kind: 'quiet' }))) : null);
   }
 
   /** Course cards: the height of the cover and whether the school's course codes are shown. */
@@ -322,19 +361,20 @@
   function about(ctx, k) {
     const { h } = k; const m = (root.chrome && chrome.runtime && chrome.runtime.getManifest) ? chrome.runtime.getManifest() : {};
     const diag = h('p', { class: 'small', role: 'status' });
-    return h('div', { class: 'stack' }, h('div', { class: 'card stack' }, h('h2', {}, 'Nexus Extension ' + (m.version_name || m.version || '')),
+    return h('div', { class: 'stack' },
+      h('div', { class: 'card stack' }, h('h2', {}, 'Troubleshooting'),
+        h('p', { class: 'small' }, 'Tell whoever gave you Nexus what you did, what you expected and what happened, and which page it was on. A screenshot is useful if it shows no names or grades. “Copy diagnostic information” copies the extension version, browser version and which features are on, and counts of what was read, missed and recognised. It contains no names, grades, course or assignment titles, notes, account ids or web addresses, and nothing is sent anywhere: you choose whether to paste it.'),
+        h('div', { class: 'row' }, k.btn('Copy diagnostic information', async () => { try { await ctx.doc.defaultView.navigator.clipboard.writeText(diagnostics(ctx)); diag.textContent = 'Copied. Check it, then paste it where you are reporting the problem.'; } catch (_) { diag.textContent = diagnostics(ctx); } })), diag),
+      h('div', { class: 'card stack' }, h('h2', {}, 'Nexus Extension ' + (m.version_name || m.version || '')),
       h('p', {}, 'Technical version ' + (m.version || '') + '. Independent of Nexus Desk’s version.'),
       h('p', {}, 'Not affiliated with, endorsed by, or sponsored by Schoology or PowerSchool. “Schoology” is a trademark of its owner.'),
       h('h3', {}, 'Known limits'), h('ul', { class: 'small stack' },
         h('li', {}, '• It only knows what Schoology has shown it. Courses and scores it has not seen are not searched or counted.'),
         h('li', {}, '• Grade calculations are estimates. Schoology’s own grade is the official one, and schools differ in how they calculate it.'),
-        h('li', {}, '• Nexus reads your account number from Schoology’s page header. If it cannot, it shows and saves nothing personal until it can.'),
+        h('li', {}, '• Nexus reads your account number from Schoology’s page. If it cannot, it shows and saves nothing personal until it can.'),
         h('li', {}, '• It has not been verified against every school’s Schoology setup. Pages Schoology changes may need an update.'),
         h('li', {}, '• Your teachers’ and school’s settings, such as hidden grades, are respected: if Schoology does not show something, it is not available here.'))),
-      h('div', { class: 'card stack' }, h('h2', {}, 'What’s new'), CHANGES.map(([v, list]) => h('div', {}, h('h3', {}, 'Version ' + v), h('ul', { class: 'small' }, list.map((t) => h('li', {}, t)))))),
-      h('div', { class: 'card stack' }, h('h2', {}, 'Reporting a problem'),
-        h('p', { class: 'small' }, 'Tell whoever gave you Nexus what you did, what you expected and what happened, and which page it was on. A screenshot is useful if it shows no names or grades. “Copy diagnostic information” copies the extension version, browser version and which features are on. It contains no names, grades, courses, notes, account ids or web addresses, and nothing is sent anywhere: you choose whether to paste it.'),
-        h('div', { class: 'row' }, k.btn('Copy diagnostic information', async () => { try { await ctx.doc.defaultView.navigator.clipboard.writeText(diagnostics(ctx)); diag.textContent = 'Copied. Check it, then paste it where you are reporting the problem.'; } catch (_) { diag.textContent = diagnostics(ctx); } })), diag));
+      h('div', { class: 'card stack' }, h('h2', {}, 'What’s new'), CHANGES.map(([v, list]) => h('div', {}, h('h3', {}, 'Version ' + v), h('ul', { class: 'small' }, list.map((t) => h('li', {}, t)))))));
   }
 
   // ---------- first run
@@ -345,6 +385,15 @@
    * The quick appearance panel: look, theme, accent and page style in one place. Used by the dashboard, the page
    * navigation and the toolbar popup, so changing how it looks never means digging through Settings.
    */
+  const NAV_LAYOUTS = [['full', 'Full'], ['compact', 'Icons'], ['hidden', 'Hidden']];
+  /** How much room the Nexus navigation takes. Nothing else changes with it. */
+  function navLayout(ctx, k) {
+    const { h, chip } = k; const nav = ctx.settings.nav;
+    return h('div', {}, h('div', { class: 'small muted' }, 'Nexus navigation bar'),
+      h('div', { class: 'seg', role: 'group', 'aria-label': 'Nexus navigation bar' }, NAV_LAYOUTS.map(([id, t]) => chip(t, nav.layout === id, () => ctx.act.settings({ nav: { ...nav, layout: id } })))),
+      nav.layout === 'hidden' ? h('p', { class: 'small muted' }, 'A Menu button stays in the corner and opens everything.') : null);
+  }
+
   function lookPanel(ctx, k, more) {
     const { h, chip } = k; const s = ctx.settings;
     const all = T.allThemes(s.customThemes);
@@ -359,6 +408,7 @@
       h('div', {}, h('div', { class: 'small muted' }, 'Accent colour'), h('div', { class: 'swatches', role: 'group', 'aria-label': 'Accent colour' },
         ACCENTS.map((col) => h('button', { type: 'button', class: 'swatch-btn', style: { background: col }, 'aria-label': 'Accent ' + col, 'aria-pressed': String(cur.colors.accent.toLowerCase() === col), on: { click: () => set({ overrides: { ...s.overrides, accent: col } }) } })),
         h('button', { type: 'button', class: 'chip', on: { click: () => set({ overrides: {} }) } }, 'Theme default'))),
+      navLayout(ctx, k),
       s.mode !== 'classic' ? h('div', { class: 'stack' },
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.page.rounded, on: { change: (e) => set({ page: { rounded: e.target.checked } }) } }), h('span', {}, 'Round the corners of Schoology’s boxes')),
         h('label', { class: 'field' }, h('span', {}, 'Page size'), h('select', { on: { change: (e) => set({ page: { zoom: Number(e.target.value) } }) } }, [0.9, 1, 1.1, 1.2].map((z) => h('option', { value: z, selected: s.page.zoom === z }, Math.round(z * 100) + '%'))))) : null,

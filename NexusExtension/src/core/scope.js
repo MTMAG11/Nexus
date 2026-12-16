@@ -24,13 +24,18 @@
   function detectUser(doc) {
     const scripts = [...doc.querySelectorAll('script:not([src])')].map((s) => s.textContent || '');
     const nav = scripts.filter((t) => /^\s*window\.siteNavigationUiProps\s*=/.test(t)).flatMap((t) => idsIn(t, UID));
-    if (nav.length) return only(nav);
-    const found = [];
+    const settings = [], reading = [];
     for (const t of scripts) {
-      if (/jQuery\.extend\(\s*Drupal\.settings\b/.test(t)) found.push(...idsIn(t, UID));
+      if (/jQuery\.extend\(\s*Drupal\.settings\b/.test(t)) settings.push(...idsIn(t, UID));
       const reader = t.indexOf('window.sgyImmersiveReader');
-      if (reader >= 0) found.push(...idsIn(t.slice(reader, reader + 2000), /["']?\buserId["']?\s*[:=]\s*["']?(\d{1,12})(?![\d.])/g));
+      if (reader >= 0) reading.push(...idsIn(t.slice(reader, reader + 2000), /["']?\buserId["']?\s*[:=]\s*["']?(\d{1,12})(?![\d.])/g));
     }
+    if (nav.length) {
+      // Another of Schoology's own sources naming only other people is a contradiction, not something to outvote.
+      const id = only(nav);
+      return id && [settings, reading].every((list) => !list.length || list.includes(id)) ? id : null;
+    }
+    const found = [...settings, ...reading];
     const links = doc.querySelectorAll('#header a[href*="/user/"], header a[href*="/user/"], nav a[href*="/user/"], .user-menu a[href*="/user/"], a[href^="/user/"][class*="profile"]');
     for (const a of links) {
       if (a.closest('#main, #main-inner, #center-wrapper, [role="main"], main, article')) continue;

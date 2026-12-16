@@ -4,7 +4,7 @@
 
   const DUE_KEYS = ['due', 'dueExact', 'dueLocal', 'dueText'];
   /** Facts about a scan, not about the assignment. */
-  const TRANSIENT = ['fromFolder', 'unreadable', 'truncated', 'offset'];
+  const TRANSIENT = ['fromFolder', 'unreadable', 'truncated', 'offset', 'gradeRemoved'];
 
   /** Combines two sightings of one assignment. A missing value never erases a known one. */
   function mergeItem(old, item, now) {
@@ -28,6 +28,10 @@
       if (merged.absent.includes('description') && !item.description) merged.description = '';
       if (merged.absent.includes('resources')) merged.resources = [];
     }
+    // A whole assignment page with its grading line and no grade: the grade shown before has been taken back.
+    if (item.gradeRemoved && !item.grade) delete merged.grade;
+    if (item.submission) merged.submissionAt = now;
+    const dueBefore = merged.dueLocal || merged.due || '';
     if (item.due) {
       // A printed time that says the same as an exact timestamp adds nothing. Anything else is newer and wins.
       const same = !item.dueExact && merged.dueExact && merged.dueLocal && merged.dueLocal.startsWith(item.due);
@@ -38,6 +42,9 @@
       }
       merged.dueText = item.dueText || (same ? merged.dueText : undefined);
     }
+    // A deadline that has moved later makes an earlier "overdue" out of date.
+    const dueAfter = merged.dueLocal || merged.due || '';
+    if (dueBefore && dueAfter > dueBefore && dueAfter.slice(0, 10) > dueBefore.slice(0, 10) && item.overdue === undefined) merged.overdueAt = 0;
     // Only the Upcoming and Overdue boxes know this; other pages leave the last answer in place.
     if (item.overdue !== undefined) merged.overdueAt = item.overdue ? now : 0;
     merged.seenAt = now;

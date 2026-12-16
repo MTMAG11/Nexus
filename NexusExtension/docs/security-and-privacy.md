@@ -80,3 +80,6 @@ Grade history is off by default, can be switched off and cleared in Grades › H
   backup is used; adding encryption would be a separate decision.
 
 Remembered report-to-course links are kept with the account's other data and are erased with it (see course-matching.md).
+
+## Imported school calendar (1.3.3)
+The optional class countdown reads an .ics file you choose. Only event names, times and repeat rules are kept, for your account, on this device. No calendar address is stored or fetched.

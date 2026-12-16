@@ -27,8 +27,7 @@
         h('div', { class: 'title' }, r.url ? link(r.title, new URL(r.url, ctx.origin || 'https://x.invalid').href, { same: false }) : r.title),
         h('div', { class: 'small muted row' }, dot(r.courseColor), r.courseName, '·', dueLabel(r.due),
           r.submission === 'submitted' ? badge('Submitted (Schoology)', 'ok') : null, r.submission === 'late' ? badge('Submitted late (Schoology)', 'warn') : null,
-          r.pastDue ? badge('Past due', 'bad') : null, r.officialOverdue && !r.submission && !r.pastDue ? badge('Schoology says overdue', 'warn') : null, r.grade ? badge('Grade: ' + r.grade) : null,
-          r.completedLocal ? badge('Done by me') : null, note ? badge('Has note') : null)));
+          root.NexusAssignments.labels(r).map(([t, kind]) => badge(t, kind)), note ? badge('Has note') : null)));
   }
 
   function dashboard(ctx, params) {

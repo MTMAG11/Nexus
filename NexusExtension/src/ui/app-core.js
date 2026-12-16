@@ -133,7 +133,8 @@
       else try { body = root[ns][fn](ctx, state.params); } catch (error) { body = h('div', { class: 'errorbox' }, h('p', {}, 'This screen could not be drawn: ' + String(error.message || error)), h('p', { class: 'small' }, 'Your data is safe. Try another screen, or show the original Schoology page.')); }
       const bg = theme.background.enabled && ctx.background && /^data:image\/(png|jpeg|webp);base64,/.test(ctx.background);
       const bgLayer = bg ? h('div', { 'aria-hidden': 'true', style: { position: 'fixed', inset: '0', 'background-image': `url("${ctx.background}")`, 'background-size': 'var(--nx-bg-fit)', 'background-position': 'var(--nx-bg-pos)', opacity: 'var(--nx-bg-opacity)', filter: 'blur(var(--nx-bg-blur))', 'pointer-events': 'none' } }) : null;
-      const look = ctx.ui.lookOpen ? h('div', { class: 'lookpop', style: options.chrome === 'flow' ? { top: '64px', right: '20px' } : { left: '232px', bottom: '16px' } },
+      const layout = ctx.settings.nav.layout;
+      const look = ctx.ui.lookOpen ? h('div', { class: 'lookpop', style: options.chrome === 'flow' ? { top: '64px', right: '20px' } : { left: layout === 'compact' ? '68px' : layout === 'hidden' ? '12px' : '232px', bottom: '16px' } },
         root.NexusViewsSettings.lookPanel(ctx, k, { close: k.btn(k.ico('close', 16), () => { ctx.ui.lookOpen = false; draw(); }, { kind: 'quiet', aria: 'Close appearance' }), link: k.btn('All appearance settings', () => { ctx.ui.lookOpen = false; act.go('settings', { tab: 'appearance' }); }, { kind: 'quiet' }) })) : null;
       const coverModal = root.NexusViewsCover.editor(ctx, k);
       // Opening the workspace in Classic or Enhanced is a visit, not a change of look, and says so.
@@ -148,12 +149,13 @@
       } else {
         const pinned = ctx.courseViews.filter((x) => x.pinned && !x.hidden);
         U.setChildren(host, bgLayer,
-          h('div', { class: 'shell', style: { position: 'relative' } },
-            h('nav', { class: 'side', 'aria-label': 'Nexus' },
+          h('div', { class: 'shell nav-' + layout + (ctx.ui.menuOpen ? ' menu-open' : ''), style: { position: 'relative' } },
+            layout === 'hidden' ? h('button', { type: 'button', class: 'btn menutoggle', 'aria-expanded': String(!!ctx.ui.menuOpen), on: { click: () => { ctx.ui.menuOpen = !ctx.ui.menuOpen; draw(); } } }, ctx.ui.menuOpen ? '✕ Close' : '☰ Menu') : null,
+            layout === 'hidden' && !ctx.ui.menuOpen ? null : h('nav', { class: 'side', 'aria-label': 'Nexus' },
               h('div', { class: 'brand' }, h('span', { 'aria-hidden': 'true' }, '◆'), 'Nexus'),
-              nav.map(([id, label, icon]) => h('a', { href: '#' + id, 'aria-current': id === state.view ? 'page' : null, on: { click: (e) => { e.preventDefault(); act.go(id); } } }, k.ico(icon, 16), label)),
-              features.navigation && pinned.length ? [h('h3', {}, 'Pinned courses'), pinned.map((x) => h('a', { href: '#courses', title: 'Open assignments for ' + x.name, on: { click: (e) => { e.preventDefault(); act.go('assignments', { courseId: x.id, view: 'all' }); } } }, k.dot(x.color), x.name))] : null,
-              h('div', { style: { 'margin-top': '14px' } }, h('button', { type: 'button', class: 'navbtn', 'aria-expanded': String(!!ctx.ui.lookOpen), on: { click: () => { ctx.ui.lookOpen = !ctx.ui.lookOpen; draw(); } } }, k.ico('palette', 16), 'Appearance')),
+              nav.map(([id, label, icon]) => h('a', { href: '#' + id, title: layout === 'compact' ? label : null, 'aria-current': id === state.view ? 'page' : null, on: { click: (e) => { e.preventDefault(); ctx.ui.menuOpen = false; act.go(id); } } }, k.ico(icon, 16), h('span', {}, label))),
+              features.navigation && pinned.length ? [h('h3', {}, 'Pinned courses'), pinned.map((x) => h('a', { href: '#courses', title: 'Open assignments for ' + x.name, on: { click: (e) => { e.preventDefault(); ctx.ui.menuOpen = false; act.go('assignments', { courseId: x.id, view: 'all' }); } } }, k.dot(x.color), h('span', {}, x.name)))] : null,
+              h('div', { style: { 'margin-top': '14px' } }, h('button', { type: 'button', class: 'navbtn', 'aria-expanded': String(!!ctx.ui.lookOpen), on: { click: () => { ctx.ui.lookOpen = !ctx.ui.lookOpen; draw(); } } }, k.ico('palette', 16), h('span', {}, 'Appearance'))),
               options.sideExtra ? options.sideExtra(ctx) : null),
             h('main', { class: 'main', id: 'nx-main' }, body)),
           look, coverModal,
@@ -200,6 +202,14 @@
     };
     c.storage.onChanged.addListener(onChange);
     life.add(() => { c.storage.onChanged.removeListener(onChange); clearTimeout(timer); });
+    // The countdown is arithmetic on the saved calendar: only its own words change, and nothing is requested.
+    life.interval(() => {
+      const node = host.querySelector('[data-nx-now]');
+      const w = node && state.ctx && root.NexusViewsDashboard.nowText(state.ctx);
+      if (!w) return;
+      const set = (el, t) => { if (el && el.textContent !== t) el.textContent = t; };
+      set(node.querySelector('b'), w.main); set(node.querySelector('span'), w.sub);
+    }, 10000);
     life.listen(host, 'focusout', () => { if (state.pending) { state.pending = false; life.timeout(reload, 50); } });
     reload();
     return {

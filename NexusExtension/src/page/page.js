@@ -95,7 +95,8 @@ html[data-nexus-theme] [data-nx-bd]{border-color:var(--nx-border)!important}
 html[data-nexus-dark] [data-nx-bg] a:not([data-nx-fg]):not([class*=btn]):not([class*=button]){color:var(--nx-accent)}
 html[data-nexus-rounded] [data-nx-bg=surface],html[data-nexus-rounded] [data-nx-bg=surface2]{border-radius:calc(var(--nx-radius) + 4px)!important}
 html[data-nexus-zoom] body{zoom:var(--nx-zoom)}
-html[data-nexus-rail] body{margin-left:84px!important}
+html[data-nexus-rail="full"] body{margin-left:84px!important}
+html[data-nexus-rail="compact"] body{margin-left:52px!important}
 [${HIDDEN}]{display:none!important}`;
   function ensureSheet() {
     try {
@@ -240,13 +241,19 @@ html[data-nexus-rail] body{margin-left:84px!important}
 
   // ---- the side rail (Redesigned, and whenever the Nexus workspace is open): where everything is, on every page
   function railPart(ctx0) {
-    const { host, inner } = fixedHost('nexus-ext-rail', 'position:fixed;left:0;top:0;bottom:0;width:84px;z-index:2147482000;');
-    inner.style.height = '100%';
-    document.documentElement.setAttribute('data-nexus-rail', '');
+    const { host, inner } = fixedHost('nexus-ext-rail', 'position:fixed;z-index:2147482000;');
     ensureSheet();
     const life = U.life();
     const k = NexusKit.make(document); const { h, ico, btn } = k;
-    let ctx = ctx0, open = false;
+    let ctx = ctx0, open = false, menu = false;
+    const layoutOf = () => ctx.settings.nav.layout;
+    // The room the bar takes: all of it, a narrow strip, or (hidden) just the Menu button until it is opened.
+    const place = () => {
+      const layout = layoutOf(), shut = layout === 'hidden' && !menu;
+      Object.assign(host.style, shut ? { left: '12px', bottom: '12px', top: 'auto', width: 'auto' } : { left: '0', bottom: '0', top: '0', width: layout === 'compact' ? '52px' : '84px' });
+      inner.style.height = shut ? 'auto' : '100%';
+      if (layout === 'hidden') document.documentElement.removeAttribute('data-nexus-rail'); else document.documentElement.setAttribute('data-nexus-rail', layout);
+    };
     const base = location.origin + '/home';
     const items = () => {
       const out = [];
@@ -257,24 +264,30 @@ html[data-nexus-rail] body{margin-left:84px!important}
     const plain = (e) => !(e.ctrlKey || e.metaKey || e.shiftKey || e.button);
     const draw = () => {
       NexusStyles.themeElement(inner, T.resolve(ctx.settings, ctx.prefersDark));
+      place();
+      if (layoutOf() === 'hidden' && !menu) {
+        U.setChildren(inner, h('button', { type: 'button', class: 'btn menutoggle floating', 'aria-label': 'Nexus menu', 'aria-expanded': 'false', on: { click: () => { menu = true; draw(); } } }, '☰ Nexus'));
+        return;
+      }
       const cur = current();
       const link = (id, label, icon, params) => h('a', { class: 'ritem', href: base + NexusKit.formatHash(id, params), title: label, 'aria-current': id === cur ? 'page' : null,
-        on: { click: (e) => { if (plain(e)) { e.preventDefault(); open = false; openNexus(id, params || {}); draw(); } } } }, ico(icon, 22), h('span', {}, label));
+        on: { click: (e) => { if (plain(e)) { e.preventDefault(); open = false; menu = false; openNexus(id, params || {}); draw(); } } } }, ico(icon, 22), h('span', {}, label));
       const lctx = Object.assign({}, ctx, { doc: document, act: { settings: (patch) => send({ type: 'nxSettings', patch }) } });
       U.setChildren(inner,
-        h('nav', { class: 'rail', 'aria-label': 'Nexus' },
+        h('nav', { class: 'rail' + (layoutOf() === 'compact' ? ' compact' : ''), 'aria-label': 'Nexus' },
+          layoutOf() === 'hidden' ? h('button', { type: 'button', class: 'ritem', title: 'Close menu', on: { click: () => { menu = false; open = false; draw(); } } }, ico('close', 22), h('span', {}, 'Close')) : null,
           h('a', { class: 'logo', href: base + NexusKit.formatHash('home'), 'aria-label': 'Nexus dashboard', on: { click: (e) => { if (plain(e)) { e.preventDefault(); open = false; openNexus('home'); draw(); } } } }, 'N'),
           items().map(([id, label, icon]) => link(id, label, icon)),
           h('div', { class: 'grow' }),
           h('button', { type: 'button', class: 'ritem', title: 'Look, theme and colour', 'aria-pressed': String(open), on: { click: () => { open = !open; draw(); } } }, ico('palette', 22), h('span', {}, 'Appearance')),
           link('settings', 'Settings', 'settings'),
           h('button', { type: 'button', class: 'ritem', title: 'See Schoology exactly as your school made it, on this tab', on: { click: () => showOriginal(true) } }, ico('eye', 22), h('span', {}, 'Original'))),
-        open ? h('div', { class: 'lookpop', style: { left: '92px', bottom: '12px' } }, NexusViewsSettings.lookPanel(lctx, k, {
+        open ? h('div', { class: 'lookpop', style: { left: layoutOf() === 'compact' ? '60px' : '92px', bottom: '12px' } }, NexusViewsSettings.lookPanel(lctx, k, {
           close: btn(ico('close', 16), () => { open = false; draw(); }, { kind: 'quiet', aria: 'Close appearance' }),
           link: btn('All appearance settings', () => { open = false; openNexus('settings', { tab: 'appearance' }); draw(); }, { kind: 'quiet' }) })) : null);
     };
-    life.listen(document, 'mousedown', (e) => { if (open && !e.composedPath().includes(host)) { open = false; draw(); } }, true);
-    life.listen(window, 'keydown', (e) => { if (open && e.key === 'Escape') { open = false; draw(); } }, true);
+    life.listen(document, 'mousedown', (e) => { if ((open || menu) && !e.composedPath().includes(host)) { open = false; menu = false; draw(); } }, true);
+    life.listen(window, 'keydown', (e) => { if ((open || menu) && e.key === 'Escape') { open = false; menu = false; draw(); } }, true);
     draw();
     return {
       draw,
@@ -297,7 +310,7 @@ html[data-nexus-rail] body{margin-left:84px!important}
       const id = courseId(); const c = ctx.courseViews.find((x) => x.id === id);
       if (!c) return null;
       const mine = ctx.rows.filter((r) => r.courseId === id);
-      const next = mine.filter((r) => r.deadline === 'future' && !r.completedLocal && !NexusAssignments.isSubmitted(r)).sort(NexusAssignments.SORTS.due).slice(0, 3);
+      const next = mine.filter((r) => r.state === 'upcoming').sort(NexusAssignments.SORTS.due).slice(0, 3);
       const past = mine.filter((r) => r.pastDue).length;
       const base = `${location.origin}/course/${id}`;
       const dash = `${location.origin}/home`;
@@ -324,7 +337,7 @@ html[data-nexus-rail] body{margin-left:84px!important}
       const existing = ctx.data.notes[r.key];
       return h('section', { class: 'page', 'aria-label': 'Assignment summary', style: { 'padding-bottom': '0' } }, h('div', { class: 'card stack' },
         h('div', { class: 'row between' }, h('div', {}, h('div', { class: 'small muted row' }, k.dot(r.courseColor), r.courseName), h('h2', {}, r.title)),
-          h('div', { class: 'row' }, r.pastDue ? badge('Past due', 'bad') : null, r.officialOverdue ? badge('Overdue (Schoology)', 'warn') : null, r.submission ? badge(r.submission === 'late' ? 'Submitted late (Schoology)' : 'Submitted (Schoology)', 'ok') : null, r.grade ? badge('Grade: ' + r.grade) : null, r.completedLocal ? badge('Done by me') : null)),
+          h('div', { class: 'row' }, NexusAssignments.labels(r).map(([t, kind]) => badge(t, kind)))),
         h('p', { class: 'small' }, dueText(r), ' · ', h('span', { class: 'muted' }, NexusAssignments.why(r))),
         f.assignments ? h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: r.completedLocal, on: { change: (e) => send({ type: 'nxOp', name: 'toggleComplete', args: { id: r.id, done: e.target.checked } }) } }), 'Mark done on this device (does not submit anything)') : null,
         f.notes ? h('div', {}, existing ? h('p', { class: 'small muted' }, 'Your note: ' + existing.text.slice(0, 200)) : null, noteBox(k, ctx, r)) : null));

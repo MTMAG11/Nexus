@@ -17,7 +17,7 @@ window.chrome = { storage: { local: area, onChanged: { addListener: (f) => liste
   runtime: { getManifest: () => ({ version: '1.5.0', version_name: '1.0.0' }), getURL: (x) => 'chrome-extension://x/' + x }, permissions: { request: async () => true } };
 </script>
 <script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/themes.js"></script>
-<script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/search.js"></script>
+<script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/search.js"></script>
 <script src="fixtures/grade-report.js"></script>
 <script src="../src/ui/styles.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-cover.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/views-tools.js"></script>
 <script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/app-core.js"></script>
@@ -107,7 +107,7 @@ check('home lists things due soon, in the To do panel', !!find('aside.todo') && 
   await area.set({ items: { ...mem.items } }); await wait(450);
   check('a change to the saved work does redraw the screen', todo === find('aside.todo'), false);
 }
-check('past-due work is labelled as past due, from the clock', /Past due/.test(find('aside.todo').textContent) && text().includes('Late reading'), true);
+check('overdue work is listed under Missing or overdue', /Missing or overdue/.test(find('aside.todo').textContent) && text().includes('Late reading'), true);
 check('the dashboard shows one card per visible course', all('article.ccard').length, 2);
 
 // ---- assignments
@@ -413,6 +413,41 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   check('with weighting on, the panel shows both', [/Unweighted/.test(panel()?.textContent), /Weighted/.test(panel()?.textContent)], [true, true]);
   click(panel().querySelector('button')); await wait(150);
   check('Details opens the GPA calculator', /GPA \(calculated\)/.test(text()) && !!find('input[aria-label^="Grade for"]'), true);
+}
+
+// ---- 1.3.3: navigation room, the countdown, and what a warning says
+{
+  app.go('home'); await wait(300);
+  const layout = async (v) => { await send({ type: 'nxSettings', patch: { nav: { layout: v } } }); await wait(400); };
+  const before = JSON.stringify([mem['nx:settings'].mode, mem['nx:settings'].themeId]);
+  await layout('compact');
+  check('compact navigation keeps every destination, named', [!!find('.shell.nav-compact nav.side'), all('nav.side a[title]').length >= NexusApp.NAV.length - 1], [true, true]);
+  await layout('hidden');
+  check('hidden navigation leaves one Menu button', [!!find('nav.side'), find('.menutoggle')?.getAttribute('aria-expanded')], [false, 'false']);
+  click(find('.menutoggle')); await wait(100);
+  check('the Menu button opens everything', [all('nav.side a').length >= NexusApp.NAV.length, !!buttonByText('Appearance')], [true, true]);
+  click(all('nav.side a').find((a) => a.textContent === 'Settings')); await wait(200);
+  check('choosing a screen closes the menu', [!!find('nav.side'), /Settings/.test(find('h1').textContent)], [false, true]);
+  app.go('settings', { tab: 'appearance' }); await wait(200);
+  click(all('[aria-label="Nexus navigation bar"] button').find((b) => b.textContent === 'Full')); await wait(400);
+  check('it is restored from Settings, and the look is unchanged', [!!find('.shell.nav-full nav.side'), JSON.stringify([mem['nx:settings'].mode, mem['nx:settings'].themeId])], [true, before]);
+
+  const cal = (from, to) => { const z = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''); return `BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:Period 3\nDTSTART:${z(from)}\nDTEND:${z(to)}\nEND:VEVENT\nEND:VCALENDAR`; };
+  app.go('home'); await wait(200);
+  check('no countdown until a calendar is imported', !!find('[data-nx-now]'), false);
+  await send({ type: 'nxOp', name: 'setSchedule', args: { events: NexusSchedule.parse(cal(Date.now() - 600000, Date.now() + 600000)).events } }); await wait(500);
+  check('the dashboard then shows the period and time left', /Period 3 · ends in 1\d? min|Period 3 · ends in 10 min/.test(find('[data-nx-now]')?.textContent || ''), true);
+  const course = app.state.ctx.courseViews[0];
+  await send({ type: 'nxOp', name: 'setPeriodCourse', args: { name: 'Period 3', courseId: course.id } }); await wait(500);
+  check('a period you matched carries the course name', find('[data-nx-now]').textContent.startsWith(`${course.name} (Period 3)`), true);
+  app.go('settings', { tab: 'appearance' }); await wait(200);
+  check('Settings offers the matching and removal', [!!find('select[aria-label="Course for Period 3"]'), !!buttonByText('Remove this calendar')], [true, true]);
+  click(buttonByText('Remove this calendar')); await wait(500); app.go('home'); await wait(200);
+  check('removing the calendar removes the countdown', [!!find('[data-nx-now]'), mem['nx:data:' + SCOPE].schedule], [false, null]);
+
+  const kinds = NexusKit.problems({ skipped: [{ reason: 'A course’s materials page had no list Nexus recognises.' }, { reason: 'something new' }] });
+  check('each kind of unread page is named in plain words, with no page address', [kinds.length, kinds.every((k) => k.text && !/http|\/course\//.test(k.text))], [2, true]);
+  check('diagnostics report statuses and problem kinds without a title, grade or address', (() => { const t = NexusViewsSettings.diagnostics(app.state.ctx); return [/status/i.test(t), /Essay|Lab report|18\/20|Biology|Period 3|https?:/.test(t)]; })(), [true, false]);
 }
 
 // ---- empty state (a brand-new install)

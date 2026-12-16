@@ -18,7 +18,7 @@ window.chrome = { storage: { local: area, onChanged: { addListener: (f) => liste
 globalThis.__nexusTestHost = 'school.schoology.com';
 </script>
 <script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/themes.js"></script>
-<script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/search.js"></script>
+<script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/search.js"></script>
 <script src="../src/ui/styles.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-cover.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/views-tools.js"></script>
 <script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/app-core.js"></script><script src="../src/page/recolor.js"></script>
 <script>
@@ -189,6 +189,30 @@ rail().querySelector('.tile[aria-label="Theme Nexus Midnight"]').click(); await 
 check('picking a theme there applies it at once and keeps the panel and the open screen', [html.getAttribute('data-nexus-theme'), !!rail().querySelector('.lookpanel'), /Assignments/.test(shadowText('nexus-ext-workspace'))], ['midnight', true, true]);
 byText(rail().querySelector('.lookpanel'), 'Enhanced').click(); await wait(800);
 check('picking Enhanced from the panel leaves the workspace and the rail', [ours().includes('nexus-ext-workspace'), ours().includes('nexus-ext-rail'), html.hasAttribute('data-nexus-rail')], [false, false, false]);
+// ---- 1.3.3: the bar can be narrow or away, and another extension editing the page changes nothing of ours
+settings({ mode: 'redesigned' }); globalThis.__nexusTestPath = '/home'; await fresh();
+const bar = () => document.getElementById('nexus-ext-rail');
+const layout = async (v) => { settings({ mode: 'redesigned', nav: { layout: v } }); await apply(); };
+await layout('compact');
+check('compact rail: narrower, with every destination still named', [bar().style.width, html.getAttribute('data-nexus-rail'), !!byText(rail(), 'Assignments'), !!byText(rail(), 'Appearance')], ['52px', 'compact', true, true]);
+await layout('hidden');
+check('hidden rail: no page margin, one Nexus menu button', [html.hasAttribute('data-nexus-rail'), rail().querySelectorAll('button,a').length, !!byText(rail(), '☰ Nexus'), ours().includes('nexus-ext-workspace')], [false, 1, true, true]);
+byText(rail(), '☰ Nexus').click(); await wait(200);
+check('the button opens every destination', ['Dashboard', 'Assignments', 'Grades', 'Calendar', 'Settings', 'Appearance', 'Original'].every((t) => !!byText(rail(), t)), true);
+window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await wait(200);
+check('Escape closes it again', rail().querySelectorAll('button,a').length, 1);
+await layout('full');
+check('full rail comes back', [bar().style.width, html.getAttribute('data-nexus-rail')], ['84px', 'full']);
+{
+  const kept = document.getElementById('schoology-content').innerHTML; const other = document.createElement('div'); other.id = 'other-extension-panel'; other.textContent = 'added by another extension';
+  document.body.prepend(other); document.body.classList.add('other-extension-theme'); document.getElementById('schoology-content').append(other.cloneNode(true));
+  await apply();
+  check('another extension’s additions leave one rail and one workspace', [document.querySelectorAll('#nexus-ext-rail').length, document.querySelectorAll('#nexus-ext-workspace').length], [1, 1]);
+  globalThis.__nexusController.destroy(); await wait(300);
+  check('and destroying leaves their things alone', [!!document.getElementById('other-extension-panel'), document.body.classList.contains('other-extension-theme'), ours()], [true, true, []]);
+  document.getElementById('schoology-content').innerHTML = kept; other.remove(); document.body.classList.remove('other-extension-theme');
+}
+
 settings({ mode: 'redesigned', themeId: 'nexus-light', page: { rounded: false, zoom: 1.1 } }); globalThis.__nexusTestPath = '/home'; await fresh();
 check('page size and rounded corners follow the settings', [html.hasAttribute('data-nexus-rounded'), html.getAttribute('data-nexus-zoom') !== null, html.style.getPropertyValue('--nx-zoom')], [false, true, '1.1']);
 await globalThis.__nexusController.destroy();

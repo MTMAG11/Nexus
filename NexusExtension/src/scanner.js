@@ -181,7 +181,7 @@
     function sameThing(asked, got) {
       const id = (u) => /^\/(?:assignments?|assessments?)\/(\d+)/.exec(u.pathname)?.[1];
       if (id(asked)) return id(got) === id(asked);
-      if (/\/materials$/.test(asked.pathname)) return /\/materials$/.test(got.pathname) && got.searchParams.get('f') === asked.searchParams.get('f');
+      if (/\/materials$/.test(asked.pathname)) return got.pathname === asked.pathname && got.searchParams.get('f') === asked.searchParams.get('f');
       if (/^\/courses/.test(asked.pathname)) return /^\/courses/.test(got.pathname);
       return asked.pathname === got.pathname;
     }
@@ -222,6 +222,8 @@
       return known;
     }
 
+    const courseOf = (url) => { try { return /^\/course\/(\d+)\//.exec(new URL(url).pathname)?.[1] || ''; } catch (_) { return ''; } };
+
     function folderJob(queue, course, url, path, seen, tries = 0) {
       const key = new URL(url).searchParams.get('f') || `root:${course.id}`;
       if (seen.has(key) || unfinished.has(key)) return;
@@ -247,20 +249,25 @@
         if (parsed.login) throw new Stop((stop = 'login'));
         if (!parsed.found) {
           // An empty course or folder has no list; say so rather than guess.
-          course.warnings.length < 5 && course.warnings.push(path.length ? `No list was found in the folder "${path.at(-1)}".` : 'No materials list was found.');
-          if (!path.length) course.complete = false;
+          // An empty folder has no list either. Only a course whose front page has none counts as not read.
+          if (path.length) course.warnings.length < 5 && course.warnings.push(`No list was found in the folder "${path.at(-1)}".`);
+          else skip(url, 'A course’s materials page had no list Nexus recognises.', course);
           unfinished.delete(key); seen.add(key);
           return;
         }
         stats.folders++;
         if (mode === 'index' && stats.folders % 8 === 0) options.onItems?.([...items.values()]);
         const folderId = new URL(url).searchParams.get('f') || '';
+        // A link into another course is that course's work, not this one's.
+        const here = courseOf(page.url);
         for (const item of parsed.items) {
+          if (here && courseOf(item.url) && courseOf(item.url) !== here) continue;
           const merged = collect({ ...item, folder: path.slice(), folderId, fromFolder: true }, course);
           merged.rowPrint = rowPrint(merged);
           course.count++;
         }
         for (const folder of parsed.folders) {
+          if (here && courseOf(folder.url) !== here) continue;
           if (mode === 'quick' && course.knownFolders.has(folder.id) && !course.activeFolders.has(folder.id)) continue;
           folderJob(queue, course, folder.url, [...path, folder.name], seen);
         }

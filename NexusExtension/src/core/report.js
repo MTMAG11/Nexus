@@ -66,11 +66,20 @@
       const t = textOf(scoreEl);
       if (/^-?\d+(?:\.\d+)?$/.test(t)) score = parseFloat(t);
     }
+    const exempt = !!cell.querySelector('.exception-icon.excused') || /\b(exempt|excused)\b/i.test(exception);
+    const pending = !!row.querySelector('.grade-pending-icon');
+    // A grade is only a grade when a value is there: a dash, an empty box or the maximum alone is none. Zero is one.
+    const label = textOf(cell.querySelector('.alpha-grade'));
+    const scale = /[A-Za-z0-9]/.test(label) && !/incomplete|missing/i.test(label);
+    const rubricValue = /[A-Za-z0-9]/.test(textOf(cell.querySelector('.rubric-grade-value')));
+    const plain = scoreEl && /^-?\d+(?:\.\d+)?\s*%?$/.test(textOf(scoreEl));
+    const graded = !exempt && (score !== null || grade.percent !== null || !!grade.letter || scale || rubricValue || !!plain);
     return {
+      exempt, graded,
       id: String(row.getAttribute('data-id') || ''), category: categoryKey, title: titleOf(row, 'Assignment|Assessment|Discussion|Grade Item'),
       assignmentId: assignment ? assignment[1] : '', key: materialKey(href), score, max: score === null && max === null ? null : max,
       percent: grade.percent, percentShown: grade.percentShown, letter: grade.letter, rubric, exception,
-      missing: !!row.querySelector('.missing'), pending: !!row.querySelector('.grade-pending-icon'),
+      missing: !!row.querySelector('.missing'), pending,
     };
   }
 

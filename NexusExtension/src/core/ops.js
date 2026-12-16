@@ -68,6 +68,16 @@
       delete d.reportLinks[reportId];
       d.gradeHistory = d.gradeHistory.filter((e) => !(e.c === l.c && e.src === 'schoology' && e.at >= l.from));
     },
+    /** A school calendar the student chose to import. The course chosen for a period name is kept across imports. */
+    setSchedule(d, { events }) {
+      const next = root.NexusSchedule.sanitize({ events, map: (d.schedule && d.schedule.map) || {}, at: Date.now() });
+      if (next) d.schedule = next;
+    },
+    setPeriodCourse(d, { name, courseId }) {
+      if (!d.schedule || typeof name !== 'string' || !/^[\w-]{0,40}$/.test(String(courseId))) return;
+      d.schedule.map[name.slice(0, 80)] = String(courseId);
+    },
+    clearSchedule(d) { d.schedule = null; },
     setGpaConfig(d, { config }) {
       if (!U.isObject(config)) return;
       const g = root.NexusGradebook.gpaConfig(config, d.gpaCourses, null);

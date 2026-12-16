@@ -248,6 +248,8 @@
       if (!description) absent.push('description');
       if (!item.resources.length && (category || period || item.submission)) absent.push('resources');
       if (absent.length) item.absent = absent;
+      // The grading line was drawn (category or period beside it) and holds no grade.
+      if (!item.grade && (category || period) && doc.querySelector(SELECTORS.grade)) item.gradeRemoved = true;
     }
     result.items.push(item);
   }

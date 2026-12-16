@@ -7,7 +7,7 @@
 <script src="../src/core/gpa.js"></script>
 <script src="../src/core/themes.js"></script>
 <script src="../src/core/settings.js"></script>
-<script src="../src/core/images.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/store.js"></script><script src="../src/core/ops.js"></script>
+<script src="../src/core/images.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/store.js"></script><script src="../src/core/ops.js"></script>
 <script src="../src/core/scope.js"></script>
 <script src="../src/core/assignments.js"></script>
 <script src="../src/core/search.js"></script>
@@ -246,13 +246,17 @@ check('the grade text is parsed for display', all.find((r) => r.id === '2').scor
     6: mk('6', { due: '2026-12-10T08:00' }),
   };
   check('school offset is read from items that have both an instant and the printed time', A.schoolOffset(set), -5 * 3600000);
+  // 1.3.3: a passed deadline alone is not "overdue". These two have a drop box that was still empty afterwards.
+  for (const id of ['1', '6']) Object.assign(set[id], { submission: 'missing', submissionAt: NOWU - 500 });
   const rs = A.rows(set, courseList, { completed: {} }, NOWU);
   const by = (id) => rs.find((r) => r.id === id);
   check('a passed exact deadline is past due; a future one is not', [by('1').pastDue, by('2').pastDue], [true, false]);
   check('Schoology says overdue but the deadline has not passed: flagged as a discrepancy, not past due', [by('3').officialOverdue, by('3').pastDue, by('3').discrepancy], [true, false, true]);
   check('a date with no time ends at the end of that day, not at midnight', [by('4').pastDue, by('4').deadline], [false, 'future']);
   check('submitted work is never past due', [by('5').pastDue, by('5').submission], [false, 'submitted']);
-  check('an old deadline with no submission is past due', by('6').pastDue, true);
+  check('an old deadline with an empty drop box, seen afterwards, is overdue', [by('6').pastDue, by('6').state], [true, 'overdue']);
+  const bare = A.rows({ 6: mk('6', { due: '2026-12-10T08:00' }) }, courseList, { completed: {} }, NOWU)[0];
+  check('an old deadline with nothing known is not called overdue', [bare.pastDue, bare.state], [false, 'unverified']);
   const sel = (v) => A.select(rs, { view: v, offset: A.schoolOffset(set) }, 'due', NOWU).map((r) => r.id).sort();
   check('Upcoming and Past due never share an item', sel('upcoming').filter((id) => sel('overdue').includes(id)), []);
   check('upcoming list', sel('upcoming'), ['2', '3', '4']);
@@ -568,6 +572,76 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   check('scope: sources that disagree are not guessed between', [S2.detectUser(d(reader(42) + settings(43))), S2.detectUser(d(navProps(42) + navProps(43)))], [null, null]);
   check('scope: other scripts, and parentUid alone, name nobody', [S2.detectUser(d(script('var x = {"uid":999}') + feed)), S2.detectUser(d(script('window.siteNavigationUiProps={"props":{"user":{"parentUid":7}}}') + feed))], [null, null]);
   check('scope: two different ids in the header are not guessed between', S2.detectUser(d('<div id="header"><a href="/user/42/info">a</a><a href="/user/43/info">b</a></div>')), null);
+}
+// ---------- 1.3.3: what a passed deadline does and does not prove
+{
+  const F = GradeReportFixture, { numeric, points } = F.parts;
+  const exempt = '<span class="exception-grade-wrapper"><span class="exception-icon excused"></span><span class="exception-text">Exempt</span></span>';
+  const missing = '<span class="exception-grade-wrapper"><span class="exception-icon missing"></span><span class="exception-text">Missing</span></span><span class="max-grade"> / 20</span>';
+  const pending = '<span class="no-grade">&mdash;</span><span class="grade-pending-icon"><span class="visually-hidden">This student has made a submission that has not been graded.</span></span>';
+  const item = (id, grade) => ({ id, name: 'Work ' + id, grade });
+  const html = F.page([{ id: '7100', title: 'Course A', grade: numeric('90'), periods: [{ id: '900', name: 'S1', weight: 100, grade: numeric('90'), categories: [{ id: '1', name: 'Homework', weight: 100, grade: numeric('90'), items: [
+    item('1', points(10, 10)), item('2', points(0, 10)), item('3', '<span class="no-grade">&mdash;</span>'), item('4', '<span class="awarded-grade"></span><span class="max-grade"> / 10</span>'),
+    item('5', pending), item('6', exempt), item('7', missing), item('8', missing), item('20', missing)] }] }] }]);
+  const parsed = NexusReport.parse(new DOMParser().parseFromString(html, 'text/html'));
+  const report = { fetchedAt: Date.parse('2026-12-10T00:00:00Z'), matched: { 7100: parsed.courses[0] } };
+  const now = Date.parse('2026-12-16T12:00:00Z');
+  const make = (id, extra = {}) => ({ schoologyId: id, kind: 'assignment', courseId: '7100', title: 'Work ' + id, url: 'https://x.schoology.com/assignment/' + id, due: '2026-12-01T12:00:00Z', dueExact: true, dueLocal: '2026-12-01T12:00', ...extra });
+  const items = {};
+  for (const id of ['1', '2', '3', '4', '5', '6', '7']) items[id] = make(id);
+  items[8] = make('8', { submission: 'submitted', submissionAt: now });        // handed in after the report was read
+  items[9] = make('9', { submission: 'submitted', submissionAt: now });
+  items[10] = make('10', { submission: 'missing', submissionAt: now });        // empty drop box, seen after the deadline
+  items[11] = make('11', { submission: 'missing', submissionAt: Date.parse('2026-11-01T00:00:00Z') });
+  items[12] = make('12', { due: '2026-12-20T12:00:00Z', dueLocal: '2026-12-20T12:00' });
+  items[13] = make('13');
+  items[14] = make('14', { overdueAt: now - 3600000 });
+  const courses = [{ id: '7100', name: 'Course A' }];
+  const list = A.rows(items, courses, { completed: { 13: true }, courses: {} }, now, 'America/New_York', report);
+  const got = Object.fromEntries(list.map((r) => [r.id, `${r.official}/${r.state}`]));
+  check('status: awarded grade, and zero is a grade', [got[1], got[2]], ['graded/finished', 'graded/finished']);
+  check('status: a dash or an empty awarded box proves nothing', [got[3], got[4]], ['unknown/unverified', 'unknown/unverified']);
+  check('status: handed in and waiting for a grade is finished', got[5], 'pending/finished');
+  check('status: exempt is not outstanding', got[6], 'exempt/finished');
+  check('status: marked Missing is confirmed', got[7], 'missing/missing');
+  check('status: a submission seen after the report outranks its Missing', got[8], 'submitted/finished');
+  check('status: submitted work is finished', got[9], 'submitted/finished');
+  check('status: only a drop box seen empty after the deadline is overdue', [got[10], got[11]], ['not-submitted/overdue', 'not-submitted/unverified']);
+  check('status: a future deadline is upcoming, an old unknown one is not overdue', [got[12], got[14]], ['unknown/upcoming', 'unknown/overdue']);
+  check('status: your own tick is respected', got[13], 'unknown/done');
+  check('status: Missing work that was never collected is still listed', got[20], 'missing/missing');
+  check('status: only confirmed work counts as past due', list.filter((r) => r.pastDue).map((r) => r.id).sort(), ['10', '14', '20', '7']);
+  check('status: a tick beside an official Missing is kept and put up for review', A.rows({ 7: items[7] }, courses, { completed: { 7: true }, courses: {} }, now, '', report).find((r) => r.id === '7').state, 'review');
+  const other = A.rows({ 1: make('1', { courseId: '999' }) }, courses, { completed: {}, courses: {} }, now, '', report).find((r) => r.id === '1');
+  check('identity: a report entry from another course is not evidence', other.official, 'unknown');
+  const disc = A.rows({ 1: make('1', { url: 'https://x.schoology.com/discussion/1', kind: 'discussion' }) }, courses, { completed: {}, courses: {} }, now, '', report).find((r) => r.id === '1');
+  check('identity: a discussion with the same number as an assignment takes none of its grade', disc.official, 'unknown');
+  check('status: work with the same title is not merged', A.rows({ 30: make('30', { title: 'Essay' }), 31: make('31', { title: 'Essay' }) }, courses, { completed: {}, courses: {} }, now, '', null).length, 2);
+}
+// ---------- 1.3.3: the class countdown, from an invented calendar
+{
+  const S3 = NexusSchedule, clock = A.schoolClock({}, 'America/New_York');
+  const ev = (name, start, end, extra = '', uid = name) => `BEGIN:VEVENT\r\nUID:${uid}\r\nSUMMARY:${name}\r\nDTSTART;TZID=America/New_York:${start}\r\nDTEND;TZID=America/New_York:${end}\r\n${extra}BEGIN:VALARM\r\nTRIGGER:-PT5M\r\nSUMMARY:ignored\r\nEND:VALARM\r\nEND:VEVENT\r\n`;
+  const weekly = 'RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;UNTIL=20270115T235959\r\nEXDATE;TZID=America/New_York:20261224T080000\r\n';
+  const ics = 'BEGIN:VCALENDAR\r\n' + ev('Period 1', '20261026T080000', '20261026T085000', weekly) + ev('Biology', '20261026T085500', '20261026T094500', weekly) + ev('Lunch', '20261026T120000', '20261026T123000', weekly)
+    + ev('Period 1', '20261217T100000', '20261217T105000', 'RECURRENCE-ID;TZID=America/New_York:20261217T080000\r\n', 'Period 1') + 'END:VCALENDAR\r\n';
+  const parsed = S3.parse(ics);
+  const sched = S3.sanitize({ events: parsed.events, map: {} });
+  const courses = [{ id: '1', name: 'Bio', original: 'Biology' }, { id: '2', name: 'History', original: 'History' }];
+  const say = (iso) => S3.words(sched, Date.parse(iso), clock, courses).main;
+  check('countdown: the file is read, alarms and all', [parsed.ok, parsed.events.length], [true, 4]);
+  check('countdown: during a period', say('2026-12-16T13:20:00Z'), 'Period 1 · ends in 30 min');
+  check('countdown: passing time names the next class', say('2026-12-16T13:52:00Z'), 'Passing time · Bio (Biology) in 3 min');
+  check('countdown: before school', say('2026-12-16T12:30:00Z'), 'Period 1 starts in 30 min');
+  check('countdown: a longer gap is a break, and lunch is a named period', [say('2026-12-16T15:00:00Z'), say('2026-12-16T17:10:00Z')], ['Break · Lunch in 2 h 0 min', 'Lunch · ends in 20 min']);
+  check('countdown: after school', say('2026-12-16T22:00:00Z'), 'Classes are over for today');
+  check('countdown: a weekend has nothing', say('2026-12-19T15:00:00Z'), 'Nothing on your school calendar today');
+  check('countdown: an excluded date is left out', S3.at(sched, Date.parse('2026-12-24T13:20:00Z'), clock).current, []);
+  check('countdown: one moved day replaces the usual time', [S3.at(sched, Date.parse('2026-12-17T13:20:00Z'), clock).kind, say('2026-12-17T15:10:00Z')], ['before', 'Period 1 · ends in 40 min']);
+  check('countdown: the same wall time either side of the clock change', [say('2026-10-30T12:20:00Z'), say('2026-11-02T13:20:00Z')], ['Period 1 · ends in 30 min', 'Period 1 · ends in 30 min']);
+  check('countdown: a calendar that has run out says so', say('2027-02-01T15:00:00Z'), 'Your imported calendar has no dates from today on');
+  check('countdown: a period is only a course when you say so or the name is exact', [S3.courseFor(sched, 'Period 1', courses), S3.courseFor(sched, 'Biology', courses), S3.courseFor({ map: { 'Period 1': '2' } }, 'Period 1', courses), S3.courseFor({ map: { Biology: '' } }, 'Biology', courses), S3.courseFor({ map: { 'Period 1': '77' } }, 'Period 1', courses)], ['', '1', '2', '', '']);
+  check('countdown: unusable files are refused', [S3.parse('<html>').ok, S3.parse('BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:Holiday\r\nDTSTART;VALUE=DATE:20261224\r\nEND:VEVENT\r\nEND:VCALENDAR').ok, S3.sanitize({ events: 'x' })], [false, false, null]);
 }
 } catch (error) { failures++; results.push('FAIL exception ' + error.stack); }
 document.getElementById('out').textContent = results.join('\n') + `\nRESULT: ${results.length} checks, ${failures} failures`;

@@ -1,5 +1,5 @@
 // The only writer of the collected list, and the only code that talks to the Mac app.
-importScripts('shared.js', 'core/util.js', 'core/grades.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/gradebook.js', 'core/report.js', 'core/store.js', 'core/scope.js', 'core/ops.js');
+importScripts('shared.js', 'core/util.js', 'core/grades.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/gradebook.js', 'core/report.js', 'core/schedule.js', 'core/store.js', 'core/scope.js', 'core/ops.js');
 const HOST = 'com.nexusdesk.bridge';
 let queue = Promise.resolve();
 
@@ -33,7 +33,12 @@ async function cacheBudget() {
 async function makeRoom(target) {
   const st = await state();
   const { dropped } = trimToBudget(st.items, st, target ?? Math.floor((await cacheBudget()) / 2));
-  if (dropped.length) await chrome.storage.local.set({ items: st.items, sent: st.sent, pending: st.pending, failed: st.failed, unread: st.unread, storageNote: { at: Date.now(), dropped: dropped.length } });
+  if (dropped.length) {
+    await chrome.storage.local.set({ items: st.items, sent: st.sent, pending: st.pending, failed: st.failed, unread: st.unread, storageNote: { at: Date.now(), dropped: dropped.length } });
+    // The record of what has been indexed no longer matches what is kept, and says so.
+    const idx = (await chrome.storage.local.get('nx:index'))['nx:index'];
+    if (idx) await chrome.storage.local.set({ 'nx:index': { ...idx, evicted: (idx.evicted || 0) + dropped.length } });
+  }
   return dropped.length;
 }
 const isQuota = (error) => /quota/i.test(String(error?.message || error));
@@ -377,7 +382,7 @@ async function noteIndex(result, scope, settings) {
     const more = f.queue.length > 0;
     const idx = { scope, startedAt: (mine && mine.startedAt) || Date.now(), updatedAt: Date.now(), done: ((mine && mine.done) || 0) + (result.stats.folders || 0),
       queue: lost && mine ? mine.queue : f.queue.slice(0, 3000), seen: (lost && mine ? mine.seen : f.seen).slice(-8000),
-      gaveUp: ((mine && mine.gaveUp) || 0) + (result.stats.gaveUp || 0),
+      gaveUp: ((mine && mine.gaveUp) || 0) + (result.stats.gaveUp || 0), evicted: (mine && mine.evicted) || 0,
       status: failed ? 'paused' : more ? 'running' : 'done', slices: ((mine && mine.slices) || 0) + 1, reason: failed ? result.status : '' };
     await chrome.storage.local.set({ 'nx:index': idx });
     if (idx.status === 'running' && settings.sync.index) scheduleIndex(0.75);
@@ -550,7 +555,7 @@ const handlers = {
       if (isRunning(st.sync) && st.sync.mode === 'index') await handlers.cancelSync();
       return { ok: true };
     }
-    if (action === 'restart') idx = { ...idx, queue: [], seen: [], done: 0, slices: 0 };
+    if (action === 'restart') idx = { ...idx, queue: [], seen: [], done: 0, slices: 0, gaveUp: 0, evicted: 0 };
     await chrome.storage.local.set({ 'nx:index': { ...idx, status: idx.status === 'done' && action !== 'restart' ? 'done' : 'running', reason: '' } });
     if (isRunning(st.sync)) return { ok: true, already: true };
     return startSync({ mode: 'index' });

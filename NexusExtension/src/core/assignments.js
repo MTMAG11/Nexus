@@ -1,11 +1,13 @@
-// Turns the collected Schoology items into what the screens show, and keeps four different things apart:
-//   official submission (Schoology says handed in / late), the grade Schoology showed, whether Schoology listed it as
-//   overdue, and "done" as the student marked it locally. A local tick is never shown as a submission.
+// Turns the collected Schoology items into what the screens show, and keeps these apart: the deadline (a fact about the
+// clock), what Schoology says officially (handed in, awaiting a grade, graded, missing, exempt, or nothing known),
+// whether Schoology listed it as overdue, and "done" as the student marked it here. A passed deadline is never taken
+// to mean unfinished work. The rules are in docs/assignment-status.md.
 (function (root) {
   'use strict';
   const G = () => root.NexusGrades;
 
-  const PALETTE = ['#4f46e5', '#0e7490', '#15803d', '#b45309', '#be123c', '#7c3aed', '#0369a1', '#a16207', '#9d174d', '#047857'];
+  // Muted, solid colours that carry white text. A colour you picked for a course is kept instead.
+  const PALETTE = ['#3f5176', '#2f6468', '#4b6a47', '#846034', '#8a4b52', '#5e4d7e', '#38607d', '#6b6038', '#77466a', '#3c6857'];
   const hashOf = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
   const defaultColor = (courseId) => PALETTE[hashOf(courseId) % PALETTE.length];
 
@@ -111,38 +113,131 @@
     return views.sort((a, b) => (b.pinned - a.pinned) || ((a.order ?? 1e9) - (b.order ?? 1e9)) || a.name.localeCompare(b.name));
   }
 
+  // ---------- what Schoology's grade report says about single pieces of work
+  const keyOfUrl = (url, kind, id) => {
+    const talk = /\/discussion\/view\/(\d+)/.exec(url || '');
+    if (talk) return 'd:' + talk[1];
+    return (kind === 'discussion' ? 'd:' : 'a:') + id;
+  };
+
+  /**
+   * report: { matched: { courseId: reportCourse }, unmatched: [], fetchedAt } -> Map by material key. The same work
+   * listed in several grading periods is one entry. Only the number in its own link identifies it, never its title.
+   */
+  function evidenceOf(report) {
+    const out = new Map();
+    if (!report) return out;
+    const add = (courseId, rc) => {
+      for (const p of rc.periods || []) for (const i of [...p.items, ...p.categories.flatMap((c) => c.items)]) {
+        const key = i.key || (i.assignmentId ? 'a:' + i.assignmentId : '');
+        if (!key) continue;
+        const e = out.get(key) || { key, courseId, title: i.title, missing: false, pending: false, exempt: false, graded: false, text: '', zero: false, at: report.fetchedAt || 0 };
+        if (e.courseId !== courseId) e.courseId = e.courseId && courseId ? null : e.courseId || courseId;
+        const graded = i.graded !== undefined ? i.graded : i.score !== null || i.percent !== null || !!i.letter;
+        const exempt = i.exempt !== undefined ? i.exempt : /exempt|excused/i.test(i.exception || '');
+        e.missing = e.missing || !!i.missing; e.pending = e.pending || !!i.pending; e.exempt = e.exempt || exempt;
+        if (graded) {
+          e.graded = true;
+          e.zero = i.score === 0 || i.percent === 0;
+          e.text = e.text || (i.score !== null && i.max !== null ? `${i.score} / ${i.max}` : i.letter || i.percentShown || '');
+        }
+        out.set(key, e);
+      }
+    };
+    for (const [courseId, rc] of Object.entries(report.matched || {})) add(courseId, rc);
+    for (const rc of report.unmatched || []) add('', rc);
+    return out;
+  }
+
+  /**
+   * What is officially known. Missing is only ever Schoology's own word for it (its grade report); an empty drop box
+   * means "nothing handed in". A later sighting of a submission outranks an older "missing".
+   */
+  function officialOfItem(i, e) {
+    const handed = i.submission === 'submitted' || i.submission === 'late';
+    const grade = (e && e.graded) || !!i.grade;
+    const newer = handed && (i.submissionAt || i.checkedAt || 0) > ((e && e.at) || 0);
+    let status = 'unknown', conflict = '';
+    if (e && e.missing && !newer) {
+      status = 'missing';
+      if (handed) conflict = 'Schoology’s grade report says Missing, and a submission was also seen.';
+      else if (e.graded && !e.zero) conflict = 'Schoology’s grade report shows a grade and also says Missing.';
+    } else if (e && e.exempt) status = 'exempt';
+    else if (e && e.pending) status = 'pending';
+    else if (grade) status = 'graded';
+    else if (handed) status = i.submission;
+    else if (i.submission === 'missing') status = 'not-submitted';
+    return { status, conflict };
+  }
+
+  const FINISHED = ['exempt', 'pending', 'graded', 'submitted', 'late'];
+
+  /**
+   * Where a row belongs: 'missing' | 'overdue' (confirmed), 'upcoming', 'unverified' (deadline passed, nothing says
+   * either way), 'review' (your tick and Schoology disagree), 'finished', 'done' (your tick), 'nodue'.
+   */
+  function stateOf({ official, deadline, completedLocal, officialOverdue, instant, i }) {
+    if (official === 'missing') return completedLocal ? 'review' : 'missing';
+    if (FINISHED.includes(official)) return 'finished';
+    if (completedLocal) return 'done';
+    if (deadline === 'future') return 'upcoming';
+    if (officialOverdue) return 'overdue';
+    if (deadline === 'none') return 'nodue';
+    // An empty drop box proves unfinished work only when it was looked at after the deadline.
+    return official === 'not-submitted' && (i.submissionAt || i.checkedAt || 0) >= instant ? 'overdue' : 'unverified';
+  }
+
   /**
    * One row per assignment, keyed by Schoology's own id. Two assignments are never merged because they look alike.
-   * Each row says plainly what is known: the deadline (as a fact about the clock), what Schoology reported
-   * (submitted, overdue, grade) and what the student marked locally. These are kept separate on purpose.
+   * `report` is the grade report already matched to courses, when there is one.
    */
-  function rows(items, courses, data, now, zone) {
+  function rows(items, courses, data, now, zone, report) {
     const d = data || { completed: {} };
     const clock = schoolClock(items, zone);
     const byId = new Map((courseList(courses, d.courses) || []).map((c) => [c.id, c]));
-    const out = [];
-    for (const i of Object.values(items || {})) {
+    const evidence = evidenceOf(report);
+    const used = new Set();
+    const make = (i, e) => {
       const dl = deadlineOf(i, clock);
       const course = byId.get(i.courseId) || (i.courseName ? { id: i.courseId || '', name: i.courseName, original: i.courseName, color: defaultColor(i.courseId || i.courseName), hidden: false } : null);
       const score = G().parseScore(i.grade);
-      const submission = i.submission || '';
-      const officialOverdue = !!(i.overdueAt && (now - i.overdueAt) < 7 * 86400000);
+      const submission = i.submission === 'submitted' || i.submission === 'late' ? i.submission : '';
       const deadline = dl.instant === null ? 'none' : dl.instant < now ? 'past' : 'future';
+      // Listed under Schoology's Overdue recently enough to be believed, and not about a deadline since moved later.
+      const officialOverdue = !!(i.overdueAt && (now - i.overdueAt) < 7 * 86400000);
       const completedLocal = !!(d.completed || {})[i.schoologyId];
-      const handled = !!submission || completedLocal;
-      out.push({
+      const { status, conflict } = officialOfItem(i, e);
+      const state = stateOf({ official: status, deadline, completedLocal, officialOverdue, instant: dl.instant, i });
+      return {
         key: 'a:' + i.schoologyId, id: i.schoologyId, title: i.title || '(untitled)', kind: i.kind || 'assignment',
         courseId: i.courseId || '', courseName: course ? course.name : '', courseColor: course ? course.color : '#64748b', courseHidden: !!(course && course.hidden),
         due: dl.due, instant: dl.instant, timeKnown: dl.timeKnown, approxClock: dl.approx, dueText: i.dueText || '', description: i.description || '', url: i.url || '', resources: i.resources || [], folder: i.folder || [],
         category: i.category || '', period: i.period || '',
         submission,                                  // Schoology: 'submitted' | 'late' | ''
-        grade: i.grade || '', score,                 // as Schoology showed it
-        officialOverdue,                             // Schoology's own flag, kept separate from the clock
+        grade: i.grade || (e && e.graded && !(e.missing && e.zero) ? e.text : ''), score,
+        official: status, conflict, state,
+        officialOverdue,
         deadline,                                    // 'future' | 'past' | 'none': from the clock only
-        pastDue: deadline === 'past' && !handled && !i.grade,
-        discrepancy: officialOverdue && deadline === 'future' && !submission,   // Schoology says overdue but the deadline has not passed
+        pastDue: state === 'overdue' || state === 'missing',     // confirmed only
+        discrepancy: officialOverdue && deadline === 'future' && !FINISHED.includes(status),
         completedLocal, seenAt: i.seenAt || 0,
-      });
+      };
+    };
+    const out = [];
+    for (const i of Object.values(items || {})) {
+      const key = keyOfUrl(i.url, i.kind, i.schoologyId);
+      let e = evidence.get(key);
+      // The report entry must belong to the same course, when both say which.
+      if (e && e.courseId && i.courseId && e.courseId !== i.courseId) e = null;
+      if (e) used.add(key);
+      out.push(make(i, e));
+    }
+    // Work Schoology marks Missing that was never collected from the course pages is still listed.
+    for (const [key, e] of evidence) {
+      if (used.has(key) || !e.missing || !e.courseId || !byId.has(e.courseId)) continue;
+      const id = key.slice(2);
+      if ((items || {})[id]) continue;
+      out.push(make({ schoologyId: id, title: e.title, courseId: e.courseId, kind: key[0] === 'd' ? 'discussion' : 'assignment' }, e));
     }
     return out;
   }
@@ -162,30 +257,55 @@
   /** Kept for callers that expect it: rows are already one per Schoology id, so nothing is merged or dropped. */
   const dedupe = (list) => list;
 
-  const isSubmitted = (r) => r.submission === 'submitted' || r.submission === 'late';
-  const isGraded = (r) => !!r.grade;
+  const isSubmitted = (r) => r.submission === 'submitted' || r.submission === 'late' || r.official === 'pending';
+  const isGraded = (r) => !!r.grade || r.official === 'graded';
+  const isFinished = (r) => r.state === 'finished' || r.state === 'done';
 
   const VIEWS = {
-    upcoming: { label: 'Upcoming', test: (r) => r.deadline === 'future' && !r.completedLocal && !isSubmitted(r) },
+    upcoming: { label: 'Upcoming', test: (r) => r.state === 'upcoming' },
     today: { label: 'Due today', test: (r, now, off) => !!r.due && r.due.date === todayDate(now, off) },
-    overdue: { label: 'Past due', test: (r) => r.pastDue },
-    flagged: { label: 'Marked overdue by Schoology', test: (r) => r.officialOverdue && !r.completedLocal && !isSubmitted(r) },
+    overdue: { label: 'Missing or overdue', test: (r) => r.pastDue },
+    review: { label: 'Check status', test: (r) => r.state === 'unverified' || r.state === 'review' || !!r.conflict || r.discrepancy },
+    flagged: { label: 'On Schoology’s overdue list', test: (r) => r.officialOverdue && !r.completedLocal && !isSubmitted(r) },
     submitted: { label: 'Submitted', test: (r) => isSubmitted(r) },
-    completed: { label: 'Marked done by me', test: (r) => r.completedLocal },
     graded: { label: 'Graded', test: (r) => isGraded(r) },
+    exempt: { label: 'Exempt', test: (r) => r.official === 'exempt' },
+    completed: { label: 'Marked done by me', test: (r) => r.completedLocal },
     nodue: { label: 'No due date', test: (r) => r.deadline === 'none' },
     all: { label: 'All', test: () => true },
   };
 
+  /** The few words shown beside a row: [text, kind]. Every screen uses these. */
+  function labels(r) {
+    const out = [];
+    if (r.official === 'missing') out.push(['Missing', 'bad']);
+    else if (r.state === 'overdue') out.push(['Overdue', 'bad']);
+    else if (r.official === 'exempt') out.push(['Exempt', '']);
+    else if (r.official === 'pending') out.push(['Submitted, awaiting grade', 'ok']);
+    else if (r.official === 'late') out.push(['Submitted late', 'ok']);
+    else if (r.official === 'submitted') out.push(['Submitted', 'ok']);
+    else if (r.state === 'unverified') out.push(['Status not known', '']);
+    if (r.grade && r.official !== 'exempt') out.push(['Grade: ' + r.grade, '']);
+    if (r.completedLocal) out.push(['Done by me', '']);
+    if (r.discrepancy) out.push(['Also on Schoology’s overdue list', 'warn']);
+    return out;
+  }
+
   /** Why this row is where it is, in one sentence. */
   function why(r) {
-    if (r.submission === 'late') return 'Schoology shows it as submitted late.';
-    if (r.submission === 'submitted') return 'Schoology shows it as submitted.';
+    if (r.conflict) return r.conflict;
+    if (r.state === 'review') return 'You marked it done here, but Schoology’s grade report says Missing.';
+    if (r.official === 'missing') return 'Schoology’s grade report marks it Missing.';
+    if (r.official === 'exempt') return 'Schoology marks you exempt from it.';
+    if (r.official === 'pending') return 'Schoology shows a submission that has not been graded yet.';
+    if (r.official === 'late') return 'Schoology shows it as submitted late.';
+    if (r.official === 'submitted') return 'Schoology shows it as submitted.';
+    if (r.official === 'graded') return 'Schoology shows a grade for it.';
     if (r.completedLocal) return 'You marked it done on this device. Schoology may not show it as submitted.';
-    if (r.grade) return 'Schoology shows a grade for it.';
+    if (r.discrepancy) return 'Schoology lists this as overdue, but the due date Nexus read is later. Check it in Schoology.';
     if (r.deadline === 'none') return 'No due date was found.';
-    if (r.deadline === 'past') return r.officialOverdue ? 'The due date has passed, and Schoology lists it as overdue.' : 'The due date has passed and nothing shows it as submitted.';
-    if (r.discrepancy) return 'Schoology lists this as overdue, but its due date has not passed yet.';
+    if (r.state === 'overdue') return r.officialOverdue ? 'The due date has passed, and Schoology lists it as overdue.' : 'The due date has passed and its drop box was still empty.';
+    if (r.state === 'unverified') return 'The due date has passed. Nexus has not seen whether it was handed in.';
     return r.timeKnown ? 'Due in the future.' : 'Due on a future day (no time was given).';
   }
 
@@ -221,5 +341,5 @@
 
   const counts = (list, now, offset) => Object.fromEntries(Object.entries(VIEWS).map(([k, v]) => [k, list.filter((r) => v.test(r, now, offset)).length]));
 
-  root.NexusAssignments = { PALETTE, defaultColor, dueOf, parseDue, nowKey, todayDate, schoolOffset, schoolClock, zoneOffset, deadlineOf, why, lookAlikes, courseView, courseList, rows, dedupe, isSubmitted, isGraded, VIEWS, SORTS, select, agenda, counts };
+  root.NexusAssignments = { PALETTE, defaultColor, dueOf, parseDue, nowKey, todayDate, schoolOffset, schoolClock, zoneOffset, deadlineOf, why, lookAlikes, courseView, courseList, rows, evidenceOf, labels, dedupe, isSubmitted, isGraded, isFinished, VIEWS, SORTS, select, agenda, counts };
 })(globalThis);

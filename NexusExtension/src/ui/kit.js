@@ -100,6 +100,28 @@
     });
   }
 
+  // What a run could not read, in words a student can act on. `retry`: asking again may help.
+  const PROBLEMS = [
+    ['denied', /did not allow/, false, (n) => `${n} page${n === 1 ? '' : 's'} your account is not allowed to open. Nothing to fix.`],
+    ['unreachable', /could not be reached/, true, (n) => `${n} page${n === 1 ? '' : 's'} did not answer. Refreshing may get ${n === 1 ? 'it' : 'them'}.`],
+    ['server', /error 5\d\d/, true, (n) => `${n} page${n === 1 ? '' : 's'} failed on Schoology’s side. Refreshing later may work.`],
+    ['missing-page', /error 4\d\d/, false, (n) => `${n} page${n === 1 ? '' : 's'} no longer exist${n === 1 ? 's' : ''} or could not be opened.`],
+    ['redirect', /redirect/, false, (n) => `${n} page${n === 1 ? '' : 's'} sent Nexus somewhere else and ${n === 1 ? 'was' : 'were'} not read.`],
+    ['layout', /no list Nexus|not in the expected/, false, (n) => `${n} course materials page${n === 1 ? ' has' : 's have'} no list Nexus recognises (an empty course, or a layout it does not know).`],
+    ['too-large', /too large/, false, (n) => `${n} page${n === 1 ? ' was' : 's were'} too large to read.`],
+    ['limit', /limit|nested|left for the next/, true, () => 'Some pages are left for a later refresh.'],
+    ['course-list', /course list could not/, true, () => 'The course list could not be read; your saved courses were used.'],
+    ['other', /./, true, (n) => `${n} other problem${n === 1 ? '' : 's'}.`],
+  ];
+  function problems(last) {
+    const counts = new Map();
+    for (const x of (last && last.skipped) || []) {
+      const p = PROBLEMS.find(([, pattern]) => pattern.test(String(x.reason || '')));
+      counts.set(p, (counts.get(p) || 0) + 1);
+    }
+    return [...counts].map(([p, n]) => ({ kind: p[0], count: n, retry: p[2], text: p[3](n) }));
+  }
+
   /**
    * One honest description of where syncing stands, from what is stored. Never says "up to date": it says when Schoology was
    * last checked. A run whose worker stopped answering is reported as interrupted, not as still running.
@@ -109,7 +131,8 @@
     const beat = (sync && (sync.heartbeat || sync.startedAt)) || 0;
     const live = !!(sync && sync.running && now - beat < 90000);
     const p = (sync && sync.progress) || {};
-    const idxText = !idx ? '' : idx.status === 'done' ? 'Older materials are indexed.' : idx.status === 'paused' ? 'Indexing older materials is paused.'
+    const lost = idx && idx.gaveUp ? ` ${idx.gaveUp} older folder${idx.gaveUp === 1 ? '' : 's'} could not be read.` : '';
+    const idxText = !idx ? '' : idx.status === 'done' ? (lost ? 'Older materials were read, except some.' + lost : 'Older materials are indexed.') + (idx.evicted ? ' Some older items were later removed to save space.' : '') : idx.status === 'paused' ? 'Indexing older materials is paused.'
       : `Older materials are being indexed in the background${idx.done ? ` (${idx.done} folder${idx.done === 1 ? '' : 's'} so far)` : ''}.`;
     const base = { index: idxText, indexStatus: idx ? idx.status : '', stats: last && last.stats, last };
     if (live) {
@@ -135,11 +158,11 @@
       : last.status === 'rate-limited' ? `Schoology asked for fewer requests (${when}). Showing saved information.`
       : last.status === 'no-courses' ? `No courses could be read (${when}). Showing saved information.`
       : last.status === 'timeout' ? `Checked ${when}; it stopped early and kept what it read.`
-      : last.status === 'partial' ? `Checked ${when}; some pages could not be read.`
+      : last.status === 'partial' ? (() => { const p = problems(last); return p.length && p.every((x) => x.kind === 'denied') ? `Checked ${when}. Some pages are not open to your account.` : `Checked ${when}; some pages could not be read.`; })()
       : !['done', 'partial', 'timeout'].includes(last.status) ? `The last refresh did not finish (${when}). Showing saved information.`
       : now - last.at < 3600000 ? `Checked ${when}` : `Showing saved information · last checked ${when}`;
     return { ...base, kind: ['done', 'partial', 'timeout'].includes(last.status) ? 'checked' : 'failed', text, ageMs: now - last.at, stale: now - last.at > 24 * 3600000 };
   }
 
-  root.NexusKit = { syncState, icon, ICONS, parseHash, formatHash, VIEW_NAMES, shrinkImage, make, dueLabel, ago, pct };
+  root.NexusKit = { syncState, problems, icon, ICONS, parseHash, formatHash, VIEW_NAMES, shrinkImage, make, dueLabel, ago, pct };
 })(globalThis);

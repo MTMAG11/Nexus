@@ -42,7 +42,7 @@ const tell = (message, sender = { id: 'x' }) => new Promise((done) => { if (!onM
 <script src="../src/scanner.js"></script>
 <script src="../src/shared.js"></script>
 <script src="../src/ui.js"></script>
-<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/themes.js"></script><script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script>
+<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/themes.js"></script><script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script>
 <script>store["nx:schema"] = 1; store["nx:settings"] = { features: { desk: true } };</script>
 <script src="../src/background.js"></script>
 <script src="fixtures/schoology-pages.js"></script>
@@ -131,6 +131,14 @@ try {
   check('discussions have no assignment page to read', asked.some((p) => p.includes('8000004')), false);
   check('progress is counted', [first.stats.courses, first.stats.folders, first.stats.details], [2, 4, 4]);
 
+  { // ---- 1.3.3: coverage is not overstated, and another course's folder is not followed
+    const bare = await scan({ only: ['7200'] }, { '/course/7200/materials': { text: '<div id="main-inner"></div>' } });
+    check('a course front page with no list is reported as not read', [bare.status, bare.skipped.map((x) => x.reason)], ['partial', ['A course’s materials page had no list Nexus recognises.']]);
+    asked.length = 0;
+    const foreign = F.pages['/course/7100/materials'].replace(/\/course\/7100\/materials\?f=502/g, '/course/7200/materials?f=502');
+    await scan({ only: ['7100'] }, { '/course/7100/materials': { text: foreign } });
+    check('a folder link into a different course is ignored', [foreign !== F.pages['/course/7100/materials'], asked.some((p) => p.includes('f=502'))], [true, false]);
+  }
   const cache = {};
   for (const i of first.items) cache[i.schoologyId] = NexusShared.mergeItem(null, i, 1);
   asked.length = 0;
@@ -595,8 +603,10 @@ try {
     store.items = Object.fromEntries(Array.from({ length: 4000 }, (_, i) => [String(i), { schoologyId: String(i), title: 'x'.repeat(900), courseId: '1', seenAt: i }]));
     let calls = 0;
     window.chrome.storage.local.set = async (values) => { if (Object.keys(values).some((k) => k.startsWith('nx:data:')) && !calls++) throw new Error('QUOTA_BYTES quota exceeded'); return realSet(values); };
+    store['nx:index'] = { scope: 'school.schoology.com|1', status: 'done', queue: [], seen: [] };
     const saved = await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:1', text: 'keep me' }, userId: '1' }, page);
     check('collected pages give way so that your note is saved', [saved.ok, Object.keys(store.items).length < 4000, store['nx:data:school.schoology.com|1'].notes['a:1'].text], [true, true, 'keep me']);
+    check('and the indexing record says some older items were removed', store['nx:index'].evicted > 0, true);
     window.chrome.storage.local.set = realSet;
     const big = { get: async (k) => window.chrome.storage.local.get(k), set: realSet, remove: window.chrome.storage.local.remove, QUOTA_BYTES: 10485760, getBytesInUse: async (keys) => (keys ? 0 : 9500000) };
     let message = '';
