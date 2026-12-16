@@ -73,6 +73,7 @@
         dot(c.color),
         h('div', { class: 'grow' }, h('a', { href: '#', on: { click: (e) => { e.preventDefault(); go('course', { courseId: c.id }); } } }, h('b', {}, c.name)),
           h('div', { class: 'small muted' }, off ? (off.src === 'schoology' ? '' : off.at ? `Entered ${ago(off.at)}` : 'Entered earlier') : est.res.percent !== null ? `${est.scored} score${est.scored === 1 ? '' : 's'} read from Schoology` : est.lettered ? `${est.lettered} letter grade${est.lettered === 1 ? '' : 's'} read` : 'No scores read yet', off && off.period ? (off.src === 'schoology' ? '' : ' · ') + off.period : '')),
+        spark(ctx, c, 96, 22),
         off ? h('div', { class: 'right' }, h('div', { class: 'big small-big', title: view.note || null }, view.text), label ? badge(label) : null)
           : est.res.percent !== null ? h('div', { class: 'right' }, h('div', { class: 'big small-big muted' }, '≈ ' + pct(est.res.rounded ?? est.res.percent, est.base.rounding.decimals)), badge('Estimate from scores', 'warn'))
           : h('div', { class: 'right' }, h('div', { class: 'big small-big muted' }, '—'), badge('Not available')));
@@ -80,14 +81,14 @@
     const used = courses.filter((c) => officialOf(ctx, c.id)).length;
     // The same calculation as the GPA tab and the dashboard: your credits, levels, exclusions, period and overrides.
     const g = gpaSummary(ctx, courses).calc;
-    return h('div', { class: 'stack' },
-      h('ul', { class: 'list card' }, rows),
+    return h('div', { class: 'overview' },
+      h('div', { class: 'gpahero' }, h('div', {}, h('div', { class: 'kicker' }, 'GPA, calculated by Nexus' + (cfg.period ? ' · ' + cfg.period : '')),
+        h('div', { class: 'figure' }, g.unweighted === null ? '—' : g.unweighted.toFixed(2)), h('div', { class: 'small muted' }, g.counted ? `${g.counted} of ${g.eligible} courses${g.incomplete ? ' (incomplete)' : ''}` : 'No grades to count yet')),
+        btn('Open the GPA calculator', () => go('gpa'), { kind: 'quiet' })),
+      h('ul', { class: 'list' }, rows),
       courses.some((c) => { const off = officialOf(ctx, c.id); return off && /^Confirm your grading scale/.test(shown(ctx, off).note); }) ? h('p', { class: 'small muted' }, 'Confirm your grading scale under Scales to see letters.') : null,
       unlinkedCard(ctx, k, courses),
-      h('p', { class: 'small muted' }, used === courses.length ? 'Every course has an official grade.' : `${used} of ${courses.length} courses have an official grade. Nexus does not guess one. You can type one on a course page.`),
-      h('div', { class: 'card row between' }, h('div', {}, h('div', { class: 'small muted' }, 'GPA, calculated by Nexus' + (cfg.period ? ' · ' + cfg.period : '')),
-        h('div', { class: 'big' }, g.unweighted === null ? '—' : g.unweighted.toFixed(2)), h('div', { class: 'small muted' }, g.counted ? `${g.counted} of ${g.eligible} courses${g.incomplete ? ' (incomplete)' : ''}` : 'No grades to count yet')),
-        btn('Open the GPA calculator', () => go('gpa'), { kind: 'quiet' })));
+      h('p', { class: 'small muted' }, used === courses.length ? 'Every course has an official grade.' : `${used} of ${courses.length} courses have an official grade. Nexus does not guess one. You can type one on a course page.`));
   }
 
   // ---------- report courses that could not be matched
@@ -471,6 +472,7 @@
     const toggle = h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, on: { change: (e) => ctx.act.settings({ features: { gradeHistory: e.target.checked } }) } }),
       h('span', {}, h('b', {}, 'Keep grade history on this device'), h('br'), h('span', { class: 'small muted' }, 'Records an official grade each time it changes. It stays in this browser, is separate for each account, and is never sent anywhere. Nexus does not make up earlier history.')));
     if (!on) return h('div', { class: 'stack' }, h('div', { class: 'card stack' }, toggle), empty('History is off. Nothing is recorded.'));
+    // once it is on, the switch and clearing sit under the chart; the chart is what you came for
     const pref = ctx.settings.graph;
     const cfg = gpaState(ctx);
     const wanted = (params && params.courseId) || pref.course;

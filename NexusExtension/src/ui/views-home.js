@@ -66,27 +66,55 @@
 
   const addDays = (date, n) => { const [y, m, d] = date.split('-').map(Number); const t = new Date(y, m - 1, d + n); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
 
+  const MAIN_VIEWS = ['upcoming', 'overdue', 'review', 'completed', 'all'];
+
+  /** Rows under the day they fall on. Past work and long lists are not split into many tiny groups. */
+  function grouped(ctx, list, sort) {
+    const T = root.NexusViewsToday, today = A.nowKey(ctx.now).slice(0, 10), groups = [];
+    const name = (r) => {
+      if (sort === 'course') return r.courseName;
+      if (sort !== 'due') return '';
+      if (!r.due) return 'No date';
+      const d = r.due.date;
+      if (r.pastDue || d < today) return 'Earlier';
+      if (d === today) return 'Today';
+      if (d === T.addDays(today, 1)) return 'Tomorrow';
+      return d < T.addDays(today, 7) ? T.dateOf(d, { weekday: 'long' }) : 'Later';
+    };
+    for (const r of list) {
+      const n = name(r);
+      let g = groups.find((x) => x.name === n);
+      if (!g) groups.push(g = { name: n, rows: [] });
+      g.rows.push(r);
+    }
+    return groups;
+  }
+
   function assignments(ctx, params) {
-    const k = make(ctx.doc); const { h, chip, btn, field, empty, badge } = k;
-    const p = { view: 'upcoming', sort: 'due', courseId: '', text: '', agenda: false, ...(params || {}) };
+    const k = make(ctx.doc); const { h, btn, empty } = k;
+    const p = { view: 'upcoming', sort: 'due', courseId: '', text: '', ...(params || {}) };
     const go = (patch) => ctx.act.go('assignments', { ...p, ...patch }, true);
     const counts = A.counts(ctx.rows, ctx.now);
     const list = A.select(ctx.rows, { view: p.view, courseIds: p.courseId ? [p.courseId] : [], text: p.text }, p.sort, ctx.now);
+    const shown = list.slice(0, 300);
     const body = !ctx.rows.length ? empty('Nothing has been collected from Schoology yet. Open Schoology and press Refresh.')
       : !list.length ? empty('Nothing matches. Try another view or clear the filters.')
-      : p.agenda ? h('div', { class: 'stack' }, A.agenda(list).map((g) => h('section', { class: 'card' }, h('h3', {}, g.date === 'none' ? 'No due date' : dueLabel({ date: g.date })), h('ul', { class: 'list' }, g.items.map((r) => rowItem(ctx, k, r))))))
-      : h('ul', { class: 'list card' }, list.slice(0, 300).map((r) => rowItem(ctx, k, r)));
-    return h('div', { class: 'stack' },
-      h('div', { class: 'head' }, h('div', {}, h('h1', {}, 'Assignments'), status(ctx, k))),
-      h('div', { class: 'chips', role: 'group', 'aria-label': 'View' }, Object.entries(A.VIEWS).map(([id, v]) => chip(`${v.label} (${counts[id]})`, p.view === id, () => go({ view: id })))),
-      h('div', { class: 'row' },
-        field('Course', h('select', { on: { change: (e) => go({ courseId: e.target.value }) } }, h('option', { value: '' }, 'All courses'),
-          ctx.courseViews.map((c) => h('option', { value: c.id, selected: c.id === p.courseId }, c.name)))),
-        field('Sort', h('select', { on: { change: (e) => go({ sort: e.target.value }) } }, [['due', 'Due date'], ['course', 'Course'], ['title', 'Title'], ['recent', 'Recently seen']].map(([v, t]) => h('option', { value: v, selected: p.sort === v }, t)))),
-        field('Filter', h('input', { type: 'search', value: p.text, placeholder: 'Words in the title', on: { change: (e) => go({ text: e.target.value }) } })),
-        h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: p.agenda, on: { change: (e) => go({ agenda: e.target.checked }) } }), 'Group by day')),
-      h('p', { class: 'notice info small' }, '“Done by me” is a private tick kept on this device. Only Schoology knows whether work was really submitted, and this extension never submits anything.'),
-      body, list.length > 300 ? h('p', { class: 'muted small' }, `Showing the first 300 of ${list.length}.`) : null);
+      : h('div', { class: 'ledger' }, grouped(ctx, shown, p.sort).map((g) => h('div', { class: 'grp' + (g.name === 'Today' ? ' hot' : '') + (g.name ? '' : ' plain') }, g.name ? h('h3', {}, g.name) : null,
+        h('ul', { class: 'list' }, g.rows.map((r) => root.NexusViewsToday.workRow(ctx, k, r, !['Today', 'Tomorrow'].includes(g.name), true))))));
+    const tab = (id) => h('button', { type: 'button', 'aria-pressed': String(p.view === id), on: { click: () => go({ view: id }) } }, A.VIEWS[id].label, h('span', { class: 'n' }, ` ${counts[id]}`));
+    const others = Object.keys(A.VIEWS).filter((id) => !MAIN_VIEWS.includes(id));
+    return h('div', { class: 'work' },
+      h('div', { class: 'head' }, h('h1', {}, 'Assignments'), status(ctx, k)),
+      h('div', { class: 'views', role: 'group', 'aria-label': 'View' }, MAIN_VIEWS.map(tab),
+        h('select', { class: 'moreviews' + (others.includes(p.view) ? ' on' : ''), 'aria-label': 'More views', on: { change: (e) => e.target.value && go({ view: e.target.value }) } },
+          h('option', { value: '', selected: !others.includes(p.view) }, 'More'), others.map((id) => h('option', { value: id, selected: p.view === id }, `${A.VIEWS[id].label} (${counts[id]})`)))),
+      h('div', { class: 'filters' },
+        h('input', { type: 'search', value: p.text, placeholder: 'Find by title', 'aria-label': 'Filter by title', on: { change: (e) => go({ text: e.target.value }) } }),
+        h('select', { 'aria-label': 'Course', on: { change: (e) => go({ courseId: e.target.value }) } }, h('option', { value: '' }, 'All courses'),
+          ctx.courseViews.map((c) => h('option', { value: c.id, selected: c.id === p.courseId }, c.name))),
+        h('select', { 'aria-label': 'Sort', on: { change: (e) => go({ sort: e.target.value }) } }, [['due', 'By due date'], ['course', 'By course'], ['title', 'By title'], ['recent', 'Recently seen']].map(([v, t]) => h('option', { value: v, selected: p.sort === v }, t)))),
+      body, list.length > 300 ? h('p', { class: 'muted small' }, `Showing the first 300 of ${list.length}.`) : null,
+      h('p', { class: 'muted small foot' }, 'A tick is your own note on this device. Only Schoology knows whether work was submitted, and Nexus never submits anything.'));
   }
 
   function courseCard(ctx, k, c, manage) {
@@ -132,17 +160,17 @@
     for (let i = 0; i < first.getDay(); i++) cells.push(h('div', { 'aria-hidden': 'true' }));
     for (let d = 1; d <= days; d++) {
       const list = byDay.get(key(d)) || [];
-      cells.push(h('div', { class: 'card flat', style: { 'min-height': '84px', padding: '6px' }, role: 'group', 'aria-label': `${first.toLocaleString(undefined, { month: 'long' })} ${d}: ${list.length} due` },
-        h('div', { class: 'small muted' }, String(d)),
-        list.slice(0, 3).map((r) => h('div', { class: 'small', style: { 'border-left': `3px solid ${r.courseColor}`, 'padding-left': '4px', 'margin-top': '2px', 'overflow-wrap': 'anywhere' } }, r.title)),
+      const isToday = key(d) === A.nowKey(ctx.now).slice(0, 10);
+      cells.push(h('div', { class: 'day' + (isToday ? ' today' : ''), role: 'group', 'aria-label': `${first.toLocaleString(undefined, { month: 'long' })} ${d}: ${list.length} due` },
+        h('div', { class: 'num' }, String(d)),
+        list.slice(0, 3).map((r) => h('div', { class: 'ev', style: { '--c': r.courseColor }, title: `${r.title}, ${r.courseName}` }, r.title)),
         list.length > 3 ? h('div', { class: 'small muted' }, `+${list.length - 3} more`) : null));
     }
     return h('div', { class: 'stack' },
       h('div', { class: 'head' }, h('h1', {}, first.toLocaleString(undefined, { month: 'long', year: 'numeric' })),
         h('div', { class: 'row' }, btn('Previous', () => ctx.act.go('calendar', { month: off - 1 })), btn('This month', () => ctx.act.go('calendar', { month: 0 })), btn('Next', () => ctx.act.go('calendar', { month: off + 1 })))),
       h('p', { class: 'muted small' }, 'Shows due dates Schoology has displayed. It does not read your class timetable, and it is not a replacement for the Schoology calendar.'),
-      ctx.rows.length ? h('div', { style: { display: 'grid', 'grid-template-columns': 'repeat(7, minmax(0, 1fr))', gap: '6px' } },
-        ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => h('div', { class: 'small muted' }, d)), cells) : empty('Nothing collected yet.'));
+      ctx.rows.length ? h('div', { class: 'month' }, ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => h('div', { class: 'wd' }, d)), cells) : empty('Nothing collected yet.'));
   }
 
   root.NexusViewsHome = { dashboard, assignments, courses, calendar, rowItem, status, courseCard };

@@ -302,6 +302,39 @@
 .nx .weekline{grid-template-columns:minmax(0,1fr)}.nx .weekline>div{min-height:0}
 .nx .ledger .grp{grid-template-columns:minmax(0,1fr)}
 }
+/* ---------- work, grades, calendar, settings */
+.nx .work .head{align-items:baseline;margin-bottom:14px}
+.nx .views{display:flex;flex-wrap:wrap;gap:2px 4px;border-bottom:1px solid var(--nx-border);margin-bottom:10px;align-items:center}
+.nx .views button{background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:7px 10px;cursor:pointer;color:var(--nx-text-muted)}
+.nx .views button:hover{color:var(--nx-text)}
+.nx .views button[aria-pressed=true]{color:var(--nx-text);border-bottom-color:var(--nx-text);font-weight:600}
+.nx .views .n{font-weight:400;color:var(--nx-text-muted);font-variant-numeric:tabular-nums;font-size:.9em}
+.nx .views select.moreviews{border:0;background:transparent;margin-left:auto;width:auto;flex:none;color:var(--nx-text-muted);padding:4px}
+.nx .views select.moreviews.on{color:var(--nx-text);font-weight:600}
+.nx .filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.nx .filters input{flex:1 1 200px;max-width:320px}
+.nx .ledger ul.list>li.wrow{padding:calc(10px*var(--s)) 0;gap:10px;align-items:baseline;border-top:0}
+.nx .ledger ul.list>li.wrow+li.wrow{border-top:1px solid color-mix(in srgb,var(--nx-border) 60%,transparent)}
+.nx .ledger .grp.plain{grid-template-columns:minmax(0,1fr)}
+.nx .work .ledger .grp>h3{font-family:var(--nx-font)}
+.nx .month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-bottom:1px solid var(--nx-border)}
+.nx .month .wd{font-size:.78em;color:var(--nx-text-muted);padding:0 6px 6px}
+.nx .month>div:not(.wd){border-top:1px solid var(--nx-border);min-height:96px;padding:6px 5px;min-width:0}
+.nx .month .num{font-size:.82em;color:var(--nx-text-muted);width:22px;height:22px;display:grid;place-items:center;border-radius:50%;font-variant-numeric:tabular-nums}
+.nx .month .today .num{background:var(--nx-text);color:var(--nx-bg);font-weight:650}
+.nx .month .ev{font-size:.76em;line-height:1.3;padding:3px 5px;margin-top:3px;border-radius:4px;background:color-mix(in srgb,var(--c) 12%,var(--nx-surface));border-left:3px solid var(--c);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.nx .gpahero{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin:6px 0 18px}
+.nx .figure{font-size:4.6em;font-weight:300;line-height:1.05;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.nx .overview>ul.list{border-top:1px solid var(--nx-border);border-bottom:1px solid var(--nx-border);margin-bottom:12px}
+.nx .gradeRow{align-items:center!important}
+.nx .gradeRow .grow>a{text-decoration:none;color:var(--nx-text)}.nx .gradeRow .grow>a:hover{text-decoration:underline}
+.nx .gradeRow .grow>a b{font-weight:560}
+.nx .gradeRow .right{text-align:right;min-width:116px}
+.nx .gradeRow .big.small-big{font-size:1.3em;font-weight:650}
+.nx .gradeRow .spark{flex:none;opacity:.85}
+.nx .settings .card,.nx .overview .card{background:transparent;box-shadow:none;border-width:1px 0 0;border-radius:0;padding-left:0;padding-right:0}
+.nx .settings .card h2{font-size:1.02em}
+@media (max-width:640px){.nx .gradeRow .spark{display:none}.nx .month>div:not(.wd){min-height:56px}.nx .month .ev{font-size:0;padding:2px;height:7px}}
 @media (forced-colors:active){.nx .card,.nx .btn,.nx .chip{border-color:CanvasText}.nx .chip[aria-pressed=true]{outline:2px solid Highlight}}
 `;
 

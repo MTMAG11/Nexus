@@ -104,14 +104,15 @@
 
   // ---------- due
   const toggle = (ctx, r, done) => { ctx.ui.lastDone = done ? { id: r.id, title: r.title } : null; return ctx.act.op('toggleComplete', { id: r.id, done }); };
-  function workRow(ctx, k, r, withDay) {
+  function workRow(ctx, k, r, withDay, full) {
     const { h } = k;
     const due = r.due && r.due.time ? new Date(2000, 0, 1, ...r.due.time.split(':').map(Number)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
     return h('li', { class: 'wrow', style: { '--c': r.courseColor } },
       h('input', { type: 'checkbox', class: 'tick', checked: r.completedLocal, 'aria-label': `Mark "${r.title}" done on this device`, title: 'Marks it done here only. This does not submit anything to Schoology.', on: { change: (e) => toggle(ctx, r, e.target.checked) } }),
-      h('span', { class: 't' }, r.url ? h('a', { href: r.url }, r.title) : r.title),
-      r.official === 'missing' ? k.badge('Missing', 'bad') : null,
-      r.discrepancy ? h('span', { class: 'badge warn', title: A.why(r) }, 'Check date') : null,
+      h('span', { class: 't' }, r.url ? h('a', { href: new URL(r.url, ctx.origin || 'https://x.invalid').href }, r.title) : r.title),
+      full ? [r.submission === 'submitted' ? k.badge('Submitted (Schoology)', 'ok') : null, r.submission === 'late' ? k.badge('Submitted late (Schoology)', 'warn') : null,
+        A.labels(r).map(([t, kind]) => k.badge(t, kind)), ctx.data.notes[r.key] ? k.badge('Has note') : null]
+        : [r.official === 'missing' ? k.badge('Missing', 'bad') : null, r.discrepancy ? h('span', { class: 'badge warn', title: A.why(r) }, 'Check date') : null],
       h('span', { class: 'meta' }, h('span', { class: 'dot', style: { background: r.courseColor }, 'aria-hidden': 'true' }), r.courseName,
         withDay && r.due ? ' · ' + dateOf(r.due.date, { month: 'short', day: 'numeric' }) : '', due && due !== '11:59 PM' && due !== '23:59' ? ' · ' + due : ''));
   }
@@ -229,5 +230,5 @@
     return true;
   }
 
-  root.NexusViewsToday = { today, tick, openWork, ledger, weekLine };
+  root.NexusViewsToday = { today, tick, openWork, ledger, weekLine, workRow, addDays, dateOf };
 })(globalThis);

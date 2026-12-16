@@ -298,7 +298,7 @@
     const k = make(ctx.doc); const { h, tabs } = k;
     const tab = (params && params.tab) || 'appearance';
     const panes = { general, appearance: (c, kk) => kk.h('div', { class: 'stack' }, root.NexusViewsStudio.studio(c, kk), navCard(c, kk), cards(c, kk), pictures(c, kk), scheduleCard(c, kk)), data, desk: (c, kk) => desk(c, kk), about };
-    return h('div', { class: 'stack' }, h('div', { class: 'head' }, h('h1', {}, 'Settings')),
+    return h('div', { class: 'stack settings' }, h('div', { class: 'head' }, h('h1', {}, 'Settings')),
       tabs([['appearance', 'Appearance'], ['general', 'General'], ['data', 'Data and privacy'], ['desk', 'Nexus Desk'], ['about', 'About']], tab, (t) => ctx.act.go('settings', { tab: t }), 'Settings sections'),
       h('div', {}, panes[tab](ctx, k)),
       h('div', { class: 'row' }, k.btn('Reset all settings', () => { if (ctx.act.confirm('Reset every setting to its default? Your notes and bookmarks are kept.')) ctx.act.resetSettings(); }, { kind: 'danger' })));
