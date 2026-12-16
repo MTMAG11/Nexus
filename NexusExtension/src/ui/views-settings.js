@@ -392,7 +392,7 @@
       if (f.size > S2.LIMITS.fileChars) { msg.textContent = 'That file is too large.'; return; }
       const r = S2.parse(await f.text());
       if (!r.ok) { msg.textContent = r.why; return; }
-      ctx.ui.scheduleNote = `Imported ${r.events.length} calendar entr${r.events.length === 1 ? 'y' : 'ies'}${r.skipped ? `; ${r.skipped} were left out (no usable time, an unknown time zone, or a repeat Nexus does not read)` : ''}.`;
+      ctx.ui.scheduleNote = `Imported ${r.events.length} calendar entr${r.events.length === 1 ? 'y' : 'ies'}${r.skipped ? `; ${r.skipped} were left out (no usable time, an unknown time zone, or a repeat Nexus does not read)` : ''}${r.partial ? `; ${r.partial} list extra one-off dates, which are not shown` : ''}.`;
       await ctx.act.op('setSchedule', { events: r.events });
     } } });
     const courses = ctx.courseViews;

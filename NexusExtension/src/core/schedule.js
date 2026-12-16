@@ -20,19 +20,23 @@
   /** UTC, the school's own clock (no zone), or a zone this browser knows. */
   const knownZone = (zone) => !zone || zone === 'UTC' || root.NexusAssignments.zoneOffset(zone, 0) !== null;
 
-  /** { ok, events: [{ n, s, e, z, r, x }], skipped } — s/e are wall-clock numbers in zone z ('' = the school's, 'UTC'). */
+  /**
+   * { ok, events: [{ n, s, e, z, r, x }], skipped, partial } — s/e are wall-clock numbers in zone z ('' = the school's,
+   * 'UTC'). `partial` counts entries that list extra dates (RDATE), which are not read: their other dates are shown.
+   */
   function parse(text) {
     if (String(text || '').length > LIMITS.fileChars) return { ok: false, why: 'That file is too large.', events: [] };
     if (!/BEGIN:VCALENDAR/i.test(text)) return { ok: false, why: 'That is not a calendar (.ics) file.', events: [] };
     const events = [], moved = [];
-    let cur = null, depth = 0, skipped = 0, unzoned = 0;
+    let cur = null, depth = 0, skipped = 0, unzoned = 0, partial = 0;
     for (const line of unfold(text)) {
       if (/^BEGIN:VEVENT/i.test(line)) { cur = { x: [] }; depth = 0; continue; }
       if (!cur) continue;
       if (/^BEGIN:/i.test(line)) { depth++; continue; }
       if (/^END:VEVENT/i.test(line)) {
         if (cur.s !== undefined && !knownZone(cur.z)) unzoned++;
-        else if (cur.s !== undefined && cur.e > cur.s && cur.e - cur.s <= 12 * 3600000 && cur.n && cur.status !== 'CANCELLED') {
+        else if (cur.s !== undefined && !cur.mixed && cur.e > cur.s && cur.e - cur.s <= 12 * 3600000 && cur.n && cur.status !== 'CANCELLED') {
+          if (cur.extra) partial++;
           events.push({ n: cur.n.slice(0, 80), s: cur.s, e: cur.e, z: cur.z, r: cur.r || null, x: cur.x.slice(0, 400), u: cur.u });
         } else skipped++;
         if (cur.rid !== undefined && cur.u) moved.push([cur.u, cur.rid]);      // one occurrence replaced or cancelled
@@ -49,14 +53,18 @@
       else if (name === 'STATUS') cur.status = value.trim().toUpperCase();
       else if (name === 'DTSTART' || name === 'DTEND') {
         const t = stamp(value); if (!t) continue;
-        if (name === 'DTSTART') { cur.s = t.wall; cur.z = t.utc ? 'UTC' : zone.slice(0, 60); } else cur.e = t.wall;
-      } else if (name === 'RECURRENCE-ID') { const t = stamp(value); if (t) cur.rid = t.wall; }
+        const z = t.utc ? 'UTC' : zone.slice(0, 60);
+        if (name === 'DTSTART') { cur.s = t.wall; cur.z = z; } else { cur.e = t.wall; cur.ez = z; }
+        // A start and an end in different zones would need both to be worked out; such an entry is left out.
+        cur.mixed = cur.ez !== undefined && cur.z !== undefined && cur.ez !== cur.z;
+      } else if (name === 'RDATE') cur.extra = true;
+      else if (name === 'RECURRENCE-ID') { const t = stamp(value); if (t) cur.rid = t.wall; }
       else if (name === 'EXDATE') { for (const v of value.split(',')) { const t = stamp(v) || stamp(v + 'T000000'); if (t) cur.x.push(Math.floor(t.wall / DAY)); } }
       else if (name === 'RRULE') {
         const p = Object.fromEntries(value.split(';').map((kv) => kv.split('=')));
         const until = stamp(p.UNTIL) || stamp((p.UNTIL || '') + 'T235959');
         // Only the repeats a school timetable uses; anything else is left out rather than half understood.
-        if ((p.FREQ === 'DAILY' || p.FREQ === 'WEEKLY') && !p.BYSETPOS && !p.BYMONTH && !p.BYMONTHDAY) {
+        if ((p.FREQ === 'DAILY' || p.FREQ === 'WEEKLY') && !p.BYSETPOS && !p.BYMONTH && !p.BYMONTHDAY && !p.BYHOUR && !p.BYMINUTE && !p.BYYEARDAY && !p.BYWEEKNO) {
           cur.r = { f: p.FREQ, i: Math.max(1, Number(p.INTERVAL) || 1), until: until ? until.wall : 0, count: Math.max(0, Number(p.COUNT) || 0), days: (p.BYDAY || '').split(',').map((d) => WEEKDAYS.indexOf(d)).filter((d) => d >= 0), w: WEEKDAYS.indexOf(p.WKST) >= 0 ? WEEKDAYS.indexOf(p.WKST) : 1 };
         } else cur.status = 'CANCELLED';
       }
@@ -65,7 +73,7 @@
     for (const e of events) delete e.u;
     if (!events.length) return { ok: false, why: unzoned ? 'That calendar names a time zone this browser does not know, so its times cannot be read safely. Export it with standard time zones.' : 'No timed events were found in that file.', events: [] };
     events.sort((a, b) => b.s - a.s);
-    return { ok: true, why: '', events: events.slice(0, LIMITS.events), skipped: skipped + unzoned + Math.max(0, events.length - LIMITS.events), unzoned };
+    return { ok: true, why: '', events: events.slice(0, LIMITS.events), skipped: skipped + unzoned + Math.max(0, events.length - LIMITS.events), unzoned, partial };
   }
 
   const weekday = (d) => (d + 4) % 7;                           // 1 January 1970 was a Thursday
