@@ -243,7 +243,7 @@
     return i === 0 ? `${rows[0].min}% and above` : rows[i].min > 0 ? `${rows[i].min}% to under ${rows[i - 1].min}%` : `under ${rows[i - 1].min}%`;
   }
   /**
-   * One grade in the chosen form: { text, note }. A letter worked out from your scale is marked "converted". A letter is
+   * One grade in the chosen form: { text, note }. A letter worked out from your scale sets `converted`. A letter is
    * never given a percentage; at most the range your scale gives it is mentioned.
    */
   function show(g, mode, cfg) {
@@ -251,12 +251,14 @@
     if (!mode || mode === 'original') return { text: describe(g), note: '' };
     const number = g.percentShown || (finite(g.percent) ? `${Math.round(g.percent * 100) / 100}%` : '');
     const converted = !g.letter && number && scaleIsYours(cfg) ? letterFor(g.percent, cfg.gradingScale) : '';
-    const letter = g.letter || (converted ? `${converted} (converted)` : '');
+    const letter = g.letter || converted || '';
     const range = !number && g.letter ? rangeOf(g.letter, cfg) : '';
     const note = range ? `Equivalent range on your scale: ${range}` : !letter && mode !== 'percent' ? 'Confirm your grading scale to see a letter.' : '';
-    if (mode === 'percent') return { text: number || g.letter, note };
-    if (mode === 'letter') return { text: letter || number, note };
-    return { text: [letter, number].filter(Boolean).join(' · '), note };
+    // `converted` says the letter shown is not Schoology's: screens mention it where the detail is, not beside every grade.
+    const out = (text) => (converted && mode !== 'percent' ? { text, note, converted: true } : { text, note });
+    if (mode === 'percent') return out(number || g.letter);
+    if (mode === 'letter') return out(letter || number);
+    return out([letter, number].filter(Boolean).join(' · '));
   }
 
   root.NexusGradebook = { DISPLAYS, show, rangeOf, scaleIsYours, parseGradeText, GRADING_PRESETS, GPA_PRESETS, DEFAULT_LEVELS, validateGradingScale, validateGpaScale, cleanRows, letterFor, pointsFor, gpaConfig, scaleSource, gpa, observe, HISTORY_MAX, series, ordinal, officialOf, describe };

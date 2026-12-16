@@ -115,9 +115,11 @@
     d.applying = true; d.error = ''; d.help = ''; ctx.act.rerender();
     const s = d.source;
     const change = { kind: s.kind === 'data' ? 'data' : s.kind === 'url' ? 'url' : s.kind === 'clear' ? 'clear' : 'keep', style: d.style, color: d.color };
+    if (s.kind === 'library') { change.kind = 'library'; change.id = s.id; }
     if (s.kind === 'data') change.dataUrl = s.dataUrl; if (s.kind === 'url') change.url = s.url;
     const r = await ctx.act.cover(c.id, change);
     if (!r || !r.ok) { d.applying = false; d.error = (r && r.error) || 'Nexus could not save that.'; d.help = 'Your previous picture is unchanged.'; ctx.act.rerender(); return; }
+    if (s.kind === 'library') root.NexusViewsStudio.used(ctx, s.id);
     ctx.ui.coverEdit = null; ctx.act.rerender(); ctx.act.toast('Course cover saved.');
   }
 
@@ -128,7 +130,7 @@
     if (!c) { ctx.ui.coverEdit = null; return null; }
     const { h, btn, field } = k;
     const s = d.source;
-    const src = s.kind === 'data' ? s.dataUrl : s.kind === 'url' ? s.url : s.kind === 'clear' ? '' : c.cover;
+    const src = s.kind === 'data' ? s.dataUrl : s.kind === 'url' ? s.url : s.kind === 'library' ? root.NexusMedia.url(s.id, animationOn(ctx.settings, ctx.doc.defaultView)) : s.kind === 'clear' ? '' : c.cover;
     const hasPicture = !!src;
     const preview = h('div', { class: 'cpreview' });
     const drawPreview = () => {
@@ -162,13 +164,16 @@
       h('input', { type: 'url', class: 'grow', style: { flex: '1', 'min-width': '0' }, inputmode: 'url', placeholder: 'https://… link to a picture or GIF', 'aria-label': 'Picture link', value: d.urlInput, maxlength: 2000,
         on: { input: (e) => { d.urlInput = e.target.value; }, keydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); checkLink(ctx); } } } }),
       d.busy && s.kind !== 'data' ? btn('Cancel', () => cancelCheck(ctx), { kind: 'quiet' }) : btn('Check link', () => checkLink(ctx), { disabled: d.busy }));
-    const sourceNote = s.kind === 'keep' ? (c.cover ? (c.coverKind === 'remote' ? 'Current: a linked picture' : 'Current: a picture saved in Nexus') : (c.coverBlocked ? note(c) : 'No picture yet')) : s.kind === 'clear' ? 'The picture will be removed when you save.' : s.kind === 'url' ? 'New: linked picture from ' + s.host : 'New: ' + (s.name || 'picture');
+    const sourceNote = s.kind === 'keep' ? (c.cover ? (c.coverKind === 'remote' ? 'Current: a linked picture' : c.coverKind === 'library' ? 'Current: a picture from the library' : 'Current: a picture saved in Nexus') : (c.coverBlocked ? note(c) : 'No picture yet')) : s.kind === 'clear' ? 'The picture will be removed when you save.' : s.kind === 'url' ? 'New: linked picture from ' + s.host : s.kind === 'library' ? 'New: from the library' : 'New: ' + (s.name || 'picture');
     const dialog = h('div', { class: 'modalback', on: { mousedown: (e) => { if (e.target === e.currentTarget) close(ctx); } } },
       h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Course cover for ' + c.name, tabindex: '-1', on: { paste: fromClipboard, keydown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(ctx); } } } },
         h('div', { class: 'row between' }, h('h2', {}, 'Course cover'), btn(k.ico('close', 16), () => close(ctx), { kind: 'quiet', aria: 'Close without saving' })),
         h('div', { class: 'coveredit' },
           h('div', { class: 'stack' },
-            h('h3', {}, 'Picture'), fileInput, zone, urlRow, consent,
+            h('h3', {}, 'Picture'),
+            btn(d.browse ? 'Hide the library' : 'Choose from the library', () => { d.browse = !d.browse; ctx.act.rerender(); }, { kind: d.browse ? '' : 'primary' }),
+            d.browse ? root.NexusViewsStudio.library(ctx, k, { key: 'coverLib', selected: s.kind === 'library' ? s.id : (c.coverRef || '').replace(/^lib:/, ''), onPick: (id) => { d.token++; d.busy = false; d.source = { kind: 'library', id }; d.error = ''; d.help = ''; d.status = 'Chosen. Press Save to use it.'; ctx.act.rerender(); } }) : null,
+            h('p', { class: 'small muted' }, 'Or use your own:'), fileInput, zone, urlRow, consent,
             h('p', { class: 'small', role: 'status' }, d.status || ''),
             d.error ? h('div', { class: 'errorbox', role: 'alert' }, h('p', {}, d.error), d.help ? h('p', { class: 'small' }, d.help) : null) : null,
             h('p', { class: 'small muted' }, sourceNote), hasPicture ? btn('Remove picture', () => { d.source = { kind: 'clear' }; d.error = ''; d.status = ''; ctx.act.rerender(); }, { kind: 'quiet' }) : null,
@@ -179,7 +184,8 @@
               btn('Reset adjustments', () => { d.style = I().sanitizeStyle(); ctx.act.rerender(); }, { kind: 'quiet' }),
               h('p', { class: 'small muted' }, 'These only change how the picture is shown. The picture itself, including an animated GIF, is not altered.')) : null,
             h('h3', {}, 'Colour'),
-            h('div', { class: 'swatches', role: 'group', 'aria-label': 'Course colour' }, COLORS.map((col) => h('button', { type: 'button', class: 'swatch-btn', style: { background: col }, 'aria-label': 'Colour ' + col, 'aria-pressed': String(d.color === col), on: { click: () => { d.color = col; drawPreview(); preview.parentNode && void 0; ctx.act.rerender(); } } })))),
+            h('div', { class: 'swatches', role: 'group', 'aria-label': 'Course colour' }, COLORS.map((col) => h('button', { type: 'button', class: 'swatch-btn', style: { background: col }, 'aria-label': 'Colour ' + col, 'aria-pressed': String(d.color === col), on: { click: () => { d.color = col; ctx.act.rerender(); } } })),
+              h('input', { type: 'color', value: d.color || c.color || '#4338ca', 'aria-label': 'Any course colour', on: { input: (e) => { d.color = e.target.value; drawPreview(); }, change: () => ctx.act.rerender() } }))),
           h('div', { class: 'stack' }, h('h3', {}, 'Preview'), preview,
             h('p', { class: 'small muted' }, 'This cover is only on this device and this Schoology account. It is not part of a shared theme.'))),
         h('div', { class: 'row between' },

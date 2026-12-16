@@ -20,6 +20,9 @@
     themeId: 'system',
     overrides: {},
     customThemes: [],
+    themeTweaks: {},          // what you changed on a theme, kept per theme so switching loses nothing
+    palettes: [],             // your own colour sets
+    media: { favorites: [], recent: [] },   // covers from the built-in library
     features: { navigation: true, courseAppearance: true, assignments: true, search: true, bookmarks: true, notes: true, grades: true,
       gradeHistory: false, notifications: false, desk: false },
     dashboard: { order: SECTIONS, hidden: [], density: 'comfortable', coverHeight: 112, showCodes: false, showGpa: false, showPeriod: true },
@@ -30,6 +33,7 @@
     sync: { auto: true, index: true, timeZone: '' },   // auto: look for courses and recent work when Schoology opens; index: slowly read older materials in the background
     images: { remote: false, animate: 'system', covers: 'everywhere' },   // remote: pictures from the internet are off until the student allows them
     page: { rounded: true, zoom: 1 },   // how Schoology's own pages are dressed in Enhanced and Redesigned
+    graph: { course: '', range: 'all', from: '', to: '', axis: 'auto', hidden: [] },   // how the grade history chart was last set
     disabledPages: [],        // page kinds where the student turned the redesign off
   });
 
@@ -54,6 +58,15 @@
     if (Array.isArray(s.customThemes) && root.NexusThemes) {
       out.customThemes = s.customThemes.slice(0, 30).map((t) => root.NexusThemes.validate({ ...t, id: t && t.id })).filter((r) => r.ok).map((r) => r.theme);
     }
+    const T = root.NexusThemes;
+    if (U.isObject(s.themeTweaks) && T) for (const [id, t] of Object.entries(s.themeTweaks).slice(0, 60)) {
+      const kept = /^[a-z0-9-_]{1,40}$/i.test(id) ? T.tweaks(t) : {};
+      if (Object.keys(kept).length) out.themeTweaks[id] = kept;
+    }
+    if (Array.isArray(s.palettes) && T) out.palettes = s.palettes.filter((p) => U.isObject(p) && /^[a-z0-9-_]{1,40}$/i.test(String(p.id))).slice(0, 30)
+      .map((p) => ({ id: String(p.id), name: String(p.name || 'Palette').replace(/[\u0000-\u001f<>]/g, '').slice(0, 40) || 'Palette', colors: T.tweaks({ colors: p.colors }).colors || {} }));
+    if (U.isObject(s.media)) for (const k of ['favorites', 'recent']) if (Array.isArray(s.media[k]))
+      out.media[k] = [...new Set(s.media[k].filter((x) => typeof x === 'string' && /^[a-z0-9-]{1,60}$/.test(x)))].slice(0, k === 'recent' ? 24 : 150);
     if (U.isObject(s.features)) for (const f of FEATURES) if (typeof s.features[f] === 'boolean') out.features[f] = s.features[f];
     if (U.isObject(s.dashboard)) {
       if (Array.isArray(s.dashboard.order)) {
@@ -75,6 +88,14 @@
       for (const [k, v] of Object.entries(s.gpa.levels)) if (/^[a-z0-9]{1,12}$/i.test(k) && U.num(v) !== null) out.gpa.levels[k] = U.clamp(v, 0, 2);
     }
     if (U.isObject(s.grades) && ['original', 'percent', 'letter', 'both'].includes(s.grades.display)) out.grades.display = s.grades.display;
+    if (U.isObject(s.graph)) {
+      const g = s.graph;
+      if (typeof g.course === 'string' && /^(all|[\w-]{1,40})?$/.test(g.course)) out.graph.course = g.course;
+      if (['all', '90', '30', 'custom'].includes(g.range)) out.graph.range = g.range;
+      for (const k of ['from', 'to']) if (typeof g[k] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(g[k])) out.graph[k] = g[k];
+      if (['auto', 'percent', 'letter'].includes(g.axis)) out.graph.axis = g.axis;
+      if (Array.isArray(g.hidden)) out.graph.hidden = [...new Set(g.hidden.filter((x) => typeof x === 'string' && /^[\w-]{1,40}$/.test(x)))].slice(0, 100);
+    }
     if (U.isObject(s.sync)) {
       if (typeof s.sync.auto === 'boolean') out.sync.auto = s.sync.auto;
       if (typeof s.sync.index === 'boolean') out.sync.index = s.sync.index;
@@ -105,7 +126,7 @@
     for (const key of Object.keys(patch)) {
       if (bad.has(key)) continue;
       const v = patch[key];
-      if (root.NexusUtil.isObject(v) && root.NexusUtil.isObject(out[key]) && key !== 'overrides') {
+      if (root.NexusUtil.isObject(v) && root.NexusUtil.isObject(out[key]) && key !== 'overrides' && key !== 'themeTweaks') {
         for (const k of Object.keys(v)) if (!bad.has(k)) out[key][k] = v[k];
       } else out[key] = v;
     }

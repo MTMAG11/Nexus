@@ -2,6 +2,17 @@
 
 Beta packages are built locally, kept on the owner's Desktop and not published.
 
+## 1.3.6 (manifest 1.8.6)
+- Theme engine with sixteen presets (the six earlier themes keep their names and look), and an Appearance Studio:
+  preview before apply, colours with hex entry, palettes, type, layout, corners, shadows, transparency, texture,
+  background, saved themes, theme files. See [docs/appearance.md](docs/appearance.md).
+- A built-in cover library of 170 original pictures (34 designs in 5 colourways, 95 animated), drawn as SVG by the
+  extension. Nothing is downloaded.
+- Grade history: all courses on one chart in course colours, percentages or letters, date range, period, show/hide,
+  and a readings table. Lines are steps between readings.
+- A letter worked out from your scale is shown plainly; the course page and the readings table say where it came from.
+- New appearance choices are part of the complete backup. Data from 1.3.5 and earlier is unchanged.
+
 ## 1.3.5 (manifest 1.8.5)
 - GPA uses Schoology's official grades ahead of estimates saved by versions before 1.2. A grade you entered stays, shows
   what Schoology has, and can be handed back with "Use Schoology grade".

@@ -17,11 +17,11 @@ window.chrome = { storage: { local: area, onChanged: { addListener: (f) => liste
   runtime: { getManifest: () => ({ version: '1.5.0', version_name: '1.0.0' }), getURL: (x) => 'chrome-extension://x/' + x }, permissions: { request: async () => true } };
 </script>
 <script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/themes.js"></script>
-<script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script>
+<script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script>
 <script src="../src/core/backup.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/search.js"></script>
 <script src="fixtures/grade-report.js"></script>
-<script src="../src/ui/styles.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-cover.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/views-tools.js"></script>
-<script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/app-core.js"></script>
+<script src="../src/ui/styles.js"></script><script src="../src/ui/skins.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-cover.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/views-tools.js"></script>
+<script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/views-studio.js"></script><script src="../src/ui/app-core.js"></script>
 <script>
 (async () => {
 const results = []; let failures = 0;
@@ -324,10 +324,30 @@ check('switching to Classic is saved and loses nothing', [NexusSettings.sanitize
 const safe = all('input[type=checkbox]').find((c) => c.parentElement.textContent.startsWith('Safe mode')); safe.checked = true; change(safe); await wait(300);
 check('safe mode is saved', NexusSettings.sanitize(mem['nx:settings']).safeMode, true); safe.checked = false; change(safe); await wait(300);
 app.go('settings', { tab: 'appearance' }); await wait(60);
-click(buttonByText('Duplicate as a custom theme')); await wait(100);
-check('the theme editor opens with a live preview and contrast result', [!!find('input[type=color]'), /contrast looks readable|contrast/i.test(text()) || all('.badge').length > 0], [true, true]);
-click(buttonByText('Save theme')); await wait(350);
-check('saving creates a custom theme and selects it', [NexusSettings.sanitize(mem['nx:settings']).customThemes.length, NexusSettings.sanitize(mem['nx:settings']).themeId.startsWith('theme')], [1, true]);
+const saved = () => NexusSettings.sanitize(mem['nx:settings']);
+const tileNamed = (n) => all('.studio .tile').find((t) => t.getAttribute('aria-label') === 'Theme ' + n);
+check('the gallery offers every preset with a miniature of its own look', [all('.studio .tile').length, tileNamed('Retro').getAttribute('data-nx-skin'), tileNamed('Terminal').style.getPropertyValue('--nx-font').includes('mono'), !!tileNamed('Paper').querySelector('.m-card')], [NexusThemes.BUILTIN.length + 1, 'retro', true, true]);
+const untouched = JSON.stringify(mem['nx:settings']);
+click(tileNamed('Terminal')); await wait(150);
+check('choosing a theme only previews it: the screen changes and nothing is saved', [host.getAttribute('data-nx-skin'), JSON.stringify(mem['nx:settings']) === untouched, !!buttonByText('Apply'), !!buttonByText('Cancel')], ['terminal', true, true, true]);
+click(buttonByText('Cancel')); await wait(150);
+check('cancel puts the screen back', [host.getAttribute('data-nx-skin'), !!buttonByText('Apply')], ['classic', false]);
+click(tileNamed('Paper')); await wait(150);
+const hex = find('.studio input.hex'); change(hex, '#123456'); await wait(150);
+check('a colour typed as hex is previewed', [host.style.getPropertyValue('--nx-accent'), JSON.stringify(mem['nx:settings']) === untouched], ['#123456', true]);
+click(buttonByText('Apply')); await wait(400);
+check('apply saves the theme and the change, kept with that theme only', [saved().themeId, saved().themeTweaks.paper.colors.accent, Object.keys(saved().themeTweaks)], ['paper', '#123456', ['paper']]);
+click(buttonByText('Undo last apply')); await wait(400);
+check('the last apply can be undone', [saved().themeId, saved().themeTweaks], [JSON.parse(untouched).themeId || 'system', {}]);
+click(tileNamed('Paper')); await wait(150);
+click(buttonByText('Save as a new theme')); await wait(450);
+check('saving creates a custom theme that keeps its look, and selects it', [saved().customThemes.length, saved().themeId.startsWith('theme'), saved().customThemes[0].skin, saved().customThemes[0].headingFont], [1, true, 'paper', 'editorial']);
+app.go('home'); await wait(100); app.go('settings'); await wait(150);
+click(tileNamed('Retro')); await wait(150);
+check('preview also works when Settings is opened from the sidebar, with no tab named', [host.getAttribute('data-nx-skin'), !!buttonByText('Apply')], ['retro', true]);
+app.go('home'); await wait(150);
+check('leaving the screen drops an unapplied preview', [host.getAttribute('data-nx-skin'), saved().themeId.startsWith('theme')], ['paper', true]);
+app.go('settings', { tab: 'appearance' }); await wait(150);
 app.go('settings', { tab: 'data' }); await wait(60);
 check('privacy screen states plainly that storage is not encrypted', /not encrypted/.test(text()), true);
 click(buttonByText('Reset all settings')); await wait(300);
@@ -367,9 +387,9 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
     app.go('grades', { tab: 'gpa' }); await wait(300);
     check('the overview, the GPA tab and the shared summary give one GPA, using credits and courses added by hand', [!!plain, weighted !== plain, weighted, text().includes(weighted)], [true, true, summary.unweighted.toFixed(2), true]);
     mem['nx:settings'] = NexusSettings.sanitize({ ...mem['nx:settings'], grades: { display: 'letter' } }); await wait(500); app.go('grades'); await wait(300);
-    check('showing letters without a confirmed scale invents none, and leaves the GPA alone', [/\(converted\)/.test(text()), text().includes('95.39%'), overviewGpa()], [false, true, weighted]);
+    check('showing letters without a confirmed scale invents none, and leaves the GPA alone', [text().includes('(converted)'), text().includes('95.39%'), overviewGpa()], [false, true, weighted]);
     await store.mutateData(SCOPE, (d) => { d.gpaConfig = { creditsOn: true, scaleConfirmed: true }; }); await wait(500);
-    check('with a confirmed scale a letter is shown and marked as converted', /A \(converted\)/.test(text()), true);
+    check('with a confirmed scale a plain letter is shown, explained once rather than on each grade', [all('.gradeRow .big').some((e) => e.textContent === 'A'), text().includes('(converted)'), text().includes('follows your grading scale')], [true, false, true]);
     mem['nx:settings'] = NexusSettings.sanitize({ ...mem['nx:settings'], grades: { display: 'original' } });
     await store.mutateData(SCOPE, (d) => { d.gpaCourses = []; d.gpaConfig = null; }); await wait(500); app.go('grades'); await wait(300);
   }
@@ -486,6 +506,49 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   const kinds = NexusKit.problems({ skipped: [{ reason: 'A course’s materials page had no list Nexus recognises.' }, { reason: 'something new' }] });
   check('each kind of unread page is named in plain words, with no page address', [kinds.length, kinds.every((k) => k.text && !/http|\/course\//.test(k.text))], [2, true]);
   check('diagnostics report statuses and problem kinds without a title, grade or address', (() => { const t = NexusViewsSettings.diagnostics(app.state.ctx); return [/status/i.test(t), /Essay|Lab report|18\/20|Biology|Period 3|https?:/.test(t)]; })(), [true, false]);
+}
+
+// ---------- 1.3.6: all courses on one chart, and library covers
+{
+  const keep = JSON.stringify(mem);
+  const at = (d) => Date.UTC(2026, 0, d);
+  mem['nx:scope'] = SCOPE; mem.courses = [{ id: '1', name: 'Biology', listed: true }, { id: '2', name: 'English', listed: true }, { id: '3', name: 'Art', listed: true }]; mem.items = {}; mem.origin = 'https://school.schoology.com';
+  mem['nx:idHosts'] = { 'school.schoology.com': true };
+  const r = (c, d, pct, l) => ({ c, p: '', l: l || '', pct, at: at(d), src: 'schoology' });
+  mem['nx:data:' + SCOPE] = NexusStore.sanitizeData({ courses: { 1: { color: '#2f7d5b' }, 2: { color: '#2f7d5b' }, 3: { color: '#7c3aed' } }, gradeHistory: [r('1', 1, 90), r('1', 8, 93), r('2', 2, 84), r('2', 9, 88), r('3', 3, null, 'B+'), r('3', 10, null, 'A')] });
+  await area.set({ 'nx:settings': NexusSettings.sanitize({ onboarded: true, features: { gradeHistory: true } }) }); await wait(600);
+  app.go('grades', { tab: 'history', courseId: 'all' }); await wait(300);
+  const lines = () => all('.gchart path.gline');
+  check('all courses: one line each in its course colour, and two courses sharing a colour differ in line style', [lines().map((l) => l.getAttribute('stroke')), lines()[0].getAttribute('stroke-dasharray') !== lines()[1].getAttribute('stroke-dasharray'), all('.legend label').length], [['#2f7d5b', '#2f7d5b'], true, 3]);
+  check('a letter-only course is named rather than given a percentage', [/Not drawn, because Schoology gave letters only: Art/.test(text()), all('.readings tbody tr').length], [true, 6]);
+  check('a reading holds until the next one (steps), and nothing continues after the last', /^M[\d.]+ [\d.]+H[\d.]+V[\d.]+$/.test(lines()[0].getAttribute('d')), true);
+  const box = all('.legend label').find((l) => l.textContent.trim() === 'English').querySelector('input'); box.checked = false; change(box); await wait(500);
+  check('a course can be hidden, and the choice is kept', [lines().length, NexusSettings.sanitize(mem['nx:settings']).graph.hidden, all('.readings tbody tr').length], [1, ['2'], 4]);
+  change(find('select[aria-label="History scale"]'), 'letter'); await wait(500);
+  check('as letters, only letters Schoology gave are drawn without a confirmed scale', [lines().length, lines()[0].getAttribute('stroke'), /Only letters Schoology gave are drawn/.test(text())], [1, '#7c3aed', true]);
+  await store.mutateData(SCOPE, (d) => { d.gpaConfig = { scaleConfirmed: true }; }); await wait(600);
+  check('with your scale confirmed, percentages are placed at their letters and the recorded readings are unchanged', [lines().length, mem['nx:data:' + SCOPE].gradeHistory.map((e) => [e.pct, e.l]).slice(0, 2)], [2, [[90, ''], [93, '']]]);
+  change(find('select[aria-label="History range"]'), 'custom'); await wait(300);
+  change(find('input[aria-label="From"]'), '2026-01-09'); await wait(500);
+  check('a date range keeps only the readings inside it', all('.readings tbody tr').length, 1);
+  await store.mutateData(SCOPE, (d) => { d.courses['3'].color = '#112233'; }); await wait(600);
+  check('changing a course colour changes its line', lines().map((l) => l.getAttribute('stroke')).includes('#112233'), true);
+
+  await NexusStore.create(area).setCover(SCOPE, '1', { kind: 'library', id: 'swell-ink' }); await wait(500);
+  app.go('home'); await wait(300);
+  const img = () => find('.ccard .cimg img');
+  check('a library cover is drawn from the extension itself, and stored only as its id', [mem['nx:data:' + SCOPE].courses['1'].cover, img().getAttribute('src').startsWith('data:image/svg+xml,'), img().getAttribute('src').includes('animate')], ['lib:swell-ink', true, true]);
+  mem['nx:settings'] = NexusSettings.sanitize({ ...mem['nx:settings'], images: { animate: 'never' } }); await area.set({ 'nx:settings': mem['nx:settings'] }); await wait(600);
+  check('with animation off the same cover is still', img().getAttribute('src').includes('animate'), false);
+  find('.photobtn[aria-label="Edit cover for English"]').click(); await wait(200); click(buttonByText('Choose from the library')); await wait(200);
+  check('the cover editor browses the library a page at a time, with pictures to see', [all('.medpick').length, all('.medpick img')[0].getAttribute('src').startsWith('data:image/svg+xml,'), /170 pictures/.test(text())], [24, true, true]);
+  const q = find('input[aria-label="Search pictures"]'); q.value = 'lighthouse ink'; q.dispatchEvent(new Event('input', { bubbles: true })); await wait(100);
+  check('the library can be searched', all('.medpick').map((b) => b.title), ['Lighthouse, Ink']);
+  click(find('.medstar')); await wait(400);
+  check('a favourite is remembered', NexusSettings.sanitize(mem['nx:settings']).media.favorites, ['lighthouse-ink']);
+  click(find('.medpick')); await wait(200); click(buttonByText('Save')); await wait(600);
+  check('choosing from the library saves it, keeps it under recently used, and asks no website', [mem['nx:data:' + SCOPE].courses['2'].cover, NexusSettings.sanitize(mem['nx:settings']).media.recent, NexusSettings.sanitize(mem['nx:settings']).images.remote], ['lib:lighthouse-ink', ['lighthouse-ink'], false]);
+  Object.keys(mem).forEach((k) => delete mem[k]); Object.assign(mem, JSON.parse(keep));
 }
 
 // ---- empty state (a brand-new install)

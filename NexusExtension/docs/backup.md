@@ -13,6 +13,9 @@ in, and the Nexus Desk link's state. **Export preferences only** is settings and
 
 The file is readable text with your private notes and grades. It is not encrypted. Keep it somewhere safe.
 
+From 1.3.6 the settings in a backup include theme changes, saved themes, palettes, library favourites and graph
+choices; library covers are kept as their ids.
+
 ## Restoring
 Choose the file under **Restore backup**. Nexus shows what is in it before anything changes. For a new install, sign in
 to Schoology and let Nexus refresh once first; courses you excluded are only remembered once the course list exists.

@@ -51,7 +51,7 @@
 
   // The cover height: this course's own choice, else the dashboard-wide one. Pictures are only sized by the browser, never re-encoded.
   const coverHeight = (ctx, c) => (Number.isFinite(c.coverHeight) ? c.coverHeight : (ctx.settings.dashboard && ctx.settings.dashboard.coverHeight) || 112);
-  function coverStyle(ctx, c) { return { 'background-color': c.color, '--nx-cover-h': coverHeight(ctx, c) + 'px' }; }
+  function coverStyle(ctx, c) { return { 'background-color': c.color, '--nx-course': c.color, '--nx-cover-h': coverHeight(ctx, c) + 'px' }; }
 
   /** The next few unfinished tasks of one course, and the ones marked done here. One completion store serves every screen. */
   function cardTasks(ctx, k, c) {

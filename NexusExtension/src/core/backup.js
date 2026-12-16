@@ -157,6 +157,9 @@
     next.onboarded = mine.onboarded || theirs.onboarded;      // a tour already done here is not shown again
     next.seenVersion = mine.seenVersion || theirs.seenVersion;
     next.customThemes = union(theirs.customThemes, mine.customThemes, (t) => t.id);
+    next.themeTweaks = { ...mine.themeTweaks, ...theirs.themeTweaks };
+    next.palettes = union(theirs.palettes, mine.palettes, (p) => p.id);
+    next.media = { favorites: [...new Set([...theirs.media.favorites, ...mine.media.favorites])], recent: [...new Set([...theirs.media.recent, ...mine.media.recent])] };
     return S().sanitize(next);
   }
 

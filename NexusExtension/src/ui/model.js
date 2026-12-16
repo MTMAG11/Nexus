@@ -33,9 +33,13 @@
     const wantIds = restricted ? [] : rawViews.map((v) => v.cover).filter((v) => root.NexusImages.ASSET_RE.test(v)).map((v) => v.slice(6));
     const assetKeys = wantIds.map((id) => root.NexusStore.KEYS.asset(scope, id));
     const assets = assetKeys.length ? await area.get(assetKeys) : {};
+    let calm = false;
+    try { calm = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (_) { /* no preference to read */ }
+    const moving = settings.images.animate === 'always' || (settings.images.animate !== 'never' && !calm);
     const courseViews = rawViews.map((v) => {
       let src = '', kind = '', blocked = '';
       if (root.NexusImages.ASSET_RE.test(v.cover)) { src = assets[root.NexusStore.KEYS.asset(scope, v.cover.slice(6))] || ''; kind = src ? 'local' : ''; if (!src) blocked = 'missing'; }
+      else if (v.cover.startsWith('lib:')) { src = root.NexusMedia.url(v.cover.slice(4), moving); kind = src ? 'library' : ''; if (!src) blocked = 'missing'; }
       else if (v.cover.startsWith('https://')) { if (settings.images.remote) { src = v.cover; kind = 'remote'; } else blocked = 'remote-off'; }
       else if (v.cover) { src = v.cover; kind = 'local'; }
       return { ...v, coverRef: v.cover, cover: src, coverKind: kind, coverBlocked: blocked };

@@ -5,25 +5,50 @@
   const U = root.NexusUtil;
 
   const COLOR_KEYS = ['accent', 'bg', 'surface', 'surface2', 'text', 'textMuted', 'border', 'sidebar', 'sidebarText', 'positive', 'warning', 'danger'];
+  /** Colours a theme may leave out: they then follow other colours. */
+  const EXTRA_COLORS = ['link', 'navActive'];
+  // Fonts already on the computer. Nothing is downloaded.
   const FONTS = {
     system: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
     humanist: '"Segoe UI", "Gill Sans", "Trebuchet MS", Candara, sans-serif',
     rounded: 'ui-rounded, "SF Pro Rounded", "Nunito", "Segoe UI", system-ui, sans-serif',
     serif: 'Charter, "Iowan Old Style", Georgia, "Times New Roman", serif',
     mono: 'ui-monospace, "SF Mono", Menlo, Consolas, monospace',
+    grotesk: '"Helvetica Neue", Helvetica, "Nimbus Sans", Arial, sans-serif',
+    geneva: 'Geneva, Tahoma, "DejaVu Sans", Verdana, sans-serif',
+    editorial: '"Palatino", "Palatino Linotype", "Book Antiqua", "Iowan Old Style", Georgia, serif',
+    geometric: 'Futura, "Century Gothic", "Avenir Next", Avenir, "Trebuchet MS", sans-serif',
+    typewriter: '"American Typewriter", "Courier Prime", "Courier New", Courier, monospace',
   };
+  const FONT_NAMES = { system: 'System', humanist: 'Humanist', rounded: 'Rounded', serif: 'Book serif', mono: 'Monospace', grotesk: 'Grotesque', geneva: 'Classic desktop', editorial: 'Editorial serif', geometric: 'Geometric', typewriter: 'Typewriter' };
   const DENSITY = { compact: 0.82, comfortable: 1, spacious: 1.2 };
+  /** A skin is a set of rules in the one stylesheet (styles.js), chosen by name. A theme file cannot bring its own. */
+  const SKINS = ['classic', 'minimal', 'retro', 'terminal', 'paper', 'midnight', 'pastel', 'y2k', 'glass', 'blueprint', 'brutalist'];
+  const TEXTURES = ['none', 'grain', 'ruled', 'grid', 'dots', 'stripes'];
+  /** Numeric tokens: [lowest, highest, default, label, step]. Out of range is refused, never quietly changed. */
+  const NUMBERS = {
+    radius: [0, 20, 6, 'Corner rounding', 1], cardRadius: [0, 28, 8, 'Card corner rounding', 1], borderWidth: [0, 3, 1, 'Border thickness', 1],
+    shadow: [0, 3, 0, 'Shadow', 1], surfaceAlpha: [0.55, 1, 1, 'Surface opacity', 0.05], blur: [0, 20, 0, 'Blur behind surfaces', 1],
+    fontScale: [0.8, 1.5, 1, 'Text size', 0.05], headingWeight: [400, 800, 700, 'Heading weight', 100], bodyWeight: [400, 600, 400, 'Text weight', 100],
+    tracking: [-0.02, 0.08, 0, 'Letter spacing', 0.005], contentWidth: [880, 1800, 1100, 'Content width', 20], navWidth: [180, 320, 220, 'Sidebar width', 4],
+    cardMin: [200, 380, 250, 'Course card width', 10], control: [0.85, 1.3, 1, 'Control size', 0.05],
+  };
+  const BG_KINDS = ['picture', 'gradient', 'color', 'library'];
+  const POSITIONS = ['center', 'top', 'bottom', 'left', 'right'];
+  const MEDIA_ID = /^[a-z0-9-]{1,60}$/;
 
   const light = { accent: '#4338ca', bg: '#f3f5fa', surface: '#ffffff', surface2: '#eaedf6', text: '#171b26', textMuted: '#545d73', border: '#d5dae8',
     sidebar: '#1d2140', sidebarText: '#eceefb', positive: '#146c47', warning: '#8f5300', danger: '#b42f26' };
   const dark = { accent: '#9a9bff', bg: '#13161d', surface: '#1b1f29', surface2: '#252a37', text: '#e8eaf4', textMuted: '#a5abc0', border: '#323849',
     sidebar: '#0f1117', sidebarText: '#dadcf0', positive: '#4cc38a', warning: '#e0a43c', danger: '#ff7f75' };
 
-  const make = (id, name, base, colors) => ({ format: 'nexus-theme', version: 1, id, name, base, builtin: true,
-    colors: { ...(base === 'dark' ? dark : light), ...colors }, density: 'comfortable', radius: 6, fontScale: 1, font: 'system',
-    background: { enabled: false, opacity: 0.25, blur: 0, fit: 'cover', position: 'center' } });
+  const noBackground = () => ({ enabled: false, kind: 'picture', opacity: 0.25, blur: 0, fit: 'cover', position: 'center', color: '#335577', color2: '#112233', angle: 160, media: '', animate: false });
+  const defaults = () => Object.fromEntries(Object.entries(NUMBERS).map(([k, n]) => [k, n[2]]));
+  const make = (id, name, base, colors, more = {}) => ({ format: 'nexus-theme', version: 2, id, name, base, builtin: true, skin: 'classic',
+    colors: { ...(base === 'dark' ? dark : light), ...colors }, density: 'comfortable', ...defaults(), font: 'system', headingFont: 'system', texture: 'none',
+    background: noBackground(), ...more });
 
-  // Each theme has its own identity: neutral light, slate dark, true black, a rose palette, forest green, deep ocean.
+  // The first six are the look Nexus has had; their ids never change. The rest each have their own type, shapes and surfaces.
   const BUILTIN = [
     make('nexus-light', 'Nexus Light', 'light', {}),
     make('nexus-dark', 'Nexus Dark', 'dark', {}),
@@ -32,7 +57,38 @@
       sidebar: '#4a0f29', sidebarText: '#ffe4ec', positive: '#166534', warning: '#8a4b00', danger: '#b91c1c' }),
     make('forest', 'Forest', 'light', { accent: '#2f7d5b', bg: '#f1f6f2', surface: '#ffffff', surface2: '#e3eee7', border: '#c9dacf', sidebar: '#16382a', sidebarText: '#e4f1ea' }),
     make('ocean', 'Ocean', 'dark', { accent: '#38bdf8', bg: '#0b1721', surface: '#112332', surface2: '#18304a', border: '#244661', sidebar: '#07101a', sidebarText: '#d4e9f7' }),
+
+    make('minimal', 'Minimal', 'light', { accent: '#111111', bg: '#ffffff', surface: '#ffffff', surface2: '#f4f4f2', text: '#141414', textMuted: '#62625e', border: '#e4e4e0', sidebar: '#ffffff', sidebarText: '#1a1a1a' },
+      { skin: 'minimal', radius: 2, cardRadius: 0, headingWeight: 600, tracking: -0.005, font: 'grotesk', headingFont: 'grotesk', contentWidth: 1040, navWidth: 200 }),
+    make('retro', 'Retro', 'light', { accent: '#1f4e8c', bg: '#5f8f8b', surface: '#ece7da', surface2: '#dcd5c2', text: '#17150f', textMuted: '#4a463a', border: '#3b382e', sidebar: '#d9d2bf', sidebarText: '#17150f', positive: '#1d5c33', warning: '#7a4300', danger: '#8f1f16' },
+      { skin: 'retro', radius: 0, cardRadius: 0, borderWidth: 2, shadow: 2, font: 'geneva', headingFont: 'geneva', headingWeight: 700 }),
+    make('terminal', 'Terminal', 'dark', { accent: '#5ee27a', bg: '#0a0f0a', surface: '#0d140d', surface2: '#142014', text: '#d3ead3', textMuted: '#86a886', border: '#28462c', sidebar: '#070b07', sidebarText: '#b7dcb7', positive: '#5ee27a', warning: '#f2c14e', danger: '#ff8270' },
+      { skin: 'terminal', radius: 0, cardRadius: 0, font: 'mono', headingFont: 'mono', headingWeight: 600, density: 'compact', fontScale: 0.95, contentWidth: 1240 }),
+    make('paper', 'Paper', 'light', { accent: '#8a3b1c', bg: '#f1e9d8', surface: '#fbf6ea', surface2: '#ece2cc', text: '#2b2418', textMuted: '#665a43', border: '#cfc0a0', sidebar: '#e8ddc4', sidebarText: '#2b2418', positive: '#3d6327', warning: '#855100', danger: '#9c2f1f' },
+      { skin: 'paper', radius: 3, cardRadius: 2, font: 'editorial', headingFont: 'editorial', headingWeight: 600, fontScale: 1.05, texture: 'grain', contentWidth: 1040 }),
+    make('lights-out', 'Midnight (OLED)', 'dark', { accent: '#c8b6ff', bg: '#000000', surface: '#000000', surface2: '#101012', text: '#ececee', textMuted: '#97979f', border: '#1f1f23', sidebar: '#000000', sidebarText: '#c9c9d0' },
+      { skin: 'midnight', radius: 8, cardRadius: 12, headingWeight: 500, tracking: -0.01 }),
+    make('pastel', 'Pastel', 'light', { accent: '#6b4bb8', bg: '#f6f0fb', surface: '#fffdfd', surface2: '#ece4f7', text: '#2c2340', textMuted: '#5f5478', border: '#ddd0ee', sidebar: '#dceee6', sidebarText: '#1f3a30', positive: '#1f6b4a', warning: '#855000', danger: '#a8324a', navActive: '#fbe3d0' },
+      { skin: 'pastel', radius: 12, cardRadius: 18, borderWidth: 0, font: 'rounded', headingFont: 'rounded', density: 'spacious' }),
+    make('y2k', 'Y2K', 'light', { accent: '#2b3fd6', bg: '#c9d3e6', surface: '#eef1f8', surface2: '#dce2f1', text: '#12163a', textMuted: '#464b74', border: '#8e99c4', sidebar: '#2a2f8f', sidebarText: '#eef0ff', positive: '#0f6b52', warning: '#7d4a00', danger: '#a5164f' },
+      { skin: 'y2k', radius: 14, cardRadius: 14, shadow: 2, font: 'geneva', headingFont: 'geometric', headingWeight: 700, tracking: 0.01 }),
+    make('glass', 'Glass', 'dark', { accent: '#8fd3ff', bg: '#1b2333', surface: '#25304a', surface2: '#313e5c', text: '#f2f5ff', textMuted: '#bcc6e0', border: '#5a6a92', sidebar: '#141b2b', sidebarText: '#e4eaff' },
+      { skin: 'glass', radius: 10, cardRadius: 16, surfaceAlpha: 0.7, blur: 10, shadow: 1, background: { ...noBackground(), enabled: true, kind: 'gradient', color: '#3d4f86', color2: '#1d5160', opacity: 1, angle: 140 } }),
+    make('blueprint', 'Blueprint', 'dark', { accent: '#ffd866', bg: '#143a66', surface: '#17427a', surface2: '#1d4d8c', text: '#eef6ff', textMuted: '#b7d0ee', border: '#6f9bd1', sidebar: '#0f2e54', sidebarText: '#dcebff', positive: '#8ff0b8', warning: '#ffd866', danger: '#ffb0a3' },
+      { skin: 'blueprint', radius: 0, cardRadius: 0, font: 'grotesk', headingFont: 'geometric', headingWeight: 500, tracking: 0.02, texture: 'grid' }),
+    make('brutalist', 'Brutalist', 'light', { accent: '#c22500', bg: '#e9e6df', surface: '#ffffff', surface2: '#f2ef3a', text: '#0a0a0a', textMuted: '#38383a', border: '#0a0a0a', sidebar: '#0a0a0a', sidebarText: '#ffffff' },
+      { skin: 'brutalist', radius: 0, cardRadius: 0, borderWidth: 3, shadow: 3, font: 'grotesk', headingFont: 'grotesk', headingWeight: 800, tracking: -0.01 }),
   ];
+
+  /** Coordinated colour sets that can be put on any theme. Course colours are never part of one. */
+  const PALETTES = [
+    { id: 'p-ink', name: 'Ink and paper', base: 'light', colors: { accent: '#1d3a8a', bg: '#f7f5f0', surface: '#ffffff', surface2: '#ebe7dd', text: '#16181d', textMuted: '#55585f', border: '#d8d3c6', sidebar: '#16213f', sidebarText: '#eef0f8' } },
+    { id: 'p-clay', name: 'Clay', base: 'light', colors: { accent: '#9a3b1f', bg: '#f6eee8', surface: '#fffaf6', surface2: '#eedfd3', text: '#2e1d15', textMuted: '#6b5247', border: '#dcc4b4', sidebar: '#4a2416', sidebarText: '#fbeadf' } },
+    { id: 'p-moss', name: 'Moss', base: 'light', colors: { accent: '#46601f', bg: '#f0f2e7', surface: '#fbfcf6', surface2: '#e2e6d2', text: '#1f2415', textMuted: '#545c43', border: '#c8cfb2', sidebar: '#2c3818', sidebarText: '#ecf2da' } },
+    { id: 'p-harbor', name: 'Harbor', base: 'dark', colors: { accent: '#6fd0c5', bg: '#0e1a1f', surface: '#14252c', surface2: '#1d343d', text: '#e5f1f2', textMuted: '#9fbcc0', border: '#2b4952', sidebar: '#08131a', sidebarText: '#cfe8e8' } },
+    { id: 'p-plum', name: 'Plum', base: 'dark', colors: { accent: '#e2a8f0', bg: '#19121e', surface: '#221929', surface2: '#2f2338', text: '#f1e8f5', textMuted: '#bba9c4', border: '#43334e', sidebar: '#110b16', sidebarText: '#e6d8ec' } },
+    { id: 'p-amber', name: 'Amber', base: 'dark', colors: { accent: '#ffb547', bg: '#14110b', surface: '#1c1810', surface2: '#29221480', text: '#f4ead5', textMuted: '#b9a985', border: '#40361f', sidebar: '#0c0a06', sidebarText: '#eadcb8' } },
+  ].map((p) => (p.id === 'p-amber' ? { ...p, colors: { ...p.colors, surface2: '#292214' } } : p));
 
   const normaliseColor = (v) => {
     const s = String(v ?? '').trim().toLowerCase();
@@ -52,51 +108,64 @@
     return (x + 0.05) / (y + 0.05);
   }
 
+  const numberIn = (key, v) => typeof v === 'number' && Number.isFinite(v) && v >= NUMBERS[key][0] && v <= NUMBERS[key][1];
+
+  /** Only the parts of `input` that are valid theme values. Used for what you changed on top of a theme. */
+  function tweaks(input) {
+    const out = {};
+    if (!U.isObject(input)) return out;
+    const colors = {};
+    if (U.isObject(input.colors)) for (const k of [...COLOR_KEYS, ...EXTRA_COLORS]) { const c = Object.prototype.hasOwnProperty.call(input.colors, k) ? normaliseColor(input.colors[k]) : null; if (c) colors[k] = c; }
+    if (Object.keys(colors).length) out.colors = colors;
+    for (const k of Object.keys(NUMBERS)) if (numberIn(k, input[k])) out[k] = input[k];
+    if (Object.prototype.hasOwnProperty.call(DENSITY, input.density)) out.density = input.density;
+    for (const k of ['font', 'headingFont']) if (Object.prototype.hasOwnProperty.call(FONTS, input[k])) out[k] = input[k];
+    if (TEXTURES.includes(input.texture)) out.texture = input.texture;
+    if (U.isObject(input.background)) {
+      const b = input.background, o = {};
+      for (const k of ['enabled', 'animate']) if (typeof b[k] === 'boolean') o[k] = b[k];
+      if (BG_KINDS.includes(b.kind)) o.kind = b.kind;
+      if (b.fit === 'cover' || b.fit === 'contain') o.fit = b.fit;
+      if (POSITIONS.includes(b.position)) o.position = b.position;
+      for (const [k, lo, hi] of [['opacity', 0, 1], ['blur', 0, 24], ['angle', 0, 360]]) if (typeof b[k] === 'number' && b[k] >= lo && b[k] <= hi) o[k] = b[k];
+      for (const k of ['color', 'color2']) { const c = normaliseColor(b[k]); if (c) o[k] = c; }
+      if (b.media === '' || (typeof b.media === 'string' && MEDIA_ID.test(b.media))) o.media = b.media;
+      if (Object.keys(o).length) out.background = o;
+    }
+    return out;
+  }
+  const layer = (theme, t) => ({ ...theme, ...t, colors: { ...theme.colors, ...(t.colors || {}) }, background: { ...theme.background, ...(t.background || {}) } });
+
   /**
    * Checks anything that claims to be a theme. Returns { ok, theme, errors }. Only known fields survive;
-   * unknown ones are dropped, and out-of-range numbers are refused rather than quietly changed.
+   * unknown ones are dropped, and wrong or out-of-range values are refused rather than quietly changed.
+   * Version 1 themes (before 1.3.6) are read and keep looking as they did.
    */
   function validate(input, fallbackBase) {
     const errors = [];
     if (!U.isObject(input)) return { ok: false, errors: ['Not a theme file.'] };
     if (input.format !== 'nexus-theme') errors.push('This is not a Nexus theme file.');
-    if (input.version !== 1) errors.push('Unsupported theme version.');
+    if (input.version !== 1 && input.version !== 2) errors.push('Unsupported theme version.');
     const base = input.base === 'dark' ? 'dark' : input.base === 'light' ? 'light' : (fallbackBase || 'light');
     if (input.base !== undefined && input.base !== 'dark' && input.base !== 'light') errors.push('base must be "light" or "dark".');
     const name = typeof input.name === 'string' ? input.name.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 60) : '';
     if (!name) errors.push('The theme needs a name.');
-    const colors = { ...(base === 'dark' ? dark : light) };
     if (input.colors !== undefined && !U.isObject(input.colors)) errors.push('colors must be an object.');
-    for (const [key, value] of Object.entries(U.isObject(input.colors) ? input.colors : {})) {
-      if (!COLOR_KEYS.includes(key)) continue;
-      const c = normaliseColor(value);
-      if (!c) errors.push(`${key} is not a colour (use #rrggbb).`); else colors[key] = c;
-    }
-    const range = (key, lo, hi, dflt) => {
-      if (input[key] === undefined) return dflt;
-      if (!U.num(input[key]) && input[key] !== 0) { errors.push(`${key} must be a number.`); return dflt; }
-      if (input[key] < lo || input[key] > hi) { errors.push(`${key} must be between ${lo} and ${hi}.`); return dflt; }
-      return input[key];
-    };
-    const pick = (key, allowed, dflt) => {
-      if (input[key] === undefined) return dflt;
-      if (!allowed.includes(input[key])) { errors.push(`${key} is not one of: ${allowed.join(', ')}.`); return dflt; }
-      return input[key];
-    };
+    const given = U.isObject(input.colors) ? input.colors : {};
+    for (const k of [...COLOR_KEYS, ...EXTRA_COLORS]) if (Object.prototype.hasOwnProperty.call(given, k) && !normaliseColor(given[k])) errors.push(`${k} is not a colour (use #rrggbb).`);
+    for (const k of Object.keys(NUMBERS)) if (input[k] !== undefined && !numberIn(k, input[k])) errors.push(`${k} must be a number from ${NUMBERS[k][0]} to ${NUMBERS[k][1]}.`);
+    for (const [k, allowed] of [['density', Object.keys(DENSITY)], ['font', Object.keys(FONTS)], ['headingFont', Object.keys(FONTS)], ['texture', TEXTURES], ['skin', SKINS]])
+      if (input[k] !== undefined && !allowed.includes(input[k])) errors.push(`${k} is not one of: ${allowed.join(', ')}.`);
     const bg = U.isObject(input.background) ? input.background : {};
-    const bgOpacity = bg.opacity === undefined ? 0.25 : bg.opacity, bgBlur = bg.blur === undefined ? 0 : bg.blur;
-    if (!(U.num(bgOpacity) !== null && bgOpacity >= 0 && bgOpacity <= 1)) errors.push('background.opacity must be 0 to 1.');
-    if (!(U.num(bgBlur) !== null && bgBlur >= 0 && bgBlur <= 24)) errors.push('background.blur must be 0 to 24.');
-    const theme = {
-      format: 'nexus-theme', version: 1,
-      id: typeof input.id === 'string' && /^[a-z0-9-_]{1,40}$/i.test(input.id) ? input.id : U.uid('t'),
-      name, base, colors,
-      density: pick('density', Object.keys(DENSITY), 'comfortable'),
-      radius: range('radius', 0, 20, 10), fontScale: range('fontScale', 0.8, 1.5, 1),
-      font: pick('font', Object.keys(FONTS), 'system'),
-      background: { enabled: bg.enabled === true, opacity: U.clamp(U.num(bgOpacity, 0.25), 0, 1), blur: U.clamp(U.num(bgBlur, 0), 0, 24),
-        fit: bg.fit === 'contain' ? 'contain' : 'cover', position: ['center', 'top', 'bottom', 'left', 'right'].includes(bg.position) ? bg.position : 'center' },
-    };
+    if (bg.opacity !== undefined && !(typeof bg.opacity === 'number' && bg.opacity >= 0 && bg.opacity <= 1)) errors.push('background.opacity must be 0 to 1.');
+    if (bg.blur !== undefined && !(typeof bg.blur === 'number' && bg.blur >= 0 && bg.blur <= 24)) errors.push('background.blur must be 0 to 24.');
+    const start = make(typeof input.id === 'string' && /^[a-z0-9-_]{1,40}$/i.test(input.id) ? input.id : U.uid('t'), name, base, {});
+    delete start.builtin;
+    if (input.version === 1) start.headingFont = tweaks(input).font || 'system';
+    // Version 1 drew card corners two pixels rounder than its one radius.
+    if (input.version === 1) start.cardRadius = Math.min(28, (numberIn('radius', input.radius) ? input.radius : start.radius) + 2);
+    const theme = layer(start, tweaks(input));
+    theme.skin = SKINS.includes(input.skin) ? input.skin : 'classic';
     return { ok: errors.length === 0, theme, errors };
   }
 
@@ -109,38 +178,63 @@
     need('textMuted', 'surface', 3, 'Secondary text on cards');
     need('sidebarText', 'sidebar', 4.5, 'Text in the sidebar');
     need('accent', 'surface', 3, 'The accent colour on cards');
+    if (c.link) need('link', 'surface', 4.5, 'Links on cards');
     return out;
   }
 
   const allThemes = (custom) => [...BUILTIN, ...(custom || [])];
 
-  /** Finds the theme to use. 'system' follows the browser's light/dark preference. */
-  function resolve(settings, prefersDark) {
+  const builtin = (id) => BUILTIN.find((t) => t.id === id);
+
+  /**
+   * The theme to draw: the preset or saved theme, then what you chose everywhere (accent, density, text size), then what
+   * you changed on this theme. 'system' follows the browser's light or dark preference. `draft` stands in for your saved
+   * changes while you are still previewing.
+   */
+  function resolve(settings, prefersDark, draft) {
     const id = settings.themeId;
     const all = allThemes(settings.customThemes);
     let t = id === 'system' ? all.find((x) => x.id === (prefersDark ? 'nexus-dark' : 'nexus-light')) : all.find((x) => x.id === id);
     t = t || BUILTIN[0];
     const o = U.isObject(settings.overrides) ? settings.overrides : {};
-    const colors = { ...t.colors };
-    if (o.accent && normaliseColor(o.accent)) colors.accent = normaliseColor(o.accent);
-    return { ...t, colors, density: o.density && DENSITY[o.density] ? o.density : t.density, fontScale: U.num(o.fontScale) ? U.clamp(o.fontScale, 0.8, 1.5) : t.fontScale };
+    const everywhere = tweaks({ density: o.density, fontScale: o.fontScale, colors: { accent: o.accent } });
+    const mine = draft !== undefined ? draft : (settings.themeTweaks || {})[t.id];
+    return { ...layer(layer(t, everywhere), tweaks(mine)), motion: settings.images && settings.images.animate === 'never' ? 'reduced' : 'full' };
   }
+
+  const SHADOWS = ['none', '0 1px 3px rgba(0,0,0,.14)', '0 4px 14px rgba(0,0,0,.18)', '0 10px 30px rgba(0,0,0,.26)'];
 
   /** The CSS variables for a theme, built only from validated values. */
   function variables(theme) {
     const v = {};
-    for (const k of COLOR_KEYS) v['--nx-' + k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase())] = theme.colors[k];
+    const c = theme.colors;
+    for (const k of COLOR_KEYS) v['--nx-' + k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase())] = c[k];
     // Derived tokens, so every component states hover, selection, links and inputs the same way.
-    v['--nx-link'] = 'var(--nx-accent)';
+    v['--nx-link'] = c.link || 'var(--nx-accent)';
+    v['--nx-nav-active'] = c.navActive || 'color-mix(in srgb, var(--nx-sidebar-text) 20%, transparent)';
     v['--nx-hover'] = 'color-mix(in srgb, var(--nx-text) 8%, transparent)';
     v['--nx-selected'] = 'color-mix(in srgb, var(--nx-accent) 16%, transparent)';
+    const alpha = Math.round(theme.surfaceAlpha * 100);
+    v['--nx-card'] = alpha >= 100 ? 'var(--nx-surface)' : `color-mix(in srgb, ${c.surface} ${alpha}%, transparent)`;
     v['--nx-input-bg'] = 'var(--nx-surface)';
     v['--nx-raised'] = 'var(--nx-surface)';
     v['--nx-focus'] = 'var(--nx-accent)';
     v['--nx-radius'] = theme.radius + 'px';
+    v['--nx-card-radius'] = theme.cardRadius + 'px';
+    v['--nx-border-w'] = theme.borderWidth + 'px';
+    v['--nx-shadow'] = SHADOWS[theme.shadow] || 'none';
+    v['--nx-blur'] = theme.blur + 'px';
     v['--nx-space'] = String(DENSITY[theme.density] || 1);
     v['--nx-font'] = FONTS[theme.font] || FONTS.system;
+    v['--nx-head-font'] = FONTS[theme.headingFont] || v['--nx-font'];
     v['--nx-font-scale'] = String(theme.fontScale);
+    v['--nx-head-weight'] = String(theme.headingWeight);
+    v['--nx-body-weight'] = String(theme.bodyWeight);
+    v['--nx-tracking'] = theme.tracking + 'em';
+    v['--nx-content-w'] = theme.contentWidth + 'px';
+    v['--nx-nav-w'] = theme.navWidth + 'px';
+    v['--nx-card-min'] = theme.cardMin + 'px';
+    v['--nx-control'] = String(theme.control);
     v['--nx-bg-opacity'] = String(theme.background.opacity);
     v['--nx-bg-blur'] = theme.background.blur + 'px';
     v['--nx-bg-fit'] = theme.background.fit;
@@ -149,10 +243,14 @@
   }
   const cssText = (theme, selector) => `${selector}{${Object.entries(variables(theme)).map(([k, v]) => `${k}:${v};`).join('')}color-scheme:${theme.base};}`;
 
-  /** The file a student exports. The background image is not included (it is large and personal). */
-  const exportTheme = (theme) => JSON.stringify({ format: 'nexus-theme', version: 1, name: theme.name, base: theme.base, colors: theme.colors,
-    density: theme.density, radius: theme.radius, fontScale: theme.fontScale, font: theme.font,
-    background: { ...theme.background, enabled: false } }, null, 2);
+  /** The file a student shares: appearance only. The background picture itself is not included. */
+  function exportTheme(theme) {
+    const out = { format: 'nexus-theme', version: 2, name: theme.name, base: theme.base, skin: theme.skin, colors: theme.colors, density: theme.density };
+    for (const k of Object.keys(NUMBERS)) out[k] = theme[k];
+    Object.assign(out, { font: theme.font, headingFont: theme.headingFont, texture: theme.texture,
+      background: { ...theme.background, enabled: theme.background.enabled && ['color', 'gradient', 'library'].includes(theme.background.kind) } });
+    return JSON.stringify(out, null, 2);
+  }
 
   function importTheme(text) {
     const parsed = U.parseJSON(text, 200_000);
@@ -161,5 +259,5 @@
     return r;
   }
 
-  root.NexusThemes = { COLOR_KEYS, FONTS, DENSITY, BUILTIN, allThemes, validate, warnings, contrast, normaliseColor, resolve, variables, cssText, exportTheme, importTheme };
+  root.NexusThemes = { EXTRA_COLORS, FONT_NAMES, SKINS, TEXTURES, NUMBERS, BG_KINDS, PALETTES, builtin, tweaks, layer, COLOR_KEYS, FONTS, DENSITY, BUILTIN, allThemes, validate, warnings, contrast, normaliseColor, resolve, variables, cssText, exportTheme, importTheme };
 })(globalThis);

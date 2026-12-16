@@ -43,7 +43,7 @@
   function sanitizeCover(v) {
     const I = root.NexusImages;
     if (typeof v !== 'string' || !v) return '';
-    if (I.ASSET_RE.test(v)) return v;
+    if (I.ASSET_RE.test(v) || /^lib:[a-z0-9-]{1,60}$/.test(v)) return v;
     if (v.startsWith('https://')) return I.validStoredUrl(v) ? v : '';
     if (v.length <= I.LIMITS.legacyGifChars && I.DATA_RE.test(v) && v.length <= (v.startsWith('data:image/gif') ? I.LIMITS.legacyGifChars : 220000)) return v;
     return '';
@@ -163,6 +163,7 @@
       const writes = {}; let cover = before, newKey = null;
       if (change.kind === 'clear') cover = '';
       else if (change.kind === 'keep') cover = before;
+      else if (change.kind === 'library') { if (!/^[a-z0-9-]{1,60}$/.test(String(change.id))) throw new Error('That picture is not in the library.'); cover = 'lib:' + change.id; }
       else if (change.kind === 'url') { if (!I.validStoredUrl(change.url)) throw new Error('That is not a usable picture address.'); cover = change.url; }
       else if (change.kind === 'data') {
         const ok = I.checkDataUrl(change.dataUrl);

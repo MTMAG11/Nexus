@@ -58,7 +58,7 @@
     else body = overview(ctx, k, courses, go);
     if (!ctx.ui.gradesAsked) { ctx.ui.gradesAsked = true; ctx.act.grades(false); }
     return h('div', { class: 'stack' },
-      h('div', { class: 'head' }, h('div', {}, h('h1', {}, 'Grades'), h('p', { class: 'muted small' }, 'Grades come from Schoology unless marked. Estimates, converted letters and what-ifs are labelled.')), h('label', { class: 'small row' }, 'Show grades as ', h('select', { 'aria-label': 'Show grades as', on: { change: (e) => ctx.act.settings({ grades: { display: e.target.value } }) } }, B.DISPLAYS.map(([v, t]) => h('option', { value: v, selected: v === ctx.settings.grades.display }, t))))),
+      h('div', { class: 'head' }, h('div', {}, h('h1', {}, 'Grades'), h('p', { class: 'muted small' }, 'Grades come from Schoology unless marked. A letter beside a Schoology percentage follows your grading scale.')), h('label', { class: 'small row' }, 'Show grades as ', h('select', { 'aria-label': 'Show grades as', on: { change: (e) => ctx.act.settings({ grades: { display: e.target.value } }) } }, B.DISPLAYS.map(([v, t]) => h('option', { value: v, selected: v === ctx.settings.grades.display }, t))))),
       reportStatus(ctx, k), tabs(TABS, TABS.some(([id]) => id === tab) ? tab : 'overview', (t) => go(t, t === 'course' || t === 'history' || t === 'insights' ? { courseId: params && params.courseId } : {}), 'Grades sections'), body);
   }
 
@@ -73,7 +73,7 @@
         dot(c.color),
         h('div', { class: 'grow' }, h('a', { href: '#', on: { click: (e) => { e.preventDefault(); go('course', { courseId: c.id }); } } }, h('b', {}, c.name)),
           h('div', { class: 'small muted' }, off ? (off.src === 'schoology' ? '' : off.at ? `Entered ${ago(off.at)}` : 'Entered earlier') : est.res.percent !== null ? `${est.scored} score${est.scored === 1 ? '' : 's'} read from Schoology` : est.lettered ? `${est.lettered} letter grade${est.lettered === 1 ? '' : 's'} read` : 'No scores read yet', off && off.period ? (off.src === 'schoology' ? '' : ' · ') + off.period : '')),
-        off ? h('div', { class: 'right' }, h('div', { class: 'big small-big' }, view.text), view.note ? h('div', { class: 'small muted' }, view.note) : null, label ? badge(label) : null)
+        off ? h('div', { class: 'right' }, h('div', { class: 'big small-big', title: view.note || null }, view.text), label ? badge(label) : null)
           : est.res.percent !== null ? h('div', { class: 'right' }, h('div', { class: 'big small-big muted' }, '≈ ' + pct(est.res.rounded ?? est.res.percent, est.base.rounding.decimals)), badge('Estimate from scores', 'warn'))
           : h('div', { class: 'right' }, h('div', { class: 'big small-big muted' }, '—'), badge('Not available')));
     });
@@ -82,6 +82,7 @@
     const g = gpaSummary(ctx, courses).calc;
     return h('div', { class: 'stack' },
       h('ul', { class: 'list card' }, rows),
+      courses.some((c) => { const off = officialOf(ctx, c.id); return off && /^Confirm your grading scale/.test(shown(ctx, off).note); }) ? h('p', { class: 'small muted' }, 'Confirm your grading scale under Scales to see letters.') : null,
       unlinkedCard(ctx, k, courses),
       h('p', { class: 'small muted' }, used === courses.length ? 'Every course has an official grade.' : `${used} of ${courses.length} courses have an official grade. Nexus does not guess one. You can type one on a course page.`),
       h('div', { class: 'card row between' }, h('div', {}, h('div', { class: 'small muted' }, 'GPA, calculated by Nexus' + (cfg.period ? ' · ' + cfg.period : '')),
@@ -163,6 +164,7 @@
     const headLeft = h('div', {},
       h('div', { class: 'small muted' }, 'Grade' + (official && official.period ? ' · ' + official.period : '')), h('div', { class: 'big' }, official ? shown(ctx, official).text : 'Not available'),
       official && shown(ctx, official).note ? h('p', { class: 'small muted' }, shown(ctx, official).note) : null,
+      official && shown(ctx, official).converted ? h('p', { class: 'small muted' }, `Schoology gives ${B.describe(official)}. The letter follows your grading scale.`) : null,
       official ? (sourceLabel(official) ? badge(sourceLabel(official)) : null) : h('p', { class: 'small muted' }, 'No official grade has been read for this course. You can type it from Schoology.'),
       // With the official grade on screen, the calculation only matters for what-ifs, so it is not headlined.
       fromSchool ? null : h('div', {}, h('div', { class: 'small muted', style: { 'margin-top': '8px' } }, 'Calculated from the scores Schoology showed'),
@@ -455,89 +457,175 @@
   }
 
   // ---------- history
+  const DASHES = ['', '7 4', '2 3', '10 3 2 3'];
+  const SHAPES = ['circle', 'square', 'diamond', 'triangle'];
+  const MARKS = 600;                    // how many points get a marker; every reading is still in the line
+  const dayStart = (text) => { const t = Date.parse(text + 'T00:00:00'); return Number.isFinite(t) ? t : 0; };
+
+  /** The letter a reading is drawn at: the one Schoology gave, else your own scale's, else none. */
+  const letterOf = (p, cfg) => p.letter || (p.percent !== null && B.scaleIsYours(cfg) ? B.letterFor(p.percent, cfg.gradingScale) : '');
+
   function historyTab(ctx, k, courses, params) {
     const { h, btn, field, empty } = k;
     const on = !!ctx.settings.features.gradeHistory;
     const toggle = h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, on: { change: (e) => ctx.act.settings({ features: { gradeHistory: e.target.checked } }) } }),
       h('span', {}, h('b', {}, 'Keep grade history on this device'), h('br'), h('span', { class: 'small muted' }, 'Records an official grade each time it changes. It stays in this browser, is separate for each account, and is never sent anywhere. Nexus does not make up earlier history.')));
     if (!on) return h('div', { class: 'stack' }, h('div', { class: 'card stack' }, toggle), empty('History is off. Nothing is recorded.'));
-    const courseId = (params && params.courseId) || courses[0].id;
-    const range = (params && params.range) || 'all';
-    const from = range === '30' ? ctx.now - 30 * 86400000 : range === '90' ? ctx.now - 90 * 86400000 : 0;
-    const course = courses.find((c) => c.id === courseId) || courses[0];
-    const all = (ctx.data.gradeHistory || []).filter((e) => e.c === course.id);
-    // The course total and each grading period are separate lines; grades read from Schoology and typed ones are not mixed.
-    const periodNames = [...new Set(all.map((e) => e.p))];
-    const period = params && periodNames.includes(params.period) ? params.period : periodNames.includes('') ? '' : periodNames[0] || '';
-    const read = all.some((e) => e.p === period && e.src === 'schoology');
-    const history = all.filter((e) => e.p === period && (!read || e.src === 'schoology'));
-    const s = B.series(history, course.id, { from });
+    const pref = ctx.settings.graph;
     const cfg = gpaState(ctx);
-    const pick = (patch) => ctx.act.go('grades', { tab: 'history', courseId: course.id, range, period, ...patch });
+    const wanted = (params && params.courseId) || pref.course;
+    const everyCourse = wanted === 'all';
+    const course = everyCourse ? null : courses.find((c) => c.id === wanted) || courses[0];
+    const range = (params && params.range) || pref.range;
+    const from = range === '30' ? ctx.now - 30 * 86400000 : range === '90' ? ctx.now - 90 * 86400000 : range === 'custom' && pref.from ? dayStart(pref.from) : 0;
+    const to = range === 'custom' && pref.to ? dayStart(pref.to) + 86400000 - 1 : 0;
+    const inRange = (e) => (!from || e.at >= from) && (!to || e.at <= to);
+    const scope = everyCourse ? courses : [course];
+    const stored = ctx.data.gradeHistory || [];
+    // The course total and each grading period are separate lines; grades read from Schoology and typed ones are not mixed.
+    const periodNames = [...new Set(stored.filter((e) => scope.some((c) => c.id === e.c)).map((e) => e.p))];
+    const period = params && periodNames.includes(params.period) ? params.period : periodNames.includes('') ? '' : periodNames[0] || '';
+    const save = (patch) => ctx.act.settings({ graph: patch });
+    const pick = (patch) => ctx.act.go('grades', { tab: 'history', courseId: everyCourse ? 'all' : course.id, range, period, ...patch });
+
+    const colorFor = (c) => c.color || root.NexusViewsCover.COLORS[courses.indexOf(c) % root.NexusViewsCover.COLORS.length];
+    const used = [];
+    const series = scope.map((c) => {
+      const mine = stored.filter((e) => e.c === c.id && e.p === period);
+      const read = mine.some((e) => e.src === 'schoology');
+      const history = mine.filter((e) => !read || e.src === 'schoology');
+      const data = B.series(history, c.id, { from, to });
+      const color = colorFor(c), same = used.filter((x) => x === color).length;
+      used.push(color);
+      return { course: c, color, dash: DASHES[same % DASHES.length], shape: SHAPES[courses.indexOf(c) % SHAPES.length], history, points: data.points, kind: data.kind, startedAt: data.startedAt };
+    }).filter((x) => x.kind !== 'empty');
+    const hidden = new Set(everyCourse ? pref.hidden : []);
+    const visible = series.filter((x) => !hidden.has(x.course.id));
+    const axis = pref.axis !== 'auto' ? pref.axis : ctx.settings.grades.display === 'letter' || (series.length && series.every((x) => x.kind === 'letter')) ? 'letter' : 'percent';
+    const value = (p) => (axis === 'percent' ? p.percent : letterOf(p, cfg) || null);
+    const drawable = visible.filter((x) => x.points.some((p) => !p.gap && value(p) !== null));
+    const left = visible.filter((x) => !drawable.includes(x));
+
+    const dateField = (key, label) => field(label, h('input', { type: 'date', value: pref[key], 'aria-label': label, on: { change: (e) => save({ [key]: e.target.value }) } }));
     const controls = h('div', { class: 'row' },
-      field('Course', h('select', { 'aria-label': 'History course', on: { change: (e) => pick({ courseId: e.target.value }) } }, courses.map((c) => h('option', { value: c.id, selected: c.id === course.id }, c.name)))),
-      field('Range', h('select', { 'aria-label': 'History range', on: { change: (e) => pick({ range: e.target.value }) } }, [['all', 'Everything recorded'], ['90', 'Last 90 days'], ['30', 'Last 30 days']].map(([v, t]) => h('option', { value: v, selected: v === range }, t)))),
-      periodNames.length > 1 ? field('Period', h('select', { 'aria-label': 'History period', on: { change: (e) => pick({ period: e.target.value }) } }, periodNames.map((p) => h('option', { value: p, selected: p === period }, p || 'Course total')))) : null);
-    const first = [...history].sort((a, b) => a.at - b.at)[0];
-    const chart = s.kind === 'empty' ? empty('No official grade has been recorded for this course in this range. Nexus keeps each change it reads from your grade report from now on.')
-      : h('div', { class: 'card stack' }, drawChart(ctx, s, cfg, ctx.settings.grades.display), h('p', { class: 'small muted' }, `Tracking began ${new Date(first ? first.at : s.startedAt).toLocaleDateString()}. Each point is when Nexus saw the grade, not when your teacher changed it.`),
-        history.filter((e) => !from || e.at >= from).length === 1 ? h('p', { class: 'small muted' }, 'Only one observation so far. A trend needs at least two.') : null,
-        s.kind === 'mixed' ? h('p', { class: 'small muted' }, 'This course has both percentages and letters. Only the percentages are drawn; the letters are in the list below.') : null);
-    const list = history.filter((e) => !from || e.at >= from).slice(-40).reverse();
-    const changed = (ctx.data.gradeChanges || []).filter((e) => e.c === course.id && (!period || e.p === period) && (!from || e.at >= from)).slice(-40).reverse();
+      field('Course', h('select', { 'aria-label': 'History course', on: { change: (e) => { save({ course: e.target.value }); pick({ courseId: e.target.value }); } } }, h('option', { value: 'all', selected: everyCourse }, 'All courses'), courses.map((c) => h('option', { value: c.id, selected: !everyCourse && c.id === course.id }, c.name)))),
+      field('Range', h('select', { 'aria-label': 'History range', on: { change: (e) => { save({ range: e.target.value }); pick({ range: e.target.value }); } } }, [['all', 'Everything recorded'], ['90', 'Last 90 days'], ['30', 'Last 30 days'], ['custom', 'Between two dates']].map(([v, t]) => h('option', { value: v, selected: v === range }, t)))),
+      range === 'custom' ? [dateField('from', 'From'), dateField('to', 'To')] : null,
+      periodNames.length > 1 ? field('Period', h('select', { 'aria-label': 'History period', on: { change: (e) => pick({ period: e.target.value }) } }, periodNames.map((p) => h('option', { value: p, selected: p === period }, p || 'Course total')))) : null,
+      field('Show as', h('select', { 'aria-label': 'History scale', on: { change: (e) => save({ axis: e.target.value }) } }, [['percent', 'Percentages'], ['letter', 'Letters']].map(([v, t]) => h('option', { value: v, selected: v === axis }, t)))));
+
+    const legend = everyCourse && series.length ? h('div', { class: 'legend', role: 'group', 'aria-label': 'Courses on the chart' }, series.map((x) => h('label', {},
+      h('input', { type: 'checkbox', checked: !hidden.has(x.course.id), on: { change: (e) => save({ hidden: e.target.checked ? pref.hidden.filter((id) => id !== x.course.id) : [...pref.hidden, x.course.id] }) } }),
+      key(ctx.doc, x), h('span', {}, x.course.name)))) : null;
+
+    const readings = series.reduce((n, x) => n + x.points.filter((p) => !p.gap).length, 0);
+    const first = series.length ? Math.min(...series.map((x) => Math.min(...x.history.map((e) => e.at)))) : 0;
+    const readout = h('p', { class: 'small', role: 'status' }, '');
+    const notes = [];
+    if (series.length) notes.push(`Tracking began ${new Date(first).toLocaleDateString()}. Each point is when Nexus saw the grade, not when your teacher changed it.`);
+    if (!everyCourse && series.length && series[0].points.length === 1) notes.push('Only one observation so far. A trend needs at least two.');
+    if (axis === 'percent' && left.length) notes.push(`Not drawn, because Schoology gave letters only: ${left.map((x) => x.course.name).join(', ')}. No percentage is made up for a letter.`);
+    if (axis === 'percent' && !everyCourse && series.length && series[0].kind === 'mixed') notes.push('This course has both percentages and letters. Only the percentages are drawn; the letters are in the list below.');
+    if (axis === 'letter') notes.push(B.scaleIsYours(cfg) ? 'A percentage is placed at the letter your grading scale gives it. What was recorded is not changed.' : 'Only letters Schoology gave are drawn. Confirm your grading scale under Scales to place percentages too.');
+    const chart = !series.length ? empty(everyCourse ? 'No official grade has been recorded in this range.' : 'No official grade has been recorded for this course in this range. Nexus keeps each change it reads from your grade report from now on.')
+      : h('div', { class: 'card stack' }, drawable.length ? drawChart(ctx, drawable, cfg, axis, value, readout) : empty(hidden.size ? 'Every course is hidden. Tick one above.' : 'Nothing can be drawn in this form. The readings are listed below.'),
+        legend, readout, notes.map((t) => h('p', { class: 'small muted' }, t)));
+
+    const rows = series.filter((x) => !hidden.has(x.course.id)).flatMap((x) => x.history.filter(inRange).map((e) => ({ ...e, name: x.course.name }))).sort((a, b) => b.at - a.at);
+    const limit = ctx.ui.historyRows || 40;
+    const table = rows.length ? h('div', { class: 'card stack' }, h('h2', {}, 'Readings'), h('div', { class: 'tablewrap' }, h('table', { class: 'readings' },
+      h('thead', {}, h('tr', {}, h('th', {}, 'Seen'), everyCourse ? h('th', {}, 'Course') : null, h('th', {}, 'Grade'), h('th', {}, 'Period'), h('th', {}, 'Source'))),
+      h('tbody', {}, rows.slice(0, limit).map((e) => {
+        const view = e.gap ? null : B.show({ letter: e.l, percent: e.pct }, e.l ? 'original' : 'both', cfg);
+        return h('tr', {}, h('td', {}, new Date(e.at).toLocaleString()), everyCourse ? h('td', {}, e.name) : null,
+          h('td', {}, e.gap ? h('span', { class: 'muted' }, 'No grade available') : view.text), h('td', {}, e.p || 'Course total'),
+          h('td', { class: 'small muted' }, e.src !== 'schoology' ? 'Entered by you' : view && view.converted ? 'Schoology; letter from your scale' : 'Schoology'));
+      })))),
+      rows.length > limit ? h('div', {}, btn(`Show more (${rows.length - limit} older)`, () => { ctx.ui.historyRows = limit + 200; ctx.act.rerender(); }, { kind: 'quiet' })) : null) : null;
+
+    const changed = (ctx.data.gradeChanges || []).filter((e) => scope.some((c) => c.id === e.c) && (!period || e.p === period) && inRange(e)).slice(-40).reverse();
     return h('div', { class: 'stack' }, h('div', { class: 'card stack' }, toggle,
-      (ctx.data.gradeHistory || []).length >= B.HISTORY_MAX ? h('p', { class: 'notice small', role: 'status' }, 'Grade history is full, so nothing new is being recorded. Nothing already recorded is removed. Settings can export a complete backup.') : null,
+      stored.length >= B.HISTORY_MAX ? h('p', { class: 'notice small', role: 'status' }, 'Grade history is full, so nothing new is being recorded. Nothing already recorded is removed. Settings can export a complete backup.') : null,
       (ctx.data.setAside || []).length ? h('div', { class: 'row small' }, h('span', { class: 'muted' }, `${ctx.data.setAside.reduce((n, g) => n + g.history.length, 0)} readings from a course link you removed are kept aside. Linking that report course again brings them back.`),
         btn('Delete them', () => { if (ctx.act.confirm('Delete the set-aside grade history readings for good?')) ctx.act.op('deleteSetAside', {}); }, { kind: 'quiet' })) : null,
       h('div', { class: 'row' }, btn('Clear all grade history', () => { if (ctx.act.confirm('Delete every recorded grade observation on this device for this account?')) ctx.act.op('clearGradeHistory', {}); }, { kind: 'danger' }))),
       controls, chart,
       changed.length ? h('div', { class: 'card stack' }, h('h2', {}, 'Changes seen in your grade report'), h('p', { class: 'small muted' }, 'Dated when Nexus saw them. It cannot tell when or why your teacher made them.'),
-        h('ul', { class: 'list' }, changed.map((e) => h('li', {}, h('div', { class: 'grow' }, root.NexusInsights.sentence(e), e.p ? h('span', { class: 'small muted' }, ' · ' + e.p) : null), h('span', { class: 'small muted' }, new Date(e.at).toLocaleDateString()))))) : null,
-      list.length ? h('ul', { class: 'list card' }, list.map((e) => h('li', {}, h('div', { class: 'grow' }, new Date(e.at).toLocaleString(), e.p ? ' · ' + e.p : ''), e.gap ? h('span', { class: 'muted' }, 'No grade available') : shown(ctx, { letter: e.l, percent: e.pct }).text))) : null);
+        h('ul', { class: 'list' }, changed.map((e) => h('li', {}, h('div', { class: 'grow' }, everyCourse ? h('b', {}, (courses.find((c) => c.id === e.c) || {}).name + ': ') : null, root.NexusInsights.sentence(e), e.p ? h('span', { class: 'small muted' }, ' · ' + e.p) : null), h('span', { class: 'small muted' }, new Date(e.at).toLocaleDateString()))))) : null,
+      table);
   }
 
-  /** An SVG of the recorded points only. Numeric courses are a line; letter-only courses are steps between labelled rows. A gap breaks the line. */
-  function drawChart(ctx, s, cfg, display) {
-    const doc = ctx.doc, W = 640, Hh = 220, L = 46, R = 14, T = 12, Bm = 30;
-    const pts = s.points;
-    const svg = svgEl(doc, 'svg', { viewBox: `0 0 ${W} ${Hh}`, role: 'img', 'aria-label': 'Grade history chart', class: 'gchart', width: '100%' });
-    const t0 = pts[0].at, t1 = pts[pts.length - 1].at, span = Math.max(1, t1 - t0);
-    const x = (at) => pts.length === 1 ? (L + (W - L - R) / 2) : L + ((at - t0) / span) * (W - L - R);
-    const numeric = s.kind === 'numeric' || s.kind === 'mixed';
+  function marker(doc, shape, cx, cy, fill, r = 4) {
+    if (shape === 'circle') return svgEl(doc, 'circle', { cx, cy, r, fill });
+    const d = shape === 'square' ? `M${cx - r} ${cy - r}h${2 * r}v${2 * r}h${-2 * r}z` : shape === 'diamond' ? `M${cx} ${cy - r - 1}L${cx + r + 1} ${cy}L${cx} ${cy + r + 1}L${cx - r - 1} ${cy}z` : `M${cx} ${cy - r - 1}L${cx + r + 1} ${cy + r}H${cx - r - 1}z`;
+    return svgEl(doc, 'path', { d, fill });
+  }
+  /** The line style and marker of a course, so lines are told apart without relying on colour. */
+  function key(doc, x) {
+    const svg = svgEl(doc, 'svg', { viewBox: '0 0 30 10', width: 30, height: 10, 'aria-hidden': 'true' });
+    svg.append(svgEl(doc, 'line', { x1: 0, x2: 30, y1: 5, y2: 5, stroke: x.color, 'stroke-width': 2, 'stroke-dasharray': x.dash }), marker(doc, x.shape, 15, 5, x.color, 3.5));
+    return svg;
+  }
+
+  /**
+   * An SVG of the recorded readings only, one line for each course. A grade holds until the next reading (steps), a gap
+   * breaks the line, and nothing is drawn after the last reading.
+   */
+  function drawChart(ctx, series, cfg, axis, value, readout) {
+    const doc = ctx.doc, W = 720, Hh = 260, L = 46, R = 14, T = 12, Bm = 30;
+    const all = series.flatMap((x) => x.points.filter((p) => !p.gap && value(p) !== null));
+    const svg = svgEl(doc, 'svg', { viewBox: `0 0 ${W} ${Hh}`, role: 'img', 'aria-label': `Grade history of ${series.length === 1 ? series[0].course.name : series.length + ' courses'}. The readings are listed below the chart.`, class: 'gchart', width: '100%' });
+    let t0 = Infinity, t1 = -Infinity;
+    for (const x of series) for (const p of x.points) { if (p.at < t0) t0 = p.at; if (p.at > t1) t1 = p.at; }
+    const span = Math.max(1, t1 - t0);
+    const x = (at) => (t0 === t1 ? L + (W - L - R) / 2 : L + ((at - t0) / span) * (W - L - R));
     let y, ticks = [];
-    if (numeric) {
-      const vals = pts.filter((p) => p.percent !== null).map((p) => p.percent);
-      const lo = Math.floor(Math.min(...vals) / 5) * 5 - 5; let hi = Math.ceil(Math.max(...vals) / 5) * 5 + 5;
+    if (axis === 'percent') {
+      let low = Infinity, high = -Infinity;
+      for (const p of all) { if (p.percent < low) low = p.percent; if (p.percent > high) high = p.percent; }
+      const lo = Math.floor(low / 5) * 5 - 5; let hi = Math.ceil(high / 5) * 5 + 5;
       if (hi - lo < 10) hi = lo + 10;
       y = (v) => T + (1 - (v - lo) / (hi - lo)) * (Hh - T - Bm);
-      const step = (hi - lo) > 30 ? 10 : 5; for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) ticks.push([v, v + '%']);
+      const step = hi - lo > 60 ? 20 : hi - lo > 30 ? 10 : 5; for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) ticks.push([v, v + '%']);
     } else {
-      const labels = [...new Set(pts.map((p) => p.letter))].filter(Boolean);
-      const order = B.ordinal('', cfg.gpaScale).labels;
-      const ranked = labels.sort((a, b) => { const ia = order.indexOf(a), ib = order.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b); });
+      const order = [...B.ordinal('', cfg.gpaScale).labels];
+      for (const row of [...cfg.gradingScale].sort((a, b) => b.min - a.min)) if (!order.includes(row.letter)) order.push(row.letter);
+      const rank = (l) => { const i = order.indexOf(l); return i < 0 ? 99 : i; };
+      const ranked = [...new Set(all.map(value))].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
       y = (v) => T + (ranked.length === 1 ? 0.5 : ranked.indexOf(v) / (ranked.length - 1)) * (Hh - T - Bm);
       ticks = ranked.map((l) => [l, l]);
     }
     for (const [v, label] of ticks) {
-      svg.append(svgEl(doc, 'line', { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: 'currentColor', 'stroke-opacity': '.12' }));
-      const t = svgEl(doc, 'text', { x: L - 6, y: y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: 'currentColor', 'fill-opacity': '.7' }); t.textContent = label; svg.append(t);
+      svg.append(svgEl(doc, 'line', { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: 'var(--nx-border, #ccd)', 'stroke-width': 1 }));
+      const t = svgEl(doc, 'text', { x: L - 6, y: y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: 'currentColor', 'fill-opacity': '.75' }); t.textContent = label; svg.append(t);
     }
-    const val = (p) => (numeric ? p.percent : p.letter);
-    let seg = [];
-    const flush = () => { if (seg.length > 1) svg.append(svgEl(doc, 'polyline', { points: seg.map((p) => `${x(p.at)},${y(val(p))}`).join(' '), fill: 'none', stroke: 'var(--nx-accent, #2f6fed)', 'stroke-width': 2, 'stroke-linejoin': 'round' })); seg = []; };
-    for (const p of pts) {
-      if (p.gap || val(p) === null || val(p) === '') { flush(); continue; }
-      if (!numeric && seg.length) seg.push({ at: p.at, letter: seg[seg.length - 1].letter });      // a letter holds until it changes
-      seg.push(p);
+    const perSeries = Math.max(2, Math.floor(MARKS / series.length));
+    const tabbable = all.length <= 60;
+    for (const line of series) {
+      let d = '', pen = false, lastY = 0;
+      const drawn = [];
+      for (const p of line.points) {
+        const v = p.gap ? null : value(p);
+        if (v === null || v === '') { pen = false; continue; }
+        const px = x(p.at).toFixed(1), py = y(v).toFixed(1);
+        d += pen ? `H${px}${py === lastY ? '' : 'V' + py}` : `M${px} ${py}`;
+        pen = true; lastY = py; drawn.push(p);
+      }
+      svg.append(svgEl(doc, 'path', { class: 'gline', d, fill: 'none', stroke: line.color, 'stroke-width': 2, 'stroke-dasharray': line.dash, 'stroke-linejoin': 'round' }));
+      const every = Math.max(1, Math.ceil(drawn.length / perSeries));
+      drawn.forEach((p, i) => {
+        if (i % every && i !== drawn.length - 1) return;
+        const c = marker(doc, line.shape, x(p.at), y(value(p)), line.color);
+        const form = B.show({ letter: p.letter, percent: p.percent }, p.letter ? 'original' : 'both', cfg);
+        const text = `${line.course.name}, ${new Date(p.at).toLocaleString()}: ${form.text}${form.converted ? ' (letter from your scale)' : ''}, ${p.src === 'schoology' ? 'read from Schoology' : 'entered by you'}`;
+        const tt = svgEl(doc, 'title', {}); tt.textContent = text; c.append(tt);
+        if (tabbable) c.setAttribute('tabindex', '0');
+        for (const type of ['pointerenter', 'focus']) c.addEventListener(type, () => { readout.textContent = text; });
+        svg.append(c);
+      });
     }
-    flush();
-    for (const p of pts) {
-      if (p.gap || val(p) === null || val(p) === '') continue;
-      const c = svgEl(doc, 'circle', { cx: x(p.at), cy: y(val(p)), r: 4, fill: 'var(--nx-accent, #2f6fed)', tabindex: 0 });
-      const tt = svgEl(doc, 'title', {}); tt.textContent = `${new Date(p.at).toLocaleString()}: ${B.show({ letter: p.letter, percent: p.percent }, display, cfg).text} (${p.src === 'schoology' ? 'read from Schoology' : 'entered by you'})`; c.append(tt); svg.append(c);
-    }
-    const d0 = svgEl(doc, 'text', { x: L, y: Hh - 8, 'font-size': 11, fill: 'currentColor', 'fill-opacity': '.7' }); d0.textContent = new Date(t0).toLocaleDateString(); svg.append(d0);
-    if (pts.length > 1) { const d1 = svgEl(doc, 'text', { x: W - R, y: Hh - 8, 'text-anchor': 'end', 'font-size': 11, fill: 'currentColor', 'fill-opacity': '.7' }); d1.textContent = new Date(t1).toLocaleDateString(); svg.append(d1); }
+    const d0 = svgEl(doc, 'text', { x: L, y: Hh - 8, 'font-size': 11, fill: 'currentColor', 'fill-opacity': '.75' }); d0.textContent = new Date(t0).toLocaleDateString(); svg.append(d0);
+    if (t1 > t0) { const d1 = svgEl(doc, 'text', { x: W - R, y: Hh - 8, 'text-anchor': 'end', 'font-size': 11, fill: 'currentColor', 'fill-opacity': '.75' }); d1.textContent = new Date(t1).toLocaleDateString(); svg.append(d1); }
     return svg;
   }
 
@@ -576,7 +664,7 @@
       scaleEditor(ctx, k, { kind: 'grading', title: 'Grading scale: percentage to letter', valueLabel: 'Starts at %', help: 'Used only when a course has a percentage but no letter. A letter from Schoology is never converted into a percentage.' }),
       scaleEditor(ctx, k, { kind: 'gpa', title: 'GPA scale: letter to points', valueLabel: 'Points', help: 'Used by the GPA calculator. Different schools give different points to the same letter.' }),
       h('label', { class: 'check card' }, h('input', { type: 'checkbox', checked: cfg.scaleConfirmed, on: { change: (e) => ctx.act.op('setGpaConfig', { config: { ...cfg, scaleConfirmed: e.target.checked } }) } }),
-        h('span', {}, h('b', {}, 'These scales match my school'), h('br'), h('span', { class: 'small muted' }, 'Removes the reminder on the GPA screen, and lets Nexus show a letter (marked “converted”) for a percentage if you ask for letters. No calculation changes.'))));
+        h('span', {}, h('b', {}, 'These scales match my school'), h('br'), h('span', { class: 'small muted' }, 'Removes the reminder on the GPA screen, and lets Nexus show a letter for a percentage if you ask for letters. No calculation changes.'))));
   }
 
   root.NexusViewsGrades = { grades, gpaSummary, gpa: (ctx, params) => grades(ctx, { ...(params || {}), tab: 'gpa' }) };

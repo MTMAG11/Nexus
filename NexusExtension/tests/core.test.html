@@ -7,7 +7,7 @@
 <script src="../src/core/gpa.js"></script>
 <script src="../src/core/themes.js"></script>
 <script src="../src/core/settings.js"></script>
-<script src="../src/core/images.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/store.js"></script><script src="../src/core/ops.js"></script>
+<script src="../src/core/images.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/store.js"></script><script src="../src/core/ops.js"></script>
 <script src="../src/core/backup.js"></script>
 <script src="../src/core/scope.js"></script>
 <script src="../src/shared.js"></script>
@@ -146,7 +146,7 @@ check('export then import round-trips', T.importTheme(JSON.stringify(good)).them
 check('import gives a new id each time and never trusts the file id', (() => { const r = T.importTheme(JSON.stringify({ ...good, id: 'nexus-dark' })); return r.theme.id !== 'nexus-dark'; })(), true);
 check('export leaves the background image out', JSON.parse(T.exportTheme({ ...T.BUILTIN[0], background: { enabled: true, opacity: 0.4, blur: 3, fit: 'cover', position: 'center' } })).background.enabled, false);
 for (const [name, bad] of [
-  ['not JSON', 'nope'], ['an array', '[]'], ['wrong format', JSON.stringify({ ...good, format: 'x' })], ['wrong version', JSON.stringify({ ...good, version: 2 })],
+  ['not JSON', 'nope'], ['an array', '[]'], ['wrong format', JSON.stringify({ ...good, format: 'x' })], ['wrong version', JSON.stringify({ ...good, version: 3 })],
   ['no name', JSON.stringify({ ...good, name: '' })], ['a colour with a url()', JSON.stringify({ ...good, colors: { accent: 'url(https://evil.example/x)' } })],
   ['a colour with script', JSON.stringify({ ...good, colors: { bg: 'red;}</style><script>alert(1)<\/script>' } })], ['radius out of range', JSON.stringify({ ...good, radius: 500 })],
   ['font not on the list', JSON.stringify({ ...good, font: 'Evil; background:url(x)' })], ['density not on the list', JSON.stringify({ ...good, density: 'huge' })],
@@ -727,8 +727,8 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   const num = { letter: '', percent: 88.2, percentShown: '88.20%' }, let_ = { letter: 'B+', percent: null };
   check('as given: the digits and letter Schoology used', [B4.show(num, 'original', yours).text, B4.show(let_, 'original', yours).text], ['88.20%', 'B+']);
   check('a letter never becomes a percentage, only the range your scale gives it', [B4.show(let_, 'percent', yours), B4.show(let_, 'percent', preset)], [{ text: 'B+', note: 'Equivalent range on your scale: 87% to under 90%' }, { text: 'B+', note: '' }]);
-  check('a letter from a percentage is marked converted, and needs your scale', [B4.show(num, 'letter', yours).text, B4.show(num, 'letter', preset).text], ['B+ (converted)', '88.20%']);
-  check('both', [B4.show(num, 'both', yours).text, B4.show({ letter: 'A', percent: 95 }, 'both', preset).text, B4.show(null, 'both', preset).text], ['B+ (converted) · 88.20%', 'A · 95%', 'Not available']);
+  check('a letter from a percentage needs your scale', [B4.show(num, 'letter', yours).text, B4.show(num, 'letter', preset).text], ['B+', '88.20%']);
+  check('both', [B4.show(num, 'both', yours).text, B4.show({ letter: 'A', percent: 95 }, 'both', preset).text, B4.show(null, 'both', preset).text], ['B+ · 88.20%', 'A · 95%', 'Not available']);
   check('the setting keeps only known forms', [NexusSettings.sanitize({ grades: { display: 'letter' } }).grades.display, NexusSettings.sanitize({ grades: { display: 'x' } }).grades.display], ['letter', 'original']);
 }
 // ---------- 1.3.4: insights and changes
@@ -828,6 +828,51 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   check('a failed write changes nothing and is reported', [await fs.restore(got.backup, {}).then(() => '', (e) => /Nothing was changed/.test(e.message)), JSON.stringify(full.d) === before], [true, true]);
   const many = (from) => Array.from({ length: 12000 }, (_, i) => ({ c: '7', p: '', l: 'A', pct: 90, at: from + i, src: 'entered' }));
   check('more history together than can be kept: refused, nothing trimmed', !!B.combine(NexusStore.sanitizeData({ gradeHistory: many(0) }), NexusStore.sanitizeData({ gradeHistory: many(50000) }), 'here').why, true);
+}
+// ---------- 1.3.6: theme engine, appearance settings, cover library
+{
+  const M = NexusMedia, T = NexusThemes, S = NexusSettings;
+  const base = (extra) => S.sanitize(extra || {});
+  check('every preset keeps a skin from the fixed list, and the six earlier ids are still there', [T.BUILTIN.every((t) => T.SKINS.includes(t.skin)), ['nexus-light', 'nexus-dark', 'midnight', 'rose', 'forest', 'ocean'].every((id) => T.builtin(id)), T.builtin('nexus-light').skin, T.BUILTIN.length], [true, true, 'classic', 16]);
+  check('presets differ in more than colour', new Set(T.BUILTIN.map((t) => [t.skin, t.font, t.headingFont, t.radius, t.cardRadius, t.borderWidth, t.shadow, t.density].join())).size >= 11, true);
+  const unreadable = T.BUILTIN.filter((t) => T.warnings(t).length).map((t) => t.id);
+  check('every preset passes its own readability checks', unreadable, []);
+  const system = [T.resolve(base(), false).id, T.resolve(base(), true).id, T.resolve(base({ themeId: 'gone' }), true).id];
+  check('the system theme follows light and dark, and an unknown id falls back', system, ['nexus-light', 'nexus-dark', 'nexus-light']);
+  const layered = base({ themeId: 'paper', overrides: { accent: '#111111', fontScale: 1.2 }, themeTweaks: { paper: { colors: { accent: '#222222' }, radius: 0 }, retro: { radius: 9 } } });
+  check('order: preset, then what you chose everywhere, then your change to this theme', [T.resolve(layered, false).colors.accent, T.resolve(layered, false).fontScale, T.resolve(layered, false).radius, T.resolve({ ...layered, themeId: 'retro' }, false).radius, T.resolve({ ...layered, themeId: 'retro' }, false).colors.accent], ['#222222', 1.2, 0, 9, '#111111']);
+  check('a preview draft replaces the saved changes without saving anything', [T.resolve(layered, false, { radius: 4 }).radius, T.resolve(layered, false, {}).radius, layered.themeTweaks.paper.radius], [4, 3, 0]);
+  check('switching themes loses no changes', [T.resolve({ ...layered, themeId: 'retro' }, false).radius, T.resolve({ ...layered, themeId: 'paper' }, false).radius], [9, 0]);
+  const hostile = base({ themeTweaks: { paper: { colors: { accent: 'url(x)', __proto__: { a: 1 } }, radius: 999, font: 'evil', texture: 'url(x)', css: 'x{}', background: { kind: 'remote', color: 'red', media: '../x', opacity: 5 } }, 'bad id!': { radius: 1 } } });
+  check('saved changes keep only known, in-range values', hostile.themeTweaks, {});
+  const merged = S.merge(base({ themeTweaks: { paper: { radius: 0 } } }), { themeTweaks: {} });
+  check('removing a theme’s changes really removes them', merged.themeTweaks, {});
+  // an appearance stored by 1.3.5 looks the same and survives being read again
+  const old = { themeId: 'mine', mode: 'redesigned', overrides: { accent: '#0e7490', density: 'compact' }, nav: { layout: 'compact' }, images: { remote: true, animate: 'never' }, dashboard: { coverHeight: 200 },
+    customThemes: [{ format: 'nexus-theme', version: 1, id: 'mine', name: 'Mine', base: 'dark', colors: { accent: '#ff00aa', bg: '#101010' }, density: 'spacious', radius: 12, fontScale: 1.1, font: 'serif', background: { enabled: true, opacity: 0.4, blur: 3, fit: 'cover', position: 'top' } }] };
+  const once = S.sanitize(old), twice = S.sanitize(JSON.parse(JSON.stringify(once))), mine = once.customThemes[0];
+  check('a 1.3.5 custom theme keeps its colours, font, corners and background', [mine.colors.accent, mine.colors.bg, mine.radius, mine.cardRadius, mine.font, mine.headingFont, mine.skin, mine.background.enabled, mine.background.kind, mine.background.position], ['#ff00aa', '#101010', 12, 14, 'serif', 'serif', 'classic', true, 'picture', 'top']);
+  check('1.3.5 choices are unchanged and the migration repeats without change', [once.themeId, once.overrides, once.nav.layout, once.images.remote, once.images.animate, once.dashboard.coverHeight, JSON.stringify(once) === JSON.stringify(twice)], ['mine', { accent: '#0e7490', density: 'compact' }, 'compact', true, 'never', 200, true]);
+  check('animation off means reduced motion in the theme', T.resolve(once, false).motion, 'reduced');
+  const full = T.validate({ ...T.builtin('y2k'), name: 'Round trip' });
+  const back = T.importTheme(T.exportTheme(full.theme));
+  check('an exported look imports with its skin, type and shapes', [back.ok, back.theme.skin, back.theme.headingFont, back.theme.cardRadius, back.theme.shadow], [true, 'y2k', 'geometric', 14, 2]);
+  const file = (patch) => T.importTheme(JSON.stringify({ format: 'nexus-theme', version: 2, name: 'x', base: 'light', ...patch })).ok;
+  check('theme files with unknown skins, textures, fonts or out-of-range numbers are refused', [file({}), file({ skin: 'x' }), file({ texture: 'url(x)' }), file({ headingFont: 'https://x' }), file({ surfaceAlpha: 0 }), file({ navWidth: 5000 }), file({ colors: { navActive: 'expression(1)' } })], [true, false, false, false, false, false, false]);
+  const prefs = base({ palettes: [{ id: 'p1', name: '<b>Mine</b>', colors: { accent: '#123456', bg: 'nope' } }], media: { favorites: ['ridges-ember', 'ridges-ember', '../x'], recent: ['swell-ink'] }, graph: { course: 'all', range: 'custom', from: '2026-01-05', to: 'x', axis: 'letter', hidden: ['7', '<'] } });
+  check('palettes, favourites and graph choices are validated', [prefs.palettes, prefs.media, prefs.graph], [[{ id: 'p1', name: 'bMine/b', colors: { accent: '#123456' } }], { favorites: ['ridges-ember'], recent: ['swell-ink'] }, { course: 'all', range: 'custom', from: '2026-01-05', to: '', axis: 'letter', hidden: ['7'] }]);
+  const kept = NexusBackup.combineSettings(base({ themeTweaks: { paper: { radius: 1 }, retro: { radius: 2 } }, palettes: [{ id: 'a', name: 'A', colors: {} }], media: { favorites: ['swell-ink'], recent: [] } }), base({ themeTweaks: { paper: { radius: 7 } }, palettes: [{ id: 'b', name: 'B', colors: {} }], media: { favorites: ['rain-ink'], recent: [] } }));
+  check('restoring combines theme changes, palettes and favourites', [kept.themeTweaks.paper.radius, kept.themeTweaks.retro.radius, kept.palettes.map((p) => p.id).sort(), kept.media.favorites.sort()], [7, 2, ['a', 'b'], ['rain-ink', 'swell-ink']]);
+  const earlier = NexusBackup.combineSettings(prefs, S.sanitize({ themeId: 'rose' }));
+  check('a 1.3.5 backup restores over new choices without removing them', [earlier.themeId, earlier.palettes.length, earlier.media.favorites], ['rose', 1, ['ridges-ember']]);
+
+  check('the library: stable unique ids, every entry drawable, animated and still told apart', [M.CATALOG.length, M.designs, new Set(M.CATALOG.map((e) => e.id)).size, M.CATALOG.every((e) => /^<svg [^>]+>.+<\/svg>$/.test(M.svg(e.id, false))), M.find({ motion: 'animated' }).length + M.find({ motion: 'still' }).length === M.CATALOG.length], [170, 34, 170, true, true]);
+  const unsafe = M.CATALOG.filter((e) => /<script|<foreignObject|\son\w+=|href=|url\((?!#)|NaN|undefined/i.test(M.svg(e.id, true))).map((e) => e.id);
+  check('no picture holds a script, a link, a handler or a broken number', unsafe, []);
+  check('moving versions move, still versions do not, and still pictures never do', [M.CATALOG.filter((e) => e.animated).every((e) => /<animate/.test(M.svg(e.id, true))), M.CATALOG.every((e) => !/<animate/.test(M.svg(e.id, false))), M.CATALOG.filter((e) => !e.animated).every((e) => !/<animate/.test(M.svg(e.id, true)))], [true, true, true]);
+  check('search, category and favourites narrow the library', [M.find({ query: 'rain' }).length > 0, M.find({ category: 'Space' }).every((e) => e.category === 'Space'), M.find({ ids: ['swell-ink', 'gone'] }).map((e) => e.id), M.find({ query: 'zzzz' }).length], [true, true, ['swell-ink'], 0]);
+  check('an id the library does not have draws nothing', [M.url('gone', false), M.isId('__proto__')], ['', false]);
+  check('a library cover is stored by id; anything else shaped like it is not', ['lib:swell-ink', 'lib:../x', 'data:image/svg+xml,<svg/>'].map((cover) => NexusStore.sanitizeData({ courses: { 5: { cover } } }).courses[5].cover), ['lib:swell-ink', '', '']);
 }
 } catch (error) { failures++; results.push('FAIL exception ' + error.stack); }
 document.getElementById('out').textContent = results.join('\n') + `\nRESULT: ${results.length} checks, ${failures} failures`;

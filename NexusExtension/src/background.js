@@ -1,5 +1,5 @@
 // The only writer of the collected list, and the only code that talks to the Mac app.
-importScripts('shared.js', 'core/util.js', 'core/grades.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/gradebook.js', 'core/report.js', 'core/insights.js', 'core/schedule.js', 'core/store.js', 'core/scope.js', 'core/ops.js', 'core/backup.js');
+importScripts('shared.js', 'core/util.js', 'core/grades.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/media.js', 'core/gradebook.js', 'core/report.js', 'core/insights.js', 'core/schedule.js', 'core/store.js', 'core/scope.js', 'core/ops.js', 'core/backup.js');
 const HOST = 'com.nexusdesk.bridge';
 let queue = Promise.resolve();
 

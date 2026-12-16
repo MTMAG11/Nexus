@@ -5,9 +5,9 @@ notes and bookmarks, grade and GPA calculators, and a customizable look, with th
 its own, on any computer that runs Chrome. Your academic data stays in your browser; there is no Nexus server. Linking it to the
 [Nexus Desk](../NexusDesk/README.md) Mac app is an optional module.
 
-**Version:** Nexus Extension V1.3.5 (`version_name`); technical manifest version 1.8.5. Chrome requires the
+**Version:** Nexus Extension V1.3.6 (`version_name`); technical manifest version 1.8.6. Chrome requires the
 technical version to keep increasing, and the earlier integration-only builds were 1.4.x, so the manifest says
-1.8.5 while the product is called V1.3.5. It is independent of Nexus Desk's version.
+1.8.6 while the product is called V1.3.6. It is independent of Nexus Desk's version.
 
 **Status:** in development on the `main` branch, **not published**, not submitted to the Chrome Web Store.
 Not affiliated with, endorsed by or sponsored by Schoology or PowerSchool.
@@ -18,11 +18,13 @@ Not affiliated with, endorsed by or sponsored by Schoology or PowerSchool.
 |---|---|
 | Appearance modes | **Classic** (Schoology unchanged, plus a Nexus button), **Enhanced** (your theme and fonts applied to the page, a side menu of pinned and recent courses), **Redesigned** (the Schoology home page is replaced by the Nexus dashboard, drawn on top, one click from the original). Switching never deletes data. |
 | Safety | Master off switch, safe mode, "show original" per tab, per-page-kind off. Native content is never removed or edited. |
-| Themes | Built-in light, dark, true-black, three accents; custom editor with live preview and contrast warnings; local background picture; import/export of a validated data-only file. |
+| Themes | Sixteen presets that differ in type, shapes and surfaces, not only colour; an Appearance Studio with preview before apply, saved themes and palettes, contrast warnings and data-only theme files. See [docs/appearance.md](docs/appearance.md). |
+| Covers | 170 original pictures (many animated) drawn by the extension itself, or your own file or link. |
 | Assignments | Upcoming, due today, missing or overdue (confirmed only), check status (old and unconfirmed), submitted (as Schoology reports it), "done by me" (a private local tick, never shown as submitted), graded, no due date, all; filters, sort, agenda, calendar month. |
 | Courses | Local nicknames, colours, icons, order, pin, hide. Schoology is not changed. |
 | Search | Local index of what has been collected (assignments, courses, folders, files, bookmarks, notes), with a coverage line. Ctrl/⌘ K palette on Schoology pages. No network requests. |
 | Bookmarks, notes | Private, per account and school, stable ids. |
+| History chart | One course or all courses at once, in each course's colour, as percentages or letters, with a readings table. Recorded readings only. |
 | Grades | Official course and grading-period grades, categories, weights and assessments from Schoology's grade report, letter-only grades kept as letters. Calculator: total points or weighted categories, dropped lowest, extra credit, exempt/missing handling, rounding, letters, final-exam math, what-if scenarios (saved, never touching the real record), target-grade calculator. Calculations are labelled as estimates. |
 | GPA | Configurable scale, level bonuses, credits, terms, manual entry; clearly labelled hypothetical. |
 | Optional | Grade-change history (observed changes only) and notifications (optional permission, values hidden by default), both off. |

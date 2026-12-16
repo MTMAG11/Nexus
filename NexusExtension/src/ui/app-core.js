@@ -125,7 +125,11 @@
       // The GPA calculator lives inside Grades now. An old address or saved view still lands there.
       if (state.view === 'gpa') { state.view = 'grades'; state.params = { ...(state.params || {}), tab: 'gpa' }; }
       const k = root.NexusKit.make(doc); const { h } = k;
-      const theme = root.NexusThemes.resolve(ctx.settings, ctx.prefersDark);
+      // Only the appearance screen shows what has not been applied yet; leaving it drops the preview.
+      const studying = state.view === 'settings' && ((state.params || {}).tab || 'appearance') === 'appearance';      // Settings opens here
+      if (!studying) ctx.ui.studio = null;
+      const unsaved = studying ? root.NexusViewsStudio.preview(ctx) : null;
+      const theme = unsaved ? root.NexusThemes.resolve(unsaved.settings, ctx.prefersDark, unsaved.draft) : root.NexusThemes.resolve(ctx.settings, ctx.prefersDark);
       root.NexusStyles.themeElement(host, theme);
       const features = ctx.settings.features;
       const nav = visibleNav(features);
@@ -135,8 +139,7 @@
       let body;
       if (ctx.restricted) body = restricted(k, ctx);
       else try { body = root[ns][fn](ctx, state.params); } catch (error) { body = h('div', { class: 'errorbox' }, h('p', {}, 'This screen could not be drawn: ' + String(error.message || error)), h('p', { class: 'small' }, 'Your data is safe. Try another screen, or show the original Schoology page.')); }
-      const bg = theme.background.enabled && ctx.background && /^data:image\/(png|jpeg|webp);base64,/.test(ctx.background);
-      const bgLayer = bg ? h('div', { 'aria-hidden': 'true', style: { position: 'fixed', inset: '0', 'background-image': `url("${ctx.background}")`, 'background-size': 'var(--nx-bg-fit)', 'background-position': 'var(--nx-bg-pos)', opacity: 'var(--nx-bg-opacity)', filter: 'blur(var(--nx-bg-blur))', 'pointer-events': 'none' } }) : null;
+      const bgLayer = backgroundLayer(ctx, theme, h);
       const layout = ctx.settings.nav.layout;
       const look = ctx.ui.lookOpen ? h('div', { class: 'lookpop', style: options.chrome === 'flow' ? { top: '64px', right: '20px' } : { left: layout === 'compact' ? '68px' : layout === 'hidden' ? '12px' : '232px', bottom: '16px' } },
         root.NexusViewsSettings.lookPanel(ctx, k, { close: k.btn(k.ico('close', 16), () => { ctx.ui.lookOpen = false; draw(); }, { kind: 'quiet', aria: 'Close appearance' }), link: k.btn('All appearance settings', () => { ctx.ui.lookOpen = false; act.go('settings', { tab: 'appearance' }); }, { kind: 'quiet' }) })) : null;
@@ -168,6 +171,25 @@
       if (coverModal) { const dlg = coverModal.querySelector('[role=dialog]'); if (dlg && !host.contains(host.getRootNode().activeElement || null)) dlg.focus({ preventScroll: true }); }
       if (options.scroller) options.scroller.scrollTop = scrollTop;
       if (options.afterDraw) options.afterDraw(ctx);
+    }
+
+    /** The picture, colour or gradient behind everything, when the theme asks for one. */
+    function backgroundLayer(ctx, theme, h) {
+      const b = theme.background;
+      if (!b.enabled) return null;
+      const style = {};
+      if (b.kind === 'color') style['background-color'] = b.color;
+      else if (b.kind === 'gradient') style['background-image'] = `linear-gradient(${b.angle}deg, ${b.color}, ${b.color2})`;
+      else if (b.kind === 'library') {
+        const moving = b.animate && root.NexusViewsCover.animationOn(ctx.settings, doc.defaultView);
+        const src = b.media && root.NexusMedia.url(b.media, moving);
+        if (!src) return null;
+        style['background-image'] = `url("${src}")`;
+      } else {
+        if (!ctx.background || !/^data:image\/(png|jpeg|webp);base64,/.test(ctx.background)) return null;
+        style['background-image'] = `url("${ctx.background}")`;
+      }
+      return h('div', { class: 'bglayer', 'aria-hidden': 'true', style });
     }
 
     /** Notes and settings from before accounts had to be confirmed. They are only moved if you say they are yours. */

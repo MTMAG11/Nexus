@@ -28,22 +28,6 @@
   };
 
   /** Shrinks a chosen picture to a modest data URL. The image never leaves the device. */
-  function shrink(doc, file) {
-    return new Promise((resolve, reject) => {
-      if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return reject(new Error('Choose a PNG, JPEG or WebP picture.'));
-      const url = URL.createObjectURL(file); const img = new Image();
-      img.onload = () => {
-        const scale = Math.min(1, 1280 / Math.max(img.width, img.height));
-        const c = doc.createElement('canvas'); c.width = Math.max(1, Math.round(img.width * scale)); c.height = Math.max(1, Math.round(img.height * scale));
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-        let out = c.toDataURL('image/jpeg', 0.8);
-        if (out.length > 1_400_000) out = c.toDataURL('image/jpeg', 0.5);
-        out.length > 1_450_000 ? reject(new Error('That picture is too large.')) : resolve(out);
-      };
-      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('That picture could not be read.')); };
-      img.src = url;
-    });
-  }
 
   /** Turns the Nexus Desk link on or off. The permission is only asked for here, on an extension page, where Chrome can show its prompt. */
   async function setDesk(ctx, on) {
@@ -87,12 +71,16 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
+    ['1.3.6', ['Sixteen themes with their own type, shapes and surfaces. Preview one before you apply it, then adjust colours, fonts, layout, corners and background (Settings, Appearance).',
+      '170 original course pictures, many of them animated, stored on this device. Nothing is downloaded.',
+      'Grade history can show all courses on one chart, in your course colours. Letters no longer carry “(converted)” beside every grade.',
+      'Your current look, colours, pictures and history are unchanged.']],
     ['1.3.5', ['Your Schoology grades are used for GPA ahead of estimates an earlier version saved. “Use Schoology grade” hands back one you entered.',
       'Settings › Data and privacy can export a complete backup, including grade history and pictures, and restore it. Restoring never deletes.',
       'A discussion and an assignment with the same number can no longer share ticks or notes.',
       'Removing a course link you made now sets its history aside instead of deleting it.']],
     ['1.3.4', ['Grades has an Insights view: what pulls a grade down most, category by category and score by score, and whether that matches Schoology’s own grade.',
-      'Choose how grades are shown: as Schoology gives them, percentage, letter, or both. A converted letter says so.',
+      'Choose how grades are shown: as Schoology gives them, percentage, letter, or both.',
       'With grade history on, changes between readings of your grade report are listed. History is never trimmed to make room.',
       'One GPA everywhere, using your credits, levels and exclusions.',
       'A grade report entry listed under two courses is no longer used, and the countdown refuses time zones it does not know.']],
@@ -203,78 +191,6 @@
       h('p', { class: 'small muted' }, 'Covers belong to your account on this device. They are never part of a shared theme.'));
   }
 
-  function appearance(ctx, k) {
-    const { h, field, btn, badge } = k; const s = ctx.settings;
-    const all = T.allThemes(s.customThemes);
-    const current = T.resolve(s, ctx.prefersDark);
-    const msg = h('p', { class: 'small', role: 'status' });
-    const importer = h('input', { type: 'file', accept: '.json,application/json', 'aria-label': 'Import a theme file', on: { change: async (e) => {
-      const f = e.target.files[0]; if (!f) return;
-      const r = T.importTheme(await f.text());
-      if (!r.ok) { msg.textContent = 'Not imported: ' + r.errors.join(' '); return; }
-      await ctx.act.settings({ customThemes: [...s.customThemes, r.theme], themeId: r.theme.id });
-      msg.textContent = 'Imported “' + r.theme.name + '”.';
-    } } });
-    // ---- draft for the custom editor
-    const draft = ctx.ui.draft = ctx.ui.draft || null;
-    const preview = h('div', { class: 'nx', style: { padding: '12px', 'border-radius': '8px', border: '1px solid var(--nx-border)' } });
-    const warnList = h('ul', { class: 'small' });
-    const paint = () => {
-      if (!ctx.ui.draft) return;
-      const v = T.validate(ctx.ui.draft);
-      if (!v.ok) { U.setChildren(warnList, v.errors.map((e) => h('li', { class: 'badge bad' }, e))); return; }
-      root.NexusStyles.themeElement(preview, v.theme);
-      U.setChildren(preview, h('div', { class: 'card' }, h('h3', {}, 'Preview'), h('p', {}, 'Body text on a card. ', h('a', { href: '#' }, 'A link')), h('p', { class: 'muted small' }, 'Muted text'),
-        h('div', { class: 'row' }, h('span', { class: 'btn primary' }, 'Primary'), h('span', { class: 'btn' }, 'Button'), h('span', { class: 'badge ok' }, 'Good'), h('span', { class: 'badge warn' }, 'Careful'), h('span', { class: 'badge bad' }, 'Problem'))));
-      const w = T.warnings(v.theme);
-      U.setChildren(warnList, (w.length ? w.map((x) => h('li', { class: 'badge warn' }, x)) : [h('li', { class: 'badge ok' }, 'Text contrast looks readable.')]));
-    };
-    const editor = () => {
-      const d = ctx.ui.draft;
-      const colorFields = T.COLOR_KEYS.map((key) => field(key, h('input', { type: 'color', value: T.normaliseColor(d.colors[key]) || '#000000', on: { input: (e) => { d.colors[key] = e.target.value; paint(); } } })));
-      return h('div', { class: 'card stack' }, h('h2', {}, d.isNew ? 'New theme' : 'Edit theme'),
-        h('div', { class: 'row' }, field('Name', h('input', { type: 'text', value: d.name, maxlength: 40, on: { input: (e) => { d.name = e.target.value; paint(); } } })),
-          field('Base', h('select', { on: { change: (e) => { d.base = e.target.value; paint(); } } }, ['light', 'dark'].map((b) => h('option', { value: b, selected: d.base === b }, b)))),
-          field('Font', h('select', { on: { change: (e) => { d.font = e.target.value; paint(); } } }, Object.keys(T.FONTS).map((f) => h('option', { value: f, selected: d.font === f }, f)))),
-          field('Density', h('select', { on: { change: (e) => { d.density = e.target.value; paint(); } } }, Object.keys(T.DENSITY).map((f) => h('option', { value: f, selected: d.density === f }, f)))),
-          field('Corner radius', h('input', { type: 'range', min: 0, max: 20, value: d.radius, on: { input: (e) => { d.radius = Number(e.target.value); paint(); } } })),
-          field('Text size', h('input', { type: 'range', min: 0.8, max: 1.5, step: 0.05, value: d.fontScale, on: { input: (e) => { d.fontScale = Number(e.target.value); paint(); } } }))),
-        h('div', { class: 'row' }, colorFields),
-        h('div', { class: 'stack' }, h('h3', {}, 'Background picture'), h('p', { class: 'small muted' }, 'Stays on this device. Not included when you export a theme.'),
-          h('div', { class: 'row' }, h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', 'aria-label': 'Background picture', on: { change: async (e) => {
-            const f = e.target.files[0]; if (!f) return;
-            try { const url = await shrink(ctx.doc, f); const r = await ctx.act.setBackground(url); msg.textContent = r.ok ? 'Picture saved.' : r.error; if (r.ok) { d.background.enabled = true; paint(); } } catch (err) { msg.textContent = err.message; }
-          } } }),
-            h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: d.background.enabled, on: { change: (e) => { d.background.enabled = e.target.checked; paint(); } } }), 'Use it'),
-            field('Opacity', h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: d.background.opacity, on: { input: (e) => { d.background.opacity = Number(e.target.value); paint(); } } })),
-            field('Blur', h('input', { type: 'range', min: 0, max: 24, value: d.background.blur, on: { input: (e) => { d.background.blur = Number(e.target.value); paint(); } } })),
-            btn('Remove picture', async () => { await ctx.act.setBackground(''); d.background.enabled = false; paint(); }, { kind: 'quiet' }))),
-        preview, warnList,
-        h('div', { class: 'row' }, btn('Save theme', async () => {
-          const v = T.validate({ ...d, id: d.id }); if (!v.ok) { msg.textContent = v.errors.join(' '); return; }
-          const list = s.customThemes.filter((t) => t.id !== v.theme.id).concat(v.theme);
-          await ctx.act.settings({ customThemes: list, themeId: v.theme.id }); ctx.ui.draft = null; ctx.act.rerender();
-        }, { kind: 'primary' }), btn('Cancel', () => { ctx.ui.draft = null; ctx.act.rerender(); })));
-    };
-    const startDraft = (from, isNew) => { const copy = JSON.parse(JSON.stringify(from)); copy.isNew = isNew; if (isNew) { copy.id = U.uid('theme'); copy.name = from.name + ' copy'; } ctx.ui.draft = copy; ctx.act.rerender(); };
-    const body = h('div', { class: 'stack' },
-      h('div', { class: 'card stack' }, lookPanel(ctx, k),
-        h('div', { class: 'row' }, field('Accent colour', h('input', { type: 'color', value: current.colors.accent, on: { change: (e) => ctx.act.settings({ overrides: { ...s.overrides, accent: e.target.value } }) } })),
-          field('Density', h('select', { on: { change: (e) => ctx.act.settings({ overrides: { ...s.overrides, density: e.target.value } }) } }, Object.keys(T.DENSITY).map((d2) => h('option', { value: d2, selected: current.density === d2 }, d2)))),
-          field('Text size', h('input', { type: 'range', min: 0.8, max: 1.5, step: 0.05, value: current.fontScale, on: { change: (e) => ctx.act.settings({ overrides: { ...s.overrides, fontScale: Number(e.target.value) } }) } })),
-          btn('Reset tweaks', () => ctx.act.settings({ overrides: {} }))),
-        h('div', { class: 'row' }, btn('Duplicate as a custom theme', () => startDraft(current, true)),
-          s.customThemes.some((t) => t.id === s.themeId) ? btn('Edit this theme', () => startDraft(s.customThemes.find((t) => t.id === s.themeId), false)) : null,
-          s.customThemes.some((t) => t.id === s.themeId) ? btn('Export', () => download(ctx.doc, (current.name || 'theme').replace(/[^\w-]+/g, '-') + '.nexus-theme.json', T.exportTheme(current))) : null,
-          s.customThemes.some((t) => t.id === s.themeId) ? btn('Delete', () => ctx.act.settings({ customThemes: s.customThemes.filter((t) => t.id !== s.themeId), themeId: 'system' }), { kind: 'danger' }) : null),
-        h('div', { class: 'row' }, h('span', {}, 'Import a theme file: '), importer), msg,
-        h('p', { class: 'small muted' }, 'A theme file is only the look of Nexus: colours, fonts and sizes. It cannot contain code, pictures from the internet or anything about your courses, and anything unexpected is rejected. Course covers are saved separately, for your account only.')),
-      pictures(ctx, k),
-      ctx.ui.draft ? editor() : null);
-    if (ctx.ui.draft) setTimeout(paint, 0);
-    return body;
-  }
-
   /** The complete backup: save it, look inside one, put it back. */
   function backups(ctx, k) {
     const { h, btn } = k;
@@ -381,7 +297,7 @@
   function settings(ctx, params) {
     const k = make(ctx.doc); const { h, tabs } = k;
     const tab = (params && params.tab) || 'appearance';
-    const panes = { general, appearance: (c, kk) => c.doc.createDocumentFragment ? kk.h('div', { class: 'stack' }, navCard(c, kk), scheduleCard(c, kk), cards(c, kk), appearance(c, kk)) : appearance(c, kk), data, desk: (c, kk) => desk(c, kk), about };
+    const panes = { general, appearance: (c, kk) => kk.h('div', { class: 'stack' }, root.NexusViewsStudio.studio(c, kk), navCard(c, kk), cards(c, kk), pictures(c, kk), scheduleCard(c, kk)), data, desk: (c, kk) => desk(c, kk), about };
     return h('div', { class: 'stack' }, h('div', { class: 'head' }, h('h1', {}, 'Settings')),
       tabs([['appearance', 'Appearance'], ['general', 'General'], ['data', 'Data and privacy'], ['desk', 'Nexus Desk'], ['about', 'About']], tab, (t) => ctx.act.go('settings', { tab: t }), 'Settings sections'),
       h('div', {}, panes[tab](ctx, k)),
@@ -465,20 +381,23 @@
       nav.layout === 'hidden' ? h('p', { class: 'small muted' }, 'A Menu button stays in the corner and opens everything.') : null);
   }
 
+  /** A quick accent choice must show, so an accent set on this one theme in the Studio gives way. */
+  function withoutAccent(ctx) {
+    const id = T.resolve(ctx.settings, ctx.prefersDark).id, all = { ...ctx.settings.themeTweaks };
+    if (all[id] && all[id].colors) { const colors = { ...all[id].colors }; delete colors.accent; all[id] = { ...all[id], colors }; }
+    return all;
+  }
   function lookPanel(ctx, k, more) {
     const { h, chip } = k; const s = ctx.settings;
-    const all = T.allThemes(s.customThemes);
     const set = (patch) => ctx.act.settings(patch);
-    const system = T.resolve({ ...s, themeId: 'system' }, ctx.prefersDark);
-    const tiles = [['system', { ...system, name: 'Match my system' }], ...all.map((t) => [t.id, t])].map(([id, t]) => themeTile(ctx, k, t, s.themeId === id, () => set({ themeId: id })));
-    const cur = T.resolve(s, ctx.prefersDark);
+        const cur = T.resolve(s, ctx.prefersDark);
     return h('div', { class: 'stack lookpanel', role: 'dialog', 'aria-label': 'Appearance' },
       h('div', { class: 'row between' }, h('h2', {}, 'Appearance'), more ? more.close : null),
       h('div', {}, h('div', { class: 'small muted' }, 'Look'), h('div', { class: 'seg', role: 'group', 'aria-label': 'Look on Schoology' }, S.MODES.map((m) => chip(MODE_INFO[m][0], s.mode === m, () => set({ mode: m })))), h('p', { class: 'small muted', style: { 'margin-top': '4px' } }, LOOK_WORDS[s.mode])),
-      h('div', {}, h('div', { class: 'small muted' }, 'Theme'), h('div', { class: 'tilegrid' }, tiles)),
+      h('div', {}, h('div', { class: 'small muted' }, 'Theme'), root.NexusViewsStudio.gallery(ctx, k, s.themeId, (id) => set({ themeId: id }))),
       h('div', {}, h('div', { class: 'small muted' }, 'Accent colour'), h('div', { class: 'swatches', role: 'group', 'aria-label': 'Accent colour' },
-        ACCENTS.map((col) => h('button', { type: 'button', class: 'swatch-btn', style: { background: col }, 'aria-label': 'Accent ' + col, 'aria-pressed': String(cur.colors.accent.toLowerCase() === col), on: { click: () => set({ overrides: { ...s.overrides, accent: col } }) } })),
-        h('button', { type: 'button', class: 'chip', on: { click: () => set({ overrides: {} }) } }, 'Theme default'))),
+        ACCENTS.map((col) => h('button', { type: 'button', class: 'swatch-btn', style: { background: col }, 'aria-label': 'Accent ' + col, 'aria-pressed': String(cur.colors.accent.toLowerCase() === col), on: { click: () => set({ overrides: { ...s.overrides, accent: col }, themeTweaks: withoutAccent(ctx) }) } })),
+        h('button', { type: 'button', class: 'chip', on: { click: () => set({ overrides: {}, themeTweaks: withoutAccent(ctx) }) } }, 'Theme default'))),
       navLayout(ctx, k),
       s.mode !== 'classic' ? h('div', { class: 'stack' },
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.page.rounded, on: { change: (e) => set({ page: { rounded: e.target.checked } }) } }), h('span', {}, 'Round the corners of Schoology’s boxes')),
@@ -486,15 +405,7 @@
       more ? more.link : null);
   }
 
-  /** A small page drawn with a theme's own variables: what the real interface will look like. */
-  function themeTile(ctx, k, theme, selected, choose) {
-    const { h } = k;
-    const tile = h('button', { type: 'button', class: 'tile', 'aria-pressed': String(selected), 'aria-label': 'Theme ' + theme.name, on: { click: choose } },
-      h('div', { class: 'tbar' }), h('div', { class: 'tbody' }, h('div', { class: 'tcard' }, h('b', {}, 'Course name'), h('div', { class: 'tmuted' }, 'Next: Essay · tomorrow')), h('span', { class: 'tbtn' }, 'Open')),
-      h('div', { class: 'tname' }, theme.name));
-    root.NexusStyles.themeElement(tile, theme);     // the same variables the real pages use
-    return tile;
-  }
+  const themeTile = (ctx, k, theme, selected, choose) => root.NexusViewsStudio.tile(ctx, k, theme, theme.name, selected, choose);
 
   const STEPS = 6;
   /**
