@@ -85,7 +85,7 @@
     const withWork = cfg.model ? [] : periodsWithWork(reportCourse(ctx, courseId));
     const period = withWork.find((p) => p.id === periodId) || withWork[withWork.length - 1];
     if (period) {
-      const categories = period.categories.filter((c) => typeof c.weight === 'number').map((c) => ({ id: c.id, name: c.name, weight: c.weight }));
+      const categories = period.categories.filter((c) => typeof c.weight === 'number').map((c) => ({ id: c.id, name: c.name, weight: c.weight, official: root.NexusReport.hasGrade(c.grade) ? c.grade : null }));
       const items = [...period.categories.flatMap((c) => c.items.map((i) => [i, c])), ...period.items.map((i) => [i, null])];
       const assignments = items.map(([i, c]) => ({
         id: i.assignmentId || 'g' + i.id, name: i.title || 'Untitled', categoryId: c ? c.id : null, categoryName: c ? c.name : '',

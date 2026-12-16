@@ -56,6 +56,7 @@
 .nx .notice.bad{border-color:var(--nx-danger)}
 .nx table{border-collapse:collapse;width:100%}.nx th,.nx td{text-align:left;padding:calc(6px*var(--s)) 8px;border-bottom:1px solid var(--nx-border);vertical-align:middle}
 .nx th{font-size:.8em;color:var(--nx-text-muted);font-weight:600}
+.nx .tablewrap{overflow-x:auto}
 .nx td.num,.nx th.num{text-align:right;font-variant-numeric:tabular-nums}
 .nx .big{font-size:2em;font-weight:700;font-variant-numeric:tabular-nums}
 .nx .sim{background:color-mix(in srgb,var(--nx-warning) 12%,var(--nx-surface))}

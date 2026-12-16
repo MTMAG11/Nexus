@@ -17,7 +17,7 @@ window.chrome = { storage: { local: area, onChanged: { addListener: (f) => liste
   runtime: { getManifest: () => ({ version: '1.5.0', version_name: '1.0.0' }), getURL: (x) => 'chrome-extension://x/' + x }, permissions: { request: async () => true } };
 </script>
 <script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/themes.js"></script>
-<script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/search.js"></script>
+<script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/search.js"></script>
 <script src="fixtures/grade-report.js"></script>
 <script src="../src/ui/styles.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-cover.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/views-tools.js"></script>
 <script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/app-core.js"></script>
@@ -372,6 +372,9 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
     mem['nx:settings'] = NexusSettings.sanitize({ ...mem['nx:settings'], grades: { display: 'original' } });
     await store.mutateData(SCOPE, (d) => { d.gpaCourses = []; d.gpaConfig = null; }); await wait(500); app.go('grades'); await wait(300);
   }
+  app.go('grades', { tab: 'insights', courseId: '7100' }); await wait(200);
+  check('insights draw for a course from its report, or say there is nothing numeric', [!!find('select[aria-label="Insights course"]'), /What pulls this grade down most|No single score|no numeric scores/.test(text()), !!find('.notice.bad')], [true, true, false]);
+  app.go('grades'); await wait(200);
   check('a course in the report that is not known here is listed, not merged into another', /not linked to a course here/.test(text()) && text().includes('Chemistry'), true);
   check('the native grade report is linked', !!find('a[href="https://school.schoology.com/grades/grades"]'), true);
   app.go('grades', { courseId: '7100' }); await wait(100);

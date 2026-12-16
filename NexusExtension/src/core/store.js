@@ -9,7 +9,7 @@
   const K = { schema: 'nx:schema', settings: 'nx:settings', scope: 'nx:scope', bg: 'nx:bg', data: (scope) => 'nx:data:' + scope, asset: (scope, id) => 'nx:img:' + scope + ':' + id, assetPrefix: (scope) => 'nx:img:' + scope + ':', grades: (scope) => 'nx:grades:' + scope };
   const LIMITS = { noteChars: 5000, notes: 1500, bookmarks: 600, history: 600, recent: 30, searches: 10, sims: 30 };
 
-  const emptyData = () => ({ v: 1, notes: {}, bookmarks: [], completed: {}, courses: {}, sims: {}, official: {}, gradeConfig: {}, gpaCourses: [], officialGrades: {}, reportLinks: {}, schedule: null, gradeHistory: [], gpaConfig: null, history: [], recent: [], searches: [], seenGrades: {} });
+  const emptyData = () => ({ v: 1, notes: {}, bookmarks: [], completed: {}, courses: {}, sims: {}, official: {}, gradeConfig: {}, gpaCourses: [], officialGrades: {}, reportLinks: {}, schedule: null, gradeHistory: [], gradeChanges: [], gpaConfig: null, history: [], recent: [], searches: [], seenGrades: {} });
 
 
   const ID_RE = /^[\w-]{1,40}$/;
@@ -82,6 +82,8 @@
     if (root.NexusSchedule) d.schedule = root.NexusSchedule.sanitize(s.schedule);
     if (Array.isArray(s.gradeHistory)) d.gradeHistory = s.gradeHistory.filter((e) => U.isObject(e) && /^[\w-]{1,40}$/.test(String(e.c))).slice(-20000)
       .map((e) => ({ c: String(e.c), p: str(e.p, 30), l: str(e.l, 6), pct: numOr(e.pct) === undefined ? null : U.clamp(e.pct, 0, 1000), at: U.num(e.at, 0), src: e.src === 'schoology' ? 'schoology' : 'entered', ...(e.gap === true ? { gap: true } : {}) }));
+    if (Array.isArray(s.gradeChanges)) d.gradeChanges = s.gradeChanges.filter((e) => U.isObject(e) && /^[\w-]{1,40}$/.test(String(e.c)) && /^(graded|rescored|withdrawn|missing|unmissing|exempt|unexempt|category|weight)$/.test(e.t) && U.num(e.at) !== null).slice(-5000)
+      .map((e) => ({ c: String(e.c), p: String(e.p || '').slice(0, 30), t: e.t, n: String(e.n || '').slice(0, 150), from: String(e.from || '').slice(0, 30), to: String(e.to || '').slice(0, 30), at: e.at }));
     if (U.isObject(s.gpaConfig) && root.NexusGradebook) {
       const g = root.NexusGradebook.gpaConfig(s.gpaConfig, [], null);
       if (typeof s.gpaConfig.weighted !== 'boolean') delete g.weighted;
@@ -237,6 +239,7 @@
         if (!mine.gpaCourses.length) mine.gpaCourses = was.gpaCourses;
         if (!mine.gpaConfig) mine.gpaConfig = was.gpaConfig;
         mine.gradeHistory = [...was.gradeHistory, ...mine.gradeHistory].sort((a, b) => a.at - b.at);
+        mine.gradeChanges = [...was.gradeChanges, ...mine.gradeChanges].sort((a, b) => a.at - b.at);
         mine.history = [...was.history, ...mine.history];
         const assets = oldKeys.filter((k) => k !== K.data(old));
         const got = assets.length ? await area.get(assets) : {};

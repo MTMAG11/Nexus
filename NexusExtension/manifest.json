@@ -47,6 +47,7 @@
         "src/core/images.js",
         "src/core/gradebook.js",
         "src/core/report.js",
+        "src/core/insights.js",
         "src/core/schedule.js",
         "src/core/store.js",
         "src/core/scope.js",

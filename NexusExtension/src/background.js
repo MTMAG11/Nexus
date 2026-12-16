@@ -1,5 +1,5 @@
 // The only writer of the collected list, and the only code that talks to the Mac app.
-importScripts('shared.js', 'core/util.js', 'core/grades.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/gradebook.js', 'core/report.js', 'core/schedule.js', 'core/store.js', 'core/scope.js', 'core/ops.js');
+importScripts('shared.js', 'core/util.js', 'core/grades.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/gradebook.js', 'core/report.js', 'core/insights.js', 'core/schedule.js', 'core/store.js', 'core/scope.js', 'core/ops.js');
 const HOST = 'com.nexusdesk.bridge';
 let queue = Promise.resolve();
 
@@ -694,6 +694,7 @@ async function commitGrades(reply, { scope, gen, key }) {
     await chrome.storage.local.set({ 'nx:gradesState': { scope, at: now, running: false, ok: false, why: reply.why || 'failed' } });
     return { ok: false, why: reply.why };
   }
+  const before = NexusReport.restore((await chrome.storage.local.get(key))[key]);
   try {
     await withRoom(() => chrome.storage.local.set({ [key]: { fetchedAt: now, courses: reply.courses }, 'nx:gradesState': { scope, at: now, running: false, ok: true, why: '', counts: reply.counts, dropped: reply.dropped } }));
   } catch (error) {
@@ -701,7 +702,19 @@ async function commitGrades(reply, { scope, gen, key }) {
     return { ok: false, why: 'storage' };
   }
   await linkGrades(scope);
+  await recordChanges(scope, before).catch(() => {});
   return { ok: true };
+}
+
+/** What Schoology's report shows differently from the last time it was read. Only while grade history is on. */
+async function recordChanges(scope, before) {
+  if (!before || !(await nx.getSettings()).features.gradeHistory || (await currentScope()) !== scope) return;
+  const report = NexusReport.restore((await chrome.storage.local.get(NexusStore.KEYS.grades(scope)))[NexusStore.KEYS.grades(scope)]);
+  if (!report) return;
+  const { courses, items } = await state();
+  const { matched } = NexusReport.match(report, { courses, items: Object.values(items), links: (await nx.getData(scope)).reportLinks });
+  const found = NexusInsights.changes(before, report, matched, report.fetchedAt);
+  if (found.length) await withRoom(() => nx.mutateData(scope, (d) => { NexusOps.apply(d, 'recordChanges', { found }); }));
 }
 
 /**

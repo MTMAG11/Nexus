@@ -7,7 +7,7 @@
 <script src="../src/core/gpa.js"></script>
 <script src="../src/core/themes.js"></script>
 <script src="../src/core/settings.js"></script>
-<script src="../src/core/images.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/store.js"></script><script src="../src/core/ops.js"></script>
+<script src="../src/core/images.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/store.js"></script><script src="../src/core/ops.js"></script>
 <script src="../src/core/scope.js"></script>
 <script src="../src/shared.js"></script>
 <script src="../src/core/assignments.js"></script>
@@ -683,6 +683,35 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   check('a letter from a percentage is marked converted, and needs your scale', [B4.show(num, 'letter', yours).text, B4.show(num, 'letter', preset).text], ['B+ (converted)', '88.20%']);
   check('both', [B4.show(num, 'both', yours).text, B4.show({ letter: 'A', percent: 95 }, 'both', preset).text, B4.show(null, 'both', preset).text], ['B+ (converted) · 88.20%', 'A · 95%', 'Not available']);
   check('the setting keeps only known forms', [NexusSettings.sanitize({ grades: { display: 'letter' } }).grades.display, NexusSettings.sanitize({ grades: { display: 'x' } }).grades.display], ['letter', 'original']);
+}
+// ---------- 1.3.4: insights and changes
+{
+  const I = NexusInsights;
+  const base = { model: 'weighted', missingPolicy: 'ignore', categories: [{ id: 't', name: 'Tests', weight: 80 }, { id: 'h', name: 'Homework', weight: 20 }],
+    assignments: [a('test1', 't', 90, 100), a('test2', 't', 70, 100), a('hw1', 'h', 2, 10), a('hw2', 'h', 10, 10), a('later', 't', null, 100, { status: 'ungraded' })] };
+  const got = I.analyse(base, 76);
+  near('insights: the calculation is the grade engine’s', got.percent, 76, 1e-9);
+  check('insights: a fair score on heavy work can matter more than a low one on light work', got.pulledDown.map((x) => x.name), ['test2', 'hw1']);
+  near('insights: the effect is the grade with it minus without it', got.pulledDown[0].effect, 76 - 84, 1e-9);
+  near('insights: points lost is the weight times what is short', got.categories[0].lost, 16, 1e-9);
+  check('insights: categories in order of points lost, with coverage', got.categories.map((c) => [c.name, c.counted, c.listed]), [['Tests', 2, 3], ['Homework', 2, 2]]);
+  check('insights: lowest scores are listed separately', got.lowest.map((x) => x.name), ['hw1', 'test2', 'test1']);
+  check('insights: it says whether it reproduces the official grade', [got.matches, I.analyse(base, 82).matches, I.analyse(base, null).matches], [true, false, null]);
+  check('insights: nothing numeric gives no analysis, not zero', I.analyse({ model: 'points', assignments: [a('x', null, null, null, { status: 'ungraded' })] }, null), null);
+  check('insights: folders come only from the course’s own folders', I.byFolder(got.assessments, { test1: { folder: ['Unit 1'] }, hw1: { folder: ['Unit 1'] }, test2: {} }), [{ name: 'Unit 1', earned: 92, possible: 110, count: 2, percent: (92 / 110) * 100 }]);
+
+  const it = (id, extra) => ({ id, title: id, score: null, max: 10, percent: null, percentShown: '', letter: '', exception: '', graded: false, missing: false, exempt: false, ...extra });
+  const rep = (items, weight, grade) => ({ courses: [{ id: 'r', periods: [{ id: '1', name: 'T1', items: [], categories: [{ id: 'c', name: 'Tests', weight, grade: { percent: grade, letter: '' }, items }] }] }] });
+  const before = rep([it('a', { graded: true, score: 5 }), it('b', { missing: true }), it('c'), it('gone', { graded: true, score: 1 })], 40, 50);
+  const after = rep([it('a', { graded: true, score: 8 }), it('b', { graded: true, score: 7 }), it('c', { exempt: true }), it('d', { missing: true })], 50, 75);
+  const found = I.changes(before, after, { 7: after.courses[0] }, 5);
+  check('changes: what Schoology showed differently, and nothing for work merely absent', found.map((e) => e.t + ' ' + e.n), ['rescored a', 'graded b', 'unmissing b', 'exempt c', 'missing d', 'category Tests', 'weight Tests']);
+  check('changes: a sentence with both values', I.sentence(found[0]), 'a: score changed 5 / 10 → 8 / 10');
+  check('changes: a first reading is no change', I.changes(null, after, { 7: after.courses[0] }, 5), []);
+  const d = NexusStore.sanitizeData({ gradeChanges: found }); NexusOps.apply(d, 'clearHistory', {});
+  check('changes are kept with grade history, through saving and other clearing', [d.gradeChanges.length, I.record(Array(I.CHANGES_MAX).fill(1), found).length], [7, I.CHANGES_MAX]);
+  NexusOps.apply(d, 'clearGradeHistory', {});
+  check('clearing grade history clears them', d.gradeChanges, []);
 }
 } catch (error) { failures++; results.push('FAIL exception ' + error.stack); }
 document.getElementById('out').textContent = results.join('\n') + `\nRESULT: ${results.length} checks, ${failures} failures`;

@@ -67,6 +67,7 @@
       if (!l || l.m !== 'user') return;
       delete d.reportLinks[reportId];
       d.gradeHistory = d.gradeHistory.filter((e) => !(e.c === l.c && e.src === 'schoology' && e.at >= l.from));
+      d.gradeChanges = d.gradeChanges.filter((e) => !(e.c === l.c && e.at >= l.from));
     },
     /** A school calendar the student chose to import. The course chosen for a period name is kept across imports. */
     setSchedule(d, { events }) {
@@ -83,7 +84,7 @@
       const g = root.NexusGradebook.gpaConfig(config, d.gpaCourses, null);
       d.gpaConfig = { ...g, weighted: typeof config.weighted === 'boolean' ? config.weighted : g.weighted };
     },
-    clearGradeHistory(d) { d.gradeHistory = []; },
+    clearGradeHistory(d) { d.gradeHistory = []; d.gradeChanges = []; },
     setGradeConfig(d, { courseId, config }) { if (ID.test(String(courseId)) && U.isObject(config)) d.gradeConfig[courseId] = config; },
     setGpaCourses(d, { courses }) { if (Array.isArray(courses)) d.gpaCourses = courses.slice(0, 200); },
     addRecent(d, { key, title, url }) {
@@ -98,6 +99,7 @@
     clearSims(d) { d.sims = {}; },
     clearCompleted(d) { d.completed = {}; },
     clearAll(d) { Object.assign(d, root.NexusStore.emptyData()); },
+    recordChanges(d, { found }) { if (Array.isArray(found)) d.gradeChanges = root.NexusInsights.record(d.gradeChanges, found); },
     pushHistory(d, { events }) { if (Array.isArray(events)) d.history = [...d.history, ...events.filter(U.isObject)].slice(-root.NexusStore.LIMITS.history); },
     markSeenGrades(d, { map }) { if (U.isObject(map)) Object.assign(d.seenGrades, map); },
   };
