@@ -207,7 +207,7 @@ try:
     rail = lambda label: c.ev(s, "(()=>{const b=[...document.getElementById('nexus-ext-rail').shadowRoot.querySelectorAll('a,button')].find(x=>x.textContent.trim()==='%s');if(!b)return false;b.click();return true})()" % label)
     check('rail: Activity shows the native feed untouched', rail('Activity') and (time.sleep(1.5) or True) and c.ev(s, "document.getElementById('native-feed').offsetParent!==null && !document.getElementById('nexus-ext-workspace')"))
     c.shot(s, OUT + '/e2e-5-activity.png')
-    check('rail: Assignments opens the assignment screen', rail('Dashboard') and (time.sleep(1) or True) and rail('Assignments') and (time.sleep(1.5) or True) and 'Cell lab' in c.ev(s, "document.getElementById('nexus-ext-workspace').shadowRoot.textContent"))
+    check('rail: Assignments opens the assignment screen', rail('Home') and (time.sleep(1) or True) and rail('Assignments') and (time.sleep(1.5) or True) and 'Cell lab' in c.ev(s, "document.getElementById('nexus-ext-workspace').shadowRoot.textContent"))
     c.shot(s, OUT + '/e2e-6-assignments.png')
     # original
     check('rail: Original restores Schoology exactly', rail('Original') and (time.sleep(1.5) or True) and json.loads(parts(s)) == ['nexus-ext-pill'] and c.ev(s, "document.querySelectorAll('[data-nx-hidden]').length") == 0 and c.ev(s, "!document.documentElement.hasAttribute('data-nexus-mode')"))

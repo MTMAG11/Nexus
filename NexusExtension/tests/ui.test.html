@@ -129,11 +129,12 @@ check('text filter', all('ul.list > li').length, 2);
 
 // ---- courses
 app.go('courses'); await wait(60);
-const nick = all('input[type=text]')[0]; change(nick, 'Bio nickname'); await wait(300);
+click(all('article.ccard')[0].querySelector('button[aria-expanded]')); await wait(100);
+const nick = all('article.ccard input[type=text]')[0]; change(nick, 'Bio nickname'); await wait(300);
 check('a nickname is saved locally and the real name stays', [data().courses['10'] || data().courses['20'], mem.courses[0].name], [data().courses['10'] || data().courses['20'], 'English 9']);
 app.go('courses'); await wait(60);
-check('the nickname is shown with the original name', text().includes('Schoology calls this'), true);
-click(buttonByText('Pin')); await wait(300);
+check('the nickname is shown with the original name', text().includes('Schoology: '), true);
+click(buttonByText('Pin to top')); await wait(300);
 app.go('home'); await wait(60);
 check('a pinned course appears in the navigation', all('nav a').some((a) => a.getAttribute('title') && a.getAttribute('title').startsWith('Open assignments for')), true);
 

@@ -138,7 +138,7 @@ for (const id of ['nexus-light', 'nexus-dark', 'midnight', 'rose']) {
 check('no theme uses a page-wide filter', Object.values(seen).map((v) => v.filter), ['none', 'none', 'none', 'none']);
 check('Light is light and Rose is not Light', [seen['nexus-light'].dark, seen.rose.dark, seen.rose.bg !== seen['nexus-light'].bg], [false, false, true]);
 check('Dark and Midnight are dark and are different from each other', [seen['nexus-dark'].dark, seen.midnight.dark, seen['nexus-dark'].bg !== seen.midnight.bg], [true, true, true]);
-check('the page body takes the theme background', [seen.midnight.body, seen['nexus-light'].body], ['rgb(0, 0, 0)', 'rgb(243, 245, 250)']);
+check('the page body takes the theme background', [seen.midnight.body, seen['nexus-light'].body], ['rgb(0, 0, 0)', 'rgb(251, 251, 250)']);
 check('native white cards take the theme surface in a dark theme, and stay readable', [seen.midnight.card, seen['nexus-light'].card], ['rgb(10, 10, 14)', 'rgb(255, 255, 255)']);
 settings({ mode: 'enhanced', themeId: 'midnight' }); await apply();
 check('images are never recoloured or filtered', [getComputedStyle(document.getElementById('pic')).filter, document.getElementById('pic').hasAttribute('data-nx-bg')], ['none', false]);
@@ -164,7 +164,7 @@ check('destroying the page script removes every element, attribute, variable and
 
 // ---- 8. Redesigned pages: dashboard, course header, assignment header
 settings({ mode: 'redesigned', themeId: 'nexus-light' }); globalThis.__nexusTestPath = '/home'; await fresh();
-check('redesigned home: the dashboard is the home page, with real course cards and a to-do panel', [ours().includes('nexus-ext-workspace'), sroot('nexus-ext-workspace').querySelectorAll('article.ccard').length, !!sroot('nexus-ext-workspace').querySelector('aside.todo')], [true, 2, true]);
+check('redesigned home: the dashboard is the home page, with real course cards and the day’s work on its cards', [ours().includes('nexus-ext-workspace'), sroot('nexus-ext-workspace').querySelectorAll('article.ccard').length, !!sroot('nexus-ext-workspace').querySelector('article.ccard .ctasks, aside.todo')], [true, 2, true]);
 check('both assignments with the same title and deadline are listed (never merged)', (shadowText('nexus-ext-workspace').match(/Lab report/g) || []).length >= 2, true);
 globalThis.__nexusTestPath = '/course/20/materials'; await fresh();
 check('redesigned course page: navigation bar and course header, native page still visible', [ours().includes('nexus-ext-chrome'), /Biology/.test(shadowText('nexus-ext-chrome')), hiddenCount(), ours().includes('nexus-ext-rail')], [true, true, 0, true]);
@@ -179,8 +179,8 @@ const rail = () => sroot('nexus-ext-rail');
 check('redesigned: a side rail with Activity, Appearance and Original is shown, and the page makes room for it', [!!byText(rail(), 'Activity'), !!byText(rail(), 'Appearance'), !!byText(rail(), 'Original'), html.hasAttribute('data-nexus-rail')], [true, true, true, true]);
 byText(rail(), 'Activity').click(); await wait(700);
 check('Activity shows Schoology’s own feed under the rail (workspace gone, nothing hidden)', [ours().includes('nexus-ext-workspace'), ours().includes('nexus-ext-rail'), hiddenCount(), location.hash.startsWith('#nexus/activity'), rail().querySelector('[aria-current=page]').textContent], [false, true, 0, true, 'Activity']);
-byText(rail(), 'Dashboard').click(); await wait(700);
-check('the Dashboard tab brings the dashboard back', [ours().includes('nexus-ext-workspace'), hiddenCount() > 0], [true, true]);
+byText(rail(), 'Home').click(); await wait(700);
+check('the Home tab brings the home screen back', [ours().includes('nexus-ext-workspace'), hiddenCount() > 0], [true, true]);
 byText(rail(), 'Assignments').click(); await wait(500);
 check('the rail changes the open screen', [/Assignments/.test(shadowText('nexus-ext-workspace')), rail().querySelector('[aria-current=page]').textContent], [true, 'Assignments']);
 byText(rail(), 'Appearance').click(); await wait(200);
@@ -198,7 +198,7 @@ check('compact rail: narrower, with every destination still named', [bar().style
 await layout('hidden');
 check('hidden rail: no page margin, one Nexus menu button', [html.hasAttribute('data-nexus-rail'), rail().querySelectorAll('button,a').length, !!byText(rail(), '☰ Nexus'), ours().includes('nexus-ext-workspace')], [false, 1, true, true]);
 byText(rail(), '☰ Nexus').click(); await wait(200);
-check('the button opens every destination', ['Dashboard', 'Assignments', 'Grades', 'Calendar', 'Settings', 'Appearance', 'Original'].every((t) => !!byText(rail(), t)), true);
+check('the button opens every destination', ['Home', 'Assignments', 'Grades', 'Calendar', 'Settings', 'Appearance', 'Original'].every((t) => !!byText(rail(), t)), true);
 window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await wait(200);
 check('Escape closes it again', rail().querySelectorAll('button,a').length, 1);
 await layout('full');

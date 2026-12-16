@@ -257,7 +257,7 @@ html[data-nexus-rail="compact"] body{margin-left:52px!important}
     const base = location.origin + '/home';
     const items = () => {
       const out = [];
-      for (const n of NexusApp.visibleNav(ctx.settings.features)) { if (n[0] === 'settings') continue; out.push(n); if (n[0] === 'home') out.push(['activity', 'Activity', 'activity']); }
+      for (const n of NexusApp.visibleNav(ctx.settings.features, ctx.settings)) { if (n[0] === 'settings') continue; out.push(n); if (n[0] === 'home') out.push(['activity', 'Activity', 'activity']); }
       return out;
     };
     const current = () => { const r = route(); if (r) return r.view; return pageKind() === 'home' ? 'home' : null; };
@@ -317,7 +317,7 @@ html[data-nexus-rail="compact"] body{margin-left:52px!important}
       const style = { 'background-color': c.color };
       const showArt = ctx.settings.images.covers === 'everywhere';
       return h('section', { class: 'page', 'aria-label': 'Course ' + c.name, style: { 'padding-bottom': '0' } },
-        h('p', { class: 'small muted' }, h('a', { href: dash + NexusKit.formatHash('home') }, 'Dashboard'), ' › ', h('a', { href: dash + NexusKit.formatHash('courses') }, 'Courses'), ' › ', c.name),
+        h('p', { class: 'small muted' }, h('a', { href: dash + NexusKit.formatHash('home') }, 'Home'), ' › ', h('a', { href: dash + NexusKit.formatHash('courses') }, 'Courses'), ' › ', c.name),
         h('div', { class: 'cheader', style: { 'margin-top': '8px' } },
           h('div', { class: 'banner' + (c.cover && showArt ? ' img' : ''), style }, showArt ? NexusViewsCover.art(ctx, c) : null, c.icon ? h('span', { style: { 'font-size': '30px', position: 'relative' }, 'aria-hidden': 'true' }, c.icon) : null, h('h1', {}, c.name)),
           h('div', { class: 'links' },

@@ -160,7 +160,7 @@ check('contrast warnings name the problem', T.warnings(T.validate({ ...good, col
 near('contrast: black on white is 21:1', T.contrast('#000000', '#ffffff'), 21, 0.01);
 check('system theme follows the browser preference', [T.resolve({ themeId: 'system', customThemes: [] }, true).id, T.resolve({ themeId: 'system', customThemes: [] }, false).id], ['nexus-dark', 'nexus-light']);
 check('an unknown theme id falls back to the first built-in', T.resolve({ themeId: 'gone', customThemes: [] }, false).id, 'nexus-light');
-check('accent override is applied and sanitised', [T.resolve({ themeId: 'nexus-light', overrides: { accent: '#ff0000' } }).colors.accent, T.resolve({ themeId: 'nexus-light', overrides: { accent: 'red' } }).colors.accent], ['#ff0000', '#4338ca']);
+check('accent override is applied and sanitised', [T.resolve({ themeId: 'nexus-light', overrides: { accent: '#ff0000' } }).colors.accent, T.resolve({ themeId: 'nexus-light', overrides: { accent: 'red' } }).colors.accent], ['#ff0000', '#17181a']);
 check('a custom theme is selectable', T.resolve({ themeId: 'mine', customThemes: [{ ...T.BUILTIN[1], id: 'mine', name: 'Mine' }] }).name, 'Mine');
 
 // ---------- settings

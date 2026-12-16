@@ -11,7 +11,9 @@
     ['assignments', 'Assignments', 'assignments', (f) => f.assignments], ['grades', 'Grades', 'grades', (f) => f.grades], ['search', 'Search', 'search', (f) => f.search],
     ['library', 'Bookmarks', 'bookmark', (f) => f.bookmarks || f.notes], ['settings', 'Settings', 'settings', () => true],
   ];
-  const visibleNav = (features) => NAV.filter(([, , , show]) => show(features));
+  // The home screen is called Today on Day Line and Home on Courses First.
+  const visibleNav = (features, settings) => NAV.filter(([, , , show]) => show(features))
+    .map((n) => (n[0] === 'home' && settings && root.NexusSettings.homeLayout(settings) === 'courses' ? ['home', 'Home', n[2], n[3]] : n));
 
   function mount(options) {
     const { doc, host, env, send, area } = options;
@@ -50,6 +52,7 @@
       sweepImages: () => send({ type: 'nxSweepImages', userId: options.userId ? options.userId() : undefined }),
       setBackground: (dataUrl) => send({ type: 'nxBackground', dataUrl }),
       go(view, params, replace, silent) {
+        if (state.ctx && view !== state.view) state.ctx.ui.cardMenu = null;      // an open card menu does not follow you
         state.view = view; state.params = params || {};
         if (options.onRoute && !silent) options.onRoute(view, state.params, !!replace);
         draw();
@@ -132,7 +135,7 @@
       const theme = unsaved ? root.NexusThemes.resolve(unsaved.settings, ctx.prefersDark, unsaved.draft) : root.NexusThemes.resolve(ctx.settings, ctx.prefersDark);
       root.NexusStyles.themeElement(host, theme);
       const features = ctx.settings.features;
-      const nav = visibleNav(features);
+      const nav = visibleNav(features, ctx.settings);
       if (!nav.some(([id]) => id === state.view)) state.view = 'home';   // a view whose feature was turned off falls back to the dashboard
       const [ns, fn] = VIEWS[state.view];
       const scrollTop = options.scroller ? options.scroller.scrollTop : 0;
@@ -160,7 +163,7 @@
             layout === 'hidden' ? h('button', { type: 'button', class: 'btn menutoggle', 'aria-expanded': String(!!ctx.ui.menuOpen), on: { click: () => { ctx.ui.menuOpen = !ctx.ui.menuOpen; draw(); } } }, ctx.ui.menuOpen ? '✕ Close' : '☰ Menu') : null,
             layout === 'hidden' && !ctx.ui.menuOpen ? null : h('nav', { class: 'side', 'aria-label': 'Nexus' },
               h('div', { class: 'brand' }, h('span', { class: 'brandmark', 'aria-hidden': 'true' }), h('span', {}, 'Nexus')),
-              nav.map(([id, label, icon]) => [id, id === 'home' && root.NexusSettings.homeLayout(ctx.settings) === 'courses' ? 'Home' : label, icon]).map(([id, label, icon]) => h('a', { href: '#' + id, title: layout === 'compact' ? label : null, 'aria-current': id === state.view ? 'page' : null, on: { click: (e) => { e.preventDefault(); ctx.ui.menuOpen = false; act.go(id); } } }, k.ico(icon, 16), h('span', {}, label))),
+              nav.map(([id, label, icon]) => h('a', { href: '#' + id, title: layout === 'compact' ? label : null, 'aria-current': id === state.view ? 'page' : null, on: { click: (e) => { e.preventDefault(); ctx.ui.menuOpen = false; act.go(id); } } }, k.ico(icon, 16), h('span', {}, label))),
               features.navigation && pinned.length ? [h('h3', {}, 'Pinned courses'), pinned.map((x) => h('a', { href: '#courses', title: 'Open assignments for ' + x.name, on: { click: (e) => { e.preventDefault(); ctx.ui.menuOpen = false; act.go('assignments', { courseId: x.id, view: 'all' }); } } }, k.dot(x.color), h('span', {}, x.name)))] : null,
               h('div', { class: 'foot' }, h('button', { type: 'button', class: 'navbtn', 'aria-expanded': String(!!ctx.ui.lookOpen), on: { click: () => { ctx.ui.lookOpen = !ctx.ui.lookOpen; draw(); } } }, k.ico('palette', 16), h('span', {}, 'Appearance'))),
               options.sideExtra ? options.sideExtra(ctx) : null),
