@@ -10,6 +10,9 @@ Beta packages are built locally, kept on the owner's Desktop and not published.
 - Navigation can be full, icons only or hidden. Covers lost their circle decoration; calmer corners, type and palette.
 - Optional class countdown from an imported .ics file. See [docs/class-countdown.md](docs/class-countdown.md).
 
+Package `~/Desktop/Nexus-Extension-1.3.3-beta.zip`, built from commit `4fb0f34`, 198828 bytes,
+SHA-256 `6c7dd96f0d539740e0c6e596203189467c9042832f42e7ae8649e417a08235d8`.
+
 ## 1.3.2 (manifest 1.8.2)
 - Official grades now reach courses whose grade report uses a different number than the course list. Matched by number,
   then Schoology's own name and section, then shared assignments; anything unsafe stays listed under Grades, where you
