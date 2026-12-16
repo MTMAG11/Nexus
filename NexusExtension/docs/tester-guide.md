@@ -80,6 +80,18 @@ will not work, and Nexus will tell you what to do. If a link will not load, choo
 Settings › About has **Copy diagnostic information** for bug reports (version, browser, which features are on; no names,
 grades, notes or addresses; nothing is sent anywhere).
 
+## What is new in 1.2.0
+
+1. **Grades** (left rail) now holds Overview, Courses, GPA, History and Scales. GPA is a tab there.
+2. Open a course in Grades. Type the grade you see in Schoology (a letter, a percentage or both) and press **Save official grade**.
+   Nexus does not read it by itself yet, and says so.
+3. A course that only shows letters is kept as letters. Nexus will not invent a percentage for it.
+4. In **GPA**, weighted GPA is off. Turn it on under "Weighting, credits and periods" only if your school uses it.
+5. **History** is off by default. Turn it on to keep a private graph of grades you save.
+6. On the dashboard, the **⋯** menu is in the upper right of each card. Tick the box beside an upcoming assignment to mark it done here
+   (it never submits anything). Settings › Appearance › Course cards changes cover height and shows or hides course codes.
+7. After updating, replace the files in the same folder and press the reload arrow on `chrome://extensions`. Never press Remove.
+
 ## Faster first start (new in 1.1.0)
 
 1. After updating (see "Updating to a newer build"), open your Schoology home page. Within a couple of seconds the Nexus button appears.

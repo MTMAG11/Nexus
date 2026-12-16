@@ -9,7 +9,7 @@
   const K = { schema: 'nx:schema', settings: 'nx:settings', scope: 'nx:scope', bg: 'nx:bg', data: (scope) => 'nx:data:' + scope, asset: (scope, id) => 'nx:img:' + scope + ':' + id, assetPrefix: (scope) => 'nx:img:' + scope + ':' };
   const LIMITS = { noteChars: 5000, notes: 1500, bookmarks: 600, history: 600, recent: 30, searches: 10, sims: 30 };
 
-  const emptyData = () => ({ v: 1, notes: {}, bookmarks: [], completed: {}, courses: {}, sims: {}, official: {}, gradeConfig: {}, gpaCourses: [], history: [], recent: [], searches: [], seenGrades: {} });
+  const emptyData = () => ({ v: 1, notes: {}, bookmarks: [], completed: {}, courses: {}, sims: {}, official: {}, gradeConfig: {}, gpaCourses: [], officialGrades: {}, gradeHistory: [], gpaConfig: null, history: [], recent: [], searches: [], seenGrades: {} });
 
 
   const ID_RE = /^[\w-]{1,40}$/;
@@ -32,7 +32,7 @@
     return { id: ID_RE.test(String(x.id)) ? String(x.id) : U.uid('s'), name: str(x.name, 60) || 'Scenario', changes, added, removed: (Array.isArray(x.removed) ? x.removed : []).filter((v) => ID_RE.test(String(v))).slice(0, 2000).map(String) };
   }
   function sanitizeGpaCourse(c) {
-    return { id: ID_RE.test(String(c.id)) ? String(c.id) : U.uid('g'), courseId: ID_RE.test(String(c.courseId)) ? String(c.courseId) : '', name: str(c.name, 60), letter: str(c.letter, 3),
+    return { id: ID_RE.test(String(c.id)) ? String(c.id) : U.uid('g'), courseId: ID_RE.test(String(c.courseId)) ? String(c.courseId) : '', name: str(c.name, 60), letter: str(c.letter, 6), percent: numOr(c.percent) === undefined ? null : U.clamp(c.percent, 0, 1000), period: str(c.period, 30),
       credits: numOr(c.credits) === undefined ? 1 : U.clamp(c.credits, 0, 20), level: /^[a-z0-9]{1,12}$/i.test(String(c.level)) ? String(c.level) : 'regular', term: str(c.term, 20), include: c.include !== false, calculated: c.calculated === true };
   }
 
@@ -64,11 +64,24 @@
       if (!/^[\w-]{1,40}$/.test(id) || !U.isObject(c)) continue;
       d.courses[id] = { nickname: typeof c.nickname === 'string' ? c.nickname.slice(0, 60) : '', color: root.NexusThemes && root.NexusThemes.normaliseColor(c.color) || '', icon: typeof c.icon === 'string' ? c.icon.slice(0, 4) : '',
         pinned: c.pinned === true, hidden: c.hidden === true, order: U.num(c.order),
-        cover: sanitizeCover(c.cover), coverStyle: root.NexusImages.sanitizeStyle(c.coverStyle) };
+        cover: sanitizeCover(c.cover), coverStyle: root.NexusImages.sanitizeStyle(c.coverStyle),
+        coverHeight: U.num(c.coverHeight) === null ? null : U.clamp(Math.round(c.coverHeight), 60, 320) };
     }
     if (U.isObject(s.sims)) for (const [id, list] of Object.entries(s.sims)) if (/^[\w-]{1,40}$/.test(id) && Array.isArray(list)) d.sims[id] = list.filter(U.isObject).slice(0, LIMITS.sims).map(sanitizeScenario);
     if (U.isObject(s.official)) for (const [id, v] of Object.entries(s.official)) if (/^[\w-]{1,40}$/.test(id) && U.num(v) !== null) d.official[id] = v;
     if (U.isObject(s.gradeConfig)) for (const [id, c] of Object.entries(s.gradeConfig)) if (/^[\w-]{1,40}$/.test(id) && U.isObject(c)) d.gradeConfig[id] = sanitizeGradeConfig(c);
+    if (U.isObject(s.officialGrades)) for (const [id, g] of Object.entries(s.officialGrades)) {
+      if (!/^[\w-]{1,40}$/.test(id) || !U.isObject(g)) continue;
+      const letter = str(g.letter, 6).toUpperCase(), percent = numOr(g.percent) === undefined ? null : U.clamp(g.percent, 0, 1000);
+      if (letter || percent !== null) d.officialGrades[id] = { letter, percent, period: str(g.period, 30), at: U.num(g.at, 0), src: g.src === 'schoology' ? 'schoology' : 'entered' };
+    }
+    if (Array.isArray(s.gradeHistory)) d.gradeHistory = s.gradeHistory.filter((e) => U.isObject(e) && /^[\w-]{1,40}$/.test(String(e.c))).slice(-1500)
+      .map((e) => ({ c: String(e.c), p: str(e.p, 30), l: str(e.l, 6), pct: numOr(e.pct) === undefined ? null : U.clamp(e.pct, 0, 1000), at: U.num(e.at, 0), src: e.src === 'schoology' ? 'schoology' : 'entered', ...(e.gap === true ? { gap: true } : {}) }));
+    if (U.isObject(s.gpaConfig) && root.NexusGradebook) {
+      const g = root.NexusGradebook.gpaConfig(s.gpaConfig, [], null);
+      if (typeof s.gpaConfig.weighted !== 'boolean') delete g.weighted;
+      d.gpaConfig = g;
+    }
     if (Array.isArray(s.gpaCourses)) d.gpaCourses = s.gpaCourses.slice(0, 200).filter(U.isObject).map(sanitizeGpaCourse);
     if (Array.isArray(s.history)) d.history = s.history.filter(U.isObject).slice(-LIMITS.history);
     if (Array.isArray(s.recent)) d.recent = s.recent.filter(U.isObject).slice(0, LIMITS.recent);

@@ -73,3 +73,11 @@ account switching. It is not part of CI (it needs a desktop Chrome). It does **n
 - `tests/perf/perf.py <package-folder> <small|typical|large> <latency-s> [--click] [cap=N] [port=N] [index=1]` prints one JSON line:
   time to the interface, first card, all cards, first and upcoming assignments, scan end, index end, request counts and duplicates.
   `--click` presses Refresh the way a V1.0.x user would. **Synthetic only**: it does not measure real Schoology.
+
+## V1.2.0
+- `core.test.html`: grade parsing (numeric, letter, both, unknown), scale validation, GPA (unweighted, weighted, custom scale/levels,
+  credits, periods, incomplete), history (observe, dedupe, gaps, series, caps), store sanitizing and the new ops.
+- `ui.test.html`: Grades tabs, GPA inside Grades with weighting off by default, scales, three-dot menu position and size, cover height
+  (global and per course), card tasks synced with To Do, undo, hidden codes.
+- Fixtures are synthetic. None is a recording of real Schoology.
+- Packaged checks: `tests/e2e/run.py`, `first_run.py`, and `update.py <1.1.0 zip> <new zip>` (data survives an update).

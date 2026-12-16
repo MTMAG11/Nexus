@@ -1,51 +1,115 @@
-// Grades: a calculation layer over the scores Schoology showed. It never changes anything in Schoology and the
-// "what if" edits are kept apart from the real record. The calculated grade is NOT the official grade.
+// Grades: one workspace with an overview, a page per course (scores, what-ifs), GPA, history and scales.
+// Three kinds of number are never mixed up: the OFFICIAL grade (typed in from Schoology, or read from it when that becomes
+// possible), a CALCULATED estimate (from the scores Schoology showed), and a HYPOTHETICAL result (a what-if). Nothing here
+// changes anything in Schoology, and a letter is never turned into a percentage.
 (function (root) {
   'use strict';
-  const { make, pct } = root.NexusKit;
-  const G = root.NexusGrades, P = root.NexusGPA, U = root.NexusUtil;
+  const { make, pct, ago } = root.NexusKit;
+  const G = root.NexusGrades, B = root.NexusGradebook, U = root.NexusUtil;
 
-  const letterOptions = () => P.STANDARD_SCALE.map((s) => s.letter);
-
-  /** Applies the in-memory scenario edits to a course for display. */
+  const TABS = [['overview', 'Overview'], ['course', 'Courses'], ['gpa', 'GPA'], ['history', 'History'], ['scales', 'Scales']];
   const scenarioOf = (sim) => ({ changes: sim.changes, added: sim.added, removed: sim.removed });
   const dirty = (sim) => Object.keys(sim.changes).length + sim.added.length + sim.removed.length > 0;
+  const gpaState = (ctx) => B.gpaConfig(ctx.data.gpaConfig, ctx.data.gpaCourses, ctx.settings.gpa && ctx.settings.gpa.levels);
+  const svgEl = (doc, tag, attrs, kids) => { const e = doc.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, String(v)); for (const c of kids || []) e.append(c); return e; };
+
+  /** What Schoology showed for one course, as far as numbers go: a calculated estimate, or nothing. */
+  function estimate(ctx, courseId) {
+    const base = root.NexusModel.gradeCourse(ctx, courseId);
+    const res = G.compute(base);
+    return { base, res, scored: base.assignments.filter((a) => a.score !== null).length, lettered: base.assignments.filter((a) => a.score === null && a.gradeText && B.parseGradeText(a.gradeText).kind === 'letter').length };
+  }
+
+  /** The official grade of a course, or null. The one place every tab reads it from. */
+  const officialOf = (ctx, id) => B.officialOf(ctx.data, id);
 
   function grades(ctx, params) {
-    const k = make(ctx.doc); const { h, btn, field, empty, badge, chip } = k;
+    const k = make(ctx.doc); const { h, tabs, empty } = k;
     const courses = ctx.courseViews.filter((c) => !c.hidden);
-    if (!courses.length) return h('div', { class: 'stack' }, h('h1', {}, 'Grades'), empty('No courses have been collected yet.'));
+    const tab = (params && params.tab) || (params && params.courseId ? 'course' : 'overview');
+    const go = (t, extra) => ctx.act.go('grades', { ...(extra || {}), tab: t });
+    let body;
+    if (!courses.length && tab !== 'scales') body = empty('No courses have been collected yet. Open Schoology and Nexus will find them.');
+    else if (tab === 'course') body = courseTab(ctx, k, courses, params);
+    else if (tab === 'gpa') body = gpaTab(ctx, k, courses);
+    else if (tab === 'history') body = historyTab(ctx, k, courses, params);
+    else if (tab === 'scales') body = scalesTab(ctx, k);
+    else body = overview(ctx, k, courses, go);
+    return h('div', { class: 'stack' },
+      h('div', { class: 'head' }, h('div', {}, h('h1', {}, 'Grades'), h('p', { class: 'muted small' }, 'Official grades are the ones from Schoology. Everything else here is labelled as an estimate or a what-if.'))),
+      tabs(TABS, TABS.some(([id]) => id === tab) ? tab : 'overview', (t) => go(t, t === 'course' || t === 'history' ? { courseId: params && params.courseId } : {}), 'Grades sections'), body);
+  }
+
+  // ---------- overview
+  function overview(ctx, k, courses, go) {
+    const { h, badge, dot, btn } = k;
+    const cfg = gpaState(ctx);
+    const rows = courses.map((c) => {
+      const off = officialOf(ctx, c.id), est = estimate(ctx, c.id);
+      return h('li', { class: 'gradeRow' },
+        dot(c.color),
+        h('div', { class: 'grow' }, h('a', { href: '#', on: { click: (e) => { e.preventDefault(); go('course', { courseId: c.id }); } } }, h('b', {}, c.name)),
+          h('div', { class: 'small muted' }, off ? (off.at ? `Entered ${ago(off.at)}` : 'Entered earlier') : est.res.percent !== null ? `${est.scored} score${est.scored === 1 ? '' : 's'} read from Schoology` : est.lettered ? `${est.lettered} letter grade${est.lettered === 1 ? '' : 's'} read` : 'No scores read yet', off && off.period ? ' · ' + off.period : '')),
+        off ? h('div', { class: 'right' }, h('div', { class: 'big small-big' }, B.describe(off)), badge(off.src === 'schoology' ? 'Official (read from Schoology)' : 'Official (entered by you)', 'ok'))
+          : est.res.percent !== null ? h('div', { class: 'right' }, h('div', { class: 'big small-big muted' }, '≈ ' + pct(est.res.rounded ?? est.res.percent, est.base.rounding.decimals)), badge('Estimate from scores', 'warn'))
+          : h('div', { class: 'right' }, h('div', { class: 'big small-big muted' }, '—'), badge('Not available')));
+    });
+    const used = courses.filter((c) => officialOf(ctx, c.id)).length;
+    const g = B.gpa(courses.map((c) => ({ id: c.id, name: c.name, grade: officialOf(ctx, c.id), credits: 1, level: 'regular', include: true })), cfg);
+    return h('div', { class: 'stack' },
+      h('ul', { class: 'list card' }, rows),
+      h('p', { class: 'small muted' }, used === courses.length ? 'Every course has an official grade.' : `${used} of ${courses.length} courses have an official grade. Open a course to enter yours (type it from Schoology). Nexus does not guess one, and it can only calculate an estimate from scores it has read.`),
+      h('div', { class: 'card row between' }, h('div', {}, h('div', { class: 'small muted' }, 'GPA from official grades'),
+        h('div', { class: 'big' }, g.unweighted === null ? '—' : g.unweighted.toFixed(2)), h('div', { class: 'small muted' }, g.counted ? `${g.counted} of ${g.eligible} courses${g.incomplete ? ' (incomplete)' : ''}` : 'No official grades yet')),
+        btn('Open the GPA calculator', () => go('gpa'), { kind: 'quiet' })));
+  }
+
+  // ---------- one course
+  function courseTab(ctx, k, courses, params) {
+    const { h, btn, field, badge } = k;
     const courseId = (params && params.courseId) || courses[0].id;
     const course = courses.find((c) => c.id === courseId) || courses[0];
     const cfg = ctx.data.gradeConfig[course.id] || {};
-    const base = root.NexusModel.gradeCourse(ctx, course.id);
-    const result = G.compute(base);
+    const est = estimate(ctx, course.id), base = est.base, result = est.res;
     ctx.ui.sim = ctx.ui.sim || {};
     const sim = ctx.ui.sim[course.id] = ctx.ui.sim[course.id] || { changes: {}, added: [], removed: [], name: '' };
     const simulated = dirty(sim) ? G.compute(G.simulate(base, scenarioOf(sim))) : null;
-    const official = ctx.data.official[course.id];
-    const cmp = G.compareToOfficial(result.percent, official);
+    const official = officialOf(ctx, course.id);
+    const cmp = G.compareToOfficial(result.percent, official ? official.percent : null);
     const saveCfg = (patch) => ctx.act.op('setGradeConfig', { courseId: course.id, config: { ...cfg, ...patch } });
     const rerender = () => ctx.act.rerender();
+    const record = !!ctx.settings.features.gradeHistory;
+    const letterOnly = !!(official && official.letter && official.percent === null) || (est.lettered > 0 && est.scored === 0);
 
-    // ----- header
-    const head = h('div', { class: 'card' }, h('div', { class: 'row between' },
-      h('div', {}, h('div', { class: 'small muted' }, 'Calculated from the scores Schoology showed'), h('div', { class: 'big' }, result.percent === null ? '—' : pct(result.rounded ?? result.percent, base.rounding.decimals), result.letter ? h('span', { class: 'badge', style: { 'margin-left': '8px' } }, result.letter) : null),
-        simulated ? h('div', { class: 'sim card', style: { 'margin-top': '6px' } }, h('span', { class: 'small' }, 'If these changes happened: '), h('b', {}, simulated.percent === null ? '—' : pct(simulated.rounded ?? simulated.percent, base.rounding.decimals)), simulated.letter ? ' ' + simulated.letter : '', badge('hypothetical', 'warn')) : null),
-      h('div', { class: 'stack' }, field('Official grade shown by Schoology (type it in, optional)', h('input', { type: 'number', step: '0.01', value: official ?? '', placeholder: 'e.g. 91.5', on: { change: (e) => ctx.act.op('setOfficial', { courseId: course.id, percent: e.target.value === '' ? null : Number(e.target.value) }) } })),
-        !cmp.known ? h('p', { class: 'small muted' }, 'Add your official grade to see how close this calculation is.')
-          : h('p', { class: 'small', role: 'status' }, cmp.matches ? 'This calculation matches your official grade within half a point.' : `This calculation is ${Math.abs(cmp.diff).toFixed(1)} points ${cmp.diff > 0 ? 'above' : 'below'} the official grade. Common reasons: Schoology weights categories differently, drops scores, treats missing work differently, or has grades this extension has not read.`))));
+    // ----- official grade (typed in; a letter, a percentage, or both)
+    const lIn = h('input', { type: 'text', value: official ? official.letter : '', maxlength: 6, size: 5, placeholder: 'e.g. A-', 'aria-label': 'Official letter grade' });
+    const pIn = h('input', { type: 'number', step: '0.01', value: official && official.percent !== null ? official.percent : '', placeholder: 'e.g. 91.5', 'aria-label': 'Official percentage' });
+    const periods = gpaState(ctx).periods;
+    const perSel = periods.length ? h('select', { 'aria-label': 'Grading period' }, h('option', { value: '' }, '—'), periods.map((p) => h('option', { value: p, selected: official && official.period === p }, p))) : null;
+    const saveOfficial = () => ctx.act.op('setOfficialGrade', { courseId: course.id, letter: lIn.value, percent: pIn.value === '' ? null : Number(pIn.value), period: perSel ? perSel.value : (official ? official.period : ''), record });
+    const headLeft = h('div', {},
+      h('div', { class: 'small muted' }, 'Official grade'), h('div', { class: 'big' }, official ? B.describe(official) : 'Not available'),
+      official ? badge(official.src === 'schoology' ? 'Official (read from Schoology)' : 'Official (entered by you)', 'ok') : h('p', { class: 'small muted' }, 'Nexus has not read your official grade. Type it from Schoology to keep it here.'),
+      h('div', { class: 'small muted', style: { 'margin-top': '8px' } }, 'Calculated from the scores Schoology showed'),
+      h('div', { class: 'big small-big calcbig' }, result.percent === null ? '—' : pct(result.rounded ?? result.percent, base.rounding.decimals), ' ', result.letter && !letterOnly ? badge(result.letter + ' (estimate)', 'warn') : null),
+      simulated ? h('div', { class: 'sim card', style: { 'margin-top': '6px' } }, h('span', { class: 'small' }, 'If these changes happened: '), h('b', {}, simulated.percent === null ? '—' : pct(simulated.rounded ?? simulated.percent, base.rounding.decimals)), ' ', badge('hypothetical', 'warn')) : null);
+    const headRight = h('div', { class: 'stack' },
+      h('div', { class: 'row' }, field('Letter', lIn), field('Percent', pIn), perSel ? field('Period', perSel) : null),
+      h('div', { class: 'row' }, btn('Save official grade', saveOfficial, { kind: 'primary' }), official ? btn('Clear', () => ctx.act.op('setOfficialGrade', { courseId: course.id, letter: '', percent: null, record }), { kind: 'quiet' }) : null),
+      !cmp.known ? h('p', { class: 'small muted' }, official && official.percent === null ? 'A letter alone does not say which percentage it is, so it cannot be compared with the calculation.' : 'Add an official percentage to see how close the calculation is.')
+        : h('p', { class: 'small', role: 'status' }, cmp.matches ? 'This calculation matches the official grade within half a point.' : `This calculation is ${Math.abs(cmp.diff).toFixed(1)} points ${cmp.diff > 0 ? 'above' : 'below'} the official grade. The official grade is the one that counts; the difference usually comes from weights, dropped scores or work not read yet.`));
+    const head = h('div', { class: 'card' }, h('div', { class: 'row between' }, headLeft, headRight));
 
-    // ----- setup
+    // ----- setup of the calculation
     const catRows = (cfg.categories || []).map((c, i) => h('tr', {},
       h('td', {}, h('input', { type: 'text', value: c.name, maxlength: 60, 'aria-label': 'Category name', on: { change: (e) => { const cs = [...cfg.categories]; cs[i] = { ...c, name: e.target.value }; saveCfg({ categories: cs }); } } })),
       h('td', {}, h('input', { type: 'number', min: 0, max: 100, step: 'any', value: c.weight ?? '', style: { width: '80px' }, 'aria-label': 'Weight percent', on: { change: (e) => { const cs = [...cfg.categories]; cs[i] = { ...c, weight: e.target.value === '' ? undefined : Number(e.target.value) }; saveCfg({ categories: cs }); } } })),
-      h('td', {}, h('input', { type: 'number', min: 0, max: 20, step: 1, value: c.dropLowest || 0, style: { width: '64px' }, 'aria-label': 'Drop lowest', on: { change: (e) => { const cs = [...cfg.categories]; cs[i] = { ...c, dropLowest: Math.max(0, Math.floor(Number(e.target.value) || 0)) }; saveCfg({ categories: cs }); } } })),
+      h('td', {}, h('input', { type: 'number', min: 0, max: 20, step: 1, value: c.dropLowest || 0, style: { width: '64px' }, 'aria-label': 'Drop lowest', on: { change: (e) => { const cs = [...cfg.categories]; cs[i] = { ...c, dropLowest: Number(e.target.value) || 0 }; saveCfg({ categories: cs }); } } })),
       h('td', {}, btn('Remove', () => saveCfg({ categories: cfg.categories.filter((_, j) => j !== i) }), { kind: 'quiet' }))));
     const seenCats = [...new Set(base.assignments.map((a) => a.categoryName).filter(Boolean))].filter((n) => !(cfg.categories || []).some((c) => c.name.toLowerCase() === n.toLowerCase()));
     const setup = h('details', { class: 'card' }, h('summary', {}, 'How this course is graded'),
       h('div', { class: 'stack', style: { 'margin-top': '10px' } },
-        h('p', { class: 'small muted' }, 'Schoology does not tell this extension how your teacher weights the course, so you set it here. Only fill in what your syllabus says.'),
+        h('p', { class: 'small muted' }, 'Schoology does not tell this extension how your teacher weights the course, so you set it here. Only fill in what your syllabus says; whatever is not set is not applied.'),
         h('div', { class: 'row' },
           field('Method', h('select', { on: { change: (e) => saveCfg({ model: e.target.value }) } }, [['points', 'Total points'], ['weighted', 'Weighted categories']].map(([v, t]) => h('option', { value: v, selected: base.model === v }, t)))),
           field('Decimals', h('select', { on: { change: (e) => saveCfg({ decimals: Number(e.target.value) }) } }, [0, 1, 2].map((v) => h('option', { value: v, selected: base.rounding.decimals === v }, String(v))))),
@@ -54,40 +118,42 @@
         base.model === 'weighted' ? h('div', { class: 'stack' },
           h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Category'), h('th', {}, 'Weight %'), h('th', {}, 'Drop lowest'), h('th', {}))), h('tbody', {}, catRows)),
           h('div', { class: 'row' }, btn('Add category', () => saveCfg({ categories: [...(cfg.categories || []), { id: U.uid('c'), name: 'Category', weight: undefined, dropLowest: 0 }] })),
-            seenCats.length ? btn(`Add the ${seenCats.length} category name${seenCats.length === 1 ? '' : 's'} Schoology showed`, () => saveCfg({ categories: [...(cfg.categories || []), ...seenCats.map((n) => ({ id: U.uid('c'), name: n, dropLowest: 0 }))] })) : null)) : null));
+            seenCats.length ? btn(`Add the ${seenCats.length} category name${seenCats.length === 1 ? '' : 's'} Schoology showed`, () => saveCfg({ categories: [...(cfg.categories || []), ...seenCats.map((n) => ({ id: U.uid('c'), name: n, weight: undefined, dropLowest: 0 }))] })) : null)) : null));
 
-    // ----- assignments with what-if edits
-    const catSelect = (a) => base.model === 'weighted' ? h('select', { 'aria-label': 'Category for ' + a.name, on: { change: (e) => { /* category assignment is kept per-assignment in the config */ saveCfg({ assignCat: { ...(cfg.assignCat || {}), [a.id]: e.target.value } }); } } },
+    // ----- scores and what-ifs. Letter-only scores are shown as letters and are never averaged.
+    const catSelect = (a) => base.model === 'weighted' ? h('select', { 'aria-label': 'Category for ' + a.name, on: { change: (e) => saveCfg({ assignCat: { ...(cfg.assignCat || {}), [a.id]: e.target.value || undefined } }) } },
       h('option', { value: '' }, '—'), base.categories.map((c) => h('option', { value: c.id, selected: a.categoryId === c.id }, c.name))) : null;
     const rows = base.assignments.map((a) => {
       const gone = sim.removed.includes(a.id);
       const ch = sim.changes[a.id];
+      const letter = a.score === null && a.gradeText && B.parseGradeText(a.gradeText).kind === 'letter';
       const input = h('input', { type: 'number', step: 'any', min: 0, style: { width: '80px' }, value: ch && ch.score !== undefined ? ch.score : '', placeholder: a.score === null ? 'score' : String(a.score), 'aria-label': `What-if score for ${a.name}`,
         on: { change: (e) => { if (e.target.value === '') delete sim.changes[a.id]; else sim.changes[a.id] = { score: Number(e.target.value), max: a.max ?? undefined }; rerender(); } } });
       return h('tr', { class: ch || gone ? 'sim' : '' }, h('td', {}, a.name), base.model === 'weighted' ? h('td', {}, catSelect(a)) : null,
-        h('td', { class: 'num' }, a.score === null ? h('span', { class: 'muted' }, 'no grade yet') : `${a.score} / ${a.max}`),
-        h('td', {}, a.max === null && !ch ? h('span', { class: 'small muted' }, 'needs a maximum') : input),
+        h('td', { class: 'num' }, a.score !== null ? `${a.score} / ${a.max}` : letter ? h('span', {}, a.gradeText, ' ', h('span', { class: 'small muted' }, '(letter only)')) : h('span', { class: 'muted' }, 'no grade yet')),
+        h('td', {}, letter ? h('span', { class: 'small muted' }, 'needs points') : a.max === null && !ch ? h('span', { class: 'small muted' }, 'needs a maximum') : input),
         h('td', {}, h('input', { type: 'checkbox', checked: gone, 'aria-label': `Leave out ${a.name} in the what-if`, on: { change: (e) => { sim.removed = e.target.checked ? [...sim.removed, a.id] : sim.removed.filter((x) => x !== a.id); rerender(); } } })));
     });
-    const added = sim.added.map((a, i) => h('tr', { class: 'sim' }, h('td', {}, a.name, ' ', badge('hypothetical', 'warn')), base.model === 'weighted' ? h('td', {}, (base.categories.find((c) => c.id === a.categoryId) || {}).name || '—') : null,
+    const added = sim.added.map((a, i) => h('tr', { class: 'sim' }, h('td', {}, a.name, ' ', badge('hypothetical', 'warn')), base.model === 'weighted' ? h('td', {}, (base.categories.find((c) => c.id === a.categoryId) || {}).name || '') : null,
       h('td', { class: 'num' }, `${a.score} / ${a.max}`), h('td', {}), h('td', {}, btn('Remove', () => { sim.added.splice(i, 1); rerender(); }, { kind: 'quiet' }))));
     const newName = h('input', { type: 'text', placeholder: 'Name', maxlength: 60, 'aria-label': 'Hypothetical assignment name' });
     const newScore = h('input', { type: 'number', step: 'any', min: 0, placeholder: 'Score', style: { width: '80px' }, 'aria-label': 'Hypothetical score' });
     const newMax = h('input', { type: 'number', step: 'any', min: 0.01, placeholder: 'Out of', style: { width: '80px' }, 'aria-label': 'Hypothetical maximum' });
     const newCat = base.model === 'weighted' ? h('select', { 'aria-label': 'Hypothetical category' }, base.categories.map((c) => h('option', { value: c.id }, c.name))) : null;
+    const limited = letterOnly && est.scored === 0;
     const table = h('div', { class: 'card stack' }, h('h2', {}, 'Scores and what-ifs'),
-      h('p', { class: 'small muted' }, 'Type a score in “What if” to see how it would change the grade. Nothing here changes Schoology or your real record.'),
+      limited ? h('p', { class: 'notice info small' }, 'This course shows letter grades, not points. A letter does not say what percentage it is, so Nexus will not average or simulate them. You can still add hypothetical assignments with points.') : null,
+      h('p', { class: 'small muted' }, 'Type a score in “What if” to see how it would change the calculation. Nothing here changes Schoology or your real record.'),
       h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Assignment'), base.model === 'weighted' ? h('th', {}, 'Category') : null, h('th', { class: 'num' }, 'Score'), h('th', {}, 'What if'), h('th', {}, 'Leave out'))), h('tbody', {}, rows, added)),
       h('div', { class: 'row' }, newName, newScore, newMax, newCat, btn('Add hypothetical assignment', () => {
         const s = Number(newScore.value), m = Number(newMax.value);
         if (!newName.value.trim() || !Number.isFinite(s) || !(m > 0)) return;
         sim.added.push({ id: U.uid('h'), name: newName.value.trim().slice(0, 60), categoryId: newCat ? newCat.value : null, score: s, max: m, status: 'graded' }); rerender();
       })),
-      // scenarios
       h('div', { class: 'row' }, btn('Reset what-ifs', () => { sim.changes = {}; sim.added = []; sim.removed = []; rerender(); }, { disabled: !dirty(sim) }),
         h('input', { type: 'text', placeholder: 'Scenario name', value: sim.name, maxlength: 60, 'aria-label': 'Scenario name', on: { change: (e) => { sim.name = e.target.value; } } }),
         btn('Save scenario', () => ctx.act.op('saveSim', { courseId: course.id, sim: { id: sim.id, name: sim.name || 'Scenario', ...scenarioOf(sim) } }), { disabled: !dirty(sim) })),
-      (ctx.data.sims[course.id] || []).length ? h('ul', { class: 'list' }, ctx.data.sims[course.id].map((s) => h('li', {}, h('div', { class: 'grow' }, s.name), btn('Open', () => { ctx.ui.sim[course.id] = { id: s.id, name: s.name, changes: s.changes, added: s.added, removed: s.removed }; rerender(); }),
+      (ctx.data.sims[course.id] || []).length ? h('ul', { class: 'list' }, ctx.data.sims[course.id].map((s) => h('li', {}, h('div', { class: 'grow' }, s.name), btn('Open', () => { ctx.ui.sim[course.id] = { id: s.id, name: s.name, changes: { ...s.changes }, added: s.added.map((a) => ({ ...a })), removed: [...s.removed] }; rerender(); }, { kind: 'quiet' }),
         btn('Delete', () => ctx.act.op('deleteSim', { courseId: course.id, id: s.id }), { kind: 'quiet' })))) : null);
 
     // ----- target
@@ -101,67 +167,220 @@
       U.setChildren(tout, !r.ok ? h('p', { class: 'notice' }, r.reason) : r.alreadyThere ? h('p', {}, 'You are already at or above that target with the grades Schoology showed, even with a zero on the next one.')
         : r.achievable ? h('p', {}, `You would need ${r.needed.toFixed(1)} out of ${tmax.value} (${(r.needed / Number(tmax.value) * 100).toFixed(1)}%) on one more assignment${tcat ? ' in that category' : ''}.`)
         : h('p', { class: 'notice' }, `That target cannot be reached with one more assignment of ${tmax.value} points. The best it could give is ${pct(r.best)}.`),
-        h('ul', { class: 'small muted' }, (r.assumptions || []).map((a) => h('li', {}, '• ' + a))));
+        h('ul', { class: 'small muted' }, (r.assumptions || []).map((a) => h('li', {}, '• ' + a))),
+        official && cmp.known && !cmp.matches ? h('p', { class: 'small notice' }, 'The calculation does not match your official grade, so this answer is approximate.') : null);
     };
     const target = h('div', { class: 'card stack' }, h('h2', {}, 'What score do I need?'),
       h('div', { class: 'row' }, field('Target grade %', tgt), field('Next assignment is out of', tmax), tcat ? field('In category', tcat) : null, btn('Calculate', calc, { kind: 'primary' })), tout);
 
+    const mats = ctx.origin ? `${ctx.origin}/course/${course.id}/materials` : '';
     return h('div', { class: 'stack' },
-      h('div', { class: 'head' }, h('div', {}, h('h1', {}, 'Grades'), h('p', { class: 'muted small' }, 'Estimates built from scores Schoology showed. Your official grade is in Schoology.')),
-        field('Course', h('select', { on: { change: (e) => ctx.act.go('grades', { courseId: e.target.value }) } }, courses.map((c) => h('option', { value: c.id, selected: c.id === course.id }, c.name))))),
-      head, result.notes.length ? h('ul', { class: 'notice small' }, result.notes.map((n) => h('li', {}, n))) : null,
-      !base.assignments.some((a) => a.score !== null) ? h('p', { class: 'notice info' }, 'No scores have been read for this course yet. Scores appear after you open the course’s assignments in Schoology or run a full refresh.') : null,
-      setup, table, target, history(ctx, k, course));
+      h('div', { class: 'row between' },
+        field('Course', h('select', { on: { change: (e) => ctx.act.go('grades', { tab: 'course', courseId: e.target.value }) } }, courses.map((c) => h('option', { value: c.id, selected: c.id === course.id }, c.name)))),
+        mats ? h('a', { href: mats, class: 'btn quiet', title: 'Opens the course in Schoology. Its gradebook is in the course menu.' }, 'Open this course in Schoology') : null),
+      head, result.notes.length && !limited ? h('ul', { class: 'notice small' }, result.notes.map((n) => h('li', {}, n))) : null,
+      !base.assignments.some((a) => a.score !== null || a.gradeText) ? h('p', { class: 'notice info' }, 'No scores have been read for this course yet. They appear after Nexus has read its assignments, or after you open them in Schoology.') : null,
+      setup, table, target, courseHistory(ctx, k, course));
   }
 
-  /** Grade changes this device has seen, only when the student turned that on. Observed changes, nothing inferred. */
-  function history(ctx, k, course) {
-    const { h, btn } = k;
-    if (!ctx.settings.features.gradeHistory) return h('p', { class: 'small muted' }, 'Grade history is off. You can turn it on in Settings to keep a private list of grade changes seen from now on.');
+  /** Score changes this device has seen (assignment level). Context only: it does not say what changed the course grade. */
+  function courseHistory(ctx, k, course) {
+    const { h } = k;
+    if (!ctx.settings.features.gradeHistory) return h('p', { class: 'small muted' }, 'Grade history is off. Turn it on under History to keep a private list of grades seen from now on.');
     const list = ctx.data.history.filter((e) => e.courseId === course.id).slice(-30).reverse();
-    return h('div', { class: 'card stack' }, h('h2', {}, 'Grade changes seen on this device'),
-      h('p', { class: 'small muted' }, 'Only changes noticed while you used Schoology are listed, so it can miss changes made between visits.'),
+    return h('div', { class: 'card stack' }, h('h2', {}, 'Scores seen on this device'),
+      h('p', { class: 'small muted' }, 'Only scores noticed while you used Schoology are listed. It shows when Nexus saw them, not when the teacher entered them.'),
       list.length ? h('ul', { class: 'list' }, list.map((e) => h('li', {}, h('div', { class: 'grow' }, e.title, h('span', { class: 'small muted' }, ' ' + new Date(e.at).toLocaleDateString())), e.from ? `${e.from} → ${e.to}` : `first seen: ${e.to}`)))
-        : h('p', { class: 'muted' }, 'No changes seen yet.'));
+        : h('p', { class: 'muted' }, 'None yet.'));
   }
 
-  function gpa(ctx) {
-    const k = make(ctx.doc); const { h, btn, field, empty, badge } = k;
-    const rows = ctx.data.gpaCourses;
-    const levels = { regular: 0, ...ctx.settings.gpa.levels };
-    const save = (list) => ctx.act.op('setGpaCourses', { courses: list });
-    const calc = P.calculate(rows, { levels });
-    const byTerm = P.byTerm(rows, { levels });
-    const fill = () => {
-      const list = [...rows];
-      for (const c of ctx.courseViews.filter((x) => !x.hidden)) {
-        if (list.some((r) => r.courseId === c.id)) continue;
-        const res = G.compute(root.NexusModel.gradeCourse(ctx, c.id));
-        list.push({ id: U.uid('g'), courseId: c.id, name: c.name, letter: res.letter || '', credits: 1, level: 'regular', term: '', include: true, calculated: !!res.letter });
-      }
-      save(list);
+  // ---------- GPA
+  function gpaRows(ctx, courses) {
+    const byCourse = new Map(ctx.data.gpaCourses.filter((r) => r.courseId).map((r) => [r.courseId, r]));
+    const rows = courses.map((c) => {
+      const ov = byCourse.get(c.id) || {};
+      const off = officialOf(ctx, c.id);
+      const hasOverride = !!(ov.letter || (ov.percent !== null && ov.percent !== undefined));
+      const grade = hasOverride ? { letter: ov.letter || '', percent: ov.letter ? null : ov.percent } : (off ? { letter: off.letter, percent: off.letter ? null : off.percent } : null);
+      return { key: c.id, courseId: c.id, id: c.id, name: c.name, grade, source: hasOverride ? (ov.calculated ? 'estimate' : 'entered here') : off ? 'official' : 'none', credits: ov.credits ?? 1, level: ov.level || 'regular', period: ov.period || '', include: ov.include !== false };
+    });
+    for (const r of ctx.data.gpaCourses.filter((x) => !x.courseId)) rows.push({ key: r.id, courseId: '', id: r.id, name: r.name || 'Course', grade: r.letter || r.percent !== null ? { letter: r.letter, percent: r.letter ? null : r.percent } : null, source: 'entered here', credits: r.credits ?? 1, level: r.level || 'regular', period: r.period || '', include: r.include !== false, manual: true });
+    return rows;
+  }
+
+  function gpaTab(ctx, k, courses) {
+    const { h, btn, field, empty } = k;
+    const cfg = gpaState(ctx);
+    const saveCfg = (patch) => ctx.act.op('setGpaConfig', { config: { ...cfg, ...patch } });
+    const rows = gpaRows(ctx, courses);
+    const calc = B.gpa(rows.map((r) => ({ id: r.id, name: r.name, grade: r.grade, credits: r.credits, level: r.level, period: r.period, include: r.include })), cfg, { period: cfg.period || undefined });
+    const upsert = (r, patch) => {
+      const list = ctx.data.gpaCourses.map((x) => ({ ...x }));
+      const i = list.findIndex((x) => (r.manual ? x.id === r.id : x.courseId === r.courseId));
+      const merged = { ...(i >= 0 ? list[i] : { id: U.uid('g'), courseId: r.courseId, name: r.name, letter: '', percent: null, credits: 1, level: 'regular', period: '', include: true }), ...patch };
+      if (i >= 0) list[i] = merged; else list.push(merged);
+      ctx.act.op('setGpaCourses', { courses: list });
     };
-    const edit = (i, patch) => { const list = rows.map((r) => ({ ...r })); list[i] = { ...list[i], ...patch, calculated: false }; save(list); };
-    const table = rows.length ? h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Include'), h('th', {}, 'Course'), h('th', {}, 'Grade'), h('th', {}, 'Credits'), h('th', {}, 'Level'), h('th', {}, 'Term'), h('th', {}))),
-      h('tbody', {}, rows.map((r, i) => h('tr', {},
-        h('td', {}, h('input', { type: 'checkbox', checked: r.include !== false, 'aria-label': 'Include ' + r.name, on: { change: (e) => edit(i, { include: e.target.checked }) } })),
-        h('td', {}, h('input', { type: 'text', value: r.name || '', maxlength: 60, 'aria-label': 'Course name', on: { change: (e) => edit(i, { name: e.target.value }) } })),
-        h('td', {}, h('select', { 'aria-label': 'Letter grade', on: { change: (e) => edit(i, { letter: e.target.value }) } }, h('option', { value: '' }, '—'), letterOptions().map((l) => h('option', { value: l, selected: r.letter === l }, l))), r.calculated ? badge('calculated') : null),
-        h('td', {}, h('input', { type: 'number', min: 0, max: 20, step: 0.25, value: r.credits ?? 1, style: { width: '70px' }, 'aria-label': 'Credits', on: { change: (e) => edit(i, { credits: Number(e.target.value) }) } })),
-        h('td', {}, h('select', { 'aria-label': 'Course level', on: { change: (e) => edit(i, { level: e.target.value }) } }, Object.keys(levels).map((l) => h('option', { value: l, selected: (r.level || 'regular') === l }, l)))),
-        h('td', {}, h('input', { type: 'text', value: r.term || '', size: 6, maxlength: 20, placeholder: 'e.g. Fall', 'aria-label': 'Term', on: { change: (e) => edit(i, { term: e.target.value }) } })),
-        h('td', {}, btn('Remove', () => save(rows.filter((_, j) => j !== i)), { kind: 'quiet' })))))) : empty('No courses yet. Add one by hand or fill in from your collected courses.');
+    const estimates = new Map(courses.map((c) => [c.id, estimate(ctx, c.id)]));
+    const tile = (label, value, sub) => h('div', { class: 'card' }, h('div', { class: 'small muted' }, label), h('div', { class: 'big' }, value), sub ? h('div', { class: 'small muted' }, sub) : null);
+    const summary = h('div', { class: 'row' },
+      tile(cfg.weighted ? 'Unweighted GPA (calculated)' : 'GPA (calculated)', calc.unweighted === null ? '—' : calc.unweighted.toFixed(2), `${calc.counted} of ${calc.eligible} courses counted`),
+      cfg.weighted ? tile('Weighted GPA (calculated)', calc.weighted === null ? '—' : calc.weighted.toFixed(2), 'Levels add the bonuses you set') : null);
+    const rowEls = rows.map((r) => {
+      const est = r.courseId ? estimates.get(r.courseId) : null;
+      const gradeEl = h('input', { type: 'text', value: r.grade ? (r.grade.letter || (r.grade.percent !== null ? String(r.grade.percent) : '')) : '', maxlength: 8, size: 6, placeholder: r.source === 'none' ? 'Grade' : '', 'aria-label': 'Grade for ' + r.name,
+        on: { change: (e) => { const p = B.parseGradeText(e.target.value); upsert(r, p.kind === 'letter' ? { letter: p.letter, percent: null, calculated: false } : p.kind === 'percent' || p.kind === 'both' ? { letter: p.kind === 'both' ? p.letter : '', percent: p.percent, calculated: false } : { letter: '', percent: null, calculated: false }); } } });
+      return h('li', { class: 'gpaRow' + (r.include ? '' : ' off') },
+        h('input', { type: 'checkbox', checked: r.include, 'aria-label': 'Include ' + r.name, on: { change: (e) => upsert(r, { include: e.target.checked }) } }),
+        h('div', { class: 'grow' }, h('b', {}, r.name), h('div', { class: 'small muted' }, r.source === 'official' ? 'Official grade' : r.source === 'estimate' ? 'Estimated from scores (not official)' : r.source === 'entered here' ? 'Entered here' : 'No grade yet',
+          ' ', est && r.source === 'none' && est.res.percent !== null ? h('a', { href: '#', on: { click: (e) => { e.preventDefault(); upsert(r, { letter: '', percent: Math.round((est.res.rounded ?? est.res.percent) * 100) / 100, calculated: true }); } } }, `Use the ${pct(est.res.rounded ?? est.res.percent, est.base.rounding.decimals)} estimate`) : null)),
+        gradeEl,
+        cfg.weighted ? h('select', { 'aria-label': 'Course level for ' + r.name, on: { change: (e) => upsert(r, { level: e.target.value }) } }, cfg.levels.map((l) => h('option', { value: l.id, selected: l.id === r.level }, l.name))) : null,
+        cfg.creditsOn ? h('input', { type: 'number', min: 0, max: 20, step: 0.25, value: r.credits, style: { width: '70px' }, 'aria-label': 'Credits for ' + r.name, on: { change: (e) => upsert(r, { credits: Number(e.target.value) }) } }) : null,
+        cfg.periods.length ? h('select', { 'aria-label': 'Period for ' + r.name, on: { change: (e) => upsert(r, { period: e.target.value }) } }, h('option', { value: '' }, 'No period'), cfg.periods.map((p) => h('option', { value: p, selected: p === r.period }, p))) : null,
+        r.manual ? btn('Remove', () => ctx.act.op('setGpaCourses', { courses: ctx.data.gpaCourses.filter((x) => x.id !== r.id) }), { kind: 'quiet' }) : null);
+    });
+    const advanced = h('details', { class: 'card' }, h('summary', {}, 'Weighting, credits and periods'),
+      h('div', { class: 'stack', style: { 'margin-top': '10px' } },
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: cfg.weighted, on: { change: (e) => saveCfg({ weighted: e.target.checked }) } }),
+          h('span', {}, h('b', {}, 'Weighted GPA'), h('br'), h('span', { class: 'small muted' }, 'Off by default. Turn it on only if your school adds points for some courses.'))),
+        cfg.weighted ? h('div', { class: 'stack' },
+          h('p', { class: 'small muted' }, 'Course levels. The names and bonus points below are examples, not your school’s policy. Rename, change or remove them.'),
+          cfg.levels.map((l, i) => h('div', { class: 'row' },
+            h('input', { type: 'text', value: l.name, maxlength: 30, 'aria-label': 'Level name', disabled: l.id === 'regular', on: { change: (e) => { const ls = cfg.levels.map((x) => ({ ...x })); ls[i].name = e.target.value.trim() || l.name; saveCfg({ levels: ls }); } } }),
+            h('input', { type: 'number', min: 0, max: 4, step: 0.05, value: l.bonus, style: { width: '80px' }, 'aria-label': 'Bonus points for ' + l.name, disabled: l.id === 'regular', on: { change: (e) => { const ls = cfg.levels.map((x) => ({ ...x })); ls[i].bonus = Number(e.target.value); saveCfg({ levels: ls }); } } }),
+            l.id === 'regular' ? h('span', { class: 'small muted' }, 'always no bonus') : btn('Remove', () => saveCfg({ levels: cfg.levels.filter((_, j) => j !== i) }), { kind: 'quiet' }))),
+          btn('Add a level', () => saveCfg({ levels: [...cfg.levels, { id: U.uid('lv').replace(/[^\w-]/g, '').slice(0, 18), name: 'New level', bonus: 0 }] }))) : null,
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: cfg.creditsOn, on: { change: (e) => saveCfg({ creditsOn: e.target.checked }) } }),
+          h('span', {}, h('b', {}, 'Courses have different credits'), h('br'), h('span', { class: 'small muted' }, 'Off: every course counts the same. Schoology does not give credit values to Nexus, so you enter them.'))),
+        h('div', { class: 'stack' }, h('b', {}, 'Academic periods'),
+          h('p', { class: 'small muted' }, 'Optional names for terms, such as Semester 1 or Q3. Nexus does not read your school’s periods yet, so they are yours.'),
+          h('div', { class: 'row' }, cfg.periods.map((p, i) => h('span', { class: 'chip' }, p, ' ', h('button', { type: 'button', class: 'linkbtn', 'aria-label': 'Remove period ' + p, on: { click: () => saveCfg({ periods: cfg.periods.filter((_, j) => j !== i), period: cfg.period === p ? '' : cfg.period }) } }, '×')))),
+          (() => { const pi = h('input', { type: 'text', maxlength: 30, placeholder: 'e.g. Semester 1', 'aria-label': 'New academic period' }); return h('div', { class: 'row' }, pi, btn('Add period', () => { const v = pi.value.trim(); if (v && !cfg.periods.includes(v)) saveCfg({ periods: [...cfg.periods, v] }); })); })())));
+    const gaps = calc.excluded.filter((e) => e.gap);
+    const total = h('div', { class: 'stack' },
+      cfg.periods.length ? field('Show', h('select', { 'aria-label': 'GPA period', on: { change: (e) => saveCfg({ period: e.target.value }) } }, h('option', { value: '' }, 'All courses together'), cfg.periods.map((p) => h('option', { value: p, selected: p === cfg.period }, p)))) : null,
+      calc.incomplete ? h('p', { class: 'notice small', role: 'status' }, `This GPA is incomplete: ${gaps.length} course${gaps.length === 1 ? '' : 's'} could not be counted (${gaps.map((e) => `${e.name}: ${e.why}`).join('; ')}).`) : null,
+      calc.used.some((u) => rows.find((r) => r.id === u.id && r.source === 'estimate')) ? h('p', { class: 'notice info small' }, 'Some grades here are estimates from scores, not official grades.') : null);
     return h('div', { class: 'stack' },
-      h('div', { class: 'head' }, h('div', {}, h('h1', {}, 'GPA calculator'), h('p', { class: 'muted small' }, 'A calculator for your own what-ifs. It is not your official GPA. Schools use different scales, so check the scale below against your school’s.'))),
-      h('div', { class: 'row' }, h('div', { class: 'card' }, h('div', { class: 'small muted' }, 'Unweighted'), h('div', { class: 'big' }, calc.unweighted === null ? '—' : calc.unweighted.toFixed(2))),
-        h('div', { class: 'card' }, h('div', { class: 'small muted' }, 'Weighted (levels add ' + Object.entries(levels).filter(([, v]) => v).map(([n, v]) => `${n} +${v}`).join(', ') + ')'), h('div', { class: 'big' }, calc.weighted === null ? '—' : calc.weighted.toFixed(2))),
-        h('div', { class: 'card' }, h('div', { class: 'small muted' }, 'Counted'), h('div', { class: 'big' }, `${calc.counted} course${calc.counted === 1 ? '' : 's'}`))),
-      h('p', { class: 'notice info small' }, 'Everything here is calculated by you or from estimated grades, so treat it as hypothetical. Level bonuses can be changed in Settings. The scale used: ' + P.STANDARD_SCALE.map((s) => `${s.letter} ${s.points}`).join(', ') + '.'),
-      table, calc.skipped.length ? h('p', { class: 'small muted' }, 'Not counted: ' + calc.skipped.map((s) => `${s.name || 'course'} (${s.why})`).join(', ')) : null,
-      byTerm.terms.length > 1 ? h('ul', { class: 'list card' }, byTerm.terms.map((t) => h('li', {}, h('div', { class: 'grow' }, t.term), `${t.unweighted === null ? '—' : t.unweighted.toFixed(2)} unweighted · ${t.weighted === null ? '—' : t.weighted.toFixed(2)} weighted`))) : null,
-      h('div', { class: 'row' }, btn('Add course', () => save([...rows, { id: U.uid('g'), name: 'Course', letter: '', credits: 1, level: 'regular', term: '', include: true }])), btn('Fill from collected courses', fill, { title: 'Uses the calculated grade, which may differ from the official one' }),
-        rows.length ? btn('Clear all', () => save([]), { kind: 'danger' }) : null));
+      h('p', { class: 'small muted' }, 'A calculator for your own planning. It is not your official GPA or transcript. Schools differ, so check the scales under Scales.'),
+      summary, total, h('ul', { class: 'list card' }, rowEls.length ? rowEls : empty('No courses yet.')),
+      h('div', { class: 'row' }, btn('Add a course by hand', () => ctx.act.op('setGpaCourses', { courses: [...ctx.data.gpaCourses, { id: U.uid('g'), courseId: '', name: 'Course', letter: '', percent: null, credits: 1, level: 'regular', period: '', include: true }] }), { kind: 'quiet' }),
+        btn('Scales…', () => ctx.act.go('grades', { tab: 'scales' }), { kind: 'quiet' })),
+      calc.assumptions.length ? h('ul', { class: 'small muted' }, calc.assumptions.map((a) => h('li', {}, '• ' + a))) : null,
+      advanced);
   }
 
-  root.NexusViewsGrades = { grades, gpa };
+  // ---------- history
+  function historyTab(ctx, k, courses, params) {
+    const { h, btn, field, empty } = k;
+    const on = !!ctx.settings.features.gradeHistory;
+    const toggle = h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, on: { change: (e) => ctx.act.settings({ features: { gradeHistory: e.target.checked } }) } }),
+      h('span', {}, h('b', {}, 'Keep grade history on this device'), h('br'), h('span', { class: 'small muted' }, 'Records an official grade each time it changes. It stays in this browser, is separate for each account, and is never sent anywhere. Nexus does not make up earlier history.')));
+    if (!on) return h('div', { class: 'stack' }, h('div', { class: 'card stack' }, toggle), empty('History is off. Nothing is recorded.'));
+    const courseId = (params && params.courseId) || courses[0].id;
+    const range = (params && params.range) || 'all';
+    const from = range === '30' ? ctx.now - 30 * 86400000 : range === '90' ? ctx.now - 90 * 86400000 : 0;
+    const course = courses.find((c) => c.id === courseId) || courses[0];
+    const s = B.series(ctx.data.gradeHistory, course.id, { from });
+    const cfg = gpaState(ctx);
+    const pick = (patch) => ctx.act.go('grades', { tab: 'history', courseId: course.id, range, ...patch });
+    const controls = h('div', { class: 'row' },
+      field('Course', h('select', { 'aria-label': 'History course', on: { change: (e) => pick({ courseId: e.target.value }) } }, courses.map((c) => h('option', { value: c.id, selected: c.id === course.id }, c.name)))),
+      field('Range', h('select', { 'aria-label': 'History range', on: { change: (e) => pick({ range: e.target.value }) } }, [['all', 'Everything recorded'], ['90', 'Last 90 days'], ['30', 'Last 30 days']].map(([v, t]) => h('option', { value: v, selected: v === range }, t)))));
+    const first = (ctx.data.gradeHistory || []).filter((e) => e.c === course.id).sort((a, b) => a.at - b.at)[0];
+    const chart = s.kind === 'empty' ? empty('No official grade has been recorded for this course in this range. Enter it under Courses and Nexus will keep each change.')
+      : h('div', { class: 'card stack' }, drawChart(ctx, s, cfg), h('p', { class: 'small muted' }, `Tracking began ${new Date(first ? first.at : s.startedAt).toLocaleDateString()}. Each point is when Nexus saw the grade, not when your teacher changed it.`),
+        s.kind === 'mixed' ? h('p', { class: 'small muted' }, 'This course has both percentages and letters. Only the percentages are drawn; the letters are in the list below.') : null);
+    const list = ctx.data.gradeHistory.filter((e) => e.c === course.id && (!from || e.at >= from)).slice(-40).reverse();
+    return h('div', { class: 'stack' }, h('div', { class: 'card stack' }, toggle,
+      h('div', { class: 'row' }, btn('Clear all grade history', () => { if (ctx.act.confirm('Delete every recorded grade observation on this device for this account?')) ctx.act.op('clearGradeHistory', {}); }, { kind: 'danger' }))),
+      controls, chart,
+      list.length ? h('ul', { class: 'list card' }, list.map((e) => h('li', {}, h('div', { class: 'grow' }, new Date(e.at).toLocaleString(), e.p ? ' · ' + e.p : ''), e.gap ? h('span', { class: 'muted' }, 'No grade available') : B.describe({ letter: e.l, percent: e.pct })))) : null);
+  }
+
+  /** An SVG of the recorded points only. Numeric courses are a line; letter-only courses are steps between labelled rows. A gap breaks the line. */
+  function drawChart(ctx, s, cfg) {
+    const doc = ctx.doc, W = 640, Hh = 220, L = 46, R = 14, T = 12, Bm = 30;
+    const pts = s.points;
+    const svg = svgEl(doc, 'svg', { viewBox: `0 0 ${W} ${Hh}`, role: 'img', 'aria-label': 'Grade history chart', class: 'gchart', width: '100%' });
+    const t0 = pts[0].at, t1 = pts[pts.length - 1].at, span = Math.max(1, t1 - t0);
+    const x = (at) => pts.length === 1 ? (L + (W - L - R) / 2) : L + ((at - t0) / span) * (W - L - R);
+    const numeric = s.kind === 'numeric' || s.kind === 'mixed';
+    let y, ticks = [];
+    if (numeric) {
+      const vals = pts.filter((p) => p.percent !== null).map((p) => p.percent);
+      const lo = Math.floor(Math.min(...vals) / 5) * 5 - 5; let hi = Math.ceil(Math.max(...vals) / 5) * 5 + 5;
+      if (hi - lo < 10) hi = lo + 10;
+      y = (v) => T + (1 - (v - lo) / (hi - lo)) * (Hh - T - Bm);
+      const step = (hi - lo) > 30 ? 10 : 5; for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) ticks.push([v, v + '%']);
+    } else {
+      const labels = [...new Set(pts.map((p) => p.letter))].filter(Boolean);
+      const order = B.ordinal('', cfg.gpaScale).labels;
+      const ranked = labels.sort((a, b) => { const ia = order.indexOf(a), ib = order.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b); });
+      y = (v) => T + (ranked.length === 1 ? 0.5 : ranked.indexOf(v) / (ranked.length - 1)) * (Hh - T - Bm);
+      ticks = ranked.map((l) => [l, l]);
+    }
+    for (const [v, label] of ticks) {
+      svg.append(svgEl(doc, 'line', { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: 'currentColor', 'stroke-opacity': '.12' }));
+      const t = svgEl(doc, 'text', { x: L - 6, y: y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: 'currentColor', 'fill-opacity': '.7' }); t.textContent = label; svg.append(t);
+    }
+    const val = (p) => (numeric ? p.percent : p.letter);
+    let seg = [];
+    const flush = () => { if (seg.length > 1) svg.append(svgEl(doc, 'polyline', { points: seg.map((p) => `${x(p.at)},${y(val(p))}`).join(' '), fill: 'none', stroke: 'var(--nx-accent, #2f6fed)', 'stroke-width': 2, 'stroke-linejoin': 'round' })); seg = []; };
+    for (const p of pts) {
+      if (p.gap || val(p) === null || val(p) === '') { flush(); continue; }
+      if (!numeric && seg.length) seg.push({ at: p.at, letter: seg[seg.length - 1].letter });      // a letter holds until it changes
+      seg.push(p);
+    }
+    flush();
+    for (const p of pts) {
+      if (p.gap || val(p) === null || val(p) === '') continue;
+      const c = svgEl(doc, 'circle', { cx: x(p.at), cy: y(val(p)), r: 4, fill: 'var(--nx-accent, #2f6fed)', tabindex: 0 });
+      const tt = svgEl(doc, 'title', {}); tt.textContent = `${new Date(p.at).toLocaleString()}: ${B.describe({ letter: p.letter, percent: p.percent })} (${p.src === 'schoology' ? 'read from Schoology' : 'entered by you'})`; c.append(tt); svg.append(c);
+    }
+    const d0 = svgEl(doc, 'text', { x: L, y: Hh - 8, 'font-size': 11, fill: 'currentColor', 'fill-opacity': '.7' }); d0.textContent = new Date(t0).toLocaleDateString(); svg.append(d0);
+    if (pts.length > 1) { const d1 = svgEl(doc, 'text', { x: W - R, y: Hh - 8, 'text-anchor': 'end', 'font-size': 11, fill: 'currentColor', 'fill-opacity': '.7' }); d1.textContent = new Date(t1).toLocaleDateString(); svg.append(d1); }
+    return svg;
+  }
+
+  // ---------- scales
+  function scaleEditor(ctx, k, spec) {
+    const { h, btn, badge } = k;
+    const cfg = gpaState(ctx);
+    const kind = spec.kind;                          // 'grading' | 'gpa'
+    const key = kind === 'gpa' ? 'gpaScale' : 'gradingScale';
+    const valueKey = kind === 'gpa' ? 'points' : 'min';
+    const presets = kind === 'gpa' ? B.GPA_PRESETS : B.GRADING_PRESETS;
+    const draftKey = 'scaleDraft' + kind;
+    const rows = (ctx.ui[draftKey] || cfg[key]).map((r) => ({ ...r }));
+    const check = kind === 'gpa' ? B.validateGpaScale(rows) : B.validateGradingScale(rows);
+    const set = (next) => { ctx.ui[draftKey] = next; ctx.act.rerender(); };
+    const save = () => ctx.act.op('setGpaConfig', { config: { ...cfg, [key]: rows, [kind === 'gpa' ? 'gpaSource' : 'gradingSource']: 'custom' } }).then(() => { ctx.ui[draftKey] = null; });
+    const source = B.scaleSource(cfg, kind);
+    return h('div', { class: 'card stack' }, h('h2', {}, spec.title), h('p', { class: 'small muted' }, spec.help),
+      h('div', { class: 'row' }, badge('Source: ' + source, (kind === 'gpa' ? cfg.gpaSource : cfg.gradingSource) === 'custom' ? 'ok' : 'warn'),
+        h('select', { 'aria-label': 'Start from a preset', on: { change: (e) => { const p = presets.find((x) => x.id === e.target.value); if (p) set(p.rows.map((r) => ({ ...r }))); } } }, h('option', { value: '' }, 'Start from a preset…'), presets.map((p) => h('option', { value: p.id }, p.name)))),
+      h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Grade'), h('th', {}, spec.valueLabel), h('th', {}))),
+        h('tbody', {}, rows.map((r, i) => h('tr', {},
+          h('td', {}, h('input', { type: 'text', value: r.letter, maxlength: 6, size: 5, 'aria-label': 'Grade label', on: { change: (e) => { const n = rows.map((x) => ({ ...x })); n[i].letter = e.target.value.trim(); set(n); } } })),
+          h('td', {}, h('input', { type: 'number', step: 'any', value: r[valueKey] ?? '', style: { width: '90px' }, 'aria-label': spec.valueLabel + ' for ' + r.letter, on: { change: (e) => { const n = rows.map((x) => ({ ...x })); n[i][valueKey] = e.target.value === '' ? null : Number(e.target.value); set(n); } } })),
+          h('td', {}, btn('Remove', () => set(rows.filter((_, j) => j !== i)), { kind: 'quiet' })))))),
+      check.ok ? null : h('ul', { class: 'notice bad small', role: 'alert' }, check.errors.map((e) => h('li', {}, e))),
+      h('div', { class: 'row' }, btn('Add a grade', () => set([...rows, { letter: '', [valueKey]: null }]), { kind: 'quiet' }), btn('Save this scale', save, { kind: 'primary', disabled: !check.ok }),
+        ctx.ui[draftKey] ? btn('Discard changes', () => { ctx.ui[draftKey] = null; ctx.act.rerender(); }, { kind: 'quiet' }) : null));
+  }
+
+  function scalesTab(ctx, k) {
+    const { h } = k;
+    const cfg = gpaState(ctx);
+    return h('div', { class: 'stack' },
+      h('p', { class: 'notice info small' }, 'Nexus has not found a way to read your school’s grading scale from Schoology, so these start as presets and are yours to change. A preset is not your school’s official policy.'),
+      scaleEditor(ctx, k, { kind: 'grading', title: 'Grading scale: percentage to letter', valueLabel: 'Starts at %', help: 'Used only when a course has a percentage but no letter. A letter from Schoology is never converted into a percentage.' }),
+      scaleEditor(ctx, k, { kind: 'gpa', title: 'GPA scale: letter to points', valueLabel: 'Points', help: 'Used by the GPA calculator. Different schools give different points to the same letter.' }),
+      h('label', { class: 'check card' }, h('input', { type: 'checkbox', checked: cfg.scaleConfirmed, on: { change: (e) => ctx.act.op('setGpaConfig', { config: { ...cfg, scaleConfirmed: e.target.checked } }) } }),
+        h('span', {}, h('b', {}, 'These scales match my school'), h('br'), h('span', { class: 'small muted' }, 'Only removes the reminder on the GPA screen. It does not change any calculation.'))));
+  }
+
+  root.NexusViewsGrades = { grades, gpa: (ctx, params) => grades(ctx, { ...(params || {}), tab: 'gpa' }) };
 })(globalThis);

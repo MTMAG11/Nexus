@@ -29,6 +29,7 @@
       const c = d.courses[id] || { nickname: '', color: '', icon: '', pinned: false, hidden: false, order: null };
       // Pictures change only through the cover handler, which also looks after the stored picture files.
       for (const k of ['nickname', 'color', 'icon', 'pinned', 'hidden', 'order']) if (k in patch) c[k] = patch[k];
+      if ('coverHeight' in patch) c.coverHeight = U.num(patch.coverHeight) === null ? null : U.clamp(Math.round(patch.coverHeight), 60, 320);
       d.courses[id] = c;
     },
     reorderCourses(d, { ids }) { (Array.isArray(ids) ? ids : []).forEach((id, i) => { if (ID.test(String(id))) { d.courses[id] = { nickname: '', color: '', icon: '', pinned: false, hidden: false, order: null, ...(d.courses[id] || {}), order: i }; } }); },
@@ -42,6 +43,24 @@
     },
     deleteSim(d, { courseId, id }) { if (d.sims[courseId]) d.sims[courseId] = d.sims[courseId].filter((s) => s.id !== id); },
     setOfficial(d, { courseId, percent }) { if (!ID.test(String(courseId))) return; if (U.num(percent) === null) delete d.official[courseId]; else d.official[courseId] = U.clamp(percent, 0, 1000); },
+    /** An official grade, typed in (or later read from Schoology). A letter, a percentage, or both; stored exactly as given. */
+    setOfficialGrade(d, { courseId, letter, percent, period, record, src }) {
+      if (!ID.test(String(courseId))) return;
+      const G = root.NexusGradebook;
+      const l = String(letter ?? '').trim().toUpperCase().slice(0, 6);
+      const p = U.num(percent) === null ? null : U.clamp(percent, 0, 1000);
+      const per = String(period || '').slice(0, 30);
+      if (l && !/^[A-Z][A-Z0-9+\-]{0,5}$/.test(l)) return;
+      if (!l && p === null) { delete d.officialGrades[courseId]; if (record) d.gradeHistory = G.observe(d.gradeHistory, { courseId, period: per, letter: '', percent: null }); return; }
+      d.officialGrades[courseId] = { letter: l, percent: p, period: per, at: Date.now(), src: src === 'schoology' ? 'schoology' : 'entered' };
+      if (record) d.gradeHistory = G.observe(d.gradeHistory, { courseId, period: per, letter: l, percent: p, src });
+    },
+    setGpaConfig(d, { config }) {
+      if (!U.isObject(config)) return;
+      const g = root.NexusGradebook.gpaConfig(config, d.gpaCourses, null);
+      d.gpaConfig = { ...g, weighted: typeof config.weighted === 'boolean' ? config.weighted : g.weighted };
+    },
+    clearGradeHistory(d) { d.gradeHistory = []; },
     setGradeConfig(d, { courseId, config }) { if (ID.test(String(courseId)) && U.isObject(config)) d.gradeConfig[courseId] = config; },
     setGpaCourses(d, { courses }) { if (Array.isArray(courses)) d.gpaCourses = courses.slice(0, 200); },
     addRecent(d, { key, title, url }) {
@@ -52,7 +71,7 @@
     clearSearches(d) { d.searches = []; },
     clearNotes(d) { d.notes = {}; },
     clearBookmarks(d) { d.bookmarks = []; },
-    clearHistory(d) { d.history = []; d.seenGrades = {}; },
+    clearHistory(d) { d.history = []; d.seenGrades = {}; d.gradeHistory = []; },
     clearSims(d) { d.sims = {}; },
     clearCompleted(d) { d.completed = {}; },
     clearAll(d) { Object.assign(d, root.NexusStore.emptyData()); },

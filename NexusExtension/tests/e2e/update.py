@@ -9,6 +9,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cdp import CDP
 
 OLD, NEW, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
+OLD_VERSION = sys.argv[4] if len(sys.argv) > 4 else '1.5.2'      # the technical version of OLD (1.5.2 is the 1.0.2 beta; 1.6.0 is the 1.1.0 beta)
+SCHEMA2 = OLD_VERSION != '1.5.2'
+ASSET = 'abcdef0123456789abcdef01'
 frame = lambda data, d: b'\x21\xf9\x04\x00' + struct.pack('<H', d) + b'\x00\x00' + b'\x2c' + struct.pack('<HHHHB', 0, 0, 1, 1, 0) + b'\x02\x02' + data + b'\x00'
 ANIM = (b'GIF89a' + struct.pack('<HHBBB', 1, 1, 0x80, 0, 0) + bytes([255, 0, 0, 0, 0, 255]) + b'\x21\xff\x0bNETSCAPE2.0\x03\x01\x00\x00\x00' + frame(b'\x44\x01', 7) + frame(b'\x4c\x01', 11) + b'\x3b')
 GIF_URL = 'data:image/gif;base64,' + base64.b64encode(ANIM).decode()
@@ -28,7 +31,7 @@ try:
         return c.attach(t['targetId']) if t else None
     s = sw()
     man = json.loads(c.ev(s, 'JSON.stringify(chrome.runtime.getManifest())'))
-    check('it is the old version (1.5.2)', man['version'] == '1.5.2', man['version'])
+    check('it is the old version (%s)' % OLD_VERSION, man['version'] == OLD_VERSION, man['version'])
     scope = 'test.schoology.com|12345'
     cur = json.loads(c.ev(s, "chrome.storage.local.get('nx:settings').then(r=>JSON.stringify(r['nx:settings']))"))
     cur.update({'onboarded': True, 'mode': 'redesigned', 'themeId': 'rose', 'overrides': {'accent': '#0e7490', 'density': 'compact'}})
@@ -39,9 +42,15 @@ try:
             'nx:data:' + scope: {'v': 1, 'notes': {'a:9001': {'text': 'bring goggles', 'at': 5}}, 'bookmarks': [{'id': 'b1', 'key': '', 'title': 'Syllabus', 'url': 'https://test.schoology.com/doc/1', 'courseId': '101', 'label': '', 'at': 1}],
                                   'completed': {'9001': 123}, 'courses': {'101': {'nickname': 'Bio', 'color': '#b91c1c', 'icon': '', 'pinned': True, 'hidden': False, 'order': 0, 'cover': GIF_URL}, '102': {'nickname': '', 'color': '', 'icon': '', 'pinned': False, 'hidden': False, 'order': 1, 'cover': GIF_URL}},
                                   'sims': {'101': [{'id': 's1', 'name': 'What if', 'changes': {}, 'added': [], 'removed': []}]}, 'official': {}, 'gradeConfig': {}, 'gpaCourses': [], 'history': [], 'recent': [], 'searches': [], 'seenGrades': {}}}
+    if SCHEMA2:      # a 1.1.0 install already keeps pictures as one stored copy; add what an earlier grades screen could have saved
+        dd = seed['nx:data:' + scope]
+        for k in ('101', '102'): dd['courses'][k]['cover'] = 'asset:' + ASSET
+        dd['official'] = {'101': 91.5}
+        dd['gpaCourses'] = [{'id': 'g1', 'courseId': '101', 'name': 'AP Biology', 'letter': 'A', 'percent': None, 'credits': 1, 'level': 'ap', 'include': True}]
+        seed['nx:schema'] = 2; seed['nx:img:' + scope + ':' + ASSET] = GIF_URL
     c.ev(s, 'chrome.storage.local.set(%s).then(()=>1)' % json.dumps(seed))
     before = json.loads(c.ev(s, "chrome.storage.local.get(null).then(r=>JSON.stringify(Object.keys(r).sort()))"))
-    check('1.0.2 keeps the picture inside the account data (schema 1)', json.loads(c.ev(s, "chrome.storage.local.get('nx:schema').then(r=>JSON.stringify(r['nx:schema']))")) == 1)
+    check('the old install is on the expected storage format', json.loads(c.ev(s, "chrome.storage.local.get('nx:schema').then(r=>JSON.stringify(r['nx:schema']))")) == (2 if SCHEMA2 else 1))
 
     # the tester replaces the files in the SAME folder, then reloads the extension
     for name in os.listdir(folder):
@@ -58,7 +67,7 @@ try:
         print('   (page not an extension page yet:', c.ev(s2, 'location.href')[:60], ')'); c.send('Target.closeTarget', {'targetId': wake}); time.sleep(2)
     c.ev(s2, "chrome.runtime.sendMessage({type:'nxSettings', patch:{}}).then(r=>JSON.stringify(r))")
     man = json.loads(c.ev(s2, 'JSON.stringify([chrome.runtime.id, chrome.runtime.getManifest().version, chrome.runtime.getManifest().version_name])'))
-    check('after replacing the files and reloading, it is 1.6.0 / 1.1.0 with the same extension id', man == [ext, '1.6.0', '1.1.0'], man)
+    check('after replacing the files and reloading, it is 1.7.0 / 1.2.0 with the same extension id', man == [ext, '1.7.0', '1.2.0'], man)
     for _ in range(15):
         if json.loads(c.ev(s2, "chrome.storage.local.get('nx:schema').then(r=>JSON.stringify(r['nx:schema']||0))")) == 2: break
         time.sleep(1)
@@ -72,7 +81,10 @@ try:
     check('notes, bookmarks, completion and what-if scenarios are preserved', d['notes']['a:9001']['text'] == 'bring goggles' and d['bookmarks'][0]['title'] == 'Syllabus' and d['completed'] == {'9001': 123} and d['sims']['101'][0]['name'] == 'What if')
     ids = [d['courses'][k]['cover'] for k in ('101', '102')]
     assets = {k: v for k, v in allv.items() if k.startswith('nx:img:')}
-    check('both covers now point at ONE stored copy of the GIF (no duplicate), byte for byte', ids[0] == ids[1] and ids[0].startswith('asset:') and len(assets) == 1 and base64.b64decode(list(assets.values())[0].split(',')[1]) == ANIM, (ids, list(assets)))
+    check('both covers point at ONE stored copy of the GIF (no duplicate), byte for byte', ids[0] == ids[1] and ids[0].startswith('asset:') and len(assets) == 1 and base64.b64decode(list(assets.values())[0].split(',')[1]) == ANIM, (ids, list(assets)))
+    if SCHEMA2:
+        check('V1.2.0: an official grade, a GPA row with a level and the legacy fields survive; new grade data starts empty', [d['official'], d['gpaCourses'][0]['level'], d.get('gradeHistory', []), d.get('officialGrades', {}), d.get('gpaConfig')] == [{'101': 91.5}, 'ap', [], {}, None], [d.get('official'), d.get('gpaCourses'), d.get('gradeHistory'), d.get('officialGrades'), d.get('gpaConfig')])
+        check('V1.2.0: the new dashboard settings have their defaults and no grade history is switched on', [st.get('dashboard', {}).get('coverHeight', 112), st.get('dashboard', {}).get('showCodes', False), st['features'].get('gradeHistory', False)] == [112, False, False], st.get('dashboard'))
     check('collected assignments and the account scope are untouched', allv['items']['9001']['title'] == 'Cell lab' and allv['nx:scope'] == scope)
     # open Nexus (the extension's own page): no welcome tour, the card shows the picture, What's new appears once
     tid = c.send('Target.createTarget', {'url': 'chrome-extension://%s/src/app/app.html' % ext})['targetId']; p = c.attach(tid); c.send('Page.enable', session=p); time.sleep(3)
@@ -82,7 +94,7 @@ try:
     check('a small What’s new notice is shown', 'what’s new' in body.lower())
     c.ev(p, "(()=>{const b=document.querySelector('[aria-label=\"What is new\"] button');b.click();return true})()"); time.sleep(1.5)
     st = json.loads(c.ev(s2, "chrome.storage.local.get('nx:settings').then(r=>JSON.stringify(r['nx:settings']))"))
-    check('dismissing it is remembered', st['seenVersion'] == '1.1.0' and 'what’s new' not in c.ev(p, 'document.body.innerText').lower())
+    check('dismissing it is remembered', st['seenVersion'] == '1.2.0' and 'what’s new' not in c.ev(p, 'document.body.innerText').lower())
     c.send('Page.reload', session=p); time.sleep(3)
     check('it does not come back after a reload', 'what’s new' not in c.ev(p, 'document.body.innerText').lower() and 'Welcome' not in c.ev(p, 'document.body.innerText'))
     c.shot(p, OUT + '/update-after.png')

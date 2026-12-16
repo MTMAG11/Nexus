@@ -7,7 +7,7 @@
 <script src="../src/core/gpa.js"></script>
 <script src="../src/core/themes.js"></script>
 <script src="../src/core/settings.js"></script>
-<script src="../src/core/images.js"></script><script src="../src/core/store.js"></script>
+<script src="../src/core/images.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/store.js"></script><script src="../src/core/ops.js"></script>
 <script src="../src/core/scope.js"></script>
 <script src="../src/core/assignments.js"></script>
 <script src="../src/core/search.js"></script>
@@ -192,7 +192,7 @@ check('the signed-in user is read from the header profile link', NexusScope.dete
 check('no profile link gives no user', NexusScope.detectUser(new DOMParser().parseFromString('<p>hi</p>', 'text/html')), null);
 const huge = NexusStore.sanitizeData({ notes: { 'a:1': { text: 'x'.repeat(99999) }, 'bad key': { text: 'y' }, '__proto__': { text: 'z' } }, bookmarks: [{ title: 'ok', url: 'https://a.schoology.com/x' }, { title: 'bad', url: 'javascript:alert(1)' }, { title: 5 }] });
 check('stored notes are size-limited, odd keys dropped, javascript: bookmarks dropped', [huge.notes['a:1'].text.length, Object.keys(huge.notes), huge.bookmarks.map((b) => b.title)], [5000, ['a:1'], ['ok']]);
-check('course appearance is validated', NexusStore.sanitizeData({ courses: { 5: { nickname: 'Bio', color: 'url(x)', pinned: true } } }).courses[5], { nickname: 'Bio', color: '', icon: '', pinned: true, hidden: false, order: null, cover: '', coverStyle: NexusImages.STYLE_DEFAULTS });
+check('course appearance is validated', NexusStore.sanitizeData({ courses: { 5: { nickname: 'Bio', color: 'url(x)', pinned: true } } }).courses[5], { nickname: 'Bio', color: '', icon: '', pinned: true, hidden: false, order: null, cover: '', coverStyle: NexusImages.STYLE_DEFAULTS, coverHeight: null });
 
 // ---------- assignments
 const NOW = new Date(2026, 11, 15, 10, 0).getTime();
@@ -210,7 +210,7 @@ const all = A.dedupe(A.rows(items, courseList, data, NOW));
 check('two assignments with the same title and deadline but different ids are both kept', [all.length, all.filter((r) => r.title === 'Essay').map((r) => r.id).sort()], [6, ['1', '5']]);
 check('look-alikes are reported, never merged', A.lookAlikes(all), { 1: ['5'], 5: ['1'] });
 check('the same id is one row', A.rows({ 1: items[1] }, courseList, data, NOW).length, 1);
-check('course nickname is local and the original name stays available', A.courseView(courseList[1], data.courses[20]), { id: '20', original: 'Biology', name: 'Bio', nickname: 'Bio', color: '#ff0000', icon: '', cover: '', coverStyle: NexusImages.STYLE_DEFAULTS, pinned: false, hidden: false, order: null, section: '', code: '' });
+check('course nickname is local and the original name stays available', A.courseView(courseList[1], data.courses[20]), { id: '20', original: 'Biology', name: 'Bio', nickname: 'Bio', color: '#ff0000', icon: '', cover: '', coverStyle: NexusImages.STYLE_DEFAULTS, coverHeight: null, pinned: false, hidden: false, order: null, section: '', code: '' });
 const ids = (view, extra) => A.select(all, { view, ...extra }, 'due', NOW).map((r) => r.id);
 check('upcoming: future, not done, not submitted, soonest first', ids('upcoming'), ['1', '5']);
 check('due today lists today whatever the time', ids('today').sort(), ['2', '3']);
@@ -370,6 +370,88 @@ check('unknown fields (css, links, covers, courses) are dropped, never loaded or
 check('an exported theme contains no picture links, covers or account data', ((x) => [/https?:/.test(x), (x.match(/"(cover|courses?|notes?|grades?|bookmarks?)"\s*:/i) || [''])[0], JSON.parse(x).background.enabled])(T.exportTheme({ ...T.BUILTIN[3], customNote: 'x' })), [false, '', false]);
 check('an old exported theme still imports', T.importTheme(T.exportTheme(T.BUILTIN[1])).ok, true);
 check('theme files over the size limit and prototype tricks are refused', [T.importTheme('{"format":"nexus-theme","version":1,"name":"a","__proto__":{"x":1},"colors":{"__proto__":{}}}').ok, T.importTheme('x'.repeat(300000)).ok], [false, false]);
+
+// ---------- V1.2.0: grades as shown (letters, percentages, points), scales, GPA, observed history
+{
+  const B = NexusGradebook, near = (a, b) => Math.abs(a - b) < 1e-9;
+  check('a letter alone is a letter: no percentage is invented', ((g) => [g.kind, g.letter, g.percent])(B.parseGradeText('A-')), ['letter', 'A-', null]);
+  check('percentages, points and a letter with a percentage are all read', [B.parseGradeText('92.5%'), B.parseGradeText('18 / 20'), B.parseGradeText('A (92%)'), B.parseGradeText('92% B+')].map((g) => [g.kind, g.letter, g.percent]),
+    [['percent', '', 92.5], ['points', '', 90], ['both', 'A', 92], ['both', 'B+', 92]]);
+  check('text that is not a grade is unknown, never a number', [B.parseGradeText('Excused').kind, B.parseGradeText('').kind, B.parseGradeText(null).kind, B.parseGradeText('see teacher').percent], ['unknown', 'unknown', 'unknown', null]);
+  check('the grading presets are valid and labelled as presets', [B.GRADING_PRESETS.every((p) => B.validateGradingScale(p.rows).ok), B.GPA_PRESETS.every((p) => B.validateGpaScale(p.rows).ok)], [true, true]);
+  const bad = (rows) => B.validateGradingScale(rows).errors.join(' | ');
+  check('a grading scale with a duplicate label, a repeated boundary or no zero is refused with a plain reason', [/appears twice/.test(bad([{ letter: 'A', min: 90 }, { letter: 'a', min: 0 }])), /Two grades start at 90/.test(bad([{ letter: 'A', min: 90 }, { letter: 'B', min: 90 }, { letter: 'F', min: 0 }])), /below the lowest/.test(bad([{ letter: 'A', min: 90 }, { letter: 'B', min: 80 }])), B.validateGradingScale([]).ok, B.validateGradingScale([{ letter: 'A', min: 'x' }, { letter: 'F', min: 0 }]).ok], [true, true, true, false, false]);
+  check('a GPA scale needs labels and points in range', [B.validateGpaScale([{ letter: 'A', points: 4 }, { letter: 'A', points: 3 }]).ok, B.validateGpaScale([{ letter: 'A', points: 40 }]).ok, B.validateGpaScale([{ letter: 'S', points: 4 }, { letter: 'U', points: 0 }]).ok], [false, false, true]);
+  const cfg0 = B.gpaConfig(null, [], null);
+  check('weighting is off by default and the levels are examples, not requirements', [cfg0.weighted, cfg0.levels.map((l) => l.id), cfg0.gpaSource, cfg0.scaleConfirmed], [false, ['regular', 'honors', 'ap', 'ib'], 'preset', false]);
+  check('someone who already used levels keeps weighted GPA on, with the bonus they had changed', ((c) => [c.weighted, c.levels.find((l) => l.id === 'ap').bonus])(B.gpaConfig(null, [{ level: 'ap' }], { ap: 0.8, honors: 0.5 })), [true, 0.8]);
+  check('an explicit choice beats the guess', B.gpaConfig({ weighted: false }, [{ level: 'ap' }], null).weighted, false);
+  const course = (id, grade, extra) => ({ id, name: 'C' + id, grade, credits: 1, level: 'regular', include: true, ...extra });
+  let r = B.gpa([course(1, { letter: 'A' }), course(2, { letter: 'B' })], cfg0);
+  check('unweighted GPA from official letters; weighted is null while weighting is off', [r.unweighted, r.weighted, r.counted, r.incomplete], [3.5, null, 2, false]);
+  r = B.gpa([course(1, { letter: 'A' }), course(2, null), course(3, { letter: 'B' })], cfg0);
+  check('a course with no grade is excluded and named, never counted as zero, and the GPA is marked incomplete', [r.unweighted, r.counted, r.eligible, r.incomplete, r.excluded.map((e) => e.why)], [3.5, 2, 3, true, ['no grade known']]);
+  r = B.gpa([course(1, { letter: 'A' })], cfg0);
+  check('a letter converts only through the GPA scale; no percentage is ever derived from it', [r.used[0].how, r.used[0].points, 'percent' in r.used[0]], ['letter', 4, false]);
+  r = B.gpa([course(1, { percent: 85 })], cfg0);
+  check('a percentage-only course uses the grading scale and says so', [r.used[0].letter, r.unweighted, r.assumptions.some((a) => /grading scale/.test(a))], ['B', 3, true]);
+  r = B.gpa([course(1, { letter: 'Z' })], cfg0);
+  check('a label missing from the GPA scale is left out with the reason, not guessed', [r.counted, r.excluded[0].why, r.incomplete], [0, '“Z” is not in your GPA scale', true]);
+  const custom = B.gpaConfig({ gpaSource: 'custom', gpaScale: [{ letter: 'A', points: 4.3 }, { letter: 'B', points: 3 }, { letter: 'F', points: 0 }], scaleConfirmed: true }, [], null);
+  r = B.gpa([course(1, { letter: 'A' }), course(2, { letter: 'B' })], custom);
+  check('a custom GPA scale is used, and the preset warning goes away', [r.unweighted, r.assumptions.some((a) => /starting preset/.test(a))], [3.65, false]);
+  const wcfg = B.gpaConfig({ weighted: true, levels: [{ id: 'regular', name: 'Regular', bonus: 0 }, { id: 'adv', name: 'Advanced', bonus: 0.25 }] }, [], null);
+  r = B.gpa([course(1, { letter: 'A' }, { level: 'adv' }), course(2, { letter: 'F' }, { level: 'adv' }), course(3, { letter: 'B' })], wcfg);
+  check('custom levels weight the GPA, and an F gets no bonus', [r.unweighted, r.weighted], [2.333, 2.417]);
+  r = B.gpa([course(1, { letter: 'A' }, { credits: 2 }), course(2, { letter: 'C' }, { credits: 1 })], B.gpaConfig({ creditsOn: true }, [], null));
+  check('credits weight the average when turned on', r.unweighted, 3.333);
+  r = B.gpa([course(1, { letter: 'A' }, { credits: null })], B.gpaConfig({ creditsOn: true }, [], null));
+  check('with credits on, a course without a credit value is left out and named', [r.counted, r.excluded[0].why], [0, 'no credit value']);
+  r = B.gpa([course(1, { letter: 'A' }, { period: 'Fall' }), course(2, { letter: 'C' }, { period: 'Spring' })], cfg0, { period: 'Fall' });
+  check('a GPA can be limited to one academic period without duplicating courses', [r.unweighted, r.counted], [4, 1]);
+  check('a course left out by the student is listed as that, and does not make the GPA incomplete', ((x) => [x.counted, x.excluded[0].why, x.incomplete])(B.gpa([course(1, { letter: 'A' }), course(2, { letter: 'F' }, { include: false })], cfg0)), [1, 'left out by you', false]);
+  // history
+  let h = [];
+  h = B.observe(h, { courseId: '7', letter: 'B+', percent: null, at: 1000 });
+  h = B.observe(h, { courseId: '7', letter: 'B+', percent: null, at: 2000 });
+  check('the first observation is recorded and an identical one is not repeated', h.length, 1);
+  h = B.observe(h, { courseId: '7', letter: 'A-', percent: null, at: 3000 });
+  h = B.observe(h, { courseId: '8', letter: '', percent: 91.234, at: 3500 });
+  h = B.observe(h, { courseId: '8', letter: '', percent: null, at: 4000 });
+  h = B.observe(h, { courseId: '8', letter: '', percent: null, at: 4500 });
+  h = B.observe(h, { courseId: '8', letter: '', percent: 92, at: 5000 });
+  check('a change is recorded; a missing grade is one gap, not zero and not repeated', [h.length, h.filter((e) => e.gap).length, h.filter((e) => e.c === '8').map((e) => e.pct)], [5, 1, [91.23, null, 92]]);
+  check('nothing is recorded for a course that never had a grade (a gap says nothing)', B.observe([], { courseId: '9', letter: '', percent: null, at: 1 }).length, 0);
+  const sr = B.series(h, '7');
+  check('a letter-only course is a letter series with its own start, and no percentages', [sr.kind, sr.points.map((p) => p.letter), sr.points.every((p) => p.percent === null), sr.startedAt], ['letter', ['B+', 'A-'], true, 1000]);
+  check('numeric courses chart as numbers and keep their gap; an unknown course is empty', [B.series(h, '8').kind, B.series(h, '8').points.map((p) => p.gap), B.series(h, 'x').kind], ['numeric', [false, true, false], 'empty']);
+  check('a date range only returns what was observed in it', B.series(h, '8', { from: 3600 }).points.length, 2);
+  const many = Array.from({ length: 260 }, (_, i) => ({ courseId: '5', letter: '', percent: i % 100 + 1, at: i + 1 })).reduce((acc, o) => B.observe(acc, o), []);
+  check('history is capped per course, newest kept', [many.length, many.at(-1).at], [200, 260]);
+  check('letters are ordered best first for a letter chart', [B.ordinal('A+', B.GPA_PRESETS[0].rows).index, B.ordinal('B', B.GPA_PRESETS[0].rows).index > B.ordinal('A', B.GPA_PRESETS[0].rows).index, B.ordinal('Q', B.GPA_PRESETS[0].rows).index], [0, true, -1]);
+  check('an older single-number official grade is still read as a percentage', [B.officialOf({ official: { 4: 88.5 } }, '4'), B.officialOf({ officialGrades: { 4: { letter: 'A', percent: null } }, official: { 4: 1 } }, '4').letter, B.officialOf({}, '4')], [{ letter: '', percent: 88.5, period: '', at: 0, src: 'entered', legacy: true }, 'A', null]);
+  check('grades are described honestly, including unknown', [B.describe({ letter: 'A' }), B.describe({ percent: 91.5 }), B.describe({ letter: 'A', percent: 94 }), B.describe(null)], ['A', '91.5%', 'A · 94%', 'Not available']);
+  // store + ops
+  const d0 = NexusStore.sanitizeData({ officialGrades: { 3: { letter: 'a', percent: 'x' }, 'b d': { letter: 'A' }, 4: {} }, gradeHistory: [{ c: '3', l: 'A', at: 5 }, { c: '<x>', l: 'A' }], gpaConfig: { weighted: true, gpaSource: 'custom', gpaScale: [{ letter: 'A', points: 4 }] } });
+  check('stored official grades, history and GPA settings are validated', [Object.keys(d0.officialGrades), d0.officialGrades[3].letter, d0.gradeHistory.length, d0.gpaConfig.weighted, d0.gpaConfig.gpaScale[0].letter], [['3'], 'A', 1, true, 'A']);
+  check('a stored GPA setup without an explicit weighting choice stays undecided', 'weighted' in NexusStore.sanitizeData({ gpaConfig: { creditsOn: true } }).gpaConfig, false);
+  let d = NexusStore.emptyData();
+  NexusOps.apply(d, 'setOfficialGrade', { courseId: '3', letter: 'a-', percent: null, record: true });
+  NexusOps.apply(d, 'setOfficialGrade', { courseId: '3', letter: 'A-', record: true });
+  NexusOps.apply(d, 'setOfficialGrade', { courseId: '3', letter: 'A', record: true });
+  check('entering an official letter stores it as given and records history only for real changes', [d.officialGrades[3].letter, d.gradeHistory.map((e) => e.l)], ['A', ['A-', 'A']]);
+  NexusOps.apply(d, 'setOfficialGrade', { courseId: '4', letter: 'bogus!!', record: true });
+  check('an invalid label is refused', d.officialGrades[4], undefined);
+  NexusOps.apply(d, 'setOfficialGrade', { courseId: '3', letter: '', percent: null, record: false });
+  check('clearing it removes the grade and, with history off, records nothing more', [d.officialGrades[3], d.gradeHistory.length], [undefined, 2]);
+  NexusOps.apply(d, 'clearGradeHistory', {});
+  check('grade history can be cleared on its own', d.gradeHistory.length, 0);
+  NexusOps.apply(d, 'setGpaConfig', { config: { weighted: true, gradingScale: [{ letter: 'A', min: 90 }], gradingSource: 'custom' } });
+  check('an invalid custom scale is ignored and the preset kept', [d.gpaConfig.gradingSource, d.gpaConfig.gradingScale.length > 5, d.gpaConfig.weighted], ['preset', true, true]);
+  NexusOps.apply(d, 'setCourse', { id: '5', patch: { coverHeight: 500 } }); NexusOps.apply(d, 'setCourse', { id: '6', patch: { coverHeight: null } });
+  check('a course cover height is clamped, and null returns to the global height', [d.courses[5].coverHeight, d.courses[6].coverHeight], [320, null]);
+  check('the privacy: clearing all history also clears grade history', ((x) => { x.gradeHistory = [{ c: '1' }]; NexusOps.apply(x, 'clearHistory', {}); return x.gradeHistory.length; })(NexusStore.emptyData()), 0);
+}
 } catch (error) { failures++; results.push('FAIL exception ' + error.stack); }
 document.getElementById('out').textContent = results.join('\n') + `\nRESULT: ${results.length} checks, ${failures} failures`;
 })();

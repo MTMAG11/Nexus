@@ -56,3 +56,8 @@ using your existing sign-in, the same pages and the same address allow-list a ma
 browser, at most every few hours (the first time as soon as there are no saved courses), and not on tests, submissions or
 sign-in pages. A slow background walk of older folders follows, a few pages at a time. Both can be switched off in Settings.
 Nothing is sent anywhere else. If you are signed out Nexus stops and says so; it never reads or stores a password, cookie or token.
+
+## Grades, GPA and history (V1.2.0)
+Official grades typed in, GPA settings and the optional grade history are stored in `nx:data:<account>` on this device only, like notes and
+bookmarks, and are separate for each school and verified account. They are never sent anywhere and never synced to Nexus Desk.
+Grade history is off by default, can be switched off and cleared in Grades › History, and is cleared by "Delete history". No analytics.

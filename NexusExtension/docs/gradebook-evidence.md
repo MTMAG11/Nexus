@@ -35,3 +35,5 @@ A real, sanitized sample of the page (or of the response the page itself loads),
 
 With such a sample the parser can be extended and tested against a synthetic fixture built from it. Until then the
 official grade stays a student-entered value and the calculator stays an estimate.
+
+See `v1.2.0.md` for the evidence to send and how it should be sanitized (V1.2.0 still does not read the gradebook).

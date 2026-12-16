@@ -53,7 +53,7 @@
     const assignments = rows.map((r) => {
       const score = r.score;
       return { id: r.id, name: r.title, categoryId: (cfg.assignCat && cfg.assignCat[r.id]) || (r.category ? (byName.get(r.category.toLowerCase()) || null) : null), categoryName: r.category,
-        score: score ? score.score : null, max: score ? score.max : null, status: score ? 'graded' : (r.due && r.due.key < root.NexusAssignments.nowKey(ctx.now) && !r.submission ? 'ungraded' : 'ungraded') };
+        score: score ? score.score : null, max: score ? score.max : null, gradeText: r.grade || '', status: score ? 'graded' : (r.due && r.due.key < root.NexusAssignments.nowKey(ctx.now) && !r.submission ? 'ungraded' : 'ungraded') };
     });
     return { model: cfg.model === 'weighted' ? 'weighted' : 'points', categories, assignments, rounding: { decimals: Number.isInteger(cfg.decimals) ? cfg.decimals : 1 },
       missingPolicy: cfg.missingPolicy === 'ignore' ? 'ignore' : 'zero', letterOn: cfg.letterOn === 'raw' ? 'raw' : 'rounded' };

@@ -17,7 +17,7 @@ window.chrome = { storage: { local: area, onChanged: { addListener: (f) => liste
   runtime: { getManifest: () => ({ version: '1.5.0', version_name: '1.0.0' }), getURL: (x) => 'chrome-extension://x/' + x }, permissions: { request: async () => true } };
 </script>
 <script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/themes.js"></script>
-<script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/search.js"></script>
+<script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/search.js"></script>
 <script src="../src/ui/styles.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-cover.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/views-tools.js"></script>
 <script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/app-core.js"></script>
 <script>
@@ -156,6 +156,40 @@ check('hiding removes the card and lists it under hidden courses', [all('article
 click(buttonByText('Restore')); await wait(300);
 check('restoring brings the card back', all('article.ccard').length, 2);
 
+// ---- dashboard cards: menu position, cover height, linked tasks with checkboxes, hidden codes
+{
+  const card = all('article.ccard')[0], cover = card.querySelector('.cover');
+  const menu = card.querySelector('button[aria-expanded]'), cam = card.querySelector('.photobtn');
+  const cr = cover.getBoundingClientRect(), mr = menu.getBoundingClientRect(), pr = cam.getBoundingClientRect();
+  check('the three-dot button sits in the upper right of the cover', [mr.right <= cr.right - 4, mr.right >= cr.right - 16, mr.top - cr.top >= 0 && mr.top - cr.top <= 16], [true, true, true]);
+  check('the camera button is beside it and they do not overlap', [pr.right <= mr.left, pr.top - cr.top <= 16], [true, true]);
+  check('the buttons are large enough to hit', [mr.width >= 30, mr.height >= 30], [true, true]);
+  check('the menu button has an accessible name', /Customize/.test(menu.getAttribute('aria-label')), true);
+  const h0 = cr.height;
+  await app.state.ctx.act.settings({ dashboard: { ...app.state.ctx.settings.dashboard, coverHeight: 168 } }); await wait(300);
+  const c1 = all('article.ccard')[0].querySelector('.cover').getBoundingClientRect().height;
+  check('the dashboard-wide cover height changes every card', [Math.round(h0), Math.round(c1)], [112, 168]);
+  const id0 = all('article.ccard')[0].getAttribute('data-course');
+  await app.state.ctx.act.op('setCourse', { id: id0, patch: { coverHeight: 90 } }); await wait(300);
+  const hs = all('article.ccard').map((c) => Math.round(c.querySelector('.cover').getBoundingClientRect().height));
+  check('a course can have its own height and the others keep the global one', hs.slice().sort().join(), '168,90');
+  await app.state.ctx.act.op('setCourse', { id: id0, patch: { coverHeight: null } }); await wait(300);
+  check('restoring the dashboard height removes the override', [data().courses[id0].coverHeight, Math.round(all('article.ccard')[0].querySelector('.cover').getBoundingClientRect().height)], [null, 168]);
+  await app.state.ctx.act.settings({ dashboard: { ...app.state.ctx.settings.dashboard, coverHeight: 112 } }); await wait(300);
+  // tasks on cards
+  const boxes = () => all('article.ccard .ctasks input[type=checkbox]');
+  check('cards list upcoming assignments as links with checkboxes', [boxes().length > 0, all('article.ccard .ctasks a').length > 0], [true, true]);
+  const compl0 = Object.keys(data().completed).length;
+  const first = boxes().find((b) => !b.checked); const label = first.getAttribute('aria-label').replace(/^Mark done on this device: /, '');
+  first.checked = true; change(first); await wait(300);
+  check('ticking a card task saves one local completion and shows an undo', [Object.keys(data().completed).length, /Undo/.test(text())], [compl0 + 1, true]);
+  check('the same task is now done in the To do list too', !all('aside.todo li').some((li) => li.textContent.includes(label) && li.querySelector('input') && !li.querySelector('input').checked), true);
+  check('and Schoology data was not touched', JSON.stringify(mem.items), itemsBefore);
+  click(buttonByText('Undo')); await wait(300);
+  check('undo restores it', Object.keys(data().completed).length, compl0);
+  check('course codes are hidden by default', all('article.ccard').some((c) => c.querySelector('.small.muted') && /section/i.test(c.textContent)), false);
+}
+
 // ---- cover pictures: the editor, local files, links, adjustments and what is kept
 const GIF = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAQAAAgJEAQA7';
 const b64 = (u) => Uint8Array.from(atob(u.slice(u.indexOf(',') + 1)), (c) => c.charCodeAt(0));
@@ -251,25 +285,35 @@ check('search covers notes', text().includes('Lab report') && text().includes('N
 
 // ---- grades: the calculation, the what-if and the official record
 app.go('grades', { courseId: '20' }); await wait(80);
-check('grades screen shows a calculated grade (18+8+6 of 40 = 80%)', find('.big').textContent.includes('80'), true);
+check('grades screen shows a calculated grade (18+8+6 of 40 = 80%)', find('.calcbig').textContent.includes('80'), true);
 check('and says it is calculated, not official', /Calculated from the scores Schoology showed/.test(text()), true);
 const whatif = all('input[type=number]').find((i) => (i.getAttribute('aria-label') || '').startsWith('What-if score for Quiz 2'));
 change(whatif, '10'); await wait(100);
 check('a what-if shows a separate hypothetical result', [!!find('.sim'), text().includes('hypothetical')], [true, true]);
-check('the real record is untouched by a what-if', [JSON.stringify(mem.items), find('.big').textContent.includes('80')], [itemsBefore, true]);
+check('the real record is untouched by a what-if', [JSON.stringify(mem.items), find('.calcbig').textContent.includes('80')], [itemsBefore, true]);
 click(buttonByText('Reset what-ifs')); await wait(100);
 check('reset removes the what-if', !!find('.sim .big, .card.sim'), false);
 const tgt = all('input[type=number]').find((i) => i.getAttribute('aria-label') === 'Target percent'); tgt.value = '90';
 click(buttonByText('Calculate')); await wait(80);
 check('the target calculator answers and lists its assumptions', /You would need|cannot be reached|already/.test(text()) && /• /.test(text()), true);
-const off = all('input[type=number]').find((i) => i.placeholder === 'e.g. 91.5'); change(off, '95'); await wait(300);
+const off = all('input[type=number]').find((i) => i.placeholder === 'e.g. 91.5'); off.value = '95'; click(buttonByText('Save official grade')); await wait(300);
 app.go('grades', { courseId: '20' }); await wait(80);
 check('an official grade that differs is explained, not hidden', /points below the official grade/.test(text()), true);
 
-// ---- GPA
-app.go('gpa'); await wait(60); click(buttonByText('Fill from collected courses')); await wait(300);
-app.go('gpa'); await wait(60);
-check('GPA fills courses from calculated grades, marked as calculated', [all('tbody tr').length, text().includes('calculated'), /hypothetical/.test(text())], [2, true, true]);
+// ---- GPA (inside Grades; weighting is optional and off by default)
+app.go('gpa'); await wait(80);
+check('the old GPA address lands in Grades, GPA section', [/Grades/.test(text()), /not your official GPA/.test(text()), all('select[aria-label^="Course level"]').length], [true, true, 0]);
+check('GPA is not a primary navigation item any more', all('nav a, nav button').some((n) => n.textContent.trim() === 'GPA'), false);
+check('weighted GPA is off by default: one tile, no level pickers', [/Weighted GPA \(calculated\)/.test(text()), /Unweighted/.test(text())], [false, false]);
+check('a course with an official grade says so, and is not called an estimate', [/Official grade/.test(text()), /Estimated from scores/.test(text())], [true, false]);
+const gin = all('input[aria-label^="Grade for"]').find((i) => !i.value);
+if (gin) { change(gin, 'B+'); await wait(300); app.go('grades', { tab: 'gpa' }); await wait(80); }
+check('a grade typed here is kept and marked as entered here', [!!gin, /Entered here/.test(text())], [true, true]);
+const wsw = all('input[type=checkbox]').find((c) => c.parentElement.textContent.startsWith('Weighted GPA'));
+wsw.checked = true; change(wsw); await wait(300); app.go('grades', { tab: 'gpa' }); await wait(80);
+check('turning weighting on shows levels and the weighted tile', [/Weighted GPA \(calculated\)/.test(text()), all('select[aria-label^="Course level"]').length > 0], [true, true]);
+app.go('grades', { tab: 'scales' }); await wait(80);
+check('scales are labelled as presets, not the school policy', /not your school’s official policy/.test(text()), true);
 
 // ---- settings
 app.go('settings', { tab: 'general' }); await wait(60);

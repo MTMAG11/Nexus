@@ -115,7 +115,7 @@
 .nx .ccard:hover{transform:translateY(-2px);box-shadow:0 2px 4px rgba(0,0,0,.06),0 12px 28px rgba(0,0,0,.12)}
 .nx .ccard.drop{outline:2px dashed var(--nx-accent);outline-offset:2px}
 .nx .ccard.dragging{opacity:.5}
-.nx .cover{height:112px;position:relative;background-size:cover;background-position:center;display:flex;align-items:flex-end;padding:12px 14px;overflow:hidden;color:#fff}
+.nx .cover{height:var(--nx-cover-h,112px);position:relative;background-size:cover;background-position:center;display:flex;align-items:flex-end;padding:12px 14px;overflow:hidden;color:#fff}
 .nx .cover::before,.nx .cover::after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.13);pointer-events:none}
 .nx .cover::before{width:150px;height:150px;right:-40px;top:-60px}.nx .cover::after{width:90px;height:90px;right:46px;top:46px;background:rgba(0,0,0,.08)}
 .nx .cover.img::before,.nx .cover.img::after{display:none}
@@ -124,7 +124,7 @@
 .nx .cimg img,.nx .cimg canvas{width:100%;height:100%;display:block}
 .nx .cimg.failed{display:none}
 .nx .cshade{position:absolute;inset:0;pointer-events:none}
-.nx .cover>*:not(.cimg):not(.cshade),.nx .cheader .banner>*:not(.cimg):not(.cshade){position:relative}
+.nx .cover>*:not(.cimg):not(.cshade):not(.menubtn):not(.pinned),.nx .cheader .banner>*:not(.cimg):not(.cshade){position:relative}
 .nx .cover .menubtn,.nx .cover .pinned{position:absolute}
 .nx .modalback{position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center;z-index:2147483000;padding:16px}
 .nx .modal{background:var(--nx-surface);color:var(--nx-text);border-radius:calc(var(--rl) + 4px);box-shadow:0 24px 64px rgba(0,0,0,.4);width:min(860px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:18px 20px;display:flex;flex-direction:column;gap:14px;outline:0}
@@ -137,9 +137,16 @@
 .nx .field.sl{display:grid;grid-template-columns:130px 1fr 54px;align-items:center;gap:8px}
 .nx .adv{border:1px solid var(--nx-border);border-radius:var(--rl);padding:8px 12px}
 .nx .adv summary{cursor:pointer;font-weight:600}
-.nx .cover .menubtn{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.35);color:#fff;border:0;border-radius:999px;width:30px;height:30px;display:grid;place-items:center;cursor:pointer;z-index:1}
-.nx .cover .photobtn{right:44px}
-.nx .cover .menubtn:hover{background:rgba(0,0,0,.55)}
+.nx .cover .menubtn{position:absolute;top:8px;right:8px;left:auto;bottom:auto;background:rgba(0,0,0,.6);color:#fff;border:1px solid rgba(255,255,255,.55);border-radius:999px;width:32px;height:32px;display:grid;place-items:center;cursor:pointer;z-index:2;padding:0}
+.nx .cover .photobtn{right:46px}
+.nx .cover .menubtn:hover{background:rgba(0,0,0,.8)}
+.nx .cover .menubtn:focus-visible{outline:2px solid #fff;outline-offset:2px;box-shadow:0 0 0 4px rgba(0,0,0,.6)}
+.nx .ctasks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.nx .ctasks li{display:flex;gap:8px;align-items:flex-start;font-size:.92em}
+.nx .ctasks input{margin-top:3px}
+.nx .ctasks a{color:var(--nx-text)}
+.nx .ctasks .done a{text-decoration:line-through;color:var(--nx-muted)}
+.nx .cdone summary{cursor:pointer;font-size:.85em;color:var(--nx-muted)}
 .nx .cover .pinned{position:absolute;top:10px;left:12px;background:rgba(0,0,0,.35);border-radius:999px;padding:2px 9px;font-size:.78em;z-index:1}
 .nx .cbody{padding:calc(12px*var(--s)) calc(14px*var(--s)) calc(8px*var(--s));flex:1;display:flex;flex-direction:column;gap:5px}
 .nx .cbody h3{font-size:1.02em;margin:0}.nx .cbody h3 a{color:var(--nx-text);text-decoration:none}.nx .cbody h3 a:hover{text-decoration:underline}

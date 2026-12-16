@@ -1,9 +1,9 @@
-# Nexus Extension: backlog for the update after V1.1.0
+# Nexus Extension: backlog after V1.2.0
 
-Recorded, **not implemented** in V1.1.0. Order is not a promise.
+V1.2.0 did the dashboard and grades items below except reading the official gradebook automatically (needs sanitized evidence, see `v1.2.0.md`) and the header cohesion work. Order is not a promise.
 
 ## Grades and GPA
-- Read the official gradebook (not only the grades shown beside assignments).
+- Read the official gradebook automatically (**open**: needs verified page structure).
 - Letter-only grading, and courses with no numeric percentage.
 - Fix inaccurate course grades.
 - Redesign the GPA calculator visually, and place GPA inside Grades.

@@ -77,7 +77,7 @@
       h('div', { class: 'card stack' }, h('h2', {}, 'Features'), h('p', { class: 'small muted' }, 'Turning a feature off hides it. It never deletes what you saved.'),
         S.FEATURES.map((f) => h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: s.features[f], on: { change: (e) => patchFeature(f, e.target.checked) } }), h('span', {}, h('b', {}, FEATURE_INFO[f][0]), ' ', h('span', { class: 'muted small' }, FEATURE_INFO[f][1]))))),
       s.features.notifications ? h('div', { class: 'card' }, h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: s.notifications.hideValues, on: { change: (e) => ctx.act.settings({ notifications: { hideValues: e.target.checked } }) } }), 'Hide the grade itself in notifications (recommended on shared screens)')) : null,
-      h('div', { class: 'card stack' }, h('h2', {}, 'GPA level bonuses'), h('div', { class: 'row' }, Object.entries({ honors: 0.5, ap: 1, ...s.gpa.levels }).map(([n, v]) => field(n, h('input', { type: 'number', step: 0.1, min: 0, max: 2, value: v, style: { width: '80px' }, on: { change: (e) => ctx.act.settings({ gpa: { levels: { ...s.gpa.levels, [n]: Number(e.target.value) } } }) } }))))),
+      h('div', { class: 'card row between' }, h('div', {}, h('b', {}, 'GPA, grading scales and weighting'), h('div', { class: 'small muted' }, 'These are in Grades now.')), btn('Open Grades settings', () => ctx.act.go('grades', { tab: 'scales' }), { kind: 'quiet' })),
       refreshing(ctx, k),
       h('div', { class: 'card row between' }, h('div', {}, h('b', {}, 'Run the welcome tour again')), btn('Restart', () => ctx.act.settings({ onboarded: false, onboardingStep: 0 }))));
   }
@@ -87,6 +87,12 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
+    ['1.2.0', ['Grades is one workspace: overview, a page per course, GPA, history and scales. GPA moved into it (old links still work).',
+      'Letter-only grades are kept as letters. A letter is never turned into a percentage, and an unknown grade is never counted as zero.',
+      'Official grades (typed from Schoology) are kept apart from calculated estimates and what-ifs, and labelled so.',
+      'GPA: weighted GPA is optional and off by default; levels, credits, periods and both scales are yours to set. A calculated GPA is never called official.',
+      'Optional grade history with a graph, kept only on this device.',
+      'Course cards: three-dot menu in the upper right, adjustable cover height, linked upcoming assignments with done checkboxes, and course codes hidden by default.']],
     ['1.1.0', ['Much faster first start: your courses appear as soon as Schoology lists them, and upcoming work follows within seconds. You can use Schoology and Nexus meanwhile.',
       'Older materials are read slowly in the background, a few folders at a time, and can be paused. The refresh button only checks recent work.',
       'The status says when Schoology was last checked and never claims to be up to date. A refresh that stalls can be retried or cancelled, and cached data is kept.',
@@ -273,11 +279,22 @@
   function settings(ctx, params) {
     const k = make(ctx.doc); const { h, tabs } = k;
     const tab = (params && params.tab) || 'appearance';
-    const panes = { general, appearance, data, desk: (c, kk) => desk(c, kk), about };
+    const panes = { general, appearance: (c, kk) => c.doc.createDocumentFragment ? kk.h('div', { class: 'stack' }, cards(c, kk), appearance(c, kk)) : appearance(c, kk), data, desk: (c, kk) => desk(c, kk), about };
     return h('div', { class: 'stack' }, h('div', { class: 'head' }, h('h1', {}, 'Settings')),
       tabs([['appearance', 'Appearance'], ['general', 'General'], ['data', 'Data and privacy'], ['desk', 'Nexus Desk'], ['about', 'About']], tab, (t) => ctx.act.go('settings', { tab: t }), 'Settings sections'),
       h('div', {}, panes[tab](ctx, k)),
       h('div', { class: 'row' }, k.btn('Reset all settings', () => { if (ctx.act.confirm('Reset every setting to its default? Your notes and bookmarks are kept.')) ctx.act.resetSettings(); }, { kind: 'danger' })));
+  }
+
+  /** Course cards: the height of the cover and whether the school's course codes are shown. */
+  function cards(ctx, k) {
+    const { h, btn, field } = k; const d = ctx.settings.dashboard;
+    const set = (patch) => ctx.act.settings({ dashboard: { ...d, ...patch } });
+    return h('div', { class: 'card stack' }, h('h2', {}, 'Course cards'),
+      h('div', { class: 'row' }, [['Compact', 76], ['Default', 112], ['Large', 168]].map(([t, v]) => btn(t, () => set({ coverHeight: v }), { kind: d.coverHeight === v ? 'primary' : 'quiet', 'aria-pressed': String(d.coverHeight === v) }))),
+      field('Cover height', h('input', { type: 'range', min: 60, max: 320, step: 4, value: d.coverHeight, 'aria-label': 'Cover height for all course cards', on: { input: (e) => { const st = e.target.closest('.nx') || e.target.getRootNode(); if (st && st.style) st.style.setProperty('--nx-cover-h', e.target.value + 'px'); }, change: (e) => set({ coverHeight: Number(e.target.value) }) } })),
+      h('p', { class: 'small muted' }, 'Applies to every card that has no height of its own. A course can have its own height from the ⋯ menu on its card. Pictures are scaled by the browser, never changed.'),
+      h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: d.showCodes, on: { change: (e) => set({ showCodes: e.target.checked }) } }), h('span', {}, 'Show course codes and section names on cards')));
   }
 
   function about(ctx, k) {

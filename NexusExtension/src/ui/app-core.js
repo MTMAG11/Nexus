@@ -9,7 +9,7 @@
   const NAV = [
     ['home', 'Dashboard', 'home', () => true], ['courses', 'Courses', 'courses', (f) => f.courseAppearance || f.navigation], ['calendar', 'Calendar', 'calendar', (f) => f.assignments],
     ['assignments', 'Assignments', 'assignments', (f) => f.assignments], ['grades', 'Grades', 'grades', (f) => f.grades], ['search', 'Search', 'search', (f) => f.search],
-    ['library', 'Bookmarks', 'bookmark', (f) => f.bookmarks || f.notes], ['gpa', 'GPA', 'grades', (f) => f.grades], ['settings', 'Settings', 'settings', () => true],
+    ['library', 'Bookmarks', 'bookmark', (f) => f.bookmarks || f.notes], ['settings', 'Settings', 'settings', () => true],
   ];
   const visibleNav = (features) => NAV.filter(([, , , show]) => show(features));
 
@@ -84,6 +84,8 @@
 
     function draw() {
       const ctx = state.ctx; if (!ctx || state.destroyed) return;
+      // The GPA calculator lives inside Grades now. An old address or saved view still lands there.
+      if (state.view === 'gpa') { state.view = 'grades'; state.params = { ...(state.params || {}), tab: 'gpa' }; }
       const k = root.NexusKit.make(doc); const { h } = k;
       const theme = root.NexusThemes.resolve(ctx.settings, ctx.prefersDark);
       root.NexusStyles.themeElement(host, theme);

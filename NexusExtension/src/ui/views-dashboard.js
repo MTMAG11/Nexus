@@ -45,7 +45,26 @@
     return { next: list[0], week: list.filter((r) => r.instant < ctx.now + 7 * 86400000).length, past: ctx.rows.filter((r) => r.courseId === id && r.pastDue).length };
   }
 
-  function coverStyle(c) { return { 'background-color': c.color }; }
+  // The cover height: this course's own choice, else the dashboard-wide one. Pictures are only sized by the browser, never re-encoded.
+  const coverHeight = (ctx, c) => (Number.isFinite(c.coverHeight) ? c.coverHeight : (ctx.settings.dashboard && ctx.settings.dashboard.coverHeight) || 112);
+  function coverStyle(ctx, c) { return { 'background-color': c.color, '--nx-cover-h': coverHeight(ctx, c) + 'px' }; }
+
+  /** The next few unfinished tasks of one course, and the ones marked done here. One completion store serves every screen. */
+  function cardTasks(ctx, k, c) {
+    const { h } = k;
+    const mine = ctx.rows.filter((r) => r.courseId === c.id && !r.pastDue);
+    const open = mine.filter((r) => r.deadline === 'future' && !r.completedLocal && !A.isSubmitted(r)).sort(A.SORTS.due).slice(0, 3);
+    const done = mine.filter((r) => r.completedLocal).sort(A.SORTS.due).slice(0, 8);
+    const set = (r, v) => { ctx.ui.lastDone = v ? { id: r.id, courseId: c.id, title: r.title } : null; return ctx.act.op('toggleComplete', { id: r.id, done: v }); };
+    const line = (r, isDone) => h('li', { class: isDone ? 'done' : '' },
+      h('input', { type: 'checkbox', checked: isDone, 'aria-label': (isDone ? 'Mark not done: ' : 'Mark done on this device: ') + r.title, title: 'Marks it done here only. This does not submit anything to Schoology.', on: { change: (e) => set(r, e.target.checked) } }),
+      h('span', {}, r.url ? h('a', { href: r.url }, r.title) : r.title, h('span', { class: 'muted' }, ' · ' + dueLabel(r.due))));
+    const last = ctx.ui.lastDone && ctx.ui.lastDone.courseId === c.id ? ctx.ui.lastDone : null;
+    return h('div', { class: 'stack', style: { gap: '4px' } },
+      open.length ? h('ul', { class: 'ctasks', 'aria-label': 'Next up in ' + c.name }, open.map((r) => line(r, false))) : h('p', { class: 'next' }, h('span', { class: 'muted' }, 'Nothing due soon')),
+      last ? h('p', { class: 'small', role: 'status' }, `Marked “${last.title}” done here. `, k.btn('Undo', () => { ctx.ui.lastDone = null; ctx.act.op('toggleComplete', { id: last.id, done: false }); }, { kind: 'quiet' })) : null,
+      done.length ? h('details', { class: 'cdone' }, h('summary', {}, `Done here (${done.length})`), h('ul', { class: 'ctasks' }, done.map((r) => line(r, true)))) : null);
+  }
   const editCover = (ctx, c, file) => root.NexusViewsCover.open(ctx, c, file);
 
   function cardMenu(ctx, k, c, ids) {
@@ -58,6 +77,8 @@
       h('div', { class: 'row' }, field('Name (only here)', h('input', { type: 'text', value: c.nickname, maxlength: 60, placeholder: c.original, on: { change: (e) => set({ nickname: e.target.value.trim() }) } })),
         field('Icon', h('input', { type: 'text', value: c.icon, maxlength: 2, size: 3, placeholder: '📘', on: { change: (e) => set({ icon: e.target.value.trim() }) } }))),
       h('div', { class: 'row' }, btn(c.cover ? 'Edit cover…' : 'Add a cover…', () => editCover(ctx, c), { title: 'Choose a picture or GIF, paste a link, adjust it and see a preview' })),
+      h('div', { class: 'row' }, field('Cover height (this course)', h('input', { type: 'range', min: 60, max: 320, step: 4, value: coverHeight(ctx, c), 'aria-label': 'Cover height for ' + c.name, on: { change: (e) => set({ coverHeight: Number(e.target.value) }) } })),
+        btn('Use the dashboard height', () => set({ coverHeight: null }), { disabled: !Number.isFinite(c.coverHeight), title: 'Remove this course’s own height' })),
       h('div', { class: 'row' }, btn(c.pinned ? 'Unpin' : 'Pin to top', () => set({ pinned: !c.pinned })), btn('Hide', () => set({ hidden: true }), { title: 'Hides it here only. You can restore it below the courses.' }),
         btn('Earlier', () => move(-1)), btn('Later', () => move(1)), btn('Done', () => { ctx.ui.cardMenu = null; ctx.act.rerender(); })), msg);
   }
@@ -83,7 +104,7 @@
           ctx.act.op('reorderCourses', { ids: o });
         },
       } },
-      h('div', { class: 'cover' + (c.cover ? ' img' : ''), style: coverStyle(c), title: root.NexusViewsCover.note(c) || null },
+      h('div', { class: 'cover' + (c.cover ? ' img' : ''), style: coverStyle(ctx, c), title: root.NexusViewsCover.note(c) || null },
         root.NexusViewsCover.art(ctx, c),
         c.pinned ? h('span', { class: 'pinned' }, 'Pinned') : null,
         h('button', { type: 'button', class: 'menubtn photobtn', title: 'Edit the cover picture', 'aria-label': 'Edit cover for ' + c.name, on: { click: () => editCover(ctx, c) } }, ico('camera', 18)),
@@ -91,8 +112,8 @@
         c.icon ? h('span', { class: 'glyph', 'aria-hidden': 'true' }, c.icon) : null),
       h('div', { class: 'cbody' },
         h('h3', {}, mats ? h('a', { href: mats }, c.name) : c.name),
-        c.nickname ? h('p', { class: 'small muted' }, 'Schoology: ' + c.original) : (c.section ? h('p', { class: 'small muted' }, c.section) : null),
-        h('p', { class: 'next' }, nd.next ? [h('span', { class: 'muted' }, 'Next: '), nd.next.title, h('span', { class: 'muted' }, ' · ' + dueLabel(nd.next.due))] : h('span', { class: 'muted' }, 'Nothing due soon')),
+        c.nickname ? h('p', { class: 'small muted' }, 'Schoology: ' + c.original) : (c.section && ctx.settings.dashboard.showCodes ? h('p', { class: 'small muted' }, c.section) : null),
+        cardTasks(ctx, k, c),
         h('div', { class: 'row' }, nd.week ? badge(`${nd.week} due this week`) : null, nd.past ? badge(`${nd.past} past due`, 'bad') : null)),
       open ? cardMenu(ctx, k, c, ids) : null,
       h('div', { class: 'cactions' },
