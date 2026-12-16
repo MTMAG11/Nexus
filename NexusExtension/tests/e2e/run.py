@@ -107,6 +107,11 @@ try:
     time.sleep(1.5)
     p = json.loads(parts(s))
     check('page switches to the Redesigned workspace with the side rail and no launcher', p == ['nexus-ext-rail', 'nexus-ext-workspace'], p)
+    home = c.ev(s, "(()=>{const R=document.getElementById('nexus-ext-workspace').shadowRoot;return [!!R.querySelector('.today'), R.querySelectorAll('.coursestrip a').length]})()")
+    check('a new install opens on the Day Line with both courses', home == [True, 2], home)
+    c.shot(s, OUT + '/e2e-3a-dayline.png')
+    cur = storage('nx:settings'); cur['dashboard'] = {**cur['dashboard'], 'layout': 'courses'}
+    c.ev(s_sw, "chrome.storage.local.set({'nx:settings': %s}).then(()=>1)" % json.dumps(cur)); time.sleep(1.5)
     cards = c.ev(s, "document.getElementById('nexus-ext-workspace').shadowRoot.querySelectorAll('article.ccard').length")
     check('dashboard shows both course cards', cards == 2, cards)
     check('no literal null/undefined in the workspace', not c.ev(s, "/\\b(null|undefined)\\b/.test(document.getElementById('nexus-ext-workspace').shadowRoot.textContent)"))

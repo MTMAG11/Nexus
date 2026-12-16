@@ -78,7 +78,7 @@ try:
         seed['nx:data:' + scope]['courses']['103'] = {'nickname': '', 'color': '#123456', 'icon': '', 'pinned': False, 'hidden': False, 'order': 2, 'cover': 'lib:lighthouse-ink'}
         seed['nx:data:' + scope]['schedule'] = SCHEDULE
         cur['media'] = {'favorites': ['lighthouse-ink', 'swell-ember'], 'recent': ['lighthouse-ink']}
-        cur['palettes'] = [{'name': 'Mine', 'colors': {'accent': '#aa3355'}}]
+        cur['palettes'] = [{'id': 'p1', 'name': 'Mine', 'colors': {'accent': '#aa3355'}}]
     c.ev(s, 'chrome.storage.local.set(%s).then(()=>1)' % json.dumps(seed))
     kept = json.loads(c.ev(s, "chrome.storage.local.get('nx:settings').then(r=>JSON.stringify(r['nx:settings']))"))
     before = json.loads(c.ev(s, "chrome.storage.local.get(null).then(r=>JSON.stringify(Object.keys(r).sort()))"))
