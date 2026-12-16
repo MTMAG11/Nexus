@@ -17,18 +17,22 @@
     return m ? { wall: Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)), utc: m[7] === 'Z' } : null;
   }
 
+  /** UTC, the school's own clock (no zone), or a zone this browser knows. */
+  const knownZone = (zone) => !zone || zone === 'UTC' || root.NexusAssignments.zoneOffset(zone, 0) !== null;
+
   /** { ok, events: [{ n, s, e, z, r, x }], skipped } — s/e are wall-clock numbers in zone z ('' = the school's, 'UTC'). */
   function parse(text) {
     if (String(text || '').length > LIMITS.fileChars) return { ok: false, why: 'That file is too large.', events: [] };
     if (!/BEGIN:VCALENDAR/i.test(text)) return { ok: false, why: 'That is not a calendar (.ics) file.', events: [] };
     const events = [], moved = [];
-    let cur = null, depth = 0, skipped = 0;
+    let cur = null, depth = 0, skipped = 0, unzoned = 0;
     for (const line of unfold(text)) {
       if (/^BEGIN:VEVENT/i.test(line)) { cur = { x: [] }; depth = 0; continue; }
       if (!cur) continue;
       if (/^BEGIN:/i.test(line)) { depth++; continue; }
       if (/^END:VEVENT/i.test(line)) {
-        if (cur.s !== undefined && cur.e > cur.s && cur.e - cur.s <= 12 * 3600000 && cur.n && cur.status !== 'CANCELLED') {
+        if (cur.s !== undefined && !knownZone(cur.z)) unzoned++;
+        else if (cur.s !== undefined && cur.e > cur.s && cur.e - cur.s <= 12 * 3600000 && cur.n && cur.status !== 'CANCELLED') {
           events.push({ n: cur.n.slice(0, 80), s: cur.s, e: cur.e, z: cur.z, r: cur.r || null, x: cur.x.slice(0, 400), u: cur.u });
         } else skipped++;
         if (cur.rid !== undefined && cur.u) moved.push([cur.u, cur.rid]);      // one occurrence replaced or cancelled
@@ -53,15 +57,15 @@
         const until = stamp(p.UNTIL) || stamp((p.UNTIL || '') + 'T235959');
         // Only the repeats a school timetable uses; anything else is left out rather than half understood.
         if ((p.FREQ === 'DAILY' || p.FREQ === 'WEEKLY') && !p.BYSETPOS && !p.BYMONTH && !p.BYMONTHDAY) {
-          cur.r = { f: p.FREQ, i: Math.max(1, Number(p.INTERVAL) || 1), until: until ? until.wall : 0, count: Math.max(0, Number(p.COUNT) || 0), days: (p.BYDAY || '').split(',').map((d) => WEEKDAYS.indexOf(d)).filter((d) => d >= 0) };
+          cur.r = { f: p.FREQ, i: Math.max(1, Number(p.INTERVAL) || 1), until: until ? until.wall : 0, count: Math.max(0, Number(p.COUNT) || 0), days: (p.BYDAY || '').split(',').map((d) => WEEKDAYS.indexOf(d)).filter((d) => d >= 0), w: WEEKDAYS.indexOf(p.WKST) >= 0 ? WEEKDAYS.indexOf(p.WKST) : 1 };
         } else cur.status = 'CANCELLED';
       }
     }
     for (const [uid, day] of moved) for (const e of events) if (e.u === uid && e.r) e.x.push(Math.floor(day / DAY));
     for (const e of events) delete e.u;
-    if (!events.length) return { ok: false, why: 'No timed events were found in that file.', events: [] };
+    if (!events.length) return { ok: false, why: unzoned ? 'That calendar names a time zone this browser does not know, so its times cannot be read safely. Export it with standard time zones.' : 'No timed events were found in that file.', events: [] };
     events.sort((a, b) => b.s - a.s);
-    return { ok: true, why: '', events: events.slice(0, LIMITS.events), skipped: skipped + Math.max(0, events.length - LIMITS.events) };
+    return { ok: true, why: '', events: events.slice(0, LIMITS.events), skipped: skipped + unzoned + Math.max(0, events.length - LIMITS.events), unzoned };
   }
 
   /** The wall-clock starts of one event that fall on the given day (a day number), following its repeat rule. */
@@ -73,7 +77,8 @@
     const days = r.days.length ? r.days : [weekday(first)];
     const fits = (d) => {
       if (r.f === 'DAILY') return (d - first) % r.i === 0 && (!r.days.length || r.days.includes(weekday(d)));
-      const week = (x) => Math.floor((x - weekday(x)) / 7);
+      // Which day a week starts on matters when it repeats every other week; Monday unless the file says.
+      const week = (x) => Math.floor((x - ((weekday(x) - (r.w ?? 1) + 7) % 7)) / 7);
       return days.includes(weekday(d)) && (week(d) - week(first)) % r.i === 0;
     };
     if (!fits(day) || ev.x.includes(day)) return null;
@@ -86,8 +91,7 @@
   /** The instant a wall-clock number means: exact for UTC, otherwise in the event's zone, else the school's. */
   function instantOf(wall, zone, clock) {
     if (zone === 'UTC') return wall;
-    const named = zone && root.NexusAssignments.zoneOffset(zone, wall);
-    const offset = typeof named === 'number' ? (t) => root.NexusAssignments.zoneOffset(zone, t) : clock.at;
+    const offset = zone ? (t) => root.NexusAssignments.zoneOffset(zone, t) : clock.at;
     return wall - offset(wall - offset(wall));
   }
 
@@ -95,6 +99,7 @@
   function periods(events, from, to, clock) {
     const out = [];
     for (const ev of events || []) {
+      if (!knownZone(ev.z)) continue;
       for (let day = Math.floor(from / DAY) - 1; day <= Math.floor(to / DAY) + 1; day++) {
         const start = startsOn(ev, day); if (start === null) continue;
         const s = instantOf(start, ev.z, clock), e = instantOf(start + (ev.e - ev.s), ev.z, clock);
@@ -102,6 +107,17 @@
       }
     }
     return out.sort((a, b) => a.start - b.start || a.end - b.end);
+  }
+
+  /** Whether an event still has a date from this wall-clock moment on. A repeat with a count can have run out. */
+  function continuesAfter(ev, wall) {
+    if (!ev.r) return ev.s > wall;
+    if (ev.r.until && ev.r.until <= wall) return false;
+    if (!ev.r.count) return true;
+    // Every repeat falls within this many days of the first.
+    const first = Math.floor(ev.s / DAY), today = Math.floor(wall / DAY);
+    for (let d = Math.max(first, today); d <= first + ev.r.count * ev.r.i * 7 + 7; d++) { const s = startsOn(ev, d); if (s !== null && s > wall) return true; }
+    return false;
   }
 
   /**
@@ -112,14 +128,17 @@
     const events = (schedule && schedule.events) || [];
     if (!events.length) return null;
     const wall = now + clock.at(now);
-    const dayStart = instantOf(Math.floor(wall / DAY) * DAY, '', clock), dayEnd = dayStart + DAY;
+    // From one midnight to the next on the school's clock: 23 or 25 hours when the clocks change.
+    const day = Math.floor(wall / DAY);
+    const dayStart = instantOf(day * DAY, '', clock), dayEnd = instantOf((day + 1) * DAY, '', clock);
     const today = periods(events, dayStart, dayEnd, clock);
     const current = today.filter((p) => p.start <= now && now < p.end);
     const next = today.find((p) => p.start > now) || null;
     if (current.length) return { kind: 'class', current, next, ends: Math.min(...current.map((p) => p.end)) };
     if (next) return { kind: today.some((p) => p.end <= now) ? 'between' : 'before', current: [], next, gap: next.start - Math.max(...today.filter((p) => p.end <= now).map((p) => p.end), now) };
     if (today.length) return { kind: 'after', current: [], next: null };
-    return { kind: events.some((ev) => ev.r ? !ev.r.until || ev.r.until > wall : ev.s > wall) ? 'none' : 'ended', current: [], next: null };
+    if (events.some((ev) => !knownZone(ev.z))) return { kind: 'unreadable', current: [], next: null };
+    return { kind: events.some((ev) => continuesAfter(ev, wall)) ? 'none' : 'ended', current: [], next: null };
   }
 
   /** The course a period is: the student's choice, or a period named exactly like one course. '' when not known. */
@@ -138,11 +157,13 @@
     const s = at(schedule, now, clock);
     if (!s) return null;
     const label = (p) => { const c = courses.find((x) => x.id === courseFor(schedule, p.name, courses)); return c ? `${c.name} (${p.name})` : p.name; };
-    const time = (t) => { const d = new Date(t + clock.at(t)); const h = d.getUTCHours(); return `${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
+    // The school's wall-clock time, written the way this computer writes times (12 or 24 hour).
+    const time = (t) => new Date(t + clock.at(t)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
     if (s.kind === 'class') return { main: `${s.current.map(label).join(' and ')} · ends in ${minutes(s.ends - now)}`, sub: s.next ? `Next: ${label(s.next)} at ${time(s.next.start)}` : 'Last one today' };
     if (s.kind === 'between') return { main: `${s.gap <= 15 * 60000 ? 'Passing time' : 'Break'} · ${label(s.next)} in ${minutes(s.next.start - now)}`, sub: '' };
     if (s.kind === 'before') return { main: `${label(s.next)} starts in ${minutes(s.next.start - now)}`, sub: '' };
     if (s.kind === 'after') return { main: 'Classes are over for today', sub: '' };
+    if (s.kind === 'unreadable') return { main: 'Your school calendar uses a time zone this browser does not know', sub: 'Import a newer file under Settings.' };
     if (s.kind === 'none') return { main: 'Nothing on your school calendar today', sub: '' };
     return { main: 'Your imported calendar has no dates from today on', sub: 'Import a newer file under Settings.' };
   }
@@ -151,8 +172,8 @@
     if (!U.isObject(v) || !Array.isArray(v.events)) return null;
     const num = (x) => (Number.isFinite(x) ? x : null);
     const events = v.events.slice(0, LIMITS.events).filter((e) => U.isObject(e) && typeof e.n === 'string' && num(e.s) !== null && num(e.e) !== null && e.e > e.s).map((e) => ({
-      n: e.n.slice(0, 80), s: e.s, e: e.e, z: String(e.z || '').slice(0, 60),
-      r: U.isObject(e.r) && (e.r.f === 'DAILY' || e.r.f === 'WEEKLY') ? { f: e.r.f, i: Math.max(1, num(e.r.i) || 1), until: num(e.r.until) || 0, count: num(e.r.count) || 0, days: (Array.isArray(e.r.days) ? e.r.days : []).filter((d) => d >= 0 && d < 7) } : null,
+      n: e.n.slice(0, 80), s: e.s, e: e.e, z: String(e.z || '').slice(0, 60),      // one that is unknown is kept, and never shown as a time
+      r: U.isObject(e.r) && (e.r.f === 'DAILY' || e.r.f === 'WEEKLY') ? { f: e.r.f, i: Math.max(1, num(e.r.i) || 1), until: num(e.r.until) || 0, count: num(e.r.count) || 0, days: (Array.isArray(e.r.days) ? e.r.days : []).filter((d) => d >= 0 && d < 7), w: e.r.w >= 0 && e.r.w < 7 ? e.r.w : 1 } : null,
       x: (Array.isArray(e.x) ? e.x : []).filter((d) => num(d) !== null).slice(0, 400),
     }));
     if (!events.length) return null;

@@ -641,6 +641,23 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   check('countdown: an excluded date is left out', S3.at(sched, Date.parse('2026-12-24T13:20:00Z'), clock).current, []);
   check('countdown: one moved day replaces the usual time', [S3.at(sched, Date.parse('2026-12-17T13:20:00Z'), clock).kind, say('2026-12-17T15:10:00Z')], ['before', 'Period 1 · ends in 40 min']);
   check('countdown: the same wall time either side of the clock change', [say('2026-10-30T12:20:00Z'), say('2026-11-02T13:20:00Z')], ['Period 1 · ends in 30 min', 'Period 1 · ends in 30 min']);
+  {
+    const one = (start, end, extra, zone = 'TZID=America/New_York:') => 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:P\r\nDTSTART;' + zone + start + '\r\nDTEND;' + zone + end + '\r\n' + extra + 'END:VEVENT\r\nEND:VCALENDAR\r\n';
+    const load = (text) => S3.sanitize({ events: S3.parse(text).events, map: {} });
+    const counted = load(one('20261214T080000', '20261214T085000', 'RRULE:FREQ=DAILY;COUNT=3\r\n'));
+    const kind = (s, iso) => S3.at(s, Date.parse(iso), clock).kind;
+    check('countdown: a repeat with a count runs out after its last day', [kind(counted, '2026-12-16T13:20:00Z'), kind(counted, '2026-12-17T13:20:00Z')], ['class', 'ended']);
+    const odd = S3.parse(one('20261216T080000', '20261216T085000', '', 'TZID=Mars/Olympus:'));
+    check('countdown: an unknown time zone is refused, never read as the school’s', [odd.ok, /time zone/.test(odd.why)], [false, true]);
+    check('countdown: one stored before is not shown as a time', S3.words(S3.sanitize({ events: [{ n: 'P', s: Date.UTC(2026, 11, 16, 8), e: Date.UTC(2026, 11, 16, 9), z: 'Mars/Olympus' }] }), Date.parse('2026-12-16T13:20:00Z'), clock, []).main, 'Your school calendar uses a time zone this browser does not know');
+    const late = load(one('20261101T233000', '20261101T235000', ''));
+    check('countdown: the 25-hour day keeps its last class', kind(late, '2026-11-01T12:00:00Z'), 'before');
+    const fortnight = (wkst) => load(one('20261213T080000', '20261213T085000', 'RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=SU,MO' + wkst + '\r\n'));
+    check('countdown: every other week starts on the file’s week day', [kind(fortnight(''), '2026-12-21T13:20:00Z'), kind(fortnight(';WKST=SU'), '2026-12-14T13:20:00Z'), kind(fortnight(';WKST=SU'), '2026-12-21T13:20:00Z')], ['class', 'class', 'none']);
+    const two = load(one('20261216T083000', '20261216T090000', '') );
+    check('countdown: a next class time is written as this computer writes times', S3.words({ events: [...two.events, { ...two.events[0], n: 'Q', s: two.events[0].s + 6 * 3600000, e: two.events[0].e + 6 * 3600000 }], map: {} }, Date.parse('2026-12-16T13:40:00Z'), clock, []).sub,
+      'Next: Q at ' + new Date(Date.UTC(2026, 11, 16, 14, 30)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }));
+  }
   check('countdown: a calendar that has run out says so', say('2027-02-01T15:00:00Z'), 'Your imported calendar has no dates from today on');
   check('countdown: a period is only a course when you say so or the name is exact', [S3.courseFor(sched, 'Period 1', courses), S3.courseFor(sched, 'Biology', courses), S3.courseFor({ map: { 'Period 1': '2' } }, 'Period 1', courses), S3.courseFor({ map: { Biology: '' } }, 'Biology', courses), S3.courseFor({ map: { 'Period 1': '77' } }, 'Period 1', courses)], ['', '1', '2', '', '']);
   check('countdown: unusable files are refused', [S3.parse('<html>').ok, S3.parse('BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:Holiday\r\nDTSTART;VALUE=DATE:20261224\r\nEND:VEVENT\r\nEND:VCALENDAR').ok, S3.sanitize({ events: 'x' })], [false, false, null]);
