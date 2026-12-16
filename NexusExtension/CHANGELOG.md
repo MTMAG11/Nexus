@@ -10,6 +10,9 @@ Beta packages are built locally, kept on the owner's Desktop and not published.
 - Optional GPA panel on the dashboard (off by default).
 - Fixed: "Clear collected pages" did nothing when pressed inside a Schoology page.
 
+Package `~/Desktop/Nexus-Extension-1.3.2-beta.zip`, built from commit `b585765`, 188194 bytes,
+SHA-256 `c1df9922d56790571d13fb2e858401605fcbbeccfd7652d7bfbfb9b940b6a79d`.
+
 ## 1.3.1 (manifest 1.8.1)
 Fixes account detection: Schoology's current header has no profile link until the name menu is opened, so 1.3.0 hid
 everything. The id is now read from the page's own navigation data.
