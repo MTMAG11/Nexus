@@ -13,6 +13,9 @@ Beta packages are built locally, kept on the owner's Desktop and not published.
 - A letter worked out from your scale is shown plainly; the course page and the readings table say where it came from.
 - New appearance choices are part of the complete backup. Data from 1.3.5 and earlier is unchanged.
 
+Package `~/Desktop/Nexus-Extension-1.3.6-beta.zip`, built from commit `e63b229`, 243150 bytes,
+SHA-256 `da3df290dbbd77888c5ad967aafc0a9c7079b3502c5cfc7e7fcc10d6967acd32`.
+
 ## 1.3.5 (manifest 1.8.5)
 - GPA uses Schoology's official grades ahead of estimates saved by versions before 1.2. A grade you entered stays, shows
   what Schoology has, and can be handed back with "Use Schoology grade".
