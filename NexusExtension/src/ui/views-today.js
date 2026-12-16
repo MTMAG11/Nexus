@@ -140,7 +140,7 @@
     const hidden = groups.reduce((n, g) => n + g.more, 0);
     return h('aside', { class: 'panel todo ledger', 'aria-label': 'To do' },
       h('div', { class: 'sechead' }, h('h2', {}, 'To do', open ? h('span', { class: 'count' }, String(open)) : null), btn('All assignments', () => ctx.act.go('assignments', { view: 'upcoming' }), { kind: 'quiet' })),
-      groups.filter((g) => g.list.length).map((g) => h('div', { class: 'grp' + (g.tone ? ' ' + g.tone : '') }, h('h3', {}, g.name),
+      groups.filter((g) => g.list.length).map((g) => h('div', { class: 'grp' + (g.tone ? ' ' + g.tone : '') }, h('h3', {}, g.tone === 'bad' ? `${g.name} (${g.list.length + g.more})` : g.name),
         h('ul', {}, g.list.map((r) => workRow(ctx, k, r))))),
       hidden > 0 ? h('p', { class: 'quietline' }, btn(`${hidden} more in Assignments`, () => ctx.act.go('assignments', { view: late.length > 4 && hidden <= late.length - 4 ? 'overdue' : 'upcoming' }), { kind: 'quiet' })) : null,
       !open ? h('div', { class: 'clear' }, h('span', { class: 'clearmark', 'aria-hidden': 'true' }, ico('check', 22)),
