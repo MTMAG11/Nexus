@@ -306,10 +306,10 @@ app.go('gpa'); await wait(80);
 check('the old GPA address lands in Grades, GPA section', [/Grades/.test(text()), /not your official GPA/.test(text()), all('select[aria-label^="Course level"]').length], [true, true, 0]);
 check('GPA is not a primary navigation item any more', all('nav a, nav button').some((n) => n.textContent.trim() === 'GPA'), false);
 check('weighted GPA is off by default: one tile, no level pickers', [/Weighted GPA \(calculated\)/.test(text()), /Unweighted/.test(text())], [false, false]);
-check('a course with an official grade says so, and is not called an estimate', [/Official grade/.test(text()), /Estimated from scores/.test(text())], [true, false]);
+check('a recorded grade counts without a repeated label, and is not called an estimate', [/Official grade/.test(text()), /Estimated from scores|estimates from scores/.test(text())], [false, false]);
 const gin = all('input[aria-label^="Grade for"]').find((i) => !i.value);
 if (gin) { change(gin, 'B+'); await wait(300); app.go('grades', { tab: 'gpa' }); await wait(80); }
-check('a grade typed here is kept and marked as entered here', [!!gin, /Entered here/.test(text())], [true, true]);
+check('a grade typed here is kept and marked as entered by you', [!!gin, /Entered by you/.test(text())], [true, true]);
 const wsw = all('input[type=checkbox]').find((c) => c.parentElement.textContent.startsWith('Weighted GPA'));
 wsw.checked = true; change(wsw); await wait(300); app.go('grades', { tab: 'gpa' }); await wait(80);
 check('turning weighting on shows levels and the weighted tile', [/Weighted GPA \(calculated\)/.test(text()), all('select[aria-label^="Course level"]').length > 0], [true, true]);
@@ -385,7 +385,24 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   app.go('grades', { courseId: '7200' }); await wait(100);
   check('a letter-only course is never given a percentage', [text().includes('B+'), /B\+ · \d/.test(text())], [true, false]);
   app.go('gpa'); await wait(100);
-  check('GPA starts from the official grades', [/Official grade/.test(text()), all('input[aria-label^="Grade for"]').map((i) => i.value).sort()], [true, ['95.39', 'B+']]);
+  check('GPA starts from the official grades', [!/Official grade|Estimated/.test(text()), all('input[aria-label^="Grade for"]').map((i) => i.value).sort()], [true, ['95.39', 'B+']]);
+  // The reported case: estimates saved by the old "Fill from collected courses" button, and one saved entry.
+  {
+    const rowsNow = () => Object.fromEntries(NexusViewsGrades.gpaSummary(app.state.ctx, app.state.ctx.courseViews.filter((c) => !c.hidden)).rows.map((r) => [r.courseId || r.id, r]));
+    const fill = (courseId, letter, calculated, extra = {}) => ({ id: 'g' + courseId, courseId, name: 'n', letter, percent: null, credits: 1, level: 'regular', term: '', include: true, calculated, ...extra });
+    await store.mutateData(SCOPE, (d) => { d.gpaCourses = [fill('7100', 'B', true, { credits: 2 }), fill('7200', 'A', false, { level: 'honors' })]; });
+    await wait(500); app.go('gpa'); await wait(300);
+    check('an old saved estimate gives way to the official grade', [rowsNow()['7100'].source, rowsNow()['7100'].grade, rowsNow()['7100'].credits], ['official', { letter: '', percent: 95.39 }, 2]);
+    check('a percentage turned into a letter is not called an estimate, and no estimate warning appears', [/95\.39% counts as A on your scale/.test(text()), /estimates from scores|Estimated from scores/.test(text())], [true, false]);
+    check('a saved entry stays, is named, and shows what Schoology has', [rowsNow()['7200'].source, rowsNow()['7200'].grade.letter, /Entered by you · Schoology has B\+/.test(text())], ['override', 'A', true]);
+    click(find('button[aria-label="Use the Schoology grade for English 10"]')); await wait(600); app.go('gpa'); await wait(300);
+    const kept = mem['nx:data:' + SCOPE].gpaCourses.find((x) => x.courseId === '7200');
+    check('going back to Schoology’s grade keeps credits, level and inclusion', [rowsNow()['7200'].source, rowsNow()['7200'].grade.letter, kept.level, kept.include, kept.letter], ['official', 'B+', 'honors', true, '']);
+    app.go('grades'); await wait(200);
+    const calc = NexusViewsGrades.gpaSummary(app.state.ctx, app.state.ctx.courseViews.filter((c) => !c.hidden)).calc;
+    check('overview and GPA tab agree afterwards', text().includes(calc.unweighted.toFixed(2)), true);
+    await store.mutateData(SCOPE, (d) => { d.gpaCourses = []; }); await wait(500);
+  }
   app.go('home'); await wait(100);
   mem['nx:locked'] = true; await area.set({ 'nx:scope': SCOPE }); await wait(400);
   check('once signed out, nothing academic is shown', [text().includes('World History'), /cannot tell which account/.test(text())], [false, true]);

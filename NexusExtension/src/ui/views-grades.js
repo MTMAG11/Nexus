@@ -352,11 +352,17 @@
       // Schoology's grade for the chosen term, when the report has one by that name; otherwise the course grade.
       const term = period ? officialOf(ctx, c.id, period) : null;
       const off = term || officialOf(ctx, c.id);
-      const hasOverride = !!(ov.letter || (ov.percent !== null && ov.percent !== undefined));
-      const grade = hasOverride ? { letter: ov.letter || '', percent: ov.letter ? null : ov.percent } : (off ? { letter: off.letter, percent: off.letter ? null : off.percent } : null);
-      return { key: c.id, courseId: c.id, id: c.id, name: c.name, grade, source: hasOverride ? (ov.calculated ? 'estimate' : 'entered here') : off ? 'official' : 'none', credits: ov.credits ?? 1, level: ov.level || 'regular', period: term && term.src === 'schoology' ? period : ov.period || '', include: ov.include !== false };
+      // What the course uses, in this order: a grade you entered for it, Schoology's (or your recorded official) grade,
+      // and only then a saved estimate. An estimate is never put in front of a real grade: versions before 1.2 saved
+      // estimates here by themselves, and those stay stored but give way as soon as a grade is known.
+      const stored = !!(ov.letter || (ov.percent !== null && ov.percent !== undefined));
+      const own = stored && !ov.calculated;
+      const asInput = (g) => ({ letter: g.letter, percent: g.letter ? null : g.percent });
+      const grade = own ? asInput(ov) : off ? asInput(off) : stored ? asInput(ov) : null;
+      const source = own ? 'override' : off ? (off.src === 'schoology' ? 'official' : 'recorded') : stored ? 'estimate' : 'none';
+      return { key: c.id, courseId: c.id, id: c.id, name: c.name, grade, source, official: off && own ? off : null, credits: ov.credits ?? 1, level: ov.level || 'regular', period: term && term.src === 'schoology' ? period : ov.period || '', include: ov.include !== false };
     });
-    for (const r of ctx.data.gpaCourses.filter((x) => !x.courseId)) rows.push({ key: r.id, courseId: '', id: r.id, name: r.name || 'Course', grade: r.letter || r.percent !== null ? { letter: r.letter, percent: r.letter ? null : r.percent } : null, source: 'entered here', credits: r.credits ?? 1, level: r.level || 'regular', period: r.period || '', include: r.include !== false, manual: true });
+    for (const r of ctx.data.gpaCourses.filter((x) => !x.courseId)) rows.push({ key: r.id, courseId: '', id: r.id, name: r.name || 'Course', grade: r.letter || r.percent !== null ? { letter: r.letter, percent: r.letter ? null : r.percent } : null, source: 'manual', credits: r.credits ?? 1, level: r.level || 'regular', period: r.period || '', include: r.include !== false, manual: true });
     return rows;
   }
 
@@ -383,6 +389,17 @@
       ctx.act.op('setGpaCourses', { courses: list });
     };
     const estimates = new Map(courses.map((c) => [c.id, estimate(ctx, c.id)]));
+    const counted = new Map(calc.used.map((u) => [u.id, u]));
+    const overridden = rows.filter((r) => r.source === 'override' && r.official);
+    // Only the entered grade is removed. Credits, level, period and whether the course counts stay as they are.
+    const reset = (ids) => ctx.act.op('setGpaCourses', { courses: ctx.data.gpaCourses.map((x) => (ids.includes(x.courseId) ? { ...x, letter: '', percent: null, calculated: false } : x)) });
+    /** Said only when the grade is something other than Schoology's own, or had to be converted to count. */
+    const about = (r) => {
+      const u = counted.get(r.id);
+      const converted = u && u.how === 'percent' && r.grade ? `${r.grade.percent}% counts as ${u.letter} on your scale` : '';
+      const what = { override: 'Entered by you', recorded: 'Entered by you', manual: 'Entered by you', estimate: 'Estimated from scores', none: 'No grade yet', official: '' }[r.source];
+      return [what, r.official ? `Schoology has ${shown(ctx, r.official).text}` : '', converted].filter(Boolean).join(' · ');
+    };
     const tile = (label, value, sub) => h('div', { class: 'card' }, h('div', { class: 'small muted' }, label), h('div', { class: 'big' }, value), sub ? h('div', { class: 'small muted' }, sub) : null);
     const summary = h('div', { class: 'row' },
       tile(cfg.weighted ? 'Unweighted GPA (calculated)' : 'GPA (calculated)', calc.unweighted === null ? '—' : calc.unweighted.toFixed(2), `${calc.counted} of ${calc.eligible} courses counted`),
@@ -393,7 +410,8 @@
         on: { change: (e) => { const p = B.parseGradeText(e.target.value); upsert(r, p.kind === 'letter' ? { letter: p.letter, percent: null, calculated: false } : p.kind === 'percent' || p.kind === 'both' ? { letter: p.kind === 'both' ? p.letter : '', percent: p.percent, calculated: false } : { letter: '', percent: null, calculated: false }); } } });
       return h('li', { class: 'gpaRow' + (r.include ? '' : ' off') },
         h('input', { type: 'checkbox', checked: r.include, 'aria-label': 'Include ' + r.name, on: { change: (e) => upsert(r, { include: e.target.checked }) } }),
-        h('div', { class: 'grow' }, h('b', {}, r.name), h('div', { class: 'small muted' }, r.source === 'official' ? 'Official grade' : r.source === 'estimate' ? 'Estimated from scores (not official)' : r.source === 'entered here' ? 'Entered here' : 'No grade yet',
+        h('div', { class: 'grow' }, h('b', {}, r.name), h('div', { class: 'small muted' }, about(r),
+          r.source === 'override' && r.official ? [' ', btn('Use Schoology grade', () => reset([r.courseId]), { kind: 'quiet', aria: 'Use the Schoology grade for ' + r.name })] : null,
           ' ', est && r.source === 'none' && est.res.percent !== null ? h('a', { href: '#', on: { click: (e) => { e.preventDefault(); upsert(r, { letter: '', percent: Math.round((est.res.rounded ?? est.res.percent) * 100) / 100, calculated: true }); } } }, `Use the ${pct(est.res.rounded ?? est.res.percent, est.base.rounding.decimals)} estimate`) : null)),
         gradeEl,
         cfg.weighted ? h('select', { 'aria-label': 'Course level for ' + r.name, on: { change: (e) => upsert(r, { level: e.target.value }) } }, cfg.levels.map((l) => h('option', { value: l.id, selected: l.id === r.level }, l.name))) : null,
@@ -424,8 +442,10 @@
       calc.incomplete ? h('p', { class: 'notice small', role: 'status' }, `This GPA is incomplete: ${gaps.length} course${gaps.length === 1 ? '' : 's'} could not be counted (${gaps.map((e) => `${e.name}: ${e.why}`).join('; ')}).`) : null,
       calc.used.some((u) => rows.find((r) => r.id === u.id && r.source === 'estimate')) ? h('p', { class: 'notice info small' }, 'Some grades here are estimates from scores, not official grades.') : null);
     return h('div', { class: 'stack' },
-      h('p', { class: 'small muted' }, 'A calculator for your own planning. It is not your official GPA or transcript. Schools differ, so check the scales under Scales.'),
-      summary, total, h('ul', { class: 'list card' }, rowEls.length ? rowEls : empty('No courses yet.')),
+      h('p', { class: 'small muted' }, 'A calculator for your own planning, using Schoology’s grades unless you enter another. It is not your official GPA or transcript. Schools differ, so check the scales under Scales.'),
+      summary, total,
+      overridden.length > 1 ? h('div', { class: 'row' }, btn(`Use Schoology grades for all ${overridden.length}`, () => { if (ctx.act.confirm(`Remove the grades you entered for ${overridden.map((r) => r.name).join(', ')} and use Schoology’s? Credits and levels stay.`)) reset(overridden.map((r) => r.courseId)); }, { kind: 'quiet' })) : null,
+      h('ul', { class: 'list card' }, rowEls.length ? rowEls : empty('No courses yet.')),
       h('div', { class: 'row' }, btn('Add a course by hand', () => ctx.act.op('setGpaCourses', { courses: [...ctx.data.gpaCourses, { id: U.uid('g'), courseId: '', name: 'Course', letter: '', percent: null, credits: 1, level: 'regular', period: '', include: true }] }), { kind: 'quiet' }),
         btn('Scales…', () => ctx.act.go('grades', { tab: 'scales' }), { kind: 'quiet' })),
       calc.assumptions.length ? h('ul', { class: 'small muted' }, calc.assumptions.map((a) => h('li', {}, '• ' + a))) : null,
