@@ -45,55 +45,28 @@ All can be started by hand (**Actions › Run workflow**). Nothing publishes any
 path-filtered, so they are not suitable as *required* status checks; if branch protection is ever added, require
 **Repository checks** (never skipped) or turn the filters into a changed-files step first.
 
-## Stable checkout and development worktree
+## Branches and installs
 
-Two folders, one repository (one `.git`, one GitHub repo):
+`main` is the primary development branch. Completed, tested versions are committed and pushed to it. Use a temporary
+feature branch only for a particularly risky or substantial change, preferably in its own worktree
+(`git worktree add ../Nexus-feature -b feature/name main`), and merge it back once tested. Never force-push or rewrite
+history. Bump a product's version only when that product has a new version.
 
-```
-Github/
-├── Nexus/       stable checkout, branch main: approved code, installs, releases
-└── Nexus-Dev/   development worktree, branch dev: experiments, upcoming updates, work awaiting approval
-```
+The older `dev` branch is kept for reference and takes no new work.
 
-Both products live in both folders. Only one session changes `Nexus-Dev` at a time; work on whichever product is
-relevant, inside its own folder, and keep cross-product changes deliberate.
+A checkout isolates files, not your Mac. Every build shares the installed `/Applications/Nexus Desk.app`, its data in
+`~/Library/Application Support/NexusDesk`, the registered native messaging host, the Keychain and Chrome.
 
-```bash
-# one-time setup (from Nexus/)
-git worktree add ../Nexus-Dev -b dev main
-git worktree list
-```
-
-- **Work:** open `Nexus-Dev`, start from an up-to-date `dev` (below), change the product, run its tests and build,
-  commit. `git push origin dev` lets CI check it (the workflows run on pushes to `dev` and on pull requests).
-- **Keep dev current:** in `Nexus-Dev`, `git fetch origin && git merge origin/main`.
-- **Promote approved work:** after review and testing, open a pull request from `dev` into `main`, or from `Nexus/`
-  run `git merge --no-ff dev` and `git push origin main`. Never merge unapproved work into `main`; never force-push.
-  Every merge to `main` keeps each product's own version: bump a product's version only when that product is
-  being released.
-- **Remove and recreate:** `git worktree remove ../Nexus-Dev` (refuses if there are uncommitted changes); the `dev`
-  branch stays. Recreate with `git worktree add ../Nexus-Dev dev`. `git worktree prune` clears records of folders
-  deleted by hand. A branch can be checked out in only one folder at a time.
-
-### Stable and development installs
-
-A worktree isolates files, not your Mac. Stable and development builds share the installed
-`/Applications/Nexus Desk.app`, its data in `~/Library/Application Support/NexusDesk`, the registered native messaging
-host, the Keychain and Chrome.
-
-- **Never** run `build.sh --install` from `Nexus-Dev`; installing is done from `Nexus/` after promoting.
-- **Try a development build without touching stable data:** `make desk-dev` (in `Nexus-Dev`) builds and opens it on
-  separate data in `~/Library/Application Support/NexusDesk-Dev` (override with `NEXUSDESK_HOME`). The sidebar shows
-  "Test data", and that mode also leaves the native messaging registration and global shortcuts alone. Build output
-  is per folder (`NexusDesk/build`), so it does not collide with the stable build. The dev copy shares the stable
-  app's bundle ID, so macOS permissions and the Keychain item for a calendar feed are shared.
-- **The extension has one ID** (from its manifest key), so Chrome can hold only one unpacked copy at a time, and the
-  installed app's host manifest points at the stable app. Normally leave Chrome loading `Nexus/NexusExtension`. To
-  try a development extension, remove that entry in `chrome://extensions`, **Load unpacked** `Nexus-Dev/NexusExtension`,
-  and switch back afterwards. Either copy talks to the installed stable app (the allowed ID is the same), and each
-  switch clears the extension's own Chrome storage, which a sync repopulates. The development build of the app is
-  not registered with Chrome, so extension-to-app testing of unreleased app code needs a deliberate
-  **Install Connection** from that build and then again from the stable app afterwards.
+- **Install the app** (`build.sh --install`) only from a tested commit, deliberately.
+- **Try an app build without touching your data:** `make desk-dev` builds and opens it on separate data in
+  `~/Library/Application Support/NexusDesk-Dev` (override with `NEXUSDESK_HOME`). The sidebar shows "Test data", and
+  that mode leaves the native messaging registration and global shortcuts alone. It shares the app's bundle ID, so
+  macOS permissions and the Keychain item for a calendar feed are shared.
+- **The extension has one ID** (from its manifest key), so Chrome holds one unpacked copy. If it is loaded from this
+  folder, press Reload in `chrome://extensions` to pick up changes. **Do not remove it to switch copies:** removing an
+  extension erases its storage, including recorded grade history, which a sync cannot bring back.
+- The development build of the app is not registered with Chrome, so testing the extension against unreleased app code
+  needs a deliberate **Install Connection** from that build and again from the installed app afterwards.
 
 ## Local-only files
 
@@ -105,14 +78,14 @@ A worktree starts with only tracked files, so copy any such local files into a n
 
 Every completed, versioned extension build gets an installable beta ZIP: not every intermediate commit.
 
-1. Commit the finished source on `dev`, then run `cd NexusExtension && ./scripts/test.sh` from a clean tree.
+1. Commit the finished source, then run `cd NexusExtension && ./scripts/test.sh` from a clean tree.
 2. Copy `NexusExtension/build/nexus-extension-<manifest version>.zip` to the Desktop as
    `Nexus-Extension-<product version>-beta.zip`, beside the earlier ones. Never overwrite or delete one.
 3. Check the packaged extension in a real Chrome (`tests/e2e/`).
 4. Record product version, manifest version, commit, size, SHA-256 and path in `NexusExtension/CHANGELOG.md`.
 
-Building a ZIP is not permission to distribute it. Tester guides, uploads, sending it to testers, merging into `main`,
-tags, GitHub releases, Web Store publishing and Mac distribution each need the owner's explicit approval.
+Building a ZIP is not permission to distribute it. Uploads, sending it to testers,
+tags, GitHub releases, Web Store publishing and Mac distribution each need the owner's explicit approval. Tester guides are written on request.
 
 ## Versions and releases
 

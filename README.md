@@ -57,6 +57,6 @@ stable-checkout and development-worktree workflow.
 
 ## Documentation
 
-- [Developing Nexus](docs/development.md): build, test, CI, the `dev` worktree
+- [Developing Nexus](docs/development.md): build, test, CI, the branch workflow
 - [How the app and extension connect](docs/integration.md) and the [import format](docs/import-format.md)
 - Nexus Desk: [architecture](NexusDesk/docs/architecture.md), [timetable](NexusDesk/docs/timetable.md), [security](NexusDesk/docs/security.md), [verification](NexusDesk/docs/verification.md)

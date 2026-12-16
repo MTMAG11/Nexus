@@ -9,7 +9,7 @@ its own, on any computer that runs Chrome. Your academic data stays in your brow
 technical version to keep increasing, and the earlier integration-only builds were 1.4.x, so the manifest says
 1.8.3 while the product is called V1.3.3. It is independent of Nexus Desk's version.
 
-**Status:** in development on the `dev` branch, **not published**, not submitted to the Chrome Web Store.
+**Status:** in development on the `main` branch, **not published**, not submitted to the Chrome Web Store.
 Not affiliated with, endorsed by or sponsored by Schoology or PowerSchool.
 
 ## What it does
