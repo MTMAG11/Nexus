@@ -29,6 +29,23 @@
 & .tabs{border-bottom:2px solid var(--nx-border);gap:2px}& .tabs button{border:2px solid var(--nx-border);border-bottom:0;background:var(--nx-surface2);margin-bottom:0}
 & .tabs button[aria-selected=true]{background:var(--nx-surface);box-shadow:0 2px 0 var(--nx-surface)}
 & .cactions{border-top:2px solid var(--nx-border)}`),
+    // the home screen is a desktop: a menu bar instead of a sidebar, and each part is a window
+    S('retro', `& .shell{grid-template-columns:minmax(0,1fr);align-content:start;background-color:var(--nx-bg)}
+& .shell .side{position:sticky;top:0;z-index:20;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:2px;padding:3px 10px;border-right:0;border-bottom:2px solid var(--nx-border);background:var(--nx-surface)}
+& .shell .side a,& .shell .side .navbtn{width:auto;padding:3px 9px;gap:6px}& .shell .side .brand{padding:0 14px 0 4px}& .shell .side .foot{margin:0 0 0 auto;padding:0}& .shell .side h3{display:none}
+& .shell .main{margin:18px auto;width:calc(100% - 36px)}
+& .main:has(>.today){background:none;border:0;box-shadow:none;padding:0}
+& .today>.topline{margin:0 0 8px}& .today>.topline .status,& .today>.topline .btn{background:var(--nx-surface);border:2px solid var(--nx-border);padding:2px 8px}& .today>.topline .status .btn{border:0;box-shadow:none}
+& .today .now,& .today .dayline,& .today .weekline,& .today .ledger,& .today .graderail,& .today .coursestrip{background:var(--nx-surface);border:2px solid var(--nx-border);box-shadow:4px 4px 0 rgba(0,0,0,.3)}
+& .today .now{padding:14px 18px;margin-bottom:16px}& .today .dayline{box-sizing:content-box;padding:0 12px;margin-bottom:18px}& .today .weekline{padding:10px;margin-bottom:18px}
+& .today .dayline .blk{margin-left:12px}& .today .dayline .hour,& .today .dayline .nowmark,& .today .dayline .duemark{margin-left:12px}
+& .today .ledger,& .today .graderail{padding:0 12px 10px}& .today .coursestrip{padding:8px 12px}
+& .sechead{margin:0 -12px 4px;padding:3px 10px;border-bottom:2px solid var(--nx-border);background:repeating-linear-gradient(0deg,var(--nx-surface2) 0 2px,var(--nx-surface) 2px 4px)}
+& .sechead h2{background:var(--nx-surface);padding:0 8px;font-size:.95em}& .sechead .btn{background:var(--nx-surface);text-decoration:underline}
+& .dayline .blk,& .weekline .wk{border-radius:0;box-shadow:inset 0 0 0 2px var(--nx-border),inset 0 9px 0 var(--c);padding-top:13px}
+& .dayline .blk.plain{border:2px solid var(--nx-border);box-shadow:none}& .dayline .nowmark span{border-radius:0}
+& .tick{border-radius:0;border:2px solid var(--nx-border);background:#fffdf6}
+& .settings .card,& .overview .card{background:var(--nx-surface);border:2px solid var(--nx-border);padding:16px}& .now .lead{border-left-width:10px}`),
     cover('retro', 'background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.22) 0 2px,transparent 2px 6px)!important;border-bottom:2px solid var(--nx-border)'),
 
     // ---- Terminal: structure made of lines, compact and monospaced
@@ -40,6 +57,12 @@
 & .card>h2:first-child{border-bottom:1px dashed var(--nx-border);padding-bottom:5px}
 & .list>li{border-top-style:dashed}& .tabs button[aria-selected=true]{background:var(--nx-surface2);border-bottom-color:var(--nx-accent)}
 & .big{font-weight:500}`),
+    S('terminal', `& .main h1,& .now h1,& h1{font-size:1.9em;font-weight:600}& .now .lead{border-left:0;padding-left:0}& .now .left b{font-weight:400}
+& .now{border-bottom:1px dashed var(--nx-border);padding-bottom:12px}
+& .dayline .blk,& .weekline .wk{border-radius:0;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 70%,transparent);background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 14%,transparent) 0 4px,transparent 4px 8px)}
+& .dayline .blk.cur{box-shadow:inset 0 0 0 2px var(--c)}& .dayline .blk.plain{border-radius:0}& .dayline .nowmark span{border-radius:0}
+& .sechead h2{text-transform:uppercase;letter-spacing:.14em;font-size:.82em}& .sechead,& .ledger .grp,& .graderail li{border-bottom-style:dashed}& .coursestrip{border-top-style:dashed}
+& .tick,& .dot,& .wrow .meta .dot{border-radius:0}`),
     cover('terminal', 'background-color:var(--nx-surface2)!important;box-shadow:inset 6px 0 0 var(--nx-course,var(--nx-accent));border-bottom:1px solid var(--nx-border);' + ON_SURFACE),
 
     // ---- Paper: editorial hierarchy on warm stock
@@ -50,6 +73,13 @@
 & .side h3,& th,& .todo .grp{font-variant:small-caps;text-transform:none;letter-spacing:.04em;font-size:.95em}
 & .btn{background:transparent}& .btn.primary{background:var(--nx-accent)}
 & .tabs button[aria-selected=true]{font-style:italic}`),
+    S('paper', `& .now h1,& h1{font-weight:600;letter-spacing:-.005em}& .now h1{font-size:3em}& .now .left b{font-weight:400}
+& .now{border-bottom:3px double var(--nx-text-muted);padding-bottom:16px}& .kicker{font-style:italic}
+& .now .lead{border-left:0;padding-left:0}
+& .dayline .blk,& .weekline .wk{border-radius:0;background:repeating-linear-gradient(0deg,transparent 0 15px,color-mix(in srgb,var(--c) 22%,transparent) 15px 16px),color-mix(in srgb,var(--c) 7%,var(--nx-surface));box-shadow:inset 3px 0 0 var(--c)}
+& .dayline .blk.cur{box-shadow:inset 3px 0 0 var(--c),0 0 0 1px var(--c)}
+& .sechead{border-bottom:3px double var(--nx-border)}& .sechead h2{font-variant:small-caps;letter-spacing:.08em;font-size:1.15em}
+& .ledger .grp,& .graderail li{border-bottom-style:dotted}& .ledger .grp>h3{font-style:italic}`),
     cover('paper', 'background-image:linear-gradient(rgba(251,246,234,.28),rgba(251,246,234,.28)),repeating-linear-gradient(0deg,transparent 0 17px,rgba(43,36,24,.22) 17px 18px)!important'),
 
     // ---- Midnight: true black, type first, hairlines
@@ -57,6 +87,11 @@
 & .side{border-right:1px solid var(--nx-border)}& .side a[aria-current=page]{background:var(--nx-surface2);color:var(--nx-accent)}
 & .ccard{border-color:var(--nx-border)}& .big{font-weight:300;font-size:2.4em}& .main h1{font-weight:300;font-size:2.1em}
 & .btn:not(.primary):not(.quiet){background:var(--nx-surface2);border-color:transparent}`),
+    S('midnight', `& .main h1,& .now h1,& h1{font-weight:250;letter-spacing:-.02em}& .now h1{font-size:3.1em}& .now .left b{font-weight:200}
+& .now .lead{border-left-width:2px}
+& .dayline .blk,& .weekline .wk{background:none;box-shadow:inset 0 0 0 1px var(--nx-border),inset 0 2px 0 var(--c);border-radius:6px}
+& .dayline .blk.cur{box-shadow:inset 0 0 0 1px var(--c)}& .dayline .blk.plain{border-color:var(--nx-border)}
+& .graderail .v{font-weight:400}& .sechead h2{font-weight:500;color:var(--nx-text-muted)}`),
     cover('midnight', 'background-color:#000!important;background-image:linear-gradient(180deg,transparent 55%,color-mix(in srgb,var(--nx-course,var(--nx-accent)) 55%,#000))!important;box-shadow:inset 0 -2px 0 var(--nx-course,var(--nx-accent))'),
 
     // ---- Pastel: soft shapes, no outlines
@@ -82,7 +117,7 @@
     S('glass', `& .card,& .ccard{border-color:rgba(255,255,255,.17)}& .ccard{background:var(--nx-card)}
 & .side{background:color-mix(in srgb,var(--nx-sidebar) 68%,transparent);border-right:1px solid rgba(255,255,255,.12)}
 & .btn:not(.primary){background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.18)}& .btn.quiet{background:none;border-color:transparent}
-& input,& select,& textarea{background:rgba(10,16,30,.45);border-color:rgba(255,255,255,.2)}& select option{background:#25304a}
+& input,& select,& textarea{background:rgba(10,16,30,.45);border-color:rgba(255,255,255,.2)}& .tick:not(:checked){background:transparent;border-color:rgba(255,255,255,.55)}& select option{background:#25304a}
 & .modal,& .lookpop,& .palette .box{background:var(--nx-surface)}
 @supports not (backdrop-filter:blur(1px)){& .card,& .ccard,& .side{background:var(--nx-surface)}}
 @media (prefers-reduced-transparency:reduce){& .card,& .ccard,& .side{background:var(--nx-surface);backdrop-filter:none}}`),

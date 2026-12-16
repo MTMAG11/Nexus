@@ -21,7 +21,8 @@
   /** What is shown while you have not applied yet: { settings, draft }, or null. */
   function preview(ctx) {
     const st = ctx.ui.studio;
-    if (!st || (st.themeId === ctx.settings.themeId && !st.tweaks)) return null;
+    // Nothing to preview when the theme was applied or changed somewhere else since this screen was opened.
+    if (!st || (!st.tweaks && (st.themeId === ctx.settings.themeId || st.base !== ctx.settings.themeId))) return null;
     return { settings: { ...ctx.settings, themeId: st.themeId }, draft: st.tweaks || undefined };
   }
   /** The theme as it would look now, preview included. */
@@ -37,7 +38,11 @@
     return st.tweaks;
   }
   /** Repaints the variables without redrawing the screen, so an open colour picker or a slider being dragged stays. */
-  function paint(el, ctx) { const host = el.closest('.nx'); if (host) root.NexusStyles.themeElement(host, current(ctx)); }
+  function paint(el, ctx) {
+    const host = el.closest('.nx'); if (!host) return;
+    const theme = current(ctx);
+    for (const x of [host, host.querySelector('.themeprev')]) if (x) root.NexusStyles.themeElement(x, theme);
+  }
   function change(ctx, el, key, value, done) {
     const d = draft(ctx);
     if (key.startsWith('colors.')) d.colors = { ...d.colors, [key.slice(7)]: value };
@@ -63,7 +68,7 @@
   const cancel = (ctx) => { ctx.ui.studio = null; ctx.act.rerender(); };
 
   // ---------- miniature preview of a theme, drawn with that theme's own variables and skin
-  function tile(ctx, k, theme, name, selected, choose) {
+  function tile(ctx, k, theme, name, selected, choose, line) {
     const { h } = k;
     const card = (color, title, grade) => h('div', { class: 'm-card', style: { '--nx-course': color } }, h('div', { class: 'm-cover', style: { 'background-color': color } }), h('div', { class: 'm-text' }, h('b', {}, title), h('span', {}, grade)));
     const el = h('button', { type: 'button', class: 'tile', 'aria-pressed': String(selected), 'aria-label': 'Theme ' + name, on: { click: choose } },
@@ -71,15 +76,43 @@
         h('div', { class: 'm-side' }, h('i', { class: 'on' }), h('i'), h('i')),
         h('div', { class: 'm-main' }, h('div', { class: 'm-head' }, h('span', { class: 'm-h' }, 'Courses'), h('span', { class: 'm-btn' }, 'Open')),
           h('div', { class: 'm-cards' }, card('#2563eb', 'Biology', 'A · 94%'), card('#c2410c', 'History', 'B+')))),
-      h('div', { class: 'tname' }, name));
+      h('div', { class: 'tname' }, h('b', {}, name), line ? h('small', {}, line) : null));
     root.NexusStyles.themeElement(el, theme);
     return el;
   }
+  // The themes with their own construction come first; every other one stays one click away.
+  const FEATURED = ['nexus-light', 'nexus-dark', 'lights-out', 'paper', 'terminal', 'retro'];
+  const CHARACTER = {
+    system: 'Light by day, dark by night.', 'nexus-light': 'Calm neutrals; colour means a course.', 'nexus-dark': 'The same, for evenings.',
+    'lights-out': 'True black, light type, hairlines.', paper: 'A printed daybook: serif and ruled.', terminal: 'Monospaced, square and dense.', retro: 'A 1991 desktop, windows and all.',
+    midnight: 'Black with a cool blue.', rose: 'Warm pink.', forest: 'Green on paper white.', ocean: 'Deep blue.', minimal: 'Black, white and rules.', pastel: 'Soft and round.',
+    y2k: 'Gloss and pinstripes.', glass: 'Translucent panels.', blueprint: 'A drafting sheet.', brutalist: 'Heavy rules, hard shadows.',
+  };
   function gallery(ctx, k, selectedId, choose) {
     const { h } = k; const s = ctx.settings;
     const system = T().resolve({ ...s, themeId: 'system' }, ctx.prefersDark);
-    const list = [['system', system, 'Match my system'], ...T().allThemes(s.customThemes).map((t) => [t.id, T().resolve({ ...s, themeId: t.id }, ctx.prefersDark), t.name])];
-    return h('div', { class: 'tilegrid gallery' }, list.map(([id, theme, name]) => tile(ctx, k, theme, name, selectedId === id, () => choose(id))));
+    const all = T().allThemes(s.customThemes);
+    const entry = ([id, theme, name]) => tile(ctx, k, theme, name, selectedId === id, () => choose(id), CHARACTER[id] || 'Your own theme.');
+    const of = (t) => [t.id, T().resolve({ ...s, themeId: t.id }, ctx.prefersDark), t.name];
+    const first = [['system', system, 'Match my system'], ...FEATURED.map((id) => all.find((t) => t.id === id)).filter(Boolean).map(of), ...all.filter((t) => !t.builtin).map(of)];
+    const rest = all.filter((t) => t.builtin && !FEATURED.includes(t.id)).map(of);
+    const inRest = rest.some(([id]) => id === selectedId);
+    return h('div', { class: 'gallery' }, h('div', { class: 'themelist' }, first.map(entry)),
+      h('details', { class: 'morethemes', open: inRest || (ctx.ui && ctx.ui.moreThemes) ? true : null, on: { toggle: (e) => { if (ctx.ui) ctx.ui.moreThemes = e.target.open; } } },
+        h('summary', {}, `More themes (${rest.length})`), h('div', { class: 'themelist' }, rest.map(entry))));
+  }
+
+  /** The home screen in miniature, drawn by the same rules as the real one. It is a sample and says so. */
+  function sample(ctx, k, theme) {
+    const { h } = k;
+    const courses = ctx.courseViews.filter((c) => !c.hidden).slice(0, 4);
+    const names = [...courses.map((c) => [c.name, c.color]), ...[['Biology', '#2f7d5b'], ['English', '#be123c'], ['Algebra', '#4338ca'], ['History', '#b45309']]].slice(0, 4);
+    const el = h('div', { class: 'nx themeprev', 'aria-hidden': 'true' }, h('div', { class: 'today' },
+      h('div', { class: 'now', style: { '--c': names[1][1] } }, h('div', { class: 'lead' }, h('p', { class: 'kicker' }, 'Sample'), h('h1', {}, names[1][0]), h('p', { class: 'sub' }, `Next: ${names[2][0]}`)), h('div', { class: 'left' }, h('b', {}, '12'), h('span', {}, 'min left'))),
+      h('div', { class: 'dayline', style: { '--nx-blk': '52px' } }, names.map(([n, c], i) => h('div', { class: 'blk' + (i === 1 ? ' cur' : '') + (i === 0 ? ' past' : ''), style: { left: i * 25 + '%', width: 'calc(25% - 3px)', top: '6px', height: 'var(--nx-blk)', '--c': c } }, i === 1 ? h('i', { style: { width: '55%' } }) : null, h('b', {}, n)))),
+      h('section', { class: 'ledger' }, h('div', { class: 'sechead' }, h('h2', {}, 'Due')), [['Today', 'Lab write-up', 0], ['Friday', 'Essay draft', 1]].map(([d, t, i]) => h('div', { class: 'grp' }, h('h3', {}, d), h('ul', {}, h('li', { class: 'wrow', style: { '--c': names[i][1] } }, h('span', { class: 'tick' }), h('span', { class: 't' }, t))))))));
+    root.NexusStyles.themeElement(el, theme);
+    return el;
   }
 
   // ---------- controls
@@ -223,7 +256,7 @@
     const changed = (s.themeTweaks || {})[targetId(ctx)] || Object.keys(s.overrides || {}).length;
     return h('div', { class: 'card stack studio' }, h('h2', {}, 'Appearance Studio'),
       h('p', { class: 'small muted' }, 'Choose a theme to preview it on this screen. Nothing is saved until you press Apply.'),
-      gallery(ctx, k, st.themeId, (id) => { ctx.ui.studio = { themeId: id, tweaks: null, base: s.themeId }; ctx.act.rerender(); }),
+      h('div', { class: 'studiogrid' }, gallery(ctx, k, st.themeId, (id) => { ctx.ui.studio = { themeId: id, tweaks: null, base: s.themeId }; ctx.act.rerender(); }), sample(ctx, k, theme)),
       h('div', { class: 'applybar row between', role: 'region', 'aria-label': 'Apply changes' },
         h('span', { role: 'status' }, dirty ? 'Previewing ' + theme.name + ', not applied yet' : theme.name + ' is in use'),
         h('span', { class: 'row' }, dirty ? btn('Cancel', () => cancel(ctx)) : null, dirty ? btn('Apply', () => apply(ctx), { kind: 'primary' }) : null,
@@ -277,8 +310,10 @@
   const used = (ctx, id) => ctx.act.settings({ media: { recent: [id, ...ctx.settings.media.recent.filter((x) => x !== id)].slice(0, 24) } });
 
   root.NexusStudioStyles = `
-.nx .gallery{grid-template-columns:repeat(auto-fill,minmax(168px,1fr))!important}
-.nx .lookpanel .gallery{grid-template-columns:repeat(3,minmax(0,1fr))!important}.nx .lookpanel .m-frame{height:46px}.nx .lookpanel .m-cards,.nx .lookpanel .m-side i{display:none}.nx .lookpanel .m-side{width:14px}.nx .lookpanel .m-head{flex-direction:column;align-items:flex-start;gap:4px}
+.nx .lookpanel .themelist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.nx .lookpanel .gallery .tile .m-frame{width:30px;min-height:34px}.nx .lookpanel .gallery .tile .m-side,.nx .lookpanel .gallery .tile .m-cards{display:none}
+.nx .lookpanel .gallery .tile .m-frame{background:var(--nx-accent)}
+.nx .lookpanel .gallery .tile .tname{padding:6px 8px;font-size:.86em}.nx .lookpanel .gallery .tile .tname small{display:none}
 .nx .tile .m-frame{display:flex;height:96px;background:var(--nx-bg);color:var(--nx-text);font-family:var(--nx-font);overflow:hidden;font-size:9px;line-height:1.25;text-align:left}
 .nx .tile .m-side{width:26px;background:var(--nx-sidebar);padding:8px 4px;display:flex;flex-direction:column;gap:5px}
 .nx .tile .m-side i{height:5px;border-radius:var(--nx-radius);background:var(--nx-sidebar-text);opacity:.35}.nx .tile .m-side i.on{opacity:1}

@@ -297,11 +297,19 @@
   function settings(ctx, params) {
     const k = make(ctx.doc); const { h, tabs } = k;
     const tab = (params && params.tab) || 'appearance';
-    const panes = { general, appearance: (c, kk) => kk.h('div', { class: 'stack' }, root.NexusViewsStudio.studio(c, kk), navCard(c, kk), cards(c, kk), pictures(c, kk), scheduleCard(c, kk)), data, desk: (c, kk) => desk(c, kk), about };
+    const panes = { general, appearance: (c, kk) => kk.h('div', { class: 'stack' }, homeCard(c, kk), root.NexusViewsStudio.studio(c, kk), navCard(c, kk), cards(c, kk), pictures(c, kk), scheduleCard(c, kk)), data, desk: (c, kk) => desk(c, kk), about };
     return h('div', { class: 'stack settings' }, h('div', { class: 'head' }, h('h1', {}, 'Settings')),
       tabs([['appearance', 'Appearance'], ['general', 'General'], ['data', 'Data and privacy'], ['desk', 'Nexus Desk'], ['about', 'About']], tab, (t) => ctx.act.go('settings', { tab: t }), 'Settings sections'),
       h('div', {}, panes[tab](ctx, k)),
       h('div', { class: 'row' }, k.btn('Reset all settings', () => { if (ctx.act.confirm('Reset every setting to its default? Your notes and bookmarks are kept.')) ctx.act.resetSettings(); }, { kind: 'danger' })));
+  }
+
+  /** Which home screen: a choice of its own, whatever the theme. */
+  function homeCard(ctx, k) {
+    const { h } = k; const now = root.NexusSettings.homeLayout(ctx.settings);
+    const pick = (id, name, line) => h('button', { type: 'button', class: 'layoutpick', 'aria-pressed': String(now === id), on: { click: () => ctx.act.settings({ dashboard: { layout: id } }) } }, h('b', {}, name), h('small', {}, line));
+    return h('div', { class: 'card stack' }, h('h2', {}, 'Home screen'), h('div', { class: 'layoutpicks', role: 'group', 'aria-label': 'Home screen' },
+      pick('day', 'Day Line', 'Your school day: now, next and what is due.'), pick('courses', 'Courses First', 'Your courses with their next work.')));
   }
 
   const navCard = (ctx, k) => k.h('div', { class: 'card stack' }, k.h('h2', {}, 'Navigation'), navLayout(ctx, k));
