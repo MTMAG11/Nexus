@@ -117,6 +117,20 @@ try:
     check('no literal null/undefined in the workspace', not c.ev(s, "/\\b(null|undefined)\\b/.test(document.getElementById('nexus-ext-workspace').shadowRoot.textContent)"))
     check("Schoology's own header stays and the native feed is hidden reversibly", c.ev(s, "!document.getElementById('header').hasAttribute('data-nx-hidden') && document.getElementById('body').hasAttribute('data-nx-hidden')"))
     c.shot(s, OUT + '/e2e-3-redesigned-dashboard.png')
+    # a packaged pixel-art cover must load inside a Schoology page, which needs the one web-accessible folder
+    scope = storage('nx:scope')
+    key = ['nx:data:' + scope] if scope else []
+    data = (storage(key[0]) if key else {}) or {'v': 1}
+    cid = '101'
+    if key:
+        had = data.get('courses', {}).get(cid)
+        data.setdefault('courses', {})[cid] = {**(had or {}), 'cover': 'lib:px-aurora'}
+        c.ev(s_sw, "chrome.storage.local.set(%s).then(()=>1)" % json.dumps({key[0]: data})); time.sleep(2)
+        loaded = c.ev(s, "[...document.getElementById('nexus-ext-workspace').shadowRoot.querySelectorAll('article.ccard .cover img')].filter(i=>i.src.includes('/media/pixel/aurora.')).map(i=>i.complete&&i.naturalWidth)")
+        check('a packaged GIF cover loads on the Schoology page', loaded == [160], loaded)
+        data['courses'][cid] = had or {}; c.ev(s_sw, "chrome.storage.local.set(%s).then(()=>1)" % json.dumps({key[0]: data})); time.sleep(1.5)
+    else:
+        check('a packaged GIF cover loads on the Schoology page', False, 'no account yet')
     # theme via popup dot
     check('popup: theme dot works', c.ev(ps, "(()=>{const b=document.querySelector('.themedot[aria-label=\"Theme Nexus Midnight\"]');if(!b)return false;b.click();return true})()")); time.sleep(2)
     check('theme applied to the page', c.ev(s, "document.documentElement.getAttribute('data-nexus-theme')") == 'midnight')

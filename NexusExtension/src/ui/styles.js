@@ -219,7 +219,8 @@
 .nx .bglayer+*{position:relative}
 /* ---------- Day Line: the home screen. Hierarchy comes from size, space and alignment; colour means a course. */
 .nx .kicker{font-size:.86em;color:var(--nx-text-muted);margin:0 0 2px}
-.nx .topline{display:flex;justify-content:flex-end;align-items:center;gap:6px 14px;flex-wrap:wrap;margin:calc(-14px*var(--s)) 0 calc(10px*var(--s));min-height:30px}
+.nx .topline{display:flex;justify-content:flex-end;align-items:center;gap:6px 14px;flex-wrap:wrap;margin:0 0 calc(10px*var(--s));min-height:30px}
+.nx .topline:first-child{margin-top:calc(-14px*var(--s))}
 .nx .topline .status{gap:4px 10px;justify-content:flex-end}
 .nx .now{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-bottom:calc(22px*var(--s))}
 .nx .now>div{min-width:0}
@@ -355,7 +356,7 @@
 .nx .layoutpick[aria-pressed=true]{border-color:var(--nx-text);box-shadow:inset 0 0 0 1px var(--nx-text)}
 .nx .layoutpick small{color:var(--nx-text-muted)}
 @media (max-width:860px){.nx .studiogrid{grid-template-columns:minmax(0,1fr)}.nx.themeprev{position:relative;top:0;order:-1}}
-.nx img[src*="/media/pixel/"]{image-rendering:pixelated}
+.nx img[src*="/media/pixel/"],.nx .bglayer[style*="/media/pixel/"]{image-rendering:pixelated}
 .nx .sources{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--nx-border)}
 .nx .sources button{background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:6px 8px;cursor:pointer;color:var(--nx-text-muted);font-size:.92em}
 .nx .sources button[aria-pressed=true]{color:var(--nx-text);border-bottom-color:var(--nx-text);font-weight:600}

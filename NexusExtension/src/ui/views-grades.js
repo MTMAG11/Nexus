@@ -546,15 +546,15 @@
       rows.length > limit ? h('div', {}, btn(`Show more (${rows.length - limit} older)`, () => { ctx.ui.historyRows = limit + 200; ctx.act.rerender(); }, { kind: 'quiet' })) : null) : null;
 
     const changed = (ctx.data.gradeChanges || []).filter((e) => scope.some((c) => c.id === e.c) && (!period || e.p === period) && inRange(e)).slice(-40).reverse();
-    return h('div', { class: 'stack' }, h('div', { class: 'card stack' }, toggle,
+    const keeping = h('div', { class: 'card stack' }, toggle,
       stored.length >= B.HISTORY_MAX ? h('p', { class: 'notice small', role: 'status' }, 'Grade history is full, so nothing new is being recorded. Nothing already recorded is removed. Settings can export a complete backup.') : null,
       (ctx.data.setAside || []).length ? h('div', { class: 'row small' }, h('span', { class: 'muted' }, `${ctx.data.setAside.reduce((n, g) => n + g.history.length, 0)} readings from a course link you removed are kept aside. Linking that report course again brings them back.`),
         btn('Delete them', () => { if (ctx.act.confirm('Delete the set-aside grade history readings for good?')) ctx.act.op('deleteSetAside', {}); }, { kind: 'quiet' })) : null,
-      h('div', { class: 'row' }, btn('Clear all grade history', () => { if (ctx.act.confirm('Delete every recorded grade observation on this device for this account?')) ctx.act.op('clearGradeHistory', {}); }, { kind: 'danger' }))),
-      controls, chart,
+      h('div', { class: 'row' }, btn('Clear all grade history', () => { if (ctx.act.confirm('Delete every recorded grade observation on this device for this account?')) ctx.act.op('clearGradeHistory', {}); }, { kind: 'danger' })));
+    return h('div', { class: 'stack' }, controls, chart,
       changed.length ? h('div', { class: 'card stack' }, h('h2', {}, 'Changes seen in your grade report'), h('p', { class: 'small muted' }, 'Dated when Nexus saw them. It cannot tell when or why your teacher made them.'),
         h('ul', { class: 'list' }, changed.map((e) => h('li', {}, h('div', { class: 'grow' }, everyCourse ? h('b', {}, (courses.find((c) => c.id === e.c) || {}).name + ': ') : null, root.NexusInsights.sentence(e), e.p ? h('span', { class: 'small muted' }, ' · ' + e.p) : null), h('span', { class: 'small muted' }, new Date(e.at).toLocaleDateString()))))) : null,
-      table);
+      table, keeping);
   }
 
   function marker(doc, shape, cx, cy, fill, r = 4) {

@@ -432,7 +432,7 @@
     const finish = () => ctx.act.settings({ onboarded: true, onboardingStep: 0, seenVersion: versionName() });
     const f = ctx.settings.features;
     const pages = [
-      () => [h('h2', {}, 'Welcome to Nexus Extension'), h('p', {}, 'Nexus makes the Schoology you already use clearer: a course dashboard, a calendar, search, notes, bookmarks, and grade calculators. It reads only what Schoology already shows you.'),
+      () => [h('h2', {}, 'Welcome to Nexus Extension'), h('p', {}, 'Nexus makes the Schoology you already use clearer: your school day at a glance, your courses, a calendar, search, notes, bookmarks, and grade calculators. It reads only what Schoology already shows you.'),
         h('p', { class: 'muted small' }, 'This takes about a minute. You can skip it now and run it again from Settings.')],
       () => [h('h2', {}, 'How much should Schoology change?'), h('div', { class: 'stack' }, S.MODES.map((m) => h('label', { class: 'card flat row', style: { cursor: 'pointer' } },
         h('input', { type: 'radio', name: 'nx-mode', checked: ctx.settings.mode === m, on: { change: () => ctx.act.settings({ mode: m }) } }), h('div', {}, h('b', {}, MODE_INFO[m][0]), h('div', { class: 'small muted' }, MODE_INFO[m][1])))))],
