@@ -97,14 +97,15 @@ html[data-nexus-rounded] [data-nx-bg=surface],html[data-nexus-rounded] [data-nx-
 html[data-nexus-zoom] body{zoom:var(--nx-zoom)}
 html[data-nexus-rail="full"] body{margin-left:84px!important}
 html[data-nexus-rail="compact"] body{margin-left:52px!important}
-[${HIDDEN}]{display:none!important}`;
+[${HIDDEN}]{display:none!important}
+html[data-nexus-nologo] #header [data-sgy-sitenav$="header-logo"],html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
   function ensureSheet() {
     try {
       if (!ctl.sheet) { ctl.sheet = new CSSStyleSheet(); ctl.sheet.replaceSync(PAGE_CSS); }
       if (!document.adoptedStyleSheets.includes(ctl.sheet)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, ctl.sheet];
     } catch (_) { /* no constructable sheets: native hiding then uses inline style below */ }
   }
-  function dropSheet() { if (!ctl.parts.has('theme') && !ctl.parts.has('workspace') && !ctl.parts.has('rail') && ctl.sheet) document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== ctl.sheet); }
+  function dropSheet() { if (!ctl.parts.has('theme') && !ctl.parts.has('workspace') && !ctl.parts.has('rail') && !ctl.parts.has('logo') && ctl.sheet) document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== ctl.sheet); }
 
   // ---------------------------------------------------------------- parts
   // A part is { update(ctx, settings), destroy() }. destroy() must undo everything the part did.
@@ -138,6 +139,56 @@ html[data-nexus-rail="compact"] body{margin-left:52px!important}
     };
     part.update(ctx, settings);
     return part;
+  }
+
+  // ---- the school's logo in Schoology's header (Redesigned, unless you ask to keep it)
+  // Schoology marks its logo with data-sgy-sitenav="header-logo" or "custom-header-logo" for every school. A header without
+  // those is only touched if it has a link home that is nothing but a picture. Nothing is removed from the page.
+  function logoElements(header) {
+    const marked = [...header.querySelectorAll('[data-sgy-sitenav$="header-logo"]')];
+    if (marked.length) return marked;
+    const home = [...header.querySelectorAll('a[href]')].find((a) => {
+      let path = ''; try { path = new URL(a.getAttribute('href'), location.href).pathname; } catch (_) { return false; }
+      if (path !== '/' && !/^\/home\/?$/.test(path)) return false;
+      const words = a.textContent.trim();
+      if (a.querySelector('img')) return !words || /^(home|schoology( home)?)$/i.test(words);
+      return !words && a.getBoundingClientRect().width >= 60;     // a wide drawing or background, not a small home icon
+    });
+    return home ? [home] : [];
+  }
+  /** The outermost box that holds only this logo, so its padding and column go with it and the menu moves over. */
+  function logoBox(el, header) {
+    let box = el;
+    for (let up = box.parentElement; up && up !== header && !/^(NAV|UL|OL|HEADER)$/.test(up.tagName); up = box.parentElement) {
+      if ([...up.children].some((c) => c !== box) || [...up.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) break;
+      box = up;
+    }
+    return box;
+  }
+  function logoPart() {
+    const html = document.documentElement;
+    let timer = 0;
+    const mark = () => {
+      timer = 0;
+      const header = nativeHeader();
+      if (!header || header.querySelector('[data-nx-logo]')) return;
+      for (const el of logoElements(header)) logoBox(el, header).setAttribute('data-nx-logo', '');
+    };
+    ensureSheet();
+    html.setAttribute('data-nexus-nologo', '');
+    mark();
+    // Schoology draws its header late and redraws it.
+    const watch = new MutationObserver(() => { if (!timer) timer = setTimeout(mark, 100); });
+    watch.observe(document.body, { childList: true, subtree: true });
+    return {
+      update() { mark(); },
+      destroy() {
+        watch.disconnect(); clearTimeout(timer);
+        html.removeAttribute('data-nexus-nologo');
+        for (const el of document.querySelectorAll('[data-nx-logo]')) el.removeAttribute('data-nx-logo');
+        ctl.parts.delete('logo'); dropSheet();
+      },
+    };
   }
 
   // ---- launcher button and panel
@@ -428,6 +479,7 @@ html[data-nexus-rail="compact"] body{margin-left:52px!important}
     const feed = !!r && r.view === 'activity';              // "Activity" is Schoology's own feed, shown under the Nexus rail
     const ws = !ctl.failedWorkspace && !(feed && redesigned) && (!!r || (redesigned && kind === 'home'));
     if (settings.mode !== 'classic') out.add('theme');
+    if (redesigned && !settings.page.schoolLogo) out.add('logo');
     if (ws) out.add('workspace');
     else out.add('launcher');
     if (redesigned || ws) out.add('rail');
@@ -436,7 +488,7 @@ html[data-nexus-rail="compact"] body{margin-left:52px!important}
     return out;
   }
 
-  const MOUNT = { theme: themePart, launcher: launcherPart, workspace: workspacePart, rail: railPart, chrome: chromePart, onboarding: onboardingPart, pill: pillPart };
+  const MOUNT = { theme: themePart, logo: logoPart, launcher: launcherPart, workspace: workspacePart, rail: railPart, chrome: chromePart, onboarding: onboardingPart, pill: pillPart };
   function drop(name) { const p = ctl.parts.get(name); if (!p) return; ctl.parts.delete(name); try { p.destroy(); } catch (_) { /* keep going */ } }
 
   async function reconcile() {

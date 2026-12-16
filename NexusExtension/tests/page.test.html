@@ -127,6 +127,38 @@ for (const mode of ['classic', 'enhanced', 'redesigned']) {
 mem['nx:settings'] = NexusSettings.sanitize({ onboarded: true, onboardingStep: 3 }); mem['nx:settings'] = NexusSettings.merge(mem['nx:settings'], { onboarded: false, onboardingStep: 0 }); await fresh();
 check('resetting the tour from Settings starts it again from the beginning', [ours().includes('nexus-ext-welcome'), /Step 1 of/.test(shadowText('nexus-ext-welcome'))], [true, true]);
 
+// ---- 4b. the school logo in Schoology's header: hidden in Redesigned only, whatever the school
+{
+  const header = document.getElementById('header'), was = header.innerHTML;
+  const PIC = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  const nav = (logo) => `<header><nav><ul><li class="first">${logo}</li><li><a id="courses" href="/courses">Courses</a></li><li><a id="homelink" href="/home">Home</a></li></ul></nav></header>`;
+  const shown = (sel) => !!header.querySelector(sel) && header.querySelector(sel).getClientRects().length > 0;
+  const SHAPES = {
+    'Schoology’s marked logo': `<a href="/home" data-sgy-sitenav="header-logo"><img id="logo" src="${PIC}" width="140" height="30" alt="Any School"></a>`,
+    'a school’s custom logo': `<a href="/home"><div data-sgy-sitenav="custom-header-logo"><img id="logo" src="${PIC}" width="140" height="30" alt=""></div></a>`,
+    'an unmarked picture link home': `<div><a href="${location.origin}/"><img id="logo" src="${PIC}" width="140" height="30" alt="Other Academy"></a></div>`,
+  };
+  for (const [name, logo] of Object.entries(SHAPES)) {
+    header.innerHTML = nav(logo);
+    settings({ mode: 'redesigned' }); globalThis.__nexusTestPath = '/course/20/materials'; await fresh();
+    check(`logo, ${name}: hidden with its column in Redesigned, the menu stays`, [shown('#logo'), shown('li.first'), shown('#courses'), shown('#homelink')], [false, false, true, true]);
+    header.innerHTML = nav(logo); await wait(400);
+    check(`logo, ${name}: still hidden after Schoology redraws its header`, [shown('#logo'), shown('#courses')], [false, true]);
+    byText(sroot('nexus-ext-rail'), 'Original').click(); await wait(600);
+    check(`logo, ${name}: Show original brings it back`, [shown('#logo'), header.querySelectorAll('[data-nx-logo]').length, html.hasAttribute('data-nexus-nologo')], [true, 0, false]);
+  }
+  header.innerHTML = nav(SHAPES['Schoology’s marked logo']);
+  for (const [label, patch] of [['Show school logo', { mode: 'redesigned', page: { schoolLogo: true } }], ['Classic', { mode: 'classic' }], ['Enhanced', { mode: 'enhanced' }], ['Nexus switched off', { mode: 'redesigned', enabled: false }]]) {
+    settings({ mode: 'redesigned' }); await fresh();
+    mem['nx:settings'] = NexusSettings.merge(NexusSettings.sanitize(mem['nx:settings']), patch); await apply(); await wait(300);
+    check(`logo: ${label} shows the school’s branding`, [shown('#logo'), html.hasAttribute('data-nexus-nologo')], [true, false]);
+  }
+  header.innerHTML = nav('<a href="/home"><svg width="16" height="16"></svg></a>') ;
+  settings({ mode: 'redesigned' }); await fresh();
+  check('logo: a small home icon and a worded Home link are left alone', [shown('li.first'), shown('#homelink'), header.querySelectorAll('[data-nx-logo]').length], [true, true, 0]);
+  header.innerHTML = was;
+}
+
 // ---- 5. Themes: no inversion, each theme is itself, switching is in place
 settings({ mode: 'enhanced', themeId: 'nexus-light' }); globalThis.__nexusTestPath = '/course/20/materials'; await fresh();
 const bgOf = () => getComputedStyle(html).getPropertyValue('--nx-bg').trim();

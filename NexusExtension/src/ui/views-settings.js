@@ -339,7 +339,9 @@
       h('button', { type: 'button', class: 'btn quiet', on: { click: () => ctx.act.go('settings', { tab: 'workspace' }) } }, 'Choose which panels Home shows'));
   }
 
-  const navCard = (ctx, k) => k.h('div', { class: 'card stack' }, k.h('h2', {}, 'Navigation'), navLayout(ctx, k));
+  const navCard = (ctx, k) => k.h('div', { class: 'card stack' }, k.h('h2', {}, 'Navigation'), navLayout(ctx, k),
+    k.h('label', { class: 'check' }, k.h('input', { type: 'checkbox', checked: ctx.settings.page.schoolLogo, on: { change: (e) => ctx.act.settings({ page: { schoolLogo: e.target.checked } }) } }), k.h('span', {}, 'Show school logo in Schoology’s header')),
+    k.h('p', { class: 'small muted' }, 'Redesigned hides it. Classic, and Nexus switched off, always show it.'));
 
   /** The optional class countdown: a calendar file from the school, read on this device. */
   function scheduleCard(ctx, k) {
@@ -434,6 +436,7 @@
         ACCENTS.map((col) => h('button', { type: 'button', class: 'swatch-btn', style: { background: col }, 'aria-label': 'Accent ' + col, 'aria-pressed': String(cur.colors.accent.toLowerCase() === col), on: { click: () => set({ overrides: { ...s.overrides, accent: col }, themeTweaks: withoutAccent(ctx) }) } })),
         h('button', { type: 'button', class: 'chip', on: { click: () => set({ overrides: {}, themeTweaks: withoutAccent(ctx) }) } }, 'Theme default'))),
       navLayout(ctx, k),
+      s.mode === 'redesigned' ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.page.schoolLogo, on: { change: (e) => set({ page: { schoolLogo: e.target.checked } }) } }), h('span', {}, 'Show school logo in Schoology’s header')) : null,
       s.mode !== 'classic' ? h('div', { class: 'stack' },
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.page.rounded, on: { change: (e) => set({ page: { rounded: e.target.checked } }) } }), h('span', {}, 'Round the corners of Schoology’s boxes')),
         h('label', { class: 'field' }, h('span', {}, 'Page size'), h('select', { on: { change: (e) => set({ page: { zoom: Number(e.target.value) } }) } }, [0.9, 1, 1.1, 1.2].map((z) => h('option', { value: z, selected: s.page.zoom === z }, Math.round(z * 100) + '%'))))) : null,

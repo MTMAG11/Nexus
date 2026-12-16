@@ -33,7 +33,7 @@
     grades: { display: 'original' },    // original | percent | letter | both: how grades look, nothing more
     sync: { auto: true, index: true, timeZone: '' },   // auto: look for courses and recent work when Schoology opens; index: slowly read older materials in the background
     images: { remote: false, animate: 'system', covers: 'everywhere' },   // remote: pictures from the internet are off until the student allows them
-    page: { rounded: true, zoom: 1 },   // how Schoology's own pages are dressed in Enhanced and Redesigned
+    page: { rounded: true, zoom: 1, schoolLogo: false },   // how Schoology's own pages are dressed in Enhanced and Redesigned
     graph: { course: '', range: 'all', from: '', to: '', axis: 'auto', hidden: [] },   // how the grade history chart was last set
     disabledPages: [],        // page kinds where the student turned the redesign off
   });
@@ -114,6 +114,7 @@
     }
     if (U.isObject(s.page)) {
       if (typeof s.page.rounded === 'boolean') out.page.rounded = s.page.rounded;
+      if (typeof s.page.schoolLogo === 'boolean') out.page.schoolLogo = s.page.schoolLogo;
       if (U.num(s.page.zoom) !== null) out.page.zoom = U.clamp(Math.round(s.page.zoom * 20) / 20, 0.85, 1.3);
     }
     if (Array.isArray(s.disabledPages)) out.disabledPages = s.disabledPages.filter((k) => /^[a-z-]{1,20}$/.test(k)).slice(0, 20);
