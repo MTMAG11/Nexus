@@ -2,6 +2,16 @@
 
 Beta packages are built locally, kept on the owner's Desktop and not published.
 
+## 1.3.5 (manifest 1.8.5)
+- GPA uses Schoology's official grades ahead of estimates saved by versions before 1.2. A grade you entered stays, shows
+  what Schoology has, and can be handed back with "Use Schoology grade".
+- Complete local backup and restore, including grade history, pictures and settings. See [docs/backup.md](docs/backup.md).
+- Discussions have ids of their own everywhere; earlier records are moved. See [docs/identity.md](docs/identity.md).
+- Removing a course link sets the history recorded through it aside instead of deleting it.
+- The countdown leaves out entries whose start and end use different zones and hourly repeats, and says when extra
+  one-off dates are not read.
+- Updating an install: [docs/updating.md](docs/updating.md).
+
 ## 1.3.4 (manifest 1.8.4)
 - Grades has an Insights view, a setting for how grades are shown, and (with history on) a list of what changed between
   readings of the grade report. See [docs/insights.md](docs/insights.md).

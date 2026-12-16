@@ -87,6 +87,10 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
+    ['1.3.5', ['Your Schoology grades are used for GPA ahead of estimates an earlier version saved. “Use Schoology grade” hands back one you entered.',
+      'Settings › Data and privacy can export a complete backup, including grade history and pictures, and restore it. Restoring never deletes.',
+      'A discussion and an assignment with the same number can no longer share ticks or notes.',
+      'Removing a course link you made now sets its history aside instead of deleting it.']],
     ['1.3.4', ['Grades has an Insights view: what pulls a grade down most, category by category and score by score, and whether that matches Schoology’s own grade.',
       'Choose how grades are shown: as Schoology gives them, percentage, letter, or both. A converted letter says so.',
       'With grade history on, changes between readings of your grade report are listed. History is never trimmed to make room.',

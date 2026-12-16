@@ -59,14 +59,8 @@ It does not send anything to the people who made it or to anyone else. There are
 
 Replacing a file in Google Drive does **not** update Chrome. To update:
 
-1. Download and extract the new ZIP. Open `chrome://extensions` and note the folder Nexus is loaded from (under the
-   extension, "Details" shows its location; or just remember where you extracted it).
-2. Easiest: delete the contents of that **same folder** and put the new files in it (so `manifest.json` is directly inside),
-   then click the circular **reload** arrow on the Nexus Extension card. Your themes, covers, notes and bookmarks stay,
-   because the extension keeps the same identity.
-3. Do **not** click Remove: that deletes everything Nexus saved.
-4. If you load the new files from a different folder, Chrome treats it as a second copy: remove the old one only after
-   you have copied anything you need (Settings › Data and privacy › Export).
+Follow [updating.md](updating.md): back up, copy the new files over the old ones in the **same folder**, then press the
+reload arrow on the Nexus card. Do **not** click Remove: that deletes everything Nexus saved.
 
 After an update a small "What's new" note appears once on the dashboard. Dismiss it; it does not come back.
 

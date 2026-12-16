@@ -83,3 +83,8 @@ Remembered report-to-course links are kept with the account's other data and are
 
 ## Imported school calendar (1.3.3)
 The optional class countdown reads an .ics file you choose. Only event names, times and repeat rules are kept, for your account, on this device. No calendar address is stored or fetched.
+
+## Backups (V1.3.5)
+A complete backup is built and read only on the extension's own pages, never inside a Schoology page. It is saved where
+the browser saves downloads, unencrypted, and nothing is uploaded. A restored file is untrusted input: see
+[backup.md](backup.md).
