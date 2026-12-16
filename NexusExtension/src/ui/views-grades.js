@@ -332,7 +332,7 @@
     const what = (x) => h('span', {}, x.name, x.category ? h('span', { class: 'small muted' }, ' · ' + x.category) : null);
     const scored = (x) => `${x.earned} / ${x.possible}`;
     const down = table('What pulls this grade down most', ['Work', 'Score', 'Effect on the grade'], a.pulledDown.slice(0, 8).map((x) => [what(x), scored(x), `−${n1(Math.abs(x.effect))} points`]),
-      'The effect is the grade now compared with the grade without that one score. A low score on small work can matter less than a fair score on big work.');
+      'The effect is the grade now compared with the grade without that one score. It is not a history of how the grade moved. A low score on small work can matter less than a fair score on big work.');
     const lowest = table('Lowest scores', ['Work', 'Score', 'Percentage'], a.lowest.slice(0, 5).map((x) => [what(x), scored(x), percent(x.percent)]));
     const cats = base.model === 'weighted' ? table('Categories', ['Category', 'Weight', 'Grade', 'Scores counted', 'Points lost'], a.categories.map((c) => [c.name, c.weight === null ? '—' : `${c.weight}%`,
       c.official ? shown(ctx, c.official).text : c.percent === null ? '—' : `${percent(c.percent)} (calculated)`, `${c.counted} of ${c.listed}`, c.lost === null ? '—' : n1(c.lost)]),
@@ -340,7 +340,9 @@
     const folders = I.byFolder(a.assessments, ctx.items);
     const units = folders.length > 1 ? table('By course folder', ['Folder', 'Points', 'Share earned'], folders.map((f) => [f.name, `${f.earned} / ${f.possible}`, percent(f.percent)]),
       'Folders are how your teacher arranged the course materials. Category weights are not applied here, so this is not a grade.') : null;
-    return h('div', { class: 'stack' }, controls, basis, down || h('div', { class: 'card' }, h('p', { class: 'small' }, 'No single score lowers this grade.')), cats, lowest, units,
+    const source = h('p', { class: 'small muted' }, base.source === 'report' ? 'Uses the scores, categories and weights in your Schoology grade report.'
+      : 'Uses the scores collected from course pages and your own setup for this course (method, categories and weights), not the grade report.');
+    return h('div', { class: 'stack' }, controls, source, basis, down || h('div', { class: 'card' }, h('p', { class: 'small' }, 'No single score lowers this grade.')), cats, lowest, units,
       h('ul', { class: 'small muted' }, a.limits.map((t) => h('li', {}, t))));
   }
 
