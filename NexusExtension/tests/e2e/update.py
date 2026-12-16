@@ -142,7 +142,7 @@ try:
     # animation is set to "never" above, so the GIF is shown as one still frame
     check('the course card draws the migrated GIF, held still because animation is off', c.ev(p, "(()=>{const w=document.querySelector('article.ccard .cover .cimg');const cv=w&&w.querySelector('canvas');return !!cv && cv.width>0 && w.dataset.state==='still'})()"))
     check('a small What’s new notice is shown', 'what’s new' in body.lower())
-    c.ev(p, "(()=>{const b=document.querySelector('[aria-label=\"What is new\"] button');b.click();return true})()"); time.sleep(1.5)
+    c.ev(p, "(()=>{const b=[...document.querySelectorAll('[aria-label=\"What is new\"] button')].find(e=>e.textContent==='Dismiss');b.click();return true})()"); time.sleep(1.5)
     st = json.loads(c.ev(s2, "chrome.storage.local.get('nx:settings').then(r=>JSON.stringify(r['nx:settings']))"))
     check('dismissing it is remembered', st['seenVersion'] == '1.3.8' and 'what’s new' not in c.ev(p, 'document.body.innerText').lower())
     c.send('Page.reload', session=p); time.sleep(3)
