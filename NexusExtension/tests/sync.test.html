@@ -544,6 +544,39 @@ try {
   await tell({ type: 'nxAdoptLegacy', action: 'adopt', userId: '1' }, { id: 'x', tab: { id: 1 }, url: origin + '/home' });
   check('adding it on request keeps what the account already had', [Object.keys(store['nx:data:' + S1].notes).sort(), store['nx:data:' + S1].notes['a:1'].text, old in store], [['a:1', 'a:2'], 'mine', false]);
   }
+  { // ---- V1.3.0: a walk interrupted in the middle of a slice
+    const seenBefore = [];
+    let n = 0, stop = false;
+    const cut = await NexusScanner.run({ origin, mode: 'index', parseHTML: html, sleep: async () => {}, now: () => Date.parse('2026-12-15T12:00:00Z'), isCancelled: () => stop,
+      fetchPage: async (u) => { if (u.includes('/materials') && ++n === 2) stop = true; return fetcher()(u); } });
+    check('interrupted mid-slice: the unfinished folders are handed back, not forgotten', [cut.status, cut.frontier.queue.length > 0, cut.frontier.queue.some((j) => cut.frontier.seen.includes(new URL(j.url).searchParams.get('f') || `root:${j.course}`))], ['cancelled', true, false]);
+    let frontier = cut.frontier, read = cut.stats.folders, rounds = 0;
+    while (frontier.queue.length && rounds++ < 10) { const next = await NexusScanner.run({ origin, mode: 'index', parseHTML: html, fetchPage: fetcher(), sleep: async () => {}, now: () => Date.parse('2026-12-15T12:00:00Z'), frontier }); frontier = next.frontier; read += next.stats.folders; }
+    check('and resuming finishes them', [frontier.queue.length, frontier.seen.length >= 4], [0, true]);
+    let gone = { queue: [{ course: '7100', url: origin + '/course/7100/materials?f=999999', path: ['Missing'] }], seen: [] }, tries = 0;
+    while (gone.queue.length && tries < 8) { gone = (await NexusScanner.run({ origin, mode: 'index', parseHTML: html, sleep: async () => {}, now: () => Date.parse('2026-12-15T12:00:00Z'), frontier: gone, fetchPage: async (u) => (u.includes('999999') ? { status: 500, url: u, text: '' } : fetcher()(u)) })).frontier; tries++; }
+    check('a folder that keeps failing is given up after a bounded number of tries', [gone.queue.length, tries <= 3], [0, true]);
+  }
+  { // ---- V1.3.0: storage is full
+    await tell({ type: 'nxEraseAll' }, own);
+    const page = { id: 'x', tab: { id: 1 }, url: origin + '/home' };
+    await tell({ type: 'scanned', userId: '1', result: { pageType: 'home', course: '', items: [], warnings: [], parserVersion: '1' } }, page);
+    const realSet = window.chrome.storage.local.set;
+    let full = true;
+    window.chrome.storage.local.set = async (values) => { if (full && Object.keys(values).some((k) => k.startsWith('nx:data:'))) throw new Error('QUOTA_BYTES quota exceeded'); return realSet(values); };
+    const refused = await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:1', text: 'keep me' }, userId: '1' }, page);
+    check('a note that cannot be saved is reported as not saved', [refused.ok, /full/i.test(refused.error)], [false, true]);
+    store.items = Object.fromEntries(Array.from({ length: 4000 }, (_, i) => [String(i), { schoologyId: String(i), title: 'x'.repeat(900), courseId: '1', seenAt: i }]));
+    let calls = 0;
+    window.chrome.storage.local.set = async (values) => { if (Object.keys(values).some((k) => k.startsWith('nx:data:')) && !calls++) throw new Error('QUOTA_BYTES quota exceeded'); return realSet(values); };
+    const saved = await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:1', text: 'keep me' }, userId: '1' }, page);
+    check('collected pages give way so that your note is saved', [saved.ok, Object.keys(store.items).length < 4000, store['nx:data:school.schoology.com|1'].notes['a:1'].text], [true, true, 'keep me']);
+    window.chrome.storage.local.set = realSet;
+    const big = { get: async (k) => window.chrome.storage.local.get(k), set: realSet, remove: window.chrome.storage.local.remove, QUOTA_BYTES: 10485760, getBytesInUse: async (keys) => (keys ? 0 : 9500000) };
+    let message = '';
+    try { await NexusStore.create(big).setCover('school.schoology.com|1', '7100', { kind: 'data', dataUrl: 'data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==' }); } catch (e) { message = e.message; }
+    check('a picture is refused when your own data would be squeezed out, and notes stay', [/not enough room|Could not|room/i.test(message), store['nx:data:school.schoology.com|1'].notes['a:1'].text], [true, 'keep me']);
+  }
 } catch (error) {
   failures++;
   results.push('FAIL exception ' + error.stack);
