@@ -560,7 +560,7 @@ try {
     await tell({ type: 'nxOp', name: 'linkReport', args: { reportId: '7400', courseId: '7402', heading: 'Advisory: H', meta: '', from: store[gradeKey].fetchedAt }, userId: '1' }, sender);
     check('your own link is kept, and history starts from when the report was read', [data().reportLinks['7400'].c, seen(), data().gradeHistory.at(-1).at === store[gradeKey].fetchedAt], ['7402', [['7301', 90], ['7402', 100]], true]);
     await tell({ type: 'nxOp', name: 'unlinkReport', args: { reportId: '7400' }, userId: '1' }, sender);
-    check('removing the link removes what it recorded, and nothing else', [data().reportLinks['7400'], seen()], [undefined, [['7301', 90]]]);
+    check('removing the link sets aside what it recorded, and nothing else', [data().reportLinks['7400'], seen(), data().setAside[0].history.map((e) => e.pct)], [undefined, [['7301', 90]], [100]]);
     await at('2');
     check('another account starts with no links', Object.keys(store['nx:data:school.schoology.com|2']?.reportLinks || {}), []);
     await at('1');

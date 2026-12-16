@@ -289,7 +289,7 @@
       say(`Backup saved to your downloads. Keep it somewhere safe: it holds your private notes and grades.${r.others && !everyone.checked ? ` ${r.others} other account saved in this browser is not in it.` : ''}`);
       return r;
     };
-    const names = { gradeHistory: 'grade history readings', gradeChanges: 'recorded grade changes', notes: 'notes', bookmarks: 'bookmarks', completed: 'completion marks', courses: 'customised courses', sims: 'courses with what-ifs', gradeConfig: 'courses with grade setups', gpaCourses: 'GPA entries', officialGrades: 'entered official grades' };
+    const names = { setAside: 'set-aside history readings', gradeHistory: 'grade history readings', gradeChanges: 'recorded grade changes', notes: 'notes', bookmarks: 'bookmarks', completed: 'completion marks', courses: 'customised courses', sims: 'courses with what-ifs', gradeConfig: 'courses with grade setups', gpaCourses: 'GPA entries', officialGrades: 'entered official grades' };
     const show = (text, s) => {
       const withSettings = h('input', { type: 'checkbox', checked: true });
       const prefer = h('select', { 'aria-label': 'Where this device and the backup differ' }, h('option', { value: 'here' }, 'keep what is on this device'), h('option', { value: 'file' }, 'use what is in the backup'));

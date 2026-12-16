@@ -126,7 +126,7 @@
       how.method === 'user' ? btn('Remove link', () => {
         const link = ctx.data.reportLinks[rc.id];
         const n = link ? (ctx.data.gradeHistory || []).filter((e) => e.c === link.c && e.src === 'schoology' && e.at >= link.from).length : 0;
-        if (n && !ctx.act.confirm(`Removing this link also deletes the ${n} grade history observation${n === 1 ? '' : 's'}, and the changes, recorded for this course because of it.`)) return;
+        if (n && !ctx.act.confirm(`The ${n} grade history reading${n === 1 ? '' : 's'} recorded for this course because of the link will be set aside, not deleted. They come back with whichever course you link this report course to next.`)) return;
         ctx.act.op('unlinkReport', { reportId: rc.id });
       }, { kind: 'quiet' }) : null);
   }
@@ -484,7 +484,9 @@
     const list = history.filter((e) => !from || e.at >= from).slice(-40).reverse();
     const changed = (ctx.data.gradeChanges || []).filter((e) => e.c === course.id && (!period || e.p === period) && (!from || e.at >= from)).slice(-40).reverse();
     return h('div', { class: 'stack' }, h('div', { class: 'card stack' }, toggle,
-      (ctx.data.gradeHistory || []).length >= B.HISTORY_MAX ? h('p', { class: 'notice small', role: 'status' }, 'Grade history is full, so nothing new is being recorded. Nothing already recorded is removed.') : null,
+      (ctx.data.gradeHistory || []).length >= B.HISTORY_MAX ? h('p', { class: 'notice small', role: 'status' }, 'Grade history is full, so nothing new is being recorded. Nothing already recorded is removed. Settings can export a complete backup.') : null,
+      (ctx.data.setAside || []).length ? h('div', { class: 'row small' }, h('span', { class: 'muted' }, `${ctx.data.setAside.reduce((n, g) => n + g.history.length, 0)} readings from a course link you removed are kept aside. Linking that report course again brings them back.`),
+        btn('Delete them', () => { if (ctx.act.confirm('Delete the set-aside grade history readings for good?')) ctx.act.op('deleteSetAside', {}); }, { kind: 'quiet' })) : null,
       h('div', { class: 'row' }, btn('Clear all grade history', () => { if (ctx.act.confirm('Delete every recorded grade observation on this device for this account?')) ctx.act.op('clearGradeHistory', {}); }, { kind: 'danger' }))),
       controls, chart,
       changed.length ? h('div', { class: 'card stack' }, h('h2', {}, 'Changes seen in your grade report'), h('p', { class: 'small muted' }, 'Dated when Nexus saw them. It cannot tell when or why your teacher made them.'),

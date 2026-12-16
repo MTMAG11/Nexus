@@ -59,16 +59,35 @@
     linkReport(d, { reportId, courseId, heading, meta, from }) {
       if (!ID.test(String(reportId)) || !ID.test(String(courseId))) return;
       for (const [k, l] of Object.entries(d.reportLinks)) if (l.c === String(courseId)) delete d.reportLinks[k];
+      const held = d.setAside.find((g) => g.reportId === String(reportId));
+      // Only when they fit: history is never trimmed to make room.
+      if (held && d.gradeHistory.length + held.history.length <= root.NexusGradebook.HISTORY_MAX && d.gradeChanges.length + held.changes.length <= root.NexusInsights.CHANGES_MAX) {
+        const back = (e) => ({ ...e, c: String(courseId) }), byTime = (a, b) => a.at - b.at;
+        d.gradeHistory = [...d.gradeHistory, ...held.history.map(back)].sort(byTime);
+        d.gradeChanges = [...d.gradeChanges, ...held.changes.map(back)].sort(byTime);
+        d.setAside = d.setAside.filter((g) => g !== held);
+      }
       d.reportLinks[reportId] = { c: String(courseId), m: 'user', h: root.NexusReport.heading(heading), n: 0, meta: ID.test(String(meta)) ? String(meta) : '', from: U.num(from, 0), at: Date.now() };
     },
-    /** Takes your choice back, with the history that was recorded for that course only because of it. */
+    /**
+     * Takes your choice back. What was recorded for the course only because of it is set aside, never deleted: it stops
+     * being shown there, and follows the report course to whichever course it is linked with next.
+     */
     unlinkReport(d, { reportId }) {
       const l = d.reportLinks[reportId];
       if (!l || l.m !== 'user') return;
       delete d.reportLinks[reportId];
-      d.gradeHistory = d.gradeHistory.filter((e) => !(e.c === l.c && e.src === 'schoology' && e.at >= l.from));
-      d.gradeChanges = d.gradeChanges.filter((e) => !(e.c === l.c && e.at >= l.from));
+      const because = (e) => e.c === l.c && e.at >= l.from && e.src !== 'entered';
+      const history = d.gradeHistory.filter(because), changes = d.gradeChanges.filter(because);
+      if (!history.length && !changes.length) return;
+      d.gradeHistory = d.gradeHistory.filter((e) => !because(e));
+      d.gradeChanges = d.gradeChanges.filter((e) => !because(e));
+      const old = d.setAside.find((g) => g.reportId === String(reportId));
+      if (old) { old.history.push(...history); old.changes.push(...changes); old.at = Date.now(); }
+      else d.setAside.push({ reportId: String(reportId), at: Date.now(), history, changes });
     },
+    /** You chose to delete the set-aside readings. */
+    deleteSetAside(d) { d.setAside = []; },
     /** A school calendar the student chose to import. The course chosen for a period name is kept across imports. */
     setSchedule(d, { events }) {
       const next = root.NexusSchedule.sanitize({ events, map: (d.schedule && d.schedule.map) || {}, at: Date.now() });
@@ -84,7 +103,7 @@
       const g = root.NexusGradebook.gpaConfig(config, d.gpaCourses, null);
       d.gpaConfig = { ...g, weighted: typeof config.weighted === 'boolean' ? config.weighted : g.weighted };
     },
-    clearGradeHistory(d) { d.gradeHistory = []; d.gradeChanges = []; },
+    clearGradeHistory(d) { d.gradeHistory = []; d.gradeChanges = []; d.setAside = []; },
     setGradeConfig(d, { courseId, config }) { if (ID.test(String(courseId)) && U.isObject(config)) d.gradeConfig[courseId] = config; },
     setGpaCourses(d, { courses }) { if (Array.isArray(courses)) d.gpaCourses = courses.slice(0, 200); },
     addRecent(d, { key, title, url }) {

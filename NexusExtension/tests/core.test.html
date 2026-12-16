@@ -534,7 +534,10 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
     check('link: your choice settles the look-alike', [chosen.how['5100000096']?.method, NexusGradebook.describe(chosen.matched['5100000096'].grade), chosen.unmatched.length], ['user', '100%', 0]);
     d.gradeHistory = [{ c: '5100000096', p: '', l: '', pct: 100, at: 600, src: 'schoology' }, { c: '5100000096', p: '', l: 'A', pct: null, at: 700, src: 'entered' }, { c: '5100000013', p: '', l: '', pct: 97, at: 600, src: 'schoology' }];
     NexusOps.apply(d, 'unlinkReport', { reportId: '5100000090' });
-    check('link: removing it takes back only the history it caused', [d.reportLinks, d.gradeHistory.map((e) => [e.c, e.src])], [{}, [['5100000096', 'entered'], ['5100000013', 'schoology']]]);
+    check('link: removing it sets aside only the history it caused, and keeps it', [d.reportLinks, d.gradeHistory.map((e) => [e.c, e.src]), d.setAside[0].history.map((e) => e.pct)], [{}, [['5100000096', 'entered'], ['5100000013', 'schoology']], [100]]);
+    check('link: set-aside readings survive saving', NexusStore.sanitizeData(d).setAside, d.setAside);
+    NexusOps.apply(d, 'linkReport', { ...mine, courseId: '5100000097' });
+    check('link: linking again brings them back under the chosen course, once', [d.setAside, d.gradeHistory.filter((e) => e.pct === 100).map((e) => e.c), d.gradeHistory.length], [[], ['5100000097'], 3]);
   }
   check('report: a sign-in page, an empty page and other markup are refused, not read as no grades',
     [R.parse(doc('<form><input type="password"></form>')).why, R.parse(doc('')).why, R.parse(doc('<table><tr><td>Grades</td></tr></table>')).why], ['login', 'unrecognised', 'unrecognised']);

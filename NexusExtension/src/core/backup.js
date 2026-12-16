@@ -52,8 +52,8 @@
   }
 
   const size = (v) => (Array.isArray(v) ? v.length : U.isObject(v) ? Object.keys(v).length : 0);
-  const COUNTED = ['gradeHistory', 'gradeChanges', 'notes', 'bookmarks', 'completed', 'courses', 'sims', 'gradeConfig', 'gpaCourses', 'officialGrades'];
-  const countsOf = (d) => Object.fromEntries(COUNTED.map((f) => [f, size(d && d[f])]));
+  const COUNTED = ['gradeHistory', 'gradeChanges', 'setAside', 'notes', 'bookmarks', 'completed', 'courses', 'sims', 'gradeConfig', 'gpaCourses', 'officialGrades'];
+  const countsOf = (d) => Object.fromEntries(COUNTED.map((f) => [f, f === 'setAside' ? (Array.isArray(d && d.setAside) ? d.setAside : []).reduce((n, g) => n + size(g && g.history), 0) : size(d && d[f])]));
 
   const background = (v) => (typeof v === 'string' && v.length <= 1_500_000 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : null);
 
@@ -131,6 +131,14 @@
     out.searches = [...new Set([...mine.searches, ...theirs.searches])];
     out.schedule = prefer === 'file' ? theirs.schedule || mine.schedule : mine.schedule || theirs.schedule;
     out.gpaConfig = prefer === 'file' ? theirs.gpaConfig || mine.gpaConfig : mine.gpaConfig || theirs.gpaConfig;
+    // Set-aside readings, combined per report course.
+    const held = new Map();
+    for (const g of [...mine.setAside, ...theirs.setAside]) {
+      const at = held.get(g.reportId);
+      if (!at) held.set(g.reportId, g);
+      else held.set(g.reportId, { ...at, history: byTime(union(at.history, g.history, historyKey)), changes: byTime(union(at.changes, g.changes, (e) => JSON.stringify(e))) });
+    }
+    out.setAside = [...held.values()];
     const data = store().sanitizeData(out);
     // Nothing that was here may be pushed out by a limit.
     for (const f of ['notes', 'bookmarks', 'completed', 'gradeHistory', 'gradeChanges', 'courses', 'gpaCourses']) if (size(data[f]) < size(mine[f])) return { why: 'Together there are more records than Nexus can keep, so nothing was restored.' };
