@@ -274,38 +274,84 @@
   /** A searchable grid of the built-in pictures. Still until pointed at; only the page you are on is drawn. */
   function library(ctx, k, spec) {
     const { h, btn } = k; const s = ctx.settings;
-    const ui = ctx.ui[spec.key] = ctx.ui[spec.key] || { category: '', query: '', motion: '', page: 0 };
+    const ui = ctx.ui[spec.key] = ctx.ui[spec.key] || { source: 'pixel', category: '', query: '', way: '', page: 0 };
     const grid = h('div', { class: 'medgrid', role: 'group', 'aria-label': 'Pictures' });
     const count = h('span', { class: 'small muted', role: 'status' });
     const pager = h('div', { class: 'row' });
     const may = root.NexusViewsCover.animationOn(s, ctx.doc.defaultView);
     const media = () => ctx.settings.media;
     const star = async (id) => { const has = media().favorites.includes(id); const favorites = has ? media().favorites.filter((x) => x !== id) : [id, ...media().favorites]; ctx.settings.media = { ...media(), favorites }; draw(); await ctx.act.settings({ media: { favorites } }); };
+    const kept = () => ui.category === 'favorites' || ui.category === 'recent';
+    const matches = (e, words) => words.every((w) => `${e.title} ${e.category} ${e.tags || ''} ${e.credit || ''}`.toLowerCase().includes(w));
+    const words = () => ui.query.toLowerCase().split(/\s+/).filter(Boolean);
+
+    function found() {
+      if (kept()) return M().find({ ids: ui.category === 'favorites' ? media().favorites : media().recent, query: ui.query });
+      if (ui.source === 'pattern') {
+        const all = M().find({ category: ui.category, query: ui.query });
+        // one tile per design; its colour versions are chosen with "Colour"
+        const ways = Object.entries(M().COLORWAYS);
+        const asked = ways.find(([, w]) => words().includes(w.name.toLowerCase()));
+        const way = asked ? asked[0] : ui.way || ways[0][0];
+        return all.filter((e) => e.colorway === way);
+      }
+      const list = ui.source === 'online' ? M().ONLINE.filter((e) => !spec.still || !e.animated) : M().PIXEL;
+      return list.filter((e) => (!ui.category || e.category === ui.category) && matches(e, words()));
+    }
+
+    function tile(e) {
+      const online = !!e.url;
+      const img = h('img', { alt: '', loading: 'lazy', decoding: 'async', width: 200, height: 80, referrerpolicy: 'no-referrer' });
+      img.src = online ? e.thumb : M().url(e.id, false);     // the extension's own addresses, which the element helper would refuse
+      const moveTo = (on) => {
+        if (!e.animated || !may) return;
+        if (online && e.kb > 2500) return;            // a large file is not fetched just for being pointed at
+        img.src = online ? (on ? e.url : e.thumb) : M().url(e.id, on);
+      };
+      const fav = !online && media().favorites.includes(e.id);
+      return h('div', { class: 'medcell' },
+        h('button', { type: 'button', class: 'medpick', 'aria-pressed': String(spec.selected === (online ? e.url : e.id)), 'aria-label': e.title + (e.animated ? ', animated' : ''), title: e.title,
+          on: { click: () => (online ? spec.onRemote(e) : spec.onPick(e.id)), pointerenter: () => moveTo(true), pointerleave: () => moveTo(false), focus: () => moveTo(true), blur: () => moveTo(false) } },
+          img, h('span', { class: 'medname' }, e.title), online ? h('span', { class: 'medcredit' }, `${e.credit} · ${e.license}`) : null, e.animated ? h('span', { class: 'medtag' }, 'GIF') : null),
+        online ? h('a', { class: 'small medcredit', href: e.page, target: '_blank', rel: 'noopener noreferrer' }, 'About this file')
+          : h('button', { type: 'button', class: 'medstar', 'aria-pressed': String(fav), 'aria-label': (fav ? 'Remove from favourites: ' : 'Add to favourites: ') + e.title, on: { click: () => star(e.id) } }, fav ? '★' : '☆'));
+    }
+
     function draw() {
-      const ids = ui.category === 'favorites' ? media().favorites : ui.category === 'recent' ? media().recent : undefined;
-      const all = M().find({ category: ids ? '' : ui.category, query: ui.query, motion: ui.motion, ids });
+      if (ui.source === 'online' && !kept() && !s.images.remote) {
+        count.textContent = '';
+        U.setChildren(grid, h('div', { class: 'notice' }, h('p', {}, h('b', {}, 'These pictures are on Wikimedia Commons.')),
+          h('p', { class: 'small' }, 'Showing them contacts that website, which can see your internet address. Nexus sends it nothing about you or your school. You can turn this off again in Settings, Appearance.'),
+          btn('Allow pictures from the internet', async () => { ctx.settings.images.remote = true; draw(); await ctx.act.settings({ images: { remote: true } }); })));
+        U.setChildren(pager);
+        return;
+      }
+      const all = found();
       const pages = Math.max(1, Math.ceil(all.length / PAGE));
       ui.page = Math.min(ui.page, pages - 1);
       count.textContent = `${all.length} picture${all.length === 1 ? '' : 's'}`;
-      U.setChildren(grid, all.slice(ui.page * PAGE, (ui.page + 1) * PAGE).map((e) => {
-        const img = h('img', { alt: '', loading: 'lazy', decoding: 'async', width: 200, height: 80 });
-        img.src = M().url(e.id, false);     // the generator's own data address, which the element helper would refuse
-        const moveTo = (on) => { if (e.animated && may) img.src = M().url(e.id, on); };
-        const fav = media().favorites.includes(e.id);
-        return h('div', { class: 'medcell' }, h('button', { type: 'button', class: 'medpick', 'aria-pressed': String(spec.selected === e.id), 'aria-label': e.title + (e.animated ? ', animated' : ''), title: e.title,
-          on: { click: () => spec.onPick(e.id), pointerenter: () => moveTo(true), pointerleave: () => moveTo(false), focus: () => moveTo(true), blur: () => moveTo(false) } }, img, h('span', { class: 'medname' }, e.title), e.animated ? h('span', { class: 'medtag' }, 'Moves') : null),
-          h('button', { type: 'button', class: 'medstar', 'aria-pressed': String(fav), 'aria-label': (fav ? 'Remove from favourites: ' : 'Add to favourites: ') + e.title, on: { click: () => star(e.id) } }, fav ? '★' : '☆'));
-      }), all.length ? null : h('p', { class: 'muted small' }, ui.category === 'favorites' ? 'No favourites yet. Press the star on a picture.' : ui.category === 'recent' ? 'Nothing used yet.' : 'No picture matches. Try fewer words.'));
+      U.setChildren(grid, all.slice(ui.page * PAGE, (ui.page + 1) * PAGE).map(tile),
+        all.length ? null : h('p', { class: 'muted small' }, ui.category === 'favorites' ? 'No favourites yet. Press the star on a picture.' : ui.category === 'recent' ? 'Nothing used yet.' : 'No picture matches. Try fewer words.'));
       U.setChildren(pager, pages > 1 ? [btn('Previous', () => { ui.page--; draw(); }, { disabled: ui.page === 0 }), h('span', { class: 'small muted' }, `Page ${ui.page + 1} of ${pages}`), btn('Next', () => { ui.page++; draw(); }, { disabled: ui.page >= pages - 1 })] : null);
     }
     const set = (key, value) => { ui[key] = value; ui.page = 0; draw(); };
-    draw();
-    return h('div', { class: 'stack library' },
-      h('div', { class: 'row' },
-        h('input', { type: 'search', value: ui.query, placeholder: 'Search pictures', 'aria-label': 'Search pictures', on: { input: (e) => set('query', e.target.value) } }),
-        h('select', { 'aria-label': 'Picture category', on: { change: (e) => set('category', e.target.value) } }, [['', 'All categories'], ['favorites', 'Favourites'], ['recent', 'Recently used'], ...M().CATEGORIES.map((c) => [c, c])].map(([v, t]) => h('option', { value: v, selected: v === ui.category }, t))),
-        h('select', { 'aria-label': 'Moving or still', on: { change: (e) => set('motion', e.target.value) } }, [['', 'Moving and still'], ['animated', 'Moving'], ['still', 'Still']].map(([v, t]) => h('option', { value: v, selected: v === ui.motion }, t))), count),
-      grid, pager, h('p', { class: 'small muted' }, M().SOURCE + ' Choosing one contacts no website.'));
+    const root_ = h('div', { class: 'stack library' });
+    function frame() {
+      const list = ui.source === 'online' ? M().ONLINE : ui.source === 'pattern' ? M().CATALOG : M().PIXEL;
+      const sources = [['pixel', `Pixel art GIFs · ${M().PIXEL.length}`], ['pattern', `Patterns · ${M().designs}`], ...(spec.onRemote ? [['online', `Public domain, online · ${M().ONLINE.length}`]] : [])];
+      U.setChildren(root_,
+        h('div', { class: 'sources', role: 'group', 'aria-label': 'Collection' }, sources.map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(ui.source === v), on: { click: () => { ui.source = v; ui.category = ''; ui.page = 0; frame(); } } }, t))),
+        h('div', { class: 'row' },
+          h('input', { type: 'search', value: ui.query, placeholder: 'Search pictures', 'aria-label': 'Search pictures', on: { input: (e) => set('query', e.target.value) } }),
+          h('select', { 'aria-label': 'Picture category', on: { change: (e) => set('category', e.target.value) } }, [['', 'All categories'], ['favorites', 'Favourites'], ['recent', 'Recently used'], ...[...new Set(list.map((e) => e.category))].sort().map((c) => [c, c])].map(([v, t]) => h('option', { value: v, selected: v === ui.category }, t))),
+          ui.source === 'pattern' ? h('select', { 'aria-label': 'Colour', on: { change: (e) => set('way', e.target.value) } }, Object.entries(M().COLORWAYS).map(([v, w]) => h('option', { value: v, selected: v === ui.way }, w.name))) : null, count),
+        grid, pager,
+        h('p', { class: 'small muted' }, ui.source === 'online' ? 'Public domain or CC0, from Wikimedia Commons. Only the address is saved; the picture is loaded from there.'
+          : ui.source === 'pattern' ? M().SOURCE + ' Choosing one contacts no website.' : 'Original pixel art made for Nexus Extension, stored on this device. Choosing one contacts no website.'));
+      draw();
+    }
+    frame();
+    return root_;
   }
   const used = (ctx, id) => ctx.act.settings({ media: { recent: [id, ...ctx.settings.media.recent.filter((x) => x !== id)].slice(0, 24) } });
 

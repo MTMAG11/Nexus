@@ -1,5 +1,6 @@
-// The built-in cover library. Every picture is original artwork drawn by the code below, on this device, as a small SVG:
-// nothing is downloaded, nobody else's work is included, and an entry is just its id. A course keeps "lib:<id>".
+// The built-in cover library. Patterns are original artwork drawn by the code below as small SVGs; the pixel-art loops are
+// original GIF files packaged with the extension. Neither downloads anything, and a course keeps only "lib:<id>".
+// ONLINE lists public-domain works elsewhere, used as ordinary picture addresses and only with permission.
 (function (root) {
   'use strict';
 
@@ -74,6 +75,95 @@
   const CATEGORIES = [...new Set(DESIGNS.map((d) => d[2]))].sort();
   const SOURCE = 'Original artwork made for Nexus Extension and drawn by the extension itself. No third-party material.';
 
+  // Original pixel-art loops, real GIF files packaged with the extension (drawn by scripts/pixel-art.py): [name, title, category].
+  const PIXEL = [
+    ['rainy-street', 'Neon rain', 'City'],
+    ['rooftops', 'Rooftop night', 'City'],
+    ['sunset-bridge', 'Bridge at sunset', 'City'],
+    ['snowy-town', 'Snow in town', 'City'],
+    ['night-train', 'Night train', 'City'],
+    ['study-desk', 'Study desk', 'Cozy rooms'],
+    ['fireplace', 'Fireplace', 'Cozy rooms'],
+    ['sleeping-cat', 'Sleeping cat', 'Cozy rooms'],
+    ['candle-library', 'Candlelit shelves', 'Cozy rooms'],
+    ['cafe-window', 'Café window', 'Cozy rooms'],
+    ['shooting-stars', 'Shooting stars', 'Night sky'],
+    ['moon-clouds', 'Moon and clouds', 'Night sky'],
+    ['aurora', 'Aurora', 'Night sky'],
+    ['fireflies', 'Fireflies', 'Night sky'],
+    ['lighthouse', 'Lighthouse', 'Night sky'],
+    ['ringed-planet', 'Ringed planet', 'Space'],
+    ['warp', 'Warp speed', 'Space'],
+    ['rocket', 'Lift-off', 'Space'],
+    ['moon-base', 'Moon base', 'Space'],
+    ['comet', 'Comet', 'Space'],
+    ['sunrise-range', 'Sunrise range', 'Mountains'],
+    ['snow-peaks', 'Snow peaks', 'Mountains'],
+    ['lake-mirror', 'Mirror lake', 'Mountains'],
+    ['volcano', 'Volcano', 'Mountains'],
+    ['balloons', 'Balloons', 'Mountains'],
+    ['misty-pines', 'Misty pines', 'Forest'],
+    ['autumn-path', 'Autumn path', 'Forest'],
+    ['campfire', 'Campfire', 'Forest'],
+    ['waterfall', 'Waterfall', 'Forest'],
+    ['bamboo', 'Bamboo', 'Forest'],
+    ['dusk-waves', 'Waves at dusk', 'Ocean'],
+    ['aquarium', 'Aquarium', 'Ocean'],
+    ['sailboat', 'Sailboat', 'Ocean'],
+    ['jellyfish', 'Jellyfish', 'Ocean'],
+    ['palm-beach', 'Palm beach', 'Ocean'],
+    ['crt-terminal', 'Green screen', 'Retro computing'],
+    ['oscilloscope', 'Oscilloscope', 'Retro computing'],
+    ['cassette', 'Cassette', 'Retro computing'],
+    ['synth-grid', 'Synth horizon', 'Retro computing'],
+    ['boot-screen', 'Desktop startup', 'Retro computing'],
+    ['desert', 'Desert noon', 'Atmosphere'],
+    ['windmill', 'Windmill', 'Atmosphere'],
+    ['koi-pond', 'Koi pond', 'Atmosphere'],
+    ['rain-glass', 'Rain on glass', 'Atmosphere'],
+    ['lava-lamp', 'Lava lamps', 'Abstract'],
+    ['clockwork', 'Clockwork', 'Abstract'],
+  ].map(([name, title, category]) => ({ id: 'px-' + name, name, title, category, tags: 'pixel gif animated', animated: true }));
+  const PIXEL_ID = new Map(PIXEL.map((e) => [e.id, e]));
+  /** Where the packaged files are: inside the extension, or beside the test pages. */
+  const pixelBase = () => (root.chrome && root.chrome.runtime && root.chrome.runtime.getURL ? root.chrome.runtime.getURL('src/media/pixel/') : '../src/media/pixel/');
+
+  // Public-domain and CC0 works on Wikimedia Commons, licence checked item by item. Nothing here is fetched unless the
+  // student allows pictures from the internet, and choosing one keeps only its address.
+  // [id, title, category, credit, licence, animated, kilobytes, picture, small preview, page about it]
+  const ONLINE = [
+    ['pd-uranus-from-europa-clipper', 'Uranus from Europa Clipper', 'Space', 'NASA', 'Public domain', true, 382, 'https://upload.wikimedia.org/wikipedia/commons/9/9b/Europa_Clipper_Captures_Uranus_With_Star_Tracker_Camera_%28PIA26544_figB%29.gif', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9b/Europa_Clipper_Captures_Uranus_With_Star_Tracker_Camera_%28PIA26544_figB%29.gif/500px-Europa_Clipper_Captures_Uranus_With_Star_Tracker_Camera_%28PIA26544_figB%29.gif', 'https://commons.wikimedia.org/wiki/File:Europa_Clipper_Captures_Uranus_With_Star_Tracker_Camera_(PIA26544_figB).gif'],
+    ['pd-curiosity-at-sunset', 'Curiosity at sunset', 'Space', 'NASA', 'Public domain', true, 3549, 'https://upload.wikimedia.org/wikipedia/commons/5/5a/Curiosity_Works_Its_Robotic_Arm_During_Sunset_%28PIA26673%29.gif', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/Curiosity_Works_Its_Robotic_Arm_During_Sunset_%28PIA26673%29.gif/500px-Curiosity_Works_Its_Robotic_Arm_During_Sunset_%28PIA26673%29.gif', 'https://commons.wikimedia.org/wiki/File:Curiosity_Works_Its_Robotic_Arm_During_Sunset_(PIA26673).gif'],
+    ['pd-saturn-s-hexagon', 'Saturn’s hexagon', 'Space', 'NASA', 'Public domain', true, 4112, 'https://upload.wikimedia.org/wikipedia/commons/a/a9/Colorful_Hexagon.gif', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/Colorful_Hexagon.gif/500px-Colorful_Hexagon.gif', 'https://commons.wikimedia.org/wiki/File:Colorful_Hexagon.gif'],
+    ['pd-saturn-toward-solstice', 'Saturn toward solstice', 'Space', 'NASA', 'Public domain', true, 1788, 'https://upload.wikimedia.org/wikipedia/commons/f/f0/PIA21611_-_Saturn%27s_Hexagon_as_Summer_Solstice_Approaches%2C_2013_Animation.gif', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f0/PIA21611_-_Saturn%27s_Hexagon_as_Summer_Solstice_Approaches%2C_2013_Animation.gif/500px-PIA21611_-_Saturn%27s_Hexagon_as_Summer_Solstice_Approaches%2C_2013_Animation.gif', 'https://commons.wikimedia.org/wiki/File:PIA21611_-_Saturn%27s_Hexagon_as_Summer_Solstice_Approaches,_2013_Animation.gif'],
+    ['pd-saturn-s-f-ring', 'Saturn’s F ring', 'Space', 'NASA', 'Public domain', true, 3511, 'https://upload.wikimedia.org/wikipedia/commons/8/8e/PIA07712_-_F_ring_animation.gif', 'https://upload.wikimedia.org/wikipedia/commons/8/8e/PIA07712_-_F_ring_animation.gif', 'https://commons.wikimedia.org/wiki/File:PIA07712_-_F_ring_animation.gif'],
+    ['pd-jupiter-turning', 'Jupiter turning', 'Space', 'NASA', 'Public domain', true, 747, 'https://upload.wikimedia.org/wikipedia/commons/9/93/Hubble_Maps_Jupiter.gif', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/Hubble_Maps_Jupiter.gif/500px-Hubble_Maps_Jupiter.gif', 'https://commons.wikimedia.org/wiki/File:Hubble_Maps_Jupiter.gif'],
+    ['pd-martian-dust-devil', 'Martian dust devil', 'Space', 'NASA', 'Public domain', true, 4257, 'https://upload.wikimedia.org/wikipedia/commons/b/b7/Martian_Dust_Devil_Movie%2C_Phoenix_Sol_104.gif', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Martian_Dust_Devil_Movie%2C_Phoenix_Sol_104.gif/500px-Martian_Dust_Devil_Movie%2C_Phoenix_Sol_104.gif', 'https://commons.wikimedia.org/wiki/File:Martian_Dust_Devil_Movie,_Phoenix_Sol_104.gif'],
+    ['pd-dust-gust-jezero-crater', 'Dust gust, Jezero crater', 'Space', 'NASA', 'Public domain', true, 672, 'https://upload.wikimedia.org/wikipedia/commons/5/5d/PIA24752-Dust_gust_in_Jezero_crater_on_Mars.gif', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5d/PIA24752-Dust_gust_in_Jezero_crater_on_Mars.gif/500px-PIA24752-Dust_gust_in_Jezero_crater_on_Mars.gif', 'https://commons.wikimedia.org/wiki/File:PIA24752-Dust_gust_in_Jezero_crater_on_Mars.gif'],
+    ['pd-dust-devils-jezero-crater', 'Dust devils, Jezero crater', 'Space', 'NASA', 'Public domain', true, 4911, 'https://upload.wikimedia.org/wikipedia/commons/3/39/PIA25290_Perseverance_Views_Dust_Devils_Swirling_Across_Jezero_Crater.gif', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/39/PIA25290_Perseverance_Views_Dust_Devils_Swirling_Across_Jezero_Crater.gif/500px-PIA25290_Perseverance_Views_Dust_Devils_Swirling_Across_Jezero_Crater.gif', 'https://commons.wikimedia.org/wiki/File:PIA25290_Perseverance_Views_Dust_Devils_Swirling_Across_Jezero_Crater.gif'],
+    ['pd-dust-devils-on-mars', 'Dust devils on Mars', 'Space', 'NASA', 'Public domain', true, 4307, 'https://upload.wikimedia.org/wikipedia/commons/f/fe/Marsdustdevil2.gif', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/Marsdustdevil2.gif/500px-Marsdustdevil2.gif', 'https://commons.wikimedia.org/wiki/File:Marsdustdevil2.gif'],
+    ['pd-seasonal-flows-on-mars', 'Seasonal flows on Mars', 'Space', 'NASA', 'Public domain', true, 2835, 'https://upload.wikimedia.org/wikipedia/commons/5/5b/Warm_Season_Flows_on_Slope_in_Newton_Crater_%28animated-cropped%29.gif', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/Warm_Season_Flows_on_Slope_in_Newton_Crater_%28animated-cropped%29.gif/500px-Warm_Season_Flows_on_Slope_in_Newton_Crater_%28animated-cropped%29.gif', 'https://commons.wikimedia.org/wiki/File:Warm_Season_Flows_on_Slope_in_Newton_Crater_(animated-cropped).gif'],
+    ['pd-shadows-on-the-moon', 'Shadows on the Moon', 'Space', 'NASA', 'Public domain', true, 1792, 'https://upload.wikimedia.org/wikipedia/commons/8/85/Casting_a_Long_Shadow_%28LROC813%29.gif', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/Casting_a_Long_Shadow_%28LROC813%29.gif/500px-Casting_a_Long_Shadow_%28LROC813%29.gif', 'https://commons.wikimedia.org/wiki/File:Casting_a_Long_Shadow_(LROC813).gif'],
+    ['pd-apollo-launch-16-mm-film', 'Apollo launch, 16 mm film', 'Space', 'NASA', 'Public domain', true, 2534, 'https://upload.wikimedia.org/wikipedia/commons/3/34/AnimApolloLaunch%2C16mm.gif', 'https://upload.wikimedia.org/wikipedia/commons/3/34/AnimApolloLaunch%2C16mm.gif', 'https://commons.wikimedia.org/wiki/File:AnimApolloLaunch,16mm.gif'],
+    ['pd-digital-rain', 'Digital rain', 'Retro computing', 'Jahobr', 'CC0', true, 1897, 'https://upload.wikimedia.org/wikipedia/commons/0/0a/Digital_rain_animation_medium_letters_clear.gif', 'https://upload.wikimedia.org/wikipedia/commons/0/0a/Digital_rain_animation_medium_letters_clear.gif', 'https://commons.wikimedia.org/wiki/File:Digital_rain_animation_medium_letters_clear.gif'],
+    ['pd-digital-rain-large', 'Digital rain, large', 'Retro computing', 'Jahobr', 'CC0', true, 482, 'https://upload.wikimedia.org/wikipedia/commons/7/7e/Digital_rain_animation_big_letters_clear.gif', 'https://upload.wikimedia.org/wikipedia/commons/7/7e/Digital_rain_animation_big_letters_clear.gif', 'https://commons.wikimedia.org/wiki/File:Digital_rain_animation_big_letters_clear.gif'],
+    ['pd-life-galaxy', 'Life: galaxy', 'Abstract', 'Ryota Minami', 'CC0', true, 18, 'https://upload.wikimedia.org/wikipedia/commons/8/85/Galaxy%28Conway%27s_Game_of_Life%29.gif', 'https://upload.wikimedia.org/wikipedia/commons/8/85/Galaxy%28Conway%27s_Game_of_Life%29.gif', 'https://commons.wikimedia.org/wiki/File:Galaxy(Conway%27s_Game_of_Life).gif'],
+    ['pd-life-firework', 'Life: firework', 'Abstract', 'Pixelmaniac pictures', 'Public domain', true, 46, 'https://upload.wikimedia.org/wikipedia/commons/2/2c/Conway%27s_firework.gif', 'https://upload.wikimedia.org/wikipedia/commons/2/2c/Conway%27s_firework.gif', 'https://commons.wikimedia.org/wiki/File:Conway%27s_firework.gif'],
+    ['pd-fractal-mountain', 'Fractal mountain', 'Mountains', 'António Miguel de Campos', 'Public domain', true, 187, 'https://upload.wikimedia.org/wikipedia/commons/6/6d/Animated_fractal_mountain.gif', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/Animated_fractal_mountain.gif/500px-Animated_fractal_mountain.gif', 'https://commons.wikimedia.org/wiki/File:Animated_fractal_mountain.gif'],
+    ['pd-the-great-wave-hokusai', 'The Great Wave · Hokusai', 'Paintings and prints', 'Hokusai', 'Public domain', false, 2621, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0a/The_Great_Wave_off_Kanagawa.jpg/1280px-The_Great_Wave_off_Kanagawa.jpg', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0a/The_Great_Wave_off_Kanagawa.jpg/500px-The_Great_Wave_off_Kanagawa.jpg', 'https://commons.wikimedia.org/wiki/File:The_Great_Wave_off_Kanagawa.jpg'],
+    ['pd-red-fuji-hokusai', 'Red Fuji · Hokusai', 'Paintings and prints', 'Hokusai', 'Public domain', false, 2773, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/Red_Fuji_southern_wind_clear_morning.jpg/1280px-Red_Fuji_southern_wind_clear_morning.jpg', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/Red_Fuji_southern_wind_clear_morning.jpg/500px-Red_Fuji_southern_wind_clear_morning.jpg', 'https://commons.wikimedia.org/wiki/File:Red_Fuji_southern_wind_clear_morning.jpg'],
+    ['pd-sudden-shower-hiroshige', 'Sudden shower · Hiroshige', 'Paintings and prints', 'Hiroshige', 'Public domain', false, 15739, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Hiroshige%2C_Sudden_shower_over_Shin-%C5%8Chashi_bridge_and_Atake%2C_1857.jpg/1280px-Hiroshige%2C_Sudden_shower_over_Shin-%C5%8Chashi_bridge_and_Atake%2C_1857.jpg', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Hiroshige%2C_Sudden_shower_over_Shin-%C5%8Chashi_bridge_and_Atake%2C_1857.jpg/500px-Hiroshige%2C_Sudden_shower_over_Shin-%C5%8Chashi_bridge_and_Atake%2C_1857.jpg', 'https://commons.wikimedia.org/wiki/File:Hiroshige,_Sudden_shower_over_Shin-%C5%8Chashi_bridge_and_Atake,_1857.jpg'],
+    ['pd-the-starry-night-van-gogh', 'The Starry Night · Van Gogh', 'Paintings and prints', 'Van Gogh', 'Public domain', false, 210024, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg/1280px-Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg/500px-Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg', 'https://commons.wikimedia.org/wiki/File:Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg'],
+    ['pd-water-lilies-monet', 'Water Lilies · Monet', 'Paintings and prints', 'Monet', 'Public domain', false, 1610, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/Claude_Monet_-_Water_Lilies_-_1906%2C_Ryerson.jpg/1280px-Claude_Monet_-_Water_Lilies_-_1906%2C_Ryerson.jpg', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/Claude_Monet_-_Water_Lilies_-_1906%2C_Ryerson.jpg/500px-Claude_Monet_-_Water_Lilies_-_1906%2C_Ryerson.jpg', 'https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Water_Lilies_-_1906,_Ryerson.jpg'],
+    ['pd-impression-sunrise-monet', 'Impression, Sunrise · Monet', 'Paintings and prints', 'Monet', 'Public domain', false, 1832, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/Claude_Monet%2C_Impression%2C_soleil_levant.jpg/1280px-Claude_Monet%2C_Impression%2C_soleil_levant.jpg', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/Claude_Monet%2C_Impression%2C_soleil_levant.jpg/500px-Claude_Monet%2C_Impression%2C_soleil_levant.jpg', 'https://commons.wikimedia.org/wiki/File:Claude_Monet,_Impression,_soleil_levant.jpg'],
+    ['pd-wanderer-above-the-fog-friedrich', 'Wanderer above the fog · Friedrich', 'Paintings and prints', 'Friedrich', 'Public domain', false, 30503, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/af/Caspar_David_Friedrich_-_Wanderer_above_the_Sea_of_Fog.jpeg/1280px-Caspar_David_Friedrich_-_Wanderer_above_the_Sea_of_Fog.jpeg', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/af/Caspar_David_Friedrich_-_Wanderer_above_the_Sea_of_Fog.jpeg/500px-Caspar_David_Friedrich_-_Wanderer_above_the_Sea_of_Fog.jpeg', 'https://commons.wikimedia.org/wiki/File:Caspar_David_Friedrich_-_Wanderer_above_the_Sea_of_Fog.jpeg'],
+    ['pd-the-ninth-wave-aivazovsky', 'The Ninth Wave · Aivazovsky', 'Paintings and prints', 'Aivazovsky', 'Public domain', false, 14874, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/Aivazovsky%2C_Ivan_-_The_Ninth_Wave.jpg/1280px-Aivazovsky%2C_Ivan_-_The_Ninth_Wave.jpg', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/Aivazovsky%2C_Ivan_-_The_Ninth_Wave.jpg/500px-Aivazovsky%2C_Ivan_-_The_Ninth_Wave.jpg', 'https://commons.wikimedia.org/wiki/File:Aivazovsky,_Ivan_-_The_Ninth_Wave.jpg'],
+    ['pd-the-blue-marble', 'The Blue Marble', 'Space', 'NASA', 'Public domain', false, 5570, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cb/The_Blue_Marble_%28remastered%29.jpg/1280px-The_Blue_Marble_%28remastered%29.jpg', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cb/The_Blue_Marble_%28remastered%29.jpg/500px-The_Blue_Marble_%28remastered%29.jpg', 'https://commons.wikimedia.org/wiki/File:The_Blue_Marble_(remastered).jpg'],
+    ['pd-earthrise', 'Earthrise', 'Space', 'NASA', 'Public domain', false, 303, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/NASA-Apollo8-Dec24-Earthrise.jpg/1280px-NASA-Apollo8-Dec24-Earthrise.jpg', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/NASA-Apollo8-Dec24-Earthrise.jpg/500px-NASA-Apollo8-Dec24-Earthrise.jpg', 'https://commons.wikimedia.org/wiki/File:NASA-Apollo8-Dec24-Earthrise.jpg'],
+    ['pd-pillars-of-creation', 'Pillars of Creation', 'Space', 'NASA', 'Public domain', false, 45831, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/Pillars_of_creation_2014_HST_WFC3-UVIS_full-res_denoised.jpg/1280px-Pillars_of_creation_2014_HST_WFC3-UVIS_full-res_denoised.jpg', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/Pillars_of_creation_2014_HST_WFC3-UVIS_full-res_denoised.jpg/500px-Pillars_of_creation_2014_HST_WFC3-UVIS_full-res_denoised.jpg', 'https://commons.wikimedia.org/wiki/File:Pillars_of_creation_2014_HST_WFC3-UVIS_full-res_denoised.jpg'],
+    ['pd-cosmic-cliffs', 'Cosmic Cliffs', 'Space', 'NASA', 'Public domain', false, 46314, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/NASA%E2%80%99s_Webb_Reveals_Cosmic_Cliffs%2C_Glittering_Landscape_of_Star_Birth.jpg/1280px-NASA%E2%80%99s_Webb_Reveals_Cosmic_Cliffs%2C_Glittering_Landscape_of_Star_Birth.jpg', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/NASA%E2%80%99s_Webb_Reveals_Cosmic_Cliffs%2C_Glittering_Landscape_of_Star_Birth.jpg/500px-NASA%E2%80%99s_Webb_Reveals_Cosmic_Cliffs%2C_Glittering_Landscape_of_Star_Birth.jpg', 'https://commons.wikimedia.org/wiki/File:NASA%E2%80%99s_Webb_Reveals_Cosmic_Cliffs,_Glittering_Landscape_of_Star_Birth.jpg'],
+  ].map(([id, title, category, credit, license, animated, kb, url, thumb, page]) => ({ id, title, category, credit, license, animated, kb, url, thumb, page }));
+
   const cache = new Map();
   /** The picture as SVG text, or '' for an id this version does not have. */
   function svg(id, animate) {
@@ -85,6 +175,8 @@
   }
   /** The picture as an address an <img> can show. Made once and kept. */
   function url(id, animate) {
+    const px = PIXEL_ID.get(id);
+    if (px) return pixelBase() + px.name + (animate ? '.gif' : '.png');
     const key = id + (animate ? '+' : '');
     if (!cache.has(key)) {
       const text = svg(id, animate);
@@ -97,11 +189,11 @@
   /** Entries matching a category ('' = all, or 'favorites' / 'recent' with `ids`) and every word of the search. */
   function find({ category = '', query = '', motion = '', ids } = {}) {
     const words = String(query).toLowerCase().split(/\s+/).filter(Boolean);
-    const from = ids ? ids.map((id) => BY_ID.get(id)).filter(Boolean) : CATALOG;
+    const from = ids ? ids.map((id) => BY_ID.get(id) || PIXEL_ID.get(id)).filter(Boolean) : CATALOG;
     return from.filter((e) => (!category || e.category === category) && (!motion || e.animated === (motion === 'animated'))
       && words.every((w) => `${e.title} ${e.category} ${e.tags}`.toLowerCase().includes(w)));
   }
-  const isId = (id) => BY_ID.has(id);
+  const isId = (id) => BY_ID.has(id) || PIXEL_ID.has(id);
 
-  root.NexusMedia = { CATALOG, CATEGORIES, COLORWAYS, SOURCE, designs: DESIGNS.length, svg, url, find, isId };
+  root.NexusMedia = { PIXEL, ONLINE, CATALOG, CATEGORIES, COLORWAYS, SOURCE, designs: DESIGNS.length, svg, url, find, isId };
 })(globalThis);

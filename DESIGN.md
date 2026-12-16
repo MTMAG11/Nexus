@@ -1,0 +1,149 @@
+# Nexus design language
+
+**A quiet, personal academic workspace that shows your school day at a glance.**
+
+Read this before changing anything a student sees. It records what was decided, why, and what Nexus must not drift
+into. It was written for the Extension (V1.3.7); the principles carry to Nexus Desk and later clients, the pixel values
+need not. When a change conflicts with this document, change the change, or agree a new decision and record it here.
+
+## 1. Where it comes from
+
+### Principles from the reference video
+"Why Your Vibe-Coded App Looks Cheap (And How to Make It Premium)", Buildercult (youtu.be/w7k7Z-6Cg44). The video
+itself could not be read during the design work, so this is the owner's summary of it, not a transcript.
+
+- Generic products borrow surface traits from unrelated apps and end up with no point of view. A new colour or corner
+  radius does not fix that; deciding what the product should feel like does.
+- **Quiet:** neutral ground, restrained accent, type doing the work, large important values, and one signature moment.
+- **Data:** one dominant value per screen, colour that means something, context that explains a number.
+- **Atmosphere:** material and imagery that build a mood, never at the expense of reading.
+- **Loud:** expressive personalisation on top of a disciplined, unchanging structure.
+- **Character:** personality and satisfying feedback are worth having; a mascot or streaks are not needed here.
+- Value that reaches people without opening the app (a glance) is a goal to design for now.
+- What premium products share: one job per screen, one system of type, icons and space, natural motion, human words,
+  and deliberately designed empty, loading, error and success states.
+
+Nexus is **Quiet first, Data for academic information, Loud only as optional personalisation, Atmosphere where it
+helps**. The aim is not extreme minimalism: it is the right amount of useful information, presented beautifully.
+
+### Research (Phase A, December 2026)
+Public pages of Things, Linear, Flighty, Structured, Partiful, Bevel and BetterCampus were studied. Taken: hierarchy
+from type and space; one live value with plain status; a day readable as one line; expression living in content over a
+disciplined page; explanation under a primary value. Left: dense tables, alarm styling, scores and rings, restyling the
+school's own page. Not an exhaustive survey.
+
+What was wrong in 1.3.6: ten themes on one wireframe; home said everything twice and never "now"; no hierarchy; boxes
+everywhere; explanations standing in for design; skins that were finishes; a library of one ridge in five colours.
+
+### The four concepts and the decision
+| Concept | Owner's verdict |
+|---|---|
+| A · Day Line | **Approved.** "Feels really good." |
+| B · Journal | "Too rich and overly stylized." |
+| C · Instrument | "Too blocky and rigid." |
+| D · Shelf | "Does not provide enough information." |
+
+Borrow single strengths from the others (restraint, keyboard work, course art and large previews). Do not build four
+layouts.
+
+## 2. The signature: the Day Line
+The school day as one horizontal line in course colours, with a now-marker, and one large number for the time left.
+Blocks are periods from the imported timetable; widths are durations; dashed blocks are lunch and breaks.
+
+- Home answers, in order: where am I, what is next, what do I owe.
+- Without a timetable the same composition is a week of due dates. It must be good on its own. The offer to import is
+  quiet and made once, in place.
+- "Courses first" is the other home layout: the same language with course cards leading. People who already had Nexus
+  keep it until they choose; new installs start on the Day Line. Layout is separate from theme.
+
+## 3. Identity and layout
+- **One job per screen.** Home: now and next. Courses: get into a course. Assignments: what is owed. Grades: standing and
+  change. Appearance: make it yours.
+- One piece of information appears **once** on a screen.
+- Cards only for things that are objects (course cards, popovers, dialogs). Never a card in a card. Lists and sections
+  are separated by space and hairlines.
+- Course configuration lives in contextual controls (the card's menu), not on the Courses screen.
+- Side navigation is quiet, about 192px, and becomes a horizontal row below 760px. Content is capped at about 1180px.
+
+## 4. Type, space, colour
+- System sans (no remote fonts). Page titles 2em; section titles about 1.05em; body 14px; labels .82em, muted.
+- One very large light-weight number per screen (the time left, or the GPA): 4 to 4.6em, weight 300, tabular.
+- Tabular numerals for every time and grade.
+- Space steps: 4, 8, 12, 16, 24, 36, 56px.
+- Default ground `#fbfbfa` / `#111214`; the default accent is ink (`#17181a` / `#eceef1`), so the only strong colour is
+  course colour.
+- **Colour means "which course".** Accent is for actions. A status always has a word as well.
+- Line icons, one set, 1.6 stroke, in navigation and controls. None on headings.
+
+## 5. Components
+- **Day strip** (`.dayline`), **now block** (`.now`), **week line** (`.weekline`): `ui/views-today.js`.
+- **Ledger rows** (`ul.list > li.wrow`): tick box, title, course, due. Grouped by when.
+- **Course card** (`.ccard`): cover, name, next item, actions. Courses without a picture get line art from their colour.
+- **Grade row**: course, official value, sparkline of recorded readings.
+- **Popover menu** for course options; **dialog** for the cover editor; **toast** with Undo for completion.
+- **Picture library**: collection tabs, search, category, favourites, recent; still previews that play on hover or focus.
+
+## 6. Motion and feedback
+Press 90ms, hover 120ms, popover 160ms, view 180ms, theme 240ms; progress moves linearly. Everything stops with
+"reduce motion". Update in place (the minute tick changes text and widths, it does not rebuild the screen). Keep scroll
+position. Every action shows its result; completion can be undone. No delay added for effect.
+
+## 7. States
+Before school, in class, passing, lunch or break, after school, evening, weekend, holiday, no classes, incomplete or
+unreadable timetable, no timetable. After school, look ahead to coming work and the next school day in the file; never a
+faded, empty line. Every screen has loading, empty, offline and error designs. Saved data shows first. Errors are plain:
+what happened, what you are seeing instead, what to do.
+
+## 8. Academic accuracy
+- Never invent a time, room, period, deadline, grade, percentage, score or piece of advice.
+- An assignment is **not** due "during" a class because it belongs to that course.
+- Official grades come first and say their source; calculated values say Nexus calculated them; a letter-only grade stays
+  a letter.
+- History is drawn from recorded readings only, as steps.
+
+## 9. Themes and personalisation
+Order of layers: base, theme, the student's changes, course choices. A theme may change type, materials, controls,
+navigation treatment, spacing and composition; it never changes what data is shown or where actions lead.
+
+- Featured: Nexus Light and Dark (the default, to be excellent first), Midnight (true black, thin outlines), Paper (ruled,
+  serif, small caps), Terminal (monospace, hatched blocks, no pretend commands), Retro (menu bar and windows, original
+  drawing), plus System and the student's own.
+- All other presets stay under "More themes" and keep working. Theme ids, overrides and saved themes are never removed or
+  replaced.
+- Feature a theme only when it is art-directed on every main screen; a colour swap is not a featured theme.
+- Appearance shows a live preview of a real screen, marked as a sample, and applies only when asked.
+
+## 10. Pictures and media
+- Labels say what a thing is: **GIF** (a real GIF file), **pattern** (SVG drawn by the extension), still picture.
+  Colour versions are one entry, never counted as separate artworks.
+- Packaged: 46 original pixel-art GIF loops (`scripts/pixel-art.py`) and 34 patterns.
+- Online: 30 public-domain or CC0 items on Wikimedia Commons, licence checked per item, credited, loaded only after the
+  student allows pictures from the internet, without a referrer. Only the address is kept.
+- Add only work that is original, public domain or clearly licensed for this use. Never scrape; never infer permission.
+  A new media host, key, account or payment needs the owner's decision first.
+- Lazy, still previews. Never turn a student's animated GIF into a still except for reduced motion or their setting.
+- Text never sits on a busy picture without a solid ground.
+
+## 11. Accessibility
+Keyboard reaches every action with a visible focus; controls have names; hover-only controls also appear on focus and on
+touch; contrast is checked per theme; forced-colors keeps borders and selection; layouts hold at 200% zoom and narrow
+widths; nothing depends on colour or motion alone.
+
+## 12. Words
+Short, human, specific. Explain once, on demand, not as a permanent note on a daily screen. No robotic or cheering
+language.
+
+## 13. Anti-patterns
+Generic dashboard tiles; a card around everything; nested containers; a badge or button for every fact; duplicated
+information; decorative icons; meaningless rings and gauges; gradients and blur by habit; large settings forms on content
+screens; finishes passed off as themes; padding a count with colour variants; an assignment attached to a class period.
+
+## 14. Quality bar
+Compare real screenshots with the approved direction: default and every featured theme, with and without a timetable,
+school day and weekend, narrow window, reduced motion, keyboard. Passing tests is not evidence of good design. If a
+screen is worse than the prototype, it is not finished.
+
+## 15. Other platforms
+Keep the sentence, the Day Line, course colours and the truth rules. Desk: native sidebar and type, the current class in
+the menu bar, the Day Line turned upright for a week view. Phone and glances: the current block, minutes left, next item.
+None of those are built yet.

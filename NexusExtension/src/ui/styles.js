@@ -355,6 +355,11 @@
 .nx .layoutpick[aria-pressed=true]{border-color:var(--nx-text);box-shadow:inset 0 0 0 1px var(--nx-text)}
 .nx .layoutpick small{color:var(--nx-text-muted)}
 @media (max-width:860px){.nx .studiogrid{grid-template-columns:minmax(0,1fr)}.nx.themeprev{position:relative;top:0;order:-1}}
+.nx img[src*="/media/pixel/"]{image-rendering:pixelated}
+.nx .sources{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--nx-border)}
+.nx .sources button{background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:6px 8px;cursor:pointer;color:var(--nx-text-muted);font-size:.92em}
+.nx .sources button[aria-pressed=true]{color:var(--nx-text);border-bottom-color:var(--nx-text);font-weight:600}
+.nx .medcredit{display:block;font-size:.72em;color:var(--nx-text-muted);padding:0 5px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (forced-colors:active){.nx .card,.nx .btn,.nx .chip{border-color:CanvasText}.nx .chip[aria-pressed=true]{outline:2px solid Highlight}}
 `;
 

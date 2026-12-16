@@ -644,6 +644,20 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   check('countdown: a weekend has nothing', say('2026-12-19T15:00:00Z'), 'Nothing on your school calendar today');
   check('countdown: an excluded date is left out', S3.at(sched, Date.parse('2026-12-24T13:20:00Z'), clock).current, []);
   check('countdown: one moved day replaces the usual time', [S3.at(sched, Date.parse('2026-12-17T13:20:00Z'), clock).kind, say('2026-12-17T15:10:00Z')], ['before', 'Period 1 · ends in 40 min']);
+  const plan = (iso) => S3.dayPlan(sched, Date.parse(iso), clock);
+  check('day line: during school, today is listed in order and no other day is offered', [plan('2026-12-16T13:20:00Z').state.kind, plan('2026-12-16T13:20:00Z').today.map((x) => x.name), plan('2026-12-16T13:20:00Z').next], ['class', ['Period 1', 'Biology', 'Lunch'], null]);
+  check('day line: after school it looks ahead to the next day that has classes', [plan('2026-12-18T22:00:00Z').state.kind, plan('2026-12-18T22:00:00Z').next.inDays], ['after', 3]);
+  check('day line: a weekend shows nothing for today and the coming Monday', [plan('2026-12-19T15:00:00Z').today, plan('2026-12-19T15:00:00Z').next.inDays], [[], 2]);
+  check('day line: with no timetable there is no plan to draw', S3.dayPlan(null, Date.parse('2026-12-16T13:20:00Z'), clock), null);
+  {
+    const room = S3.parse('BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:r\r\nSUMMARY:Art\r\nLOCATION:Room 12\r\nDTSTART;TZID=America/New_York:20261216T080000\r\nDTEND;TZID=America/New_York:20261216T085000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n');
+    check('day line: a room is shown only when the calendar gives one', [S3.dayPlan(S3.sanitize({ events: room.events }), Date.parse('2026-12-16T13:20:00Z'), clock).today[0].room, 'room' in plan('2026-12-16T13:20:00Z').today[0]], ['Room 12', false]);
+  }
+  {
+    const St = NexusSettings;
+    check('home layout: new installs get the Day Line, existing students keep courses first', [St.homeLayout(St.sanitize({})), St.homeLayout(St.sanitize({ onboarded: true }))], ['day', 'courses']);
+    check('home layout: finishing setup keeps the Day Line, and a choice is kept', [St.homeLayout(St.merge(St.sanitize({}), { onboarded: true })), St.homeLayout(St.merge(St.sanitize({ onboarded: true }), { dashboard: { layout: 'day' } })), St.sanitize({ dashboard: { layout: 'spiral' } }).dashboard.layout], ['day', 'day', '']);
+  }
   check('countdown: the same wall time either side of the clock change', [say('2026-10-30T12:20:00Z'), say('2026-11-02T13:20:00Z')], ['Period 1 · ends in 30 min', 'Period 1 · ends in 30 min']);
   {
     const one = (start, end, extra, zone = 'TZID=America/New_York:') => 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:P\r\nDTSTART;' + zone + start + '\r\nDTEND;' + zone + end + '\r\n' + extra + 'END:VEVENT\r\nEND:VCALENDAR\r\n';
@@ -872,6 +886,14 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   check('moving versions move, still versions do not, and still pictures never do', [M.CATALOG.filter((e) => e.animated).every((e) => /<animate/.test(M.svg(e.id, true))), M.CATALOG.every((e) => !/<animate/.test(M.svg(e.id, false))), M.CATALOG.filter((e) => !e.animated).every((e) => !/<animate/.test(M.svg(e.id, true)))], [true, true, true]);
   check('search, category and favourites narrow the library', [M.find({ query: 'rain' }).length > 0, M.find({ category: 'Space' }).every((e) => e.category === 'Space'), M.find({ ids: ['swell-ink', 'gone'] }).map((e) => e.id), M.find({ query: 'zzzz' }).length], [true, true, ['swell-ink'], 0]);
   check('an id the library does not have draws nothing', [M.url('gone', false), M.isId('__proto__')], ['', false]);
+  check('pixel art: packaged GIFs with a still each, all different, none a colour variant', [M.PIXEL.length, new Set(M.PIXEL.map((e) => e.id)).size, M.url('px-aurora', true).endsWith('/media/pixel/aurora.gif'), M.url('px-aurora', false).endsWith('/media/pixel/aurora.png'), M.isId('px-aurora')], [46, 46, true, true, true]);
+  const sizes = await Promise.all(M.PIXEL.map((e) => new Promise((done) => { const i = new Image(); i.onload = () => done(i.naturalWidth); i.onerror = () => done(0); i.src = M.url(e.id, true); })));
+  check('every packaged GIF is present and loads', sizes.filter((w) => w !== 160).length, 0);
+  const I = NexusImages;
+  check('online pictures: public domain or CC0, credited, https on Wikimedia, and accepted as cover addresses', M.ONLINE.filter((e) => !(['Public domain', 'CC0'].includes(e.license) && e.credit && e.page.startsWith('https://commons.wikimedia.org/')
+    && [e.url, e.thumb].every((u) => /^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(u) && I.parseRemoteUrl(u).ok && I.parseRemoteUrl(u).url === u)
+    && NexusStore.sanitizeData({ courses: { 5: { cover: e.url } } }).courses[5].cover === e.url)).map((e) => e.id), []);
+  check('online pictures: distinct, and the animated ones say so', [new Set(M.ONLINE.map((e) => e.url)).size, M.ONLINE.filter((e) => e.animated).every((e) => /\.gif$/i.test(e.url))], [M.ONLINE.length, true]);
   check('a library cover is stored by id; anything else shaped like it is not', ['lib:swell-ink', 'lib:../x', 'data:image/svg+xml,<svg/>'].map((cover) => NexusStore.sanitizeData({ courses: { 5: { cover } } }).courses[5].cover), ['lib:swell-ink', '', '']);
 }
 } catch (error) { failures++; results.push('FAIL exception ' + error.stack); }

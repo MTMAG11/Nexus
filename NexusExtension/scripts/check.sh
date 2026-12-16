@@ -23,8 +23,13 @@ if (set(m.get('permissions', [])) != {'storage', 'offscreen', 'alarms'}
         or sorted(m.get('optional_permissions', [])) != ['nativeMessaging', 'notifications']
         or m.get('host_permissions') != ['https://*.schoology.com/*'] or m.get('externally_connectable')):
     sys.exit("the extension asks for more than it needs")
-if m.get('optional_host_permissions') or m.get('web_accessible_resources'):
-    sys.exit("no web-accessible resources or extra host access are expected")
+if m.get('optional_host_permissions'):
+    sys.exit("no extra host access is expected")
+# Only the packaged pixel-art pictures, and only to Schoology pages, where course cards show them.
+if m.get('web_accessible_resources') != [{'resources': ['src/media/pixel/*'], 'matches': ['https://*.schoology.com/*']}]:
+    sys.exit("web-accessible resources must be exactly the packaged pictures, for Schoology only")
+if any(not f.endswith(('.gif', '.png')) for f in os.listdir('src/media/pixel')):
+    sys.exit("src/media/pixel is web-accessible and may hold pictures only")
 # The one custom policy: the extension's own requests can only reach itself and Schoology, so a redirect cannot leave.
 if m.get('content_security_policy') != {'extension_pages': "script-src 'self'; object-src 'self'; connect-src 'self' https://*.schoology.com:*"}:
     sys.exit("the content security policy changed")

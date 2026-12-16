@@ -72,7 +72,15 @@ try:
         # a real grade next to an estimate the old GPA tool saved
         seed['nx:data:' + scope]['officialGrades'] = {'102': {'letter': 'B+', 'percent': 88, 'period': '', 'at': 1, 'src': 'schoology'}}
         seed['nx:data:' + scope]['gpaCourses'].append({'id': 'g2', 'courseId': '102', 'name': 'English 10', 'letter': 'A', 'percent': None, 'credits': 1, 'level': 'regular', 'include': True, 'calculated': True})
+    SCHEDULE = {'events': [{'n': 'AP Biology', 's': 1000000, 'e': 4000000, 'z': '', 'x': [], 'r': {'f': 'WEEKLY', 'i': 1, 'until': 0, 'count': 0, 'days': [1, 3], 'w': 0}}], 'map': {'AP Biology': '101'}, 'at': 1760000000000}
+    if OLD_VERSION == '1.8.6':      # what only 1.3.6 could have saved: a library cover, favourites, a palette, a timetable
+        seed['courses'].append({'id': '103', 'name': 'World History', 'listed': True})
+        seed['nx:data:' + scope]['courses']['103'] = {'nickname': '', 'color': '#123456', 'icon': '', 'pinned': False, 'hidden': False, 'order': 2, 'cover': 'lib:lighthouse-ink'}
+        seed['nx:data:' + scope]['schedule'] = SCHEDULE
+        cur['media'] = {'favorites': ['lighthouse-ink', 'swell-ember'], 'recent': ['lighthouse-ink']}
+        cur['palettes'] = [{'name': 'Mine', 'colors': {'accent': '#aa3355'}}]
     c.ev(s, 'chrome.storage.local.set(%s).then(()=>1)' % json.dumps(seed))
+    kept = json.loads(c.ev(s, "chrome.storage.local.get('nx:settings').then(r=>JSON.stringify(r['nx:settings']))"))
     before = json.loads(c.ev(s, "chrome.storage.local.get(null).then(r=>JSON.stringify(Object.keys(r).sort()))"))
     check('the old install is on the expected storage format', json.loads(c.ev(s, "chrome.storage.local.get('nx:schema').then(r=>JSON.stringify(r['nx:schema']))")) == (2 if SCHEMA2 else 1))
 
@@ -91,7 +99,7 @@ try:
         print('   (page not an extension page yet:', c.ev(s2, 'location.href')[:60], ')'); c.send('Target.closeTarget', {'targetId': wake}); time.sleep(2)
     c.ev(s2, "chrome.runtime.sendMessage({type:'nxSettings', patch:{}}).then(r=>JSON.stringify(r))")
     man = json.loads(c.ev(s2, 'JSON.stringify([chrome.runtime.id, chrome.runtime.getManifest().version, chrome.runtime.getManifest().version_name])'))
-    check('after replacing the files and reloading, it is 1.8.6 / 1.3.6 with the same extension id', man == [ext, '1.8.6', '1.3.6'], man)
+    check('after replacing the files and reloading, it is 1.8.7 / 1.3.7 with the same extension id', man == [ext, '1.8.7', '1.3.7'], man)
     for _ in range(15):
         if json.loads(c.ev(s2, "chrome.storage.local.get('nx:schema').then(r=>JSON.stringify(r['nx:schema']||0))")) == 2: break
         time.sleep(1)
@@ -117,6 +125,11 @@ try:
     elif SCHEMA2:
         check('V1.2.0: an official grade, a GPA row with a level and the legacy fields survive; new grade data starts empty', [d['official'], d['gpaCourses'][0]['level'], d.get('gradeHistory', []), d.get('officialGrades', {}), d.get('gpaConfig')] == [{'101': 91.5}, 'ap', [], {}, None], [d.get('official'), d.get('gpaCourses'), d.get('gradeHistory'), d.get('officialGrades'), d.get('gpaConfig')])
         check('V1.2.0: the saved cover height stays, the newer dashboard settings have their defaults and no grade history is switched on', [st.get('dashboard', {}).get('coverHeight', 112), st.get('dashboard', {}).get('showCodes', False), st['features'].get('gradeHistory', False)] == [200, False, False], st.get('dashboard'))
+    if OLD_VERSION == '1.8.6':
+        d3 = d['courses']['103']
+        check('V1.3.6: a library cover, its course colour, favourites, recent pictures and palettes are unchanged', [d3['cover'], d3['color'], st.get('media'), st.get('palettes')] == ['lib:lighthouse-ink', '#123456', kept.get('media'), kept.get('palettes')], [d3, st.get('media'), st.get('palettes')])
+        check('V1.3.6: the imported timetable and its course links are unchanged', (d.get('schedule') or {}).get('map') == SCHEDULE['map'] and [e['n'] for e in d['schedule']['events']] == ['AP Biology'] and d['schedule']['events'][0]['r']['days'] == [1, 3], d.get('schedule'))
+        check('V1.3.6: an existing student keeps course cards on the home screen', st.get('dashboard', {}).get('layout', '') in ('', 'courses'), st.get('dashboard'))
     check('collected assignments and the account scope are untouched', allv['items']['9001']['title'] == 'Cell lab' and allv['nx:scope'] == scope)
     # open Nexus (the extension's own page): no welcome tour, the card shows the picture, What's new appears once
     tid = c.send('Target.createTarget', {'url': 'chrome-extension://%s/src/app/app.html' % ext})['targetId']; p = c.attach(tid); c.send('Page.enable', session=p); time.sleep(3)
@@ -127,7 +140,7 @@ try:
     check('a small What’s new notice is shown', 'what’s new' in body.lower())
     c.ev(p, "(()=>{const b=document.querySelector('[aria-label=\"What is new\"] button');b.click();return true})()"); time.sleep(1.5)
     st = json.loads(c.ev(s2, "chrome.storage.local.get('nx:settings').then(r=>JSON.stringify(r['nx:settings']))"))
-    check('dismissing it is remembered', st['seenVersion'] == '1.3.6' and 'what’s new' not in c.ev(p, 'document.body.innerText').lower())
+    check('dismissing it is remembered', st['seenVersion'] == '1.3.7' and 'what’s new' not in c.ev(p, 'document.body.innerText').lower())
     c.send('Page.reload', session=p); time.sleep(3)
     check('it does not come back after a reload', 'what’s new' not in c.ev(p, 'document.body.innerText').lower() and 'Welcome' not in c.ev(p, 'document.body.innerText'))
     c.shot(p, OUT + '/update-after.png')

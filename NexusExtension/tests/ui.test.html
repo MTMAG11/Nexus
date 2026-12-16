@@ -542,7 +542,14 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   mem['nx:settings'] = NexusSettings.sanitize({ ...mem['nx:settings'], images: { animate: 'never' } }); await area.set({ 'nx:settings': mem['nx:settings'] }); await wait(600);
   check('with animation off the same cover is still', img().getAttribute('src').includes('animate'), false);
   find('.photobtn[aria-label="Edit cover for English"]').click(); await wait(200); click(buttonByText('Choose from the library')); await wait(200);
-  check('the cover editor browses the library a page at a time, with pictures to see', [all('.medpick').length, all('.medpick img')[0].getAttribute('src').startsWith('data:image/svg+xml,'), /170 pictures/.test(text())], [24, true, true]);
+  const source = (start) => all('.sources button').find((x) => x.textContent.startsWith(start));
+  check('the cover editor opens on the packaged pixel-art GIFs, a page at a time, shown still', [all('.medpick').length, all('.medpick img')[0].getAttribute('src').endsWith('.png'), /46 pictures/.test(text())], [24, true, true]);
+  all('.medpick')[0].dispatchEvent(new PointerEvent('pointerenter')); const moving = all('.medpick img')[0].getAttribute('src').endsWith('.gif');
+  check('with animation off, pointing at one does not play it', moving, false);
+  click(source('Public domain')); await wait(100);
+  check('online pictures show nothing from another site until it is allowed', [all('.medpick').length, all('.medgrid img').length, !!buttonByText('Allow pictures from the internet')], [0, 0, true]);
+  click(source('Patterns')); await wait(100);
+  check('patterns are listed once each, with their colours chosen separately', [all('.medpick').length, all('.medpick img')[0].getAttribute('src').startsWith('data:image/svg+xml,'), /34 pictures/.test(text()), !!find('select[aria-label="Colour"]')], [24, true, true, true]);
   const q = find('input[aria-label="Search pictures"]'); q.value = 'lighthouse ink'; q.dispatchEvent(new Event('input', { bubbles: true })); await wait(100);
   check('the library can be searched', all('.medpick').map((b) => b.title), ['Lighthouse, Ink']);
   click(find('.medstar')); await wait(400);

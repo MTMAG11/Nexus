@@ -172,7 +172,7 @@
           h('div', { class: 'stack' },
             h('h3', {}, 'Picture'),
             btn(d.browse ? 'Hide the library' : 'Choose from the library', () => { d.browse = !d.browse; ctx.act.rerender(); }, { kind: d.browse ? '' : 'primary' }),
-            d.browse ? root.NexusViewsStudio.library(ctx, k, { key: 'coverLib', selected: s.kind === 'library' ? s.id : (c.coverRef || '').replace(/^lib:/, ''), onPick: (id) => { d.token++; d.busy = false; d.source = { kind: 'library', id }; d.error = ''; d.help = ''; d.status = 'Chosen. Press Save to use it.'; ctx.act.rerender(); } }) : null,
+            d.browse ? root.NexusViewsStudio.library(ctx, k, { key: 'coverLib', selected: s.kind === 'library' ? s.id : s.kind === 'url' ? s.url : (c.coverRef || '').replace(/^lib:/, ''), onRemote: (item) => { d.urlInput = item.url; checkLink(ctx); }, onPick: (id) => { d.token++; d.busy = false; d.source = { kind: 'library', id }; d.error = ''; d.help = ''; d.status = 'Chosen. Press Save to use it.'; ctx.act.rerender(); } }) : null,
             h('p', { class: 'small muted' }, 'Or use your own:'), fileInput, zone, urlRow, consent,
             h('p', { class: 'small', role: 'status' }, d.status || ''),
             d.error ? h('div', { class: 'errorbox', role: 'alert' }, h('p', {}, d.error), d.help ? h('p', { class: 'small' }, d.help) : null) : null,

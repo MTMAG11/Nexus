@@ -2,6 +2,16 @@
 
 Beta packages are built locally, kept on the owner's Desktop and not published.
 
+## 1.3.7 (manifest 1.8.7)
+- The Day Line home screen, following the design language now recorded in [DESIGN.md](../DESIGN.md), with a week view
+  when there is no school calendar. "Courses First" keeps course cards leading; people who already used Nexus start there.
+- Courses, assignments, grades, calendar, settings, navigation and dialogs redrawn. Featured themes art-directed; all
+  earlier theme ids, overrides and saved themes kept.
+- Pictures: 46 original pixel-art GIFs, 34 patterns (colour versions are now one entry each) and 30 public-domain or CC0
+  works on Wikimedia Commons, requested only with permission.
+- Rooms from the calendar file are shown when it has them.
+- Stored data is unchanged apart from the new home layout choice.
+
 ## 1.3.6 (manifest 1.8.6)
 - Theme engine with sixteen presets (the six earlier themes keep their names and look), and an Appearance Studio:
   preview before apply, colours with hex entry, palettes, type, layout, corners, shadows, transparency, texture,

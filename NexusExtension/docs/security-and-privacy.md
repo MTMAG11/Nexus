@@ -84,6 +84,13 @@ Remembered report-to-course links are kept with the account's other data and are
 ## Imported school calendar (1.3.3)
 The optional class countdown reads an .ics file you choose. Only event names, times and repeat rules are kept, for your account, on this device. No calendar address is stored or fetched.
 
+## Pictures (V1.3.7)
+The pixel-art GIFs are files inside the extension. So that course cards on Schoology pages can show them, that one
+folder (`src/media/pixel/`) is web accessible to `https://*.schoology.com/*` only; nothing else is, and the checks
+require exactly this. A Schoology page could therefore tell the extension is installed, which the Nexus interface on
+that page already shows. The "Public domain, online" collection is a list of Wikimedia Commons addresses: nothing is
+requested until "pictures from the internet" is allowed, no referrer is sent, and only the chosen address is stored.
+
 ## Appearance (V1.3.6)
 A theme is data: named colours, numbers in fixed ranges and choices from fixed lists. A theme file cannot bring CSS,
 script, markup, an address or a picture, and unknown fields are dropped. Fonts are ones already on the computer. The

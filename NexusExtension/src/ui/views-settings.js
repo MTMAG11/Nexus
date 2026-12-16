@@ -71,6 +71,10 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
+    ['1.3.7', ['A new home screen, the Day Line: your school day as one line in your course colours, with the time left and what is due. Without a school calendar file it shows your week. Prefer cards? Settings, Appearance, Courses First.',
+      'Courses, assignments, grades, the calendar and settings have been redrawn to match, and the six featured themes have their own character. Every theme you had is still there.',
+      '46 new pixel-art GIFs for course covers and backgrounds, plus public-domain space footage and paintings shown only if you allow pictures from the internet.',
+      'Your grades, history, pictures, notes, colours and themes are unchanged.']],
     ['1.3.6', ['Sixteen themes with their own type, shapes and surfaces. Preview one before you apply it, then adjust colours, fonts, layout, corners and background (Settings, Appearance).',
       '170 original course pictures, many of them animated, stored on this device. Nothing is downloaded.',
       'Grade history can show all courses on one chart, in your course colours. Letters no longer carry “(converted)” beside every grade.',
