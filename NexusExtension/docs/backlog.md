@@ -25,3 +25,13 @@ V1.2.0 did the dashboard and grades items below except reading the official grad
 - Changes driven by tester feedback.
 - Chrome Web Store preparation (not started; nothing is submitted).
 - Possible Canvas compatibility.
+
+## Roadmap (order agreed December 2026)
+1. Stabilise 1.3.x. 2. Identity and data reliability. 3. Sync foundation: one shared model, stable ids, a local
+two-way protocol with revisions, conflicts, deletions, offline use and account isolation. 4. Extension calendar and
+calendar sync. 5. Sync of more data. 6. Optional study planner. The calendar overhaul comes with step 4.
+
+## Study planner (future, not started)
+Optional and off by default, local first, no external AI service, nothing scheduled without being asked. Every
+suggestion explainable, dismissible and editable, and the whole thing resettable. No productivity scores, no predictions
+of success, and recorded facts kept apart from anything inferred. No model for the sake of saying there is one.

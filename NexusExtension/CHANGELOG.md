@@ -2,6 +2,16 @@
 
 Beta packages are built locally, kept on the owner's Desktop and not published.
 
+## 1.3.4 (manifest 1.8.4)
+- Grades has an Insights view, a setting for how grades are shown, and (with history on) a list of what changed between
+  readings of the grade report. See [docs/insights.md](docs/insights.md).
+- The overview, GPA tab and dashboard use one GPA calculation with your credits, levels, exclusions and period.
+- A report entry listed under two courses is no longer used; a matching number or a link you made gives way when clearly
+  more shared assessments point to another course. A discussion and an assignment with the same number are kept apart.
+- Grade history is never trimmed, and "clear remembered changes" no longer deletes it.
+- A page that lost its drop box keeps an earlier hand-in and says so. Older materials can be read again after removal.
+- The countdown refuses unknown time zones and handles counted repeats, 23/25-hour days, week starts and 12/24-hour time.
+
 ## 1.3.3 (manifest 1.8.3)
 - A passed deadline alone no longer counts as past due. Status now comes from evidence, including the grade report's
   submitted-awaiting-grade, exempt and Missing markers. See [docs/assignment-status.md](docs/assignment-status.md).

@@ -52,7 +52,8 @@ which courses were scanned and how completely. A missing value never erases one 
 Large sets are sent in several requests.
 
 Limits: 5 MB, 2000 assignments, JSON nesting 8. Titles are cut at 500 characters, course names and `dueText`
-at 200, descriptions at 20,000, resources at 50 per assignment. `schoologyId` must be 4–20 digits.
+at 200, descriptions at 20,000, resources at 50 per assignment. `schoologyId` must be 4–20 digits; the extension leaves it out for the rare item whose number
+is also used by another kind of work, and the app then matches by address.
 
 ## Bridge protocol
 

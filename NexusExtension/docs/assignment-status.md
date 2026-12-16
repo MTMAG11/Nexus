@@ -35,14 +35,18 @@ Nexus says "check date" instead of choosing one.
 
 ## Limits
 - Without a grade report (not read yet, or a course not matched to it), old work tends to show as "Check status".
-- If a teacher removes a drop box, an earlier submission mark stays until the page says otherwise.
+- If a teacher removes a drop box, an earlier hand-in is kept and the row says the page no longer shows the box. An
+  empty box seen earlier is forgotten. A part missing from a page is never taken as proof of withdrawal.
+- A grade report entry is used for an assignment only when one report course lists it and nothing contradicts the
+  course it was collected in (1.3.4). Listed by two report courses (ambiguous), or under another course (conflict), it
+  changes nothing: not completion, Missing, exemption or grade, and the row says why.
 
 ## Review findings and what was done
 | Finding | Result |
 |---|---|
 | Unknown past work shown as overdue | Fixed |
 | Missing flag ignored | Fixed |
-| Removed grade stayed | Fixed for grades; a removed drop box is not handled |
+| Removed grade stayed | Fixed for grades; a removed drop box is marked (1.3.4) |
 | Same number on different material types | Report matching separates them; the saved page cache is still keyed by id alone (possible risk, not observed) |
 | Folder links into another course | Ignored; a redirect must land on the same page |
 | Trimming for space left "indexed" | The removal is recorded and shown; nothing is re-read automatically |

@@ -5,9 +5,9 @@ notes and bookmarks, grade and GPA calculators, and a customizable look, with th
 its own, on any computer that runs Chrome. Your academic data stays in your browser; there is no Nexus server. Linking it to the
 [Nexus Desk](../NexusDesk/README.md) Mac app is an optional module.
 
-**Version:** Nexus Extension V1.3.3 (`version_name`); technical manifest version 1.8.3. Chrome requires the
+**Version:** Nexus Extension V1.3.4 (`version_name`); technical manifest version 1.8.4. Chrome requires the
 technical version to keep increasing, and the earlier integration-only builds were 1.4.x, so the manifest says
-1.8.3 while the product is called V1.3.3. It is independent of Nexus Desk's version.
+1.8.4 while the product is called V1.3.4. It is independent of Nexus Desk's version.
 
 **Status:** in development on the `main` branch, **not published**, not submitted to the Chrome Web Store.
 Not affiliated with, endorsed by or sponsored by Schoology or PowerSchool.

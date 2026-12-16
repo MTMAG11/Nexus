@@ -87,6 +87,11 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
+    ['1.3.4', ['Grades has an Insights view: what pulls a grade down most, category by category and score by score, and whether that matches Schoology’s own grade.',
+      'Choose how grades are shown: as Schoology gives them, percentage, letter, or both. A converted letter says so.',
+      'With grade history on, changes between readings of your grade report are listed. History is never trimmed to make room.',
+      'One GPA everywhere, using your credits, levels and exclusions.',
+      'A grade report entry listed under two courses is no longer used, and the countdown refuses time zones it does not know.']],
     ['1.3.3', ['A passed deadline alone no longer counts as overdue. Only missing or confirmed unfinished work does; older unconfirmed work is listed separately to check.',
       'Submitted, waiting-for-grade, graded and exempt work is recognised from your grade report.',
       'Unread pages are explained by kind, and diagnostic information is easier to find.',

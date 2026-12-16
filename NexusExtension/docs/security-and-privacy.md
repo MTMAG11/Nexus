@@ -60,7 +60,7 @@ Nothing is sent anywhere else. If you are signed out Nexus stops and says so; it
 ## Grades, GPA and history (V1.2.0)
 Official grades typed in, GPA settings and the optional grade history are stored in `nx:data:<account>` on this device only, like notes and
 bookmarks, and are separate for each school and verified account. They are never sent anywhere and never synced to Nexus Desk.
-Grade history is off by default, can be switched off and cleared in Grades › History, and is cleared by "Delete history". No analytics.
+Grade history is off by default, can be switched off and cleared in Grades › History, and is not cleared by "Delete history" (that clears remembered grade changes and page history). It is never trimmed to free space. Changes seen between grade report readings are stored with it under the same rules. No analytics.
 
 ## Accounts, stale work and the grade report (V1.3.0)
 - Personal data is read, written, refreshed or handed to Nexus Desk only for a verified `school|user id`. A school's

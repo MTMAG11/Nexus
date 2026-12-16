@@ -647,6 +647,9 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
     const counted = load(one('20261214T080000', '20261214T085000', 'RRULE:FREQ=DAILY;COUNT=3\r\n'));
     const kind = (s, iso) => S3.at(s, Date.parse(iso), clock).kind;
     check('countdown: a repeat with a count runs out after its last day', [kind(counted, '2026-12-16T13:20:00Z'), kind(counted, '2026-12-17T13:20:00Z')], ['class', 'ended']);
+    const endless = load(one('20261214T080000', '20261214T085000', 'RRULE:FREQ=WEEKLY;INTERVAL=999999;COUNT=999999999\r\n'));
+    const t0 = performance.now(); const k = kind(endless, '2026-12-16T13:20:00Z');
+    check('countdown: an absurd repeat count is answered at once', [k, performance.now() - t0 < 2000], ['ended', true]);
     const odd = S3.parse(one('20261216T080000', '20261216T085000', '', 'TZID=Mars/Olympus:'));
     check('countdown: an unknown time zone is refused, never read as the school’s', [odd.ok, /time zone/.test(odd.why)], [false, true]);
     check('countdown: one stored before is not shown as a time', S3.words(S3.sanitize({ events: [{ n: 'P', s: Date.UTC(2026, 11, 16, 8), e: Date.UTC(2026, 11, 16, 9), z: 'Mars/Olympus' }] }), Date.parse('2026-12-16T13:20:00Z'), clock, []).main, 'Your school calendar uses a time zone this browser does not know');

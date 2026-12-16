@@ -7,8 +7,10 @@ heading that expands it (`href="#"`), as "Course name: Section"; there is no cou
 established, so they are only compared for equality.
 
 ## Rules (`src/core/report.js`, used by every screen, GPA and history)
-1. **Same number.** The report's number is a known course, unless two or more of its assessments belong elsewhere.
-2. **Your choice**, while the course still exists, the heading is unchanged and the course list still says the same.
+1. **Same number.** The report's number is a known course, unless another course is named by at least two of its
+   assessments and by more of them than this one (1.3.4).
+2. **Your choice**, while the course still exists, the heading is unchanged and the course list still says the same,
+   and rule 1's exception does not apply. A contradicted choice is kept, but not used.
 3. **Name and section.** The whole heading equals Schoology's own "name: section" (never your nickname) for exactly one
    course. Spacing, case and colon spacing are ignored; nothing else is, and a name alone never matches.
 4. **Shared assignments.** At least two different assignment links in the report entry are listed by exactly one course

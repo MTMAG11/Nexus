@@ -11,4 +11,7 @@ out. A file that only marks rotation days ("A day") has no period times, so no c
 A period is shown with a course name only when its name is exactly a course's, or you choose the course. When the file
 has nothing for today or has run out, it says so.
 
+Times in a named time zone this browser does not know (for example some Windows zone names) are not read at all, rather
+than read in the school's zone. Times without a zone are the school's clock. RDATE additions are not read.
+
 Not yet verified with a real school's calendar file.

@@ -308,7 +308,12 @@
     const { h, field, empty } = k;
     const I = root.NexusInsights;
     const course = courses.find((c) => c.id === (params && params.courseId)) || courses[0];
-    const base = root.NexusModel.gradeCourse(ctx, course.id, params && params.period);
+    let base = root.NexusModel.gradeCourse(ctx, course.id, params && params.period);
+    // Unless one was chosen, the latest named grading period is shown, not the bucket for work outside every period.
+    if (!(params && params.period) && base.source === 'report' && base.period === '0') {
+      const named = base.periods.filter((p) => p.id !== '0').pop();
+      if (named) base = root.NexusModel.gradeCourse(ctx, course.id, named.id);
+    }
     const periodName = base.source === 'report' ? (base.periods.find((p) => p.id === base.period) || {}).name || '' : '';
     const official = base.source === 'report' ? officialOf(ctx, course.id, periodName) : officialOf(ctx, course.id);
     const pick = (patch) => ctx.act.go('grades', { tab: 'insights', courseId: course.id, period: base.period, ...patch });

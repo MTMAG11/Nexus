@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Nexus Extension",
   "description": "Grades, assignments, notes and a customizable look for Schoology. Your academic data stays in your browser.",
-  "version": "1.8.3",
-  "version_name": "1.3.3",
+  "version": "1.8.4",
+  "version_name": "1.3.4",
   "minimum_chrome_version": "116",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAt19w0GkYM5qWOZ3x/tHzt/fLWergmZt+GiXMMGEDdYAP3fb3rjgX1TlliDOqeiDhosTSxcKxyQf3vLGxSGUfFnO9qvW7ldoHfW+ENx0Mp2DjB6r4N5FIR+tcnAUiNnQvz7DVKqoTfjsMqdDRnMe59LARIWn8Vl4BrIFj+xxnRjJlrPfFz0X38djzbXW3EUKSfE4ZHdPZFoy9yOREDCGHacyqNrDsXlWWdzyI/sHiDXRaW2qyYEn2y1SnEPprDhO3mFQh2122p+BY4q+P/KrIR5izvF5Q+yulynW38Uv2+QRAkoUlTP7t/u5KFtNvDyRwqpiBbIuk7kVau9OmE29jnQIDAQAB",
   "permissions": [

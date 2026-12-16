@@ -12,6 +12,11 @@ from cdp import CDP
 OLD, NEW, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 OLD_VERSION = sys.argv[4] if len(sys.argv) > 4 else '1.5.2'      # the technical version of OLD (1.5.2 is the 1.0.2 beta; 1.6.0 is the 1.1.0 beta)
 SCHEMA2 = OLD_VERSION != '1.5.2'
+HISTORY = OLD_VERSION.startswith('1.8.')      # versions from 1.3.0 on keep grade history: it must come through untouched
+OBSERVATIONS = [{'c': '101', 'p': '', 'l': 'B+', 'pct': 88.2, 'at': 1757000000000, 'src': 'schoology'},
+                {'c': '101', 'p': '', 'l': 'A-', 'pct': 90.55, 'at': 1759000000000, 'src': 'schoology'},
+                {'c': '101', 'p': 'Trimester 1', 'l': 'A', 'pct': 93.1, 'at': 1761000000000, 'src': 'schoology'},
+                {'c': '102', 'p': '', 'l': 'B', 'pct': None, 'at': 1762000000000, 'src': 'entered'}]
 ASSET = 'abcdef0123456789abcdef01'
 frame = lambda data, d: b'\x21\xf9\x04\x00' + struct.pack('<H', d) + b'\x00\x00' + b'\x2c' + struct.pack('<HHHHB', 0, 0, 1, 1, 0) + b'\x02\x02' + data + b'\x00'
 ANIM = (b'GIF89a' + struct.pack('<HHBBB', 1, 1, 0x80, 0, 0) + bytes([255, 0, 0, 0, 0, 255]) + b'\x21\xff\x0bNETSCAPE2.0\x03\x01\x00\x00\x00' + frame(b'\x44\x01', 7) + frame(b'\x4c\x01', 11) + b'\x3b')
@@ -49,6 +54,9 @@ try:
         dd['official'] = {'101': 91.5}
         dd['gpaCourses'] = [{'id': 'g1', 'courseId': '101', 'name': 'AP Biology', 'letter': 'A', 'percent': None, 'credits': 1, 'level': 'ap', 'include': True}]
         seed['nx:schema'] = 2; seed['nx:img:' + scope + ':' + ASSET] = GIF_URL
+    if HISTORY:
+        cur['features']['gradeHistory'] = True
+        seed['nx:data:' + scope]['gradeHistory'] = OBSERVATIONS
     c.ev(s, 'chrome.storage.local.set(%s).then(()=>1)' % json.dumps(seed))
     before = json.loads(c.ev(s, "chrome.storage.local.get(null).then(r=>JSON.stringify(Object.keys(r).sort()))"))
     check('the old install is on the expected storage format', json.loads(c.ev(s, "chrome.storage.local.get('nx:schema').then(r=>JSON.stringify(r['nx:schema']))")) == (2 if SCHEMA2 else 1))
@@ -68,7 +76,7 @@ try:
         print('   (page not an extension page yet:', c.ev(s2, 'location.href')[:60], ')'); c.send('Target.closeTarget', {'targetId': wake}); time.sleep(2)
     c.ev(s2, "chrome.runtime.sendMessage({type:'nxSettings', patch:{}}).then(r=>JSON.stringify(r))")
     man = json.loads(c.ev(s2, 'JSON.stringify([chrome.runtime.id, chrome.runtime.getManifest().version, chrome.runtime.getManifest().version_name])'))
-    check('after replacing the files and reloading, it is 1.8.3 / 1.3.3 with the same extension id', man == [ext, '1.8.3', '1.3.3'], man)
+    check('after replacing the files and reloading, it is 1.8.4 / 1.3.4 with the same extension id', man == [ext, '1.8.4', '1.3.4'], man)
     for _ in range(15):
         if json.loads(c.ev(s2, "chrome.storage.local.get('nx:schema').then(r=>JSON.stringify(r['nx:schema']||0))")) == 2: break
         time.sleep(1)
@@ -83,7 +91,10 @@ try:
     ids = [d['courses'][k]['cover'] for k in ('101', '102')]
     assets = {k: v for k, v in allv.items() if k.startswith('nx:img:')}
     check('both covers point at ONE stored copy of the GIF (no duplicate), byte for byte', ids[0] == ids[1] and ids[0].startswith('asset:') and len(assets) == 1 and base64.b64decode(list(assets.values())[0].split(',')[1]) == ANIM, (ids, list(assets)))
-    if SCHEMA2:
+    if HISTORY:
+        check('grade history is still switched on, and every observation is unchanged', st['features']['gradeHistory'] is True and d['gradeHistory'] == OBSERVATIONS, [st['features'].get('gradeHistory'), d.get('gradeHistory')])
+        check('an official grade, a GPA row with a level and the legacy fields survive', [d['official'], d['gpaCourses'][0]['level']] == [{'101': 91.5}, 'ap'], d.get('gpaCourses'))
+    elif SCHEMA2:
         check('V1.2.0: an official grade, a GPA row with a level and the legacy fields survive; new grade data starts empty', [d['official'], d['gpaCourses'][0]['level'], d.get('gradeHistory', []), d.get('officialGrades', {}), d.get('gpaConfig')] == [{'101': 91.5}, 'ap', [], {}, None], [d.get('official'), d.get('gpaCourses'), d.get('gradeHistory'), d.get('officialGrades'), d.get('gpaConfig')])
         check('V1.2.0: the new dashboard settings have their defaults and no grade history is switched on', [st.get('dashboard', {}).get('coverHeight', 112), st.get('dashboard', {}).get('showCodes', False), st['features'].get('gradeHistory', False)] == [112, False, False], st.get('dashboard'))
     check('collected assignments and the account scope are untouched', allv['items']['9001']['title'] == 'Cell lab' and allv['nx:scope'] == scope)
@@ -95,10 +106,25 @@ try:
     check('a small What’s new notice is shown', 'what’s new' in body.lower())
     c.ev(p, "(()=>{const b=document.querySelector('[aria-label=\"What is new\"] button');b.click();return true})()"); time.sleep(1.5)
     st = json.loads(c.ev(s2, "chrome.storage.local.get('nx:settings').then(r=>JSON.stringify(r['nx:settings']))"))
-    check('dismissing it is remembered', st['seenVersion'] == '1.3.3' and 'what’s new' not in c.ev(p, 'document.body.innerText').lower())
+    check('dismissing it is remembered', st['seenVersion'] == '1.3.4' and 'what’s new' not in c.ev(p, 'document.body.innerText').lower())
     c.send('Page.reload', session=p); time.sleep(3)
     check('it does not come back after a reload', 'what’s new' not in c.ev(p, 'document.body.innerText').lower() and 'Welcome' not in c.ev(p, 'document.body.innerText'))
     c.shot(p, OUT + '/update-after.png')
+    if HISTORY:
+        clicked = lambda label: c.ev(p, "(()=>{const b=[...document.querySelectorAll('button,a,[role=tab]')].find(e=>e.textContent.trim()===%s);if(!b)return false;b.click();return true})()" % json.dumps(label))
+        opened = clicked('Grades'); time.sleep(1.5); tab = clicked('History'); time.sleep(1.5)
+        dots = c.ev(p, "document.querySelectorAll('svg.gchart circle').length")
+        listed = c.ev(p, 'document.body.innerText')
+        check('the History graph draws the two course-total observations', opened and tab and dots == 2 and '90.55%' in listed and '88.2%' in listed, (opened, tab, dots))
+        c.shot(p, OUT + '/update-history.png')
+        read = lambda: json.loads(c.ev(s2, "chrome.storage.local.get('nx:data:%s').then(r=>JSON.stringify(r['nx:data:%s'].gradeHistory))" % (scope, scope)))
+        op = "chrome.runtime.sendMessage({type:'nxOp', name:'setOfficialGrade', args:{courseId:'101', letter:'A', percent:94, period:'', record:true}}).then(r=>JSON.stringify(r))"
+        c.ev(s2, op); c.ev(s2, op); time.sleep(1)
+        now = read()
+        check('a new observation is added once, after the old ones, which are unchanged', now[:4] == OBSERVATIONS and len(now) == 5 and now[4]['pct'] == 94, now)
+        c.send('Extensions.loadUnpacked', {'path': folder}); time.sleep(3)
+        wake = c.send('Target.createTarget', {'url': 'chrome-extension://%s/src/popup.html' % ext})['targetId']; s2 = c.attach(wake); c.send('Page.enable', session=s2); time.sleep(3)
+        check('another reload changes and duplicates nothing', read() == now, read())
     after = json.loads(c.ev(s2, "chrome.storage.local.get(null).then(r=>JSON.stringify(Object.keys(r).sort()))"))
     check('no user data key was lost (only the new picture asset was added)', [k for k in before if k not in after] == [], [k for k in before if k not in after])
 finally:

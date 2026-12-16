@@ -68,24 +68,46 @@
     return { ok: true, why: '', events: events.slice(0, LIMITS.events), skipped: skipped + unzoned + Math.max(0, events.length - LIMITS.events), unzoned };
   }
 
+  const weekday = (d) => (d + 4) % 7;                           // 1 January 1970 was a Thursday
+  /** How far a repeat is ever followed (about 110 years), so that no file can keep the screen busy. */
+  const MAX_DAYS = 40000;
+
+  /** Whether the repeat rule puts an occurrence on this day, before exclusions and limits. */
+  function fits(ev, d) {
+    const r = ev.r, first = Math.floor(ev.s / DAY);
+    const days = r.days.length ? r.days : [weekday(first)];
+    if (r.f === 'DAILY') return (d - first) % r.i === 0 && (!r.days.length || r.days.includes(weekday(d)));
+    // Which day a week starts on matters when it repeats every other week; Monday unless the file says.
+    const week = (x) => Math.floor((x - ((weekday(x) - (r.w ?? 1) + 7) % 7)) / 7);
+    return days.includes(weekday(d)) && (week(d) - week(first)) % r.i === 0;
+  }
+
   /** The wall-clock starts of one event that fall on the given day (a day number), following its repeat rule. */
   function startsOn(ev, day) {
     const first = Math.floor(ev.s / DAY), time = ev.s - first * DAY;
-    if (day < first) return null;
+    if (day < first || day - first > MAX_DAYS) return null;
     if (!ev.r) return day === first ? ev.s : null;
-    const r = ev.r, weekday = (d) => (d + 4) % 7;                 // 1 January 1970 was a Thursday
-    const days = r.days.length ? r.days : [weekday(first)];
-    const fits = (d) => {
-      if (r.f === 'DAILY') return (d - first) % r.i === 0 && (!r.days.length || r.days.includes(weekday(d)));
-      // Which day a week starts on matters when it repeats every other week; Monday unless the file says.
-      const week = (x) => Math.floor((x - ((weekday(x) - (r.w ?? 1) + 7) % 7)) / 7);
-      return days.includes(weekday(d)) && (week(d) - week(first)) % r.i === 0;
-    };
-    if (!fits(day) || ev.x.includes(day)) return null;
+    const r = ev.r;
+    if (!fits(ev, day) || ev.x.includes(day)) return null;
     const start = day * DAY + time;
     if (r.until && start > r.until) return null;
-    if (r.count) { let n = 0; for (let d = first; d <= day && n <= r.count; d++) if (fits(d)) n++; if (n > r.count) return null; }
+    if (r.count) { let n = 0; for (let d = first; d <= day && n <= r.count; d++) if (fits(ev, d)) n++; if (n > r.count) return null; }
     return start;
+  }
+
+  /** Whether an event still has a date from this wall-clock moment on. A repeat with a count can have run out. */
+  function continuesAfter(ev, wall) {
+    if (!ev.r) return ev.s > wall;
+    if (ev.r.until && ev.r.until <= wall) return false;
+    if (!ev.r.count) return true;
+    const first = Math.floor(ev.s / DAY), time = ev.s - first * DAY;
+    let left = ev.r.count;
+    for (let d = first; left > 0 && d - first <= MAX_DAYS; d++) {
+      if (!fits(ev, d)) continue;
+      left--;
+      if (d * DAY + time > wall && !ev.x.includes(d)) return true;
+    }
+    return false;
   }
 
   /** The instant a wall-clock number means: exact for UTC, otherwise in the event's zone, else the school's. */
@@ -107,17 +129,6 @@
       }
     }
     return out.sort((a, b) => a.start - b.start || a.end - b.end);
-  }
-
-  /** Whether an event still has a date from this wall-clock moment on. A repeat with a count can have run out. */
-  function continuesAfter(ev, wall) {
-    if (!ev.r) return ev.s > wall;
-    if (ev.r.until && ev.r.until <= wall) return false;
-    if (!ev.r.count) return true;
-    // Every repeat falls within this many days of the first.
-    const first = Math.floor(ev.s / DAY), today = Math.floor(wall / DAY);
-    for (let d = Math.max(first, today); d <= first + ev.r.count * ev.r.i * 7 + 7; d++) { const s = startsOn(ev, d); if (s !== null && s > wall) return true; }
-    return false;
   }
 
   /**
