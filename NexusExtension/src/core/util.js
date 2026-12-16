@@ -107,5 +107,22 @@
     };
   }
 
-  root.NexusUtil = { kids, setChildren, life, isObject, clamp, num, uid, parseJSON, safeUrl, isSchoologyUrl, h, highlight, debounce };
+  // ---------- identity
+  /** Schoology numbers discussions apart from assignments and assessments, so the same number can mean two things. */
+  const space = (item) => (/\/discussion\/view\//.test((item && item.url) || '') || (item && item.kind) === 'discussion' ? 'd' : 'a');
+  const bareId = (id) => String(id).replace(/^[ad]/, '');
+
+  /**
+   * The id one sighting is kept under. It is Schoology's number, unless that number is already used by the other kind of
+   * work: then the newcomer is set apart as "d123" or "a123". What was stored first never moves, so ticks and notes stay
+   * with it. `get(id)` returns what is stored under an id.
+   */
+  function idFor(get, item) {
+    const bare = bareId(item.schoologyId), mine = space(item);
+    const at = get(bare);
+    if (get(mine + bare)) return mine + bare;
+    return !at || space(at) === mine ? bare : mine + bare;
+  }
+
+  root.NexusUtil = { idFor, bareId, space, kids, setChildren, life, isObject, clamp, num, uid, parseJSON, safeUrl, isSchoologyUrl, h, highlight, debounce };
 })(globalThis);

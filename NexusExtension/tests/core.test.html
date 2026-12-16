@@ -9,6 +9,7 @@
 <script src="../src/core/settings.js"></script>
 <script src="../src/core/images.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/store.js"></script><script src="../src/core/ops.js"></script>
 <script src="../src/core/scope.js"></script>
+<script src="../src/shared.js"></script>
 <script src="../src/core/assignments.js"></script>
 <script src="../src/core/search.js"></script>
 <script src="fixtures/grade-report.js"></script>
@@ -432,7 +433,8 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   check('numeric courses chart as numbers and keep their gap; an unknown course is empty', [B.series(h, '8').kind, B.series(h, '8').points.map((p) => p.gap), B.series(h, 'x').kind], ['numeric', [false, true, false], 'empty']);
   check('a date range only returns what was observed in it', B.series(h, '8', { from: 3600 }).points.length, 2);
   const many = Array.from({ length: 260 }, (_, i) => ({ courseId: '5', letter: '', percent: i % 100 + 1, at: i + 1 })).reduce((acc, o) => B.observe(acc, o), []);
-  check('history is capped per course, newest kept', [many.length, many.at(-1).at], [200, 260]);
+  check('history is never thinned: every observation stays', [many.length, many[0].at, many.at(-1).at], [260, 1, 260]);
+  check('a full history records nothing more and loses nothing', B.observe(many, { courseId: '5', letter: '', percent: 3, at: 999 }, { total: 260 }), many);
   check('letters are ordered best first for a letter chart', [B.ordinal('A+', B.GPA_PRESETS[0].rows).index, B.ordinal('B', B.GPA_PRESETS[0].rows).index > B.ordinal('A', B.GPA_PRESETS[0].rows).index, B.ordinal('Q', B.GPA_PRESETS[0].rows).index], [0, true, -1]);
   check('an older single-number official grade is still read as a percentage', [B.officialOf({ official: { 4: 88.5 } }, '4'), B.officialOf({ officialGrades: { 4: { letter: 'A', percent: null } }, official: { 4: 1 } }, '4').letter, B.officialOf({}, '4')], [{ letter: '', percent: 88.5, period: '', at: 0, src: 'entered', legacy: true }, 'A', null]);
   check('grades are described honestly, including unknown', [B.describe({ letter: 'A' }), B.describe({ percent: 91.5 }), B.describe({ letter: 'A', percent: 94 }), B.describe(null)], ['A', '91.5%', 'A · 94%', 'Not available']);
@@ -455,7 +457,7 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   check('an invalid custom scale is ignored and the preset kept', [d.gpaConfig.gradingSource, d.gpaConfig.gradingScale.length > 5, d.gpaConfig.weighted], ['preset', true, true]);
   NexusOps.apply(d, 'setCourse', { id: '5', patch: { coverHeight: 500 } }); NexusOps.apply(d, 'setCourse', { id: '6', patch: { coverHeight: null } });
   check('a course cover height is clamped, and null returns to the global height', [d.courses[5].coverHeight, d.courses[6].coverHeight], [320, null]);
-  check('the privacy: clearing all history also clears grade history', ((x) => { x.gradeHistory = [{ c: '1' }]; NexusOps.apply(x, 'clearHistory', {}); return x.gradeHistory.length; })(NexusStore.emptyData()), 0);
+  check('clearing remembered changes leaves grade history, which has its own button', ((x) => { x.gradeHistory = [{ c: '1' }]; x.history = [{}]; NexusOps.apply(x, 'clearHistory', {}); return [x.history.length, x.gradeHistory.length]; })(NexusStore.emptyData()), [0, 1]);
 }
 
 // ---------- Schoology's grade report (invented data in the observed shape)
@@ -642,6 +644,35 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   check('countdown: a calendar that has run out says so', say('2027-02-01T15:00:00Z'), 'Your imported calendar has no dates from today on');
   check('countdown: a period is only a course when you say so or the name is exact', [S3.courseFor(sched, 'Period 1', courses), S3.courseFor(sched, 'Biology', courses), S3.courseFor({ map: { 'Period 1': '2' } }, 'Period 1', courses), S3.courseFor({ map: { Biology: '' } }, 'Biology', courses), S3.courseFor({ map: { 'Period 1': '77' } }, 'Period 1', courses)], ['', '1', '2', '', '']);
   check('countdown: unusable files are refused', [S3.parse('<html>').ok, S3.parse('BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:Holiday\r\nDTSTART;VALUE=DATE:20261224\r\nEND:VEVENT\r\nEND:VCALENDAR').ok, S3.sanitize({ events: 'x' })], [false, false, null]);
+}
+// ---------- 1.3.4: identity and evidence
+{
+  const course = (id, name) => ({ id, name, listed: true });
+  const item = (id, courseId, extra = {}) => ({ schoologyId: id, title: 'Work ' + id, courseId, url: `https://x.schoology.com/assignment/${id}`, ...extra });
+  const entry = (id, extra = {}) => ({ assignmentId: id, title: 'Work ' + id, score: null, percent: null, letter: '', max: 10, exception: '', missing: true, ...extra });
+  const rcourse = (id, ...list) => ({ id, periods: [{ id: '1', items: list, categories: [] }] });
+  const courses = [course('1', 'Art'), course('2', 'Band')];
+  const items = { 9001: item('9001', '1'), 9002: item('9002', ''), 9003: item('9003', '1'), 9004: item('9004', '2'), 9005: item('9005', '1') };
+  const report = { fetchedAt: 10, matched: { 1: rcourse('a', entry('9001'), entry('9002'), entry('9003'), entry('9004'), entry('9006')), 2: rcourse('b', entry('9001'), entry('9002'), entry('9006')) }, unmatched: [rcourse('z', entry('9005'))] };
+  const rows = Object.fromEntries(A.rows(items, courses, { completed: {} }, Date.parse('2026-12-16T12:00:00Z'), '', report).map((r) => [r.id, r]));
+  check('work two report courses claim says nothing about completion or missing', [rows[9001].evidence, rows[9001].official, rows[9002].evidence, rows[9002].official], ['ambiguous', 'unknown', 'ambiguous', 'unknown']);
+  check('one claim in the same course is used', [rows[9003].evidence, rows[9003].official], ['verified', 'missing']);
+  check('a claim from a different course is not used', [rows[9004].evidence, rows[9004].official], ['conflict', 'unknown']);
+  check('an unlinked report course claiming it as well as nobody else is used by its number', [rows[9005].evidence, rows[9005].official], ['incomplete', 'missing']);
+  check('ambiguous work is not listed as missing on its own', rows[9006], undefined);
+  check('the reason is said', /more than one course/.test(A.why(rows[9001])), true);
+
+  const store = { 5000: { url: 'https://x.schoology.com/assignment/5000' } }, get = (id) => store[id];
+  const talk = { schoologyId: '5000', url: 'https://x.schoology.com/discussion/view/5000' };
+  check('a discussion with an assignment number gets an id of its own; the first one stays put', [U.idFor(get, talk), U.idFor(get, { schoologyId: '5000', url: 'https://x.schoology.com/assignment/5000' })], ['d5000', '5000']);
+  store.d5000 = talk;
+  check('it stays under that id, also when refreshed by it', [U.idFor(get, talk), U.idFor(get, { ...talk, schoologyId: 'd5000' })], ['d5000', 'd5000']);
+  check('the report still finds it by number', A.evidenceOf(report) && NexusShared.payload([{ ...talk, schoologyId: 'd5000', title: 'T' }, { ...items[9001] }], '1', true, []).assignments.map((x) => x.schoologyId), [undefined, '9001']);
+
+  const merged = NexusShared.mergeItem({ submission: 'submitted', submissionAt: 1 }, { noDropbox: true }, 5);
+  check('a page without its drop box keeps an earlier hand-in and marks it', [merged.submission, merged.submissionUnseen, merged.noDropbox], ['submitted', 5, undefined]);
+  check('an empty box seen earlier is dropped with the box', NexusShared.mergeItem({ submission: 'missing', submissionAt: 1 }, { noDropbox: true }, 5).submission, undefined);
+  check('seeing the hand-in again clears the mark', NexusShared.mergeItem(merged, { submission: 'late' }, 9).submissionUnseen, undefined);
 }
 } catch (error) { failures++; results.push('FAIL exception ' + error.stack); }
 document.getElementById('out').textContent = results.join('\n') + `\nRESULT: ${results.length} checks, ${failures} failures`;

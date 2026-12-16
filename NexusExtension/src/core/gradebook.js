@@ -190,13 +190,11 @@
     const prev = [...list].reverse().find((e) => e.c === entry.c && e.p === entry.p);
     if (prev && sameGrade(prev, entry)) return list;
     if (!prev && entry.gap) return list;         // nothing was ever recorded, so a gap says nothing
-    const next = [...list, entry];
-    const per = o.perCourse || 200, total = o.total || 1500;
-    const mine = next.filter((e) => e.c === entry.c);
-    let out = next;
-    if (mine.length > per) { const drop = new Set(mine.slice(0, mine.length - per)); out = next.filter((e) => !drop.has(e)); }
-    return out.length > total ? out.slice(out.length - total) : out;
+    // History is never thinned to make room. When it is full, nothing further is recorded, and the History tab says so.
+    if (list.length >= (o.total || HISTORY_MAX)) return list;
+    return [...list, entry];
   }
+  const HISTORY_MAX = 20000;
 
   /** What a graph may draw: the recorded points, a kind, and when tracking began. Nothing is filled in between. */
   function series(history, courseId, opts) {
@@ -232,5 +230,5 @@
     return g.letter && n ? `${g.letter} · ${n}` : g.letter || n;
   }
 
-  root.NexusGradebook = { parseGradeText, GRADING_PRESETS, GPA_PRESETS, DEFAULT_LEVELS, validateGradingScale, validateGpaScale, cleanRows, letterFor, pointsFor, gpaConfig, scaleSource, gpa, observe, series, ordinal, officialOf, describe };
+  root.NexusGradebook = { parseGradeText, GRADING_PRESETS, GPA_PRESETS, DEFAULT_LEVELS, validateGradingScale, validateGpaScale, cleanRows, letterFor, pointsFor, gpaConfig, scaleSource, gpa, observe, HISTORY_MAX, series, ordinal, officialOf, describe };
 })(globalThis);

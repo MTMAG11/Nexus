@@ -94,6 +94,7 @@ async function save(values) {
 async function remember(found, extra = {}) {
   const { items, sent, pending, failed, unread } = await state();
   const now = Date.now();
+  found = found.map((item) => ({ ...item, schoologyId: NexusUtil.idFor((id) => items[id], item) }));
   await recordGrades(items, found, now).catch(() => {});
   for (const item of found) {
     items[item.schoologyId] = NexusShared.mergeItem(items[item.schoologyId], item, now);

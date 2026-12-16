@@ -250,6 +250,8 @@
       if (absent.length) item.absent = absent;
       // The grading line was drawn (category or period beside it) and holds no grade.
       if (!item.grade && (category || period) && doc.querySelector(SELECTORS.grade)) item.gradeRemoved = true;
+      // Likewise, a whole page that shows neither a drop box nor a hand-in.
+      if (!item.submission && (category || period)) item.noDropbox = true;
     }
     result.items.push(item);
   }
@@ -399,12 +401,13 @@
     const unique = new Map();
     for (const item of result.items) {
       if (!item.title) { result.warnings.push('An entry without a title was skipped.'); continue; }
-      const previous = unique.get(item.schoologyId) || {};
+      const identity = (/\/discussion\/view\//.test(item.url || '') ? 'd' : 'a') + item.schoologyId;
+      const previous = unique.get(identity) || {};
       for (const [k, v] of Object.entries(item)) {
         if (k === 'overdue') previous.overdue = previous.overdue || v;
         else if (v !== '' && !(Array.isArray(v) && !v.length)) previous[k] = v;
       }
-      unique.set(item.schoologyId, previous);
+      unique.set(identity, previous);
     }
     result.items = [...unique.values()];
     const linksExist = [...doc.querySelectorAll('a[href]')].some((a) => assignmentId(a.getAttribute('href')));

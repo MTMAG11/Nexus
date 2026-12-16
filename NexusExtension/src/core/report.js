@@ -210,19 +210,21 @@
     const count = (id) => votes.get(id) || 0;
     // Two or more different assessments somewhere else, at least as many as here, is evidence against a course.
     const disputed = (id) => [...votes].some(([other, n]) => other !== id && n >= 2 && n >= count(id));
+    // Stronger than a matching number or a remembered choice: clearly more shared work points somewhere else.
+    const outweighed = (id) => [...votes].some(([other, n]) => other !== id && n >= 2 && n > count(id));
     const same = courses.filter((c) => c.name && c.section && names.includes(heading(c.name + ': ' + c.section))).map((c) => c.id);
     const meta = same.length === 1 ? same[0] : '';
     const out = (id, method) => ({ id, method, n: count(id), meta, heading: names[0] });
     const no = (why) => ({ id: '', method: '', why, meta, heading: names[0] });
 
     const direct = byId.has(rc.id) ? rc.id : byId.has(rc.linkId) ? rc.linkId : '';
-    const sound = direct && !(count(direct) === 0 && disputed(direct));
+    const sound = direct && !outweighed(direct);
     if (sound) return out(direct, 'direct');
 
     const saved = links[rc.id];
     const still = !!saved && byId.has(saved.c) && names.includes(saved.h);
     // Your own choice stands until the course, its heading, or what the course list says about it changes.
-    if (still && saved.m === 'user' && (!meta || meta === saved.c || meta === saved.meta)) return out(saved.c, 'user');
+    if (still && saved.m === 'user' && (!meta || meta === saved.c || meta === saved.meta)) return outweighed(saved.c) ? no('conflict') : out(saved.c, 'user');
     if (direct) return no('conflict');
 
     if (meta) return disputed(meta) ? no('conflict') : out(meta, 'title');
@@ -272,7 +274,8 @@
   function linksAfter(report, result, saved, at) {
     const before = saved || {};
     const next = { ...before };
-    for (const c of result.unmatched) delete next[c.id];
+    // A link you made is yours to remove; one that is contradicted for now is only not used.
+    for (const c of result.unmatched) if (!next[c.id] || next[c.id].m !== 'user') delete next[c.id];
     for (const [courseId, c] of Object.entries(result.how)) {
       if (c.method === 'direct' || c.method === 'saved') continue;
       const old = before[c.reportId];

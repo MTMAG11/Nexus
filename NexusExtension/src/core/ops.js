@@ -94,7 +94,7 @@
     clearSearches(d) { d.searches = []; },
     clearNotes(d) { d.notes = {}; },
     clearBookmarks(d) { d.bookmarks = []; },
-    clearHistory(d) { d.history = []; d.seenGrades = {}; d.gradeHistory = []; },
+    clearHistory(d) { d.history = []; d.seenGrades = {}; },        // grade history has its own button
     clearSims(d) { d.sims = {}; },
     clearCompleted(d) { d.completed = {}; },
     clearAll(d) { Object.assign(d, root.NexusStore.emptyData()); },

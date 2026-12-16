@@ -32,6 +32,7 @@
         if (st.index) parts.push(h('span', { class: 'small muted' }, st.index));
         if (st.indexStatus === 'running' || st.indexStatus === 'pending') parts.push(btn('Pause', () => ctx.act.index('pause'), { kind: 'quiet' }));
         else if (st.indexStatus === 'paused') parts.push(btn('Resume', () => ctx.act.index('resume'), { kind: 'quiet' }));
+        else if (st.indexStatus === 'done' && ctx.index && ctx.index.evicted) parts.push(btn('Read older materials again', () => ctx.act.index('restart'), { kind: 'quiet', title: 'Some older items were removed to save space. This reads the older folders once more.' }));
         else if (!st.indexStatus && ctx.courseViews.length) parts.push(btn('Search older materials', () => ctx.act.index('resume'), { kind: 'quiet', title: 'Reads older folders in the background, a little at a time' }));
         if (ctx.env === 'app') parts.push(h('details', { class: 'small' }, h('summary', {}, 'More'), btn('Full scan of all courses', () => { if (ctx.act.confirm('A full scan reads every course and folder, so it can take a long time. You can keep using Nexus meanwhile and cancel at any time. Continue?')) ctx.act.refresh('full'); }, { disabled: !ctx.origin })));
       }

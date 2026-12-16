@@ -4,7 +4,7 @@
 
   const DUE_KEYS = ['due', 'dueExact', 'dueLocal', 'dueText'];
   /** Facts about a scan, not about the assignment. */
-  const TRANSIENT = ['fromFolder', 'unreadable', 'truncated', 'offset', 'gradeRemoved'];
+  const TRANSIENT = ['fromFolder', 'unreadable', 'truncated', 'offset', 'gradeRemoved', 'noDropbox'];
 
   /** Combines two sightings of one assignment. A missing value never erases a known one. */
   function mergeItem(old, item, now) {
@@ -30,7 +30,11 @@
     }
     // A whole assignment page with its grading line and no grade: the grade shown before has been taken back.
     if (item.gradeRemoved && !item.grade) delete merged.grade;
-    if (item.submission) merged.submissionAt = now;
+    if (item.submission) { merged.submissionAt = now; delete merged.submissionUnseen; }
+    // A whole page with no drop box and no hand-in. An empty box seen earlier no longer says anything; a hand-in seen
+    // earlier is kept, and marked as no longer shown, because a missing part of a page is not proof it was withdrawn.
+    else if (item.noDropbox && merged.submission === 'missing') { delete merged.submission; delete merged.submissionAt; }
+    else if (item.noDropbox && merged.submission) merged.submissionUnseen = now;
     const dueBefore = merged.dueLocal || merged.due || '';
     if (item.due) {
       // A printed time that says the same as an exact timestamp adds nothing. Anything else is newer and wins.
@@ -124,7 +128,8 @@
   }
 
   const assignment = (i, host) => ({
-    schoologyId: i.schoologyId, title: i.title, courseName: i.courseName || undefined, due: i.due || undefined,
+    // Nexus Desk takes digits only; an id set apart here is left out and the app matches by the assignment's address.
+    schoologyId: /^\d+$/.test(i.schoologyId) ? i.schoologyId : undefined, title: i.title, courseName: i.courseName || undefined, due: i.due || undefined,
     dueLocal: i.dueExact ? i.dueLocal : undefined, dueText: i.dueText || undefined,
     description: i.description || undefined, url: i.url, resources: i.resources || [],
     overdue: isOverdue(i) || undefined,

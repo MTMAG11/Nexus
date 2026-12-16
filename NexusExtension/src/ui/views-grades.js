@@ -117,7 +117,12 @@
     const how = ctx.report && ctx.report.how[course.id], rc = root.NexusModel.reportCourse(ctx, course.id);
     if (!how || !rc) return null;
     return h('p', { class: 'small muted row' }, `In your grade report as “${rc.title || 'Untitled course'}”, matched by ${HOW[how.method]}.`,
-      how.method === 'user' ? btn('Remove link', () => ctx.act.op('unlinkReport', { reportId: rc.id }), { kind: 'quiet' }) : null);
+      how.method === 'user' ? btn('Remove link', () => {
+        const link = ctx.data.reportLinks[rc.id];
+        const n = link ? (ctx.data.gradeHistory || []).filter((e) => e.c === link.c && e.src === 'schoology' && e.at >= link.from).length : 0;
+        if (n && !ctx.act.confirm(`Removing this link also deletes the ${n} grade history observation${n === 1 ? '' : 's'} recorded for this course because of it.`)) return;
+        ctx.act.op('unlinkReport', { reportId: rc.id });
+      }, { kind: 'quiet' }) : null);
   }
 
   // ---------- one course

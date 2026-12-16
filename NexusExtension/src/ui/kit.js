@@ -132,7 +132,7 @@
     const live = !!(sync && sync.running && now - beat < 90000);
     const p = (sync && sync.progress) || {};
     const lost = idx && idx.gaveUp ? ` ${idx.gaveUp} older folder${idx.gaveUp === 1 ? '' : 's'} could not be read.` : '';
-    const idxText = !idx ? '' : idx.status === 'done' ? (lost ? 'Older materials were read, except some.' + lost : 'Older materials are indexed.') + (idx.evicted ? ' Some older items were later removed to save space.' : '') : idx.status === 'paused' ? 'Indexing older materials is paused.'
+    const idxText = !idx ? '' : idx.status === 'done' ? (lost ? 'Older materials were read, except some.' + lost : 'Older materials are indexed.') + (idx.evicted ? ' Not everything is available here: some older items were later removed to save space.' : '') : idx.status === 'paused' ? 'Indexing older materials is paused.'
       : `Older materials are being indexed in the background${idx.done ? ` (${idx.done} folder${idx.done === 1 ? '' : 's'} so far)` : ''}.`;
     const base = { index: idxText, indexStatus: idx ? idx.status : '', stats: last && last.stats, last };
     if (live) {

@@ -80,7 +80,7 @@
       d.reportLinks[id] = { c: String(l.c), m: l.m, h: str(l.h, 300), n: U.num(l.n, 0), meta: str(l.meta, 40), from: U.num(l.from, 0), at: U.num(l.at, 0) };
     }
     if (root.NexusSchedule) d.schedule = root.NexusSchedule.sanitize(s.schedule);
-    if (Array.isArray(s.gradeHistory)) d.gradeHistory = s.gradeHistory.filter((e) => U.isObject(e) && /^[\w-]{1,40}$/.test(String(e.c))).slice(-1500)
+    if (Array.isArray(s.gradeHistory)) d.gradeHistory = s.gradeHistory.filter((e) => U.isObject(e) && /^[\w-]{1,40}$/.test(String(e.c))).slice(-20000)
       .map((e) => ({ c: String(e.c), p: str(e.p, 30), l: str(e.l, 6), pct: numOr(e.pct) === undefined ? null : U.clamp(e.pct, 0, 1000), at: U.num(e.at, 0), src: e.src === 'schoology' ? 'schoology' : 'entered', ...(e.gap === true ? { gap: true } : {}) }));
     if (U.isObject(s.gpaConfig) && root.NexusGradebook) {
       const g = root.NexusGradebook.gpaConfig(s.gpaConfig, [], null);

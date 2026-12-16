@@ -117,7 +117,7 @@
   const keyOfUrl = (url, kind, id) => {
     const talk = /\/discussion\/view\/(\d+)/.exec(url || '');
     if (talk) return 'd:' + talk[1];
-    return (kind === 'discussion' ? 'd:' : 'a:') + id;
+    return (kind === 'discussion' ? 'd:' : 'a:') + String(id).replace(/^[ad]/, '');      // an id set apart after a collision
   };
 
   /**
@@ -131,8 +131,10 @@
       for (const p of rc.periods || []) for (const i of [...p.items, ...p.categories.flatMap((c) => c.items)]) {
         const key = i.key || (i.assignmentId ? 'a:' + i.assignmentId : '');
         if (!key) continue;
-        const e = out.get(key) || { key, courseId, title: i.title, missing: false, pending: false, exempt: false, graded: false, text: '', zero: false, at: report.fetchedAt || 0 };
-        if (e.courseId !== courseId) e.courseId = e.courseId && courseId ? null : e.courseId || courseId;
+        const e = out.get(key) || { key, courseId, claims: new Set(), title: i.title, missing: false, pending: false, exempt: false, graded: false, text: '', zero: false, at: report.fetchedAt || 0 };
+        // Every report course that lists this work; '' is a report course not yet linked to one here.
+        e.claims.add(courseId || '?' + rc.id);
+        e.courseId = e.claims.size === 1 ? courseId : '';
         const graded = i.graded !== undefined ? i.graded : i.score !== null || i.percent !== null || !!i.letter;
         const exempt = i.exempt !== undefined ? i.exempt : /exempt|excused/i.test(i.exception || '');
         e.missing = e.missing || !!i.missing; e.pending = e.pending || !!i.pending; e.exempt = e.exempt || exempt;
@@ -147,6 +149,21 @@
     for (const [courseId, rc] of Object.entries(report.matched || {})) add(courseId, rc);
     for (const rc of report.unmatched || []) add('', rc);
     return out;
+  }
+
+  /**
+   * How far a report entry can be trusted for one collected assignment. Its own number identifies the work, so:
+   *  'verified'    one report course lists it, and it is the course the assignment was collected in;
+   *  'incomplete'  one report course lists it, but which course one of the two belongs to is not known;
+   *  'ambiguous'   more than one report course lists it, so it says nothing about this assignment;
+   *  'conflict'    the report lists it under a different course from the one it was collected in.
+   * Only the first two are ever used. '' when the report does not mention it.
+   */
+  function trust(e, courseId) {
+    if (!e) return '';
+    if (e.claims.size > 1) return 'ambiguous';
+    if (e.courseId && courseId) return e.courseId === courseId ? 'verified' : 'conflict';
+    return 'incomplete';
   }
 
   /**
@@ -214,6 +231,7 @@
         due: dl.due, instant: dl.instant, timeKnown: dl.timeKnown, approxClock: dl.approx, dueText: i.dueText || '', description: i.description || '', url: i.url || '', resources: i.resources || [], folder: i.folder || [],
         category: i.category || '', period: i.period || '',
         submission,                                  // Schoology: 'submitted' | 'late' | ''
+        submissionUnseen: !!i.submissionUnseen,
         grade: i.grade || (e && e.graded && !(e.missing && e.zero) ? e.text : ''), score,
         official: status, conflict, state,
         officialOverdue,
@@ -226,11 +244,12 @@
     const out = [];
     for (const i of Object.values(items || {})) {
       const key = keyOfUrl(i.url, i.kind, i.schoologyId);
-      let e = evidence.get(key);
-      // The report entry must belong to the same course, when both say which.
-      if (e && e.courseId && i.courseId && e.courseId !== i.courseId) e = null;
+      const e = evidence.get(key), standing = trust(e, i.courseId);
+      // Listed in the report, however uncertainly: it must not be listed a second time below.
       if (e) used.add(key);
-      out.push(make(i, e));
+      const row = make(i, standing === 'verified' || standing === 'incomplete' ? e : null);
+      row.evidence = standing;
+      out.push(row);
     }
     // Work Schoology marks Missing that was never collected from the course pages is still listed.
     for (const [key, e] of evidence) {
@@ -294,6 +313,9 @@
   /** Why this row is where it is, in one sentence. */
   function why(r) {
     if (r.conflict) return r.conflict;
+    if (r.evidence === 'ambiguous') return 'Your grade report lists this work under more than one course, so Nexus does not use that entry.';
+    if (r.evidence === 'conflict') return 'Your grade report lists this work under a different course, so Nexus does not use that entry.';
+    if (r.submissionUnseen && r.submission) return 'Schoology showed it as handed in earlier. The page no longer shows a drop box, so Nexus kept what it saw.';
     if (r.state === 'review') return 'You marked it done here, but Schoology’s grade report says Missing.';
     if (r.official === 'missing') return 'Schoology’s grade report marks it Missing.';
     if (r.official === 'exempt') return 'Schoology marks you exempt from it.';
@@ -341,5 +363,5 @@
 
   const counts = (list, now, offset) => Object.fromEntries(Object.entries(VIEWS).map(([k, v]) => [k, list.filter((r) => v.test(r, now, offset)).length]));
 
-  root.NexusAssignments = { PALETTE, defaultColor, dueOf, parseDue, nowKey, todayDate, schoolOffset, schoolClock, zoneOffset, deadlineOf, why, lookAlikes, courseView, courseList, rows, evidenceOf, labels, dedupe, isSubmitted, isGraded, isFinished, VIEWS, SORTS, select, agenda, counts };
+  root.NexusAssignments = { PALETTE, defaultColor, dueOf, parseDue, nowKey, todayDate, schoolOffset, schoolClock, zoneOffset, deadlineOf, why, lookAlikes, courseView, courseList, rows, evidenceOf, trust, labels, dedupe, isSubmitted, isGraded, isFinished, VIEWS, SORTS, select, agenda, counts };
 })(globalThis);
