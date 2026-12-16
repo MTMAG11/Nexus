@@ -12,6 +12,9 @@ Beta packages are built locally, kept on the owner's Desktop and not published.
   one-off dates are not read.
 - Updating an install: [docs/updating.md](docs/updating.md).
 
+Package `~/Desktop/Nexus-Extension-1.3.5-beta.zip`, built from commit `e61137d`, 217808 bytes,
+SHA-256 `e59a716420b9554c1907289cebe4206595dfb6d54fab7f2b2667cfc58f778843`.
+
 ## 1.3.4 (manifest 1.8.4)
 - Grades has an Insights view, a setting for how grades are shown, and (with history on) a list of what changed between
   readings of the grade report. See [docs/insights.md](docs/insights.md).
