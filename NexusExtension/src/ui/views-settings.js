@@ -271,6 +271,63 @@
     return body;
   }
 
+  /** The complete backup: save it, look inside one, put it back. */
+  function backups(ctx, k) {
+    const { h, btn } = k;
+    const title = h('h2', {}, 'Back up and restore');
+    if (ctx.env === 'page') return h('div', { class: 'card stack' }, title, h('p', {}, 'Backups are made and restored on the extension’s own page, not inside Schoology.'),
+      h('div', { class: 'row' }, btn('Open backup and restore', () => ctx.act.openPage('app/app.html#settings?tab=data'), { kind: 'primary' })));
+    const out = h('div', { class: 'stack', 'aria-live': 'polite' });
+    const say = (text, alert) => U.setChildren(out, h('p', { class: alert ? 'notice' : 'small', role: alert ? 'alert' : 'status' }, text));
+    const everyone = h('input', { type: 'checkbox' });
+    const stamp = () => new Date().toISOString().slice(0, 10);
+    const save = async () => {
+      say('Preparing the backup…');
+      const r = await ctx.act.backup(everyone.checked);
+      if (!r || !r.ok) return say((r && r.error) || 'The backup could not be made.', true);
+      download(ctx.doc, `nexus-backup-${stamp()}.json`, r.text);
+      say(`Backup saved to your downloads. Keep it somewhere safe: it holds your private notes and grades.${r.others && !everyone.checked ? ` ${r.others} other account saved in this browser is not in it.` : ''}`);
+      return r;
+    };
+    const names = { gradeHistory: 'grade history readings', gradeChanges: 'recorded grade changes', notes: 'notes', bookmarks: 'bookmarks', completed: 'completion marks', courses: 'customised courses', sims: 'courses with what-ifs', gradeConfig: 'courses with grade setups', gpaCourses: 'GPA entries', officialGrades: 'entered official grades' };
+    const show = (text, s) => {
+      const withSettings = h('input', { type: 'checkbox', checked: true });
+      const prefer = h('select', { 'aria-label': 'Where this device and the backup differ' }, h('option', { value: 'here' }, 'keep what is on this device'), h('option', { value: 'file' }, 'use what is in the backup'));
+      const restore = async () => {
+        if (prefer.value === 'file' && !ctx.act.confirm('Where the two differ, the backup will replace what is on this device. Nothing is deleted and history is combined. Save a backup of this device first if you are unsure. Continue?')) return;
+        say('Restoring…');
+        const r = await ctx.act.restore({ text, prefer: prefer.value, settings: withSettings.checked });
+        if (!r || !r.ok) return say((r && r.error) || 'Nothing was restored.', true);
+        say(s.accounts.some((a) => a.current) ? 'Restored and checked.' : 'Restored and checked. It appears once you sign in to that school account on Schoology.');
+      };
+      U.setChildren(out,
+        h('p', {}, `Backup from ${s.createdAt ? new Date(s.createdAt).toLocaleString() : 'an unknown date'}${s.product ? ', Nexus ' + s.product : ''}, with ${s.pictures} picture${s.pictures === 1 ? '' : 's'}.`),
+        s.accounts.map((a) => h('p', { class: 'small' }, h('strong', {}, `${a.school}${a.current ? ' (the account signed in now)' : ' (not the account signed in now)'}: `),
+          Object.entries(a.counts).filter(([, n]) => n).map(([f, n]) => `${n} ${names[f]}`).join(', ') || 'no records')),
+        s.notes.map((n) => h('p', { class: 'notice small' }, n)),
+        h('div', { class: 'row' }, h('span', {}, 'Where the two differ,'), prefer),
+        h('label', { class: 'row' }, withSettings, h('span', {}, 'Also restore appearance and preferences')),
+        h('p', { class: 'small muted' }, 'Restoring adds what is missing and never deletes. Grade history from both is kept, without duplicates. Each account’s records stay under that account.'),
+        h('div', { class: 'row' }, btn('Restore this backup', restore, { kind: 'primary' }), btn('Cancel', () => U.setChildren(out))));
+    };
+    const file = h('input', { type: 'file', accept: '.json,application/json', 'aria-label': 'Restore from a backup file' });
+    file.addEventListener('change', async () => {
+      const f = file.files && file.files[0];
+      if (!f) return;
+      if (f.size > 30_000_000) return say('That file is too large to be a Nexus backup.', true);
+      say('Reading…');
+      const text = await f.text(), r = await ctx.act.readBackup(text);
+      file.value = '';
+      if (!r || !r.ok) return say((r && r.error) || 'That file could not be read.', true);
+      show(text, r.summary);
+    });
+    return h('div', { class: 'card stack' }, title,
+      h('p', {}, 'A complete backup is one file with your grade history, grades and GPA setup, notes, bookmarks, completion marks, course pictures, calendar, themes and settings. It does not hold the pages collected from Schoology (a refresh brings them back), your password or any sign-in.'),
+      h('label', { class: 'row' }, everyone, h('span', {}, 'Include other Schoology accounts saved in this browser')),
+      h('div', { class: 'row' }, btn('Export complete backup', save, { kind: 'primary' })),
+      h('div', { class: 'row' }, h('span', {}, 'Restore backup: '), file), out);
+  }
+
   function data(ctx, k) {
     const { h, btn } = k; const d = ctx.data;
     const counts = [['Assignments collected from Schoology', Object.keys(ctx.items).length, null], ['Courses collected', ctx.courses.length, null], ['Notes', Object.keys(d.notes).length, 'clearNotes'],
@@ -290,10 +347,11 @@
         h('p', { class: 'small muted' }, 'Storage used: ', bytes, '.'), full,
         h('p', { class: 'small muted' }, root.NexusScope.isVerified(ctx.scope) ? 'Data is kept separately for each Schoology account and school (this is: ' + ctx.scope.replace(/\|.*/, '') + ').' : 'No Schoology account is confirmed yet, so no academic data is shown.'),
         h('div', { class: 'row' }, btn('Clear collected pages', () => { if (ctx.act.confirm('Clear what was collected from Schoology? Your notes, completion marks, history, pictures and settings are kept. The next refresh collects it again.')) ctx.act.clearCollected(); }, { kind: 'quiet' }))),
-      h('div', { class: 'card stack' }, h('h2', {}, 'Export or erase'),
-        h('div', { class: 'row' }, btn('Export my notes, bookmarks and settings', () => download(ctx.doc, 'nexus-extension-my-data.json', JSON.stringify({ format: 'nexus-extension-data', version: 1, settings: ctx.settings, data: { notes: d.notes, bookmarks: d.bookmarks, completed: d.completed, courses: d.courses, gradeConfig: d.gradeConfig, sims: d.sims, gpaCourses: d.gpaCourses } }, null, 2))),
-          btn('Erase everything this extension stores', () => { if (ctx.act.confirm('Erase all settings, notes, bookmarks and collected data from this extension? This cannot be undone. Nothing in Schoology or Nexus Desk is touched.')) ctx.act.eraseAll(); }, { kind: 'danger' })),
-        h('p', { class: 'small muted' }, 'The export contains your private notes and grade setups. Keep it somewhere safe. It does not contain your Schoology password, which this extension never sees.')),
+      backups(ctx, k),
+      h('div', { class: 'card stack' }, h('h2', {}, 'Preferences only, or erase'),
+        h('div', { class: 'row' }, btn('Export preferences only', () => download(ctx.doc, 'nexus-preferences.json', JSON.stringify({ format: 'nexus-extension-preferences', version: 1, settings: ctx.settings }, null, 2))),
+          btn('Erase everything this extension stores', () => { if (ctx.act.confirm('Erase all settings, notes, bookmarks, grade history and collected data from this extension? This cannot be undone. Export a complete backup first if you may want any of it. Nothing in Schoology or Nexus Desk is touched.')) ctx.act.eraseAll(); }, { kind: 'danger' })),
+        h('p', { class: 'small muted' }, 'Preferences only is your settings and themes. It is not a backup: it has no grades, history or notes.')),
       h('div', { class: 'card' }, h('h2', {}, 'What the extension is allowed to do'), h('ul', { class: 'small stack' },
         h('li', {}, '• Read and add to pages on schoology.com (the sites your school uses), to collect your own assignments and apply your theme.'),
         h('li', {}, '• Store data on this device (storage).'), h('li', {}, '• Run a background timer for optional automatic refresh (alarms) and read pages in a hidden tab (offscreen).'),

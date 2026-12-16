@@ -1,5 +1,5 @@
 // The only writer of the collected list, and the only code that talks to the Mac app.
-importScripts('shared.js', 'core/util.js', 'core/grades.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/gradebook.js', 'core/report.js', 'core/insights.js', 'core/schedule.js', 'core/store.js', 'core/scope.js', 'core/ops.js');
+importScripts('shared.js', 'core/util.js', 'core/grades.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/gradebook.js', 'core/report.js', 'core/insights.js', 'core/schedule.js', 'core/store.js', 'core/scope.js', 'core/ops.js', 'core/backup.js');
 const HOST = 'com.nexusdesk.bridge';
 let queue = Promise.resolve();
 
@@ -649,6 +649,36 @@ const handlers = {
     if (dataUrl && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(dataUrl)) return { ok: false, error: 'That is not a usable image.' };
     if (dataUrl && dataUrl.length > 1_500_000) return { ok: false, error: 'That image is too large. Use one under about 1 MB.' };
     await nx.setBackground(dataUrl || null);
+    return { ok: true };
+  },
+  /** The complete backup of the confirmed account (and, if asked, the other accounts saved here), as text. */
+  async nxBackup({ everyAccount }) {
+    await ready;
+    const scope = await currentScope();
+    if (!scope) return { ok: false, error: 'Nexus cannot confirm which Schoology account this is. Open Schoology, sign in, then try again.' };
+    const all = await chrome.storage.local.get(null), m = chrome.runtime.getManifest();
+    const backup = NexusBackup.build(all, { scope, everyAccount: everyAccount === true, product: m.version_name, manifest: m.version, now: Date.now() });
+    const others = Object.keys(all).filter((k) => k.startsWith('nx:data:') && k !== 'nx:data:' + scope).length;
+    return { ok: true, text: JSON.stringify(backup), others };
+  },
+  /** Checks a backup file and says what is in it. Changes nothing. */
+  async nxBackupRead({ text }) {
+    await ready;
+    const got = await NexusBackup.read(text);
+    if (!got.ok) return { ok: false, error: got.why };
+    return { ok: true, summary: NexusBackup.summary(got.backup, got.notes, await currentScope()) };
+  },
+  /** Puts a backup back. Each account's records go only under that account; none appears until it is signed in. */
+  async nxRestore({ text, prefer, settings }) {
+    await ready;
+    const got = await NexusBackup.read(text);
+    if (!got.ok) return { ok: false, error: got.why };
+    await nx.init();
+    try { await nx.restore(got.backup, { prefer: prefer === 'file' ? 'file' : 'here', settings: settings !== false, currentScope: await currentScope() }); }
+    catch (error) { return { ok: false, error: String(error.message || error) }; }
+    await locked(migrateIds).catch(() => {});
+    const scope = await currentScope();
+    if (scope) await linkGrades(scope).catch(() => {});
     return { ok: true };
   },
   /** Deletes everything this extension keeps (settings, your notes, collected work). Asked for explicitly by the user. */

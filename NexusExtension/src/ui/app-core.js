@@ -28,6 +28,10 @@
       // A change that was not saved says so.
       op: (name, args) => send({ type: 'nxOp', name, args, userId: options.userId ? options.userId() : undefined }).then((r) => { if (r && r.ok === false) act.toast(r.error || 'That was not saved.'); return r; }),
       clearCollected: () => send({ type: 'nxClearCollected' }),
+      // Only from the extension's own pages: a backup is never built or read inside a Schoology page.
+      backup: (everyAccount) => send({ type: 'nxBackup', everyAccount }),
+      readBackup: (text) => send({ type: 'nxBackupRead', text }),
+      restore: (args) => send({ type: 'nxRestore', ...args }),
       /** What the extension is using, split into what can be collected again and what only exists here. */
       async storage() {
         try {

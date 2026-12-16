@@ -252,13 +252,29 @@
       await area.remove(oldKeys.filter((k) => k === K.data(old) || action === 'delete'));
       return true;
     });
+    /**
+     * Restores a validated backup. Everything is worked out first and written in one call, so it either all happens or
+     * nothing does; then it is read back before success is reported.
+     */
+    const restore = (backup, options) => locked(async () => {
+      if (newer) throw new Error('This data was saved by a newer version of Nexus, so nothing was changed. Update the extension.');
+      const all = await area.get(null);
+      const plan = root.NexusBackup.plan(all, backup, { ...options, room: area.QUOTA_BYTES || 10_485_760 });
+      if (plan.why) throw new Error(plan.why);
+      try { await area.set(plan.writes); }
+      catch (_) { throw new Error('Chrome could not save the restored data (storage may be full). Nothing was changed.'); }
+      const saved = await area.get(Object.keys(plan.writes));
+      const plain = (v) => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
+      for (const [key, value] of Object.entries(plan.writes)) if (plain(saved[key]) !== plain(value)) throw new Error('The restored data could not be read back. Keep your backup file and try again.');
+      return Object.keys(plan.writes);
+    });
     const getScope = () => get(K.scope);
     const setScope = (scope) => locked(() => area.set({ [K.scope]: scope }));
     /** Background image: kept apart from settings because it is large. */
     const getBackground = () => get(K.bg);
     const setBackground = (dataUrl) => locked(() => (dataUrl ? area.set({ [K.bg]: dataUrl }) : area.remove(K.bg)));
 
-    return { init, legacy, getAssets, setCover, sweep, assetUsage, getSettings, setSettings, getData, mutateData, clearData, getScope, setScope, getBackground, setBackground };
+    return { init, restore, legacy, getAssets, setCover, sweep, assetUsage, getSettings, setSettings, getData, mutateData, clearData, getScope, setScope, getBackground, setBackground };
   }
 
   root.NexusStore = { SCHEMA, KEYS: K, LIMITS, emptyData, sanitizeData, create };

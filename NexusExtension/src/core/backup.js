@@ -1,0 +1,182 @@
+// The complete local backup: what you made and what cannot be read again from Schoology, as one JSON file, and putting
+// it back. A restore only adds and, if you ask, takes the file's value where the two differ. It never deletes, never
+// moves one account's records to another, and writes everything in one step or nothing. See docs/backup.md.
+(function (root) {
+  'use strict';
+  const U = root.NexusUtil;
+  const FORMAT = 'nexus-extension-backup', VERSION = 1;
+  const LIMITS = { fileChars: 30_000_000, depth: 16, accounts: 8 };
+  const SCOPE = /^[a-z0-9.-]{1,200}(:\d{1,5})?\|\d{1,12}$/i;
+  const HISTORY_MAX = 20000, CHANGES_MAX = 5000;
+
+  const store = () => root.NexusStore;
+  const S = () => root.NexusSettings;
+
+  /** Collected pages, the grade report and sync state are not here: Schoology gives them again. */
+  const INCLUDES = ['grade history and grade changes', 'grades you entered, GPA setup, grade scales and what-ifs', 'completion marks, notes and bookmarks', 'course names, colours, order and pictures', 'school calendar and period choices', 'settings, themes and background picture'];
+
+  /**
+   * `all` is everything in extension storage. `scope` is the confirmed account; `everyAccount` adds the others saved in
+   * this browser. Returns the backup object.
+   */
+  function build(all, { scope, everyAccount, product, manifest, now }) {
+    const scopes = everyAccount ? Object.keys(all).filter((k) => k.startsWith('nx:data:')).map((k) => k.slice(8)).filter((s) => SCOPE.test(s)) : [];
+    if (scope && !scopes.includes(scope)) scopes.unshift(scope);
+    const accounts = scopes.map((s) => {
+      const data = store().sanitizeData(all[store().KEYS.data(s)]);
+      const images = {};
+      for (const c of Object.values(data.courses)) {
+        if (!c.cover.startsWith('asset:')) continue;
+        const id = c.cover.slice(6), value = all[store().KEYS.asset(s, id)];
+        if (typeof value === 'string') images[id] = value;
+      }
+      const current = s === scope;
+      return { scope: s, current, data, images,
+        // Courses you chose not to read, kept with the account whose course list is collected now.
+        excludedCourses: current ? (all.courses || []).filter((c) => c.excluded).map((c) => String(c.id)) : [] };
+    });
+    const hosts = Object.fromEntries(Object.keys(all['nx:idHosts'] || {}).filter((h) => accounts.some((a) => a.scope.startsWith(h + '|'))).map((h) => [h, true]));
+    return { format: FORMAT, formatVersion: VERSION, product: String(product || ''), manifest: String(manifest || ''), schema: store().SCHEMA, createdAt: new Date(now).toISOString(),
+      includes: INCLUDES, cachedSchoologyPages: false, settings: S().sanitize(all['nx:settings']), background: typeof all['nx:bg'] === 'string' ? all['nx:bg'] : null, idHosts: hosts, accounts };
+  }
+
+  /** No key that could reach a prototype, and nothing nested without end. */
+  function safeShape(value, depth = 0) {
+    if (depth > LIMITS.depth) return false;
+    if (!value || typeof value !== 'object') return true;
+    for (const key of Object.keys(value)) {
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') return false;
+      if (!safeShape(value[key], depth + 1)) return false;
+    }
+    return true;
+  }
+
+  const size = (v) => (Array.isArray(v) ? v.length : U.isObject(v) ? Object.keys(v).length : 0);
+  const COUNTED = ['gradeHistory', 'gradeChanges', 'notes', 'bookmarks', 'completed', 'courses', 'sims', 'gradeConfig', 'gpaCourses', 'officialGrades'];
+  const countsOf = (d) => Object.fromEntries(COUNTED.map((f) => [f, size(d && d[f])]));
+
+  const background = (v) => (typeof v === 'string' && v.length <= 1_500_000 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : null);
+
+  /** Reads and checks a backup file. Returns { ok, why } or { ok, backup, notes }: `backup` holds only validated values. */
+  async function read(text) {
+    const no = (why) => ({ ok: false, why });
+    if (typeof text !== 'string' || text.length > LIMITS.fileChars) return no('That file is too large to be a Nexus backup.');
+    let file;
+    try { file = JSON.parse(text); } catch (_) { return no('That file is not a Nexus backup: it cannot be read.'); }
+    if (!U.isObject(file) || file.format !== FORMAT) return no(file && file.format === 'nexus-extension-data' ? 'That is the older partial export, which cannot be restored.' : 'That file is not a Nexus backup.');
+    if (!safeShape(file)) return no('That file has a structure a Nexus backup never has, so nothing was read from it.');
+    if (file.formatVersion !== VERSION || !(file.schema <= store().SCHEMA)) return no('That backup was made by a newer version of Nexus. Update the extension first.');
+    if (!Array.isArray(file.accounts) || file.accounts.length > LIMITS.accounts) return no('That file is not a Nexus backup.');
+    const notes = [], accounts = [];
+    for (const a of file.accounts) {
+      if (!U.isObject(a) || !SCOPE.test(String(a.scope)) || !U.isObject(a.data) || accounts.some((x) => x.scope === a.scope)) return no('An account in that file is not named the way Nexus names one, so nothing was read.');
+      const data = store().sanitizeData(a.data);
+      const was = countsOf(a.data), is = countsOf(data);
+      const lost = COUNTED.reduce((n, f) => n + Math.max(0, was[f] - is[f]), 0);
+      if (lost) notes.push(`${lost} record${lost === 1 ? '' : 's'} in the file could not be read and will be left out.`);
+      const images = {};
+      let bad = 0;
+      for (const [id, value] of Object.entries(U.isObject(a.images) ? a.images : {})) {
+        const ok = typeof value === 'string' && root.NexusImages.checkDataUrl(value).ok && (await root.NexusImages.assetId(value)) === id;
+        if (ok) images[id] = value; else bad++;
+      }
+      if (bad) notes.push(`${bad} picture${bad === 1 ? '' : 's'} in the file ${bad === 1 ? 'is' : 'are'} damaged and will be left out.`);
+      accounts.push({ scope: a.scope, data, images, excludedCourses: (Array.isArray(a.excludedCourses) ? a.excludedCourses : []).map(String).filter((x) => /^\d{1,20}$/.test(x)).slice(0, 500) });
+    }
+    const hosts = Object.fromEntries(Object.keys(U.isObject(file.idHosts) ? file.idHosts : {}).filter((h) => accounts.some((a) => a.scope.startsWith(h + '|'))).map((h) => [h, true]));
+    return { ok: true, notes, backup: { createdAt: String(file.createdAt || '').slice(0, 30), product: String(file.product || '').slice(0, 20), settings: S().sanitize(file.settings), background: background(file.background), idHosts: hosts, accounts } };
+  }
+
+  /** What to show before restoring: no account ids, only schools and counts. */
+  const summary = (backup, notes, currentScope) => ({
+    createdAt: backup.createdAt, product: backup.product, notes, pictures: backup.accounts.reduce((n, a) => n + Object.keys(a.images).length, 0),
+    accounts: backup.accounts.map((a) => ({ school: a.scope.split('|')[0], current: a.scope === currentScope, counts: countsOf(a.data) })),
+  });
+
+  // ---------- combining
+  const union = (mine, theirs, key) => {
+    const seen = new Set(mine.map(key)), out = [...mine];
+    for (const x of theirs) if (!seen.has(key(x))) { seen.add(key(x)); out.push(x); }
+    return out;
+  };
+  const byTime = (list) => list.map((x, i) => [x, i]).sort((a, b) => (a[0].at || 0) - (b[0].at || 0) || a[1] - b[1]).map((p) => p[0]);
+  const table = (mine, theirs, prefer) => (prefer === 'file' ? { ...mine, ...theirs } : { ...theirs, ...mine });
+  const listBy = (mine, theirs, prefer, key) => {
+    const [first, then] = prefer === 'file' ? [theirs, mine] : [mine, theirs];
+    return union(first, then, key);
+  };
+  const historyKey = (e) => JSON.stringify([e.c, e.p, e.l, e.pct, e.at, e.src, !!e.gap]);
+
+  /**
+   * One account's data combined. History and changes are always both kept. `prefer` ('here' | 'file') only decides
+   * which value wins where both have one. Returns { data } or { why } when the result would not fit its limits.
+   */
+  function combine(mine, theirs, prefer) {
+    const out = { ...mine };
+    out.gradeHistory = byTime(union(mine.gradeHistory, theirs.gradeHistory, historyKey));
+    out.gradeChanges = byTime(union(mine.gradeChanges, theirs.gradeChanges, (e) => JSON.stringify([e.c, e.p, e.t, e.n, e.from, e.to, e.at])));
+    if (out.gradeHistory.length > HISTORY_MAX || out.gradeChanges.length > CHANGES_MAX) return { why: 'Together there is more grade history than Nexus can keep, so nothing was restored. Nothing was removed.' };
+    for (const f of ['completed', 'courses', 'sims', 'official', 'gradeConfig', 'seenGrades', 'reportLinks']) out[f] = table(mine[f], theirs[f], prefer);
+    // A scenario is one of a list per course: both sides' scenarios stay.
+    for (const id of Object.keys(out.sims)) out.sims[id] = listBy(mine.sims[id] || [], theirs.sims[id] || [], prefer, (s) => s.id);
+    // Notes and official grades carry the time they were written, so "here" means the newer of the two.
+    for (const f of ['notes', 'officialGrades']) {
+      out[f] = table(mine[f], theirs[f], prefer);
+      if (prefer !== 'file') for (const [k, v] of Object.entries(theirs[f])) if (mine[f][k] && v.at > mine[f][k].at) out[f][k] = v;
+    }
+    out.bookmarks = listBy(mine.bookmarks, theirs.bookmarks, prefer, (b) => b.url);
+    out.gpaCourses = listBy(mine.gpaCourses, theirs.gpaCourses, prefer, (c) => c.courseId || c.id);
+    out.history = byTime(union(mine.history, theirs.history, (e) => JSON.stringify(e)));
+    out.recent = listBy(mine.recent, theirs.recent, 'here', (r) => r.url);
+    out.searches = [...new Set([...mine.searches, ...theirs.searches])];
+    out.schedule = prefer === 'file' ? theirs.schedule || mine.schedule : mine.schedule || theirs.schedule;
+    out.gpaConfig = prefer === 'file' ? theirs.gpaConfig || mine.gpaConfig : mine.gpaConfig || theirs.gpaConfig;
+    const data = store().sanitizeData(out);
+    // Nothing that was here may be pushed out by a limit.
+    for (const f of ['notes', 'bookmarks', 'completed', 'gradeHistory', 'gradeChanges', 'courses', 'gpaCourses']) if (size(data[f]) < size(mine[f])) return { why: 'Together there are more records than Nexus can keep, so nothing was restored.' };
+    return { data };
+  }
+
+  /**
+   * The file's appearance and preferences, without switching on anything that needs your permission here, and without
+   * switching grade history off.
+   */
+  function combineSettings(mine, theirs) {
+    const next = { ...theirs };
+    next.features = { ...theirs.features, desk: mine.features.desk, notifications: mine.features.notifications, gradeHistory: mine.features.gradeHistory || theirs.features.gradeHistory };
+    next.images = { ...theirs.images, remote: mine.images.remote };
+    next.customThemes = union(theirs.customThemes, mine.customThemes, (t) => t.id);
+    return S().sanitize(next);
+  }
+
+  /**
+   * Everything a restore would write, worked out from the storage as it is (`all`). Returns { writes } to be stored in
+   * one call, or { why }. `room` is the number of bytes extension storage can hold.
+   */
+  function plan(all, backup, { prefer, settings, currentScope, room }) {
+    const K = store().KEYS, writes = {};
+    for (const a of backup.accounts) {
+      const mine = store().sanitizeData(all[K.data(a.scope)]);
+      const got = combine(mine, a.data, prefer);
+      if (got.why) return got;
+      writes[K.data(a.scope)] = got.data;
+      // Only pictures a course ends up using.
+      for (const c of Object.values(got.data.courses)) {
+        const id = c.cover.startsWith('asset:') ? c.cover.slice(6) : '';
+        if (id && a.images[id] && !all[K.asset(a.scope, id)]) writes[K.asset(a.scope, id)] = a.images[id];
+      }
+      if (a.scope === currentScope && a.excludedCourses.length && Array.isArray(all.courses)) writes.courses = all.courses.map((c) => (a.excludedCourses.includes(String(c.id)) ? { ...c, excluded: true } : c));
+    }
+    if (settings) {
+      writes[K.settings] = combineSettings(S().sanitize(all[K.settings]), backup.settings);
+      if (backup.background) writes[K.bg] = backup.background;
+    }
+    writes['nx:idHosts'] = { ...(all['nx:idHosts'] || {}), ...backup.idHosts };
+    const bytes = (o) => Object.entries(o).reduce((n, [k, v]) => n + k.length + new TextEncoder().encode(JSON.stringify(v)).length, 0);
+    const after = bytes({ ...all, ...writes });
+    if (after > room) return { why: `There is not enough room: restoring needs about ${Math.ceil(after / 1048576)} MB and Chrome allows ${Math.floor(room / 1048576)} MB. Nothing was changed. “Clear collected pages” under Settings frees space.` };
+    return { writes };
+  }
+
+  root.NexusBackup = { FORMAT, VERSION, LIMITS, INCLUDES, build, read, summary, combine, combineSettings, plan, countsOf };
+})(globalThis);

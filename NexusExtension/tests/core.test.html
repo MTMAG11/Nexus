@@ -8,6 +8,7 @@
 <script src="../src/core/themes.js"></script>
 <script src="../src/core/settings.js"></script>
 <script src="../src/core/images.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/store.js"></script><script src="../src/core/ops.js"></script>
+<script src="../src/core/backup.js"></script>
 <script src="../src/core/scope.js"></script>
 <script src="../src/shared.js"></script>
 <script src="../src/core/assignments.js"></script>
@@ -751,6 +752,75 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   check('changes are kept with grade history, through saving and other clearing', [d.gradeChanges.length, I.record(Array(I.CHANGES_MAX).fill(1), found).length], [7, I.CHANGES_MAX]);
   NexusOps.apply(d, 'clearGradeHistory', {});
   check('clearing grade history clears them', d.gradeChanges, []);
+}
+// ---------- complete backup and restore (invented records only)
+{
+  const B = NexusBackup, png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', A1 = 'school.schoology.com|1', A2 = 'school.schoology.com|2';
+  const origin = fakeArea({}); const st = NexusStore.create(origin); await st.init();
+  await st.setSettings({ mode: 'redesigned', themeId: 'midnight', features: { gradeHistory: true } });
+  await st.setBackground(png);
+  await st.setCover(A1, '7', { kind: 'data', dataUrl: GIF1, color: '#123456' });
+  await st.mutateData(A1, (d) => {
+    d.gradeHistory = [{ c: '7', p: 'S1', l: 'A', pct: 95.5, at: 100, src: 'schoology' }, { c: '7', p: 'S1', l: 'B+', pct: 89, at: 200, src: 'schoology', gap: true }];
+    d.gradeChanges = [{ c: '7', p: 'S1', t: 'graded', n: 'Quiz', from: '', to: '9 / 10', at: 200 }];
+    d.notes['a:d5'] = { text: 'note', at: 5 }; d.completed.d5 = 9; d.bookmarks = [{ id: 'b1', title: 'T', url: 'https://school.schoology.com/x', at: 1 }];
+    d.gpaCourses = [{ id: 'g1', courseId: '7', letter: 'A', credits: 0.5, level: 'ap' }]; d.officialGrades['7'] = { letter: 'A', percent: 96, period: 'S1', at: 3, src: 'entered' };
+    d.gradeConfig['7'] = { model: 'weighted', categories: [{ id: 'c1', name: 'Tests', weight: 70 }], assignCat: { 5: 'c1' } };
+    d.sims['7'] = [{ id: 's1', name: 'What if', changes: { 5: { score: 8, max: 10 } } }];
+  });
+  await st.mutateData(A2, (d) => { d.notes['a:1'] = { text: 'sibling', at: 1 }; });
+  Object.assign(origin.d, { 'nx:idHosts': { 'school.schoology.com': true }, courses: [{ id: '7', name: 'Bio', excluded: true }], items: { 5: { title: 'collected' } }, origin: 'https://school.schoology.com', 'nx:gradesState': { why: 'x' } });
+  const make = (everyAccount) => JSON.stringify(B.build(origin.d, { scope: A1, everyAccount, product: '1.3.5', manifest: '1.8.5', now: 0 }));
+  const text = make(true);
+  check('backup: one account unless asked for all', [JSON.parse(make(false)).accounts.map((a) => a.scope), JSON.parse(text).accounts.map((a) => a.scope)], [[A1], [A1, A2]]);
+  check('backup: collected pages and sync state are not in it', /collected|gradesState|"origin"/.test(text), false);
+  const got = await B.read(text);
+  const empty = fakeArea({}); const to = NexusStore.create(empty); await to.init();
+  await to.restore(got.backup, { prefer: 'here', settings: true, currentScope: null });
+  const same = async (s) => JSON.stringify(await to.getData(s)) === JSON.stringify(await st.getData(s));
+  check('restore into a clean install: every value of both accounts comes back', [got.ok, got.notes, await same(A1), await same(A2)], [true, [], true, true]);
+  const id = (await to.getData(A1)).courses['7'].cover.slice(6);
+  check('pictures, background, theme and history tracking come back', [empty.d['nx:img:' + A1 + ':' + id] === GIF1, empty.d['nx:bg'] === png, empty.d['nx:settings'].themeId, empty.d['nx:settings'].features.gradeHistory], [true, true, 'midnight', true]);
+  check('restoring does not sign anyone in or bring collected work', [empty.d['nx:scope'], empty.d.items], [undefined, undefined]);
+  const once = JSON.stringify(empty.d);
+  await to.restore(got.backup, { prefer: 'here', settings: true, currentScope: null });
+  check('restoring the same file again duplicates nothing', JSON.stringify(empty.d) === once, true);
+
+  // newer work on the device
+  await to.mutateData(A1, (d) => { d.gradeHistory.push({ c: '7', p: 'S1', l: 'A-', pct: 91, at: 300, src: 'schoology' }); d.notes['a:d5'] = { text: 'newer', at: 50 }; d.courses['7'].color = '#000000'; d.bookmarks.push({ id: 'b2', title: 'U', url: 'https://school.schoology.com/y', at: 2 }); });
+  await to.restore(got.backup, { prefer: 'here', settings: false, currentScope: null });
+  let d = await to.getData(A1);
+  check('keep-here: newer readings, notes, colours and bookmarks stay', [d.gradeHistory.map((e) => e.at), d.notes['a:d5'].text, d.courses['7'].color, d.bookmarks.length], [[100, 200, 300], 'newer', '#000000', 2]);
+  await to.restore(got.backup, { prefer: 'file', settings: false, currentScope: null });
+  d = await to.getData(A1);
+  check('use-the-file: its values win, and still nothing is deleted', [d.gradeHistory.length, d.notes['a:d5'].text, d.courses['7'].color, d.bookmarks.length], [3, 'note', '#123456', 2]);
+  await to.setSettings({ features: { gradeHistory: true, desk: false } });
+  const off = JSON.parse(text); off.settings.features.gradeHistory = false; off.settings.features.desk = true; off.settings.images = { remote: true };
+  await to.restore((await B.read(JSON.stringify(off))).backup, { prefer: 'file', settings: true, currentScope: null });
+  const after = await to.getSettings();
+  check('a file never turns history off, or turns on the Desk link or internet pictures', [after.features.gradeHistory, after.features.desk, after.images.remote], [true, false, false]);
+  check('courses you excluded stay excluded once their list is there', (await (async () => { empty.d.courses = [{ id: '7', name: 'Bio' }]; await to.restore(got.backup, { prefer: 'here', currentScope: A1 }); return empty.d.courses[0].excluded; })()), true);
+
+  // refusals
+  const bad = async (mutate) => { const f = JSON.parse(text); mutate(f); return (await B.read(JSON.stringify(f))).ok; };
+  check('not a backup, cut short, too new, or oddly shaped files are refused', [(await B.read('{"a":1}')).ok, (await B.read(text.slice(0, 500))).ok, await bad((f) => { f.formatVersion = 2; }), await bad((f) => { f.schema = 99; }),
+    (await B.read(text.replace('"settings":{', '"settings":{"__proto__":{"x":1},'))).ok, await bad((f) => { f.accounts[0].scope = 'nx:settings'; }), await bad((f) => { f.accounts[1].scope = A1; }), await bad((f) => { let x = f.accounts[0].data; for (let i = 0; i < 30; i++) x = x.z = {}; })], Array(8).fill(false));
+  const dirty = JSON.parse(text);
+  dirty.accounts[0].images[id] = 'data:image/svg+xml;base64,PHN2Zz4=';
+  dirty.accounts[0].data.bookmarks.push({ title: 'x', url: 'javascript:alert(1)' });
+  dirty.background = 'https://evil.example/x.png';
+  const cleaned = await B.read(JSON.stringify(dirty));
+  check('damaged pictures, script addresses and remote backgrounds are left out, and said', [cleaned.ok, cleaned.notes.length, Object.keys(cleaned.backup.accounts[0].images), cleaned.backup.accounts[0].data.bookmarks.length, cleaned.backup.background], [true, 2, [], 1, null]);
+  check('the summary names schools, never account numbers', /\|\d/.test(JSON.stringify(B.summary(got.backup, [], A1))), false);
+
+  // nothing is changed when it cannot all be done
+  const full = fakeArea({}); const fs = NexusStore.create(full); await fs.init(); full.QUOTA_BYTES = 300;
+  const before = JSON.stringify(full.d);
+  check('not enough room: refused before anything is written', [await fs.restore(got.backup, {}).then(() => '', (e) => /not enough room/.test(e.message)), JSON.stringify(full.d) === before], [true, true]);
+  full.QUOTA_BYTES = 1e7; full.set = async () => { throw new Error('QUOTA'); };
+  check('a failed write changes nothing and is reported', [await fs.restore(got.backup, {}).then(() => '', (e) => /Nothing was changed/.test(e.message)), JSON.stringify(full.d) === before], [true, true]);
+  const many = (from) => Array.from({ length: 12000 }, (_, i) => ({ c: '7', p: '', l: 'A', pct: 90, at: from + i, src: 'entered' }));
+  check('more history together than can be kept: refused, nothing trimmed', !!B.combine(NexusStore.sanitizeData({ gradeHistory: many(0) }), NexusStore.sanitizeData({ gradeHistory: many(50000) }), 'here').why, true);
 }
 } catch (error) { failures++; results.push('FAIL exception ' + error.stack); }
 document.getElementById('out').textContent = results.join('\n') + `\nRESULT: ${results.length} checks, ${failures} failures`;
