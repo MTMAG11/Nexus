@@ -5,6 +5,7 @@ survived. Uses a temporary Chrome profile and touches no real account.
 Usage: tests/e2e/update.py <old-package.zip> <new-package.zip> <screenshot-folder>
 """
 import sys, os, time, json, base64, struct, tempfile, zipfile, shutil
+sys.dont_write_bytecode = True   # Chrome will not load a folder holding __pycache__
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cdp import CDP
 

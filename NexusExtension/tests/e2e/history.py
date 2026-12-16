@@ -3,6 +3,7 @@
 pieces of work, mostly finished, must not be shown as past due. Also the navigation layouts, with screenshots.
 Usage: tests/e2e/history.py <extracted-package-folder> <screenshot-folder>"""
 import sys, os, time, json, ssl, subprocess, tempfile, threading, datetime, http.server
+sys.dont_write_bytecode = True   # Chrome will not load a folder holding __pycache__
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from cdp import CDP
 

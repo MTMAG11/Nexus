@@ -4,6 +4,7 @@ A synthetic school (invented data) in the real markup: the extension finds the c
 the report once, and every course must show its OWN grade. Also the dashboard GPA panel.
 Usage: tests/e2e/links.py <extracted-package-folder> <screenshot-folder>"""
 import sys, os, time, json, ssl, subprocess, tempfile, threading, http.server
+sys.dont_write_bytecode = True   # Chrome will not load a folder holding __pycache__
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from cdp import CDP
 

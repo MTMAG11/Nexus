@@ -3,6 +3,7 @@
 (made-up pages, local HTTPS, no real Schoology). Slow, stalled, signed-out, interrupted and multi-tab cases.
 Usage: tests/e2e/first_run.py <extracted-package-folder> <screenshot-folder> [port]"""
 import sys, os, time, json, tempfile
+sys.dont_write_bytecode = True   # Chrome will not load a folder holding __pycache__
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'perf'))
 from cdp import CDP
 import synth

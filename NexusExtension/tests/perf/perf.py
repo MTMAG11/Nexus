@@ -3,6 +3,7 @@
 Usage: perf.py <extracted-package-folder> <scenario> <latency-seconds> [--click]   (--click: press Refresh like a V1.0.x user would)
 Prints one JSON line. Local synthetic measurements only; not real Schoology."""
 import sys, os, time, json, tempfile
+sys.dont_write_bytecode = True   # Chrome will not load a folder holding __pycache__
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'e2e'))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cdp import CDP

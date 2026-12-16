@@ -6,6 +6,7 @@ temporary self-signed certificate, serves only synthetic pages from 127.0.0.1, a
 Usage: tests/e2e/run.py <extracted-package-folder> <screenshot-folder>
 """
 import sys, time, tempfile, json, base64, os, subprocess, ssl, threading, http.server, struct
+sys.dont_write_bytecode = True   # Chrome will not load a folder holding __pycache__
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cdp import CDP
 PAGES = {

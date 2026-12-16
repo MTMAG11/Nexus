@@ -3,6 +3,7 @@
 the report is read once, shown, kept per account, hidden after sign-out, and a redirect to another site never leaves.
 Usage: tests/e2e/grades.py <extracted-package-folder> <screenshot-folder>"""
 import sys, os, time, json, ssl, subprocess, tempfile, threading, http.server
+sys.dont_write_bytecode = True   # Chrome will not load a folder holding __pycache__
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from cdp import CDP
 
