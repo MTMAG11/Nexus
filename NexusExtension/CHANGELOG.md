@@ -31,6 +31,9 @@ Corrected package `~/Desktop/Nexus-Extension-1.3.8-beta-2.zip` (same version num
 Package `~/Desktop/Nexus-Extension-1.3.8-beta-3.zip` (same version numbers), built from commit `6b45965`,
 958735 bytes, SHA-256 `0af378dc87346d67ba56770893a8f52ee01d45defc3def883a0afd37ec154783`.
 
+Corrected package `~/Desktop/Nexus-Extension-1.3.8-beta-4.zip`, built from commit `0817e4d`,
+958641 bytes, SHA-256 `8df1ac4f5d40484749cf4fe76432f3e0699f4fffa7bffef487f0dd00adc4035f`.
+
 ## 1.3.7 (manifest 1.8.7)
 - The Day Line home screen, following the design language now recorded in [DESIGN.md](../DESIGN.md), with a week view
   when there is no school calendar. "Courses First" keeps course cards leading; people who already used Nexus start there.
