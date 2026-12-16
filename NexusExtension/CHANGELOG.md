@@ -12,6 +12,9 @@ Beta packages are built locally, kept on the owner's Desktop and not published.
 - A page that lost its drop box keeps an earlier hand-in and says so. Older materials can be read again after removal.
 - The countdown refuses unknown time zones and handles counted repeats, 23/25-hour days, week starts and 12/24-hour time.
 
+Package `~/Desktop/Nexus-Extension-1.3.4-beta.zip`, built from commit `befdbd1`, 207331 bytes,
+SHA-256 `cd7eac6b7249afe21d96f63fbd2c7084033d9032073be24c9136038140eb3436`.
+
 ## 1.3.3 (manifest 1.8.3)
 - A passed deadline alone no longer counts as past due. Status now comes from evidence, including the grade report's
   submitted-awaiting-grade, exempt and Missing markers. See [docs/assignment-status.md](docs/assignment-status.md).
