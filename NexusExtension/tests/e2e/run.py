@@ -64,7 +64,7 @@ try:
     s_sw = c.attach(sw['targetId'])
     man = c.ev(s_sw, 'JSON.stringify(chrome.runtime.getManifest())')
     man = json.loads(man)
-    check('manifest version 1.8.0 / 1.3.0', (man['version'], man['version_name']) == ('1.8.0', '1.3.0'), (man['version'], man['version_name']))
+    check('manifest version 1.8.1 / 1.3.1', (man['version'], man['version_name']) == ('1.8.1', '1.3.1'), (man['version'], man['version_name']))
     perms = c.ev(s_sw, 'chrome.permissions.getAll().then(p=>JSON.stringify(p))')
     perms = json.loads(perms)
     check('granted permissions are only storage, offscreen, alarms and Schoology', sorted(perms['permissions']) == ['alarms', 'offscreen', 'storage'] and perms['origins'] == ['https://*.schoology.com/*'], perms)

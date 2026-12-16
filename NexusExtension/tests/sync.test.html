@@ -541,7 +541,10 @@ try {
   store[old] = { ...NexusStore.emptyData(), notes: { 'a:1': { text: 'old version of mine', at: 1 }, 'a:2': { text: 'older note', at: 1 } } };
   await at('1');
   check('old school-only data is never assigned to whoever signs in', Object.keys(store['nx:data:' + S1].notes), ['a:1']);
+  const picture = 'nx:img:school.schoology.com|unknown-user:abcdef0123456789abcdef01';
+  store[picture] = 'data:image/gif;base64,AAAA'; store[old].courses = { 7100: { nickname: 'Bio', cover: 'asset:abcdef0123456789abcdef01' } };
   await tell({ type: 'nxAdoptLegacy', action: 'adopt', userId: '1' }, { id: 'x', tab: { id: 1 }, url: origin + '/home' });
+  check('course settings and pictures come across too', [store['nx:data:' + S1].courses['7100'].nickname, store['nx:img:' + S1 + ':abcdef0123456789abcdef01'], picture in store], ['Bio', 'data:image/gif;base64,AAAA', false]);
   check('adding it on request keeps what the account already had', [Object.keys(store['nx:data:' + S1].notes).sort(), store['nx:data:' + S1].notes['a:1'].text, old in store], [['a:1', 'a:2'], 'mine', false]);
   }
   { // ---- V1.3.0: a walk interrupted in the middle of a slice

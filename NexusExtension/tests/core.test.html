@@ -511,6 +511,16 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   check('scope: only a numbered account counts as verified', [S2.isVerified('a|42'), S2.isVerified('a|unknown-user'), S2.isVerified('local|unknown-user'), S2.isVerified('')], [true, false, false, false]);
   check('scope: a teacher link in the page is not the signed-in user', S2.detectUser(d('<div id="main"><nav><a href="/user/999/info">Teacher</a></nav></div>')), null);
   check('scope: the header names the account', S2.detectUser(d('<div id="header"><a href="/user/42/info">Me</a></div><div id="main"><a href="/user/999/info">Teacher</a></div>')), '42');
+  // The layout seen on a real account: no profile link in the header, other people's links in the feed, ids in page scripts.
+  const script = (text) => '<script>' + text + '<\/script>';
+  const navProps = (uid) => script('window.siteNavigationUiProps={"locales":["en"],"props":{"user":{"uid":' + uid + ',"parentUid":7}}}');
+  const settings = (uid) => script('jQuery.extend(Drupal.settings, {"s_common":{"default_realm_profiles":{"user":{"uid":"' + uid + '"}}}});');
+  const reader = (uid) => script('(function () { function immersiveReader() {} window.sgyImmersiveReader = { "userId": ' + uid + ' }; })()');
+  const feed = '<div id="center"><a href="/user/999/info">Someone else</a></div>';
+  check('scope: the account is read from Schoology’s navigation data', S2.detectUser(d(reader(42) + navProps(42) + settings(42) + feed)), '42');
+  check('scope: without it, the page settings agree on one id', S2.detectUser(d(reader(42) + settings(42) + feed)), '42');
+  check('scope: sources that disagree are not guessed between', [S2.detectUser(d(reader(42) + settings(43))), S2.detectUser(d(navProps(42) + navProps(43)))], [null, null]);
+  check('scope: other scripts, and parentUid alone, name nobody', [S2.detectUser(d(script('var x = {"uid":999}') + feed)), S2.detectUser(d(script('window.siteNavigationUiProps={"props":{"user":{"parentUid":7}}}') + feed))], [null, null]);
   check('scope: two different ids in the header are not guessed between', S2.detectUser(d('<div id="header"><a href="/user/42/info">a</a><a href="/user/43/info">b</a></div>')), null);
 }
 } catch (error) { failures++; results.push('FAIL exception ' + error.stack); }

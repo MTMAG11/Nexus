@@ -16,7 +16,8 @@ def check(name, ok, detail=''):
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split('?')[0]; host = self.headers.get('Host', '').split(':')[0]; SEEN.append((host, path))
-        head = '<div id="header"><a href="/user/%s/info">Account</a></div>' % STATE['uid']
+        head = ('<script>window.siteNavigationUiProps={"props":{"user":{"uid":%s,"parentUid":7}}}</script><div id="header"><button>Account</button></div>'
+                '<div id="center"><a href="/user/555/info">A classmate</a></div>') % STATE['uid']
         if path == '/grades/grades' and STATE['mode'] == 'redirect':
             self.send_response(302); self.send_header('Location', 'https://images.cdn-nexus-test.com:%d/elsewhere' % PORT); self.end_headers(); return
         if path == '/grades/grades':

@@ -2,6 +2,10 @@
 
 Beta packages are built locally, kept on the owner's Desktop and not published.
 
+## 1.3.1 (manifest 1.8.1)
+Fixes account detection: Schoology's current header has no profile link until the name menu is opened, so 1.3.0 hid
+everything. The id is now read from the page's own navigation data.
+
 ## 1.3.0 (manifest 1.8.0)
 Academic accuracy, account isolation and reliability. Details: [docs/v1.3.0.md](docs/v1.3.0.md).
 Package `~/Desktop/Nexus-Extension-1.3.0-beta.zip`, built from commit `98f3036`, 182829 bytes, 52 files,

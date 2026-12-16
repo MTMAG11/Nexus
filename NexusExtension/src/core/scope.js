@@ -9,19 +9,35 @@
     return host + '|' + (/^\d{1,12}$/.test(String(userId || '')) ? String(userId) : 'unknown-user');
   }
 
+  const idsIn = (text, pattern) => [...text.matchAll(pattern)].map((m) => m[1]);
+  const only = (ids) => (new Set(ids).size === 1 ? ids[0] : null);
+  const UID = /"uid"\s*:\s*"?(\d{1,12})(?![\d.])/g;      // the quote before uid keeps "parentUid" and the like out
+
   /**
-   * The signed-in user's id, read only from the page's own header and account menu. A link to a teacher or classmate in
-   * the page body does not count, and when those places name more than one id the answer is "unknown".
+   * The signed-in user's id.
+   *  1. Schoology's own navigation data, on the page from the start (window.siteNavigationUiProps). The visible header
+   *     has no profile link until the name menu is opened.
+   *  2. Without it: the page settings (Drupal.settings, the immersive reader) and profile links in the header. A link to
+   *     a teacher or classmate in the page body never counts.
+   * When a source names more than one id, or the sources disagree, the answer is "unknown".
    */
   function detectUser(doc) {
-    const found = new Set();
+    const scripts = [...doc.querySelectorAll('script:not([src])')].map((s) => s.textContent || '');
+    const nav = scripts.filter((t) => /^\s*window\.siteNavigationUiProps\s*=/.test(t)).flatMap((t) => idsIn(t, UID));
+    if (nav.length) return only(nav);
+    const found = [];
+    for (const t of scripts) {
+      if (/jQuery\.extend\(\s*Drupal\.settings\b/.test(t)) found.push(...idsIn(t, UID));
+      const reader = t.indexOf('window.sgyImmersiveReader');
+      if (reader >= 0) found.push(...idsIn(t.slice(reader, reader + 2000), /["']?\buserId["']?\s*[:=]\s*["']?(\d{1,12})(?![\d.])/g));
+    }
     const links = doc.querySelectorAll('#header a[href*="/user/"], header a[href*="/user/"], nav a[href*="/user/"], .user-menu a[href*="/user/"], a[href^="/user/"][class*="profile"]');
     for (const a of links) {
       if (a.closest('#main, #main-inner, #center-wrapper, [role="main"], main, article')) continue;
       const m = /\/user\/(\d{1,12})(?:\/|$|\?)/.exec(a.getAttribute('href') || '');
-      if (m) found.add(m[1]);
+      if (m) found.push(m[1]);
     }
-    return found.size === 1 ? [...found][0] : null;
+    return only(found);
   }
 
   /**

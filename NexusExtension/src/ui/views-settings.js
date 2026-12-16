@@ -87,6 +87,8 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
+    ['1.3.1', ['Fixes “Nexus cannot tell which account this is” on Schoology’s current header.',
+      'If you have notes, pictures or course settings from an earlier version, press “Add to this account” on the dashboard.']],
     ['1.3.0', ['Official grades are read from your Schoology grade report: course and period grades, category weights and assessments, with letter-only grades kept as letters.',
       'Academic data is shown and saved only for a confirmed account. Signing out hides it without deleting it.',
       'Saved work is safer: one storage limit for everything, clear messages when something cannot be saved, and older materials resume where they stopped.',

@@ -169,7 +169,7 @@
       const { h, btn } = k;
       const run = (action) => act.legacy(action).then((r) => { if (!r || !r.ok) act.toast((r && r.error) || 'That did not work. Nothing was changed.'); });
       return h('div', { class: 'card stack', role: 'region', 'aria-label': 'Saved information from an earlier version' }, h('b', {}, 'Saved information from an earlier version'),
-        h('p', { class: 'small' }, 'This browser holds notes, completion marks or settings that an earlier version saved for this school without knowing which account they belonged to. Add them only if they are yours. Nothing happens until you choose.'),
+        h('p', { class: 'small' }, 'This browser holds notes, pictures, course settings or completion marks that an earlier version saved for this school without knowing which account they belonged to. Add them only if they are yours. Nothing happens until you choose.'),
         h('div', { class: 'row' }, btn('Add to this account', () => run('adopt'), { kind: 'primary' }),
           btn('Delete them', () => { if (act.confirm('Delete the old saved information for this school? This cannot be undone.')) run('delete'); }, { kind: 'danger' })));
     }
