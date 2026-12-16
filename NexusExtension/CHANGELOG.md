@@ -4,6 +4,8 @@ Beta packages are built locally, kept on the owner's Desktop and not published.
 
 ## 1.3.0 (manifest 1.8.0)
 Academic accuracy, account isolation and reliability. Details: [docs/v1.3.0.md](docs/v1.3.0.md).
+Package `~/Desktop/Nexus-Extension-1.3.0-beta.zip`, built from commit `98f3036`, 182829 bytes, 52 files,
+SHA-256 `07a4e47c68130e6326f7e2eb32941b73c9a405194aaa8907f94482b372240554`.
 
 ## 1.2.0 (manifest 1.7.0)
 Grades, GPA and dashboard overhaul. Package `Nexus-Extension-1.2.0-beta.zip`, commit `2dedcbc`, 168260 bytes,
