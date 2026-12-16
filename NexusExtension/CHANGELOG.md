@@ -12,6 +12,9 @@ Beta packages are built locally, kept on the owner's Desktop and not published.
 - Rooms from the calendar file are shown when it has them.
 - Stored data is unchanged apart from the new home layout choice.
 
+Package `~/Desktop/Nexus-Extension-1.3.7-beta.zip`, built from commit `f13be2f`, 839317 bytes,
+SHA-256 `e3765351fc26ed49de5b1c730859e7e368759a65353e863be120e2e7b2feabca`.
+
 ## 1.3.6 (manifest 1.8.6)
 - Theme engine with sixteen presets (the six earlier themes keep their names and look), and an Appearance Studio:
   preview before apply, colours with hex entry, palettes, type, layout, corners, shadows, transparency, texture,
