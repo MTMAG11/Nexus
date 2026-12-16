@@ -1,5 +1,5 @@
 // The only writer of the collected list, and the only code that talks to the Mac app.
-importScripts('shared.js', 'core/util.js', 'core/grades.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/gradebook.js', 'core/store.js', 'core/scope.js', 'core/ops.js');
+importScripts('shared.js', 'core/util.js', 'core/grades.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/gradebook.js', 'core/report.js', 'core/store.js', 'core/scope.js', 'core/ops.js');
 const HOST = 'com.nexusdesk.bridge';
 let queue = Promise.resolve();
 
@@ -19,6 +19,33 @@ const state = async () => ({
  * outweigh fifty short ones. The collected list may use this much; the rest is left for everything else.
  */
 const BUDGET_BYTES = 6_000_000;
+/** Kept free of anything that can be collected again: notes, history, settings and saved grades live here. */
+const RESERVE_BYTES = 1_500_000;
+const QUOTA_BYTES = () => chrome.storage.local.QUOTA_BYTES || 10_485_760;
+/** What the collected list may use right now: the whole store is one quota, shared with pictures and your own data. */
+async function cacheBudget() {
+  try {
+    const [total, mine] = await Promise.all([chrome.storage.local.getBytesInUse(null), chrome.storage.local.getBytesInUse(['items'])]);
+    return Math.max(500_000, Math.min(BUDGET_BYTES, QUOTA_BYTES() - RESERVE_BYTES - (total - mine)));
+  } catch (_) { return BUDGET_BYTES; }
+}
+/** Gives up collected pages (never anything you made) to make room. Returns how many were dropped. */
+async function makeRoom(target) {
+  const st = await state();
+  const { dropped } = trimToBudget(st.items, st, target ?? Math.floor((await cacheBudget()) / 2));
+  if (dropped.length) await chrome.storage.local.set({ items: st.items, sent: st.sent, pending: st.pending, failed: st.failed, unread: st.unread, storageNote: { at: Date.now(), dropped: dropped.length } });
+  return dropped.length;
+}
+const isQuota = (error) => /quota/i.test(String(error?.message || error));
+/** A write that hits the quota frees collected pages once and tries again; if it still fails, the caller says so. */
+async function withRoom(write) {
+  try { return await write(); }
+  catch (error) {
+    if (!isQuota(error)) throw error;
+    if (await makeRoom()) return write();
+    throw new Error('Chrome’s storage for this extension is full, so this was not saved. Remove a course picture or old history and try again.');
+  }
+}
 const sizeOf = (value) => JSON.stringify(value).length;
 
 /**
@@ -53,7 +80,7 @@ async function save(values) {
     if (!/quota/i.test(String(error?.message || error))) throw error;
     // What was about to be written counts: the new work must be kept, and so must what is waiting.
     const now = { ...(await state()), ...values };
-    const result = trimToBudget(now.items, now, Math.floor(BUDGET_BYTES / 2));
+    const result = trimToBudget(now.items, now, Math.floor((await cacheBudget()) / 2));
     await chrome.storage.local.set({ ...values, items: now.items, sent: now.sent, unread: now.unread });
     await chrome.storage.local.set({ storageNote: { at: Date.now(), dropped: result.dropped.length } }).catch(() => {});
   }
@@ -69,7 +96,7 @@ async function remember(found, extra = {}) {
     if (item.descriptionComplete || item.category || (!item.fromFolder && (item.due || item.description))) delete unread[item.schoologyId];
     if (item.unreadable) unread[item.schoologyId] = now;
   }
-  const { dropped, fits } = trimToBudget(items, { sent, pending, failed, unread });
+  const { dropped, fits } = trimToBudget(items, { sent, pending, failed, unread }, await cacheBudget());
   await save({ items, sent, pending, failed, unread, ...extra,
     storageNote: dropped.length || !fits ? { at: now, dropped: dropped.length, full: !fits } : null });
 }
@@ -82,6 +109,8 @@ const DESK_OFF = { ok: false, disabled: true, unavailable: true, error: 'The Nex
 async function native(message) {
   await ready;
   if (!(await nx.getSettings()).features.desk) return DESK_OFF;
+  // Schoology work is only handed over for an account that is confirmed right now.
+  if (message.type !== 'ping' && !(await currentScope())) return { ok: false, unavailable: true, error: 'Nexus cannot confirm the signed-in Schoology account. Open Schoology, then try again.' };
   return nativeCall(message);
 }
 
@@ -246,11 +275,15 @@ async function useOrigin(origin) {
   await chrome.storage.local.set({ origin });
 }
 
-async function offscreen() {
-  if (!(await chrome.offscreen.hasDocument())) {
-    await chrome.offscreen.createDocument({ url: 'src/offscreen.html', reasons: ['DOM_PARSER'],
-      justification: 'Read your own Schoology course pages during a sync.' });
-  }
+let creating = null;       // the scan and the grade report may ask at the same moment; Chrome allows one document
+function offscreen() {
+  creating ||= (async () => {
+    if (!(await chrome.offscreen.hasDocument())) {
+      await chrome.offscreen.createDocument({ url: 'src/offscreen.html', reasons: ['DOM_PARSER'],
+        justification: 'Read your own Schoology course pages during a sync.' });
+    }
+  })().finally(() => { creating = null; });
+  return creating;
 }
 
 /**
@@ -279,9 +312,10 @@ async function startSync({ mode = 'full', ids, only }) {
   const now = Date.now();
   // What was here before, so results saved along the way still count as new or changed at the end.
   const before = Object.fromEntries(Object.entries(stored.items).map(([id, item]) => [id, NexusShared.fingerprint(item)]));
-  const scope = await nx.getScope();
+  const scope = await currentScope();
+  if (!scope) return { ok: false, error: 'Open Schoology while signed in, so Nexus knows which account to read.' };
   const idx = mode === 'index' ? stored['nx:index'] : null;
-  await chrome.storage.local.set({ sync: { running: true, mode, startedAt: now, heartbeat: now, progress: { phase: 'courses' }, before, scope } });
+  await chrome.storage.local.set({ sync: { running: true, mode, startedAt: now, heartbeat: now, progress: { phase: 'courses' }, before, scope, gen: await generation() } });
   chrome.alarms?.create('nexus-watch', { delayInMinutes: 1 });
   try {
     await offscreen();
@@ -312,7 +346,9 @@ function mergeCourses(saved, listed, scanned, now, mode) {
     const known = byId.get(course.id);
     if (!known) continue;
     if (mode === 'index') { byId.set(course.id, { ...known, folders: [...new Set([...(known.folders || []), ...course.folders])] }); continue; }
-    const folders = [...new Set([...(course.complete && mode !== 'quick' ? [] : known.folders || []), ...course.folders])];
+    // Only a run that walked every folder can say a course is complete; a lighter run leaves that as it was.
+    if (mode === 'quick' || mode === 'discover') { byId.set(course.id, { ...known, lastSync: now, complete: !!known.complete, warnings: course.warnings, count: course.count || known.count || 0, folders: [...new Set([...(known.folders || []), ...course.folders])] }); continue; }
+    const folders = [...new Set([...(course.complete ? [] : known.folders || []), ...course.folders])];
     byId.set(course.id, { ...known, lastSync: now, complete: course.complete, warnings: course.warnings, count: course.count || known.count || 0, folders });
   }
   return [...byId.values()];
@@ -321,7 +357,7 @@ function mergeCourses(saved, listed, scanned, now, mode) {
 /** A result belongs to the account that started the run. If the account changed since, it is thrown away, never stored. */
 async function sameAccount(sync) {
   if (!sync?.running) return false;
-  return !sync.scope || sync.scope === (await nx.getScope());
+  return !!sync.scope && sync.scope === (await currentScope()) && (sync.gen || 0) === (await generation());
 }
 
 const INDEX_RETRY = ['login', 'cancelled', 'rate-limited', 'failed', 'no-courses'];
@@ -334,9 +370,14 @@ async function noteIndex(result, scope, settings) {
   if (result.mode === 'index') {
     const f = result.frontier || { queue: [], seen: mine ? mine.seen : [] };
     const failed = INDEX_RETRY.includes(result.status);
+    // The walk hands back everything it had not finished, so it is kept even when the slice stopped early. Only a run
+    // that broke altogether (no usable answer) leaves the previous checkpoint in place.
+    // An early failure can come back with nothing in it, which must not erase what was still to do.
+    const lost = result.status === 'failed' || result.status === 'no-courses' || (failed && !f.queue.length);
     const more = f.queue.length > 0;
     const idx = { scope, startedAt: (mine && mine.startedAt) || Date.now(), updatedAt: Date.now(), done: ((mine && mine.done) || 0) + (result.stats.folders || 0),
-      queue: failed && mine ? mine.queue : f.queue.slice(0, 3000), seen: (failed && mine ? mine.seen : f.seen).slice(0, 8000),
+      queue: lost && mine ? mine.queue : f.queue.slice(0, 3000), seen: (lost && mine ? mine.seen : f.seen).slice(-8000),
+      gaveUp: ((mine && mine.gaveUp) || 0) + (result.stats.gaveUp || 0),
       status: failed ? 'paused' : more ? 'running' : 'done', slices: ((mine && mine.slices) || 0) + 1, reason: failed ? result.status : '' };
     await chrome.storage.local.set({ 'nx:index': idx });
     if (idx.status === 'running' && settings.sync.index) scheduleIndex(0.75);
@@ -352,10 +393,10 @@ async function finishSync(result) {
   if (!(await sameAccount(before.sync))) {
     // The account changed (or nothing is running any more): this result is not stored, and nothing carries on for the old account.
     await chrome.storage.local.set({ sync: { running: false } });
-    await chrome.offscreen.closeDocument().catch(() => {});
+    await closeOffscreen();
     return;
   }
-  const scope = before.sync.scope || (await nx.getScope());
+  const scope = before.sync.scope;
   const now = Date.now();
   const items = result.items || [];
   const old = before.sync?.before
@@ -382,8 +423,11 @@ async function finishSync(result) {
   await autoSend();
   const { items: all, sent } = await state();
   await setBadge(undefined, Object.keys(all).filter((id) => !sent[id]).length);
-  await chrome.offscreen.closeDocument().catch(() => {});
+  await closeOffscreen();
 }
+
+/** The hidden page is shared by the scan and the grade report; it goes when neither needs it. */
+async function closeOffscreen() { if (!gradesInFlight) await chrome.offscreen.closeDocument().catch(() => {}); }
 
 async function schedule() {
   const { settings } = await state();
@@ -401,7 +445,7 @@ async function onAlarm() {
   await startSync({ mode: !lastSync?.fullAt || Date.now() - lastSync.fullAt > week ? 'full' : 'quick' });
 }
 
-const PAGE_MESSAGES = new Set(['scanned', 'nxOp', 'nxCover', 'nxSweepImages', 'nxSettings', 'openPage', 'nxRefresh', 'nxCancel', 'nxEnsure', 'nxIndex']);
+const PAGE_MESSAGES = new Set(['scanned', 'signedOut', 'nxGrades', 'nxAdoptLegacy', 'nxOp', 'nxCover', 'nxSweepImages', 'nxSettings', 'openPage', 'nxRefresh', 'nxCancel', 'nxEnsure', 'nxIndex']);
 const OWN_PAGES = new Set(['app/app.html', 'manage.html', 'desk.html']);
 
 const handlers = {
@@ -463,6 +507,7 @@ const handlers = {
   /** The in-page Refresh button. Pressed twice, or from two tabs, it is still one run. The first time ever it only discovers. */
   async nxRefresh() {
     const st = await state();
+    refreshGrades({ force: true }).catch(() => {});
     if (isRunning(st.sync)) return { ok: true, already: true };
     return startSync({ mode: st.courses.length ? 'quick' : 'discover' });
   },
@@ -480,6 +525,7 @@ const handlers = {
     const settings = await nx.getSettings();
     const st = await state();
     if (!settings.sync.auto || !settings.enabled || settings.safeMode) return { ok: true, started: false, why: 'off' };
+    if (settings.features.grades) refreshGrades({ maxAge: 6 * HOUR }).catch(() => {});      // one page; nothing waits for it
     if (isRunning(st.sync)) return { ok: true, started: false, why: 'running' };
     const now = Date.now();
     let mode = null;
@@ -494,7 +540,8 @@ const handlers = {
   /** Start, pause or resume the background walk of older materials. */
   async nxIndex({ action }) {
     await ready;
-    const st = await state(); const scope = await nx.getScope();
+    const st = await state(); const scope = await currentScope();
+    if (!scope) return { ok: false, error: 'Nexus cannot confirm which Schoology account this is.' };
     let idx = st['nx:index'] && st['nx:index'].scope === scope ? st['nx:index'] : { scope, startedAt: Date.now(), updatedAt: Date.now(), done: 0, queue: [], seen: [], status: 'pending', slices: 0, reason: '' };
     if (action === 'pause') {
       await chrome.storage.local.set({ 'nx:index': { ...idx, status: 'paused', reason: 'paused' } });
@@ -513,6 +560,25 @@ const handlers = {
     // Nothing is running it any more, so just clear the flag.
     if (!reply?.ok && sync) await chrome.storage.local.set({ sync: { running: false } });
   },
+  /** A sign-in page: whoever was here is no longer confirmed, so nothing personal is shown until an id is read again. */
+  async signedOut() { await lockAccount(); },
+  /** Data filed before 1.3.0 under a school's address alone. It is only moved when you say it is yours. */
+  async nxAdoptLegacy({ action, userId }, sender) {
+    await ready;
+    const who = await scopeFor(userId, sender);
+    if (!who.scope) return { ok: false, error: 'Nexus could not confirm which Schoology account this is, so nothing was moved.' };
+    if (!['adopt', 'delete'].includes(action)) return { ok: false, error: 'Unknown request.' };
+    await withRoom(() => nx.legacy(who.scope, action));
+    return { ok: true };
+  },
+  /** Everything that can be read from Schoology again. Notes, history, pictures and settings stay. */
+  async nxClearCollected() {
+    await ready;
+    await chrome.storage.local.set({ 'nx:gen': (await generation()) + 1 });
+    const all = await chrome.storage.local.get(null);
+    await chrome.storage.local.remove(['items', 'courses', 'lastSync', 'lastScan', 'nx:index', 'autoAt', 'nx:gradesState', 'storageNote', ...Object.keys(all).filter((k) => k.startsWith('nx:grades:'))]);
+    return { ok: true };
+  },
   clear: () => chrome.storage.local.remove([...MAPS, 'lastScan', 'lastSync', 'lastAutoSend', 'courses', 'needsLogin']),
   /** Nexus Extension settings (validated and merged), and the per-account data operations. */
   async nxSettings({ patch, reset }) {
@@ -527,7 +593,7 @@ const handlers = {
     // The account is the one THIS tab shows, never a globally selected one, so a slow request cannot land in another account.
     const who = await scopeFor(userId, sender);
     if (!who.scope) return { ok: false, error: 'Nexus could not confirm which Schoology account this is, so it saved nothing.' };
-    await nx.mutateData(who.scope, (d) => NexusOps.apply(d, name, args));
+    await withRoom(() => nx.mutateData(who.scope, (d) => NexusOps.apply(d, name, args)));
     return { ok: true };
   },
   /** Sets, changes or clears a course's picture (and optionally its display adjustments and colour) for the account this tab shows. */
@@ -536,7 +602,7 @@ const handlers = {
     if (!/^[\w-]{1,40}$/.test(String(id)) || !NexusUtil.isObject(change)) return { ok: false, error: 'Nothing was saved.' };
     const who = await scopeFor(userId, sender);
     if (!who.scope) return { ok: false, error: 'Nexus could not confirm which Schoology account this is, so it saved nothing.' };
-    try { await nx.setCover(who.scope, String(id), change); return { ok: true }; }
+    try { await nx.setCover(who.scope, String(id), change); await makeRoom(await cacheBudget()); return { ok: true }; }
     catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   },
   async nxSweepImages({ userId }, sender) {
@@ -555,14 +621,92 @@ const handlers = {
   /** Deletes everything this extension keeps (settings, your notes, collected work). Asked for explicitly by the user. */
   async nxEraseAll() {
     await ready;
+    const gen = await generation();
     await chrome.storage.local.clear();
+    await chrome.storage.local.set({ 'nx:gen': gen + 1 });      // anything still in flight belongs to what was erased
     await nx.init();
     return { ok: true };
   },
 };
 
-const NO_SCOPE = 'local|unknown-user';
-async function currentScope() { return (await nx.getScope()) || NO_SCOPE; }
+/** The confirmed account, or null: never a school's address alone, and nothing at all after a sign-out. */
+async function currentScope() {
+  const scope = await nx.getScope();
+  if (!NexusScope.isVerified(scope) || (await chrome.storage.local.get('nx:locked'))['nx:locked']) return null;
+  return scope;
+}
+/** Counts account changes. A result started under an older number is never stored. */
+async function generation() { return (await chrome.storage.local.get('nx:gen'))['nx:gen'] || 0; }
+async function lockAccount() {
+  if ((await chrome.storage.local.get('nx:locked'))['nx:locked']) return;
+  await chrome.storage.local.set({ 'nx:locked': true, 'nx:gen': (await generation()) + 1 });
+  if ((await state()).sync?.running) await handlers.cancelSync();
+}
+
+// ---- Schoology's grade report: one page, cached per account ----
+let gradesInFlight = null;
+
+/** Asked by the Grades screen, a refresh, or a new page when the saved report is old. Tabs share one request. */
+function refreshGrades({ force = false, maxAge = 30 * 60000 } = {}) {
+  if (gradesInFlight) return gradesInFlight;
+  const run = (async () => {
+    await ready;
+    const scope = await currentScope();
+    const { origin } = await state();
+    if (!scope || !origin || new URL(origin).host.toLowerCase() !== scope.split('|')[0]) return { ok: false, why: 'account' };
+    const key = NexusStore.KEYS.grades(scope), now = Date.now();
+    const saved = (await chrome.storage.local.get([key, 'nx:gradesState']));
+    const last = saved['nx:gradesState'];
+    if (!force && saved[key] && now - saved[key].fetchedAt < maxAge) return { ok: true, fresh: true };
+    // A failing page is not hammered, and two presses of Refresh are one request.
+    if (last && last.scope === scope && now - last.at < (force ? 15000 : 10 * 60000)) return { ok: !!last.ok, fresh: true, why: last.why };
+    const gen = await generation();
+    await chrome.storage.local.set({ 'nx:gradesState': { scope, at: now, running: true, ok: false, why: '' } });
+    let reply;
+    try { await offscreen(); reply = await chrome.runtime.sendMessage({ target: 'offscreen', type: 'grades', origin }); }
+    catch (_) { reply = null; }
+    reply = reply || { ok: false, why: 'failed' };
+    return locked(() => commitGrades(reply, { scope, gen, key }));
+  })().finally(async () => {
+    gradesInFlight = null;
+    if (!isRunning((await state()).sync)) await closeOffscreen();
+  });
+  gradesInFlight = run;
+  return run;
+}
+
+async function commitGrades(reply, { scope, gen, key }) {
+  // Signed out or switched while it was on its way: the answer is thrown away.
+  if ((await currentScope()) !== scope || (await generation()) !== gen) return { ok: false, why: 'account' };
+  if (reply.ok && reply.userId && reply.userId !== scope.split('|')[1]) return { ok: false, why: 'account' };
+  const now = Date.now();
+  if (!reply.ok) {
+    // The last good report stays; only the note about this attempt changes.
+    await chrome.storage.local.set({ 'nx:gradesState': { scope, at: now, running: false, ok: false, why: reply.why || 'failed' } });
+    return { ok: false, why: reply.why };
+  }
+  try {
+    await withRoom(() => chrome.storage.local.set({ [key]: { fetchedAt: now, courses: reply.courses }, 'nx:gradesState': { scope, at: now, running: false, ok: true, why: '', counts: reply.counts, dropped: reply.dropped } }));
+  } catch (error) {
+    await chrome.storage.local.set({ 'nx:gradesState': { scope, at: now, running: false, ok: false, why: 'storage' } }).catch(() => {});
+    return { ok: false, why: 'storage' };
+  }
+  if ((await nx.getSettings()).features.gradeHistory) await observeOfficial(scope, reply.courses, now);
+  return { ok: true };
+}
+
+/** History gets what Schoology's report said, when it changed. Never anything typed in or calculated. */
+async function observeOfficial(scope, courses, at) {
+  const known = (await state()).courses.map((c) => c.id);
+  const { matched } = NexusReport.match({ courses }, known);
+  await withRoom(() => nx.mutateData(scope, (d) => {
+    for (const [courseId, c] of Object.entries(matched)) {
+      const seen = (grade, period) => { if (NexusReport.hasGrade(grade)) d.gradeHistory = NexusGradebook.observe(d.gradeHistory, { courseId, period, letter: grade.letter, percent: grade.percent, at, src: 'schoology' }); };
+      seen(c.grade, '');
+      for (const p of c.periods.filter(NexusReport.NAMED)) seen(p.grade, p.name);
+    }
+  }));
+}
 
 async function idHosts() { return ((await chrome.storage.local.get('nx:idHosts'))['nx:idHosts']) || {}; }
 
@@ -590,16 +734,16 @@ async function trackScope(origin, userId) {
   try { host = new URL(origin).host; } catch (_) { return { state: 'uncertain', scope: null }; }
   const hosts = await idHosts();
   const who = NexusScope.resolve(hosts, host, userId);
-  if (who.state === 'verified' && !hosts[who.host]) await chrome.storage.local.set({ 'nx:idHosts': { ...hosts, [who.host]: true } });
   if (!who.scope) return who;
+  if (!hosts[who.host]) await chrome.storage.local.set({ 'nx:idHosts': { ...hosts, [who.host]: true } });
   const previous = await nx.getScope();
+  await chrome.storage.local.remove('nx:locked');
   if (previous === who.scope) return who;
-  // No id readable and none ever has been at this school: keep the account already recorded for it rather than downgrading it.
-  if (who.state === 'host-only' && previous && previous.split('|')[0] === who.host) return who;
+  await chrome.storage.local.set({ 'nx:gen': (await generation()) + 1 });
   if (NexusScope.changed(previous, who.scope)) {
     // Nothing that belonged to the previous account carries on: its run is stopped and its walk of older materials is forgotten.
     if ((await state()).sync?.running) await handlers.cancelSync();
-    await chrome.storage.local.remove([...MAPS, 'lastScan', 'lastSync', 'lastAutoSend', 'courses', 'needsLogin', 'autoSend', 'nx:index', 'indexRun', 'autoAt']);
+    await chrome.storage.local.remove([...MAPS, 'lastScan', 'lastSync', 'lastAutoSend', 'courses', 'needsLogin', 'autoSend', 'nx:index', 'indexRun', 'autoAt', 'nx:gradesState', 'storageNote']);
   }
   await nx.setScope(who.scope);
   return who;
@@ -615,6 +759,7 @@ async function recordGrades(known, found, now) {
   const s = await nx.getSettings();
   if (!s.features.gradeHistory) return;
   const scope = await currentScope();
+  if (!scope) return;
   const events = [];
   const seen = {};
   for (const item of found) {
@@ -688,6 +833,13 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   } else if (message.type === 'native') {
     if (message.message?.type !== 'ping') return;
     native(message.message).then(reply);
+  } else if (message.type === 'nxGrades') {
+    // Not under the storage lock: a slow page must not hold up saving a note.
+    (async () => {
+      const who = await scopeFor(message.userId, sender);
+      if (!who.scope || who.scope !== (await currentScope())) return { ok: false, why: 'account' };
+      return refreshGrades({ force: !!message.force });
+    })().then(reply, () => reply({ ok: false, why: 'failed' }));
   } else if (Object.hasOwn(handlers, message.type)) {
     locked(() => handlers[message.type](message, sender)).then(
       (result) => reply(result || { ok: true }),
@@ -704,7 +856,7 @@ async function watchdog() {
   if (!sync?.running) return;
   if (isRunning(sync)) { chrome.alarms?.create('nexus-watch', { delayInMinutes: 1 }); return; }
   await noteInterrupted();
-  await chrome.offscreen.closeDocument().catch(() => {});
+  await closeOffscreen();
 }
 
 /** One slice of the background walk, only when nothing else is running and the account is still the one it was for. */
@@ -712,7 +864,7 @@ async function indexSlice() {
   const st = await state(); const settings = await nx.getSettings();
   const idx = st['nx:index'];
   if (!settings.sync.index || !idx || !['pending', 'running'].includes(idx.status) || st.needsLogin || !st.origin || !st.courses.length) return;
-  if (idx.scope !== (await nx.getScope())) { await chrome.storage.local.remove('nx:index'); return; }
+  if (idx.scope !== (await currentScope())) { await chrome.storage.local.remove('nx:index'); return; }
   if (isRunning(st.sync)) { scheduleIndex(1); return; }
   await startSync({ mode: 'index' });
 }

@@ -12,7 +12,7 @@ window.chrome = {
   runtime: {
     id: 'x', lastError: null, onMessage: { addListener: (f) => (onMessage = f) }, onInstalled: { addListener() {} }, onStartup: { addListener() {} },
     getURL: (path) => 'chrome-extension://x/' + path,
-    sendMessage: async (message) => { toOffscreen.push(message); return { ok: true }; },
+    sendMessage: async (message) => { toOffscreen.push(message); if (message.type === 'grades') return app.grades ? app.grades() : { ok: false, why: 'network' }; return { ok: true }; },
     sendNativeMessage: (host, message, done) => {
       if (message.type === 'status') return done({ ok: true, receipts: Object.fromEntries(message.batches.map((b) => [b, app.receipts[b] || { status: 'queued' }])) });
       if (message.type === 'ping') return done({ ok: true });
@@ -26,7 +26,7 @@ window.chrome = {
     },
   },
   storage: { local: {
-    get: async (keys) => Object.fromEntries([].concat(keys).filter((k) => k in store).map((k) => [k, structuredClone(store[k])])),
+    get: async (keys) => Object.fromEntries([].concat(keys ?? Object.keys(store)).filter((k) => k in store).map((k) => [k, structuredClone(store[k])])),
     set: async (values) => Object.assign(store, structuredClone(values)),
     remove: async (keys) => [].concat(keys).forEach((k) => delete store[k]),
     clear: async () => Object.keys(store).forEach((k) => delete store[k]),
@@ -42,7 +42,7 @@ const tell = (message, sender = { id: 'x' }) => new Promise((done) => { if (!onM
 <script src="../src/scanner.js"></script>
 <script src="../src/shared.js"></script>
 <script src="../src/ui.js"></script>
-<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/themes.js"></script><script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script>
+<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/themes.js"></script><script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script>
 <script>store["nx:schema"] = 1; store["nx:settings"] = { features: { desk: true } };</script>
 <script src="../src/background.js"></script>
 <script src="fixtures/schoology-pages.js"></script>
@@ -295,7 +295,7 @@ try {
   // The service worker.
   const content = { id: 'x', tab: { id: 1 }, url: origin + '/home' };
   check('a sync needs to know the school first', (await tell({ type: 'startSync', mode: 'full' })).ok, false);
-  await tell({ type: 'scanned', result: { pageType: 'home', course: '', items: [], warnings: [], parserVersion: '1.2' } }, content);
+  await tell({ type: 'scanned', userId: '1', result: { pageType: 'home', course: '', items: [], warnings: [], parserVersion: '1.2' } }, content);
   check('the school is learned from the page you use', store.origin, origin);
   check('page scripts cannot start a sync', await tell({ type: 'startSync', mode: 'full' }, content), 'ignored');
   check('or report one', await tell({ target: 'worker', type: 'finished', result: first }, content), 'ignored');
@@ -457,7 +457,7 @@ try {
   const runs = () => toOffscreen.filter((m) => m.type === 'run').length;
   const r0 = runs();
   const e1 = await tell({ type: 'nxEnsure', userId: '1' }, pageA);
-  check('opening Schoology with nothing saved starts a discovery by itself', [e1.started, e1.mode, toOffscreen.at(-1).options.mode, store.sync.scope], [true, 'discover', 'discover', 'school.schoology.com|1']);
+  check('opening Schoology with nothing saved starts a discovery by itself', [e1.started, e1.mode, toOffscreen.filter((m) => m.type === 'run').at(-1).options.mode, store.sync.scope], [true, 'discover', 'discover', 'school.schoology.com|1']);
   const e2 = await tell({ type: 'nxEnsure', userId: '1' }, pageB);
   check('a second tab does not start another one', [e2.started, e2.why, runs() - r0], [false, 'running', 1]);
   check('pressing Refresh while it runs is the same run, not an error', await tell({ type: 'nxRefresh' }, pageA), { ok: true, already: true });
@@ -496,6 +496,54 @@ try {
   check('the walk can be paused', store['nx:index'].status, 'paused');
   await scanAs(origin + '/home', '9');
   check('another account never inherits the walk or the timing of the last automatic check', ['nx:index' in store, 'autoAt' in store], [false, false]);
+
+  // ---- V1.3.0: the grade report, accounts, stale work
+  {
+  await tell({ type: 'nxEraseAll' }, own);
+  const S1 = 'school.schoology.com|1', gradeKey = 'nx:grades:' + S1;
+  const at = (userId) => tell({ type: 'scanned', userId, result: { pageType: 'home', course: '', items: [], warnings: [], parserVersion: '1' } }, { id: 'x', tab: { id: 1 }, url: origin + '/home' });
+  const fetches = () => toOffscreen.filter((m) => m.type === 'grades').length;
+  const ask = (force) => tell({ type: 'nxGrades', force, userId: '1' }, { id: 'x', tab: { id: 1 }, url: origin + '/home' });
+  await at('1');
+  await tell({ type: 'nxSettings', patch: { features: { gradeHistory: true } } }, own);
+  store.courses = [{ id: '7100', name: 'World History' }];
+  const reply = (percent) => ({ ok: true, userId: '1', counts: {}, dropped: 0, courses: [{ id: '7100', linkId: '', title: 'x', grade: { percent, percentShown: percent + '%', letter: '' }, periods: [{ id: '900', name: 'S1', weight: 100, grade: { percent, percentShown: percent + '%', letter: '' }, categories: [], items: [] }] }] });
+  let release;
+  app.grades = () => new Promise((done) => (release = done));
+  const b = fetches(), one = ask(true), two = ask(true);
+  await new Promise((r) => setTimeout(r, 30)); release(reply(95.39));
+  check('two tabs asking at once make one request for the report', [(await one).ok, (await two).ok, fetches() - b], [true, true, 1]);
+  check('the report is saved under the confirmed account, not as a raw page', [store[gradeKey].courses[0].grade.percentShown, Object.keys(store).filter((k) => k.startsWith('nx:grades:'))], ['95.39%', [gradeKey]]);
+  check('history records what Schoology said, for the course and its period', store['nx:data:' + S1].gradeHistory.map((e) => [e.p, e.pct, e.src]), [['', 95.39, 'schoology'], ['S1', 95.39, 'schoology']]);
+  check('asking again straight away is not another request', [(await ask(false)).fresh, (await ask(true)).fresh, fetches() - b], [true, true, 1]);
+  const again = async (value) => { delete store['nx:gradesState']; app.grades = async () => value; return ask(true); };
+  check('a failed read keeps the last good report and says why', [(await again({ ok: false, why: 'unrecognised' })).why, store[gradeKey].courses.length, store['nx:gradesState'].why], ['unrecognised', 1, 'unrecognised']);
+  check('a report that names a different account is thrown away', [(await again({ ...reply(10), userId: '2' })).why, store[gradeKey].courses[0].grade.percent], ['account', 95.39]);
+  delete store['nx:gradesState'];
+  app.grades = () => new Promise((done) => (release = done));
+  const slowOne = ask(true); await new Promise((r) => setTimeout(r, 30));
+  await at('2');
+  release(reply(11));
+  check('switching account while the report is on its way discards it', [(await slowOne).ok, Object.keys(store).filter((k) => k.startsWith('nx:grades:')).length, store[gradeKey].courses[0].grade.percent], [false, 1, 95.39]);
+  await at('1'); delete store['nx:gradesState'];
+  const slowTwo = ask(true); await new Promise((r) => setTimeout(r, 30));
+  await tell({ type: 'signedOut' }, { id: 'x', tab: { id: 1 }, url: origin + '/login' });
+  release(reply(12));
+  check('signing out while it is on its way discards it, and locks the account', [(await slowTwo).ok, store[gradeKey].courses[0].grade.percent, store['nx:locked']], [false, 95.39, true]);
+  const before = fetches();
+  check('nothing is read, written or sent while no account is confirmed',
+    [(await tell({ type: 'startSync', mode: 'full' }, own)).ok, (await tell({ type: 'nxGrades', force: true }, own)).why, (await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:1', text: 'x' } }, own)).ok, fetches() - before], [false, 'account', false, 0]);
+  check('signing out deletes nothing', !!store[gradeKey], true);
+  await at('1');
+  check('the same account signing in again unlocks it', [store['nx:locked'], (await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:1', text: 'mine' }, userId: '1' }, { id: 'x', tab: { id: 1 }, url: origin + '/home' })).ok], [undefined, true]);
+  // Data filed before 1.3.0 under the school's address alone.
+  const old = 'nx:data:school.schoology.com|unknown-user';
+  store[old] = { ...NexusStore.emptyData(), notes: { 'a:1': { text: 'old version of mine', at: 1 }, 'a:2': { text: 'older note', at: 1 } } };
+  await at('1');
+  check('old school-only data is never assigned to whoever signs in', Object.keys(store['nx:data:' + S1].notes), ['a:1']);
+  await tell({ type: 'nxAdoptLegacy', action: 'adopt', userId: '1' }, { id: 'x', tab: { id: 1 }, url: origin + '/home' });
+  check('adding it on request keeps what the account already had', [Object.keys(store['nx:data:' + S1].notes).sort(), store['nx:data:' + S1].notes['a:1'].text, old in store], [['a:1', 'a:2'], 'mine', false]);
+  }
 } catch (error) {
   failures++;
   results.push('FAIL exception ' + error.stack);

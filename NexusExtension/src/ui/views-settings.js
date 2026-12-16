@@ -87,6 +87,10 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
+    ['1.3.0', ['Official grades are read from your Schoology grade report: course and period grades, category weights and assessments, with letter-only grades kept as letters.',
+      'Academic data is shown and saved only for a confirmed account. Signing out hides it without deleting it.',
+      'Saved work is safer: one storage limit for everything, clear messages when something cannot be saved, and older materials resume where they stopped.',
+      'An Appearance button on Schoology pages in Enhanced, and Open Nexus no longer changes the look you chose.']],
     ['1.2.0', ['Grades is one workspace: overview, a page per course, GPA, history and scales. GPA moved into it (old links still work).',
       'Letter-only grades are kept as letters. A letter is never turned into a percentage, and an unknown grade is never counted as zero.',
       'Official grades (typed from Schoology) are kept apart from calculated estimates and what-ifs, and labelled so.',
@@ -152,6 +156,9 @@
         h('span', {}, h('b', {}, 'Look for courses and recent work when Schoology opens'), h('br'), h('span', { class: 'small muted' }, 'Reads your course list and upcoming work, a few pages at a time, using your own signed-in session. It runs once for the whole browser, not once per tab, and not more than every few hours.'))),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.sync.index, on: { change: (e) => set({ index: e.target.checked }) } }),
         h('span', {}, h('b', {}, 'Slowly read older materials in the background'), h('br'), h('span', { class: 'small muted' }, 'Makes search cover older folders. It reads a few folders at a time with pauses, and you can pause it from the dashboard.'))),
+      h('label', { class: 'field' }, h('span', {}, 'School time zone'), h('select', { 'aria-label': 'School time zone', on: { change: (e) => set({ timeZone: e.target.value }) } },
+        h('option', { value: '' }, 'Work it out from Schoology'), (Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : []).map((z) => h('option', { value: z, selected: s.sync.timeZone === z }, z)))),
+      h('p', { class: 'small muted' }, 'Set it only if due times look shifted, for example when you travel or around a clock change.'),
       h('p', { class: 'small muted' }, 'The refresh button only checks recent work. A full scan, which reads everything and can take a long time, is under More on the dashboard.'));
   }
 
@@ -248,12 +255,19 @@
       ['Bookmarks', d.bookmarks.length, 'clearBookmarks'], ['Assignments marked done by me', Object.keys(d.completed).length, 'clearCompleted'], ['What-if scenarios', Object.values(d.sims).reduce((n, l) => n + l.length, 0), 'clearSims'],
       ['Remembered grade changes', d.history.length, 'clearHistory'], ['Recent searches and pages', d.searches.length + d.recent.length, 'clearSearches']];
     const bytes = h('span', {}, '…');
-    ctx.act.bytes().then((n) => { bytes.textContent = n === null ? 'unknown' : (n / 1024 / 1024).toFixed(2) + ' MB'; });
+    const mb = (n) => (n / 1048576).toFixed(2) + ' MB';
+    const full = h('p', { class: 'notice', role: 'alert', hidden: true }, 'Storage is nearly full. Remove a picture or clear collected pages, so that new notes and history can still be saved.');
+    ctx.act.storage().then((u) => {
+      bytes.textContent = !u ? 'unknown' : `${mb(u.total)} of about ${mb(u.quota)}: ${mb(u.collected)} collected from Schoology, ${mb(u.pictures)} pictures, ${mb(u.other)} your notes, history and settings`;
+      if (u && u.total > u.quota * 0.85) full.hidden = false;
+    });
     return h('div', { class: 'stack' },
       h('div', { class: 'card stack' }, h('h2', {}, 'What this extension keeps on this device'),
         h('p', {}, 'Everything is stored in your browser’s extension storage on this computer. It is not encrypted by this extension, so anyone who can use this browser profile could read it. It is never sent anywhere unless you turn on the Nexus Desk link and send work yourself. There are no accounts, ads or analytics.'),
         h('table', {}, h('tbody', {}, counts.map(([label, n, op]) => h('tr', {}, h('td', {}, label), h('td', { class: 'num' }, String(n)), h('td', {}, op ? btn('Clear', () => { if (ctx.act.confirm(`Delete ${label.toLowerCase()}? This cannot be undone.`)) ctx.act.op(op, {}); }, { kind: 'quiet', disabled: !n }) : null))))),
-        h('p', { class: 'small muted' }, 'Storage used: ', bytes, '. Data is kept separately for each Schoology account and school (this is: ' + ctx.scope.replace(/\|.*/, '') + (ctx.scope.endsWith('unknown-user') ? ', account not identified' : ', identified account') + ').')),
+        h('p', { class: 'small muted' }, 'Storage used: ', bytes, '.'), full,
+        h('p', { class: 'small muted' }, root.NexusScope.isVerified(ctx.scope) ? 'Data is kept separately for each Schoology account and school (this is: ' + ctx.scope.replace(/\|.*/, '') + ').' : 'No Schoology account is confirmed yet, so no academic data is shown.'),
+        h('div', { class: 'row' }, btn('Clear collected pages', () => { if (ctx.act.confirm('Clear what was collected from Schoology? Your notes, completion marks, history, pictures and settings are kept. The next refresh collects it again.')) ctx.act.clearCollected(); }, { kind: 'quiet' }))),
       h('div', { class: 'card stack' }, h('h2', {}, 'Export or erase'),
         h('div', { class: 'row' }, btn('Export my notes, bookmarks and settings', () => download(ctx.doc, 'nexus-extension-my-data.json', JSON.stringify({ format: 'nexus-extension-data', version: 1, settings: ctx.settings, data: { notes: d.notes, bookmarks: d.bookmarks, completed: d.completed, courses: d.courses, gradeConfig: d.gradeConfig, sims: d.sims, gpaCourses: d.gpaCourses } }, null, 2))),
           btn('Erase everything this extension stores', () => { if (ctx.act.confirm('Erase all settings, notes, bookmarks and collected data from this extension? This cannot be undone. Nothing in Schoology or Nexus Desk is touched.')) ctx.act.eraseAll(); }, { kind: 'danger' })),
@@ -306,7 +320,7 @@
       h('h3', {}, 'Known limits'), h('ul', { class: 'small stack' },
         h('li', {}, '• It only knows what Schoology has shown it. Courses and scores it has not seen are not searched or counted.'),
         h('li', {}, '• Grade calculations are estimates. Schoology’s own grade is the official one, and schools differ in how they calculate it.'),
-        h('li', {}, '• Account detection is best effort. Data is kept per school and, when possible, per account.'),
+        h('li', {}, '• Nexus reads your account number from Schoology’s page header. If it cannot, it shows and saves nothing personal until it can.'),
         h('li', {}, '• It has not been verified against every school’s Schoology setup. Pages Schoology changes may need an update.'),
         h('li', {}, '• Your teachers’ and school’s settings, such as hidden grades, are respected: if Schoology does not show something, it is not available here.'))),
       h('div', { class: 'card stack' }, h('h2', {}, 'What’s new'), CHANGES.map(([v, list]) => h('div', {}, h('h3', {}, 'Version ' + v), h('ul', { class: 'small' }, list.map((t) => h('li', {}, t)))))),

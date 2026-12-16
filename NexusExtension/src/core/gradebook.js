@@ -227,8 +227,9 @@
   /** Short text for a grade of any kind, or an honest unknown. */
   function describe(g) {
     if (!g || (!g.letter && !finite(g.percent))) return 'Not available';
-    if (g.letter && finite(g.percent)) return `${g.letter} · ${Math.round(g.percent * 100) / 100}%`;
-    return g.letter || `${Math.round(g.percent * 100) / 100}%`;
+    // A grade read from Schoology keeps the digits it was shown with.
+    const n = g.percentShown || (finite(g.percent) ? `${Math.round(g.percent * 100) / 100}%` : '');
+    return g.letter && n ? `${g.letter} · ${n}` : g.letter || n;
   }
 
   root.NexusGradebook = { parseGradeText, GRADING_PRESETS, GPA_PRESETS, DEFAULT_LEVELS, validateGradingScale, validateGpaScale, cleanRows, letterFor, pointsFor, gpaConfig, scaleSource, gpa, observe, series, ordinal, officialOf, describe };

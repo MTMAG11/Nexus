@@ -150,8 +150,10 @@ html[data-nexus-rail] body{margin-left:84px!important}
 
   function launcherPart(ctx0) {
     const { host, shadow, inner } = fixedHost('nexus-ext-launcher', 'position:fixed;right:16px;bottom:16px;z-index:2147483000;');
-    let ctx = ctx0, open = false;
-    const k = NexusKit.make(document); const { h, btn, chip } = k;
+    let ctx = ctx0, open = false, look = false;
+    const k = NexusKit.make(document); const { h, btn, chip, ico } = k;
+    const appearance = () => { look = !look; open = false; draw(); };
+    const lookCtx = () => Object.assign({}, ctx, { doc: document, act: { settings: (patch) => send({ type: 'nxSettings', patch }) } });
     const url = location.href.split('#')[0];
     const draw = () => {
       NexusStyles.themeElement(inner, T.resolve(ctx.settings, ctx.prefersDark));
@@ -161,6 +163,9 @@ html[data-nexus-rail] body{margin-left:84px!important}
       const row = aid ? ctx.rows.find((r) => r.id === aid) : null;
       const bookmarked = ctx.data.bookmarks.some((b) => b.url === url);
       U.setChildren(inner,
+        look ? h('div', { class: 'lookpop', style: { position: 'static', 'margin-bottom': '8px', 'max-height': '70vh', overflow: 'auto' } }, NexusViewsSettings.lookPanel(lookCtx(), k, {
+          close: btn(ico('close', 16), () => { look = false; draw(); }, { kind: 'quiet', aria: 'Close appearance' }),
+          link: btn('All appearance settings', () => { look = false; openNexus('settings', { tab: 'appearance' }); }, { kind: 'quiet' }) })) : null,
         open ? h('div', { class: 'card stack', style: { width: '280px', 'margin-bottom': '8px', 'box-shadow': '0 8px 28px rgba(0,0,0,.3)', 'max-height': '70vh', overflow: 'auto' }, role: 'dialog', 'aria-label': 'Nexus' },
           h('div', { class: 'row between' }, h('b', {}, 'Nexus'), btn('Close', () => { open = false; draw(); }, { kind: 'quiet' })),
           h('div', { class: 'stack' },
@@ -169,13 +174,16 @@ html[data-nexus-rail] body{margin-left:84px!important}
             f.bookmarks ? btn(bookmarked ? 'Bookmarked ✓ (remove)' : 'Bookmark this page', () => { const b = ctx.data.bookmarks.find((x) => x.url === url); if (b) send({ type: 'nxOp', name: 'removeBookmark', args: { id: b.id } }); else send({ type: 'nxOp', name: 'addBookmark', args: { title: document.title.slice(0, 200) || url, url, courseId: courseId() || '' } }); }) : null,
             row && f.assignments ? btn(row.completedLocal ? 'Marked done on this device ✓ (undo)' : 'Mark done on this device', () => send({ type: 'nxOp', name: 'toggleComplete', args: { id: row.id, done: !row.completedLocal } }), { title: 'This does not submit anything to Schoology.' }) : null,
             row && f.notes ? noteBox(k, ctx, row) : null,
+            btn('Appearance', appearance),
             btn('Settings', () => send({ type: 'openPage', path: 'app/app.html#settings' }))),
           f.navigation && pinned.length ? h('div', {}, h('div', { class: 'small muted' }, 'Pinned courses'), pinned.map((c) => h('div', {}, h('a', { href: `${location.origin}/course/${c.id}/materials` }, c.name)))) : null,
           f.navigation && ctx.data.recent.length ? h('div', {}, h('div', { class: 'small muted' }, 'Recently opened'), ctx.data.recent.slice(0, 4).map((r) => h('div', {}, h('a', { href: r.url }, r.title || r.url)))) : null,
           h('div', {}, h('div', { class: 'small muted' }, 'Look'), h('div', { class: 'chips' }, S.MODES.map((m) => chip(NexusViewsSettings.MODE_INFO[m][0], ctx.settings.mode === m, () => send({ type: 'nxSettings', patch: { mode: m } }))))),
           h('div', { class: 'row' }, btn('Show original Schoology', () => showOriginal(true), { title: 'Removes every Nexus change from this tab until you turn Nexus on again' })))
           : null,
-        h('button', { type: 'button', class: 'btn primary', 'aria-label': 'Nexus menu', 'aria-expanded': String(open), style: { 'border-radius': '999px', 'box-shadow': '0 2px 10px rgba(0,0,0,.3)' }, on: { click: () => { open = !open; draw(); } } }, '◆ Nexus'));
+        h('div', { class: 'row', style: { 'justify-content': 'flex-end' } },
+          ctx.settings.mode === 'enhanced' ? h('button', { type: 'button', class: 'btn', 'aria-label': 'Appearance', 'aria-expanded': String(look), title: 'Look, theme and colour', style: { 'border-radius': '999px', 'box-shadow': '0 2px 10px rgba(0,0,0,.3)' }, on: { click: appearance } }, ico('palette', 18)) : null,
+          h('button', { type: 'button', class: 'btn primary', 'aria-label': 'Nexus menu', 'aria-expanded': String(open), style: { 'border-radius': '999px', 'box-shadow': '0 2px 10px rgba(0,0,0,.3)' }, on: { click: () => { open = !open; look = false; draw(); } } }, '◆ Nexus')));
     };
     draw();
     return {
@@ -211,6 +219,7 @@ html[data-nexus-rail] body{margin-left:84px!important}
       doc: document, host: inner, styleTarget: shadow, env: 'page', chrome: 'flow', onboarding: false, send, area: chrome.storage.local,
       view: start ? start.view : 'home', params: start ? start.params : {},
       identity, userId: () => identity().userId, scroller: document.scrollingElement || document.documentElement,
+      leave: () => { clearRoute(); reconcile(); if (pageKind() === 'home' && ctl.settings.mode === 'redesigned') showOriginal(true); },
       onRoute: (view, params, replace) => { writeRoute(view, params, replace); const rail = ctl.parts.get('rail'); if (rail) rail.draw(); },
       refreshButton: (ctx, k) => k.btn('Refresh', () => send({ type: 'nxRefresh' })),
       afterDraw: () => { if (!drawn && !dead) { drawn = true; hideNative(host); host.setAttribute('role', 'region'); host.setAttribute('aria-label', 'Nexus'); } },
@@ -474,7 +483,7 @@ html[data-nexus-rail] body{margin-left:84px!important}
   const onStorage = (changes, area) => {
     if (area !== 'local') return;
     if (changes[KEY]) { reconcile(); return; }
-    if (Object.keys(changes).some((k) => k.startsWith('nx:data:') || k === 'courses' || k === 'items' || k === 'nx:scope' || k === 'sync' || k === 'lastSync' || k === 'nx:idHosts')) {
+    if (Object.keys(changes).some((k) => k.startsWith('nx:data:') || k === 'nx:locked' || k === 'courses' || k === 'items' || k === 'nx:scope' || k === 'sync' || k === 'lastSync' || k === 'nx:idHosts')) {
       if (!dataTimer) burstAt = Date.now();
       clearTimeout(dataTimer);
       dataTimer = setTimeout(async () => {

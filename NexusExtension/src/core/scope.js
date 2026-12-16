@@ -9,38 +9,36 @@
     return host + '|' + (/^\d{1,12}$/.test(String(userId || '')) ? String(userId) : 'unknown-user');
   }
 
-  /** The signed-in user's id from the profile link in the page header, or null when the page does not show one. */
+  /**
+   * The signed-in user's id, read only from the page's own header and account menu. A link to a teacher or classmate in
+   * the page body does not count, and when those places name more than one id the answer is "unknown".
+   */
   function detectUser(doc) {
-    const links = doc.querySelectorAll('#header a[href*="/user/"], nav a[href*="/user/"], .user-menu a[href*="/user/"], a[href^="/user/"][class*="profile"]');
+    const found = new Set();
+    const links = doc.querySelectorAll('#header a[href*="/user/"], header a[href*="/user/"], nav a[href*="/user/"], .user-menu a[href*="/user/"], a[href^="/user/"][class*="profile"]');
     for (const a of links) {
+      if (a.closest('#main, #main-inner, #center-wrapper, [role="main"], main, article')) continue;
       const m = /\/user\/(\d{1,12})(?:\/|$|\?)/.exec(a.getAttribute('href') || '');
-      if (m) return m[1];
+      if (m) found.add(m[1]);
     }
-    return null;
+    return found.size === 1 ? [...found][0] : null;
   }
 
   /**
-   * Decides which account a page is. `idHosts` lists the schools where an account id has been read at least once.
-   *  - verified:  the page shows an account id.
-   *  - host-only: no id is shown and none has ever been readable at this school, so the school is the only identity there is.
-   *  - uncertain: an id used to be readable here but is not now (signed out, another page layout). Nothing account-specific
-   *               may be shown or written until an id is read again.
+   *  - verified:  the page shows an account id. Only this gives a place to read or write personal data.
+   *  - uncertain: no id can be read (signed out, still loading, another layout). Nothing personal is shown or written.
+   * Versions before 1.3.0 also filed data under the school's address alone; see isVerified and the legacy recovery.
    */
   function resolve(idHosts, host, userId) {
     const h = String(host || '').toLowerCase();
-    if (!h) return { state: 'uncertain', scope: null, host: h };
-    if (/^\d{1,12}$/.test(String(userId || ''))) return { state: 'verified', scope: `${h}|${userId}`, host: h };
-    if (idHosts && idHosts[h]) return { state: 'uncertain', scope: null, host: h };
-    return { state: 'host-only', scope: `${h}|unknown-user`, host: h };
+    if (h && /^\d{1,12}$/.test(String(userId || ''))) return { state: 'verified', scope: `${h}|${userId}`, host: h };
+    return { state: 'uncertain', scope: null, host: h };
   }
 
-  /** Is `next` a different signed-in person or school than `prev`? Unknown users never count as a switch within a school. */
-  function changed(prev, next) {
-    if (!prev || !next || prev === next) return false;
-    const [ph, pu] = prev.split('|'), [nh, nu] = next.split('|');
-    if (ph !== nh) return true;
-    return pu !== 'unknown-user' && nu !== 'unknown-user' && pu !== nu;
-  }
+  const isVerified = (scope) => /^[^|]+\|\d{1,12}$/.test(String(scope || ''));
 
-  root.NexusScope = { scopeKey, detectUser, resolve, changed };
+  /** Anything collected under `prev` must not be shown as `next`'s. That includes data filed before an id was known. */
+  const changed = (prev, next) => !!prev && !!next && prev !== next;
+
+  root.NexusScope = { scopeKey, detectUser, resolve, changed, isVerified };
 })(globalThis);

@@ -2,9 +2,9 @@
 
 Last updated: [date]
 
-**What it handles.** When you use Schoology with the extension on, it reads the assignment titles, due dates, course names, descriptions, grades and links that the page shows you, plus what you type into it (notes, bookmarks, nicknames, theme choices, calculator inputs).
+**What it handles.** When you use Schoology with the extension on, it reads the assignment titles, due dates, course names, descriptions, grades and links that the page shows you, your own Schoology grade report (course, period and category grades and assessment scores; teacher comments are not read), your Schoology account number (only to keep accounts apart), plus what you type into it (notes, bookmarks, nicknames, theme choices, calculator inputs).
 
-**Where it goes.** Nowhere. It is stored in your browser's extension storage on your computer. It is not encrypted by the extension. The extension has no server, accounts, advertising or analytics and does not send data to the developer or any third party.
+**Where it goes.** The extension makes requests only to your own Schoology (using the sign-in your browser already has), plus the two optional features below. What it reads is stored in your browser's extension storage on your computer. It is not encrypted by the extension. The extension has no server, accounts, advertising or analytics and does not send data to the developer or any third party.
 
 **Optional pictures from the internet.** If you turn this on and use a link as a course picture, your browser loads that picture from the website that hosts it, and that website can see your internet address. The extension sends it no Schoology information and no referrer. This is off until you turn it on.
 

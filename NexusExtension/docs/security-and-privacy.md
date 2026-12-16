@@ -1,12 +1,12 @@
 # Security and privacy notes (Nexus Extension)
 
 ## Permissions
-Required: `storage`, `alarms` (optional automatic refresh), `offscreen` (hidden page for background reading), host access only to `https://*.schoology.com/*`. Optional, each requested only when the student turns the matching feature on, from an extension page: `notifications` (grade notifications) and `nativeMessaging` (the Nexus Desk link). No `tabs`, `history`, `cookies`, `webRequest`, `scripting`, `declarativeNetRequest`; no `web_accessible_resources`; no custom CSP; no remote code.
+Required: `storage`, `alarms` (optional automatic refresh), `offscreen` (hidden page for background reading), host access only to `https://*.schoology.com/*`. Optional, each requested only when the student turns the matching feature on, from an extension page: `notifications` (grade notifications) and `nativeMessaging` (the Nexus Desk link). No `tabs`, `history`, `cookies`, `webRequest`, `scripting`, `declarativeNetRequest`; no `web_accessible_resources`; no remote code. Since V1.3.0 a content security policy limits the extension pages' own requests to the extension and `*.schoology.com`.
 
 **V1.0.2: `nativeMessaging` is optional.** Chrome therefore no longer shows "communicate with cooperating native applications" at install, and a standalone install never has the API at all (checked in a real Chrome: `chrome.runtime.sendNativeMessage` is undefined until the link is allowed). Turning the link on asks for the permission on an extension page; turning it off gives it back. Someone who already had the link on must switch it on once more in Settings, under Nexus Desk. Without the permission the background reports a plain "not allowed yet" message and never throws.
 
 ## Data
-Everything stays in `chrome.storage.local` on the device. It is not encrypted by the extension. No accounts, analytics, ads or remote services; the interface layers contain no fetches (checked by `check.sh`). The only network reads are the existing same-origin Schoology reads the sync already did, **and, only if the student turns on “Allow pictures from the internet” and pastes a link, the browser loading that one picture from its host** (see below). Nothing is sent to Nexus Desk unless the link is on and the student sends it.
+Academic data is kept in `chrome.storage.local` on the device. It is **not encrypted** by the extension, so anyone who can use this browser profile can read it. No accounts, analytics, ads or remote services; the interface layers contain no fetches (checked by `check.sh`). The only network reads are the existing same-origin Schoology reads the sync already did, **and, only if the student turns on “Allow pictures from the internet” and pastes a link, the browser loading that one picture from its host** (see below). Nothing is sent to Nexus Desk unless the link is on and the student sends it.
 
 ## Untrusted content
 Schoology page text is treated as data: DOM is built with `textContent`/text nodes (`innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, `new Function` are banned by `check.sh`); URLs are limited to http(s) and bookmarks to `https://*.schoology.com`; storage reads are re-sanitised; JSON parsing rejects `__proto__`/`constructor`/`prototype` keys and oversize input; settings patches ignore unsafe keys.
@@ -15,7 +15,7 @@ Schoology page text is treated as data: DOM is built with `textContent`/text nod
 Import/export format `nexus-theme` v1 contains only validated colours (#rgb/#rrggbb), a font from a fixed list, density, radius, text size and background opacity/blur. Colours are applied as CSS custom properties; no CSS text from a file is ever used. Imported themes always get a new id. Background pictures stay local (resized, ≤ ~1 MB) and are excluded from exports.
 
 ## Honest limits
-Account separation is best effort (the user id is read from a profile link when present). Dark mode on the original page uses a colour-inversion approximation. No security audit by a third party has been done.
+Account separation depends on reading the signed-in user's id from Schoology's page header; without it nothing personal is shown or saved. Dark mode on the original page uses a colour-inversion approximation. No security audit by a third party has been done.
 
 ## V1.0.1: account isolation and rendering
 
@@ -61,3 +61,20 @@ Nothing is sent anywhere else. If you are signed out Nexus stops and says so; it
 Official grades typed in, GPA settings and the optional grade history are stored in `nx:data:<account>` on this device only, like notes and
 bookmarks, and are separate for each school and verified account. They are never sent anywhere and never synced to Nexus Desk.
 Grade history is off by default, can be switched off and cleared in Grades › History, and is cleared by "Delete history". No analytics.
+
+## Accounts, stale work and the grade report (V1.3.0)
+- Personal data is read, written, refreshed or handed to Nexus Desk only for a verified `school|user id`. A school's
+  address alone is never an identity. A sign-in or sign-out page locks the account until an id is read again; nothing
+  is deleted. Every change of account raises a generation number, and results started under an older one are dropped.
+- Data that earlier versions filed under a school's address alone stays where it is until the signed-in student chooses
+  to add it to their account or delete it.
+- The grade report is one request for `/grades/grades` with the browser's existing Schoology session. The page is parsed
+  and discarded; comments and rubric details are not read or stored. A sign-in page, error page or unfamiliar layout is
+  refused and the last good copy is kept.
+- Redirects: a page is accepted only if the address that answered is the one asked for. Requests to other sites are
+  blocked by the policy above (extension pages) or `mode: 'same-origin'` (Schoology pages). Redirects within Schoology
+  are followed: the request is made before its destination can be checked.
+- Not addressed: an internet picture's host name can resolve to a private address, and the host can redirect. Chrome
+  gives an extension no way to inspect that for an `<img>`. The feature stays opt-in.
+- Local protection relies on the computer's user account and disk encryption (FileVault). No Keychain or encrypted
+  backup is used; adding encryption would be a separate decision.

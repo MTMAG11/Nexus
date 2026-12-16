@@ -1,0 +1,16 @@
+# Nexus Extension: version history
+
+Beta packages are built locally, kept on the owner's Desktop and not published.
+
+## 1.3.0 (manifest 1.8.0)
+Academic accuracy, account isolation and reliability. Details: [docs/v1.3.0.md](docs/v1.3.0.md).
+
+## 1.2.0 (manifest 1.7.0)
+Grades, GPA and dashboard overhaul. Package `Nexus-Extension-1.2.0-beta.zip`, commit `2dedcbc`, 168260 bytes,
+SHA-256 `048929c9af0a947c06b42c2ff18ed74d9d61e135db74167865cf8cc2b863923e`.
+
+## 1.1.0 (manifest 1.6.0)
+Faster first start, background reading of older materials. See [docs/v1.1.0.md](docs/v1.1.0.md).
+
+## 1.0.2 and 1.0.3
+Optional Native Messaging and course pictures from links. See [docs/v1.0.3.md](docs/v1.0.3.md).

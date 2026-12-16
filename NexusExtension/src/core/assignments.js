@@ -40,26 +40,59 @@
     return diffs[Math.floor(diffs.length / 2)];
   }
 
+  /** The offset of a named (IANA) time zone at one instant, in ms; null for a name the browser does not know. */
+  const formats = new Map();
+  function zoneOffset(zone, instant) {
+    try {
+      let f = formats.get(zone);
+      if (!f) { f = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }); formats.set(zone, f); }
+      const p = {}; for (const x of f.formatToParts(new Date(instant))) p[x.type] = Number(x.value);
+      return Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second) - Math.floor(instant / 1000) * 1000;
+    } catch (_) { return null; }
+  }
+
+  /**
+   * The school's clock. An offset changes twice a year with daylight saving time, so one number is not enough:
+   *  1. a school time zone you chose;
+   *  2. otherwise this computer's zone, when every exact deadline Schoology showed agrees with it;
+   *  3. otherwise the offset of the exact deadline nearest in time;
+   *  4. otherwise this computer's clock, and results are marked approximate (known: false).
+   */
+  function schoolClock(items, zone) {
+    if (zone && zoneOffset(zone, 0) !== null) return { known: true, at: (instant) => zoneOffset(zone, instant) };
+    const samples = [];
+    for (const i of Object.values(items || {})) {
+      if (i.dueExact && /Z$/.test(i.due || '') && i.dueLocal) {
+        const p = parseDue(i.dueLocal); const t = Date.parse(i.due);
+        if (p && p.time && Number.isFinite(t)) samples.push({ t, off: wallMs(p) - t });
+      }
+    }
+    if (!samples.length) return { known: false, at: (instant) => browserOffset(instant) };
+    if (samples.every((s) => s.off === browserOffset(s.t))) return { known: true, at: (instant) => browserOffset(instant) };
+    samples.sort((a, b) => a.t - b.t);
+    return { known: true, at: (instant) => samples.reduce((best, s) => (Math.abs(s.t - instant) < Math.abs(best.t - instant) ? s : best)).off };
+  }
+
   /**
    * The deadline of one assignment: the printed due (school wall clock), the absolute instant it falls at, and whether
    * the instant is exact. A date with no time ends at the end of that day, never at midnight that morning.
    */
-  function deadlineOf(i, offset, now) {
-    const off = offset ?? browserOffset(now);
+  function deadlineOf(i, clock) {
     const exact = !!(i.dueExact && /Z$/.test(i.due || ''));
     let p = parseDue(dueOf(i));
     let instant = null;
     if (exact) {
       instant = Date.parse(i.due);
-      if (!p && Number.isFinite(instant)) p = parseDue(wallKey(instant + off));
+      if (!p && Number.isFinite(instant)) p = parseDue(wallKey(instant + clock.at(instant)));
     } else if (p) {
-      instant = wallMs(p) - off;
+      const wall = wallMs(p);
+      instant = wall - clock.at(wall - clock.at(wall));      // the offset in force at that moment, not today's
     } else if (/Z$/.test(i.due || '')) {
       instant = Date.parse(i.due);
-      if (Number.isFinite(instant)) p = parseDue(wallKey(instant + off));
+      if (Number.isFinite(instant)) p = parseDue(wallKey(instant + clock.at(instant)));
     }
     if (!Number.isFinite(instant)) return { due: null, instant: null, exact: false, timeKnown: false, approx: false };
-    return { due: p, instant, exact, timeKnown: !!(p && p.time) || exact, approx: !exact && offset === null };
+    return { due: p, instant, exact, timeKnown: !!(p && p.time) || exact, approx: !exact && !clock.known };
   }
 
   /** The current moment on the school's wall clock as "YYYY-MM-DDTHH:MM". */
@@ -83,13 +116,13 @@
    * Each row says plainly what is known: the deadline (as a fact about the clock), what Schoology reported
    * (submitted, overdue, grade) and what the student marked locally. These are kept separate on purpose.
    */
-  function rows(items, courses, data, now) {
+  function rows(items, courses, data, now, zone) {
     const d = data || { completed: {} };
-    const offset = schoolOffset(items);
+    const clock = schoolClock(items, zone);
     const byId = new Map((courseList(courses, d.courses) || []).map((c) => [c.id, c]));
     const out = [];
     for (const i of Object.values(items || {})) {
-      const dl = deadlineOf(i, offset, now);
+      const dl = deadlineOf(i, clock);
       const course = byId.get(i.courseId) || (i.courseName ? { id: i.courseId || '', name: i.courseName, original: i.courseName, color: defaultColor(i.courseId || i.courseName), hidden: false } : null);
       const score = G().parseScore(i.grade);
       const submission = i.submission || '';
@@ -188,5 +221,5 @@
 
   const counts = (list, now, offset) => Object.fromEntries(Object.entries(VIEWS).map(([k, v]) => [k, list.filter((r) => v.test(r, now, offset)).length]));
 
-  root.NexusAssignments = { PALETTE, defaultColor, dueOf, parseDue, nowKey, todayDate, schoolOffset, deadlineOf, why, lookAlikes, courseView, courseList, rows, dedupe, isSubmitted, isGraded, VIEWS, SORTS, select, agenda, counts };
+  root.NexusAssignments = { PALETTE, defaultColor, dueOf, parseDue, nowKey, todayDate, schoolOffset, schoolClock, zoneOffset, deadlineOf, why, lookAlikes, courseView, courseList, rows, dedupe, isSubmitted, isGraded, VIEWS, SORTS, select, agenda, counts };
 })(globalThis);

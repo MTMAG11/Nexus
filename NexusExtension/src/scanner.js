@@ -26,6 +26,7 @@
     quick: { concurrency: 2, gap: 200, maxDetails: 60, deadline: 240_000 },
     index: { concurrency: 1, gap: 500, maxPages: 40, deadline: 300_000 },
   };
+  const MAX_TRIES = 3;       // a folder that keeps failing is given up on, and counted, instead of retried for ever
 
   const DAY = 86400000;
   const HOUR = 3600000;
@@ -52,6 +53,7 @@
     try { u = new URL(url); } catch (_) { return false; }
     if (u.origin !== origin || u.protocol !== 'https:' || u.username || u.password) return false;
     return /^\/courses(\/mycourses)?$/.test(u.pathname)
+      || /^\/grades\/grades$/.test(u.pathname)
       || /^\/course\/\d+\/(materials|calendar_ajax)$/.test(u.pathname)
       || /^\/assignments?\/\d+(\/info)?$/.test(u.pathname)
       || /^\/assessments?\/\d+(\/info)?$/.test(u.pathname);
@@ -104,6 +106,8 @@
     const started = now();
     const stats = { requests: 0, bytes: 0, courses: 0, folders: 0, assignments: 0, details: 0, detailsSkipped: 0, detailsFailed: 0, detailsRemaining: 0, failed: 0, limited: 0, timeouts: 0, shared: 0, calendars: 0 };
     const deferred = [];
+    const unfinished = new Map();      // folder key -> job, from the moment it is queued until it has been read
+    let gaveUp = 0;
     const skipped = [];
     const items = new Map();
     const coursesOut = [];
@@ -218,28 +222,34 @@
       return known;
     }
 
-    function folderJob(queue, course, url, path, seen) {
+    function folderJob(queue, course, url, path, seen, tries = 0) {
       const key = new URL(url).searchParams.get('f') || `root:${course.id}`;
-      if (seen.has(key)) return;
+      if (seen.has(key) || unfinished.has(key)) return;
       if (path.length > limits.maxDepth) { skip(url, 'Folders were nested too deeply.', course); return; }
       if (stats.folders + queue.pendingFolders >= limits.maxPages) {
         // A background slice is small by design: what does not fit is kept for the next slice, not reported as a failure.
         if (mode === 'index') { deferred.push({ course: course.id, url, path: path.slice() }); return; }
         skip(url, 'The folder limit for one sync was reached.', course); return;
       }
-      seen.add(key);
+      const job = { course: course.id, url, path: path.slice(), tries };
+      unfinished.set(key, job);
       if (path.length) course.seenFolders.add(key);
       queue.pendingFolders++;
       queue.push(async () => {
         queue.pendingFolders--;
         const page = await get(url, course);
-        if (!page) return;
+        if (!page) {
+          check();          // cancelled or out of time: the folder stays unfinished, with no try counted against it
+          if (++job.tries >= MAX_TRIES) { unfinished.delete(key); seen.add(key); gaveUp++; }
+          return;
+        }
         const parsed = P().parseFolder(parseHTML(page.text), page.url);
         if (parsed.login) throw new Stop((stop = 'login'));
         if (!parsed.found) {
           // An empty course or folder has no list; say so rather than guess.
           course.warnings.length < 5 && course.warnings.push(path.length ? `No list was found in the folder "${path.at(-1)}".` : 'No materials list was found.');
           if (!path.length) course.complete = false;
+          unfinished.delete(key); seen.add(key);
           return;
         }
         stats.folders++;
@@ -254,6 +264,7 @@
           if (mode === 'quick' && course.knownFolders.has(folder.id) && !course.activeFolders.has(folder.id)) continue;
           folderJob(queue, course, folder.url, [...path, folder.name], seen);
         }
+        unfinished.delete(key); seen.add(key);      // done only after its entries and subfolders are recorded
       });
     }
 
@@ -356,7 +367,7 @@
           const states = new Map();
           const stateFor = (id) => { if (!states.has(id) && byId.has(id)) { const st = courseState(byId.get(id)); states.set(id, st); coursesOut.push(st); stats.courses++; } return states.get(id); };
           const start = options.frontier?.queue?.length ? options.frontier.queue : chosen.map((c) => ({ course: c.id, url: `${origin}/course/${c.id}/materials`, path: [] }));
-          for (const job of start) { const st = stateFor(job.course); if (st) folderJob(work, st, job.url, job.path || [], seen); }
+          for (const job of start) { const st = stateFor(job.course); if (st) folderJob(work, st, job.url, job.path || [], seen, job.tries || 0); }
           await drain(work);
         } else {
           for (const info of chosen) {
@@ -402,16 +413,21 @@
     if (status === 'done' && (stats.failed || (stats.detailsRemaining && !bounded) || coursesOut.some((c) => !c.complete))) status = 'partial';
     const complete = status === 'done';
     // What was and wasn't covered, separately, so "partial" says which part.
-    const coverage = mode === 'index' ? { courses: 'complete', folders: deferred.length ? 'partial' : 'complete', details: 'complete' } : {
-      courses: listedFromPage ? 'complete' : 'partial',
-      folders: !coursesOut.length || coursesOut.every((c) => c.complete) && !['cancelled', 'login', 'rate-limited', 'failed', 'timeout'].includes(status) ? 'complete' : 'partial',
-      details: (stats.detailsRemaining && !bounded) || stats.detailsFailed || ['cancelled', 'login', 'rate-limited', 'failed', 'timeout'].includes(status) ? 'partial' : 'complete',
+    const stopped = ['cancelled', 'login', 'rate-limited', 'failed', 'timeout'].includes(status);
+    // Unfinished folders go back in the queue: an interrupted walk must be able to finish them later.
+    const waiting = [...unfinished.values(), ...deferred.map((d) => ({ tries: 0, ...d }))];
+    const walked = !options.ids && (mode === 'full' || mode === 'current' || mode === 'force' || mode === 'details');
+    const coverage = {
+      courses: mode === 'index' ? 'not-requested' : listedFromPage ? 'complete' : 'partial',
+      folders: mode === 'discover' || options.ids ? 'not-requested' : mode === 'quick' ? 'partial'
+        : !stopped && !waiting.length && !gaveUp && coursesOut.every((c) => c.complete) ? 'complete' : 'partial',
+      details: mode === 'index' ? 'not-requested' : stats.detailsRemaining || stats.detailsFailed || stats.limited || stopped ? 'partial' : 'complete',
     };
     return {
-      status, complete, mode: options.mode, effectiveMode: mode, coverage, frontier: mode === 'index' ? { queue: deferred, seen: [...seen] } : undefined, stats: { ...stats, seconds: Math.round((now() - started) / 1000) }, skipped,
+      status, complete, mode: options.mode, effectiveMode: mode, coverage, frontier: mode === 'index' ? { queue: waiting, seen: [...seen] } : undefined, stats: { ...stats, gaveUp, seconds: Math.round((now() - started) / 1000) }, skipped,
       listed, items: [...items.values()],
       courses: coursesOut.map((c) => ({ id: c.id, name: c.name, section: c.section, code: c.code, count: c.count,
-        complete: c.complete && !['cancelled', 'login', 'rate-limited', 'failed', 'timeout'].includes(status), warnings: [...new Set(c.warnings)].slice(0, 5), folders: [...c.seenFolders] })),
+        complete: walked && c.complete && !stopped, warnings: [...new Set(c.warnings)].slice(0, 5), folders: [...c.seenFolders] })),
     };
   }
 

@@ -101,6 +101,19 @@ Personal, machine-local instruction or settings files are not part of the reposi
 `.git/info/exclude` (shared by every worktree of a clone, but never committed or cloned) rather than `.gitignore`.
 A worktree starts with only tracked files, so copy any such local files into a new worktree yourself.
 
+## Beta packages
+
+Every completed, versioned extension build gets an installable beta ZIP: not every intermediate commit.
+
+1. Commit the finished source on `dev`, then run `cd NexusExtension && ./scripts/test.sh` from a clean tree.
+2. Copy `NexusExtension/build/nexus-extension-<manifest version>.zip` to the Desktop as
+   `Nexus-Extension-<product version>-beta.zip`, beside the earlier ones. Never overwrite or delete one.
+3. Check the packaged extension in a real Chrome (`tests/e2e/`).
+4. Record product version, manifest version, commit, size, SHA-256 and path in `NexusExtension/CHANGELOG.md`.
+
+Building a ZIP is not permission to distribute it. Tester guides, uploads, sending it to testers, merging into `main`,
+tags, GitHub releases, Web Store publishing and Mac distribution each need the owner's explicit approval.
+
 ## Versions and releases
 
 Products are numbered independently. Moving files is not a release. Never create a tag, GitHub release,

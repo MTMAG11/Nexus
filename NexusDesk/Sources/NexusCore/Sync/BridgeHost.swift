@@ -99,7 +99,7 @@ public enum BridgeHost {
     /// Chrome passes the calling extension's origin as the first argument.
     public static func isAllowedCaller(_ arguments: [String]) -> Bool {
         guard let origin = arguments.dropFirst().first(where: { $0.hasPrefix("chrome-extension://") }) else {
-            return arguments.count <= 1
+            return false          // Chrome always names the caller; a start without one is refused
         }
         return origin == "chrome-extension://\(extensionID)/"
     }

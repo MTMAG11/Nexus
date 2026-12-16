@@ -26,7 +26,7 @@
     nav: { hidden: [] },
     notifications: { hideValues: true },
     gpa: { levels: { honors: 0.5, ap: 1 } },
-    sync: { auto: true, index: true },   // auto: look for courses and recent work when Schoology opens; index: slowly read older materials in the background
+    sync: { auto: true, index: true, timeZone: '' },   // auto: look for courses and recent work when Schoology opens; index: slowly read older materials in the background
     images: { remote: false, animate: 'system', covers: 'everywhere' },   // remote: pictures from the internet are off until the student allows them
     page: { rounded: true, zoom: 1 },   // how Schoology's own pages are dressed in Enhanced and Redesigned
     disabledPages: [],        // page kinds where the student turned the redesign off
@@ -73,6 +73,8 @@
     if (U.isObject(s.sync)) {
       if (typeof s.sync.auto === 'boolean') out.sync.auto = s.sync.auto;
       if (typeof s.sync.index === 'boolean') out.sync.index = s.sync.index;
+      // The school's time zone, only when you set one (an IANA name the browser knows).
+      if (typeof s.sync.timeZone === 'string' && /^[A-Za-z_]+(\/[A-Za-z0-9_+\-]+){1,2}$/.test(s.sync.timeZone)) { try { new Intl.DateTimeFormat('en-US', { timeZone: s.sync.timeZone }); out.sync.timeZone = s.sync.timeZone; } catch (_) { /* unknown zone */ } }
     }
     if (U.isObject(s.images)) {
       out.images.remote = s.images.remote === true;

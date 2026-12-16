@@ -25,7 +25,20 @@
 
     const refreshOp = (mode) => send(env === 'page' ? { type: 'nxRefresh' } : { type: 'startSync', mode });
     const act = {
-      op: (name, args) => send({ type: 'nxOp', name, args, userId: options.userId ? options.userId() : undefined }),
+      // A change that was not saved says so.
+      op: (name, args) => send({ type: 'nxOp', name, args, userId: options.userId ? options.userId() : undefined }).then((r) => { if (r && r.ok === false) act.toast(r.error || 'That was not saved.'); return r; }),
+      clearCollected: () => send({ type: 'nxClearCollected' }),
+      /** What the extension is using, split into what can be collected again and what only exists here. */
+      async storage() {
+        try {
+          const all = await c.storage.local.get(null);
+          const total = await c.storage.local.getBytesInUse(null);
+          const sum = async (test) => { const keys = Object.keys(all).filter(test); return keys.length ? c.storage.local.getBytesInUse(keys) : 0; };
+          const collected = await sum((key) => ['items', 'courses', 'nx:index'].includes(key) || key.startsWith('nx:grades:'));
+          const pictures = await sum((key) => key.startsWith('nx:img:') || key === 'nx:bg');
+          return { total, collected, pictures, other: Math.max(0, total - collected - pictures), quota: c.storage.local.QUOTA_BYTES || 10485760 };
+        } catch (_) { return null; }
+      },
       settings: (patch) => send({ type: 'nxSettings', patch }),
       resetSettings: () => send({ type: 'nxSettings', reset: true }),
       eraseAll: () => send({ type: 'nxEraseAll' }).then(() => reload()),
@@ -38,6 +51,9 @@
         draw();
       },
       rerender: () => draw(),
+      /** Ask for Schoology's grade report. The background decides whether one is actually needed. */
+      grades: (force) => send({ type: 'nxGrades', force: !!force, userId: options.userId ? options.userId() : undefined }),
+      legacy: (action) => send({ type: 'nxAdoptLegacy', action, userId: options.userId ? options.userId() : undefined }),
       refresh: (mode) => refreshOp(mode).then((r) => { if (!r || !r.ok) act.toast((r && r.error) || 'Could not start.'); }),
       index: (action) => send({ type: 'nxIndex', action }),
       retryRefresh: async () => { await act.cancelRefresh(); setTimeout(() => act.refresh('quick'), 1500); },
@@ -82,7 +98,25 @@
     const VIEWS = { home: ['NexusViewsDashboard', 'dashboard'], assignments: ['NexusViewsHome', 'assignments'], calendar: ['NexusViewsHome', 'calendar'], courses: ['NexusViewsHome', 'courses'], search: ['NexusViewsTools', 'search'],
       library: ['NexusViewsTools', 'library'], grades: ['NexusViewsGrades', 'grades'], gpa: ['NexusViewsGrades', 'gpa'], settings: ['NexusViewsSettings', 'settings'] };
 
+    /** A picture that stays on screen keeps its element, so a redraw does not start a GIF again. */
+    function keepImages(render) {
+      const pool = new Map();
+      for (const img of host.querySelectorAll('img')) { const key = img.getAttribute('src'); if (!pool.has(key)) pool.set(key, []); pool.get(key).push(img); }
+      render();
+      for (const img of host.querySelectorAll('img')) {
+        const old = (pool.get(img.getAttribute('src')) || []).shift();
+        if (!old || old === img || old.className !== img.className) continue;
+        for (const a of img.getAttributeNames()) if (a !== 'src' && old.getAttribute(a) !== img.getAttribute(a)) old.setAttribute(a, img.getAttribute(a));
+        for (const a of old.getAttributeNames()) if (!img.hasAttribute(a)) old.removeAttribute(a);
+        img.replaceWith(old);
+      }
+    }
+
     function draw() {
+      keepImages(render);
+    }
+
+    function render() {
       const ctx = state.ctx; if (!ctx || state.destroyed) return;
       // The GPA calculator lives inside Grades now. An old address or saved view still lands there.
       if (state.view === 'gpa') { state.view = 'grades'; state.params = { ...(state.params || {}), tab: 'gpa' }; }
@@ -102,6 +136,13 @@
       const look = ctx.ui.lookOpen ? h('div', { class: 'lookpop', style: options.chrome === 'flow' ? { top: '64px', right: '20px' } : { left: '232px', bottom: '16px' } },
         root.NexusViewsSettings.lookPanel(ctx, k, { close: k.btn(k.ico('close', 16), () => { ctx.ui.lookOpen = false; draw(); }, { kind: 'quiet', aria: 'Close appearance' }), link: k.btn('All appearance settings', () => { ctx.ui.lookOpen = false; act.go('settings', { tab: 'appearance' }); }, { kind: 'quiet' }) })) : null;
       const coverModal = root.NexusViewsCover.editor(ctx, k);
+      // Opening the workspace in Classic or Enhanced is a visit, not a change of look, and says so.
+      if (ctx.settings.mode !== 'redesigned' && !ctx.restricted) {
+        const name = ctx.settings.mode === 'classic' ? 'Classic' : 'Enhanced';
+        body = [h('div', { class: 'row between small muted nx-visit', role: 'note' }, h('span', {}, `This is the Nexus workspace. Your Schoology pages stay ${name}.`),
+          options.leave ? k.btn('Back to Schoology', () => options.leave(), { kind: 'quiet' }) : null), body];
+      }
+      if (ctx.legacy && !ctx.restricted && (state.view === 'home' || state.view === 'settings')) body = [legacyNotice(k), body];
       if (options.chrome === 'flow') {
         U.setChildren(host, bgLayer, h('main', { class: 'page', id: 'nx-main', tabindex: '-1' }, body), look, coverModal);
       } else {
@@ -123,6 +164,16 @@
       if (options.afterDraw) options.afterDraw(ctx);
     }
 
+    /** Notes and settings from before accounts had to be confirmed. They are only moved if you say they are yours. */
+    function legacyNotice(k) {
+      const { h, btn } = k;
+      const run = (action) => act.legacy(action).then((r) => { if (!r || !r.ok) act.toast((r && r.error) || 'That did not work. Nothing was changed.'); });
+      return h('div', { class: 'card stack', role: 'region', 'aria-label': 'Saved information from an earlier version' }, h('b', {}, 'Saved information from an earlier version'),
+        h('p', { class: 'small' }, 'This browser holds notes, completion marks or settings that an earlier version saved for this school without knowing which account they belonged to. Add them only if they are yours. Nothing happens until you choose.'),
+        h('div', { class: 'row' }, btn('Add to this account', () => run('adopt'), { kind: 'primary' }),
+          btn('Delete them', () => { if (act.confirm('Delete the old saved information for this school? This cannot be undone.')) run('delete'); }, { kind: 'danger' })));
+    }
+
     /** Shown when this tab's Schoology account cannot be confirmed: no one's data, and a plain way forward. */
     function restricted(k, ctx) {
       const { h } = k;
@@ -140,7 +191,10 @@
       if (areaName !== 'local' || state.destroyed) return;
       // Quiet for 150 ms, but never later than one second after the first change: a busy refresh must not freeze the screen.
       if (!timer) { burst = Date.now(); burstLight = true; }
-      if (!Object.keys(changes || {}).every((key) => LIGHT.has(key))) burstLight = false;
+      const keys = Object.keys(changes || {});
+      // Bookkeeping that no screen shows, and grade-report progress while you are elsewhere, redraw nothing.
+      if (keys.length && keys.every((key) => key === 'nx:gen' || (key === 'nx:gradesState' && state.view !== 'grades'))) return;
+      if (!keys.every((key) => LIGHT.has(key))) burstLight = false;
       clearTimeout(timer);
       timer = setTimeout(() => { timer = 0; if (typing()) { state.pending = true; return; } reload(burstLight); }, Math.max(0, Math.min(150, burst + 1000 - Date.now())));
     };

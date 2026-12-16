@@ -17,7 +17,8 @@ window.chrome = { storage: { local: area, onChanged: { addListener: (f) => liste
   runtime: { getManifest: () => ({ version: '1.5.0', version_name: '1.0.0' }), getURL: (x) => 'chrome-extension://x/' + x }, permissions: { request: async () => true } };
 </script>
 <script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/themes.js"></script>
-<script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/search.js"></script>
+<script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/search.js"></script>
+<script src="fixtures/grade-report.js"></script>
 <script src="../src/ui/styles.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-cover.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/views-tools.js"></script>
 <script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/app-core.js"></script>
 <script>
@@ -344,6 +345,37 @@ check('first run shows the welcome, and it can be skipped', [!!find('[role=dialo
 click(buttonByText('Skip')); await wait(400);
 check('skipping marks it done and the app is usable', [NexusSettings.sanitize(mem['nx:settings']).onboarded, !!find('h1')], [true, true]);
 check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(mem['nx:settings']).features.desk, false);
+
+// ---- V1.3.0: official grades from Schoology's report
+{
+  Object.keys(mem).forEach((k) => delete mem[k]); await store.init();
+  mem['nx:scope'] = SCOPE; mem.courses = [{ id: '7100', name: 'World History', listed: true }, { id: '7200', name: 'English 10', listed: true }]; mem.items = {}; mem.origin = 'https://school.schoology.com';
+  mem['nx:settings'] = NexusSettings.sanitize({ onboarded: true, mode: 'redesigned' });
+  const parsed = NexusReport.parse(new DOMParser().parseFromString('<!doctype html><body>' + GradeReportFixture.page(), 'text/html'));
+  await area.set({ ['nx:grades:' + SCOPE]: { fetchedAt: Date.now() - 120000, courses: parsed.courses }, 'nx:gradesState': { scope: SCOPE, at: Date.now() - 120000, running: false, ok: true, why: '' } });
+  app.go('grades'); await wait(500);
+  check('overview shows the official grades from Schoology, letter-only as a letter', [text().includes('95.39%'), text().includes('B+'), /Official \(from Schoology\)/.test(text()), /Estimate from scores/.test(text())], [true, true, true, false]);
+  check('a course in the report that is not known here is listed, not merged into another', /not linked to a course here/.test(text()) && text().includes('Chemistry'), true);
+  check('the native grade report is linked', !!find('a[href="https://school.schoology.com/grades/grades"]'), true);
+  app.go('grades', { courseId: '7100' }); await wait(100);
+  check('a course page shows the official grade without a competing estimate or an entry form', [text().includes('95.39%'), !!find('.calcbig'), !!buttonByText('Save official grade')], [true, false, false]);
+  check('real categories and weights are listed, and no comment text', [/Quizzes/.test(text()), /30%/.test(text()), /private comment/.test(text())], [true, true, false]);
+  const q = find('input[aria-label="What-if percentage for Quizzes"]'); q.value = '100'; q.dispatchEvent(new Event('input', { bubbles: true })); await wait(50);
+  check('a category what-if is labelled hypothetical and leaves the official grade', [/would come to about 100%/.test(text()), /hypothetical/.test(text()), text().includes('95.39%')], [true, true, true]);
+  app.go('grades', { courseId: '7200' }); await wait(100);
+  check('a letter-only course is never given a percentage', [text().includes('B+'), /B\+ · \d/.test(text())], [true, false]);
+  app.go('gpa'); await wait(100);
+  check('GPA starts from the official grades', [/Official grade/.test(text()), all('input[aria-label^="Grade for"]').map((i) => i.value).sort()], [true, ['95.39', 'B+']]);
+  app.go('home'); await wait(100);
+  mem['nx:locked'] = true; await area.set({ 'nx:scope': SCOPE }); await wait(400);
+  check('once signed out, nothing academic is shown', [text().includes('World History'), /cannot tell which account/.test(text())], [false, true]);
+  delete mem['nx:locked']; await area.set({ 'nx:scope': SCOPE }); await wait(400);
+  // A redraw keeps the picture element it already has.
+  mem['nx:data:' + SCOPE] = { ...NexusStore.emptyData(), courses: { 7100: { cover: 'data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==' } } };
+  await area.set({ lastScan: 1 }); await wait(500);
+  const before = find('img'); await area.set({ lastScan: 2 }); await wait(500);
+  check('a redraw keeps the same picture element, so an animation is not restarted', [!!before, find('img') === before], [true, true]);
+}
 
 // ---- empty state (a brand-new install)
 Object.keys(mem).forEach((k) => delete mem[k]); await store.init(); mem['nx:settings'] = NexusSettings.sanitize({ onboarded: true }); mem['nx:schema'] = 2;

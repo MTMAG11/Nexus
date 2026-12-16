@@ -77,6 +77,7 @@ final class BridgeTests: XCTestCase {
         XCTAssertTrue(BridgeHost.isAllowedCaller(["nexus-bridge", "chrome-extension://\(BridgeHost.extensionID)/"]))
         XCTAssertFalse(BridgeHost.isAllowedCaller(["nexus-bridge", "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/"]))
         XCTAssertFalse(BridgeHost.isAllowedCaller(["nexus-bridge", "--anything"]))
+        XCTAssertFalse(BridgeHost.isAllowedCaller(["nexus-bridge"]))
     }
 
     // MARK: Acknowledgement lifecycle

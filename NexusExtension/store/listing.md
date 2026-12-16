@@ -13,9 +13,9 @@ Nexus Extension adds tools to the Schoology website you already use, with your o
 - Assignment views: upcoming, due today, overdue, submitted, graded, plus a private "done by me" tick that never submits anything.
 - Search everything it has collected: assignments, courses, folders, files, your notes and bookmarks.
 - Private notes and bookmarks, course nicknames and colours.
-- Grade and GPA calculators with what-if scenarios and a "what score do I need" tool. These are estimates; your official grade is in Schoology.
+- Your official course and grading-period grades from Schoology's grade report, with letter grades kept as letters; GPA, history and what-if tools. Calculations are labelled as estimates.
 - Themes: light, dark, true black, your own colours, background pictures, import and export.
-- Everything stays on your device. No account, ads, analytics or tracking. Works without any other app. An optional link to the Nexus Desk Mac app is off until you turn it on.
+- Your academic data stays in your browser: no Nexus account, server, ads, analytics or tracking. The extension talks to your own Schoology. Two optional features reach beyond it and are off until you turn them on: pictures from the internet (that website sees your internet address) and a link to the Nexus Desk Mac app.
 
 It only works on *.schoology.com, reads pages you could already see, and never submits or changes anything in Schoology.
 

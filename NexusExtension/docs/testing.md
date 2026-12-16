@@ -81,3 +81,7 @@ account switching. It is not part of CI (it needs a desktop Chrome). It does **n
   (global and per course), card tasks synced with To Do, undo, hidden codes.
 - Fixtures are synthetic. None is a recording of real Schoology.
 - Packaged checks: `tests/e2e/run.py`, `first_run.py`, and `update.py <1.1.0 zip> <new zip>` (data survives an update).
+
+## Official grades in the packaged extension (V1.3.0)
+`tests/e2e/grades.py <extracted-package> <screenshots>`: one request for the report, what is shown and stored, a redirect
+to another site, a sign-in page, the account lock and a second account. Synthetic data only.

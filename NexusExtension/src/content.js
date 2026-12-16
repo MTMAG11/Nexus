@@ -47,7 +47,7 @@
       try {
         const target = new URL(url);
         if (target.origin !== location.origin || !/^\/assignment\/\d+$/.test(target.pathname)) continue;
-        const response = await fetch(target.href, { credentials: 'same-origin' });
+        const response = await fetch(target.href, { mode: 'same-origin', credentials: 'same-origin', signal: AbortSignal.timeout(20000) });
         if (!response.ok) { failed.push(url); continue; }
         // A redirect (sign-in, "access denied", another assignment) must not be read as this one.
         const landed = new URL(response.url || target.href);
@@ -75,7 +75,8 @@
       if (message.type === 'fetch') {
         // For a sync whose own request wasn't signed in. Only the pages a sync reads.
         if (!globalThis.NexusScanner.allowed(message.url, location.origin)) return reply({ ok: false });
-        const response = await fetch(message.url, { credentials: 'same-origin', signal: AbortSignal.timeout(20000) });
+        // same-origin mode: a redirect to another site fails before anything is sent there.
+        const response = await fetch(message.url, { mode: 'same-origin', credentials: 'same-origin', signal: AbortSignal.timeout(20000) });
         const text = await response.text();
         return reply({ ok: text.length <= 3_000_000, status: response.status, url: response.url, text });
       }
@@ -99,6 +100,8 @@
     timer = setTimeout(() => scan().catch(() => {}), 1200);
   }).observe(document.body, { childList: true, subtree: true });
   settled().then(() => scan()).catch(() => {});
+  // A sign-in page means whoever was here has been signed out.
+  if (window.top === window && /^\/(login|logout)\b/.test(location.pathname)) chrome.runtime.sendMessage({ type: 'signedOut' }).catch(() => {});
   // Once per page load, tell the background this page is open. It alone decides whether anything needs reading (one run for the
   // whole browser, never one per tab), and never on pages where a student is taking a test or submitting work.
   if (window.top === window && !/\/(take|submit|dropbox|login|sso|logout)\b|\/assessment\/|\/quiz\//.test(location.pathname)) {

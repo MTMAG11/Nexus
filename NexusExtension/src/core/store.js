@@ -6,7 +6,7 @@
   const U = root.NexusUtil;
 
   const SCHEMA = 2;   // 2: course pictures live in separate asset keys (see images.js)
-  const K = { schema: 'nx:schema', settings: 'nx:settings', scope: 'nx:scope', bg: 'nx:bg', data: (scope) => 'nx:data:' + scope, asset: (scope, id) => 'nx:img:' + scope + ':' + id, assetPrefix: (scope) => 'nx:img:' + scope + ':' };
+  const K = { schema: 'nx:schema', settings: 'nx:settings', scope: 'nx:scope', bg: 'nx:bg', data: (scope) => 'nx:data:' + scope, asset: (scope, id) => 'nx:img:' + scope + ':' + id, assetPrefix: (scope) => 'nx:img:' + scope + ':', grades: (scope) => 'nx:grades:' + scope };
   const LIMITS = { noteChars: 5000, notes: 1500, bookmarks: 600, history: 600, recent: 30, searches: 10, sims: 30 };
 
   const emptyData = () => ({ v: 1, notes: {}, bookmarks: [], completed: {}, courses: {}, sims: {}, official: {}, gradeConfig: {}, gpaCourses: [], officialGrades: {}, gradeHistory: [], gpaConfig: null, history: [], recent: [], searches: [], seenGrades: {} });
@@ -96,6 +96,7 @@
    */
   function create(area) {
     let queue = Promise.resolve();
+    let newer = false;            // data written by a later version is read, never rewritten by this one
     const locked = (work) => (queue = queue.then(work, work));
     const get = async (key) => (await area.get(key))[key];
 
@@ -103,7 +104,8 @@
     async function init() {
       return locked(async () => {
         const have = (await get(K.schema)) || 0;
-        if (have >= SCHEMA) return have;
+        if (have > SCHEMA) { newer = true; return have; }
+        if (have === SCHEMA) return have;
         if (have === 1) { await migrateCovers(); await area.set({ [K.schema]: SCHEMA }); return SCHEMA; }
         const existing = await get(K.settings);
         const legacy = await area.get(['sent', 'lastSync', 'items']);
@@ -162,6 +164,11 @@
           let used = 0;
           for (const k of keys) if (others.has('asset:' + k.slice(K.assetPrefix(scope).length))) used += (stored[k] || '').length;
           if (used + change.dataUrl.length > I.LIMITS.assetBudgetChars) throw new Error('There is no room left for another picture. Remove a picture you no longer use, then try again.');
+          // One quota for the whole extension: a picture may push out collected pages, but never your own data.
+          if (area.getBytesInUse) {
+            const [total, cache] = await Promise.all([area.getBytesInUse(null), area.getBytesInUse(['items'])]);
+            if (total - cache + change.dataUrl.length > (area.QUOTA_BYTES || 10_485_760) - 2_000_000) throw new Error('There is not enough room left for that picture. Remove a picture you no longer use, then try again.');
+          }
           writes[newKey] = change.dataUrl;
         }
         cover = 'asset:' + id;
@@ -172,7 +179,7 @@
       if (change.color !== undefined) c.color = root.NexusThemes.normaliseColor(change.color) || '';
       d.courses[courseId] = c;
       // 1) the new picture, 2) the course that points at it, 3) only then remove pictures nothing refers to.
-      if (Object.keys(writes).length) await area.set(writes);
+      if (Object.keys(writes).length) await area.set(writes).catch(() => { throw new Error('Chrome could not save that picture (storage may be full).'); });
       try { await area.set({ [K.data(scope)]: sanitizeData(d) }); }
       catch (e) { if (newKey && writes[newKey]) await area.remove(newKey).catch(() => {}); throw new Error('Chrome could not save that picture (storage may be full).'); }
       await sweepAssets(scope, d);
@@ -202,20 +209,48 @@
     });
     const getData = async (scope) => sanitizeData(await get(K.data(scope)));
     const mutateData = (scope, change) => locked(async () => {
+      if (newer) throw new Error('This data was saved by a newer version of Nexus, so nothing was changed. Update the extension.');
       const d = sanitizeData(await get(K.data(scope)));
       const r = change(d);
       const next = sanitizeData(r || d);
       await area.set({ [K.data(scope)]: next });
       return next;
     });
-    const clearData = (scope) => locked(async () => { const prefix = K.assetPrefix(scope); const keys = Object.keys(await area.get(null)).filter((k) => k.startsWith(prefix)); await area.remove([K.data(scope), ...keys]); });
+    const clearData = (scope) => locked(async () => { const prefix = K.assetPrefix(scope); const keys = Object.keys(await area.get(null)).filter((k) => k.startsWith(prefix)); await area.remove([K.data(scope), K.grades(scope), ...keys]); });
+
+    /** The school-only data of versions before 1.3.0: moved into the confirmed account on request, or deleted. */
+    const legacy = (scope, action) => locked(async () => {
+      const old = scope.split('|')[0] + '|unknown-user';
+      const oldKeys = Object.keys(await area.get(null)).filter((k) => k === K.data(old) || k.startsWith(K.assetPrefix(old)));
+      if (!oldKeys.length) return false;
+      if (action === 'adopt') {
+        const mine = sanitizeData(await get(K.data(scope))), was = sanitizeData(await get(K.data(old)));
+        // What this account already has always wins.
+        for (const f of ['notes', 'completed', 'courses', 'sims', 'official', 'gradeConfig', 'officialGrades', 'seenGrades']) mine[f] = { ...was[f], ...mine[f] };
+        const urls = new Set(mine.bookmarks.map((b) => b.url));
+        mine.bookmarks = [...mine.bookmarks, ...was.bookmarks.filter((b) => !urls.has(b.url))];
+        if (!mine.gpaCourses.length) mine.gpaCourses = was.gpaCourses;
+        if (!mine.gpaConfig) mine.gpaConfig = was.gpaConfig;
+        mine.gradeHistory = [...was.gradeHistory, ...mine.gradeHistory].sort((a, b) => a.at - b.at);
+        mine.history = [...was.history, ...mine.history];
+        const assets = oldKeys.filter((k) => k !== K.data(old));
+        const got = assets.length ? await area.get(assets) : {};
+        const moved = {};
+        for (const k of assets) moved[K.assetPrefix(scope) + k.slice(K.assetPrefix(old).length)] = got[k];
+        await area.remove(assets);                         // first, so the copy does not need the space twice
+        try { await area.set({ ...moved, [K.data(scope)]: sanitizeData(mine) }); }
+        catch (e) { await area.set(got); throw e; }
+      }
+      await area.remove(oldKeys.filter((k) => k === K.data(old) || action === 'delete'));
+      return true;
+    });
     const getScope = () => get(K.scope);
     const setScope = (scope) => locked(() => area.set({ [K.scope]: scope }));
     /** Background image: kept apart from settings because it is large. */
     const getBackground = () => get(K.bg);
     const setBackground = (dataUrl) => locked(() => (dataUrl ? area.set({ [K.bg]: dataUrl }) : area.remove(K.bg)));
 
-    return { init, getAssets, setCover, sweep, assetUsage, getSettings, setSettings, getData, mutateData, clearData, getScope, setScope, getBackground, setBackground };
+    return { init, legacy, getAssets, setCover, sweep, assetUsage, getSettings, setSettings, getData, mutateData, clearData, getScope, setScope, getBackground, setBackground };
   }
 
   root.NexusStore = { SCHEMA, KEYS: K, LIMITS, emptyData, sanitizeData, create };

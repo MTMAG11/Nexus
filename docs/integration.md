@@ -51,7 +51,13 @@ Chrome not restarted). Everything else is an `ok: false` reply with a plain-lang
 ## Security requirements
 
 - The host manifest lists exactly one `allowed_origins` entry, the extension's ID, and the bridge checks the
-  calling origin again. Do not widen either to make something connect.
+  calling origin again. Do not widen either to make something connect. A start with no calling origin is refused
+  (app builds after 1.0.0; Chrome always passes one). Tests call the handler directly and do not launch the helper.
+- A Chrome Web Store build gets a new extension ID unless it is published with the same key. Before listing: create the
+  draft item, read its assigned ID (do not guess it), then either keep this key or add the store ID to
+  `BridgeHost.extensionID` and the host manifest, and ship the app update first. Never use a wildcard origin.
+- The extension sends assignment data to the app only for a confirmed Schoology account. Official grades, GPA and
+  grade history are never part of the sync.
 - Changing the manifest `key` changes the extension ID and breaks the connection until the app's
   `BridgeHost.extensionID` is changed to match, the app is rebuilt, and **Install Connection** is pressed.
   The ID does **not** depend on the folder the extension is loaded from.

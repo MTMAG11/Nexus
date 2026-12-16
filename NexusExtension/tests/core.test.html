@@ -7,10 +7,11 @@
 <script src="../src/core/gpa.js"></script>
 <script src="../src/core/themes.js"></script>
 <script src="../src/core/settings.js"></script>
-<script src="../src/core/images.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/store.js"></script><script src="../src/core/ops.js"></script>
+<script src="../src/core/images.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/store.js"></script><script src="../src/core/ops.js"></script>
 <script src="../src/core/scope.js"></script>
 <script src="../src/core/assignments.js"></script>
 <script src="../src/core/search.js"></script>
+<script src="fixtures/grade-report.js"></script>
 <script>
 (async () => {
 const results = []; let failures = 0;
@@ -257,7 +258,7 @@ check('the grade text is parsed for display', all.find((r) => r.id === '2').scor
   check('upcoming list', sel('upcoming'), ['2', '3', '4']);
   check('past due list', sel('overdue'), ['1', '6']);
   check('every row explains why it is where it is', rs.every((r) => A.why(r).length > 10), true);
-  check('with only a UTC instant the school clock is used, not the digits', A.deadlineOf({ due: '2026-12-15T14:00:00Z', dueExact: true }, -5 * 3600000, NOWU).due.key, '2026-12-15T09:00');
+  check('with only a UTC instant the school clock is used, not the digits', A.deadlineOf({ due: '2026-12-15T14:00:00Z', dueExact: true }, { known: true, at: () => -5 * 3600000 }).due.key, '2026-12-15T09:00');
 }
 
 // ---------- search
@@ -300,7 +301,7 @@ check('a real GIF passes the check; a GIF claiming to be PNG, and a non-image, d
 check('GIFs up to 2 MB fit; larger ones are refused with a size reason', [IM.checkDataUrl('data:image/gif;base64,R0lGODlh' + 'A'.repeat(2.9e6)).tooLarge, IM.checkDataUrl('data:image/gif;base64,R0lGODlh' + 'A'.repeat(2.6e6)).ok], [true, true]);
 check('the display adjustments are clamped', IM.sanitizeStyle({ fit: 'x', x: -5, y: 500, zoom: 99, brightness: 0, overlay: 4 }), { fit: 'cover', x: 0, y: 100, zoom: 3, brightness: 0.4, overlay: 0.7 });
 check('pictures from the internet are off by default and animation follows the system', [S.sanitize({}).images, S.sanitize({ images: { remote: 'yes', animate: 'x', covers: 5 } }).images], [{ remote: false, animate: 'system', covers: 'everywhere' }, { remote: false, animate: 'system', covers: 'everywhere' }]);
-check('automatic discovery and background indexing are on by default and only accept true or false', [S.sanitize({}).sync, S.sanitize({ sync: { auto: false, index: 'no' } }).sync], [{ auto: true, index: true }, { auto: false, index: true }]);
+check('automatic discovery and background indexing are on by default and only accept true or false', [S.sanitize({}).sync, S.sanitize({ sync: { auto: false, index: 'no' } }).sync], [{ auto: true, index: true, timeZone: '' }, { auto: false, index: true, timeZone: '' }]);
 check('stored covers: asset ids and https links survive, anything else is dropped', ['asset:' + 'a'.repeat(24), 'asset:zz', 'https://a.org/p.gif', 'http://a.org/p.gif', 'javascript:1', 'https://a.org/x"y'].map((c) => NexusStore.sanitizeData({ courses: { 1: { cover: c } } }).courses[1].cover), ['asset:' + 'a'.repeat(24), '', 'https://a.org/p.gif', '', '', '']);
 
 // assets: write, share, replace, clean up, accounts, quota, failure
@@ -451,6 +452,66 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   NexusOps.apply(d, 'setCourse', { id: '5', patch: { coverHeight: 500 } }); NexusOps.apply(d, 'setCourse', { id: '6', patch: { coverHeight: null } });
   check('a course cover height is clamped, and null returns to the global height', [d.courses[5].coverHeight, d.courses[6].coverHeight], [320, null]);
   check('the privacy: clearing all history also clears grade history', ((x) => { x.gradeHistory = [{ c: '1' }]; NexusOps.apply(x, 'clearHistory', {}); return x.gradeHistory.length; })(NexusStore.emptyData()), 0);
+}
+
+// ---------- Schoology's grade report (invented data in the observed shape)
+{
+  const R = NexusReport, F = GradeReportFixture;
+  const doc = (html) => new DOMParser().parseFromString('<!doctype html><body>' + html, 'text/html');
+  const r = R.parse(doc(F.page()));
+  check('report: every course is read, with no dropped rows', [r.ok, r.courses.map((c) => c.id), r.dropped], [true, ['7100', '7200', '7300'], 0]);
+  const [hist, eng, chem] = r.courses;
+  check('report: the official course percentage keeps the digits shown', [hist.grade.percent, hist.grade.percentShown, hist.grade.letter], [95.39, '95.39%', '']);
+  check('report: a letter-only grade stays a letter', [eng.grade.letter, eng.grade.percent, eng.periods[0].grade.letter], ['B+', null, 'B+']);
+  check('report: both forms are kept when both are shown', [chem.grade.letter, chem.grade.percent], ['A-', 90]);
+  check('report: the same period id in two courses stays two periods', [hist.periods[0].id, eng.periods[0].id, hist.periods[0].categories.length, eng.periods[0].categories.length], ['900', '900', 4, 3]);
+  check('report: an empty "no grading period" is dropped, one with work is kept', [hist.periods.map((p) => p.id), eng.periods.map((p) => p.id)], [['900'], ['900', '0']]);
+  check('report: names and weights, without the type label or the weight in the name', hist.periods[0].categories.map((c) => [c.name, c.weight]), [['Homework', 20], ['Tests', 50], ['Quizzes', 30], ['Final Exam', 0]]);
+  check('report: category keys include course and period', hist.periods[0].categories[0].key, '7100:900:900-1');
+  check('report: an ungraded category has no number, not zero', [hist.periods[0].categories[3].grade.percent, hist.periods[0].categories[3].grade.letter], [null, '']);
+  const q = hist.periods[0].categories[2].items;
+  check('report: points are read, and an ungraded assessment has none', q.map((i) => [i.assignmentId, i.score, i.max]), [['8003', 33, 39], ['8004', null, null]]);
+  const e = eng.periods[0].categories.flatMap((c) => c.items);
+  check('report: letters, exempt, pending and missing are not turned into points', e.map((i) => [i.letter, i.exception, i.pending, i.missing, i.score]), [['A', '', false, false, null], ['', 'Exempt', false, false, null], ['', '', true, false, null], ['', '', false, true, null]]);
+  check('report: comments are not read', JSON.stringify(r.courses).includes('private comment'), false);
+  near('report: category arithmetic matches the official grade (100×20 + 100×50 + 84.62×30)', R.fromCategories(hist.periods[0]).percent, 95.386);
+  check('report: empty categories are left out of the arithmetic, not zeroed', R.fromCategories(eng.periods[0]).percent, null);
+  check('report: a what-if changes only the estimate', [R.fromCategories(hist.periods[0], { [hist.periods[0].categories[2].id]: 100 }).percent, hist.periods[0].categories[2].grade.percent], [100, 84.62]);
+  const m = R.match(r, ['7100', '7300']);
+  check('report: courses are linked by identifier, the rest are listed as unlinked', [Object.keys(m.matched), m.unmatched.map((c) => c.id)], [['7100', '7300'], ['7200']]);
+  const linked = R.parse(doc(F.page([{ ...F.courses[0], id: '5555', linkId: '7100' }])));
+  check('report: a course link around the row identifies it when the row id is unknown', Object.keys(R.match(linked, ['7100']).matched), ['7100']);
+  const renamed = R.parse(doc(F.page([{ ...F.courses[0], id: '5555' }])));
+  check('report: nothing is linked by name', [Object.keys(R.match(renamed, ['7100']).matched), R.match(renamed, ['7100']).unmatched.length], [[], 1]);
+  check('report: a sign-in page, an empty page and other markup are refused, not read as no grades',
+    [R.parse(doc('<form><input type="password"></form>')).why, R.parse(doc('')).why, R.parse(doc('<table><tr><td>Grades</td></tr></table>')).why], ['login', 'unrecognised', 'unrecognised']);
+  const bad = R.parse(doc('<table><tbody>' + F.parts.row('period', '900', '1', 'x', '') + F.parts.row('course', '7100', '', 'Course', F.parts.numeric('80')) + F.parts.row('period', '900', '9999', 'x', '') + F.parts.row('category', '900-1', '900', 'y', '') + '</tbody></table>'));
+  check('report: rows that do not belong where they are get left out', [bad.ok, bad.courses[0].periods.length, bad.dropped], [true, 0, 3]);
+  check('report: a damaged saved copy is not trusted', [R.restore(null), R.restore({ courses: [{ id: '1' }] }).courses.length, R.restore({ fetchedAt: 5, courses: r.courses }).courses.length], [null, 0, 3]);
+  check('report: the official grade is shown with the digits Schoology used', NexusGradebook.describe(hist.grade), '95.39%');
+}
+// ---------- school time across daylight saving
+{
+  const NY = 'America/New_York', hour = 3600000;
+  check('time: a named zone gives the offset in force on that date', [A.zoneOffset(NY, Date.parse('2026-01-15T12:00:00Z')) / hour, A.zoneOffset(NY, Date.parse('2026-07-15T12:00:00Z')) / hour, A.zoneOffset('Not/AZone', 0)], [-5, -4, null]);
+  const chosen = A.schoolClock({}, NY);
+  const at = (due) => new Date(A.deadlineOf({ dueLocal: due }, chosen).instant).toISOString().slice(0, 16);
+  check('time: the same printed time falls an hour apart in winter and summer', [at('2026-03-07T23:59'), at('2026-03-09T23:59')], ['2026-03-08T04:59', '2026-03-10T03:59']);
+  check('time: the end of autumn daylight saving too', [at('2026-10-31T23:59'), at('2026-11-02T23:59')], ['2026-11-01T03:59', '2026-11-03T04:59']);
+  const seen = (local, utc) => ({ dueLocal: local, due: utc, dueExact: true });
+  const near2 = A.schoolClock({ a: seen('2026-01-10T12:00', '2026-01-10T03:00:00Z'), b: seen('2026-07-10T12:00', '2026-07-10T02:00:00Z') });
+  check('time: without a chosen zone, the nearest exact deadline decides, not the median', [near2.at(Date.parse('2026-01-20T00:00:00Z')) / hour, near2.at(Date.parse('2026-07-01T00:00:00Z')) / hour], [9, 10]);
+  check('time: a date with no time ends that day on the school clock', new Date(A.deadlineOf({ dueLocal: '2026-07-10' }, chosen).instant).toISOString().slice(0, 19), '2026-07-11T03:59:59');
+  check('time: with nothing to go on, the result is marked approximate', A.deadlineOf({ dueLocal: '2026-07-10T10:00' }, A.schoolClock({})).approx, true);
+}
+// ---------- accounts: a school's address alone is never an identity
+{
+  const S2 = NexusScope, d = (html) => new DOMParser().parseFromString('<!doctype html><body>' + html, 'text/html');
+  check('scope: without a user id there is no place to read or write', [S2.resolve({}, 'a.schoology.com', null), S2.resolve({}, 'a.schoology.com', '42').scope], [{ state: 'uncertain', scope: null, host: 'a.schoology.com' }, 'a.schoology.com|42']);
+  check('scope: only a numbered account counts as verified', [S2.isVerified('a|42'), S2.isVerified('a|unknown-user'), S2.isVerified('local|unknown-user'), S2.isVerified('')], [true, false, false, false]);
+  check('scope: a teacher link in the page is not the signed-in user', S2.detectUser(d('<div id="main"><nav><a href="/user/999/info">Teacher</a></nav></div>')), null);
+  check('scope: the header names the account', S2.detectUser(d('<div id="header"><a href="/user/42/info">Me</a></div><div id="main"><a href="/user/999/info">Teacher</a></div>')), '42');
+  check('scope: two different ids in the header are not guessed between', S2.detectUser(d('<div id="header"><a href="/user/42/info">a</a><a href="/user/43/info">b</a></div>')), null);
 }
 } catch (error) { failures++; results.push('FAIL exception ' + error.stack); }
 document.getElementById('out').textContent = results.join('\n') + `\nRESULT: ${results.length} checks, ${failures} failures`;

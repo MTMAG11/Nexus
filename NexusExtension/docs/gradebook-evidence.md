@@ -1,6 +1,22 @@
 # Official gradebook: what is and is not extracted
 
-## Status in V1.0.1
+## Status in V1.3.0: the grade report is read
+
+The owner verified on one real account that `/grades/grades` returns the report in the page's own HTML (status 200), with
+the same rows in the fetched page as in the rendered one. How many courses, periods and categories there are varies.
+
+- Rows: `tr.report-row` with `course-row`, `period-row`, `category-row`, `item-row`; `data-id`, `data-parent-id`.
+- Columns: `.title-column`, `.grade-column`, `.comment-column` (not read). Weights: `.percentage-contrib`.
+- Grades: `.numeric-grade`, `.alpha-grade`, `.rounded-grade`, `.awarded-grade`, `.course-grade-text`, `.max-grade`,
+  `.no-grade`, `.exception-grade-wrapper`, `.missing`, `.grade-pending-icon`, rubric classes.
+- Period ids repeat across courses and `0` means "no grading period", so keys combine course, period and category.
+
+**Not verified, and treated conservatively:** what the course row's `data-id` corresponds to on other schools (a course
+is linked only when that id, or a course link around the row, matches a known course, never by name); rubric scores
+(never turned into points); exception texts beyond exempt/excused; how the school rounds, drops scores or treats empty
+categories. The test fixture `tests/fixtures/grade-report.js` is invented data in this shape.
+
+## Status in V1.0.1 (historical)
 
 Nexus Extension does **not** read Schoology's official gradebook. No gradebook page structure and no documented
 gradebook endpoint has been verified, and the extension does not guess at undocumented pages. What it does:

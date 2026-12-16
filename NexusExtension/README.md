@@ -2,12 +2,12 @@
 
 Tools for the Schoology site you already use: a clearer home page, universal search, assignment views, private
 notes and bookmarks, grade and GPA calculators, and a customizable look, with three appearance modes. It works on
-its own, on any computer that runs Chrome, and keeps everything on your device. Linking it to the
+its own, on any computer that runs Chrome. Your academic data stays in your browser; there is no Nexus server. Linking it to the
 [Nexus Desk](../NexusDesk/README.md) Mac app is an optional module.
 
-**Version:** Nexus Extension V1.2.0 (`version_name`); technical manifest version 1.7.0. Chrome requires the
+**Version:** Nexus Extension V1.3.0 (`version_name`); technical manifest version 1.8.0. Chrome requires the
 technical version to keep increasing, and the earlier integration-only builds were 1.4.x, so the manifest says
-1.7.0 while the product is called V1.2.0. It is independent of Nexus Desk's version.
+1.8.0 while the product is called V1.3.0. It is independent of Nexus Desk's version.
 
 **Status:** in development on the `dev` branch, **not published**, not submitted to the Chrome Web Store.
 Not affiliated with, endorsed by or sponsored by Schoology or PowerSchool.
@@ -23,10 +23,12 @@ Not affiliated with, endorsed by or sponsored by Schoology or PowerSchool.
 | Courses | Local nicknames, colours, icons, order, pin, hide. Schoology is not changed. |
 | Search | Local index of what has been collected (assignments, courses, folders, files, bookmarks, notes), with a coverage line. Ctrl/⌘ K palette on Schoology pages. No network requests. |
 | Bookmarks, notes | Private, per account and school, stable ids. |
-| Grades | Calculator over the scores Schoology showed: total points or weighted categories, dropped lowest, extra credit, exempt/missing handling, rounding, letters, final-exam math, what-if scenarios (saved, never touching the real record), target-grade calculator, comparison with a typed-in official grade. |
+| Grades | Official course and grading-period grades, categories, weights and assessments from Schoology's grade report, letter-only grades kept as letters. Calculator: total points or weighted categories, dropped lowest, extra credit, exempt/missing handling, rounding, letters, final-exam math, what-if scenarios (saved, never touching the real record), target-grade calculator. Calculations are labelled as estimates. |
 | GPA | Configurable scale, level bonuses, credits, terms, manual entry; clearly labelled hypothetical. |
 | Optional | Grade-change history (observed changes only) and notifications (optional permission, values hidden by default), both off. |
 | Nexus Desk link | Off by default. See [docs/integration.md](../docs/integration.md). |
+
+Version history: [CHANGELOG.md](CHANGELOG.md).
 
 More: [docs/architecture.md](docs/architecture.md), [docs/security-and-privacy.md](docs/security-and-privacy.md),
 [docs/testing.md](docs/testing.md), Chrome Web Store drafts in [store/](store/).

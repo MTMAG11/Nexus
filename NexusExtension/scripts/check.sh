@@ -23,8 +23,11 @@ if (set(m.get('permissions', [])) != {'storage', 'offscreen', 'alarms'}
         or sorted(m.get('optional_permissions', [])) != ['nativeMessaging', 'notifications']
         or m.get('host_permissions') != ['https://*.schoology.com/*'] or m.get('externally_connectable')):
     sys.exit("the extension asks for more than it needs")
-if m.get('optional_host_permissions') or m.get('web_accessible_resources') or m.get('content_security_policy'):
-    sys.exit("no web-accessible resources, extra host access or custom CSP are expected")
+if m.get('optional_host_permissions') or m.get('web_accessible_resources'):
+    sys.exit("no web-accessible resources or extra host access are expected")
+# The one custom policy: the extension's own requests can only reach itself and Schoology, so a redirect cannot leave.
+if m.get('content_security_policy') != {'extension_pages': "script-src 'self'; object-src 'self'; connect-src 'self' https://*.schoology.com:*"}:
+    sys.exit("the content security policy changed")
 if any(x != 'https://*.schoology.com/*' for c in m['content_scripts'] for x in c['matches']):
     sys.exit("content scripts must only run on Schoology")
 if m.get('manifest_version') != 3 or not m.get('version') or not m.get('key'):

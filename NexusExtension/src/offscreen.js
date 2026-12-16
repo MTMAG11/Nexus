@@ -23,15 +23,12 @@
   }
 
   /**
-   * Requests never follow a redirect on their own: a browser only reveals where one led after it has been
-   * made. A redirect is therefore noticed, then repeated once with redirects followed, and the page that
-   * answers is checked against the address that was asked for (same origin, same assignment or folder, not
-   * a sign-in page) before anything is read from it. This detects redirects; it cannot prevent the request. What remains is that a redirect Schoology itself issues to another site
-   * would still be requested, with that site's own cookies only; nothing is read from it or sent to it.
+   * Redirects within Schoology are followed and the page that answers is checked against the address asked for. A
+   * redirect to any other site is refused by this extension's content security policy (connect-src) before a request
+   * is made there, and shows up here as a failed request.
    */
-  async function direct(url, { timeout, maxBytes }, follow = false) {
-    const response = await fetch(url, { credentials: 'include', redirect: follow ? 'follow' : 'manual', signal: AbortSignal.any([AbortSignal.timeout(timeout), abortAll.signal]) });
-    if (response.type === 'opaqueredirect') return { status: 0, url, redirected: true, text: '' };
+  async function direct(url, { timeout, maxBytes }) {
+    const response = await fetch(url, { credentials: 'include', redirect: 'follow', signal: AbortSignal.any([AbortSignal.timeout(timeout), abortAll.signal]) });
     return { status: response.status, url: response.url, retryAfter: Number(response.headers.get('retry-after')) || 0,
       text: await limitedText(response, maxBytes) };
   }
@@ -51,8 +48,7 @@
     }
     async function fetchPage1(url, limits) {
       if (!viaTab) {
-        let reply = await direct(url, limits);
-        if (reply.redirected) reply = await direct(url, limits, true);
+        const reply = await direct(url, limits);
         // Some browser settings keep the sign-in from extension requests; an open Schoology tab still has it.
         if (!(url.endsWith('/courses') && signedOut(reply))) return reply;
         const other = await chrome.runtime.sendMessage({ target: 'worker', type: 'tabFetch', url });
@@ -81,8 +77,36 @@
     }
   }
 
+  /** One request: Schoology's own grade report, parsed here. The raw page is not sent on or kept. */
+  async function grades(origin) {
+    const url = origin + NexusReport.PATH;
+    if (!NexusScanner.allowed(url, origin)) return { ok: false, why: 'blocked' };
+    const limits = { timeout: 20000, maxBytes: 3_000_000 };
+    const signed = (r) => r.status === 200 && new URL(r.url).origin === origin && new URL(r.url).pathname === NexusReport.PATH;
+    let reply;
+    try { reply = await direct(url, limits); } catch (error) { reply = { status: 0, url, text: '', tooLarge: !!error.tooLarge }; }
+    // Only a signed-out answer is worth asking again from a Schoology tab; an error page would just be requested twice.
+    const signedOutReply = (r) => r.status === 401 || r.status === 403 || (r.status === 200 && /\/(login|sso)\b/.test(new URL(r.url).pathname));
+    if (signedOutReply(reply)) {
+      const other = await chrome.runtime.sendMessage({ target: 'worker', type: 'tabFetch', url }).catch(() => null);
+      if (other?.ok && signed(other)) reply = other;
+    }
+    if (reply.tooLarge) return { ok: false, why: 'too-large' };
+    if (reply.status === 0) return { ok: false, why: 'network' };
+    if (reply.status === 401 || /\/(login|sso)\b/.test(new URL(reply.url).pathname)) return { ok: false, why: 'login' };
+    if (reply.status === 403) return { ok: false, why: 'denied' };
+    if (!signed(reply)) return { ok: false, why: 'unrecognised' };
+    const doc = new DOMParser().parseFromString(reply.text, 'text/html');
+    const report = NexusReport.parse(doc);
+    return report.ok ? { ok: true, userId: NexusScope.detectUser(doc), courses: report.courses, counts: report.counts, dropped: report.dropped } : { ok: false, why: report.why };
+  }
+
   chrome.runtime.onMessage.addListener((message, sender, reply) => {
     if (sender.id !== chrome.runtime.id || message?.target !== 'offscreen') return;
+    if (message.type === 'grades') {
+      grades(message.origin).then(reply, () => reply({ ok: false, why: 'failed' }));
+      return true;
+    }
     if (message.type === 'run' && !running) {
       running = true;
       cancelled = false;

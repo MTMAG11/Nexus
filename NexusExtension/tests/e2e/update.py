@@ -67,7 +67,7 @@ try:
         print('   (page not an extension page yet:', c.ev(s2, 'location.href')[:60], ')'); c.send('Target.closeTarget', {'targetId': wake}); time.sleep(2)
     c.ev(s2, "chrome.runtime.sendMessage({type:'nxSettings', patch:{}}).then(r=>JSON.stringify(r))")
     man = json.loads(c.ev(s2, 'JSON.stringify([chrome.runtime.id, chrome.runtime.getManifest().version, chrome.runtime.getManifest().version_name])'))
-    check('after replacing the files and reloading, it is 1.7.0 / 1.2.0 with the same extension id', man == [ext, '1.7.0', '1.2.0'], man)
+    check('after replacing the files and reloading, it is 1.8.0 / 1.3.0 with the same extension id', man == [ext, '1.8.0', '1.3.0'], man)
     for _ in range(15):
         if json.loads(c.ev(s2, "chrome.storage.local.get('nx:schema').then(r=>JSON.stringify(r['nx:schema']||0))")) == 2: break
         time.sleep(1)
@@ -94,7 +94,7 @@ try:
     check('a small What’s new notice is shown', 'what’s new' in body.lower())
     c.ev(p, "(()=>{const b=document.querySelector('[aria-label=\"What is new\"] button');b.click();return true})()"); time.sleep(1.5)
     st = json.loads(c.ev(s2, "chrome.storage.local.get('nx:settings').then(r=>JSON.stringify(r['nx:settings']))"))
-    check('dismissing it is remembered', st['seenVersion'] == '1.2.0' and 'what’s new' not in c.ev(p, 'document.body.innerText').lower())
+    check('dismissing it is remembered', st['seenVersion'] == '1.3.0' and 'what’s new' not in c.ev(p, 'document.body.innerText').lower())
     c.send('Page.reload', session=p); time.sleep(3)
     check('it does not come back after a reload', 'what’s new' not in c.ev(p, 'document.body.innerText').lower() and 'Welcome' not in c.ev(p, 'document.body.innerText'))
     c.shot(p, OUT + '/update-after.png')

@@ -18,7 +18,7 @@ window.chrome = { storage: { local: area, onChanged: { addListener: (f) => liste
 globalThis.__nexusTestHost = 'school.schoology.com';
 </script>
 <script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/themes.js"></script>
-<script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/search.js"></script>
+<script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/search.js"></script>
 <script src="../src/ui/styles.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-cover.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/views-tools.js"></script>
 <script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/app-core.js"></script><script src="../src/page/recolor.js"></script>
 <script>
@@ -92,6 +92,20 @@ check('choosing Classic after Show original shows the launcher', ours(), ['nexus
 settings({ mode: 'enhanced' }); globalThis.__nexusTestPath = '/home'; await fresh(); globalThis.__nexusController.openNexus('settings'); await wait(800);
 mem['nx:settings'] = NexusSettings.merge(NexusSettings.sanitize(mem['nx:settings']), { mode: 'classic', modeChangedAt: Date.now() }); await apply();
 check('picking Classic while the workspace is open closes it and shows the launcher', [ours(), hiddenCount(), location.hash], [['nexus-ext-launcher'], 0, '']);
+
+// ---- 3c. V1.3.0: appearance is reachable on the page, and opening the workspace is a visit, not a change of look
+for (const mode of ['classic', 'enhanced']) {
+  settings({ mode }); globalThis.__nexusTestPath = '/course/20/materials'; await fresh();
+  const quick = sroot('nexus-ext-launcher').querySelector('button[aria-label="Appearance"]');
+  check(`${mode}: a direct Appearance button is ${mode === 'enhanced' ? '' : 'not '}on the page`, !!quick, mode === 'enhanced');
+  if (quick) quick.click(); else { sroot('nexus-ext-launcher').querySelector('button[aria-label="Nexus menu"]').click(); await wait(100); byText(sroot('nexus-ext-launcher'), 'Appearance').click(); }
+  await wait(150);
+  check(`${mode}: the appearance panel opens without leaving the page`, [!!sroot('nexus-ext-launcher').querySelector('.lookpop'), ours()], [true, ['nexus-ext-launcher']]);
+  globalThis.__nexusTestPath = '/home'; await fresh(); globalThis.__nexusController.openNexus('home'); await wait(900);
+  check(`${mode}: the workspace says the look has not changed`, [new RegExp('pages stay ' + (mode === 'classic' ? 'Classic' : 'Enhanced')).test(shadowText('nexus-ext-workspace')), NexusSettings.sanitize(mem['nx:settings']).mode], [true, mode]);
+  byText(sroot('nexus-ext-workspace'), 'Back to Schoology').click(); await wait(700);
+  check(`${mode}: Back to Schoology restores the page as that look shows it`, [ours(), hiddenCount(), location.hash], [['nexus-ext-launcher'], 0, '']);
+}
 
 // ---- 4. First-run tour: every mode, saved progress, skippable, resettable
 for (const mode of ['classic', 'enhanced', 'redesigned']) {
