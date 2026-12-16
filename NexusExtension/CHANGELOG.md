@@ -28,6 +28,9 @@ Corrected package `~/Desktop/Nexus-Extension-1.3.8-beta-2.zip` (same version num
 - Redesigned hides the school's logo in Schoology's header and gives the menu the room. "Show school logo" keeps it.
   Classic, Enhanced, "Show original" and Nexus switched off leave the header as Schoology made it.
 
+Package `~/Desktop/Nexus-Extension-1.3.8-beta-3.zip` (same version numbers), built from commit `6b45965`,
+958735 bytes, SHA-256 `0af378dc87346d67ba56770893a8f52ee01d45defc3def883a0afd37ec154783`.
+
 ## 1.3.7 (manifest 1.8.7)
 - The Day Line home screen, following the design language now recorded in [DESIGN.md](../DESIGN.md), with a week view
   when there is no school calendar. "Courses First" keeps course cards leading; people who already used Nexus start there.
