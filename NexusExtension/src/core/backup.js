@@ -118,6 +118,8 @@
     out.gradeChanges = byTime(union(mine.gradeChanges, theirs.gradeChanges, (e) => JSON.stringify([e.c, e.p, e.t, e.n, e.from, e.to, e.at])));
     if (out.gradeHistory.length > HISTORY_MAX || out.gradeChanges.length > CHANGES_MAX) return { why: 'Together there is more grade history than Nexus can keep, so nothing was restored. Nothing was removed.' };
     for (const f of ['completed', 'courses', 'sims', 'official', 'gradeConfig', 'seenGrades', 'reportLinks']) out[f] = table(mine[f], theirs[f], prefer);
+    // The backup's artwork wins: a fresh profile has only just picked its own.
+    out.art = { ...mine.art, ...theirs.art };
     // A scenario is one of a list per course: both sides' scenarios stay.
     for (const id of Object.keys(out.sims)) out.sims[id] = listBy(mine.sims[id] || [], theirs.sims[id] || [], prefer, (s) => s.id);
     // Notes and official grades carry the time they were written, so "here" means the newer of the two.

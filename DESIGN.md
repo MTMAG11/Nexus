@@ -61,6 +61,8 @@ was studied for how depth and polish can coexist; ideas only, none of its code, 
   arrives as something with a name, an icon, one sentence and a switch.
 - **Interaction counts as much as the screenshot.** Hover, press and completion respond; controls sit where the thing is.
 - **Sparse data is a real state.** A quiet week, one assignment, no timetable or no grades must still look finished.
+- Columns flow on their own. Nothing in one column may push content in the other down.
+- What Nexus picks for a student stays picked: a course's default scene does not change when other courses do.
 - One product: the same panel, row and card look and behave the same on every screen and in both layouts.
 
 ## 2. The signature: the Day Line
@@ -99,7 +101,7 @@ imported timetable; widths are durations; dashed blocks are lunch and breaks.
   **day strip** (`.dayline`), **seven days** (`.weekline`), **grade row** (name, sparkline, official value).
 - **Course card** (`.ccard`): cover, name, grade, up to two next tasks on one line each, Materials, Work, Grades.
   Without a picture of the student's it shows a packaged pixel scene, moving while pointed at; "colour lines" is the
-  other choice. Nothing is stored for a default.
+  other choice. The scene a course is given is remembered and backed up.
 - **Switch row** (`.toolrow`) in Workspace.
 - **Popover menu** for course options; **dialog** for the cover editor; Undo after completion.
 - **Picture library**: collection tabs, search, category, favourites, recent; still previews that play on hover or focus.

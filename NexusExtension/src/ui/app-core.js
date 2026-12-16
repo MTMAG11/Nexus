@@ -82,8 +82,19 @@
       if (token !== state.token || state.destroyed) return;     // a newer load, or this view is gone: never draw stale data
       Object.assign(ctx, { doc, act, ui: state.ui, env });
       state.ctx = ctx;
+      rememberArt(ctx);
       if (light && lightUpdate(ctx)) return;
       draw();
+    }
+
+    /** Writes down the artwork a course has just been given. Once per set of courses, so a refused save cannot loop. */
+    function rememberArt(ctx) {
+      if (ctx.restricted || !root.NexusViewsDashboard) return;
+      const missing = Object.entries(root.NexusViewsDashboard.artPlan(ctx)).filter(([id]) => !ctx.data.art[id]);
+      const key = ctx.scope + ':' + missing.map(([id]) => id).join();
+      if (!missing.length || state.artAsked === key) return;
+      state.artAsked = key;
+      Promise.resolve(send({ type: 'nxOp', name: 'assignArt', args: { art: Object.fromEntries(missing) }, userId: options.userId ? options.userId() : undefined })).catch(() => {});
     }
 
     /**

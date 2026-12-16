@@ -32,6 +32,10 @@
       if ('coverHeight' in patch) c.coverHeight = U.num(patch.coverHeight) === null ? null : U.clamp(Math.round(patch.coverHeight), 60, 320);
       d.courses[id] = c;
     },
+    /** Remembers default artwork. A course keeps the first scene it was given. */
+    assignArt(d, { art }) {
+      for (const [id, name] of Object.entries(U.isObject(art) ? art : {}).slice(0, 200)) if (ID.test(id) && !d.art[id] && /^[a-z0-9-]{1,40}$/.test(String(name))) d.art[id] = name;
+    },
     reorderCourses(d, { ids }) { (Array.isArray(ids) ? ids : []).forEach((id, i) => { if (ID.test(String(id))) { d.courses[id] = { nickname: '', color: '', icon: '', pinned: false, hidden: false, order: null, ...(d.courses[id] || {}), order: i }; } }); },
     saveSim(d, { courseId, sim }) {
       if (!ID.test(String(courseId)) || !U.isObject(sim)) return;

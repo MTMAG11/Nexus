@@ -185,6 +185,13 @@ await NexusStore.create(upgraded).init(); check('running the migration again cha
 check('settings updates are validated', (await s1.setSettings({ mode: 'bogus', themeId: 'midnight' })).mode, 'enhanced');
 check('home panel switches and default art are validated', (await s1.setSettings({ dashboard: { off: ['week', 'week', 'nonsense', 7], defaultArt: 'javascript:x' } })).dashboard, NexusSettings.sanitize({ dashboard: { off: ['week'] } }).dashboard);
 await s1.setSettings({ dashboard: { off: [], defaultArt: '' } });
+{ const d = NexusStore.emptyData();
+  NexusOps.apply(d, 'assignArt', { art: { 10: 'aurora', 20: 'whale', 30: '../x', "bad id": 'aurora' } });
+  NexusOps.apply(d, 'assignArt', { art: { 10: 'campfire', 40: 'ramen' } });
+  check('a course keeps the artwork it was first given', d.art, { 10: 'aurora', 20: 'whale', 40: 'ramen' });
+  check('stored artwork survives a reload of the data, and junk does not', NexusStore.sanitizeData({ ...d, art: { ...d.art, 50: 'javascript:1' } }).art, d.art);
+  check('restoring a backup brings its artwork over what a fresh profile picked', NexusBackup.combine(NexusStore.sanitizeData({ art: { 10: 'koi-pond', 60: 'desert' } }), d, 'here').data.art, { 10: 'aurora', 20: 'whale', 40: 'ramen', 60: 'desert' });
+}
 check('a function can update settings', (await s1.setSettings((s) => { s.features.notes = false; return s; })).features.notes, false);
 await s1.mutateData('school.schoology.com|1', (d) => { d.notes['a:100'] = { text: 'private', at: 1 }; d.completed['100'] = 5; });
 await s1.mutateData('school.schoology.com|2', (d) => { d.notes['a:100'] = { text: 'someone else', at: 1 }; });

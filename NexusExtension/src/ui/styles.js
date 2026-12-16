@@ -247,9 +247,11 @@
 .nx .sechead h2{font-size:1em;display:flex;align-items:center;gap:8px}
 .nx .sechead .btn{padding:0 0 0 6px;font-size:.84em}
 .nx .count{font-size:.78em;font-weight:600;background:var(--nx-surface2);border-radius:99px;padding:1px 8px;color:var(--nx-text-muted);font-variant-numeric:tabular-nums}
-.nx .daycols{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:calc(16px*var(--s));align-items:start;margin-bottom:calc(28px*var(--s))}
+.nx .daycols{display:grid;grid-template-columns:minmax(0,1fr) clamp(280px,30%,340px);gap:calc(16px*var(--s));align-items:start;margin-bottom:calc(28px*var(--s))}
 .nx .daycols.one{grid-template-columns:minmax(0,1fr)}
-.nx .daycols>.aside{display:flex;flex-direction:column;gap:calc(16px*var(--s));min-width:0}
+.nx .daycols>.aside,.nx .daycols>.maincol{display:flex;flex-direction:column;gap:calc(16px*var(--s));min-width:0}
+.nx .daycols .cgrid{grid-template-columns:repeat(auto-fill,minmax(min(var(--nx-card-min,208px),216px),1fr))}
+.nx .daycols .hiddenlist{margin-top:0}
 .nx .daycols:empty{display:none}
 /* the live school day */
 .nx .nowpanel{margin-bottom:calc(16px*var(--s))}
@@ -280,6 +282,14 @@
 .nx .dayline .duemark{position:absolute;top:calc(var(--nx-blk) + 40px);width:8px;height:8px;margin-left:-4px;border-radius:50%;background:var(--c);z-index:1}
 .nx .dayline .duemark span{position:absolute;top:-4px;left:14px;white-space:nowrap;font-size:.78em;color:var(--nx-text-muted)}
 /* to do */
+.nx .todo{container-type:inline-size}
+@container (min-width:520px){
+.nx .todo .wrow{padding-top:calc(5px*var(--s));padding-bottom:calc(5px*var(--s))}
+.nx .todo .wrow .what{flex-direction:row;align-items:baseline;gap:14px}
+.nx .todo .wrow .t{flex:1;min-width:0}
+.nx .todo .wrow .meta{flex:none;flex-wrap:nowrap;justify-content:flex-end;max-width:55%;white-space:nowrap}
+.nx .todo .wrow .cname{min-width:0;overflow:hidden;text-overflow:ellipsis}
+}
 .nx .todo .grp>h3{font-size:.76em;font-weight:650;text-transform:uppercase;letter-spacing:.05em;color:var(--nx-text-muted);margin:calc(10px*var(--s)) 0 2px}
 .nx .todo .grp.hot>h3{color:var(--nx-accent)}.nx .todo .grp.bad>h3{color:var(--nx-danger)}
 .nx .todo ul{list-style:none;margin:0;padding:0}

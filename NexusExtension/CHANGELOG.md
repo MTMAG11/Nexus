@@ -15,6 +15,12 @@ Beta packages are built locally, kept on the owner's Desktop and not published.
 Package `~/Desktop/Nexus-Extension-1.3.8-beta.zip`, built from commit `1a64c3d`, 956747 bytes,
 SHA-256 `4e0796804c7af4d211fab66040eec936c40f18d81a5999a30687bad3061e7f6e`.
 
+### 1.3.8 correction
+- Home runs in two columns of their own length: courses follow straight after To do, however tall Grades is. To do rows
+  are one line each where there is room.
+- Each course remembers its automatic pixel-art scene, so adding or removing a course no longer changes the others. It
+  is part of the backup. Courses that already had one keep it.
+
 ## 1.3.7 (manifest 1.8.7)
 - The Day Line home screen, following the design language now recorded in [DESIGN.md](../DESIGN.md), with a week view
   when there is no school calendar. "Courses First" keeps course cards leading; people who already used Nexus start there.

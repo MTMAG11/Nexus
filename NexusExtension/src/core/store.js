@@ -9,7 +9,7 @@
   const K = { schema: 'nx:schema', settings: 'nx:settings', scope: 'nx:scope', bg: 'nx:bg', data: (scope) => 'nx:data:' + scope, asset: (scope, id) => 'nx:img:' + scope + ':' + id, assetPrefix: (scope) => 'nx:img:' + scope + ':', grades: (scope) => 'nx:grades:' + scope };
   const LIMITS = { noteChars: 5000, notes: 1500, bookmarks: 600, history: 600, recent: 30, searches: 10, sims: 30 };
 
-  const emptyData = () => ({ v: 1, notes: {}, bookmarks: [], completed: {}, courses: {}, sims: {}, official: {}, gradeConfig: {}, gpaCourses: [], officialGrades: {}, reportLinks: {}, schedule: null, gradeHistory: [], gradeChanges: [], setAside: [], gpaConfig: null, history: [], recent: [], searches: [], seenGrades: {} });
+  const emptyData = () => ({ v: 1, notes: {}, bookmarks: [], completed: {}, courses: {}, art: {}, sims: {}, official: {}, gradeConfig: {}, gpaCourses: [], officialGrades: {}, reportLinks: {}, schedule: null, gradeHistory: [], gradeChanges: [], setAside: [], gpaConfig: null, history: [], recent: [], searches: [], seenGrades: {} });
 
 
   const ID_RE = /^[\w-]{1,40}$/;
@@ -67,6 +67,8 @@
         cover: sanitizeCover(c.cover), coverStyle: root.NexusImages.sanitizeStyle(c.coverStyle),
         coverHeight: U.num(c.coverHeight) === null ? null : U.clamp(Math.round(c.coverHeight), 60, 320) };
     }
+    // the pixel-art scene each course was given when it had no picture of yours, so it stays the same one
+    if (U.isObject(s.art)) for (const [id, name] of Object.entries(s.art).slice(0, 500)) if (/^[\w-]{1,40}$/.test(id) && typeof name === 'string' && /^[a-z0-9-]{1,40}$/.test(name)) d.art[id] = name;
     if (U.isObject(s.sims)) for (const [id, list] of Object.entries(s.sims)) if (/^[\w-]{1,40}$/.test(id) && Array.isArray(list)) d.sims[id] = list.filter(U.isObject).slice(0, LIMITS.sims).map(sanitizeScenario);
     if (U.isObject(s.official)) for (const [id, v] of Object.entries(s.official)) if (/^[\w-]{1,40}$/.test(id) && U.num(v) !== null) d.official[id] = v;
     if (U.isObject(s.gradeConfig)) for (const [id, c] of Object.entries(s.gradeConfig)) if (/^[\w-]{1,40}$/.test(id) && U.isObject(c)) d.gradeConfig[id] = sanitizeGradeConfig(c);

@@ -27,7 +27,7 @@ Three collections, each labelled for what it is. A course stores `lib:<id>` or a
 
 - **Pixel art GIFs (58).** Original loops drawn by `scripts/pixel-art.py` into `src/media/pixel/` (a GIF and a still
   PNG each), 160 by 64, shown with crisp pixels. Ids are `px-<name>`. A course without a picture of its own shows one
-  of them (Settings, Appearance turns that into plain colour lines); nothing is stored for the default.
+  of them (Settings, Appearance turns that into plain colour lines); the scene it was given is remembered and backed up.
 - **Patterns (34).** The SVG designs from 1.3.6, listed once each with their colour chosen separately (170 ids still
   work). Many move. They are not GIF files.
 - **Public domain, online (30: 18 animated GIFs, 12 stills).** NASA imagery, CC0 animations and paintings on Wikimedia

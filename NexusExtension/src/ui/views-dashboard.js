@@ -70,10 +70,24 @@
     // A course without a picture of yours gets one of the packaged pixel-art scenes: shown still, moving while you point
   // at the card. Each course keeps the same scene. Nothing is stored; choose your own, or "Colour lines", to change it.
   const ART = ['aurora', 'koi-pond', 'sunset-bridge', 'snow-fox', 'study-desk', 'ringed-planet', 'cherry-blossom', 'whale', 'lake-mirror', 'school-bus', 'autumn-path', 'balloons', 'ramen', 'campfire', 'globe-desk', 'jellyfish', 'rooftops', 'windmill'];
+  /**
+   * The scene of every course: the remembered one, or for a course seen for the first time, one no other course has.
+   * The very first time, scenes follow the order of the course ids, which is what 1.3.8 showed before it remembered them.
+   */
+  function artPlan(ctx) {
+    const saved = ctx.data.art || {}, ids = ctx.courseViews.map((x) => x.id).slice().sort();
+    const first = !Object.keys(saved).length, used = new Set(Object.values(saved)), plan = {};
+    ids.forEach((id, i) => {
+      if (saved[id]) { plan[id] = saved[id]; return; }
+      const name = (!first && ART.find((n) => !used.has(n))) || ART[i % ART.length];
+      plan[id] = name; used.add(name);
+    });
+    return plan;
+  }
   function artFor(ctx, c) {
     if (c.cover || ctx.settings.dashboard.defaultArt === 'lines') return '';
-    const ids = ctx.courseViews.map((x) => x.id).slice().sort();
-    return 'px-' + ART[Math.max(0, ids.indexOf(c.id)) % ART.length];
+    const name = artPlan(ctx)[c.id];
+    return name ? 'px-' + name : '';
   }
   function coverStyle(ctx, c) {
     const art = artFor(ctx, c);
@@ -204,5 +218,5 @@
         side.length ? h('div', { class: 'stack dashside' }, side) : null));
   }
 
-  root.NexusViewsDashboard = { dashboard, status, courseCard, courseGrid, hiddenList, hrefFor, courseUrl, COVER_COLORS };
+  root.NexusViewsDashboard = { artPlan, dashboard, status, courseCard, courseGrid, hiddenList, hrefFor, courseUrl, COVER_COLORS };
 })(globalThis);

@@ -232,7 +232,17 @@
 
   const topline = (ctx, k) => k.h('div', { class: 'topline' }, root.NexusViewsDashboard.status(ctx, k, { quiet: true }));
 
-  /** Day Line: the day (or the week) leads, then what to do and how it is going, then the courses. */
+  /**
+   * Two columns that each run at their own length, so a tall Grades panel never pushes the courses down. Narrow windows
+   * stack them: to do, courses, then the week and grades.
+   */
+  function columns(h, main, side) {
+    const a = main.filter(Boolean), b = side.filter(Boolean);
+    return h('div', { class: 'daycols' + (a.length && b.length ? '' : ' one') },
+      a.length ? h('div', { class: 'maincol' }, a) : null, b.length ? h('div', { class: 'aside' }, b) : null);
+  }
+
+  /** Day Line: the school day leads, then what to do with your courses under it, and the week and grades alongside. */
   function today(ctx) {
     const k = make(ctx.doc); const { h } = k; const D = root.NexusViewsDashboard;
     const visible = ctx.courseViews.filter((c) => !c.hidden);
@@ -242,11 +252,11 @@
     const grades = on(ctx, 'grades') ? gradePanel(ctx, k) : null;
     return h('div', { class: 'today' },
       root.NexusViewsSettings.whatsNew(ctx, k), topline(ctx, k), header(ctx, k), now,
-      h('div', { class: 'daycols' + (todo && (week || grades) ? '' : ' one') }, todo, week || grades ? h('div', { class: 'aside' }, week, grades) : null),
-      on(ctx, 'courses') || !visible.length ? h('section', { class: 'coursestrip', 'aria-label': 'Your courses' },
-        h('div', { class: 'sechead' }, h('h2', {}, 'Courses'), k.btn('Manage', () => ctx.act.go('courses'), { kind: 'quiet' })),
-        D.courseGrid(ctx, k, false)) : null,
-      D.hiddenList(ctx, k, ctx.courseViews.filter((c) => c.hidden)));
+      columns(h, [todo,
+        on(ctx, 'courses') || !visible.length ? h('section', { class: 'coursestrip', 'aria-label': 'Your courses' },
+          h('div', { class: 'sechead' }, h('h2', {}, 'Courses'), k.btn('Manage', () => ctx.act.go('courses'), { kind: 'quiet' })),
+          D.courseGrid(ctx, k, false)) : null,
+        D.hiddenList(ctx, k, ctx.courseViews.filter((c) => c.hidden))], [week, grades]));
   }
 
   /**

@@ -110,6 +110,13 @@ check('home lists things due soon, in the To do panel', !!find('aside.todo') && 
 }
 check('overdue work is listed under Missing or overdue', /Missing or overdue/.test(find('aside.todo').textContent) && text().includes('Late reading'), true);
 check('the dashboard shows one card per visible course', all('article.ccard').length, 2);
+{ // A course keeps its scene when others arrive or go, and no two courses are given the same one.
+  const D = NexusViewsDashboard, ctx = app.state.ctx;
+  const view = (ids, art) => D.artPlan({ ...ctx, data: { ...ctx.data, art }, courseViews: ids.map((id) => ({ id })) });
+  const before = view(['20', '30'], {});
+  const grown = view(['05', '20', '30', '40'], before), shrunk = view(['30'], before);
+  check('artwork is remembered through courses being added and removed', [grown['20'], grown['30'], shrunk['30'], new Set(Object.values(grown)).size], [before['20'], before['30'], before['30'], 4]);
+}
 { // Courses First once dropped from To do whatever a card already showed. Both must list it.
   const onCards = all('article.ccard .ctasks li:not(.done) a').map((a) => a.textContent);
   const listed = find('aside.todo').textContent;
