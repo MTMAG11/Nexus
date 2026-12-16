@@ -674,6 +674,16 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   check('an empty box seen earlier is dropped with the box', NexusShared.mergeItem({ submission: 'missing', submissionAt: 1 }, { noDropbox: true }, 5).submission, undefined);
   check('seeing the hand-in again clears the mark', NexusShared.mergeItem(merged, { submission: 'late' }, 9).submissionUnseen, undefined);
 }
+// ---------- 1.3.4: how a grade is shown
+{
+  const B4 = NexusGradebook, yours = B4.gpaConfig({ scaleConfirmed: true }), preset = B4.gpaConfig(null);
+  const num = { letter: '', percent: 88.2, percentShown: '88.20%' }, let_ = { letter: 'B+', percent: null };
+  check('as given: the digits and letter Schoology used', [B4.show(num, 'original', yours).text, B4.show(let_, 'original', yours).text], ['88.20%', 'B+']);
+  check('a letter never becomes a percentage, only the range your scale gives it', [B4.show(let_, 'percent', yours), B4.show(let_, 'percent', preset)], [{ text: 'B+', note: 'Equivalent range on your scale: 87% to under 90%' }, { text: 'B+', note: '' }]);
+  check('a letter from a percentage is marked converted, and needs your scale', [B4.show(num, 'letter', yours).text, B4.show(num, 'letter', preset).text], ['B+ (converted)', '88.20%']);
+  check('both', [B4.show(num, 'both', yours).text, B4.show({ letter: 'A', percent: 95 }, 'both', preset).text, B4.show(null, 'both', preset).text], ['B+ (converted) · 88.20%', 'A · 95%', 'Not available']);
+  check('the setting keeps only known forms', [NexusSettings.sanitize({ grades: { display: 'letter' } }).grades.display, NexusSettings.sanitize({ grades: { display: 'x' } }).grades.display], ['letter', 'original']);
+}
 } catch (error) { failures++; results.push('FAIL exception ' + error.stack); }
 document.getElementById('out').textContent = results.join('\n') + `\nRESULT: ${results.length} checks, ${failures} failures`;
 })();

@@ -354,7 +354,24 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   const parsed = NexusReport.parse(new DOMParser().parseFromString('<!doctype html><body>' + GradeReportFixture.page(), 'text/html'));
   await area.set({ ['nx:grades:' + SCOPE]: { fetchedAt: Date.now() - 120000, courses: parsed.courses }, 'nx:gradesState': { scope: SCOPE, at: Date.now() - 120000, running: false, ok: true, why: '' } });
   app.go('grades'); await wait(500);
-  check('overview shows the official grades from Schoology, letter-only as a letter', [text().includes('95.39%'), text().includes('B+'), /Official \(from Schoology\)/.test(text()), /Estimate from scores/.test(text())], [true, true, true, false]);
+  check('overview shows the official grades from Schoology, letter-only as a letter, without a label on each', [text().includes('95.39%'), text().includes('B+'), /Official \(from Schoology\)/.test(text()), /Estimate from scores/.test(text()), /Grades retrieved from Schoology\. Last refreshed/.test(text())], [true, true, false, false, true]);
+  // One GPA on every screen, with your credits and exclusions, whatever form the grades are shown in.
+  {
+    const overviewGpa = () => (/GPA, calculated by Nexus[^0-9]*(\d\.\d\d)/.exec(text()) || [])[1];
+    const plain = overviewGpa();
+    await store.mutateData(SCOPE, (d) => { d.gpaCourses = [{ id: 'g1', courseId: '7100', name: 'x', letter: '', percent: null, credits: 3, level: 'regular', period: '', include: true }, { id: 'g2', courseId: '', name: 'By hand', letter: 'C', percent: null, credits: 1, level: 'regular', period: '', include: true }]; d.gpaConfig = { creditsOn: true }; });
+    await wait(500); app.go('grades'); await wait(300);
+    const weighted = overviewGpa();
+    const summary = NexusViewsGrades.gpaSummary(app.state.ctx, app.state.ctx.courseViews.filter((c) => !c.hidden)).calc;
+    app.go('grades', { tab: 'gpa' }); await wait(300);
+    check('the overview, the GPA tab and the shared summary give one GPA, using credits and courses added by hand', [!!plain, weighted !== plain, weighted, text().includes(weighted)], [true, true, summary.unweighted.toFixed(2), true]);
+    mem['nx:settings'] = NexusSettings.sanitize({ ...mem['nx:settings'], grades: { display: 'letter' } }); await wait(500); app.go('grades'); await wait(300);
+    check('showing letters without a confirmed scale invents none, and leaves the GPA alone', [/\(converted\)/.test(text()), text().includes('95.39%'), overviewGpa()], [false, true, weighted]);
+    await store.mutateData(SCOPE, (d) => { d.gpaConfig = { creditsOn: true, scaleConfirmed: true }; }); await wait(500);
+    check('with a confirmed scale a letter is shown and marked as converted', /A \(converted\)/.test(text()), true);
+    mem['nx:settings'] = NexusSettings.sanitize({ ...mem['nx:settings'], grades: { display: 'original' } });
+    await store.mutateData(SCOPE, (d) => { d.gpaCourses = []; d.gpaConfig = null; }); await wait(500); app.go('grades'); await wait(300);
+  }
   check('a course in the report that is not known here is listed, not merged into another', /not linked to a course here/.test(text()) && text().includes('Chemistry'), true);
   check('the native grade report is linked', !!find('a[href="https://school.schoology.com/grades/grades"]'), true);
   app.go('grades', { courseId: '7100' }); await wait(100);

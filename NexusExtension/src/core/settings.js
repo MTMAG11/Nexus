@@ -26,6 +26,7 @@
     nav: { hidden: [], layout: 'full' },          // layout: full | compact | hidden. It changes nothing about the look.
     notifications: { hideValues: true },
     gpa: { levels: { honors: 0.5, ap: 1 } },
+    grades: { display: 'original' },    // original | percent | letter | both: how grades look, nothing more
     sync: { auto: true, index: true, timeZone: '' },   // auto: look for courses and recent work when Schoology opens; index: slowly read older materials in the background
     images: { remote: false, animate: 'system', covers: 'everywhere' },   // remote: pictures from the internet are off until the student allows them
     page: { rounded: true, zoom: 1 },   // how Schoology's own pages are dressed in Enhanced and Redesigned
@@ -73,6 +74,7 @@
     if (U.isObject(s.gpa) && U.isObject(s.gpa.levels)) {
       for (const [k, v] of Object.entries(s.gpa.levels)) if (/^[a-z0-9]{1,12}$/i.test(k) && U.num(v) !== null) out.gpa.levels[k] = U.clamp(v, 0, 2);
     }
+    if (U.isObject(s.grades) && ['original', 'percent', 'letter', 'both'].includes(s.grades.display)) out.grades.display = s.grades.display;
     if (U.isObject(s.sync)) {
       if (typeof s.sync.auto === 'boolean') out.sync.auto = s.sync.auto;
       if (typeof s.sync.index === 'boolean') out.sync.index = s.sync.index;

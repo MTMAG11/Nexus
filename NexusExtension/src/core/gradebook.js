@@ -230,5 +230,34 @@
     return g.letter && n ? `${g.letter} · ${n}` : g.letter || n;
   }
 
-  root.NexusGradebook = { parseGradeText, GRADING_PRESETS, GPA_PRESETS, DEFAULT_LEVELS, validateGradingScale, validateGpaScale, cleanRows, letterFor, pointsFor, gpaConfig, scaleSource, gpa, observe, HISTORY_MAX, series, ordinal, officialOf, describe };
+  // ---------- how a grade is shown (never what is stored, and never what the GPA is computed from)
+  const DISPLAYS = [['original', 'As Schoology gives it'], ['percent', 'Percentage'], ['letter', 'Letter'], ['both', 'Letter and percentage']];
+  /** A scale may turn a percentage into a letter on screen only once you have entered it or said it matches your school. */
+  const scaleIsYours = (cfg) => !!cfg && (cfg.gradingSource === 'custom' || cfg.scaleConfirmed === true);
+  /** The percentages a letter covers on your scale, in words, or ''. */
+  function rangeOf(letter, cfg) {
+    if (!scaleIsYours(cfg)) return '';
+    const rows = [...cfg.gradingScale].sort((a, b) => b.min - a.min);
+    const i = rows.findIndex((r) => r.letter.toLowerCase() === String(letter).toLowerCase());
+    if (i < 0) return '';
+    return i === 0 ? `${rows[0].min}% and above` : rows[i].min > 0 ? `${rows[i].min}% to under ${rows[i - 1].min}%` : `under ${rows[i - 1].min}%`;
+  }
+  /**
+   * One grade in the chosen form: { text, note }. A letter worked out from your scale is marked "converted". A letter is
+   * never given a percentage; at most the range your scale gives it is mentioned.
+   */
+  function show(g, mode, cfg) {
+    if (!g || (!g.letter && !finite(g.percent))) return { text: 'Not available', note: '' };
+    if (!mode || mode === 'original') return { text: describe(g), note: '' };
+    const number = g.percentShown || (finite(g.percent) ? `${Math.round(g.percent * 100) / 100}%` : '');
+    const converted = !g.letter && number && scaleIsYours(cfg) ? letterFor(g.percent, cfg.gradingScale) : '';
+    const letter = g.letter || (converted ? `${converted} (converted)` : '');
+    const range = !number && g.letter ? rangeOf(g.letter, cfg) : '';
+    const note = range ? `Equivalent range on your scale: ${range}` : !letter && mode !== 'percent' ? 'Confirm your grading scale to see a letter.' : '';
+    if (mode === 'percent') return { text: number || g.letter, note };
+    if (mode === 'letter') return { text: letter || number, note };
+    return { text: [letter, number].filter(Boolean).join(' · '), note };
+  }
+
+  root.NexusGradebook = { DISPLAYS, show, rangeOf, scaleIsYours, parseGradeText, GRADING_PRESETS, GPA_PRESETS, DEFAULT_LEVELS, validateGradingScale, validateGpaScale, cleanRows, letterFor, pointsFor, gpaConfig, scaleSource, gpa, observe, HISTORY_MAX, series, ordinal, officialOf, describe };
 })(globalThis);
