@@ -98,7 +98,7 @@ html[data-nexus-zoom] body{zoom:var(--nx-zoom)}
 html[data-nexus-rail="full"] body{margin-left:84px!important}
 html[data-nexus-rail="compact"] body{margin-left:52px!important}
 [${HIDDEN}]{display:none!important}
-html[data-nexus-nologo] #header [data-sgy-sitenav$="header-logo"],html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
+html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
   function ensureSheet() {
     try {
       if (!ctl.sheet) { ctl.sheet = new CSSStyleSheet(); ctl.sheet.replaceSync(PAGE_CSS); }
@@ -142,19 +142,16 @@ html[data-nexus-nologo] #header [data-sgy-sitenav$="header-logo"],html[data-nexu
   }
 
   // ---- the school's logo in Schoology's header (Redesigned, unless you ask to keep it)
-  // Schoology marks its logo with data-sgy-sitenav="header-logo" or "custom-header-logo" for every school. A header without
-  // those is only touched if it has a link home that is nothing but a picture. Nothing is removed from the page.
+  // Only the school's own branding goes. Schoology marks it data-sgy-sitenav="custom-header-logo" for every school, and
+  // draws a divider between it and its own logo, which stays. A header without that marker is left exactly as it is.
   function logoElements(header) {
-    const marked = [...header.querySelectorAll('[data-sgy-sitenav$="header-logo"]')];
-    if (marked.length) return marked;
-    const home = [...header.querySelectorAll('a[href]')].find((a) => {
-      let path = ''; try { path = new URL(a.getAttribute('href'), location.href).pathname; } catch (_) { return false; }
-      if (path !== '/' && !/^\/home\/?$/.test(path)) return false;
-      const words = a.textContent.trim();
-      if (a.querySelector('img')) return !words || /^(home|schoology( home)?)$/i.test(words);
-      return !words && a.getBoundingClientRect().width >= 60;     // a wide drawing or background, not a small home icon
-    });
-    return home ? [home] : [];
+    const out = [...header.querySelectorAll('[class*="CustomBrandingLogo-vertical-strip"]')];
+    for (const box of header.querySelectorAll('[data-sgy-sitenav="custom-header-logo"]')) {
+      // if Schoology's drawn logo is inside the same box, only the school's picture goes
+      const pictures = box.querySelector('svg') ? [...box.querySelectorAll('img')] : [box];
+      out.push(...pictures);
+    }
+    return out;
   }
   /** The outermost box that holds only this logo, so its padding and column go with it and the menu moves over. */
   function logoBox(el, header) {
@@ -171,8 +168,8 @@ html[data-nexus-nologo] #header [data-sgy-sitenav$="header-logo"],html[data-nexu
     const mark = () => {
       timer = 0;
       const header = nativeHeader();
-      if (!header || header.querySelector('[data-nx-logo]')) return;
-      for (const el of logoElements(header)) logoBox(el, header).setAttribute('data-nx-logo', '');
+      if (!header) return;
+      for (const el of logoElements(header)) if (!el.closest('[data-nx-logo]')) logoBox(el, header).setAttribute('data-nx-logo', '');
     };
     ensureSheet();
     html.setAttribute('data-nexus-nologo', '');

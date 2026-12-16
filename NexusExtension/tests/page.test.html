@@ -133,29 +133,30 @@ check('resetting the tour from Settings starts it again from the beginning', [ou
   const PIC = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
   const nav = (logo) => `<header><nav><ul><li class="first">${logo}</li><li><a id="courses" href="/courses">Courses</a></li><li><a id="homelink" href="/home">Home</a></li></ul></nav></header>`;
   const shown = (sel) => !!header.querySelector(sel) && header.querySelector(sel).getClientRects().length > 0;
+  const SGY = '<svg id="sgy" width="110" height="24"></svg>';
+  const school = (alt) => `<img id="logo" src="${PIC}" width="90" height="30" alt="${alt}">`;
   const SHAPES = {
-    'Schoology’s marked logo': `<a href="/home" data-sgy-sitenav="header-logo"><img id="logo" src="${PIC}" width="140" height="30" alt="Any School"></a>`,
-    'a school’s custom logo': `<a href="/home"><div data-sgy-sitenav="custom-header-logo"><img id="logo" src="${PIC}" width="140" height="30" alt=""></div></a>`,
-    'an unmarked picture link home': `<div><a href="${location.origin}/"><img id="logo" src="${PIC}" width="140" height="30" alt="Other Academy"></a></div>`,
+    'side by side with a divider': `<a href="/home" data-sgy-sitenav="header-logo">${SGY}<div id="strip" class="CustomBrandingLogo-vertical-strip-background-color-x1" style="width:2px;height:24px"></div><div data-sgy-sitenav="custom-header-logo">${school('Any School')}</div></a>`,
+    'both inside the branding box': `<a href="/home" data-sgy-sitenav="header-logo"><div data-sgy-sitenav="custom-header-logo">${SGY}${school('Other Academy')}</div></a>`,
   };
   for (const [name, logo] of Object.entries(SHAPES)) {
     header.innerHTML = nav(logo);
     settings({ mode: 'redesigned' }); globalThis.__nexusTestPath = '/course/20/materials'; await fresh();
-    check(`logo, ${name}: hidden with its column in Redesigned, the menu stays`, [shown('#logo'), shown('li.first'), shown('#courses'), shown('#homelink')], [false, false, true, true]);
+    check(`logo, ${name}: the school’s picture and divider go, Schoology’s logo and the menu stay`, [shown('#logo'), shown('#strip'), shown('#sgy'), shown('#courses'), shown('#homelink')], [false, false, true, true, true]);
     header.innerHTML = nav(logo); await wait(400);
-    check(`logo, ${name}: still hidden after Schoology redraws its header`, [shown('#logo'), shown('#courses')], [false, true]);
+    check(`logo, ${name}: still so after Schoology redraws its header`, [shown('#logo'), shown('#sgy')], [false, true]);
     byText(sroot('nexus-ext-rail'), 'Original').click(); await wait(600);
     check(`logo, ${name}: Show original brings it back`, [shown('#logo'), header.querySelectorAll('[data-nx-logo]').length, html.hasAttribute('data-nexus-nologo')], [true, 0, false]);
   }
-  header.innerHTML = nav(SHAPES['Schoology’s marked logo']);
+  header.innerHTML = nav(SHAPES['side by side with a divider']);
   for (const [label, patch] of [['Show school logo', { mode: 'redesigned', page: { schoolLogo: true } }], ['Classic', { mode: 'classic' }], ['Enhanced', { mode: 'enhanced' }], ['Nexus switched off', { mode: 'redesigned', enabled: false }]]) {
     settings({ mode: 'redesigned' }); await fresh();
     mem['nx:settings'] = NexusSettings.merge(NexusSettings.sanitize(mem['nx:settings']), patch); await apply(); await wait(300);
     check(`logo: ${label} shows the school’s branding`, [shown('#logo'), html.hasAttribute('data-nexus-nologo')], [true, false]);
   }
-  header.innerHTML = nav('<a href="/home"><svg width="16" height="16"></svg></a>') ;
+  header.innerHTML = nav(`<a href="/home" data-sgy-sitenav="header-logo"><img id="logo" src="${PIC}" width="140" height="30" alt="Schoology"></a>`);
   settings({ mode: 'redesigned' }); await fresh();
-  check('logo: a small home icon and a worded Home link are left alone', [shown('li.first'), shown('#homelink'), header.querySelectorAll('[data-nx-logo]').length], [true, true, 0]);
+  check('logo: without a school branding marker nothing is hidden', [shown('#logo'), shown('li.first'), header.querySelectorAll('[data-nx-logo]').length], [true, true, 0]);
   header.innerHTML = was;
 }
 

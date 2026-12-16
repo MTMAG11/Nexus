@@ -25,7 +25,7 @@ Corrected package `~/Desktop/Nexus-Extension-1.3.8-beta-2.zip` (same version num
 957774 bytes, SHA-256 `eb1f493831263944c38de33e105c7e827ab90302abd294c87224da5c8ae05595`.
 
 ### 1.3.8 school logo
-- Redesigned hides the school's logo in Schoology's header and gives the menu the room. "Show school logo" keeps it.
+- Redesigned hides the school's own logo in Schoology's header; Schoology's logo stays. (Beta 3 hid both; fixed in beta 4.) "Show school logo" keeps it.
   Classic, Enhanced, "Show original" and Nexus switched off leave the header as Schoology made it.
 
 Package `~/Desktop/Nexus-Extension-1.3.8-beta-3.zip` (same version numbers), built from commit `6b45965`,
