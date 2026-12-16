@@ -37,7 +37,7 @@
         if (cur.s !== undefined && !knownZone(cur.z)) unzoned++;
         else if (cur.s !== undefined && !cur.mixed && cur.e > cur.s && cur.e - cur.s <= 12 * 3600000 && cur.n && cur.status !== 'CANCELLED') {
           if (cur.extra) partial++;
-          events.push({ n: cur.n.slice(0, 80), s: cur.s, e: cur.e, z: cur.z, r: cur.r || null, x: cur.x.slice(0, 400), u: cur.u });
+          events.push({ n: cur.n.slice(0, 80), s: cur.s, e: cur.e, z: cur.z, r: cur.r || null, x: cur.x.slice(0, 400), u: cur.u, ...(cur.l ? { l: cur.l } : {}) });
         } else skipped++;
         if (cur.rid !== undefined && cur.u) moved.push([cur.u, cur.rid]);      // one occurrence replaced or cancelled
         cur = null; continue;
@@ -49,6 +49,7 @@
       const zone = (params.find((p) => /^TZID=/i.test(p)) || '').slice(5).replace(/^"|"$/g, '');
       const name = key.toUpperCase();
       if (name === 'SUMMARY') cur.n = unescape(value);
+      else if (name === 'LOCATION') cur.l = unescape(value).slice(0, 60);
       else if (name === 'UID') cur.u = value.slice(0, 200);
       else if (name === 'STATUS') cur.status = value.trim().toUpperCase();
       else if (name === 'DTSTART' || name === 'DTEND') {
@@ -133,7 +134,7 @@
       for (let day = Math.floor(from / DAY) - 1; day <= Math.floor(to / DAY) + 1; day++) {
         const start = startsOn(ev, day); if (start === null) continue;
         const s = instantOf(start, ev.z, clock), e = instantOf(start + (ev.e - ev.s), ev.z, clock);
-        if (e > from && s < to && !out.some((o) => o.name === ev.n && o.start === s && o.end === e)) out.push({ name: ev.n, start: s, end: e });
+        if (e > from && s < to && !out.some((o) => o.name === ev.n && o.start === s && o.end === e)) out.push({ name: ev.n, start: s, end: e, ...(ev.l ? { room: ev.l } : {}) });
       }
     }
     return out.sort((a, b) => a.start - b.start || a.end - b.end);
@@ -160,6 +161,21 @@
     return { kind: events.some((ev) => continuesAfter(ev, wall)) ? 'none' : 'ended', current: [], next: null };
   }
 
+  /**
+   * Today's periods on the school's clock and, for when there is nothing left today, the next day that has any
+   * (looking six weeks ahead). `state` is at()'s kind. Nothing is guessed: a day the file leaves empty is empty.
+   */
+  function dayPlan(schedule, now, clock) {
+    const state = at(schedule, now, clock);
+    if (!state) return null;
+    const day = Math.floor((now + clock.at(now)) / DAY);
+    const of = (d) => periods(schedule.events, instantOf(d * DAY, '', clock), instantOf((d + 1) * DAY, '', clock), clock);
+    const today = of(day);
+    let next = null;
+    if (state.kind === 'after' || state.kind === 'none') for (let i = 1; i <= 42 && !next; i++) { const list = of(day + i); if (list.length) next = { inDays: i, wall: (day + i) * DAY, periods: list }; }
+    return { state, today, next };
+  }
+
   /** The course a period is: the student's choice, or a period named exactly like one course. '' when not known. */
   function courseFor(schedule, name, courses) {
     const chosen = schedule.map && schedule.map[name];
@@ -175,7 +191,7 @@
   function words(schedule, now, clock, courses) {
     const s = at(schedule, now, clock);
     if (!s) return null;
-    const label = (p) => { const c = courses.find((x) => x.id === courseFor(schedule, p.name, courses)); return c ? `${c.name} (${p.name})` : p.name; };
+    const label = (p) => { const c = courses.find((x) => x.id === courseFor(schedule, p.name, courses)); return c && c.name !== p.name ? `${c.name} (${p.name})` : p.name; };
     // The school's wall-clock time, written the way this computer writes times (12 or 24 hour).
     const time = (t) => new Date(t + clock.at(t)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
     if (s.kind === 'class') return { main: `${s.current.map(label).join(' and ')} · ends in ${minutes(s.ends - now)}`, sub: s.next ? `Next: ${label(s.next)} at ${time(s.next.start)}` : 'Last one today' };
@@ -191,7 +207,7 @@
     if (!U.isObject(v) || !Array.isArray(v.events)) return null;
     const num = (x) => (Number.isFinite(x) ? x : null);
     const events = v.events.slice(0, LIMITS.events).filter((e) => U.isObject(e) && typeof e.n === 'string' && num(e.s) !== null && num(e.e) !== null && e.e > e.s).map((e) => ({
-      n: e.n.slice(0, 80), s: e.s, e: e.e, z: String(e.z || '').slice(0, 60),      // one that is unknown is kept, and never shown as a time
+      n: e.n.slice(0, 80), ...(typeof e.l === 'string' && e.l ? { l: e.l.slice(0, 60) } : {}), s: e.s, e: e.e, z: String(e.z || '').slice(0, 60),      // one that is unknown is kept, and never shown as a time
       r: U.isObject(e.r) && (e.r.f === 'DAILY' || e.r.f === 'WEEKLY') ? { f: e.r.f, i: Math.max(1, num(e.r.i) || 1), until: num(e.r.until) || 0, count: num(e.r.count) || 0, days: (Array.isArray(e.r.days) ? e.r.days : []).filter((d) => d >= 0 && d < 7), w: e.r.w >= 0 && e.r.w < 7 ? e.r.w : 1 } : null,
       x: (Array.isArray(e.x) ? e.x : []).filter((d) => num(d) !== null).slice(0, 400),
     }));
@@ -203,5 +219,5 @@
 
   const names = (schedule) => [...new Set(((schedule && schedule.events) || []).map((e) => e.n))].sort().slice(0, LIMITS.names);
 
-  root.NexusSchedule = { LIMITS, parse, periods, at, words, courseFor, names, sanitize };
+  root.NexusSchedule = { LIMITS, parse, periods, at, dayPlan, words, courseFor, names, sanitize };
 })(globalThis);

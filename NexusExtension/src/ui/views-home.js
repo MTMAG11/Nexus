@@ -112,9 +112,12 @@
 
   function courses(ctx) {
     const k = make(ctx.doc); const { h, empty } = k;
-    return h('div', { class: 'stack' },
-      h('div', { class: 'head' }, h('div', {}, h('h1', {}, 'Courses'), h('p', { class: 'muted small' }, 'Nicknames, colours, icons, order, pinning and hiding are kept on this device. Schoology itself never changes.'))),
-      ctx.courseViews.length ? h('div', { class: 'grid' }, ctx.courseViews.map((c) => courseCard(ctx, k, c, true))) : empty('No courses have been read yet. Open your Schoology home page, then refresh.'));
+    const D = root.NexusViewsDashboard;
+    return h('div', { class: 'courses' },
+      h('div', { class: 'head' }, h('div', {}, h('p', { class: 'kicker' }, `${ctx.courseViews.filter((c) => !c.hidden).length} courses`), h('h1', {}, 'Courses'))),
+      ctx.courseViews.length ? D.courseGrid(ctx, k, true) : empty('No courses have been read yet. Open your Schoology home page, then refresh.'),
+      D.hiddenList(ctx, k, ctx.courseViews.filter((c) => c.hidden)),
+      h('p', { class: 'muted small foot' }, 'Names, colours, pictures and order are yours and stay on this device. Schoology never changes.'));
   }
 
   function calendar(ctx, params) {

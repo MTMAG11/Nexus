@@ -7,7 +7,7 @@
 
   // [view, label, icon, shown?]
   const NAV = [
-    ['home', 'Dashboard', 'home', () => true], ['courses', 'Courses', 'courses', (f) => f.courseAppearance || f.navigation], ['calendar', 'Calendar', 'calendar', (f) => f.assignments],
+    ['home', 'Today', 'home', () => true], ['courses', 'Courses', 'courses', (f) => f.courseAppearance || f.navigation], ['calendar', 'Calendar', 'calendar', (f) => f.assignments],
     ['assignments', 'Assignments', 'assignments', (f) => f.assignments], ['grades', 'Grades', 'grades', (f) => f.grades], ['search', 'Search', 'search', (f) => f.search],
     ['library', 'Bookmarks', 'bookmark', (f) => f.bookmarks || f.notes], ['settings', 'Settings', 'settings', () => true],
   ];
@@ -159,10 +159,10 @@
           h('div', { class: 'shell nav-' + layout + (ctx.ui.menuOpen ? ' menu-open' : ''), style: { position: 'relative' } },
             layout === 'hidden' ? h('button', { type: 'button', class: 'btn menutoggle', 'aria-expanded': String(!!ctx.ui.menuOpen), on: { click: () => { ctx.ui.menuOpen = !ctx.ui.menuOpen; draw(); } } }, ctx.ui.menuOpen ? '✕ Close' : '☰ Menu') : null,
             layout === 'hidden' && !ctx.ui.menuOpen ? null : h('nav', { class: 'side', 'aria-label': 'Nexus' },
-              h('div', { class: 'brand' }, h('span', { 'aria-hidden': 'true' }, '◆'), 'Nexus'),
-              nav.map(([id, label, icon]) => h('a', { href: '#' + id, title: layout === 'compact' ? label : null, 'aria-current': id === state.view ? 'page' : null, on: { click: (e) => { e.preventDefault(); ctx.ui.menuOpen = false; act.go(id); } } }, k.ico(icon, 16), h('span', {}, label))),
+              h('div', { class: 'brand' }, h('span', { class: 'brandmark', 'aria-hidden': 'true' }), h('span', {}, 'Nexus')),
+              nav.map(([id, label, icon]) => [id, id === 'home' && root.NexusSettings.homeLayout(ctx.settings) === 'courses' ? 'Home' : label, icon]).map(([id, label, icon]) => h('a', { href: '#' + id, title: layout === 'compact' ? label : null, 'aria-current': id === state.view ? 'page' : null, on: { click: (e) => { e.preventDefault(); ctx.ui.menuOpen = false; act.go(id); } } }, k.ico(icon, 16), h('span', {}, label))),
               features.navigation && pinned.length ? [h('h3', {}, 'Pinned courses'), pinned.map((x) => h('a', { href: '#courses', title: 'Open assignments for ' + x.name, on: { click: (e) => { e.preventDefault(); ctx.ui.menuOpen = false; act.go('assignments', { courseId: x.id, view: 'all' }); } } }, k.dot(x.color), h('span', {}, x.name)))] : null,
-              h('div', { style: { 'margin-top': '14px' } }, h('button', { type: 'button', class: 'navbtn', 'aria-expanded': String(!!ctx.ui.lookOpen), on: { click: () => { ctx.ui.lookOpen = !ctx.ui.lookOpen; draw(); } } }, k.ico('palette', 16), h('span', {}, 'Appearance'))),
+              h('div', { class: 'foot' }, h('button', { type: 'button', class: 'navbtn', 'aria-expanded': String(!!ctx.ui.lookOpen), on: { click: () => { ctx.ui.lookOpen = !ctx.ui.lookOpen; draw(); } } }, k.ico('palette', 16), h('span', {}, 'Appearance'))),
               options.sideExtra ? options.sideExtra(ctx) : null),
             h('main', { class: 'main', id: 'nx-main' }, body)),
           look, coverModal,
@@ -230,6 +230,8 @@
     life.add(() => { c.storage.onChanged.removeListener(onChange); clearTimeout(timer); });
     // The countdown is arithmetic on the saved calendar: only its own words change, and nothing is requested.
     life.interval(() => {
+      // The Day Line moves in place; a new period draws the screen again, unless someone is typing.
+      if (state.ctx && !typing() && !root.NexusViewsToday.tick(state.ctx, host)) reload();
       const node = host.querySelector('[data-nx-now]');
       const w = node && state.ctx && root.NexusViewsDashboard.nowText(state.ctx);
       if (!w) return;

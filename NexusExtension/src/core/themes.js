@@ -30,7 +30,7 @@
     radius: [0, 20, 6, 'Corner rounding', 1], cardRadius: [0, 28, 8, 'Card corner rounding', 1], borderWidth: [0, 3, 1, 'Border thickness', 1],
     shadow: [0, 3, 0, 'Shadow', 1], surfaceAlpha: [0.55, 1, 1, 'Surface opacity', 0.05], blur: [0, 20, 0, 'Blur behind surfaces', 1],
     fontScale: [0.8, 1.5, 1, 'Text size', 0.05], headingWeight: [400, 800, 700, 'Heading weight', 100], bodyWeight: [400, 600, 400, 'Text weight', 100],
-    tracking: [-0.02, 0.08, 0, 'Letter spacing', 0.005], contentWidth: [880, 1800, 1100, 'Content width', 20], navWidth: [180, 320, 220, 'Sidebar width', 4],
+    tracking: [-0.02, 0.08, 0, 'Letter spacing', 0.005], contentWidth: [880, 1800, 1180, 'Content width', 20], navWidth: [180, 320, 192, 'Sidebar width', 4],
     cardMin: [200, 380, 250, 'Course card width', 10], control: [0.85, 1.3, 1, 'Control size', 0.05],
   };
   const BG_KINDS = ['picture', 'gradient', 'color', 'library'];
@@ -42,6 +42,10 @@
   const dark = { accent: '#9a9bff', bg: '#13161d', surface: '#1b1f29', surface2: '#252a37', text: '#e8eaf4', textMuted: '#a5abc0', border: '#323849',
     sidebar: '#0f1117', sidebarText: '#dadcf0', positive: '#4cc38a', warning: '#e0a43c', danger: '#ff7f75' };
 
+  // Nexus Light and Dark are the Day Line looks: neutral surfaces and ink for actions, so colour means "which course".
+  const day = { accent: '#17181a', bg: '#fbfbfa', surface: '#ffffff', surface2: '#f1f0ed', text: '#17181a', textMuted: '#62646a', border: '#e6e5e0', sidebar: '#fbfbfa', sidebarText: '#55575e', navActive: '#eeede8' };
+  const night = { accent: '#eceef1', bg: '#111214', surface: '#18191c', surface2: '#212327', text: '#eceef1', textMuted: '#9da0a9', border: '#2b2d32', sidebar: '#111214', sidebarText: '#aeb1b9', navActive: '#232529' };
+
   const noBackground = () => ({ enabled: false, kind: 'picture', opacity: 0.25, blur: 0, fit: 'cover', position: 'center', color: '#335577', color2: '#112233', angle: 160, media: '', animate: false });
   const defaults = () => Object.fromEntries(Object.entries(NUMBERS).map(([k, n]) => [k, n[2]]));
   const make = (id, name, base, colors, more = {}) => ({ format: 'nexus-theme', version: 2, id, name, base, builtin: true, skin: 'classic',
@@ -50,8 +54,8 @@
 
   // The first six are the look Nexus has had; their ids never change. The rest each have their own type, shapes and surfaces.
   const BUILTIN = [
-    make('nexus-light', 'Nexus Light', 'light', {}),
-    make('nexus-dark', 'Nexus Dark', 'dark', {}),
+    make('nexus-light', 'Nexus Light', 'light', day),
+    make('nexus-dark', 'Nexus Dark', 'dark', night),
     make('midnight', 'Nexus Midnight', 'dark', { bg: '#000000', surface: '#0a0a0e', surface2: '#14141b', border: '#24242e', sidebar: '#000000', accent: '#7dd3fc', text: '#f1f3fa', textMuted: '#a3a8bb' }),
     make('rose', 'Nexus Rose', 'light', { accent: '#be185d', bg: '#fff1f4', surface: '#ffffff', surface2: '#fde4ea', text: '#3a1522', textMuted: '#79465a', border: '#f0c4d1',
       sidebar: '#4a0f29', sidebarText: '#ffe4ec', positive: '#166534', warning: '#8a4b00', danger: '#b91c1c' }),

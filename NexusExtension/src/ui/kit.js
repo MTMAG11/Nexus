@@ -31,6 +31,8 @@
     const [hh, mm] = due.time.split(':').map(Number);
     return day + ' at ' + new Date(2000, 0, 1, hh, mm).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   }
+  /** The same without the usual end-of-day time, for lists where 11:59 on every line says nothing. */
+  const dueShort = (due) => dueLabel(due && due.time === '23:59' ? { date: due.date } : due);
   const ago = (at) => {
     if (!at) return 'never';
     const mins = Math.round((Date.now() - at) / 60000);
@@ -164,5 +166,5 @@
     return { ...base, kind: ['done', 'partial', 'timeout'].includes(last.status) ? 'checked' : 'failed', text, ageMs: now - last.at, stale: now - last.at > 24 * 3600000 };
   }
 
-  root.NexusKit = { syncState, problems, icon, ICONS, parseHash, formatHash, VIEW_NAMES, shrinkImage, make, dueLabel, ago, pct };
+  root.NexusKit = { syncState, problems, icon, ICONS, parseHash, formatHash, VIEW_NAMES, shrinkImage, make, dueLabel, dueShort, ago, pct };
 })(globalThis);

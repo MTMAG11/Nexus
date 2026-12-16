@@ -25,7 +25,7 @@
     media: { favorites: [], recent: [] },   // covers from the built-in library
     features: { navigation: true, courseAppearance: true, assignments: true, search: true, bookmarks: true, notes: true, grades: true,
       gradeHistory: false, notifications: false, desk: false },
-    dashboard: { order: SECTIONS, hidden: [], density: 'comfortable', coverHeight: 112, showCodes: false, showGpa: false, showPeriod: true },
+    dashboard: { layout: '', order: SECTIONS, hidden: [], density: 'comfortable', coverHeight: 112, showCodes: false, showGpa: false, showPeriod: true },
     nav: { hidden: [], layout: 'full' },          // layout: full | compact | hidden. It changes nothing about the look.
     notifications: { hideValues: true },
     gpa: { levels: { honors: 0.5, ap: 1 } },
@@ -69,6 +69,7 @@
       out.media[k] = [...new Set(s.media[k].filter((x) => typeof x === 'string' && /^[a-z0-9-]{1,60}$/.test(x)))].slice(0, k === 'recent' ? 24 : 150);
     if (U.isObject(s.features)) for (const f of FEATURES) if (typeof s.features[f] === 'boolean') out.features[f] = s.features[f];
     if (U.isObject(s.dashboard)) {
+      if (['day', 'courses'].includes(s.dashboard.layout)) out.dashboard.layout = s.dashboard.layout;
       if (Array.isArray(s.dashboard.order)) {
         const seen = new Set(); const o = [];
         for (const k of s.dashboard.order) if (SECTIONS.includes(k) && !seen.has(k)) { seen.add(k); o.push(k); }
@@ -115,6 +116,9 @@
     return out;
   }
 
+  /** Which home screen to show. '' means nothing was chosen: see merge(). */
+  const homeLayout = (settings) => settings.dashboard.layout || (settings.onboarded ? 'courses' : 'day');
+
   /** Is the interface allowed to change on this page right now? */
   const active = (settings, pageKind) => settings.enabled && !settings.safeMode && !(settings.disabledPages || []).includes(pageKind);
 
@@ -130,8 +134,10 @@
         for (const k of Object.keys(v)) if (!bad.has(k)) out[key][k] = v[k];
       } else out[key] = v;
     }
+    // Someone new starts on Day Line. Someone who already used Nexus keeps the courses-first home until they choose.
+    if (out.dashboard && !out.dashboard.layout && patch.onboarded !== undefined && !!patch.onboarded !== !!current.onboarded) out.dashboard.layout = current.onboarded ? 'courses' : 'day';
     return out;
   }
 
-  root.NexusSettings = { MODES, FEATURES, SECTIONS, DEFAULTS, sanitize, merge, active };
+  root.NexusSettings = { MODES, FEATURES, SECTIONS, DEFAULTS, sanitize, merge, active, homeLayout };
 })(globalThis);

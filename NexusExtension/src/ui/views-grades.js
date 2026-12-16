@@ -667,5 +667,26 @@
         h('span', {}, h('b', {}, 'These scales match my school'), h('br'), h('span', { class: 'small muted' }, 'Removes the reminder on the GPA screen, and lets Nexus show a letter for a percentage if you ask for letters. No calculation changes.'))));
   }
 
-  root.NexusViewsGrades = { grades, gpaSummary, gpa: (ctx, params) => grades(ctx, { ...(params || {}), tab: 'gpa' }) };
+  /** One course's grade for the home screen, worded exactly as the Grades screen words it. */
+  function brief(ctx, courseId) {
+    const off = officialOf(ctx, courseId);
+    if (!off) return { text: '—', title: 'No official grade yet' };
+    const view = shown(ctx, off);
+    return { text: view.text, title: [sourceLabel(off), view.note].filter(Boolean).join('. ') || null };
+  }
+  /** The recorded course-total readings as a tiny line; nothing when there are fewer than two. */
+  function spark(ctx, c, w, hgt) {
+    const list = ((ctx.settings.features.gradeHistory && ctx.data.gradeHistory) || []).filter((e) => e.c === c.id && !e.p && Number.isFinite(e.pct)).slice(-20);
+    if (list.length < 2) return ctx.doc.createElement('span');
+    const lo = Math.min(...list.map((e) => e.pct)) - 1, hi = Math.max(...list.map((e) => e.pct)) + 1;
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = ctx.doc.createElementNS(NS, 'svg'), line = ctx.doc.createElementNS(NS, 'polyline');
+    for (const [k, v] of Object.entries({ viewBox: `0 0 ${w} ${hgt}`, width: w, height: hgt, 'aria-hidden': 'true', class: 'spark' })) svg.setAttribute(k, String(v));
+    line.setAttribute('points', list.map((e, i) => `${((i * w) / (list.length - 1)).toFixed(1)},${(hgt - ((e.pct - lo) * hgt) / (hi - lo)).toFixed(1)}`).join(' '));
+    line.setAttribute('fill', 'none'); line.setAttribute('stroke', c.color); line.setAttribute('stroke-width', '1.5');
+    svg.append(line);
+    return svg;
+  }
+
+  root.NexusViewsGrades = { brief, spark, grades, gpaSummary, gpa: (ctx, params) => grades(ctx, { ...(params || {}), tab: 'gpa' }) };
 })(globalThis);
