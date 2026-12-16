@@ -160,7 +160,7 @@ check('contrast warnings name the problem', T.warnings(T.validate({ ...good, col
 near('contrast: black on white is 21:1', T.contrast('#000000', '#ffffff'), 21, 0.01);
 check('system theme follows the browser preference', [T.resolve({ themeId: 'system', customThemes: [] }, true).id, T.resolve({ themeId: 'system', customThemes: [] }, false).id], ['nexus-dark', 'nexus-light']);
 check('an unknown theme id falls back to the first built-in', T.resolve({ themeId: 'gone', customThemes: [] }, false).id, 'nexus-light');
-check('accent override is applied and sanitised', [T.resolve({ themeId: 'nexus-light', overrides: { accent: '#ff0000' } }).colors.accent, T.resolve({ themeId: 'nexus-light', overrides: { accent: 'red' } }).colors.accent], ['#ff0000', '#17181a']);
+check('accent override is applied and sanitised', [T.resolve({ themeId: 'nexus-light', overrides: { accent: '#ff0000' } }).colors.accent, T.resolve({ themeId: 'nexus-light', overrides: { accent: 'red' } }).colors.accent], ['#ff0000', '#5550d6']);
 check('a custom theme is selectable', T.resolve({ themeId: 'mine', customThemes: [{ ...T.BUILTIN[1], id: 'mine', name: 'Mine' }] }).name, 'Mine');
 
 // ---------- settings
@@ -183,6 +183,8 @@ check('an upgrade from the integration-only extension keeps Nexus Desk on and th
 check('the old extension data is left alone by the migration', [upgraded.d.items[1].title, upgraded.d.sent[1], upgraded.d.settings.interval], ['x', 'f', 0]);
 await NexusStore.create(upgraded).init(); check('running the migration again changes nothing', (await NexusStore.create(upgraded).getSettings()).features.desk, true);
 check('settings updates are validated', (await s1.setSettings({ mode: 'bogus', themeId: 'midnight' })).mode, 'enhanced');
+check('home panel switches and default art are validated', (await s1.setSettings({ dashboard: { off: ['week', 'week', 'nonsense', 7], defaultArt: 'javascript:x' } })).dashboard, NexusSettings.sanitize({ dashboard: { off: ['week'] } }).dashboard);
+await s1.setSettings({ dashboard: { off: [], defaultArt: '' } });
 check('a function can update settings', (await s1.setSettings((s) => { s.features.notes = false; return s; })).features.notes, false);
 await s1.mutateData('school.schoology.com|1', (d) => { d.notes['a:100'] = { text: 'private', at: 1 }; d.completed['100'] = 5; });
 await s1.mutateData('school.schoology.com|2', (d) => { d.notes['a:100'] = { text: 'someone else', at: 1 }; });
@@ -886,7 +888,7 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   check('moving versions move, still versions do not, and still pictures never do', [M.CATALOG.filter((e) => e.animated).every((e) => /<animate/.test(M.svg(e.id, true))), M.CATALOG.every((e) => !/<animate/.test(M.svg(e.id, false))), M.CATALOG.filter((e) => !e.animated).every((e) => !/<animate/.test(M.svg(e.id, true)))], [true, true, true]);
   check('search, category and favourites narrow the library', [M.find({ query: 'rain' }).length > 0, M.find({ category: 'Space' }).every((e) => e.category === 'Space'), M.find({ ids: ['swell-ink', 'gone'] }).map((e) => e.id), M.find({ query: 'zzzz' }).length], [true, true, ['swell-ink'], 0]);
   check('an id the library does not have draws nothing', [M.url('gone', false), M.isId('__proto__')], ['', false]);
-  check('pixel art: packaged GIFs with a still each, all different, none a colour variant', [M.PIXEL.length, new Set(M.PIXEL.map((e) => e.id)).size, M.url('px-aurora', true).endsWith('/media/pixel/aurora.gif'), M.url('px-aurora', false).endsWith('/media/pixel/aurora.png'), M.isId('px-aurora')], [46, 46, true, true, true]);
+  check('pixel art: packaged GIFs with a still each, all different, none a colour variant', [M.PIXEL.length, new Set(M.PIXEL.map((e) => e.id)).size, M.url('px-aurora', true).endsWith('/media/pixel/aurora.gif'), M.url('px-aurora', false).endsWith('/media/pixel/aurora.png'), M.isId('px-aurora')], [58, 58, true, true, true]);
   const sizes = await Promise.all(M.PIXEL.map((e) => new Promise((done) => { const i = new Image(); i.onload = () => done(i.naturalWidth); i.onerror = () => done(0); i.src = M.url(e.id, true); })));
   check('every packaged GIF is present and loads', sizes.filter((w) => w !== 160).length, 0);
   const I = NexusImages;

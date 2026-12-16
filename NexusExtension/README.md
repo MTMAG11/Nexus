@@ -5,9 +5,9 @@ notes and bookmarks, grade and GPA calculators, and a customizable look, with th
 its own, on any computer that runs Chrome. Your academic data stays in your browser; there is no Nexus server. Linking it to the
 [Nexus Desk](../NexusDesk/README.md) Mac app is an optional module.
 
-**Version:** Nexus Extension V1.3.7 (`version_name`); technical manifest version 1.8.7. Chrome requires the
+**Version:** Nexus Extension V1.3.8 (`version_name`); technical manifest version 1.8.8. Chrome requires the
 technical version to keep increasing, and the earlier integration-only builds were 1.4.x, so the manifest says
-1.8.7 while the product is called V1.3.7. It is independent of Nexus Desk's version.
+1.8.8 while the product is called V1.3.8. It is independent of Nexus Desk's version.
 
 **Status:** in development on the `main` branch, **not published**, not submitted to the Chrome Web Store.
 Not affiliated with, endorsed by or sponsored by Schoology or PowerSchool.
@@ -20,7 +20,7 @@ Not affiliated with, endorsed by or sponsored by Schoology or PowerSchool.
 | Appearance modes | **Classic** (Schoology unchanged, plus a Nexus button), **Enhanced** (your theme and fonts applied to the page, a side menu of pinned and recent courses), **Redesigned** (the Schoology home page is replaced by the Nexus dashboard, drawn on top, one click from the original). Switching never deletes data. |
 | Safety | Master off switch, safe mode, "show original" per tab, per-page-kind off. Native content is never removed or edited. |
 | Themes | Sixteen presets that differ in type, shapes and surfaces, not only colour; an Appearance Studio with preview before apply, saved themes and palettes, contrast warnings and data-only theme files. See [docs/appearance.md](docs/appearance.md). |
-| Covers | 46 original pixel-art GIFs and 34 patterns packaged with the extension, 30 public-domain works online (only with your permission), or your own file or link. |
+| Covers | 58 original pixel-art GIFs and 34 patterns packaged with the extension, 30 public-domain works online (only with your permission), or your own file or link. |
 | Assignments | Upcoming, due today, missing or overdue (confirmed only), check status (old and unconfirmed), submitted (as Schoology reports it), "done by me" (a private local tick, never shown as submitted), graded, no due date, all; filters, sort, agenda, calendar month. |
 | Courses | Local nicknames, colours, icons, order, pin, hide. Schoology is not changed. |
 | Search | Local index of what has been collected (assignments, courses, folders, files, bookmarks, notes), with a coverage line. Ctrl/⌘ K palette on Schoology pages. No network requests. |

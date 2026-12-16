@@ -7,6 +7,7 @@
   const MODES = ['classic', 'enhanced', 'redesigned'];
   const FEATURES = ['navigation', 'courseAppearance', 'assignments', 'search', 'bookmarks', 'notes', 'grades', 'gradeHistory', 'notifications', 'desk'];
   const SECTIONS = ['upcoming', 'overdue', 'recentGrades', 'courses', 'bookmarks', 'recent'];
+  const PANELS = ['todo', 'week', 'grades', 'courses'];
 
   const DEFAULTS = Object.freeze({
     v: 1,
@@ -25,7 +26,7 @@
     media: { favorites: [], recent: [] },   // covers from the built-in library
     features: { navigation: true, courseAppearance: true, assignments: true, search: true, bookmarks: true, notes: true, grades: true,
       gradeHistory: false, notifications: false, desk: false },
-    dashboard: { layout: '', order: SECTIONS, hidden: [], density: 'comfortable', coverHeight: 112, showCodes: false, showGpa: false, showPeriod: true },
+    dashboard: { layout: '', order: SECTIONS, hidden: [], density: 'comfortable', coverHeight: 112, off: [], defaultArt: '', showCodes: false, showGpa: false, showPeriod: true },
     nav: { hidden: [], layout: 'full' },          // layout: full | compact | hidden. It changes nothing about the look.
     notifications: { hideValues: true },
     gpa: { levels: { honors: 0.5, ap: 1 } },
@@ -76,6 +77,9 @@
         out.dashboard.order = [...o, ...SECTIONS.filter((k) => !seen.has(k))];
       }
       if (Array.isArray(s.dashboard.hidden)) out.dashboard.hidden = [...new Set(s.dashboard.hidden.filter((k) => SECTIONS.includes(k)))];
+      // home panels you have switched off, and whether courses without a picture get artwork ('') or colour lines
+      if (Array.isArray(s.dashboard.off)) out.dashboard.off = [...new Set(s.dashboard.off.filter((x) => PANELS.includes(x)))];
+      if (s.dashboard.defaultArt === 'lines') out.dashboard.defaultArt = 'lines';
       if (['compact', 'comfortable'].includes(s.dashboard.density)) out.dashboard.density = s.dashboard.density;
       if (Number.isFinite(s.dashboard.coverHeight)) out.dashboard.coverHeight = Math.min(320, Math.max(60, Math.round(s.dashboard.coverHeight)));
       if (typeof s.dashboard.showCodes === 'boolean') out.dashboard.showCodes = s.dashboard.showCodes;

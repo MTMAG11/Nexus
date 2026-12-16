@@ -1,9 +1,9 @@
 # Nexus design language
 
-**A quiet, personal academic workspace that shows your school day at a glance.**
+**A personal academic command center: powerful, personal, informative and enjoyable.**
 
 Read this before changing anything a student sees. It records what was decided, why, and what Nexus must not drift
-into. It was written for the Extension (V1.3.7); the principles carry to Nexus Desk and later clients, the pixel values
+into. It was written for the Extension (V1.3.7, revised for V1.3.8); the principles carry to Nexus Desk and later clients, the pixel values
 need not. When a change conflicts with this document, change the change, or agree a new decision and record it here.
 
 ## 1. Where it comes from
@@ -46,41 +46,62 @@ everywhere; explanations standing in for design; skins that were finishes; a lib
 Borrow single strengths from the others (restraint, keyboard work, course art and large previews). Do not build four
 layouts.
 
-## 2. The signature: the Day Line
-The school day as one horizontal line in course colours, with a now-marker, and one large number for the time left.
-Blocks are periods from the imported timetable; widths are durations; dashed blocks are lunch and breaks.
+## Principles added in V1.3.8 (these win over anything older below)
+The owner used 1.3.7 and found it looked like a wireframe and had become less useful. Vorssaint (a macOS utility app)
+was studied for how depth and polish can coexist; ideas only, none of its code, art or wording.
 
-- Home answers, in order: where am I, what is next, what do I owe.
-- Without a timetable the same composition is a week of due dates. It must be good on its own. The offer to import is
-  quiet and made once, in place.
-- "Courses first" is the other home layout: the same language with course cards leading. People who already had Nexus
-  keep it until they choose; new installs start on the Day Line. Layout is separate from theme.
+- **Usefulness before minimalism.** Never remove a useful view of the student's work to make a screen calmer.
+- **Quiet is not empty.** Aim for the density of a good workspace: a screen at a normal size should be working.
+- **Repetition with a different job is fine.** A task on its course card answers "what is this course asking?"; the same
+  task in To do answers "what do I do next?". Both must agree the moment either changes. What stays banned is saying the
+  same thing twice for the same purpose.
+- **Surfaces, not hairlines.** Sections are panels on a ground that differs from them. Pure black belongs to Midnight only.
+- **Personalisation is visible.** A course has a picture by default, and the student's own always replaces it.
+- **Modular.** Tools and Home panels can be switched off in Settings, Workspace. Off hides; it never deletes. A new tool
+  arrives as something with a name, an icon, one sentence and a switch.
+- **Interaction counts as much as the screenshot.** Hover, press and completion respond; controls sit where the thing is.
+- **Sparse data is a real state.** A quiet week, one assignment, no timetable or no grades must still look finished.
+- One product: the same panel, row and card look and behave the same on every screen and in both layouts.
+
+## 2. The signature: the Day Line
+The school day as one horizontal line in course colours, with a now-marker and the time left. Blocks are periods from the
+imported timetable; widths are durations; dashed blocks are lunch and breaks.
+
+- With a timetable it leads Home, above the work. Without one, Home leads with To do and a small seven-day view; no empty
+  timetable scaffolding. The offer to import is one quiet chip.
+- "Courses First" is the other layout: course cards lead, the same panels sit beside them. People who already had Nexus
+  keep their choice; new installs start on the Day Line. Layout is separate from theme.
 
 ## 3. Identity and layout
-- **One job per screen.** Home: now and next. Courses: get into a course. Assignments: what is owed. Grades: standing and
-  change. Appearance: make it yours.
-- One piece of information appears **once** on a screen.
-- Cards only for things that are objects (course cards, popovers, dialogs). Never a card in a card. Lists and sections
-  are separated by space and hairlines.
-- Course configuration lives in contextual controls (the card's menu), not on the Courses screen.
-- Side navigation is quiet, about 192px, and becomes a horizontal row below 760px. Content is capped at about 1180px.
+- **Home panels** (`ui/views-today.js`): header with today's date and a line of facts you can click; school day; **To do**
+  (every unfinished assignment, grouped Missing or overdue, Today, Tomorrow, This week, Later); Next 7 days; Grades;
+  Courses. Both layouts are built from these.
+- **One job per screen.** Home: what is going on and what to do. Courses: get into a course. Assignments: everything owed.
+  Grades: standing and change. Appearance: make it yours. Workspace: choose your tools.
+- Panels and course cards are the only boxes. Never a box in a box.
+- Course configuration lives in contextual controls (the card's menu).
+- Side navigation is grouped (Academics, Tools, Nexus) with an icon tile per screen, the open one filled with the accent,
+  and the number of unfinished items beside Assignments. It becomes a row below 760px. Content is capped at about 1180px.
+- Command or Control K opens Search.
 
 ## 4. Type, space, colour
-- System sans (no remote fonts). Page titles 2em; section titles about 1.05em; body 14px; labels .82em, muted.
-- One very large light-weight number per screen (the time left, or the GPA): 4 to 4.6em, weight 300, tabular.
+- System sans (no remote fonts). Page title about 1.85em; panel titles 1em semibold; body 14px; meta .82em, muted.
+- One large light-weight number where time or standing matters (time left, GPA), tabular.
 - Tabular numerals for every time and grade.
 - Space steps: 4, 8, 12, 16, 24, 36, 56px.
-- Default ground `#fbfbfa` / `#111214`; the default accent is ink (`#17181a` / `#eceef1`), so the only strong colour is
-  course colour.
-- **Colour means "which course".** Accent is for actions. A status always has a word as well.
-- Line icons, one set, 1.6 stroke, in navigation and controls. None on headings.
+- Default light: ground `#f2f2ef`, panels white. Default dark: ground `#161719`, panels `#202226`.
+- The default accent is Nexus iris (`#5550d6` / `#9b97ff`). It marks actions, today and where you are.
+- **Course colour means "which course".** A status always has a word as well.
+- Line icons, one set, in navigation, controls and tool rows.
 
 ## 5. Components
-- **Day strip** (`.dayline`), **now block** (`.now`), **week line** (`.weekline`): `ui/views-today.js`.
-- **Ledger rows** (`ul.list > li.wrow`): tick box, title, course, due. Grouped by when.
-- **Course card** (`.ccard`): cover, name, next item, actions. Courses without a picture get line art from their colour.
-- **Grade row**: course, official value, sparkline of recorded readings.
-- **Popover menu** for course options; **dialog** for the cover editor; **toast** with Undo for completion.
+- **Panel** (`.panel` with `.sechead`), **fact chip** (`.fact`), **task row** (`li.wrow`: tick, title, course, when),
+  **day strip** (`.dayline`), **seven days** (`.weekline`), **grade row** (name, sparkline, official value).
+- **Course card** (`.ccard`): cover, name, grade, up to two next tasks on one line each, Materials, Work, Grades.
+  Without a picture of the student's it shows a packaged pixel scene, moving while pointed at; "colour lines" is the
+  other choice. Nothing is stored for a default.
+- **Switch row** (`.toolrow`) in Workspace.
+- **Popover menu** for course options; **dialog** for the cover editor; Undo after completion.
 - **Picture library**: collection tabs, search, category, favourites, recent; still previews that play on hover or focus.
 
 ## 6. Motion and feedback
@@ -116,7 +137,7 @@ navigation treatment, spacing and composition; it never changes what data is sho
 ## 10. Pictures and media
 - Labels say what a thing is: **GIF** (a real GIF file), **pattern** (SVG drawn by the extension), still picture.
   Colour versions are one entry, never counted as separate artworks.
-- Packaged: 46 original pixel-art GIF loops (`scripts/pixel-art.py`) and 34 patterns.
+- Packaged: 58 original pixel-art GIF loops (`scripts/pixel-art.py`) and 34 patterns.
 - Online: 30 public-domain or CC0 items on Wikimedia Commons, licence checked per item, credited, loaded only after the
   student allows pictures from the internet, without a referrer. Only the address is kept.
 - Add only work that is original, public domain or clearly licensed for this use. Never scrape; never infer permission.
@@ -134,13 +155,15 @@ Short, human, specific. Explain once, on demand, not as a permanent note on a da
 language.
 
 ## 13. Anti-patterns
-Generic dashboard tiles; a card around everything; nested containers; a badge or button for every fact; duplicated
-information; decorative icons; meaningless rings and gauges; gradients and blur by habit; large settings forms on content
+Generic dashboard tiles; nested containers; a badge or button for every fact; the same thing said twice for the same
+purpose; hiding useful information to look minimal; a large empty grid standing in for content; giant headings over little
+content; decorative icons; meaningless rings and gauges; gradients and blur by habit; large settings forms on content
 screens; finishes passed off as themes; padding a count with colour variants; an assignment attached to a class period.
 
 ## 14. Quality bar
-Compare real screenshots with the approved direction: default and every featured theme, with and without a timetable,
-school day and weekend, narrow window, reduced motion, keyboard. Passing tests is not evidence of good design. If a
+Compare real screenshots with the approved direction: default and every featured theme, both layouts, a busy week, a
+sparse week and an empty install, with and without a timetable, school day and weekend, narrow window, reduced motion,
+keyboard. Passing tests is not evidence of good design. If a
 screen is worse than the prototype, it is not finished.
 
 ## 15. Other platforms

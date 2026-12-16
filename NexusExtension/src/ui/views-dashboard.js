@@ -67,18 +67,30 @@
     ];
   })();
   const patternFor = (id) => PATTERNS[[...String(id)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 0) % PATTERNS.length];
-  function coverStyle(ctx, c) { return { 'background-color': c.color, '--nx-course': c.color, '--nx-cover-h': coverHeight(ctx, c) + 'px', ...(c.cover ? {} : { 'background-image': patternFor(c.id) }) }; }
+    // A course without a picture of yours gets one of the packaged pixel-art scenes: shown still, moving while you point
+  // at the card. Each course keeps the same scene. Nothing is stored; choose your own, or "Colour lines", to change it.
+  const ART = ['aurora', 'koi-pond', 'sunset-bridge', 'snow-fox', 'study-desk', 'ringed-planet', 'cherry-blossom', 'whale', 'lake-mirror', 'school-bus', 'autumn-path', 'balloons', 'ramen', 'campfire', 'globe-desk', 'jellyfish', 'rooftops', 'windmill'];
+  function artFor(ctx, c) {
+    if (c.cover || ctx.settings.dashboard.defaultArt === 'lines') return '';
+    const ids = ctx.courseViews.map((x) => x.id).slice().sort();
+    return 'px-' + ART[Math.max(0, ids.indexOf(c.id)) % ART.length];
+  }
+  function coverStyle(ctx, c) {
+    const art = artFor(ctx, c);
+    return { 'background-color': c.color, '--nx-course': c.color, '--nx-cover-h': coverHeight(ctx, c) + 'px',
+      ...(c.cover ? {} : { 'background-image': art ? `url("${root.NexusMedia.url(art, false)}")` : patternFor(c.id) }) };
+  }
 
   /** The next few unfinished tasks of one course, and the ones marked done here. One completion store serves every screen. */
   function cardTasks(ctx, k, c) {
     const { h } = k;
     const mine = ctx.rows.filter((r) => r.courseId === c.id && !r.pastDue);
-    const open = mine.filter((r) => r.state === 'upcoming').sort(A.SORTS.due).slice(0, 3);
+    const open = mine.filter((r) => r.state === 'upcoming').sort(A.SORTS.due).slice(0, 2);
     const done = mine.filter((r) => r.completedLocal).sort(A.SORTS.due).slice(0, 8);
     const set = (r, v) => { ctx.ui.lastDone = v ? { id: r.id, courseId: c.id, title: r.title } : null; return ctx.act.op('toggleComplete', { id: r.id, done: v }); };
     const line = (r, isDone) => h('li', { class: isDone ? 'done' : '' },
       h('input', { type: 'checkbox', checked: isDone, 'aria-label': (isDone ? 'Mark not done: ' : 'Mark done on this device: ') + r.title, title: 'Marks it done here only. This does not submit anything to Schoology.', on: { change: (e) => set(r, e.target.checked) } }),
-      h('span', {}, r.url ? h('a', { href: r.url }, r.title) : r.title, h('span', { class: 'muted' }, ' · ' + dueLabel(r.due))));
+      h('span', { class: 't' }, r.url ? h('a', { href: r.url, title: r.title }, r.title) : r.title), h('span', { class: 'when' }, root.NexusViewsToday.whenText(ctx, r).replace(/^\w+, (?=\w{3} \d)/, '')));
     const last = ctx.ui.lastDone && ctx.ui.lastDone.courseId === c.id ? ctx.ui.lastDone : null;
     return h('div', { class: 'stack', style: { gap: '4px' } },
       open.length ? h('ul', { class: 'ctasks', 'aria-label': 'Next up in ' + c.name }, open.map((r) => line(r, false))) : h('p', { class: 'next' }, h('span', { class: 'muted' }, 'Nothing due soon')),
@@ -109,8 +121,16 @@
     const nd = nextDue(ctx, c.id);
     const open = ctx.ui.cardMenu === c.id;
     const mats = courseUrl(ctx, c.id, 'materials');
+    const grade = ctx.settings.features.grades && !ctx.restricted ? root.NexusViewsGrades.brief(ctx, c.id) : null;
+    const art = artFor(ctx, c);
+    const play = (on) => {
+      if (!art || !root.NexusViewsCover.animationOn(ctx.settings, ctx.doc.defaultView)) return;
+      const cover = card.querySelector('.cover');
+      if (cover) cover.style.backgroundImage = `url("${root.NexusMedia.url(art, on)}")`;
+    };
     const card = h('article', { class: 'ccard', draggable: 'true', 'data-course': c.id, 'aria-label': c.name,
       on: {
+        pointerenter: () => play(true), pointerleave: () => play(false),
         dragstart: (e) => { ctx.ui.dragging = c.id; card.classList.add('dragging'); try { e.dataTransfer.setData('text/plain', c.id); e.dataTransfer.effectAllowed = 'move'; } catch (_) { /* synthetic event */ } },
         dragend: () => { ctx.ui.dragging = null; card.classList.remove('dragging'); },
         dragover: (e) => { const hasFile = e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files'); if (hasFile || (ctx.ui.dragging && ctx.ui.dragging !== c.id)) { e.preventDefault(); card.classList.add('drop'); } },
@@ -125,46 +145,24 @@
           ctx.act.op('reorderCourses', { ids: o });
         },
       } },
-      h('div', { class: 'cover' + (c.cover ? ' img' : ''), style: coverStyle(ctx, c), title: root.NexusViewsCover.note(c) || null },
+      h('div', { class: 'cover' + (c.cover ? ' img' : artFor(ctx, c) ? ' art' : ''), style: coverStyle(ctx, c), title: root.NexusViewsCover.note(c) || null },
         root.NexusViewsCover.art(ctx, c),
         c.pinned ? h('span', { class: 'pinned' }, 'Pinned') : null,
         h('button', { type: 'button', class: 'menubtn photobtn', title: 'Edit the cover picture', 'aria-label': 'Edit cover for ' + c.name, on: { click: () => editCover(ctx, c) } }, ico('camera', 18)),
         h('button', { type: 'button', class: 'menubtn', 'aria-label': 'Customize ' + c.name, 'aria-expanded': String(open), on: { click: () => { ctx.ui.cardMenu = open ? null : c.id; ctx.act.rerender(); } } }, ico('more', 18)),
         c.icon ? h('span', { class: 'glyph', 'aria-hidden': 'true' }, c.icon) : null),
       h('div', { class: 'cbody' },
-        h('h3', {}, mats ? h('a', { href: mats }, c.name) : c.name),
+        h('div', { class: 'ctitle' }, h('h3', {}, mats ? h('a', { href: mats }, c.name) : c.name),
+          grade && grade.text !== '—' ? h('a', { class: 'gradepill', href: hrefFor(ctx, 'grades', { courseId: c.id }), title: grade.title || 'Grade' }, grade.text) : null),
         c.nickname ? h('p', { class: 'small muted' }, 'Schoology: ' + c.original) : (c.section && ctx.settings.dashboard.showCodes ? h('p', { class: 'small muted' }, c.section) : null),
         manage ? h('p', { class: 'next small muted' }, nd.next ? `${nd.next.title} · ${dueLabel(nd.next.due)}` : 'Nothing due') : cardTasks(ctx, k, c),
-        manage && ctx.settings.features.grades && root.NexusModel.officialOf(ctx, c.id) ? h('p', { class: 'cardgrade' }, root.NexusViewsGrades.brief(ctx, c.id).text) : null,
-        h('div', { class: 'row' }, nd.week > (manage ? 1 : 3) ? badge(`${nd.week} due this week`) : null, nd.past ? badge(`${nd.past} past due`, 'bad') : null)),
+        nd.week > (manage ? 1 : 2) || nd.past ? h('div', { class: 'row' }, nd.week > (manage ? 1 : 2) ? badge(`${nd.week} due this week`) : null, nd.past ? badge(`${nd.past} past due`, 'bad') : null) : null),
       open ? cardMenu(ctx, k, c, ids) : null,
       h('div', { class: 'cactions' },
         mats ? h('a', { href: mats, title: 'Course materials' }, ico('materials', 16), h('span', {}, 'Materials')) : null,
         h('a', { href: hrefFor(ctx, 'assignments', { courseId: c.id, view: 'all' }), title: 'Assignments in this course' }, ico('assignments', 16), h('span', {}, 'Work')),
         h('a', { href: hrefFor(ctx, 'grades', { courseId: c.id }), title: 'Grades for this course' }, ico('grades', 16), h('span', {}, 'Grades'))));
     return card;
-  }
-
-  // ---------- to do
-  function todo(ctx, k, onCards = new Set()) {
-    const { h, btn } = k;
-    const shown = ctx.rows.filter((r) => !r.courseHidden);
-    const late = shown.filter((r) => r.pastDue).sort(A.SORTS.due);
-    const past = late.slice(-4).reverse();
-    const unsure = shown.filter((r) => r.state === 'unverified' || r.state === 'review').length;
-    const all = A.select(ctx.rows, { view: 'upcoming', offset: ctx.offset }, 'due', ctx.now);
-    const upcoming = all.filter((r) => !onCards.has(r.id)).slice(0, 8);
-    const line = (r) => h('li', {},
-      h('input', { type: 'checkbox', checked: r.completedLocal, 'aria-label': `Mark "${r.title}" done on this device`, title: 'Marks it done here only. This does not submit anything to Schoology.', on: { change: (e) => ctx.act.op('toggleComplete', { id: r.id, done: e.target.checked }) } }),
-      h('div', { class: 'grow' }, h('div', { class: 'title' }, r.url ? h('a', { href: r.url }, r.title) : r.title),
-        h('div', { class: 'small muted row' }, k.dot(r.courseColor), r.courseName, '·', dueLabel(r.due), r.official === 'missing' ? k.badge('Missing', 'bad') : null, r.discrepancy ? h('span', { title: A.why(r) }, '· check date') : null)));
-    return h('aside', { class: 'card todo', 'aria-label': 'To do' },
-      h('h2', {}, 'To do', btn('All', () => ctx.act.go('assignments', { view: 'upcoming' }), { kind: 'quiet' })),
-      !ctx.rows.length ? h('p', { class: 'muted' }, 'Assignments appear here after a refresh.') : null,
-      past.length ? [h('div', { class: 'grp' }, `Missing or overdue (${late.length})`), h('ul', { class: 'list' }, past.map(line))] : null,
-      upcoming.length ? [h('div', { class: 'grp' }, onCards.size ? 'Also coming up' : 'Coming up'), h('ul', { class: 'list' }, upcoming.map(line))]
-        : (ctx.rows.length ? h('p', { class: 'muted small' }, all.length ? 'Everything coming up is on its course card.' : 'Nothing coming up that Schoology has shown.') : null),
-      unsure ? h('p', { class: 'small muted unsure' }, btn(`${unsure} past item${unsure === 1 ? '' : 's'} with status to check`, () => ctx.act.go('assignments', { view: 'review' }), { kind: 'quiet' })) : null);
   }
 
   // ---------- GPA (off unless chosen): the same numbers as Grades > GPA
@@ -183,17 +181,6 @@
       calc.incomplete || unlinked ? h('p', { class: 'small notice' }, [calc.incomplete ? 'Incomplete: some courses have no grade Nexus can count.' : '', unlinked ? `${unlinked} grade report entr${unlinked === 1 ? 'y is' : 'ies are'} not linked to a course.` : ''].filter(Boolean).join(' ')) : null);
   }
 
-  // ---------- the school day, only when a calendar was imported
-  function nowText(ctx) {
-    if (!ctx.settings.dashboard.showPeriod || !ctx.data.schedule) return null;
-    const now = Date.now();
-    return root.NexusSchedule.words(ctx.data.schedule, now, A.schoolClock(ctx.items, ctx.settings.sync.timeZone), ctx.courseViews);
-  }
-  function nowLine(ctx, k) {
-    const w = nowText(ctx);
-    return w ? k.h('div', { class: 'nowline', 'data-nx-now': '', role: 'group', 'aria-label': 'School day' }, k.h('b', {}, w.main), w.sub ? k.h('span', { class: 'small muted' }, w.sub) : null) : null;
-  }
-
   // ---------- the home screen
   const hiddenList = (ctx, k, hidden) => (hidden.length ? k.h('details', { class: 'hiddenlist' }, k.h('summary', {}, `Hidden courses (${hidden.length})`), k.h('ul', { class: 'list' }, hidden.map((c) => k.h('li', {}, k.h('div', { class: 'grow' }, c.name), k.btn('Restore', () => ctx.act.op('setCourse', { id: c.id, patch: { hidden: false } })))))) : null);
 
@@ -204,29 +191,18 @@
       : ctx.restricted ? null : k.empty(ctx.courses.length ? 'All courses are hidden. Restore them below.' : 'Your courses appear here after the first refresh. Open your Schoology home page, then press refresh.');
   }
 
-  /** Day Line or Courses First: whichever the student chose (see NexusSettings.homeLayout). */
+  /** Day Line or Courses First: whichever the student chose (see NexusSettings.homeLayout). Both are made of the same panels. */
   function dashboard(ctx) {
-    if (root.NexusSettings.homeLayout(ctx.settings) === 'day') return root.NexusViewsToday.today(ctx);
-    const k = make(ctx.doc); const { h, btn } = k;
-    const visible = ctx.courseViews.filter((c) => !c.hidden);
-    const onCards = new Set(visible.flatMap((c) => ctx.rows.filter((r) => r.courseId === c.id && !r.pastDue && r.state === 'upcoming').sort(A.SORTS.due).slice(0, 3).map((r) => r.id)));
-    return h('div', { class: 'coursesfirst' }, root.NexusViewsSettings.whatsNew(ctx, k),
-      h('div', { class: 'topline' }, status(ctx, k, { quiet: true }),
-        ctx.env === 'page' ? btn([k.ico('palette', 16), 'Appearance'], () => { ctx.ui.lookOpen = !ctx.ui.lookOpen; ctx.act.rerender(); }, { kind: 'quiet', title: 'Look, theme and colour' }) : null),
-      h('div', { class: 'head' }, h('div', {}, h('p', { class: 'kicker' }, new Date(ctx.now).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })), h('h1', {}, 'Your courses'), nowLine(ctx, k)),
-        btn('Try Day Line', () => ctx.act.settings({ dashboard: { layout: 'day' } }), { kind: 'quiet', title: 'A home screen built around your school day. You can switch back under Appearance.' })),
-      h('div', { class: 'dash' + (sideNeeded(ctx, onCards) ? '' : ' wide') },
+    const T = root.NexusViewsToday;
+    if (root.NexusSettings.homeLayout(ctx.settings) === 'day') return T.today(ctx);
+    const k = make(ctx.doc); const { h } = k;
+    const side = [gpaPanel(ctx, k), T.on(ctx, 'todo') ? T.todoPanel(ctx, k) : null, T.on(ctx, 'week') ? T.weekPanel(ctx, k) : null, T.on(ctx, 'grades') ? T.gradePanel(ctx, k) : null].filter(Boolean);
+    return h('div', { class: 'coursesfirst' }, root.NexusViewsSettings.whatsNew(ctx, k), T.topline(ctx, k), T.header(ctx, k),
+      T.on(ctx, 'week') ? T.nowPanel(ctx, k) : null,
+      h('div', { class: 'dash' + (side.length ? '' : ' wide') },
         h('div', { class: 'stack' }, courseGrid(ctx, k, false), hiddenList(ctx, k, ctx.courseViews.filter((c) => c.hidden))),
-        sideNeeded(ctx, onCards) ? sideColumn(ctx, k, onCards) : null));
+        side.length ? h('div', { class: 'stack dashside' }, side) : null));
   }
 
-  /** The side column is drawn only when it has something the cards do not already say. */
-  const sideNeeded = (ctx, onCards) => !!(ctx.settings.dashboard.showGpa && ctx.settings.features.grades) || !ctx.rows.length
-    || ctx.rows.some((r) => !r.courseHidden && (r.pastDue || r.state === 'unverified' || r.state === 'review' || (r.state === 'upcoming' && !onCards.has(r.id))));
-  function sideColumn(ctx, k, onCards) {
-    const gpa = gpaPanel(ctx, k);
-    return gpa ? k.h('div', { class: 'stack dashside' }, gpa, todo(ctx, k, onCards)) : todo(ctx, k, onCards);
-  }
-
-  root.NexusViewsDashboard = { nowText, dashboard, status, courseCard, courseGrid, hiddenList, todo, hrefFor, courseUrl, COVER_COLORS };
+  root.NexusViewsDashboard = { dashboard, status, courseCard, courseGrid, hiddenList, hrefFor, courseUrl, COVER_COLORS };
 })(globalThis);

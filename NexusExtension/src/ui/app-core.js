@@ -163,7 +163,7 @@
             layout === 'hidden' ? h('button', { type: 'button', class: 'btn menutoggle', 'aria-expanded': String(!!ctx.ui.menuOpen), on: { click: () => { ctx.ui.menuOpen = !ctx.ui.menuOpen; draw(); } } }, ctx.ui.menuOpen ? '✕ Close' : '☰ Menu') : null,
             layout === 'hidden' && !ctx.ui.menuOpen ? null : h('nav', { class: 'side', 'aria-label': 'Nexus' },
               h('div', { class: 'brand' }, h('span', { class: 'brandmark', 'aria-hidden': 'true' }), h('span', {}, 'Nexus')),
-              nav.map(([id, label, icon]) => h('a', { href: '#' + id, title: layout === 'compact' ? label : null, 'aria-current': id === state.view ? 'page' : null, on: { click: (e) => { e.preventDefault(); ctx.ui.menuOpen = false; act.go(id); } } }, k.ico(icon, 16), h('span', {}, label))),
+              sideLinks(ctx, k, nav),
               features.navigation && pinned.length ? [h('h3', {}, 'Pinned courses'), pinned.map((x) => h('a', { href: '#courses', title: 'Open assignments for ' + x.name, on: { click: (e) => { e.preventDefault(); ctx.ui.menuOpen = false; act.go('assignments', { courseId: x.id, view: 'all' }); } } }, k.dot(x.color), h('span', {}, x.name)))] : null,
               h('div', { class: 'foot' }, h('button', { type: 'button', class: 'navbtn', 'aria-expanded': String(!!ctx.ui.lookOpen), on: { click: () => { ctx.ui.lookOpen = !ctx.ui.lookOpen; draw(); } } }, k.ico('palette', 16), h('span', {}, 'Appearance'))),
               options.sideExtra ? options.sideExtra(ctx) : null),
@@ -174,6 +174,20 @@
       if (coverModal) { const dlg = coverModal.querySelector('[role=dialog]'); if (dlg && !host.contains(host.getRootNode().activeElement || null)) dlg.focus({ preventScroll: true }); }
       if (options.scroller) options.scroller.scrollTop = scrollTop;
       if (options.afterDraw) options.afterDraw(ctx);
+    }
+
+    /** The sidebar in groups, with the number of unfinished things beside Assignments. */
+    function sideLinks(ctx, k, nav) {
+      const { h } = k; const layout = ctx.settings.nav.layout;
+      const work = ctx.restricted || !root.NexusViewsToday ? null : root.NexusViewsToday.openWork(ctx);
+      const open = work ? work.late.length + work.upcoming.length : 0;
+      const link = ([id, label, icon]) => h('a', { href: '#' + id, title: layout === 'compact' ? label : null, 'aria-current': id === state.view ? 'page' : null, on: { click: (e) => { e.preventDefault(); ctx.ui.menuOpen = false; act.go(id); } } },
+        h('span', { class: 'ni', 'aria-hidden': 'true' }, k.ico(icon, 15)), h('span', {}, label), id === 'assignments' && open ? h('em', { class: 'navcount', title: open + ' unfinished' }, String(open)) : null);
+      const group = (name, ids) => {
+        const list = nav.filter(([id]) => ids.includes(id));
+        return list.length ? [name ? h('h3', {}, name) : null, list.map(link)] : null;
+      };
+      return [group('', ['home']), group('Academics', ['courses', 'assignments', 'calendar', 'grades']), group('Tools', ['search', 'library']), group('Nexus', ['settings'])];
     }
 
     /** The picture, colour or gradient behind everything, when the theme asks for one. */
@@ -230,16 +244,17 @@
       timer = setTimeout(() => { timer = 0; if (typing()) { state.pending = true; return; } reload(burstLight); }, Math.max(0, Math.min(150, burst + 1000 - Date.now())));
     };
     c.storage.onChanged.addListener(onChange);
+    // ⌘K / Ctrl+K goes to Search from anywhere in the workspace (Schoology pages have their own palette on the same keys).
+    if (env !== 'page') life.listen(doc, 'keydown', (e) => {
+      if ((e.key || '').toLowerCase() !== 'k' || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || !state.ctx || !state.ctx.settings.features.search) return;
+      e.preventDefault(); act.go('search');
+      life.timeout(() => { const i = host.querySelector('input[type=search], .main input'); if (i) i.focus(); }, 80);
+    });
     life.add(() => { c.storage.onChanged.removeListener(onChange); clearTimeout(timer); });
     // The countdown is arithmetic on the saved calendar: only its own words change, and nothing is requested.
     life.interval(() => {
       // The Day Line moves in place; a new period draws the screen again, unless someone is typing.
       if (state.ctx && !typing() && !root.NexusViewsToday.tick(state.ctx, host)) reload();
-      const node = host.querySelector('[data-nx-now]');
-      const w = node && state.ctx && root.NexusViewsDashboard.nowText(state.ctx);
-      if (!w) return;
-      const set = (el, t) => { if (el && el.textContent !== t) el.textContent = t; };
-      set(node.querySelector('b'), w.main); set(node.querySelector('span'), w.sub);
     }, 10000);
     life.listen(host, 'focusout', () => { if (state.pending) { state.pending = false; life.timeout(reload, 50); } });
     reload();

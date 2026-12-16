@@ -138,7 +138,7 @@ for (const id of ['nexus-light', 'nexus-dark', 'midnight', 'rose']) {
 check('no theme uses a page-wide filter', Object.values(seen).map((v) => v.filter), ['none', 'none', 'none', 'none']);
 check('Light is light and Rose is not Light', [seen['nexus-light'].dark, seen.rose.dark, seen.rose.bg !== seen['nexus-light'].bg], [false, false, true]);
 check('Dark and Midnight are dark and are different from each other', [seen['nexus-dark'].dark, seen.midnight.dark, seen['nexus-dark'].bg !== seen.midnight.bg], [true, true, true]);
-check('the page body takes the theme background', [seen.midnight.body, seen['nexus-light'].body], ['rgb(0, 0, 0)', 'rgb(251, 251, 250)']);
+check('the page body takes the theme background', [seen.midnight.body, seen['nexus-light'].body], ['rgb(0, 0, 0)', 'rgb(242, 242, 239)']);
 check('native white cards take the theme surface in a dark theme, and stay readable', [seen.midnight.card, seen['nexus-light'].card], ['rgb(10, 10, 14)', 'rgb(255, 255, 255)']);
 settings({ mode: 'enhanced', themeId: 'midnight' }); await apply();
 check('images are never recoloured or filtered', [getComputedStyle(document.getElementById('pic')).filter, document.getElementById('pic').hasAttribute('data-nx-bg')], ['none', false]);

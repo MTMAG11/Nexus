@@ -110,6 +110,17 @@ check('home lists things due soon, in the To do panel', !!find('aside.todo') && 
 }
 check('overdue work is listed under Missing or overdue', /Missing or overdue/.test(find('aside.todo').textContent) && text().includes('Late reading'), true);
 check('the dashboard shows one card per visible course', all('article.ccard').length, 2);
+{ // Courses First once dropped from To do whatever a card already showed. Both must list it.
+  const onCards = all('article.ccard .ctasks li:not(.done) a').map((a) => a.textContent);
+  const listed = find('aside.todo').textContent;
+  check('work shown on a course card is still in the To do list', [onCards.length > 0, onCards.filter((t) => !listed.includes(t))], [true, []]);
+  await app.state.ctx.act.settings({ dashboard: { ...app.state.ctx.settings.dashboard, off: ['todo', 'grades'] } }); await wait(300);
+  check('a panel switched off is hidden and the rest stay', [!!find('aside.todo'), !!find('.graderail'), !!find('.weekline'), all('article.ccard').length], [false, false, true, 2]);
+  await app.state.ctx.act.settings({ dashboard: { ...app.state.ctx.settings.dashboard, off: [] } }); await wait(300);
+  app.go('settings', { tab: 'workspace' }); await wait(100);
+  check('Workspace offers a switch for every panel and tool', all('input.switch').length, 4 + NexusSettings.FEATURES.length);
+  app.go('home'); await wait(100);
+}
 
 // ---- assignments
 app.go('assignments', { view: 'all' }); await wait(60);
@@ -493,16 +504,16 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
 
   const cal = (from, to) => { const z = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''); return `BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:Period 3\nDTSTART:${z(from)}\nDTEND:${z(to)}\nEND:VEVENT\nEND:VCALENDAR`; };
   app.go('home'); await wait(200);
-  check('no countdown until a calendar is imported', !!find('[data-nx-now]'), false);
+  check('no countdown until a calendar is imported', !!find('.nowpanel'), false);
   await send({ type: 'nxOp', name: 'setSchedule', args: { events: NexusSchedule.parse(cal(Date.now() - 600000, Date.now() + 600000)).events } }); await wait(500);
-  check('the dashboard then shows the period and time left', /Period 3 · ends in 1\d? min|Period 3 · ends in 10 min/.test(find('[data-nx-now]')?.textContent || ''), true);
+  check('the dashboard then shows the period and time left', /^Period 3.*1\d?min left/.test(find('.nowpanel .now')?.textContent || ''), true);
   const course = app.state.ctx.courseViews[0];
   await send({ type: 'nxOp', name: 'setPeriodCourse', args: { name: 'Period 3', courseId: course.id } }); await wait(500);
-  check('a period you matched carries the course name', find('[data-nx-now]').textContent.startsWith(`${course.name} (Period 3)`), true);
+  check('a period you matched carries the course name', find('.nowpanel h2').textContent.startsWith(course.name), true);
   app.go('settings', { tab: 'appearance' }); await wait(200);
   check('Settings offers the matching and removal', [!!find('select[aria-label="Course for Period 3"]'), !!buttonByText('Remove this calendar')], [true, true]);
   click(buttonByText('Remove this calendar')); await wait(500); app.go('home'); await wait(200);
-  check('removing the calendar removes the countdown', [!!find('[data-nx-now]'), mem['nx:data:' + SCOPE].schedule], [false, null]);
+  check('removing the calendar removes the countdown', [!!find('.nowpanel'), mem['nx:data:' + SCOPE].schedule], [false, null]);
 
   const kinds = NexusKit.problems({ skipped: [{ reason: 'A course’s materials page had no list Nexus recognises.' }, { reason: 'something new' }] });
   check('each kind of unread page is named in plain words, with no page address', [kinds.length, kinds.every((k) => k.text && !/http|\/course\//.test(k.text))], [2, true]);
@@ -543,7 +554,7 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   check('with animation off the same cover is still', img().getAttribute('src').includes('animate'), false);
   find('.photobtn[aria-label="Edit cover for English"]').click(); await wait(200); click(buttonByText('Choose from the library')); await wait(200);
   const source = (start) => all('.sources button').find((x) => x.textContent.startsWith(start));
-  check('the cover editor opens on the packaged pixel-art GIFs, a page at a time, shown still', [all('.medpick').length, all('.medpick img')[0].getAttribute('src').endsWith('.png'), /46 pictures/.test(text())], [24, true, true]);
+  check('the cover editor opens on the packaged pixel-art GIFs, a page at a time, shown still', [all('.medpick').length, all('.medpick img')[0].getAttribute('src').endsWith('.png'), /58 pictures/.test(text())], [24, true, true]);
   all('.medpick')[0].dispatchEvent(new PointerEvent('pointerenter')); const moving = all('.medpick img')[0].getAttribute('src').endsWith('.gif');
   check('with animation off, pointing at one does not play it', moving, false);
   click(source('Public domain')); await wait(100);

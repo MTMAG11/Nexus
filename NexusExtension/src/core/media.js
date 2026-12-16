@@ -77,6 +77,14 @@
 
   // Original pixel-art loops, real GIF files packaged with the extension (drawn by scripts/pixel-art.py): [name, title, category].
   const PIXEL = [
+    ['chalkboard', 'Chalkboard', 'School'],
+    ['lab-bench', 'Lab bench', 'School'],
+    ['school-bus', 'School bus', 'School'],
+    ['globe-desk', 'Turning globe', 'School'],
+    ['snow-fox', 'Snow fox', 'Animals'],
+    ['whale', 'Whale', 'Animals'],
+    ['ducklings', 'Ducklings', 'Animals'],
+    ['butterflies', 'Butterflies', 'Animals'],
     ['rainy-street', 'Neon rain', 'City'],
     ['rooftops', 'Rooftop night', 'City'],
     ['sunset-bridge', 'Bridge at sunset', 'City'],
@@ -123,6 +131,10 @@
     ['rain-glass', 'Rain on glass', 'Atmosphere'],
     ['lava-lamp', 'Lava lamps', 'Abstract'],
     ['clockwork', 'Clockwork', 'Abstract'],
+    ['ramen', 'Ramen', 'Treats and tunes'],
+    ['record-player', 'Record player', 'Treats and tunes'],
+    ['cherry-blossom', 'Cherry blossom', 'Treats and tunes'],
+    ['stargazer', 'Stargazer', 'Treats and tunes'],
   ].map(([name, title, category]) => ({ id: 'px-' + name, name, title, category, tags: 'pixel gif animated', animated: true }));
   const PIXEL_ID = new Map(PIXEL.map((e) => [e.id, e]));
   /** Where the packaged files are: inside the extension, or beside the test pages. */

@@ -53,7 +53,7 @@ try:
     check('A: all five course cards are saved long before the scan ends (Schoology is slow here)', cards is not None and (s['running'] or s['last']), (cards, s))
     check('A: ...and that took only a few page loads, not a scan', cards is not None and cards < 12, cards)
     a = r.app(); time.sleep(1.5)
-    n = r.c.ev(a, "document.querySelectorAll('.coursestrip a').length"); txt = r.c.ev(a, "document.body.innerText")
+    n = r.c.ev(a, "document.querySelectorAll('.coursestrip article.ccard').length"); txt = r.c.ev(a, "document.body.innerText")
     r.c.shot(a, os.path.join(OUT, 'A-cards-while-scanning.png'))
     check('A: the Day Line, the home screen of a new install, already lists the courses', n == 5, n)
     check('A: it says what is happening, with no invented percentage and no "Up to date"', ('Finding' in txt or 'Reading' in txt or 'Checking' in txt or 'Refreshing' in txt or 'Checked' in txt) and 'Up to date' not in txt and '%' not in txt.split('Coming up')[0], txt[:300])

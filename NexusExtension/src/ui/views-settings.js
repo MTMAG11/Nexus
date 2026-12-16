@@ -39,8 +39,13 @@
     return ctx.act.settings({ features: { desk: on } });
   }
 
-  function general(ctx, k) {
-    const { h, field, btn } = k; const s = ctx.settings;
+  const PANEL_INFO = [['todo', 'To do list', 'Every unfinished assignment, grouped by when it is due.', 'assignments'], ['week', 'Week and school day', 'The next seven days, and the live day when you have a timetable.', 'calendar'],
+    ['grades', 'Grades at a glance', 'Current grades and their direction.', 'grades'], ['courses', 'Course cards', 'Your courses with their pictures. Courses First always shows them.', 'courses']];
+  const FEATURE_ICONS = { navigation: 'courses', courseAppearance: 'palette', assignments: 'assignments', search: 'search', bookmarks: 'bookmark', notes: 'materials', grades: 'grades', gradeHistory: 'activity', notifications: 'info', desk: 'refresh' };
+
+  /** Which tools make up your workspace. Switching one off hides it and keeps everything it saved. */
+  function workspace(ctx, k) {
+    const { h } = k; const s = ctx.settings; const off = s.dashboard.off;
     const patchFeature = async (f, on) => {
       if (f === 'notifications' && on) {
         const granted = await ctx.act.requestPermission('notifications');
@@ -49,6 +54,18 @@
       if (f === 'desk') return setDesk(ctx, on);
       ctx.act.settings({ features: { [f]: on } });
     };
+    const row = (icon, name, line, on, change) => h('label', { class: 'toolrow' + (on ? ' on' : '') }, h('span', { class: 'ti', 'aria-hidden': 'true' }, k.ico(icon, 18)),
+      h('span', { class: 'tx' }, h('b', {}, name), h('small', {}, line)), h('input', { type: 'checkbox', class: 'switch', checked: on, on: { change: (e) => change(e.target.checked) } }));
+    const card = (title, note, on, total, rows) => h('div', { class: 'panel' }, h('div', { class: 'sechead' }, h('h2', {}, title), h('span', { class: 'count' }, `${on} of ${total} on`)), h('p', { class: 'small muted' }, note), rows);
+    return h('div', { class: 'stack' },
+      card('Home panels', 'What your home screen is made of.', PANEL_INFO.filter(([id]) => !off.includes(id)).length, PANEL_INFO.length,
+        PANEL_INFO.map(([id, name, line, icon]) => row(icon, name, line, !off.includes(id), (on) => ctx.act.settings({ dashboard: { off: on ? off.filter((x) => x !== id) : [...off, id] } })))),
+      card('Tools', 'Turning a tool off hides it. It never deletes what you saved.', S.FEATURES.filter((f) => s.features[f]).length, S.FEATURES.length,
+        S.FEATURES.map((f) => row(FEATURE_ICONS[f] || 'info', FEATURE_INFO[f][0], FEATURE_INFO[f][1], s.features[f], (on) => patchFeature(f, on)))));
+  }
+
+  function general(ctx, k) {
+    const { h, field, btn } = k; const s = ctx.settings;
     return h('div', { class: 'stack' },
       h('div', { class: 'card stack' }, h('h2', {}, 'Appearance mode'),
         h('div', { class: 'grid' }, S.MODES.map((m) => h('label', { class: 'card flat', style: { cursor: 'pointer' } },
@@ -58,8 +75,7 @@
         h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: !s.enabled, on: { change: (e) => ctx.act.settings({ enabled: !e.target.checked }) } }), h('span', {}, h('b', {}, 'Turn all Schoology changes off'), ' Schoology looks exactly as the school made it. Nothing is deleted.')),
         h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: s.safeMode, on: { change: (e) => ctx.act.settings({ safeMode: e.target.checked }) } }), h('span', {}, h('b', {}, 'Safe mode'), ' Same as above, and also stops Nexus from adding its button. Use it if a page looks wrong.')),
         h('p', { class: 'small muted' }, 'You can also press “Show original” in the Nexus button on any Schoology page, or switch to Classic mode.')),
-      h('div', { class: 'card stack' }, h('h2', {}, 'Features'), h('p', { class: 'small muted' }, 'Turning a feature off hides it. It never deletes what you saved.'),
-        S.FEATURES.map((f) => h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: s.features[f], on: { change: (e) => patchFeature(f, e.target.checked) } }), h('span', {}, h('b', {}, FEATURE_INFO[f][0]), ' ', h('span', { class: 'muted small' }, FEATURE_INFO[f][1]))))),
+      h('div', { class: 'card row between' }, h('div', {}, h('b', {}, 'Features and Home panels'), h('div', { class: 'small muted' }, 'Choose which tools are part of your workspace.')), btn('Open Workspace', () => ctx.act.go('settings', { tab: 'workspace' }), { kind: 'quiet' })),
       s.features.notifications ? h('div', { class: 'card' }, h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: s.notifications.hideValues, on: { change: (e) => ctx.act.settings({ notifications: { hideValues: e.target.checked } }) } }), 'Hide the grade itself in notifications (recommended on shared screens)')) : null,
       h('div', { class: 'card row between' }, h('div', {}, h('b', {}, 'GPA, grading scales and weighting'), h('div', { class: 'small muted' }, 'These are in Grades now.')), btn('Open Grades settings', () => ctx.act.go('grades', { tab: 'scales' }), { kind: 'quiet' })),
       refreshing(ctx, k),
@@ -71,6 +87,10 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
+    ['1.3.8', ['Your To Do list is back, Home is rebuilt around your work and courses, and Settings, Workspace lets you switch tools on or off.',
+      'To do lists every unfinished assignment on both home screens, even ones a course card also shows.',
+      'Course cards are smaller, show the grade and next tasks, and have pixel-art scenes until you add your own picture.',
+      '12 new pixel-art GIFs (school, animals and more). Command or Control K opens Search.']],
     ['1.3.7', ['A new home screen, the Day Line: your school day as one line in your course colours, with the time left and what is due. Without a school calendar file it shows your week. Prefer cards? Settings, Appearance, Courses First.',
       'Courses, assignments, grades, the calendar and settings have been redrawn to match, and the six featured themes have their own character. Every theme you had is still there.',
       '46 new pixel-art GIFs for course covers and backgrounds, plus public-domain space footage and paintings shown only if you allow pictures from the internet.',
@@ -126,10 +146,10 @@
     const v = versionName();
     if (!v || !ctx.settings.onboarded || ctx.settings.seenVersion === v) return null;
     const { h, btn } = k; const first = CHANGES[0];
-    return h('div', { class: 'notice', role: 'region', 'aria-label': 'What is new' },
-      h('div', { class: 'row between' }, h('strong', {}, 'Nexus Extension ' + v + ' — what’s new'), btn('Dismiss', () => ctx.act.settings({ seenVersion: v }), { kind: 'quiet' })),
-      h('ul', { class: 'small' }, first[1].slice(0, 3).map((t) => h('li', {}, t))),
-      h('div', { class: 'row' }, btn('See everything', () => { ctx.act.settings({ seenVersion: v }); ctx.act.go('settings', { tab: 'about' }); }, { kind: 'quiet' })));
+    return h('div', { class: 'newline', role: 'region', 'aria-label': 'What is new' },
+      h('span', {}, h('strong', {}, 'Nexus ' + v + ' — what’s new: '), first[1][0]),
+      btn('See everything', () => { ctx.act.settings({ seenVersion: v }); ctx.act.go('settings', { tab: 'about' }); }, { kind: 'quiet' }),
+      btn('Dismiss', () => ctx.act.settings({ seenVersion: v }), { kind: 'quiet' }));
   }
 
   /** Version, browser and which features are on. No names, grades, courses, notes, account ids or addresses. */
@@ -301,9 +321,9 @@
   function settings(ctx, params) {
     const k = make(ctx.doc); const { h, tabs } = k;
     const tab = (params && params.tab) || 'appearance';
-    const panes = { general, appearance: (c, kk) => kk.h('div', { class: 'stack' }, homeCard(c, kk), root.NexusViewsStudio.studio(c, kk), navCard(c, kk), cards(c, kk), pictures(c, kk), scheduleCard(c, kk)), data, desk: (c, kk) => desk(c, kk), about };
+    const panes = { workspace, general, appearance: (c, kk) => kk.h('div', { class: 'stack' }, homeCard(c, kk), root.NexusViewsStudio.studio(c, kk), navCard(c, kk), cards(c, kk), pictures(c, kk), scheduleCard(c, kk)), data, desk: (c, kk) => desk(c, kk), about };
     return h('div', { class: 'stack settings' }, h('div', { class: 'head' }, h('h1', {}, 'Settings')),
-      tabs([['appearance', 'Appearance'], ['general', 'General'], ['data', 'Data and privacy'], ['desk', 'Nexus Desk'], ['about', 'About']], tab, (t) => ctx.act.go('settings', { tab: t }), 'Settings sections'),
+      tabs([['appearance', 'Appearance'], ['workspace', 'Workspace'], ['general', 'General'], ['data', 'Data and privacy'], ['desk', 'Nexus Desk'], ['about', 'About']], tab, (t) => ctx.act.go('settings', { tab: t }), 'Settings sections'),
       h('div', {}, panes[tab](ctx, k)),
       h('div', { class: 'row' }, k.btn('Reset all settings', () => { if (ctx.act.confirm('Reset every setting to its default? Your notes and bookmarks are kept.')) ctx.act.resetSettings(); }, { kind: 'danger' })));
   }
@@ -313,7 +333,10 @@
     const { h } = k; const now = root.NexusSettings.homeLayout(ctx.settings);
     const pick = (id, name, line) => h('button', { type: 'button', class: 'layoutpick', 'aria-pressed': String(now === id), on: { click: () => ctx.act.settings({ dashboard: { layout: id } }) } }, h('b', {}, name), h('small', {}, line));
     return h('div', { class: 'card stack' }, h('h2', {}, 'Home screen'), h('div', { class: 'layoutpicks', role: 'group', 'aria-label': 'Home screen' },
-      pick('day', 'Day Line', 'Your school day: now, next and what is due.'), pick('courses', 'Courses First', 'Your courses with their next work.')));
+      pick('day', 'Day Line', 'Your school day and to-do list lead, courses follow.'), pick('courses', 'Courses First', 'Your courses lead, with the to-do list beside them.')),
+      h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: ctx.settings.dashboard.defaultArt !== 'lines', on: { change: (e) => ctx.act.settings({ dashboard: { defaultArt: e.target.checked ? '' : 'lines' } }) } }),
+        h('span', {}, 'Pixel-art scenes on courses without a picture')),
+      h('button', { type: 'button', class: 'btn quiet', on: { click: () => ctx.act.go('settings', { tab: 'workspace' }) } }, 'Choose which panels Home shows'));
   }
 
   const navCard = (ctx, k) => k.h('div', { class: 'card stack' }, k.h('h2', {}, 'Navigation'), navLayout(ctx, k));

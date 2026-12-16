@@ -203,7 +203,7 @@ def night_train(cv, t):
     cv.rect(0, 47, W, 3, '#2b2f55')
     for x in range(0, W, 20):
         cv.rect(x, 50, 2, 14, '#20244a')
-    head = wrap(t * (W + 130), W + 130) - 110
+    head = wrap(t * (W + 130) + 132, W + 130) - 110
     for i in range(3):
         x = head + i * 36
         cv.rect(x, 36, 34, 11, '#c9d2ea')
@@ -369,13 +369,15 @@ def cafe_window(cv, t):
 def shooting_stars(cv, t):
     cv.sky('#060a24', '#141b4a', '#33356b')
     cv.stars(t, 2, 80, low=48)
-    for start, x, y in ((0, 40, 6), (.5, 118, 12)):
-        f = (t - start) % 1
-        if f < .28:
-            p = f / .28
-            hx, hy = x + p * 34, y + p * 17
-            for i in range(9):
-                cv.px(hx - i * 2, hy - i, mix('#ffffff', '#141b4a', i / 9))
+    cv.stars(t, 41, 40, low=44, c='#aab4e8', dim='#3a4478')
+    for start, x, y in ((.1, 20, 2), (.35, 96, 6), (.6, 52, 14), (.85, 120, 2)):
+        f = (t - start + .18) % 1
+        if f < .36:
+            p = f / .36
+            hx, hy = x + p * 36, y + p * 18
+            for i in range(14):
+                cv.px(hx - i * 2, hy - i, mix('#ffffff', '#141b4a', i / 14))
+            cv.rect(hx, hy - 1, 2, 2, '#ffffff')
     cv.ridge(52, 9, 6, '#10163a')
     cv.ridge(60, 6, 13, '#070a1e')
     cv.rect(108, 46, 9, 7, '#070a1e')
@@ -844,34 +846,37 @@ def palm_beach(cv, t):
 # ---------------------------------------------------------------- retro computing
 def crt_terminal(cv, t):
     cv.rect(0, 0, W, H, '#20242c')
-    cv.rect(24, 3, 112, 54, '#c9c2ad')
-    cv.rect(30, 8, 100, 44, '#071108')
-    cv.rect(60, 57, 40, 4, '#a8a18e')
-    cv.rect(48, 60, 64, 4, '#c9c2ad')
-    r = random.Random(1)
-    lines = [[r.randrange(2, 8) for _ in range(r.randrange(2, 7))] for _ in range(6)]
-    shown = t * 7.2
-    cx, cy = 34, 12
-    for i, words in enumerate(lines):
-        total = sum(words) + len(words)
-        part = min(1, max(0, shown - i)) * total
-        x = 34
-        cv.rect(x, 12 + i * 6, 2, 3, '#2f8f48')
-        x += 5
-        for w in words:
-            if part <= 0:
+    cv.rect(0, 52, W, 12, '#4a3b33')
+    cv.rect(30, 3, 92, 48, '#cfc8b2')
+    cv.rect(35, 7, 82, 38, '#071108')
+    cv.rect(64, 51, 24, 3, '#a8a18e')
+    cv.rect(38, 56, 76, 6, '#cfc8b2')
+    for x in range(41, 111, 5):
+        cv.rect(x, 57, 3, 2, '#8d8672')
+    r = random.Random(7)
+    lines = [(r.choice((0, 0, 6, 12)), [r.randrange(2, 9) for _ in range(r.randrange(2, 5))]) for _ in range(12)]
+    step = int(t * 12)
+    for row in range(7):
+        indent, words = lines[(row + step) % 12]
+        x, y = 39 + indent, 10 + row * 5
+        for i, w in enumerate(words):
+            if x + w * 2 > 112:
                 break
-            cv.rect(x, 12 + i * 6, min(w, part) * 2, 3, '#4de874')
+            cv.rect(x, y, w * 2, 2, '#4de874' if i else '#b9ffc9')
             x += w * 2 + 3
-            part -= w + 1
-        if min(1, max(0, shown - i)) > 0:
-            cx, cy = x, 12 + i * 6
     if (t * 6) % 1 < .5:
-        cv.rect(cx, cy, 3, 4, '#c8ffd4')
-    y = 8 + int(t * 44) % 44
-    for x in range(30, 130, 2):
-        cv.px(x, y, '#12341c')
-    cv.px(128, 54, '#4de874')
+        cv.rect(39, 45 - 4, 3, 3, '#c8ffd4')
+    # a mug, a plant and the screen's glow
+    cv.rect(132, 42, 10, 11, '#d1495b')
+    cv.rect(142, 45, 3, 5, '#d1495b')
+    for k in range(3):
+        f = (t + k / 3) % 1
+        cv.px(136 + 2 * math.sin((f + k) * TAU), 40 - f * 10, mix('#d8dee9', '#20242c', f))
+    cv.rect(10, 44, 12, 9, '#b5653b')
+    for dx, dy in ((-4, -6), (0, -10), (5, -7), (2, -4)):
+        sway = math.sin(t * TAU + dx) * .8
+        cv.line([(16, 44), (16 + dx + sway, 44 + dy)], '#4f9e63', 2)
+    cv.px(115, 48, '#4de874')
 
 
 def oscilloscope(cv, t):
@@ -1096,7 +1101,286 @@ def rain_window(cv, t):
         cv.disc(x + math.sin(y / 6) * 1.2, y, 1.6, '#e8f2ff')
 
 
+# ---------------------------------------------------------------- school
+def chalkboard(cv, t):
+    cv.rect(0, 0, W, H, '#d9c4a0')
+    cv.rect(12, 5, 136, 44, '#8b5e3c')
+    cv.rect(16, 9, 128, 36, '#24503f')
+    chalk = '#e8f2ea'
+    cv.line([(24, 38), (24, 14)], chalk)
+    cv.line([(24, 38), (70, 38)], chalk)
+    pts = [(24 + i * 2, 38 - ((i - 11) ** 2) * .17 - 2) for i in range(int(2 + ((t + .8) % 1) * 21))]
+    cv.line(pts, '#ffe08a')
+    for i, w in enumerate((30, 22, 36, 18)):
+        x = 84
+        for k in range(w // 6):
+            cv.rect(x + k * 7, 15 + i * 7, 5 if (k + i) % 3 else 3, 2, chalk)
+    cv.rect(132, 40, 7, 2, '#f7a6b0')
+    cv.rect(0, 53, W, 11, '#9c6b45')
+    cv.disc(30, 53, 5, '#d1495b')
+    cv.rect(30, 45, 1, 4, '#5a3d2b')
+    cv.rect(31, 45, 3, 2, '#4f9e63')
+    for i, c in enumerate(('#3f7f8c', '#d7b04a', '#7a5ea8')):
+        cv.rect(112 - i, 58 - i * 4, 28, 4, c)
+
+
+def lab_bench(cv, t):
+    cv.rect(0, 0, W, H, '#1d3143')
+    for x in range(0, W, 16):
+        cv.rect(x, 0, 1, 46, '#243b50')
+    for y in range(6, 46, 13):
+        cv.rect(0, y, W, 1, '#243b50')
+    cv.rect(0, 50, W, 14, '#5b6b7a')
+    cv.rect(0, 50, W, 2, '#8494a3')
+    def flask(cx, liquid, level, seed):
+        cv.poly([(cx - 4, 24), (cx + 4, 24), (cx + 4, 32), (cx + 16, 50), (cx - 16, 50), (cx - 4, 32)], '#8fb4c9')
+        cv.poly([(cx - 3, 25), (cx + 3, 25), (cx + 3, 33), (cx + 14, 49), (cx - 14, 49), (cx - 3, 33)], '#2b4358')
+        half = 3 + int((49 - level - 33) * -.7) if level < 33 else int((level - 33) * .7) + 3
+        cv.poly([(cx - min(half, 13), level), (cx + min(half, 13), level), (cx + 14, 49), (cx - 14, 49)], liquid)
+        cv.rect(cx - 5, 22, 11, 2, '#b9d4e3')
+        r = random.Random(seed)
+        for _ in range(9):
+            dx, p = r.randrange(-6, 7), r.random()
+            f = (t + p) % 1
+            cv.px(cx + dx + math.sin((f * 2 + p) * TAU), 48 - f * (48 - level + 14), mix('#ffffff', liquid, f * .7))
+    flask(40, '#3fd0a4', 40, 1)
+    flask(84, '#c86bd6', 37, 2)
+    flask(128, '#f2a93b', 42, 3)
+
+
+def school_bus(cv, t):
+    cv.sky('#7ec4ea', '#cfeaf5', '#fbe2b4', bottom=46)
+    clouds(cv, t, 10, '#ffffff', 5, speed=1)
+    cv.ridge(42, 6, 9, '#7fae6b')
+    for i in range(5):
+        x = wrap(i * 40 - t * 200, 200) - 20
+        cv.rect(x + 3, 34, 3, 12, '#6b4a33')
+        cv.disc(x + 4, 31, 7, '#4f8a4c')
+    cv.rect(0, 46, W, 18, '#4b4f58')
+    for i in range(6):
+        cv.rect(wrap(i * 32 - t * 192, 192) - 16, 55, 14, 2, '#f4f1e8')
+    y = 29 + (1 if (t * 8) % 1 < .5 else 0)
+    cv.rect(52, y, 56, 20, '#f7b731')
+    cv.rect(108, y + 7, 9, 13, '#f7b731')
+    cv.rect(52, y + 12, 65, 2, '#2d2a26')
+    for x in range(56, 100, 9):
+        cv.rect(x, y + 3, 7, 7, '#bfe4f5')
+    cv.rect(100, y + 3, 6, 15, '#bfe4f5')
+    for x in (64, 104):
+        cv.disc(x, y + 20, 5, '#1d1d22')
+        cv.disc(x, y + 20, 2, '#aab0bb')
+        cv.px(x + 2 * math.cos(t * TAU * 3), y + 20 + 2 * math.sin(t * TAU * 3), '#ffffff')
+
+
+def globe_desk(cv, t):
+    cv.sky('#2a2440', '#4a3556', '#7a4a5e')
+    cv.rect(0, 48, W, 16, '#5c3b2e')
+    cv.rect(0, 48, W, 2, '#80543f')
+    cx, cy = 80, 25
+    cv.disc(cx, cy, 20, '#c9973f')
+    cv.disc(cx, cy, 18, '#3b82c4')
+    r = random.Random(4)
+    for _ in range(26):
+        lon, lat, size = r.random(), r.uniform(-.85, .85), r.randrange(2, 5)
+        a = (lon + t) % 1 * TAU
+        if math.cos(a) > .15:
+            half = math.sqrt(max(0, 1 - lat * lat)) * 17
+            cv.disc(cx + math.sin(a) * half, cy + lat * 17, size * math.cos(a), '#5cae6b')
+    cv.rect(cx - 2, cy + 19, 4, 5, '#c9973f')
+    cv.rect(cx - 12, cy + 23, 24, 3, '#c9973f')
+    for x, hs in ((12, (20, 24, 17, 22)), (122, (22, 18, 25, 19, 23))):
+        for i, h in enumerate(hs):
+            cv.rect(x + i * 6, 48 - h, 5, h, ('#b8483f', '#3f7f8c', '#d7b04a', '#7a5ea8', '#4f8a5c')[i])
+            cv.rect(x + i * 6 + 1, 48 - h + 4, 3, 1, '#f4ecd8')
+
+
+# ---------------------------------------------------------------- animals and small things
+def snow_fox(cv, t):
+    cv.sky('#20335c', '#4d6a94', '#9fb6cf', bottom=48)
+    cv.ridge(38, 8, 12, '#5f7ba0')
+    for x, h in ((12, 24), (24, 18), (134, 26), (148, 20)):
+        cv.pine(x, 50, h, '#1f3a47')
+    cv.rect(0, 48, W, 16, '#e8eff8')
+    cv.ridge(52, 3, 2, '#f6f9fd')
+    o, w, dk = '#e0732f', '#f7f3ea', '#3a2a26'
+    tail = math.sin(t * TAU * 2) * 3
+    cv.poly([(66, 50), (52, 45 + tail), (46, 49 + tail), (56, 56)], o)
+    cv.disc(48, 48 + tail, 3, w)
+    cv.poly([(64, 55), (68, 40), (86, 38), (92, 55)], o)
+    cv.poly([(80, 40), (86, 24), (90, 33), (98, 33), (102, 24), (105, 41), (94, 48)], o)
+    cv.poly([(84, 40), (94, 47), (104, 40), (94, 43)], w)
+    cv.poly([(87, 28), (88, 33), (90, 33)], dk)
+    cv.poly([(101, 28), (99, 33), (100, 34)], dk)
+    blink = (t % 1) > .9
+    for x in (89, 98):
+        cv.rect(x, 39 if blink else 38, 2, 1 if blink else 2, dk)
+    cv.rect(93, 44, 2, 2, dk)
+    for x in (70, 84):
+        cv.rect(x, 53, 5, 3, dk)
+    snow(cv, t, 3, 55, drift=2)
+
+
+def whale(cv, t):
+    cv.sky('#0c4a6e', '#0a3355', '#06192f')
+    for i in range(4):
+        x = 20 + i * 40 + 3 * math.sin((t + i / 4) * TAU)
+        cv.line([(x, 0), (x - 14, 40)], '#1a6286')
+    bob = math.sin(t * TAU) * 2.5
+    body, belly = '#4f86b5', '#b8d8ea'
+    cv.poly([(52, 30 + bob), (34, 24 + bob - math.sin(t * TAU) * 5), (38, 33 + bob), (32, 42 + bob + math.sin(t * TAU) * 5), (54, 36 + bob)], body)
+    cv.d.ellipse([48, int(18 + bob), 122, int(48 + bob)], fill=body)
+    cv.d.chord([58, int(22 + bob), 120, int(47 + bob)], 25, 155, fill=belly)
+    cv.poly([(80, 40 + bob), (72, 54 + bob + math.sin(t * TAU) * 3), (92, 42 + bob)], '#3f6f9a')
+    cv.rect(108, 29 + bob, 3, 3, '#0d1b2a')
+    cv.line([(104, 38 + bob), (120, 36 + bob)], '#2d5578')
+    r = random.Random(8)
+    for _ in range(26):
+        x, p = r.randrange(W), r.random()
+        f = (t + p) % 1
+        cv.px(x + math.sin((f + p) * TAU) * 2, H - f * H, '#7fc3df')
+    for k in range(4):
+        f = (t * 1 + k / 4) % 1
+        cv.px(114 + math.sin((f + k) * TAU) * 2, 18 + bob - f * 18, '#d6f1ff')
+
+
+def ducklings(cv, t):
+    cv.sky('#bfe3f2', '#e8f4ee', bottom=24)
+    cv.ridge(18, 4, 5, '#8dbb6e')
+    cv.sky('#4f9db5', '#2f6f8f', top=22)
+    for i in range(11):
+        y = 25 + i * 4
+        x = wrap(i * 47 + t * W, W)
+        cv.rect(x, y, 9, 1, '#8cc7d6')
+    def duck(x, y, s, body):
+        cv.d.ellipse([int(x), int(y), int(x + 14 * s), int(y + 8 * s)], fill=body)
+        cv.disc(x + 12 * s, y - 1 * s, 4 * s, body)
+        cv.rect(x + 15 * s, y - 1 * s, 4 * s, 2 * s, '#f08a3c')
+        cv.px(x + 13 * s, y - 2 * s, '#20202a')
+        cv.line([(x - 2, y + 8 * s + 1), (x + 14 * s, y + 8 * s + 1)], '#8cc7d6')
+    bob = lambda k: math.sin((t * 2 + k) * TAU) * 1.2
+    duck(96, 32 + bob(0), 1.6, '#f4f1e8')
+    for i, x in enumerate((68, 46, 24)):
+        duck(x, 40 + bob(.2 * (i + 1)), .9, '#f7d34f')
+    for x in (8, 148):
+        for k in range(3):
+            cv.line([(x + k * 3, 64), (x + k * 3 + math.sin((t + k / 3) * TAU) * 2, 40 + k * 5)], '#4f7f45')
+            cv.rect(x + k * 3 - 1, 38 + k * 5, 3, 6, '#7a4f2e')
+
+
+def butterflies(cv, t):
+    cv.sky('#9fd3f0', '#d9f0f4', '#fff0cf', bottom=54)
+    cv.disc(132, 13, 7, '#ffe28a')
+    cv.ridge(44, 7, 14, '#8fc46f')
+    cv.ridge(54, 5, 3, '#6aa84f')
+    r = random.Random(6)
+    for _ in range(70):
+        x, y = r.randrange(W), r.randrange(46, 62)
+        sway = round(math.sin((t + x / 40) * TAU))
+        cv.rect(x + sway, y, 2, 2, r.choice(('#f06fa0', '#ffd24f', '#ffffff', '#b98ae8')))
+        cv.px(x, y + 2, '#4f8a3c')
+    for i, (c, x0, y0) in enumerate((('#f08a3c', 34, 24), ('#7a6fe0', 82, 18), ('#f06fa0', 118, 30))):
+        x = x0 + 12 * math.sin((t + i / 3) * TAU)
+        y = y0 + 6 * math.sin((t * 2 + i / 5) * TAU)
+        w = 2 + 4 * abs(math.cos((t * 4 + i / 3) * TAU / 2 * 2))
+        for sx in (-1, 1):
+            cv.poly([(x, y), (x + sx * w, y - 5), (x + sx * w, y - 1)], c)
+            cv.poly([(x, y), (x + sx * w * .8, y + 4), (x + sx * w * .3, y + 4)], mix(c, '#ffffff', .35))
+        cv.line([(x, y - 3), (x, y + 3)], '#3a2a2a')
+
+
+def ramen(cv, t):
+    cv.rect(0, 0, W, H, '#3a1f2b')
+    for x in range(0, W, 20):
+        cv.rect(x + 2, 0, 16, 17 + int(math.sin((t + x / 80) * TAU)), '#8f2f3c')
+        cv.rect(x + 8, 6, 4, 5, '#f4e4c4')
+    cv.rect(0, 46, W, 18, '#8a5a3b')
+    cv.rect(0, 46, W, 2, '#ab7650')
+    cv.d.chord([44, 14, 116, 60], 0, 180, fill='#d9d5cc')
+    cv.rect(44, 36, 73, 3, '#b8483f')
+    cv.d.ellipse([44, 30, 116, 42], fill='#f4efe4')
+    cv.d.ellipse([49, 32, 111, 41], fill='#d98b35')
+    for k in range(5):
+        cv.line([(58 + k * 6 + i * 2, 36 + math.sin(i + k) * 1.6) for i in range(6)], '#f7dc8a')
+    cv.d.ellipse([60, 32, 72, 38], fill='#ffffff')
+    cv.disc(66, 35, 2, '#f2a93b')
+    cv.rect(90, 30, 12, 6, '#2f5a3a')
+    cv.line([(96, 36), (126, 12)], '#c9973f', 2)
+    cv.line([(102, 36), (134, 16)], '#c9973f', 2)
+    for k, x in enumerate((64, 80, 96)):
+        for i in range(10):
+            f = (t + i / 10 + k / 3) % 1
+            cv.px(x + 3 * math.sin((f * 2 + k) * TAU), 30 - f * 24, mix('#f4efe4', '#3a1f2b', f))
+
+
+def record_player(cv, t):
+    cv.sky('#2b1d3f', '#4b2a55', '#6d3a5c')
+    cv.rect(30, 8, 100, 52, '#8a5a3b')
+    cv.rect(30, 8, 100, 3, '#ab7650')
+    cx, cy = 70, 35
+    cv.disc(cx, cy, 23, '#14141a')
+    for rr in (19, 15, 11):
+        cv.d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], outline='#2b2b36')
+    cv.disc(cx, cy, 7, '#e8a33d')
+    a = t * TAU
+    cv.rect(cx + 4 * math.cos(a) - 1, cy + 4 * math.sin(a) - 1, 2, 2, '#7a2f3a')
+    for off in (0, math.pi):
+        cv.line([(cx + 10 * math.cos(a + off), cy + 10 * math.sin(a + off)), (cx + 21 * math.cos(a + off + .25), cy + 21 * math.sin(a + off + .25))], '#4a4a5c')
+    cv.disc(114, 18, 5, '#c9ccd6')
+    cv.line([(114, 18), (106, 34), (90, 40)], '#c9ccd6', 2)
+    cv.rect(87, 39, 6, 4, '#e8e4d8')
+    for i, x in enumerate((112, 120)):
+        cv.disc(x, 52, 3, '#d9d5cc')
+    for k in range(3):
+        f = (t + k / 3) % 1
+        x, y = 136 + 5 * math.sin((f + k) * TAU) + k * 5, 50 - f * 42
+        c = mix('#ffd27a', '#4b2a55', f)
+        cv.disc(x, y, 2, c)
+        cv.line([(x + 2, y), (x + 2, y - 7), (x + 5, y - 5)], c)
+
+
+def cherry_blossom(cv, t):
+    cv.sky('#f7b9c8', '#fbd7d2', '#fdeee0')
+    cv.disc(118, 24, 13, '#fff6e8')
+    cv.ridge(50, 9, 16, '#c98fa6')
+    cv.ridge(58, 4, 7, '#8f6b7c')
+    trunk = '#5a3a3a'
+    cv.line([(18, 64), (24, 40), (20, 24)], trunk, 5)
+    cv.line([(24, 40), (44, 22), (62, 18)], trunk, 3)
+    cv.line([(22, 30), (6, 14)], trunk, 3)
+    r = random.Random(9)
+    for x0, y0, n in ((8, 12, 40), (24, 18, 55), (46, 18, 45), (64, 15, 35), (38, 8, 30)):
+        for _ in range(n):
+            x, y = x0 + r.gauss(0, 7), y0 + r.gauss(0, 4)
+            cv.disc(x, y, r.choice((1, 2)), r.choice(('#f48fb1', '#f8bbd0', '#ffffff', '#ec6f9b')))
+    for _ in range(34):
+        x, y, p = r.randrange(W), r.randrange(H), r.random()
+        cv.rect(wrap(x + t * W * .5 * 0 + 6 * math.sin((t + p) * TAU), W), wrap(y + t * H, H), 2, 1, '#e86a97')
+
+
+def stargazer(cv, t):
+    cv.sky('#050a1f', '#17235a', '#4a3f77')
+    cv.stars(t, 23, 90, low=44)
+    band = random.Random(3)
+    for _ in range(240):
+        x = band.randrange(W)
+        cv.px(x, 34 - x * .18 + band.gauss(0, 4), band.choice(('#8f8fd0', '#c6b8f0', '#6a6ab0')))
+    cv.ridge(56, 7, 19, '#0b1030')
+    dk = '#05070f'
+    cv.line([(98, 52), (104, 40), (110, 52)], '#c9d2ea', 1)
+    cv.line([(104, 40), (104, 52)], '#c9d2ea', 1)
+    cv.line([(94, 46), (118, 29)], '#c9d2ea', 4)
+    cv.disc(119, 28, 3, '#8fb4ff')
+    cv.disc(84, 39, 4, dk)
+    cv.poly([(79, 56), (81, 43), (88, 43), (92, 50), (88, 56)], dk)
+    for x, y in ((140, 10),):
+        r = 1 + int((math.sin(t * TAU * 2) + 1))
+        cv.line([(x - r, y), (x + r, y)], '#ffffff')
+        cv.line([(x, y - r), (x, y + r)], '#ffffff')
+
+
 SCENES = [
+    ('School', [('chalkboard', 'Chalkboard', chalkboard), ('lab-bench', 'Lab bench', lab_bench), ('school-bus', 'School bus', school_bus), ('globe-desk', 'Turning globe', globe_desk)]),
+    ('Animals', [('snow-fox', 'Snow fox', snow_fox), ('whale', 'Whale', whale), ('ducklings', 'Ducklings', ducklings), ('butterflies', 'Butterflies', butterflies)]),
     ('City', [('rainy-street', 'Neon rain', rainy_street), ('rooftops', 'Rooftop night', rooftops), ('sunset-bridge', 'Bridge at sunset', sunset_bridge), ('snowy-town', 'Snow in town', snowy_town), ('night-train', 'Night train', night_train)]),
     ('Cozy rooms', [('study-desk', 'Study desk', study_desk), ('fireplace', 'Fireplace', fireplace), ('sleeping-cat', 'Sleeping cat', sleeping_cat), ('candle-library', 'Candlelit shelves', candle_library), ('cafe-window', 'Café window', cafe_window)]),
     ('Night sky', [('shooting-stars', 'Shooting stars', shooting_stars), ('moon-clouds', 'Moon and clouds', moon_clouds), ('aurora', 'Aurora', aurora), ('fireflies', 'Fireflies', fireflies), ('lighthouse', 'Lighthouse', lighthouse)]),
@@ -1107,6 +1391,7 @@ SCENES = [
     ('Retro computing', [('crt-terminal', 'Green screen', crt_terminal), ('oscilloscope', 'Oscilloscope', oscilloscope), ('cassette', 'Cassette', cassette), ('synth-grid', 'Synth horizon', synth_grid), ('boot-screen', 'Desktop startup', boot_screen)]),
     ('Atmosphere', [('desert', 'Desert noon', desert), ('windmill', 'Windmill', windmill), ('koi-pond', 'Koi pond', koi_pond), ('rain-glass', 'Rain on glass', rain_window)]),
     ('Abstract', [('lava-lamp', 'Lava lamps', lava_lamp), ('clockwork', 'Clockwork', clockwork)]),
+    ('Treats and tunes', [('ramen', 'Ramen', ramen), ('record-player', 'Record player', record_player), ('cherry-blossom', 'Cherry blossom', cherry_blossom), ('stargazer', 'Stargazer', stargazer)]),
 ]
 
 

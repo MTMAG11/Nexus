@@ -2,6 +2,16 @@
 
 Beta packages are built locally, kept on the owner's Desktop and not published.
 
+## 1.3.8 (manifest 1.8.8)
+- To do is back as one consolidated list on both home screens. Courses First no longer drops work that a course card
+  already shows.
+- Home rebuilt from panels: facts for today, To do, the next seven days, grades and course cards, with the live school
+  day above them when there is a timetable. Course cards are smaller and show the grade and the next two tasks.
+- New surfaces and accent for Nexus Light and Dark; grouped sidebar with the number of unfinished items.
+- Settings, Workspace: switch tools and Home panels on or off. Command or Control K opens Search.
+- Pictures: 58 original pixel-art GIFs (12 new, 3 redrawn). Courses without a picture show one of them.
+- Stored data gains two appearance choices (panels switched off, default course art); everything else is unchanged.
+
 ## 1.3.7 (manifest 1.8.7)
 - The Day Line home screen, following the design language now recorded in [DESIGN.md](../DESIGN.md), with a week view
   when there is no school calendar. "Courses First" keeps course cards leading; people who already used Nexus start there.

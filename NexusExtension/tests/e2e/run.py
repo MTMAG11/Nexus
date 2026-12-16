@@ -65,7 +65,7 @@ try:
     s_sw = c.attach(sw['targetId'])
     man = c.ev(s_sw, 'JSON.stringify(chrome.runtime.getManifest())')
     man = json.loads(man)
-    check('manifest version 1.8.7 / 1.3.7', (man['version'], man['version_name']) == ('1.8.7', '1.3.7'), (man['version'], man['version_name']))
+    check('manifest version 1.8.8 / 1.3.8', (man['version'], man['version_name']) == ('1.8.8', '1.3.8'), (man['version'], man['version_name']))
     perms = c.ev(s_sw, 'chrome.permissions.getAll().then(p=>JSON.stringify(p))')
     perms = json.loads(perms)
     check('granted permissions are only storage, offscreen, alarms and Schoology', sorted(perms['permissions']) == ['alarms', 'offscreen', 'storage'] and perms['origins'] == ['https://*.schoology.com/*'], perms)
@@ -107,7 +107,7 @@ try:
     time.sleep(1.5)
     p = json.loads(parts(s))
     check('page switches to the Redesigned workspace with the side rail and no launcher', p == ['nexus-ext-rail', 'nexus-ext-workspace'], p)
-    home = c.ev(s, "(()=>{const R=document.getElementById('nexus-ext-workspace').shadowRoot;return [!!R.querySelector('.today'), R.querySelectorAll('.coursestrip a').length]})()")
+    home = c.ev(s, "(()=>{const R=document.getElementById('nexus-ext-workspace').shadowRoot;return [!!R.querySelector('.today'), R.querySelectorAll('.coursestrip article.ccard').length]})()")
     check('a new install opens on the Day Line with both courses', home == [True, 2], home)
     c.shot(s, OUT + '/e2e-3a-dayline.png')
     cur = storage('nx:settings'); cur['dashboard'] = {**cur['dashboard'], 'layout': 'courses'}

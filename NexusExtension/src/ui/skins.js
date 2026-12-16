@@ -34,12 +34,12 @@
 & .shell .side{position:sticky;top:0;z-index:20;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:2px;padding:3px 10px;border-right:0;border-bottom:2px solid var(--nx-border);background:var(--nx-surface)}
 & .shell .side a,& .shell .side .navbtn{width:auto;padding:3px 9px;gap:6px}& .shell .side .brand{padding:0 14px 0 4px}& .shell .side .foot{margin:0 0 0 auto;padding:0}& .shell .side h3{display:none}
 & .shell .main{margin:18px auto;width:calc(100% - 36px)}
-& .main:has(>.today){background:none;border:0;box-shadow:none;padding:0}
+& .main:has(>.today),& .main:has(>.coursesfirst){background:none;border:0;box-shadow:none;padding:0}
 & .today>.topline{margin:0 0 8px}& .today>.topline .status,& .today>.topline .btn{background:var(--nx-surface);border:2px solid var(--nx-border);padding:2px 8px}& .today>.topline .status .btn{border:0;box-shadow:none}
-& .today .now,& .today .dayline,& .today .weekline,& .today .ledger,& .today .graderail,& .today .coursestrip{background:var(--nx-surface);border:2px solid var(--nx-border);box-shadow:4px 4px 0 rgba(0,0,0,.3)}
-& .today .now{padding:14px 18px;margin-bottom:16px}& .today .dayline{box-sizing:content-box;padding:0 12px;margin-bottom:18px}& .today .weekline{padding:10px;margin-bottom:18px}
-& .today .dayline .blk{margin-left:12px}& .today .dayline .hour,& .today .dayline .nowmark,& .today .dayline .duemark{margin-left:12px}
-& .today .ledger,& .today .graderail{padding:0 12px 10px}& .today .coursestrip{padding:8px 12px}
+& .panel,& .coursestrip{background:var(--nx-surface);border:2px solid var(--nx-border);box-shadow:4px 4px 0 rgba(0,0,0,.3)}
+& .zz{margin-bottom:18px}
+
+& .coursestrip{padding:8px 12px}
 & .sechead{margin:0 -12px 4px;padding:3px 10px;border-bottom:2px solid var(--nx-border);background:repeating-linear-gradient(0deg,var(--nx-surface2) 0 2px,var(--nx-surface) 2px 4px)}
 & .sechead h2{background:var(--nx-surface);padding:0 8px;font-size:.95em}& .sechead .btn{background:var(--nx-surface);text-decoration:underline}
 & .dayline .blk,& .weekline .wk{border-radius:0;box-shadow:inset 0 0 0 2px var(--nx-border),inset 0 9px 0 var(--c);padding-top:13px}
@@ -70,7 +70,7 @@
 & .card{box-shadow:0 1px 0 var(--nx-border),0 6px 16px -10px rgba(60,40,10,.35);border-color:transparent}
 & .side{border-right:1px solid var(--nx-border)}& .side a,& .side .navbtn{border-radius:2px}
 & .side a[aria-current=page]{background:var(--nx-surface);box-shadow:inset 3px 0 0 var(--nx-accent)}
-& .side h3,& th,& .todo .grp{font-variant:small-caps;text-transform:none;letter-spacing:.04em;font-size:.95em}
+& .side h3,& th,& .todo .grp>h3{font-variant:small-caps;text-transform:none;letter-spacing:.04em;font-size:.95em}
 & .btn{background:transparent}& .btn.primary{background:var(--nx-accent)}
 & .tabs button[aria-selected=true]{font-style:italic}`),
     S('paper', `& .now h1,& h1{font-weight:600;letter-spacing:-.005em}& .now h1{font-size:3em}& .now .left b{font-weight:400}

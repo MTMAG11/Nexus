@@ -42,9 +42,9 @@
   const dark = { accent: '#9a9bff', bg: '#13161d', surface: '#1b1f29', surface2: '#252a37', text: '#e8eaf4', textMuted: '#a5abc0', border: '#323849',
     sidebar: '#0f1117', sidebarText: '#dadcf0', positive: '#4cc38a', warning: '#e0a43c', danger: '#ff7f75' };
 
-  // Nexus Light and Dark are the Day Line looks: neutral surfaces and ink for actions, so colour means "which course".
-  const day = { accent: '#17181a', bg: '#fbfbfa', surface: '#ffffff', surface2: '#f1f0ed', text: '#17181a', textMuted: '#62646a', border: '#e6e5e0', sidebar: '#fbfbfa', sidebarText: '#55575e', navActive: '#eeede8' };
-  const night = { accent: '#eceef1', bg: '#111214', surface: '#18191c', surface2: '#212327', text: '#eceef1', textMuted: '#9da0a9', border: '#2b2d32', sidebar: '#111214', sidebarText: '#aeb1b9', navActive: '#232529' };
+  // Nexus Light and Dark: layered neutral surfaces and one iris accent for actions, so course colours stay readable.
+  const day = { accent: '#5550d6', bg: '#f2f2ef', surface: '#ffffff', surface2: '#ecebe7', text: '#191a1d', textMuted: '#5c5f66', border: '#e0dfda', sidebar: '#eae9e5', sidebarText: '#474a52', navActive: '#ffffff' };
+  const night = { accent: '#9b97ff', bg: '#161719', surface: '#202226', surface2: '#2a2c32', text: '#eef0f3', textMuted: '#a4a8b2', border: '#32353c', sidebar: '#111214', sidebarText: '#b9bdc7', navActive: '#2a2c36' };
 
   const noBackground = () => ({ enabled: false, kind: 'picture', opacity: 0.25, blur: 0, fit: 'cover', position: 'center', color: '#335577', color2: '#112233', angle: 160, media: '', animate: false });
   const defaults = () => Object.fromEntries(Object.entries(NUMBERS).map(([k, n]) => [k, n[2]]));

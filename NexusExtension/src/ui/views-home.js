@@ -100,7 +100,7 @@
     const body = !ctx.rows.length ? empty('Nothing has been collected from Schoology yet. Open Schoology and press Refresh.')
       : !list.length ? empty('Nothing matches. Try another view or clear the filters.')
       : h('div', { class: 'ledger' }, grouped(ctx, shown, p.sort).map((g) => h('div', { class: 'grp' + (g.name === 'Today' ? ' hot' : '') + (g.name ? '' : ' plain') }, g.name ? h('h3', {}, g.name) : null,
-        h('ul', { class: 'list' }, g.rows.map((r) => root.NexusViewsToday.workRow(ctx, k, r, !['Today', 'Tomorrow'].includes(g.name), true))))));
+        h('ul', { class: 'list' }, g.rows.map((r) => root.NexusViewsToday.workRow(ctx, k, r, true))))));
     const tab = (id) => h('button', { type: 'button', 'aria-pressed': String(p.view === id), on: { click: () => go({ view: id }) } }, A.VIEWS[id].label, h('span', { class: 'n' }, ` ${counts[id]}`));
     const others = Object.keys(A.VIEWS).filter((id) => !MAIN_VIEWS.includes(id));
     return h('div', { class: 'work' },
