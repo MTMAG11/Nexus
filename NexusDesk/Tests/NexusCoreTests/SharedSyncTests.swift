@@ -328,6 +328,26 @@ final class SharedSyncTests: XCTestCase {
         guard let home = env["NEXUS_E2E_HOME"], let change = env["NEXUS_E2E_CHANGE"] else { return }
         let parts = change.split(separator: ":").map(String.init)
         let store = try Store(url: URL(fileURLWithPath: home).appendingPathComponent("nexus.sqlite"))
+        // Calendar changes: event:add:Title, event:rename:Old:New, event:delete:Title, event:move:Title:days
+        if parts[0] == "event" {
+            let cal = Calendar.current
+            let day = cal.startOfDay(for: Date())
+            try store.mutate { data in
+                switch parts[1] {
+                case "add":
+                    let start = cal.date(byAdding: .hour, value: 10, to: cal.date(byAdding: .day, value: 2, to: day)!)!
+                    data.events.append(EventItem(title: parts[2], start: start, end: start.addingTimeInterval(3600)))
+                case "rename":
+                    if let i = data.events.firstIndex(where: { $0.title == parts[2] && $0.deletedAt == nil }) { data.events[i].title = parts[3]; data.events[i].modifiedAt = Date() }
+                case "delete":
+                    if let i = data.events.firstIndex(where: { $0.title == parts[2] && $0.deletedAt == nil }) { data.events[i].deletedAt = Date(); data.events[i].modifiedAt = Date() }
+                case "move":
+                    if let i = data.events.firstIndex(where: { $0.title == parts[2] && $0.deletedAt == nil }) { EventSeries.move(data.events[i].id, occurrence: data.events[i].start, days: Int(parts[3]) ?? 0, minutes: 0, in: &data) }
+                default: break
+                }
+            }
+            return
+        }
         let record = try XCTUnwrap(store.data.assignments.first { $0.schoologyID == parts[0] }).id
         try store.mutate { AssignmentActions.apply(parts[1] == "done" ? .complete : .reopen, to: [record], in: &$0) }
     }

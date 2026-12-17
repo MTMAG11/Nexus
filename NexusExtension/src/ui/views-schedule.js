@@ -291,6 +291,7 @@
       body.textContent = '';
       if (!s || !s.ok) { body.append(h('p', { class: 'small muted' }, (s && s.error) || 'Not available.')); return; }
       if (!s.account) { body.append(h('p', { class: 'small muted' }, 'Open Schoology while signed in first, so Nexus knows which account this is. Your calendar works without it.')); return; }
+      if (!s.linked) { body.append(h('p', { class: 'small muted' }, 'Set up “Done marks in both places” above first. It is the same link between this copy of Nexus and Nexus Desk, and it is what keeps your Schoology account and the app matched. Your calendar works fully without it.')); return; }
       if (!s.calendar && ctx.ui.calPreview) { choose(ctx.ui.calPreview); return; }
       if (!s.calendar) {
         body.append(h('p', { class: 'small' }, 'Events you add and your school schedule can appear in both apps, and either can change them. Deadlines from Schoology are never part of this. Everything stays on this computer.'),
