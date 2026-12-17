@@ -58,7 +58,6 @@
 html[data-nexus-dark] .nx-wi-delta[data-dir=up]{color:#4ade80}html[data-nexus-dark] .nx-wi-delta[data-dir=down]{color:#f87171}
 .nx-wi-changed>td{background-image:linear-gradient(90deg,color-mix(in srgb,var(--nx-accent,#2563eb) 9%,transparent),transparent 70%)}
 .nx-wi-excluded .title,.nx-wi-excluded td.title-column{text-decoration:line-through;opacity:.55}
-.nx-wi-on tr.report-row.item-row.hidden{display:table-row!important}
 @media (max-width:640px){.nx-wi-edit{margin-top:6px;display:flex}.nx-wi-edit input[type=text]{width:74px}}
 `;
 
