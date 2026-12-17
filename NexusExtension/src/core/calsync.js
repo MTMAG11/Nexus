@@ -22,7 +22,7 @@
   const TT_SCALARS = ['name', 'start', 'end', 'pattern', 'cycleWeeks', 'defaultClosure', 'parentID', 'periodKind', 'inherits', 'ownDays', 'restartRotation', 'archivedAt'];
   const TT_LISTS = { schoolWeekdays: 'weekdays', rotationDays: 'rotation', weeklyTemplates: 'weekly', anchors: 'anchors', removedIDs: 'removedIDs', removedPeriods: 'removedPeriods' };
   const TT_ELEMENTS = { classes: ['class', (x) => x.id], activities: ['activity', (x) => x.id], templates: ['template', (x) => x.id], periods: ['period', (x) => String(x.label).toLowerCase()], exceptions: ['exception', (x) => x.id] };
-  const ID = /^[\w-]{1,64}$/;
+  const UUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
   const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
   const lowId = (s) => String(s).toLowerCase();
 
@@ -134,8 +134,8 @@
   function isValid(w, host) {
     if (!w || typeof w.key !== 'string' || typeof w.field !== 'string' || !FIELD.test(w.field) || w.value === undefined) return false;
     const kind = kindOf(w.key);
-    if (kind === 'event') return /^ev:[\w-]{1,64}$/.test(w.key) && validEventValue(w.field, w.value);
-    if (kind === 'schedule') return /^tt:[\w-]{1,64}$/.test(w.key) && JSON.stringify(w.value).length <= 20000;
+    if (kind === 'event') return new RegExp('^ev:' + UUID + '$').test(w.key) && validEventValue(w.field, w.value);
+    if (kind === 'schedule') return new RegExp('^tt:' + UUID + '$').test(w.key) && JSON.stringify(w.value).length <= 20000;
     if (kind === 'colour') return w.key.startsWith(`crs:${host}/`) && w.field === 'color' && (w.value === null || /^#[0-9a-fA-F]{6}$/.test(w.value));
     return false;
   }

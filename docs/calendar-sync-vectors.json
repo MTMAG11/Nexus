@@ -1,0 +1,39 @@
+{
+  "about": "Events as the shared values that describe them, and back. Written by hand; Nexus Desk (CalendarValues.swift) and the extension (calsync.js) must both produce and read exactly these.",
+  "events": [
+    {
+      "name": "a timed event",
+      "event": { "id": "11111111-1111-1111-1111-111111111111", "title": "Practice", "start": "2027-03-01T16:00", "end": "2027-03-01T17:30", "allDay": false, "notes": "bring water", "location": "Gym", "category": "activity", "recurrence": null, "skipped": [], "deleted": false },
+      "fields": { "title": "Practice", "start": "2027-03-01T16:00", "end": "2027-03-01T17:30", "allDay": false, "notes": "bring water", "location": "Gym", "category": "activity", "rule": null, "deleted": false }
+    },
+    {
+      "name": "an all-day event over three days",
+      "event": { "id": "22222222-2222-2222-2222-222222222222", "title": "Trip", "start": "2027-04-02", "end": "2027-04-04", "allDay": true, "notes": "", "location": "", "category": "personal", "recurrence": null, "skipped": [], "deleted": false },
+      "fields": { "title": "Trip", "start": "2027-04-02", "end": "2027-04-04", "allDay": true, "notes": "", "location": "", "category": "personal", "rule": null, "deleted": false }
+    },
+    {
+      "name": "a weekly repeat with weekdays, an end, and a skipped repeat",
+      "event": { "id": "33333333-3333-3333-3333-333333333333", "title": "Band", "start": "2027-01-04T15:30", "end": "2027-01-04T16:30", "allDay": false, "notes": "", "location": "Room 12", "category": "activity",
+                 "recurrence": { "frequency": "weekly", "interval": 2, "weekdays": [2, 4], "weekStart": 1, "until": "2027-06-01" }, "skipped": ["2027-02-01T15:30"], "deleted": false },
+      "fields": { "title": "Band", "start": "2027-01-04T15:30", "end": "2027-01-04T16:30", "allDay": false, "notes": "", "location": "Room 12", "category": "activity",
+                  "rule": { "frequency": "weekly", "interval": 2, "weekdays": [2, 4], "weekStart": 1, "until": "2027-06-01" }, "skip:2027-02-01T15:30": true, "deleted": false }
+    },
+    {
+      "name": "a deleted event",
+      "event": { "id": "44444444-4444-4444-4444-444444444444", "title": "Dentist", "start": "2027-05-05T09:00", "end": "2027-05-05T10:00", "allDay": false, "notes": "", "location": "", "category": "appointment", "recurrence": null, "skipped": [], "deleted": true },
+      "fields": { "title": "Dentist", "start": "2027-05-05T09:00", "end": "2027-05-05T10:00", "allDay": false, "notes": "", "location": "", "category": "appointment", "rule": null, "deleted": true }
+    }
+  ],
+  "incomplete": [
+    { "name": "no title yet", "fields": { "start": "2027-03-01T16:00", "end": "2027-03-01T17:00", "allDay": false } },
+    { "name": "no times yet", "fields": { "title": "Practice", "allDay": false } }
+  ],
+  "refused": [
+    { "key": "ev:11111111-1111-1111-1111-111111111111", "field": "title", "value": 5 },
+    { "key": "ev:11111111-1111-1111-1111-111111111111", "field": "allDay", "value": "yes" },
+    { "key": "ev:11111111-1111-1111-1111-111111111111", "field": "unknown", "value": "x" },
+    { "key": "ev:not-an-id", "field": "title", "value": "x" },
+    { "key": "ev:11111111-1111-1111-1111-111111111111", "field": "skip:2027-01-01", "value": "true" },
+    { "key": "zz:1", "field": "title", "value": "x" }
+  ]
+}

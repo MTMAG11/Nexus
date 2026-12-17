@@ -251,14 +251,14 @@ final class SharedSyncTests: XCTestCase {
         XCTAssertEqual(reply.values?.map(\.key), [key("1111")])
         XCTAssertEqual(reply.unmatched, 0)
         XCTAssertTrue(SyncQueue.isEmpty(inbox))
-        XCTAssertEqual(try ask(["type": "ping"]).protocols, ["sync": 1])
+        XCTAssertEqual(try ask(["type": "ping"]).protocols, ["sync": 2])
     }
 
     func testBadRequestsAreRefused() throws {
         _ = try store([item("1111", "Lab")])
         XCTAssertEqual(try ask(request()).code, "not-linked")
         var newer = try request(link: true)
-        newer["protocol"] = 2
+        newer["protocol"] = 3
         XCTAssertEqual(try ask(newer).code, "version")
         XCTAssertFalse(try ask(request([value("1111", true, now + 3 * SharedSync.maxFuture)], link: true)).ok, "a stamp far ahead")
         let elsewhere = WireValue(key: "sgy:b.schoology.com/a/1111", field: "done", value: .bool(true), at: Stamp(ms: 1, by: "ext-1"))

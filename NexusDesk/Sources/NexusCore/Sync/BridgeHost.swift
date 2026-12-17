@@ -16,11 +16,12 @@ public enum BridgeHost {
         var replica: String?
         var link: Bool?
         var preview: Bool?
+        var calendar: Bool?
         var values: [WireValue]?
         /// Where the previous reply stopped: the last key and field received.
         var after: String?
         enum CodingKeys: String, CodingKey {
-            case type, payload, batches, account, replica, link, preview, values, after
+            case type, payload, batches, account, replica, link, preview, calendar, values, after
             case protocolNumber = "protocol"
         }
     }
@@ -99,13 +100,16 @@ public enum BridgeHost {
 
     /// Exchanging values. The database is only read; what arrives is queued for the app like an import.
     private static func sync(_ request: Request, data: AppData, database: URL, inbox: URL, now: Date) throws -> Response {
-        guard request.protocolNumber == SharedSync.protocolVersion else {
+        guard let number = request.protocolNumber, (1...SharedSync.protocolVersion).contains(number) else {
             return Response(ok: false, error: "Update Nexus Desk or Nexus Extension so their sync versions match.", code: "version")
         }
         guard let account = request.account, account.isValid, let replica = request.replica, SharedSync.isReplica(replica) else {
             throw StoreError("The request could not be understood.")
         }
-        let incoming = (request.values ?? []).filter { SharedSync.isValid($0, host: account.host, now: now) }
+        // Events and schedules are exchanged only when this request asks for them (protocol 2); a version 1 request
+        // is never sent them, and anything it sends of that kind is refused rather than half taken.
+        let calendar = number >= 2 && request.calendar == true
+        let incoming = (request.values ?? []).filter { SharedSync.isValid($0, host: account.host, now: now) && (calendar || CalendarSync.kind(of: $0.key) == nil) }
         guard incoming.count == (request.values ?? []).count else {
             throw StoreError("Some changes could not be read. Check that the date and time on this computer are right.")
         }
@@ -113,9 +117,12 @@ public enum BridgeHost {
         if let linked, linked != account {
             return Response(ok: false, error: "Nexus Desk is linked to a different Schoology account.", code: "other-account")
         }
-        var saved = data.sharedValues.filter { $0.account == account.scope }.map(\.wire)
+        var saved = data.sharedValues.filter { $0.account == account.scope && (calendar || CalendarSync.kind(of: $0.key) == nil) }.map(\.wire)
         if request.preview == true {
-            if linked == nil { saved = SharedSync.enrolment(data, account: account.scope, replica: Store.replicaName(beside: database)) }
+            if linked == nil {
+                let replica = Store.replicaName(beside: database)
+                saved = SharedSync.enrolment(data, account: account.scope, replica: replica) + (calendar ? CalendarSync.enrolment(data, replica: replica) : [])
+            }
         } else {
             guard linked != nil || request.link == true else {
                 return Response(ok: false, error: "Nexus Desk isn't linked to this account. Set up sync again.", code: "not-linked")

@@ -337,13 +337,19 @@ public struct Project: Record {
 }
 
 public enum EventCategory: String, Codable, CaseIterable, Sendable {
-    case personal, school, work, other
-    public var label: String { rawValue.capitalized }
+    case personal, school, work, activity, appointment, other
+    /// A category this version does not know (written by a later one) reads as Other rather than losing the event.
+    public init(from decoder: Decoder) throws {
+        self = EventCategory(rawValue: (try? decoder.singleValueContainer().decode(String.self)) ?? "") ?? .other
+    }
+    public var label: String { self == .activity ? "Sports and activities" : rawValue.capitalized }
     public var colorHex: String {
         switch self {
         case .personal: return "#2E9E83"
         case .school: return "#5B5BD6"
         case .work: return "#D9822B"
+        case .activity: return "#C2548B"
+        case .appointment: return "#3B8EDC"
         case .other: return "#8B8D98"
         }
     }

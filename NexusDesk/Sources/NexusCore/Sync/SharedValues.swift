@@ -105,7 +105,8 @@ public struct SyncAccount: Codable, Equatable, Sendable {
 }
 
 public enum SharedSync {
-    public static let protocolVersion = 1
+    /// 1: done marks. 2: also events, schedules and (later) other things you own. Version 1 requests are still answered.
+    public static let protocolVersion = 2
     public static let done = "done"
     public static let maxValues = 50_000
     /// A stamp further ahead than this is refused: it would win over everything done for a long time.
@@ -120,10 +121,10 @@ public enum SharedSync {
 
     /// Whether a value from outside has the shape and size this version will store.
     public static func isValid(_ v: WireValue, host: String, now: Date) -> Bool {
+        guard isReplica(v.at.by), v.at.ms >= 0, v.at.n >= 0, v.at.n < 1_000_000_000, v.at.ms <= milliseconds(now) + maxFuture else { return false }
+        if CalendarSync.kind(of: v.key) != nil { return CalendarSync.isValid(v) }
         guard v.key.hasPrefix("sgy:\(host)/"), v.key.utf8.count <= 260,
-              v.field.range(of: "^[a-zA-Z]{1,40}$", options: .regularExpression) != nil,
-              isReplica(v.at.by), v.at.ms >= 0, v.at.n >= 0, v.at.n < 1_000_000_000,
-              v.at.ms <= milliseconds(now) + maxFuture else { return false }
+              v.field.range(of: "^[a-zA-Z]{1,40}$", options: .regularExpression) != nil else { return false }
         if v.field == done, case .bool = v.value { return true }
         if v.field == done { return false }
         return (try? JSONEncoder().encode(v.value).count) ?? .max <= valueBytes
@@ -211,12 +212,15 @@ public enum SharedSync {
     /// Stamps what the person just changed. Comparing before and after catches every button, menu and undo.
     /// Work the app completed by itself on hand-in is not a decision, so it is not stamped.
     public static func capture(before: AppData, after data: inout AppData, replica: String, now: Date) {
-        guard let account = data.syncLink?.account.scope, before.assignments != data.assignments else { return }
+        guard let account = data.syncLink?.account.scope else { return }
+        var newest = data.sharedValues.map(\.at).max()
+        CalendarSync.capture(before: before, after: &data, account: account, replica: replica, now: now, newest: &newest)
+        guard before.assignments != data.assignments else { return }
         var was: [UUID: Assignment] = [:]
         for a in before.assignments { was[a.id] = a }
         let values = register(data, account)
         let had = index(before)
-        var newest = data.sharedValues.map(\.at).max()
+        newest = data.sharedValues.map(\.at).max()
         var changed: [WireValue] = []
         var arrived = Set<String>()
         for (key, i) in index(data).sorted(by: { $0.key < $1.key }) {
@@ -255,7 +259,7 @@ public enum SharedSync {
 
     public static func link(_ account: SyncAccount, in data: inout AppData, replica: String, now: Date) {
         data.syncLink = SyncLink(account: account, now: now)
-        merge(&data.sharedValues, enrolment(data, account: account.scope, replica: replica), account: account.scope)
+        merge(&data.sharedValues, enrolment(data, account: account.scope, replica: replica) + CalendarSync.enrolment(data, replica: replica), account: account.scope)
     }
 
     /// Applies what the extension sent. Returns false when it isn't for this copy of Desk.
@@ -270,6 +274,8 @@ public enum SharedSync {
         let good = batch.values.filter { isValid($0, host: batch.account.host, now: now) }
         merge(&data.sharedValues, good, account: batch.account.scope)
         project(&data)
+        let calendarKeys = Set(good.filter { CalendarSync.kind(of: $0.key) != nil }.map(\.key))
+        if !calendarKeys.isEmpty { CalendarSync.project(&data, keys: calendarKeys, now: now) }
         data.syncLink?.lastExchange = now
         return true
     }

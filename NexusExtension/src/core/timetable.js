@@ -146,7 +146,7 @@
   }
 
   // ---- changes (each returns a changed copy)
-  const uuid = () => (root.crypto && root.crypto.randomUUID ? root.crypto.randomUUID() : 'x' + Math.random().toString(16).slice(2) + Date.now().toString(16)).toUpperCase();
+  const uuid = () => { const b = root.crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128; const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join(''); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`; };
   const withException = (t, ex) => Object.assign({}, t, { exceptions: all(t.exceptions).concat([Object.assign({ id: uuid(), createdAt: 0 }, ex)]) });
   const closing = (t, from, to, name, rotation) => withException(t, { start: from, end: to || from, name, kind: 'closed', rotation: rotation || t.defaultClosure || 'pause' });
   const special = (t, from, to, name, templateID, rotation) => withException(t, { start: from, end: to || from, name, kind: 'special', rotation: rotation || 'pause', templateID });
