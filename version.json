@@ -1,10 +1,10 @@
 {
-  "ecosystem": "1.4.2.3",
+  "ecosystem": "1.4.2.4",
   "extension": {
-    "manifest": "1.9.5"
+    "manifest": "1.9.6"
   },
   "desk": {
-    "build": 17
+    "build": 18
   },
   "history": [
     {
@@ -41,6 +41,13 @@
       "deskMarketing": "1.4.2",
       "deskBuild": 16,
       "note": "what-if redesign, colour picker popover, letters fix"
+    },
+    {
+      "ecosystem": "1.4.2.3",
+      "extensionManifest": "1.9.5",
+      "deskMarketing": "1.4.2",
+      "deskBuild": 17,
+      "note": "what-if workspace, quieter wording"
     }
   ]
 }

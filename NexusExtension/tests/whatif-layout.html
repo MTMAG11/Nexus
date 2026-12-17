@@ -1,0 +1,52 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>What-if layout fixture: a Schoology-shaped page with Schoology-like styles</title>
+<!-- Not a unit test: tests/e2e/whatif_layout.py loads this at several widths and measures where the inspector really is.
+     ?v=a|b|c|d chooses how the report is nested, ?on=1 turns what-if on, ?theme=dark adds a dark theme. Invented data only. -->
+<style>
+  html,body{margin:0;background:#f2f2f2;color:#222;font:13px/1.45 "Helvetica Neue",Helvetica,Arial,sans-serif}
+  #wrapper{min-height:100vh}
+  #header{background:#2a5b9c;color:#fff;height:50px;line-height:50px;padding:0 20px}
+  /* The page body keeps Schoology's page narrow and centred, and clips whatever sticks out of it. */
+  #content-wrapper{max-width:1000px;margin:0 auto;padding:0 20px;overflow:hidden;box-sizing:border-box}
+  #main-content-wrapper{float:none;width:100%;padding:20px 0}
+  .gradebook-container{width:100%;max-width:960px;margin:0 auto}
+  .gradebook-course{margin:0 0 24px;background:#fff;border:1px solid #ddd}
+  .gradebook-course-title{font-size:18px;font-weight:700;padding:12px 16px;border-bottom:1px solid #ddd}
+  .gradebook-course-grades table{width:100%;border-collapse:collapse}
+  .gradebook-course-grades td{padding:8px 12px;border-bottom:1px solid #eee;vertical-align:top}
+  .gradebook-course-grades td.grade-column{width:320px;white-space:normal}
+  .gradebook-course-grades td.comment-column{display:none}
+  .gradebook-course-grades tr.item-row.hidden{display:none}
+  .max-grade{color:#666}
+  .percentage-contrib{color:#777}
+  .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  /* the dark variant: a recoloured page, as a Nexus theme makes it */
+  body.dark{background:#15181d;color:#e6e8eb;--nx-surface:#1d2127;--nx-surface2:#262b33;--nx-text:#e6e8eb;--nx-text-muted:#a4acb8;--nx-border:#38404b;--nx-accent:#7aa2ff}
+  body.dark .gradebook-course{background:#1d2127;border-color:#333}
+  body.dark .gradebook-course-title,body.dark .gradebook-course-grades td{border-color:#333}
+  /* variant d is deliberately hostile: aside is hidden site-wide and the container clips */
+  body.v-d aside{display:none}
+  body.v-d .gradebook-container{overflow:hidden}
+</style>
+<div id="wrapper"><div id="header">school</div><div id="content-wrapper"><div id="main-content-wrapper" class="main"></div></div></div>
+<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/page/whatif.js"></script><script src="fixtures/grade-report.js"></script>
+<script>
+(async () => {
+  const q = new URLSearchParams(location.search), v = q.get('v') || 'a';
+  document.body.classList.add('v-' + v); if (q.get('theme') === 'dark') document.body.classList.add('dark');
+  const main = document.getElementById('main-content-wrapper');
+  const inner = GradeReportFixture.page().replace(/^[\s\S]*?(<div class="gradebook-container">[\s\S]*<\/div>)<\/div>$/, '$1');
+  const courses = inner.replace(/^<div class="gradebook-container">/, '').replace(/<\/div>$/, '');
+  // a: courses sit directly in .gradebook-container   b: one more wrapper between them   c: no .gradebook-container at all   d: a, with hostile rules
+  main.innerHTML = v === 'b' ? `<div class="gradebook-container"><div id="gradebook-list">${courses}</div></div>` : v === 'c' ? `<div id="gradebook-list">${courses}</div>` : inner;
+  sessionStorage.setItem('nexus-whatif-on', q.get('on') === '1' ? '1' : '0');
+  window.__wi = NexusWhatIfPage.mount({ data: {}, settings: {} }, {}, document);
+  await new Promise((r) => setTimeout(r, 400));
+  const n = Number(q.get('edit') || 0);
+  const typeIn = (el, val) => { el.value = val; el.dispatchEvent(new Event('input', { bubbles: true })); };
+  const boxes = [...document.querySelectorAll('.nx-wi-edit input[type=text]:not(.nx-wi-max)')];
+  [['8'], ['41'], ['30'], ['40']].slice(0, n).forEach(([val], i) => boxes[i] && typeIn(boxes[i], val));
+  document.title += ' ready';
+})();
+</script>

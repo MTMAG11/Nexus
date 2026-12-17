@@ -87,6 +87,8 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
+    ['1.4.2.4', ['What-if now always shows its results panel: the report on the left, the panel on the right, wherever Schoology nests the report. The panel is shown the moment What-if is on, and on narrow windows a “Show results panel” button opens it.',
+      'Projected grades, category changes, grade differences and resets live only in the panel; the report keeps just the compact score fields.']],
     ['1.4.2.3', ['What-if on the grade report is now a workspace: the report on the left and a sticky panel on the right showing, per changed course, the recorded grade, the projected grade and letter, the point difference, affected categories and changed assignments, with Undo and resets. On small windows the panel collapses.',
       'Quieter wording across Nexus: explanations moved into small help tooltips, fewer repeated labels, a compact grade status line, and percentage plus letter shown together by default.',
       'When Nexus’s calculation differs from the grade Schoology records, the what-if panel measures why (rubric items without points, Missing work, categories already off) instead of guessing.',

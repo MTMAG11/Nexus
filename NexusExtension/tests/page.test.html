@@ -316,34 +316,33 @@ check('every data-changing message names the account of this tab', sent.filter((
   // Quiz 1 is 33/39 and Quiz 2 has no grade and no maximum: type a score only, and the page asks for the maximum
   const q2 = rowOf('8004').querySelectorAll('.nx-wi-edit input[type=text]');
   typeIn(q2[0], '30'); await wait(50);
-  check('what-if: a score for ungraded work without a maximum asks for one and changes nothing', [rowOf('8004').querySelector('.nx-wi-warn').textContent, document.querySelectorAll('.nx-wi-out').length], ['Add the maximum', 0]);
+  check('what-if: a score for ungraded work without a maximum asks for one and changes nothing', [rowOf('8004').querySelector('.nx-wi-warn').textContent, ins().querySelectorAll('[data-nx-wi-course]').length], ['Add the maximum', 0]);
   typeIn(q2[1], '40'); await wait(50);
   // Quizzes: (33+30)/(39+40) = 79.75%; categories Homework 100 (w20), Tests 100 (w50), Quizzes 79.75 (w30): 20+50+23.924 = 93.92%
-  const quizOut = rowOf('900-3') || [...wrap.querySelectorAll('tr.category-row')].find((r) => /Quizzes/.test(r.textContent));
   const catRows = [...wrap.querySelectorAll('tr.category-row')];
   const quizzes = catRows.find((r) => /Quizzes/.test(r.textContent));
   const periodRow = wrap.querySelector('tr.period-row'), courseRow = wrap.querySelector('tr.course-row');
-  check('what-if: the category, the period and the course recalculate live and are labelled', [quizzes.querySelector('.nx-wi-out').textContent.replace(/\s+/g, ' '), /93\.92/.test(courseRow.querySelector('.nx-wi-out').textContent), /What-if/.test(courseRow.querySelector('.nx-wi-out').textContent), /was 95\.38%/.test(courseRow.querySelector('.nx-wi-out').textContent)], [quizzes.querySelector('.nx-wi-out').textContent.replace(/\s+/g, ' '), true, true, true]);
-  check('what-if: the category shows its what-if value next to the real one', /79\.75%/.test(quizzes.querySelector('.nx-wi-out').textContent) && /84\.62%/.test(quizzes.querySelector('.nx-wi-out').textContent), true);
+  const insText = () => ins().textContent.replace(/\s+/g, ' ');
+  check('what-if: the course recalculates live in the inspector, labelled an estimate, and nothing is repeated under the report grades', [/93\.92/.test(insText()), /What-if estimate/.test(insText()), wrap.querySelectorAll('.nx-wi-out').length], [true, true, 0]);
+  check('what-if: the category shows its what-if value next to the real one, in the inspector', /79\.75%/.test(insText()) && /84\.62%/.test(insText()), true);
   check('what-if: the real grades on the page are still Schoology’s own', [courseRow.querySelector('.rounded-grade').textContent, quizzes.querySelector('.rounded-grade').textContent], ['95.39%', '84.62%']);
   // exclude an assignment: drop Unit test (50/50) -> Tests has no work; weights rescale over Homework and Quizzes(79.75)
   rowOf('8002').querySelector('input[type=checkbox]').click(); await wait(50);
-  check('what-if: excluding an assignment is a simulation too (struck through, recalculated)', [rowOf('8002').classList.contains('nx-wi-excluded'), /(\d+(\.\d+)?)%/.exec(courseRow.querySelector('.nx-wi-out').textContent)[1]], [true, String(Math.round((100 * 20 + 79.75 * 30) / 50 * 100) / 100)]);
+  check('what-if: excluding an assignment is a simulation too (struck through, recalculated)', [rowOf('8002').classList.contains('nx-wi-excluded'), /(\d+(\.\d+)?)%/.exec(ins().querySelector('.nx-wi-proj').textContent)[1]], [true, String(Math.round((100 * 20 + 79.75 * 30) / 50 * 100) / 100)]);
   check('what-if: the count of hypothetical changes is shown', ins().querySelector('.nx-wi-count').textContent, '2 changes');
-  // per-assignment reset
-  [...rowOf('8002').querySelectorAll('button')].find((b) => b.textContent === 'Reset').click(); await wait(50);
+  // per-assignment undo lives in the inspector
+  [...ins().querySelectorAll('.nx-wi-list button')].find((b) => /Unit test/.test(b.getAttribute('aria-label') || '')).click(); await wait(50);
   check('what-if: resetting one assignment brings it back', [rowOf('8002').classList.contains('nx-wi-excluded'), ins().querySelector('.nx-wi-count').textContent], [false, '1 change']);
   // a weighted what-if on a course with letter grades only is not invented: English shows an estimate note, no number from nothing
   const english = [...wrap.querySelectorAll('.gradebook-course')][1];
-  check('what-if: a course with only letters gets an honest estimate note, no invented percentage', [!!english.querySelector('[data-nx-wi-note]').textContent, english.querySelectorAll('.nx-wi-out').length], [true, 0]);
+  check('what-if: a course with only letters is not given an invented percentage', [english.querySelectorAll('.nx-wi-out').length, !!ins().querySelector('[data-nx-wi-course="English 10: Section 4"]')], [0, false]);
   {
     // the redesign: a known maximum is not an input until asked for; reset shows only when changed; the change is spelled out
     const map = rowOf('8001');
     check('what-if: where Schoology gives the maximum there is no maximum input, only a way to change it', [map.querySelectorAll('.nx-wi-edit input[type=text]').length, map.querySelector('.nx-wi-maxbtn').textContent, rowOf('8004').querySelectorAll('.nx-wi-edit input[type=text]').length], [1, '/ 10', 2]);
-    check('what-if: a row’s Reset only appears once it has a value', [map.querySelector('.nx-wi-undo').hidden, rowOf('8004').querySelector('.nx-wi-undo').hidden], [true, false]);
+    check('what-if: rows hold only the compact fields; resets live in the inspector', [map.querySelectorAll('.nx-wi-undo,.nx-wi-out').length, rowOf('8004').querySelectorAll('.nx-wi-undo,.nx-wi-out').length], [0, 0]);
     map.querySelector('.nx-wi-maxbtn').click(); await wait(50);
     check('what-if: the maximum can still be overridden', [map.querySelectorAll('.nx-wi-edit input[type=text]').length, map.querySelector('.nx-wi-max').placeholder], [2, '10']);
-    check('what-if: the course shows projected, previous and the point difference', [/\u22121\.46 pts|-1\.46 pts/.test(courseRow.querySelector('.nx-wi-out').textContent), courseRow.querySelector('.nx-wi-delta').getAttribute('data-dir')], [true, 'down']);
     const sec = ins().querySelector('[data-nx-wi-course]');
     check('what-if: the inspector lists each changed course with recorded, projected and the point difference', [!!sec && /World History/.test(sec.textContent), !!sec && /Recorded/.test(sec.textContent), !!sec && /93\.92%/.test(sec.querySelector('.nx-wi-proj').textContent), !!sec && sec.querySelector('.nx-wi-delta').getAttribute('data-dir')], [true, true, true, 'down']);
     check('what-if: it names the affected categories and the modified assignments with original and hypothetical scores', [!!sec && /Quizzes/.test(sec.textContent) && /79\.75%/.test(sec.textContent), !!sec && /Quiz 2/.test(sec.textContent) && /30\/40/.test(sec.textContent)], [true, true]);
@@ -353,15 +352,15 @@ check('every data-changing message names the account of this tab', sent.filter((
     check('what-if: only courses with changes appear in the inspector', [ins().querySelectorAll('[data-nx-wi-course]').length], [1]);
   }
   // course reset and reset all
-  wrap.querySelector('.nx-wi-course-reset button').click(); await wait(50);
-  check('what-if: the course reset clears that course', [document.querySelectorAll('.nx-wi-out').length, ins().querySelector('.nx-wi-count').textContent], [0, '']);
+  ins().querySelector('[data-nx-wi-course] .nx-wi-btn').click(); await wait(50);
+  check('what-if: the course reset in the inspector clears that course', [ins().querySelectorAll('[data-nx-wi-course]').length, ins().querySelector('.nx-wi-count').textContent], [0, '']);
   q2.length; const q2b = rowOf('8004').querySelectorAll('.nx-wi-edit input[type=text]'); typeIn(q2b[0], '5'); typeIn(q2b[1], '10'); await wait(50);
   ins().querySelector('.nx-wi-resetall').click(); await wait(50);
   check('what-if: reset all clears everything', [document.querySelectorAll('.nx-wi-out').length, [...document.querySelectorAll('.nx-wi-edit input[type=text]')].every((i) => i.value === '')], [0, true]);
   check('what-if: nothing was sent to Schoology, stored or recorded as history', [sent.slice(sentBefore).filter((m) => m.type === 'nxOp').length, JSON.stringify(Object.keys(mem).sort().map((k) => [k, mem[k]])).includes('whatif'), JSON.stringify(Object.keys(mem).sort().map((k) => [k, mem[k]])) === memBefore || Object.keys(mem).every((k) => !/grade|hist/i.test(k) || memBefore.includes(k))], [0, false, true]);
   check('what-if: no network request or form was created by the fields', [document.querySelectorAll('#wi-report form').length, document.querySelectorAll('#wi-report .nx-wi-edit input').length > 0], [0, true]);
   bar.querySelector('.nx-wi-tog').click(); await wait(100);
-  check('what-if: turning it off removes every field and leaves the report exactly as it was', [document.querySelectorAll('.nx-wi-edit,.nx-wi-out,.nx-wi-course-reset,.nx-wi-course-note').length, snap() === before], [0, true]);
+  check('what-if: turning it off removes every field and leaves the report exactly as it was', [document.querySelectorAll('.nx-wi-edit,.nx-wi-out').length, snap() === before], [0, true]);
   globalThis.__nexusController.destroy();
   check('what-if: leaving removes the toolbar too', document.querySelectorAll('[data-nx-wi=bar]').length, 0);
   wrap.remove(); globalThis.__nexusTestPath = undefined;

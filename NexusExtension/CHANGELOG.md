@@ -2,6 +2,19 @@
 
 Beta packages are built locally, kept on the owner's Desktop and not published.
 
+## 1.4.2.4 (manifest 1.9.6)
+
+- Corrective: V1.4.2.3's What-if inspector depended on Schoology nesting its courses directly in `.gradebook-container` and on no site rule
+  hiding an `<aside>`. On a page that differed it was placed below the report or not displayed. Root cause and fix: the panel now sits in a
+  workspace element Nexus creates around the report while What-if is on (removed again when off), is not an `<aside>`, releases the
+  page's narrow clipped column, and is checked against what is actually rendered: if it is not displayed beside the report it is pinned
+  to the window instead (`data-nx-wi-layout` says which). The old tests only checked DOM contents, never geometry.
+- Report: 70-75% width, panel 27% (300-400 px) sticky on the right; below 1100 px the panel stacks and a "Show results panel" button opens it.
+- Projected grades, category changes, differences, per-assignment Undo, course reset and Reset all are only in the panel; no results
+  are repeated under the report's grades; rows keep the compact score fields.
+- New rendered-layout test `tests/e2e/whatif_layout.py` with a Schoology-shaped fixture (`tests/whatif-layout.html`): four nestings,
+  1280/1440/1920 and narrow widths, off / on / changed, light and dark.
+
 ## 1.4.2.3 (manifest 1.9.5)
 
 - Grade Report what-if is a two-column workspace: the report moves left and a sticky inspector (collapsible on narrow windows) lists
