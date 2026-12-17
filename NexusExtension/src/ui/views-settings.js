@@ -87,6 +87,7 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
+    ['1.4.1', ['Nexus Extension and Nexus Desk now share one version number. Nothing else changed.']],
     ['1.4.0', ['A real calendar: month, week, day and agenda, with your own events (repeating, all day, several days), quick add, drag to reschedule and Undo. Schoology deadlines are shown too but are never changed.',
       'Settings, School schedule: set up periods, times, A/B or rotating days, early dismissals, days off and terms once. Home’s Day Line and the calendar follow it.',
       'Events and schedules can be shared with Nexus Desk, both ways, from Settings, Nexus Desk. Off until you turn it on, and nothing leaves your computer.']],

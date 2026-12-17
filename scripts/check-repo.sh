@@ -14,6 +14,7 @@ git grep -nIE -- '-----BEGIN [A-Z ]*PRIVATE KEY-----|ghp_[A-Za-z0-9]{30,}' -- . 
 git ls-files --stage | grep -E '^160000' && fail "a nested repository or submodule is tracked"
 for d in NexusDesk NexusExtension; do [ -e "$d/.git" ] && fail "$d has its own .git"; done
 for f in scripts/*.sh; do bash -n "$f" || fail "syntax error in $f"; done
+python3 -I scripts/version.py check || fail "version numbers"
 
 [ $failed = 0 ] && echo "Repository checks passed."
 exit $failed

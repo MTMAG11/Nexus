@@ -6,6 +6,7 @@ temporary self-signed certificate, serves only synthetic pages from 127.0.0.1, a
 Usage: tests/e2e/run.py <extracted-package-folder> <screenshot-folder>
 """
 import sys, time, tempfile, json, base64, os, subprocess, ssl, threading, http.server, struct
+VER = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'version.json')))
 sys.dont_write_bytecode = True   # Chrome will not load a folder holding __pycache__
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cdp import CDP
@@ -65,7 +66,7 @@ try:
     s_sw = c.attach(sw['targetId'])
     man = c.ev(s_sw, 'JSON.stringify(chrome.runtime.getManifest())')
     man = json.loads(man)
-    check('manifest version 1.9.0 / 1.4.0', (man['version'], man['version_name']) == ('1.9.0', '1.4.0'), (man['version'], man['version_name']))
+    check('manifest version matches version.json', (man['version'], man['version_name']) == (VER['extension']['manifest'], VER['ecosystem']), (man['version'], man['version_name']))
     perms = c.ev(s_sw, 'chrome.permissions.getAll().then(p=>JSON.stringify(p))')
     perms = json.loads(perms)
     check('granted permissions are only storage, offscreen, alarms and Schoology', sorted(perms['permissions']) == ['alarms', 'offscreen', 'storage'] and perms['origins'] == ['https://*.schoology.com/*'], perms)
