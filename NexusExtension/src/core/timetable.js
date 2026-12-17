@@ -167,6 +167,36 @@
     return found;
   }
 
+  // ---- the live school day, in the shape Home's Day Line already draws
+  /**
+   * Where today stands, from the timetables (live ones only). `clock` gives the school's offset from UTC so "today" is the
+   * school's day; the result has the same shape as NexusSchedule.dayPlan. Returns null when no timetable covers today.
+   * Passing time between periods is not an entry. Nothing is invented: a day with no school has no entries.
+   */
+  function dayPlan(list, now, clock) {
+    list = all(list);
+    if (!list.length) return null;
+    const wall = now + clock.at(now), today = Math.floor(wall / DAY);
+    const inst = (w) => w - clock.at(w - clock.at(w));
+    const of = (d) => {
+      const r = day(d, list);
+      const periods = r.state !== 'school' ? [] : r.blocks.filter((b) => b.kind !== 'passing').map((b) => ({ name: b.className || b.title, start: inst(d * DAY + b.startMinute * 60000), end: inst(d * DAY + b.endMinute * 60000),
+        ...(b.room ? { room: b.room } : {}), ...(b.color ? { color: b.color } : {}), kind: b.kind, scheduled: true })).sort((a, b) => a.start - b.start || a.end - b.end);
+      return { r, periods };
+    };
+    const t = of(today);
+    if (!active(today, list)) return null;
+    const current = t.periods.filter((p) => p.start <= now && now < p.end), next = t.periods.find((p) => p.start > now) || null;
+    let state;
+    if (current.length) state = { kind: 'class', current, next, ends: Math.min(...current.map((p) => p.end)) };
+    else if (next) { const done = t.periods.filter((p) => p.end <= now); state = { kind: done.length ? 'between' : 'before', current: [], next, gap: next.start - Math.max(...done.map((p) => p.end), now) }; }
+    else state = { kind: t.periods.length ? 'after' : 'none', current: [], next: null };
+    if (state.kind === 'none' && t.r.state === 'closed') state.reason = t.r.exceptionName || 'No school today';
+    let after = null;
+    if (state.kind === 'after' || state.kind === 'none') for (let i = 1; i <= 42 && !after; i++) { const n = of(today + i); if (n.periods.length) after = { inDays: i, wall: (today + i) * DAY, periods: n.periods }; }
+    return { state, today: t.periods, next: after, source: 'schedule' };
+  }
+
   // ---- starting points: blank, editable skeletons (periods labelled in order with even times). Not any school's timetable.
   const STARTERS = [['fixedDaily', 'Same every day'], ['weekly', 'Different each weekday'], ['alternatingDays', 'A / B days'], ['rotation', 'Rotating days'], ['alternatingWeeks', 'Alternating weeks']];
   /** options: { kind, name, start 'YYYY-MM-DD', end, periods=7, rotationLength=3, firstStart=480, periodMinutes=50, gap=5, schoolWeekdays=[2..6] } */
@@ -190,5 +220,5 @@
     return t;
   }
 
-  root.NexusTimetable = { parse, iso, weekdayOf, active, resolved, resolve, day, effective, rotationPosition, withException, closing, special, removingException, problems, uuid, starter, STARTERS };
+  root.NexusTimetable = { parse, iso, weekdayOf, active, resolved, resolve, day, effective, rotationPosition, withException, closing, special, removingException, problems, uuid, starter, STARTERS, dayPlan };
 })(globalThis);

@@ -18,8 +18,20 @@
   const dateOf = (key, opts) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, opts); };
   const todayKey = (ctx) => A.nowKey(ctx.now).slice(0, 10);
 
-  const plan = (ctx, now = Date.now()) => (ctx.data.schedule && ctx.settings.dashboard.showPeriod ? S().dayPlan(ctx.data.schedule, now, clockOf(ctx)) : null);
-  const courseOf = (ctx, period) => { const id = S().courseFor(ctx.data.schedule, period.name, ctx.courseViews); return ctx.courseViews.find((c) => c.id === id) || null; };
+  /** The schedule set up in Nexus comes first; an imported calendar file is used only when there is none for today. */
+  const plan = (ctx, now = Date.now()) => {
+    if (!ctx.settings.dashboard.showPeriod) return null;
+    const own = ctx.cal && root.NexusCalStore.active(ctx.cal).timetables;
+    const mine = own && own.length ? root.NexusTimetable.dayPlan(own, now, clockOf(ctx)) : null;
+    return mine || (ctx.data.schedule ? S().dayPlan(ctx.data.schedule, now, clockOf(ctx)) : null);
+  };
+  /** The course a period is: one you chose, one with exactly the period's name, or (from your own schedule) the class with its own colour. */
+  const courseOf = (ctx, period) => {
+    const id = S().courseFor(period.scheduled ? { map: {} } : ctx.data.schedule, period.name, ctx.courseViews);
+    const c = ctx.courseViews.find((x) => x.id === id);
+    if (c) return c;
+    return period.scheduled && period.color && period.kind === 'classPeriod' ? { id: '', name: period.name, color: period.color } : null;
+  };
   const label = (ctx, p) => { const c = courseOf(ctx, p); return c ? c.name : p.name; };
 
   /** Open work, oldest first: what is past due, then what is coming up. */
@@ -48,7 +60,7 @@
       out.sub = s.kind === 'before' ? `Starts at ${time(s.next.start, clock)}${room(s.next)}` : nextText();
       if (s.next.start - now <= 180 * MIN) { out.big = String(mins(s.next.start)); out.unit = s.kind === 'before' ? 'min to go' : 'min until next'; }
     } else if (s.kind === 'after' || s.kind === 'none') {
-      out.title = s.kind === 'after' ? 'School’s out' : 'No classes today';
+      out.title = s.kind === 'after' ? 'School’s out' : (s.reason || 'No classes today');
       const n = p.next;
       out.sub = n ? `${n.inDays === 1 ? 'Tomorrow' : dayName(n.wall, { weekday: 'long' })} starts with ${label(ctx, n.periods[0])} at ${time(n.periods[0].start, clock)}` : 'Nothing else on your calendar in the next six weeks';
     }
@@ -67,7 +79,7 @@
     const blocks = laid.map(([p, lane]) => {
       const c = courseOf(ctx, p);
       const current = live && p.start <= now && now < p.end, past = live && p.end <= now;
-      const url = c && ctx.origin ? `${ctx.origin}/course/${c.id}/materials` : '';
+      const url = c && c.id && ctx.origin ? `${ctx.origin}/course/${c.id}/materials` : '';
       const name = c ? c.name : p.name, when = `${time(p.start, clock, true)}–${time(p.end, clock, true)}`;
       return h(url ? 'a' : 'div', { class: 'blk' + (current ? ' cur' : '') + (past ? ' past' : '') + (c ? '' : ' plain'), href: url || null, title: `${name}, ${when}${p.room ? ', ' + p.room : ''}`,
         'data-start': String(p.start), 'data-end': String(p.end),
@@ -221,7 +233,7 @@
       if (calc.unweighted !== null) facts.push(fact(`GPA ${calc.unweighted.toFixed(2)}${calc.incomplete ? ' (incomplete)' : ''}`, () => ctx.act.go('grades', { tab: 'gpa' })));
     }
     const p = plan(ctx);
-    if (!ctx.data.schedule) facts.push(h('button', { type: 'button', class: 'fact add', on: { click: () => ctx.act.go('settings', { tab: 'appearance', section: 'schedule' }) } }, '+ Add your timetable'));
+    if (!ctx.data.schedule && !(ctx.cal && root.NexusCalStore.active(ctx.cal).timetables.length)) facts.push(h('button', { type: 'button', class: 'fact add', on: { click: () => ctx.act.go('settings', { tab: 'schedule' }) } }, '+ Add your timetable'));
     else if (p && ['unreadable', 'ended'].includes(p.state.kind)) facts.push(fact(p.state.kind === 'ended' ? 'Your imported calendar has ended' : 'Your calendar uses an unknown time zone', () => ctx.act.go('settings', { tab: 'appearance', section: 'schedule' }), 'bad'));
     return h('div', { class: 'pagehead' },
       h('div', {}, h('h1', {}, new Date(ctx.now).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })), h('div', { class: 'facts' }, facts)),

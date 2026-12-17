@@ -515,6 +515,21 @@
 .nx .caltoast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:2147482500;background:var(--nx-text);color:var(--nx-bg);padding:8px 14px;border-radius:99px;box-shadow:0 8px 24px rgba(0,0,0,.3);font-size:.9em;display:flex;gap:6px;align-items:center}
 .nx .caltoast .btn{color:inherit;background:none;border:0;text-decoration:underline;padding:0 4px;font-weight:650}
 @media (max-width:760px){.nx .calmonth .cell{min-height:70px}.nx .calmonth .ev span{display:none}.nx .calmonth .ev{height:7px;padding:0;margin-top:3px}.nx .calmonth .due span{display:none}.nx .grid2{grid-template-columns:1fr}.nx .tghead,.nx .tgscroll{grid-template-columns:40px repeat(var(--days),minmax(0,1fr))}}
+.nx .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.nx .schedpane input[type=text],.nx .schedpane input[type=date],.nx .schedpane input[type=time],.nx .schedpane input[type=number],.nx .schedpane select,.nx .schedpane textarea{background:var(--nx-surface2);border:1px solid var(--nx-border);border-radius:var(--r);padding:6px 8px;min-width:0;color:var(--nx-text);width:100%}
+.nx .schedpane .row input,.nx .schedpane .row select{width:auto}
+.nx .schedpane input[type=color]{width:34px;height:30px;padding:2px;cursor:pointer}
+.nx .perlist,.nx .blklist,.nx .offlist{display:flex;flex-direction:column;gap:6px}
+.nx .perrow{display:grid;grid-template-columns:84px minmax(120px,1fr) 34px minmax(80px,.5fr) auto;gap:8px;align-items:center}
+.nx .perlabel,.nx .blklabel{font-size:.92em;color:var(--nx-text-muted)}
+.nx .blkrow{display:grid;grid-template-columns:minmax(90px,1fr) 118px 118px auto;gap:8px;align-items:center}
+.nx .schedpane .blkrow input.blklabel{color:var(--nx-text)}
+.nx .offrow{display:grid;grid-template-columns:minmax(120px,1.2fr) auto auto auto;gap:8px 12px;align-items:center;padding:4px 0;border-top:1px solid color-mix(in srgb,var(--nx-border) 70%,transparent)}
+.nx .offrow:first-child{border-top:0}
+.nx .nogap{gap:0}
+.nx .fillbox summary{cursor:pointer;color:var(--nx-text-muted);font-size:.9em;margin-bottom:8px}
+.nx .addoff{border-top:1px solid var(--nx-border);padding-top:12px}
+@media (max-width:760px){.nx .perrow{grid-template-columns:70px 1fr 34px}.nx .perrow .perroom,.nx .perrow .row.nogap{display:none}.nx .grid3{grid-template-columns:1fr}.nx .blkrow{grid-template-columns:1fr 1fr 1fr auto}}
 @media (forced-colors:active){.nx .cal .ev{border:1px solid CanvasText}.nx .cal .due i{border-color:CanvasText}}
 `;
 

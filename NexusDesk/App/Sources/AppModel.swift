@@ -33,7 +33,7 @@ enum Section: String, CaseIterable, Identifiable {
     }
 }
 
-enum CalendarMode: String, CaseIterable { case day = "Day", week = "Week", month = "Month" }
+enum CalendarMode: String, CaseIterable { case day = "Day", week = "Week", month = "Month", agenda = "Agenda" }
 enum ScheduleMode: String, CaseIterable { case day = "Day", week = "Week" }
 
 /// The timetable dialogs, each about one day.
@@ -280,6 +280,19 @@ final class AppModel {
     func visibleAgenda(from: Date, to: Date) -> [AgendaItem] {
         let hidden = Set(data.preferences.hiddenCalendarCategories ?? [])
         return agenda(from: from, to: to).filter { !hidden.contains($0.category.rawValue) }
+    }
+
+    /// Moves a calendar item you made yourself (undoable). Deadlines from Schoology, feed and Apple Calendar events stay where they are.
+    func moveEvent(_ item: AgendaItem, days: Int, minutes: Int) {
+        guard case .event(let id) = item.kind else { return }
+        var moved = false
+        perform("Move Event", announce: "Moved “\(item.title)”") { moved = EventSeries.move(id, occurrence: item.start, days: days, minutes: minutes, in: &$0) }
+        if !moved { show("That event can’t be moved here.") }
+    }
+
+    func isMovable(_ item: AgendaItem) -> Bool {
+        guard case .event(let id) = item.kind, let e = data.events.first(where: { $0.id == id }) else { return false }
+        return EventSeries.isMovable(e)
     }
 
     /// Times for classes are the school's, not the Mac's.

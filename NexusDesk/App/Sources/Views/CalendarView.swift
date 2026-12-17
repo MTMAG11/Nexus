@@ -26,6 +26,7 @@ struct CalendarView: View {
             case .day: TimeGrid(days: [cal.startOfDay(for: model.calendarDate)])
             case .week: TimeGrid(days: weekDays)
             case .month: MonthGrid()
+            case .agenda: AgendaList()
             }
         }
     }
@@ -42,12 +43,16 @@ struct CalendarView: View {
             let days = weekDays
             return "\(days[0].formatted(.dateTime.month().day())) – \(days[6].formatted(.dateTime.month().day().year()))"
         case .month: return model.calendarDate.formatted(.dateTime.month(.wide).year())
+        case .agenda:
+            let end = cal.date(byAdding: .day, value: 20, to: model.calendarDate)!
+            return "\(model.calendarDate.formatted(.dateTime.month().day())) – \(end.formatted(.dateTime.month().day().year()))"
         }
     }
 
     private func move(_ direction: Int) {
-        let unit: Calendar.Component = model.calendarMode == .day ? .day : model.calendarMode == .week ? .weekOfYear : .month
-        model.calendarDate = cal.date(byAdding: unit, value: direction, to: model.calendarDate)!
+        let unit: Calendar.Component = model.calendarMode == .day || model.calendarMode == .agenda ? .day : model.calendarMode == .week ? .weekOfYear : .month
+        let step = model.calendarMode == .agenda ? 21 : 1
+        model.calendarDate = cal.date(byAdding: unit, value: direction * step, to: model.calendarDate)!
     }
 }
 
@@ -73,7 +78,17 @@ private struct ItemChip: View {
         .opacity(item.completed ? 0.5 : 1)
         .contentShape(Rectangle())
         .onTapGesture { model.open(item) }
+        .modifier(MovableChip(item: item))
         .help("\(item.title) — \(item.subtitle)")
+    }
+}
+
+/// Your own events can be dragged to another day in the month; deadlines, feed and Apple Calendar items cannot.
+private struct MovableChip: ViewModifier {
+    @Environment(AppModel.self) private var model
+    var item: AgendaItem
+    func body(content: Content) -> some View {
+        if model.isMovable(item) { content.draggable(item.id) } else { content }
     }
 }
 
@@ -82,6 +97,7 @@ private struct TimeGrid: View {
     var days: [Date]
     private let hourHeight: CGFloat = 48
     private let gutter: CGFloat = 54
+    @State private var dragging: (id: String, translation: CGSize)?
     private var cal: Calendar { .current }
 
     /// Deadlines and all-day items sit in the top strip; timed events go on the grid.
@@ -177,7 +193,18 @@ private struct TimeGrid: View {
                     .clipped()
                     .contentShape(Rectangle())
                     .onTapGesture { model.open(item) }
-                    .offset(x: CGFloat(lane) * width + 1, y: top)
+                    .offset(x: CGFloat(lane) * width + 1 + (dragging?.id == item.id ? dragging!.translation.width : 0), y: top + (dragging?.id == item.id ? dragging!.translation.height : 0))
+                    .zIndex(dragging?.id == item.id ? 1 : 0)
+                    .opacity(dragging?.id == item.id ? 0.7 : 1)
+                    .gesture(model.isMovable(item) ? DragGesture(minimumDistance: 8)
+                        .onChanged { dragging = (item.id, $0.translation) }
+                        .onEnded { value in
+                            dragging = nil
+                            // Snap to 15 minutes; a drag across columns changes the day.
+                            let minutes = Int((value.translation.height / hourHeight * 60 / 15).rounded()) * 15
+                            let days = Int((value.translation.width / max(1, geo.size.width)).rounded())
+                            model.moveEvent(item, days: days, minutes: minutes)
+                        } : nil)
                 }
                 if cal.isDateInToday(day) {
                     Rectangle().fill(.red).frame(height: 1.5)
@@ -254,5 +281,63 @@ private struct MonthGrid: View {
         .clipped()
         .onTapGesture(count: 2) { model.editor = .newEvent(cal.date(bySettingHour: 9, minute: 0, second: 0, of: day)!) }
         .onTapGesture { model.calendarDate = day; model.calendarMode = .day }
+        .dropDestination(for: String.self) { ids, _ in
+            guard let id = ids.first, let item = items.first(where: { $0.id == id }) else { return false }
+            let delta = cal.dateComponents([.day], from: cal.startOfDay(for: item.start), to: day).day ?? 0
+            guard delta != 0 else { return false }
+            model.moveEvent(item, days: delta, minutes: 0)
+            return true
+        }
+    }
+}
+
+
+/// The next three weeks as a list, day by day: what is on, when, and what is due.
+private struct AgendaList: View {
+    @Environment(AppModel.self) private var model
+    private var cal: Calendar { .current }
+
+    var body: some View {
+        let first = cal.startOfDay(for: model.calendarDate)
+        let last = cal.date(byAdding: .day, value: 21, to: first)!
+        let items = model.visibleAgenda(from: first, to: last)
+        let days = (0..<21).compactMap { cal.date(byAdding: .day, value: $0, to: first) }
+        let busy = days.filter { day in items.contains { covers($0, day) } }
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 14) {
+                if busy.isEmpty {
+                    ContentUnavailableView("Nothing planned", systemImage: "calendar", description: Text("Add an event with New Event, or import your school schedule."))
+                        .padding(.top, 40)
+                }
+                ForEach(busy, id: \.self) { day in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 8) {
+                            Text(cal.isDateInToday(day) ? "Today" : cal.isDateInTomorrow(day) ? "Tomorrow" : day.formatted(.dateTime.weekday(.wide)))
+                                .font(.headline).foregroundStyle(cal.isDateInToday(day) ? Theme.accent : .primary)
+                            Text(day.formatted(.dateTime.month().day())).foregroundStyle(.secondary)
+                        }
+                        ForEach(items.filter { covers($0, day) }.sorted(by: order)) { item in
+                            HStack(spacing: 10) {
+                                Text(item.allDay ? "All day" : item.isDeadline ? "Due" : "\(Format.time(item.start))–\(Format.time(item.end))")
+                                    .font(.caption).foregroundStyle(.secondary).monospacedDigit().frame(width: 96, alignment: .leading)
+                                ItemChip(item: item)
+                            }
+                        }
+                    }
+                    Divider()
+                }
+            }
+            .padding(.horizontal, 16).padding(.vertical, 8)
+        }
+    }
+
+    private func covers(_ item: AgendaItem, _ day: Date) -> Bool {
+        let next = cal.date(byAdding: .day, value: 1, to: day)!
+        return item.start < next && (item.end > day || item.start >= day)
+    }
+    /// All-day and deadlines first, then by time.
+    private func order(_ a: AgendaItem, _ b: AgendaItem) -> Bool {
+        let ra = a.allDay || a.isDeadline ? 0 : 1, rb = b.allDay || b.isDeadline ? 0 : 1
+        return ra != rb ? ra < rb : a.start < b.start
     }
 }
