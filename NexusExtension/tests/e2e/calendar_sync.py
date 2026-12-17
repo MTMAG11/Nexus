@@ -91,7 +91,7 @@ try:
     def status(): return ask({'type': 'nxDeskSync', 'action': 'status'})
 
 
-    def cal(): return get('nx:cal') or {}
+    def cal(): return get('nx:cal:' + scope) or {}
     def live_events(): return sorted(e['title'] for e in (cal().get('events') or {}).values() if not e.get('deletedAt'))
     def desk_events(): return sorted(e['title'] for e in records('event') if not e.get('deletedAt'))
     def desk_event(title): return next((e for e in records('event') if e['title'] == title and not e.get('deletedAt')), None)

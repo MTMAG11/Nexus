@@ -1005,6 +1005,19 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   check('a backup never holds the sharing link or its stamps', JSON.stringify(made2).includes('"shared"') || JSON.stringify(made2).includes('ev:x'), false);
   const back = await NexusBackup.read(JSON.stringify(made2));
   check('a calendar backup reads back whole', [back.ok, Object.keys(back.backup.calendar.events).length, back.backup.calendar.timetables[tt.id].name], [true, 2, 'Year']);
+  // an account's calendar travels with that account, and the unclaimed one stays separate
+  {
+    const SC = 'school.schoology.com|77', KEY = NexusCalStore.keyFor(SC);
+    const acctCal = { v: 1, legacy: 'added', events: { [E1]: ev(E1, 'Mine', 10) }, timetables: {}, prefs: {}, shared: { on: true, values: {} } };
+    const m = NexusBackup.build({ 'nx:cal': mineCal, [KEY]: acctCal, [NexusStore.KEYS.data(SC)]: NexusStore.emptyData() }, { scope: SC, everyAccount: true, product: 'x', manifest: 'y', now: 1 });
+    check('a backup keeps an account\'s calendar with the account and the unclaimed one at the top', [Object.keys(m.accounts[0].calendar.events), Object.keys(m.calendar.events).length], [[E1], 2]);
+    const rd = await NexusBackup.read(JSON.stringify(m));
+    const pl = NexusBackup.plan({}, rd.backup, { prefer: 'here', settings: false, currentScope: SC, room: 1e9 }).writes;
+    check('restoring puts each calendar under its own key', [Object.keys(pl[KEY].events), Object.keys(pl['nx:cal'].events).length, pl[KEY].shared.on], [[E1], 2, false]);
+    const old = JSON.parse(JSON.stringify(m)); delete old.accounts[0].calendar;
+    const rd2 = await NexusBackup.read(JSON.stringify(old));
+    check('a backup from before has no account calendar and so restores none into an account', [rd2.ok, KEY in NexusBackup.plan({}, rd2.backup, { prefer: 'here', settings: false, currentScope: SC, room: 1e9 }).writes], [true, false]);
+  }
   // into a clean profile
   let p1 = NexusBackup.plan({}, back.backup, { prefer: 'here', settings: false, currentScope: null, room: 1e9 });
   check('a clean profile gets everything back and sharing stays off', [Object.keys(p1.writes['nx:cal'].events).length, p1.writes['nx:cal'].shared.on, p1.writes['nx:cal'].timetables[tt.id].start], [2, false, '2026-09-01']);

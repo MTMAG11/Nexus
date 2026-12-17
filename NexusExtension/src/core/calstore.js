@@ -5,12 +5,16 @@
 (function (root) {
   'use strict';
   const U = root.NexusUtil, E = root.NexusEvents, S = root.NexusSync, C = root.NexusCalSync, T = root.NexusTimetable;
+  // 'nx:cal' is the calendar kept before events belonged to an account (and the calendar of a browser that has never
+  // met a Schoology account). Nothing assumes who its events belong to: it stays as it is, and an account chooses
+  // whether to take them. A confirmed account's own calendar is 'nx:cal:<scope>'.
   const KEY = 'nx:cal';
+  const keyFor = (scope) => (scope ? KEY + ':' + scope : KEY);
   const LIMITS = { events: 5000, timetables: 60, values: 50000 };
   const VIEWS = ['month', 'week', 'day', 'agenda'];
   const FILTERS = ['assignments', 'school', 'personal'];
 
-  const empty = () => ({ v: 1, events: {}, timetables: {}, prefs: { view: 'month', hide: [], hiddenCourses: [], weekStart: 1, dayStart: 7, dayEnd: 21 }, shared: { on: false, values: {} } });
+  const empty = () => ({ v: 1, legacy: '', events: {}, timetables: {}, prefs: { view: 'month', hide: [], hiddenCourses: [], weekStart: 1, dayStart: 7, dayEnd: 21 }, shared: { on: false, values: {} } });
 
   function sanitizeTimetable(t) {
     if (!U.isObject(t) || typeof t.id !== 'string' || !/^[\w-]{1,64}$/.test(t.id) || !T || T.parse(t.start) === null || typeof t.name !== 'string') return null;
@@ -29,6 +33,7 @@
   function sanitize(input) {
     const out = empty();
     if (!U.isObject(input)) return out;
+    out.legacy = input.legacy === 'added' || input.legacy === 'dismissed' ? input.legacy : '';
     for (const e of Object.values(U.isObject(input.events) ? input.events : {}).slice(0, LIMITS.events)) {
       const clean = E.sanitize(e); if (clean) { clean.modifiedAt = Number.isFinite(e.modifiedAt) ? e.modifiedAt : 0; clean.createdAt = Number.isFinite(e.createdAt) ? e.createdAt : clean.modifiedAt; out.events[clean.id] = clean; }
     }
@@ -48,9 +53,9 @@
     return out;
   }
 
-  function create(area, { replica }) {
-    async function read() { const r = await area.get(KEY); return sanitize(r[KEY]); }
-    async function write(cal) { await area.set({ [KEY]: cal }); }
+  function create(area, { replica, key = KEY }) {
+    async function read() { const r = await area.get(key); return sanitize(r[key]); }
+    async function write(cal) { await area.set({ [key]: cal }); }
     // Changes are applied one at a time, so two quick edits can never overwrite each other.
     let queue = Promise.resolve();
     /** change(cal) edits the copy it is given and may return a value. quiet: do not stamp (restores, applying the other side). */
@@ -103,11 +108,26 @@
       return mutate((cal) => { cal.shared.on = true; S.merge(cal.shared.values, C.enrolment(cal, by)); }, { quiet: true });
     }
     const disable = () => mutate((cal) => { cal.shared.on = false; cal.shared.values = {}; }, { quiet: true });
-    return { read, mutate, outgoing, absorb, enrol, disable, KEY };
+    return { read, mutate, outgoing, absorb, enrol, disable, KEY: key };
   }
 
   /** Everything the calendar needs for one stretch of days, in one list. */
   const active = (cal) => ({ events: Object.values(cal.events).filter((e) => !e.deletedAt), timetables: Object.values(cal.timetables).filter((t) => !t.deletedAt) });
 
-  root.NexusCalStore = { KEY, VIEWS, FILTERS, empty, sanitize, create, active };
+  /** What an account is offered from the unclaimed calendar: the live events and schedules it holds. */
+  const offered = (legacy, mine) => {
+    const a = active(legacy);
+    return { events: a.events.length, timetables: a.timetables.length, open: !!(a.events.length || a.timetables.length) && !(mine && mine.legacy) };
+  };
+
+  /** Copies the unclaimed calendar's events and schedules into an account's calendar. What the account already has wins. */
+  function adopt(mine, legacy) {
+    let events = 0, timetables = 0;
+    for (const [id, e] of Object.entries(legacy.events)) if (!e.deletedAt && !mine.events[id]) { mine.events[id] = JSON.parse(JSON.stringify(e)); events++; }
+    for (const [id, t] of Object.entries(legacy.timetables)) if (!t.deletedAt && !mine.timetables[id]) { mine.timetables[id] = JSON.parse(JSON.stringify(t)); timetables++; }
+    mine.legacy = 'added';
+    return { events, timetables };
+  }
+
+  root.NexusCalStore = { KEY, keyFor, offered, adopt, VIEWS, FILTERS, empty, sanitize, create, active };
 })(globalThis);

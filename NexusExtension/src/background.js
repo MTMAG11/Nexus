@@ -110,7 +110,26 @@ async function remember(found, extra = {}) {
 
 // The Nexus Desk link is an optional module: nothing talks to the Mac app unless it was switched on.
 const nx = NexusStore.create(chrome.storage.local);
-const cal = NexusCalStore.create(chrome.storage.local, { replica: () => nx.replica() });
+// One calendar store per key, so every change to one calendar queues behind the others (see core/calstore.js).
+const calStores = new Map();
+function calAt(key) {
+  if (!calStores.has(key)) calStores.set(key, NexusCalStore.create(chrome.storage.local, { replica: () => nx.replica(), key }));
+  return calStores.get(key);
+}
+/** A confirmed account's own calendar. */
+const calOf = (scope) => calAt(NexusCalStore.keyFor(scope));
+/** The calendar from before events belonged to an account. Never changed by an account; it only offers copies. */
+const calLegacy = () => calAt(NexusCalStore.KEY);
+/**
+ * The calendar the caller may use: a confirmed account's, or the unclaimed one only while no Schoology account has ever
+ * been confirmed here (a browser used for the calendar alone). Otherwise null: it is not clear whose it would be.
+ */
+async function calHere(userId, sender) {
+  const who = await scopeFor(userId, sender);
+  if (who.scope) return { scope: who.scope, store: calOf(who.scope) };
+  if (!Object.keys(await idHosts()).length) return { scope: '', store: calLegacy() };
+  return null;
+}
 // First in the queue: every later change waits its turn behind it. Code already in the queue must never queue again and
 // wait, so it calls migrateIds directly.
 const ready = locked(async () => { await nx.init(); await migrateIds(); }).catch(() => {});
@@ -340,6 +359,7 @@ async function shareRound({ again = true } = {}) {
   // Events and schedules travel too when they are switched on and this copy of Nexus Desk understands them.
   const ping = await native({ type: 'ping' });
   const desk = ping.ok ? Math.min(NexusSync.PROTOCOL, ping.protocols?.sync || 1) : 1;
+  const cal = calOf(scope);
   const calState = await cal.read();
   const withCalendar = calState.shared.on && desk >= 2;
   const out = NexusSync.outgoing(data.shared).concat(withCalendar ? NexusSync.outgoing(calState.shared) : []);
@@ -671,6 +691,7 @@ const handlers = {
   async nxDeskSync({ action }) {
     await ready;
     const scope = await currentScope();
+    const cal = scope ? calOf(scope) : null;
     if (action === 'status') {
       if (!scope) return { ok: true, linked: false, account: false };
       const data = await nx.getData(scope), saved = await shareStatus(), c = await cal.read();
@@ -736,8 +757,11 @@ const handlers = {
    * Personal events and school schedules. Every change goes through the calendar store, which stamps it for sharing.
    * Extension pages and Schoology pages both use this, so two of them can never overwrite each other.
    */
-  async nxCal({ op, args }) {
+  async nxCal({ op, args, userId }, sender) {
     await ready;
+    const here = await calHere(userId, sender);
+    if (!here) return { ok: false, error: 'Nexus cannot confirm which Schoology account this is, so your calendar is not shown. Open Schoology, then try again.' };
+    const cal = here.store;
     const E = NexusEvents, T = NexusTimetable, now = Date.now();
     const a = args || {};
     let result = {};
@@ -771,6 +795,12 @@ const handlers = {
     }
     if (op === 'removeTimetable') return act((c) => { const t = c.timetables[String(a.id).toLowerCase()]; if (t) t.deletedAt = now; });
     if (op === 'restoreTimetable') return act((c) => { const t = c.timetables[String(a.id).toLowerCase()]; if (t) t.deletedAt = null; });
+    if (op === 'claimLegacy' || op === 'dismissLegacy') {
+      if (!here.scope) return { ok: false, error: 'Nothing to take: this calendar is not tied to an account.' };
+      if (op === 'dismissLegacy') return act((c) => { c.legacy = 'dismissed'; });
+      const old = await calLegacy().read();
+      return act((c) => NexusCalStore.adopt(c, old));
+    }
     if (op === 'prefs') return act((c) => { c.prefs = NexusCalStore.sanitize({ prefs: { ...c.prefs, ...a.patch } }).prefs; });
     return { ok: false, error: 'Unknown request.' };
   },
@@ -883,8 +913,8 @@ const handlers = {
     try { await nx.restore(got.backup, { prefer: prefer === 'file' ? 'file' : 'here', settings: settings !== false, currentScope: await currentScope() }); }
     catch (error) { return { ok: false, error: String(error.message || error) }; }
     await migrateIds().catch(() => {});
-    if ((await cal.read()).shared.on) { await cal.enrol(await nx.replica()).catch(() => {}); shareSoon(); }   // restored events join the sharing already switched on
     const scope = await currentScope();
+    if (scope && (await calOf(scope).read()).shared.on) { await calOf(scope).enrol(await nx.replica()).catch(() => {}); shareSoon(); }   // restored events join the sharing already switched on
     if (scope) await linkGrades(scope).catch(() => {});
     return { ok: true };
   },

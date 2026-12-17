@@ -81,9 +81,15 @@
         k.tabs([['month', 'Month'], ['week', 'Week'], ['day', 'Day'], ['agenda', 'Agenda']], mode, (id) => go({ view: id }), 'Calendar view'),
         btn('New event', () => openEditor(api, draftAt(api, date, null)), { kind: 'primary', title: 'New event (N)' })));
     const filters = filterBar(api);
+    // Whose events these are: an account's own, plus an offer of the older, unclaimed ones. Never assumed.
+    const note = ctx.calBlocked ? h('div', { class: 'card', role: 'status' }, h('p', {}, 'Your calendar belongs to a Schoology account, and Nexus cannot confirm which one this is right now. Open Schoology, then come back.'))
+      : ctx.calLegacy ? h('div', { class: 'card stack', role: 'status', 'data-nx-legacy-cal': '1' },
+        h('b', {}, 'Calendar items from before accounts'),
+        h('p', { class: 'small muted' }, `${ctx.calLegacy.events} event${ctx.calLegacy.events === 1 ? '' : 's'} and ${ctx.calLegacy.timetables} schedule${ctx.calLegacy.timetables === 1 ? '' : 's'} were saved before the calendar was kept per Schoology account. Nexus does not know whose they are. Add them to this account only if they are yours; they stay where they are either way.`),
+        h('div', { class: 'row' }, btn('Add them to this account', () => ctx.act.cal('claimLegacy'), { kind: 'primary' }), btn('These are not mine', () => ctx.act.cal('dismissLegacy'), { kind: 'quiet' }))) : null;
 
     const body = mode === 'month' ? monthGrid(api) : mode === 'agenda' ? agenda(api) : timeGrid(api, mode === 'day' ? [date] : Array.from({ length: 7 }, (_, i) => addDays(weekStartOf(date, S.cal.prefs.weekStart), i)));
-    const wrap = h('div', { class: 'cal', 'data-mode': mode, tabindex: '-1', on: { keydown: (e) => keys(api, e) } }, bar, filters, body, ui.editor ? editorDialog(api) : null, ui.pick ? scopeDialog(api) : null, ui.quick ? quickPop(api) : null, ui.toast ? toast(api) : null);
+    const wrap = h('div', { class: 'cal', 'data-mode': mode, tabindex: '-1', on: { keydown: (e) => keys(api, e) } }, bar, note, filters, body, ui.editor ? editorDialog(api) : null, ui.pick ? scopeDialog(api) : null, ui.quick ? quickPop(api) : null, ui.toast ? toast(api) : null);
     // Scroll the time grid to the morning (or to now) once, and keep its position across redraws.
     queueMicrotask(() => {
       const g = wrap.querySelector('.tgbody'); if (!g) return;

@@ -55,8 +55,19 @@
       legacy = root.NexusScope.isVerified(scope) && !!got[root.NexusStore.KEYS.data(oldScope)];
     }
     const rows = A.rows(items, courses, restricted ? root.NexusStore.emptyData() : data, now, settings.sync.timeZone, report);
-    const cal = root.NexusCalStore.sanitize(raw[root.NexusCalStore.KEY]);
-    return { cal, report, legacy, settings, scope: scope || stored, data: restricted ? root.NexusStore.emptyData() : data, items, courses, courseViews, rows, now, restricted, restrictedWhy: why, origin: raw.origin || '',
+    // Events belong to the confirmed account. The calendar from before that (nx:cal) is shown only in a browser that has never
+    // confirmed a Schoology account; to an account it is only offered, never assumed to be its own.
+    const CS = root.NexusCalStore;
+    let cal = CS.empty(), calLegacy = null, calBlocked = false;
+    const unclaimed = CS.sanitize(raw[CS.KEY]);
+    if (scope && !restricted && root.NexusScope.isVerified(scope)) {
+      const key = CS.keyFor(scope);
+      cal = CS.sanitize((await area.get(key))[key]);
+      const offer = CS.offered(unclaimed, cal);
+      if (offer.open) calLegacy = offer;
+    } else if (!Object.keys(raw['nx:idHosts'] || {}).length && !restricted) cal = unclaimed;
+    else calBlocked = true;
+    return { cal, calLegacy, calBlocked, report, legacy, settings, scope: scope || stored, data: restricted ? root.NexusStore.emptyData() : data, items, courses, courseViews, rows, now, restricted, restrictedWhy: why, origin: raw.origin || '',
       lastSync: raw.lastSync || null, lastScan: raw.lastScan || null, sync: raw.sync || null, index: raw['nx:index'] && (raw['nx:index'].scope === scope) ? raw['nx:index'] : null, indexRun: raw.indexRun || null, needsLogin: !!raw.needsLogin, background: raw[K().bg] || '',
       identity: identity || null, offset, prefersDark: !!(root.matchMedia && root.matchMedia('(prefers-color-scheme: dark)').matches) };
   }

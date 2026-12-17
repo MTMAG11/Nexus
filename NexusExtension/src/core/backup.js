@@ -35,6 +35,8 @@
       return { scope: s, current, data, images,
         // Courses and grading periods that rolled off Schoology's grade report: Schoology cannot give these back.
         reportEarlier: kept,
+        // The account's own calendar. The unclaimed one (nx:cal) stays the file's top-level `calendar`.
+        calendar: calendarOf(all[root.NexusCalStore.keyFor(s)]),
         // Courses you chose not to read, kept with the account whose course list is collected now.
         excludedCourses: current ? (all.courses || []).filter((c) => c.excluded).map((c) => String(c.id)) : [] };
     });
@@ -49,7 +51,7 @@
    */
   function calendarOf(raw) {
     const clean = root.NexusCalStore.sanitize(U.isObject(raw) ? { events: raw.events, timetables: raw.timetables, prefs: raw.prefs } : {});
-    return { events: clean.events, timetables: clean.timetables, prefs: clean.prefs };
+    return { events: clean.events, timetables: clean.timetables, prefs: clean.prefs, legacy: clean.legacy };
   }
   /** Each event or schedule once: the newer edit wins (the file's on a tie when it is preferred). A restore never deletes what is live here. */
   function combineCalendar(mine, theirs, prefer) {
@@ -106,7 +108,7 @@
       }
       if (bad) notes.push(`${bad} picture${bad === 1 ? '' : 's'} in the file ${bad === 1 ? 'is' : 'are'} damaged and will be left out.`);
       const reportEarlier = root.NexusReport ? root.NexusReport.restore({ courses: [], earlier: Array.isArray(a.reportEarlier) ? a.reportEarlier : [] }).earlier : [];
-      accounts.push({ scope: a.scope, data, images, reportEarlier, excludedCourses: (Array.isArray(a.excludedCourses) ? a.excludedCourses : []).map(String).filter((x) => /^\d{1,20}$/.test(x)).slice(0, 500) });
+      accounts.push({ scope: a.scope, data, images, reportEarlier, calendar: a.calendar === undefined ? null : calendarOf(a.calendar), excludedCourses: (Array.isArray(a.excludedCourses) ? a.excludedCourses : []).map(String).filter((x) => /^\d{1,20}$/.test(x)).slice(0, 500) });
     }
     const calendar = calendarOf(file.calendar);
     const hosts = Object.fromEntries(Object.keys(U.isObject(file.idHosts) ? file.idHosts : {}).filter((h) => accounts.some((a) => a.scope.startsWith(h + '|'))).map((h) => [h, true]));
@@ -216,6 +218,10 @@
       if (got.why) return got;
       reshare(got.data, a.data, a.scope.split('|')[0], replica);
       writes[K.data(a.scope)] = got.data;
+      if (a.calendar && (Object.keys(a.calendar.events).length || Object.keys(a.calendar.timetables).length)) {
+        const key = root.NexusCalStore.keyFor(a.scope), here = root.NexusCalStore.sanitize(all[key]);
+        writes[key] = { ...here, ...combineCalendar(calendarOf(here), a.calendar, prefer) };
+      }
       if (a.reportEarlier && a.reportEarlier.length && root.NexusReport) {
         const have = root.NexusReport.restore(all[K.grades(a.scope)]) || { fetchedAt: 0, courses: [], earlier: [] };
         writes[K.grades(a.scope)] = { fetchedAt: have.fetchedAt, courses: have.courses, earlier: root.NexusReport.mergeEarlier(have.earlier, a.reportEarlier) };

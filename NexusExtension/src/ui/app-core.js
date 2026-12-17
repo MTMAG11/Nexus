@@ -29,7 +29,7 @@
     const act = {
       // A change that was not saved says so.
       /** Your own events and school schedules (docs/sync.md). Everything goes through the one calendar store. */
-      cal: (op, args) => send({ type: 'nxCal', op, args }).then((r) => { if (r && r.ok === false) act.toast(r.error || 'That was not saved.'); return r; }),
+      cal: (op, args) => send({ type: 'nxCal', op, args, userId: options.userId ? options.userId() : undefined }).then((r) => { if (r && r.ok === false) act.toast(r.error || 'That was not saved.'); return r; }),
       redraw: () => draw(),
       op: (name, args) => send({ type: 'nxOp', name, args, userId: options.userId ? options.userId() : undefined }).then((r) => { if (r && r.ok === false) act.toast(r.error || 'That was not saved.'); return r; }),
       clearCollected: () => send({ type: 'nxClearCollected' }),

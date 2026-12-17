@@ -709,8 +709,8 @@ try {
 
   // ---- V1.4: your own events and school schedules, through the one handler the screens use
   {
-    const mine = { id: 'x' }, cal = () => store['nx:cal'], call = (op, args, sender = mine) => tell({ type: 'nxCal', op, args }, sender);
-    delete store['nx:cal'];
+    const mine = { id: 'x' }, cal = () => store['nx:cal:' + store['nx:scope']], call = (op, args, sender = mine, userId) => tell({ type: 'nxCal', op, args, userId }, sender);
+    delete store['nx:cal:' + store['nx:scope']];
     const a = await call('saveEvent', { event: { title: 'Swim', start: '2027-03-01T16:00', end: '2027-03-01T17:00', allDay: false, category: 'activity', recurrence: { frequency: 'weekly', interval: 1, weekdays: [2], weekStart: 1 } } });
     check('a new event is saved with an id of its own', [a.ok, /^[0-9a-f-]{36}$/.test(a.id), cal().events[a.id].title, cal().events[a.id].createdAt > 0, cal().shared.on], [true, true, 'Swim', true, false]);
     check('an event with a date that does not exist is refused', (await call('saveEvent', { event: { title: 'Bad', start: '2027-02-30T10:00', end: '2027-02-30T11:00', allDay: false } })).ok, false);
@@ -735,7 +735,30 @@ try {
     check('a schedule with an impossible date is refused', (await call('saveTimetable', { timetable: { ...t, start: '2026-13-40' } })).ok, false);
     await call('prefs', { patch: { view: 'agenda', hide: ['school', 'nonsense'], dayStart: 99 } });
     check('set-up choices are kept and cleaned', [cal().prefs.view, cal().prefs.hide, cal().prefs.dayStart <= 12], ['agenda', ['school'], true]);
-    const fromPage = await call('saveEvent', { event: { title: 'From the workspace', start: '2027-03-01', end: '2027-03-01', allDay: true } }, { id: 'x', tab: { id: 1 }, url: origin + '/home' });
+    const fromPage = await call('saveEvent', { event: { title: 'From the workspace', start: '2027-03-01', end: '2027-03-01', allDay: true } }, { id: 'x', tab: { id: 1 }, url: origin + '/home' }, store['nx:scope'].split('|')[1]);
+    {
+      // Events belong to the account that made them; the calendar kept before that is only ever offered.
+      const scopeA = store['nx:scope'], idA = scopeA.split('|')[1], host = scopeA.split('|')[0], scopeB = host + '|' + (Number(idA) + 1000);
+      const page = { id: 'x', tab: { id: 1 }, url: 'https://' + host + '/home' };
+      const keyA = 'nx:cal:' + scopeA, keyB = 'nx:cal:' + scopeB;
+      check('an account with the calendar in its own key does not touch the unclaimed one', [!!store[keyA], store['nx:cal'] === undefined], [true, true]);
+      store['nx:cal'] = NexusCalStore.sanitize({ events: { '11111111-1111-4111-8111-111111111111': { id: '11111111-1111-4111-8111-111111111111', title: 'Older event', start: '2027-04-01T10:00', end: '2027-04-01T11:00', allDay: false, category: 'other' } } });
+      const unclaimedBefore = JSON.stringify(store['nx:cal']);
+      check('older events are not in an account until the account takes them', Object.values(cal().events).some((e) => e.title === 'Older event'), false);
+      const other = await call('saveEvent', { event: { title: 'Private to A', start: '2027-05-01', end: '2027-05-01', allDay: true } }, page, idA);
+      const second = await call('saveEvent', { event: { title: 'Only B', start: '2027-05-01', end: '2027-05-01', allDay: true } }, page, String(Number(idA) + 1000));
+      check('a page showing a second account writes to that account only, never the first', [second.ok, Object.values(store[keyB].events).map((e) => e.title), Object.values(store[keyA].events).some((e) => e.title === 'Only B')], [true, ['Only B'], false]);
+      delete store[keyB];
+      check('what one account saved is under that account only', [other.ok, Object.values(store[keyA].events).some((e) => e.title === 'Private to A'), Object.values(store['nx:cal'].events).some((e) => e.title === 'Private to A')], [true, true, false]);
+      const dismissed = await call('dismissLegacy', {});
+      check('dismissing the offer changes nothing about the unclaimed calendar', [dismissed.ok, store[keyA].legacy, JSON.stringify(store['nx:cal']) === unclaimedBefore], [true, 'dismissed', true]);
+      store[keyA].legacy = '';
+      const taken = await call('claimLegacy', {});
+      check('taking the older events copies them and leaves the unclaimed calendar as it was', [taken.ok, taken.events, Object.values(cal().events).some((e) => e.title === 'Older event'), store[keyA].legacy, JSON.stringify(store['nx:cal']) === unclaimedBefore], [true, 1, true, 'added', true]);
+      const again = await call('claimLegacy', {});
+      check('taking them twice duplicates nothing', [again.events, Object.values(cal().events).filter((e) => e.title === 'Older event').length], [0, 1]);
+      delete store['nx:cal'];
+    }
     check('the workspace on a Schoology page can change your calendar, and so can no other site', [fromPage.ok, await call('saveEvent', { event: { title: 'x', start: '2027-03-01', end: '2027-03-01', allDay: true } }, { id: 'x', tab: { id: 1 }, url: 'https://evil.example/home' })], [true, 'ignored']);
     check('an unknown request is refused', (await call('nonsense', {})).ok, false);
   }
