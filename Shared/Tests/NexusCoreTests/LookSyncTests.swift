@@ -213,3 +213,31 @@ final class AssetStoreTests: XCTestCase {
         XCTAssertEqual(AssetStore.ids(in: kept).count, 1)
     }
 }
+
+final class ThemeSpecTests: XCTestCase {
+    func testEveryBuiltInThemeReadsAndMatchesTheSharedFile() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Contracts/builtin-themes.json")
+        let file = try String(contentsOf: url, encoding: .utf8)
+        XCTAssertEqual(file.trimmingCharacters(in: .whitespacesAndNewlines), BuiltinThemeData.json.trimmingCharacters(in: .whitespacesAndNewlines), "run scripts/gen-builtin-themes.py")
+        let ids = Themes.builtin.map(\.id)
+        XCTAssertEqual(ids.count, 16)
+        XCTAssertTrue(ids.contains("terminal") && ids.contains("paper") && ids.contains("nexus-dark"))
+        for t in Themes.builtin {
+            for k in ["accent", "bg", "surface", "text", "border", "sidebar"] { XCTAssertTrue(t.color(k).hasPrefix("#"), "\(t.id) \(k)") }
+        }
+    }
+    func testResolveLayersTheChoicesInTheExtensionsOrder() throws {
+        var look = LookState(); look.theme = "paper"; look.accent = "#112233"; look.fontScale = 1.2
+        look.tweaks["paper"] = .object(["colors": .object(["bg": .string("#ffffff")]), "radius": .number(9)])
+        let t = Themes.resolve(look: look, presets: [], systemIsDark: false)
+        XCTAssertEqual(t.id, "paper"); XCTAssertEqual(t.color("accent"), "#112233"); XCTAssertEqual(t.color("bg"), "#ffffff")
+        XCTAssertEqual(t.radius, 9); XCTAssertEqual(t.fontScale, 1.2)
+        XCTAssertEqual(Themes.resolve(look: nil, presets: [], systemIsDark: true).id, "nexus-dark")
+        let preset = ThemePreset(presetID: "t_x", name: "Mine", theme: .object(["format": .string("nexus-theme"), "base": .string("dark"), "colors": .object(["accent": .string("#ff0000")])]))
+        look = LookState(); look.theme = "t_x"
+        let c = Themes.resolve(look: look, presets: [preset], systemIsDark: false)
+        XCTAssertEqual(c.name, "Mine"); XCTAssertEqual(c.base, .dark); XCTAssertEqual(c.color("accent"), "#ff0000")
+        look.theme = "gone"
+        XCTAssertEqual(Themes.resolve(look: look, presets: [], systemIsDark: false).id, "nexus-light", "a missing theme falls back, never fails")
+    }
+}

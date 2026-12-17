@@ -6,7 +6,7 @@ import NexusCore
 import NexusNativeMessaging
 
 enum Section: String, CaseIterable, Identifiable {
-    case dashboard = "Dashboard", schedule = "Schedule", calendar = "Calendar", tasks = "Tasks", school = "School", projects = "Projects", inbox = "Inbox", settings = "Settings"
+    case dashboard = "Today", schedule = "Schedule", calendar = "Calendar", tasks = "Tasks", school = "Courses", projects = "Projects", inbox = "Needs attention", settings = "Settings"
     var id: String { rawValue }
     var icon: String {
         switch self {
@@ -98,7 +98,11 @@ final class AppModel {
     @ObservationIgnored private var reminderSyncRunning = false
     @ObservationIgnored private var eventCache: [String: [ExternalEvent]] = [:]
 
-    var section: Section = .dashboard
+    /// Settings is its own window (⌘,); asking for it from anywhere just asks the window scene to open.
+    var section: Section = .dashboard {
+        didSet { if section == .settings { section = oldValue == .settings ? .dashboard : oldValue; settingsRequests += 1 } }
+    }
+    var settingsRequests = 0
     var editor: Editor?
     var showSearch = false
     var errorMessage: String?
@@ -139,9 +143,12 @@ final class AppModel {
     /// Bumped when Apple Calendar changes so views re-read it.
     private(set) var calendarRevision = 0
     /// Changes every minute so "today" and overdue states stay current.
-    private(set) var now = Date()
+    private(set) var now = AppModel.clock()
 
     init(store: Store) {
+        #if DEBUG
+        DemoData.seedIfRequested(store)
+        #endif
         self.store = store
         self.data = store.data
         do { hasFeedURL = try Keychain.feedURL() != nil }
@@ -189,15 +196,29 @@ final class AppModel {
         reschedule()
     }
 
+    /// The time the app works from. Debug builds can pin it (`NEXUSDESK_NOW=2026-12-17T10:20:00`, local time) to look at a moment of the day.
+    static func clock() -> Date {
+        #if DEBUG
+        if let t = ProcessInfo.processInfo.environment["NEXUSDESK_NOW"] {
+            let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
+            if let d = f.date(from: t) { return d }
+            // a bare time pins today at that time
+            let g = DateFormatter(); g.dateFormat = "HH:mm"
+            if let d = g.date(from: t) { let c = Calendar.current; let h = c.dateComponents([.hour, .minute], from: d); return c.date(bySettingHour: h.hour!, minute: h.minute!, second: 0, of: Date())! }
+        }
+        #endif
+        return Date()
+    }
+
     private func clockChanged() {
-        now = Date()
+        now = AppModel.clock()
         eventCache = [:]
         calendarRevision += 1
         reschedule()
     }
 
     private func tick() {
-        let current = Date()
+        let current = AppModel.clock()
         if current.timeIntervalSince(now) >= 60 || !Calendar.current.isDate(current, inSameDayAs: now) {
             let newDay = !Calendar.current.isDate(current, inSameDayAs: now)
             now = current

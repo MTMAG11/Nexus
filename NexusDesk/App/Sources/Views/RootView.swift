@@ -3,34 +3,18 @@ import NexusCore
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.desk) private var desk
     @Environment(\.undoManager) private var undoManager
+    @Environment(\.openSettings) private var openSettings
     @State private var courseName = ""
+
+    private static let groups: [[Section]] = [[.dashboard, .schedule, .calendar], [.tasks, .school, .projects], [.inbox]]
 
     var body: some View {
         @Bindable var model = model
         NavigationSplitView {
-            List(selection: Binding(get: { model.section }, set: { if let s = $0 { model.section = s } })) {
-                ForEach(Section.allCases) { section in
-                    Label { Text(section.rawValue) } icon: { Image(systemName: section.icon).foregroundStyle(section.color) }
-                        .badge(badge(section))
-                        .tag(section)
-                }
-            }
-            .navigationSplitViewColumnWidth(min: 170, ideal: 200)
-            .safeAreaInset(edge: .bottom) {
-                VStack(alignment: .leading, spacing: 8) {
-                    if model.isTestData { Chip("Test data", color: Theme.warm) }
-                    Button { model.showSearch = true } label: {
-                        HStack { Image(systemName: "magnifyingglass"); Text("Search"); Spacer(); Text("⌘K").foregroundStyle(.tertiary) }
-                    }
-                    Button { model.newTask() } label: {
-                        HStack { Image(systemName: "plus"); Text("New Task"); Spacer(); Text("⌘N").foregroundStyle(.tertiary) }
-                    }
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
-                .padding(14)
-            }
+            sidebar
+                .navigationSplitViewColumnWidth(min: 180, ideal: 208, max: 260)
         } detail: {
             Group {
                 switch model.section {
@@ -41,25 +25,31 @@ struct RootView: View {
                 case .school: SchoolView()
                 case .projects: ProjectsView()
                 case .inbox: InboxView()
-                case .settings: SettingsView()
+                case .settings: EmptyView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(desk.bg)
+            .navigationTitle(model.section.rawValue)
+            .toolbar { toolbarContent }
+            .modifier(HideTitle())
             .safeAreaInset(edge: .bottom) {
                 if let status = model.statusMessage {
-                    HStack {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent)
-                        Text(status).lineLimit(2)
+                    HStack(spacing: 10) {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(desk.accent)
+                        Text(status).font(desk.font(13)).lineLimit(2)
                         Spacer()
-                        if model.statusOffersUndo {
-                            Button("Undo") { undoManager?.undo() }
-                        }
+                        if model.statusOffersUndo { Button("Undo") { undoManager?.undo() } }
                         Button { model.statusMessage = nil } label: { Image(systemName: "xmark") }
                             .buttonStyle(.borderless).accessibilityLabel("Dismiss")
                     }
-                    .padding(10)
-                    .background(.bar)
-                    .transition(.move(edge: .bottom))
+                    .padding(.horizontal, 14).padding(.vertical, 9)
+                    .background(.regularMaterial, in: Capsule())
+                    .overlay(Capsule().strokeBorder(desk.border.opacity(0.6)))
+                    .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
+                    .padding(.horizontal, 24).padding(.bottom, 14)
+                    .frame(maxWidth: 640)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
             .animation(.easeInOut(duration: 0.2), value: model.statusMessage)
@@ -70,6 +60,7 @@ struct RootView: View {
                 if !Task.isCancelled { model.statusMessage = nil }
             }
         }
+        .onChange(of: model.settingsRequests) { openSettings() }
         .onAppear { model.undoManager = undoManager }
         .onChange(of: undoManager) { model.undoManager = undoManager }
         .alert("New course", isPresented: Binding(get: { model.newCourseFor != nil }, set: { if !$0 { model.newCourseFor = nil } })) {
@@ -110,6 +101,37 @@ struct RootView: View {
         }
     }
 
+    private var sidebar: some View {
+        List(selection: Binding(get: { model.section }, set: { if let s = $0 { model.section = s } })) {
+            ForEach(Array(Self.groups.enumerated()), id: \.offset) { _, group in
+                SwiftUI.Section {
+                    ForEach(group) { section in
+                        Label(section.rawValue, systemImage: section.icon)
+                            .font(desk.font(14, .medium))
+                            .badge(badge(section))
+                            .tag(section)
+                    }
+                }
+            }
+        }
+        .listStyle(.sidebar)
+        .modifier(SidebarGround())
+        .safeAreaInset(edge: .bottom) { SidebarFooter() }
+    }
+
+    @ToolbarContentBuilder private var toolbarContent: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
+            Button { model.showSearch = true } label: { Label("Search", systemImage: "magnifyingglass") }
+                .help("Search  ⌘K")
+            Menu {
+                Button("New Task") { model.newTask() }.keyboardShortcut("n")
+                Button("New Event") { model.editor = .newEvent(Date()) }.keyboardShortcut("n", modifiers: [.command, .shift])
+                Button("New Assignment") { model.newAssignment() }.keyboardShortcut("a", modifiers: [.command, .shift])
+            } label: { Label("New", systemImage: "plus") }
+            .help("New  ⌘N")
+        }
+    }
+
     private func badge(_ section: Section) -> Int {
         switch section {
         case .tasks: return model.data.tasks.filter { $0.deletedAt == nil && $0.isOverdue(now: model.now) }.count
@@ -117,5 +139,41 @@ struct RootView: View {
         case .inbox: return InboxView.inbox(model.data).count
         default: return 0
         }
+    }
+}
+
+/// On a Mac the sidebar is the system's material for Nexus Light and Dark; other themes colour it themselves.
+private struct SidebarGround: ViewModifier {
+    @Environment(\.desk) private var desk
+    func body(content: Content) -> some View {
+        if desk.native { content } else {
+            content.scrollContentBackground(.hidden).background(desk.sidebar).environment(\.colorScheme, desk.isDark ? .dark : .light)
+        }
+    }
+}
+
+/// The window title is the sidebar's selection; the page names itself, so the toolbar doesn't say it twice.
+private struct HideTitle: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 15, *) { content.toolbar(removing: .title) } else { content }
+    }
+}
+
+/// Test-data badge and the way to Settings, kept at the foot of the sidebar where a Mac app keeps them.
+private struct SidebarFooter: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.desk) private var desk
+    @Environment(\.openSettings) private var openSettings
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if model.isTestData { Chip("Test data", color: Theme.warm) }
+            HStack {
+                Button { openSettings() } label: { Label("Settings", systemImage: "gearshape") }
+                    .buttonStyle(.plain).foregroundStyle(desk.muted).font(desk.font(13))
+                    .help("Settings  ⌘,")
+                Spacer()
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
     }
 }

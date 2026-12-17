@@ -5,6 +5,7 @@ struct DashboardView: View {
     @Environment(AppModel.self) private var model
     @State private var capture = ""
     @State private var customizing = false
+    @Environment(\.desk) private var desk
 
     /// One section, with a menu to move or hide it right where it is.
     private func sectionView(_ section: DashboardSection, _ cards: (DashboardSection) -> AnyView?) -> some View {
@@ -132,27 +133,25 @@ struct DashboardView: View {
 
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(greeting(now)).font(.system(size: 28, weight: .semibold))
-                    Text(now.formatted(.dateTime.weekday(.wide).month(.wide).day()) + " · " + summary(overdueTasks.count + overdueWork.count, dueToday.count + upcomingWork.filter { cal.isDateInToday($0.dueDate!) }.count, schedule.count, classesToday))
-                        .foregroundStyle(Theme.accent)
-                }
+                HStack(alignment: .bottom) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(now.formatted(.dateTime.weekday(.wide))).font(desk.font(34, heading: true)).tracking(desk.tracking * 0.6)
+                        Text(now.formatted(.dateTime.month(.wide).day()) + " · " + summary(overdueTasks.count + overdueWork.count, dueToday.count + upcomingWork.filter { cal.isDateInToday($0.dueDate!) }.count, schedule.count, classesToday))
+                            .font(desk.font(14)).foregroundStyle(desk.muted)
+                    }
                     Spacer()
                     Button { customizing = true } label: { Label("Customize", systemImage: "slider.horizontal.3") }
                         .help("Choose which sections show and in what order")
                         .popover(isPresented: $customizing, arrowEdge: .bottom) { DashboardCustomizer() }
                 }
-                HStack {
-                    Image(systemName: "plus").foregroundStyle(Theme.accent)
-                    TextField("Quick add…  “Review rocket sensor logs tomorrow”", text: $capture)
-                        .textFieldStyle(.plain)
+                HStack(spacing: 8) {
+                    Image(systemName: "plus").foregroundStyle(desk.muted)
+                    TextField("Add a task or assignment…  “Review rocket sensor logs tomorrow”", text: $capture)
+                        .textFieldStyle(.plain).font(desk.font(14))
                         .onSubmit { model.capture(capture); capture = "" }
                     CapturePreview(text: capture)
                 }
-                .padding(12)
-                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.07)))
+                .deskSurface(padding: 11)
 
                 let warnings = Attention.warnings(model.data, feedConnected: model.hasFeedURL, now: now)
                 if let problem = warnings.feed {
@@ -186,7 +185,9 @@ struct DashboardView: View {
                     }.font(.callout)
                 }
 
-                let shown = DashboardLayout.visible(model.data.preferences) { cards($0) != nil }
+                let heroShown = model.hasTimetable && !DashboardLayout.hidden(model.data.preferences).contains(.classes)
+                if heroShown { NowPanel() }
+                let shown = DashboardLayout.visible(model.data.preferences) { $0 != .classes && cards($0) != nil }
                 let cols = DashboardLayout.columns(shown, oneColumn: model.data.preferences.dashboardOneColumn ?? false)
                 if shown.isEmpty { Hint("Every section is hidden. Customize brings them back.") }
                 HStack(alignment: .top, spacing: 16) {
