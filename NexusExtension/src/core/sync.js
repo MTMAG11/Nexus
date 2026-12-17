@@ -119,5 +119,5 @@
     return overridden;
   }
 
-  root.NexusSync = { PROTOCOL, MAX_FUTURE, empty, compare, nextStamp, keyFor, idOf, isValid, merge, outgoing, pending, sanitize, project, capture, enrolment, absorb };
+  root.NexusSync = { PROTOCOL, MAX_FUTURE, isStamp, empty, compare, nextStamp, keyFor, idOf, isValid, merge, outgoing, pending, sanitize, project, capture, enrolment, absorb };
 })(globalThis);

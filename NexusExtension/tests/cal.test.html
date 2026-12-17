@@ -1,0 +1,115 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Calendar storage and sharing tests</title>
+<pre id="out">running</pre>
+<script src="../src/core/util.js"></script>
+<script src="../src/core/timetable.js"></script>
+<script src="../src/core/events.js"></script>
+<script src="../src/core/sync.js"></script>
+<script src="../src/core/calsync.js"></script>
+<script src="../src/core/calstore.js"></script>
+<script>
+const lines = []; let checks = 0, failures = 0;
+const check = (name, ok, detail) => { checks++; if (!ok) { failures++; lines.push('FAIL ' + name + (detail !== undefined ? ' -> ' + JSON.stringify(detail) : '')); } };
+const canon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((q) => [q, x[q]])) : x));
+const memory = () => { const m = {}; return { get: async (k) => (k in m ? { [k]: structuredClone(m[k]) } : {}), set: async (v) => Object.assign(m, structuredClone(v)), raw: m }; };
+const device = (name) => { const area = memory(); const store = NexusCalStore.create(area, { replica: async () => name }); return { name, area, store, cal: () => store.read() }; };
+const ev = (id, extra) => Object.assign({ id, title: 'Practice', start: '2027-03-01T16:00', end: '2027-03-01T17:00', allDay: false, notes: '', location: '', category: 'activity', recurrence: null, skipped: [] }, extra);
+// Two devices swap everything they have, in both directions, like two rounds of the exchange.
+async function exchange(a, b) {
+  const fromA = (await a.store.outgoing()).wires, fromB = (await b.store.outgoing()).wires;
+  await b.store.absorb(fromA, 'x.schoology.com'); await a.store.absorb(fromB, 'x.schoology.com');
+}
+const view = async (d) => { const c = await d.cal(); return canon({ e: c.events, t: Object.fromEntries(Object.entries(c.timetables).map(([k, t]) => [k, { ...t, modifiedAt: 0 }])) }).replace(/"(modifiedAt|createdAt)":\d+/g, ''); };
+const noStamps = (c) => Object.keys(c.shared.values).length === 0;
+(async () => {
+  try {
+    // ---- storage
+    const a = device('ext-a'), b = device('ext-b');
+    await a.store.mutate((c) => { c.events.e1 = ev('e1'); }, { now: 1000 });
+    let c = await a.cal();
+    check('an event is stored, dated, and nothing is stamped while sharing is off', c.events.e1.title === 'Practice' && c.events.e1.modifiedAt === 1000 && noStamps(c));
+    check('corrupt storage reads as an empty calendar, not an error', (() => { const x = NexusCalStore.sanitize({ events: 5, timetables: 'no', shared: 7, prefs: null }); return Object.keys(x.events).length === 0 && x.prefs.view === 'month'; })());
+    check('bad events are dropped, good ones kept', (() => { const x = NexusCalStore.sanitize({ events: { a: ev('a'), b: { id: 'b', start: 'nope' } } }); return Object.keys(x.events).join() === 'a'; })());
+    // ---- turning sharing on stamps what is already there
+    await a.store.enrol('ext-a');
+    c = await a.cal();
+    check('turning sharing on stamps existing events with the time they were made', c.shared.on && c.shared.values['ev:e1|title'].at[0] === 1000 && c.shared.values['ev:e1|title'].at[2] === 'ext-a');
+    check('a missing optional field is not sent', !('ev:e1|rule' in Object.fromEntries(Object.entries(c.shared.values).filter(([, v]) => v.v !== null))));
+    // ---- one edit changes one value
+    const before = structuredClone((await a.cal()).shared.values);
+    await a.store.mutate((x) => { x.events.e1.location = 'Gym'; }, { now: 2000 });
+    const after = (await a.cal()).shared.values;
+    const changedKeys = Object.keys(after).filter((k) => canon(after[k]) !== canon(before[k]));
+    check('changing the place stamps only the place', changedKeys.join() === 'ev:e1|location', changedKeys);
+    await a.store.mutate((x) => { x.events.e1.title = 'Practice'; }, { now: 2100 });
+    check('saving without changing anything stamps nothing', canon((await a.cal()).shared.values) === canon(after));
+    await a.store.mutate((x) => { x.events.e1.notes = 'quiet'; }, { now: 2500, quiet: true });
+    check('a quiet change (restore, applying the other side) is not stamped', (await a.cal()).events.e1.notes === 'quiet' && (await a.cal()).shared.values['ev:e1|notes'].v !== 'quiet', (await a.cal()).shared.values['ev:e1|notes']);
+    // ---- two devices
+    await b.store.enrol('ext-b'); await exchange(a, b);
+    check('a second device receives the event', (await b.cal()).events.e1 && (await b.cal()).events.e1.location === 'Gym');
+    await a.store.mutate((x) => { x.events.e1.title = 'Team practice'; }, { now: 3000 });
+    await b.store.mutate((x) => { x.events.e1.location = 'Field'; }, { now: 3100 });
+    await exchange(a, b);
+    const merged = (await a.cal()).events.e1, other = (await b.cal()).events.e1;
+    check('edits to different fields while apart are both kept', merged.title === 'Team practice' && merged.location === 'Field', merged);
+    check('both devices end up identical', await view(a) === await view(b));
+    await a.store.mutate((x) => { x.events.e1.title = 'From A'; }, { now: 4000 });
+    await b.store.mutate((x) => { x.events.e1.title = 'From B'; }, { now: 4200 });
+    await exchange(a, b); await exchange(b, a);
+    check('the same field edited on both sides keeps the later edit, on both', (await a.cal()).events.e1.title === 'From B' && (await b.cal()).events.e1.title === 'From B');
+    // ---- repeats and deletion
+    await a.store.mutate((x) => { x.events.e1.recurrence = { frequency: 'weekly', interval: 1 }; }, { now: 5000 });
+    await exchange(a, b);
+    await a.store.mutate((x) => { x.events.e1.skipped = ['2027-03-08T16:00']; }, { now: 5100 });
+    await b.store.mutate((x) => { x.events.e1.skipped = ['2027-03-15T16:00']; }, { now: 5200 });
+    await exchange(a, b);
+    check('skipping different repeats on each side skips both', canon((await a.cal()).events.e1.skipped) === canon(['2027-03-08T16:00', '2027-03-15T16:00']) && await view(a) === await view(b), (await a.cal()).events.e1.skipped);
+    await a.store.mutate((x) => { x.events.e1.deletedAt = 6000; }, { now: 6000 });
+    await b.store.mutate((x) => { x.events.e1.notes = 'bring water'; }, { now: 6500 });
+    await exchange(a, b);
+    check('a deletion is not undone by an edit made elsewhere', (await a.cal()).events.e1.deletedAt && (await b.cal()).events.e1.deletedAt && NexusCalStore.active(await b.cal()).events.length === 0);
+    check('the edit is still kept, so restoring brings it back', (await b.cal()).events.e1.notes === 'bring water');
+    await b.store.mutate((x) => { x.events.e1.deletedAt = null; }, { now: 7000 });
+    await exchange(a, b);
+    check('restoring an event brings it back on both', !(await a.cal()).events.e1.deletedAt && NexusCalStore.active(await a.cal()).events.length === 1);
+    // ---- idempotent and safe
+    const snapshot = await view(a);
+    await exchange(a, b); await exchange(a, b);
+    check('repeating an exchange changes nothing', await view(a) === snapshot);
+    const wires = (await a.store.outgoing()).wires;
+    const bad = [{ key: 'ev:../x', field: 'title', value: 'x', at: [1, 0, 'x'] }, { key: 'ev:zz', field: 'title', value: 'x'.repeat(9000), at: [1, 0, 'x'] }, { key: 'ev:zz', field: 'title', value: 'ok', at: [Date.now() + 9e9, 0, 'x'] },
+      { key: 'zz:1', field: 'title', value: 'x', at: [1, 0, 'x'] }, { key: 'crs:other.schoology.com/12345', field: 'color', value: '#112233', at: [1, 0, 'x'] }, { key: 'ev:zz', field: 'allDay', value: 'yes', at: [1, 0, 'x'] }];
+    const n = await a.store.absorb(bad, 'x.schoology.com');
+    check('invalid, oversized, far-future and foreign values are all refused', n === 0 && !(await a.cal()).events.zz, n);
+    check('an incomplete event is held, not shown', (() => { const t = NexusCalSync.eventFrom('q', { title: 'x' }); return t === null; })());
+    // ---- schedules merge by element
+    const tt = (id) => ({ id, name: 'Year', start: '2026-09-01', end: '2027-06-15', pattern: 'rotation', schoolWeekdays: [2, 3, 4, 5, 6], rotationDays: [{ id: 'r1', label: 'A', templateID: 't1' }, { id: 'r2', label: 'B', templateID: 't1' }],
+      templates: [{ id: 't1', name: 'Day', blocks: [{ id: 'b1', label: 'P1', kind: 'classPeriod', startMinute: 480, endMinute: 530, period: '1' }] }], classes: [{ id: 'c1', name: 'Math', colorHex: '#112233' }], periods: [{ label: '1', classID: 'c1' }], exceptions: [], activities: [], anchors: [{ id: 'n1', date: '2026-09-01', position: 0 }] });
+    await a.store.mutate((x) => { x.timetables.t = tt('t'); }, { now: 8000 });
+    await exchange(a, b);
+    check('a schedule travels whole', canon(((await b.cal()).timetables.t || {}).rotationDays) === canon(tt('t').rotationDays));
+    await a.store.mutate((x) => { x.timetables.t.classes.push({ id: 'c2', name: 'Art', colorHex: '#aa5500' }); }, { now: 9000 });
+    await b.store.mutate((x) => { x.timetables.t.exceptions.push({ id: 'x1', start: '2026-11-26', end: '2026-11-27', name: 'Thanksgiving', kind: 'closed', rotation: 'pause', createdAt: 9100 }); }, { now: 9100 });
+    await exchange(a, b);
+    const ta = (await a.cal()).timetables.t;
+    check('a class added here and a holiday added there are both kept', ta.classes.length === 2 && ta.exceptions.length === 1 && await view(a) === await view(b));
+    await a.store.mutate((x) => { x.timetables.t.classes = x.timetables.t.classes.filter((k) => k.id !== 'c2'); }, { now: 9500 });
+    await exchange(a, b);
+    check('removing a class removes it on the other side too', (await b.cal()).timetables.t.classes.length === 1);
+    await a.store.mutate((x) => { x.timetables.t.rotationDays = [x.timetables.t.rotationDays[1], x.timetables.t.rotationDays[0]]; }, { now: 9600 });
+    await b.store.mutate((x) => { x.timetables.t.rotationDays.push({ id: 'r3', label: 'C', templateID: 't1' }); }, { now: 9700 });
+    await exchange(a, b); await exchange(a, b);
+    check('both reordering and extending the rotation keeps the later, whole, on both', (await a.cal()).timetables.t.rotationDays.length === 3 && await view(a) === await view(b));
+    await a.store.mutate((x) => { x.timetables.t.deletedAt = 9900; }, { now: 9900 });
+    await exchange(a, b);
+    check('a deleted schedule is deleted on both and no longer applies', NexusCalStore.active(await b.cal()).timetables.length === 0);
+    // ---- turning off
+    await a.store.disable();
+    check('turning sharing off keeps the calendar and forgets only the stamps', noStamps(await a.cal()) && Object.keys((await a.cal()).events).length === 1);
+  } catch (e) { failures++; lines.push('ERROR ' + (e.stack || e)); }
+  lines.push('RESULT: ' + checks + ' checks, ' + failures + ' failures');
+  document.getElementById('out').textContent = lines.join('\n');
+})();
+</script>
