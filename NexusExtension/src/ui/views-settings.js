@@ -87,6 +87,8 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
+    ['1.4.2', ['Your calendar now belongs to the Schoology account that made it, so two students sharing one Chrome profile no longer see each other’s events. Events saved before this version are not assumed to be anyone’s: the calendar offers to add them to your account, and they stay where they are either way.',
+      'Grades: courses and grading periods that disappear from Schoology’s grade report are kept as earlier records, and a short report says why rows were left out. The grading scale menu shows the preset you are using. Today, the calendar and Home follow your school’s clock when you travel. The Terminal theme is a real text-mode screen.']],
     ['1.4.1', ['Nexus Extension and Nexus Desk now share one version number. Nothing else changed.']],
     ['1.4.0', ['A real calendar: month, week, day and agenda, with your own events (repeating, all day, several days), quick add, drag to reschedule and Undo. Schoology deadlines are shown too but are never changed.',
       'Settings, School schedule: set up periods, times, A/B or rotating days, early dismissals, days off and terms once. Home’s Day Line and the calendar follow it.',

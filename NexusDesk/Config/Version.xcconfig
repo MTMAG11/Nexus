@@ -1,3 +1,3 @@
 // Generated from version.json by scripts/version.py. Do not edit; run: scripts/version.py sync
-MARKETING_VERSION = 1.4.1
-CURRENT_PROJECT_VERSION = 13
+MARKETING_VERSION = 1.4.2
+CURRENT_PROJECT_VERSION = 14

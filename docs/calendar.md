@@ -37,7 +37,7 @@ and the imported file only when no schedule covers the day.
 
 | | Nexus Extension | Nexus Desk |
 |---|---|---|
-| Events, schedules | `nx:cal` (browser storage, no account) | the database (`event`, `timetable` records) |
+| Events, schedules | `nx:cal:<account>` per confirmed account; `nx:cal` is the older, unclaimed calendar (see audit-1.4.2.md) | the database (`event`, `timetable` records) |
 | Calendar | Calendar screen: month, week, day, agenda | Calendar: day, week, month, agenda |
 | Setup | Settings, School schedule | School, Timetable editor |
 | Home | Day Line from the live school day | Dashboard, menu bar |

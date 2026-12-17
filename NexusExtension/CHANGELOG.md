@@ -2,6 +2,17 @@
 
 Beta packages are built locally, kept on the owner's Desktop and not published.
 
+## 1.4.2 (manifest 1.9.2)
+
+- Calendar events now belong to the confirmed Schoology account (`nx:cal:<account>`). The calendar saved before this
+  version is never changed or assumed to be anyone's: it is offered to each account to add, and kept either way.
+  Backups carry each account's calendar. See `docs/audit-1.4.2.md`.
+- Grade report: courses and grading periods that leave Schoology's report are kept as earlier records (with when they were last seen), rows
+  that could not be read are counted by reason, unlinked report courses list their recorded rows, the row cap is 5000.
+- Grading scale preset menu shows the preset in use or "Custom scale".
+- Home, Calendar, Schedule and the Day Line use the school's clock for "today".
+- Terminal theme redone as a text-mode screen.
+
 ## 1.4.1 (manifest 1.9.1)
 
 Technical release: nothing a student sees changed except the version number. Nexus Extension and Nexus Desk now share one
