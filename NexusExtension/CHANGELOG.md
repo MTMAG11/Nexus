@@ -15,6 +15,9 @@ derived from it and still rises with every release so Chrome upgrades in place.
   1.3.7, 1.3.8 (beta 4 and 5) and 1.4.0 pass.
 - What's new lists the version change.
 
+Package `~/Desktop/Nexus-Extension-1.4.1-beta.zip`, built from commit `1169081`, 1008911 bytes,
+SHA-256 `52c92084e2da40fca458a6e873a29d1832b87ff920e2fdff7da2bc29c6a78165`. Manifest key and extension ID kept.
+
 ## 1.4.0 (manifest 1.9.0)
 - Calendar: month, week, day and agenda views over your Schoology deadlines (read-only), your school day and your own
   events. Events can be timed, all day or several days, and can repeat daily, on weekdays, weekly (chosen days),
