@@ -395,6 +395,20 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   await area.set({ ['nx:grades:' + SCOPE]: { fetchedAt: Date.now() - 120000, courses: parsed.courses }, 'nx:gradesState': { scope: SCOPE, at: Date.now() - 120000, running: false, ok: true, why: '' } });
   app.go('grades'); await wait(500);
   check('overview shows the official grades from Schoology, letter-only as a letter, without a label on each', [text().includes('95.39%'), text().includes('B+'), /Official \(from Schoology\)/.test(text()), /Estimate from scores/.test(text()), /Grades retrieved from Schoology\. Last refreshed/.test(text())], [true, true, false, false, true]);
+  // The preset menus say which preset is in use, instead of always reading "Start from a preset".
+  {
+    app.go('grades', { tab: 'scales' }); await wait(300);
+    const sel = () => all('select[aria-label="Preset"]');
+    const shown = () => sel().map((x) => x.options[x.selectedIndex].textContent);
+    const first = shown();
+    const grading = sel()[0];
+    grading.value = 'whole-letter'; grading.dispatchEvent(new Event('change')); await wait(300);
+    check('choosing a grading preset shows that preset in the menu', [/Whole letters/.test(shown()[0]), /Start from/.test(shown()[0])], [true, false]);
+    const typed = all('input[aria-label^="Starts at % for A"]')[0];
+    typed.value = '91'; typed.dispatchEvent(new Event('change')); await wait(300);
+    check('editing a row of the scale says it is a custom scale', shown()[0], 'Custom scale');
+    app.go('grades'); await wait(300);
+  }
   // One GPA on every screen, with your credits and exclusions, whatever form the grades are shown in.
   {
     const overviewGpa = () => (/GPA, calculated by Nexus[^0-9]*(\d\.\d\d)/.exec(text()) || [])[1];

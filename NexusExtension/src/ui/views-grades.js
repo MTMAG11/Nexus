@@ -645,9 +645,14 @@
     const set = (next) => { ctx.ui[draftKey] = next; ctx.act.rerender(); };
     const save = () => ctx.act.op('setGpaConfig', { config: { ...cfg, [key]: rows, [kind === 'gpa' ? 'gpaSource' : 'gradingSource']: 'custom' } }).then(() => { ctx.ui[draftKey] = null; });
     const source = B.scaleSource(cfg, kind);
+    const same = (a, b) => a.length === b.length && a.every((r, i) => r.letter === b[i].letter && (r[valueKey] ?? null) === (b[i][valueKey] ?? null));
+    const matching = presets.find((p) => same(rows, p.rows)) || null;
     return h('div', { class: 'card stack' }, h('h2', {}, spec.title), h('p', { class: 'small muted' }, spec.help),
       h('div', { class: 'row' }, badge('Source: ' + source, (kind === 'gpa' ? cfg.gpaSource : cfg.gradingSource) === 'custom' ? 'ok' : 'warn'),
-        h('select', { 'aria-label': 'Start from a preset', on: { change: (e) => { const p = presets.find((x) => x.id === e.target.value); if (p) set(p.rows.map((r) => ({ ...r }))); } } }, h('option', { value: '' }, 'Start from a preset…'), presets.map((p) => h('option', { value: p.id }, p.name)))),
+        // The menu shows the preset the rows now match, or says the scale is custom; it never claims "Start from…" after a choice.
+        h('select', { 'aria-label': 'Preset', value: matching ? matching.id : '', on: { change: (e) => { const p = presets.find((x) => x.id === e.target.value); if (p) set(p.rows.map((r) => ({ ...r }))); } } },
+          matching ? null : h('option', { value: '', selected: true }, rows.length ? 'Custom scale' : 'Choose a preset…'),
+          presets.map((p) => h('option', { value: p.id, selected: matching && matching.id === p.id ? true : null }, p.name)))),
       h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Grade'), h('th', {}, spec.valueLabel), h('th', {}))),
         h('tbody', {}, rows.map((r, i) => h('tr', {},
           h('td', {}, h('input', { type: 'text', value: r.letter, maxlength: 6, size: 5, 'aria-label': 'Grade label', on: { change: (e) => { const n = rows.map((x) => ({ ...x })); n[i].letter = e.target.value.trim(); set(n); } } })),
