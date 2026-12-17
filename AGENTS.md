@@ -1,6 +1,6 @@
-# Agent guide for Nexus
+# Contributor guide for Nexus
 
-For any coding agent working in this repository, whichever tool it runs in. These conventions are permanent. The owner decides
+For anyone working in this repository, in whichever tool. These conventions are permanent. The owner decides
 what to build; this file says how. Where a technical document already holds the detail, it is linked here, not repeated.
 
 ## Start of every session
