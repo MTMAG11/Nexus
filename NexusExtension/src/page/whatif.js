@@ -221,9 +221,6 @@ html[data-nexus-dark] .nx-wi-delta[data-dir=up]{color:#4ade80}html[data-nexus-da
             g.recorded ? [h('dt', {}, 'Recorded'), h('dd', {}, g.recorded)] : null,
             g.hasTotal && g.baseline && (differs || !g.recorded || g.recordedPct === null) ? [h('dt', {}, 'Calculated'), h('dd', {}, g.baseline || '—')] : null),
           g.hasTotal ? h('div', { class: 'nx-wi-proj' }, h('strong', {}, g.projected || '—'), delta(g.a, g.b)) : h('p', { class: 'nx-wi-empty' }, 'Several grading periods without weights: see each period in the report.'),
-          g.hasTotal ? h('p', { class: 'nx-wi-empty', style: { margin: '0' } }, g.b === null ? 'Estimate from the scores on this page only' : 'What-if estimate') : null,
-          differs ? h('details', { class: 'nx-wi-caution' }, h('summary', {}, `Nexus calculates ${g.baseline} from this page; Schoology records ${g.recorded}`),
-            h('ul', {}, g.diag.notes.map((n) => h('li', {}, n)))) : null,
           g.cats.length ? [h('p', { class: 'nx-wi-sub' }, 'Categories'), h('ul', { class: 'nx-wi-list' }, g.cats.map((k) => h('li', {}, h('span', {}, k.name), h('em', {}, num2(k.before) || '—'), '→', h('b', {}, num2(k.after) || '—'))))] : null,
           g.items.length ? [h('p', { class: 'nx-wi-sub' }, 'Assignments'), h('ul', { class: 'nx-wi-list' }, g.items.map((x) => h('li', {}, h('span', {}, x.name), h('em', {}, x.from), '→', h('b', {}, x.to), h('button', { type: 'button', on: { click: () => undoItem(g.c, x.id) }, 'aria-label': `Undo what-if for ${x.name}` }, 'Undo'))))] : null);
       }));
@@ -263,12 +260,17 @@ html[data-nexus-dark] .nx-wi-delta[data-dir=up]{color:#4ade80}html[data-nexus-da
       scan();
       if (!courses.length) { if (tries++ < 6) timer = root.setTimeout(init, 1500); return; }
       if (!d.getElementById(STYLE_ID)) (d.head || d.documentElement).append(style);
-      const holder = courses[0].el.parentElement;
+      // The smallest element that holds every course (Schoology may wrap each course separately), and the branch of it where the first course starts.
+      let holder = courses[0].el.parentElement;
+      while (holder && !courses.every((c) => holder.contains(c.el))) holder = holder.parentElement;
+      if (!holder || holder === d.documentElement) holder = courses[0].el.parentElement;
+      if (holder === d.body) { let top = courses[0].el; while (top.parentElement && top.parentElement !== d.body) top = top.parentElement; holder = top; }
+      let first = courses[0].el; while (first.parentElement && first.parentElement !== holder) first = first.parentElement;
       if (!bar) {
         bar = h('div', { class: 'nx-wi-bar', role: 'region', 'aria-label': 'What-if grades', 'data-nx-wi': 'bar' },
           h('button', { type: 'button', class: 'nx-wi-tog', 'aria-pressed': 'false', title: 'Try hypothetical scores. Nothing is saved or sent to Schoology.', on: { click: () => setOn(!on) } }, h('i', { 'aria-hidden': 'true' }), 'What-if mode'),
           h('button', { type: 'button', class: 'nx-wi-btn nx-wi-open', hidden: true, 'aria-expanded': 'false', on: { click: () => { collapsed = !collapsed; refresh(); if (!collapsed && aside) aside.scrollIntoView({ block: 'start' }); } } }, 'Results panel'));
-        (holder || courses[0].el).before(bar);
+        (first.parentElement === holder ? first : courses[0].el).before(bar);
         aside = h('div', { class: 'nx-wi-aside', role: 'complementary', 'aria-label': 'What-if results', 'data-nx-wi': 'inspector', hidden: true },
           h('div', { class: 'nx-wi-ahead' }, h('h2', {}, 'What-if'), h('span', { class: 'nx-wi-count', 'aria-live': 'polite' }),
             h('button', { type: 'button', class: 'nx-wi-btn nx-wi-resetall', hidden: true, on: { click: () => { for (const c of courses) c.entries = {}; build(); refresh(); } } }, 'Reset all'),

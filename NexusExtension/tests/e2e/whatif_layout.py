@@ -34,7 +34,7 @@ def load(q, w, h=900, shot=''):
     if shot and OUT: c.shot(s, os.path.join(OUT, shot + '.png'))
     c.send('Target.closeTarget', {'targetId': t}); return m
 try:
-    for v in ('a', 'b', 'c', 'd'):
+    for v in ('a', 'b', 'c', 'd', 'e'):
         for w in (1280, 1440, 1920):
             tag = 'v%s-%d' % (v, w)
             off = load('v=%s' % v, w, shot=tag + '-off')
