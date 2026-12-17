@@ -10,19 +10,31 @@
   const FLAG = 'nexus-whatif-on';
   const STYLE_ID = 'nexus-whatif-style';
   const CSS = `
-.nx-wi-bar{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 14px;padding:10px 14px;border:1px solid var(--nx-border,#c9d1dc);border-radius:10px;background:var(--nx-surface,#fff);color:var(--nx-text,#1f2937);font:13px/1.4 system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.nx-wi-bar{display:flex;align-items:center;gap:12px;margin:0 0 14px;color:var(--nx-text,#1f2937);font:13px/1.4 system-ui,sans-serif}
 .nx-wi-bar .nx-wi-tog{display:inline-flex;align-items:center;gap:8px;padding:5px 12px 5px 6px;border:1px solid var(--nx-border,#9aa7b8);border-radius:999px;background:var(--nx-surface2,#f3f5f8);color:inherit;font:600 13px/1 system-ui,sans-serif;cursor:pointer}
 .nx-wi-bar .nx-wi-tog i{position:relative;width:30px;height:18px;border-radius:999px;background:var(--nx-border,#9aa7b8);transition:background .15s}
 .nx-wi-bar .nx-wi-tog i::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .15s}
 .nx-wi-bar .nx-wi-tog[aria-pressed=true]{border-color:var(--nx-accent,#2563eb)}
 .nx-wi-bar .nx-wi-tog[aria-pressed=true] i{background:var(--nx-accent,#2563eb)}
 .nx-wi-bar .nx-wi-tog[aria-pressed=true] i::after{transform:translateX(12px)}
-.nx-wi-bar .nx-wi-tog:focus-visible,.nx-wi-btn:focus-visible,.nx-wi-edit button:focus-visible{outline:2px solid var(--nx-accent,#2563eb);outline-offset:2px}
-.nx-wi-hint{margin:0;font-size:12px;color:var(--nx-text-muted,#475569)}
-.nx-wi-sum{display:flex;flex-wrap:wrap;gap:6px 16px;flex:1 1 100%;margin:0;padding:0;list-style:none}
-.nx-wi-sum li{display:flex;align-items:baseline;gap:6px;font-size:13px}
-.nx-wi-sum b{font-weight:600}
-.nx-wi-spacer{flex:1 1 auto}
+.nx-wi-bar .nx-wi-tog:focus-visible,.nx-wi-btn:focus-visible,.nx-wi-edit button:focus-visible,.nx-wi-aside button:focus-visible,.nx-wi-aside summary:focus-visible{outline:2px solid var(--nx-accent,#2563eb);outline-offset:2px}
+.nx-wi-on .gradebook-container{display:grid!important;grid-template-columns:minmax(0,1fr) 360px;column-gap:24px;align-items:start;max-width:none!important;margin-left:0!important;width:auto!important}
+.nx-wi-on .gradebook-container>*:not(.nx-wi-aside){grid-column:1}
+.nx-wi-aside{grid-column:2;grid-row:1/span 60;position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow:auto;box-sizing:border-box;padding:14px 16px;border:1px solid var(--nx-border,#c9d1dc);border-radius:12px;background:var(--nx-surface,#fff);color:var(--nx-text,#1f2937);font:13px/1.4 system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.nx-wi-aside h2{margin:0;font:700 15px/1.2 system-ui,sans-serif;color:inherit}
+.nx-wi-ahead{display:flex;align-items:center;gap:8px;margin-bottom:10px}.nx-wi-ahead .nx-wi-count{color:var(--nx-text-muted,#475569);flex:1}
+.nx-wi-empty{margin:6px 0 2px;color:var(--nx-text-muted,#475569)}
+.nx-wi-course{padding:12px 0;border-top:1px solid var(--nx-border,#d5dce6)}
+.nx-wi-course h3{display:flex;align-items:center;gap:8px;margin:0 0 8px;font:700 13px/1.3 system-ui,sans-serif;color:inherit}.nx-wi-course h3 span{flex:1;min-width:0}
+.nx-wi-grades{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0 0 8px}.nx-wi-grades dt{color:var(--nx-text-muted,#475569)}.nx-wi-grades dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.nx-wi-proj{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:6px 0 4px}.nx-wi-proj strong{font-size:24px;line-height:1.1;color:var(--nx-accent,#2563eb);font-variant-numeric:tabular-nums}
+.nx-wi-sub{margin:10px 0 4px;font:700 11px/1.2 system-ui,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--nx-text-muted,#475569)}
+.nx-wi-list{margin:0;padding:0;list-style:none}.nx-wi-list li{display:flex;align-items:baseline;gap:8px;padding:3px 0}.nx-wi-list li>span{flex:1;min-width:0}.nx-wi-list em{font-style:normal;color:var(--nx-text-muted,#475569)}
+.nx-wi-list button{border:0;background:transparent;color:var(--nx-accent,#2563eb);font:600 12px/1 system-ui,sans-serif;cursor:pointer;padding:2px 4px}
+.nx-wi-caution{margin:8px 0 0;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,#b45309 12%,transparent);color:inherit;font-size:12px}
+.nx-wi-caution summary{cursor:pointer;font-weight:600}.nx-wi-caution ul{margin:6px 0 0;padding-left:16px}
+.nx-wi-tog2{display:none;border:0;background:transparent;color:inherit;font:600 12px/1 system-ui,sans-serif;cursor:pointer}
+@media (max-width:1100px){.nx-wi-on .gradebook-container{display:flex!important;flex-direction:column}.nx-wi-aside{order:-1;position:static;max-height:none;margin-bottom:14px}.nx-wi-tog2{display:inline-block}.nx-wi-aside[data-collapsed=true] .nx-wi-body{display:none}}
 .nx-wi-btn{font:600 12px/1 system-ui,sans-serif;padding:6px 11px;border:1px solid var(--nx-border,#9aa7b8);border-radius:7px;background:var(--nx-surface2,#f3f5f8);color:inherit;cursor:pointer}
 .nx-wi-btn:hover:not(:disabled){border-color:var(--nx-accent,#2563eb)}
 .nx-wi-btn:disabled{opacity:.45;cursor:default}
@@ -188,7 +200,24 @@ html[data-nexus-dark] .nx-wi-delta[data-dir=up]{color:#4ade80}html[data-nexus-da
         }
         const o = ev.overall, ch = !!(o && ev.applied && o.result.percent !== o.baseline.percent);
         putOut(row(c, c.report.id), ch ? show(o.result) : '', ch && o.baseline.percent !== null ? show(o.baseline) : '', ch ? o.result.percent : null, o && o.baseline.percent, true);
-        if (ch) summary.push({ name: (c.el.querySelector('.gradebook-course-title') || {}).firstChild ? (c.el.querySelector('.gradebook-course-title a') || c.el.querySelector('.gradebook-course-title')).textContent.trim() : 'Course', before: show(o.baseline), after: show(o.result), a: o.result.percent, b: o.baseline.percent });
+        if (ev.applied) {
+          const cats = [];
+          for (const [pi, p] of c.periods.entries()) {
+            const pr = ev.periods[pi]; const after = new Map(pr.result.categories.map((k) => [k.id, k]));
+            for (const k of pr.baseline.categories) { const a = after.get(k.id); if (a && a.percent !== k.percent) cats.push({ name: k.name, before: k.percent, after: a.percent }); }
+          }
+          const items = [];
+          for (const p of c.periods) for (const a of p.base.assignments) {
+            const e = c.entries[a.id]; if (!e || ev.needsMax.includes(a.id)) continue;
+            if (!(e.exclude || Number.isFinite(e.score))) continue;
+            const was = a.score !== null && a.max !== null ? `${a.score}/${a.max}` : a.gradeText || 'no score';
+            items.push({ id: a.id, name: a.name, from: was, to: e.exclude ? 'left out' : `${e.score}/${Number.isFinite(e.max) ? e.max : a.max}` });
+          }
+          const rec = c.report.grade;
+          const diag = W().diagnose(c.periods.map((p) => ({ id: p.id, name: p.name, weight: p.weight, base: p.base })), rec);
+          summary.push({ c, name: ((c.el.querySelector('.gradebook-course-title a') || c.el.querySelector('.gradebook-course-title') || {}).textContent || 'Course').trim(), recorded: R().hasGrade(rec) ? B().pair(rec, 'original', cfg()).text : '', recordedPct: rec && typeof rec.percent === 'number' ? rec.percent : null,
+            baseline: o ? show(o.baseline) : '', projected: o ? show(o.result) : '', a: o ? o.result.percent : null, b: o ? o.baseline.percent : null, cats, items, diag, hasTotal: !!o });
+        }
         // Only said when there is something to be careful about.
         const note = c.el.querySelector('[data-nx-wi-note]');
         if (note) {
@@ -202,15 +231,38 @@ html[data-nexus-dark] .nx-wi-delta[data-dir=up]{color:#4ade80}html[data-nexus-da
       updateBar(summary, total);
     }
 
-    // ---- the toolbar
+    // ---- the inspector: what changed, per course
+    let aside = null, collapsed = null;
+    const undoItem = (c, id) => { c.entries[id] = blank(); build(); refresh(); };
     function updateBar(summary, total) {
       if (!bar) return;
-      const toggle = bar.querySelector('.nx-wi-tog'), reset = bar.querySelector('.nx-wi-resetall'), hint = bar.querySelector('.nx-wi-hint'), count = bar.querySelector('.nx-wi-count'), sum = bar.querySelector('.nx-wi-sum');
-      toggle.setAttribute('aria-pressed', String(on));
-      reset.hidden = !on; hint.hidden = !on; count.hidden = !on; sum.hidden = !on || !summary.length;
-      reset.disabled = !total;
-      count.textContent = total ? `${total} change${total === 1 ? '' : 's'}` : on ? 'No changes yet' : '';
-      U().setChildren(sum, summary.map((x) => h('li', {}, h('b', {}, x.name), h('span', {}, x.before + ' → '), h('strong', {}, x.after), delta(x.a, x.b))));
+      bar.querySelector('.nx-wi-tog').setAttribute('aria-pressed', String(on));
+      if (!aside) return;
+      aside.hidden = !on;
+      if (!on) return;
+      const win = d.defaultView; if (collapsed === null) collapsed = !!(win && win.matchMedia && win.matchMedia('(max-width:1100px)').matches);
+      aside.setAttribute('data-collapsed', String(collapsed));
+      const body = aside.querySelector('.nx-wi-body');
+      aside.querySelector('.nx-wi-count').textContent = total ? `${total} change${total === 1 ? '' : 's'}` : '';
+      const toggle2 = aside.querySelector('.nx-wi-tog2'); toggle2.textContent = collapsed ? 'Show' : 'Hide'; toggle2.setAttribute('aria-expanded', String(!collapsed));
+      const all = aside.querySelector('.nx-wi-resetall'); all.hidden = !total;
+      const num2 = (v) => (v === null || v === undefined ? '' : `${r2(v)}%`);
+      U().setChildren(body, !summary.length ? h('p', { class: 'nx-wi-empty' }, 'Type a score beside any assignment to see what it does to the course. Nothing is saved or sent.') : summary.map((g) => {
+        const dv = g.a !== null && g.b !== null ? r2(g.a - g.b) : null;
+        const gap = g.diag && Number.isFinite(g.diag.gap) ? g.diag.gap : null;
+        const differs = g.recorded && gap !== null && Math.abs(gap) > 0.5;
+        return h('section', { class: 'nx-wi-course', 'data-nx-wi-course': g.name },
+          h('h3', {}, h('span', {}, g.name), h('button', { type: 'button', class: 'nx-wi-btn', on: { click: () => { g.c.entries = {}; build(); refresh(); } }, 'aria-label': `Reset what-if for ${g.name}` }, 'Reset')),
+          h('dl', { class: 'nx-wi-grades' },
+            g.recorded ? [h('dt', {}, 'Recorded'), h('dd', {}, g.recorded)] : null,
+            g.hasTotal && (differs || !g.recorded || g.recordedPct === null) ? [h('dt', {}, 'Calculated'), h('dd', {}, g.baseline || '—')] : null),
+          g.hasTotal ? h('div', { class: 'nx-wi-proj' }, h('strong', {}, g.projected || '—'), delta(g.a, g.b)) : h('p', { class: 'nx-wi-empty' }, 'Several grading periods without weights: see each period in the report.'),
+          g.hasTotal ? h('p', { class: 'nx-wi-empty', style: { margin: '0' } }, 'What-if estimate' + (dv === null ? '' : ' · vs calculated')) : null,
+          differs ? h('details', { class: 'nx-wi-caution' }, h('summary', {}, `Nexus calculates ${g.baseline} from this page; Schoology records ${g.recorded}`),
+            h('ul', {}, g.diag.notes.map((n) => h('li', {}, n)))) : null,
+          g.cats.length ? [h('p', { class: 'nx-wi-sub' }, 'Categories'), h('ul', { class: 'nx-wi-list' }, g.cats.map((k) => h('li', {}, h('span', {}, k.name), h('em', {}, num2(k.before) || '—'), '→', h('b', {}, num2(k.after) || '—'))))] : null,
+          g.items.length ? [h('p', { class: 'nx-wi-sub' }, 'Assignments'), h('ul', { class: 'nx-wi-list' }, g.items.map((x) => h('li', {}, h('span', {}, x.name), h('em', {}, x.from), '→', h('b', {}, x.to), h('button', { type: 'button', on: { click: () => undoItem(g.c, x.id) }, 'aria-label': `Undo what-if for ${x.name}` }, 'Undo'))))] : null);
+      }));
     }
     function setOn(v) {
       on = v; try { if (v) root.sessionStorage.setItem(FLAG, '1'); else root.sessionStorage.removeItem(FLAG); } catch (_) { /* private mode */ }
@@ -221,15 +273,17 @@ html[data-nexus-dark] .nx-wi-delta[data-dir=up]{color:#4ade80}html[data-nexus-da
       scan();
       if (!courses.length) { if (tries++ < 6) timer = root.setTimeout(init, 1500); return; }
       if (!d.getElementById(STYLE_ID)) (d.head || d.documentElement).append(style);
+      const holder = courses[0].el.parentElement;
       if (!bar) {
         bar = h('div', { class: 'nx-wi-bar', role: 'region', 'aria-label': 'What-if grades', 'data-nx-wi': 'bar' },
-          h('button', { type: 'button', class: 'nx-wi-tog', 'aria-pressed': 'false', on: { click: () => setOn(!on) } }, h('i', { 'aria-hidden': 'true' }), 'What-if mode'),
-          h('span', { class: 'nx-wi-count', 'aria-live': 'polite' }),
-          h('span', { class: 'nx-wi-spacer' }),
-          h('p', { class: 'nx-wi-hint' }, 'Hypothetical: stays in this tab, never sent to Schoology. Totals are estimates.'),
-          h('button', { type: 'button', class: 'nx-wi-btn nx-wi-resetall', on: { click: () => { for (const c of courses) c.entries = {}; build(); refresh(); } } }, 'Reset all'),
-          h('ul', { class: 'nx-wi-sum', 'aria-label': 'Projected course grades' }));
-        courses[0].el.before(bar);
+          h('button', { type: 'button', class: 'nx-wi-tog', 'aria-pressed': 'false', title: 'Try hypothetical scores. Nothing is saved or sent to Schoology.', on: { click: () => setOn(!on) } }, h('i', { 'aria-hidden': 'true' }), 'What-if mode'));
+        (holder || courses[0].el).before(bar);
+        aside = h('aside', { class: 'nx-wi-aside', 'aria-label': 'What-if results', 'data-nx-wi': 'inspector', hidden: true },
+          h('div', { class: 'nx-wi-ahead' }, h('h2', {}, 'What-if'), h('span', { class: 'nx-wi-count', 'aria-live': 'polite' }),
+            h('button', { type: 'button', class: 'nx-wi-btn nx-wi-resetall', hidden: true, on: { click: () => { for (const c of courses) c.entries = {}; build(); refresh(); } } }, 'Reset all'),
+            h('button', { type: 'button', class: 'nx-wi-tog2', 'aria-expanded': 'true', on: { click: () => { collapsed = !collapsed; refresh(); } } }, 'Hide')),
+          h('div', { class: 'nx-wi-body' }));
+        (holder || bar.parentElement).append(aside);
       }
       build(); refresh();
     }
@@ -237,7 +291,7 @@ html[data-nexus-dark] .nx-wi-delta[data-dir=up]{color:#4ade80}html[data-nexus-da
 
     return {
       update(c, s) { cur = { ctx: c, settings: s }; if (courses.length) { rebase(); if (on) refresh(); } },
-      destroy() { dead = true; root.clearTimeout(timer); clean(); if (bar) bar.remove(); const st = d.getElementById(STYLE_ID); if (st) st.remove(); },
+      destroy() { dead = true; root.clearTimeout(timer); clean(); if (bar) bar.remove(); if (aside) aside.remove(); const st = d.getElementById(STYLE_ID); if (st) st.remove(); },
     };
   }
 

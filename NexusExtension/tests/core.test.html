@@ -1086,6 +1086,18 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   check('whatif: a typed score overrides a graded one', Math.round(ev({ [q1]: { score: 39 } }).periods[0].result.categories.find((c) => c.name === 'Quizzes').percent), 100);
   check('whatif: several periods without weights give no invented course total', W.evaluate([{ id: 'a', name: 'A', weight: null, base }, { id: 'b', name: 'B', weight: null, base }], {}).overall, null);
   check('whatif: several weighted periods combine', W.evaluate([{ id: 'a', name: 'A', weight: 50, base }, { id: 'b', name: 'B', weight: 50, base }], {}).weighted, true);
+  {
+    // a Biology-like case: rubric work, a Missing item, and a category whose recorded grade the points cannot reproduce
+    const it = (id, title, score, max, extra) => ({ id, title, assignmentId: id, score, max, letter: '', percentShown: '', exception: '', exempt: false, missing: false, ...(extra || {}) });
+    const period = { id: '9', name: 'S1', weight: 100, items: [], categories: [
+      { id: 'a', name: 'Tests', weight: 60, grade: { percent: 94 }, items: [it('1', 'Unit 1', 90, 100), it('2', 'Unit 2', 94, 100), it('3', 'Lab rubric', null, null, { letter: '4', percentShown: '' })] },
+      { id: 'b', name: 'Homework', weight: 40, grade: { percent: 93.5 }, items: [it('4', 'HW 1', 9, 10), it('5', 'HW 2', null, 10, { missing: true })] } ] };
+    const base2 = W.baseOf(period, { decimals: 2 });
+    const dg = W.diagnose([{ id: '9', name: 'S1', weight: 100, base: base2 }], { percent: 93.9 });
+    check('diagnose: the calculated baseline is unchanged, only measured against the recorded grade', [dg.gap !== null && dg.gap < 0, W.evaluate([{ id: '9', name: 'S1', weight: 100, base: base2 }], {}).overall.baseline.percent === (92 * 60 + 90 * 40) / 100], [true, true]);
+    check('diagnose: names the categories already off, the rubric item with no points and the Missing item, with numbers', [dg.categories.map((c) => c.name), dg.unusable, dg.missing, typeof dg.alt, dg.notes.length >= 2], [['Tests', 'Homework'], ['Lab rubric'], ['HW 2'], 'number', true]);
+    check('diagnose: nothing to explain when the grades agree', W.diagnose([{ id: '9', name: 'S1', weight: 100, base: base2 }], { percent: (92 * 60 + 90 * 40) / 100 }).notes, []);
+  }
   check('whatif: trust says whether the engine matches the shown grade', [W.trust(95.38, 95.39), W.trust(80, 95), W.trust(null, 95)], ['matches', 'differs', 'unknown']);
 }
 

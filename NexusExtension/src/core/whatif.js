@@ -76,5 +76,49 @@
     return Math.abs(calculatedPercent - officialPercent) <= 0.5 ? 'matches' : 'differs';
   }
 
-  root.NexusWhatIf = { baseOf, scenarioOf, evaluate, trust };
+
+  /**
+   * Why the calculated baseline can differ from the grade Schoology records, found by measuring, never by adjusting.
+   * `periods` as for evaluate; `recorded` is { percent, ... } of the course grade (or null). Returns
+   * { gap, categories, notLeftOut, missing, alt, unusable, notes } where:
+   *  - gap: calculated minus recorded, in percentage points (null when either is missing)
+   *  - categories: every category whose own recorded grade differs from the calculation by more than half a point
+   *  - unusable: work that carries a grade on the page but no points the engine can use (rubric, letter, text, no maximum)
+   *  - missing: work marked Missing (left out here; `alt` is the baseline if Schoology counted each as zero)
+   *  - notes: plain findings, each with the numbers behind it
+   * What the report cannot show (extra credit, dropped scores, a teacher's override) is named, not guessed.
+   */
+  function diagnose(periods, recorded) {
+    const G_ = G(), out = { gap: null, categories: [], unusable: [], missing: [], alt: null, notes: [] };
+    const base = evaluate(periods, {});
+    const calc = base.overall ? base.overall.baseline.percent : null;
+    const rec = recorded && finite(recorded.percent) ? recorded.percent : null;
+    if (finite(calc) && finite(rec)) out.gap = Math.round((calc - rec) * 100) / 100;
+    for (const p of periods) {
+      const res = G_.compute(p.base);
+      for (const k of p.base.categories) {
+        const mine = res.categories.find((x) => x.id === k.id);
+        const off = k.official && finite(k.official.percent) ? k.official.percent : null;
+        if (mine && finite(mine.percent) && finite(off) && Math.abs(mine.percent - off) > 0.5) out.categories.push({ name: k.name, recorded: off, calculated: Math.round(mine.percent * 100) / 100 });
+        else if (mine && mine.percent === null && finite(off)) out.categories.push({ name: k.name, recorded: off, calculated: null });
+      }
+      for (const a of p.base.assignments) {
+        if (a.status === 'ungraded' && a.gradeText && !/^(?:—|-)$/.test(a.gradeText)) out.unusable.push(a.name);
+        if (a.status === 'missing') out.missing.push(a.name);
+      }
+    }
+    if (out.missing.length) {
+      const alt = periods.map((p) => ({ ...p, base: { ...p.base, missingPolicy: 'zero' } }));
+      const o = evaluate(alt, {}).overall; out.alt = o ? o.baseline.percent : null;
+    }
+    if (finite(out.gap) && Math.abs(out.gap) > 0.5) {
+      if (out.categories.length) out.notes.push(`${out.categories.map((c) => c.name).join(', ')} ${out.categories.length === 1 ? 'is' : 'are'} already off in its own recorded grade, so the difference starts there.`);
+      if (out.unusable.length) out.notes.push(`${out.unusable.length} graded ${out.unusable.length === 1 ? 'item has' : 'items have'} no points to calculate with (rubric, letter or text grades): ${out.unusable.slice(0, 3).join(', ')}${out.unusable.length > 3 ? '…' : ''}.`);
+      if (out.missing.length && finite(out.alt) && finite(rec)) out.notes.push(`${out.missing.length} Missing ${out.missing.length === 1 ? 'item is' : 'items are'} left out; counted as zero the baseline would be ${Math.round(out.alt * 100) / 100}%${Math.abs(out.alt - rec) < Math.abs(calc - rec) ? ', closer to the recorded grade' : ''}.`);
+      if (!out.categories.length && !out.unusable.length && !out.missing.length) out.notes.push('Nothing on the page explains it. Extra credit, dropped scores, a teacher’s override or hidden items are not visible in the report.');
+    }
+    return out;
+  }
+
+  root.NexusWhatIf = { baseOf, scenarioOf, evaluate, trust, diagnose };
 })(globalThis);
