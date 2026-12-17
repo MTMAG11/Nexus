@@ -17,16 +17,17 @@
 .nx-wi-main>*{max-width:none!important;width:auto!important;margin-left:0!important;margin-right:0!important;float:none!important}
 .nx-wi-wide{max-width:none!important;margin-left:0!important;margin-right:0!important;overflow:visible!important}
 .nx-wi-wide-auto{width:auto!important}
-.nx-wi-aside{display:block!important;visibility:visible!important;opacity:1!important;float:none!important;position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow:auto;box-sizing:border-box;padding:14px 16px;border:1px solid var(--nx-border,#c9d1dc);border-radius:12px;background:var(--nx-surface,#fff);color:var(--nx-text,#1f2937);font:13px/1.4 system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.nx-wi-aside{display:block!important;visibility:visible!important;opacity:1!important;float:none!important;position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow:auto;box-sizing:border-box;padding:22px 22px 24px;border:1px solid var(--nx-border,#c9d1dc);border-radius:14px;background:var(--nx-surface,#fff);color:var(--nx-text,#1f2937);font:13px/1.4 system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.08)}
 .nx-wi-aside h2{margin:0;font:700 15px/1.2 system-ui,sans-serif;color:inherit}
-.nx-wi-ahead{display:flex;align-items:center;gap:8px;margin-bottom:10px}.nx-wi-ahead .nx-wi-count{color:var(--nx-text-muted,#475569);flex:1}
-.nx-wi-empty{margin:6px 0 2px;color:var(--nx-text-muted,#475569)}
-.nx-wi-course{padding:12px 0;border-top:1px solid var(--nx-border,#d5dce6)}
-.nx-wi-course h3{display:flex;align-items:center;gap:8px;margin:0 0 8px;font:700 13px/1.3 system-ui,sans-serif;color:inherit}.nx-wi-course h3 span{flex:1;min-width:0}
-.nx-wi-grades{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0 0 8px}.nx-wi-grades dt{color:var(--nx-text-muted,#475569)}.nx-wi-grades dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
-.nx-wi-proj{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:6px 0 4px}.nx-wi-proj strong{font-size:24px;line-height:1.1;color:var(--nx-accent,#2563eb);font-variant-numeric:tabular-nums}
-.nx-wi-sub{margin:10px 0 4px;font:700 11px/1.2 system-ui,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--nx-text-muted,#475569)}
-.nx-wi-list{margin:0;padding:0;list-style:none}.nx-wi-list li{display:flex;align-items:baseline;gap:8px;padding:3px 0}.nx-wi-list li>span{flex:1;min-width:0}.nx-wi-list em{font-style:normal;color:var(--nx-text-muted,#475569)}
+.nx-wi-ahead{display:flex;align-items:center;gap:10px;margin-bottom:16px}.nx-wi-ahead .nx-wi-count{color:var(--nx-text-muted,#475569);flex:1}
+.nx-wi-empty{margin:0 0 12px;line-height:1.55;color:var(--nx-text-muted,#475569)}
+.nx-wi-course{padding:20px 0 18px;border-top:1px solid var(--nx-border,#d5dce6)}
+.nx-wi-course h3{display:flex;align-items:center;gap:12px;margin:0 0 14px;line-height:1.35;font:700 13px/1.3 system-ui,sans-serif;color:inherit}.nx-wi-course h3 span{flex:1;min-width:0}
+.nx-wi-grades{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;margin:0 0 14px}.nx-wi-grades dt{color:var(--nx-text-muted,#475569)}.nx-wi-grades dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.nx-wi-proj{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0 6px}.nx-wi-proj strong{font-size:24px;line-height:1.1;color:var(--nx-accent,#2563eb);font-variant-numeric:tabular-nums}
+.nx-wi-sub{margin:22px 0 8px;font:700 11px/1.2 system-ui,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--nx-text-muted,#475569)}
+.nx-wi-list{margin:0;padding:0;list-style:none}.nx-wi-list li{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:9px 0}.nx-wi-list li>span{flex:1 0 100%;min-width:0;line-height:1.4}.nx-wi-list li button{margin-left:auto}
+.nx-wi-cats li{flex-wrap:nowrap;padding:7px 0}.nx-wi-cats li>span{flex:1 1 0}.nx-wi-list em{font-style:normal;color:var(--nx-text-muted,#475569)}
 .nx-wi-list button{border:0;background:transparent;color:var(--nx-accent,#2563eb);font:600 12px/1 system-ui,sans-serif;cursor:pointer;padding:2px 4px}
 .nx-wi-caution{margin:8px 0 0;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,#b45309 12%,transparent);color:inherit;font-size:12px}
 .nx-wi-caution summary{cursor:pointer;font-weight:600}.nx-wi-caution ul{margin:6px 0 0;padding-left:16px}
@@ -37,16 +38,18 @@
 .nx-wi-btn{font:600 12px/1 system-ui,sans-serif;padding:6px 11px;border:1px solid var(--nx-border,#9aa7b8);border-radius:7px;background:var(--nx-surface2,#f3f5f8);color:inherit;cursor:pointer}
 .nx-wi-btn:hover:not(:disabled){border-color:var(--nx-accent,#2563eb)}
 .nx-wi-btn:disabled{opacity:.45;cursor:default}
-.nx-wi-edit{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0 10px 0 0;vertical-align:middle;font:12px/1.2 system-ui,sans-serif;color:var(--nx-text-muted,#475569)}
+.nx-wi-edit{display:inline-flex;flex-wrap:nowrap;align-items:center;gap:6px 8px;margin:0 10px 0 0;white-space:nowrap;vertical-align:middle;font:12px/1.2 system-ui,sans-serif;color:var(--nx-text-muted,#475569)}
 .nx-wi-edit input[type=text]{box-sizing:border-box;width:64px;height:28px;padding:0 8px;border:1px solid var(--nx-border,#b6c0cd);border-radius:7px;background:var(--nx-surface2,#f3f5f8);color:var(--nx-text,#1f2937);font:600 13px/1 system-ui,sans-serif;text-align:right}
 .nx-wi-edit input[type=text]::placeholder{color:var(--nx-text-muted,#64748b);font-weight:400}
 .nx-wi-edit input[type=text]:focus{outline:2px solid var(--nx-accent,#2563eb);outline-offset:0;border-color:var(--nx-accent,#2563eb);background:var(--nx-surface,#fff)}
 .nx-wi-edit input[aria-invalid=true]{border-color:#b91c1c;outline-color:#b91c1c}
-.nx-wi-edit .nx-wi-max{width:54px}
+.nx-wi-edit .nx-wi-max{width:60px}
+.nx-wi-edit .nx-wi-skip{opacity:0;transition:opacity .12s}.nx-wi-edit:hover .nx-wi-skip,.nx-wi-edit:focus-within .nx-wi-skip,.nx-wi-edit .nx-wi-skip:has(input:checked),tr:hover>td>.nx-wi-edit .nx-wi-skip{opacity:1}
 .nx-wi-edit .nx-wi-den{font:600 13px/1 system-ui,sans-serif;color:var(--nx-text-muted,#475569);font-variant-numeric:tabular-nums}
 .nx-wi-edit input.nx-wi-mod{border-color:var(--nx-accent,#2563eb);background:color-mix(in srgb,var(--nx-accent,#2563eb) 10%,var(--nx-surface,#fff))}
 .nx-wi-hide-score .rounded-grade,.nx-wi-hide-max .max-grade{display:none!important}
-.nx-wi-idle{padding:7px 0}.nx-wi-idle h3{margin:0}.nx-wi-big{font:700 14px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.nx-wi-idle{padding:14px 0}.nx-wi-idle h3{margin:0}.nx-wi-big{font:700 14px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+@media (hover:none){.nx-wi-edit .nx-wi-skip{opacity:1}}
 .nx-wi-edit .nx-wi-skip{display:inline-flex;gap:4px;align-items:center;cursor:pointer;user-select:none}
 .nx-wi-edit .nx-wi-skip input{margin:0;accent-color:var(--nx-accent,#2563eb)}
 .nx-wi-warn{color:#b45309;font-weight:600}
@@ -234,7 +237,7 @@ html[data-nexus-dark] .nx-wi-delta[data-dir=up]{color:#4ade80}html[data-nexus-da
             g.recorded ? [h('dt', {}, 'Recorded'), h('dd', {}, g.recorded)] : null,
             g.hasTotal && g.baseline && (differs || !g.recorded || g.recordedPct === null) ? [h('dt', {}, 'Calculated'), h('dd', {}, g.baseline || '—')] : null),
           g.hasTotal ? h('div', { class: 'nx-wi-proj' }, h('strong', {}, g.projected || '—'), delta(g.a, g.b)) : h('p', { class: 'nx-wi-empty' }, 'Several grading periods without weights: see each period in the report.'),
-          g.cats.length ? [h('p', { class: 'nx-wi-sub' }, 'Categories'), h('ul', { class: 'nx-wi-list' }, g.cats.map((k) => h('li', {}, h('span', {}, k.name), h('em', {}, num2(k.before) || '—'), '→', h('b', {}, num2(k.after) || '—'))))] : null,
+          g.cats.length ? [h('p', { class: 'nx-wi-sub' }, 'Categories'), h('ul', { class: 'nx-wi-list nx-wi-cats' }, g.cats.map((k) => h('li', {}, h('span', {}, k.name), h('em', {}, num2(k.before) || '—'), '→', h('b', {}, num2(k.after) || '—'))))] : null,
           g.items.length ? [h('p', { class: 'nx-wi-sub' }, 'Assignments'), h('ul', { class: 'nx-wi-list' }, g.items.map((x) => h('li', {}, h('span', {}, x.name), h('em', {}, x.from), '→', h('b', {}, x.to), h('button', { type: 'button', on: { click: () => undoItem(g.c, x.id) }, 'aria-label': `Undo what-if for ${x.name}` }, 'Undo'))))] : null);
       })]);
     }
