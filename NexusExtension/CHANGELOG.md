@@ -17,6 +17,9 @@ Beta packages are built locally, kept on the owner's Desktop and not published.
 - Assignment pages: the Nexus summary, completion mark and notes moved below Schoology's own content (they were above it in
   1.4.2.1); notes are collapsed by default and saved notes are unchanged.
 
+Package `~/Desktop/Nexus-Extension-1.4.2.2-beta.zip`, built from commit `734c32c`, 1030444 bytes,
+SHA-256 `43ba1cf366722dc17bc9007e238966e89748bd5fa4ad7761331b638c6598b6ef`. Manifest key and extension ID kept.
+
 ## 1.4.2.1 (manifest 1.9.3)
 
 - Grade Report what-if mode (`/grades/grades`): a toggle above the report; hypothetical score, maximum and exclude fields on each
