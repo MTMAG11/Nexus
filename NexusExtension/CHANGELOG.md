@@ -13,6 +13,9 @@ Beta packages are built locally, kept on the owner's Desktop and not published.
 - Home, Calendar, Schedule and the Day Line use the school's clock for "today".
 - Terminal theme redone as a text-mode screen.
 
+Package `~/Desktop/Nexus-Extension-1.4.2-beta.zip`, built from commit `42d095d`, 1014344 bytes,
+SHA-256 `34af908c7d2124e79ff5d49c8768862adbc37515cd850d3d210d61aa10aba7e5`. Manifest key and extension ID kept.
+
 ## 1.4.1 (manifest 1.9.1)
 
 Technical release: nothing a student sees changed except the version number. Nexus Extension and Nexus Desk now share one
