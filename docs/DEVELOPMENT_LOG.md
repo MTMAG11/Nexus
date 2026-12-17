@@ -239,3 +239,12 @@ Tests: `NexusExtension/scripts/test.sh` all passing (parser 65, sync 240, schedu
 packaging). Not run: Desk tests, e2e suites, upgrade tests (to run after approval, before the beta).
 Deviations: none from the request. Version still 1.4.2.4 until approval.
 Owner feedback and approval: none recorded yet; rendered pages sent for review.
+
+Finalization (same day, after the owner's approval of the rendered pages and the instruction to finalize, record the Antigravity
+model as Gemini 4 Hydrogen High, and not start 1.4.3): version 1.4.2.5 (manifest 1.9.7, Desk build 19); full battery passed:
+extension suites (ui 234, page 153 and the rest), Desk Shared 361 and NexusDesk 4, Release build, `make check`, eight e2e suites,
+whatif_layout, 14 upgrade runs from 1.0.2 to 1.4.2.4. Note: the first upgrade pass failed with file-not-found for 12 runs because the
+older packages had been moved from the Desktop into `beta-builds/`; rerun from the new location, all passing. Merged
+fast-forward to main (`95bb6cb`), pushed; Repository and Extension CI green. Beta ZIP and changelog record added. Worktree and
+branch removed. Gaps: the known limitations in HANDOFF; real Chrome/Schoology check is the owner's.
+

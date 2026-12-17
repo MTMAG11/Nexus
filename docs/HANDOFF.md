@@ -4,38 +4,29 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-17, V1.4.2.5 reviewed and completed on `feature/v1.4.2.5`; awaiting the owner's approval of the rendered pages.
+Last updated: 2026-12-17, after finalizing 1.4.2.5.
 
 ## State
 
-- **Completed version:** 1.4.2.4 (extension manifest 1.9.6, Desk build 18). Released to the owner as a local beta only; nothing is
-  tagged, published or distributed. The owner tested 1.4.2.4 on their real Schoology page and approved the What-if layout.
-- **Branch:** `main` only, in sync with `origin/main`; the feature branch and worktree for 1.4.2.4 were removed. CI was green
-  for 1.4.2.4 (Extension, Desk, Repository).
-- **Beta archive:** `beta-builds/` holds `Nexus-Extension-1.4.2.3-beta.zip` and `Nexus-Extension-1.4.2.4-beta.zip` (ignored by
-  Git; older packages are in the owner's Desktop folder; details in `NexusExtension/CHANGELOG.md`).
-- **Working copy:** clean at the last check. Earlier, an uncommitted Xcode change to `NexusDesk.xcscheme` (the owner's, not ours)
-  appeared and later vanished. If a change you did not make shows up in `git status`, leave it alone and say so. One old stash
-  (`stash@{0}`, on the retired `feature/v1.4.2`) also exists: not ours to drop.
-- **The owner's Chrome** loads `NexusExtension/` from this checkout as the daily extension. Never ask them to Remove it.
+- **Completed version:** 1.4.2.5 (extension manifest 1.9.7, Desk build 19): UI polish of Schedule, Insights, GPA, History and
+  Settings. Released as a local beta only (`beta-builds/Nexus-Extension-1.4.2.5-beta.zip`); nothing tagged, published or
+  distributed. The owner approved the rendered pages. Real Chrome and Schoology are the owner's to check.
+- **Branch:** `main` only, pushed. The 1.4.2.5 worktree and feature branch were removed after the merge (history kept on main).
+- **Beta archive:** `beta-builds/` holds every package from 1.0.2 to 1.4.2.5 (ignored by Git; details in `NexusExtension/CHANGELOG.md`).
+- **Working copy:** clean. One old stash (`stash@{0}`, on the retired `feature/v1.4.2`) exists: not ours to drop.
+- **The owner's Chrome** loads `NexusExtension/` from this checkout as the daily extension. Never ask them to Remove it; Reload.
 
 ## Active work
 
-**V1.4.2.5 (UI polish of Schedule, Insights, GPA, History and Settings) is complete but not approved or merged.** It lives on
-`feature/v1.4.2.5` in the worktree `../Nexus-v1.4.2.5` (two commits on top of `main`: the first is Google Antigravity's work, which
-was left uncommitted when its weekly quota ran out, committed unchanged; the second is the review corrections). Version numbers
-are still 1.4.2.4: the bump, merge, push, CI check, beta ZIP and changelog record happen only after the owner approves the
-rendered pages. Do not start V1.4.3 (Desk and cross-platform integration) until asked.
-
-What the owner should check: the five pages at a normal and a narrow width (Schedule and Settings, Grades > Insights, GPA,
-History). Not run yet for this version: Desk tests, the e2e suites and the upgrade tests (the extension unit, static and
-packaging suites pass: ui 234, page 153).
+None. V1.4.3 (Nexus Desk and cross-platform integration) has not been started; the owner will set its scope and design direction
+separately first. Agents so far: Claude Code (Claude Sonnet 5.5) for most versions; Google Antigravity (Gemini 4 Hydrogen High,
+as stated by the owner) did the first pass of 1.4.2.5, reviewed and completed by Claude Code (see the development log).
 
 ## Roadmap and pending features
 
 Not decided by the owner yet except where marked. V1.4.3 has not been started.
 
-- **V1.4.3 (planned, scope to be confirmed by the owner):** per `docs/audit-1.4.2.md`: historical grade reconstruction,
+- **V1.4.3 (scope and design direction to be set by the owner; Desk and cross-platform integration):** per `docs/audit-1.4.2.md`: historical grade reconstruction,
   letter-grade insights and multi-year GPA. Foundation: `NexusReport.rowsOf` and the kept earlier-record sets; every row is
   marked recorded and no number is calculated.
 - Appearance sharing between the extension and Desk, and a preset system (save, edit, duplicate, import, export): needs a
@@ -45,8 +36,6 @@ Not decided by the owner yet except where marked. V1.4.3 has not been started.
 
 ## Known bugs and limitations
 
-- V1.4.2.5: Antigravity reported five modified files (+485/-174); the worktree held four (+277/-170). The difference was not
-  recoverable, and the interrupted verification (its steps 5 and 6) was never recorded. Everything was reviewed from the files.
 - History chart text is small at narrow widths (the SVG scales down); the "Point to or focus a reading" line is a readout placeholder.
 
 - What-if: one course's calculated grade differs from the grade Schoology records; this was never reproduced here, and the
