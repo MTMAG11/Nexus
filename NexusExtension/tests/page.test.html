@@ -311,9 +311,9 @@ check('every data-changing message names the account of this tab', sent.filter((
   check('what-if: always on, with no toggle', [!!bar, !!document.querySelector('.nx-wi-tog'), document.querySelectorAll('[data-nx-wi=item]').length > 5], [true, false, true]);
   {
     const st = document.createElement('style'); st.textContent = 'tr.report-row.hidden{display:none}'; document.head.append(st);
-    const tr = q('tr.report-row[data-id="8001"]'); tr.classList.add('hidden');
+    const tr = q('tr.report-row[data-id="8001"]'); const had = tr.classList.contains('hidden'); tr.classList.add('hidden');
     check('what-if: rows Schoology collapses (its own hidden class) stay hidden', getComputedStyle(tr).display, 'none');
-    tr.classList.remove('hidden'); st.remove();
+    if (!had) tr.classList.remove('hidden'); st.remove();
   }
   const idleSec = () => [...ins().querySelectorAll('.nx-wi-idle')];
   check('what-if: with nothing changed the panel shows each course with its grade and no changes', [idleSec().length >= 2, idleSec().every((x) => /\d|[A-F]/.test(x.textContent)), ins().querySelector('.nx-wi-count').textContent, ins().querySelectorAll('.nx-wi-proj').length], [true, true, '', 0]);
