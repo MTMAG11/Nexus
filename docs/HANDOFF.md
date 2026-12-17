@@ -4,7 +4,7 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-17, after finalizing 1.4.2.5.
+Last updated: 2026-12-17, V1.4.3 plan written.
 
 ## State
 
@@ -18,9 +18,9 @@ Last updated: 2026-12-17, after finalizing 1.4.2.5.
 
 ## Active work
 
-None. V1.4.3 (Nexus Desk and cross-platform integration) has not been started; the owner will set its scope and design direction
-separately first. Agents so far: Claude Code (Claude Sonnet 5.5) for most versions; Google Antigravity (Gemini 4 Hydrogen High,
-as stated by the owner) did the first pass of 1.4.2.5, reviewed and completed by Claude Code (see the development log).
+**V1.4.3 (Nexus Desk redesign, connectivity, shared themes): phase 0, plan proposed, awaiting the owner's answers.** Plan and
+open decisions: [plan-1.4.3.md](plan-1.4.3.md). No code changed yet. Do not begin building before the decisions are answered.
+Out of scope for it: calendar overhaul and widgets (1.4.4); grade reconstruction, letter-grade insights, multi-year GPA (1.4.5).
 
 ## Roadmap and pending features
 

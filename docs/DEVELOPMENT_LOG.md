@@ -248,3 +248,21 @@ older packages had been moved from the Desktop into `beta-builds/`; rerun from t
 fast-forward to main (`95bb6cb`), pushed; Repository and Extension CI green. Beta ZIP and changelog record added. Worktree and
 branch removed. Gaps: the known limitations in HANDOFF; real Chrome/Schoology check is the owner's.
 
+---
+
+### 2026-12-17, V1.4.3 audit and plan   (agent: Claude Code, Claude Sonnet 5.5)
+Prompt (condensed): start V1.4.3, a major Desk overhaul and extension integration: redesign Desk (dashboard, navigation, schedule,
+tasks, school, projects, inbox, settings; Day Line, course colours, covers, GIFs; grades and insights from extension data; useful
+dashboard customisation; native macOS conventions; polished empty/disconnected/populated states); connectivity and shared data
+(setup, auto sync, reconnection, offline, audit of assignments, completion, grades, schedules, course identity and time zones;
+sync colours and nicknames; safe read-only way to give the Xcode build real extension data); shared themes (two-way active theme,
+covers, GIFs, presets saved/edited/duplicated/renamed/deleted/imported/exported across both products, offline and conflict handling,
+extensible for a phone app). Work in phases with checkpoints; no concept boards or user guides; owner tests Desk in Xcode;
+beta ZIP in `beta-builds/`; do not finalize or distribute without approval. Start with an audit and concise plan, and flag
+decisions. Do not silently defer requested features.
+Done: read AGENTS.md, HANDOFF, log, DESIGN.md, architecture, integration, sync and sync-design docs, Desk and extension source
+layout; wrote `docs/plan-1.4.3.md` with findings, phases and six decisions (grades crossing to Desk, dev-build read-only snapshot,
+native theme fidelity, two-way pictures, navigation, sync cadence).
+Not done: Desk was not run or screenshotted yet (the visual audit is phase 0 of the plan); no code changed.
+Approval: none recorded; awaiting answers.
+
