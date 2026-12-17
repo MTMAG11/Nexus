@@ -34,7 +34,7 @@
 .nx-wi-caution{margin:8px 0 0;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,#b45309 12%,transparent);color:inherit;font-size:12px}
 .nx-wi-caution summary{cursor:pointer;font-weight:600}.nx-wi-caution ul{margin:6px 0 0;padding-left:16px}
 .nx-wi-tog2{display:none;border:0;background:transparent;color:inherit;font:600 12px/1 system-ui,sans-serif;cursor:pointer}
-@media (max-width:1100px){.nx-wi-on .gradebook-container{display:flex!important;flex-direction:column}.nx-wi-aside{order:-1;position:static;max-height:none;margin-bottom:14px}.nx-wi-tog2{display:inline-block}.nx-wi-aside[data-collapsed=true] .nx-wi-body{display:none}}
+@media (max-width:1100px){.nx-wi-on .gradebook-container{display:flex!important;flex-direction:column}.nx-wi-aside{order:-1;position:static;max-height:none;margin-bottom:14px;align-self:stretch}.nx-wi-tog2{display:inline-block}.nx-wi-aside[data-collapsed=true] .nx-wi-body{display:none}}
 .nx-wi-btn{font:600 12px/1 system-ui,sans-serif;padding:6px 11px;border:1px solid var(--nx-border,#9aa7b8);border-radius:7px;background:var(--nx-surface2,#f3f5f8);color:inherit;cursor:pointer}
 .nx-wi-btn:hover:not(:disabled){border-color:var(--nx-accent,#2563eb)}
 .nx-wi-btn:disabled{opacity:.45;cursor:default}
@@ -255,9 +255,9 @@ html[data-nexus-dark] .nx-wi-delta[data-dir=up]{color:#4ade80}html[data-nexus-da
           h('h3', {}, h('span', {}, g.name), h('button', { type: 'button', class: 'nx-wi-btn', on: { click: () => { g.c.entries = {}; build(); refresh(); } }, 'aria-label': `Reset what-if for ${g.name}` }, 'Reset')),
           h('dl', { class: 'nx-wi-grades' },
             g.recorded ? [h('dt', {}, 'Recorded'), h('dd', {}, g.recorded)] : null,
-            g.hasTotal && (differs || !g.recorded || g.recordedPct === null) ? [h('dt', {}, 'Calculated'), h('dd', {}, g.baseline || '—')] : null),
+            g.hasTotal && g.baseline && (differs || !g.recorded || g.recordedPct === null) ? [h('dt', {}, 'Calculated'), h('dd', {}, g.baseline || '—')] : null),
           g.hasTotal ? h('div', { class: 'nx-wi-proj' }, h('strong', {}, g.projected || '—'), delta(g.a, g.b)) : h('p', { class: 'nx-wi-empty' }, 'Several grading periods without weights: see each period in the report.'),
-          g.hasTotal ? h('p', { class: 'nx-wi-empty', style: { margin: '0' } }, 'What-if estimate' + (dv === null ? '' : ' · vs calculated')) : null,
+          g.hasTotal ? h('p', { class: 'nx-wi-empty', style: { margin: '0' } }, g.b === null ? 'Estimate from the scores on this page only' : 'What-if estimate') : null,
           differs ? h('details', { class: 'nx-wi-caution' }, h('summary', {}, `Nexus calculates ${g.baseline} from this page; Schoology records ${g.recorded}`),
             h('ul', {}, g.diag.notes.map((n) => h('li', {}, n)))) : null,
           g.cats.length ? [h('p', { class: 'nx-wi-sub' }, 'Categories'), h('ul', { class: 'nx-wi-list' }, g.cats.map((k) => h('li', {}, h('span', {}, k.name), h('em', {}, num2(k.before) || '—'), '→', h('b', {}, num2(k.after) || '—'))))] : null,

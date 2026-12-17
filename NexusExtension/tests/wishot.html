@@ -1,0 +1,68 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>In-page tests: what Nexus does to a Schoology page, and what it never does</title>
+<pre id="out">running</pre>
+<div id="wrapper"><div id="header"><a class="profile" href="/user/1/info">Me</a> <a id="msgs" href="/messages">Messages</a></div>
+<div id="body"><div id="schoology-content" style="background:#fff;color:#000"><h1>Native Schoology content</h1><a id="native-link" href="#">Native link</a>
+<div id="white-card" style="background:#ffffff;color:#111111;border:1px solid #dddddd;padding:4px">A native card</div><img id="pic" alt="" width="4" height="4" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></div></div><div id="footer">Footer</div></div>
+<script>
+const listeners = [], mem = {}, sent = [];
+const area = {
+  async get(keys) { const list = keys === null ? Object.keys(mem) : [].concat(keys); return Object.fromEntries(list.filter((k) => k in mem).map((k) => [k, structuredClone(mem[k])])); },
+  async set(values) { const ch = {}; for (const [k, v] of Object.entries(values)) { ch[k] = { oldValue: mem[k], newValue: v }; mem[k] = structuredClone(v); } listeners.forEach((f) => f(ch, 'local')); },
+  async remove(keys) { [].concat(keys).forEach((k) => delete mem[k]); },
+};
+const msgListeners = []; globalThis.__nexusStub = { sendTab: (m, cb) => msgListeners.forEach((f) => f(m, {}, cb)) };
+window.chrome = { storage: { local: area, onChanged: { addListener: (f) => listeners.push(f), removeListener: (f) => { const i = listeners.indexOf(f); if (i >= 0) listeners.splice(i, 1); } } },
+  runtime: { onMessage: { addListener: (f) => msgListeners.push(f), removeListener: (f) => { const i = msgListeners.indexOf(f); if (i >= 0) msgListeners.splice(i, 1); } }, getManifest: () => ({}), sendMessage: (message, cb) => { sent.push(message); if (message.type === 'nxSettings' && message.patch) setTimeout(() => area.set({ 'nx:settings': NexusSettings.merge(NexusSettings.sanitize(mem['nx:settings']), 'mode' in message.patch ? { ...message.patch, modeChangedAt: Date.now() } : message.patch) }), 0); cb && cb({ ok: true }); } } };
+globalThis.__nexusTestHost = 'school.schoology.com';
+</script>
+<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/themes.js"></script>
+<script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/search.js"></script>
+<script src="../src/ui/styles.js"></script><script src="../src/ui/skins.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-calendar.js"></script><script src="../src/ui/views-schedule.js"></script><script src="../src/ui/colorpicker.js"></script><script src="../src/ui/views-cover.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/views-today.js"></script><script src="../src/ui/views-tools.js"></script>
+<script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/views-studio.js"></script><script src="../src/ui/app-core.js"></script><script src="../src/page/recolor.js"></script><script src="../src/page/whatif.js"></script><script src="fixtures/grade-report.js"></script>
+<script>
+(async () => {
+const results = []; window.__results = results; let failures = 0;
+const check = (name, actual, expected) => { const ok = JSON.stringify(actual) === JSON.stringify(expected); if (!ok) failures++; results.push((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : ` -> got ${JSON.stringify(actual)}`)); };
+const wait = (ms = 400) => new Promise((r) => setTimeout(r, ms));
+const html = document.documentElement;
+const IDS = ['nexus-ext-launcher', 'nexus-ext-workspace', 'nexus-ext-chrome', 'nexus-ext-rail', 'nexus-ext-welcome', 'nexus-ext-palette', 'nexus-ext-pill'];
+const ours = () => IDS.filter((id) => document.getElementById(id));
+const varsSet = () => [...html.style].filter((k) => k.startsWith('--nx-')).length;
+const settings = (patch) => { mem['nx:settings'] = NexusSettings.sanitize({ onboarded: true, ...patch }); };
+const apply = async () => { await area.set({ 'nx:settings': mem['nx:settings'] }); await wait(700); };
+const nativeBefore = document.getElementById('schoology-content').outerHTML;
+const hiddenCount = () => document.querySelectorAll('[data-nx-hidden]').length;
+const shadowText = (id) => { const h = document.getElementById(id); return h ? h.shadowRoot.textContent : ''; };
+const sroot = (id) => document.getElementById(id).shadowRoot;
+const byText = (root, t) => [...root.querySelectorAll('button,a')].find((b) => b.textContent.trim() === t);
+mem.items = { 1: { schoologyId: '1', title: 'Lab report', courseId: '20', courseName: 'Biology', due: '2099-01-01T10:00', url: 'https://school.schoology.com/assignment/1', seenAt: 1 },
+  2: { schoologyId: '2', title: 'Lab report', courseId: '20', courseName: 'Biology', due: '2099-01-01T10:00', url: 'https://school.schoology.com/assignment/2', seenAt: 1 } };
+mem.courses = [{ id: '20', name: 'Biology', listed: true }, { id: '30', name: 'History', listed: true }]; mem['nx:scope'] = 'school.schoology.com|1'; mem['nx:idHosts'] = {}; mem.origin = 'https://school.schoology.com';
+const navigations = []; globalThis.__nexusNavigate = (u) => navigations.push(u);
+
+const load = () => new Promise((resolve) => { const el = document.createElement('script'); el.src = '../src/page/page.js'; el.onload = resolve; document.head.append(el); });
+const fresh = async () => { if (globalThis.__nexusController) globalThis.__nexusController.destroy(); sessionStorage.removeItem('nexus-ext-original'); history.replaceState(null, '', location.pathname); await load(); await wait(700); };
+
+
+const SEARCH = location.search;
+const host = document.getElementById('schoology-content');
+let markup = GradeReportFixture.page().replace(/^[\s\S]*?(<div class="gradebook-container">)/, '$1');
+if (SEARCH.includes('differ')) markup = markup.split('95.39').join('97.2');
+host.innerHTML = '<h1 style="margin:0 0 8px">Grades</h1>' + markup;
+document.querySelectorAll('tr.report-row.item-row.hidden').forEach((r) => r.classList.remove('hidden'));
+const theme = (SEARCH.match(/theme=([\w-]+)/) || [])[1] || 'nexus-light';
+if (SEARCH.includes('on')) sessionStorage.setItem('nexus-whatif-on', '1');
+settings({ mode: 'enhanced', themeId: theme }); globalThis.__nexusTestPath = '/grades/grades'; await fresh(); await wait(600);
+if (SEARCH.includes('type')) {
+  const typeIn = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+  const r = (id) => document.querySelector(`tr.report-row[data-id="${id}"]`);
+  const q = r('8004').querySelectorAll('.nx-wi-edit input[type=text]'); typeIn(q[0], '30'); typeIn(q[1], '40');
+  typeIn(r('8003').querySelector('.nx-wi-edit input[type=text]'), '39');
+  r('8002').querySelector('input[type=checkbox]').click();
+  const q3 = r('8103').querySelectorAll('.nx-wi-edit input[type=text]'); typeIn(q3[0], '90'); typeIn(q3[1], '100');
+}
+document.getElementById('out').removeAttribute('data-nx-hidden'); document.getElementById('out').textContent = results.join('\n') + `\nRESULT: ${results.length} checks, ${failures} failures`;
+})().catch((e) => { document.getElementById('out').removeAttribute('data-nx-hidden'); document.getElementById('out').textContent = (window.__results || []).join('\n') + '\nFAIL exception ' + e.stack + '\nRESULT: 1 checks, 1 failures'; });
+</script>
