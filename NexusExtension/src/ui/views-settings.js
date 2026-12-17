@@ -87,6 +87,9 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
+    ['1.4.0', ['A real calendar: month, week, day and agenda, with your own events (repeating, all day, several days), quick add, drag to reschedule and Undo. Schoology deadlines are shown too but are never changed.',
+      'Settings, School schedule: set up periods, times, A/B or rotating days, early dismissals, days off and terms once. Home’s Day Line and the calendar follow it.',
+      'Events and schedules can be shared with Nexus Desk, both ways, from Settings, Nexus Desk. Off until you turn it on, and nothing leaves your computer.']],
     ['1.3.8', ['Your To Do list is back, Home is rebuilt around your work and courses, and Settings, Workspace lets you switch tools on or off.',
       'To do lists every unfinished assignment on both home screens, even ones a course card also shows.',
       'Course cards are smaller, show the grade and next tasks, and have pixel-art scenes until you add your own picture.',

@@ -2,6 +2,26 @@
 
 Beta packages are built locally, kept on the owner's Desktop and not published.
 
+## 1.4.0 (manifest 1.9.0)
+- Calendar: month, week, day and agenda views over your Schoology deadlines (read-only), your school day and your own
+  events. Events can be timed, all day or several days, and can repeat daily, on weekdays, weekly (chosen days),
+  monthly or yearly; change one repeat, this and later ones, or the series. Quick add, a Today button, filters for
+  deadlines, school day, own events and each course, drag to move or resize with Undo. Moving your own events never
+  changes a Schoology deadline. Works with no Schoology account and without Nexus Desk.
+- Settings, School schedule: fixed, weekly, A/B, rotating and alternating-week starters; periods mapped to classes
+  (type or paste several, fill from your courses), times per day, lunch and other blocks, days off and special days with
+  a choice of whether the rotation waits or moves on, "today is day…" correction, terms (semesters, trimesters,
+  quarters) that inherit the year or have their own days. The same engine and JSON as Nexus Desk (`docs/schedule-vectors.json`).
+- Home's Day Line and the calendar use your schedule first; an imported calendar file keeps working when no schedule
+  covers the day.
+- Events and schedules can be shared with Nexus Desk (Settings, Nexus Desk, after the done-mark link is set up): preview
+  first, both sides can create, edit and delete, offline edits merge per field, deleting wins over a concurrent edit
+  and can be undone, and only events you made yourself are shared. Sync protocol 2 (`docs/sync.md`); an older Desk
+  or extension simply ignores it.
+- Stored data gains `nx:cal` (events, schedules, calendar choices, sharing link). It is part of the complete backup;
+  restoring never switches sharing on and never deletes a live event or schedule.
+- Fixed: a schedule date such as 2026-13-40 was read as a real date.
+
 ## 1.3.8 (manifest 1.8.8)
 - Done marks can be shared with Nexus Desk, both ways: Settings, Nexus Desk, Set up sync. It shows what will change
   first, works while either app is closed, keeps the later of two conflicting choices and says so, and is separate for

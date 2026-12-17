@@ -16,6 +16,7 @@ on:
       - 'docs/sync-vectors.json'
       - 'docs/schedule-vectors.json'
       - 'docs/event-vectors.json'
+      - 'docs/calendar-sync-vectors.json'
       - 'scripts/**'
       - '.github/workflows/nexus-desk.yml'
   pull_request:
@@ -29,6 +30,7 @@ on:
       - 'docs/sync-vectors.json'
       - 'docs/schedule-vectors.json'
       - 'docs/event-vectors.json'
+      - 'docs/calendar-sync-vectors.json'
       - 'scripts/**'
       - '.github/workflows/nexus-desk.yml'
   workflow_dispatch:

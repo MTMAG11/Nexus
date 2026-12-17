@@ -168,6 +168,16 @@ sparse week and an empty install, with and without a timetable, school day and w
 keyboard. Passing tests is not evidence of good design. If a
 screen is worse than the prototype, it is not finished.
 
+## Calendar and schedule (V1.4)
+- Three kinds of thing, never mixed: Schoology deadlines (hollow marker, read-only), the school day (quiet blocks behind),
+  your own events (filled, draggable). Colour still means a course; own events use their kind's colour, not a course's.
+- The grid is the product: a month that fills the window, a week and day with a time column that opens on the first
+  class or event, not at midnight, and an agenda that lists only days that have something.
+- Setting up is one page, top to bottom: shape, periods and classes, times, days off, terms. Every field saves as it is
+  changed. Starters are blank skeletons, never a school's timetable. No timetable is ever required.
+- Quick add is a single line at the bottom with "More options"; drag moves in 15-minute steps; every change offers Undo.
+- Not in the calendar: estimated durations, suggested study time, automatic plans.
+
 ## 15. Other platforms
 Keep the sentence, the Day Line, course colours and the truth rules. Desk: native sidebar and type, the current class in
 the menu bar, the Day Line turned upright for a week view. Phone and glances: the current block, minutes left, next item.

@@ -101,7 +101,7 @@ try:
         print('   (page not an extension page yet:', c.ev(s2, 'location.href')[:60], ')'); c.send('Target.closeTarget', {'targetId': wake}); time.sleep(2)
     c.ev(s2, "chrome.runtime.sendMessage({type:'nxSettings', patch:{}}).then(r=>JSON.stringify(r))")
     man = json.loads(c.ev(s2, 'JSON.stringify([chrome.runtime.id, chrome.runtime.getManifest().version, chrome.runtime.getManifest().version_name])'))
-    check('after replacing the files and reloading, it is 1.8.8 / 1.3.8 with the same extension id', man == [ext, '1.8.8', '1.3.8'], man)
+    check('after replacing the files and reloading, it is 1.9.0 / 1.4.0 with the same extension id', man == [ext, '1.9.0', '1.4.0'], man)
     for _ in range(15):
         if json.loads(c.ev(s2, "chrome.storage.local.get('nx:schema').then(r=>JSON.stringify(r['nx:schema']||0))")) == 2: break
         time.sleep(1)
@@ -145,7 +145,7 @@ try:
     check('a small What’s new notice is shown', 'what’s new' in body.lower())
     c.ev(p, "(()=>{const b=[...document.querySelectorAll('[aria-label=\"What is new\"] button')].find(e=>e.textContent==='Dismiss');b.click();return true})()"); time.sleep(1.5)
     st = json.loads(c.ev(s2, "chrome.storage.local.get('nx:settings').then(r=>JSON.stringify(r['nx:settings']))"))
-    check('dismissing it is remembered', st['seenVersion'] == '1.3.8' and 'what’s new' not in c.ev(p, 'document.body.innerText').lower())
+    check('dismissing it is remembered', st['seenVersion'] == '1.4.0' and 'what’s new' not in c.ev(p, 'document.body.innerText').lower())
     c.send('Page.reload', session=p); time.sleep(3)
     check('it does not come back after a reload', 'what’s new' not in c.ev(p, 'document.body.innerText').lower() and 'Welcome' not in c.ev(p, 'document.body.innerText'))
     c.shot(p, OUT + '/update-after.png')
@@ -170,6 +170,13 @@ try:
         body = c.ev(p, 'document.body.innerText')
         check('GPA uses the Schoology grade, not the saved estimate', 'English 10' in body and 'Estimated from scores' not in body and 'estimates from scores' not in body, body[:600])
         c.shot(p, OUT + '/update-gpa.png')
+    # 1.4.0: the calendar starts empty after an upgrade, works at once, and is part of the complete backup
+    empty = json.loads(c.ev(s2, "chrome.storage.local.get('nx:cal').then(r=>JSON.stringify(r['nx:cal']||null))"))
+    check('an upgrade starts with no calendar data and sharing off', empty is None or (not empty.get('events') and not empty.get('shared', {}).get('on')), empty)
+    ev = json.loads(c.ev(s2, "chrome.runtime.sendMessage({type:'nxCal', op:'saveEvent', args:{event:{title:'Dentist', start:'2027-03-02T10:00', end:'2027-03-02T11:00', allDay:false}}}).then(r=>JSON.stringify(r))"))
+    tt = json.loads(c.ev(s2, "JSON.stringify(NexusTimetable.starter({kind:'alternatingDays', name:'Year', start:'2026-09-01', end:'2027-06-15'}))"))
+    st = json.loads(c.ev(s2, "chrome.runtime.sendMessage({type:'nxCal', op:'saveTimetable', args:{timetable:%s}}).then(r=>JSON.stringify(r))" % json.dumps(tt)))
+    check('after the upgrade an event and a schedule can be saved', ev.get('ok') is True and st.get('ok') is True, (ev, st))
     after = json.loads(c.ev(s2, "chrome.storage.local.get(null).then(r=>JSON.stringify(Object.keys(r).sort()))"))
     # a complete backup of the upgraded install, restored into a clean profile
     saved = json.loads(c.ev(s2, "chrome.runtime.sendMessage({type:'nxBackup', everyAccount:true}).then(r=>JSON.stringify(r))"))
@@ -194,6 +201,9 @@ try:
         parts = {'courses': (pick(a), pick(b)), 'gpa': (gpa(a), gpa(b)), 'pictures': (sorted(imgs(mine)), sorted(imgs(back))), 'picture bytes': (imgs(mine) == imgs(back), True), 'settings': (prefs(mine), prefs(back))}
         diff = {k: v for k, v in parts.items() if v[0] != v[1]}
         check('course customisation, GPA entries, pictures and theme come back', not diff, diff)
+        cal_a, cal_b = mine.get('nx:cal') or {}, back.get('nx:cal') or {}
+        names = lambda x: sorted(e['title'] for e in (x.get('events') or {}).values())
+        check('the calendar comes back in a clean install, with sharing still off', names(cal_a) == names(cal_b) == ['Dentist'] and len(cal_b.get('timetables') or {}) == 1 and not (cal_b.get('shared') or {}).get('on'), (names(cal_a), names(cal_b)))
     finally:
         c2.close(); shutil.rmtree(other, ignore_errors=True)
     check('no user data key was lost (only the new picture asset was added)', [k for k in before if k not in after] == [], [k for k in before if k not in after])

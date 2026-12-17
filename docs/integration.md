@@ -47,7 +47,7 @@ Chrome not restarted). Everything else is an `ok: false` reply with a plain-lang
 - Nexus Extension V1.0.1 uses manifest `version` 1.5.1 (`version_name` 1.0.1) so Chrome's version ordering stays monotonic; nothing in this protocol depends on it.
 - The Chrome Web Store assigns its own extension ID; a store-installed copy needs a deliberate allowlist change in the app. See `NexusExtension/store/release-checklist.md`.
 - Each product has its own version number (`NexusDesk/App/project.yml` `MARKETING_VERSION`; `NexusExtension/manifest.json` `version`). They are not meant to match.
-- Shared changes have their own version, `protocol` in `sync` requests (currently 1); a different number is refused with `code: "version"`. An app without it answers `Unknown request.` and the extension offers imports only.
+- Shared changes have their own version, `protocol` in `sync` requests (currently 2; 1 is still accepted and carries done marks only); a different number is refused with `code: "version"`. An app without it answers `Unknown request.` and the extension offers imports only.
 - Compatibility is carried by the import format (`formatVersion`, currently 1) and by the request types above.
   New optional fields may be added; changing or removing a field, a request type or a reply field needs a new
   `formatVersion` and an app that still understands the old one.

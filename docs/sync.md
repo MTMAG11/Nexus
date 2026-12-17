@@ -1,6 +1,7 @@
 # Shared changes between Nexus Desk and Nexus Extension
 
-This page is the contract for **your own changes** (version 1: whether an assignment is done). Schoology's
+This page is the contract for **your own changes**. Protocol 1 shares whether an assignment is done; protocol 2 adds your
+own events and school schedules (see "Events and schedules" below). Schoology's
 information still travels as described in [import-format.md](import-format.md); the transport and the request
 types are in [integration.md](integration.md). The reasoning behind this design is in
 [sync-design.md](sync-design.md). Test cases both products must answer the same way are in
@@ -10,13 +11,13 @@ types are in [integration.md](integration.md). The reasoning behind this design 
 
 | | Schoology information | Your changes |
 |---|---|---|
-| Examples | title, due date, description, grade, handed in | done (later: notes, events, schedules) |
+| Examples | title, due date, description, grade, handed in | done, your own events, school schedules (later: notes) |
 | Direction | Extension to Desk | both ways |
 | Rule | per-source reconciler in Desk | the newer stamp wins, per value |
 | Can change the other kind | no | no |
 
 Not shared: grades and grade history, Desk's delete and "Earlier", hand-typed Desk assignments, preferences, course
-colours, names and pictures, backups.
+colours, names and pictures, backups. Never shared from Desk: events read from a calendar feed or Apple Calendar.
 
 ## Identity
 
@@ -116,7 +117,47 @@ Desk's `Store.mutate` and the extension's `mutateData`.
 First connection: both sides' existing done marks are stamped with the time they were made. A missing mark never
 unticks the other side. Desk saves a backup (`before-sync-…`) before it links for the first time.
 
-## Adding a field later (events, notes, schedules)
+## Events and schedules (protocol 2)
+
+Protocol 2 is requested with `protocol: 2` and `calendar: true` on a `sync` request; the app answers `ping` with
+`protocols.sync: 2`. An app or extension that only knows protocol 1 never sees these values (a v1 request is never sent
+`ev:` or `tt:` keys) and keeps working. Turning calendar sharing on is its own choice, after the link above exists.
+It shows how many events and schedules would be added each way, changes nothing until confirmed, and never deletes.
+
+**Keys.** `ev:<uuid>` for an event, `tt:<uuid>` for a schedule; UUIDs are lower case on the wire. Anything else is
+refused. (`crs:<host>/<course number>` is reserved for course colours and is not sent yet.)
+
+**Events** merge per field (title, start, end, all-day, location, notes, category, repeat rule). Wall-clock times are
+*floating*: a timed event is `YYYY-MM-DDTHH:mm`, an all-day event `YYYY-MM-DD` with an inclusive last day, and each side
+shows them on its own clock, as the school day is. A repeat rule is one value (`frequency`, `interval`, `weekdays`,
+`weekStart`, `until`); month and year steps clamp (31 Jan + 1 month = 28 Feb) and count from the first date.
+*Delete this one* is its own register `skip:<occurrence start>`; *delete the event* is the register `deleted`.
+A delete beats a concurrent edit (an edit never revives it); restoring needs a later stamp, and the edits made in
+between are kept, so undo returns them. Changing "this and later" ends the old series the day before and starts a new
+event, so no rule needs to describe an exception.
+
+**Schedules** merge per element so two people editing different classes never overwrite each other: `class:<id>`,
+`activity:<id>`, `template:<id>` (a day type with its blocks), `period:<label>`, `exception:<id>` (a day off or special
+day), plus the scalar fields and the whole lists that only make sense together (`weekdays`, `rotation`, `weekly`,
+`anchors`, `removedIDs`, `removedPeriods`). The JSON is the same in both products (`schedule-vectors.json` holds days
+both engines must answer identically). Dates are `YYYY-MM-DD`, times minutes after midnight, weekday 1 = Sunday.
+
+**Who shares what.** Only events Desk's person made themselves (`source == manual`, no feed key) leave Desk. Apple
+Calendar events are read live from EventKit and never stored, so nothing is written back to Apple Calendar and there is
+no loop. Deadlines from Schoology are not events and never travel this way; moving your own event cannot change one.
+
+**Conflicts while apart.** Same field changed on both sides: the later stamp wins; different fields both survive.
+Both sides edited an event and one deleted it: the delete wins. Both sides added events: both exist (ids never clash).
+The two sides never see each other's clock: stamps are `[ms, counter, replica]`, so equal times are still ordered.
+Nothing is hard-deleted; a removed event or schedule stays as a marker so the removal can travel and be undone.
+
+**Not shared.** Calendar view choices (view, filters, week start). Sharing itself is never in a backup and a restore never
+switches it on; a restored event joins sharing already switched on, stamped with the time it was last edited.
+
+Test cases: `calendar-sync-vectors.json` (events to values and back, incomplete and refused values), run by both
+products, and `event-vectors.json` / `schedule-vectors.json` for the engines.
+
+## Adding a field later (notes, course colours)
 
 1. Choose a `field` name and the rule: *newer wins* (a value) or *keep both* (free text: store a conflict copy).
 2. Capture it where the data changes (`capture`), apply it where it is shown (`project`).
