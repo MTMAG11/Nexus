@@ -101,15 +101,8 @@
     const withWork = cfg.model ? [] : periodsWithWork(reportCourse(ctx, courseId));
     const period = withWork.find((p) => p.id === periodId) || withWork[withWork.length - 1];
     if (period) {
-      const categories = period.categories.filter((c) => typeof c.weight === 'number').map((c) => ({ id: c.id, name: c.name, weight: c.weight, official: root.NexusReport.hasGrade(c.grade) ? c.grade : null }));
-      const items = [...period.categories.flatMap((c) => c.items.map((i) => [i, c])), ...period.items.map((i) => [i, null])];
-      const assignments = items.map(([i, c]) => ({
-        id: i.assignmentId || 'g' + i.id, name: i.title || 'Untitled', categoryId: c ? c.id : null, categoryName: c ? c.name : '',
-        score: i.max !== null && i.score !== null ? i.score : null, max: i.max, gradeText: i.letter || i.percentShown || i.exception || '',
-        status: i.exempt || /exempt|excused/i.test(i.exception) ? 'exempt' : i.missing && i.score === null ? 'missing' : i.score !== null && i.max !== null ? 'graded' : 'ungraded',
-      }));
-      return { source: 'report', period: period.id, periods: withWork.map((p) => ({ id: p.id, name: p.name || 'No grading period' })), model: categories.length ? 'weighted' : 'points', categories, assignments,
-        rounding: { decimals: Number.isInteger(cfg.decimals) ? cfg.decimals : 2 }, missingPolicy: cfg.missingPolicy === 'zero' ? 'zero' : 'ignore', letterOn: 'rounded' };
+      const base = root.NexusWhatIf.baseOf(period, { decimals: Number.isInteger(cfg.decimals) ? cfg.decimals : 2, missingPolicy: cfg.missingPolicy });
+      return { ...base, periods: withWork.map((p) => ({ id: p.id, name: p.name || 'No grading period' })) };
     }
     const rows = ctx.rows.filter((r) => r.courseId === courseId);
     const categories = Array.isArray(cfg.categories) ? cfg.categories : [];

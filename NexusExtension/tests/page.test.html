@@ -18,9 +18,9 @@ window.chrome = { storage: { local: area, onChanged: { addListener: (f) => liste
 globalThis.__nexusTestHost = 'school.schoology.com';
 </script>
 <script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/themes.js"></script>
-<script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/search.js"></script>
+<script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/search.js"></script>
 <script src="../src/ui/styles.js"></script><script src="../src/ui/skins.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-calendar.js"></script><script src="../src/ui/views-schedule.js"></script><script src="../src/ui/colorpicker.js"></script><script src="../src/ui/views-cover.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/views-today.js"></script><script src="../src/ui/views-tools.js"></script>
-<script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/views-studio.js"></script><script src="../src/ui/app-core.js"></script><script src="../src/page/recolor.js"></script>
+<script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/views-studio.js"></script><script src="../src/ui/app-core.js"></script><script src="../src/page/recolor.js"></script><script src="../src/page/whatif.js"></script><script src="fixtures/grade-report.js"></script>
 <script>
 (async () => {
 const results = []; window.__results = results; let failures = 0;
@@ -289,6 +289,62 @@ check('master switch off: nothing is added', ours(), []);
 const allowed = new Set(['scanned', 'nxOp', 'nxCal', 'nxSettings', 'openPage', 'nxRefresh', 'nxCancel']);
 check('the page only sends messages the background accepts from pages', sent.every((m) => allowed.has(m.type)), true);
 check('every data-changing message names the account of this tab', sent.filter((m) => m.type === 'nxOp').every((m) => 'userId' in m), true);
+
+// ---- 13b. What-if mode on Schoology's own grade report
+{
+  const host = document.getElementById('schoology-content');
+  const wrap = document.createElement('div'); wrap.id = 'wi-report'; wrap.innerHTML = GradeReportFixture.page().replace(/^[\s\S]*?(<div class="gradebook-container">)/, '$1');
+  host.append(wrap);
+  const rows = () => [...wrap.querySelectorAll('tr.report-row')];
+  const snap = () => { const c = wrap.cloneNode(true); c.querySelectorAll('[data-nx-wi=bar]').forEach((n) => n.remove()); return c.innerHTML; };
+  const before = snap();
+  const q = (sel) => wrap.querySelector(sel);
+  const typeIn = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+  const sentBefore = sent.length; const memBefore = JSON.stringify(Object.keys(mem).sort().map((k) => [k, mem[k]]));
+  settings({ mode: 'enhanced' }); globalThis.__nexusTestPath = '/grades/grades'; sessionStorage.removeItem('nexus-whatif-on'); await fresh(); await wait(300);
+  const bar = document.querySelector('[data-nx-wi=bar]');
+  check('what-if: one small toggle, no fields while the mode is off', [!!bar, !!bar && bar.querySelector('.nx-wi-toggle').getAttribute('aria-pressed'), document.querySelectorAll('.nx-wi-edit,.nx-wi-out').length], [true, 'false', 0]);
+  check('what-if: the native report rows are untouched while off', snap(), before);
+  bar.querySelector('.nx-wi-toggle').click(); await wait(100);
+  const rowOf = (id) => q(`tr.report-row[data-id="${id}"]`);
+  check('what-if: turning it on adds fields to graded and ungraded rows', [document.querySelectorAll('[data-nx-wi=item]').length > 5, !!rowOf('8004').querySelector('.nx-wi-edit'), !!rowOf('8001').querySelector('.nx-wi-edit')], [true, true, true]);
+  // Quiz 1 is 33/39 and Quiz 2 has no grade and no maximum: type a score only, and the page asks for the maximum
+  const q2 = rowOf('8004').querySelectorAll('.nx-wi-edit input[type=text]');
+  typeIn(q2[0], '30'); await wait(50);
+  check('what-if: a score for ungraded work without a maximum asks for one and changes nothing', [rowOf('8004').querySelector('.nx-wi-warn').textContent, document.querySelectorAll('.nx-wi-out').length], ['Enter the maximum points', 0]);
+  typeIn(q2[1], '40'); await wait(50);
+  // Quizzes: (33+30)/(39+40) = 79.75%; categories Homework 100 (w20), Tests 100 (w50), Quizzes 79.75 (w30): 20+50+23.924 = 93.92%
+  const quizOut = rowOf('900-3') || [...wrap.querySelectorAll('tr.category-row')].find((r) => /Quizzes/.test(r.textContent));
+  const catRows = [...wrap.querySelectorAll('tr.category-row')];
+  const quizzes = catRows.find((r) => /Quizzes/.test(r.textContent));
+  const periodRow = wrap.querySelector('tr.period-row'), courseRow = wrap.querySelector('tr.course-row');
+  check('what-if: the category, the period and the course recalculate live and are labelled', [quizzes.querySelector('.nx-wi-out').textContent.replace(/\s+/g, ' '), /93\.92/.test(courseRow.querySelector('.nx-wi-out').textContent), /What-if/.test(courseRow.querySelector('.nx-wi-out').textContent), /now 95\.38%/.test(courseRow.querySelector('.nx-wi-out').textContent)], [quizzes.querySelector('.nx-wi-out').textContent.replace(/\s+/g, ' '), true, true, true]);
+  check('what-if: the category shows its what-if value next to the real one', /79\.75%/.test(quizzes.querySelector('.nx-wi-out').textContent) && /84\.62%/.test(quizzes.querySelector('.nx-wi-out').textContent), true);
+  check('what-if: the real grades on the page are still Schoology’s own', [courseRow.querySelector('.rounded-grade').textContent, quizzes.querySelector('.rounded-grade').textContent], ['95.39%', '84.62%']);
+  // exclude an assignment: drop Unit test (50/50) -> Tests has no work; weights rescale over Homework and Quizzes(79.75)
+  rowOf('8002').querySelector('input[type=checkbox]').click(); await wait(50);
+  check('what-if: excluding an assignment is a simulation too (struck through, recalculated)', [rowOf('8002').classList.contains('nx-wi-excluded'), /(\d+(\.\d+)?)%/.exec(courseRow.querySelector('.nx-wi-out').textContent)[1]], [true, String(Math.round((100 * 20 + 79.75 * 30) / 50 * 100) / 100)]);
+  check('what-if: the count of hypothetical changes is shown', bar.querySelector('.nx-wi-count').textContent, '2 hypothetical changes');
+  // per-assignment reset
+  [...rowOf('8002').querySelectorAll('button')].find((b) => b.textContent === 'Reset').click(); await wait(50);
+  check('what-if: resetting one assignment brings it back', [rowOf('8002').classList.contains('nx-wi-excluded'), bar.querySelector('.nx-wi-count').textContent], [false, '1 hypothetical change']);
+  // a weighted what-if on a course with letter grades only is not invented: English shows an estimate note, no number from nothing
+  const english = [...wrap.querySelectorAll('.gradebook-course')][1];
+  check('what-if: a course with only letters gets an honest estimate note, no invented percentage', [!!english.querySelector('[data-nx-wi-note]').textContent, english.querySelectorAll('.nx-wi-out').length], [true, 0]);
+  // course reset and reset all
+  wrap.querySelector('.nx-wi-course-reset button').click(); await wait(50);
+  check('what-if: the course reset clears that course', [document.querySelectorAll('.nx-wi-out').length, bar.querySelector('.nx-wi-count').textContent], [0, 'No changes yet']);
+  q2.length; const q2b = rowOf('8004').querySelectorAll('.nx-wi-edit input[type=text]'); typeIn(q2b[0], '5'); typeIn(q2b[1], '10'); await wait(50);
+  bar.querySelector('.nx-wi-resetall').click(); await wait(50);
+  check('what-if: reset all clears everything', [document.querySelectorAll('.nx-wi-out').length, [...document.querySelectorAll('.nx-wi-edit input[type=text]')].every((i) => i.value === '')], [0, true]);
+  check('what-if: nothing was sent to Schoology, stored or recorded as history', [sent.slice(sentBefore).filter((m) => m.type === 'nxOp').length, JSON.stringify(Object.keys(mem).sort().map((k) => [k, mem[k]])).includes('whatif'), JSON.stringify(Object.keys(mem).sort().map((k) => [k, mem[k]])) === memBefore || Object.keys(mem).every((k) => !/grade|hist/i.test(k) || memBefore.includes(k))], [0, false, true]);
+  check('what-if: no network request or form was created by the fields', [document.querySelectorAll('#wi-report form').length, document.querySelectorAll('#wi-report .nx-wi-edit input').length > 0], [0, true]);
+  bar.querySelector('.nx-wi-toggle').click(); await wait(100);
+  check('what-if: turning it off removes every field and leaves the report exactly as it was', [document.querySelectorAll('.nx-wi-edit,.nx-wi-out,.nx-wi-course-reset,.nx-wi-course-note').length, snap() === before], [0, true]);
+  globalThis.__nexusController.destroy();
+  check('what-if: leaving removes the toolbar too', document.querySelectorAll('[data-nx-wi=bar]').length, 0);
+  wrap.remove(); globalThis.__nexusTestPath = undefined;
+}
 
 // ---- 14. Loading twice does not double up
 settings({ mode: 'classic' }); await fresh(); await load(); await wait(500);

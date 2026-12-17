@@ -7,7 +7,7 @@
 <script src="../src/core/gpa.js"></script>
 <script src="../src/core/themes.js"></script>
 <script src="../src/core/settings.js"></script>
-<script src="../src/core/images.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script><script src="../src/core/ops.js"></script>
+<script src="../src/core/images.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script><script src="../src/core/ops.js"></script>
 <script src="../src/core/backup.js"></script>
 <script src="../src/core/scope.js"></script>
 <script src="../src/shared.js"></script>
@@ -1064,6 +1064,28 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
 }
 
 } catch (error) { failures++; results.push('FAIL exception ' + error.stack); }
+// ---- what-if on the grade report: the pure part
+{
+  const W = NexusWhatIf, F = GradeReportFixture;
+  const rep = NexusReport.parse(new DOMParser().parseFromString('<!doctype html><body>' + F.page(), 'text/html')).courses[0];
+  const per = rep.periods.find((p) => p.id === '900');
+  const base = W.baseOf(per, { decimals: 2 });
+  const ev = (entries) => W.evaluate([{ id: per.id, name: per.name, weight: 100, base }], entries);
+  check('whatif: base mirrors the report (weights, scores, ungraded work)', [base.model, base.categories.map((c) => c.weight), base.assignments.find((a) => a.rowId === '8003').score, base.assignments.find((a) => a.rowId === '8004').status], ['weighted', [20, 50, 30, 0], 33, 'ungraded']);
+  check('whatif: nothing typed means nothing changes', [ev({}).applied, ev({}).overall.result.percent === ev({}).overall.baseline.percent], [0, true]);
+  const q2 = base.assignments.find((a) => a.rowId === '8004').id;
+  check('whatif: a score on work with no maximum needs one and is not applied', [ev({ [q2]: { score: 30 } }).needsMax, ev({ [q2]: { score: 30 } }).applied], [[q2], 0]);
+  const withMax = ev({ [q2]: { score: 30, max: 40 } });
+  check('whatif: score and maximum recalculate the category and the course', [Math.round(withMax.periods[0].result.categories.find((c) => c.name === 'Quizzes').percent * 100) / 100, withMax.overall.result.rounded], [79.75, 93.92]);
+  check('whatif: the inputs are never changed', JSON.stringify(base).includes('"hypothetical"'), false);
+  const q1 = base.assignments.find((a) => a.rowId === '8003').id;
+  check('whatif: excluding an assignment removes it from the calculation', ev({ [q1]: { exclude: true } }).periods[0].result.categories.find((c) => c.name === 'Quizzes').percent, null);
+  check('whatif: a typed score overrides a graded one', Math.round(ev({ [q1]: { score: 39 } }).periods[0].result.categories.find((c) => c.name === 'Quizzes').percent), 100);
+  check('whatif: several periods without weights give no invented course total', W.evaluate([{ id: 'a', name: 'A', weight: null, base }, { id: 'b', name: 'B', weight: null, base }], {}).overall, null);
+  check('whatif: several weighted periods combine', W.evaluate([{ id: 'a', name: 'A', weight: 50, base }, { id: 'b', name: 'B', weight: 50, base }], {}).weighted, true);
+  check('whatif: trust says whether the engine matches the shown grade', [W.trust(95.38, 95.39), W.trust(80, 95), W.trust(null, 95)], ['matches', 'differs', 'unknown']);
+}
+
 document.getElementById('out').textContent = results.join('\n') + `\nRESULT: ${results.length} checks, ${failures} failures`;
 })();
 </script>

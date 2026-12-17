@@ -33,6 +33,7 @@
     if (p === '/' || /^\/home\/?$/.test(p)) return 'home';
     if (/^\/course\/\d+/.test(p)) return 'course';
     if (/^\/assignment\/\d+/.test(p)) return 'assignment';
+    if (/^\/grades\/grades\/?$/.test(p)) return 'gradereport';
     return 'other';
   }
   /** Pages where Nexus must not put anything of its own: tests, submissions, uploads and embedded tools keep Schoology's own screen. */
@@ -482,10 +483,11 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
     if (redesigned || ws) out.add('rail');
     if (redesigned && !ws && (kind === 'course' || kind === 'assignment')) out.add('chrome');
     if (!settings.onboarded) out.add('onboarding');
+    if (kind === 'gradereport' && settings.features.grades) out.add('whatif');
     return out;
   }
 
-  const MOUNT = { theme: themePart, logo: logoPart, launcher: launcherPart, workspace: workspacePart, rail: railPart, chrome: chromePart, onboarding: onboardingPart, pill: pillPart };
+  const MOUNT = { theme: themePart, logo: logoPart, launcher: launcherPart, workspace: workspacePart, rail: railPart, chrome: chromePart, onboarding: onboardingPart, pill: pillPart, whatif: (ctx, settings) => NexusWhatIfPage.mount(ctx, settings, document) };
   function drop(name) { const p = ctl.parts.get(name); if (!p) return; ctl.parts.delete(name); try { p.destroy(); } catch (_) { /* keep going */ } }
 
   async function reconcile() {

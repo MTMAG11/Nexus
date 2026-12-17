@@ -51,6 +51,7 @@
         "src/core/media.js",
         "src/core/gradebook.js",
         "src/core/report.js",
+        "src/core/whatif.js",
         "src/core/insights.js",
         "src/core/schedule.js",
         "src/core/sync.js",
@@ -79,6 +80,7 @@
         "src/ui/views-studio.js",
         "src/ui/app-core.js",
         "src/page/recolor.js",
+        "src/page/whatif.js",
         "src/page/page.js"
       ],
       "run_at": "document_idle"
