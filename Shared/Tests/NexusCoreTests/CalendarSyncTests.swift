@@ -5,7 +5,7 @@ final class CalendarSyncTests: XCTestCase {
     private let la = TimeZone(identifier: "America/Los_Angeles")!
     private var cal: Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = la; c.firstWeekday = 1; return c }
     private static func doc(_ name: String) throws -> [String: Any] {
-        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("docs/\(name)")
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Contracts/\(name)")
         return try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
     }
     private func jv(_ any: Any) -> JSONValue {

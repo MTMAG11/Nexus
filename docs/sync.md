@@ -5,7 +5,7 @@ own events and school schedules (see "Events and schedules" below). Schoology's
 information still travels as described in [import-format.md](import-format.md); the transport and the request
 types are in [integration.md](integration.md). The reasoning behind this design is in
 [sync-design.md](sync-design.md). Test cases both products must answer the same way are in
-[sync-vectors.json](sync-vectors.json).
+[sync-vectors.json](../Contracts/sync-vectors.json).
 
 ## What is shared and what is not
 

@@ -2,7 +2,7 @@ import Foundation
 
 // How events and school schedules travel between Nexus Desk and the extension: which small stamped values make up
 // each thing, and how they become Desk's records again. The extension's copy is NexusExtension/src/core/calsync.js;
-// docs/calendar-sync-vectors.json is run by both. See docs/sync.md.
+// Contracts/calendar-sync-vectors.json is run by both. See docs/sync.md.
 //
 //   event     key ev:<id>   title start end allDay notes location category rule deleted, and skip:<occurrence>
 //   schedule  key tt:<id>   scalars, whole lists, and one field per element (class: activity: template: period: exception:)

@@ -15,6 +15,9 @@ git ls-files --stage | grep -E '^160000' && fail "a nested repository or submodu
 for d in NexusDesk NexusExtension; do [ -e "$d/.git" ] && fail "$d has its own .git"; done
 for f in scripts/*.sh; do bash -n "$f" || fail "syntax error in $f"; done
 python3 -I scripts/version.py check || fail "version numbers"
+# Shared/ is the platform-neutral core: no UI, no EventKit, no Chrome transport (those belong to a product).
+git grep -nE '^import (SwiftUI|AppKit|UIKit|EventKit|ServiceManagement|UserNotifications|Carbon|WidgetKit)' -- Shared/Sources && fail "Shared/Sources imports a platform framework"
+[ -d NexusDesk/NexusDesk.xcodeproj ] && [ -d Nexus.xcworkspace ] || fail "the Xcode project or workspace is missing"
 
 [ $failed = 0 ] && echo "Repository checks passed."
 exit $failed

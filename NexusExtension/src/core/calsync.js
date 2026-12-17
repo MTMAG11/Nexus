@@ -1,6 +1,6 @@
 // How calendar events, school schedules and course colours travel between Nexus Desk and the extension.
 // Each thing is a set of small stamped values (see sync.js); this file says which values make up each thing and how
-// they merge. The same mapping is NexusDesk/Sources/NexusCore/Sync/CalendarValues.swift; docs/calendar-sync-vectors.json
+// they merge. The same mapping is Shared/Sources/NexusCore/Sync/CalendarValues.swift; Contracts/calendar-sync-vectors.json
 // is run by both. See docs/sync.md.
 //
 //   event      key ev:<id>   fields: title start end allDay notes location category rule deleted, and skip:<occurrence>

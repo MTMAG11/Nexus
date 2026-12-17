@@ -1,7 +1,7 @@
 import Foundation
 
 // Values both products can change, merged by the newer stamp. The extension's copy of these rules is
-// NexusExtension/src/core/sync.js; docs/sync-vectors.json is run by both. See docs/sync.md.
+// NexusExtension/src/core/sync.js; Contracts/sync-vectors.json is run by both. See docs/sync.md.
 
 /// Any JSON value, so a field added by a later version is kept and passed on as it was.
 public indirect enum JSONValue: Codable, Equatable, Sendable {

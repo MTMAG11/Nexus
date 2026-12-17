@@ -12,10 +12,10 @@ There is no server and no open port. The extension calls `chrome.runtime.sendNat
 
 | Piece | Where | Defined in |
 |---|---|---|
-| Host name `com.nexusdesk.bridge` | both | `NexusExtension/src/background.js` (`HOST`), `NexusDesk/Sources/NexusCore/Sync/BridgeHost.swift` (`hostName`) |
+| Host name `com.nexusdesk.bridge` | both | `NexusExtension/src/background.js` (`HOST`), `Shared/Sources/NexusCore/Sync/BridgeHost.swift` (`hostName`) |
 | Extension ID | both | derived from the public `key` in `NexusExtension/manifest.json`; copied to `BridgeHost.extensionID` |
 | Host manifest | `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.nexusdesk.bridge.json` | written by the app: **Settings › Schoology › Install Connection** |
-| Message framing, size limits | app | `NexusDesk/Sources/NexusCore/Sync/` (`NativeMessaging`, `ExtensionImport.maxBytes`) |
+| Message framing, size limits | app | `Shared/Sources/NexusCore/Sync/` (`NativeMessaging`, `ExtensionImport.maxBytes`) |
 
 ## Requests and replies
 
@@ -75,8 +75,8 @@ Chrome not restarted). Everything else is an `ok: false` reply with a plain-lang
 ## Tests that guard the boundary
 
 - `NexusExtension/tests/fixtures/sync-payload.js` is produced by the extension's own test from made-up pages. The
-  Swift test `testWholePipelineFromTheExtensionsPayload` reads it from `NexusDesk/Tests/NexusCoreTests/SchoologySyncTests.swift`
+  Swift test `testWholePipelineFromTheExtensionsPayload` reads it from `Shared/Tests/NexusCoreTests/SchoologySyncTests.swift`
   and runs it through the bridge, inbox, database and lists. This is the one deliberate file dependency from the
   app on the extension; both CI workflows watch it.
-- `NexusDesk/Tests/NexusCoreTests/BridgeTests.swift` covers framing, limits, the allowed origin and acknowledgements.
+- `NexusDesk/Tests/NexusNativeMessagingTests/BridgeTests.swift` covers framing, limits, the allowed origin and acknowledgements.
 - Real Chrome with a signed-in Schoology account is not automated: [NexusDesk/docs/verification.md](../NexusDesk/docs/verification.md).

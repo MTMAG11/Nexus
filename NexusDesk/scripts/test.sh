@@ -20,13 +20,18 @@ case $? in
   *) record "Static checks" FAILED "" ;;
 esac
 
-LOG="$(mktemp)"
+source ../scripts/xcode-env.sh >/dev/null 2>&1 || true
+LOG="$(mktemp)"; skipped=0
 if command -v swift >/dev/null; then
-  swift test 2>&1 | tee "$LOG"
-  status=${PIPESTATUS[0]}
-  counts="$(grep -E 'Executed [0-9]+ tests?' "$LOG" | tail -1 | sed -E 's/^[[:space:]]*//; s/ in .*//')"
-  skipped="$(grep -cE "^Test Case .* skipped " "$LOG")"
-  if [ "$status" != 0 ]; then record "Swift tests" FAILED "$counts"
+  failedpkg=0; counts=""
+  for pkg in ../Shared .; do
+    : > "$LOG"
+    (cd "$pkg" && swift test 2>&1) | tee "$LOG"
+    [ "${PIPESTATUS[0]}" = 0 ] || failedpkg=1
+    counts="$counts$(basename "$(cd "$pkg" && pwd)"): $(grep -E 'Executed [0-9]+ tests?' "$LOG" | tail -1 | sed -E 's/^[[:space:]]*Executed ([0-9]+) tests?.*/\1 tests/'); "
+    skipped=$((skipped + $(grep -cE "^Test Case .* skipped " "$LOG")))
+  done
+  if [ "$failedpkg" != 0 ]; then record "Swift tests" FAILED "$counts"
   else
     record "Swift tests" PASSED "$counts"
     [ "$skipped" = 0 ] || record "Swift skipped" "NOT RUN" "$skipped test(s) skipped"

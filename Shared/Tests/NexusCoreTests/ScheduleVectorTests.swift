@@ -2,10 +2,10 @@ import XCTest
 @testable import NexusCore
 
 /// Cases that Nexus Desk and the Chrome extension must answer identically. The fixtures and their answers live in
-/// docs/schedule-vectors.json; set NEXUS_WRITE_VECTORS=1 to regenerate the answers from this engine.
+/// Contracts/schedule-vectors.json; set NEXUS_WRITE_VECTORS=1 to regenerate the answers from this engine.
 final class ScheduleVectorTests: XCTestCase {
     private func d(_ s: String) -> LocalDate { LocalDate(s)! }
-    private static var path: URL { URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("docs/schedule-vectors.json") }
+    private static var path: URL { URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Contracts/schedule-vectors.json") }
 
     private func block(_ label: String, _ a: Int, _ b: Int, period: String? = nil, kind: BlockKind = .classPeriod, classID: UUID? = nil) -> TimetableBlock {
         var x = TimetableBlock(label: label, kind: kind, classID: classID, startMinute: a, endMinute: b); x.period = period; return x
@@ -167,6 +167,6 @@ final class ScheduleVectorTests: XCTestCase {
         if ProcessInfo.processInfo.environment["NEXUS_WRITE_VECTORS"] == "1" { try bytes.write(to: Self.eventsPath); return }
         let stored = try JSONSerialization.jsonObject(with: Data(contentsOf: Self.eventsPath)) as! [String: Any]
         let fresh = try JSONSerialization.jsonObject(with: bytes) as! [String: Any]
-        XCTAssertTrue((stored["cases"] as! NSArray).isEqual(fresh["cases"] as! NSArray), "Desk's event expansion changed: regenerate docs/event-vectors.json on purpose")
+        XCTAssertTrue((stored["cases"] as! NSArray).isEqual(fresh["cases"] as! NSArray), "Desk's event expansion changed: regenerate Contracts/event-vectors.json on purpose")
     }
 }

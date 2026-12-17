@@ -38,7 +38,7 @@ Nothing depends on where the repository is cloned.
 | Workflow | Runs when | Does |
 |---|---|---|
 | `nexus-desk.yml` | `NexusDesk/**`, the sync fixture and manifest, the written protocol and sync vectors, `scripts/**`, itself change | Swift tests, app build |
-| `nexus-extension.yml` | `NexusExtension/**`, `NexusDesk/Sources/NexusCore/Sync/**`, the protocol, `scripts/**`, itself change | static checks, test pages, package |
+| `nexus-extension.yml` | `NexusExtension/**`, `Shared/Sources/NexusCore/Sync/**`, the protocol, `scripts/**`, itself change | static checks, test pages, package |
 | `repository.yml` | every push and pull request | `scripts/check-repo.sh` |
 
 All can be started by hand (**Actions › Run workflow**). Nothing publishes anything. The product workflows are

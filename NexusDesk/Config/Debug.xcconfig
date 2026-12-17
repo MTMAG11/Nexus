@@ -1,0 +1,5 @@
+// Development builds: a different identity and name, so they never share permissions, notifications or Chrome's
+// registration with the installed app. The "NexusDesk" scheme also runs them on separate data (NEXUSDESK_HOME).
+#include "Shared.xcconfig"
+PRODUCT_BUNDLE_IDENTIFIER = com.nexusdesk.app.dev
+APP_DISPLAY_NAME = Nexus Desk Dev

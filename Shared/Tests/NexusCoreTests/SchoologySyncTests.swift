@@ -217,7 +217,7 @@ final class SchoologySyncTests: XCTestCase {
     /// Extension payload → native messaging request → inbox → reconciliation → SQLite → the lists the app shows.
     /// The payload is the one the extension's own test produces from made-up Schoology pages.
     func testWholePipelineFromTheExtensionsPayload() throws {
-        // NexusDesk/Tests/NexusCoreTests/<this file>: four levels up is the repository root, where the extension lives.
+        // Shared/Tests/NexusCoreTests/<this file>: four levels up is the repository root, where the extension lives.
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let script = try String(contentsOf: root.appendingPathComponent("NexusExtension/tests/fixtures/sync-payload.js"), encoding: .utf8)
         let start = try XCTUnwrap(script.range(of: "payload = "))

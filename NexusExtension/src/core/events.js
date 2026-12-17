@@ -1,6 +1,6 @@
 // Personal events: the model both Nexus products share, and how repeating ones expand into occurrences.
 // An event is wall-clock ("floating"): 09:00 stays 09:00 when the clocks change or you travel. It follows Nexus Desk's
-// recurrence rules; docs/event-vectors.json holds cases both languages answer identically.
+// recurrence rules; Contracts/event-vectors.json holds cases both languages answer identically.
 //   { id, title, start, end, allDay, notes, location, category, recurrence, skipped, deletedAt }
 //   timed:   start/end 'YYYY-MM-DDTHH:mm'         all day: start/end 'YYYY-MM-DD', end is the LAST day (inclusive)
 //   recurrence: { frequency: daily|weekdays|weekly|monthly|yearly, interval, weekdays: [1..7], weekStart: 1|2, until: 'YYYY-MM-DD' }

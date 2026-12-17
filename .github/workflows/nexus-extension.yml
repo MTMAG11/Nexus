@@ -7,27 +7,23 @@ on:
     branches: [main, dev]
     paths:
       - 'NexusExtension/**'
-      - 'NexusDesk/Sources/NexusCore/Sync/**'
+      - 'Shared/Sources/NexusCore/Sync/**'
       - 'docs/import-format.md'
       - 'docs/integration.md'
       - 'docs/sync.md'
-      - 'docs/sync-vectors.json'
-      - 'docs/schedule-vectors.json'
-      - 'docs/event-vectors.json'
-      - 'docs/calendar-sync-vectors.json'
+      - 'Contracts/**'
+      - 'version.json'
       - 'scripts/**'
       - '.github/workflows/nexus-extension.yml'
   pull_request:
     paths:
       - 'NexusExtension/**'
-      - 'NexusDesk/Sources/NexusCore/Sync/**'
+      - 'Shared/Sources/NexusCore/Sync/**'
       - 'docs/import-format.md'
       - 'docs/integration.md'
       - 'docs/sync.md'
-      - 'docs/sync-vectors.json'
-      - 'docs/schedule-vectors.json'
-      - 'docs/event-vectors.json'
-      - 'docs/calendar-sync-vectors.json'
+      - 'Contracts/**'
+      - 'version.json'
       - 'scripts/**'
       - '.github/workflows/nexus-extension.yml'
   workflow_dispatch:

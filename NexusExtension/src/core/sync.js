@@ -1,5 +1,5 @@
 // Values Nexus Desk and the extension can both change, merged by the newer stamp. Desk's copy of these rules is
-// NexusDesk/Sources/NexusCore/Sync/SharedValues.swift; docs/sync-vectors.json is run by both. See docs/sync.md.
+// Shared/Sources/NexusCore/Sync/SharedValues.swift; Contracts/sync-vectors.json is run by both. See docs/sync.md.
 (function (root) {
   'use strict';
 

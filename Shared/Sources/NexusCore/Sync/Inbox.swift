@@ -24,7 +24,7 @@ public enum Inbox {
         name.range(of: #"^\d{1,16}-[0-9A-Fa-f-]{36}$"#, options: .regularExpression) != nil
     }
 
-    static func queue(_ encoded: Data, in inbox: URL, now: Date) throws -> String {
+    public static func queue(_ encoded: Data, in inbox: URL, now: Date) throws -> String {
         try FilePermissions.createPrivateDirectory(inbox)
         let batch = "\(Int(now.timeIntervalSince1970 * 1000))-\(UUID().uuidString)"
         let file = inbox.appendingPathComponent("\(batch).json")

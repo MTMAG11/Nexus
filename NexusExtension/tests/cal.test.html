@@ -26,7 +26,7 @@ const noStamps = (c) => Object.keys(c.shared.values).length === 0;
 (async () => {
   try {
     // ---- the mapping both products share
-    const vec = (() => { const x = new XMLHttpRequest(); x.open('GET', '../../docs/calendar-sync-vectors.json', false); x.send(); return JSON.parse(x.responseText); })();
+    const vec = (() => { const x = new XMLHttpRequest(); x.open('GET', '../../Contracts/calendar-sync-vectors.json', false); x.send(); return JSON.parse(x.responseText); })();
     for (const c of vec.events) {
       const e = { ...c.event, deletedAt: c.event.deleted ? 1 : null };
       check('shared: ' + c.name + ' becomes these values', canon(NexusCalSync.eventFields(e)) === canon(c.fields), NexusCalSync.eventFields(e));

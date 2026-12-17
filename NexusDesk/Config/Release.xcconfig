@@ -1,0 +1,4 @@
+// The real app: the identity that existing installations, the Keychain and Chrome's registration already know.
+#include "Shared.xcconfig"
+PRODUCT_BUNDLE_IDENTIFIER = com.nexusdesk.app
+APP_DISPLAY_NAME = Nexus Desk

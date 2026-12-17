@@ -909,7 +909,7 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
 // ---------- done marks shared with Nexus Desk
 {
   const Y = NexusSync, host = 'a.schoology.com';
-  const vectors = await new Promise((done, fail) => { const x = new XMLHttpRequest(); x.open('GET', '../../docs/sync-vectors.json'); x.onload = () => done(JSON.parse(x.responseText)); x.onerror = () => fail(new Error('the shared vectors could not be read')); x.send(); });
+  const vectors = await new Promise((done, fail) => { const x = new XMLHttpRequest(); x.open('GET', '../../Contracts/sync-vectors.json'); x.onload = () => done(JSON.parse(x.responseText)); x.onerror = () => fail(new Error('the shared vectors could not be read')); x.send(); });
   check('shared vectors: keys', vectors.keys.map((c) => Y.keyFor(c.host, (c.kind === 'discussion' ? 'd' : '') + c.id)), vectors.keys.map((c) => c.key));
   check('shared vectors: the next stamp', vectors.nextStamp.map((c) => Y.nextStamp(c.seen, c.by, c.now)), vectors.nextStamp.map((c) => c.expect));
   for (const c of vectors.merge) {

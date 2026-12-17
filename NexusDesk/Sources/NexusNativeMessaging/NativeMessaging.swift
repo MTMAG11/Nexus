@@ -1,9 +1,10 @@
 import Foundation
+import NexusCore
 
 /// Chrome's Native Messaging framing: a 4-byte native-endian length, then that many bytes of JSON.
 public enum NativeMessaging {
     /// Chrome refuses anything larger from a host.
-    public static let maxReplyBytes = 1_000_000
+    public static var maxReplyBytes: Int { BridgeHost.maxReplyBytes }
 
     public enum FramingError: Error, Equatable {
         case truncatedHeader, truncatedBody, tooLarge(Int)

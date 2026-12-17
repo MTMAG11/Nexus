@@ -1,5 +1,5 @@
 // The school timetable engine: which timetable applies on a day, where the rotation is, what the day holds.
-// It follows NexusDesk's TimetableEngine exactly (same JSON, same rules); docs/schedule-vectors.json holds cases both
+// It follows NexusDesk's TimetableEngine exactly (same JSON, same rules); Contracts/schedule-vectors.json holds cases both
 // languages must answer the same way. Dates are 'YYYY-MM-DD' in the school's own calendar, weekdays 1 = Sunday … 7 =
 // Saturday, times are minutes after midnight. Nothing here knows about time zones: a school day is a wall-clock day.
 (function (root) {

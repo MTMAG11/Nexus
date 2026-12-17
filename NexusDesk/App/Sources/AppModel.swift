@@ -3,6 +3,7 @@ import EventKit
 import ServiceManagement
 import UniformTypeIdentifiers
 import NexusCore
+import NexusNativeMessaging
 
 enum Section: String, CaseIterable, Identifiable {
     case dashboard = "Dashboard", schedule = "Schedule", calendar = "Calendar", tasks = "Tasks", school = "School", projects = "Projects", inbox = "Inbox", settings = "Settings"
@@ -526,6 +527,8 @@ final class AppModel {
     }
 
     func installBridge() {
+        // A development build must not take over the installed app's registration with Chrome.
+        guard !isTestData else { statusMessage = "Not available while running on test data."; return }
         do {
             _ = try BridgeHost.install(executable: bridgeExecutable, directory: Self.bridgeDirectory)
             statusMessage = "Browser connection installed. Restart Chrome if the extension can't connect."

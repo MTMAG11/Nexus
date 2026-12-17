@@ -1,0 +1,8 @@
+// Settings common to every Nexus Desk target and configuration.
+#include "Version.xcconfig"
+MACOSX_DEPLOYMENT_TARGET = 14.0
+SWIFT_VERSION = 5.0
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+DEVELOPMENT_TEAM =
+ENABLE_USER_SCRIPT_SANDBOXING = NO

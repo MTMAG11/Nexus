@@ -63,7 +63,7 @@ final class SharedSyncTests: XCTestCase {
             struct Merge: Decodable { var name: String; var local, incoming, expect: [WireValue] }
             var keys: [Key]; var nextStamp: [Next]; var merge: [Merge]
         }
-        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../docs/sync-vectors.json").standardized
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../Contracts/sync-vectors.json").standardized
         let vectors = try JSONDecoder().decode(Vectors.self, from: Data(contentsOf: file))
         for c in vectors.keys {
             var a = Assignment(title: "x")
@@ -278,7 +278,7 @@ final class SharedSyncTests: XCTestCase {
             var body = try request()
             if let after { body["after"] = after }
             let reply = try ask(body)
-            XCTAssertLessThan(try JSONEncoder().encode(reply).count, NativeMessaging.maxReplyBytes)
+            XCTAssertLessThan(try JSONEncoder().encode(reply).count, BridgeHost.maxReplyBytes)
             got += reply.values ?? []
             after = reply.next
         } while after != nil
