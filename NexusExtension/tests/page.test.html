@@ -296,7 +296,7 @@ check('every data-changing message names the account of this tab', sent.filter((
   const wrap = document.createElement('div'); wrap.id = 'wi-report'; wrap.innerHTML = GradeReportFixture.page().replace(/^[\s\S]*?(<div class="gradebook-container">)/, '$1');
   host.append(wrap);
   const rows = () => [...wrap.querySelectorAll('tr.report-row')];
-  const snap = () => { const c = wrap.cloneNode(true); c.querySelectorAll('[data-nx-wi=bar]').forEach((n) => n.remove()); return c.innerHTML; };
+  const snap = () => { const c = wrap.cloneNode(true); c.querySelectorAll('[data-nx-wi=bar]').forEach((n) => n.remove()); return c.innerHTML.replace(/ data-nx-(?:fg|bg|bd)="[^"]*"/g, ''); };   // the theme's own recolouring marks are not what-if's
   const before = snap();
   const q = (sel) => wrap.querySelector(sel);
   const typeIn = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
