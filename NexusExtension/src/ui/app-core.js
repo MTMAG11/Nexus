@@ -18,7 +18,7 @@
   function mount(options) {
     const { doc, host, env, send, area } = options;
     const life = U.life();
-    const state = { view: options.view || 'home', params: options.params || {}, ctx: null, ui: {}, token: 0, pending: false, destroyed: false };
+    const state = { view: options.view || 'home', params: options.params || {}, ctx: null, ui: {}, artTried: new Set(), token: 0, pending: false, destroyed: false };
     const c = root.chrome;
 
     root.NexusStyles.install(options.styleTarget || doc);
@@ -87,8 +87,28 @@
       Object.assign(ctx, { doc, act, ui: state.ui, env });
       state.ctx = ctx;
       rememberArt(ctx);
+      shareCoverArt(ctx);
       if (light && lightUpdate(ctx)) return;
       draw();
+    }
+
+    /** Library and web covers get a checked copy Nexus Desk can show. Once per cover, and only while Desk is linked. */
+    function shareCoverArt(ctx) {
+      if (ctx.restricted || !root.NexusCoverArt || !ctx.settings.features.desk || !ctx.data.shared || !ctx.data.shared.linked) return;
+      const todo = Object.entries(ctx.data.courses).filter(([id, c]) => c.cover && !/^asset:/.test(c.cover) && !(c.coverArt && c.coverArtOf === c.cover) && !state.artTried.has(id + c.cover));
+      if (!todo.length) return;
+      for (const [id, c] of todo) state.artTried.add(id + c.cover);
+      (async () => {
+        let did = 0;
+        for (const [id, c] of todo) {
+          const packaged = /^lib:px-/.test(c.cover);
+          const url = packaged ? '' : await root.NexusCoverArt.render(c.cover, { remote: ctx.settings.images.remote === true });
+          if (!url && !packaged) continue;
+          const r = await send({ type: 'nxCoverArt', id, cover: c.cover, dataUrl: url, userId: options.userId ? options.userId() : undefined }).catch(() => null);
+          if (r && r.ok) did++;
+        }
+        if (did) reload(true);
+      })();
     }
 
     /** Writes down the artwork a course has just been given. Once per set of courses, so a refused save cannot loop. */

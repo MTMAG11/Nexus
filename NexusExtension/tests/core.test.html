@@ -204,7 +204,7 @@ check('the signed-in user is read from the header profile link', NexusScope.dete
 check('no profile link gives no user', NexusScope.detectUser(new DOMParser().parseFromString('<p>hi</p>', 'text/html')), null);
 const huge = NexusStore.sanitizeData({ notes: { 'a:1': { text: 'x'.repeat(99999) }, 'bad key': { text: 'y' }, '__proto__': { text: 'z' } }, bookmarks: [{ title: 'ok', url: 'https://a.schoology.com/x' }, { title: 'bad', url: 'javascript:alert(1)' }, { title: 5 }] });
 check('stored notes are size-limited, odd keys dropped, javascript: bookmarks dropped', [huge.notes['a:1'].text.length, Object.keys(huge.notes), huge.bookmarks.map((b) => b.title)], [5000, ['a:1'], ['ok']]);
-check('course appearance is validated', NexusStore.sanitizeData({ courses: { 5: { nickname: 'Bio', color: 'url(x)', pinned: true } } }).courses[5], { nickname: 'Bio', color: '', icon: '', pinned: true, hidden: false, order: null, cover: '', coverStyle: NexusImages.STYLE_DEFAULTS, coverHeight: null });
+check('course appearance is validated', NexusStore.sanitizeData({ courses: { 5: { nickname: 'Bio', color: 'url(x)', pinned: true } } }).courses[5], { nickname: 'Bio', color: '', icon: '', pinned: true, hidden: false, order: null, cover: '', coverStyle: NexusImages.STYLE_DEFAULTS, coverHeight: null, coverArt: '', coverArtOf: '' });
 
 // ---------- assignments
 const NOW = new Date(2026, 11, 15, 10, 0).getTime();

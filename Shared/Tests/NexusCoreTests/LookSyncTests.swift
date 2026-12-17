@@ -33,7 +33,7 @@ final class LookSyncTests: XCTestCase {
             var course = Course(name: "x", colorHex: desk["colorHex"] as? String ?? "#808080")
             course.nickname = desk["nickname"] as? String; course.icon = desk["icon"] as? String
             course.pinned = desk["pinned"] as? Bool; course.hidden = desk["hidden"] as? Bool; course.order = desk["order"] as? Int
-            course.cover = desk["cover"] as? String; course.coverStyle = desk["coverStyle"].map(jv); course.coverHeight = desk["coverHeight"] as? Double
+            course.cover = desk["cover"] as? String; course.coverStyle = desk["coverStyle"].map(jv); course.coverHeight = desk["coverHeight"] as? Double; course.coverArt = desk["coverArt"] as? String
             let expected = try XCTUnwrap(c["fields"] as? [String: Any])
             XCTAssertEqual(LookSync.fields(course), expected.mapValues(jv), name)
             // and the fields read back into an equal course

@@ -3,7 +3,7 @@
 // values as sync.js and calsync.js; Shared/Sources/NexusCore/Sync/AppearanceValues.swift is the Desk copy and
 // Contracts/look-sync-vectors.json is run by both. See docs/sync.md ("Looks and presets").
 //
-//   course  key crs:<school>/<course number>   fields: color nickname icon pinned hidden order cover coverStyle coverHeight
+//   course  key crs:<school>/<course number>   fields: color nickname icon pinned hidden order cover coverStyle coverHeight coverArt
 //   look    key app:look                       fields: theme accent density fontScale, and tweaks:<theme id>
 //   preset  key pre:<theme id>                 fields: name theme deleted
 //
@@ -16,7 +16,7 @@
   'use strict';
   const U = root.NexusUtil, T = root.NexusThemes, C = root.NexusCalSync, S = root.NexusSync;
 
-  const COURSE_FIELDS = ['color', 'nickname', 'icon', 'pinned', 'hidden', 'order', 'cover', 'coverStyle', 'coverHeight'];
+  const COURSE_FIELDS = ['color', 'nickname', 'icon', 'pinned', 'hidden', 'order', 'cover', 'coverStyle', 'coverHeight', 'coverArt'];
   const LOOK_SCALARS = ['theme', 'accent', 'density', 'fontScale'];
   const ID = /^[a-zA-Z0-9_-]{1,40}$/;
   const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
@@ -38,6 +38,8 @@
       color: c.color ? String(c.color).toLowerCase() : null, nickname: orNull(c.nickname), icon: orNull(c.icon), pinned: c.pinned === true, hidden: c.hidden === true,
       order: c.order === undefined ? null : c.order, cover, coverStyle: cover ? I.sanitizeStyle(c.coverStyle) : null,
       coverHeight: c.coverHeight === undefined ? null : c.coverHeight,
+      // a picture Desk can show for a library or web cover: a checked copy, named by its content (see NexusCoverArt)
+      coverArt: cover && !I.ASSET_RE.test(cover) && I.ASSET_RE.test(c.coverArt || '') && c.coverArtOf === cover ? c.coverArt : null,
     };
   }
   /** Writes the fields that have arrived into one stored course (the rest of it is left as it is). */
@@ -51,10 +53,11 @@
     if ('order' in v) c.order = U.num(v.order);
     if ('cover' in v) c.cover = v.cover === null ? '' : String(v.cover);
     if ('coverStyle' in v && v.coverStyle) c.coverStyle = I.sanitizeStyle(v.coverStyle);
+    if ('coverArt' in v) { c.coverArt = v.coverArt === null ? '' : String(v.coverArt); c.coverArtOf = c.coverArt ? c.cover : ''; }
     if ('coverHeight' in v) c.coverHeight = U.num(v.coverHeight) === null ? null : U.clamp(Math.round(v.coverHeight), 60, 320);
     return c;
   }
-  const blankCourse = () => ({ nickname: '', color: '', icon: '', pinned: false, hidden: false, order: null, cover: '', coverStyle: root.NexusImages.sanitizeStyle(), coverHeight: null });
+  const blankCourse = () => ({ nickname: '', color: '', icon: '', pinned: false, hidden: false, order: null, cover: '', coverStyle: root.NexusImages.sanitizeStyle(), coverHeight: null, coverArt: '', coverArtOf: '' });
 
   /** Stamps what changed in the courses' own looks. `before`/`after` are `data.courses`. Returns the stamped values. */
   function captureCourses(store, host, before, after, replica, now) {
@@ -161,6 +164,7 @@
         case 'order': return v === null || (Number.isInteger(v) && v >= 0 && v <= 99999);
         case 'cover': return v === null || (typeof v === 'string' && v.length <= 2000 && (/^asset:[a-f0-9]{24}$/.test(v) || /^lib:[a-z0-9-]{1,60}$/.test(v) || v.startsWith('https://')));
         case 'coverStyle': return v === null || (U.isObject(v) && small(v, 400));
+        case 'coverArt': return v === null || (typeof v === 'string' && /^asset:[a-f0-9]{24}$/.test(v));
         case 'coverHeight': return v === null || (typeof v === 'number' && v >= 60 && v <= 320);
         default: return false;
       }

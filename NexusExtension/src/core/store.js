@@ -68,7 +68,8 @@
       d.courses[id] = { nickname: typeof c.nickname === 'string' ? c.nickname.slice(0, 60) : '', color: root.NexusThemes && root.NexusThemes.normaliseColor(c.color) || '', icon: typeof c.icon === 'string' ? c.icon.slice(0, 4) : '',
         pinned: c.pinned === true, hidden: c.hidden === true, order: U.num(c.order),
         cover: sanitizeCover(c.cover), coverStyle: root.NexusImages.sanitizeStyle(c.coverStyle),
-        coverHeight: U.num(c.coverHeight) === null ? null : U.clamp(Math.round(c.coverHeight), 60, 320) };
+        coverHeight: U.num(c.coverHeight) === null ? null : U.clamp(Math.round(c.coverHeight), 60, 320),
+        coverArt: root.NexusImages.ASSET_RE.test(String(c.coverArt || '')) ? c.coverArt : '', coverArtOf: typeof c.coverArtOf === 'string' ? c.coverArtOf.slice(0, 2000) : '' };
     }
     // the pixel-art scene each course was given when it had no picture of yours, so it stays the same one
     if (U.isObject(s.art)) for (const [id, name] of Object.entries(s.art).slice(0, 500)) if (/^[\w-]{1,40}$/.test(id) && typeof name === 'string' && /^[a-z0-9-]{1,40}$/.test(name)) d.art[id] = name;
@@ -231,7 +232,7 @@
     async function sweepAssets(scope, d) {
       const prefix = K.assetPrefix(scope);
       const keys = Object.keys(await area.get(null)).filter((k) => k.startsWith(prefix));
-      const wanted = new Set(Object.values(d.courses).map((c) => c.cover));
+      const wanted = new Set(Object.values(d.courses).flatMap((c) => [c.cover, c.coverArt]));
       const dead = keys.filter((k) => !wanted.has('asset:' + k.slice(prefix.length)));
       if (dead.length) await area.remove(dead);
       return dead.length;

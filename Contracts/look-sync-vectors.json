@@ -57,7 +57,8 @@
           "brightness": 1,
           "overlay": 0.2
         },
-        "coverHeight": 150
+        "coverHeight": 150,
+        "coverArt": null
       }
     },
     {
@@ -85,7 +86,8 @@
         "order": null,
         "cover": null,
         "coverStyle": null,
-        "coverHeight": null
+        "coverHeight": null,
+        "coverArt": null
       },
       "fieldsExt": {
         "color": null,
@@ -96,7 +98,8 @@
         "order": null,
         "cover": null,
         "coverStyle": null,
-        "coverHeight": null
+        "coverHeight": null,
+        "coverArt": null
       }
     },
     {
@@ -150,7 +153,70 @@
           "brightness": 1,
           "overlay": 0.2
         },
-        "coverHeight": null
+        "coverHeight": null,
+        "coverArt": null
+      }
+    },
+    {
+      "name": "a library cover that also has a picture Desk can show",
+      "number": "7103",
+      "ext": {
+        "color": "#AA5500",
+        "nickname": "Bio",
+        "icon": "🧬",
+        "pinned": true,
+        "hidden": false,
+        "order": 2,
+        "cover": "lib:ridge",
+        "coverStyle": {
+          "fit": "cover",
+          "x": 50,
+          "y": 40,
+          "zoom": 1.5,
+          "brightness": 1,
+          "overlay": 0.2
+        },
+        "coverHeight": 150,
+        "coverArt": "asset:0123456789abcdef01234567",
+        "coverArtOf": "lib:ridge"
+      },
+      "desk": {
+        "colorHex": "#AA5500",
+        "nickname": "Bio",
+        "icon": "🧬",
+        "pinned": true,
+        "hidden": null,
+        "order": 2,
+        "cover": "lib:ridge",
+        "coverStyle": {
+          "fit": "cover",
+          "x": 50,
+          "y": 40,
+          "zoom": 1.5,
+          "brightness": 1,
+          "overlay": 0.2
+        },
+        "coverHeight": 150,
+        "coverArt": "asset:0123456789abcdef01234567"
+      },
+      "fields": {
+        "color": "#aa5500",
+        "nickname": "Bio",
+        "icon": "🧬",
+        "pinned": true,
+        "hidden": false,
+        "order": 2,
+        "cover": "lib:ridge",
+        "coverStyle": {
+          "fit": "cover",
+          "x": 50,
+          "y": 40,
+          "zoom": 1.5,
+          "brightness": 1,
+          "overlay": 0.2
+        },
+        "coverHeight": 150,
+        "coverArt": "asset:0123456789abcdef01234567"
       }
     }
   ],

@@ -437,7 +437,7 @@ async function gradesRound(data) {
 async function assetRound(scope) {
   const ASSET = /^asset:([a-f0-9]{24})$/;
   const data = await nx.getData(scope);
-  const wanted = [...new Set(Object.values(data.courses).map((c) => (ASSET.exec(c.cover || '') || [])[1]).filter(Boolean))];
+  const wanted = [...new Set(Object.values(data.courses).flatMap((c) => [c.cover, c.coverArt]).map((v) => (ASSET.exec(v || '') || [])[1]).filter(Boolean))];
   if (!wanted.length) return { full: false, left: 0 };
   const list = await nativeCall({ type: 'asset', protocol: 3, action: 'list' });
   if (!list.ok || !Array.isArray(list.assets)) return { full: false, left: 0, unavailable: true };
@@ -669,7 +669,7 @@ async function onAlarm() {
   await startSync({ mode: !lastSync?.fullAt || Date.now() - lastSync.fullAt > week ? 'full' : 'quick' });
 }
 
-const PAGE_MESSAGES = new Set(['scanned', 'signedOut', 'nxGrades', 'nxAdoptLegacy', 'nxClearCollected', 'nxOp', 'nxCal', 'nxCover', 'nxSweepImages', 'nxSettings', 'openPage', 'nxRefresh', 'nxCancel', 'nxEnsure', 'nxIndex']);
+const PAGE_MESSAGES = new Set(['scanned', 'signedOut', 'nxGrades', 'nxAdoptLegacy', 'nxClearCollected', 'nxOp', 'nxCal', 'nxCover', 'nxCoverArt', 'nxSweepImages', 'nxSettings', 'openPage', 'nxRefresh', 'nxCancel', 'nxEnsure', 'nxIndex']);
 const OWN_PAGES = new Set(['app/app.html', 'manage.html', 'desk.html']);
 
 const handlers = {
@@ -952,6 +952,34 @@ const handlers = {
     if (!who.scope) return { ok: false, error: 'Nexus could not confirm which Schoology account this is, so it saved nothing.' };
     try { await nx.setCover(who.scope, String(id), change); await makeRoom(await cacheBudget()); shareSoon(); return { ok: true }; }
     catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  },
+  /**
+   * A copy of a library or web cover that Nexus Desk can show, made by an extension page (only a page can draw a picture). It
+   * is checked as any picture is, kept under its content name, and shared like any other; Desk never fetches the original.
+   */
+  async nxCoverArt({ id, cover, dataUrl, userId }, sender) {
+    await ready;
+    if (!/^[\w-]{1,40}$/.test(String(id)) || typeof cover !== 'string' || NexusImages.ASSET_RE.test(cover)) return { ok: false };
+    const who = await scopeFor(userId, sender);
+    if (!who.scope) return { ok: false };
+    if (/^lib:px-[a-z0-9-]{1,50}$/.test(cover) && !dataUrl) {
+      // a packaged animated GIF: read from the extension's own files, so it stays animated
+      try {
+        const res = await fetch(chrome.runtime.getURL('src/media/pixel/' + cover.slice(7) + '.gif'));
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        dataUrl = res.ok ? 'data:image/gif;base64,' + btoa(bin) : '';
+      } catch (_) { dataUrl = ''; }
+    }
+    const ok = NexusImages.checkDataUrl(dataUrl);
+    if (!ok.ok) return { ok: false, error: ok.error };
+    const art = await NexusImages.assetId(dataUrl);
+    const put = await nx.putAsset(who.scope, art, dataUrl);
+    if (put === 'refused') return { ok: false };
+    if (put === 'full') return { ok: false, full: true };
+    await nx.mutateData(who.scope, (d) => { const c = d.courses[String(id)]; if (c && c.cover === cover) { c.coverArt = 'asset:' + art; c.coverArtOf = cover; } });
+    shareSoon();
+    return { ok: true };
   },
   async nxSweepImages({ userId }, sender) {
     await ready;

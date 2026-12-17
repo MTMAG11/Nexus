@@ -318,6 +318,8 @@ public struct Course: Record {
     public var cover: String?
     public var coverStyle: JSONValue?
     public var coverHeight: Double?
+    /// A copy of a library or web cover that Desk can show, `asset:<24 hex>`, made by the extension. Desk never writes it.
+    public var coverArt: String?
     public var createdAt = Date()
     public var modifiedAt = Date()
     public init(name: String, colorHex: String) { self.name = name; self.colorHex = colorHex }

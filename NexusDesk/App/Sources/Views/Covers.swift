@@ -22,7 +22,8 @@ enum CoverCache {
 extension Course {
     /// The asset a cover points at, when it is one Desk holds.
     var coverAssetID: String? {
-        guard let c = cover, c.hasPrefix("asset:") else { return nil }
+        // a picture the user chose here is shown as it is; for a library or web cover the extension shares a checked copy
+        guard let c = cover?.hasPrefix("asset:") == true ? cover : coverArt, c.hasPrefix("asset:") else { return nil }
         let id = String(c.dropFirst(6))
         return AssetStore.isID(id) ? id : nil
     }

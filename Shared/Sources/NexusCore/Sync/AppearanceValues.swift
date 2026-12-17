@@ -14,7 +14,7 @@ import Foundation
 public enum LookSync {
     public enum Kind { case course, look, preset }
     public static let lookKey = "app:look"
-    static let courseFields = ["color", "nickname", "icon", "pinned", "hidden", "order", "cover", "coverStyle", "coverHeight"]
+    static let courseFields = ["color", "nickname", "icon", "pinned", "hidden", "order", "cover", "coverStyle", "coverHeight", "coverArt"]
 
     public static func kind(of key: String) -> Kind? {
         key.hasPrefix("crs:") ? .course : key == lookKey ? .look : key.hasPrefix("pre:") ? .preset : nil
@@ -60,6 +60,7 @@ public enum LookSync {
                 return v == .null
             case "coverStyle": if case .object = v { return bytes(v) <= 400 }; return v == .null
             case "coverHeight": if case .number(let n) = v { return (60...320).contains(n) }; return v == .null
+            case "coverArt": if case .string(let s) = v { return s.range(of: "^asset:[a-f0-9]{24}$", options: .regularExpression) != nil }; return v == .null
             default: return false
             }
         case .look:
@@ -97,6 +98,7 @@ public enum LookSync {
         f["cover"] = text(cover)
         f["coverStyle"] = cover != nil ? (c.coverStyle ?? .null) : .null
         f["coverHeight"] = c.coverHeight.map { .number($0) } ?? .null
+        f["coverArt"] = text(cover != nil && c.cover?.hasPrefix("asset:") == false ? c.coverArt : nil)
         return f
     }
     static func isValidCover(_ s: String) -> Bool {
@@ -114,6 +116,7 @@ public enum LookSync {
         if let x = v["cover"] { if case .string(let s) = x { c.cover = s } else { c.cover = nil } }
         if let x = v["coverStyle"] { if case .object = x { c.coverStyle = x } else if x == .null { c.coverStyle = nil } }
         if let x = v["coverHeight"] { if case .number(let n) = x { c.coverHeight = n } else { c.coverHeight = nil } }
+        if let x = v["coverArt"] { if case .string(let s) = x { c.coverArt = s } else { c.coverArt = nil } }
     }
 
     public static func fields(_ l: LookState?) -> [String: JSONValue] {
