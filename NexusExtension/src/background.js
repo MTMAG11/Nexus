@@ -883,6 +883,7 @@ const handlers = {
     try { await nx.restore(got.backup, { prefer: prefer === 'file' ? 'file' : 'here', settings: settings !== false, currentScope: await currentScope() }); }
     catch (error) { return { ok: false, error: String(error.message || error) }; }
     await migrateIds().catch(() => {});
+    if ((await cal.read()).shared.on) { await cal.enrol(await nx.replica()).catch(() => {}); shareSoon(); }   // restored events join the sharing already switched on
     const scope = await currentScope();
     if (scope) await linkGrades(scope).catch(() => {});
     return { ok: true };

@@ -973,6 +973,29 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   check('a clean profile gets the marks back and asks again before sharing', ['5555' in d.completed, d.shared.linked], [true, false]);
 }
 
+// ---- backup of the calendar: events, schedules, set-up; sharing itself is never in it
+{
+  const E1 = '11111111-1111-4111-8111-111111111111', E2 = '22222222-2222-4222-8222-222222222222', E3 = '33333333-3333-4333-8333-333333333333';
+  const ev = (id, title, at, extra = {}) => ({ id, title, start: '2027-03-02T10:00', end: '2027-03-02T11:00', allDay: false, category: 'personal', notes: '', location: '', recurrence: null, skipped: [], createdAt: at, modifiedAt: at, deletedAt: null, ...extra });
+  const tt = NexusTimetable.starter({ kind: 'alternatingDays', name: 'Year', start: '2026-09-01', end: '2027-06-15' }); tt.id = '44444444-4444-4444-8444-444444444444'; tt.modifiedAt = 5;
+  const mineCal = { v: 1, events: { [E1]: ev(E1, 'Mine', 100), [E2]: ev(E2, 'Gone', 100, { deletedAt: 300, modifiedAt: 300 }) }, timetables: { [tt.id]: tt }, prefs: { view: 'week', hide: ['school'], hiddenCourses: [], weekStart: 2, dayStart: 8, dayEnd: 20 }, shared: { on: true, values: { 'ev:x|title': { v: 'x', at: [1, 0, 'r'] } } } };
+  const made2 = NexusBackup.build({ 'nx:cal': mineCal }, { scope: null, everyAccount: false, product: 'x', manifest: 'y', now: 1 });
+  check('a backup holds events, schedules and set-up, with deleted ones kept as deleted', [Object.keys(made2.calendar.events).length, !!made2.calendar.events[E2].deletedAt, Object.keys(made2.calendar.timetables).length, made2.calendar.prefs.view], [2, true, 1, 'week']);
+  check('a backup never holds the sharing link or its stamps', JSON.stringify(made2).includes('"shared"') || JSON.stringify(made2).includes('ev:x'), false);
+  const back = await NexusBackup.read(JSON.stringify(made2));
+  check('a calendar backup reads back whole', [back.ok, Object.keys(back.backup.calendar.events).length, back.backup.calendar.timetables[tt.id].name], [true, 2, 'Year']);
+  // into a clean profile
+  let p1 = NexusBackup.plan({}, back.backup, { prefer: 'here', settings: false, currentScope: null, room: 1e9 });
+  check('a clean profile gets everything back and sharing stays off', [Object.keys(p1.writes['nx:cal'].events).length, p1.writes['nx:cal'].shared.on, p1.writes['nx:cal'].timetables[tt.id].start], [2, false, '2026-09-01']);
+  // into a profile that changed some of it
+  const hereCal = { v: 1, events: { [E1]: ev(E1, 'Edited here later', 200), [E2]: ev(E2, 'Still here', 100), [E3]: ev(E3, 'Only here', 50) }, timetables: {}, prefs: {}, shared: { on: true, values: {} } };
+  let p2 = NexusBackup.plan({ 'nx:cal': hereCal }, back.backup, { prefer: 'here', settings: false, currentScope: null, room: 1e9 }).writes['nx:cal'];
+  check('the newer edit wins and nothing live is deleted by a restore', [p2.events[E1].title, p2.events[E2].title, !!p2.events[E2].deletedAt, p2.events[E3].title, Object.keys(p2.timetables).length, p2.shared.on], ['Edited here later', 'Still here', false, 'Only here', 1, true]);
+  let p3 = NexusBackup.plan({ 'nx:cal': hereCal }, back.backup, { prefer: 'file', settings: false, currentScope: null, room: 1e9 }).writes['nx:cal'];
+  check('asking for the file’s values takes its newer or equal edits', [p3.events[E1].title, p3.prefs.view], ['Edited here later', 'week']);
+  check('an old backup without a calendar changes nothing here', 'nx:cal' in NexusBackup.plan({ 'nx:cal': hereCal }, { accounts: [], settings: null, background: null, idHosts: {} }, { prefer: 'here', settings: false, currentScope: null, room: 1e9 }).writes, false);
+}
+
 } catch (error) { failures++; results.push('FAIL exception ' + error.stack); }
 document.getElementById('out').textContent = results.join('\n') + `\nRESULT: ${results.length} checks, ${failures} failures`;
 })();

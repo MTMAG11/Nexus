@@ -67,6 +67,7 @@
         "src/ui/kit.js",
         "src/ui/model.js",
         "src/ui/views-home.js",
+        "src/ui/views-calendar.js",
         "src/ui/views-cover.js",
         "src/ui/views-dashboard.js",
         "src/ui/views-today.js",

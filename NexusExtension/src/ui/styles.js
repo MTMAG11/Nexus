@@ -428,6 +428,94 @@
 .nx .sources button[aria-pressed=true]{color:var(--nx-text);border-bottom-color:var(--nx-text);font-weight:600}
 .nx .medcredit{display:block;font-size:.72em;color:var(--nx-text-muted);padding:0 5px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (forced-colors:active){.nx .card,.nx .btn,.nx .chip{border-color:CanvasText}.nx .chip[aria-pressed=true]{outline:2px solid Highlight}}
+/* Calendar: month, week, day and agenda. Deadlines are hollow markers, events are filled, classes sit behind. */
+.nx .cal{display:flex;flex-direction:column;gap:calc(12px*var(--s));position:relative;min-width:0}
+.nx .calbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 16px}
+.nx .caltitle{font-size:1.45em;font-variant-numeric:tabular-nums;margin-left:6px;letter-spacing:-.01em}
+.nx .calnav .flip{display:inline-flex;transform:scaleX(-1)}
+.nx .calbar .tabs{border:0;margin:0;background:var(--nx-surface2);padding:2px;border-radius:var(--r);gap:2px;flex-wrap:nowrap}
+.nx .calbar .tabs button{border:0;margin:0;border-radius:calc(var(--r) - 2px);padding:5px 13px;color:var(--nx-text-muted)}
+.nx .calbar .tabs button[aria-selected=true]{background:var(--nx-card,var(--nx-surface));color:var(--nx-text);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.nx .calfilters{gap:6px}.nx .calfilters .chip{font-size:.84em;padding:3px 10px}
+.nx .calpop{position:relative}
+.nx .calmenu{position:absolute;top:calc(100% + 4px);left:0;z-index:30;background:var(--nx-card,var(--nx-surface));border:1px solid var(--nx-border);border-radius:var(--r);box-shadow:0 12px 32px rgba(0,0,0,.28);padding:8px 10px;min-width:230px;max-height:280px;overflow:auto;display:flex;flex-direction:column;gap:6px}
+.nx .calcheck{display:flex;gap:8px;align-items:center;cursor:pointer;font-size:.92em}
+.nx .cal input[type=text],.nx .cal input[type=date],.nx .cal input[type=time],.nx .cal input[type=number],.nx .cal select,.nx .cal textarea,.nx .modal.evmodal input[type=text],.nx .modal.evmodal input[type=date],.nx .modal.evmodal input[type=time],.nx .modal.evmodal input[type=number],.nx .modal.evmodal select,.nx .modal.evmodal textarea{background:var(--nx-surface2);border:1px solid var(--nx-border);border-radius:var(--r);padding:6px 8px;min-width:0;width:100%;color:var(--nx-text)}
+.nx .evmodal input[type=number].tiny,.nx .cal input[type=number].tiny{width:68px}
+.nx .evmodal input[type=checkbox],.nx .cal input[type=checkbox]{width:auto;accent-color:var(--nx-accent)}
+.nx .q-title{font-size:1.05em;padding:9px 10px}
+.nx .nowrap{flex-wrap:nowrap}.nx .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.nx .whenrow{display:grid;grid-template-columns:1fr;gap:10px}.nx .whenrow .field{display:grid;grid-template-columns:56px minmax(0,1fr);align-items:center;gap:8px}.nx .whenrow .nowrap input{width:auto;flex:1 1 0;min-width:0}.nx .whenrow .nowrap input[type=time]{flex:0 0 130px}
+.nx .evmodal .warn{color:var(--nx-danger);min-height:1.2em}
+.nx .cal .ev{display:flex;gap:5px;align-items:baseline;width:100%;margin-top:2px;padding:2px 6px;border:0;border-left:3px solid var(--c);border-radius:5px;background:color-mix(in srgb,var(--c) 17%,var(--nx-surface));color:var(--nx-text);font-size:.77em;line-height:1.35;text-align:left;cursor:grab;overflow:hidden;touch-action:none}
+.nx .cal .ev span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.nx .cal .ev small{font-variant-numeric:tabular-nums;color:var(--nx-text-muted);flex:none}
+.nx .cal .ev:hover{background:color-mix(in srgb,var(--c) 28%,var(--nx-surface))}
+.nx .cal .ev.banner{background:color-mix(in srgb,var(--c) 30%,var(--nx-surface));font-weight:600}
+.nx .cal .ev.cont{border-left-color:transparent;border-top-left-radius:0;border-bottom-left-radius:0}
+.nx .cal .ev.more{border-top-right-radius:0;border-bottom-right-radius:0}
+.nx .cal .ev.dragging{opacity:.45}
+.nx .cal .due{display:flex;gap:6px;align-items:center;margin-top:2px;padding:1px 4px;font-size:.77em;line-height:1.35;color:var(--nx-text);text-decoration:none;overflow:hidden;border-radius:4px}
+.nx .cal .due i{width:8px;height:8px;border:2px solid var(--c);border-radius:2px;flex:none;box-sizing:border-box}
+.nx .cal .due span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.nx .cal .due small{color:var(--nx-text-muted);flex:none;font-variant-numeric:tabular-nums}
+.nx .cal .due:hover{background:color-mix(in srgb,var(--c) 12%,transparent)}
+.nx .cal .due.done{opacity:.55;text-decoration:line-through}.nx .cal .due.done i{background:var(--c)}
+.nx .cal .closed{font-size:.72em;color:var(--nx-text-muted);background:repeating-linear-gradient(135deg,transparent 0 5px,color-mix(in srgb,var(--nx-text-muted) 14%,transparent) 5px 6px);border-radius:4px;padding:1px 6px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nx .cal .schoolnote{font-size:.72em;color:var(--nx-text-muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nx .calmonth{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:var(--nx-card,var(--nx-surface));border:var(--nx-border-w,1px) solid var(--nx-border);border-radius:var(--rl);box-shadow:var(--shadow);overflow:hidden}
+.nx .calmonth .wd{font-size:.76em;color:var(--nx-text-muted);padding:8px 8px 6px;border-bottom:1px solid var(--nx-border);text-transform:uppercase;letter-spacing:.04em}
+.nx .calmonth .cell{min-height:max(104px,calc((100vh - 300px)/var(--rows,5)));padding:4px 5px 5px;border-right:1px solid color-mix(in srgb,var(--nx-border) 70%,transparent);border-bottom:1px solid color-mix(in srgb,var(--nx-border) 70%,transparent);min-width:0;cursor:pointer;display:flex;flex-direction:column}
+.nx .calmonth .cell:hover{background:color-mix(in srgb,var(--nx-text) 3.5%,transparent)}
+.nx .calmonth .cell.out{background:color-mix(in srgb,var(--nx-text) 2.5%,transparent)}.nx .calmonth .cell.out .num{color:var(--nx-text-muted);opacity:.7}
+.nx .calmonth .cellhead{display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:24px}
+.nx .calmonth .num{font-size:.84em;color:var(--nx-text);width:24px;height:24px;display:grid;place-items:center;border-radius:50%;font-variant-numeric:tabular-nums;border:0;background:none;cursor:pointer}
+.nx .calmonth .num:hover{background:var(--nx-surface2)}
+.nx .calmonth .cell.today .num{background:var(--nx-accent);color:var(--nx-on-accent,#fff);font-weight:650}
+.nx .calmonth .rot{font-size:.7em;color:var(--nx-text-muted);border:1px solid var(--nx-border);border-radius:99px;padding:0 6px;line-height:1.5}
+.nx .calmonth .rot:empty{display:none}
+.nx .calmonth .moreitems{align-self:flex-start;margin-top:2px;background:none;border:0;padding:1px 4px;font-size:.74em;color:var(--nx-text-muted);cursor:pointer;border-radius:4px}
+.nx .calmonth .moreitems:hover{color:var(--nx-text);background:var(--nx-surface2)}
+.nx .tg{background:var(--nx-card,var(--nx-surface));border:var(--nx-border-w,1px) solid var(--nx-border);border-radius:var(--rl);box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column;height:max(460px,calc(100vh - 250px))}
+.nx .tghead{display:grid;grid-template-columns:52px repeat(var(--days),minmax(0,1fr));border-bottom:1px solid var(--nx-border);padding-right:15px}
+.nx .tgday{padding:6px;border-left:1px solid color-mix(in srgb,var(--nx-border) 70%,transparent);min-width:0;max-height:150px;overflow:hidden auto}
+.nx .tgday .dayname{display:flex;gap:6px;align-items:baseline;background:none;border:0;padding:2px 4px;cursor:pointer;color:var(--nx-text-muted);font-size:.82em;border-radius:6px}
+.nx .tgday .dayname b{font-size:1.25em;font-weight:600;color:var(--nx-text);font-variant-numeric:tabular-nums;min-width:30px;height:30px;display:grid;place-items:center;border-radius:50%}
+.nx .tgday.today .dayname b{background:var(--nx-accent);color:var(--nx-on-accent,#fff)}
+.nx .tgbody{overflow:auto;flex:1;min-height:0;overscroll-behavior:contain}
+.nx .tgscroll{display:grid;grid-template-columns:52px repeat(var(--days),minmax(0,1fr));position:relative}
+.nx .tg .gutter{position:relative}
+.nx .tg .hr{position:absolute;right:8px;transform:translateY(-50%);font-size:.7em;color:var(--nx-text-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.nx .tgcol{position:relative;border-left:1px solid color-mix(in srgb,var(--nx-border) 70%,transparent);background-image:linear-gradient(to bottom,transparent 47px,color-mix(in srgb,var(--nx-border) 65%,transparent) 47px);background-size:100% 48px;cursor:cell}
+.nx .tgcol.today{background-color:color-mix(in srgb,var(--nx-accent) 4%,transparent)}
+.nx .tgcol .cls{position:absolute;left:0;right:0;padding:2px 6px;overflow:hidden;font-size:.72em;line-height:1.3;color:var(--nx-text-muted);background:color-mix(in srgb,var(--c) 9%,transparent);border-left:3px solid color-mix(in srgb,var(--c) 55%,transparent);pointer-events:none;display:flex;flex-direction:column}
+.nx .tgcol .cls b{color:color-mix(in srgb,var(--nx-text) 78%,var(--c));font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nx .tgcol .cls small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.nx .tgcol .cls.quiet{background:none;border-left-style:dashed;opacity:.8}
+.nx .tgcol .blockev{position:absolute;display:block;margin:0;padding:3px 6px;overflow:hidden;z-index:2;box-shadow:0 1px 2px rgba(0,0,0,.18);font-size:.78em;width:auto}
+.nx .tgcol .blockev b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nx .tgcol .blockev small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nx .tgcol .grip{position:absolute;left:0;right:0;bottom:0;height:7px;cursor:ns-resize}
+.nx .tgcol .now{position:absolute;left:0;right:0;height:2px;background:var(--nx-accent);z-index:3;pointer-events:none}
+.nx .tgcol .now::before{content:"";position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--nx-accent)}
+.nx .cal .ghost{position:absolute;pointer-events:none;z-index:60;border:2px dashed var(--c);background:color-mix(in srgb,var(--c) 30%,transparent);border-radius:5px;font-size:.72em;padding:1px 5px;color:var(--nx-text)}
+.nx .calhint{text-align:center;padding:4px}
+.nx .agenda{display:flex;flex-direction:column;gap:calc(10px*var(--s))}
+.nx .agday{background:var(--nx-card,var(--nx-surface));border:var(--nx-border-w,1px) solid var(--nx-border);border-radius:var(--rl);box-shadow:var(--shadow);padding:10px 14px 8px}
+.nx .agday header{display:flex;gap:10px;align-items:baseline;margin-bottom:4px}.nx .agday header b{font-size:1.02em}
+.nx .agday.today header b{color:var(--nx-accent)}
+.nx .agday .tag{font-size:.74em;border:1px solid var(--nx-border);border-radius:99px;padding:0 8px;color:var(--nx-text-muted)}
+.nx .agday .ag{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px;align-items:center;padding:1px 0}
+.nx .agday .time{font-size:.8em;color:var(--nx-text-muted);font-variant-numeric:tabular-nums}
+.nx .agday .ag .ev,.nx .agday .ag .due{margin-top:0;font-size:.88em}
+.nx .agday .clsrow{display:flex;gap:8px;align-items:center;font-size:.88em;color:var(--nx-text-muted);padding:2px 0}.nx .agday .clsrow i{width:3px;height:15px;background:var(--c);border-radius:2px;flex:none}
+.nx .evmodal{width:min(560px,100%)}.nx .modal.scope{width:min(380px,100%)}
+.nx .quick{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);width:min(540px,calc(100% - 28px));background:var(--nx-card,var(--nx-surface));border:1px solid var(--nx-border);border-radius:var(--rl);box-shadow:0 18px 48px rgba(0,0,0,.34);padding:12px;z-index:2147482000;display:flex;flex-direction:column;gap:10px}
+.nx .quick input{background:var(--nx-surface2);border:1px solid var(--nx-border);border-radius:var(--r);padding:9px 10px;color:var(--nx-text);width:100%}
+.nx .caltoast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:2147482500;background:var(--nx-text);color:var(--nx-bg);padding:8px 14px;border-radius:99px;box-shadow:0 8px 24px rgba(0,0,0,.3);font-size:.9em;display:flex;gap:6px;align-items:center}
+.nx .caltoast .btn{color:inherit;background:none;border:0;text-decoration:underline;padding:0 4px;font-weight:650}
+@media (max-width:760px){.nx .calmonth .cell{min-height:70px}.nx .calmonth .ev span{display:none}.nx .calmonth .ev{height:7px;padding:0;margin-top:3px}.nx .calmonth .due span{display:none}.nx .grid2{grid-template-columns:1fr}.nx .tghead,.nx .tgscroll{grid-template-columns:40px repeat(var(--days),minmax(0,1fr))}}
+@media (forced-colors:active){.nx .cal .ev{border:1px solid CanvasText}.nx .cal .due i{border-color:CanvasText}}
 `;
 
   const ALL = () => CSS + ((root.NexusSkins && root.NexusSkins.CSS) || '') + ((root.NexusStudioStyles) || '');

@@ -167,5 +167,28 @@
     return found;
   }
 
-  root.NexusTimetable = { parse, iso, weekdayOf, active, resolved, resolve, day, effective, rotationPosition, withException, closing, special, removingException, problems, uuid };
+  // ---- starting points: blank, editable skeletons (periods labelled in order with even times). Not any school's timetable.
+  const STARTERS = [['fixedDaily', 'Same every day'], ['weekly', 'Different each weekday'], ['alternatingDays', 'A / B days'], ['rotation', 'Rotating days'], ['alternatingWeeks', 'Alternating weeks']];
+  /** options: { kind, name, start 'YYYY-MM-DD', end, periods=7, rotationLength=3, firstStart=480, periodMinutes=50, gap=5, schoolWeekdays=[2..6] } */
+  function starter(o) {
+    const kind = o.kind || 'fixedDaily', periods = Math.max(1, Math.min(14, o.periods || 7)), len = o.periodMinutes || 50, gap = o.gap === undefined ? 5 : o.gap;
+    const weekdays = (o.schoolWeekdays || [2, 3, 4, 5, 6]).slice().sort();
+    const t = { id: uuid(), name: o.name || 'School year', start: o.start, end: o.end || null, pattern: 'rotation', cycleWeeks: 1, schoolWeekdays: weekdays, defaultClosure: 'pause',
+      classes: [], periods: [], activities: [], templates: [], rotationDays: [], weeklyTemplates: {}, anchors: [], exceptions: [], createdAt: 0, modifiedAt: 0 };
+    for (let p = 1; p <= periods; p++) t.periods.push({ label: String(p) });
+    const template = (title) => { let m = o.firstStart === undefined ? 480 : o.firstStart; const blocks = []; for (let p = 1; p <= periods; p++) { blocks.push({ id: uuid(), label: 'Period ' + p, kind: 'classPeriod', startMinute: m, endMinute: m + len, period: String(p) }); m += len + gap; } return { id: uuid(), name: title, blocks }; };
+    if (kind === 'fixedDaily') { const d = template('Every day'); t.templates = [d]; t.rotationDays = [{ id: uuid(), label: 'Every day', templateID: d.id }]; }
+    else if (kind === 'alternatingDays' || kind === 'rotation') {
+      const labels = kind === 'alternatingDays' ? ['A day', 'B day'] : Array.from({ length: Math.max(2, Math.min(10, o.rotationLength || 3)) }, (_, i) => 'Day ' + (i + 1));
+      for (const label of labels) { const d = template(label); t.templates.push(d); t.rotationDays.push({ id: uuid(), label, templateID: d.id }); }
+      t.anchors = [{ id: uuid(), date: o.start, position: 0 }];
+    } else {
+      t.pattern = 'weekly'; t.cycleWeeks = kind === 'weekly' ? 1 : 2;
+      const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      for (let w = 0; w < t.cycleWeeks; w++) for (const wd of weekdays) { const d = template((kind === 'weekly' ? '' : 'Week ' + (w + 1) + ' ') + names[wd - 1]); t.templates.push(d); t.weeklyTemplates[w + '-' + wd] = d.id; }
+    }
+    return t;
+  }
+
+  root.NexusTimetable = { parse, iso, weekdayOf, active, resolved, resolve, day, effective, rotationPosition, withException, closing, special, removingException, problems, uuid, starter, STARTERS };
 })(globalThis);

@@ -7,7 +7,7 @@
 
   // [view, label, icon, shown?]
   const NAV = [
-    ['home', 'Today', 'home', () => true], ['courses', 'Courses', 'courses', (f) => f.courseAppearance || f.navigation], ['calendar', 'Calendar', 'calendar', (f) => f.assignments],
+    ['home', 'Today', 'home', () => true], ['courses', 'Courses', 'courses', (f) => f.courseAppearance || f.navigation], ['calendar', 'Calendar', 'calendar', () => true],
     ['assignments', 'Assignments', 'assignments', (f) => f.assignments], ['grades', 'Grades', 'grades', (f) => f.grades], ['search', 'Search', 'search', (f) => f.search],
     ['library', 'Bookmarks', 'bookmark', (f) => f.bookmarks || f.notes], ['settings', 'Settings', 'settings', () => true],
   ];
@@ -28,6 +28,9 @@
     const refreshOp = (mode) => send(env === 'page' ? { type: 'nxRefresh' } : { type: 'startSync', mode });
     const act = {
       // A change that was not saved says so.
+      /** Your own events and school schedules (docs/sync.md). Everything goes through the one calendar store. */
+      cal: (op, args) => send({ type: 'nxCal', op, args }).then((r) => { if (r && r.ok === false) act.toast(r.error || 'That was not saved.'); return r; }),
+      redraw: () => draw(),
       op: (name, args) => send({ type: 'nxOp', name, args, userId: options.userId ? options.userId() : undefined }).then((r) => { if (r && r.ok === false) act.toast(r.error || 'That was not saved.'); return r; }),
       clearCollected: () => send({ type: 'nxClearCollected' }),
       // Only from the extension's own pages: a backup is never built or read inside a Schoology page.
@@ -114,7 +117,7 @@
       return true;
     }
 
-    const VIEWS = { home: ['NexusViewsDashboard', 'dashboard'], assignments: ['NexusViewsHome', 'assignments'], calendar: ['NexusViewsHome', 'calendar'], courses: ['NexusViewsHome', 'courses'], search: ['NexusViewsTools', 'search'],
+    const VIEWS = { home: ['NexusViewsDashboard', 'dashboard'], assignments: ['NexusViewsHome', 'assignments'], calendar: ['NexusViewsCalendar', 'view'], courses: ['NexusViewsHome', 'courses'], search: ['NexusViewsTools', 'search'],
       library: ['NexusViewsTools', 'library'], grades: ['NexusViewsGrades', 'grades'], gpa: ['NexusViewsGrades', 'gpa'], settings: ['NexusViewsSettings', 'settings'] };
 
     /** A picture that stays on screen keeps its element, so a redraw does not start a GIF again. */

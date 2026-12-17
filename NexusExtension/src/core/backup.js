@@ -13,7 +13,7 @@
   const S = () => root.NexusSettings;
 
   /** Collected pages, the grade report and sync state are not here: Schoology gives them again. */
-  const INCLUDES = ['grade history and grade changes', 'grades you entered, GPA setup, grade scales and what-ifs', 'completion marks, notes and bookmarks', 'course names, colours, order and pictures', 'school calendar and period choices', 'settings, themes and background picture'];
+  const INCLUDES = ['grade history and grade changes', 'grades you entered, GPA setup, grade scales and what-ifs', 'completion marks, notes and bookmarks', 'course names, colours, order and pictures', 'school calendar and period choices', 'your own calendar events and school schedules', 'settings, themes and background picture'];
 
   /**
    * `all` is everything in extension storage. `scope` is the confirmed account; `everyAccount` adds the others saved in
@@ -37,7 +37,27 @@
     });
     const hosts = Object.fromEntries(Object.keys(all['nx:idHosts'] || {}).filter((h) => accounts.some((a) => a.scope.startsWith(h + '|'))).map((h) => [h, true]));
     return { format: FORMAT, formatVersion: VERSION, product: String(product || ''), manifest: String(manifest || ''), schema: store().SCHEMA, createdAt: new Date(now).toISOString(),
-      includes: INCLUDES, cachedSchoologyPages: false, settings: S().sanitize(all['nx:settings']), background: typeof all['nx:bg'] === 'string' ? all['nx:bg'] : null, idHosts: hosts, accounts };
+      includes: INCLUDES, cachedSchoologyPages: false, calendar: calendarOf(all['nx:cal']), settings: S().sanitize(all['nx:settings']), background: typeof all['nx:bg'] === 'string' ? all['nx:bg'] : null, idHosts: hosts, accounts };
+  }
+
+  /**
+   * Your own events and school schedules and how the calendar is set up. Sharing with Nexus Desk is a link between two
+   * apps, not data: it is never in a backup and a restore never switches it on.
+   */
+  function calendarOf(raw) {
+    const clean = root.NexusCalStore.sanitize(U.isObject(raw) ? { events: raw.events, timetables: raw.timetables, prefs: raw.prefs } : {});
+    return { events: clean.events, timetables: clean.timetables, prefs: clean.prefs };
+  }
+  /** Each event or schedule once: the newer edit wins (the file's on a tie when it is preferred). A restore never deletes what is live here. */
+  function combineCalendar(mine, theirs, prefer) {
+    const pick = (a, b) => {
+      if (!a) return b; if (!b) return a;
+      const [first, second] = prefer === 'file' ? [b, a] : [a, b];
+      if (!!first.deletedAt !== !!second.deletedAt) return first.deletedAt ? second : first;
+      return (second.modifiedAt || 0) > (first.modifiedAt || 0) ? second : first;
+    };
+    const merge = (x, y) => { const out = { ...x }; for (const [id, v] of Object.entries(y)) out[id] = pick(x[id], v); return out; };
+    return { events: merge(mine.events, theirs.events), timetables: merge(mine.timetables, theirs.timetables), prefs: prefer === 'file' ? theirs.prefs : mine.prefs };
   }
 
   /** No key that could reach a prototype, and nothing nested without end. */
@@ -84,13 +104,14 @@
       if (bad) notes.push(`${bad} picture${bad === 1 ? '' : 's'} in the file ${bad === 1 ? 'is' : 'are'} damaged and will be left out.`);
       accounts.push({ scope: a.scope, data, images, excludedCourses: (Array.isArray(a.excludedCourses) ? a.excludedCourses : []).map(String).filter((x) => /^\d{1,20}$/.test(x)).slice(0, 500) });
     }
+    const calendar = calendarOf(file.calendar);
     const hosts = Object.fromEntries(Object.keys(U.isObject(file.idHosts) ? file.idHosts : {}).filter((h) => accounts.some((a) => a.scope.startsWith(h + '|'))).map((h) => [h, true]));
-    return { ok: true, notes, backup: { createdAt: String(file.createdAt || '').slice(0, 30), product: String(file.product || '').slice(0, 20), settings: S().sanitize(file.settings), background: background(file.background), idHosts: hosts, accounts } };
+    return { ok: true, notes, backup: { calendar, createdAt: String(file.createdAt || '').slice(0, 30), product: String(file.product || '').slice(0, 20), settings: S().sanitize(file.settings), background: background(file.background), idHosts: hosts, accounts } };
   }
 
   /** What to show before restoring: no account ids, only schools and counts. */
   const summary = (backup, notes, currentScope) => ({
-    createdAt: backup.createdAt, product: backup.product, notes, pictures: backup.accounts.reduce((n, a) => n + Object.keys(a.images).length, 0),
+    createdAt: backup.createdAt, product: backup.product, notes, calendar: backup.calendar ? { events: Object.values(backup.calendar.events).filter((e) => !e.deletedAt).length, schedules: Object.values(backup.calendar.timetables).filter((t) => !t.deletedAt).length } : null, pictures: backup.accounts.reduce((n, a) => n + Object.keys(a.images).length, 0),
     accounts: backup.accounts.map((a) => ({ school: a.scope.split('|')[0], current: a.scope === currentScope, counts: countsOf(a.data) })),
   });
 
@@ -202,6 +223,10 @@
       writes[K.settings] = combineSettings(S().sanitize(all[K.settings]), backup.settings);
       if (backup.background) writes[K.bg] = backup.background;
     }
+    if (backup.calendar && (Object.keys(backup.calendar.events).length || Object.keys(backup.calendar.timetables).length)) {
+      const here = root.NexusCalStore.sanitize(all['nx:cal']);
+      writes['nx:cal'] = { ...here, ...combineCalendar(calendarOf(here), backup.calendar, prefer) };
+    }
     writes['nx:idHosts'] = { ...(all['nx:idHosts'] || {}), ...backup.idHosts };
     const bytes = (o) => Object.entries(o).reduce((n, [k, v]) => n + k.length + new TextEncoder().encode(JSON.stringify(v)).length, 0);
     const after = bytes({ ...all, ...writes });
@@ -209,5 +234,5 @@
     return { writes };
   }
 
-  root.NexusBackup = { FORMAT, VERSION, LIMITS, INCLUDES, build, read, summary, combine, combineSettings, plan, countsOf };
+  root.NexusBackup = { FORMAT, VERSION, LIMITS, INCLUDES, build, read, summary, combine, combineSettings, combineCalendar, calendarOf, plan, countsOf };
 })(globalThis);

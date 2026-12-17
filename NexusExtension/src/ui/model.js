@@ -10,7 +10,7 @@
    * list belongs to, no personal data is returned at all (`restricted`).
    */
   async function load(area, now = Date.now(), identity) {
-    const raw = await area.get(['items', 'courses', 'lastSync', 'lastScan', 'sync', 'origin', 'needsLogin', 'nx:idHosts', 'nx:index', 'indexRun', 'nx:locked', 'nx:gradesState', K().settings, K().scope, K().bg]);
+    const raw = await area.get(['items', 'courses', 'lastSync', 'lastScan', 'sync', 'origin', 'needsLogin', 'nx:idHosts', 'nx:index', 'indexRun', 'nx:locked', 'nx:gradesState', K().settings, K().scope, K().bg, root.NexusCalStore.KEY]);
     const settings = root.NexusSettings.sanitize(raw[K().settings]);
     const stored = raw[K().scope] || 'local|unknown-user';
     let scope = stored, restricted = false, why = '';
@@ -55,7 +55,8 @@
       legacy = root.NexusScope.isVerified(scope) && !!got[root.NexusStore.KEYS.data(oldScope)];
     }
     const rows = A.rows(items, courses, restricted ? root.NexusStore.emptyData() : data, now, settings.sync.timeZone, report);
-    return { report, legacy, settings, scope: scope || stored, data: restricted ? root.NexusStore.emptyData() : data, items, courses, courseViews, rows, now, restricted, restrictedWhy: why, origin: raw.origin || '',
+    const cal = root.NexusCalStore.sanitize(raw[root.NexusCalStore.KEY]);
+    return { cal, report, legacy, settings, scope: scope || stored, data: restricted ? root.NexusStore.emptyData() : data, items, courses, courseViews, rows, now, restricted, restrictedWhy: why, origin: raw.origin || '',
       lastSync: raw.lastSync || null, lastScan: raw.lastScan || null, sync: raw.sync || null, index: raw['nx:index'] && (raw['nx:index'].scope === scope) ? raw['nx:index'] : null, indexRun: raw.indexRun || null, needsLogin: !!raw.needsLogin, background: raw[K().bg] || '',
       identity: identity || null, offset, prefersDark: !!(root.matchMedia && root.matchMedia('(prefers-color-scheme: dark)').matches) };
   }

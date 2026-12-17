@@ -27,7 +27,7 @@ globalThis.__nexusTestHost = 'school.schoology.com';
 <script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/themes.js"></script>
 <script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script>
 <script src="../src/core/backup.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/search.js"></script>
-<script src="../src/ui/styles.js"></script><script src="../src/ui/skins.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-cover.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/views-today.js"></script><script src="../src/ui/views-tools.js"></script>
+<script src="../src/ui/styles.js"></script><script src="../src/ui/skins.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-calendar.js"></script><script src="../src/ui/views-cover.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/views-today.js"></script><script src="../src/ui/views-tools.js"></script>
 <script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/views-studio.js"></script><script src="../src/ui/app-core.js"></script><script src="../src/page/recolor.js"></script>
 <script>
 // Synthetic data only. ?theme=midnight&mode=redesigned&shot=home|course|native|onboarding
@@ -44,6 +44,23 @@ mem[dataKey] = { courses: Object.fromEntries(courses.map(([id, , color, icon], i
 mem['nx:settings'] = { onboarded: q.get('shot') !== 'onboarding', onboardingStep: q.get('shot') === 'onboarding' ? 2 : 0, mode: q.get('mode') || 'redesigned', themeId: q.get('theme') || 'nexus-light' };
 globalThis.__nexusTestPath = q.get('shot') === 'home' ? '/home' : '/course/101/materials';
 if (q.get('shot') === 'course' && q.get('mode') !== 'redesigned') globalThis.__nexusTestPath = '/course/101/materials';
+if (q.get('cal')) {   // made-up personal events and a made-up school schedule, for the calendar screens
+  const iso = (n) => { const d = new Date(Date.now() + n * 86400000); const p = (x) => String(x).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+  const ev = (n, title, start, end, category, extra = {}) => { const id = NexusEvents.uuid(); return [id, { id, title, allDay: !start.includes('T'), start, end, category, notes: '', location: '', recurrence: null, skipped: [], createdAt: 1, modifiedAt: 1, deletedAt: null, ...extra }]; };
+  const evs = [ev(0, 'Swim practice', iso(0) + 'T16:00', iso(0) + 'T17:30', 'activity', { recurrence: { frequency: 'weekly', interval: 1, weekdays: [2, 4], weekStart: 1 }, location: 'Community pool' }),
+    ev(0, 'Dentist', iso(2) + 'T09:30', iso(2) + 'T10:15', 'appointment'), ev(0, 'Robotics meeting', iso(1) + 'T15:30', iso(1) + 'T17:00', 'activity'), ev(0, 'Study group', iso(1) + 'T16:00', iso(1) + 'T17:30', 'personal'),
+    ev(0, 'Debate trip', iso(6), iso(8), 'school'), ev(0, 'Grandma visiting', iso(10), iso(10), 'personal'), ev(0, 'Shift at the bookshop', iso(4) + 'T12:00', iso(4) + 'T16:00', 'work')];
+  const t = NexusTimetable.starter({ kind: 'alternatingDays', name: 'This year', start: iso(-60), end: iso(120), periods: 5, firstStart: 8 * 60 + 15, periodMinutes: 55 });
+  t.classes = [['Biology', '#2f7d5b', 'Room 214'], ['English 10', '#be123c', 'Room 108'], ['Algebra II', '#4338ca', 'Room 301'], ['World History', '#b45309', ''], ['Studio Art', '#7c3aed', 'Art room']].map(([name, colorHex, room], i) => ({ id: NexusTimetable.uuid(), name, colorHex, room, teacher: '', notes: '' }));
+  t.periods.forEach((p, i) => { p.classID = t.classes[i].id; });
+  t.templates[0].blocks.splice(3, 0, { id: NexusTimetable.uuid(), label: 'Lunch', kind: 'lunch', startMinute: 11 * 60 + 15, endMinute: 11 * 60 + 50 });
+  t.templates[0].blocks.forEach((b, i) => { if (b.kind === 'classPeriod' && i > 3) { b.startMinute += 35; b.endMinute += 35; } });
+  t.templates[1].blocks.splice(3, 0, { id: NexusTimetable.uuid(), label: 'Lunch', kind: 'lunch', startMinute: 11 * 60 + 15, endMinute: 11 * 60 + 50 });
+  t.templates[1].blocks.forEach((b, i) => { if (b.kind === 'classPeriod' && i > 3) { b.startMinute += 35; b.endMinute += 35; } });
+  t.exceptions = [{ id: NexusTimetable.uuid(), start: iso(5), end: iso(5), name: 'Teacher workday', kind: 'closed', rotation: 'pause', createdAt: 1 }];
+  t.createdAt = t.modifiedAt = 1;
+  mem['nx:cal'] = { v: 1, events: Object.fromEntries(evs), timetables: { [t.id]: t }, prefs: { view: q.get('calview') || 'month' }, shared: { on: false, values: {} } };
+}
 mem['nx:settings'] = NexusSettings.sanitize(mem['nx:settings']);
 mem[dataKey] = NexusStore.sanitizeData(mem[dataKey]);
 if (q.get('view')) { history.replaceState(null, '', location.pathname + location.search + '#nexus/' + q.get('view')); globalThis.__nexusTestPath = '/home'; }
