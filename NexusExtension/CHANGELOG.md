@@ -15,6 +15,9 @@ Beta packages are built locally, kept on the owner's Desktop and not published.
 - Time zones: Home's heading and mini calendar used the device clock while Next 7 days and the calendar used the school clock.
   All now use the school clock; a note appears when it differs from the device. Desk's own dashboard heading is not changed yet.
 
+Package `~/Desktop/Nexus-Extension-1.4.2.1-beta.zip`, built from commit `33fc684`, 1027070 bytes,
+SHA-256 `fe79b2cc782c149fbff2ea67f8ac39688836395861f74334758dc9040486f7cb`. Manifest key and extension ID kept.
+
 ## 1.4.2 (manifest 1.9.2)
 
 - Calendar events now belong to the confirmed Schoology account (`nx:cal:<account>`). The calendar saved before this
