@@ -41,7 +41,6 @@
   // a: courses sit directly in .gradebook-container   b: one more wrapper between them   c: no .gradebook-container at all   d: a, with hostile rules   e: every course in its own wrapper, with a page heading above (as on a real account)
   const wrapped = courses.split('<div class="gradebook-course">').filter(Boolean).map((x) => '<div class="course-wrap"><div class="gradebook-course">' + x + '</div>').join('');
   main.innerHTML = v === 'e' ? `<h1>Grades</h1><div id="gradebook-list">${wrapped}</div>` : v === 'b' ? `<div class="gradebook-container"><div id="gradebook-list">${courses}</div></div>` : v === 'c' ? `<div id="gradebook-list">${courses}</div>` : inner;
-  sessionStorage.setItem('nexus-whatif-on', q.get('on') === '1' ? '1' : '0');
   window.__wi = NexusWhatIfPage.mount({ data: {}, settings: {} }, {}, document);
   await new Promise((r) => setTimeout(r, 400));
   const n = Number(q.get('edit') || 0);

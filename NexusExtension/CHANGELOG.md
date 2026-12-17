@@ -9,6 +9,9 @@ Beta packages are built locally, kept on the owner's Desktop and not published.
   workspace element Nexus creates around the report while What-if is on (removed again when off), is not an `<aside>`, releases the
   page's narrow clipped column, and is checked against what is actually rendered: if it is not displayed beside the report it is pinned
   to the window instead (`data-nx-wi-layout` says which). The old tests only checked DOM contents, never geometry.
+- What-if has no toggle and is always on. The panel lists every course's grade with nothing changed. Each row has one score box prefilled
+  with the posted score (typing the posted score again, or nothing, is no change) over the teacher's fixed maximum as plain text; a maximum
+  is a field only where Schoology gives none. No accuracy or estimate captions.
 - Report: 70-75% width, panel 27% (300-400 px) sticky on the right; below 1100 px the panel stacks and a "Show results panel" button opens it.
 - Projected grades, category changes, differences, per-assignment Undo, course reset and Reset all are only in the panel; no results
   are repeated under the report's grades; rows keep the compact score fields.

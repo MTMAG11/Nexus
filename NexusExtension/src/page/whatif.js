@@ -1,23 +1,16 @@
-// What-if mode on Schoology's own grade report (/grades/grades). Off, the page carries one small toggle and nothing else.
-// On, every graded or ungraded row gets fields for a hypothetical score and maximum and an "exclude" box, and categories,
-// grading periods and the course show what the grade would become. Hypothetical values live only in this page's memory:
+// What-if on Schoology's own grade report (/grades/grades). Always on: every graded or ungraded row shows its score as an
+// editable number over the fixed maximum, with an "exclude" box, and a panel beside the report shows each course's grade and
+// what it would become. Hypothetical values live only in this page's memory:
 // they are never sent to Schoology, never stored, and never become grade history. The arithmetic is the Nexus grade
 // engine's (core/whatif.js); Schoology's own rounding, dropped-score and extra-credit rules are not known, so results are
 // labelled as estimates.
 (function (root) {
   'use strict';
   const W = () => root.NexusWhatIf, R = () => root.NexusReport, B = () => root.NexusGradebook, U = () => root.NexusUtil;
-  const FLAG = 'nexus-whatif-on';
   const STYLE_ID = 'nexus-whatif-style';
   const CSS = `
-.nx-wi-bar{display:flex;align-items:center;gap:12px;margin:0 0 14px;color:var(--nx-text,#1f2937);font:13px/1.4 system-ui,sans-serif}
-.nx-wi-bar .nx-wi-tog{display:inline-flex;align-items:center;gap:8px;padding:5px 12px 5px 6px;border:1px solid var(--nx-border,#9aa7b8);border-radius:999px;background:var(--nx-surface2,#f3f5f8);color:inherit;font:600 13px/1 system-ui,sans-serif;cursor:pointer}
-.nx-wi-bar .nx-wi-tog i{position:relative;width:30px;height:18px;border-radius:999px;background:var(--nx-border,#9aa7b8);transition:background .15s}
-.nx-wi-bar .nx-wi-tog i::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .15s}
-.nx-wi-bar .nx-wi-tog[aria-pressed=true]{border-color:var(--nx-accent,#2563eb)}
-.nx-wi-bar .nx-wi-tog[aria-pressed=true] i{background:var(--nx-accent,#2563eb)}
-.nx-wi-bar .nx-wi-tog[aria-pressed=true] i::after{transform:translateX(12px)}
-.nx-wi-bar .nx-wi-tog:focus-visible,.nx-wi-btn:focus-visible,.nx-wi-edit button:focus-visible,.nx-wi-aside button:focus-visible,.nx-wi-aside summary:focus-visible{outline:2px solid var(--nx-accent,#2563eb);outline-offset:2px}
+.nx-wi-bar{display:none;align-items:center;gap:12px;margin:0 0 14px;color:var(--nx-text,#1f2937);font:13px/1.4 system-ui,sans-serif}
+.nx-wi-btn:focus-visible,.nx-wi-edit button:focus-visible,.nx-wi-aside button:focus-visible,.nx-wi-aside summary:focus-visible{outline:2px solid var(--nx-accent,#2563eb);outline-offset:2px}
 .nx-wi-ws{display:block}
 .nx-wi-on .nx-wi-ws{display:grid!important;grid-template-columns:minmax(0,1fr) clamp(300px,27%,400px);column-gap:24px;align-items:start;width:auto!important;max-width:none!important;float:none!important}
 .nx-wi-main{min-width:0}
@@ -38,21 +31,22 @@
 .nx-wi-caution{margin:8px 0 0;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,#b45309 12%,transparent);color:inherit;font-size:12px}
 .nx-wi-caution summary{cursor:pointer;font-weight:600}.nx-wi-caution ul{margin:6px 0 0;padding-left:16px}
 .nx-wi-tog2{display:none;border:0;background:transparent;color:inherit;font:600 12px/1 system-ui,sans-serif;cursor:pointer}
-@media (max-width:1100px){.nx-wi-on .nx-wi-ws{display:flex!important;flex-direction:column}.nx-wi-aside{order:-1;position:static!important;max-height:none;margin-bottom:14px;align-self:stretch}.nx-wi-tog2,.nx-wi-open{display:inline-block!important}.nx-wi-aside[data-collapsed=true] .nx-wi-body{display:none}}
+@media (max-width:1100px){.nx-wi-bar{display:flex}.nx-wi-on .nx-wi-ws{display:flex!important;flex-direction:column}.nx-wi-aside{order:-1;position:static!important;max-height:none;margin-bottom:14px;align-self:stretch}.nx-wi-tog2,.nx-wi-open{display:inline-block!important}.nx-wi-aside[data-collapsed=true] .nx-wi-body{display:none}}
 .nx-wi-open{display:none}
 .nx-wi-on .nx-wi-ws.nx-wi-fixed{display:block!important;padding-right:344px}.nx-wi-fixed>.nx-wi-aside{position:fixed!important;top:12px;right:12px;width:320px;z-index:2147483000;margin:0}
 .nx-wi-btn{font:600 12px/1 system-ui,sans-serif;padding:6px 11px;border:1px solid var(--nx-border,#9aa7b8);border-radius:7px;background:var(--nx-surface2,#f3f5f8);color:inherit;cursor:pointer}
 .nx-wi-btn:hover:not(:disabled){border-color:var(--nx-accent,#2563eb)}
 .nx-wi-btn:disabled{opacity:.45;cursor:default}
-.nx-wi-edit{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-left:12px;vertical-align:middle;font:12px/1.2 system-ui,sans-serif;color:var(--nx-text-muted,#475569)}
-.nx-wi-edit input[type=text]{box-sizing:border-box;width:68px;height:28px;padding:0 8px;border:1px solid var(--nx-border,#b6c0cd);border-radius:7px;background:var(--nx-surface2,#f3f5f8);color:var(--nx-text,#1f2937);font:600 13px/1 system-ui,sans-serif;text-align:right}
+.nx-wi-edit{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0 10px 0 0;vertical-align:middle;font:12px/1.2 system-ui,sans-serif;color:var(--nx-text-muted,#475569)}
+.nx-wi-edit input[type=text]{box-sizing:border-box;width:64px;height:28px;padding:0 8px;border:1px solid var(--nx-border,#b6c0cd);border-radius:7px;background:var(--nx-surface2,#f3f5f8);color:var(--nx-text,#1f2937);font:600 13px/1 system-ui,sans-serif;text-align:right}
 .nx-wi-edit input[type=text]::placeholder{color:var(--nx-text-muted,#64748b);font-weight:400}
 .nx-wi-edit input[type=text]:focus{outline:2px solid var(--nx-accent,#2563eb);outline-offset:0;border-color:var(--nx-accent,#2563eb);background:var(--nx-surface,#fff)}
 .nx-wi-edit input[aria-invalid=true]{border-color:#b91c1c;outline-color:#b91c1c}
 .nx-wi-edit .nx-wi-max{width:54px}
-.nx-wi-edit .nx-wi-maxbtn,.nx-wi-edit .nx-wi-undo{padding:2px 4px;border:0;border-radius:5px;background:transparent;color:inherit;font:inherit;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
-.nx-wi-edit .nx-wi-maxbtn:hover,.nx-wi-edit .nx-wi-undo:hover{color:var(--nx-accent,#2563eb)}
-.nx-wi-edit .nx-wi-undo{text-decoration:none;font-weight:600;color:var(--nx-accent,#2563eb)}
+.nx-wi-edit .nx-wi-den{font:600 13px/1 system-ui,sans-serif;color:var(--nx-text-muted,#475569);font-variant-numeric:tabular-nums}
+.nx-wi-edit input.nx-wi-mod{border-color:var(--nx-accent,#2563eb);background:color-mix(in srgb,var(--nx-accent,#2563eb) 10%,var(--nx-surface,#fff))}
+.nx-wi-hide-score .rounded-grade,.nx-wi-hide-max .max-grade{display:none!important}
+.nx-wi-idle{padding:7px 0}.nx-wi-idle h3{margin:0}.nx-wi-big{font:700 14px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .nx-wi-edit .nx-wi-skip{display:inline-flex;gap:4px;align-items:center;cursor:pointer;user-select:none}
 .nx-wi-edit .nx-wi-skip input{margin:0;accent-color:var(--nx-accent,#2563eb)}
 .nx-wi-warn{color:#b45309;font-weight:600}
@@ -62,7 +56,7 @@ html[data-nexus-dark] .nx-wi-delta[data-dir=up]{color:#4ade80}html[data-nexus-da
 .nx-wi-changed>td{background-image:linear-gradient(90deg,color-mix(in srgb,var(--nx-accent,#2563eb) 9%,transparent),transparent 70%)}
 .nx-wi-excluded .title,.nx-wi-excluded td.title-column{text-decoration:line-through;opacity:.55}
 .nx-wi-on tr.report-row.item-row.hidden{display:table-row!important}
-@media (max-width:640px){.nx-wi-edit{margin-left:0;margin-top:6px;display:flex}.nx-wi-edit input[type=text]{width:74px}}
+@media (max-width:640px){.nx-wi-edit{margin-top:6px;display:flex}.nx-wi-edit input[type=text]{width:74px}}
 `;
 
   const num = (text) => { const t = String(text == null ? '' : text).trim().replace(',', '.'); if (t === '') return null; const n = Number(t); return Number.isFinite(n) ? n : NaN; };
@@ -72,7 +66,7 @@ html[data-nexus-dark] .nx-wi-delta[data-dir=up]{color:#4ade80}html[data-nexus-da
     let cur = { ctx, settings };
     const h = (tag, attrs, ...kids) => U().h(d, tag, attrs, ...kids);
     const style = d.createElement('style'); style.id = STYLE_ID; style.textContent = CSS;
-    let on = false; try { on = root.sessionStorage.getItem(FLAG) === '1'; } catch (_) { /* private mode */ }
+    let on = true;
     let courses = [];                  // [{ el, report, periods: [{ id, name, weight, base }], entries: {} }]
     let bar = null, tries = 0, timer = 0, dead = false;
 
@@ -101,6 +95,7 @@ html[data-nexus-dark] .nx-wi-delta[data-dir=up]{color:#4ade80}html[data-nexus-da
     function clean() {
       for (const n of [...d.querySelectorAll('.nx-wi-edit')]) n.remove();
       for (const n of d.querySelectorAll('.nx-wi-changed,.nx-wi-excluded')) n.classList.remove('nx-wi-changed', 'nx-wi-excluded');
+      for (const n of d.querySelectorAll('.nx-wi-hide-score,.nx-wi-hide-max')) n.classList.remove('nx-wi-hide-score', 'nx-wi-hide-max');
       d.documentElement.classList.remove('nx-wi-on');
     }
     const blank = () => ({ score: null, max: null, exclude: false, raw: { score: '', max: '' }, maxOpen: false });
@@ -115,31 +110,37 @@ html[data-nexus-dark] .nx-wi-delta[data-dir=up]{color:#4ade80}html[data-nexus-da
           if (!tr || !td) continue;
           const e = c.entries[i.id] = c.entries[i.id] || blank();
           const known = i.max !== null && i.max !== undefined;
-          const score = h('input', { type: 'text', inputmode: 'decimal', value: e.raw.score, placeholder: 'What-if', 'aria-label': `What-if score for ${i.name}` });
+          const rec = known && i.score !== null && i.score !== undefined ? String(i.score) : '';
+          const score = h('input', { type: 'text', inputmode: 'decimal', value: e.raw.score !== '' ? e.raw.score : rec, placeholder: '–', 'aria-label': `Score for ${i.name}${rec ? `, now ${rec}` : ''}` });
           const slot = h('span', { class: 'nx-wi-maxslot' });
           const ex = h('input', { type: 'checkbox', 'aria-label': `Leave ${i.name} out of the what-if` });
           ex.checked = !!e.exclude;
           const warn = h('span', { class: 'nx-wi-warn', role: 'status' });
-                    let max = null;
+          let max = null;
+          // The score is the number you can change; it starts as the posted one. Typing the posted number again, or nothing, is no change.
           const read = () => {
-            const sv = num(score.value), mv = max ? num(max.value) : null;
+            const t = score.value.trim();
+            const same = t === '' || t === rec || (rec !== '' && num(t) === Number(rec));
+            const sv = same ? null : num(score.value), mv = max ? num(max.value) : null;
             score.setAttribute('aria-invalid', String(Number.isNaN(sv)));
+            score.classList.toggle('nx-wi-mod', !same);
             if (max) max.setAttribute('aria-invalid', String(Number.isNaN(mv) || (mv !== null && mv <= 0)));
-            e.raw = { score: score.value, max: max ? max.value : '' };
+            e.raw = { score: same ? '' : score.value, max: max ? max.value : '' };
             e.score = Number.isNaN(sv) ? null : sv; e.max = mv === null || Number.isNaN(mv) || mv <= 0 ? null : mv; e.exclude = ex.checked;
             refresh();
           };
-          // The maximum is only an input where Schoology gives none, or when you ask to change the one it gives.
-          const showMax = () => {
-            max = h('input', { type: 'text', inputmode: 'decimal', class: 'nx-wi-max', value: e.raw.max, placeholder: known ? String(i.max) : 'Out of', 'aria-label': `Maximum points for ${i.name}${known ? '' : ' (needed for a what-if score)'}` });
+          score.classList.toggle('nx-wi-mod', e.raw.score !== '');
+          // The maximum is fixed by the teacher: plain text. Only where Schoology gives none is it a field.
+          if (known) U().setChildren(slot, h('span', { class: 'nx-wi-den' }, `/ ${i.max}`));
+          else {
+            max = h('input', { type: 'text', inputmode: 'decimal', class: 'nx-wi-max', value: e.raw.max, placeholder: 'Out of', 'aria-label': `Maximum points for ${i.name} (needed for a what-if score)` });
             max.addEventListener('input', read); U().setChildren(slot, '/ ', max);
-            return max;
-          };
-          if (!known || e.raw.max !== '') showMax();
-          else U().setChildren(slot, h('button', { type: 'button', class: 'nx-wi-maxbtn', title: 'Change the maximum for this what-if', 'aria-label': `Change the maximum points for ${i.name}, now ${i.max}`, on: { click: () => { showMax().focus(); } } }, `/ ${i.max}`));
+          }
           score.addEventListener('input', read); ex.addEventListener('change', read);
+          score.addEventListener('change', () => { if (score.value.trim() === '' && rec) score.value = rec; });
           e.nodes = { score, ex, warn, tr };
-          td.append(h('span', { class: 'nx-wi-edit', 'data-nx-wi': 'item' }, score, slot, h('label', { class: 'nx-wi-skip', title: 'Leave this out of the what-if' }, ex, 'Skip'), warn));
+          td.classList.toggle('nx-wi-hide-score', rec !== ''); td.classList.toggle('nx-wi-hide-max', known);
+          td.prepend(h('span', { class: 'nx-wi-edit', 'data-nx-wi': 'item' }, score, slot, h('label', { class: 'nx-wi-skip', title: 'Leave this out of the what-if' }, ex, 'Skip'), warn));
         }
       }
     }
@@ -172,7 +173,7 @@ html[data-nexus-dark] .nx-wi-delta[data-dir=up]{color:#4ade80}html[data-nexus-da
           }
         }
         const o = ev.overall;
-        if (ev.applied) {
+        {
           const cats = [];
           for (const [pi, p] of c.periods.entries()) {
             const pr = ev.periods[pi]; const after = new Map(pr.result.categories.map((k) => [k.id, k]));
@@ -188,7 +189,7 @@ html[data-nexus-dark] .nx-wi-delta[data-dir=up]{color:#4ade80}html[data-nexus-da
           const rec = c.report.grade;
           const diag = W().diagnose(c.periods.map((p) => ({ id: p.id, name: p.name, weight: p.weight, base: p.base })), rec);
           summary.push({ c, name: ((c.el.querySelector('.gradebook-course-title a') || c.el.querySelector('.gradebook-course-title') || {}).textContent || 'Course').trim(), recorded: R().hasGrade(rec) ? B().pair(rec, 'original', cfg()).text : '', recordedPct: rec && typeof rec.percent === 'number' ? rec.percent : null,
-            baseline: o ? show(o.baseline) : '', projected: o ? show(o.result) : '', a: o ? o.result.percent : null, b: o ? o.baseline.percent : null, cats, items, diag, hasTotal: !!o });
+            baseline: o ? show(o.baseline) : '', projected: o ? show(o.result) : '', a: o ? o.result.percent : null, b: o ? o.baseline.percent : null, cats, items, diag, hasTotal: !!o, changed: ev.applied > 0 });
         }
       }
       updateBar(summary, total);
@@ -199,7 +200,6 @@ html[data-nexus-dark] .nx-wi-delta[data-dir=up]{color:#4ade80}html[data-nexus-da
     const undoItem = (c, id) => { c.entries[id] = blank(); build(); refresh(); };
     function updateBar(summary, total) {
       if (!bar) return;
-      bar.querySelector('.nx-wi-tog').setAttribute('aria-pressed', String(on));
       if (!aside) return;
       aside.hidden = !on;
       const open = bar.querySelector('.nx-wi-open'); open.hidden = !on;
@@ -211,7 +211,8 @@ html[data-nexus-dark] .nx-wi-delta[data-dir=up]{color:#4ade80}html[data-nexus-da
       const toggle2 = aside.querySelector('.nx-wi-tog2'); toggle2.textContent = collapsed ? 'Show' : 'Hide'; toggle2.setAttribute('aria-expanded', String(!collapsed)); open.setAttribute('aria-expanded', String(!collapsed)); open.textContent = collapsed ? 'Show results panel' : 'Hide results panel';
       const all = aside.querySelector('.nx-wi-resetall'); all.hidden = !total;
       const num2 = (v) => (v === null || v === undefined ? '' : `${r2(v)}%`);
-      U().setChildren(body, !summary.length ? h('p', { class: 'nx-wi-empty' }, 'Type a score beside any assignment to see what it does to the course. Nothing is saved or sent.') : summary.map((g) => {
+      U().setChildren(body, !summary.length ? h('p', { class: 'nx-wi-empty' }, 'No courses found on this page.') : [total ? null : h('p', { class: 'nx-wi-empty' }, 'Change a score beside any assignment to see the course grade update. Nothing is saved or sent.'), ...summary.map((g) => {
+        if (!g.changed) return h('section', { class: 'nx-wi-course nx-wi-idle', 'data-nx-wi-course': g.name }, h('h3', {}, h('span', {}, g.name), h('strong', { class: 'nx-wi-big' }, g.recorded || g.baseline || '—')));
         const dv = g.a !== null && g.b !== null ? r2(g.a - g.b) : null;
         const gap = g.diag && Number.isFinite(g.diag.gap) ? g.diag.gap : null;
         const differs = g.recorded && gap !== null && Math.abs(gap) > 0.5;
@@ -223,7 +224,7 @@ html[data-nexus-dark] .nx-wi-delta[data-dir=up]{color:#4ade80}html[data-nexus-da
           g.hasTotal ? h('div', { class: 'nx-wi-proj' }, h('strong', {}, g.projected || '—'), delta(g.a, g.b)) : h('p', { class: 'nx-wi-empty' }, 'Several grading periods without weights: see each period in the report.'),
           g.cats.length ? [h('p', { class: 'nx-wi-sub' }, 'Categories'), h('ul', { class: 'nx-wi-list' }, g.cats.map((k) => h('li', {}, h('span', {}, k.name), h('em', {}, num2(k.before) || '—'), '→', h('b', {}, num2(k.after) || '—'))))] : null,
           g.items.length ? [h('p', { class: 'nx-wi-sub' }, 'Assignments'), h('ul', { class: 'nx-wi-list' }, g.items.map((x) => h('li', {}, h('span', {}, x.name), h('em', {}, x.from), '→', h('b', {}, x.to), h('button', { type: 'button', on: { click: () => undoItem(g.c, x.id) }, 'aria-label': `Undo what-if for ${x.name}` }, 'Undo'))))] : null);
-      }));
+      })]);
     }
     // The page keeps its own narrow, clipped column; with what-if on, that column is let go of so the report and the panel can use the width.
     function layout() {
@@ -251,10 +252,6 @@ html[data-nexus-dark] .nx-wi-delta[data-dir=up]{color:#4ade80}html[data-nexus-da
       const ok = a.width >= 240 && a.height > 0 && a.left >= m.right - 1 && a.right <= win.innerWidth + 1;
       if (!ok) { ws.classList.add('nx-wi-fixed'); ws.setAttribute('data-nx-wi-layout', 'fixed'); }
     }
-    function setOn(v) {
-      on = v; try { if (v) root.sessionStorage.setItem(FLAG, '1'); else root.sessionStorage.removeItem(FLAG); } catch (_) { /* private mode */ }
-      build(); refresh(); layout();
-    }
     function init() {
       if (dead) return;
       scan();
@@ -268,7 +265,6 @@ html[data-nexus-dark] .nx-wi-delta[data-dir=up]{color:#4ade80}html[data-nexus-da
       let first = courses[0].el; while (first.parentElement && first.parentElement !== holder) first = first.parentElement;
       if (!bar) {
         bar = h('div', { class: 'nx-wi-bar', role: 'region', 'aria-label': 'What-if grades', 'data-nx-wi': 'bar' },
-          h('button', { type: 'button', class: 'nx-wi-tog', 'aria-pressed': 'false', title: 'Try hypothetical scores. Nothing is saved or sent to Schoology.', on: { click: () => setOn(!on) } }, h('i', { 'aria-hidden': 'true' }), 'What-if mode'),
           h('button', { type: 'button', class: 'nx-wi-btn nx-wi-open', hidden: true, 'aria-expanded': 'false', on: { click: () => { collapsed = !collapsed; refresh(); if (!collapsed && aside) aside.scrollIntoView({ block: 'start' }); } } }, 'Results panel'));
         (first.parentElement === holder ? first : courses[0].el).before(bar);
         aside = h('div', { class: 'nx-wi-aside', role: 'complementary', 'aria-label': 'What-if results', 'data-nx-wi': 'inspector', hidden: true },

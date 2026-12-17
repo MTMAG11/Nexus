@@ -1,7 +1,7 @@
 """Where the What-if inspector really is, measured in rendered pages (not in the DOM alone).
 Usage: whatif_layout.py [outdir]   Loads tests/whatif-layout.html at several widths and nestings and checks geometry:
 the inspector is displayed, in its own column to the right of the report, inside the viewport, not overlapping,
-and (with what-if off) the report is full width and the inspector absent. Screenshots go to outdir when given."""
+and (always on) the inspector holds every course grade from the start. Screenshots go to outdir when given."""
 import json, os, sys, tempfile, time
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -20,7 +20,7 @@ MEASURE = """(()=>{const r=(e)=>{if(!e)return null;const b=e.getBoundingClientRe
  let covered=null;if(aside){const b=aside.getBoundingClientRect();const el=document.elementFromPoint(Math.min(innerWidth-2,b.left+b.width/2),Math.min(innerHeight-2,Math.max(2,b.top+20)));covered=!!el&&!aside.contains(el)&&el!==aside;}
  return {vw:innerWidth,sw:document.documentElement.scrollWidth,aside:r(aside),hidden:aside?aside.hidden:null,course:r(course),courses:cs,covered,
   outs:document.querySelectorAll('.nx-wi-out').length,fields:document.querySelectorAll('.nx-wi-edit').length,layout:(document.querySelector('[data-nx-wi-layout]')||{getAttribute:()=>null}).getAttribute('data-nx-wi-layout'),
-  bar:r(document.querySelector('[data-nx-wi=bar]'))}})()"""
+  bar:r(document.querySelector('[data-nx-wi=bar]')),idle:aside?aside.querySelectorAll('.nx-wi-idle').length:0,tog:document.querySelectorAll('.nx-wi-tog').length,posted:[...document.querySelectorAll('.nx-wi-edit input[type=text]')].filter(i=>i.value!=='').length}})()"""
 c = CDP(tempfile.mkdtemp(), extra=('--allow-file-access-from-files',))
 def load(q, w, h=900, shot=''):
     t = c.send('Target.createTarget', {'url': 'about:blank'})['targetId']; s = c.attach(t)
@@ -38,7 +38,7 @@ try:
         for w in (1280, 1440, 1920):
             tag = 'v%s-%d' % (v, w)
             off = load('v=%s' % v, w, shot=tag + '-off')
-            check(tag + ' off: no inspector shown, no fields', (off['aside'] is None or off['hidden'] or off['aside']['display'] == 'none') and off['fields'] == 0, off)
+            check(tag + ' idle: always on, no toggle, fields hold the posted scores, panel lists the course grades', off['tog'] == 0 and off['fields'] > 5 and off['posted'] > 0 and off['idle'] >= 2, off)
             on = load('v=%s&on=1' % v, w, shot=tag + '-on')
             a, cse = on['aside'], on['course']
             vis = bool(a) and not on['hidden'] and a['display'] != 'none' and a['w'] >= 280 and a["h"] > 60
