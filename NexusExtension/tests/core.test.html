@@ -447,7 +447,7 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   check('a full history records nothing more and loses nothing', B.observe(many, { courseId: '5', letter: '', percent: 3, at: 999 }, { total: 260 }), many);
   check('letters are ordered best first for a letter chart', [B.ordinal('A+', B.GPA_PRESETS[0].rows).index, B.ordinal('B', B.GPA_PRESETS[0].rows).index > B.ordinal('A', B.GPA_PRESETS[0].rows).index, B.ordinal('Q', B.GPA_PRESETS[0].rows).index], [0, true, -1]);
   check('an older single-number official grade is still read as a percentage', [B.officialOf({ official: { 4: 88.5 } }, '4'), B.officialOf({ officialGrades: { 4: { letter: 'A', percent: null } }, official: { 4: 1 } }, '4').letter, B.officialOf({}, '4')], [{ letter: '', percent: 88.5, period: '', at: 0, src: 'entered', legacy: true }, 'A', null]);
-  check('grades are described honestly, including unknown', [B.describe({ letter: 'A' }), B.describe({ percent: 91.5 }), B.describe({ letter: 'A', percent: 94 }), B.describe(null)], ['A', '91.5%', 'A · 94%', 'Not available']);
+  check('grades are described honestly, including unknown', [B.describe({ letter: 'A' }), B.describe({ percent: 91.5 }), B.describe({ letter: 'A', percent: 94 }), B.describe(null)], ['A', '91.5%', '94% \u2013 A', 'Not available']);
   // store + ops
   const d0 = NexusStore.sanitizeData({ officialGrades: { 3: { letter: 'a', percent: 'x' }, 'b d': { letter: 'A' }, 4: {} }, gradeHistory: [{ c: '3', l: 'A', at: 5 }, { c: '<x>', l: 'A' }], gpaConfig: { weighted: true, gpaSource: 'custom', gpaScale: [{ letter: 'A', points: 4 }] } });
   check('stored official grades, history and GPA settings are validated', [Object.keys(d0.officialGrades), d0.officialGrades[3].letter, d0.gradeHistory.length, d0.gpaConfig.weighted, d0.gpaConfig.gpaScale[0].letter], [['3'], 'A', 1, true, 'A']);
@@ -793,7 +793,19 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   check('as given: the digits and letter Schoology used', [B4.show(num, 'original', yours).text, B4.show(let_, 'original', yours).text], ['88.20%', 'B+']);
   check('a letter never becomes a percentage, only the range your scale gives it', [B4.show(let_, 'percent', yours), B4.show(let_, 'percent', preset)], [{ text: 'B+', note: 'Equivalent range on your scale: 87% to under 90%' }, { text: 'B+', note: '' }]);
   check('a letter from a percentage needs your scale', [B4.show(num, 'letter', yours).text, B4.show(num, 'letter', preset).text], ['B+', '88.20%']);
-  check('both', [B4.show(num, 'both', yours).text, B4.show({ letter: 'A', percent: 95 }, 'both', preset).text, B4.show(null, 'both', preset).text], ['B+ · 88.20%', 'A · 95%', 'Not available']);
+  {
+    const scale = [{ letter: 'A', min: 93, points: 4 }, { letter: 'A-', min: 90, points: 3.7 }, { letter: 'B+', min: 87, points: 3.3 }, { letter: 'B', min: 83, points: 3 }, { letter: 'F', min: 0, points: 0 }];
+    const mine = { gradingSource: 'custom', gradingScale: scale }, unconfirmed = { gradingSource: 'preset', gradingScale: scale };
+    const P = (g, mode, cfg) => B4.pair(g, mode, cfg).text;
+    check('pair: Schoology percentage and letter both shown, compact', [P({ percent: 97, percentShown: '97%', letter: 'A' }, 'original', mine), P({ percent: 90, percentShown: '90%', letter: 'A-' }, 'both', mine)], ['97% \u2013 A', '90% \u2013 A\u2212']);
+    check('pair: a letter-only grade stays a letter and never gains a percentage', [B4.pair({ letter: 'B+' }, 'original', mine).text, B4.pair({ letter: 'B+' }, 'original', mine).percent], ['B+', '']);
+    check('pair: a percentage alone gets its letter from your confirmed scale and says so', [B4.pair({ percent: 93.9, percentShown: '93.9%' }, 'original', mine), B4.pair({ percent: 93.9, percentShown: '93.9%' }, 'original', unconfirmed).text], [{ text: '93.9% \u2013 A', percent: '93.9%', letter: 'A', derived: true, note: 'Letter from your grading scale; Schoology did not report one.' }, '93.9%']);
+    check('pair: Schoology\'s own letter is never overridden by the scale, and is not marked derived', [B4.pair({ percent: 89.9, percentShown: '89.9%', letter: 'A' }, 'original', mine).text, B4.pair({ percent: 89.9, percentShown: '89.9%', letter: 'A' }, 'original', mine).derived], ['89.9% \u2013 A', false]);
+    const edited = { gradingSource: 'custom', gradingScale: scale.map((r) => (r.letter === 'A' ? { ...r, min: 95 } : r)) };
+    check('pair: changing the grading scale changes derived letters at once', [P({ percent: 93.9, percentShown: '93.9%' }, 'both', mine), P({ percent: 93.9, percentShown: '93.9%' }, 'both', edited)], ['93.9% \u2013 A', '93.9% \u2013 A\u2212']);
+    check('pair: explicit Percentage or Letter choices are honoured', [P({ percent: 97, percentShown: '97%', letter: 'A' }, 'percent', mine), P({ percent: 97, percentShown: '97%', letter: 'A' }, 'letter', mine), P(null, 'both', mine)], ['97%', 'A', 'Not available']);
+  }
+  check('both', [B4.show(num, 'both', yours).text, B4.show({ letter: 'A', percent: 95 }, 'both', preset).text, B4.show(null, 'both', preset).text], ['88.20% \u2013 B+', '95% \u2013 A', 'Not available']);
   check('the setting keeps only known forms', [NexusSettings.sanitize({ grades: { display: 'letter' } }).grades.display, NexusSettings.sanitize({ grades: { display: 'x' } }).grades.display], ['letter', 'original']);
 }
 // ---------- 1.3.4: insights and changes

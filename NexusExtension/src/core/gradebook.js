@@ -223,11 +223,13 @@
   }
 
   /** Short text for a grade of any kind, or an honest unknown. */
+  /** A minus sign set as one, for display only: "A-" reads "A−". Never used to compare or store. */
+  const typeset = (letter) => String(letter || '').replace(/-$/, '\u2212');
   function describe(g) {
     if (!g || (!g.letter && !finite(g.percent))) return 'Not available';
     // A grade read from Schoology keeps the digits it was shown with.
     const n = g.percentShown || (finite(g.percent) ? `${Math.round(g.percent * 100) / 100}%` : '');
-    return g.letter && n ? `${g.letter} · ${n}` : g.letter || n;
+    return g.letter && n ? `${n} \u2013 ${typeset(g.letter)}` : g.letter ? typeset(g.letter) : n;
   }
 
   // ---------- how a grade is shown (never what is stored, and never what the GPA is computed from)
@@ -258,8 +260,26 @@
     const out = (text) => (converted && mode !== 'percent' ? { text, note, converted: true } : { text, note });
     if (mode === 'percent') return out(number || g.letter);
     if (mode === 'letter') return out(letter || number);
-    return out([letter, number].filter(Boolean).join(' · '));
+    return out([number, letter && typeset(letter)].filter(Boolean).join(' \u2013 '));
   }
 
-  root.NexusGradebook = { DISPLAYS, show, rangeOf, scaleIsYours, parseGradeText, GRADING_PRESETS, GPA_PRESETS, DEFAULT_LEVELS, validateGradingScale, validateGpaScale, cleanRows, letterFor, pointsFor, gpaConfig, scaleSource, gpa, observe, HISTORY_MAX, series, ordinal, officialOf, describe };
+  /**
+   * The compact summary of one grade: "97% – A", "93.9%" or, for a letter-only grade, "B+". The percentage is only ever
+   * Schoology's own; a letter is Schoology's when it reported one, otherwise worked out from your confirmed grading scale
+   * (`derived`). A letter never produces a percentage. Honours an explicit "Percentage" or "Letter" choice of display.
+   * Returns { text, percent, letter, derived, note }.
+   */
+  function pair(g, mode, cfg) {
+    if (!g || (!g.letter && !finite(g.percent))) return { text: 'Not available', percent: '', letter: '', derived: false, note: '' };
+    const percent = g.percentShown || (finite(g.percent) ? `${Math.round(g.percent * 100) / 100}%` : '');
+    const derivedLetter = !g.letter && finite(g.percent) && scaleIsYours(cfg) ? letterFor(g.percent, cfg.gradingScale) : '';
+    const letter = g.letter || derivedLetter || '';
+    const derived = !g.letter && !!derivedLetter;
+    const note = derived ? 'Letter from your grading scale; Schoology did not report one.' : !letter && percent ? 'Confirm your grading scale to see a letter.' : '';
+    let parts = [percent, letter && typeset(letter)];
+    if (mode === 'percent') parts = [percent || typeset(letter)]; else if (mode === 'letter') parts = [letter ? typeset(letter) : percent];
+    return { text: parts.filter(Boolean).join(' \u2013 '), percent, letter, derived, note };
+  }
+
+  root.NexusGradebook = { DISPLAYS, show, pair, typeset, rangeOf, scaleIsYours, parseGradeText, GRADING_PRESETS, GPA_PRESETS, DEFAULT_LEVELS, validateGradingScale, validateGpaScale, cleanRows, letterFor, pointsFor, gpaConfig, scaleSource, gpa, observe, HISTORY_MAX, series, ordinal, officialOf, describe };
 })(globalThis);

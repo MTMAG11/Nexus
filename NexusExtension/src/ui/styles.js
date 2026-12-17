@@ -336,6 +336,9 @@
 .nx .graderail .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nx .graderail .v{font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
 .nx .graderail .spark{flex:none;opacity:.85}
+.nx .gradepill.derived,.nx .graderail .v.derived{text-decoration:underline dotted;text-decoration-thickness:1px;text-underline-offset:3px}
+.nx .gradepill{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:640px){.nx .graderail .spark{display:none}}
 /* courses */
 .nx .coursestrip>.sechead h2{font-size:1.15em}
 .nx .dash{margin-bottom:calc(20px*var(--s))}

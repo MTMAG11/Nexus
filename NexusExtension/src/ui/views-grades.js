@@ -699,8 +699,9 @@
   function brief(ctx, courseId) {
     const off = officialOf(ctx, courseId);
     if (!off) return { text: '—', title: 'No official grade yet' };
-    const view = shown(ctx, off);
-    return { text: view.text, title: [sourceLabel(off), view.note].filter(Boolean).join('. ') || null };
+    // Percentage and letter together ("97% – A"): Schoology's own where it reported them, a letter from your scale otherwise.
+    const p = B.pair(off, ctx.settings.grades && ctx.settings.grades.display, gpaState(ctx));
+    return { text: p.text, derived: p.derived, title: [sourceLabel(off), p.note].filter(Boolean).join('. ') || null };
   }
   /** The recorded course-total readings as a tiny line; nothing when there are fewer than two. */
   function spark(ctx, c, w, hgt) {

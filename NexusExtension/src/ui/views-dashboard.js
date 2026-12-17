@@ -167,7 +167,7 @@
         c.icon ? h('span', { class: 'glyph', 'aria-hidden': 'true' }, c.icon) : null),
       h('div', { class: 'cbody' },
         h('div', { class: 'ctitle' }, h('h3', {}, mats ? h('a', { href: mats }, c.name) : c.name),
-          grade && grade.text !== '—' ? h('a', { class: 'gradepill', href: hrefFor(ctx, 'grades', { courseId: c.id }), title: grade.title || 'Grade' }, grade.text) : null),
+          grade && grade.text !== '—' ? h('a', { class: 'gradepill' + (grade.derived ? ' derived' : ''), href: hrefFor(ctx, 'grades', { courseId: c.id }), title: grade.title || 'Grade' }, grade.text) : null),
         c.nickname ? h('p', { class: 'small muted' }, 'Schoology: ' + c.original) : (c.section && ctx.settings.dashboard.showCodes ? h('p', { class: 'small muted' }, c.section) : null),
         manage ? h('p', { class: 'next small muted' }, nd.next ? `${nd.next.title} · ${dueLabel(nd.next.due)}` : 'Nothing due') : cardTasks(ctx, k, c),
         nd.week > (manage ? 1 : 2) || nd.past ? h('div', { class: 'row' }, nd.week > (manage ? 1 : 2) ? badge(`${nd.week} due this week`) : null, nd.past ? badge(`${nd.past} past due`, 'bad') : null) : null),

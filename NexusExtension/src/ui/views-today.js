@@ -195,7 +195,7 @@
     return h('section', { class: 'panel graderail', 'aria-label': 'Grades' },
       h('div', { class: 'sechead' }, h('h2', {}, 'Grades'), btn('All grades', () => ctx.act.go('grades'), { kind: 'quiet' })),
       known.length ? h('ul', {}, known.map(({ c, g }) => h('li', { style: { '--c': c.color } }, h('button', { type: 'button', on: { click: () => ctx.act.go('grades', { courseId: c.id }) } },
-        h('span', { class: 'dot', 'aria-hidden': 'true' }), h('span', { class: 'n' }, c.name), G.spark(ctx, c, 56, 16), h('span', { class: 'v', title: g.title }, g.text)))))
+        h('span', { class: 'dot', 'aria-hidden': 'true' }), h('span', { class: 'n' }, c.name), G.spark(ctx, c, 56, 16), h('span', { class: 'v' + (g.derived ? ' derived' : ''), title: g.title }, g.text)))))
         : h('p', { class: 'weeknote' }, 'No grades yet. They appear after Nexus has read your grade report.'),
       known.length && unknown ? h('p', { class: 'weeknote' }, `${plural(unknown, 'course')} with no grade yet.`) : null);
   }

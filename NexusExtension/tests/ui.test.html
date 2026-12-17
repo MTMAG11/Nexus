@@ -613,6 +613,18 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   Date.now = realNow;
 }
 
+// ---- percentage and letter on the dashboard cards and Grades panel
+{
+  const g = (percent, letter) => ({ percent, percentShown: percent === null ? '' : percent + '%', letter: letter || '' });
+  mem['nx:grades:' + SCOPE] = { fetchedAt: Date.now(), courses: [{ id: '10', title: 'English 9', grade: g(93.9, ''), periods: [] }, { id: '20', title: 'Biology', grade: g(null, 'B+'), periods: [] }] };
+  const cfgKey = 'nx:data:' + SCOPE; mem[cfgKey] = { ...(mem[cfgKey] || {}), gpaConfig: { scaleConfirmed: true } };
+  app.go('home'); await wait(300);
+  const pills = all('.ccard .gradepill').map((e) => e.textContent), derived = all('.ccard .gradepill.derived').length;
+  check('dashboard course cards show percentage with letter, and a letter-only course just its letter', [pills.some((t) => /^93\.9% \u2013 [A-F][+\u2212]?$/.test(t)), pills.includes('B+'), pills.some((t) => /^B\+\s*\d/.test(t) || /\d+%\s*\u2013\s*B\+/.test(t)), derived], [true, true, false, 1]);
+  check('the Grades panel uses the same compact form', all('.graderail .v').map((e) => e.textContent).sort().some((t) => /^93\.9% \u2013 /.test(t)), true);
+  delete mem['nx:grades:' + SCOPE];
+}
+
 // ---- empty state (a brand-new install)
 Object.keys(mem).forEach((k) => delete mem[k]); await store.init(); mem['nx:settings'] = NexusSettings.sanitize({ onboarded: true }); mem['nx:schema'] = 2;
 await wait(450);

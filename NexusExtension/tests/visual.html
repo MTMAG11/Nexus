@@ -42,6 +42,13 @@ mem.items = {}; titles.forEach((t, i) => { const c = courses[i % 6]; mem.items[1
 const dataKey = 'nx:data:school.schoology.com|1';
 mem[dataKey] = { courses: Object.fromEntries(courses.map(([id, , color, icon], i) => [id, { color, icon, order: i }])) };
 mem['nx:settings'] = { onboarded: q.get('shot') !== 'onboarding', onboardingStep: q.get('shot') === 'onboarding' ? 2 : 0, mode: q.get('mode') || 'redesigned', themeId: q.get('theme') || 'nexus-light' };
+if (q.get('grades')) {   // made-up grade report: a percentage with its letter, a letter only, a percentage only (letter from the scale)
+  const g = (percent, letter) => ({ percent, percentShown: percent === null ? '' : percent + '%', letter: letter || '' });
+  const rep = [['101', g(97, 'A')], ['102', g(null, 'B+')], ['103', g(93.9, '')], ['104', g(90, 'A-')], ['105', g(84.25, '')], ['106', g(null, '')]];
+  mem['nx:grades:school.schoology.com|1'] = { fetchedAt: Date.now() - 300000, courses: rep.map(([id, grade]) => ({ id, title: id, grade, periods: [] })) };
+  mem['nx:settings'] = { ...mem['nx:settings'], grades: { display: q.get('display') || 'original' } };
+  mem[dataKey] = { ...mem[dataKey], gpaConfig: { scaleConfirmed: q.get('scale') !== 'unconfirmed' } };
+}
 globalThis.__nexusTestPath = q.get('shot') === 'home' ? '/home' : '/course/101/materials';
 if (q.get('shot') === 'course' && q.get('mode') !== 'redesigned') globalThis.__nexusTestPath = '/course/101/materials';
 if (q.get('cal')) {   // made-up personal events and a made-up school schedule, for the calendar screens
