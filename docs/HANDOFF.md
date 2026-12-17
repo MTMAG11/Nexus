@@ -1,10 +1,10 @@
 # Handoff
 
-The current state of the work, for whoever picks it up next. Read it (with [AGENTS.md](../AGENTS.md)) before changing
+The current state of the work, for whichever agent picks it up next. Read it (with [AGENTS.md](../AGENTS.md)) before changing
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-17, after the handoff documentation task (no application change).
+Last updated: 2026-12-17, after the agent-handoff documentation task (no application change).
 
 ## State
 

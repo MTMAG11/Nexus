@@ -1,6 +1,6 @@
-# Contributor guide for Nexus
+# Agent guide for Nexus
 
-For anyone working in this repository, in whichever tool. These conventions are permanent. The owner decides
+For any coding agent working in this repository, whichever tool it runs in. These conventions are permanent. The owner decides
 what to build; this file says how. Where a technical document already holds the detail, it is linked here, not repeated.
 
 ## Start of every session
@@ -85,7 +85,7 @@ feature branch only for a particularly risky or substantial change, in its own w
 (`git worktree add ../Nexus-feature -b feature/name main`), so the primary folder stays on `main` and keeps loading cleanly;
 merge it back (fast-forward, history preserved) only when tested and, for visible changes, approved. Remove the worktree and
 branch when finished (no `--force`). Never force-push or rewrite history. The older `dev` branch is history only.
-Commits are plain, descriptive and carry no co-author or tool-attribution lines. Local-only instruction files are kept out of
+Commits are plain and descriptive; work done with an AI tool carries that tool's co-author trailer. Local-only instruction files are kept out of
 Git through `.git/info/exclude`, not `.gitignore`.
 
 The owner's Chrome loads the `NexusExtension/` folder in the primary checkout as the daily extension, so an edit there reaches

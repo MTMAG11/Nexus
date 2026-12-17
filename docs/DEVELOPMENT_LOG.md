@@ -3,13 +3,13 @@
 Chronological and **append-only**: add new entries at the end; never edit or delete an earlier one (correct it with a later entry,
 and keep failed approaches and what they taught). Current state lives in [HANDOFF.md](HANDOFF.md); rules in
 [AGENTS.md](../AGENTS.md). The repository is public: prompts are quoted with anything private redacted (school and course names,
-grades, names, addresses, feed URLs, tokens), and who or what did the work is not recorded. Do not log terminal commands.
+grades, names, addresses, feed URLs, tokens), and the agent and model are recorded when known. Do not log terminal commands.
 
 Write the entry for each meaningful session before ending it. Keep *intended* and *done* apart, and never write that something
 was tested or approved unless it was and the owner said so. Use "not recorded" rather than inventing a prompt or a decision.
 
 ```
-### YYYY-MM-DD, <short title>
+### YYYY-MM-DD, <short title>   (agent: tool and model, if known; "not recorded" otherwise)
 Prompt:        quoted, redacted (or "not preserved")
 Interpretation / intended outcome / acceptance criteria:
 Assumptions and decisions (with why):
@@ -81,7 +81,7 @@ owner's real page (next entry). Its DOM-only tests could not have caught that. A
 
 ---
 
-### 2026-12-17, 1.4.2.4: What-if layout corrective
+### 2026-12-17, 1.4.2.4: What-if layout corrective   (agent: Claude Code; model reported for the session: Claude Sonnet 5.5, earlier context segments not individually verified)
 Prompt (partly quoted; the requirements list that followed was not kept word for word):
 > V1.4.2.3 did not deliver the intended What-if layout on my actual Schoology page. See the attached screenshots, before and
 > after modifying an assignment. The right-hand inspector is completely missing. Calculations work, but projected grades and
@@ -140,7 +140,7 @@ Beta: `beta-builds/Nexus-Extension-1.4.2.4-beta.zip` (details in the changelog).
 
 Tests (run before merge, all passing): extension suites, Desk Swift tests, `make check`, packaging, eight e2e suites, upgrades
 from every packaged version 1.0.2 to 1.4.2.3, rendered layout at 1280/1440/1920 px; CI green on `main` afterwards. Real-page
-check: done by the owner, not by the developer.
+check: done by the owner, not by the agent.
 
 Deviations: the grey estimate captions were removed on the owner's later instruction, against the original brief. Both ideas of
 what the panel should list for collapsed courses are open (see HANDOFF).
@@ -150,25 +150,27 @@ Approval: the owner approved the rendered What-if workspace after testing on the
 
 ---
 
-### 2026-12-17, Shared development and handoff system
-Prompt (condensed; the original was longer): "Before starting V1.4.3, establish a tool-independent development and handoff system
-for Nexus. I may use different tools interchangeably. This is an interim repository
+### 2026-12-17, Agent-independent handoff system   (agent: Claude Code, Claude Sonnet 5.5)
+Prompt (condensed; the original was longer): "Before starting V1.4.3, establish an agent-independent development and handoff system
+for Nexus. I may use different coding agents interchangeably. [tool names omitted] This is an interim repository
 maintenance task, not a versioned release." Create `AGENTS.md` consolidating the permanent conventions (structure, tests,
 versioning and betas, data preservation and privacy, Git and worktrees, design and visual approval, no publishing without
-approval), referencing existing documents; point the local instruction file at it; create `docs/HANDOFF.md` (current state, active
+approval), referencing existing documents; point the local agent instruction file at it; create `docs/HANDOFF.md` (current state, active
 work, roadmap, bugs, decisions, tests, branches, next steps) and `docs/DEVELOPMENT_LOG.md` (append-only, per session: prompt
 redacted, interpretation, criteria, decisions, changes, commits, tests, deviations, follow-ups, feedback), reconstructing history
-without inventing prompts; everyone reads before and updates after; no credentials or private data; concise; commit and push
+without inventing prompts; every agent reads before and updates after; no credentials or private data; concise; commit and push
 to `main` after verification; no functionality change, version bump, beta ZIP or V1.4.3.
 
-Interpretation / acceptance: three documents that a different person or tool can start from cold, a local pointer from the owner's local instruction file, and
+Interpretation / acceptance: three documents that a different agent can start from cold, a local pointer from the owner's local agent instruction file, and
 nothing else changed.
 
 Decisions and why:
 - `AGENTS.md` links to `docs/development.md`, `docs/versioning.md`, `docs/architecture.md`, `DESIGN.md` and the audits rather than
   copying them; it adds only what was previously only in local instruction files (data preservation, privacy, approval gates).
-- The repository is public, so the documents contain no real grades or school details, and the prompts above are condensed or redacted.
-- The local instruction file is untracked (excluded locally), so its update is local and not part of the commit; a pointer line was added and a
+- The repository is public, so the documents contain no tool or model names (the owner's standing no-attribution rule), no real
+  grades or school details, and the prompts above are condensed or redacted. The owner asked for "agent/model if known": this
+  was resolved in favour of the standing rule and is listed as an open decision in HANDOFF.
+- The local agent instruction file is untracked (excluded locally), so its update is local and not part of the commit; a pointer line was added and a
   duplicated block removed.
 - Historical entries are grouped by version, not by chat session, because session boundaries are not recoverable.
 
@@ -176,6 +178,28 @@ Implemented: `AGENTS.md`, `docs/HANDOFF.md`, `docs/DEVELOPMENT_LOG.md`, a docume
 Commits: the commit that adds these files (see `git log -- AGENTS.md`).
 Tests: `make check` and a scan of the new files for private data (see HANDOFF: nothing else applies). No application code,
 version or package changed.
-Deviations: none known.
+Deviations: none known beyond the model-name choice above.
 Remaining: the owner confirms the open decisions in HANDOFF; V1.4.3 not started.
 Approval: none recorded yet.
+
+---
+
+### 2026-12-17, Attribution policy reversed   (agent: Claude Code, Claude Sonnet 5.5)
+Prompt (condensed): revert the commit that removed references to AI, coding agents and model names; restore the original handoff and
+development documentation; keep the agent/model field and record it accurately when known; do not rewrite history or invent
+historical attribution; keep every privacy redaction (school information, personal grades, credentials, student data); from now on
+write professional, tool-independent documentation without concealing AI involvement or adding AI branding; remove standing
+instructions about hiding AI use from the local instruction file; verify, commit, push; no version bump, application change or beta.
+
+Context: shortly before this, the owner asked for the documents to carry no trace of AI, and a neutral-wording commit (`cdfd9ab`)
+did that. This entry supersedes the earlier decision recorded in the handoff-system entry that "the documents contain no tool or
+model names (the owner's standing no-attribution rule)": that rule is withdrawn.
+Implemented: `cdfd9ab` reverted by a new commit (history untouched); the agent field filled in for the entries above for which
+the model is known, and left "not recorded" for the reconstructed history, which was not attributed at the time and is not guessed;
+`AGENTS.md` now says commits made with an AI tool carry its co-author trailer; the rule against AI attribution removed from the
+local `CLAUDE.md` (untracked, not in the commit) and from the agent's own saved notes. Earlier commits in Git do not carry
+attribution lines and are not rewritten. Privacy redactions are unchanged.
+Tests: `make check`; a scan of the changed files for private data. Nothing else applies (documentation only).
+Deviations / remaining: none known. The model recorded for the 1.4.2.4 sessions is what the session reports now; the work spanned
+several context windows and the model in each was not logged separately.
+Approval: the owner gave the instruction; nothing further recorded.
