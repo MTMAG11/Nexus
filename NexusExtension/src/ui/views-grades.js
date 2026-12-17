@@ -77,7 +77,7 @@
         spark(ctx, c, 96, 22),
         off ? h('div', { class: 'right' }, h('div', { class: 'big small-big', title: view.note || null }, view.text), label ? badge(label) : null)
           : est.res.percent !== null ? h('div', { class: 'right' }, h('div', { class: 'big small-big muted' }, '≈ ' + pct(est.res.rounded ?? est.res.percent, est.base.rounding.decimals)), badge('Estimate from scores', 'warn'))
-          : h('div', { class: 'right' }, h('div', { class: 'big small-big muted' }, '—'), badge('Not available')));
+          : h('div', { class: 'right' }, h('div', { class: 'big small-big muted' }, '—')));
     });
     const used = courses.filter((c) => officialOf(ctx, c.id)).length;
     // The same calculation as the GPA tab and the dashboard: your credits, levels, exclusions, period and overrides.
@@ -89,7 +89,7 @@
       h('ul', { class: 'list' }, rows),
       unlinkedCard(ctx, k, courses),
       earlierCard(ctx, k),
-      used < courses.length ? h('p', { class: 'small muted' }, `${courses.length - used} without a grade yet. Open a course to enter one from Schoology.`) : null);
+      null);
   }
 
   // ---------- report courses that could not be matched

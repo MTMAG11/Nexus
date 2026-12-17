@@ -112,13 +112,15 @@
     return t ? `${day}, ${t}` : day;
   }
 
-  function workRow(ctx, k, r, full) {
+  function workRow(ctx, k, r, full, group) {
     const { h } = k;
+    // Under a "Today" or "Tomorrow" heading the day is already said; only a time is left to add.
+    const when = group && (group === 'Today' || group === 'Tomorrow') ? whenText(ctx, r).replace(new RegExp('^' + group + ',? ?'), '') : whenText(ctx, r);
     return h('li', { class: 'wrow', style: { '--c': r.courseColor } },
       h('input', { type: 'checkbox', class: 'tick', checked: r.completedLocal, 'aria-label': `Mark "${r.title}" done`, title: 'Your own mark. This does not submit anything to Schoology.', on: { change: (e) => toggle(ctx, r, e.target.checked) } }),
       h('div', { class: 'what' },
         h('span', { class: 't' }, r.url ? h('a', { href: new URL(r.url, ctx.origin || 'https://x.invalid').href }, r.title) : r.title),
-        h('span', { class: 'meta' }, h('span', { class: 'cname' }, h('span', { class: 'dot', 'aria-hidden': 'true' }), r.courseName), h('span', {}, whenText(ctx, r)),
+        h('span', { class: 'meta' }, h('span', { class: 'cname' }, h('span', { class: 'dot', 'aria-hidden': 'true' }), r.courseName), when ? h('span', {}, when) : null,
           full ? [r.submission === 'submitted' ? k.badge('Submitted (Schoology)', 'ok') : null, r.submission === 'late' ? k.badge('Submitted late (Schoology)', 'warn') : null,
             A.labels(r).map(([t, kind]) => k.badge(t, kind)), ctx.data.notes[r.key] ? k.badge('Has note') : null]
             : [r.official === 'missing' ? k.badge('Missing', 'bad') : null, r.discrepancy ? h('span', { class: 'badge warn', title: A.why(r) }, 'Check date') : null,
@@ -153,7 +155,7 @@
     return h('aside', { class: 'panel todo ledger', 'aria-label': 'To do' },
       h('div', { class: 'sechead' }, h('h2', {}, 'To do', open ? h('span', { class: 'count' }, String(open)) : null), btn('All assignments', () => ctx.act.go('assignments', { view: 'upcoming' }), { kind: 'quiet' })),
       groups.filter((g) => g.list.length).map((g) => h('div', { class: 'grp' + (g.tone ? ' ' + g.tone : '') }, h('h3', {}, g.tone === 'bad' ? `${g.name} (${g.list.length + g.more})` : g.name),
-        h('ul', {}, g.list.map((r) => workRow(ctx, k, r))))),
+        h('ul', {}, g.list.map((r) => workRow(ctx, k, r, false, g.name))))),
       hidden > 0 ? h('p', { class: 'quietline' }, btn(`${hidden} more in Assignments`, () => ctx.act.go('assignments', { view: late.length > 4 && hidden <= late.length - 4 ? 'overdue' : 'upcoming' }), { kind: 'quiet' })) : null,
       !open ? h('div', { class: 'clear' }, h('span', { class: 'clearmark', 'aria-hidden': 'true' }, ico('check', 22)),
         h('div', {}, h('b', {}, ctx.rows.length ? 'You’re clear' : 'Nothing collected yet'),
