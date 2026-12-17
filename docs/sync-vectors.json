@@ -1,0 +1,33 @@
+{
+  "about": "Cases both products must answer the same way: NexusDesk SharedSyncTests and NexusExtension core.test.html. See sync.md.",
+  "keys": [
+    { "host": "a.schoology.com", "url": "https://a.schoology.com/assignment/7000000001", "kind": "assignment", "id": "7000000001", "key": "sgy:a.schoology.com/a/7000000001" },
+    { "host": "a.schoology.com", "url": "https://a.schoology.com/course/1/materials/discussion/view/7000000001", "kind": "discussion", "id": "7000000001", "key": "sgy:a.schoology.com/d/7000000001" },
+    { "host": "a.schoology.com", "url": "https://a.schoology.com/common-assessment-delivery/start/7000000002", "kind": "assessment", "id": "7000000002", "key": "sgy:a.schoology.com/a/7000000002" }
+  ],
+  "nextStamp": [
+    { "seen": null, "by": "ext-1", "now": 1000, "expect": [1000, 0, "ext-1"] },
+    { "seen": [900, 4, "desk-1"], "by": "ext-1", "now": 1000, "expect": [1000, 0, "ext-1"] },
+    { "seen": [1000, 0, "desk-1"], "by": "ext-1", "now": 1000, "expect": [1000, 1, "ext-1"] },
+    { "seen": [5000, 2, "desk-1"], "by": "ext-1", "now": 1000, "expect": [5000, 3, "ext-1"] }
+  ],
+  "merge": [
+    { "name": "the newer value wins, an untick included",
+      "local": [ { "key": "sgy:a.schoology.com/a/1111", "field": "done", "value": true, "at": [1000, 0, "desk-1"] } ],
+      "incoming": [ { "key": "sgy:a.schoology.com/a/1111", "field": "done", "value": false, "at": [2000, 0, "ext-1"] } ],
+      "expect": [ { "key": "sgy:a.schoology.com/a/1111", "field": "done", "value": false, "at": [2000, 0, "ext-1"] } ] },
+    { "name": "an older value changes nothing",
+      "local": [ { "key": "sgy:a.schoology.com/a/1111", "field": "done", "value": false, "at": [2000, 0, "desk-1"] } ],
+      "incoming": [ { "key": "sgy:a.schoology.com/a/1111", "field": "done", "value": true, "at": [1000, 0, "ext-1"] } ],
+      "expect": [ { "key": "sgy:a.schoology.com/a/1111", "field": "done", "value": false, "at": [2000, 0, "desk-1"] } ] },
+    { "name": "the same instant is settled by counter, then name",
+      "local": [ { "key": "sgy:a.schoology.com/a/1111", "field": "done", "value": true, "at": [1000, 0, "desk-1"] } ],
+      "incoming": [ { "key": "sgy:a.schoology.com/a/1111", "field": "done", "value": false, "at": [1000, 0, "ext-1"] } ],
+      "expect": [ { "key": "sgy:a.schoology.com/a/1111", "field": "done", "value": false, "at": [1000, 0, "ext-1"] } ] },
+    { "name": "a field this version does not know is kept beside the ones it does",
+      "local": [ { "key": "sgy:a.schoology.com/a/1111", "field": "done", "value": true, "at": [1000, 0, "desk-1"] } ],
+      "incoming": [ { "key": "sgy:a.schoology.com/a/1111", "field": "later", "value": { "text": "x", "tags": [1, 2], "none": null }, "at": [500, 0, "ext-1"] } ],
+      "expect": [ { "key": "sgy:a.schoology.com/a/1111", "field": "done", "value": true, "at": [1000, 0, "desk-1"] },
+                  { "key": "sgy:a.schoology.com/a/1111", "field": "later", "value": { "text": "x", "tags": [1, 2], "none": null }, "at": [500, 0, "ext-1"] } ] }
+  ]
+}

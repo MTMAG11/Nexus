@@ -306,6 +306,63 @@
         h('li', {}, '• Talk to the Nexus Desk Mac app (nativeMessaging, an optional permission that is only requested when you turn that link on).'), h('li', {}, '• Show grade notifications (notifications), only if you allow it.'))));
   }
 
+  /** Keeping "done" the same here and in Nexus Desk. Nothing is shared until you have seen what would change. */
+  function doneSync(ctx, k) {
+    const { h, btn } = k;
+    const box = h('div', { class: 'card stack donesync' }, h('h2', {}, 'Done marks in both places'));
+    const say = h('p', { class: 'small', role: 'status' });
+    const body = h('div', { class: 'stack' });
+    box.append(body, say);
+    if (ctx.env === 'page') {
+      body.append(h('p', { class: 'small muted' }, 'Set this up from Nexus’s own settings page.'), btn('Open Nexus', () => ctx.act.openPage('app/app.html')));
+      return box;
+    }
+    const busy = async (work) => { say.textContent = 'Working…'; const r = await work(); say.textContent = r && !r.ok && !r.off ? (r.error || 'Nexus Desk did not answer.') : ''; return r; };
+    const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+    const show = async () => {
+      const s = await ctx.act.deskSync('status');
+      body.textContent = '';
+      if (!s || !s.ok) { body.append(h('p', { class: 'small muted' }, (s && s.error) || 'Not available.')); return; }
+      if (!s.account) { body.append(h('p', { class: 'small muted' }, 'Open Schoology while signed in first, so Nexus knows which account this is.')); return; }
+      if (!s.linked && ctx.ui.donePreview) { choose(ctx.ui.donePreview); return; }
+      if (!s.linked) {
+        body.append(h('p', { class: 'small' }, 'Tick work off here or in Nexus Desk and it shows as done in both. Only your own marks are shared; nothing from Schoology is changed. Save a backup first if you want a way back (Data and privacy).'),
+          h('div', { class: 'row' }, btn('Set up sync', preview, { kind: 'primary' })));
+        return;
+      }
+      const st = s.status || {};
+      const line = st.state === 'attention' ? `Needs attention: ${st.why}`
+        : s.waiting || st.state === 'waiting' ? `Waiting for Nexus Desk${s.waiting ? `: ${count(s.waiting, 'change')} to send` : ''}. Open the app.`
+        : st.at ? `In sync. Checked ${new Date(st.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.` : 'On.';
+      body.append(h('p', { class: st.state === 'attention' ? 'notice' : 'small', role: 'status' }, line));
+      const changed = (st.overridden || []).slice(0, 5);
+      if (changed.length) body.append(h('p', { class: 'small muted' }, 'Changed in both places while apart. The later choice was kept:'),
+        h('ul', { class: 'list small' }, changed.map((o) => h('li', {}, `${(ctx.items[o.id] && ctx.items[o.id].title) || 'An assignment'}: ${o.done ? 'done' : 'not done'}`))));
+      body.append(h('div', { class: 'row' }, btn('Sync now', async () => { await busy(() => ctx.act.deskSync('now')); show(); }),
+        btn('Turn off', async () => { if (!ctx.act.confirm('Stop sharing done marks? Marks stay as they are in both places.')) return; await busy(() => ctx.act.deskSync('off')); show(); }, { kind: 'quiet' })));
+    };
+    // The screen is drawn again whenever stored data changes, so what is being decided is kept outside it.
+    const preview = async () => {
+      const p = await busy(() => ctx.act.deskSync('preview'));
+      if (!p || !p.ok) return;
+      ctx.ui.donePreview = p;
+      show();
+    };
+    const choose = (p) => {
+      body.textContent = '';
+      body.append(h('p', {}, h('b', {}, 'What turning this on will do')),
+        h('ul', { class: 'list small' },
+          h('li', {}, `${count(p.there, 'assignment')} will become done in Nexus Desk.`),
+          h('li', {}, `${count(p.here, 'assignment')} will become done here.`),
+          p.untick ? h('li', {}, `${count(p.untick, 'mark')} here will be removed, because Desk has a later choice.`) : null,
+          p.unmatched ? h('li', {}, `${count(p.unmatched, 'assignment')} in Desk can’t be matched and will stay local.`) : null),
+        h('p', { class: 'small muted' }, 'This copy of Nexus Desk will belong to the Schoology account you are signed in to here.'),
+        h('div', { class: 'row' }, btn('Turn on', async () => { ctx.ui.donePreview = null; await busy(() => ctx.act.deskSync('link')); show(); }, { kind: 'primary' }), btn('Cancel', () => { ctx.ui.donePreview = null; show(); })));
+    };
+    show();
+    return box;
+  }
+
   function desk(ctx, k) {
     const { h, btn, badge } = k; const on = ctx.settings.features.desk;
     const status = h('p', { class: 'small', role: 'status' }, on ? 'Not checked yet.' : '');
@@ -315,7 +372,8 @@
         h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: on, on: { change: (e) => setDesk(ctx, e.target.checked) } }), h('b', {}, 'Enable the Nexus Desk link')),
         on ? h('div', { class: 'row' }, btn('Check connection', async () => { status.textContent = 'Checking…'; const r = await ctx.act.pingDesk(); status.textContent = r.ok ? 'Connected to Nexus Desk.' : (r.error || 'Nexus Desk did not answer. Is the app installed and open at least once?'); }),
           btn('Open sync and review', () => ctx.act.openPage('manage.html#review'), { kind: 'primary' }), btn('Open sync panel', () => ctx.act.openPage('desk.html'))) : h('p', { class: 'muted small' }, 'Off: the extension makes no attempt to contact the Mac app.'),
-        status));
+        status),
+      on ? doneSync(ctx, k) : null);
   }
 
   function settings(ctx, params) {

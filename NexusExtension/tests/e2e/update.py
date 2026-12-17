@@ -134,6 +134,7 @@ try:
         want = ('day',) if OLD_VERSION in ('1.8.7', '1.8.8') else ('', 'courses')
         check('an existing student keeps the home screen they had', st.get('dashboard', {}).get('layout', '') in want, st.get('dashboard'))
         check('the new workspace choices start with everything on', [st.get('dashboard', {}).get('off', []), st.get('dashboard', {}).get('defaultArt', '')] == [[], ''], st.get('dashboard'))
+    check('sharing done marks starts off: nothing is stamped or sent for marks that were already here', d.get('shared') == {'linked': False, 'confirmed': False, 'values': {}}, d.get('shared'))
     check('collected assignments and the account scope are untouched', allv['items']['9001']['title'] == 'Cell lab' and allv['nx:scope'] == scope)
     # open Nexus (the extension's own page): no welcome tour, the card shows the picture, What's new appears once
     tid = c.send('Target.createTarget', {'url': 'chrome-extension://%s/src/app/app.html' % ext})['targetId']; p = c.attach(tid); c.send('Page.enable', session=p); time.sleep(3)

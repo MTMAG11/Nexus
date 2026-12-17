@@ -477,5 +477,25 @@ public struct AppData: Codable, Equatable {
     public var workSessions: [WorkSession] = []
     public var timetables: [Timetable] = []
     public var preferences = Preferences()
+    public var sharedValues: [SharedValue] = []
+    public var syncLink: SyncLink?
     public init() {}
+
+    /// A backup made before a kind of record existed simply has none of it.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func list<T: Decodable>(_ key: CodingKeys) throws -> [T] { try c.decodeIfPresent([T].self, forKey: key) ?? [] }
+        tasks = try list(.tasks)
+        assignments = try list(.assignments)
+        projects = try list(.projects)
+        courses = try list(.courses)
+        events = try list(.events)
+        notes = try list(.notes)
+        syncRuns = try list(.syncRuns)
+        workSessions = try list(.workSessions)
+        timetables = try list(.timetables)
+        preferences = try c.decodeIfPresent(Preferences.self, forKey: .preferences) ?? Preferences()
+        sharedValues = try list(.sharedValues)
+        syncLink = try c.decodeIfPresent(SyncLink.self, forKey: .syncLink)
+    }
 }

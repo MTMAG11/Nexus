@@ -1,5 +1,5 @@
 // The only writer of the collected list, and the only code that talks to the Mac app.
-importScripts('shared.js', 'core/util.js', 'core/grades.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/media.js', 'core/gradebook.js', 'core/report.js', 'core/insights.js', 'core/schedule.js', 'core/store.js', 'core/scope.js', 'core/ops.js', 'core/backup.js');
+importScripts('shared.js', 'core/util.js', 'core/grades.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/media.js', 'core/gradebook.js', 'core/report.js', 'core/insights.js', 'core/schedule.js', 'core/sync.js', 'core/store.js', 'core/scope.js', 'core/ops.js', 'core/backup.js');
 const HOST = 'com.nexusdesk.bridge';
 let queue = Promise.resolve();
 
@@ -134,7 +134,7 @@ async function migrateIds() {
   if (!scope || !moves.marks.length) return;
   // Written only when something of yours actually moves.
   const probe = await nx.getData(scope), was = JSON.stringify(probe);
-  if (JSON.stringify(NexusOps.apply(probe, 'adoptIds', { moves: moves.marks })) !== was) await nx.mutateData(scope, (d) => { NexusOps.apply(d, 'adoptIds', { moves: moves.marks }); });
+  if (JSON.stringify(NexusOps.apply(probe, 'adoptIds', { moves: moves.marks })) !== was) await nx.mutateData(scope, (d) => { NexusOps.apply(d, 'adoptIds', { moves: moves.marks }); }, { quiet: true });
 }
 const DESK_OFF = { ok: false, disabled: true, unavailable: true, error: 'The Nexus Desk link is switched off. Turn it on in Settings.' };
 
@@ -161,6 +161,14 @@ function nativeCall(message) {
 
 const context = (stored) => ({ courses: stored.courses, host: stored.origin ? new URL(stored.origin).host : undefined });
 
+/** Whose work is being sent. Only over the direct connection, never in an export file. */
+const accountOf = (scope) => { const [host, userId] = String(scope).split('|'); return { host, userId }; };
+const nativePayload = async (list, parserVersion, complete, warnings, stored) => {
+  const scope = await currentScope();
+  const out = NexusShared.payload(list, parserVersion, complete, warnings, context(stored));
+  return scope ? { ...out, account: accountOf(scope) } : out;
+};
+
 /**
  * Hands assignments to the app. They are "queued" until the app says what happened.
  * Callers hold the lock.
@@ -178,7 +186,7 @@ async function deliver(ids, parserVersion, complete, warnings) {
       delete failed[item.schoologyId];
     }
     await chrome.storage.local.set({ pending, failed });
-    const reply = await native({ type: 'import', payload: NexusShared.payload(list, parserVersion, complete, warnings, context(stored)) });
+    const reply = await native({ type: 'import', payload: await nativePayload(list, parserVersion, complete, warnings, stored) });
     const problem = !reply.ok ? reply.error
       : !reply.batch ? 'This copy of Nexus Desk is too old to confirm imports. Install the current app.' : null;
     for (const item of list) {
@@ -238,7 +246,7 @@ async function preview() {
   const conflicted = new Set();
   let conflicts = 0, legacyApp = false;
   for (const part of NexusShared.chunks(list)) {
-    const reply = await native({ type: 'preview', payload: NexusShared.payload(part, '1', true, [], context(stored)) });
+    const reply = await native({ type: 'preview', payload: await nativePayload(part, '1', true, [], stored) });
     if (!reply.ok) return { ok: false, error: reply.error, unavailable: reply.unavailable };
     part.forEach((item, i) => (answers[item.schoologyId] = reply.statuses[i]));
     // Batches are added up by assignment, so splitting a big list never changes the count. An older app
@@ -275,6 +283,85 @@ async function autoSend() {
   } else if (result.queued) {
     await chrome.storage.local.set({ lastAutoSend: { at: Date.now(), count: result.queued } });
   }
+}
+
+// ---- Done marks shared with Nexus Desk (docs/sync.md) ----
+// Both sides send their whole set of values each round, so a lost, repeated or interrupted round needs no repair.
+
+const SHARE_PAGE = 1500;
+const shareStatus = async () => ((await chrome.storage.local.get('nx:deskSync'))['nx:deskSync']) || null;
+const sharing = async (scope) => !!scope && (await nx.getSettings()).features.desk && (await nx.getData(scope)).shared.linked;
+
+/**
+ * One request after another until everything has gone and come back. Returns { ok, values, linked, unmatched } or the
+ * app's refusal.
+ */
+async function exchange(scope, outgoing, extra) {
+  const replica = await nx.replica();
+  const END = '￿';                    // sorts after every key: "send me nothing more"
+  const got = [];
+  let after, sent = 0, linked = false, unmatched = 0;
+  do {
+    const reply = await native({ type: 'sync', protocol: NexusSync.PROTOCOL, account: accountOf(scope), replica, values: outgoing.slice(sent, sent + SHARE_PAGE), after, ...extra });
+    if (!reply.ok) return reply;
+    if (!Array.isArray(reply.values)) return { ok: false, error: 'Nexus Desk sent no values. Update the app.' };
+    got.push(...reply.values);
+    linked = !!reply.linked;
+    unmatched = reply.unmatched || 0;
+    sent += SHARE_PAGE;
+    after = reply.next || (sent < outgoing.length ? END : undefined);
+  } while (after || sent < outgoing.length);
+  const host = accountOf(scope).host, now = Date.now();
+  return { ok: true, linked, unmatched, values: got.filter((w) => NexusSync.isValid(w, host, now)) };
+}
+
+let shareTimer = null;
+function shareSoon(delay = 1500) {
+  clearTimeout(shareTimer);
+  shareTimer = setTimeout(() => locked(shareRound).catch(() => {}), delay);
+}
+
+/** Keeps a wake-up going exactly while there is a link to keep up to date. */
+async function scheduleShare(on) {
+  if (!on) return chrome.alarms?.clear('nexus-desk');
+  if (!(await chrome.alarms?.get('nexus-desk'))) chrome.alarms?.create('nexus-desk', { periodInMinutes: 5 });
+}
+
+/** Callers hold the lock. */
+async function shareRound({ again = true } = {}) {
+  await ready;
+  const scope = await currentScope();
+  if (!(await sharing(scope))) { await scheduleShare(false); return { ok: false, off: true }; }
+  await scheduleShare(true);
+  const gen = await generation();
+  const data = await nx.getData(scope);
+  const host = accountOf(scope).host;
+  const reply = await exchange(scope, NexusSync.outgoing(data.shared), { link: !data.shared.confirmed });
+  // The account may have changed while the app was answering: nothing is then written anywhere.
+  if (gen !== (await generation()) || scope !== (await currentScope())) return { ok: false, why: 'account' };
+  const before = (await shareStatus()) || {};
+  const kept = before.scope === scope ? before : { scope };
+  if (!reply.ok) {
+    if (reply.code === 'not-linked') {
+      await nx.mutateData(scope, (d) => { d.shared = NexusSync.empty(); }, { quiet: true });
+      await scheduleShare(false);
+    }
+    const waiting = NexusSync.pending(data.shared);
+    await chrome.storage.local.set({ 'nx:deskSync': { ...kept, state: reply.unavailable ? 'waiting' : 'attention', why: reply.unavailable ? 'Nexus Desk could not be reached.' : reply.error, waiting } });
+    return reply;
+  }
+  let overridden = [];
+  const after = await nx.mutateData(scope, (d) => {
+    if (!d.shared.linked) return;
+    overridden = NexusSync.absorb(d, host, reply.values);
+    if (reply.linked) d.shared.confirmed = true;
+  }, { quiet: true });
+  const waiting = NexusSync.pending(after.shared);
+  const log = overridden.map((o) => ({ id: NexusSync.idOf(o.key, host), done: o.kept === true, at: Date.now() })).filter((o) => o.id);
+  await chrome.storage.local.set({ 'nx:deskSync': { scope, state: waiting || !reply.linked ? 'waiting' : 'ok', why: '', waiting, at: Date.now(), overridden: [...log, ...(kept.overridden || [])].slice(0, 20) } });
+  // The app applies what was queued within a few seconds; one more look confirms it.
+  if (again && (waiting || !reply.linked)) setTimeout(() => locked(() => shareRound({ again: false })).catch(() => {}), 8000);
+  return { ok: true, waiting, linked: reply.linked };
 }
 
 async function setBadge(tabId, count) {
@@ -556,6 +643,7 @@ const handlers = {
     const who = await trackScope(origin, userId);
     if (!who.scope || who.state === 'uncertain') return { ok: true, started: false, why: 'account' };
     await useOrigin(origin);
+    shareSoon(500);      // a Schoology page just opened: fetch what changed in Desk
     const settings = await nx.getSettings();
     const st = await state();
     if (!settings.sync.auto || !settings.enabled || settings.safeMode) return { ok: true, started: false, why: 'off' };
@@ -570,6 +658,51 @@ const handlers = {
     await chrome.storage.local.set({ autoAt: now });
     const r = await startSync({ mode });
     return { ok: !!r.ok, started: !!r.ok, mode };
+  },
+  /** Setting up and running the done-mark link. Extension pages only. */
+  async nxDeskSync({ action }) {
+    await ready;
+    const scope = await currentScope();
+    if (action === 'status') {
+      if (!scope) return { ok: true, linked: false, account: false };
+      const data = await nx.getData(scope), saved = await shareStatus();
+      return { ok: true, account: true, linked: data.shared.linked, waiting: NexusSync.pending(data.shared), status: saved && saved.scope === scope ? saved : null };
+    }
+    if (!(await nx.getSettings()).features.desk) return DESK_OFF;
+    if (!scope) return { ok: false, error: 'Nexus cannot confirm which Schoology account this is. Open Schoology, then try again.' };
+    if (action === 'off') {
+      await nx.mutateData(scope, (d) => { d.shared = NexusSync.empty(); }, { quiet: true });
+      await chrome.storage.local.remove('nx:deskSync');
+      await scheduleShare(false);
+      return { ok: true };
+    }
+    if (action === 'preview' || action === 'link') {
+      const ping = await native({ type: 'ping' });
+      if (!ping.ok) return ping;
+      if (ping.protocols?.sync !== NexusSync.PROTOCOL) return { ok: false, error: 'This copy of Nexus Desk cannot sync yet. Update the app.' };
+    }
+    const host = accountOf(scope).host;
+    if (action === 'preview') {
+      const reply = await exchange(scope, [], { preview: true });
+      if (!reply.ok) return reply;
+      const data = await nx.getData(scope), replica = await nx.replica();
+      const mine = NexusSync.merge({}, NexusSync.enrolment(data, host, replica));
+      const theirs = NexusSync.merge({}, reply.values);
+      const merged = NexusSync.merge(NexusSync.merge({}, NexusSync.enrolment(data, host, replica)), reply.values);
+      const done = Object.keys(merged).filter((k) => k.endsWith('|done') && merged[k].v === true);
+      return { ok: true, here: done.filter((k) => !mine[k]).length, there: done.filter((k) => theirs[k]?.v !== true).length,
+        untick: Object.keys(mine).filter((k) => merged[k].v === false).length, both: done.filter((k) => mine[k] && theirs[k]?.v === true).length, unmatched: reply.unmatched };
+    }
+    if (action === 'link') {
+      const replica = await nx.replica();
+      await nx.mutateData(scope, (d) => {
+        if (d.shared.linked) return;
+        d.shared = { linked: true, confirmed: false, values: NexusSync.merge({}, NexusSync.enrolment(d, host, replica)) };
+      }, { quiet: true });
+      return shareRound();
+    }
+    if (action === 'now') return shareRound();
+    return { ok: false, error: 'Unknown request.' };
   },
   /** Start, pause or resume the background walk of older materials. */
   async nxIndex({ action }) {
@@ -628,6 +761,7 @@ const handlers = {
     const who = await scopeFor(userId, sender);
     if (!who.scope) return { ok: false, error: 'Nexus could not confirm which Schoology account this is, so it saved nothing.' };
     await withRoom(() => nx.mutateData(who.scope, (d) => NexusOps.apply(d, name, args)));
+    if (name === 'toggleComplete' || name === 'clearCompleted') shareSoon();
     if (name === 'linkReport' || name === 'unlinkReport') await linkGrades(who.scope);
     return { ok: true };
   },
@@ -839,7 +973,7 @@ async function trackScope(origin, userId) {
   if (NexusScope.changed(previous, who.scope)) {
     // Nothing that belonged to the previous account carries on: its run is stopped and its walk of older materials is forgotten.
     if ((await state()).sync?.running) await handlers.cancelSync();
-    await chrome.storage.local.remove([...MAPS, 'lastScan', 'lastSync', 'lastAutoSend', 'courses', 'needsLogin', 'autoSend', 'nx:index', 'indexRun', 'autoAt', 'nx:gradesState', 'storageNote']);
+    await chrome.storage.local.remove([...MAPS, 'lastScan', 'lastSync', 'lastAutoSend', 'courses', 'needsLogin', 'autoSend', 'nx:index', 'indexRun', 'autoAt', 'nx:gradesState', 'storageNote', 'nx:deskSync']);
   }
   await nx.setScope(who.scope);
   return who;
@@ -969,6 +1103,7 @@ chrome.alarms?.onAlarm.addListener((alarm) => {
   if (alarm.name === 'nexus-sync') locked(onAlarm);
   else if (alarm.name === 'nexus-watch') locked(watchdog);
   else if (alarm.name === 'nexus-index') locked(indexSlice);
+  else if (alarm.name === 'nexus-desk') locked(shareRound).catch(() => {});
 });
 // A reload or update ends any run (its hidden page goes with it), so a run left marked as running is recorded as interrupted at once.
 chrome.runtime.onInstalled?.addListener(() => { ready.catch(() => {}); locked(async () => { await noteInterrupted(); await schedule(); const { 'nx:index': idx } = await state(); if (idx && ['pending', 'running'].includes(idx.status)) scheduleIndex(1); }); });

@@ -10,6 +10,8 @@ on:
       - 'NexusDesk/Sources/NexusCore/Sync/**'
       - 'docs/import-format.md'
       - 'docs/integration.md'
+      - 'docs/sync.md'
+      - 'docs/sync-vectors.json'
       - 'scripts/**'
       - '.github/workflows/nexus-extension.yml'
   pull_request:
@@ -18,6 +20,8 @@ on:
       - 'NexusDesk/Sources/NexusCore/Sync/**'
       - 'docs/import-format.md'
       - 'docs/integration.md'
+      - 'docs/sync.md'
+      - 'docs/sync-vectors.json'
       - 'scripts/**'
       - '.github/workflows/nexus-extension.yml'
   workflow_dispatch:

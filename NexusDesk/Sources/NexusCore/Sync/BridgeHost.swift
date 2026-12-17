@@ -10,6 +10,19 @@ public enum BridgeHost {
         var type: String
         var payload: ImportPayload?
         var batches: [String]?
+        // sync
+        var protocolNumber: Int?
+        var account: SyncAccount?
+        var replica: String?
+        var link: Bool?
+        var preview: Bool?
+        var values: [WireValue]?
+        /// Where the previous reply stopped: the last key and field received.
+        var after: String?
+        enum CodingKeys: String, CodingKey {
+            case type, payload, batches, account, replica, link, preview, values, after
+            case protocolNumber = "protocol"
+        }
     }
     public struct Response: Codable {
         public var ok: Bool
@@ -24,7 +37,19 @@ public enum BridgeHost {
         public var conflicts: Int?
         /// Which of the previewed assignments are among them, so batches can be added up without counting twice.
         public var conflicted: [String]?
+        /// What this app can do beyond importing, e.g. {"sync": 1}.
+        public var protocols: [String: Int]?
+        /// A short name for a refusal the extension acts on.
+        public var code: String?
+        /// Whether the app has saved the link to this account.
+        public var linked: Bool?
+        public var values: [WireValue]?
+        /// Set when there is more to fetch.
+        public var next: String?
+        /// Assignments here that stay local because their number or school isn't known.
+        public var unmatched: Int?
     }
+    static let pageSize = 1500
 
     public static func handle(_ message: Data, database: URL = AppPaths.database, inbox: URL = AppPaths.inbox,
                               now: Date = Date()) -> Response {
@@ -39,11 +64,16 @@ public enum BridgeHost {
             let last = SyncHistory.lastSuccess(.browserExtension, in: data).map { ISO8601DateFormatter().string(from: $0) }
             switch request.type {
             case "ping":
-                return Response(ok: true, lastImport: last)
+                return Response(ok: true, lastImport: last, protocols: ["sync": SharedSync.protocolVersion])
+            case "sync":
+                return try sync(request, data: data, database: database, inbox: inbox, now: now)
             case "preview", "import":
                 guard let payload = request.payload else { throw StoreError("No assignments were sent.") }
                 let encoded = try JSONEncoder().encode(payload)
                 let checked = try ExtensionImport.decode(encoded)
+                if ExtensionImport.otherAccount(checked, data) != nil {
+                    return Response(ok: false, error: ExtensionImport.accountRefusal, code: "other-account")
+                }
                 if request.type == "preview" {
                     let conflicts = data.assignments.filter { $0.deletedAt == nil && !$0.isCompleted && !$0.conflicts.isEmpty }.count
                     let asked = Set(checked.assignments.compactMap(\.schoologyId))
@@ -65,6 +95,44 @@ public enum BridgeHost {
         } catch {
             return Response(ok: false, error: error.localizedDescription)
         }
+    }
+
+    /// Exchanging values. The database is only read; what arrives is queued for the app like an import.
+    private static func sync(_ request: Request, data: AppData, database: URL, inbox: URL, now: Date) throws -> Response {
+        guard request.protocolNumber == SharedSync.protocolVersion else {
+            return Response(ok: false, error: "Update Nexus Desk or Nexus Extension so their sync versions match.", code: "version")
+        }
+        guard let account = request.account, account.isValid, let replica = request.replica, SharedSync.isReplica(replica) else {
+            throw StoreError("The request could not be understood.")
+        }
+        let incoming = (request.values ?? []).filter { SharedSync.isValid($0, host: account.host, now: now) }
+        guard incoming.count == (request.values ?? []).count else {
+            throw StoreError("Some changes could not be read. Check that the date and time on this computer are right.")
+        }
+        let linked = data.syncLink?.account
+        if let linked, linked != account {
+            return Response(ok: false, error: "Nexus Desk is linked to a different Schoology account.", code: "other-account")
+        }
+        var saved = data.sharedValues.filter { $0.account == account.scope }.map(\.wire)
+        if request.preview == true {
+            if linked == nil { saved = SharedSync.enrolment(data, account: account.scope, replica: Store.replicaName(beside: database)) }
+        } else {
+            guard linked != nil || request.link == true else {
+                return Response(ok: false, error: "Nexus Desk isn't linked to this account. Set up sync again.", code: "not-linked")
+            }
+            // Only what the app doesn't have yet is queued, so a quiet round writes nothing.
+            let known = Dictionary(saved.map { ($0.slot, $0.at) }, uniquingKeysWith: { a, _ in a })
+            let news = incoming.filter { value in known[value.slot].map { value.at > $0 } ?? true }
+            if linked == nil || !news.isEmpty {
+                try SyncQueue.queue(SyncBatch(account: account, replica: replica, link: request.link == true, values: news), in: inbox)
+            }
+        }
+        saved.sort { $0.slot < $1.slot }
+        if let after = request.after { saved.removeAll { $0.slot <= after } }
+        var response = Response(ok: true, linked: linked != nil, values: Array(saved.prefix(pageSize)))
+        if saved.count > pageSize { response.next = saved[pageSize - 1].slot }
+        if request.preview == true { response.unmatched = SharedSync.unmatched(data) }
+        return response
     }
 
     /// Serves messages until the input ends. A broken frame ends the session with an explanation.

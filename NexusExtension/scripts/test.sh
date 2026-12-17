@@ -30,7 +30,7 @@ if [ -x "$CHROME" ]; then
   for page in parser sync core ui page; do
     PROFILE="$(mktemp -d)"
     # shellcheck disable=SC2086
-    OUT="$(perl -e 'alarm 300; exec @ARGV' "$CHROME" --headless=new --disable-gpu --no-first-run ${CHROME_FLAGS:-} --virtual-time-budget=600000 --user-data-dir="$PROFILE" \
+    OUT="$(perl -e 'alarm 300; exec @ARGV' "$CHROME" --headless=new --disable-gpu --no-first-run --allow-file-access-from-files ${CHROME_FLAGS:-} --virtual-time-budget=600000 --user-data-dir="$PROFILE" \
           --dump-dom "file://$PWD/tests/$page.test.html" 2>/dev/null)"
     rm -rf "$PROFILE"
     echo "$OUT" | sed -n '/<pre id="out">/,/<\/pre>/p' | sed 's/<[^>]*>//g'

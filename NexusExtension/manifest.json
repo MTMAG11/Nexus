@@ -53,6 +53,7 @@
         "src/core/report.js",
         "src/core/insights.js",
         "src/core/schedule.js",
+        "src/core/sync.js",
         "src/core/store.js",
         "src/core/scope.js",
         "src/core/assignments.js",

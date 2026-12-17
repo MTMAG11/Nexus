@@ -6,10 +6,10 @@
   const U = root.NexusUtil;
 
   const SCHEMA = 2;   // 2: course pictures live in separate asset keys (see images.js)
-  const K = { schema: 'nx:schema', settings: 'nx:settings', scope: 'nx:scope', bg: 'nx:bg', data: (scope) => 'nx:data:' + scope, asset: (scope, id) => 'nx:img:' + scope + ':' + id, assetPrefix: (scope) => 'nx:img:' + scope + ':', grades: (scope) => 'nx:grades:' + scope };
+  const K = { schema: 'nx:schema', settings: 'nx:settings', scope: 'nx:scope', bg: 'nx:bg', replica: 'nx:replica', data: (scope) => 'nx:data:' + scope, asset: (scope, id) => 'nx:img:' + scope + ':' + id, assetPrefix: (scope) => 'nx:img:' + scope + ':', grades: (scope) => 'nx:grades:' + scope };
   const LIMITS = { noteChars: 5000, notes: 1500, bookmarks: 600, history: 600, recent: 30, searches: 10, sims: 30 };
 
-  const emptyData = () => ({ v: 1, notes: {}, bookmarks: [], completed: {}, courses: {}, art: {}, sims: {}, official: {}, gradeConfig: {}, gpaCourses: [], officialGrades: {}, reportLinks: {}, schedule: null, gradeHistory: [], gradeChanges: [], setAside: [], gpaConfig: null, history: [], recent: [], searches: [], seenGrades: {} });
+  const emptyData = () => ({ v: 1, notes: {}, bookmarks: [], completed: {}, courses: {}, art: {}, sims: {}, official: {}, gradeConfig: {}, gpaCourses: [], officialGrades: {}, reportLinks: {}, schedule: null, shared: { linked: false, confirmed: false, values: {} }, gradeHistory: [], gradeChanges: [], setAside: [], gpaConfig: null, history: [], recent: [], searches: [], seenGrades: {} });
 
 
   const ID_RE = /^[\w-]{1,40}$/;
@@ -49,6 +49,9 @@
     return '';
   }
 
+  /** Which done marks differ tells the shared values what changed, whichever button or screen did it. */
+  const hostOf = (scope) => String(scope).split('|')[0];
+
   /** Keeps stored person-data to a known shape and size. */
   function sanitizeData(input) {
     const d = emptyData();
@@ -82,6 +85,7 @@
       d.reportLinks[id] = { c: String(l.c), m: l.m, h: str(l.h, 300), n: U.num(l.n, 0), meta: str(l.meta, 40), from: U.num(l.from, 0), at: U.num(l.at, 0) };
     }
     if (root.NexusSchedule) d.schedule = root.NexusSchedule.sanitize(s.schedule);
+    if (root.NexusSync) d.shared = root.NexusSync.sanitize(s.shared);
     const readings = (list) => (Array.isArray(list) ? list : []).filter((e) => U.isObject(e) && /^[\w-]{1,40}$/.test(String(e.c))).slice(-20000)
       .map((e) => ({ c: String(e.c), p: str(e.p, 30), l: str(e.l, 6), pct: numOr(e.pct) === undefined ? null : U.clamp(e.pct, 0, 1000), at: U.num(e.at, 0), src: e.src === 'schoology' ? 'schoology' : 'entered', ...(e.gap === true ? { gap: true } : {}) }));
     const seen = (list) => (Array.isArray(list) ? list : []).filter((e) => U.isObject(e) && /^[\w-]{1,40}$/.test(String(e.c)) && /^(graded|rescored|withdrawn|missing|unmissing|exempt|unexempt|category|weight)$/.test(e.t) && U.num(e.at) !== null).slice(-5000)
@@ -223,11 +227,16 @@
       return next;
     });
     const getData = async (scope) => sanitizeData(await get(K.data(scope)));
-    const mutateData = (scope, change) => locked(async () => {
+    const replica = () => locked(replicaName);
+    /** `quiet`: the change is not the person's doing now (taking in the other side's values, moving ids), so nothing is stamped. */
+    const mutateData = (scope, change, { quiet = false } = {}) => locked(async () => {
       if (newer) throw new Error('This data was saved by a newer version of Nexus, so nothing was changed. Update the extension.');
       const d = sanitizeData(await get(K.data(scope)));
+      const before = { ...d.completed };
       const r = change(d);
-      const next = sanitizeData(r || d);
+      let next = r || d;
+      if (!quiet && root.NexusSync && next.shared?.linked) { root.NexusSync.capture(next, before, hostOf(scope), await replicaName(), Date.now()); }
+      next = sanitizeData(next);
       await area.set({ [K.data(scope)]: next });
       return next;
     });
@@ -260,6 +269,14 @@
       await area.remove(oldKeys.filter((k) => k === K.data(old) || action === 'delete'));
       return true;
     });
+    /** Names this installation in the stamps it makes. Never part of a backup. */
+    const replicaName = async () => {
+      const saved = await get(K.replica);
+      if (typeof saved === 'string' && /^[a-z0-9-]{1,40}$/.test(saved)) return saved;
+      const fresh = 'ext-' + Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('');
+      await area.set({ [K.replica]: fresh });
+      return fresh;
+    };
     /**
      * Restores a validated backup. Everything is worked out first and written in one call, so it either all happens or
      * nothing does; then it is read back before success is reported.
@@ -267,7 +284,7 @@
     const restore = (backup, options) => locked(async () => {
       if (newer) throw new Error('This data was saved by a newer version of Nexus, so nothing was changed. Update the extension.');
       const all = await area.get(null);
-      const plan = root.NexusBackup.plan(all, backup, { ...options, room: area.QUOTA_BYTES || 10_485_760 });
+      const plan = root.NexusBackup.plan(all, backup, { ...options, room: area.QUOTA_BYTES || 10_485_760, replica: await get(K.replica) });
       if (plan.why) throw new Error(plan.why);
       try { await area.set(plan.writes); }
       catch (_) { throw new Error('Chrome could not save the restored data (storage may be full). Nothing was changed.'); }
@@ -282,7 +299,7 @@
     const getBackground = () => get(K.bg);
     const setBackground = (dataUrl) => locked(() => (dataUrl ? area.set({ [K.bg]: dataUrl }) : area.remove(K.bg)));
 
-    return { init, restore, legacy, getAssets, setCover, sweep, assetUsage, getSettings, setSettings, getData, mutateData, clearData, getScope, setScope, getBackground, setBackground };
+    return { replica, init, restore, legacy, getAssets, setCover, sweep, assetUsage, getSettings, setSettings, getData, mutateData, clearData, getScope, setScope, getBackground, setBackground };
   }
 
   root.NexusStore = { SCHEMA, KEYS: K, LIMITS, emptyData, sanitizeData, create };

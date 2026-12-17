@@ -1,7 +1,9 @@
 # Shared synchronization: design proposal (Phase A)
 
-Status: **proposed, not built.** Nothing here changes either product yet. The current contract stays
-[integration.md](integration.md).
+Status: **approved and built.** The contract as built is [sync.md](sync.md). Differences from this proposal: replies are
+paged with an `after` cursor instead of `part`/`parts`; there is no `app` field in replies; the stand-in values for
+an unlinked preview come from Desk's own done marks; Desk saves a `before-sync` backup before its first link, and the
+extension relies on its existing backup button.
 
 ## Summary
 

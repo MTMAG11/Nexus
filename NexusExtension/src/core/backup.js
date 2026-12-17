@@ -142,10 +142,24 @@
       else held.set(g.reportId, { ...at, history: byTime(union(at.history, g.history, historyKey)), changes: byTime(union(at.changes, g.changes, (e) => JSON.stringify(e))) });
     }
     out.setAside = [...held.values()];
+    // Sharing carries on as it is here. A backup never switches it on: that is asked for, with a preview.
+    out.shared = mine.shared;
     const data = store().sanitizeData(out);
     // Nothing that was here may be pushed out by a limit.
     for (const f of ['notes', 'bookmarks', 'completed', 'gradeHistory', 'gradeChanges', 'courses', 'gpaCourses']) if (size(data[f]) < size(mine[f])) return { why: 'Together there are more records than Nexus can keep, so nothing was restored.' };
     return { data };
+  }
+
+  /**
+   * While done marks are shared, a restore keeps the newest decision about each (so an old file can't undo a later
+   * one), and marks the file brought back that have none are stamped as of when they were made.
+   */
+  function reshare(data, theirs, host, replica) {
+    const S = root.NexusSync;
+    if (!S || !data.shared.linked) return;
+    S.merge(data.shared.values, S.outgoing(theirs.shared));
+    S.merge(data.shared.values, S.enrolment(data, host, replica || 'ext-restored').filter((w) => !data.shared.values[w.key + '|done']));
+    S.project(data, host);
   }
 
   /**
@@ -169,12 +183,13 @@
    * Everything a restore would write, worked out from the storage as it is (`all`). Returns { writes } to be stored in
    * one call, or { why }. `room` is the number of bytes extension storage can hold.
    */
-  function plan(all, backup, { prefer, settings, currentScope, room }) {
+  function plan(all, backup, { prefer, settings, currentScope, room, replica }) {
     const K = store().KEYS, writes = {};
     for (const a of backup.accounts) {
       const mine = store().sanitizeData(all[K.data(a.scope)]);
       const got = combine(mine, a.data, prefer);
       if (got.why) return got;
+      reshare(got.data, a.data, a.scope.split('|')[0], replica);
       writes[K.data(a.scope)] = got.data;
       // Only pictures a course ends up using.
       for (const c of Object.values(got.data.courses)) {

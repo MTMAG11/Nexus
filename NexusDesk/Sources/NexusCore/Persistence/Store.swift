@@ -25,6 +25,10 @@ struct Migration {
             // Version 1.4 adds school timetables (a new kind of record). Work sessions, estimates, events and
             // assignments are untouched. Raising the version keeps 1.3 from opening a file and ignoring them.
         },
+        Migration { _ in
+            // Sharing changes with the extension adds two kinds of record. Nothing existing changes. An older app
+            // would change done marks without stamping them, so it must not open the file.
+        },
     ]
 }
 
@@ -36,6 +40,19 @@ public final class Store {
     public private(set) var loadWarnings: [String] = []
     public let url: URL?
     private let db: SQLiteDB
+    /// Names this installation in the stamps it makes. Kept beside the database, not in it, so a backup restored
+    /// on another Mac doesn't carry the name along.
+    public private(set) lazy var replica: String = Store.replicaName(beside: url)
+
+    public static func replicaName(beside database: URL?) -> String {
+        let fresh = "desk-" + UUID().uuidString.lowercased().prefix(8)
+        guard let database else { return fresh }
+        let file = database.deletingLastPathComponent().appendingPathComponent("sync-replica")
+        if let saved = try? String(contentsOf: file, encoding: .utf8), SharedSync.isReplica(saved) { return saved }
+        guard (try? Data(fresh.utf8).write(to: file, options: .atomic)) != nil else { return fresh }
+        FilePermissions.restrict(file)
+        return fresh
+    }
 
     public static var currentSchemaVersion: Int { Migration.all.count }
 
@@ -92,6 +109,9 @@ public final class Store {
         data.timetables = try loadRecords("timetable")
         let prefs: [Preferences] = try loadRecords("preferences")
         data.preferences = prefs.first ?? Preferences()
+        data.sharedValues = try loadRecords("sharedValue")
+        let links: [SyncLink] = try loadRecords("syncLink")
+        data.syncLink = links.first
     }
 
     private func loadRecords<T: Record>(_ kind: String) throws -> [T] {
@@ -105,10 +125,12 @@ public final class Store {
         }
     }
 
+    /// `stamping` is off only for changes that are not the person's doing now, such as restoring a backup.
     @discardableResult
-    public func mutate<T>(_ body: (inout AppData) throws -> T) throws -> T {
+    public func mutate<T>(stamping: Bool = true, _ body: (inout AppData) throws -> T) throws -> T {
         var next = data
         let result = try body(&next)
+        if stamping, next != data { SharedSync.capture(before: data, after: &next, replica: replica, now: Date()) }
         guard next != data else { return result }
         try db.transaction {
             try write("task", old: data.tasks, new: &next.tasks)
@@ -120,6 +142,10 @@ public final class Store {
             try write("syncRun", old: data.syncRuns, new: &next.syncRuns)
             try write("workSession", old: data.workSessions, new: &next.workSessions)
             try write("timetable", old: data.timetables, new: &next.timetables)
+            try write("sharedValue", old: data.sharedValues, new: &next.sharedValues)
+            var link = next.syncLink.map { [$0] } ?? []
+            try write("syncLink", old: data.syncLink.map { [$0] } ?? [], new: &link)
+            next.syncLink = link.first
             if next.preferences != data.preferences {
                 next.preferences.modifiedAt = Date()
                 try upsert("preferences", next.preferences)

@@ -3,6 +3,10 @@
 Beta packages are built locally, kept on the owner's Desktop and not published.
 
 ## 1.3.8 (manifest 1.8.8)
+- Done marks can be shared with Nexus Desk, both ways: Settings, Nexus Desk, Set up sync. It shows what will change
+  first, works while either app is closed, keeps the later of two conflicting choices and says so, and is separate for
+  each Schoology account. Off until you turn it on. Contract: `docs/sync.md`.
+- Stored data gains `shared` (the stamped marks and the link), included in backups; the installation name is not.
 - To do is back as one consolidated list on both home screens. Courses First no longer drops work that a course card
   already shows.
 - Home rebuilt from panels: facts for today, To do, the next seven days, grades and course cards, with the live school

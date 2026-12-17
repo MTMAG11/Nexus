@@ -16,7 +16,8 @@ window.chrome = {
     sendMessage: async (message) => { toOffscreen.push(message); if (message.type === 'grades') return app.grades ? app.grades() : { ok: false, why: 'network' }; return { ok: true }; },
     sendNativeMessage: (host, message, done) => {
       if (message.type === 'status') return done({ ok: true, receipts: Object.fromEntries(message.batches.map((b) => [b, app.receipts[b] || { status: 'queued' }])) });
-      if (message.type === 'ping') return done({ ok: true });
+      if (message.type === 'ping') return done(app.desk ? { ok: true, protocols: { sync: 1 } } : { ok: true });
+      if (message.type === 'sync') return done(app.desk ? app.desk(message) : { ok: false, error: 'Unknown request.' });
       sentToApp.push(message);
       if (message.type === 'preview') {
         const ids = message.payload.assignments.map((a) => a.schoologyId);
@@ -43,7 +44,7 @@ const tell = (message, sender = { id: 'x' }) => new Promise((done) => { if (!onM
 <script src="../src/scanner.js"></script>
 <script src="../src/shared.js"></script>
 <script src="../src/ui.js"></script>
-<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/themes.js"></script><script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script><script src="../src/core/backup.js"></script>
+<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/themes.js"></script><script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script><script src="../src/core/backup.js"></script>
 <script>store["nx:schema"] = 1; store["nx:settings"] = { features: { desk: true } };</script>
 <script src="../src/background.js"></script>
 <script src="fixtures/schoology-pages.js"></script>
@@ -618,6 +619,92 @@ try {
     let message = '';
     try { await NexusStore.create(big).setCover('school.schoology.com|1', '7100', { kind: 'data', dataUrl: 'data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==' }); } catch (e) { message = e.message; }
     check('a picture is refused when your own data would be squeezed out, and notes stay', [/not enough room|Could not|room/i.test(message), store['nx:data:school.schoology.com|1'].notes['a:1'].text], [true, 'keep me']);
+  }
+
+  // ---- done marks shared with Nexus Desk, against a stand-in that answers as the bridge does
+  {
+    const host = 'school.schoology.com', scope = host + '|1', Y = NexusSync;
+    const own = { id: 'x' };
+    const settle = () => new Promise((r) => setTimeout(r, 0));
+    const fake = { account: null, saved: {}, queue: [], open: true, seen: [] };
+    const applyQueue = () => { if (!fake.open) return; for (const q of fake.queue.splice(0)) { if (!fake.account && q.link) fake.account = q.account; if (fake.account === q.account) Y.merge(fake.saved, q.values); } };
+    const desk = (m) => {
+      fake.seen.push(m);
+      const who = m.account.host + '|' + m.account.userId;
+      if (fake.account && fake.account !== who) return { ok: false, code: 'other-account', error: 'Nexus Desk is linked to a different Schoology account.' };
+      let saved = Y.outgoing({ values: fake.saved });
+      const linked = !!fake.account;
+      if (!m.preview) {
+        if (!linked && !m.link) return { ok: false, code: 'not-linked', error: 'Set up sync again.' };
+        fake.queue.push({ account: who, link: m.link, values: m.values });
+      }
+      if (m.after) saved = saved.filter((v) => v.key + '|' + v.field > m.after);
+      const reply = { ok: true, linked, values: saved.slice(0, 1500), next: saved.length > 1500 ? saved[1499].key + '|' + saved[1499].field : undefined, unmatched: 0 };
+      setTimeout(applyQueue, 0);
+      return reply;
+    };
+    const data = () => store['nx:data:' + scope];
+    const act = async (action) => { const r = await tell({ type: 'nxDeskSync', action }, own); await settle(); return r; };
+    const tick = async (id, done) => { await tell({ type: 'nxOp', name: 'toggleComplete', args: { id, done } }, own); await settle(); };
+    const theirs = (id, value, ms) => Y.merge(fake.saved, [{ key: Y.keyFor(host, id), field: 'done', value, at: [ms, 0, 'desk-1'] }]);
+
+    store['nx:scope'] = scope; delete store['nx:locked']; delete store['nx:data:' + scope];
+    store['nx:settings'] = NexusSettings.sanitize({ features: { desk: true } });
+    await tick('1001', true);
+    app.desk = null;
+    check('an app that cannot sync is named, and nothing is turned on', [(await act('preview')).error, data().shared.linked], ['This copy of Nexus Desk cannot sync yet. Update the app.', false]);
+    app.desk = desk;
+    theirs('1002', true, Date.now() - 5000);
+    const p = await act('preview');
+    check('the preview counts both directions and changes nothing', [p.there, p.here, p.untick, data().shared.linked, fake.account, fake.queue.length], [1, 1, 0, false, null, 0]);
+    await act('link');
+    check('turning it on keeps both sides’ marks', [Object.keys(data().completed).sort(), fake.account, Object.keys(fake.saved).length], [['1001', '1002'], scope, 2]);
+    await act('now');
+    let s = await act('status');
+    check('in sync only once the app shows it saved the change', [s.linked, s.waiting, s.status.state, data().shared.confirmed], [true, 0, 'ok', true]);
+    check('a wake-up is kept while sharing is on', alarms.some((a) => a.name === 'nexus-desk'), true);
+
+    fake.open = false;
+    await tick('1001', false);
+    await act('now');
+    s = await act('status');
+    check('with the app closed a change waits and says so', [s.waiting, s.status.state, '1001' in data().completed], [1, 'waiting', false]);
+    await act('now');
+    check('repeating a round changes nothing', [s.waiting, Object.keys(data().completed)], [1, ['1002']]);
+    fake.open = true;
+    await act('now'); await act('now');
+    check('and arrives when the app opens', [fake.saved[Y.keyFor(host, '1001') + '|done'].v, (await act('status')).waiting], [false, 0]);
+
+    theirs('1002', false, Date.now() + 1000);
+    await act('now');
+    check('a change made in Desk comes back', Object.keys(data().completed), []);
+
+    const before = JSON.stringify(data());
+    const real = app.desk;
+    app.desk = (m) => { const r = real(m); store['nx:gen'] = (store['nx:gen'] || 0) + 1; store['nx:scope'] = host + '|2'; return r; };
+    theirs('1003', true, Date.now());
+    await act('now');
+    check('an account switch during a round stores nothing', [JSON.stringify(data()) === before, store['nx:data:' + host + '|2']?.completed?.['1003']], [true, undefined]);
+    app.desk = real;
+    check('the other account does not inherit the link', (await act('status')).linked, false);
+    const sent = fake.seen.length;
+    await act('now');
+    check('and nothing of it is sent', fake.seen.length, sent);
+    const refused = await act('preview');
+    check('a Desk linked to someone else refuses', refused.code, 'other-account');
+
+    store['nx:scope'] = scope;
+    fake.account = null; fake.saved = {};
+    await act('now');
+    check('if Desk was unlinked, sharing stops and the marks stay', [data().shared.linked, data().shared.values, (await act('status')).linked], [false, {}, false]);
+
+    for (let i = 0; i < 3200; i++) theirs(String(100000 + i), true, 1000 + i);
+    await act('link'); await act('now');
+    check('a large set goes both ways in pages', [Object.keys(data().completed).length >= 3200, fake.seen.every((m) => m.values.length <= 1500)], [true, true]);
+    await act('off');
+    check('turning it off keeps every mark and forgets the values', [Object.keys(data().completed).length >= 3200, data().shared.linked, data().shared.values, alarms.some((a) => a.name === 'nexus-desk')], [true, false, {}, false]);
+    check('a Schoology page cannot set sharing up', await tell({ type: 'nxDeskSync', action: 'link' }, { id: 'x', tab: { id: 1 }, url: 'https://school.schoology.com/home' }), 'ignored');
+    app.desk = null;
   }
 } catch (error) {
   failures++;

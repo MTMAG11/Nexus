@@ -138,7 +138,7 @@ public enum Backup {
         let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
         var changed = 0
         for url in files where url.pathExtension == "nexusbackup"
-            && (url.lastPathComponent.hasPrefix("auto-") || url.lastPathComponent.hasPrefix("before-restore-"))
+            && (["auto-", "before-restore-", "before-sync-"].contains { url.lastPathComponent.hasPrefix($0) })
             && !isEncrypted(url) {
             let original = try BoundedFile.read(url, limit: maxBytes)
             let sealed = try seal(original, for: protection)
@@ -208,6 +208,13 @@ public enum Backup {
         func check(_ strings: [String], _ dates: [Date?]) throws {
             guard strings.allSatisfy({ $0.utf8.count <= 500_000 }), dates.compactMap({ $0 }).allSatisfy(range.contains) else { throw bad }
         }
+        guard data.sharedValues.count <= SharedSync.maxValues, Set(data.sharedValues.map(\.id)).count == data.sharedValues.count,
+              data.syncLink?.account.isValid != false else { throw bad }
+        for v in data.sharedValues {
+            try check([v.account, v.key, v.field], [])
+            guard let host = v.account.split(separator: "|").first,
+                  SharedSync.isValid(v.wire, host: String(host), now: Date()) else { throw bad }
+        }
         for t in data.tasks { try check([t.title, t.notes, t.category], [t.dueDate, t.completedAt]) }
         for i in data.assignments.indices {
             let a = data.assignments[i]
@@ -260,10 +267,27 @@ public enum Backup {
         let protection = store.data.preferences.backupProtection
         try export(store, to: safety, protection: protection, now: now)
         var restored = file.data
+        // Sharing carries on as it is: values are merged, newest first, and a restore is never sent out as new changes.
+        restored.syncLink = store.data.syncLink ?? restored.syncLink
+        var values = store.data.sharedValues
+        for account in Set(restored.sharedValues.map(\.account)) {
+            SharedSync.merge(&values, restored.sharedValues.filter { $0.account == account }.map(\.wire), account: account)
+        }
+        restored.sharedValues = values
+        SharedSync.project(&restored)
         // Restoring older data must not quietly turn backup protection off.
         if let protection { restored.preferences.backupProtection = protection }
-        try store.mutate { $0 = restored }
+        try store.mutate(stamping: false) { $0 = restored }
         return safety
+    }
+
+    /// A copy taken just before something that changes many records at once. Encrypted when protection is set up.
+    @discardableResult
+    public static func safetyCopy(_ store: Store, directory: URL, label: String, now: Date = Date()) throws -> URL {
+        let target = directory.appendingPathComponent("\(label)-\(stamp(now, "yyyy-MM-dd-HHmmss")).nexusbackup")
+        try FilePermissions.createPrivateDirectory(directory)
+        try export(store, to: target, protection: store.data.preferences.backupProtection, now: now)
+        return target
     }
 
     /// One automatic backup per day, keeping the newest `keep`. Encrypted when protection is set up.

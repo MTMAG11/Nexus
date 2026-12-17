@@ -18,6 +18,14 @@ public enum TextNormalize {
         return String(text[range])
     }
 
+    /// Schoology numbers discussions apart from assignments and assessments, so the same number can name both.
+    /// "d" for a discussion, "a" for the rest, nil when neither the address nor the kind says.
+    public static func schoologySpace(url: String?, kind: String? = nil) -> String? {
+        if url?.contains("/discussion/view/") == true || kind == "discussion" { return "d" }
+        if schoologyID(in: url) != nil || kind == "assignment" || kind == "assessment" { return "a" }
+        return nil
+    }
+
     /// Returns the URL only if it is a plain web link: http(s), with a host, no embedded credentials.
     public static func webURL(_ text: String?) -> String? {
         guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty, text.count <= 2048,

@@ -2,7 +2,7 @@
 
 The two products are developed and versioned independently. This page is the contract between them: change
 either side without keeping it true and the other stops working. The payload itself is specified in
-[import-format.md](import-format.md).
+[import-format.md](import-format.md); your own changes, in [sync.md](sync.md).
 
 ## Transport: Chrome Native Messaging
 
@@ -28,6 +28,10 @@ over the size limit, nested more than nine levels, or that do not decode are ref
 | `preview` | `payload` (import format) | `statuses` (what each assignment would do), `conflicts`, `conflicted`, `lastImport`. Changes nothing |
 | `import` | `payload` | `queued` (count), `batch` (a name), `lastImport`. The payload is validated and **queued**, not yet applied |
 | `status` | `batches` (up to 200 names the app issued) | `receipts`: for each batch, what the app did with it |
+| `sync` | `protocol`, `account`, `replica`, `values`, … | the app's saved `values`, `linked`. Your own changes both ways: see [sync.md](sync.md) |
+
+`ping` also reports `protocols` (`{"sync": 1}`). `import` and `preview` answer `code: "other-account"` when Desk is
+linked to a different Schoology account than the payload's `account`.
 
 **Acknowledgements.** `import` only queues. The app applies a batch when it is running and later reports it through
 `status`. The extension shows an assignment as *queued* until a receipt says otherwise, then *in the app* or
@@ -43,6 +47,7 @@ Chrome not restarted). Everything else is an `ok: false` reply with a plain-lang
 - Nexus Extension V1.0.1 uses manifest `version` 1.5.1 (`version_name` 1.0.1) so Chrome's version ordering stays monotonic; nothing in this protocol depends on it.
 - The Chrome Web Store assigns its own extension ID; a store-installed copy needs a deliberate allowlist change in the app. See `NexusExtension/store/release-checklist.md`.
 - Each product has its own version number (`NexusDesk/App/project.yml` `MARKETING_VERSION`; `NexusExtension/manifest.json` `version`). They are not meant to match.
+- Shared changes have their own version, `protocol` in `sync` requests (currently 1); a different number is refused with `code: "version"`. An app without it answers `Unknown request.` and the extension offers imports only.
 - Compatibility is carried by the import format (`formatVersion`, currently 1) and by the request types above.
   New optional fields may be added; changing or removing a field, a request type or a reply field needs a new
   `formatVersion` and an app that still understands the old one.
@@ -65,7 +70,7 @@ Chrome not restarted). Everything else is an `ok: false` reply with a plain-lang
 - The extension asks only for Schoology and `storage`, `offscreen`, `alarms`; `nativeMessaging` and `notifications` are
   optional permissions requested only when the student turns the Desk link or notifications on (extension 1.5.2 and later).
   Both product check scripts fail if that changes.
-- No cookies, passwords, tokens or raw Schoology responses cross the boundary or are stored by the app.
+- No cookies, passwords, tokens or raw Schoology responses cross the boundary or are stored by the app. Shared changes carry assignment keys and done marks only; the account id is sent to the app only to tell accounts apart.
 
 ## Tests that guard the boundary
 

@@ -71,6 +71,7 @@
       async requestPermission(name) { try { return await c.permissions.request({ permissions: [name] }); } catch (_) { return false; } },
       async dropPermission(name) { try { return await c.permissions.remove({ permissions: [name] }); } catch (_) { return false; } },
       pingDesk: () => send({ type: 'native', message: { type: 'ping' } }),
+      deskSync: (action) => send({ type: 'nxDeskSync', action }),
       openPage: (path) => send({ type: 'openPage', path }),
       setFallback: options.setFallback || null,
     };

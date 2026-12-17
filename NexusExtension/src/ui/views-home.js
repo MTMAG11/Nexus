@@ -21,7 +21,7 @@
     const { h, badge, dot, link } = k;
     const note = ctx.data.notes[r.key];
     return h('li', {},
-      opts.check === false ? dot(r.courseColor) : h('input', { type: 'checkbox', checked: r.completedLocal, 'aria-label': `Mark "${r.title}" done on this device`, title: 'Marks it done here only. This does not submit anything to Schoology.',
+      opts.check === false ? dot(r.courseColor) : h('input', { type: 'checkbox', checked: r.completedLocal, 'aria-label': `Mark "${r.title}" done`, title: 'Your own mark. This does not submit anything to Schoology.',
         on: { change: (e) => ctx.act.op('toggleComplete', { id: r.id, done: e.target.checked }) } }),
       h('div', { class: 'grow' },
         h('div', { class: 'title' }, r.url ? link(r.title, new URL(r.url, ctx.origin || 'https://x.invalid').href, { same: false }) : r.title),
@@ -114,7 +114,7 @@
           ctx.courseViews.map((c) => h('option', { value: c.id, selected: c.id === p.courseId }, c.name))),
         h('select', { 'aria-label': 'Sort', on: { change: (e) => go({ sort: e.target.value }) } }, [['due', 'By due date'], ['course', 'By course'], ['title', 'By title'], ['recent', 'Recently seen']].map(([v, t]) => h('option', { value: v, selected: p.sort === v }, t)))),
       body, list.length > 300 ? h('p', { class: 'muted small' }, `Showing the first 300 of ${list.length}.`) : null,
-      h('p', { class: 'muted small foot' }, 'A tick is your own note on this device. Only Schoology knows whether work was submitted, and Nexus never submits anything.'));
+      h('p', { class: 'muted small foot' }, 'A tick is your own note. Only Schoology knows whether work was submitted, and Nexus never submits anything.'));
   }
 
   function courseCard(ctx, k, c, manage) {

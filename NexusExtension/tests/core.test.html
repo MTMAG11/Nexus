@@ -7,7 +7,7 @@
 <script src="../src/core/gpa.js"></script>
 <script src="../src/core/themes.js"></script>
 <script src="../src/core/settings.js"></script>
-<script src="../src/core/images.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/store.js"></script><script src="../src/core/ops.js"></script>
+<script src="../src/core/images.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/store.js"></script><script src="../src/core/ops.js"></script>
 <script src="../src/core/backup.js"></script>
 <script src="../src/core/scope.js"></script>
 <script src="../src/shared.js"></script>
@@ -905,6 +905,74 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   check('online pictures: distinct, and the animated ones say so', [new Set(M.ONLINE.map((e) => e.url)).size, M.ONLINE.filter((e) => e.animated).every((e) => /\.gif$/i.test(e.url))], [M.ONLINE.length, true]);
   check('a library cover is stored by id; anything else shaped like it is not', ['lib:swell-ink', 'lib:../x', 'data:image/svg+xml,<svg/>'].map((cover) => NexusStore.sanitizeData({ courses: { 5: { cover } } }).courses[5].cover), ['lib:swell-ink', '', '']);
 }
+
+// ---------- done marks shared with Nexus Desk
+{
+  const Y = NexusSync, host = 'a.schoology.com';
+  const vectors = await new Promise((done, fail) => { const x = new XMLHttpRequest(); x.open('GET', '../../docs/sync-vectors.json'); x.onload = () => done(JSON.parse(x.responseText)); x.onerror = () => fail(new Error('the shared vectors could not be read')); x.send(); });
+  check('shared vectors: keys', vectors.keys.map((c) => Y.keyFor(c.host, (c.kind === 'discussion' ? 'd' : '') + c.id)), vectors.keys.map((c) => c.key));
+  check('shared vectors: the next stamp', vectors.nextStamp.map((c) => Y.nextStamp(c.seen, c.by, c.now)), vectors.nextStamp.map((c) => c.expect));
+  for (const c of vectors.merge) {
+    const values = Y.merge(Y.merge(Y.merge({}, c.local), c.incoming), c.incoming);
+    check('shared vectors: ' + c.name, Y.outgoing({ values }), c.expect);
+  }
+  const key = (id) => Y.keyFor(host, id);
+  check('a key names one id at one school, and nothing else', [Y.idOf(key('d5550001'), host), Y.idOf(key('5550001'), 'b.schoology.com'), Y.keyFor(host, 'abc'), Y.keyFor(host, 'd5550001') === Y.keyFor(host, '5550001')], ['d5550001', null, null, false]);
+  check('values from outside are checked', [true, 'yes'].map((value) => Y.isValid({ key: key('1111'), field: 'done', value, at: [5, 0, 'desk-1'] }, host, 100))
+    .concat(Y.isValid({ key: key('1111'), field: 'done', value: true, at: [1e15, 0, 'desk-1'] }, host, 100), Y.isValid({ key: 'sgy:b.schoology.com/a/1111', field: 'done', value: true, at: [5, 0, 'x'] }, host, 100)), [true, false, false, false]);
+
+  const bag = {};
+  const area = { get: async (keys) => Object.fromEntries([].concat(keys ?? Object.keys(bag)).filter((k) => k in bag).map((k) => [k, structuredClone(bag[k])])), set: async (v) => Object.assign(bag, structuredClone(v)), remove: async (keys) => [].concat(keys).forEach((k) => delete bag[k]) };
+  const st = NexusStore.create(area); await st.init();
+  const scope = host + '|101';
+  const op = (name, args, opts) => st.mutateData(scope, (d) => NexusOps.apply(d, name, args), opts);
+  const link = () => st.mutateData(scope, (d) => { d.shared.linked = true; }, { quiet: true });
+  let d = await op('toggleComplete', { id: '1111', done: true });
+  check('nothing is stamped before sharing is on', d.shared.values, {});
+  await link();
+  d = await op('toggleComplete', { id: '2222', done: true });
+  const first = d.shared.values[key('2222') + '|done'];
+  d = await op('toggleComplete', { id: '2222', done: false });
+  const second = d.shared.values[key('2222') + '|done'];
+  check('a tick and an untick are both stamped, the untick later', [first.v, second.v, Y.compare(second.at, first.at) > 0, second.at[2] === await st.replica(), '2222' in d.completed], [true, false, true, true, false]);
+  d = await op('toggleComplete', { id: 'd2222', done: true });
+  check('a discussion has its own key', Object.keys(d.shared.values).includes(Y.keyFor(host, 'd2222') + '|done'), true);
+  d = await op('toggleComplete', { id: '3333', done: true }, { quiet: true });
+  check('a quiet change stamps nothing', Object.keys(d.shared.values).includes(key('3333') + '|done'), false);
+  d = await op('clearCompleted', {});
+  check('clearing done marks is sent as unticks', Object.values(d.shared.values).map((e) => e.v), [false, false, false, false].slice(0, Object.keys(d.shared.values).length));
+  d = await op('clearAll', {});
+  check('erasing an account’s data sends nothing and turns sharing off', [d.shared.linked, d.shared.values], [false, {}]);
+
+  // taking in the other side
+  const data = NexusStore.emptyData(); data.shared.linked = true;
+  const w = (id, value, ms, by = 'desk-1') => ({ key: key(id), field: 'done', value, at: [ms, 0, by] });
+  Y.absorb(data, host, [w('1111', true, 10), w('4444', false, 10)]);
+  check('what arrives becomes done marks, with nothing left to send', [Object.keys(data.completed), Y.pending(data.shared)], [['1111'], 0]);
+  Y.capture({ ...data, completed: {} , shared: data.shared }, { 1111: 10 }, host, 'ext-1', 50);
+  data.completed = {};
+  check('a change here is waiting until the other side shows it', Y.pending(data.shared), 1);
+  check('an older answer neither undoes it nor counts as a conflict', [Y.absorb(data, host, [w('1111', true, 10)]), Object.keys(data.completed), Y.pending(data.shared)], [[], [], 1]);
+  check('both changed while apart: the later one is kept and said', [Y.absorb(data, host, [w('1111', true, 90)]).map((o) => o.kept), Object.keys(data.completed)], [[true], ['1111']]);
+  check('stored values are read back whole, and junk is left out', Y.sanitize({ ...data.shared, values: { ...data.shared.values, junk: 1, [key('9999') + '|done']: { v: 'x', at: [1, 0, 'a'] } } }).values, data.shared.values);
+
+  // backups
+  await link();
+  await op('toggleComplete', { id: '5555', done: true });
+  const made = NexusBackup.build(structuredClone(bag), { scope, everyAccount: false, product: 'x', manifest: 'y', now: 1 });
+  const got = await NexusBackup.read(JSON.stringify(made));
+  check('a backup carries the shared values and not the installation name', [got.ok, Object.keys(got.backup.accounts[0].data.shared.values).length, JSON.stringify(made).includes('nx:replica')], [true, 1, false]);
+  await op('toggleComplete', { id: '5555', done: false });
+  await st.restore(got.backup, { prefer: 'here', settings: false, currentScope: scope });
+  d = await st.getData(scope);
+  check('restoring an older backup does not bring back a mark unticked since', ['5555' in d.completed, d.shared.values[key('5555') + '|done'].v], [false, false]);
+  for (const k of Object.keys(bag)) delete bag[k];
+  await st.init();
+  await st.restore(got.backup, { prefer: 'file', settings: false, currentScope: null });
+  d = await st.getData(scope);
+  check('a clean profile gets the marks back and asks again before sharing', ['5555' in d.completed, d.shared.linked], [true, false]);
+}
+
 } catch (error) { failures++; results.push('FAIL exception ' + error.stack); }
 document.getElementById('out').textContent = results.join('\n') + `\nRESULT: ${results.length} checks, ${failures} failures`;
 })();

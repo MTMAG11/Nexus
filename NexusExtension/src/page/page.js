@@ -221,7 +221,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
             btn('Open Nexus', () => { open = false; draw(); openNexus('home'); }, { kind: 'primary' }),
             f.search ? btn('Search  (Ctrl/⌘ K)', () => { open = false; draw(); openPalette(); }) : null,
             f.bookmarks ? btn(bookmarked ? 'Bookmarked ✓ (remove)' : 'Bookmark this page', () => { const b = ctx.data.bookmarks.find((x) => x.url === url); if (b) send({ type: 'nxOp', name: 'removeBookmark', args: { id: b.id } }); else send({ type: 'nxOp', name: 'addBookmark', args: { title: document.title.slice(0, 200) || url, url, courseId: courseId() || '' } }); }) : null,
-            row && f.assignments ? btn(row.completedLocal ? 'Marked done on this device ✓ (undo)' : 'Mark done on this device', () => send({ type: 'nxOp', name: 'toggleComplete', args: { id: row.id, done: !row.completedLocal } }), { title: 'This does not submit anything to Schoology.' }) : null,
+            row && f.assignments ? btn(row.completedLocal ? 'Marked done ✓ (undo)' : 'Mark done', () => send({ type: 'nxOp', name: 'toggleComplete', args: { id: row.id, done: !row.completedLocal } }), { title: 'This does not submit anything to Schoology.' }) : null,
             row && f.notes ? noteBox(k, ctx, row) : null,
             btn('Appearance', appearance),
             btn('Settings', () => send({ type: 'openPage', path: 'app/app.html#settings' }))),
@@ -387,7 +387,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
         h('div', { class: 'row between' }, h('div', {}, h('div', { class: 'small muted row' }, k.dot(r.courseColor), r.courseName), h('h2', {}, r.title)),
           h('div', { class: 'row' }, NexusAssignments.labels(r).map(([t, kind]) => badge(t, kind)))),
         h('p', { class: 'small' }, dueText(r), ' · ', h('span', { class: 'muted' }, NexusAssignments.why(r))),
-        f.assignments ? h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: r.completedLocal, on: { change: (e) => send({ type: 'nxOp', name: 'toggleComplete', args: { id: r.id, done: e.target.checked } }) } }), 'Mark done on this device (does not submit anything)') : null,
+        f.assignments ? h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: r.completedLocal, on: { change: (e) => send({ type: 'nxOp', name: 'toggleComplete', args: { id: r.id, done: e.target.checked } }) } }), 'Mark done (does not submit anything)') : null,
         f.notes ? h('div', {}, existing ? h('p', { class: 'small muted' }, 'Your note: ' + existing.text.slice(0, 200)) : null, noteBox(k, ctx, r)) : null));
     };
 

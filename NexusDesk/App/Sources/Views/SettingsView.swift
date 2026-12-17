@@ -7,6 +7,7 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var tab = Tab.schoology
     @State private var feedText = ""
+    @State private var confirmUnlink = false
     @State private var restoreURL: URL?
     @State private var restorePassword = ""
     @State private var encryptBackup = false
@@ -178,6 +179,20 @@ struct SettingsView: View {
                 get: { model.data.preferences.completeWhenSubmitted == true },
                 set: { on in model.edit { $0.preferences.completeWhenSubmitted = on } }))
             Hint("Load the “extension” folder of the project in chrome://extensions with Developer mode on, then press Sync All Courses in its popup. “Import File…” reads an export from the extension if the direct connection isn't available.")
+        }
+        SwiftUI.Section("Done marks sync") {
+            if let link = model.data.syncLink {
+                LabeledContent("Linked to", value: "\(link.account.host), account \(link.account.userId)")
+                LabeledContent("Last change received", value: Format.stamp(link.lastExchange))
+                Button("Unlink…") { confirmUnlink = true }
+                    .confirmationDialog("Stop syncing done marks?", isPresented: $confirmUnlink) {
+                        Button("Unlink", role: .destructive) { model.unlinkSync() }
+                    } message: {
+                        Text("Your assignments and marks stay here. To sync again, set it up from the extension. This copy of Nexus Desk is meant for one Schoology account.")
+                    }
+            } else {
+                Hint("Off. To mark work done in one place and see it in both, open Nexus Extension › Settings › Nexus Desk and choose “Set up sync”.")
+            }
         }
         let scanned = model.data.courses.filter { $0.lastScannedAt != nil && !$0.archived }.sorted { $0.name < $1.name }
         if !scanned.isEmpty {

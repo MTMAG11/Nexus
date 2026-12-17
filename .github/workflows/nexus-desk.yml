@@ -12,6 +12,8 @@ on:
       - 'NexusExtension/manifest.json'
       - 'docs/import-format.md'
       - 'docs/integration.md'
+      - 'docs/sync.md'
+      - 'docs/sync-vectors.json'
       - 'scripts/**'
       - '.github/workflows/nexus-desk.yml'
   pull_request:
@@ -21,6 +23,8 @@ on:
       - 'NexusExtension/manifest.json'
       - 'docs/import-format.md'
       - 'docs/integration.md'
+      - 'docs/sync.md'
+      - 'docs/sync-vectors.json'
       - 'scripts/**'
       - '.github/workflows/nexus-desk.yml'
   workflow_dispatch:

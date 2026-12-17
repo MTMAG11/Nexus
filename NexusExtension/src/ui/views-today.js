@@ -103,7 +103,7 @@
   function workRow(ctx, k, r, full) {
     const { h } = k;
     return h('li', { class: 'wrow', style: { '--c': r.courseColor } },
-      h('input', { type: 'checkbox', class: 'tick', checked: r.completedLocal, 'aria-label': `Mark "${r.title}" done on this device`, title: 'Marks it done here only. This does not submit anything to Schoology.', on: { change: (e) => toggle(ctx, r, e.target.checked) } }),
+      h('input', { type: 'checkbox', class: 'tick', checked: r.completedLocal, 'aria-label': `Mark "${r.title}" done`, title: 'Your own mark. This does not submit anything to Schoology.', on: { change: (e) => toggle(ctx, r, e.target.checked) } }),
       h('div', { class: 'what' },
         h('span', { class: 't' }, r.url ? h('a', { href: new URL(r.url, ctx.origin || 'https://x.invalid').href }, r.title) : r.title),
         h('span', { class: 'meta' }, h('span', { class: 'cname' }, h('span', { class: 'dot', 'aria-hidden': 'true' }), r.courseName), h('span', {}, whenText(ctx, r)),
@@ -146,8 +146,8 @@
       !open ? h('div', { class: 'clear' }, h('span', { class: 'clearmark', 'aria-hidden': 'true' }, ico('check', 22)),
         h('div', {}, h('b', {}, ctx.rows.length ? 'You’re clear' : 'Nothing collected yet'),
           h('p', {}, ctx.rows.length ? 'Nothing Schoology has shown is waiting on you.' : 'Your work appears here after the first refresh.'))) : null,
-      last ? h('p', { class: 'undo', role: 'status' }, `Marked “${last.title}” done here. `, btn('Undo', () => { ctx.ui.lastDone = null; ctx.act.op('toggleComplete', { id: last.id, done: false }); }, { kind: 'quiet' })) : null,
-      done.length ? h('details', { class: 'donelist', open: ctx.ui.doneOpen ? true : null, on: { toggle: (e) => { ctx.ui.doneOpen = e.target.open; } } }, h('summary', {}, `Done on this device (${done.length})`),
+      last ? h('p', { class: 'undo', role: 'status' }, `Marked “${last.title}” done. `, btn('Undo', () => { ctx.ui.lastDone = null; ctx.act.op('toggleComplete', { id: last.id, done: false }); }, { kind: 'quiet' })) : null,
+      done.length ? h('details', { class: 'donelist', open: ctx.ui.doneOpen ? true : null, on: { toggle: (e) => { ctx.ui.doneOpen = e.target.open; } } }, h('summary', {}, `Marked done (${done.length})`),
         h('ul', {}, done.slice(0, 8).map((r) => workRow(ctx, k, r)))) : null,
       unsure ? h('p', { class: 'quietline' }, btn(`${unsure} past item${unsure === 1 ? '' : 's'} with status to check`, () => ctx.act.go('assignments', { view: 'review' }), { kind: 'quiet' })) : null);
   }

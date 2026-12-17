@@ -9,6 +9,7 @@ Used by the extension's export file and the native messaging bridge.
   "parserVersion": "1.5.0",
   "complete": true,
   "warnings": [],
+  "account": { "host": "example.schoology.com", "userId": "12345" },
   "courses": [{ "id": "100", "name": "World History", "section": "HIST1-A", "complete": true,
                 "scannedAt": "2026-12-15T12:00:00Z", "warnings": [] }],
   "assignments": [
@@ -43,6 +44,9 @@ Used by the extension's export file and the native messaging bridge.
 A local time is converted with the school time zone set in the app; without one only its day is used.
 `dueLocal` (optional) is the written school time that goes with an absolute `due`; `dueText` is what was
 displayed. `overdue` (optional) is true when Schoology lists it under Overdue. `url` must be on `schoology.com`; resource links may be any http(s) address.
+
+`account` (optional) is sent over the direct connection only, never written to export files. Once Desk is linked to an account
+(see [sync.md](sync.md)) it refuses a payload that names another.
 
 Everything added in 1.2 is optional, so older export files still import. `kind` is `assignment`, `assessment`
 or `discussion`; `submission` is `submitted`, `late` or `missing` and is left out when unknown.

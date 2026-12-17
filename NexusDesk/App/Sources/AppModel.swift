@@ -447,11 +447,24 @@ final class AppModel {
         }
     }
 
+    /// Stops exchanging changes. Nothing is deleted: marks stay, and the stored values keep accounts apart later.
+    func unlinkSync() {
+        edit { $0.syncLink = nil }
+        SyncQueue.clear(AppPaths.inbox)
+        statusMessage = "Stopped syncing done marks with the browser extension."
+    }
+
     // MARK: Extension imports
 
     /// Files queued by the bridge. Each gets a receipt the extension can ask for.
     private func processInbox() {
         Inbox.process(AppPaths.inbox) { try apply($0) }
+        SyncQueue.process(AppPaths.inbox) { batch in
+            let replica = store.replica
+            // The first link marks work done in many places at once, so a copy is kept first.
+            if batch.link, store.data.syncLink == nil { try Backup.safetyCopy(store, directory: AppPaths.backups, label: "before-sync") }
+            try save { _ = SharedSync.receive(batch, in: &$0, replica: replica, now: Date()) }
+        }
     }
 
     /// Throws unless the import reached the database.

@@ -52,6 +52,8 @@ public struct ImportPayload: Codable {
     public var warnings: [String]?
     public var courses: [CourseInfo]?
     public var assignments: [Item]
+    /// Whose work this is. Sent over the direct connection by newer extensions, never written to export files.
+    public var account: SyncAccount?
 }
 
 public enum ExtensionImport {
@@ -201,7 +203,10 @@ public enum ExtensionImport {
     static func withoutSuspectRemovals(_ items: [ImportedAssignment?], data: AppData) -> (items: [ImportedAssignment?], dropped: Int) {
         func wouldErase(_ item: ImportedAssignment) -> Bool {
             guard !item.absent.isEmpty, let id = item.schoologyID,
-                  let existing = data.assignments.first(where: { $0.schoologyID == id }) else { return false }
+                  let existing = data.assignments.first(where: {
+                      $0.schoologyID == id && TextNormalize.schoologySpace(url: $0.url, kind: $0.school?.kind)
+                          == TextNormalize.schoologySpace(url: item.url, kind: item.school?.kind)
+                  }) else { return false }
             return (item.absent.contains(.details) && !existing.details.isEmpty) || (item.absent.contains(.resources) && !existing.resources.isEmpty)
         }
         let erasing = items.compactMap { $0 }.filter(wouldErase).count
@@ -216,6 +221,12 @@ public enum ExtensionImport {
         var reconciler = Reconciler(now: now, calendar: calendar)
         var rejected = 0
         var conflicted = Set<UUID>()
+        if let refusal = otherAccount(payload, data) {
+            run.status = .failed
+            run.message = refusal
+            SyncHistory.record(run, in: &data)
+            return run
+        }
         let zone = SchoolTime.zone(data.preferences)
         let courses = resolveCourses(payload, in: &data, now: now)
         let screened = withoutSuspectRemovals(payload.assignments.map { imported($0, zone: zone, courses: courses) }, data: data)
@@ -258,6 +269,15 @@ public enum ExtensionImport {
         SyncHistory.record(run, in: &data)
         return run
     }
+
+    /// Once Desk is linked to an account, work that says it belongs to another is refused.
+    public static func otherAccount(_ payload: ImportPayload, _ data: AppData) -> String? {
+        guard let linked = data.syncLink?.account else { return nil }
+        if let account = payload.account { return account == linked ? nil : accountRefusal }
+        // An older extension names no account; a different school is still plainly not this one.
+        return payload.assignments.contains { $0.host.map { $0.lowercased() != linked.host } ?? false } ? accountRefusal : nil
+    }
+    public static let accountRefusal = "Nexus Desk is linked to a different Schoology account, so nothing was imported."
 
     /// What an import would do, per item, without changing anything.
     public static func preview(_ payload: ImportPayload, against data: AppData, now: Date = Date(), calendar: Calendar = .current) -> [String] {

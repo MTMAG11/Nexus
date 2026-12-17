@@ -75,7 +75,14 @@ public struct Reconciler {
     private func identifiersClash(_ a: Assignment, _ item: ImportedAssignment) -> Bool {
         if let x = a.schoologyID, let y = item.schoologyID, x != y { return true }
         if let x = a.icalUID, let y = item.icalUID, x != y { return true }
-        return otherSchool(a, item)
+        return otherKind(a, item) || otherSchool(a, item)
+    }
+
+    /// A discussion and an assignment can carry the same number.
+    private func otherKind(_ a: Assignment, _ item: ImportedAssignment) -> Bool {
+        guard let mine = TextNormalize.schoologySpace(url: a.url, kind: a.school?.kind),
+              let theirs = TextNormalize.schoologySpace(url: item.url, kind: item.school?.kind) else { return false }
+        return mine != theirs
     }
 
     /// Ids are only unique within one school's Schoology.
@@ -130,7 +137,7 @@ public struct Reconciler {
 
     private mutating func find(_ item: ImportedAssignment, in data: AppData) -> Int? {
         let list = data.assignments
-        if let id = item.schoologyID, let i = list.firstIndex(where: { $0.schoologyID == id && !otherSchool($0, item) }) { return i }
+        if let id = item.schoologyID, let i = list.firstIndex(where: { $0.schoologyID == id && !otherKind($0, item) && !otherSchool($0, item) }) { return i }
         if let uid = item.icalUID, let i = list.firstIndex(where: { $0.icalUID == uid }) { return i }
         if let url = TextNormalize.canonicalURL(item.url),
            let i = list.firstIndex(where: { a in
@@ -225,7 +232,10 @@ public struct Reconciler {
         let matches = data.events.indices.filter { i in
             let e = data.events[i]
             guard e.source == .ical, e.deletedAt == nil, e.externalKey != nil else { return false }
-            if let id = item.schoologyID, TextNormalize.schoologyID(in: e.url) == id { return true }
+            if let id = item.schoologyID, TextNormalize.schoologyID(in: e.url) == id {
+                let spaces = (TextNormalize.schoologySpace(url: e.url), TextNormalize.schoologySpace(url: item.url, kind: item.school?.kind))
+                return spaces.0 == nil || spaces.1 == nil || spaces.0 == spaces.1
+            }
             // Without an identifier, only an identical title at the identical time is safe to join.
             guard let due = item.due, due.hasTime, !e.allDay else { return false }
             return TextNormalize.key(e.title) == TextNormalize.key(item.title) && abs(e.start.timeIntervalSince(due.date)) < 60
