@@ -25,14 +25,14 @@
     const roots = live.filter((t) => !t.parentID || !live.some((p) => low(p.id) === low(t.parentID)));
     const say = (text) => { ctx.ui.schedNote = text; };
     const save = (t) => ctx.act.cal('saveTimetable', { timetable: t });
-    const out = h('div', { class: 'stack schedpane' }, h('div', { class: 'head' }, h('h1', {}, 'School schedule')));
-    out.append(h('p', { class: 'muted small' }, 'Set up your school day once. The calendar and Home use it to show the right classes at the right times. Nothing here is guessed: you choose the periods, times and days off, and it all stays on this device.'));
+    const out = h('div', { class: 'stack schedpane' });
     if (!roots.length || ui.creating) { out.append(setup(ctx, k, ui, save, roots.length > 0)); }
     else {
       const sel = roots.find((t) => low(t.id) === low(ui.id)) || roots.find((t) => { const d = todayIso(ctx); return t.start <= d && (!t.end || d <= t.end); }) || roots[0];
       ui.id = sel.id;
       out.append(h('div', { class: 'row between' },
-        roots.length > 1 ? h('select', { 'aria-label': 'Schedule', on: { change: (e) => { ui.id = e.target.value; ctx.act.redraw(); } } }, roots.map((t) => h('option', { value: t.id, selected: t.id === sel.id }, t.name))) : h('span'),
+        roots.length > 1 ? h('select', { 'aria-label': 'Schedule', on: { change: (e) => { ui.id = e.target.value; ctx.act.redraw(); } } }, roots.map((t) => h('option', { value: t.id, selected: t.id === sel.id }, t.name)))
+          : h('span', { class: 'small muted' }, 'Drives Home’s Day Line and Calendar on this device.', k.help('Set up your periods, times and days off once. Everything stays on this device and nothing is sent to Schoology.')),
         btn('Add another schedule', () => { ui.creating = true; ctx.act.redraw(); }, { kind: 'quiet' })));
       out.append(overview(ctx, k, sel, live, save), periodsCard(ctx, k, sel, save), timesCard(ctx, k, sel, save), offCard(ctx, k, sel, save), termsCard(ctx, k, sel, live, save), removeCard(ctx, k, sel));
     }
@@ -79,18 +79,18 @@
     const cur = rot && inYear ? T.rotationPosition(resolved, T.parse(today)) : null;
     const who = (resolved.rotationDays || []);
     const posDate = ctx.ui.sched.posDate || today;
+    const nameField = field('Name', h('input', { type: 'text', value: t.name, maxlength: 80, on: { change: (e) => edit((c) => { c.name = e.target.value.trim() || c.name; }) } }));
+    const closureField = rot ? field('A day with no school', h('select', { on: { change: (e) => edit((c) => { c.defaultClosure = e.target.value; }) } },
+      h('option', { value: 'pause', selected: t.defaultClosure !== 'keep' }, 'Waits: next school day keeps same type'), h('option', { value: 'keep', selected: t.defaultClosure === 'keep' }, 'Counts: rotation moves on')), 'Default for new days off') : null;
     return h('div', { class: 'card stack' }, h('h2', {}, 'This schedule'),
-      h('div', { class: 'grid2' }, field('Name', h('input', { type: 'text', value: t.name, maxlength: 80, on: { change: (e) => edit((c) => { c.name = e.target.value.trim() || c.name; }) } })), h('span')),
+      closureField ? h('div', { class: 'grid2' }, nameField, closureField) : nameField,
       h('div', { class: 'grid2' }, field('First day', h('input', { type: 'date', value: t.start, on: { change: (e) => e.target.value && edit((c) => { c.start = e.target.value; }) } })), field('Last day', h('input', { type: 'date', value: t.end || '', on: { change: (e) => edit((c) => { if (e.target.value) c.end = e.target.value; else delete c.end; }) } }))),
       h('div', { class: 'row', role: 'group', 'aria-label': 'School days' }, h('span', { class: 'small muted' }, 'School days'), DAYS.map((n, i) => k.chip(n, (t.schoolWeekdays || []).includes(i + 1), () => edit((c) => { const s = new Set(c.schoolWeekdays || []); if (s.has(i + 1)) s.delete(i + 1); else s.add(i + 1); c.schoolWeekdays = [...s].sort(); })))),
       rot ? h('div', { class: 'stack' },
-        h('p', {}, h('b', {}, cur === null ? 'Which day is it?' : `Today is ${who[cur].label}.`), ' ', h('span', { class: 'small muted' }, 'If the rotation is out of step with your school, set it here and it counts on from that date.')),
-        h('div', { class: 'row' }, h('span', {}, 'On'), h('input', { type: 'date', value: posDate, 'aria-label': 'Date', on: { change: (e) => { ctx.ui.sched.posDate = e.target.value; } } }),
-          h('span', {}, 'it is'), h('select', { 'aria-label': 'Day', on: { change: (e) => { ctx.ui.sched.pos = +e.target.value; } } }, who.map((d, i) => h('option', { value: i, selected: i === (ctx.ui.sched.pos ?? (cur ?? 0)) }, d.label))),
-          btn('Set', () => edit((c) => { const date = ctx.ui.sched.posDate || today; c.anchors = (c.anchors || []).filter((a) => a.date !== date).concat({ id: T.uuid(), date, position: ctx.ui.sched.pos ?? (cur ?? 0) }); }))),
-        h('label', { class: 'field' }, h('span', {}, 'A day with no school'), h('select', { on: { change: (e) => edit((c) => { c.defaultClosure = e.target.value; }) } },
-          h('option', { value: 'pause', selected: t.defaultClosure !== 'keep' }, 'Waits: the next school day gets the same day type'), h('option', { value: 'keep', selected: t.defaultClosure === 'keep' }, 'Counts: the rotation moves on without it')),
-          h('span', { class: 'small muted' }, 'Used for new days off. Each day off can override it.'))) : null);
+        h('p', {}, h('b', {}, cur === null ? 'Set rotation day' : `Today is ${who[cur].label}`), k.help('If the rotation is out of step with your school, pick a known date and day type below and it counts on from there.')),
+        h('div', { class: 'row' }, h('span', { class: 'small muted' }, 'On'), h('input', { type: 'date', value: posDate, 'aria-label': 'Date', on: { change: (e) => { ctx.ui.sched.posDate = e.target.value; } } }),
+          h('span', { class: 'small muted' }, 'it is'), h('select', { 'aria-label': 'Day', on: { change: (e) => { ctx.ui.sched.pos = +e.target.value; } } }, who.map((d, i) => h('option', { value: i, selected: i === (ctx.ui.sched.pos ?? (cur ?? 0)) }, d.label))),
+          btn('Set', () => edit((c) => { const date = ctx.ui.sched.posDate || today; c.anchors = (c.anchors || []).filter((a) => a.date !== date).concat({ id: T.uuid(), date, position: ctx.ui.sched.pos ?? (cur ?? 0) }); })))) : null);
   }
 
   // ---------- periods and classes
@@ -123,8 +123,7 @@
     const fillOrder = () => { const lines = paste.value.split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 14); if (!lines.length) return; edit((c) => { lines.forEach((name, i) => { if (c.periods[i]) setClass(c, c.periods[i].label, name); }); }); };
     const courses = (ctx.courseViews || []).filter((c) => !c.hidden);
     const fromCourses = () => edit((c) => { courses.slice(0, c.periods.length).forEach((co, i) => { setClass(c, c.periods[i].label, co.name); const cls = c.classes.find((x) => low(x.name) === low(co.name)); if (cls && co.color) cls.colorHex = co.color; }); });
-    return h('div', { class: 'card stack' }, h('h2', {}, 'Periods and classes'),
-      h('p', { class: 'small muted' }, 'Say once which class is in each period; every day that uses the period follows. A class in two periods is entered twice with the same name.'),
+    return h('div', { class: 'card stack' }, h('h2', {}, 'Periods and classes', k.help('Set each period once; every day that uses it follows. Enter the same class name in multiple periods to link them.')),
       periods.length ? h('ul', { class: 'perlist' }, rows) : h('p', { class: 'muted' }, 'This schedule has no periods yet.'),
       h('div', { class: 'row' },
         btn('Add a period', () => edit((c) => addPeriod(c)), { kind: 'quiet' }), periods.length > 1 ? btn('Remove last period', () => edit((c) => removeLastPeriod(c)), { kind: 'quiet' }) : null,
@@ -155,17 +154,18 @@
     const sorted = (cur.blocks || []).slice().sort((a, b) => a.startMinute - b.startMinute || a.endMinute - b.endMinute);
     const blockRow = (b) => h('li', { class: 'blkrow' },
       b.kind === 'classPeriod' ? h('span', { class: 'blklabel' }, b.label) : h('input', { type: 'text', class: 'blklabel', value: b.label, maxlength: 40, 'aria-label': 'Name', on: { change: (e) => edit((c) => { const x = findBlock(c, cur.id, b.id); if (x) x.label = e.target.value.trim() || x.label; }) } }),
-      h('input', { type: 'time', value: hhmm(b.startMinute), 'aria-label': `${b.label} starts`, on: { change: (e) => { const m = minutes(e.target.value); if (m !== null) edit((c) => { const x = findBlock(c, cur.id, b.id); if (x) { const len = x.endMinute - x.startMinute; x.startMinute = m; if (x.endMinute <= m) x.endMinute = Math.min(1439, m + len); } }); } } }),
-      h('input', { type: 'time', value: hhmm(b.endMinute), 'aria-label': `${b.label} ends`, on: { change: (e) => { const m = minutes(e.target.value); if (m !== null) edit((c) => { const x = findBlock(c, cur.id, b.id); if (x && m > x.startMinute) x.endMinute = m; }); } } }),
+      h('div', { class: 'blk-times' },
+        h('input', { type: 'time', value: hhmm(b.startMinute), 'aria-label': `${b.label} starts`, on: { change: (e) => { const m = minutes(e.target.value); if (m !== null) edit((c) => { const x = findBlock(c, cur.id, b.id); if (x) { const len = x.endMinute - x.startMinute; x.startMinute = m; if (x.endMinute <= m) x.endMinute = Math.min(1439, m + len); } }); } } }),
+        h('input', { type: 'time', value: hhmm(b.endMinute), 'aria-label': `${b.label} ends`, on: { change: (e) => { const m = minutes(e.target.value); if (m !== null) edit((c) => { const x = findBlock(c, cur.id, b.id); if (x && m > x.startMinute) x.endMinute = m; }); } } })),
       btn(k.ico('close', 14), () => edit((c) => { const tpl = c.templates.find((x) => low(x.id) === low(cur.id)); tpl.blocks = tpl.blocks.filter((x) => x.id !== b.id); if (b.kind === 'classPeriod' && b.period) { /* the period stays in the list; only this day loses it */ } }), { kind: 'quiet', aria: `Remove ${b.label}` }));
     const kindSel = h('select', { 'aria-label': 'Add' }, KINDS.filter((x) => x[0] !== 'classPeriod').map(([v, n]) => h('option', { value: v }, n)));
     const missing = (t.periods || []).filter((p) => !(cur.blocks || []).some((b) => b.period === p.label));
-    return h('div', { class: 'card stack' }, h('h2', {}, 'Times'),
-      h('p', { class: 'small muted' }, 'When each period starts and ends. Add lunch, advisory or anything else your day has.'),
+    return h('div', { class: 'card stack' }, h('h2', {}, 'Times', k.help('When each period starts and ends. Add lunch, advisory or anything else your day has.')),
       templates.length > 1 ? h('div', { class: 'row' }, h('span', { class: 'small muted' }, 'Day'), k.tabs(templates.map((x) => [x.id, x.name]), cur.id, (id) => { ui.tpl = id; ctx.act.redraw(); }, 'Day')) : null,
       h('ul', { class: 'blklist' }, sorted.map(blockRow)),
-      h('div', { class: 'row' }, kindSel, btn('Add to this day', () => edit((c) => { const tpl = c.templates.find((x) => low(x.id) === low(cur.id)); const last = (tpl.blocks || []).slice().sort((a, b) => b.endMinute - a.endMinute)[0]; const start = Math.min(1380, last ? last.endMinute : 720); const kind = kindSel.value; tpl.blocks.push({ id: T.uuid(), label: (KINDS.find((x) => x[0] === kind) || [0, 'Other'])[1], kind, startMinute: start, endMinute: start + 30 }); }), { kind: 'quiet' }),
-        missing.length ? btn(`Put back ${missing.map((p) => 'period ' + p.label).join(', ')}`, () => edit((c) => { const tpl = c.templates.find((x) => low(x.id) === low(cur.id)); for (const p of missing) { const last = (tpl.blocks || []).slice().sort((a, b) => b.endMinute - a.endMinute)[0]; const s = last ? last.endMinute + 5 : 480; tpl.blocks.push({ id: T.uuid(), label: 'Period ' + p.label, kind: 'classPeriod', startMinute: Math.min(s, 1380), endMinute: Math.min(s + 50, 1439), period: p.label }); } }), { kind: 'quiet' }) : null,
+      h('div', { class: 'row between' },
+        h('div', { class: 'row' }, kindSel, btn('Add to this day', () => edit((c) => { const tpl = c.templates.find((x) => low(x.id) === low(cur.id)); const last = (tpl.blocks || []).slice().sort((a, b) => b.endMinute - a.endMinute)[0]; const start = Math.min(1380, last ? last.endMinute : 720); const kind = kindSel.value; tpl.blocks.push({ id: T.uuid(), label: (KINDS.find((x) => x[0] === kind) || [0, 'Other'])[1], kind, startMinute: start, endMinute: start + 30 }); }), { kind: 'quiet' }),
+          missing.length ? btn(`Put back ${missing.map((p) => 'period ' + p.label).join(', ')}`, () => edit((c) => { const tpl = c.templates.find((x) => low(x.id) === low(cur.id)); for (const p of missing) { const last = (tpl.blocks || []).slice().sort((a, b) => b.endMinute - a.endMinute)[0]; const s = last ? last.endMinute + 5 : 480; tpl.blocks.push({ id: T.uuid(), label: 'Period ' + p.label, kind: 'classPeriod', startMinute: Math.min(s, 1380), endMinute: Math.min(s + 50, 1439), period: p.label }); } }), { kind: 'quiet' }) : null),
         templates.length > 1 ? btn('Use these times on every day', () => { if (!ctx.act.confirm(`Replace the times of the other ${templates.length - 1} day type${templates.length > 2 ? 's' : ''} with ${cur.name}’s?`)) return; edit((c) => { const src = c.templates.find((x) => low(x.id) === low(cur.id)); for (const tpl of c.templates) if (!tpl.special && tpl.id !== src.id) tpl.blocks = src.blocks.map((b) => ({ ...clone(b), id: T.uuid() })); }); }, { kind: 'quiet' }) : null));
   }
   const findBlock = (c, tplId, blockId) => { const tpl = c.templates.find((x) => low(x.id) === low(tplId)); return tpl && tpl.blocks.find((b) => b.id === blockId); };
@@ -180,7 +180,7 @@
     const templates = (rt.templates || []);
     const rotation = (rt.rotationDays || []);
     const what = (e) => e.kind === 'closed' ? 'No school' : e.kind === 'special' ? `Different day${(templates.find((x) => low(x.id) === low(e.templateID)) || {}).name ? ': ' + templates.find((x) => low(x.id) === low(e.templateID)).name : ''}` : `Counts as ${(rotation[e.position] || {}).label || 'another day'}`;
-    const list = exceptions.map((e) => h('li', { class: 'offrow' }, h('span', { class: 'offname' }, h('b', {}, e.name || what(e)), h('small', { class: 'muted' }, ` ${what(e)}`)),
+    const list = exceptions.map((e) => h('li', { class: 'offrow' }, h('span', { class: 'offname' }, h('b', {}, e.name || what(e)), e.name && e.name !== what(e) ? h('small', { class: 'muted' }, ' · ' + what(e)) : null),
       h('span', { class: 'small muted' }, e.start === e.end ? dateText(e.start) : `${dateText(e.start)} – ${dateText(e.end)}`),
       e.kind !== 'positionOverride' && rotation.length > 1 ? h('span', { class: 'small muted' }, e.rotation === 'keep' ? 'rotation moves on' : 'rotation waits') : h('span'),
       btn(k.ico('close', 14), () => edit((c) => { c.exceptions = c.exceptions.filter((x) => x.id !== e.id); }), { kind: 'quiet', aria: `Remove ${e.name || 'this day'}` })));
@@ -196,8 +196,7 @@
       edit((c) => { c.exceptions = (c.exceptions || []).concat(ex); });
     };
     const date = (key, label) => h('input', { type: 'date', value: f[key], 'aria-label': label, on: { change: (e) => { f[key] = e.target.value; } } });
-    return h('div', { class: 'card stack' }, h('h2', {}, 'Days off and special days'),
-      h('p', { class: 'small muted' }, 'Holidays, snow days, early dismissals and days that follow another day’s schedule. Add as many as you like, over one day or several.'),
+    return h('div', { class: 'card stack' }, h('h2', {}, 'Days off and special days', k.help('Holidays, snow days, early dismissals and days that follow another schedule, for one day or several.')),
       exceptions.length ? h('ul', { class: 'offlist' }, list) : h('p', { class: 'muted small' }, 'None yet.'),
       h('div', { class: 'stack addoff' },
         h('div', { class: 'row', role: 'group', 'aria-label': 'Kind' }, [['closed', 'No school'], ['special', 'Different schedule'], ...(rotation.length > 1 ? [['positionOverride', 'Counts as another day']] : [])].map(([id, n]) => k.chip(n, f.kind === id, () => { f.kind = id; ctx.act.redraw(); }))),
@@ -240,11 +239,10 @@
       ui.term = { name: '', start: '', end: '', restart: false, own: false };
       await save(term);
     };
-    return h('div', { class: 'card stack' }, h('h2', {}, 'Terms'),
-      h('p', { class: 'small muted' }, 'Optional. Split the year into semesters, trimesters or quarters. Each term uses the year’s periods and times unless you give it its own, and can restart the rotation.'),
-      terms.length ? h('ul', { class: 'offlist' }, terms.map((x) => h('li', { class: 'offrow' },
+    return h('div', { class: 'card stack' }, h('h2', {}, 'Terms', k.help('Optional semesters, trimesters or quarters. Terms inherit the year unless given their own day types, and can restart the rotation.')),
+      terms.length ? h('ul', { class: 'offlist' }, terms.map((x) => h('li', { class: 'termrow' },
         h('input', { type: 'text', value: x.name, maxlength: 60, 'aria-label': 'Term name', on: { change: (e) => editTerm(x, (c) => { c.name = e.target.value.trim() || c.name; }) } }),
-        h('span', { class: 'row nowrap' }, h('input', { type: 'date', value: x.start, 'aria-label': 'First day', on: { change: (e) => e.target.value && editTerm(x, (c) => { c.start = e.target.value; }) } }), h('input', { type: 'date', value: x.end || '', 'aria-label': 'Last day', on: { change: (e) => e.target.value && editTerm(x, (c) => { c.end = e.target.value; }) } })),
+        h('span', { class: 'termdates' }, h('input', { type: 'date', value: x.start, 'aria-label': 'First day', on: { change: (e) => e.target.value && editTerm(x, (c) => { c.start = e.target.value; }) } }), h('input', { type: 'date', value: x.end || '', 'aria-label': 'Last day', on: { change: (e) => e.target.value && editTerm(x, (c) => { c.end = e.target.value; }) } })),
         h('span', { class: 'small muted' }, x.ownDays ? 'own days' : x.restartRotation ? 'restarts rotation' : ''),
         btn(k.ico('close', 14), () => { if (ctx.act.confirm(`Remove ${x.name}? The year’s schedule still applies on those days.`)) ctx.act.cal('removeTimetable', { id: x.id }); }, { kind: 'quiet', aria: `Remove ${x.name}` })))) : h('p', { class: 'muted small' }, 'No terms.'),
       !terms.length ? h('div', { class: 'row' }, h('span', { class: 'small muted' }, 'Split the year into'), Object.entries({ twoSemesters: 'Two semesters', threeTrimesters: 'Three trimesters', fourQuarters: 'Four quarters' }).map(([id, n]) => btn(n, () => split(id), { kind: 'quiet' }))) : null,
@@ -258,7 +256,7 @@
   function removeCard(ctx, k, t) {
     const { h, btn } = k;
     return h('div', { class: 'card stack' }, h('h2', {}, 'Remove this schedule'),
-      h('p', { class: 'small muted' }, 'Your calendar, events and the other schedules stay. If you share schedules with Nexus Desk, it disappears there too.'),
+      h('p', { class: 'small muted' }, 'Events and other schedules stay. If you share schedules with Nexus Desk, it is removed there too.'),
       h('div', { class: 'row' }, btn(`Remove “${t.name}”`, async () => {
         if (!ctx.act.confirm(`Remove “${t.name}” and its terms? Your events stay.`)) return;
         const live = root.NexusCalStore.active(ctx.cal).timetables, kids = live.filter((x) => low(x.parentID) === low(t.id));
