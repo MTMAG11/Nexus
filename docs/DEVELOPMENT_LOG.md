@@ -281,3 +281,8 @@ Release build. Not run yet: e2e suites, upgrade tests (phase 6 battery).
 Not done: grades channel (moved to phase 4 with the screen that uses it, still required); Desk UI (phases 2-6); visual audit and audit doc.
 Approval: owner approved the plan; no checkpoint reached yet.
 
+
+## 2026-12-17: V1.4.3 phases 2-3 (checkpoint A), Claude Sonnet 5.5
+- Desk theme engine and shell, Today Day Line hero, Settings window with Appearance tab, Tasks grouped by when, Needs attention view, Schedule opens at the current time.
+- Tests: `NexusDesk/scripts/test.sh` passed (Shared 374, Desk 4). Visual checks on made-up demo data only.
+- Stopped for the owner's Xcode review (checkpoint A). Nothing merged, versioned or distributed.

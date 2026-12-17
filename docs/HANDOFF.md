@@ -4,7 +4,7 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-17, V1.4.3 plan written.
+Last updated: 2026-12-17, V1.4.3 at checkpoint A.
 
 ## State
 
@@ -33,7 +33,10 @@ Phase state:
   - Grades channel (decision 1) is deliberately built in phase 4 together with the Courses screen that uses it, so its schema is designed from what is shown. It is not dropped: explicit opt-in, extension to Desk only, local only; update `NexusDesk/docs/security.md` when built.
   - `nx:look` holds only sync stamps; the data itself (settings, courses) is already in the backup, so the backup format did not change. A restore does not push restored looks to Desk until they are changed; this is intended (a restore never switches sharing or overwrites the other product).
   - Not yet wired: Desk does not yet display covers/GIFs or use `Course.nickname` etc.; the bridge `ping` reports sync 3. Desk-side UI for looks comes with phases 2-4.
-- Phases 2-6: not started (Desk shell and design system; Today/Schedule/Tasks; Courses/Projects/Needs attention; connectivity, snapshot import; presets, two-way themes, audits, beta).
+- Phase 2 shell and design system: **done** for checkpoint A. Native theme engine (`DeskTheme`, `.deskThemed().environment(model)` order matters), grouped sidebar, Settings window (⌘,) with an Appearance tab (theme tiles for all built-ins and presets, accent, spacing, text size; writes `preferences.look`, which sync captures), Needs attention view (overdue + not placed + notes, sidebar count). Terminal and Paper checked visually; the other 14 themes are not yet audited screen by screen.
+- Phase 3 Today/Schedule/Tasks: **ready for checkpoint A (owner review in Xcode).** Today: Day Line hero. Schedule: opens at the current time (anchor fix in `ScheduleTimeline.swift`). Tasks: grouped by when (Overdue, Today, Tomorrow, This week…), filter/View menu. Not yet done in this phase: a Tomorrow/This-week strip on Today and extra dashboard customisation controls; decide after the owner's review.
+- Phases 4-6: not started (Courses with covers/GIFs/nicknames and grades channel, Projects; connectivity and snapshot import; presets, two-way theme UI, audits, beta). Courses currently only renamed from School.
+- Dev tooling: DEBUG-only `DemoData` (`NEXUSDESK_DEMO=1`, `NEXUSDESK_HOME`, `NEXUSDESK_LOOK`, `NEXUSDESK_NOW`) seeds made-up data; new Swift files must be added with `NexusDesk/scripts/add-source.py`.
 
 ## Roadmap and pending features
 

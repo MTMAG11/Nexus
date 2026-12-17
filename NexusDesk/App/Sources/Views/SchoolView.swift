@@ -20,7 +20,7 @@ struct SchoolView: View {
         let selected = selection.intersection(groups.flatMap { $0.items.map(\.id) })
 
         VStack(spacing: 0) {
-            PageHeader(title: "School", subtitle: subtitle) {
+            PageHeader(title: "Courses", subtitle: subtitle) {
                 TextField("Filter", text: $query).textFieldStyle(.roundedBorder).frame(width: 160)
                 if model.hasFeedURL {
                     Button { Task { await model.syncFeed(announce: true) } } label: {

@@ -1,6 +1,7 @@
 import SwiftUI
 import NexusCore
 
+/// Needs attention: what is late and what has not been placed yet, in one complete view. Today only points here.
 struct InboxView: View {
     @Environment(AppModel.self) private var model
     @State private var capture = ""
@@ -11,40 +12,69 @@ struct InboxView: View {
             .sorted { $0.createdAt > $1.createdAt }
     }
 
+    static func overdueAssignments(_ data: AppData, now: Date) -> [Assignment] {
+        data.assignments.filter { $0.deletedAt == nil && $0.isOverdue(now: now) }.sorted { ($0.dueDate ?? .distantPast) < ($1.dueDate ?? .distantPast) }
+    }
+
+    static func overdueTasks(_ data: AppData, now: Date) -> [TaskItem] {
+        data.tasks.filter { $0.deletedAt == nil && $0.isOverdue(now: now) }.sorted { ($0.dueDate ?? .distantPast) < ($1.dueDate ?? .distantPast) }
+    }
+
+    /// The number shown beside the sidebar entry.
+    static func count(_ data: AppData, now: Date) -> Int {
+        overdueAssignments(data, now: now).count + overdueTasks(data, now: now).count + inbox(data).count
+    }
+
     var body: some View {
+        let late = Self.overdueAssignments(model.data, now: model.now)
+        let lateTasks = Self.overdueTasks(model.data, now: model.now)
         let items = Self.inbox(model.data)
         let notes = model.data.notes.sorted { $0.modifiedAt > $1.modifiedAt }
+        let nothing = late.isEmpty && lateTasks.isEmpty && items.isEmpty
         VStack(spacing: 0) {
-            PageHeader(title: "Inbox", subtitle: "Capture now, organise later") {
+            PageHeader(title: "Needs attention", subtitle: nothing ? "" : "\(late.count + lateTasks.count + items.count) to look at") {
                 Button { model.editor = .note(Note(title: ""), isNew: true) } label: { Label("New Note", systemImage: "square.and.pencil") }
             }
-            VStack(alignment: .leading, spacing: 4) {
-                TextField("What's on your mind?  Press Return to capture", text: $capture)
-                    .textFieldStyle(.roundedBorder).controlSize(.large)
-                    .onSubmit { model.capture(capture); capture = "" }
-                CapturePreview(text: capture)
-            }
-            .padding(.horizontal, 24)
-            List {
-                SwiftUI.Section("Unsorted tasks (\(items.count))") {
-                    if items.isEmpty { Hint("Inbox zero. Anything captured without a date or project lands here.") }
-                    ForEach(items) { TaskRow(task: $0) }
-                }
-                SwiftUI.Section("Notes (\(notes.count))") {
-                    if notes.isEmpty { Hint("Notes you write appear here.") }
-                    ForEach(notes) { note in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(note.title).lineLimit(1)
-                            Text(note.body.isEmpty ? "No text" : note.body).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        TextField("Capture something…  Return to add", text: $capture)
+                            .textFieldStyle(.roundedBorder).controlSize(.large)
+                            .onSubmit { model.capture(capture); capture = "" }
+                        CapturePreview(text: capture)
+                    }
+                    if nothing {
+                        DeskEmpty(icon: "checkmark.circle", title: "Nothing needs you", detail: "Nothing is late and everything you captured has a place.")
+                    }
+                    if !late.isEmpty || !lateTasks.isEmpty {
+                        Card(title: "Overdue", count: late.count + lateTasks.count) {
+                            ForEach(late) { AssignmentRow(assignment: $0) }
+                            ForEach(lateTasks) { TaskRow(task: $0) }
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .hoverRow()
-                        .onTapGesture { model.editor = .note(note, isNew: false) }
+                    }
+                    if !items.isEmpty {
+                        Card(title: "Not placed yet", count: items.count) {
+                            ForEach(items) { TaskRow(task: $0) }
+                        }
+                    }
+                    if !notes.isEmpty {
+                        Card(title: "Notes", count: notes.count) {
+                            ForEach(notes) { note in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(note.title.isEmpty ? "Untitled" : note.title).lineLimit(1)
+                                    if !note.body.isEmpty { Text(note.body).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .hoverRow()
+                                .onTapGesture { model.editor = .note(note, isNew: false) }
+                            }
+                        }
                     }
                 }
+                .padding(.horizontal, 24).padding(.bottom, 24)
             }
-            .listStyle(.inset)
-            .scrollContentBackground(.hidden)
         }
+        .frame(maxWidth: 860)
+        .frame(maxWidth: .infinity)
     }
 }

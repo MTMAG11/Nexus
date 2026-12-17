@@ -6,6 +6,7 @@ struct TasksView: View {
     enum Sort: String, CaseIterable { case due = "Due date", priority = "Priority", title = "Title", created = "Newest" }
 
     @Environment(AppModel.self) private var model
+    @Environment(\.desk) private var desk
     @State private var filter = Filter.open
     @State private var sort = Sort.due
     @State private var query = ""
@@ -55,45 +56,90 @@ struct TasksView: View {
         .sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
     }
 
+    private enum Entry: Identifiable {
+        case task(TaskItem), work(Assignment)
+        var id: UUID { switch self { case .task(let t): return t.id; case .work(let a): return a.id } }
+        var due: Date? { switch self { case .task(let t): return t.dueDate; case .work(let a): return a.dueDate } }
+        var done: Bool { switch self { case .task(let t): return t.isCompleted; case .work(let a): return a.isCompleted } }
+    }
+
+    /// When an entry is due, in words a person uses: the groups of the list.
+    private func bucket(_ e: Entry) -> (rank: Int, title: String) {
+        let cal = Calendar.current, today = cal.startOfDay(for: model.now)
+        guard let due = e.due else { return (6, "No date") }
+        let day = cal.startOfDay(for: due)
+        let overdue: Bool = { switch e { case .task(let t): return t.isOverdue(now: model.now); case .work(let a): return a.isOverdue(now: model.now) } }()
+        if overdue { return (0, "Overdue") }
+        let days = cal.dateComponents([.day], from: today, to: day).day ?? 0
+        if days <= 0 { return (1, "Today") }
+        if days == 1 { return (2, "Tomorrow") }
+        if days < 7 { return (3, "This week") }
+        if days < 14 { return (4, "Next week") }
+        return (5, "Later")
+    }
+
     var body: some View {
         let tasks = tasks
         let assignments = assignments
+        let entries: [Entry] = (assignments.map(Entry.work) + tasks.map(Entry.task)).sorted {
+            sort == .due || filter == .completed ? ($0.due ?? .distantFuture) < ($1.due ?? .distantFuture) : false
+        }
+        let grouped: [(String, [Entry])] = {
+            if filter == .completed || sort != .due { return [(filter == .completed ? "Completed" : "Tasks", entries)] }
+            return Dictionary(grouping: entries, by: { bucket($0).rank }).sorted { $0.key < $1.key }.map { (bucket($0.value[0]).title, $0.value) }
+        }()
         VStack(spacing: 0) {
-            PageHeader(title: "Tasks", subtitle: "\(tasks.count) task\(tasks.count == 1 ? "" : "s")") {
-                TextField("Filter", text: $query).textFieldStyle(.roundedBorder).frame(width: 160)
+            PageHeader(title: "Tasks", subtitle: entries.isEmpty ? "" : "\(entries.count) \(filter == .completed ? "done" : "open")") {
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("Filter", text: $query).textFieldStyle(.plain).frame(width: 140)
+                }
+                .padding(.horizontal, 8).padding(.vertical, 5)
+                .background(desk.surface, in: RoundedRectangle(cornerRadius: max(5, desk.radius), style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: max(5, desk.radius), style: .continuous).strokeBorder(desk.border.opacity(0.8)))
+                Menu {
+                    Toggle("Include assignments", isOn: $includeAssignments)
+                    Picker("Project", selection: $projectID) {
+                        Text("All projects").tag(UUID?.none)
+                        ForEach(model.data.projects) { Text($0.name).tag(UUID?.some($0.id)) }
+                    }
+                    Picker("Sort by", selection: $sort) { ForEach(Sort.allCases, id: \.self) { Text($0.rawValue) } }
+                } label: { Label("View", systemImage: "line.3.horizontal.decrease") }
+                    .menuStyle(.borderlessButton).fixedSize()
                 Button { model.newTask(project: projectID) } label: { Label("New Task", systemImage: "plus") }
                     .buttonStyle(.borderedProminent)
             }
-            HStack {
-                Picker("Show", selection: $filter) { ForEach(Filter.allCases, id: \.self) { Text($0.rawValue) } }
-                    .pickerStyle(.segmented).labelsHidden().fixedSize()
-                Spacer()
-                Toggle("Assignments", isOn: $includeAssignments)
-                Picker("Project", selection: $projectID) {
-                    Text("All projects").tag(UUID?.none)
-                    ForEach(model.data.projects) { Text($0.name).tag(UUID?.some($0.id)) }
-                }
-                .fixedSize()
-                Picker("Sort", selection: $sort) { ForEach(Sort.allCases, id: \.self) { Text($0.rawValue) } }.fixedSize()
-            }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 8)
+            Picker("Show", selection: $filter) { ForEach(Filter.allCases, id: \.self) { Text($0.rawValue) } }
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
+                .padding(.horizontal, 24).padding(.bottom, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-            if tasks.isEmpty && assignments.isEmpty {
-                ContentUnavailableView(filter == .completed ? "Nothing completed yet" : "All clear", systemImage: "checkmark.seal",
-                                       description: Text(query.isEmpty ? "Press ⌘N to add a task." : "Nothing matches “\(query)”."))
-            } else {
-                List {
-                    if !assignments.isEmpty {
-                        SwiftUI.Section("Assignments") { ForEach(assignments) { AssignmentRow(assignment: $0) } }
-                    }
-                    if !tasks.isEmpty {
-                        SwiftUI.Section("Tasks") { ForEach(tasks) { TaskRow(task: $0) } }
-                    }
+            if entries.isEmpty {
+                ScrollView {
+                    DeskEmpty(icon: filter == .completed ? "checkmark.seal" : "sun.max", title: filter == .completed ? "Nothing completed yet" : query.isEmpty ? "All clear" : "No matches",
+                              detail: query.isEmpty ? (filter == .open ? "Nothing is waiting. Add something, or enjoy it." : "Nothing here right now.") : "Nothing matches “\(query)”.",
+                              action: query.isEmpty && filter != .completed ? "New Task" : nil) { model.newTask(project: projectID) }
+                        .padding(.top, 40)
                 }
-                .listStyle(.inset)
-                .scrollContentBackground(.hidden)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        ForEach(grouped, id: \.0) { title, items in
+                            Card(title: title, count: items.count) {
+                                ForEach(items) { e in
+                                    switch e {
+                                    case .task(let t): TaskRow(task: t)
+                                    case .work(let a): AssignmentRow(assignment: a)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 24).padding(.bottom, 24)
+                }
             }
         }
+        .frame(maxWidth: 860)
+        .frame(maxWidth: .infinity)
     }
 }

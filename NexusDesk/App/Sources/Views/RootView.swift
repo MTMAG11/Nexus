@@ -136,7 +136,7 @@ struct RootView: View {
         switch section {
         case .tasks: return model.data.tasks.filter { $0.deletedAt == nil && $0.isOverdue(now: model.now) }.count
         case .school: return model.data.assignments.filter { $0.deletedAt == nil && !$0.conflicts.isEmpty }.count
-        case .inbox: return InboxView.inbox(model.data).count
+        case .inbox: return InboxView.count(model.data, now: model.now)
         default: return 0
         }
     }

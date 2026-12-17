@@ -52,7 +52,11 @@ struct ScheduleTimeline: View {
                     ScrollView(.vertical, showsIndicators: true) {
                         grid(columns, range: range, width: geo.size.width, hourHeight: hh, minHeight: geo.size.height)
                     }
-                    .onAppear { jump(proxy, columns, range, hh, geo.size.height, animated: false) }
+                    .onAppear {
+                        jump(proxy, columns, range, hh, geo.size.height, animated: false)
+                        // The grid has no height on the first pass, so a jump then lands at the top; once more after layout.
+                        for delay in [0.25, 0.7] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { jump(proxy, columns, range, hh, geo.size.height, animated: false) } }
+                    }
                     .onChange(of: model.scheduleJump) { jump(proxy, columns, range, hh, geo.size.height, animated: true) }
                     .onChange(of: days) { jump(proxy, columns, range, hh, geo.size.height, animated: false) }
                 }
@@ -86,7 +90,7 @@ struct ScheduleTimeline: View {
         let hasNow = columns.contains { DayTimeline.nowMinute(model.now, on: $0.day, zone: zone) != nil }
         // Today opens at the current time; any other day opens at its first entry (or the morning).
         let target = hasNow ? "now" : "first"
-        let anchor: UnitPoint = hasNow ? .center : .top
+        let anchor: UnitPoint = .center
         if animated { withAnimation { proxy.scrollTo(target, anchor: anchor) } } else { proxy.scrollTo(target, anchor: anchor) }
     }
 
@@ -102,8 +106,8 @@ struct ScheduleTimeline: View {
             }
             if !column.banners.isEmpty {
                 VStack(alignment: .leading, spacing: 2) {
-                    ForEach(column.banners.prefix(5)) { AgendaRow(item: $0) }
-                    if column.banners.count > 5 { Text("+\(column.banners.count - 5) more in Calendar").font(.caption).foregroundStyle(.secondary) }
+                    ForEach(column.banners.prefix(3)) { AgendaRow(item: $0) }
+                    if column.banners.count > 3 { Text("+\(column.banners.count - 3) more in Calendar").font(.caption).foregroundStyle(.secondary) }
                 }
             }
         }
@@ -160,7 +164,10 @@ struct ScheduleTimeline: View {
         return ZStack(alignment: .topLeading) {
             Color.clear.frame(width: width, height: max(total + 8, minHeight)).id("top")
             let firstMinute = columns.flatMap(\.placements).map(\.startMinute).min() ?? 8 * 60
-            Color.clear.frame(width: 1, height: 1).padding(.top, max(0, y(Double(max(range.start, firstMinute - 45))))).id("first")
+            Color.clear.frame(width: 1, height: 300).padding(.top, max(0, y(Double(max(range.start, firstMinute - 45))))).id("first")
+            if let m = columns.compactMap({ DayTimeline.nowMinute(model.now, on: $0.day, zone: zone) }).first {
+                Color.clear.frame(width: 1, height: 300).padding(.top, max(0, y(min(max(m, Double(range.start)), Double(range.end))) - 150)).id("now")
+            }
             // Hour lines and labels.
             ForEach(Array(stride(from: range.start, through: range.end, by: 60)), id: \.self) { minute in
                 Rectangle().fill(Color.primary.opacity(0.10)).frame(width: width - gutter, height: 1)
@@ -264,7 +271,6 @@ struct ScheduleTimeline: View {
             Text(model.schoolTime(model.now)).font(.system(size: 9, weight: .bold)).monospacedDigit().foregroundStyle(.white)
                 .padding(.horizontal, 3).padding(.vertical, 1).background(Color.red, in: RoundedRectangle(cornerRadius: 3))
                 .offset(x: x - gutter + 2, y: y - 7)
-            Color.clear.frame(width: 1, height: 1).padding(.top, y).id("now")
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
