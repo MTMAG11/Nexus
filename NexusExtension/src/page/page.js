@@ -526,7 +526,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
   /** Remembers pages you open, for the Recent list. */
   function recordVisit(ctx) {
     const kind = pageKind();
-    if (!ctx.settings.features.navigation || ctx.restricted || kind === 'home' || kind === 'other') return;
+    if (!ctx.settings.features.navigation || ctx.restricted || kind === 'home' || kind === 'other' || kind === 'gradereport') return;
     const url = location.href.split('#')[0];
     if (ctl.recorded === url) return;
     ctl.recorded = url;
