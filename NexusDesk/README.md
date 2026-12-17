@@ -19,7 +19,7 @@ that syncs assignments from your own Schoology courses. No account, server or su
 
 ## Requirements
 
-macOS 14 or later (built and tested on macOS 27.2 with Xcode 27.2 only), [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`), Google Chrome for the extension.
+macOS 14 or later (built and tested on macOS 27.2 with Xcode 27.2 only), Xcode (the project is committed: open `../Nexus.xcworkspace`), Google Chrome for the extension.
 
 ## Install the app
 

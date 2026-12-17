@@ -15,7 +15,7 @@ There is no server and no open port. The extension calls `chrome.runtime.sendNat
 | Host name `com.nexusdesk.bridge` | both | `NexusExtension/src/background.js` (`HOST`), `Shared/Sources/NexusCore/Sync/BridgeHost.swift` (`hostName`) |
 | Extension ID | both | derived from the public `key` in `NexusExtension/manifest.json`; copied to `BridgeHost.extensionID` |
 | Host manifest | `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.nexusdesk.bridge.json` | written by the app: **Settings › Schoology › Install Connection** |
-| Message framing, size limits | app | `Shared/Sources/NexusCore/Sync/` (`NativeMessaging`, `ExtensionImport.maxBytes`) |
+| Message framing, size limits | app | `NexusDesk/Sources/NexusNativeMessaging/` (`NativeMessaging`, `BridgeTransport`), `Shared/Sources/NexusCore/Sync/` (`ExtensionImport.maxBytes`, `BridgeHost.maxReplyBytes`) |
 
 ## Requests and replies
 
@@ -46,7 +46,7 @@ Chrome not restarted). Everything else is an `ok: false` reply with a plain-lang
 - The Nexus Desk link is an optional module of Nexus Extension (off by default, `features.desk`). With it off the extension never calls `sendNativeMessage`. Existing installs that had synced data keep it on.
 - Nexus Extension V1.0.1 uses manifest `version` 1.5.1 (`version_name` 1.0.1) so Chrome's version ordering stays monotonic; nothing in this protocol depends on it.
 - The Chrome Web Store assigns its own extension ID; a store-installed copy needs a deliberate allowlist change in the app. See `NexusExtension/store/release-checklist.md`.
-- Each product has its own version number (`NexusDesk/App/project.yml` `MARKETING_VERSION`; `NexusExtension/manifest.json` `version`). They are not meant to match.
+- One public version for both products (`version.json`, see versioning.md). Both show the same public version; Chrome's manifest `version` and Apple's build number are separate, rising numbers derived from it.
 - Shared changes have their own version, `protocol` in `sync` requests (currently 2; 1 is still accepted and carries done marks only); a different number is refused with `code: "version"`. An app without it answers `Unknown request.` and the extension offers imports only.
 - Compatibility is carried by the import format (`formatVersion`, currently 1) and by the request types above.
   New optional fields may be added; changing or removing a field, a request type or a reply field needs a new
@@ -78,5 +78,5 @@ Chrome not restarted). Everything else is an `ok: false` reply with a plain-lang
   Swift test `testWholePipelineFromTheExtensionsPayload` reads it from `Shared/Tests/NexusCoreTests/SchoologySyncTests.swift`
   and runs it through the bridge, inbox, database and lists. This is the one deliberate file dependency from the
   app on the extension; both CI workflows watch it.
-- `NexusDesk/Tests/NexusNativeMessagingTests/BridgeTests.swift` covers framing, limits, the allowed origin and acknowledgements.
+- `NexusDesk/Tests/NexusNativeMessagingTests/BridgeTests.swift` covers framing, limits and the allowed origin; `Shared/Tests/NexusCoreTests/BridgeAcknowledgementTests.swift` covers queuing and acknowledgements.
 - Real Chrome with a signed-in Schoology account is not automated: [NexusDesk/docs/verification.md](../NexusDesk/docs/verification.md).

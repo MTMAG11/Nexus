@@ -2,6 +2,19 @@
 
 Beta packages are built locally, kept on the owner's Desktop and not published.
 
+## 1.4.1 (manifest 1.9.1)
+
+Technical release: nothing a student sees changed except the version number. Nexus Extension and Nexus Desk now share one
+public version, kept in `version.json` at the repository root (see `docs/versioning.md`); the manifest `version` is
+derived from it and still rises with every release so Chrome upgrades in place.
+
+- Repository restructured: the Swift core moved to `Shared/`, shared test vectors to `Contracts/`, Chrome's native
+  messaging transport split out of the core, a committed Xcode project and workspace for Nexus Desk. See
+  `docs/architecture.md` and `docs/audit-1.4.1.md`.
+- Stored data, the sync protocol (2) and the extension ID are unchanged. Upgrade tests from 1.0.2, 1.3.0, 1.3.5, 1.3.6,
+  1.3.7, 1.3.8 (beta 4 and 5) and 1.4.0 pass.
+- What's new lists the version change.
+
 ## 1.4.0 (manifest 1.9.0)
 - Calendar: month, week, day and agenda views over your Schoology deadlines (read-only), your school day and your own
   events. Events can be timed, all day or several days, and can repeat daily, on weekdays, weekly (chosen days),

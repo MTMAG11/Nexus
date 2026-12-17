@@ -28,20 +28,21 @@ Nothing here is published to the Mac App Store, the Chrome Web Store or any othe
 ## Repository
 
 ```
-NexusDesk/        Mac app: App/ (SwiftUI + XcodeGen), Sources/ (NexusCore), Tests/, scripts/, docs/
+Shared/           Swift package NexusCore: models, engines, sync, persistence (no UI, no platform transport)
+NexusDesk/        Mac app: NexusDesk.xcodeproj, App/, Config/, the Chrome bridge, scripts/, docs/
 NexusExtension/   Chrome extension: manifest.json, src/, tests/, scripts/
-docs/             Cross-product documents: integration.md, import-format.md, development.md
-scripts/          Repository-wide checks
-.github/          CI: one workflow per product, plus repository checks
+Contracts/        Test vectors both languages must answer identically
+docs/             architecture.md, versioning.md, integration.md, sync.md, development.md ...
+Nexus.xcworkspace Open in Xcode
+version.json      The one public version
 ```
 
-Future products get their own top-level folder (`NexusMobile/`, `Website/`, `Shared/`) when work on them starts.
-Each product has its own version number; they are not synchronized.
+Future products get their own top-level folder (`NexusMobile/`, `Website/`) when work on them starts.
+Both products share one public version, `version.json` (see [docs/versioning.md](docs/versioning.md)).
 
 ## Get started
 
-Requires macOS 14+, Xcode, [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`) and, for the
-extension, Google Chrome.
+Requires macOS 14+, Xcode and, for the extension, Google Chrome. `make xcode` opens the project.
 
 ```bash
 git clone https://github.com/MTMAG11/Nexus.git

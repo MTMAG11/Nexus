@@ -5,14 +5,14 @@
  markup, scanner.js walks the courses, offscreen.html runs it, background.js keeps the results. The boundary
  between the two is described in ../docs/integration.md.)
 
-Sources/NexusCore/      Everything without a UI, covered by tests.
+../Shared/Sources/NexusCore/  Everything without a UI, covered by tests (see ../../docs/architecture.md)
   Models/               Plain value types
   Persistence/          SQLite store, migrations, backup
   Sync/                 Matching and reconciliation, feed and extension importers, bridge
   ICal/                 ical.js in JavaScriptCore
   Logic/                Quick capture, recurrence, agenda, search, notification plan, reminder merge
   Timetable/            School timetables: dates, rotation engine, exceptions, terms (no UI, see timetable.md)
-Sources/NexusBridge/    The native messaging host Chrome launches
+Sources/NexusNativeMessaging/ + Sources/nexus-bridge/   Chrome's transport and the host program Chrome launches
 App/Sources/            SwiftUI views, EventKit, notifications, keychain, hot key
 ```
 

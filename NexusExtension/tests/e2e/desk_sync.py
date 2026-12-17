@@ -61,8 +61,8 @@ def records(kind):
 def desk_done(): return sorted(a['schoologyID'] for a in records('assignment') if a.get('completedAt') is not None)
 def desk_change(change):
     env = dict(os.environ, NEXUS_E2E_HOME=home, NEXUS_E2E_CHANGE=change)
-    r = subprocess.run(['swift', 'test', '--filter', 'testEndToEndDeskChange'], cwd=REPO + '/NexusDesk', env=env, capture_output=True, text=True)
-    if r.returncode: print(r.stdout[-2000:], r.stderr[-2000:]); raise SystemExit('the Desk change failed')
+    r = subprocess.run(['swift', 'test', '--filter', 'testEndToEndDeskChange'], cwd=REPO + '/Shared', env=env, capture_output=True, text=True)
+    if r.returncode or 'Executed 1 test' not in r.stdout + r.stderr: print(r.stdout[-2000:], r.stderr[-2000:]); raise SystemExit('the Desk change did not run')
 
 c = CDP(profile)
 try:

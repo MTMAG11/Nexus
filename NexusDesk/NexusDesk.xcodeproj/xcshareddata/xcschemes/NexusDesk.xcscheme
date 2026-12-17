@@ -40,7 +40,31 @@
          </BuildableReference>
       </MacroExpansion>
       <Testables>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "NexusCoreTests"
+               BuildableName = "NexusCoreTests"
+               BlueprintName = "NexusCoreTests"
+               ReferencedContainer = "container:../Shared">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "NexusNativeMessagingTests"
+               BuildableName = "NexusNativeMessagingTests"
+               BlueprintName = "NexusNativeMessagingTests"
+               ReferencedContainer = "container:.">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
+      <CommandLineArguments>
+      </CommandLineArguments>
    </TestAction>
    <LaunchAction
       buildConfiguration = "Debug"
