@@ -14,8 +14,9 @@ Last updated: 2026-12-17, after the agent-handoff documentation task (no applica
   for 1.4.2.4 (Extension, Desk, Repository).
 - **Beta archive:** `beta-builds/` holds `Nexus-Extension-1.4.2.3-beta.zip` and `Nexus-Extension-1.4.2.4-beta.zip` (ignored by
   Git; older packages are in the owner's Desktop folder; details in `NexusExtension/CHANGELOG.md`).
-- **Working copy:** `NexusDesk/NexusDesk.xcodeproj/xcshareddata/xcschemes/NexusDesk.xcscheme` showed a modification that is the
-  owner's Xcode change. It is not committed and not ours: leave it.
+- **Working copy:** clean at the last check. Earlier, an uncommitted Xcode change to `NexusDesk.xcscheme` (the owner's, not ours)
+  appeared and later vanished. If a change you did not make shows up in `git status`, leave it alone and say so. One old stash
+  (`stash@{0}`, on the retired `feature/v1.4.2`) also exists: not ours to drop.
 - **The owner's Chrome** loads `NexusExtension/` from this checkout as the daily extension. Never ask them to Remove it.
 
 ## Active work
