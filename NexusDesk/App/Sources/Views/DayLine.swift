@@ -69,7 +69,7 @@ struct DayStrip: View {
     var live: Bool
     @Binding var picked: String?
 
-    private let gap: CGFloat = 4, height: CGFloat = 78
+    private let gap: CGFloat = 4, height: CGFloat = 62
 
     private func choose(_ b: ResolvedBlock) { withAnimation(.snappy(duration: 0.25)) { picked = picked == b.id ? nil : b.id } }
 

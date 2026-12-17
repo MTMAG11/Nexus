@@ -6,9 +6,28 @@ struct AppearanceSettings: View {
     @Environment(AppModel.self) private var model
     @Environment(\.desk) private var desk
 
+    @State private var naming: Naming?
+    @State private var nameText = ""
+    @State private var confirmDelete: ThemePreset?
+    private enum Naming: Identifiable { case save, rename(String), duplicate(String)
+        var id: String { switch self { case .save: return "save"; case .rename(let i): return "r" + i; case .duplicate(let i): return "d" + i } } }
     private var look: LookState { model.data.preferences.look ?? LookState() }
     private func edit(_ change: @escaping (inout LookState) -> Void) {
         model.edit { var l = $0.preferences.look ?? LookState(); change(&l); $0.preferences.look = l }
+    }
+
+    private var namingTitle: String {
+        switch naming { case .save?: return "Name this theme"; case .rename?: return "Rename theme"; case .duplicate?: return "Name the copy"; case nil: return "" }
+    }
+    private var namingButton: String { if case .save? = naming { return "Save" }; if case .rename? = naming { return "Rename" }; return "Duplicate" }
+    private func commitNaming() {
+        switch naming {
+        case .save?: model.savePreset(named: nameText, from: desk.spec)
+        case .rename(let id)?: model.renamePreset(id, to: nameText)
+        case .duplicate(let id)?: model.duplicatePreset(id, as: nameText)
+        case nil: break
+        }
+        naming = nil
     }
 
     var body: some View {
@@ -24,9 +43,22 @@ struct AppearanceSettings: View {
                     ForEach(presets) { p in
                         let spec = Themes.resolve(look: { var l = LookState(); l.theme = p.presetID; return l }(), presets: [p], systemIsDark: false)
                         ThemeTile(name: p.name, spec: spec, selected: chosen == p.presetID) { edit { $0.theme = p.presetID } }
+                            .contextMenu {
+                                Button("Rename…") { nameText = p.name; naming = .rename(p.presetID) }
+                                Button("Duplicate") { nameText = p.name; naming = .duplicate(p.presetID) }
+                                Button("Export…") { model.exportPreset(p) }
+                                Divider()
+                                Button("Delete…", role: .destructive) { confirmDelete = p }
+                            }
                     }
                 }
                 .padding(.vertical, 4)
+                HStack {
+                    Button("Save Current Look as Theme…") { nameText = ""; naming = .save }
+                    Button("Import Theme…") { model.importPreset() }
+                    Spacer()
+                }
+                if presets.isEmpty { Hint("Your own themes appear here. Right-click one to rename, duplicate, export or delete it.") }
                 if model.data.syncLink != nil {
                     Label("Your theme is shared with Nexus Extension.", systemImage: "arrow.triangle.2.circlepath").font(.callout).foregroundStyle(.secondary)
                 }
@@ -46,6 +78,14 @@ struct AppearanceSettings: View {
                 }
             }
         }
+        .alert(namingTitle, isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) {
+            TextField("Name", text: $nameText)
+            Button("Cancel", role: .cancel) { naming = nil }
+            Button(namingButton) { commitNaming() }
+        }
+        .confirmationDialog("Delete this theme?", isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }), presenting: confirmDelete) { p in
+            Button("Delete “\(p.name)”", role: .destructive) { model.deletePreset(p) }
+        } message: { _ in Text("It is removed here and in Nexus Extension when they sync. Courses, grades and work are not touched.") }
     }
 }
 

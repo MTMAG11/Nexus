@@ -345,7 +345,7 @@ function shareSoon(delay = 1500) {
 /** Keeps a wake-up going exactly while there is a link to keep up to date. */
 async function scheduleShare(on) {
   if (!on) return chrome.alarms?.clear('nexus-desk');
-  if (!(await chrome.alarms?.get('nexus-desk'))) chrome.alarms?.create('nexus-desk', { periodInMinutes: 5 });
+  if (!(await chrome.alarms?.get('nexus-desk'))) chrome.alarms?.create('nexus-desk', { periodInMinutes: 2 });
 }
 
 /** Callers hold the lock. */
@@ -669,7 +669,7 @@ async function onAlarm() {
   await startSync({ mode: !lastSync?.fullAt || Date.now() - lastSync.fullAt > week ? 'full' : 'quick' });
 }
 
-const PAGE_MESSAGES = new Set(['scanned', 'signedOut', 'nxGrades', 'nxAdoptLegacy', 'nxClearCollected', 'nxOp', 'nxCal', 'nxCover', 'nxCoverArt', 'nxSweepImages', 'nxSettings', 'openPage', 'nxRefresh', 'nxCancel', 'nxEnsure', 'nxIndex']);
+const PAGE_MESSAGES = new Set(['scanned', 'signedOut', 'nxGrades', 'nxAdoptLegacy', 'nxClearCollected', 'nxOp', 'nxCal', 'nxCover', 'nxCoverArt', 'nxSnapshot', 'nxSweepImages', 'nxSettings', 'openPage', 'nxRefresh', 'nxCancel', 'nxEnsure', 'nxIndex']);
 const OWN_PAGES = new Set(['app/app.html', 'manage.html', 'desk.html']);
 
 const handlers = {
@@ -980,6 +980,25 @@ const handlers = {
     await nx.mutateData(who.scope, (d) => { const c = d.courses[String(id)]; if (c && c.cover === cover) { c.coverArt = 'asset:' + art; c.coverArtOf = cover; } });
     shareSoon();
     return { ok: true };
+  },
+  /**
+   * A one-time, read-only copy of what Nexus Desk would receive over the link, as a file, for trying a Desk build that has its own
+   * test data (Nexus Desk › Settings › Data › Import Snapshot). Nothing here changes any data, links anything or contacts anything. The
+   * file holds school work and course looks (and grades only if asked), so it stays private; it is never uploaded.
+   */
+  async nxSnapshot({ grades }) {
+    await ready;
+    const scope = await currentScope();
+    if (!scope) return { ok: false, error: 'Nexus cannot confirm which Schoology account this is. Open Schoology, sign in, then try again.' };
+    const stored = await state(), data = await nx.getData(scope), settings = await nx.getSettings(), replica = await nx.replica(), acc = accountOf(scope);
+    const cal = await calOf(scope).read(), now = Date.now(), m = chrome.runtime.getManifest();
+    const values = [...NexusSync.enrolment(data, acc.host, replica), ...NexusLookSync.enrolment(data, settings, acc.host, replica, now), ...NexusCalSync.enrolment(cal, replica)];
+    const list = Object.values(stored.items || {}).filter((i) => i.due);
+    const works = NexusShared.chunks(list).map((part) => NexusShared.payload(part, m.version, stored.lastSync?.status !== 'partial', [], context(stored)));
+    const ASSET = /^asset:([a-f0-9]{24})$/;
+    const ids = [...new Set(Object.values(data.courses).flatMap((c) => [c.cover, c.coverArt]).map((v) => (ASSET.exec(v || '') || [])[1]).filter(Boolean))];
+    return { ok: true, snapshot: { format: 'nexus-desk-snapshot', v: 1, at: now, product: m.version_name || m.version, account: acc, works, values,
+      assets: await nx.getAssets(scope, ids), grades: grades === true ? NexusGradeShare.build(data, now) : null } };
   },
   async nxSweepImages({ userId }, sender) {
     await ready;

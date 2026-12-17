@@ -392,6 +392,22 @@
       h('p', { class: 'small muted' }, on ? 'Shared: each course’s current grade, a short history and the latest changes. Turn this off and Nexus Desk erases them.' : 'Not shared. Nothing about grades is sent.'));
   }
 
+  /** A file for trying Nexus Desk on real data without linking anything (Desk must be using its own test data to take it). */
+  function snapshotCard(ctx, k) {
+    const { h, btn } = k; const status = h('p', { class: 'small muted', role: 'status' }, '');
+    const withGrades = h('input', { type: 'checkbox' }), stamp = () => new Date().toISOString().slice(0, 10);
+    return h('div', { class: 'card stack' }, h('h2', {}, 'Test copy for Nexus Desk'),
+      h('p', { class: 'small' }, 'Save a read-only copy of your courses, work, schedule, looks and pictures as a file, to try a Nexus Desk build that keeps its own test data. It links nothing and changes nothing here. The file is private: keep it on this computer.'),
+      h('label', { class: 'check' }, withGrades, h('span', {}, 'Include my grades')),
+      h('div', { class: 'row' }, btn('Save snapshot file', async () => {
+        status.textContent = 'Preparing…';
+        const r = await ctx.act.snapshot(withGrades.checked);
+        if (!r || !r.ok) { status.textContent = (r && r.error) || 'Could not prepare the file.'; return; }
+        download(ctx.doc, `nexus-desk-snapshot-${stamp()}.json`, JSON.stringify(r.snapshot));
+        status.textContent = 'Saved to your downloads. In Nexus Desk: Settings › Data › Import Snapshot.';
+      })), status);
+  }
+
   function desk(ctx, k) {
     const { h, btn } = k; const on = ctx.settings.features.desk;
     const status = h('p', { class: 'small muted', role: 'status' }, on ? 'Not checked yet.' : '');
@@ -402,7 +418,7 @@
         on ? h('div', { class: 'row' }, btn('Check connection', async () => { status.textContent = 'Checking…'; const r = await ctx.act.pingDesk(); status.textContent = r.ok ? 'Connected to Nexus Desk.' : (r.error || 'Nexus Desk did not answer. Is the app installed and open at least once?'); }),
           btn('Open sync and review', () => ctx.act.openPage('manage.html#review'), { kind: 'primary' }), btn('Open sync panel', () => ctx.act.openPage('desk.html'))) : h('p', { class: 'muted small' }, 'Off: the extension makes no attempt to contact the Mac app.'),
         status),
-      on ? doneSync(ctx, k) : null, on ? gradeShare(ctx, k) : null, on ? root.NexusViewsSchedule.calendarSync(ctx, k) : null);
+      on ? doneSync(ctx, k) : null, on ? gradeShare(ctx, k) : null, on ? root.NexusViewsSchedule.calendarSync(ctx, k) : null, snapshotCard(ctx, k));
   }
 
   function settings(ctx, params) {

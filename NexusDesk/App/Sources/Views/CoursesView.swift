@@ -161,7 +161,8 @@ struct CoursesGlance: View {
                                     .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(model.courseLabel(c)).font(desk.font(13, .medium)).lineLimit(1)
-                                    Text(facts.line).font(desk.font(11.5)).foregroundStyle(facts.overdue > 0 ? desk.danger : desk.muted).lineLimit(1)
+                                    // the sidebar already counts what is open; here only what needs a look
+                                    if facts.overdue > 0 { Text("\(facts.overdue) overdue").font(desk.font(11.5)).foregroundStyle(desk.danger).lineLimit(1) }
                                 }
                                 Spacer(minLength: 4)
                                 if let grade { GradeMark(grade: grade, size: 13) }

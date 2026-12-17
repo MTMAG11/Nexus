@@ -185,7 +185,7 @@ struct DashboardView: View {
         }
         .background(alignment: .top) {
             // The class that is on tints the top of the page: course colour meaning a course, as a glow, not a fill.
-            RadialGradient(colors: [ambient.opacity(desk.isDark ? 0.20 : 0.14), .clear], center: .init(x: 0.25, y: 0), startRadius: 0, endRadius: 620)
+            RadialGradient(colors: [ambient.opacity(desk.isDark ? 0.085 : 0.06), .clear], center: .init(x: 0.25, y: 0), startRadius: 0, endRadius: 460)
                 .frame(height: 560).frame(maxWidth: .infinity)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)

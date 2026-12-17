@@ -107,6 +107,7 @@ struct SidebarView: View {
         let layout = compact ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 4))
         return VStack(alignment: compact ? .center : .leading, spacing: 8) {
             if model.isTestData { Chip(compact ? "Test" : "Test data", color: Theme.warm) }
+            ConnectionRow(compact: compact) { openSettings() }
             layout {
                 Button { openSettings() } label: {
                     HStack(spacing: 8) {

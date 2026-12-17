@@ -52,6 +52,7 @@
       resetSettings: () => send({ type: 'nxSettings', reset: true }),
       eraseAll: () => send({ type: 'nxEraseAll' }).then(() => reload()),
       cover: (id, change) => send({ type: 'nxCover', id, change, userId: options.userId ? options.userId() : undefined }),
+      snapshot: (grades) => send({ type: 'nxSnapshot', grades }),
       sweepImages: () => send({ type: 'nxSweepImages', userId: options.userId ? options.userId() : undefined }),
       setBackground: (dataUrl) => send({ type: 'nxBackground', dataUrl }),
       go(view, params, replace, silent) {

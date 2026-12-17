@@ -189,6 +189,8 @@ window) and only agree on these. Contract: `Contracts/look-sync-vectors.json`, r
 3. Add cases to `sync-vectors.json` and to both test suites.
 4. Add it to the complete backup and restore in the same change.
 
+- Library and web covers: a course's `cover` stays `lib:<id>` or `https://…`; the extension also sends `coverArt`, an `asset:<id>` copy Desk can show. A packaged animated GIF is copied byte for byte (animated); a drawn library scene is rendered to a still; a web picture is copied as a still only when the student already allows pictures from the internet and the site lets it be read (otherwise Desk draws the course colour). Made once per cover by an extension page (`ui/coverart.js`) or the background, checked like any picture, deduplicated by content, never fetched by Desk. Desk never writes `coverArt`.
+- Snapshot file (`nexus-desk-snapshot`, v1): the extension's Settings › Nexus Desk › Test copy saves what the link would send (import payloads, every look/done/calendar value, pictures, optionally grades) for a Desk using its own test data (`Import Snapshot…`, refused otherwise). One time, read only, links nothing.
 - Grades (optional, one way): not a synced value, so no stamps or merging. When the student turns on `deskShare.grades` in the extension, each sync round sends a `grades` snapshot (`put`) if it changed (digest kept in `nx:deskGradesSent`); turning it off sends `clear`. Desk replaces its copy wholesale and never sends grades back.
 
 The transport, the paging, the link and the status do not change. A field must be small; pictures use the asset request above.

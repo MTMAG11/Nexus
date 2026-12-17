@@ -514,6 +514,14 @@ final class AppModel {
     // MARK: Extension imports
 
     /// Files queued by the bridge. Each gets a receipt the extension can ask for.
+    /// Looks for anything the extension has just handed over and refreshes the calendar feed. Desk cannot call the extension:
+    /// the extension syncs when Chrome is open (straight away after a change, and every two minutes).
+    func checkNow() {
+        processInbox()
+        if hasFeedURL { Task { await syncFeed() } }
+        statusMessage = "Checked for new changes."
+    }
+
     private func processInbox() {
         Inbox.process(AppPaths.inbox) { try apply($0) }
         // Pictures sent by the extension are checked and filed here; the bridge only stages them.
@@ -551,6 +559,85 @@ final class AppModel {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    /// A read-only snapshot saved by the extension, taken only while the app uses its own test data. Nothing flows back.
+    func importSnapshot(_ url: URL) {
+        guard isTestData else { errorMessage = "Snapshots can only be imported while Nexus Desk is using its own test data, never your real data."; return }
+        do {
+            let snapshot = try SnapshotImport.decode(BoundedFile.read(url, limit: SnapshotImport.maxBytes))
+            var report = SnapshotReport()
+            var failure: Error?
+            try save { do { report = try SnapshotImport.apply(snapshot, to: &$0) } catch { failure = error } }
+            if let failure { throw failure }
+            grades = GradeShare.read(); gradesRevision += 1; assetsRevision += 1; noteSnapshot()
+            statusMessage = "Snapshot imported: \(report.courses) courses, \(report.assignments) assignments, \(report.pictures) pictures" + (report.grades > 0 ? ", grades for \(report.grades)" : "")
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func chooseSnapshot() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.message = "Choose a snapshot saved by the extension (Settings › Nexus Desk › Test copy)"
+        if panel.runModal() == .OK, let url = panel.url { importSnapshot(url) }
+    }
+
+    // MARK: Named looks (presets). They sync with the extension like everything else in the shared look.
+
+    private func livePresets() -> [ThemePreset] { data.presets.filter { $0.deletedAt == nil } }
+
+    func savePreset(named name: String, from spec: ThemeSpec) {
+        guard livePresets().count < PresetTools.maxPresets, let theme = PresetTools.themeValue(spec) else { errorMessage = "No more themes can be saved."; return }
+        let id = PresetTools.newID(), unique = PresetTools.uniqueName(name, among: livePresets().map(\.name))
+        edit {
+            $0.presets.append(ThemePreset(presetID: id, name: unique, theme: theme))
+            // the adjustments are now part of the saved theme
+            var l = $0.preferences.look ?? LookState(); l.theme = id; l.accent = nil; l.density = nil; l.fontScale = nil; $0.preferences.look = l
+        }
+        statusMessage = "Saved “\(unique)”."
+    }
+
+    func renamePreset(_ id: String, to name: String) {
+        let others = livePresets().filter { $0.presetID != id }.map(\.name)
+        edit { d in if let i = d.presets.firstIndex(where: { $0.presetID == id }) { d.presets[i].name = PresetTools.uniqueName(name, among: others); d.presets[i].modifiedAt = Date() } }
+    }
+
+    func duplicatePreset(_ id: String, as name: String) {
+        guard livePresets().count < PresetTools.maxPresets, let src = data.presets.first(where: { $0.presetID == id }) else { return }
+        let unique = PresetTools.uniqueName(name, among: livePresets().map(\.name))
+        edit { $0.presets.append(ThemePreset(presetID: PresetTools.newID(), name: unique, theme: src.theme)) }
+    }
+
+    func deletePreset(_ p: ThemePreset) {
+        edit { d in
+            if let i = d.presets.firstIndex(where: { $0.presetID == p.presetID }) { d.presets[i].deletedAt = Date(); d.presets[i].modifiedAt = Date() }
+            if d.preferences.look?.theme == p.presetID { d.preferences.look?.theme = nil }
+        }
+    }
+
+    func exportPreset(_ p: ThemePreset) {
+        guard let bytes = PresetTools.export(p) else { return }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = p.name.replacingOccurrences(of: "/", with: "-") + ".nexus-theme.json"
+        panel.allowedContentTypes = [.json]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do { try bytes.write(to: url, options: .atomic); statusMessage = "Exported “\(p.name)”." } catch { errorMessage = error.localizedDescription }
+    }
+
+    func importPreset() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.message = "Choose a Nexus theme file"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let parsed = try PresetTools.parse(BoundedFile.read(url, limit: PresetTools.maxBytes))
+            guard livePresets().count < PresetTools.maxPresets else { throw StoreError("No more themes can be saved.") }
+            let unique = PresetTools.uniqueName(parsed.name, among: livePresets().map(\.name))
+            edit { $0.presets.append(ThemePreset(presetID: PresetTools.newID(), name: unique, theme: parsed.theme)) }
+            statusMessage = "Imported “\(unique)”."
+        } catch { errorMessage = error.localizedDescription }
     }
 
     func chooseImportFile() {

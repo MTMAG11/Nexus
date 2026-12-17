@@ -55,6 +55,7 @@
 		BC7613B58E73AB76485DA159 /* Covers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0643675AA8E91E29D771EAE1 /* Covers.swift */; };
 		0EE69B1DFD7AE615482F9E0C /* Grades.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF5C77FE0785C04A8A8923D0 /* Grades.swift */; };
 		03D24159AAA75617E90BF3E9 /* CoursesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 926C1EC5708C560772923F25 /* CoursesView.swift */; };
+		D19C321FD0227BEEF5C429DB /* Connection.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7D57135D335565CD824C9AD /* Connection.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -131,6 +132,7 @@
 		0643675AA8E91E29D771EAE1 /* Covers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Covers.swift; sourceTree = "<group>"; };
 		FF5C77FE0785C04A8A8923D0 /* Grades.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Grades.swift; sourceTree = "<group>"; };
 		926C1EC5708C560772923F25 /* CoursesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoursesView.swift; sourceTree = "<group>"; };
+		C7D57135D335565CD824C9AD /* Connection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Connection.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -211,6 +213,7 @@
 		C49919BCB3EC4F95F5170381 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				C7D57135D335565CD824C9AD /* Connection.swift */,
 				926C1EC5708C560772923F25 /* CoursesView.swift */,
 				FF5C77FE0785C04A8A8923D0 /* Grades.swift */,
 				0643675AA8E91E29D771EAE1 /* Covers.swift */,
@@ -402,6 +405,7 @@
 				BC7613B58E73AB76485DA159 /* Covers.swift in Sources */,
 				0EE69B1DFD7AE615482F9E0C /* Grades.swift in Sources */,
 				03D24159AAA75617E90BF3E9 /* CoursesView.swift in Sources */,
+				D19C321FD0227BEEF5C429DB /* Connection.swift in Sources */,
 				340B0017472377F60183496E /* NexusDeskApp.swift in Sources */,
 				EFC9476AB7E2666D5B2F292A /* NotificationService.swift in Sources */,
 				A730C0F40FFAC0D227A06F8D /* OnboardingView.swift in Sources */,

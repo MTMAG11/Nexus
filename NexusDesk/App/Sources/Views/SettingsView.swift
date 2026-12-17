@@ -171,6 +171,15 @@ struct SettingsView: View {
             if let error = model.feedError { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
         }
         SwiftUI.Section("Browser extension") {
+            HStack(alignment: .top, spacing: 8) {
+                Circle().fill(model.connection.dot).frame(width: 8, height: 8).padding(.top, 5)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(model.connectionLabel).fontWeight(.medium)
+                    Text(model.connectionDetail).font(.callout).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Check Now") { model.checkNow() }
+            }
             LabeledContent("Direct connection to Chrome", value: model.bridgeInstalled ? "Installed" : "Not installed")
             HStack {
                 Button(model.bridgeInstalled ? "Reinstall" : "Install Connection") { model.installBridge() }
@@ -312,6 +321,14 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var data: some View {
+        SwiftUI.Section("Try with your real school data") {
+            if model.isTestData {
+                Button("Import Snapshot…") { model.chooseSnapshot() }
+                Hint("In the extension: Settings › Nexus Desk › Test copy for Nexus Desk › Save snapshot file. This copies your courses, work, schedule, looks, pictures and (if you choose) grades into this test data only. It links nothing and never changes the extension or your Chrome.")
+            } else {
+                Hint("Snapshots can only be imported into the “Test data” build, which keeps its own separate data. This copy is using your real data.")
+            }
+        }
         SwiftUI.Section("Grades from Nexus Extension") {
             if let g = model.grades {
                 LabeledContent("Shown here", value: "\(g.courses.count) course\(g.courses.count == 1 ? "" : "s")")

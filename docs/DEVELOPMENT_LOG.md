@@ -299,3 +299,7 @@ Approval: owner approved the plan; no checkpoint reached yet.
 - Grades channel, opt-in, one way, local: extension `deskShare.grades` setting and card, `gradeshare.js`, `gradesRound`; Desk `GradeShare`, `BridgeHost` `grades`, Settings erase; shared vectors; docs in security.md, sync.md, integration.md.
 - Courses overview and course header with covers (stills and GIFs from the asset store), grade panel and sparkline; Today rail in surfaces with a Courses glance; Terminal sidebar truncation fixed.
 - Tests: extension all pass (look 74, ui 234), Shared 378, Desk 4. Visual checks in Nexus Dark and Terminal on made-up data. Stopped for the owner's Xcode review (checkpoint B). Nothing merged, versioned or distributed.
+
+## 2026-12-17: V1.4.3 library/web covers, snapshot import, connectivity, presets, Claude Sonnet 5.5
+- Owner approved synchronising library and web covers as validated local copies. Built `coverArt` (extension and Desk), snapshot export/import for real-data review on the test build, connection status, 2-minute extension share alarm, preset management in Desk, and a calmer Today (glow, Day Line height, duplicate course info).
+- Tests: extension all pass, Shared swift tests pass, Desk build passes. Not run: e2e/upgrade tests, Release build.

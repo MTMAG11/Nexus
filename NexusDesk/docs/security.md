@@ -38,6 +38,8 @@ A picture is accepted only if its bytes are a real PNG, JPEG, GIF or WebP and it
 under; it is staged by the bridge and checked again before the app files it. Desk keeps at most 64 MB of pictures and refuses
 more rather than removing any. Themes carry no scripts or remote fonts. 
 
+A snapshot file (1.4.3) is applied only while Desk is using its own test data folder (`NEXUSDESK_HOME`/"Test data"), never the real one; it is size-bounded (40 MB), depth-checked, applied through the same checks as the live link, its pictures must match their content names, and nothing is sent back. The extension saves it only when asked and it is never uploaded.
+
 Grades (1.4.3) are a separate, opt-in channel (`grades` request, `GradeShare.swift`). Nothing is built or sent unless the student
 turns on "Share my grades with Nexus Desk" in the extension (`settings.deskShare.grades`, off by default and not part of any look
 or preset). The flow is one way, extension to Desk: the bridge refuses it unless the account is linked, validates the snapshot
