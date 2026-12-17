@@ -2,6 +2,16 @@
 
 Beta packages are built locally, kept on the owner's Desktop and not published.
 
+## 1.4.2.5 (manifest 1.9.7)
+
+- Polish of Schedule, Insights, GPA, History and Settings: controls reflow on narrow windows; GPA gets a summary card and aligned
+  course/grade columns; Insights a summary strip and two-column tables; History a gridlined chart with a readout line; repeated
+  explanatory paragraphs became help icons; Settings sections share one ruled style and a Schedule Times list no longer stretches
+  across wide windows. No data, storage or behaviour change.
+- Work done by Google Antigravity (model: Gemini 4 Hydrogen High) in an interrupted session, reviewed and corrected by Claude Code:
+  a duplicate "Reset all settings" button beside "Erase everything" was removed (with a test), and the picture-host disclosure
+  restored. See `docs/DEVELOPMENT_LOG.md`.
+
 ## 1.4.2.4 (manifest 1.9.6)
 
 - Corrective: V1.4.2.3's What-if inspector depended on Schoology nesting its courses directly in `.gradebook-container` and on no site rule

@@ -206,7 +206,7 @@ Approval: the owner gave the instruction; nothing further recorded.
 
 ---
 
-### 2026-12-17, V1.4.2.5 polish: Antigravity's interrupted session, reviewed and completed   (agents: Google Antigravity, model not recorded; then Claude Code, Claude Sonnet 5.5)
+### 2026-12-17, V1.4.2.5 polish: Antigravity's interrupted session, reviewed and completed   (agents: Google Antigravity, model Gemini 4 Hydrogen High as stated by the owner; then Claude Code, Claude Sonnet 5.5)
 Prompt (condensed, owner): Antigravity attempted V1.4.2.5 and exhausted its weekly quota midway through verification, completing
 4 of 6 steps and reporting five modified files (+485/-174). Read the handoff documents; locate its changes (uncommitted work or
 other worktrees) and preserve them; review the implementation independently for quality, design consistency, maintainability and
