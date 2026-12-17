@@ -3,7 +3,8 @@
 (function (root) {
   'use strict';
 
-  const PROTOCOL = 1;
+  /** The newest sync version this extension speaks. 1: done marks. 2: also events and schedules (docs/sync.md). */
+  const PROTOCOL = 2;
   const MAX_VALUES = 50000;
   const MAX_FUTURE = 86400000;       // a stamp further ahead would win over everything done for a long time
   const VALUE_CHARS = 20000;

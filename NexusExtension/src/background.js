@@ -1,5 +1,5 @@
 // The only writer of the collected list, and the only code that talks to the Mac app.
-importScripts('shared.js', 'core/util.js', 'core/grades.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/media.js', 'core/gradebook.js', 'core/report.js', 'core/insights.js', 'core/schedule.js', 'core/sync.js', 'core/store.js', 'core/scope.js', 'core/ops.js', 'core/backup.js');
+importScripts('shared.js', 'core/util.js', 'core/grades.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/media.js', 'core/gradebook.js', 'core/report.js', 'core/insights.js', 'core/schedule.js', 'core/sync.js', 'core/timetable.js', 'core/events.js', 'core/calsync.js', 'core/calstore.js', 'core/store.js', 'core/scope.js', 'core/ops.js', 'core/backup.js');
 const HOST = 'com.nexusdesk.bridge';
 let queue = Promise.resolve();
 
@@ -110,6 +110,7 @@ async function remember(found, extra = {}) {
 
 // The Nexus Desk link is an optional module: nothing talks to the Mac app unless it was switched on.
 const nx = NexusStore.create(chrome.storage.local);
+const cal = NexusCalStore.create(chrome.storage.local, { replica: () => nx.replica() });
 // First in the queue: every later change waits its turn behind it. Code already in the queue must never queue again and
 // wait, so it calls migrateIds directly.
 const ready = locked(async () => { await nx.init(); await migrateIds(); }).catch(() => {});
@@ -296,13 +297,13 @@ const sharing = async (scope) => !!scope && (await nx.getSettings()).features.de
  * One request after another until everything has gone and come back. Returns { ok, values, linked, unmatched } or the
  * app's refusal.
  */
-async function exchange(scope, outgoing, extra) {
+async function exchange(scope, outgoing, extra, protocol = 1) {
   const replica = await nx.replica();
   const END = '￿';                    // sorts after every key: "send me nothing more"
   const got = [];
   let after, sent = 0, linked = false, unmatched = 0;
   do {
-    const reply = await native({ type: 'sync', protocol: NexusSync.PROTOCOL, account: accountOf(scope), replica, values: outgoing.slice(sent, sent + SHARE_PAGE), after, ...extra });
+    const reply = await native({ type: 'sync', protocol, account: accountOf(scope), replica, values: outgoing.slice(sent, sent + SHARE_PAGE), after, ...extra });
     if (!reply.ok) return reply;
     if (!Array.isArray(reply.values)) return { ok: false, error: 'Nexus Desk sent no values. Update the app.' };
     got.push(...reply.values);
@@ -312,7 +313,7 @@ async function exchange(scope, outgoing, extra) {
     after = reply.next || (sent < outgoing.length ? END : undefined);
   } while (after || sent < outgoing.length);
   const host = accountOf(scope).host, now = Date.now();
-  return { ok: true, linked, unmatched, values: got.filter((w) => NexusSync.isValid(w, host, now)) };
+  return { ok: true, linked, unmatched, values: got.filter((w) => NexusSync.isValid(w, host, now) || NexusCalSync.isValid(w, host)) };
 }
 
 let shareTimer = null;
@@ -336,7 +337,13 @@ async function shareRound({ again = true } = {}) {
   const gen = await generation();
   const data = await nx.getData(scope);
   const host = accountOf(scope).host;
-  const reply = await exchange(scope, NexusSync.outgoing(data.shared), { link: !data.shared.confirmed });
+  // Events and schedules travel too when they are switched on and this copy of Nexus Desk understands them.
+  const ping = await native({ type: 'ping' });
+  const desk = ping.ok ? Math.min(NexusSync.PROTOCOL, ping.protocols?.sync || 1) : 1;
+  const calState = await cal.read();
+  const withCalendar = calState.shared.on && desk >= 2;
+  const out = NexusSync.outgoing(data.shared).concat(withCalendar ? NexusSync.outgoing(calState.shared) : []);
+  const reply = await exchange(scope, out, { link: !data.shared.confirmed, ...(withCalendar ? { calendar: true } : {}) }, withCalendar ? 2 : 1);
   // The account may have changed while the app was answering: nothing is then written anywhere.
   if (gen !== (await generation()) || scope !== (await currentScope())) return { ok: false, why: 'account' };
   const before = (await shareStatus()) || {};
@@ -346,17 +353,18 @@ async function shareRound({ again = true } = {}) {
       await nx.mutateData(scope, (d) => { d.shared = NexusSync.empty(); }, { quiet: true });
       await scheduleShare(false);
     }
-    const waiting = NexusSync.pending(data.shared);
+    const waiting = NexusSync.pending(data.shared) + (withCalendar ? NexusSync.pending(calState.shared) : 0);
     await chrome.storage.local.set({ 'nx:deskSync': { ...kept, state: reply.unavailable ? 'waiting' : 'attention', why: reply.unavailable ? 'Nexus Desk could not be reached.' : reply.error, waiting } });
     return reply;
   }
   let overridden = [];
   const after = await nx.mutateData(scope, (d) => {
     if (!d.shared.linked) return;
-    overridden = NexusSync.absorb(d, host, reply.values);
+    overridden = NexusSync.absorb(d, host, reply.values.filter((w) => !NexusCalSync.kindOf(w.key) || w.key.startsWith('sgy:')));
     if (reply.linked) d.shared.confirmed = true;
   }, { quiet: true });
-  const waiting = NexusSync.pending(after.shared);
+  if (withCalendar) await cal.absorb(reply.values.filter((w) => ['event', 'schedule', 'colour'].includes(NexusCalSync.kindOf(w.key))), host);
+  const waiting = NexusSync.pending(after.shared) + (withCalendar ? NexusSync.pending((await cal.read()).shared) : 0);
   const log = overridden.map((o) => ({ id: NexusSync.idOf(o.key, host), done: o.kept === true, at: Date.now() })).filter((o) => o.id);
   await chrome.storage.local.set({ 'nx:deskSync': { scope, state: waiting || !reply.linked ? 'waiting' : 'ok', why: '', waiting, at: Date.now(), overridden: [...log, ...(kept.overridden || [])].slice(0, 20) } });
   // The app applies what was queued within a few seconds; one more look confirms it.
@@ -665,8 +673,9 @@ const handlers = {
     const scope = await currentScope();
     if (action === 'status') {
       if (!scope) return { ok: true, linked: false, account: false };
-      const data = await nx.getData(scope), saved = await shareStatus();
-      return { ok: true, account: true, linked: data.shared.linked, waiting: NexusSync.pending(data.shared), status: saved && saved.scope === scope ? saved : null };
+      const data = await nx.getData(scope), saved = await shareStatus(), c = await cal.read();
+      return { ok: true, account: true, linked: data.shared.linked, waiting: NexusSync.pending(data.shared) + (c.shared.on ? NexusSync.pending(c.shared) : 0),
+        calendar: c.shared.on, status: saved && saved.scope === scope ? saved : null };
     }
     if (!(await nx.getSettings()).features.desk) return DESK_OFF;
     if (!scope) return { ok: false, error: 'Nexus cannot confirm which Schoology account this is. Open Schoology, then try again.' };
@@ -676,11 +685,30 @@ const handlers = {
       await scheduleShare(false);
       return { ok: true };
     }
-    if (action === 'preview' || action === 'link') {
+    if (action === 'preview' || action === 'link' || action === 'calendarPreview' || action === 'calendarOn') {
       const ping = await native({ type: 'ping' });
       if (!ping.ok) return ping;
-      if (ping.protocols?.sync !== NexusSync.PROTOCOL) return { ok: false, error: 'This copy of Nexus Desk cannot sync yet. Update the app.' };
+      if (!(ping.protocols?.sync >= 1)) return { ok: false, error: 'This copy of Nexus Desk cannot sync yet. Update the app.' };
+      if (action.startsWith('calendar') && !(ping.protocols.sync >= 2)) return { ok: false, error: 'This copy of Nexus Desk cannot share the calendar yet. Update the app.' };
     }
+    if (action === 'calendarPreview' || action === 'calendarOn' || action === 'calendarOff') {
+      if (!(await nx.getData(scope)).shared.linked) return { ok: false, error: 'Set up done-mark sync first.' };
+    }
+    if (action === 'calendarOff') { await cal.disable(); return { ok: true }; }
+    if (action === 'calendarPreview') {
+      const reply = await exchange(scope, [], { preview: true, calendar: true }, 2);
+      if (!reply.ok) return reply;
+      const mine = await cal.read(), theirs = NexusCalSync.gather(NexusSync.merge({}, reply.values.filter((w) => NexusCalSync.kindOf(w.key) === 'event' || NexusCalSync.kindOf(w.key) === 'schedule')));
+      const live = (v) => v.deleted !== true;
+      const count = (kind, map) => Object.entries(map).filter(([k, v]) => NexusCalSync.kindOf(k) === kind && live(v)).length;
+      const here = { events: Object.values(mine.events).filter((e) => !e.deletedAt), timetables: Object.values(mine.timetables).filter((t) => !t.deletedAt) };
+      const known = (kind, list) => new Set(list.map((x) => (kind === 'event' ? NexusCalSync.eventKey(x.id) : NexusCalSync.scheduleKey(x.id))));
+      const ev = known('event', here.events), tt = known('schedule', here.timetables);
+      return { ok: true, eventsThere: Object.keys(theirs).filter((k) => NexusCalSync.kindOf(k) === 'event' && live(theirs[k]) && !ev.has(k)).length,
+        eventsHere: here.events.filter((e) => !theirs[NexusCalSync.eventKey(e.id)]).length, schedulesThere: Object.keys(theirs).filter((k) => NexusCalSync.kindOf(k) === 'schedule' && live(theirs[k]) && !tt.has(k)).length,
+        schedulesHere: here.timetables.filter((t) => !theirs[NexusCalSync.scheduleKey(t.id)]).length, count: count };
+    }
+    if (action === 'calendarOn') { await cal.enrol(await nx.replica()); return shareRound(); }
     const host = accountOf(scope).host;
     if (action === 'preview') {
       const reply = await exchange(scope, [], { preview: true });
@@ -702,6 +730,48 @@ const handlers = {
       return shareRound();
     }
     if (action === 'now') return shareRound();
+    return { ok: false, error: 'Unknown request.' };
+  },
+  /**
+   * Personal events and school schedules. Every change goes through the calendar store, which stamps it for sharing.
+   * Extension pages and Schoology pages both use this, so two of them can never overwrite each other.
+   */
+  async nxCal({ op, args }) {
+    await ready;
+    const E = NexusEvents, T = NexusTimetable, now = Date.now();
+    const a = args || {};
+    let result = {};
+    const act = async (change) => { result = (await cal.mutate(change, { now })) || {}; shareSoon(); return { ok: true, ...result }; };
+    const ev = (c, id) => c.events[String(id || '').toLowerCase()];
+    if (op === 'saveEvent') {
+      const raw = { ...a.event, id: (a.event && a.event.id) || E.uuid() };
+      const clean = E.sanitize(raw);
+      if (!clean) return { ok: false, error: 'That event has a date that does not exist.' };
+      return act((c) => { const old = c.events[clean.id]; c.events[clean.id] = { ...clean, createdAt: old ? old.createdAt : now, deletedAt: old ? old.deletedAt : null }; return { id: clean.id }; });
+    }
+    if (op === 'removeEvent') return act((c) => { const e = ev(c, a.id); if (!e) return; if (a.occurrence && e.recurrence) c.events[e.id] = E.skipOccurrence(e, a.occurrence, now); else e.deletedAt = now; });
+    if (op === 'removeFuture') return act((c) => { const e = ev(c, a.id); if (!e || !e.recurrence) return; const day = E.dayOf(a.occurrence); c.events[e.id] = { ...e, recurrence: { ...e.recurrence, until: E.dayIso(day - 1) } };
+      if (E.dayIso(day - 1) < e.start.slice(0, 10)) c.events[e.id].deletedAt = now; });
+    if (op === 'restoreEvent') return act((c) => { const e = ev(c, a.id); if (e) e.deletedAt = null; });
+    if (op === 'editRepeat') return act((c) => {                       // a.scope: 'this' | 'future'; a.patch: the changed fields
+      const e = ev(c, a.id); if (!e || !e.recurrence) return;
+      const edit = (x) => E.sanitize({ ...x, ...a.patch, id: x.id }) || x;
+      if (a.scope === 'this') { const r = E.detach(e, a.occurrence, edit); c.events[e.id] = r.series; c.events[r.one.id] = { ...r.one, createdAt: now }; result = { id: r.one.id }; }
+      else { const r = E.splitFuture(e, a.occurrence, edit); c.events[e.id] = r.series; c.events[r.future.id] = { ...r.future, createdAt: now }; result = { id: r.future.id }; }
+      return result; });
+    if (op === 'setEntities') return act((c) => {                      // exact records back, for undo
+      for (const e of a.events || []) { const clean = E.sanitize(e); if (clean) c.events[clean.id] = { ...clean, createdAt: e.createdAt || now }; }
+      for (const t of a.timetables || []) { const clean = NexusCalStore.sanitize({ timetables: { [t.id]: t } }).timetables[String(t.id).toLowerCase()]; if (clean) c.timetables[clean.id] = clean; }
+    });
+    if (op === 'saveTimetable') {
+      const clean = NexusCalStore.sanitize({ timetables: { x: { ...a.timetable, id: (a.timetable && a.timetable.id) || T.uuid() } } }).timetables;
+      const t = Object.values(clean)[0];
+      if (!t) return { ok: false, error: 'That schedule could not be saved. Check its dates.' };
+      return act((c) => { const old = c.timetables[t.id]; c.timetables[t.id] = { ...t, deletedAt: old ? old.deletedAt : null, createdAt: (old && old.createdAt) || t.createdAt || now }; return { id: t.id }; });
+    }
+    if (op === 'removeTimetable') return act((c) => { const t = c.timetables[String(a.id).toLowerCase()]; if (t) t.deletedAt = now; });
+    if (op === 'restoreTimetable') return act((c) => { const t = c.timetables[String(a.id).toLowerCase()]; if (t) t.deletedAt = null; });
+    if (op === 'prefs') return act((c) => { c.prefs = NexusCalStore.sanitize({ prefs: { ...c.prefs, ...a.patch } }).prefs; });
     return { ok: false, error: 'Unknown request.' };
   },
   /** Start, pause or resume the background walk of older materials. */
