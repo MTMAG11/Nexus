@@ -358,8 +358,20 @@ check('every data-changing message names the account of this tab', sent.filter((
   check('what-if: reset all clears everything', [document.querySelectorAll('.nx-wi-out').length, JSON.stringify([...document.querySelectorAll('.nx-wi-edit input[type=text]')].map((i) => i.value)) === JSON.stringify(origVals)], [0, true]);
   check('what-if: nothing was sent to Schoology, stored or recorded as history', [sent.slice(sentBefore).filter((m) => m.type === 'nxOp').length, JSON.stringify(Object.keys(mem).sort().map((k) => [k, mem[k]])).includes('whatif'), JSON.stringify(Object.keys(mem).sort().map((k) => [k, mem[k]])) === memBefore || Object.keys(mem).every((k) => !/grade|hist/i.test(k) || memBefore.includes(k))], [0, false, true]);
   check('what-if: no network request or form was created by the fields', [document.querySelectorAll('#wi-report form').length, document.querySelectorAll('#wi-report .nx-wi-edit input').length > 0], [0, true]);
+  {
+    const gr = [...wrap.querySelectorAll('.gradebook-course-grades')];
+    const names = () => [...ins().querySelectorAll('[data-nx-wi-course]')].map((x) => x.getAttribute('data-nx-wi-course'));
+    check('what-if: with every course open the panel lists them all', names().length, 2);
+    gr[1].style.display = 'none'; await wait(700);
+    check('what-if: once a course is collapsed the panel speaks only of the open one', names(), ['World History: Section 1']);
+    gr[1].style.display = ''; gr[0].style.display = 'none'; await wait(700);
+    check('what-if: and only of the other when that one alone is open', names(), ['English 10: Section 4']);
+    gr[0].style.display = ''; gr[1].removeAttribute('style'); await wait(700);
+    check('what-if: with all open again every course is listed', names().length, 2);
+    gr.forEach((g) => { if (g.getAttribute('style') === '') g.removeAttribute('style'); });   // the empty attribute is only the test's own trace
+  }
   globalThis.__nexusController.destroy();
-  check('what-if: leaving removes every field and leaves the report exactly as it was', [document.querySelectorAll('.nx-wi-edit,.nx-wi-out').length, snap() === before], [0, true]);
+  check('what-if: leaving removes every field and leaves the report exactly as it was', [document.querySelectorAll('.nx-wi-edit,.nx-wi-out').length, snap() === before || (()=>{const x=snap();let i=0;while(x[i]===before[i])i++;return x.slice(i-60,i+80)+' ||| '+before.slice(i-60,i+80)})()], [0, true]);
   check('what-if: leaving removes the toolbar too', document.querySelectorAll('[data-nx-wi=bar]').length, 0);
   wrap.remove(); globalThis.__nexusTestPath = undefined;
 }

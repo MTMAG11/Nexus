@@ -157,6 +157,18 @@ html[data-nexus-dark] .nx-wi-delta[data-dir=up]{color:#4ade80}html[data-nexus-da
       const dv = r2(after - before), dir = dv > 0 ? 'up' : dv < 0 ? 'down' : 'flat';
       return h('span', { class: 'nx-wi-delta', 'data-dir': dir, 'aria-label': `${dir === 'flat' ? 'no change' : (dir === 'up' ? 'up ' : 'down ') + Math.abs(dv) + ' percentage points'}` }, dir === 'flat' ? '0 pts' : `${dv > 0 ? '+' : '−'}${Math.abs(dv)} pts`);
     };
+    // A course counts as open when its rows are on screen. Once any course is open the panel speaks only of the open ones.
+    const isOpen = (c) => { const g = c.el.querySelector('.gradebook-course-grades'); return !!g && g.getClientRects().length > 0 && g.getBoundingClientRect().height > 0; };
+    let watch = null, watchTimers = [];
+    const recheck = () => { for (const t of watchTimers) root.clearTimeout(t); watchTimers = [60, 450].map((ms) => root.setTimeout(() => { if (!dead && on) refresh(); }, ms)); };
+    function observe() {
+      if (watch || !d.defaultView) return;
+      d.addEventListener('click', recheck, true);
+      if (d.defaultView.MutationObserver) {
+        watch = new d.defaultView.MutationObserver(recheck);
+        for (const c of courses) { const g = c.el.querySelector('.gradebook-course-grades'); if (g) watch.observe(g, { attributes: true, attributeFilter: ['class', 'style', 'hidden'] }); watch.observe(c.el, { attributes: true, attributeFilter: ['class'] }); }
+      } else watch = { disconnect() {} };
+    }
     function refresh() {
       if (!on) { updateBar([]); return; }
       const summary = []; let total = 0;
@@ -189,7 +201,7 @@ html[data-nexus-dark] .nx-wi-delta[data-dir=up]{color:#4ade80}html[data-nexus-da
           const rec = c.report.grade;
           const diag = W().diagnose(c.periods.map((p) => ({ id: p.id, name: p.name, weight: p.weight, base: p.base })), rec);
           summary.push({ c, name: ((c.el.querySelector('.gradebook-course-title a') || c.el.querySelector('.gradebook-course-title') || {}).textContent || 'Course').trim(), recorded: R().hasGrade(rec) ? B().pair(rec, 'original', cfg()).text : '', recordedPct: rec && typeof rec.percent === 'number' ? rec.percent : null,
-            baseline: o ? show(o.baseline) : '', projected: o ? show(o.result) : '', a: o ? o.result.percent : null, b: o ? o.baseline.percent : null, cats, items, diag, hasTotal: !!o, changed: ev.applied > 0 });
+            baseline: o ? show(o.baseline) : '', projected: o ? show(o.result) : '', a: o ? o.result.percent : null, b: o ? o.baseline.percent : null, cats, items, diag, hasTotal: !!o, changed: ev.applied > 0, open: isOpen(c) });
         }
       }
       updateBar(summary, total);
@@ -211,7 +223,7 @@ html[data-nexus-dark] .nx-wi-delta[data-dir=up]{color:#4ade80}html[data-nexus-da
       const toggle2 = aside.querySelector('.nx-wi-tog2'); toggle2.textContent = collapsed ? 'Show' : 'Hide'; toggle2.setAttribute('aria-expanded', String(!collapsed)); open.setAttribute('aria-expanded', String(!collapsed)); open.textContent = collapsed ? 'Show results panel' : 'Hide results panel';
       const all = aside.querySelector('.nx-wi-resetall'); all.hidden = !total;
       const num2 = (v) => (v === null || v === undefined ? '' : `${r2(v)}%`);
-      U().setChildren(body, !summary.length ? h('p', { class: 'nx-wi-empty' }, 'No courses found on this page.') : [total ? null : h('p', { class: 'nx-wi-empty' }, 'Change a score beside any assignment to see the course grade update. Nothing is saved or sent.'), ...summary.map((g) => {
+      U().setChildren(body, !summary.length ? h('p', { class: 'nx-wi-empty' }, 'No courses found on this page.') : [total ? null : h('p', { class: 'nx-wi-empty' }, 'Change a score beside any assignment to see the course grade update. Nothing is saved or sent.'), ...(summary.some((g) => g.open) ? summary.filter((g) => g.open) : summary).map((g) => {
         if (!g.changed) return h('section', { class: 'nx-wi-course nx-wi-idle', 'data-nx-wi-course': g.name }, h('h3', {}, h('span', {}, g.name), h('strong', { class: 'nx-wi-big' }, g.recorded || g.baseline || '—')));
         const dv = g.a !== null && g.b !== null ? r2(g.a - g.b) : null;
         const gap = g.diag && Number.isFinite(g.diag.gap) ? g.diag.gap : null;
@@ -277,7 +289,7 @@ html[data-nexus-dark] .nx-wi-delta[data-dir=up]{color:#4ade80}html[data-nexus-da
         main = h('div', { class: 'nx-wi-main' });
         held = holder || courses[0].el;      // joined with the report only while what-if is on, so "off" leaves Schoology's page exactly as it was
       }
-      build(); refresh(); layout();
+      build(); refresh(); layout(); observe();
       if (!resizer && d.defaultView) { resizer = () => { if (on) layout(); }; d.defaultView.addEventListener('resize', resizer); }
     }
     let resizer = null;
@@ -285,7 +297,7 @@ html[data-nexus-dark] .nx-wi-delta[data-dir=up]{color:#4ade80}html[data-nexus-da
 
     return {
       update(c, s) { cur = { ctx: c, settings: s }; if (courses.length) { rebase(); if (on) refresh(); } },
-      destroy() { dead = true; root.clearTimeout(timer); clean(); on = false; layout(); if (resizer && d.defaultView) d.defaultView.removeEventListener('resize', resizer);  if (bar) bar.remove(); if (aside) aside.remove(); const st = d.getElementById(STYLE_ID); if (st) st.remove(); },
+      destroy() { dead = true; root.clearTimeout(timer); for (const t of watchTimers) root.clearTimeout(t); if (watch) watch.disconnect(); d.removeEventListener('click', recheck, true); clean(); on = false; layout(); if (resizer && d.defaultView) d.defaultView.removeEventListener('resize', resizer);  if (bar) bar.remove(); if (aside) aside.remove(); const st = d.getElementById(STYLE_ID); if (st) st.remove(); },
     };
   }
 
