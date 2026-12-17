@@ -179,6 +179,21 @@
 .nx .swatches{display:flex;gap:6px;flex-wrap:wrap}
 .nx .swatch-btn{width:22px;height:22px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
 .nx .swatch-btn[aria-pressed=true]{border-color:var(--nx-text)}
+.nx .swatch-btn.rainbow{background:conic-gradient(from 0deg,#f43f5e,#f59e0b,#eab308,#22c55e,#06b6d4,#3b82f6,#8b5cf6,#ec4899,#f43f5e)}
+.nx .cpwrap{display:inline-flex;flex-direction:column;align-items:flex-start;gap:8px;max-width:100%}
+.nx .cpicker{display:flex;flex-direction:column;gap:8px;width:min(280px,100%);padding:12px;border:1px solid var(--nx-border);border-radius:var(--rl);background:var(--nx-surface);box-sizing:border-box}
+.nx .cpicker[hidden]{display:none}
+.nx .cp-sv{position:relative;height:150px;border-radius:var(--r);cursor:crosshair;touch-action:none;outline-offset:2px}
+.nx .cp-knob{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.5);pointer-events:none}
+.nx .cp-row{display:grid;grid-template-columns:72px 1fr auto;gap:8px;align-items:center;font-size:.9em}
+.nx .cp-row input[type=range]{width:100%;min-width:0}
+.nx .cp-row input[type=text]{grid-column:2/4}
+.nx .cp-rgb{display:flex;gap:6px;grid-column:2/4;min-width:0}.nx .cp-rgb input{flex:1;min-width:0;width:0;padding:4px 6px;text-align:center;-moz-appearance:textfield}.nx .cp-rgb input::-webkit-inner-spin-button,.nx .cp-rgb input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.nx .cp-hue{-webkit-appearance:none;appearance:none;height:10px;border-radius:5px;background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+.nx .cp-hue::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid rgba(0,0,0,.55)}
+.nx .cp-preview{display:flex;align-items:center;gap:8px}.nx .cp-preview span{display:block;width:44px;height:26px;border:1px solid var(--nx-border)}.nx .cp-old{border-radius:var(--r) 0 0 var(--r)}.nx .cp-new{border-radius:0 var(--r) var(--r) 0;margin-left:-8px}
+.nx .cp-recent{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+
 .nx .gpapanel h2{display:flex;justify-content:space-between;align-items:center;margin:0}
 .nx .gpapanel .row{gap:calc(24px*var(--s))}
 .nx .gpapanel p{margin:calc(6px*var(--s)) 0 0}

@@ -69,6 +69,7 @@
         "src/ui/views-home.js",
         "src/ui/views-calendar.js",
         "src/ui/views-schedule.js",
+        "src/ui/colorpicker.js",
         "src/ui/views-cover.js",
         "src/ui/views-dashboard.js",
         "src/ui/views-today.js",

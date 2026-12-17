@@ -119,7 +119,9 @@
     const move = (d) => { const o = [...ids]; const i = o.indexOf(c.id); const j = i + d; if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; ctx.act.op('reorderCourses', { ids: o }); };
     const msg = h('p', { class: 'small', role: 'status' });
     return h('div', { class: 'stack', style: { padding: '12px 14px', 'border-top': '1px solid var(--nx-border)' } },
-      h('div', { class: 'swatches', role: 'group', 'aria-label': 'Colour' }, COVER_COLORS.map((col) => h('button', { type: 'button', class: 'swatch-btn', style: { background: col }, 'aria-label': 'Colour ' + col, 'aria-pressed': String(c.color === col), on: { click: () => set({ color: col }) } }))),
+      h('div', { class: 'swatches', role: 'group', 'aria-label': 'Colour' }, COVER_COLORS.map((col) => h('button', { type: 'button', class: 'swatch-btn', style: { background: col }, 'aria-label': 'Colour ' + col, 'aria-pressed': String(c.color === col), on: { click: () => set({ color: col }) } })),
+        root.NexusColorPicker.field(k, { value: COVER_COLORS.includes(c.color) ? '' : c.color, fallback: c.color, label: 'Custom colour for ' + c.name, recent: (ctx.settings.courseColors || {}).recent || [],
+          onApply: (hex) => set({ color: hex }), onReset: () => set({ color: '' }), onRemember: (list) => ctx.act.settings({ courseColors: { recent: list } }) })),
       h('div', { class: 'row' }, field('Name (only here)', h('input', { type: 'text', value: c.nickname, maxlength: 60, placeholder: c.original, on: { change: (e) => set({ nickname: e.target.value.trim() }) } })),
         field('Icon', h('input', { type: 'text', value: c.icon, maxlength: 2, size: 3, placeholder: '📘', on: { change: (e) => set({ icon: e.target.value.trim() }) } }))),
       h('div', { class: 'row' }, btn(c.cover ? 'Edit cover…' : 'Add a cover…', () => editCover(ctx, c), { title: 'Choose a picture or GIF, paste a link, adjust it and see a preview' })),

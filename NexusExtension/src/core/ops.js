@@ -28,7 +28,7 @@
       if (!ID.test(String(id)) || !U.isObject(patch)) return;
       const c = d.courses[id] || { nickname: '', color: '', icon: '', pinned: false, hidden: false, order: null };
       // Pictures change only through the cover handler, which also looks after the stored picture files.
-      for (const k of ['nickname', 'color', 'icon', 'pinned', 'hidden', 'order']) if (k in patch) c[k] = patch[k];
+      for (const k of ['nickname', 'color', 'icon', 'pinned', 'hidden', 'order']) if (k in patch) c[k] = k === 'color' ? (root.NexusThemes.normaliseColor(patch.color) || '') : patch[k];
       if ('coverHeight' in patch) c.coverHeight = U.num(patch.coverHeight) === null ? null : U.clamp(Math.round(patch.coverHeight), 60, 320);
       d.courses[id] = c;
     },

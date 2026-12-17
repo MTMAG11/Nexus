@@ -20,7 +20,7 @@ window.chrome = { storage: { local: area, onChanged: { addListener: (f) => liste
 <script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script>
 <script src="../src/core/backup.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/search.js"></script>
 <script src="fixtures/grade-report.js"></script>
-<script src="../src/ui/styles.js"></script><script src="../src/ui/skins.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-calendar.js"></script><script src="../src/ui/views-schedule.js"></script><script src="../src/ui/views-cover.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/views-today.js"></script><script src="../src/ui/views-tools.js"></script>
+<script src="../src/ui/styles.js"></script><script src="../src/ui/skins.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-calendar.js"></script><script src="../src/ui/views-schedule.js"></script><script src="../src/ui/colorpicker.js"></script><script src="../src/ui/views-cover.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/views-today.js"></script><script src="../src/ui/views-tools.js"></script>
 <script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/views-studio.js"></script><script src="../src/ui/app-core.js"></script>
 <script>
 (async () => {
@@ -165,6 +165,34 @@ check('the menu offers a cover editor', !!all('.ccard button').find((b) => b.tex
 click(all('.swatch-btn')[3]); await wait(300);
 const cid = all('article.ccard')[0].getAttribute('data-course');
 check('a card colour is saved locally', /^#[0-9a-f]{6}$/.test(data().courses[cid].color), true);
+{
+  // the custom colour picker: spectrum maths, HEX and RGB entry, recent colours, reset, and saving through the card menu
+  const CP = NexusColorPicker;
+  check('colour maths: hex, rgb and hsv agree both ways', [CP.parseHex('#ABC'), CP.parseHex('12ff3a'), CP.parseHex('#12'), CP.toHex(CP.toRgb('#336699')), (() => { const a = CP.toRgb('#e8912d'), b = CP.hsvToRgb(CP.rgbToHsv(a)); return Math.max(Math.abs(a.r - b.r), Math.abs(a.g - b.g), Math.abs(a.b - b.b)) <= 3; })()], ['#aabbcc', '#12ff3a', null, '#336699', true]);
+  check('colour maths: hue, saturation and brightness of the primaries', [CP.rgbToHsv({ r: 255, g: 0, b: 0 }), CP.rgbToHsv({ r: 0, g: 255, b: 0 }), CP.rgbToHsv({ r: 0, g: 0, b: 255 }), CP.rgbToHsv({ r: 255, g: 255, b: 255 })], [{ h: 0, s: 100, v: 100 }, { h: 120, s: 100, v: 100 }, { h: 240, s: 100, v: 100 }, { h: 0, s: 0, v: 100 }]);
+  check('recent colours: newest first, once each, at most eight', [CP.remember(['#111111', '#222222'], '#222222'), CP.remember(Array.from({ length: 8 }, (_, i) => '#00000' + i), '#ffffff').length, CP.remember(['#111111'], 'nope')], [['#222222', '#111111'], 8, ['#111111']]);
+  const rainbow = find('.ccard .swatches .swatch-btn.rainbow');
+  check('the card menu keeps the preset colours and adds a rainbow button for any colour', [all('.ccard .swatches .swatch-btn').length > 10, !!rainbow, rainbow && rainbow.getAttribute('aria-expanded')], [true, true, 'false']);
+  click(rainbow); await wait(100);
+  const panel = find('.ccard .cpicker');
+  check('the picker offers a spectrum, saturation and brightness, hex and RGB, a preview and reset', [!panel.hidden, !!panel.querySelector('.cp-sv'), !!panel.querySelector('.cp-hue'), panel.querySelectorAll('input[type=range]').length, !!panel.querySelector('input[aria-label="Hex colour"]'), panel.querySelectorAll('.cp-rgb input').length, !!panel.querySelector('.cp-preview'), !!buttonByText('Reset to default')], [true, true, true, 3, true, 3, true, true]);
+  const hexIn = panel.querySelector('input[aria-label="Hex colour"]'); change(hexIn, '#12AB9C'); await wait(100);
+  check('typing a hex colour updates RGB and the preview live', [[...find('.ccard .cp-rgb').querySelectorAll('input')].map((i) => i.value), find('.ccard .cp-preview b').textContent], [['18', '171', '156'], '#12ab9c']);
+  const r = find('.ccard .cp-rgb input'); change(r, '255'); await wait(100);
+  check('editing one RGB channel is reflected in the hex', find('.ccard input[aria-label="Hex colour"]').value, '#ffab9c');
+  change(find('.ccard input[aria-label="Hex colour"]'), 'zzz'); await wait(50);
+  check('an invalid hex is refused, not applied', [find('.ccard input[aria-label="Hex colour"]').getAttribute('aria-invalid'), find('.ccard .cp-preview b').textContent], ['true', '#ffab9c']);
+  click(buttonByText('Use this colour')); await wait(400);
+  const cid0 = all('article.ccard')[0].getAttribute('data-course');
+  check('the custom colour is stored as #rrggbb on the course and remembered as recent', [data().courses[cid0].color, (JSON.parse(JSON.stringify(mem['nx:settings'] || {})).courseColors || {}).recent], ['#ffab9c', ['#ffab9c']]);
+  check('the course renders with the custom colour', all('article.ccard')[0].outerHTML.toLowerCase().includes('#ffab9c') || getComputedStyle(all('article.ccard')[0]).getPropertyValue('--nx-course').trim().toLowerCase() === '#ffab9c', true);
+  click(all('article.ccard')[0].querySelector('button[aria-expanded]')); await wait(100);
+  if (!find('.ccard .swatches')) click(all('article.ccard')[0].querySelector('button[aria-expanded]'));
+  await wait(100); click(find('.ccard .swatch-btn.rainbow')); await wait(100);
+  check('recent colours are offered next time', !!find('.ccard .cp-recent button[aria-label="Recent colour #ffab9c"]'), true);
+  click(buttonByText('Reset to default')); await wait(400);
+  check('reset to default clears the custom colour and keeps recent ones', [data().courses[cid0].color, ((mem['nx:settings'] || {}).courseColors || {}).recent.length], ['', 1]);
+}
 const wasPinned = !!data().courses[cid].pinned;
 click(buttonByText('Pin to top') || buttonByText('Unpin')); await wait(300);
 check('pinning toggles and is saved', !!data().courses[cid].pinned, !wasPinned);
