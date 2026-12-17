@@ -666,6 +666,14 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   const pills = all('.ccard .gradepill').map((e) => e.textContent), derived = all('.ccard .gradepill.derived').length;
   check('dashboard course cards show percentage with letter, and a letter-only course just its letter', [pills.some((t) => /^93\.9% \u2013 [A-F][+\u2212]?$/.test(t)), pills.includes('B+'), pills.some((t) => /^B\+\s*\d/.test(t) || /\d+%\s*\u2013\s*B\+/.test(t)), derived], [true, true, false, 1]);
   check('the Grades panel uses the same compact form', all('.graderail .v').map((e) => e.textContent).sort().some((t) => /^93\.9% \u2013 /.test(t)), true);
+  // an existing user who never touched grading scales: no gpaConfig at all
+  mem['nx:grades:' + SCOPE] = { fetchedAt: Date.now(), courses: [{ id: ids[0], title: 'One', grade: g(93.9, ''), periods: [] }, { id: ids[1], title: 'Two', grade: g(null, 'B+'), periods: [] }] };
+  await send({ type: 'nxOp', name: 'setGpaConfig', args: { config: { scaleConfirmed: false, gradingSource: 'preset' } } }); await wait(250);
+  app.go('grades'); await wait(100); app.go('home'); await wait(400);
+  const pills2 = all('.ccard .gradepill').map((e) => e.textContent);
+  check('existing users with no grading scale set still see letters on dashboard cards', [pills2.some((t) => /^93\.9% \u2013 [A-F]/.test(t)), pills2.includes('B+')], [true, true]);
+  check('those derived letters are marked, and the Grades panel offers a way to set the scale', [all('.ccard .gradepill.derived').length >= 1, !!find('[data-nx-scale-hint]'), /Set your grading scale/.test(find('[data-nx-scale-hint]') ? find('[data-nx-scale-hint]').textContent : '')], [true, true, true]);
+  check('the Grades panel shows the same percent and letter form', all('.graderail .v').map((e) => e.textContent).some((t) => /^93\.9% \u2013 [A-F]/.test(t)), true);
   delete mem['nx:grades:' + SCOPE];
 }
 

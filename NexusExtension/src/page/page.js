@@ -348,11 +348,16 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
   // ---- page chrome in redesigned mode on pages that are not the dashboard: the navigation bar and a course / assignment header
   function chromePart(ctx0, settings) {
     const { host, shadow, inner } = shadowHost('nexus-ext-chrome', 'display:block;');
+    // A course page keeps its header at the top. An assignment's Nexus summary, completion mark and notes go BELOW Schoology's own
+    // content (the instructions and the submission area stay first), at the end of the main column.
     const header = nativeHeader();
-    if (header && header.parentElement) header.after(host); else document.body.prepend(host);
+    if (pageKind() === 'assignment') {
+      const main = document.querySelector('#center-inner, #main-content-wrapper, #content-wrapper, #main-content, #content, main, #body');
+      if (main) main.append(host); else document.body.append(host);
+    } else if (header && header.parentElement) header.after(host); else document.body.prepend(host);
     inner.classList.add('flow');
     const k = NexusKit.make(document); const { h, btn, badge, ico } = k;
-    let ctx = ctx0;
+    let ctx = ctx0, notesOpen = false;
     const dueText = (r) => (r.due ? NexusKit.dueLabel(r.due) : 'No due date');
 
     const courseHeader = () => {
@@ -384,12 +389,17 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
       if (!r) return null;
       const f = ctx.settings.features;
       const existing = ctx.data.notes[r.key];
+      const noteLine = existing && existing.text ? existing.text.replace(/\s+/g, ' ').slice(0, 80) : '';
+      // Notes start collapsed; what you chose stays across redraws. A saved note is previewed on the closed line.
+      const notes = h('details', { class: 'notes', open: notesOpen || null, on: { toggle: (e) => { notesOpen = e.target.open; } } },
+        h('summary', {}, 'Private notes', existing ? h('span', { class: 'small muted' }, ' \u00b7 ' + (noteLine || 'saved') + (existing.text.length > 80 ? '\u2026' : '')) : null),
+        h('div', { class: 'stack', style: { 'padding-top': '8px' } }, noteBox(k, ctx, r)));
       return h('section', { class: 'page', 'aria-label': 'Assignment summary', style: { 'padding-bottom': '0' } }, h('div', { class: 'card stack' },
         h('div', { class: 'row between' }, h('div', {}, h('div', { class: 'small muted row' }, k.dot(r.courseColor), r.courseName), h('h2', {}, r.title)),
           h('div', { class: 'row' }, NexusAssignments.labels(r).map(([t, kind]) => badge(t, kind)))),
-        h('p', { class: 'small' }, dueText(r), ' · ', h('span', { class: 'muted' }, NexusAssignments.why(r))),
+        h('p', { class: 'small' }, dueText(r), ' \u00b7 ', h('span', { class: 'muted' }, NexusAssignments.why(r))),
         f.assignments ? h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: r.completedLocal, on: { change: (e) => send({ type: 'nxOp', name: 'toggleComplete', args: { id: r.id, done: e.target.checked } }) } }), 'Mark done (does not submit anything)') : null,
-        f.notes ? h('div', {}, existing ? h('p', { class: 'small muted' }, 'Your note: ' + existing.text.slice(0, 200)) : null, noteBox(k, ctx, r)) : null));
+        f.notes ? notes : null));
     };
 
     const draw = () => {

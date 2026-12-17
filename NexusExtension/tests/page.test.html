@@ -202,7 +202,12 @@ check('both assignments with the same title and deadline are listed (never merge
 globalThis.__nexusTestPath = '/course/20/materials'; await fresh();
 check('redesigned course page: navigation bar and course header, native page still visible', [ours().includes('nexus-ext-chrome'), /Biology/.test(shadowText('nexus-ext-chrome')), hiddenCount(), ours().includes('nexus-ext-rail')], [true, true, 0, true]);
 globalThis.__nexusTestPath = '/assignment/1'; await fresh();
-check('redesigned assignment page: summary above the native submission area', [/Lab report/.test(shadowText('nexus-ext-chrome')), hiddenCount()], [true, 0]);
+{
+  const chromeHost = document.getElementById('nexus-ext-chrome'), native = document.getElementById('schoology-content');
+  check('redesigned assignment page: the summary sits below Schoology’s own content, nothing hidden', [/Lab report/.test(shadowText('nexus-ext-chrome')), hiddenCount(), !!(native.compareDocumentPosition(chromeHost) & Node.DOCUMENT_POSITION_FOLLOWING)], [true, 0, true]);
+  const det = chromeHost.shadowRoot.querySelector('details.notes');
+  check('private notes are collapsed by default and the area is reachable when opened', [!!det, det && det.open, !!(det && det.querySelector('textarea'))], [true, false, true]);
+}
 globalThis.__nexusTestPath = '/course/20/test/5/take'; await fresh();
 check('quiz/test pages keep Schoology’s own screen untouched', [ours()], [[]]);
 
