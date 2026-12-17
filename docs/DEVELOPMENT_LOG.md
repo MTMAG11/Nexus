@@ -286,3 +286,7 @@ Approval: owner approved the plan; no checkpoint reached yet.
 - Desk theme engine and shell, Today Day Line hero, Settings window with Appearance tab, Tasks grouped by when, Needs attention view, Schedule opens at the current time.
 - Tests: `NexusDesk/scripts/test.sh` passed (Shared 374, Desk 4). Visual checks on made-up demo data only.
 - Stopped for the owner's Xcode review (checkpoint A). Nothing merged, versioned or distributed.
+
+## 2026-12-17: V1.4.3 checkpoint A refinement, Claude Sonnet 5.5
+- Owner found checkpoint A generic, flat and too rectangular. Reworked Today: Liquid Glass on floating elements only, new Day Line (class names, times, progress pin, tap to focus, tomorrow mode after school), containerless feed with empty sections omitted, Tomorrow and This week rail, ambient course-colour glow.
+- Desk tests passed. Checked visually in Nexus Dark, Nexus Light, Paper and the after-school state on made-up data.

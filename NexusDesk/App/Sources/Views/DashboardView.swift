@@ -50,70 +50,64 @@ struct DashboardView: View {
                 && a.dueDate.map { $0 >= today && $0 < cal.date(byAdding: .day, value: 22, to: today)! } == true
         }.sorted { $0.dueDate! < $1.dueDate! }
 
+        // Sections with nothing to show are left out altogether; the page is only what there is.
         let cards: (DashboardSection) -> AnyView? = { section in
             switch section {
             case .overdue:
                 guard !overdueTasks.isEmpty || !overdueWork.isEmpty else { return nil }
-                return AnyView(Card(title: "Overdue", count: overdueTasks.count + overdueWork.count, tint: .red) {
+                return AnyView(FeedSection(title: "Overdue", count: overdueTasks.count + overdueWork.count, tint: .red) {
                     ForEach(overdueWork.prefix(5)) { AssignmentRow(assignment: $0) }
                     ForEach(overdueTasks.prefix(5)) { TaskRow(task: $0) }
                     HStack(spacing: 16) {
                         if !overdueWork.isEmpty {
-                            Button("Review all \(overdueWork.count) overdue assignments") {
-                                model.selectedCourseID = nil
-                                model.assignmentFilter = .overdue
-                                model.section = .school
-                            }
+                            Button("Review all \(overdueWork.count) overdue") { model.section = .inbox }
                         }
                         if overdueTasks.count > 5 { Button("Show all tasks") { model.section = .tasks } }
                     }
-                    .buttonStyle(.link)
+                    .buttonStyle(.link).font(desk.font(12.5)).padding(.leading, 8)
                 })
             case .classes:
-                guard model.hasTimetable else { return nil }
-                return AnyView(TodayTimetable())
+                return nil
             case .priorities:
-                return AnyView(Card(title: "Today's priorities", tint: Theme.warm) {
-                    if priorityTasks.isEmpty && priorityWork.isEmpty {
-                        Hint("Right-click a task or assignment to make it a priority for today.")
-                    }
+                guard !priorityTasks.isEmpty || !priorityWork.isEmpty else { return nil }
+                return AnyView(FeedSection(title: "Focus today", tint: Theme.warm) {
                     ForEach(priorityWork) { AssignmentRow(assignment: $0) }
                     ForEach(priorityTasks) { TaskRow(task: $0) }
                 })
             case .todos:
-                return AnyView(Card(title: "To-dos due today", count: dueTodayRest.count, tint: Theme.sky) {
-                    if dueTodayRest.isEmpty { Hint(dueToday.isEmpty ? "No to-dos due today." : "Everything due today is in your priorities.") }
+                guard !dueTodayRest.isEmpty else { return nil }
+                return AnyView(FeedSection(title: "To do today", count: dueTodayRest.count) {
                     ForEach(dueTodayRest.sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }) { TaskRow(task: $0) }
                 })
             case .assignments:
-                return AnyView(Card(title: "Assignments this week", count: upcomingWork.count, tint: Theme.accent) {
-                    if upcomingWork.isEmpty { Hint("Nothing due in the next seven days.") }
+                guard !upcomingWork.isEmpty else { return nil }
+                return AnyView(FeedSection(title: "Due this week", count: upcomingWork.count) {
                     ForEach(upcomingWork.prefix(7)) { AssignmentRow(assignment: $0) }
-                    if upcomingWork.count > 7 { Button("Show all") { model.assignmentFilter = .open; model.selectedCourseID = nil; model.section = .school }.buttonStyle(.link) }
+                    if upcomingWork.count > 7 { Button("Show all") { model.section = .tasks }.buttonStyle(.link).font(desk.font(12.5)).padding(.leading, 8) }
                 })
             case .events:
-                return AnyView(Card(title: "Today's events", count: schedule.count, tint: Theme.violet) {
-                    if schedule.isEmpty { Hint("No events today.") }
+                guard !schedule.isEmpty else { return nil }
+                return AnyView(FeedSection(title: "Today’s events", count: schedule.count) {
                     ForEach(schedule) { AgendaRow(item: $0) }
                 })
             case .comingUp:
-                return AnyView(Card(title: "Coming up", count: upcomingEvents.count, tint: Theme.sky) {
-                    if upcomingEvents.isEmpty { Hint("No events in the next week.") }
+                guard !upcomingEvents.isEmpty else { return nil }
+                return AnyView(FeedSection(title: "Coming up", count: upcomingEvents.count) {
                     ForEach(upcomingEvents.prefix(5)) { AgendaRow(item: $0, showDay: true) }
                 })
             case .assessments:
                 guard !assessments.isEmpty else { return nil }
-                return AnyView(Card(title: "Assessments coming up", count: assessments.count, tint: Theme.warm) {
+                return AnyView(FeedSection(title: "Assessments ahead", count: assessments.count, tint: Theme.warm) {
                     ForEach(assessments.prefix(5)) { AssignmentRow(assignment: $0) }
                 })
             case .deadlines:
                 guard !deadlines.isEmpty else { return nil }
-                return AnyView(Card(title: "Important deadlines", tint: Theme.rose) {
+                return AnyView(FeedSection(title: "Deadlines", tint: Theme.rose) {
                     ForEach(deadlines.prefix(5)) { AgendaRow(item: $0, showDay: true) }
                 })
             case .projects:
                 guard !projects.isEmpty else { return nil }
-                return AnyView(Card(title: "Projects", tint: Theme.violet) {
+                return AnyView(FeedSection(title: "Projects") {
                     ForEach(projects.prefix(5)) { p in
                         let fraction = ProjectProgress.fraction(of: p, tasks: model.data.tasks)
                         HStack {
@@ -131,79 +125,105 @@ struct DashboardView: View {
             }
         }
 
+        let snap = DaySnapshot.make(model.data, now: now, calendar: cal)
+        let heroShown = model.hasTimetable && !DashboardLayout.hidden(model.data.preferences).contains(.classes)
+        let heroBlock = snap.current ?? snap.next
+        let ambient = Color(hex: heroBlock?.colorHex ?? "#8E8E93")
+        let shown = DashboardLayout.visible(model.data.preferences) { $0 != .classes && cards($0) != nil }
+        let laterHero = TodayHero.showsLater(snap)
+
+        let feed = VStack(alignment: .leading, spacing: 26) {
+            if heroShown { TodayHero(snap: snap) }
+            notices(now: now)
+            ForEach(shown) { sectionView($0, cards) }
+            if shown.isEmpty {
+                Text(DashboardLayout.visible(model.data.preferences) { _ in true }.isEmpty ? "Every section is hidden. Customize brings them back." : "Nothing is due. Enjoy it.")
+                    .font(desk.font(14)).foregroundStyle(desk.muted)
+            }
+        }
+        let rail = VStack(alignment: .leading, spacing: 26) {
+            TomorrowGlance(workOnly: laterHero)
+            WeekStrip()
+            ActivityLine(now: now)
+        }
+
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(alignment: .bottom) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(now.formatted(.dateTime.weekday(.wide))).font(desk.font(34, heading: true)).tracking(desk.tracking * 0.6)
-                        Text(now.formatted(.dateTime.month(.wide).day()) + " · " + summary(overdueTasks.count + overdueWork.count, dueToday.count + upcomingWork.filter { cal.isDateInToday($0.dueDate!) }.count, schedule.count, classesToday))
+            VStack(alignment: .leading, spacing: 22) {
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(now.formatted(.dateTime.weekday(.wide))).font(desk.font(40, heading: true)).tracking(desk.tracking * 0.7)
+                        Text(now.formatted(.dateTime.month(.wide).day()) + " · " + summary(overdueTasks.count + overdueWork.count, dueToday.count + upcomingWork.filter { cal.isDateInToday($0.dueDate!) }.count,
+                                                                                         schedule.count, classesToday))
                             .font(desk.font(14)).foregroundStyle(desk.muted)
                     }
                     Spacer()
-                    Button { customizing = true } label: { Label("Customize", systemImage: "slider.horizontal.3") }
+                    Button { customizing = true } label: { Image(systemName: "slider.horizontal.3").font(.system(size: 13, weight: .medium)).frame(width: 34, height: 30) }
+                        .buttonStyle(.plain)
+                        .deskGlass(Capsule(), interactive: true)
                         .help("Choose which sections show and in what order")
                         .popover(isPresented: $customizing, arrowEdge: .bottom) { DashboardCustomizer() }
                 }
-                HStack(spacing: 8) {
-                    Image(systemName: "plus").foregroundStyle(desk.muted)
-                    TextField("Add a task or assignment…  “Review rocket sensor logs tomorrow”", text: $capture)
-                        .textFieldStyle(.plain).font(desk.font(14))
-                        .onSubmit { model.capture(capture); capture = "" }
-                    CapturePreview(text: capture)
-                }
-                .deskSurface(padding: 11)
-
-                let warnings = Attention.warnings(model.data, feedConnected: model.hasFeedURL, now: now)
-                if let problem = warnings.feed {
-                    notice(problem + " New or changed assignments may be missing.", "wifi.exclamationmark", "Check Settings") { model.section = .settings }
-                }
-                if let zone = model.suggestedTimeZone {
-                    notice("Schoology’s times match \(TimeZone(identifier: zone)?.localizedName(for: .generic, locale: .current) ?? zone). Use that as your school’s time zone?",
-                           "globe", "Use \(zone.replacingOccurrences(of: "_", with: " "))") { model.setSchoolTimeZone(zone) }
-                } else if warnings.needsTimeZone > 0 {
-                    notice("Set your school’s time zone to get the time of \(warnings.needsTimeZone) deadline\(warnings.needsTimeZone == 1 ? "" : "s").",
-                           "globe", "Set Time Zone") { model.section = .settings }
-                }
-                if warnings.needsReview > 0 {
-                    notice("\(warnings.needsReview) assignment\(warnings.needsReview == 1 ? " has" : "s have") conflicting information.",
-                           "exclamationmark.triangle.fill", "Review") { model.selectedCourseID = nil; model.section = .school }
-                }
-
-                // Only work you ticked off yourself today: imports and bulk clean-ups are not something you did today.
-                let doneToday = Activity.finishedToday(model.data, now: now, calendar: cal)
-                let workedToday = model.data.workSessions.filter { $0.deletedAt == nil && $0.completedAt.map { cal.isDateInToday($0) } == true }.map(\.workedMinutes).reduce(0, +)
-                let lastRun = model.data.syncRuns.last { $0.status != .failed && ($0.added + $0.updated) > 0 }
-                if doneToday > 0 || workedToday > 0 || lastRun != nil {
-                    HStack(spacing: 18) {
-                        if doneToday > 0 || workedToday > 0 {
-                            Label("Today: \(doneToday) finished" + (workedToday > 0 ? ", \(Workload.hours(workedToday)) worked" : ""), systemImage: "checkmark.circle").foregroundStyle(Theme.accent)
-                        }
-                        if let run = lastRun {
-                            Label("Last import \(run.date.formatted(.relative(presentation: .named))): \(run.added) new, \(run.updated) changed", systemImage: "arrow.triangle.2.circlepath").foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                    }.font(.callout)
-                }
-
-                let heroShown = model.hasTimetable && !DashboardLayout.hidden(model.data.preferences).contains(.classes)
-                if heroShown { NowPanel() }
-                let shown = DashboardLayout.visible(model.data.preferences) { $0 != .classes && cards($0) != nil }
-                let cols = DashboardLayout.columns(shown, oneColumn: model.data.preferences.dashboardOneColumn ?? false)
-                if shown.isEmpty { Hint("Every section is hidden. Customize brings them back.") }
-                HStack(alignment: .top, spacing: 16) {
-                    VStack(spacing: 16) {
-                        ForEach(cols.left) { sectionView($0, cards) }
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: 44) {
+                        feed.frame(minWidth: 520)
+                        rail.frame(width: 288)
                     }
-                    if !cols.right.isEmpty {
-                        VStack(spacing: 16) {
-                            ForEach(cols.right) { sectionView($0, cards) }
-                        }
-                    }
+                    .frame(minWidth: 900)
+                    VStack(alignment: .leading, spacing: 26) { feed; rail }
                 }
             }
-            .padding(24)
-            .frame(maxWidth: 1240)
+            .padding(.horizontal, 36).padding(.top, 14).padding(.bottom, 90)
+            .frame(maxWidth: 1180)
             .frame(maxWidth: .infinity)
+        }
+        .background(alignment: .top) {
+            // The class that is on tints the top of the page: course colour meaning a course, as a glow, not a fill.
+            RadialGradient(colors: [ambient.opacity(desk.isDark ? 0.20 : 0.14), .clear], center: .init(x: 0.25, y: 0), startRadius: 0, endRadius: 620)
+                .frame(height: 560).frame(maxWidth: .infinity)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .animation(.easeInOut(duration: 0.9), value: heroBlock?.colorHex)
+        }
+        .overlay(alignment: .bottom) { floatingCapture }
+    }
+
+    /// Capture floats above the page: always there, never in the way.
+    private var floatingCapture: some View {
+        VStack(spacing: 6) {
+            if !capture.isEmpty { CapturePreview(text: capture).padding(.horizontal, 6) }
+            HStack(spacing: 8) {
+                Image(systemName: "plus").foregroundStyle(desk.muted)
+                TextField("Add a task or assignment…", text: $capture)
+                    .textFieldStyle(.plain).font(desk.font(14))
+                    .onSubmit { model.capture(capture); capture = "" }
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 11)
+        .frame(maxWidth: 520)
+        .deskGlass(RoundedRectangle(cornerRadius: capture.isEmpty ? 20 : 18, style: .continuous), interactive: true)
+        .shadow(color: .black.opacity(0.14), radius: 14, y: 6)
+        .padding(.bottom, 16)
+        .animation(.snappy, value: capture.isEmpty)
+    }
+
+    /// Anything the app needs said: only when there is something.
+    @ViewBuilder private func notices(now: Date) -> some View {
+        let warnings = Attention.warnings(model.data, feedConnected: model.hasFeedURL, now: now)
+        VStack(alignment: .leading, spacing: 8) {
+            if let problem = warnings.feed {
+                notice(problem + " New or changed assignments may be missing.", "wifi.exclamationmark", "Check Settings") { model.section = .settings }
+            }
+            if let zone = model.suggestedTimeZone {
+                notice("Schoology’s times match \(TimeZone(identifier: zone)?.localizedName(for: .generic, locale: .current) ?? zone). Use that as your school’s time zone?",
+                       "globe", "Use \(zone.replacingOccurrences(of: "_", with: " "))") { model.setSchoolTimeZone(zone) }
+            } else if warnings.needsTimeZone > 0 {
+                notice("Set your school’s time zone to get the time of \(warnings.needsTimeZone) deadline\(warnings.needsTimeZone == 1 ? "" : "s").",
+                       "globe", "Set Time Zone") { model.section = .settings }
+            }
+            if warnings.needsReview > 0 {
+                notice("\(warnings.needsReview) assignment\(warnings.needsReview == 1 ? " has" : "s have") conflicting information.",
+                       "exclamationmark.triangle.fill", "Review") { model.selectedCourseID = nil; model.section = .school }
+            }
         }
     }
 

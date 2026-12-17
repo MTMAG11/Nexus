@@ -44,8 +44,7 @@ struct RootView: View {
                             .buttonStyle(.borderless).accessibilityLabel("Dismiss")
                     }
                     .padding(.horizontal, 14).padding(.vertical, 9)
-                    .background(.regularMaterial, in: Capsule())
-                    .overlay(Capsule().strokeBorder(desk.border.opacity(0.6)))
+                    .deskGlass(Capsule(), interactive: false)
                     .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
                     .padding(.horizontal, 24).padding(.bottom, 14)
                     .frame(maxWidth: 640)
@@ -116,6 +115,7 @@ struct RootView: View {
         }
         .listStyle(.sidebar)
         .modifier(SidebarGround())
+        .safeAreaInset(edge: .top, spacing: 0) { SidebarNow() }
         .safeAreaInset(edge: .bottom) { SidebarFooter() }
     }
 

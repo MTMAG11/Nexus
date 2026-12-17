@@ -50,6 +50,7 @@
 		9C4196B1A02CB0F0BDB898AE /* DeskTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95B333E5B56189EEAB19062D /* DeskTheme.swift */; };
 		40448497BDCC36A14D71635B /* DeskComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F847AF11C92510881E750AF /* DeskComponents.swift */; };
 		F670A825CCCEFD3AAB97F30E /* AppearanceSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 290EF0A2A103486AD5CFC0E1 /* AppearanceSettings.swift */; };
+		828E7B774B704CF74B804936 /* DayLine.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0D6580ED804ACCEA0E3A04F /* DayLine.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -121,6 +122,7 @@
 		95B333E5B56189EEAB19062D /* DeskTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskTheme.swift; sourceTree = "<group>"; };
 		0F847AF11C92510881E750AF /* DeskComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskComponents.swift; sourceTree = "<group>"; };
 		290EF0A2A103486AD5CFC0E1 /* AppearanceSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppearanceSettings.swift; sourceTree = "<group>"; };
+		C0D6580ED804ACCEA0E3A04F /* DayLine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayLine.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -201,6 +203,7 @@
 		C49919BCB3EC4F95F5170381 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				C0D6580ED804ACCEA0E3A04F /* DayLine.swift */,
 				290EF0A2A103486AD5CFC0E1 /* AppearanceSettings.swift */,
 				0F847AF11C92510881E750AF /* DeskComponents.swift */,
 				95B333E5B56189EEAB19062D /* DeskTheme.swift */,
@@ -382,6 +385,7 @@
 				9C4196B1A02CB0F0BDB898AE /* DeskTheme.swift in Sources */,
 				40448497BDCC36A14D71635B /* DeskComponents.swift in Sources */,
 				F670A825CCCEFD3AAB97F30E /* AppearanceSettings.swift in Sources */,
+				828E7B774B704CF74B804936 /* DayLine.swift in Sources */,
 				340B0017472377F60183496E /* NexusDeskApp.swift in Sources */,
 				EFC9476AB7E2666D5B2F292A /* NotificationService.swift in Sources */,
 				A730C0F40FFAC0D227A06F8D /* OnboardingView.swift in Sources */,
