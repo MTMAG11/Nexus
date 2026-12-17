@@ -22,6 +22,9 @@ Beta packages are built locally, kept on the owner's Desktop and not published.
   restoring never switches sharing on and never deletes a live event or schedule.
 - Fixed: a schedule date such as 2026-13-40 was read as a real date.
 
+Package `~/Desktop/Nexus-Extension-1.4.0-beta.zip`, built from commit `f58f62e`, 1008868 bytes,
+SHA-256 `2337c9a22025af39b744709e0ed2d2447290dac1559e226823d814e9b3453a76`.
+
 ## 1.3.8 (manifest 1.8.8)
 - Done marks can be shared with Nexus Desk, both ways: Settings, Nexus Desk, Set up sync. It shows what will change
   first, works while either app is closed, keeps the later of two conflicting choices and says so, and is separate for
