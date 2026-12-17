@@ -706,6 +706,39 @@ try {
     check('a Schoology page cannot set sharing up', await tell({ type: 'nxDeskSync', action: 'link' }, { id: 'x', tab: { id: 1 }, url: 'https://school.schoology.com/home' }), 'ignored');
     app.desk = null;
   }
+
+  // ---- V1.4: your own events and school schedules, through the one handler the screens use
+  {
+    const mine = { id: 'x' }, cal = () => store['nx:cal'], call = (op, args, sender = mine) => tell({ type: 'nxCal', op, args }, sender);
+    delete store['nx:cal'];
+    const a = await call('saveEvent', { event: { title: 'Swim', start: '2027-03-01T16:00', end: '2027-03-01T17:00', allDay: false, category: 'activity', recurrence: { frequency: 'weekly', interval: 1, weekdays: [2], weekStart: 1 } } });
+    check('a new event is saved with an id of its own', [a.ok, /^[0-9a-f-]{36}$/.test(a.id), cal().events[a.id].title, cal().events[a.id].createdAt > 0, cal().shared.on], [true, true, 'Swim', true, false]);
+    check('an event with a date that does not exist is refused', (await call('saveEvent', { event: { title: 'Bad', start: '2027-02-30T10:00', end: '2027-02-30T11:00', allDay: false } })).ok, false);
+    const before = JSON.parse(JSON.stringify(cal().events[a.id]));
+    await call('removeEvent', { id: a.id, occurrence: '2027-03-08T16:00' });
+    check('deleting one repeat skips it and keeps the series', [cal().events[a.id].skipped, cal().events[a.id].deletedAt], [['2027-03-08T16:00'], null]);
+    const e = await call('editRepeat', { id: a.id, occurrence: '2027-03-15T16:00', scope: 'this', patch: { title: 'Swim meet', recurrence: null } });
+    check('changing one repeat makes an event of its own', [e.ok, cal().events[e.id].title, cal().events[e.id].start, cal().events[e.id].recurrence, cal().events[a.id].skipped.includes('2027-03-15T16:00')], [true, 'Swim meet', '2027-03-15T16:00', null, true]);
+    const f = await call('editRepeat', { id: a.id, occurrence: '2027-03-22T16:00', scope: 'future', patch: { title: 'Swim squad' } });
+    check('changing this and later ends the old series the day before', [cal().events[a.id].recurrence.until, cal().events[f.id].start, cal().events[f.id].title], ['2027-03-21', '2027-03-22T16:00', 'Swim squad']);
+    await call('setEntities', { events: [before] });
+    check('undo puts back exactly what was there', [cal().events[a.id].skipped, cal().events[a.id].recurrence.until, cal().events[a.id].title], [[], undefined, 'Swim']);
+    await call('removeEvent', { id: a.id });
+    check('deleting a whole event keeps it as removed, so the deletion can travel and be undone', [!!cal().events[a.id].deletedAt, a.id in cal().events], [true, true]);
+    await call('restoreEvent', { id: a.id });
+    check('and it can be restored', cal().events[a.id].deletedAt, null);
+    const t = NexusTimetable.starter({ kind: 'alternatingDays', name: 'Year', start: '2026-09-01', end: '2027-06-15' });
+    const st = await call('saveTimetable', { timetable: t });
+    check('a schedule is saved and can be removed and restored', [st.ok, cal().timetables[st.id].rotationDays.length], [true, 2]);
+    await call('removeTimetable', { id: st.id }); check('removing a schedule marks it removed', !!cal().timetables[st.id].deletedAt, true);
+    await call('restoreTimetable', { id: st.id }); check('and restoring brings it back', cal().timetables[st.id].deletedAt, null);
+    check('a schedule with an impossible date is refused', (await call('saveTimetable', { timetable: { ...t, start: '2026-13-40' } })).ok, false);
+    await call('prefs', { patch: { view: 'agenda', hide: ['school', 'nonsense'], dayStart: 99 } });
+    check('set-up choices are kept and cleaned', [cal().prefs.view, cal().prefs.hide, cal().prefs.dayStart <= 12], ['agenda', ['school'], true]);
+    const fromPage = await call('saveEvent', { event: { title: 'From the workspace', start: '2027-03-01', end: '2027-03-01', allDay: true } }, { id: 'x', tab: { id: 1 }, url: origin + '/home' });
+    check('the workspace on a Schoology page can change your calendar, and so can no other site', [fromPage.ok, await call('saveEvent', { event: { title: 'x', start: '2027-03-01', end: '2027-03-01', allDay: true } }, { id: 'x', tab: { id: 1 }, url: 'https://evil.example/home' })], [true, 'ignored']);
+    check('an unknown request is refused', (await call('nonsense', {})).ok, false);
+  }
 } catch (error) {
   failures++;
   results.push('FAIL exception ' + error.stack);

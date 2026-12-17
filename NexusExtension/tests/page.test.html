@@ -286,7 +286,7 @@ settings({ mode: 'redesigned', enabled: false }); await apply();
 check('master switch off: nothing is added', ours(), []);
 
 // ---- 13. Messages
-const allowed = new Set(['scanned', 'nxOp', 'nxSettings', 'openPage', 'nxRefresh', 'nxCancel']);
+const allowed = new Set(['scanned', 'nxOp', 'nxCal', 'nxSettings', 'openPage', 'nxRefresh', 'nxCancel']);
 check('the page only sends messages the background accepts from pages', sent.every((m) => allowed.has(m.type)), true);
 check('every data-changing message names the account of this tab', sent.filter((m) => m.type === 'nxOp').every((m) => 'userId' in m), true);
 

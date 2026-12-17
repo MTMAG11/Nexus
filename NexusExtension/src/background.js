@@ -573,7 +573,7 @@ async function onAlarm() {
   await startSync({ mode: !lastSync?.fullAt || Date.now() - lastSync.fullAt > week ? 'full' : 'quick' });
 }
 
-const PAGE_MESSAGES = new Set(['scanned', 'signedOut', 'nxGrades', 'nxAdoptLegacy', 'nxClearCollected', 'nxOp', 'nxCover', 'nxSweepImages', 'nxSettings', 'openPage', 'nxRefresh', 'nxCancel', 'nxEnsure', 'nxIndex']);
+const PAGE_MESSAGES = new Set(['scanned', 'signedOut', 'nxGrades', 'nxAdoptLegacy', 'nxClearCollected', 'nxOp', 'nxCal', 'nxCover', 'nxSweepImages', 'nxSettings', 'openPage', 'nxRefresh', 'nxCancel', 'nxEnsure', 'nxIndex']);
 const OWN_PAGES = new Set(['app/app.html', 'manage.html', 'desk.html']);
 
 const handlers = {

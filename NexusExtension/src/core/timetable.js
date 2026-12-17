@@ -8,8 +8,9 @@
   const low = (s) => String(s == null ? '' : s).toLowerCase();
 
   // ---- dates
-  const parse = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '')); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / DAY : null; };
   const iso = (n) => new Date(n * DAY).toISOString().slice(0, 10);
+  /** The day number of 'YYYY-MM-DD', or null for anything that is not a real date (2026-13-40 does not roll over into 2027). */
+  const parse = (text) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(text || '')); if (!m) return null; const n = Date.UTC(+m[1], +m[2] - 1, +m[3]) / DAY; return Number.isFinite(n) && iso(n) === m[0] ? n : null; };
   const weekdayOf = (n) => (((n % 7) + 7) % 7 + 4) % 7 + 1;        // 1 = Sunday
   const mod = (a, n) => ((a % n) + n) % n;
 

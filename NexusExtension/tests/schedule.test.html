@@ -55,6 +55,30 @@ try {
   check('an end before the start is repaired, not trusted', E.sanitize({ id: 'f', start: '2027-02-01T10:00', end: '2027-02-01T09:00' }).end === '2027-02-01T10:00');
   check('unknown categories and long text are tamed', (() => { const e = E.sanitize({ id: 'g', title: 'x'.repeat(999), category: 'weird', start: '2027-02-01', end: '2027-02-01', allDay: true }); return e.title.length === 200 && e.category === 'personal'; })());
   check('a series can never run away', E.occurrences(E.sanitize({ id: 'h', start: '2027-01-01T00:00', end: '2027-01-01T00:01', recurrence: { frequency: 'daily', interval: 1 } }), '2027-01-01', '2999-01-01').length <= 5000);
+
+  // ---- the live school day (Home's Day Line)
+  {
+    const eq = (name, a, b) => check(name, JSON.stringify(a) === JSON.stringify(b), JSON.stringify(a));
+    const TT = NexusTimetable, ms = (iso) => Date.parse(iso + ':00Z'), utc = { at: () => 0 }, la = { at: (t) => (t >= Date.UTC(2027, 2, 14, 10) && t < Date.UTC(2027, 10, 7, 9) ? -7 : -8) * 3600000 };
+    const t = TT.starter({ kind: 'fixedDaily', name: 'Year', start: '2027-01-04', end: '2027-06-10', periods: 3, firstStart: 540, periodMinutes: 50, gap: 10 });
+    t.classes = [{ id: 'c1', name: 'Biology', colorHex: '#2f7d5b', room: 'R1' }]; t.periods[0].classID = 'c1';
+    t.exceptions = [{ id: 'x1', start: '2027-01-06', end: '2027-01-06', name: 'Snow day', kind: 'closed', rotation: 'pause' }];
+    const at = (iso, zone = utc) => TT.dayPlan([t], ms(iso), zone);
+    let p = at('2027-01-05T09:20');
+    eq('during a period: its name and colour, and when it ends', [p.state.kind, p.state.current[0].name, p.state.current[0].color, p.state.ends === ms('2027-01-05T09:50'), p.state.next.name], ['class', 'Biology', '#2f7d5b', true, 'Period 2']);
+    p = at('2027-01-05T08:00'); eq('before the first period', [p.state.kind, p.state.next.name], ['before', 'Biology']);
+    p = at('2027-01-05T09:55'); eq('between periods', [p.state.kind, p.state.gap], ['between', 5 * 60000]);
+    p = at('2027-01-05T13:00'); eq('after the last period it says so and skips the snow day to find the next school day', [p.state.kind, p.next.inDays], ['after', 2]);
+    p = at('2027-01-06T10:00'); eq('a day with no school gives its own name and the next school day', [p.state.kind, p.state.reason, p.next.inDays], ['none', 'Snow day', 1]);
+    p = at('2027-01-09T10:00'); eq('a weekend looks ahead to Monday', [p.state.kind, p.next.inDays], ['none', 2]);
+    eq('outside the school year there is no plan, so nothing is shown', [at('2026-12-20T10:00'), at('2027-07-01T10:00')], [null, null]);
+    eq('no schedules, no plan', TT.dayPlan([], ms('2027-01-05T10:00'), utc), null);
+    // the school's clock: 9:00 in Los Angeles in winter is 17:00 UTC; after the clocks change it is 16:00 UTC
+    const t2 = TT.starter({ kind: 'fixedDaily', name: 'Y', start: '2027-03-01', end: '2027-04-30', periods: 1, firstStart: 540, periodMinutes: 50 });
+    const winter = TT.dayPlan([t2], ms('2027-03-12T17:10'), la), summer = TT.dayPlan([t2], ms('2027-03-15T16:10'), la);
+    eq('a period is 9:00 on the school clock on both sides of the clock change', [winter.state.kind, winter.state.current[0].start === ms('2027-03-12T17:00'), summer.state.kind, summer.state.current[0].start === ms('2027-03-15T16:00')], ['class', true, 'class', true]);
+    eq('a date that does not exist is not a date', [TT.parse('2026-13-40'), TT.parse('2027-02-29'), TT.parse('2028-02-29') !== null], [null, null, true]);
+  }
 } catch (e) { failures++; lines.push('ERROR ' + (e.stack || e)); }
 lines.push('RESULT: ' + checks + ' checks, ' + failures + ' failures');
 document.getElementById('out').textContent = lines.join('\n');
