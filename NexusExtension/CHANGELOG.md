@@ -18,6 +18,9 @@ Beta packages are built locally, kept on the owner's Desktop and not published.
 - Colour picker actions are sticky so Use, Cancel and Reset stay visible in short windows.
 - Beta packages are now archived in `beta-builds/` (ignored by Git).
 
+Package `~/Github/Nexus/beta-builds/Nexus-Extension-1.4.2.3-beta.zip`, public version 1.4.2.3, manifest 1.9.5, built from commit `b6c9131`,
+1033470 bytes, SHA-256 `998a1cd362bb1b06ebfd18d884fe2e5ff357893ecd0b577b148d0c5434c444a1`. Manifest key and extension ID kept.
+
 ## 1.4.2.2 (manifest 1.9.4)
 
 - Grade Report what-if redesigned: the what-if field is in the same row as the real score; theme-aware controls; the maximum is
