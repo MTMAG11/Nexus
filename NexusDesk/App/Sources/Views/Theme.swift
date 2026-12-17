@@ -143,10 +143,13 @@ struct PageHeader<Actions: View>: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 26, weight: .bold, design: .rounded))
-                if !subtitle.isEmpty { Text(subtitle).foregroundStyle(.secondary) }
+                // The title never wraps or shrinks: a wide control beside it must give way, not squeeze it into a tall,
+                // empty column (which once covered the top of Settings).
+                Text(title).font(.system(size: 26, weight: .bold, design: .rounded)).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                if !subtitle.isEmpty { Text(subtitle).foregroundStyle(.secondary).lineLimit(2) }
             }
-            Spacer()
+            .layoutPriority(1)
+            Spacer(minLength: 12)
             actions
         }
         .padding(.horizontal, 24)

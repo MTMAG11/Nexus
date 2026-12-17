@@ -22,10 +22,17 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader(title: "Settings") {
+            PageHeader(title: "Settings") { EmptyView() }
+            // Six labelled sections do not fit beside the title in a narrow window, so they get their own row and fall back
+            // to a menu when even that is too narrow.
+            ViewThatFits(in: .horizontal) {
                 Picker("Section", selection: $tab) { ForEach(Tab.allCases, id: \.self) { Text($0.rawValue) } }
                     .pickerStyle(.segmented).labelsHidden().fixedSize()
+                Picker("Section", selection: $tab) { ForEach(Tab.allCases, id: \.self) { Text($0.rawValue) } }
+                    .pickerStyle(.menu).labelsHidden().fixedSize()
             }
+            .padding(.horizontal, 24).padding(.bottom, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
             Form {
                 switch tab {
                 case .general: general
