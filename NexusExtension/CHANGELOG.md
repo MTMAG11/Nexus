@@ -19,6 +19,11 @@ Beta packages are built locally, kept on the owner's Desktop and not published.
 - New rendered-layout test `tests/e2e/whatif_layout.py` with a Schoology-shaped fixture (`tests/whatif-layout.html`): four nestings,
   1280/1440/1920 and narrow widths, off / on / changed, light and dark.
 
+Package `~/Github/Nexus/beta-builds/Nexus-Extension-1.4.2.4-beta.zip`, public version 1.4.2.4, manifest 1.9.6, built from commit `6d66bf7`,
+1034101 bytes, SHA-256 `f5e73f2d7b8f84c0789bb0de6877a2b4b357e5c24726d72efda2e9d97d132c25`. Manifest key and extension ID kept.
+Checked before release: extension, Desk and repository suites; end-to-end suites; upgrades from every packaged version 1.0.2 to 1.4.2.3;
+rendered layout at 1280, 1440 and 1920 px.
+
 ## 1.4.2.3 (manifest 1.9.5)
 
 - Grade Report what-if is a two-column workspace: the report moves left and a sticky inspector (collapsible on narrow windows) lists
