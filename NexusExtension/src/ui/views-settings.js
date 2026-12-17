@@ -87,6 +87,10 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
+    ['1.4.2.3', ['What-if on the grade report is now a workspace: the report on the left and a sticky panel on the right showing, per changed course, the recorded grade, the projected grade and letter, the point difference, affected categories and changed assignments, with Undo and resets. On small windows the panel collapses.',
+      'Quieter wording across Nexus: explanations moved into small help tooltips, fewer repeated labels, a compact grade status line, and percentage plus letter shown together by default.',
+      'When Nexus’s calculation differs from the grade Schoology records, the what-if panel measures why (rubric items without points, Missing work, categories already off) instead of guessing.',
+      'The colour picker’s buttons stay visible in short windows.']],
     ['1.4.2.2', ['What-if mode on the grade report is redesigned: the what-if score sits beside the real one, a known maximum stays out of the way, and a summary shows each course’s current grade, projected grade and the difference in points.',
       'The custom colour picker is now a roomy floating panel with a large spectrum, hex and RGB entry, recent and preset colours, and it no longer resizes your course cards or drags them when you use its sliders.',
       'Letter grades appear beside percentages on the dashboard even if you have not set up a grading scale yet; they use a standard scale (shown dotted) until you set yours.',

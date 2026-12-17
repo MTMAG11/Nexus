@@ -199,7 +199,7 @@
 .nx .cp-preview b{display:none}
 .nx .cp-recent,.nx .cp-presets{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.nx .cp-recent>.small,.nx .cp-presets>.small{flex:0 0 100%}
 .nx .cpop .swatch-btn{width:26px;height:26px}
-.nx .cp-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.nx .cp-actions .grow{flex:1}
+.nx .cp-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;position:sticky;bottom:-16px;margin:0 -16px -16px;padding:12px 16px;background:var(--nx-surface);border-top:1px solid var(--nx-border);z-index:1}.nx .cp-actions .grow{flex:1}
 
 .nx .gpapanel h2{display:flex;justify-content:space-between;align-items:center;margin:0}
 .nx .gpapanel .row{gap:calc(24px*var(--s))}

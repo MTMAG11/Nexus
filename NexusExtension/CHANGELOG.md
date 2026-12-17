@@ -2,6 +2,22 @@
 
 Beta packages are built locally, kept on the owner's Desktop and not published.
 
+## 1.4.2.3 (manifest 1.9.5)
+
+- Grade Report what-if is a two-column workspace: the report moves left and a sticky inspector (collapsible on narrow windows) lists
+  each changed course with Recorded, Calculated (only when it differs or cannot be checked), the projected grade and letter, the
+  point difference from the calculated baseline, affected categories, changed assignments with original and hypothetical scores, Undo,
+  course reset and Reset all. Turning the mode off restores the normal report layout. The recorded grade stays authoritative.
+- Calculation differences are measured, not adjusted: `NexusWhatIf.diagnose` reports categories whose own recorded grade already
+  disagrees, rubric/letter/text work with no points, and Missing work (with the baseline if counted as zero). Extra credit and dropped
+  scores are not visible in the report and are named as such.
+- Wording and layout polish: `help()` tooltips replace explanatory paragraphs (Grades, Courses, Assignments, Appearance); compact
+  grade status line ("Updated 5 min ago · Schoology's grade report · Refresh"); Schoology grades are no longer labelled official;
+  "Percentage and letter" is the default display (Percentage only / Letter only remain explicit choices); day labels are not repeated
+  under Today and Tomorrow; redundant "Not available" and footer notes removed.
+- Colour picker actions are sticky so Use, Cancel and Reset stay visible in short windows.
+- Beta packages are now archived in `beta-builds/` (ignored by Git).
+
 ## 1.4.2.2 (manifest 1.9.4)
 
 - Grade Report what-if redesigned: the what-if field is in the same row as the real score; theme-aware controls; the maximum is
