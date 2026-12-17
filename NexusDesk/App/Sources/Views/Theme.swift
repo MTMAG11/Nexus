@@ -72,27 +72,28 @@ struct Chip: View {
     }
 }
 
+/// A section of a page: a small caps title with its count over a hairline, then its rows. No box and no decorative
+/// colour: colour in this app means a course, so a section header is neutral (`tint` is kept so callers still compile).
 struct Card<Content: View>: View {
     var title: String
     var count: Int?
     var tint: Color = Theme.accent
     @ViewBuilder var content: Content
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 7) {
-                RoundedRectangle(cornerRadius: 1.5).fill(tint).frame(width: 3, height: 13)
-                Text(title).font(.subheadline.weight(.semibold))
-                if let count, count > 0 { Text("\(count)").font(.subheadline).foregroundStyle(tint).monospacedDigit() }
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Text(title.uppercased()).font(.caption.weight(.semibold)).tracking(0.9).foregroundStyle(.secondary)
+                if let count, count > 0 { Text("\(count)").font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(.tertiary) }
                 Spacer()
             }
             .padding(.horizontal, 8)
+            Divider().padding(.horizontal, 8).padding(.bottom, 2)
             content
         }
-        .padding(.vertical, 12)
-        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: Theme.cardRadius))
-        .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Color.primary.opacity(0.07)))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(title)
     }
 }
 

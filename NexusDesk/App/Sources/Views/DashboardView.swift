@@ -201,7 +201,7 @@ struct DashboardView: View {
                 }
             }
             .padding(24)
-            .frame(maxWidth: 1100)
+            .frame(maxWidth: 1240)
             .frame(maxWidth: .infinity)
         }
     }
