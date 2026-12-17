@@ -1,0 +1,110 @@
+# Agent guide for Nexus
+
+For any coding agent working in this repository, whichever tool it runs in. These conventions are permanent. The owner decides
+what to build; this file says how. Where a technical document already holds the detail, it is linked here, not repeated.
+
+## Start of every session
+
+1. Read this file and [docs/HANDOFF.md](docs/HANDOFF.md) before changing anything. Read the recent entries of
+   [docs/DEVELOPMENT_LOG.md](docs/DEVELOPMENT_LOG.md) that touch the area you will work in.
+2. `git status` and `git log --oneline -10`, then `git fetch origin && git merge --ff-only origin/main`. Look at existing
+   uncommitted work before starting: it may be the owner's (for example an Xcode change). Leave it alone and say so.
+3. Only one session modifies the repository at a time. Never leave unfinished changes another session could trip over.
+4. If the request is ambiguous in a way that changes the result, ask; otherwise state your interpretation in the log.
+
+## End of every session (or when pausing)
+
+Update [docs/HANDOFF.md](docs/HANDOFF.md) (current state, active work, next steps) and append an entry to
+[docs/DEVELOPMENT_LOG.md](docs/DEVELOPMENT_LOG.md). Both are part of finishing: unfinished work is recorded as unfinished.
+Details of the format are at the top of each file. Never write credentials, tokens, feed URLs, private student data or anything
+from a real Schoology account into them, or anywhere in the repository (the repository is public).
+
+## What this repository is
+
+One repository, several products sharing contracts, not code: Nexus Desk (Mac app, Swift), Nexus Extension (Chrome MV3,
+plain JavaScript), and a shared Swift core. Layout, layering rules and the cross-language contracts:
+[docs/architecture.md](docs/architecture.md). Product overviews: [README.md](README.md). The wire formats between the products
+([integration](docs/integration.md), [import format](docs/import-format.md), [sync](docs/sync.md)) are cross-product contracts:
+change them only intentionally, together on both sides, and describe the change.
+
+## Build, test, verify
+
+How to build and run each product, and what CI does: [docs/development.md](docs/development.md). In short:
+
+- Extension: `cd NexusExtension && ./scripts/test.sh`. Desk: `cd NexusDesk && ./scripts/test.sh`. Repository: `make check`.
+- Never push work that fails its tests. After pushing, check CI (`gh run list`).
+- Tests are not enough for anything a person sees: verify with rendered screenshots, and measure rendered geometry rather
+  than DOM contents when layout is the point (a layout once passed every DOM test and failed on the real page).
+- Before release, run the end-to-end suites (`NexusExtension/tests/e2e/`) and the upgrade tests from every packaged earlier
+  version. Say plainly what was and was not run. Never claim something was tested, or approved, when it was not.
+- Real Chrome with a real Schoology account can only be exercised by the owner ([verification](NexusDesk/docs/verification.md)).
+  Fixtures are made-up and in the observed shape; whatever they cannot show is a limitation to record, not to assume away.
+
+## Versioning and beta packages
+
+One public version for both products in `version.json`: [docs/versioning.md](docs/versioning.md). Manifest and build numbers
+only ever rise. Never bump a version, tag, release or publish without the owner's explicit authorization; a task that is only
+documentation or maintenance is not a release.
+
+Every completed, versioned extension build gets a beta ZIP made from the committed source into `beta-builds/` (ignored by Git),
+named `Nexus-Extension-<version>-beta.zip`. Never overwrite or delete one. Record version, manifest version, commit, size,
+SHA-256 and path in `NexusExtension/CHANGELOG.md` in a separate commit. Steps: "Beta packages" in
+[docs/development.md](docs/development.md). Intermediate builds get none. Do not write user or tester guides unless asked.
+
+## Publishing and distribution
+
+A ZIP is not authorization to distribute. Drive uploads, sending to testers, tags, GitHub releases, Chrome Web Store and Mac
+distribution each need the owner's explicit approval, every time. Run `build.sh --install` (installing the Mac app) only when
+asked. Do not add analytics, tracking, remote code or fonts, broader host permissions or paid external services without
+discussing it first.
+
+## User data and privacy (permanent requirement)
+
+- Stored data is irreplaceable unless Schoology can give it again: recorded grade history and the changes between readings,
+  notes, bookmarks, completion marks, entered grades, GPA setup, what-ifs, course customisation and pictures, themes,
+  school calendar, preferences, and anything added later. Never reset, replace, fabricate, thin or silently discard it,
+  including under storage pressure; users lose it only by deleting it or removing the extension.
+- Every change to stored data needs a backward-compatible, repeatable migration that duplicates nothing. A new kind of stored
+  data goes into the complete backup and restore (`NexusExtension/src/core/backup.js`) in the same change.
+- No version ships without the upgrade test (`NexusExtension/tests/e2e/update.py`) from the previous packaged versions comparing
+  values, not counts, and a backup restored into a clean profile giving them back. Removing a link or clearing a cache never
+  deletes data. Recorded grade history in particular must stay on, identical, graphed and unchanged by a reload.
+- Hypothetical (what-if) values live only in the page; they are never sent, stored or recorded as history.
+- Never ask the owner to **Remove** the extension (it erases its storage); use **Reload** in `chrome://extensions`. Chrome holds one
+  unpacked copy of the extension (one ID). Do not reload, uninstall or alter the owner's Chrome, and do not use their browser
+  profile or personal records for tests, design work or fixtures. Never touch the Mac app's real data folder or the installed
+  app; try the app with `make desk-dev` (separate data).
+- Private backups of the owner's data exist outside the repository: never commit, upload or print them.
+- Nothing private in the repository: no real school records, other students' data, backups, calendar feed URLs, cookies,
+  tokens or diagnostics. Themes and exports carry no executable code and none of the above. `make check` enforces part of this.
+
+## Git and worktrees
+
+`main` in the primary checkout is the development branch; completed, tested work is committed and pushed there. Use a temporary
+feature branch only for a particularly risky or substantial change, in its own worktree
+(`git worktree add ../Nexus-feature -b feature/name main`), so the primary folder stays on `main` and keeps loading cleanly;
+merge it back (fast-forward, history preserved) only when tested and, for visible changes, approved. Remove the worktree and
+branch when finished (no `--force`). Never force-push or rewrite history. The older `dev` branch is history only.
+Commits are plain, descriptive and carry no co-author or tool-attribution lines. Local-only instruction files are kept out of
+Git through `.git/info/exclude`, not `.gitignore`.
+
+The owner's Chrome loads the `NexusExtension/` folder in the primary checkout as the daily extension, so an edit there reaches
+them at their next Reload: keep that folder loadable (Chrome refuses names starting with `_`, such as `__pycache__`), finish
+and test before handing back, and tell them what to test.
+
+## Design and visual approval
+
+Read [DESIGN.md](DESIGN.md) before changing anything a student sees, and follow it: the Day Line direction, one job per
+screen, no duplicated information, colour means a course, no invented academic facts, themes never change data, quiet wording
+(no explanatory captions where design should do the work). A decision that changes the direction goes to the owner first and then
+into DESIGN.md.
+
+Visible changes are verified with rendered screenshots at realistic widths and shown to the owner. For visible changes
+the owner approves the rendered result before anything is merged to `main` or packaged, when they asked for that gate. Their
+approval is theirs to give: absent it, the status is "not approved".
+
+## Things to remember about this codebase
+
+- Fix root causes. Investigate a reported failure on the real structure before rewriting; reproduce it first.
+- No unrelated changes in a task. Do not begin the next version until asked.
+- Keep documentation concise. Technical docs and changelogs stay current; do not add summaries nobody asked for.

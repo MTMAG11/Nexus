@@ -1,0 +1,183 @@
+# Development log
+
+Chronological and **append-only**: add new entries at the end; never edit or delete an earlier one (correct it with a later entry,
+and keep failed approaches and what they taught). Current state lives in [HANDOFF.md](HANDOFF.md); rules in
+[AGENTS.md](../AGENTS.md). The repository is public: prompts are quoted with anything private redacted (school and course names,
+grades, names, addresses, feed URLs, tokens), and no tool or model names are recorded. Do not log terminal commands.
+
+Write the entry for each meaningful session before ending it. Keep *intended* and *done* apart, and never write that something
+was tested or approved unless it was and the owner said so. Use "not recorded" rather than inventing a prompt or a decision.
+
+```
+### YYYY-MM-DD, <short title>   (agent: coding agent)
+Prompt:        quoted, redacted (or "not preserved")
+Interpretation / intended outcome / acceptance criteria:
+Assumptions and decisions (with why):
+Implemented:   what actually changed
+Commits, files:
+Tests:         what ran and the result (or "not run")
+Deviations from the request, and why:
+Remaining / follow-up:
+Owner feedback and approval:   quoted, or "none recorded"
+```
+
+---
+
+## Reconstructed history, 2026-12-15 to 2026-12-17
+
+Entries before this log existed. Rebuilt from `git log`, `NexusExtension/CHANGELOG.md` and `docs/`. The owner's prompts and the
+reasons behind decisions were not kept in the repository, so they are marked "not preserved" instead of being invented. The
+commits are the evidence of what was done; owner approval before 1.4.2.4 is "not recorded" unless a document says otherwise.
+All dates are commit dates.
+
+### 2026-12-15, Nexus Desk 1.0 to 1.4.3, monorepo
+Prompt: not preserved. Implemented (commits `1f1fa3a` to `2e4eac6`): the native Mac app in stages (sync, imports, backups,
+dashboard, schedule, projects, notes), reliability and security hardening (`0153e5b`), CI (`5321aaa`). Then the repository was
+restructured into `NexusDesk/` and `NexusExtension/` (`16c7231`, `6db350c`). Tests: Swift tests and CI per commit; outcomes not
+restated here. Approval: not recorded.
+
+### 2026-12-15 to 2026-12-16, Nexus Extension 1.0 to 1.3.8
+Prompt: not preserved. Implemented, version by version (see `NexusExtension/CHANGELOG.md`):
+- 1.0 to 1.0.3 (`52b2536` to `9923904`): standalone Schoology tools with an optional Desk link; in-flow workspace, theme tokens,
+  course covers, optional native messaging, real-Chrome package tests, first beta documentation.
+- 1.1.0 to 1.2.0 (`c5c1d35`, `2dedcbc`): courses and upcoming work first, bounded refresh; Grades workspace with GPA, letter
+  grades, scales, history.
+- 1.3.0 to 1.3.2 (`98f3036`, `1308566`, `b585765`): official grades from the grade report, verified-account isolation, safer
+  storage; account read from Schoology's navigation data; linking report courses with differing numbers.
+- 1.3.3 to 1.3.5: evidence-based status, grade insights and a record of changes between readings, one GPA calculation,
+  complete backup and restore, discussion ids with a repeatable migration. Decision visible in the commits: grade history is
+  never trimmed, cleared or deleted by other controls (`81a6c01`, `be8f254`).
+- 1.3.6 to 1.3.8: theme engine and Appearance Studio, built-in covers, the Day Line home screen and `DESIGN.md` (1.3.7),
+  consolidated To do, branding choices, sharing done marks with Desk (1.3.8, several betas and a correction).
+Beta ZIPs were built for each (recorded in the changelog). Tests: the extension suites and upgrade tests from earlier packages
+(counts in the changelog). Approval: not recorded.
+
+### 2026-12-17, Extension 1.4.0 and 1.4.1
+1.4.0 (`f58f62e`): calendar (month, week, day, agenda), school schedule engine shared with Desk by vectors, events and schedules
+shared with Desk (sync protocol 2). 1.4.1 (`458e873`, `d497646`): technical restructuring: `Shared/` Swift core, `Contracts/`
+vectors, split native-messaging layer, committed Xcode project, one public version in `version.json`; audit in
+`docs/audit-1.4.1.md`. Decision: contracts, not shared code, between the JavaScript and Swift sides (`docs/architecture.md`).
+Prompt: not preserved. Tests: suites and upgrades from 1.0.2 onward (changelog). Approval: not recorded.
+
+### 2026-12-17, Extension 1.4.2
+Calendar events belong to the confirmed Schoology account (the older calendar kept untouched and offered, never assumed); the
+school's clock, not the browser's, decides "today"; rolled-off grade-report courses and periods are kept as earlier records and
+included in backup; Terminal theme; Desk sections as headed lists (`35907d1`, audit in `docs/audit-1.4.2.md`). Prompt: not
+preserved. Not done and recorded as such: appearance sharing with Desk, calendar redesign, full Desk redesign, historical grade
+reconstruction (planned for 1.4.3). Approval: not recorded.
+
+### 2026-12-17, Extension 1.4.2.1 to 1.4.2.3
+Prompts: not preserved (the owner's 1.4.2.3 brief asked for the what-if workspace, wording polish, picker fixes, the beta archive
+workflow and completion rules).
+- 1.4.2.1 (`ebc5fea`, `0b3547e`, `19c56ee`): what-if mode on the native grade report using the Nexus grade engine, hypothetical
+  scores never stored or sent; custom colour picker; percentage and letter together.
+- 1.4.2.2 (`1dacc3f`, `2447753`, `daa2e4e`): what-if redesign; picker as a floating popover; letters shown from a standard scale
+  until the owner's is confirmed (root cause: letters required a confirmed scale existing users never had); assignment summary
+  moved below Schoology's content.
+- 1.4.2.3 (`43145ea` to `b6c9131`): what-if workspace with a sticky inspector, calculation differences measured and not adjusted,
+  quieter wording with help tooltips, picker actions kept visible, beta ZIPs archived in `beta-builds/` (`470c18b`).
+Tests: all suites passed at release (changelog). **Later found wrong:** the 1.4.2.3 what-if layout did not appear on the
+owner's real page (next entry). Its DOM-only tests could not have caught that. Approval: the owner rejected the layout.
+
+---
+
+### 2026-12-17, 1.4.2.4: What-if layout corrective   (agent: coding agent)
+Prompt (partly quoted; the requirements list that followed was not kept word for word):
+> V1.4.2.3 did not deliver the intended What-if layout on my actual Schoology page. See the attached screenshots, before and
+> after modifying an assignment. The right-hand inspector is completely missing. Calculations work, but projected grades and
+> changes still appear underneath existing grades, making the report more cluttered. Implement V1.4.2.4 as a focused corrective patch.
+
+Requirements as summarised then: investigate the root cause first (do not blindly rewrite) and explain why the tests passed;
+report on the left and a persistent inspector on the right (about 70-75% / 25-30%) shown at once, even before any change; move
+projected grades, categories, assignment changes, differences and resets into it, not repeated in the report; reachable on narrow
+windows; verify rendered layout at 1280, 1440 and 1920 px with screenshots (off, on, several changes); do not merge or build the
+final beta until tests pass and the owner approves the rendered layout; no unrelated changes; do not begin V1.4.3.
+
+Interpretation / acceptance: a corrective patch whose proof is rendered geometry, not DOM text.
+
+Root cause found: 1.4.2.3 attached the inspector to the first course's parent and relied on Schoology's CSS for a grid. On the
+owner's page every course sits in its own wrapper, so the panel landed after the first course; a site rule could also hide an
+`<aside>`. Failure was reproduced with a fixture of five nestings (`tests/whatif-layout.html`). Tests passed before because they
+only read DOM contents with one ideal nesting.
+
+Decisions and why:
+- Nexus builds its own two-column workspace around the smallest element holding every course and verifies at run time that the
+  panel is displayed beside the report, pinning it to the window if not (trust what renders, not what was asked).
+- The panel is a plain `div`, not an `<aside>`, so a site rule for `aside` cannot hide it.
+- Rendered-layout test added (`tests/e2e/whatif_layout.py`), run at three widths and five nestings.
+
+**Owner feedback, in order, with what changed (all quoted as written):**
+1. Screenshot of the old build and: "the bar is literally at the top, nothing return when i run the command. why is the info thing
+   underneath the top thing. i also dont want the small grey text that says if its like accurte or not, this is supposed to look
+   goo dbruh". Decision: remove the grey accuracy/estimate captions and the calculation-difference note from the what-if UI
+   (this overrode the earlier "keep estimate labels" requirement); anchor to the common ancestor of all courses.
+2. After a question about which build Chrome was running, and being given a temporary copy of the branch to load: "ok change:
+   dont make a what if toggle option: it should always be enabled. when nothing has been changed, but the grade in the right
+   collum. but instead of having 2 separate boxes underneath, the how many points its out of isnt going to change right, so u can
+   compact it by removing the 2 empty boxes, and then replace the numerator or the grade with a box thats editable, but if there
+   is a grade posted fill that in, but its editable so you have the option to change the numerator. denominator is always fixed by
+   teach". Implemented: no toggle; the panel lists every course's grade from the start; one score box per row, prefilled with the
+   posted score, over the maximum as plain text (a field only where Schoology gives none). Typing the posted score again, or
+   nothing, counts as no change.
+3. "okkkk muuuuch better 1 last thing. if i expand one of my courses in the collum i only want it to show the grades and stuff for
+   only that course". Interpreted as the report's expanded courses (ambiguous: the panel's own courses were another reading; the
+   reading was stated to the owner, who did not object). Implemented: the panel lists only open courses once any is open.
+4. "it looks very cluttered on the right, maybe space it out a bit more?" Interpreted as both the panel and the score cells.
+   Implemented: more spacing in the panel, assignment names on their own line, the Skip checkbox shown on hover or focus only.
+5. "ok amazing work, one last thing. i tried closing the home and class work tab, but the assignments didnt hide". Cause: my own
+   rule forced hidden rows to display. Removed; a test checks Schoology's hidden rows stay hidden. (A first attempt at the
+   test failed because it changed the row's own classes; fixed.)
+6. After testing on the real page: "I've tested V1.4.2.4 on my actual Schoology page, and the redesigned What-if workspace is
+   approved. It feels significantly better." with the instruction to finalize: run all suites, merge (preserving history), push,
+   verify CI, build the beta, update the changelog, confirm the extension folder is final, explain the Chrome switch, then remove the
+   worktree and branch; no user guides, nothing published, no V1.4.3.
+
+Implemented (merged by fast-forward to `main`; temporary branch and worktree removed afterwards at the owner's confirmation):
+`NexusExtension/src/page/whatif.js` (workspace, always-on panel, score boxes, open-course filtering, spacing), the version bump to
+1.4.2.4 (manifest 1.9.6, Desk build 18), `NexusExtension/CHANGELOG.md`, What's New text, `tests/page.test.html`,
+`tests/whatif-layout.html`, `tests/e2e/whatif_layout.py`. Commits `63abf24` to `6d66bf7`; package record `c233e96`.
+Beta: `beta-builds/Nexus-Extension-1.4.2.4-beta.zip` (details in the changelog).
+
+Tests (run before merge, all passing): extension suites, Desk Swift tests, `make check`, packaging, eight e2e suites, upgrades
+from every packaged version 1.0.2 to 1.4.2.3, rendered layout at 1280/1440/1920 px; CI green on `main` afterwards. Real-page
+check: done by the owner, not by the agent.
+
+Deviations: the grey estimate captions were removed on the owner's later instruction, against the original brief. Both ideas of
+what the panel should list for collapsed courses are open (see HANDOFF).
+Remaining: see HANDOFF (limitations, V1.4.3 scope). Failed approach worth keeping: anchoring to one course's parent, and fixing it
+by CSS alone; rendered measurement and a runtime fallback were needed.
+Approval: the owner approved the rendered What-if workspace after testing on their real page.
+
+---
+
+### 2026-12-17, Agent-independent handoff system   (agent: coding agent)
+Prompt (condensed; the original was longer): "Before starting V1.4.3, establish an agent-independent development and handoff system
+for Nexus. I may use different coding agents interchangeably. [tool names omitted] This is an interim repository
+maintenance task, not a versioned release." Create `AGENTS.md` consolidating the permanent conventions (structure, tests,
+versioning and betas, data preservation and privacy, Git and worktrees, design and visual approval, no publishing without
+approval), referencing existing documents; point the local agent instruction file at it; create `docs/HANDOFF.md` (current state, active
+work, roadmap, bugs, decisions, tests, branches, next steps) and `docs/DEVELOPMENT_LOG.md` (append-only, per session: prompt
+redacted, interpretation, criteria, decisions, changes, commits, tests, deviations, follow-ups, feedback), reconstructing history
+without inventing prompts; every agent reads before and updates after; no credentials or private data; concise; commit and push
+to `main` after verification; no functionality change, version bump, beta ZIP or V1.4.3.
+
+Interpretation / acceptance: three documents that a different agent can start from cold, a local pointer from the owner's local agent instruction file, and
+nothing else changed.
+
+Decisions and why:
+- `AGENTS.md` links to `docs/development.md`, `docs/versioning.md`, `docs/architecture.md`, `DESIGN.md` and the audits rather than
+  copying them; it adds only what was previously only in local instruction files (data preservation, privacy, approval gates).
+- The repository is public, so the documents contain no tool or model names (the owner's standing no-attribution rule), no real
+  grades or school details, and the prompts above are condensed or redacted. The owner asked for "agent/model if known": this
+  was resolved in favour of the standing rule and is listed as an open decision in HANDOFF.
+- The local agent instruction file is untracked (excluded locally), so its update is local and not part of the commit; a pointer line was added and a
+  duplicated block removed.
+- Historical entries are grouped by version, not by chat session, because session boundaries are not recoverable.
+
+Implemented: `AGENTS.md`, `docs/HANDOFF.md`, `docs/DEVELOPMENT_LOG.md`, a documentation link in `README.md`.
+Commits: the commit that adds these files (see `git log -- AGENTS.md`).
+Tests: `make check` and a scan of the new files for private data (see HANDOFF: nothing else applies). No application code,
+version or package changed.
+Deviations: none known beyond the model-name choice above.
+Remaining: the owner confirms the open decisions in HANDOFF; V1.4.3 not started.
+Approval: none recorded yet.
