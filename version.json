@@ -1,10 +1,10 @@
 {
-  "ecosystem": "1.4.2",
+  "ecosystem": "1.4.2.1",
   "extension": {
-    "manifest": "1.9.2"
+    "manifest": "1.9.3"
   },
   "desk": {
-    "build": 14
+    "build": 15
   },
   "history": [
     {
@@ -20,6 +20,13 @@
       "deskMarketing": "1.4.1",
       "deskBuild": 13,
       "note": "technical restructuring"
+    },
+    {
+      "ecosystem": "1.4.2",
+      "extensionManifest": "1.9.2",
+      "deskMarketing": "1.4.2",
+      "deskBuild": 14,
+      "note": "per-account calendar, school-clock days"
     }
   ]
 }

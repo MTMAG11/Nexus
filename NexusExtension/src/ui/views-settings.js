@@ -87,6 +87,10 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
+    ['1.4.2.1', ['What-if mode on Schoology’s own grade report: turn it on at the top of the Grades page, type hypothetical scores (and a maximum for work that has none), exclude assignments, and see the category, period and course grades change. Nothing is sent to Schoology, saved or added to grade history, and one tap resets it.',
+      'Pick any colour for a course: a rainbow button next to the swatches opens a spectrum with saturation and brightness, hex and RGB entry, a preview, recent colours and Reset to default.',
+      'Grades now show the percentage and the letter together (97% – A). A letter worked out from your grading scale is marked as derived.',
+      'Home, the calendar and Next 7 days now always agree on today, even when you travel; when the school’s clock differs from this device a small note says so.']],
     ['1.4.2', ['Your calendar now belongs to the Schoology account that made it, so two students sharing one Chrome profile no longer see each other’s events. Events saved before this version are not assumed to be anyone’s: the calendar offers to add them to your account, and they stay where they are either way.',
       'Grades: courses and grading periods that disappear from Schoology’s grade report are kept as earlier records, and a short report says why rows were left out. The grading scale menu shows the preset you are using. Today, the calendar and Home follow your school’s clock when you travel. The Terminal theme is a real text-mode screen.']],
     ['1.4.1', ['Nexus Extension and Nexus Desk now share one version number. Nothing else changed.']],

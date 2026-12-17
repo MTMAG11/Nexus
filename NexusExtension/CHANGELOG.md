@@ -2,6 +2,19 @@
 
 Beta packages are built locally, kept on the owner's Desktop and not published.
 
+## 1.4.2.1 (manifest 1.9.3)
+
+- Grade Report what-if mode (`/grades/grades`): a toggle above the report; hypothetical score, maximum and exclude fields on each
+  row; live category, period and course results marked "What-if" next to the real ones; per-row, per-course and global reset.
+  Reuses the Grades simulator's engine (`core/whatif.js`, also now the source of the simulator's report base). Hypothetical values
+  live only in the page: no message, storage or grade history. Results are labelled estimates, and a course with several
+  unweighted periods gets no invented total.
+- Custom course colour picker (`ui/colorpicker.js`): spectrum, saturation, brightness, hex and RGB, preview, recent colours
+  (`courseColors.recent` setting, in backups), reset. Colours are stored as lowercase `#rrggbb`, ready for appearance sync.
+- Percentage and letter shown together on course cards, the Grades panel and other summaries; derived letters are marked.
+- Time zones: Home's heading and mini calendar used the device clock while Next 7 days and the calendar used the school clock.
+  All now use the school clock; a note appears when it differs from the device. Desk's own dashboard heading is not changed yet.
+
 ## 1.4.2 (manifest 1.9.2)
 
 - Calendar events now belong to the confirmed Schoology account (`nx:cal:<account>`). The calendar saved before this
