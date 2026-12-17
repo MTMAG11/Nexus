@@ -58,6 +58,7 @@
         "src/core/timetable.js",
         "src/core/events.js",
         "src/core/calsync.js",
+        "src/core/looksync.js",
         "src/core/calstore.js",
         "src/core/store.js",
         "src/core/scope.js",

@@ -308,6 +308,16 @@ public struct Course: Record {
     public var lastScannedAt: Date?
     public var scanComplete: Bool?
     public var scanWarnings: [String]?
+    /// The course's own look, shared with the extension (sync protocol 3). All optional: older data has none.
+    public var nickname: String?
+    public var icon: String?
+    public var pinned: Bool?
+    public var hidden: Bool?
+    public var order: Int?
+    /// `lib:<id>`, an `https://` address, or `asset:<24 hex>` (a picture kept in the asset store).
+    public var cover: String?
+    public var coverStyle: JSONValue?
+    public var coverHeight: Double?
     public var createdAt = Date()
     public var modifiedAt = Date()
     public init(name: String, colorHex: String) { self.name = name; self.colorHex = colorHex }
@@ -449,6 +459,8 @@ public struct Preferences: Record {
     public var showEstimates: Bool?
     /// Calendar categories you chose to hide (see `CalendarCategory`). Nothing is hidden by default.
     public var hiddenCalendarCategories: [String]?
+    /// The active theme, tweaks and accent, shared with the extension while linked (nil: never chosen).
+    public var look: LookState?
     /// Dashboard sections in the order you chose, and the ones you hid. Nil means the standard layout.
     public var dashboardOrder: [String]?
     public var dashboardHidden: [String]?
@@ -472,6 +484,28 @@ public enum Palette {
     }
 }
 
+/// The active appearance, as chosen in either product. Layout choices of a window are not part of it.
+public struct LookState: Codable, Equatable, Sendable {
+    public var theme: String?
+    public var accent: String?
+    public var density: String?
+    public var fontScale: Double?
+    public var tweaks: [String: JSONValue] = [:]
+    public init() {}
+}
+
+/// A named theme the person saved. The theme itself is the shared theme format (`nexus-theme`) kept as it arrived, so a
+/// preset made in one product round-trips through the other unchanged. Deleting sets `deletedAt`; nothing is hard-deleted.
+public struct ThemePreset: Record {
+    public var id = UUID()
+    public var presetID: String
+    public var name: String
+    public var theme: JSONValue
+    public var deletedAt: Date?
+    public var modifiedAt = Date()
+    public init(presetID: String, name: String, theme: JSONValue) { self.presetID = presetID; self.name = name; self.theme = theme }
+}
+
 public struct AppData: Codable, Equatable {
     public var tasks: [TaskItem] = []
     public var assignments: [Assignment] = []
@@ -484,6 +518,7 @@ public struct AppData: Codable, Equatable {
     public var timetables: [Timetable] = []
     public var preferences = Preferences()
     public var sharedValues: [SharedValue] = []
+    public var presets: [ThemePreset] = []
     public var syncLink: SyncLink?
     public init() {}
 
@@ -502,6 +537,7 @@ public struct AppData: Codable, Equatable {
         timetables = try list(.timetables)
         preferences = try c.decodeIfPresent(Preferences.self, forKey: .preferences) ?? Preferences()
         sharedValues = try list(.sharedValues)
+        presets = try list(.presets)
         syncLink = try c.decodeIfPresent(SyncLink.self, forKey: .syncLink)
     }
 }

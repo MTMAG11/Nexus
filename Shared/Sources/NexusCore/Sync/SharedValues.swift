@@ -105,8 +105,8 @@ public struct SyncAccount: Codable, Equatable, Sendable {
 }
 
 public enum SharedSync {
-    /// 1: done marks. 2: also events, schedules and (later) other things you own. Version 1 requests are still answered.
-    public static let protocolVersion = 2
+    /// 1: done marks. 2: also events and schedules. 3: also courses' looks, the active theme and presets. Earlier versions are still answered.
+    public static let protocolVersion = 3
     public static let done = "done"
     public static let maxValues = 50_000
     /// A stamp further ahead than this is refused: it would win over everything done for a long time.
@@ -123,6 +123,7 @@ public enum SharedSync {
     public static func isValid(_ v: WireValue, host: String, now: Date) -> Bool {
         guard isReplica(v.at.by), v.at.ms >= 0, v.at.n >= 0, v.at.n < 1_000_000_000, v.at.ms <= milliseconds(now) + maxFuture else { return false }
         if CalendarSync.kind(of: v.key) != nil { return CalendarSync.isValid(v) }
+        if LookSync.kind(of: v.key) != nil { return LookSync.isValid(v, host: host) }
         guard v.key.hasPrefix("sgy:\(host)/"), v.key.utf8.count <= 260,
               v.field.range(of: "^[a-zA-Z]{1,40}$", options: .regularExpression) != nil else { return false }
         if v.field == done, case .bool = v.value { return true }
@@ -215,6 +216,8 @@ public enum SharedSync {
         guard let account = data.syncLink?.account.scope else { return }
         var newest = data.sharedValues.map(\.at).max()
         CalendarSync.capture(before: before, after: &data, account: account, replica: replica, now: now, newest: &newest)
+        LookSync.capture(before: before, after: &data, account: account, replica: replica, now: now, newest: &newest)
+        LookSync.project(&data, now: now)
         guard before.assignments != data.assignments else { return }
         var was: [UUID: Assignment] = [:]
         for a in before.assignments { was[a.id] = a }
@@ -259,7 +262,7 @@ public enum SharedSync {
 
     public static func link(_ account: SyncAccount, in data: inout AppData, replica: String, now: Date) {
         data.syncLink = SyncLink(account: account, now: now)
-        merge(&data.sharedValues, enrolment(data, account: account.scope, replica: replica) + CalendarSync.enrolment(data, replica: replica), account: account.scope)
+        merge(&data.sharedValues, enrolment(data, account: account.scope, replica: replica) + CalendarSync.enrolment(data, replica: replica) + LookSync.enrolment(data, replica: replica), account: account.scope)
     }
 
     /// Applies what the extension sent. Returns false when it isn't for this copy of Desk.
@@ -276,6 +279,7 @@ public enum SharedSync {
         project(&data)
         let calendarKeys = Set(good.filter { CalendarSync.kind(of: $0.key) != nil }.map(\.key))
         if !calendarKeys.isEmpty { CalendarSync.project(&data, keys: calendarKeys, now: now) }
+        LookSync.project(&data, now: now)
         data.syncLink?.lastExchange = now
         return true
     }

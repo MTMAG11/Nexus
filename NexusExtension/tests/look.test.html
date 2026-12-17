@@ -1,0 +1,116 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Look sync tests</title>
+<pre id="out">running</pre>
+<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/themes.js"></script><script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/looksync.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script>
+<script>
+(async () => {
+  const lines = []; let checks = 0, failures = 0;
+  const check = (name, ok, detail) => { checks++; if (!ok) { failures++; lines.push('FAIL ' + name + (detail !== undefined ? ' -> ' + JSON.stringify(detail) : '')); } };
+  const canon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((q) => [q, x[q]])) : x));
+  const L = NexusLookSync, S = NexusSync, HOST = 'school.schoology.com', SCOPE = HOST + '|1';
+  const memory = () => { const m = {}; return { get: async (k) => (k === null ? structuredClone(m) : [].concat(k).reduce((o, x) => (x in m ? { ...o, [x]: structuredClone(m[x]) } : o), {})), set: async (v) => Object.assign(m, structuredClone(v)), remove: async (k) => [].concat(k).forEach((x) => delete m[x]), raw: m }; };
+  const device = async (name) => { const area = memory(); const store = NexusStore.create(area); await area.set({ 'nx:replica': name }); await store.init(); return { name, area, store }; };
+  try {
+    // ---- the mapping both products share
+    const vec = await (await fetch('../../Contracts/look-sync-vectors.json')).json();
+    for (const c of vec.courses) check('shared: ' + c.name + ' becomes these values', canon(L.courseFields(c.ext)) === canon(c.fieldsExt || c.fields), L.courseFields(c.ext));
+    for (const w of vec.valid) check('shared: accepted ' + w.key + ' ' + w.field, L.isValid({ ...w, at: [1, 0, 'x'] }, vec.host) === true);
+    for (const w of vec.refused) check('shared: refused ' + w.key + ' ' + w.field + ' ' + JSON.stringify(w.value), L.isValid({ ...w, at: [1, 0, 'x'] }, vec.host) === false);
+
+    // ---- a course edit stamps exactly what changed, only while linked
+    const a = await device('ext-a'), b = await device('ext-b');
+    await a.store.mutateData(SCOPE, (d) => { d.courses['7100'] = L.blankCourse(); d.courses['7100'].nickname = 'Bio'; });
+    check('nothing is stamped while the link is off', Object.keys((await a.store.getData(SCOPE)).shared.values).length === 0);
+    await a.store.mutateData(SCOPE, (d) => { d.shared = { linked: true, confirmed: true, values: {} }; }, { quiet: true });
+    await a.store.mutateData(SCOPE, (d) => { d.courses['7100'].color = '#AA5500'; });
+    let va = (await a.store.getData(SCOPE)).shared.values;
+    check('a colour change stamps the colour and nothing else', Object.keys(va).join() === 'crs:' + HOST + '/7100|color' && va['crs:' + HOST + '/7100|color'].v === '#aa5500', va);
+    await a.store.mutateData(SCOPE, (d) => { d.courses['7100'].nickname = ''; });
+    va = (await a.store.getData(SCOPE)).shared.values;
+    check('clearing a nickname is a value (null), not silence', va['crs:' + HOST + '/7100|nickname'].v === null);
+
+    // ---- it reaches the other device, and an older value never undoes what is there
+    await b.store.mutateData(SCOPE, (d) => { d.shared = { linked: true, confirmed: true, values: {} }; }, { quiet: true });
+    const wires = S.outgoing((await a.store.getData(SCOPE)).shared);
+    await b.store.mutateData(SCOPE, (d) => { S.absorb(d, HOST, wires); }, { quiet: true });
+    let db = await b.store.getData(SCOPE);
+    check('the other side shows the same colour and no nickname', db.courses['7100'].color === '#aa5500' && db.courses['7100'].nickname === '', db.courses['7100']);
+    await a.store.mutateData(SCOPE, (d) => { S.absorb(d, HOST, wires); }, { quiet: true });   // Desk echoing what it saved
+    check('what arrived is not stamped again as the receiver\'s own change', Object.values(db.shared.values).every((e) => e.at[2] === 'ext-a'));
+    // the receiver edits locally (a restore, say); the same older values arriving again change nothing
+    await b.store.mutateData(SCOPE, (d) => { d.courses['7100'].color = '#00ff00'; }, { quiet: true });
+    await b.store.mutateData(SCOPE, (d) => { S.absorb(d, HOST, wires); }, { quiet: true });
+    check('values that are not new never overwrite a restored or newer local choice', (await b.store.getData(SCOPE)).courses['7100'].color === '#00ff00');
+
+    // ---- conflicts: the later action wins, different fields both survive
+    await a.store.mutateData(SCOPE, (d) => { d.courses['7100'].nickname = 'Biology'; d.courses['7100'].pinned = true; });
+    await b.store.mutateData(SCOPE, (d) => { d.courses['7100'].nickname = 'Bio II'; });   // later, made on the other device
+    const fromB = S.outgoing((await b.store.getData(SCOPE)).shared), fromA = S.outgoing((await a.store.getData(SCOPE)).shared);
+    let lost = [];
+    await a.store.mutateData(SCOPE, (d) => { lost = S.absorb(d, HOST, fromB); }, { quiet: true });
+    await b.store.mutateData(SCOPE, (d) => { S.absorb(d, HOST, fromA); }, { quiet: true });
+    const ca = (await a.store.getData(SCOPE)).courses['7100'], cb = (await b.store.getData(SCOPE)).courses['7100'];
+    check('both devices end with the same course', canon(ca) === canon(cb), [ca, cb]);
+    check('the later nickname won and the pin survived', ca.nickname === 'Bio II' && ca.pinned === true && cb.pinned === true, ca);
+    check('the overridden edit is reported', lost.some((o) => o.field === 'nickname'), lost);
+
+    // ---- a cover change travels (and an unusable picture is not sent)
+    await a.store.mutateData(SCOPE, (d) => { d.courses['7100'].cover = 'lib:ridge'; });
+    check('a library cover is stamped', (await a.store.getData(SCOPE)).shared.values['crs:' + HOST + '/7100|cover'].v === 'lib:ridge');
+    await a.store.mutateData(SCOPE, (d) => { d.courses['7100'].cover = 'data:image/gif;base64,AAAA'; });
+    check('a legacy inline picture is never sent, so the cover is withdrawn rather than corrupted', (await a.store.getData(SCOPE)).shared.values['crs:' + HOST + '/7100|cover'].v === null);
+
+    // ---- the active look and presets, through the settings
+    const d1 = await device('ext-1'), d2 = await device('ext-2');
+    await d1.store.setSettings({ themeId: 'midnight' });
+    check('nothing is stamped while the Desk link is off', Object.keys((await d1.store.getLook()).values).length === 0);
+    await d1.store.setSettings((s) => ({ ...s, features: { ...s.features, desk: true } }));
+    await d1.store.enrolLook(HOST, 1000);
+    let look = (await d1.store.getLook()).values;
+    check('the first connection stamps the look the student already chose', look['app:look|theme'].v === 'midnight' && look['app:look|theme'].at[0] === 1000, look);
+    await d1.store.setSettings((s) => ({ ...s, themeId: 'paper', overrides: { accent: '#AA5500' } }));
+    look = (await d1.store.getLook()).values;
+    check('switching theme and accent stamps both', look['app:look|theme'].v === 'paper' && look['app:look|accent'].v === '#aa5500', look);
+
+    const made = NexusThemes.validate({ format: 'nexus-theme', version: 2, name: 'Exam week', base: 'dark' }).theme;
+    await d1.store.setSettings((s) => ({ ...s, customThemes: [...s.customThemes, made] }));
+    look = (await d1.store.getLook()).values;
+    check('a saved preset is stamped with its name and theme', look['pre:' + made.id + '|name'].v === 'Exam week' && look['pre:' + made.id + '|theme'].v.format === 'nexus-theme' && look['pre:' + made.id + '|deleted'].v === false, Object.keys(look));
+    await d2.store.setSettings((s) => ({ ...s, features: { ...s.features, desk: true } }));
+    let r = await d2.store.absorbLook(S.outgoing(await d1.store.getLook()));
+    let s2 = await d2.store.getSettings();
+    check('the other device takes the theme, the accent and the preset', s2.themeId === 'paper' && s2.overrides.accent === '#aa5500' && s2.customThemes.some((t) => t.id === made.id && t.name === 'Exam week'), s2.customThemes);
+    check('and does not stamp what it took as its own change', Object.values((await d2.store.getLook()).values).every((e) => e.at[2] === 'ext-1'));
+
+    // rename on the second device, delete on the first while apart: the delete is a value and travels
+    await d2.store.setSettings((s) => ({ ...s, customThemes: s.customThemes.map((t) => (t.id === made.id ? { ...t, name: 'Exams' } : t)) }));
+    check('renaming a preset stamps the name only', (await d2.store.getLook()).values['pre:' + made.id + '|name'].at[2] === 'ext-2' && (await d2.store.getLook()).values['pre:' + made.id + '|theme'].at[2] === 'ext-1');
+    await d1.store.setSettings((s) => ({ ...s, customThemes: s.customThemes.filter((t) => t.id !== made.id) }));
+    check('deleting a preset is stamped as deleted, never silence', (await d1.store.getLook()).values['pre:' + made.id + '|deleted'].v === true);
+    await d2.store.absorbLook(S.outgoing(await d1.store.getLook()));
+    check('the delete reaches the other device', !(await d2.store.getSettings()).customThemes.some((t) => t.id === made.id));
+    await d1.store.absorbLook(S.outgoing(await d2.store.getLook()));
+    check('a rename made before the delete does not bring the preset back', !(await d1.store.getSettings()).customThemes.some((t) => t.id === made.id));
+
+    // reset of the settings never deletes a saved preset
+    const keep = NexusThemes.validate({ format: 'nexus-theme', version: 2, name: 'Keep me', base: 'light' }).theme;
+    await d1.store.setSettings((s) => ({ ...s, customThemes: [...s.customThemes, keep] }));
+    await d1.store.setSettings(() => NexusSettings.sanitize(undefined), { keepPresets: true });
+    check('resetting the settings stamps no preset deletion', (await d1.store.getLook()).values['pre:' + keep.id + '|deleted'].v === false);
+
+    // a value that is not valid is never taken
+    check('a preset whose theme is invalid is ignored, not half applied', (() => {
+      const out = L.projectSettings(NexusSettings.sanitize(undefined), { ['pre:t_bad|name']: { v: 'x', at: [1, 0, 'x'] }, ['pre:t_bad|theme']: { v: { colors: { bg: 'nope' } }, at: [1, 0, 'x'] } });
+      return out.customThemes.length === 0;
+    })());
+    // backup of the settings is unchanged by the stamps, and a restored backup is not undone by older stamps
+    const before = (await d2.store.getSettings()).themeId;
+    await d2.store.setSettings({ themeId: 'midnight' }, { quiet: true });
+    await d2.store.absorbLook([]);
+    check('absorbing nothing never rolls the settings back to the stored look', (await d2.store.getSettings()).themeId === 'midnight' && before === 'paper');
+  } catch (e) { failures++; lines.push('ERROR ' + (e.stack || e)); }
+  lines.push('RESULT: ' + checks + ' checks, ' + failures + ' failures');
+  document.getElementById('out').textContent = lines.join('\n');
+})();
+</script>

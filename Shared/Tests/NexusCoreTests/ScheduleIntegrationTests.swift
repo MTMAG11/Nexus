@@ -209,7 +209,7 @@ final class ScheduleIntegrationTests: XCTestCase {
         XCTAssertEqual(reopened.data.assignments.first?.estimatedMinutes, 90)
         XCTAssertEqual(reopened.data.events.count, 1)
         XCTAssertTrue(reopened.data.timetables.isEmpty)
-        XCTAssertEqual(Store.currentSchemaVersion, 5)
+        XCTAssertEqual(Store.currentSchemaVersion, 6)
         try reopened.mutate { $0.timetables = [Timetable.starter(.fixedDaily, name: "Year", start: LocalDate("2026-08-24")!)] }
         XCTAssertEqual(try Store(url: url).data.timetables.count, 1)
     }

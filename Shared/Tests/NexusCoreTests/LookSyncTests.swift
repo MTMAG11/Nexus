@@ -1,0 +1,143 @@
+import XCTest
+@testable import NexusCore
+
+final class LookSyncTests: XCTestCase {
+    private let host = "school.schoology.com"
+    private let account = SyncAccount(host: "school.schoology.com", userId: "1")
+    private static func doc() throws -> [String: Any] {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Contracts/look-sync-vectors.json")
+        return try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+    }
+    private func jv(_ any: Any) -> JSONValue { try! JSONDecoder().decode(JSONValue.self, from: JSONSerialization.data(withJSONObject: any, options: [.fragmentsAllowed])) }
+    private func wire(_ w: [String: Any]) -> WireValue { WireValue(key: w["key"] as! String, field: w["field"] as! String, value: jv(w["value"] as Any), at: Stamp(ms: 1, by: "ext-1")) }
+    private let now = Date(timeIntervalSince1970: 100)
+
+    private func linked() -> AppData {
+        var d = AppData()
+        d.syncLink = SyncLink(account: account, now: Date())
+        var c = Course(name: "Biology", colorHex: "#808080"); c.schoologyIDs = ["7100"]
+        d.courses = [c]
+        return d
+    }
+
+    func testSharedVectors() throws {
+        let doc = try Self.doc()
+        for w in doc["valid"] as! [[String: Any]] {
+            XCTAssertTrue(SharedSync.isValid(wire(w), host: host, now: now), "\(w["key"]!) \(w["field"]!)")
+        }
+        for w in doc["refused"] as! [[String: Any]] {
+            XCTAssertFalse(SharedSync.isValid(wire(w), host: host, now: now), "\(w["key"]!) \(w["field"]!) \(w["value"] ?? "")")
+        }
+        for c in doc["courses"] as! [[String: Any]] {
+            let name = c["name"] as! String, desk = c["desk"] as! [String: Any]
+            var course = Course(name: "x", colorHex: desk["colorHex"] as? String ?? "#808080")
+            course.nickname = desk["nickname"] as? String; course.icon = desk["icon"] as? String
+            course.pinned = desk["pinned"] as? Bool; course.hidden = desk["hidden"] as? Bool; course.order = desk["order"] as? Int
+            course.cover = desk["cover"] as? String; course.coverStyle = desk["coverStyle"].map(jv); course.coverHeight = desk["coverHeight"] as? Double
+            let expected = try XCTUnwrap(c["fields"] as? [String: Any])
+            XCTAssertEqual(LookSync.fields(course), expected.mapValues(jv), name)
+            // and the fields read back into an equal course
+            var back = Course(name: "x", colorHex: "#808080"); LookSync.apply(expected.mapValues(jv), to: &back)
+            XCTAssertEqual(LookSync.fields(back), LookSync.fields(course), name)
+        }
+    }
+
+    func testACourseEditStampsOnlyWhatChangedAndOnlyWhileLinked() throws {
+        var d = linked(), before = d
+        d.syncLink = nil
+        d.courses[0].nickname = "Bio"
+        var newest: Stamp?
+        LookSync.capture(before: before, after: &d, account: account.scope, replica: "desk-1", now: now, newest: &newest)
+        XCTAssertTrue(d.sharedValues.isEmpty, "nothing is stamped while unlinked")
+        d = linked(); before = d
+        d.courses[0].colorHex = "#AA5500"
+        LookSync.capture(before: before, after: &d, account: account.scope, replica: "desk-1", now: now, newest: &newest)
+        XCTAssertEqual(d.sharedValues.map { $0.key + "|" + $0.field }, ["crs:\(host)/7100|color"])
+        XCTAssertEqual(d.sharedValues.first?.value, .string("#aa5500"))
+    }
+
+    func testClearingANicknameIsAValueAndAnArrivingValueIsNotRestamped() throws {
+        var d = linked(); d.courses[0].nickname = "Bio"
+        var before = d
+        d.courses[0].nickname = nil
+        var newest: Stamp?
+        LookSync.capture(before: before, after: &d, account: account.scope, replica: "desk-1", now: now, newest: &newest)
+        XCTAssertEqual(d.sharedValues.first { $0.field == "nickname" }?.value, .null)
+        // a value arrives from the extension: it is projected without a Desk stamp
+        before = d
+        let arrived = [WireValue(key: "crs:\(host)/7100", field: "icon", value: .string("🧬"), at: Stamp(ms: 5_000, by: "ext-1"))]
+        SharedSync.merge(&d.sharedValues, arrived, account: account.scope)
+        LookSync.project(&d, now: now)
+        XCTAssertEqual(d.courses[0].icon, "🧬")
+        XCTAssertEqual(d.sharedValues.first { $0.field == "icon" }?.at.by, "ext-1")
+        _ = before
+    }
+
+    func testTheLookAndPresetsTravelAndADeleteIsAValue() throws {
+        var d = linked(); d.preferences.look = nil
+        var before = d
+        var look = LookState(); look.theme = "paper"; look.accent = "#AA5500"
+        d.preferences.look = look
+        var newest: Stamp?
+        LookSync.capture(before: before, after: &d, account: account.scope, replica: "desk-1", now: now, newest: &newest)
+        XCTAssertEqual(d.sharedValues.first { $0.field == "theme" }?.value, .string("paper"))
+        XCTAssertEqual(d.sharedValues.first { $0.field == "accent" }?.value, .string("#aa5500"))
+
+        before = d
+        let theme = JSONValue.object(["format": .string("nexus-theme"), "version": .number(2), "base": .string("dark")])
+        d.presets = [ThemePreset(presetID: "t_abc", name: "Exam week", theme: theme)]
+        LookSync.capture(before: before, after: &d, account: account.scope, replica: "desk-1", now: now, newest: &newest)
+        XCTAssertEqual(Set(d.sharedValues.filter { $0.key == "pre:t_abc" }.map(\.field)), ["name", "theme", "deleted"])
+        before = d
+        d.presets[0].deletedAt = now
+        LookSync.capture(before: before, after: &d, account: account.scope, replica: "desk-1", now: now, newest: &newest)
+        XCTAssertEqual(d.sharedValues.first { $0.key == "pre:t_abc" && $0.field == "deleted" }?.value, .bool(true))
+
+        // the other side's preset arrives and appears; its delete arrives later and marks it deleted, never removes it
+        var other = linked()
+        SharedSync.merge(&other.sharedValues, [
+            WireValue(key: "pre:t_x", field: "name", value: .string("Night"), at: Stamp(ms: 10, by: "ext-1")),
+            WireValue(key: "pre:t_x", field: "theme", value: theme, at: Stamp(ms: 10, by: "ext-1")),
+            WireValue(key: "pre:t_x", field: "deleted", value: .bool(false), at: Stamp(ms: 10, by: "ext-1")),
+        ], account: account.scope)
+        LookSync.project(&other, now: now)
+        XCTAssertEqual(other.presets.map(\.name), ["Night"])
+        SharedSync.merge(&other.sharedValues, [WireValue(key: "pre:t_x", field: "deleted", value: .bool(true), at: Stamp(ms: 20, by: "ext-1"))], account: account.scope)
+        LookSync.project(&other, now: now)
+        XCTAssertEqual(other.presets.count, 1)
+        XCTAssertNotNil(other.presets[0].deletedAt)
+    }
+
+    func testFirstConnectionOffersPresetsButNeverOverridesTheExtensionsCourseLooks() throws {
+        var d = linked()
+        d.courses[0].colorHex = "#123456"
+        d.presets = [ThemePreset(presetID: "t_mine", name: "Mine", theme: .object(["format": .string("nexus-theme")]))]
+        let offered = LookSync.enrolment(d, replica: "desk-1")
+        XCTAssertTrue(offered.allSatisfy { $0.key == "pre:t_mine" })
+        XCTAssertFalse(offered.contains { $0.key.hasPrefix("crs:") || $0.key == LookSync.lookKey })
+    }
+
+    func testAnOldExtensionIsNeverSentOrTakenLooks() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("look-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let db = root.appendingPathComponent("nexus.sqlite"), inbox = root.appendingPathComponent("Inbox")
+        let store = try Store(url: db)
+        var link = SyncLink(account: account, now: Date())
+        link.lastExchange = nil
+        try store.mutate(stamping: false) { $0.syncLink = link
+            SharedSync.merge(&$0.sharedValues, [WireValue(key: "crs:\(host)/7100", field: "color", value: .string("#aa5500"), at: Stamp(ms: 5, by: "ext-1"))], account: account.scope) }
+        func ask(_ proto: Int, _ values: [WireValue]) throws -> BridgeHost.Response {
+            let body: [String: Any] = ["type": "sync", "protocol": proto, "account": ["host": host, "userId": "1"], "replica": "ext-1", "link": false,
+                                       "values": try JSONSerialization.jsonObject(with: JSONEncoder().encode(values))]
+            return BridgeHost.handle(try JSONSerialization.data(withJSONObject: body), database: db, inbox: inbox)
+        }
+        let old = try ask(2, [])
+        XCTAssertTrue(old.ok)
+        XCTAssertTrue((old.values ?? []).allSatisfy { LookSync.kind(of: $0.key) == nil }, "a protocol 2 request is not sent looks")
+        let refused = try ask(2, [WireValue(key: "app:look", field: "theme", value: .string("paper"), at: Stamp(ms: SharedSync.milliseconds(Date()), by: "ext-1"))])
+        XCTAssertFalse(refused.ok, "and what a protocol 2 request sends of that kind is refused rather than half taken")
+        let current = try ask(3, [])
+        XCTAssertTrue((current.values ?? []).contains { $0.key == "crs:\(host)/7100" })
+    }
+}
