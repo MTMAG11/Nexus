@@ -423,7 +423,8 @@ async function gradesRound(data) {
     if (r.ok) await chrome.storage.local.remove(KEY);
     return;
   }
-  const snap = NexusGradeShare.build(data, Date.now());
+  const official = ((await chrome.storage.local.get('nx:deskOfficial'))['nx:deskOfficial'] || {}).map;
+  const snap = NexusGradeShare.build(data, Date.now(), official);
   const d = NexusGradeShare.digest(snap);
   if (sent && sent.digest === d) return;
   const r = await nativeCall({ type: 'grades', protocol: 3, action: 'put', grades: snap });
@@ -669,7 +670,7 @@ async function onAlarm() {
   await startSync({ mode: !lastSync?.fullAt || Date.now() - lastSync.fullAt > week ? 'full' : 'quick' });
 }
 
-const PAGE_MESSAGES = new Set(['scanned', 'signedOut', 'nxGrades', 'nxAdoptLegacy', 'nxClearCollected', 'nxOp', 'nxCal', 'nxCover', 'nxCoverArt', 'nxSnapshot', 'nxSweepImages', 'nxSettings', 'openPage', 'nxRefresh', 'nxCancel', 'nxEnsure', 'nxIndex']);
+const PAGE_MESSAGES = new Set(['scanned', 'signedOut', 'nxGrades', 'nxAdoptLegacy', 'nxClearCollected', 'nxOp', 'nxCal', 'nxCover', 'nxCoverArt', 'nxSnapshot', 'nxOfficial', 'nxSweepImages', 'nxSettings', 'openPage', 'nxRefresh', 'nxCancel', 'nxEnsure', 'nxIndex']);
 const OWN_PAGES = new Set(['app/app.html', 'manage.html', 'desk.html']);
 
 const handlers = {
@@ -986,7 +987,17 @@ const handlers = {
    * test data (Nexus Desk › Settings › Data › Import Snapshot). Nothing here changes any data, links anything or contacts anything. The
    * file holds school work and course looks (and grades only if asked), so it stays private; it is never uploaded.
    */
-  async nxSnapshot({ grades }) {
+  /** The grade the dashboard shows for each course, kept so the next share to Desk is what the student sees here. */
+  async nxOfficial({ officials }) {
+    await ready;
+    if (!NexusUtil.isObject(officials)) return { ok: false };
+    const map = {};
+    for (const [id, o] of Object.entries(officials).slice(0, 80)) if (/^\d{4,20}$/.test(id) && NexusUtil.isObject(o)) map[id] = { letter: String(o.letter || '').slice(0, 6), percent: typeof o.percent === 'number' ? o.percent : null, period: String(o.period || '').slice(0, 30), at: Number(o.at) || 0, src: o.src === 'schoology' ? 'schoology' : 'entered' };
+    await chrome.storage.local.set({ 'nx:deskOfficial': { at: Date.now(), map } });
+    shareSoon(300);
+    return { ok: true };
+  },
+  async nxSnapshot({ grades, facts }) {
     await ready;
     const scope = await currentScope();
     if (!scope) return { ok: false, error: 'Nexus cannot confirm which Schoology account this is. Open Schoology, sign in, then try again.' };
@@ -997,8 +1008,33 @@ const handlers = {
     const works = NexusShared.chunks(list).map((part) => NexusShared.payload(part, m.version, stored.lastSync?.status !== 'partial', [], context(stored)));
     const ASSET = /^asset:([a-f0-9]{24})$/;
     const ids = [...new Set(Object.values(data.courses).flatMap((c) => [c.cover, c.coverArt]).map((v) => (ASSET.exec(v || '') || [])[1]).filter(Boolean))];
-    return { ok: true, snapshot: { format: 'nexus-desk-snapshot', v: 1, at: now, product: m.version_name || m.version, account: acc, works, values,
-      assets: await nx.getAssets(scope, ids), grades: grades === true ? NexusGradeShare.build(data, now) : null } };
+    const assets = await nx.getAssets(scope, ids), have = new Set(values.map((w) => w.key + '|' + w.field));
+    const put = (id, field, value) => { const key = NexusLookSync.courseKey(acc.host, id); if (key && !have.has(key + '|' + field)) { have.add(key + '|' + field); values.push({ key, field, value, at: [now, 0, replica] }); } };
+    // What the dashboard shows when nothing was chosen (colour and the default pixel-art scene) and a copy of library or web covers,
+    // so Desk looks the same. These are stamped as values here only for this read-only copy; nothing is stored or linked.
+    const gif = async (name) => {
+      try {
+        const res = await fetch(chrome.runtime.getURL('src/media/pixel/' + name + '.gif'));
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        const url = res.ok ? 'data:image/gif;base64,' + btoa(bin) : '';
+        return NexusImages.checkDataUrl(url).ok ? url : '';
+      } catch (_) { return ''; }
+    };
+    const attach = async (id, url) => { if (!url || !NexusImages.checkDataUrl(url).ok) return; const art = await NexusImages.assetId(url); assets[art] = url; put(id, 'coverArt', 'asset:' + art); };
+    const f = NexusUtil.isObject(facts) ? facts : {}, defaults = NexusUtil.isObject(f.defaults) ? f.defaults : {}, renders = NexusUtil.isObject(f.renders) ? f.renders : {};
+    for (const [id, d] of Object.entries(defaults).slice(0, 80)) {
+      if (!/^\d{4,20}$/.test(id) || !NexusUtil.isObject(d)) continue;
+      const mine = data.courses[id] || {};
+      if (!mine.color && /^#[0-9a-f]{6}$/.test(d.color || '')) put(id, 'color', d.color);
+      const cover = mine.cover || '';
+      if (!cover && /^px-[a-z0-9-]{1,40}$/.test(d.art || '')) { put(id, 'cover', 'lib:' + d.art); await attach(id, await gif(d.art.slice(3))); }
+      else if (/^lib:px-[a-z0-9-]{1,40}$/.test(cover) && !mine.coverArt) await attach(id, await gif(cover.slice(7)));
+      else if (cover && !/^asset:/.test(cover) && !mine.coverArt && typeof renders[id] === 'string') await attach(id, renders[id]);
+    }
+    const zone = typeof f.timeZone === 'string' && /^[A-Za-z_]+(\/[A-Za-z0-9_+\-]+){1,2}$/.test(f.timeZone) ? f.timeZone : '';
+    return { ok: true, snapshot: { format: 'nexus-desk-snapshot', v: 1, at: now, product: m.version_name || m.version, account: acc, works, values, assets, schoolTimeZone: zone,
+      grades: grades === true ? NexusGradeShare.build(data, now, f.officials) : null } };
   },
   async nxSweepImages({ userId }, sender) {
     await ready;

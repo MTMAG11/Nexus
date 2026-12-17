@@ -112,6 +112,26 @@ enum DemoData {
         return [refs[0], refs[1], refs[2], refs.count > 3 ? refs[3] : "", "", ""]
     }
 
+    /// Debug only: `NEXUSDESK_SNAPSHOT=<file>` imports a snapshot into the test data at launch and `NEXUSDESK_REPORT=<file>` writes
+    /// counts only (never titles) so a mapping can be checked without reading anyone's records.
+    @MainActor static func importAndReport(_ model: AppModel) {
+        let env = ProcessInfo.processInfo.environment
+        guard model.isTestData else { return }
+        if let path = env["NEXUSDESK_SNAPSHOT"], model.data.assignments.isEmpty { model.importSnapshot(URL(fileURLWithPath: path)) }
+        guard let out = env["NEXUSDESK_REPORT"] else { return }
+        let now = model.now, d = model.data
+        let live = d.assignments.filter { $0.deletedAt == nil }
+        var lines: [String] = []
+        lines.append("assignments \(live.count), open \(live.filter { $0.isOpen }.count), archived \(live.filter { $0.archivedAt != nil }.count)")
+        lines.append("overdue \(live.filter { $0.isOverdue(now: now) }.count), settledBySchool \(live.filter { $0.isSettledBySchool }.count), pastWithoutEvidence \(live.filter { $0.isPastWithoutEvidence }.count)")
+        lines.append("flaggedByExtension \(live.filter { $0.source(.browserExtension)?.outstanding == true }.count), missing \(live.filter { $0.school?.submission == .missing }.count)")
+        lines.append("courses \(d.courses.count), withColor \(d.courses.filter { !$0.colorHex.isEmpty }.count), withCover \(d.courses.filter { $0.cover != nil }.count), withCoverArt \(d.courses.filter { $0.coverAssetID != nil }.count), withGrade \(d.courses.filter { model.grade(for: $0) != nil }.count)")
+        let miss = live.filter { $0.school?.submission == .missing }
+        lines.append("missing: pastDue \(miss.filter { ($0.dueDate ?? .distantFuture) < now }.count), open \(miss.filter { $0.isOpen }.count), completed \(miss.filter { $0.completedAt != nil }.count), keptOpenFalse \(miss.filter { $0.keptOpen == false }.count)")
+        lines.append("timezone \(d.preferences.schoolTimeZone ?? "none")")
+        try? lines.joined(separator: "\n").write(toFile: out, atomically: true, encoding: .utf8)
+    }
+
     static func seedGrades() {
         let now = Date().timeIntervalSince1970 * 1000, day = 86_400_000.0
         func course(_ letter: String, _ pct: Double, _ start: Double, _ drift: Double, changes: [(String, String, String, String, Double)]) -> CourseGrade {

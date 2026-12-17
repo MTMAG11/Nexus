@@ -303,3 +303,6 @@ Approval: owner approved the plan; no checkpoint reached yet.
 ## 2026-12-17: V1.4.3 library/web covers, snapshot import, connectivity, presets, Claude Sonnet 5.5
 - Owner approved synchronising library and web covers as validated local copies. Built `coverArt` (extension and Desk), snapshot export/import for real-data review on the test build, connection status, 2-minute extension share alarm, preset management in Desk, and a calmer Today (glow, Day Line height, duplicate course info).
 - Tests: extension all pass, Shared swift tests pass, Desk build passes. Not run: e2e/upgrade tests, Release build.
+
+## 2026-12-18: V1.4.3 real-data discrepancies, Claude Sonnet 5.5
+- Investigated the owner's snapshot with counts only: overdue 30 vs 3, graded work overdue, no colours/covers/grades/time zone. Fixed the overdue rule (graded/handed-in settled; Schoology-sourced work first seen after its deadline is history unless flagged late or missing), kept missing work open, resolved grades and default colours/art in the dashboard for the snapshot and live share, shared the school time zone. Tests: Shared 384, extension all pass. Wrote docs/theme-packs.md.

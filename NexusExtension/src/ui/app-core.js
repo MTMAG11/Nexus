@@ -52,7 +52,19 @@
       resetSettings: () => send({ type: 'nxSettings', reset: true }),
       eraseAll: () => send({ type: 'nxEraseAll' }).then(() => reload()),
       cover: (id, change) => send({ type: 'nxCover', id, change, userId: options.userId ? options.userId() : undefined }),
-      snapshot: (grades) => send({ type: 'nxSnapshot', grades }),
+      snapshot: async (grades) => {
+        const ctx = state.ctx, F = root.NexusDeskFacts;
+        if (!ctx || !F) return send({ type: 'nxSnapshot', grades, facts: null });
+        // Library and web covers are drawn here (only a page can draw) so Desk can show the same artwork.
+        const renders = {};
+        for (const v of ctx.courseViews || []) {
+          const c = ctx.data.courses[v.id];
+          if (!c || !c.cover || /^asset:/.test(c.cover) || /^lib:px-/.test(c.cover) || c.coverArt || !root.NexusCoverArt) continue;
+          const url = await root.NexusCoverArt.render(c.cover, { remote: ctx.settings.images.remote === true });
+          if (url) renders[v.id] = url;
+        }
+        return send({ type: 'nxSnapshot', grades, facts: { officials: F.officials(ctx), defaults: F.defaults(ctx), timeZone: F.timeZone(ctx), renders } });
+      },
       sweepImages: () => send({ type: 'nxSweepImages', userId: options.userId ? options.userId() : undefined }),
       setBackground: (dataUrl) => send({ type: 'nxBackground', dataUrl }),
       go(view, params, replace, silent) {
@@ -89,8 +101,18 @@
       state.ctx = ctx;
       rememberArt(ctx);
       shareCoverArt(ctx);
+      shareOfficials(ctx);
       if (light && lightUpdate(ctx)) return;
       draw();
+    }
+
+    /** While grades are shared with Desk, the grade shown for each course is what Desk gets (the dashboard resolves it). */
+    function shareOfficials(ctx) {
+      if (ctx.restricted || !root.NexusDeskFacts || !ctx.settings.deskShare || ctx.settings.deskShare.grades !== true || !ctx.settings.features.desk) return;
+      const officials = root.NexusDeskFacts.officials(ctx), key = JSON.stringify(officials);
+      if (state.officialsSent === key) return;
+      state.officialsSent = key;
+      send({ type: 'nxOfficial', officials, userId: options.userId ? options.userId() : undefined }).catch(() => {});
     }
 
     /** Library and web covers get a checked copy Nexus Desk can show. Once per cover, and only while Desk is linked. */

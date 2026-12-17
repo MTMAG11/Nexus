@@ -111,14 +111,23 @@ final class SchoologySyncTests: XCTestCase {
         XCTAssertFalse(data.assignments[0].isCompleted, "reopening it sticks")
     }
 
-    func testHandedInWorkStaysOpenAndOverdueUntilYouFinishIt() {
+    func testHandedInWorkStaysOpenButIsNotCalledLateAndGradedWorkIsSettled() {
         var data = AppData()
         apply(payload([item("8000002") { $0.due = "2026-12-10"; $0.submission = "submitted" },
-                       item("8000003", "Lab") { $0.due = "2026-12-10"; $0.submission = "missing" }]), to: &data)
-        let groups = AssignmentGroup.make(data.assignments, filter: .open, now: now, calendar: calendar)
-        XCTAssertEqual(groups.map(\.kind), [.overdue])
-        XCTAssertEqual(groups[0].items.count, 2)
-        XCTAssertEqual(Set(data.assignments.filter { $0.isOverdue(now: now, calendar: calendar) }.map(\.title)), ["Essay", "Lab"])
+                       item("8000003", "Lab") { $0.due = "2026-12-10"; $0.submission = "missing" },
+                       item("8000004", "Quiz") { $0.due = "2026-12-10"; $0.grade = "1/1" }]), to: &data)
+        let late = Set(data.assignments.filter { $0.isOverdue(now: now, calendar: calendar) }.map(\.title))
+        XCTAssertEqual(late, ["Lab"], "only work Schoology says is missing is late; handed in or graded work is not")
+        XCTAssertTrue(data.assignments.first { $0.title == "Essay" }!.awaitingYourTick, "handed-in work waits for your tick, still open")
+        XCTAssertTrue(data.assignments.allSatisfy { $0.isOpen }, "nothing is finished for you")
+    }
+
+    func testWorkFirstSeenAfterItsDeadlineWithNoEvidenceIsNotCalledOverdue() {
+        var data = AppData()
+        apply(payload([item("8000005", "Old") { $0.due = "2026-12-10" },
+                       item("8000006", "Flagged") { $0.due = "2026-12-10"; $0.overdue = true }]), to: &data)
+        let late = Set(data.assignments.filter { $0.isOverdue(now: now, calendar: calendar) }.map(\.title))
+        XCTAssertEqual(late, ["Flagged"], "Schoology's own overdue list counts; a past deadline first seen today with no sign it is late does not")
     }
 
     func testCoursesJoinByIdOrNameAndSectionButSeparateSectionsStayApart() {

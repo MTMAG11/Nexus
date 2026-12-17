@@ -36,12 +36,12 @@
     return { v: 1, at: ms(s.at), courses };
   }
 
-  /** The snapshot for this account's stored data. Only courses with a Schoology number Desk can match are included. */
-  function build(data, now) {
-    const courses = {};
-    const ids = new Set([...Object.keys(data.officialGrades || {}), ...(data.gradeHistory || []).map((r) => r.c)].filter((id) => COURSE_ID.test(String(id))));
+  /** The snapshot for this account's stored data. `officials` is the grade the extension shows for each course (resolved by the dashboard); typed ones fill in only where it has none. Only courses with a Schoology number Desk can match are included. */
+  function build(data, now, officials) {
+    const courses = {}, shown = officials && typeof officials === 'object' ? officials : {};
+    const ids = new Set([...Object.keys(shown), ...Object.keys(data.officialGrades || {}), ...(data.gradeHistory || []).map((r) => r.c)].filter((id) => COURSE_ID.test(String(id))));
     for (const id of [...ids].slice(0, LIMITS.courses)) {
-      const official = (data.officialGrades || {})[id];
+      const official = shown[id] ? { letter: shown[id].letter, percent: shown[id].percent, period: shown[id].period, at: shown[id].at, src: shown[id].src } : (data.officialGrades || {})[id];
       const readings = (data.gradeHistory || []).filter((r) => r.c === id && !r.gap && typeof r.pct === 'number').sort((a, b) => a.at - b.at);
       const last = readings[readings.length - 1];
       const e = courseEntry({

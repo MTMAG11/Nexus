@@ -363,7 +363,7 @@ public struct Reconciler {
         // A deadline that moves back into view makes historical work current again.
         if due >= calendar.date(byAdding: .day, value: -1, to: now)! { a.archivedAt = nil; return }
         // Schoology calling it overdue beats our guess, but not a person's own decision.
-        if a.source(.browserExtension)?.outstanding == true && a.keptOpen != false { a.archivedAt = nil; return }
+        if (a.source(.browserExtension)?.outstanding == true || a.school?.submission == .missing) && a.keptOpen != false { a.archivedAt = nil; return }
         guard a.archivedAt == nil, a.keptOpen != true, a.priorityDay == nil else { return }
         // Measured from when the record was made, so work you were already tracking stays overdue.
         let cutoff = calendar.date(byAdding: .day, value: -Self.historyDays, to: calendar.startOfDay(for: a.createdAt))!

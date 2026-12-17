@@ -203,6 +203,9 @@ final class AppModel {
         NotificationCenter.default.addObserver(forName: .NSSystemClockDidChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.clockChanged() }
         }
+        #if DEBUG
+        DemoData.importAndReport(self)
+        #endif
         FilePermissions.restrictAll(in: AppPaths.root)
         do { try Backup.autoBackup(store, directory: AppPaths.backups) }
         catch { errorMessage = "Automatic backup failed: \(error.localizedDescription)" }

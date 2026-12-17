@@ -12,6 +12,8 @@ public struct DeskSnapshot: Codable {
     public var values: [WireValue]
     public var assets: [String: String]
     public var grades: JSONValue?
+    /// The school's time zone as the extension works it out (a name such as America/Chicago), or empty when unknown.
+    public var schoolTimeZone: String?
 }
 
 public struct SnapshotReport: Equatable {
@@ -58,6 +60,7 @@ public enum SnapshotImport {
             let file = grades.appendingPathComponent("grades.json")
             if (try? out.write(to: file, options: .atomic)) != nil { try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path); report.grades = snap.courses.count }
         }
+        if let zone = s.schoolTimeZone, TimeZone(identifier: zone) != nil { data.preferences.schoolTimeZone = zone }
         report.courses = data.courses.count
         return report
     }

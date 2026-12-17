@@ -276,7 +276,23 @@ public struct Assignment: Record {
     public var isOpen: Bool { completedAt == nil && archivedAt == nil }
     /// Past due and not done. Handing work in doesn't finish it: only you say when it's done.
     public func isOverdue(now: Date = Date(), calendar: Calendar = .current) -> Bool {
-        DueDate.isOverdue(dueDate, hasTime: hasTime, completed: !isOpen, now: now, calendar: calendar)
+        guard DueDate.isOverdue(dueDate, hasTime: hasTime, completed: !isOpen, now: now, calendar: calendar) else { return false }
+        return !isSettledBySchool && !isPastWithoutEvidence
+    }
+    /// Schoology shows a grade for it, or says it was handed in: it is not late, whether or not you have ticked it yet.
+    public var isSettledBySchool: Bool {
+        if let g = school?.grade, !g.trimmingCharacters(in: .whitespaces).isEmpty { return true }
+        if let sub = school?.submission, sub.handedIn { return true }
+        return false
+    }
+    /// Work first seen from Schoology after its deadline, with nothing saying it is late (Schoology did not list it as overdue
+    /// and does not say it is missing). It is history of unknown state, not something known to be overdue. Work you were already
+    /// tracking before its deadline, and work from the calendar feed or your own, is unchanged.
+    public var isPastWithoutEvidence: Bool {
+        guard let ext = source(.browserExtension), school != nil, let due = dueDate else { return false }
+        if ext.outstanding == true || school?.submission == .missing { return false }
+        if source(.ical) != nil { return false }
+        return ext.firstSeen > due
     }
     /// Handed in according to Schoology but not yet marked done here.
     public var awaitingYourTick: Bool { isOpen && school?.submission?.handedIn == true }
