@@ -596,6 +596,7 @@
 .nx .schedpane .row input,.nx .schedpane .row select{width:auto}
 .nx .schedpane input[type=color]{width:34px;height:30px;padding:2px;cursor:pointer}
 .nx .perlist,.nx .blklist,.nx .offlist{display:flex;flex-direction:column;gap:6px}
+.nx .blklist{max-width:640px}
 .nx .perrow{display:grid;grid-template-columns:80px minmax(140px,1.3fr) 34px minmax(90px,.65fr) auto;gap:8px;align-items:center}
 .nx .perlabel,.nx .blklabel{font-size:.92em;color:var(--nx-text-muted)}
 .nx .blkrow{display:grid;grid-template-columns:minmax(100px,1fr) 128px 128px auto;gap:8px;align-items:center}

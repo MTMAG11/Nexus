@@ -224,7 +224,7 @@
     const seg = (key, items) => h('div', { class: 'seg', role: 'group' }, items.map(([v, label]) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(s.images[key] === v), on: { click: () => set({ [key]: v }) } }, label)));
     return h('div', { class: 'card stack' }, h('h2', {}, 'Course pictures', k.help('Covers belong to your account on this device and are never part of a shared theme. Browsers pause or slow GIFs in background tabs.')),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.images.remote, on: { change: (e) => set({ remote: e.target.checked }) } }),
-        h('span', {}, h('b', {}, 'Allow pictures from the internet'), h('br'), h('span', { class: 'small muted' }, 'Needed for linked covers. Your browser contacts the hosting site directly (no Schoology info or referrer is sent). Off: linked covers show your course colour while keeping the link.'))),
+        h('span', {}, h('b', {}, 'Allow pictures from the internet'), h('br'), h('span', { class: 'small muted' }, 'Needed for linked covers. Your browser contacts the hosting site directly, which can see your internet address; no Schoology information or referrer is sent. Off: linked covers show your course colour while keeping the link.'))),
       h('div', {}, h('div', { class: 'small muted' }, 'Animated covers'), seg('animate', [['system', 'Follow my system'], ['always', 'Always'], ['never', 'Never (still picture)']])),
       h('div', {}, h('div', { class: 'small muted' }, 'Show cover pictures'), seg('covers', [['everywhere', 'Dashboard and course pages'], ['dashboard', 'Dashboard only']])),
       h('div', { class: 'row between' }, h('span', { class: 'small muted' }, 'Storage used: ', usage), btn('Remove unused pictures', async () => { const r = await ctx.act.sweepImages(); ctx.act.toast(r && r.ok ? (r.removed ? r.removed + ' unused picture' + (r.removed === 1 ? '' : 's') + ' removed.' : 'Nothing unused to remove.') : 'Could not check.'); }, { kind: 'quiet' })));
@@ -314,10 +314,9 @@
           btn('Clear collected pages', () => { if (ctx.act.confirm('Clear what was collected from Schoology? Your notes, completion marks, history, pictures and settings are kept. The next refresh collects it again.')) ctx.act.clearCollected(); }, { kind: 'quiet' })),
         full),
       backups(ctx, k),
-      h('div', { class: 'card stack' }, h('h2', {}, 'Preferences only, or reset'),
+      h('div', { class: 'card stack' }, h('h2', {}, 'Preferences only, or erase'),
         h('div', { class: 'row' },
           btn('Export preferences only', () => download(ctx.doc, 'nexus-preferences.json', JSON.stringify({ format: 'nexus-extension-preferences', version: 1, settings: ctx.settings }, null, 2))),
-          btn('Reset all settings', () => { if (ctx.act.confirm('Reset every setting to its default? Your notes and bookmarks are kept.')) ctx.act.resetSettings(); }, { kind: 'danger' }),
           btn('Erase everything this extension stores', () => { if (ctx.act.confirm('Erase all settings, notes, bookmarks, grade history and collected data from this extension? This cannot be undone. Export a complete backup first if you may want any of it. Nothing in Schoology or Nexus Desk is touched.')) ctx.act.eraseAll(); }, { kind: 'danger' })),
         h('p', { class: 'small muted' }, 'Preferences only exports settings and themes without grades, history or notes.')),
       h('div', { class: 'card stack' }, h('h2', {}, 'What the extension is allowed to do'), h('ul', { class: 'bullets small' },

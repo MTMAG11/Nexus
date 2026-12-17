@@ -410,6 +410,8 @@ check('leaving the screen drops an unapplied preview', [host.getAttribute('data-
 app.go('settings', { tab: 'appearance' }); await wait(150);
 app.go('settings', { tab: 'data' }); await wait(60);
 check('privacy screen states plainly that storage is not encrypted', /not encrypted/.test(text()), true);
+check('the data screen offers erase, not a second reset beside it', [all('button').filter((b) => b.textContent === 'Reset all settings').length, all('button').filter((b) => b.textContent.startsWith('Erase everything')).length], [0, 1]);
+app.go('settings', { tab: 'general' }); await wait(60);
 click(buttonByText('Reset all settings')); await wait(300);
 check('reset asks first, and does nothing if declined', [asked.length, NexusSettings.sanitize(mem['nx:settings']).customThemes.length], [1, 1]);
 answer = true; click(buttonByText('Reset all settings')); await wait(400);

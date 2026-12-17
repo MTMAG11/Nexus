@@ -203,3 +203,39 @@ Tests: `make check`; a scan of the changed files for private data. Nothing else 
 Deviations / remaining: none known. The model recorded for the 1.4.2.4 sessions is what the session reports now; the work spanned
 several context windows and the model in each was not logged separately.
 Approval: the owner gave the instruction; nothing further recorded.
+
+---
+
+### 2026-12-17, V1.4.2.5 polish: Antigravity's interrupted session, reviewed and completed   (agents: Google Antigravity, model not recorded; then Claude Code, Claude Sonnet 5.5)
+Prompt (condensed, owner): Antigravity attempted V1.4.2.5 and exhausted its weekly quota midway through verification, completing
+4 of 6 steps and reporting five modified files (+485/-174). Read the handoff documents; locate its changes (uncommitted work or
+other worktrees) and preserve them; review the implementation independently for quality, design consistency, maintainability and
+regressions; finish what is incomplete without redoing good work; show screenshots of the affected pages and give an honest
+assessment; update the handoff and log for both agents; finalize (commit, merge, push, CI, beta ZIP) only after approval; do not
+start V1.4.3.
+Intended scope (from the owner): polish Schedule, Insights, GPA, History and Settings: responsive controls, GPA alignment, chart
+presentation, less explanatory text.
+
+Antigravity's session (not recorded by it in this log; reconstructed from the files): four modified, uncommitted files in the
+pre-made worktree `../Nexus-v1.4.2.5` on `feature/v1.4.2.5` (no commits): `styles.js`, `views-grades.js`, `views-schedule.js`,
+`views-settings.js`. No version change, no test changes, no docs. Its prompt, plan and the two unfinished steps are not available.
+
+Review findings (rendered with made-up data, before and after, at 1280 and 700 px; extension tests run on its unmodified code first,
+all passing):
+- Good, kept: GPA page (summary card, aligned course/grade columns, wrapping on narrow widths); Insights (summary strip, two-column
+  tables, explanation moved into help icons); History (axis and gridlines, readout line); Schedule and Settings (repeated
+  explanatory paragraphs replaced by help icons, controls that reflow on narrow widths, sections with consistent spacing).
+- Corrected by Claude Code: (1) a second "Reset all settings" button had been added beside "Erase everything" on Data and privacy,
+  duplicating General's and placing two destructive buttons together; removed, heading restored to "Preferences only, or erase".
+  The existing unit test had clicked the first reset button it found, so it passed regardless; it now goes to General for the
+  reset and asserts the Data screen has no second one. (2) The disclosure that the picture host can see the student's internet
+  address had been dropped from the course-picture setting; restored in one sentence. (3) Times rows on Schedule stretched the
+  period label and the time fields to opposite edges of a wide window; capped the list width.
+- Not changed, noted: the History chart's text is small at narrow widths; the "Point to or focus a reading" line is a placeholder.
+- Not done by Antigravity and not claimed: any test additions, Desk tests, e2e and upgrade suites, a version bump.
+
+Implemented: commit 1 (Antigravity's four files, unchanged); commit 2 (the corrections above, one test, this documentation).
+Tests: `NexusExtension/scripts/test.sh` all passing (parser 65, sync 240, schedule 47, cal 41, core 501, ui 234, page 153, static,
+packaging). Not run: Desk tests, e2e suites, upgrade tests (to run after approval, before the beta).
+Deviations: none from the request. Version still 1.4.2.4 until approval.
+Owner feedback and approval: none recorded yet; rendered pages sent for review.

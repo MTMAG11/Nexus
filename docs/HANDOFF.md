@@ -4,7 +4,7 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-17, after the agent-handoff documentation task (no application change).
+Last updated: 2026-12-17, V1.4.2.5 reviewed and completed on `feature/v1.4.2.5`; awaiting the owner's approval of the rendered pages.
 
 ## State
 
@@ -21,8 +21,15 @@ Last updated: 2026-12-17, after the agent-handoff documentation task (no applica
 
 ## Active work
 
-None in progress. The last task was interim maintenance: this file, `AGENTS.md` and `DEVELOPMENT_LOG.md`. No application
-functionality, version or package was touched.
+**V1.4.2.5 (UI polish of Schedule, Insights, GPA, History and Settings) is complete but not approved or merged.** It lives on
+`feature/v1.4.2.5` in the worktree `../Nexus-v1.4.2.5` (two commits on top of `main`: the first is Google Antigravity's work, which
+was left uncommitted when its weekly quota ran out, committed unchanged; the second is the review corrections). Version numbers
+are still 1.4.2.4: the bump, merge, push, CI check, beta ZIP and changelog record happen only after the owner approves the
+rendered pages. Do not start V1.4.3 (Desk and cross-platform integration) until asked.
+
+What the owner should check: the five pages at a normal and a narrow width (Schedule and Settings, Grades > Insights, GPA,
+History). Not run yet for this version: Desk tests, the e2e suites and the upgrade tests (the extension unit, static and
+packaging suites pass: ui 234, page 153).
 
 ## Roadmap and pending features
 
@@ -37,6 +44,10 @@ Not decided by the owner yet except where marked. V1.4.3 has not been started.
 - Nexus Mobile, Website and Shared products: not started.
 
 ## Known bugs and limitations
+
+- V1.4.2.5: Antigravity reported five modified files (+485/-174); the worktree held four (+277/-170). The difference was not
+  recoverable, and the interrupted verification (its steps 5 and 6) was never recorded. Everything was reviewed from the files.
+- History chart text is small at narrow widths (the SVG scales down); the "Point to or focus a reading" line is a readout placeholder.
 
 - What-if: one course's calculated grade differs from the grade Schoology records; this was never reproduced here, and the
   cause needs that account's own report (`docs/audit-1.4.2.3.md`). The panel no longer explains calculation differences on screen (the owner did not want estimate
