@@ -323,7 +323,7 @@ check('every data-changing message names the account of this tab', sent.filter((
   const quizzes = catRows.find((r) => /Quizzes/.test(r.textContent));
   const periodRow = wrap.querySelector('tr.period-row'), courseRow = wrap.querySelector('tr.course-row');
   const insText = () => ins().textContent.replace(/\s+/g, ' ');
-  check('what-if: the course recalculates live in the inspector, labelled an estimate, and nothing is repeated under the report grades', [/93\.92/.test(insText()), /What-if estimate/.test(insText()), wrap.querySelectorAll('.nx-wi-out').length], [true, true, 0]);
+  check('what-if: the course recalculates live in the inspector, with no accuracy caption, and nothing is repeated under the report grades', [/93\.92/.test(insText()), /estimate|accurate/i.test(insText()), wrap.querySelectorAll('.nx-wi-out').length], [true, false, 0]);
   check('what-if: the category shows its what-if value next to the real one, in the inspector', /79\.75%/.test(insText()) && /84\.62%/.test(insText()), true);
   check('what-if: the real grades on the page are still Schoology’s own', [courseRow.querySelector('.rounded-grade').textContent, quizzes.querySelector('.rounded-grade').textContent], ['95.39%', '84.62%']);
   // exclude an assignment: drop Unit test (50/50) -> Tests has no work; weights rescale over Homework and Quizzes(79.75)
