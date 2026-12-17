@@ -218,7 +218,7 @@ struct ClassBlockSheet: View {
             Text("\(Format.day(block.start)), \(model.schoolTime(block.start))–\(model.schoolTime(block.end))").foregroundStyle(.secondary)
             if !block.block.label.isEmpty { LabeledContent("Period", value: block.block.label) }
             if !block.room.isEmpty { LabeledContent("Room", value: block.room) }
-            if let t, let cls, !cls.teacher.isEmpty { LabeledContent("Teacher", value: cls.teacher) }
+            if t != nil, let cls, !cls.teacher.isEmpty { LabeledContent("Teacher", value: cls.teacher) }
             Divider()
             Text("Classes come from your timetable, so changing one here would change them all. Choose what to change:").font(.callout).foregroundStyle(.secondary)
             if t != nil {

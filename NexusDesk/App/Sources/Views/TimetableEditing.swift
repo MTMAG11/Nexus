@@ -379,7 +379,7 @@ struct TimetableSetupSheet: View {
                 ForEach(p.wrappedValue.closures) { c in
                     HStack {
                         Text(c.name).fontWeight(.medium)
-                        Text(c.start == c.end ? "\(c.start)" : "\(c.start) to \(c.end)").foregroundStyle(.secondary)
+                        Text(verbatim: c.start == c.end ? "\(c.start)" : "\(c.start) to \(c.end)").foregroundStyle(.secondary)
                         Text(c.rotation == .pause ? "pauses the rotation" : "keeps the rotation going").font(.caption).foregroundStyle(.secondary)
                         Spacer()
                         Button(role: .destructive) { p.wrappedValue.closures.removeAll { $0.id == c.id } } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless).accessibilityLabel("Remove \(c.name)")
@@ -683,7 +683,7 @@ struct TimetableEditSheet: View {
             if t!.pattern == .rotation {
                 ForEach(t!.anchors) { a in
                     HStack {
-                        Text("From \(a.date) it is").foregroundStyle(.secondary)
+                        Text(verbatim: "From \(a.date) it is").foregroundStyle(.secondary)
                         Text(t!.rotationDays.indices.contains(a.position) ? t!.rotationDays[a.position].label : "position \(a.position + 1)").fontWeight(.medium)
                         Spacer()
                         Button(role: .destructive) { t!.anchors.removeAll { $0.id == a.id } } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless).disabled(t!.anchors.count <= 1).accessibilityLabel("Remove")
@@ -698,7 +698,7 @@ struct TimetableEditSheet: View {
                     Text(e.name).fontWeight(.medium)
                     Text(e.kind == .closed ? "No school" : e.kind == .special ? "Special schedule" : "Corrected day").font(.caption).foregroundStyle(.secondary)
                     Spacer()
-                    Text(e.start == e.end ? "\(e.start)" : "\(e.start) to \(e.end)").foregroundStyle(.secondary)
+                    Text(verbatim: e.start == e.end ? "\(e.start)" : "\(e.start) to \(e.end)").foregroundStyle(.secondary)
                     Button(role: .destructive) { t = t!.removingException(e.id) } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless).accessibilityLabel("Remove \(e.name)")
                 }
             }
