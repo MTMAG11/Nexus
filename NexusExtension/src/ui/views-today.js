@@ -235,8 +235,17 @@
     const p = plan(ctx);
     if (!ctx.data.schedule && !(ctx.cal && root.NexusCalStore.active(ctx.cal).timetables.length)) facts.push(h('button', { type: 'button', class: 'fact add', on: { click: () => ctx.act.go('settings', { tab: 'schedule' }) } }, '+ Add your timetable'));
     else if (p && ['unreadable', 'ended'].includes(p.state.kind)) facts.push(fact(p.state.kind === 'ended' ? 'Your imported calendar has ended' : 'Your calendar uses an unknown time zone', () => ctx.act.go('settings', { tab: 'appearance', section: 'schedule' }), 'bad'));
+    // Travelling: the day shown is the school's; say so when this device is on another day or hour.
+    const note = A.clockNote(ctx.now, ctx.offset);
+    if (note) {
+      const t12 = (hm) => new Date(2000, 0, 1, +hm.slice(0, 2), +hm.slice(3, 5)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      const day = (d) => dateOf(d, { weekday: 'short', month: 'short', day: 'numeric' });
+      const same = note.school.date === note.device.date;
+      facts.unshift(h('span', { class: 'fact schoolclock', 'data-nx-clock-note': '1', title: 'Deadlines, the schedule and overdue work follow your school’s clock. Your own events are shown as you wrote them.' },
+        `School time ${same ? t12(note.school.time) : day(note.school.date) + ', ' + t12(note.school.time)}`, same ? '' : ` · this device: ${day(note.device.date)}, ${t12(note.device.time)}`));
+    }
     return h('div', { class: 'pagehead' },
-      h('div', {}, h('h1', {}, new Date(ctx.now).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })), h('div', { class: 'facts' }, facts)),
+      h('div', {}, h('h1', {}, dateOf(todayKey(ctx), { weekday: 'long', month: 'long', day: 'numeric' })), h('div', { class: 'facts' }, facts)),
       h('div', { class: 'headacts' },
         ctx.settings.features.search ? btn([ico('search', 16), 'Search'], () => ctx.act.go('search'), { title: 'Courses, assignments, files, bookmarks and notes' }) : null,
         btn([ico('palette', 16), 'Customize'], () => { if (ctx.env === 'page') { ctx.ui.lookOpen = !ctx.ui.lookOpen; ctx.act.rerender(); } else ctx.act.go('settings', { tab: 'appearance' }); }, { title: 'Look, home layout and panels' })));

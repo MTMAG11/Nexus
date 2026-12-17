@@ -54,6 +54,14 @@
   }
   const isBanner = (o, date) => o.event.allDay || (!o.event.allDay && o.start.slice(0, 10) !== o.end.slice(0, 10) && slice(o, date).from === 0 && slice(o, date).to === 1440);
 
+  /** Travelling: which clock the highlighted day and the time line follow. Personal events are shown as they were written. */
+  function clockLine(api) {
+    const n = A.clockNote(api.ctx.now, api.ctx.offset);
+    if (!n) return null;
+    const t12 = (hm) => clockText(+hm.slice(0, 2) * 60 + +hm.slice(3, 5));
+    return api.k.h('p', { class: 'small muted', 'data-nx-clock-note': '1' }, `Today and the time line follow your school’s clock (${dateText(n.school.date, { weekday: 'short', month: 'short', day: 'numeric' })}, ${t12(n.school.time)}); this device is on ${dateText(n.device.date, { weekday: 'short', month: 'short', day: 'numeric' })}, ${t12(n.device.time)}. Your own events appear as you wrote them.`);
+  }
+
   // ---------- the screen
   function view(ctx, params) {
     const k = root.NexusKit.make(ctx.doc || document); const { h, btn } = k;
@@ -89,7 +97,7 @@
         h('div', { class: 'row' }, btn('Add them to this account', () => ctx.act.cal('claimLegacy'), { kind: 'primary' }), btn('These are not mine', () => ctx.act.cal('dismissLegacy'), { kind: 'quiet' }))) : null;
 
     const body = mode === 'month' ? monthGrid(api) : mode === 'agenda' ? agenda(api) : timeGrid(api, mode === 'day' ? [date] : Array.from({ length: 7 }, (_, i) => addDays(weekStartOf(date, S.cal.prefs.weekStart), i)));
-    const wrap = h('div', { class: 'cal', 'data-mode': mode, tabindex: '-1', on: { keydown: (e) => keys(api, e) } }, bar, note, filters, body, ui.editor ? editorDialog(api) : null, ui.pick ? scopeDialog(api) : null, ui.quick ? quickPop(api) : null, ui.toast ? toast(api) : null);
+    const wrap = h('div', { class: 'cal', 'data-mode': mode, tabindex: '-1', on: { keydown: (e) => keys(api, e) } }, bar, clockLine(api), note, filters, body, ui.editor ? editorDialog(api) : null, ui.pick ? scopeDialog(api) : null, ui.quick ? quickPop(api) : null, ui.toast ? toast(api) : null);
     // Scroll the time grid to the morning (or to now) once, and keep its position across redraws.
     queueMicrotask(() => {
       const g = wrap.querySelector('.tgbody'); if (!g) return;

@@ -100,6 +100,17 @@
   /** The current moment on the school's wall clock as "YYYY-MM-DDTHH:MM". */
   const nowKey = (now, offset) => wallKey(now + (offset ?? browserOffset(now)));
   const todayDate = (now, offset) => nowKey(now, offset).slice(0, 10);
+  /**
+   * Where the school's clock and this device's clock disagree. Days, deadlines, the schedule and "overdue" follow the school's
+   * clock (a deadline is the school's, wherever you are); your own events are written as you see them. This says so when the
+   * two differ: { date, time } on the school's clock and { date, time } on this device, or null when they agree or the school
+   * clock is not known.
+   */
+  function clockNote(now, offset) {
+    if (offset === null || offset === undefined || offset === browserOffset(now)) return null;
+    const pick = (k) => ({ date: k.slice(0, 10), time: k.slice(11, 16) });
+    return { school: pick(nowKey(now, offset)), device: pick(nowKey(now, browserOffset(now))), hours: (offset - browserOffset(now)) / 3600000 };
+  }
 
   /** Course display data: Schoology's name stays; the nickname, colour and icon are only ever local. */
   function courseView(course, local) {
@@ -363,5 +374,5 @@
 
   const counts = (list, now, offset) => Object.fromEntries(Object.entries(VIEWS).map(([k, v]) => [k, list.filter((r) => v.test(r, now, offset)).length]));
 
-  root.NexusAssignments = { PALETTE, defaultColor, dueOf, parseDue, nowKey, todayDate, schoolOffset, schoolClock, zoneOffset, deadlineOf, why, lookAlikes, courseView, courseList, rows, evidenceOf, trust, labels, dedupe, isSubmitted, isGraded, isFinished, VIEWS, SORTS, select, agenda, counts };
+  root.NexusAssignments = { PALETTE, defaultColor, dueOf, parseDue, nowKey, todayDate, clockNote, schoolOffset, schoolClock, zoneOffset, deadlineOf, why, lookAlikes, courseView, courseList, rows, evidenceOf, trust, labels, dedupe, isSubmitted, isGraded, isFinished, VIEWS, SORTS, select, agenda, counts };
 })(globalThis);

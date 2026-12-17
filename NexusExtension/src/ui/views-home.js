@@ -36,11 +36,11 @@
     const customizing = !!(params && params.customize);
     const sections = {
       upcoming: () => {
-        const list = A_.select(ctx.rows, { view: 'upcoming' }, 'due', now).filter((r) => r.due && r.due.date <= addDays(A_.nowKey(now, ctx.offset).slice(0, 10), 7)).slice(0, 10);
+        const list = A_.select(ctx.rows, { view: 'upcoming', offset: ctx.offset }, 'due', now).filter((r) => r.due && r.due.date <= addDays(A_.nowKey(now, ctx.offset).slice(0, 10), 7)).slice(0, 10);
         return list.length ? h('ul', { class: 'list' }, list.map((r) => rowItem(ctx, k, r))) : empty(ctx.rows.length ? 'Nothing due in the next 7 days that Schoology has shown.' : 'No assignments collected yet.');
       },
       overdue: () => {
-        const list = A_.select(ctx.rows, { view: 'overdue' }, 'due', now).slice(0, 10);
+        const list = A_.select(ctx.rows, { view: 'overdue', offset: ctx.offset }, 'due', now).slice(0, 10);
         return list.length ? h('ul', { class: 'list' }, list.map((r) => rowItem(ctx, k, r))) : empty('Schoology is not showing anything overdue.');
       },
       recentGrades: () => {
@@ -95,7 +95,7 @@
     const p = { view: 'upcoming', sort: 'due', courseId: '', text: '', ...(params || {}) };
     const go = (patch) => ctx.act.go('assignments', { ...p, ...patch }, true);
     const counts = A.counts(ctx.rows, ctx.now);
-    const list = A.select(ctx.rows, { view: p.view, courseIds: p.courseId ? [p.courseId] : [], text: p.text }, p.sort, ctx.now);
+    const list = A.select(ctx.rows, { view: p.view, offset: ctx.offset, courseIds: p.courseId ? [p.courseId] : [], text: p.text }, p.sort, ctx.now);
     const shown = list.slice(0, 300);
     const body = !ctx.rows.length ? empty('Nothing has been collected from Schoology yet. Open Schoology and press Refresh.')
       : !list.length ? empty('Nothing matches. Try another view or clear the filters.')
@@ -150,7 +150,7 @@
 
   function calendar(ctx, params) {
     const k = make(ctx.doc); const { h, btn, empty } = k;
-    const base = new Date(ctx.now); const off = (params && params.month) || 0;
+    const [by, bm, bd] = A.nowKey(ctx.now, ctx.offset).slice(0, 10).split('-').map(Number); const base = new Date(by, bm - 1, bd); const off = (params && params.month) || 0;
     const first = new Date(base.getFullYear(), base.getMonth() + off, 1);
     const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
     const key = (d) => `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;

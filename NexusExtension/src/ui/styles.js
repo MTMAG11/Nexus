@@ -236,6 +236,7 @@
 .nx .pagehead{display:flex;justify-content:space-between;align-items:flex-end;gap:12px 24px;flex-wrap:wrap;margin-bottom:calc(20px*var(--s))}
 .nx .pagehead h1{font-size:1.85em}
 .nx .facts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.nx .fact.schoolclock{cursor:help;border-style:dashed}
 .nx .fact{background:var(--nx-surface);border:1px solid var(--nx-border);border-radius:99px;padding:4px 11px;font-size:.86em;cursor:pointer;color:var(--nx-text);font-variant-numeric:tabular-nums}
 .nx .fact:hover{border-color:color-mix(in srgb,var(--nx-accent) 60%,var(--nx-border))}
 .nx .fact.hot{background:color-mix(in srgb,var(--nx-accent) 14%,var(--nx-surface));border-color:color-mix(in srgb,var(--nx-accent) 45%,transparent);font-weight:600}

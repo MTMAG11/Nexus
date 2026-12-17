@@ -591,6 +591,28 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   Object.keys(mem).forEach((k) => delete mem[k]); Object.assign(mem, JSON.parse(keep));
 }
 
+// ---- travelling: the heading, Next 7 days, the calendar and the mini calendar all name the same day (the school's)
+{
+  const realNow = Date.now, T = Date.UTC(2026, 11, 17, 2, 30);   // 02:30 UTC on Dec 17
+  Date.now = () => T;
+  const inZone = (zone, opts) => new Intl.DateTimeFormat('en-US', { ...opts, timeZone: zone }).format(T);
+  for (const zone of ['Pacific/Kiritimati', 'Pacific/Pago_Pago', 'America/New_York', 'Asia/Kolkata']) {
+    await send({ type: 'nxSettings', patch: { sync: { timeZone: zone } } }); await wait(200);
+    const schoolDay = Number(inZone(zone, { day: 'numeric' }));
+    app.go('home'); await wait(250);
+    const head = find('h1').textContent, hasDay = new RegExp('\\b' + schoolDay + '\\b').test(head);
+    const pip = all('.weekline .wk.today b').map((b) => Number(b.textContent));
+    app.go('calendar'); await wait(250);
+    const calToday = all('.cal [aria-current=date], .cal .today').map((e) => e.textContent).join(' ');
+    check('travel ' + zone + ': heading, Next 7 days and the calendar agree on the school day', [hasDay, pip.length ? pip[0] === schoolDay : true, new RegExp('\\b' + schoolDay + '\\b').test(calToday)], [true, true, true]);
+    const browserOff = -new Date(T).getTimezoneOffset() * 60000, zoneOff = NexusAssignments.zoneOffset(zone, T);
+    app.go('home'); await wait(150);
+    check('travel ' + zone + ': a note says which clock the day follows exactly when the two differ', !!find('[data-nx-clock-note]'), browserOff !== zoneOff);
+  }
+  await send({ type: 'nxSettings', patch: { sync: { timeZone: '' } } });
+  Date.now = realNow;
+}
+
 // ---- empty state (a brand-new install)
 Object.keys(mem).forEach((k) => delete mem[k]); await store.init(); mem['nx:settings'] = NexusSettings.sanitize({ onboarded: true }); mem['nx:schema'] = 2;
 await wait(450);

@@ -478,6 +478,17 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   check('school clock: the day the clocks go back in New York has one hour twice', [at(NY, '2027-11-07T05:30:00Z'), at(NY, '2027-11-07T06:30:00Z')], ['2027-11-07T01:30', '2027-11-07T01:30']);
   check('school clock: a browser far from the school still gets the school date', [at(NY, '2027-03-14T03:00:00Z').slice(0, 10), at(SYD, '2027-03-14T03:00:00Z').slice(0, 10)], ['2027-03-13', '2027-03-14']);
   check('school clock: southern hemisphere changes at other dates', [A.zoneOffset(SYD, Date.parse('2027-04-03T15:00:00Z')) / 3600000, A.zoneOffset(SYD, Date.parse('2027-04-03T17:00:00Z')) / 3600000], [11, 10]);
+  {
+    const off = (zone, iso) => A.zoneOffset(zone, Date.parse(iso));
+    const mid = (zone, iso) => A.nowKey(Date.parse(iso), off(zone, iso));
+    check('school clock: one minute either side of the school midnight changes the date (positive and negative offsets)',
+      [mid('Asia/Tokyo', '2026-12-16T14:59:00Z'), mid('Asia/Tokyo', '2026-12-16T15:00:00Z'), mid('America/Los_Angeles', '2026-12-17T07:59:00Z'), mid('America/Los_Angeles', '2026-12-17T08:00:00Z')],
+      ['2026-12-16T23:59', '2026-12-17T00:00', '2026-12-16T23:59', '2026-12-17T00:00']);
+    check('school clock: a deadline of 11:59 PM school time is the instant it is, wherever the device is', [A.deadlineOf({ due: '2026-12-16T23:59' }, { known: true, at: (t) => A.zoneOffset('America/New_York', t) }).instant], [Date.parse('2026-12-17T04:59:00Z')]);
+    const note = (zone, iso) => A.clockNote(Date.parse(iso), A.zoneOffset(zone, Date.parse(iso)));
+    check('clock note: absent when the school clock is unknown', [A.clockNote(1e12, null), A.clockNote(1e12, undefined), A.clockNote(1e12, -new Date(1e12).getTimezoneOffset() * 60000)], [null, null, null]);
+    check('school clock: the same instant is two different dates in two zones', [mid('Pacific/Kiritimati', '2026-12-17T09:30:00Z').slice(0, 10), mid('Pacific/Pago_Pago', '2026-12-17T09:30:00Z').slice(0, 10)], ['2026-12-17', '2026-12-16']);
+  }
   check('school clock: with no school zone known the browser clock is used, unchanged', [A.nowKey(1e12, null), A.nowKey(1e12)], [A.nowKey(1e12), A.nowKey(1e12)]);
 }
 // ---------- Schoology's grade report (invented data in the observed shape)
