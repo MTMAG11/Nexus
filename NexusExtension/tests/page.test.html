@@ -311,7 +311,7 @@ check('every data-changing message names the account of this tab', sent.filter((
   check('what-if: always on, with no toggle', [!!bar, !!document.querySelector('.nx-wi-tog'), document.querySelectorAll('[data-nx-wi=item]').length > 5], [true, false, true]);
   {
     const st = document.createElement('style'); st.textContent = 'tr.report-row.hidden{display:none}'; document.head.append(st);
-    const tr = rowOf('8001'); tr.classList.add('hidden');
+    const tr = q('tr.report-row[data-id="8001"]'); tr.classList.add('hidden');
     check('what-if: rows Schoology collapses (its own hidden class) stay hidden', getComputedStyle(tr).display, 'none');
     tr.classList.remove('hidden'); st.remove();
   }
