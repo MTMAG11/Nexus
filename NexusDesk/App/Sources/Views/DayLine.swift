@@ -165,25 +165,29 @@ struct DayStrip: View {
                     }
                     .frame(width: width, height: height)
                 } else {
+                    // Only the class that is on is full colour; the rest are quiet, with the course colour as a mark.
                     let dark = !(Color.isLight(hex: block.colorHex))
-                    let ink: Color = past ? desk.text.opacity(0.55) : (dark ? .white : .black.opacity(0.78))
-                    shape.fill(LinearGradient(colors: [c.opacity(past ? 0.30 : live ? 1 : 0.86), c.opacity(past ? 0.22 : live ? 0.82 : 0.68)], startPoint: .top, endPoint: .bottom))
+                    let ink: Color = live ? (dark ? .white : .black.opacity(0.78)) : (past ? desk.text.opacity(0.45) : desk.text.opacity(0.92))
+                    shape.fill(live
+                               ? AnyShapeStyle(LinearGradient(colors: [c.opacity(0.92), c.opacity(0.74)], startPoint: .top, endPoint: .bottom))
+                               : AnyShapeStyle(c.opacity(past ? 0.07 : 0.15)))
                         .overlay(alignment: .topLeading) {
                             VStack(alignment: .leading, spacing: 2) {
+                                if !live { Capsule().fill(c.opacity(past ? 0.4 : 0.95)).frame(width: 16, height: 3).padding(.bottom, 3) }
                                 Text(label).font(.system(size: 12.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
-                                if width >= 70 { Text(time).font(.system(size: 11, weight: .medium)).monospacedDigit().opacity(0.8) }
+                                if width >= 70 { Text(time).font(.system(size: 11, weight: .medium)).monospacedDigit().opacity(0.75) }
                                 Spacer(minLength: 0)
-                                if width >= 90, let p = block.periodName { Text(p).font(.system(size: 10, weight: .medium)).opacity(0.65).lineLimit(1) }
+                                if width >= 90, let p = block.periodName { Text(p).font(.system(size: 10, weight: .medium)).opacity(0.6).lineLimit(1) }
                             }
                             .foregroundStyle(ink)
                             .padding(10)
                         }
-                        .overlay { shape.strokeBorder(.white.opacity(past ? 0.05 : 0.18), lineWidth: 0.75) }
+                        .overlay { shape.strokeBorder(live ? .white.opacity(0.22) : c.opacity(past ? 0.10 : 0.28), lineWidth: 0.75) }
                         .overlay { if selected { shape.strokeBorder(desk.text.opacity(0.9), lineWidth: 2) } }
                         .overlay(alignment: .bottomTrailing) {
                             if past { Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)).foregroundStyle(desk.text.opacity(0.45)).padding(9) }
                         }
-                        .shadow(color: c.opacity(live ? 0.55 : hover ? 0.35 : 0.0), radius: live ? 16 : 10, y: live ? 8 : 5)
+                        .shadow(color: c.opacity(live ? 0.38 : hover ? 0.22 : 0.0), radius: live ? 14 : 9, y: live ? 6 : 4)
                         .frame(width: width, height: height)
                         .scaleEffect(hover && !selected ? 1.025 : 1)
                         .animation(.snappy(duration: 0.18), value: hover)
@@ -234,7 +238,7 @@ struct TodayHero: View {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(eyebrow(focus, isNow: isNow, showsLater: showsLater, day: day))
                         .font(desk.font(11.5, .semibold)).tracking(0.9).textCase(.uppercase).foregroundStyle(desk.muted)
-                    Text(focus?.title ?? title(day)).font(desk.font(32, heading: true)).tracking(desk.tracking * 0.5)
+                    Text(focus?.title ?? title(day)).font(desk.font(26, heading: true)).tracking(desk.tracking * 0.5)
                         .lineLimit(1).minimumScaleFactor(0.7).id(focus?.id)
                         .transition(.opacity.combined(with: .offset(y: 4)))
                     if let focus { Text(detail(focus, day: day)).font(desk.font(14)).foregroundStyle(desk.muted).lineLimit(1) }
@@ -242,7 +246,7 @@ struct TodayHero: View {
                 Spacer(minLength: 16)
                 if let f = figure(focus, isNow: isNow) {
                     VStack(alignment: .trailing, spacing: -2) {
-                        Text(f.0).font(desk.figure(52)).foregroundStyle(desk.text).contentTransition(.numericText())
+                        Text(f.0).font(desk.figure(42)).foregroundStyle(desk.text).contentTransition(.numericText())
                         Text(f.1).font(desk.font(12.5, .medium)).foregroundStyle(desk.muted)
                     }
                 }
@@ -400,24 +404,26 @@ struct TomorrowGlance: View {
 
 /// The class on, as a small glass pill at the top of the sidebar: the one thing worth seeing from anywhere.
 struct SidebarNow: View {
+    var compact = false
     @Environment(\.desk) private var desk
     @Environment(AppModel.self) private var model
     var body: some View {
         if model.hasTimetable {
             let snap = DaySnapshot.make(model.data, now: model.now, calendar: .current)
             if let c = snap.current, let m = snap.minutesLeft {
-                Button { model.section = .dashboard } label: {
+                Button { model.selectedCourseID = nil; model.section = .dashboard } label: {
                     HStack(spacing: 8) {
                         Circle().fill(Color(hex: c.colorHex)).frame(width: 8, height: 8)
-                        Text(c.title).font(desk.font(12.5, .semibold)).lineLimit(1)
-                        Spacer(minLength: 4)
-                        Text("\(m)m").font(desk.font(12, .medium)).monospacedDigit().foregroundStyle(desk.muted)
+                        if !compact {
+                            Text(c.title).font(desk.font(12.5, .semibold)).lineLimit(1)
+                            Spacer(minLength: 4)
+                            Text("\(m)m").font(desk.font(12, .medium)).monospacedDigit().foregroundStyle(desk.muted)
+                        }
                     }
-                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .padding(.horizontal, compact ? 0 : 12).frame(maxWidth: .infinity).frame(height: 30)
                     .deskGlass(Capsule(), tint: Color(hex: c.colorHex), interactive: true)
                 }
                 .buttonStyle(.plain)
-                .padding(.horizontal, 12).padding(.top, 4)
                 .help("\(c.title), \(m) minutes left")
             }
         }

@@ -26,14 +26,17 @@ struct DashboardView: View {
         let weekEnd = cal.date(byAdding: .day, value: 8, to: today)!
         let tasks = model.data.tasks.filter { $0.deletedAt == nil && !$0.isCompleted }
         let work = model.data.assignments.filter { $0.deletedAt == nil && $0.isOpen }
-        let overdueTasks = tasks.filter { $0.isOverdue(now: now) }.sorted { $0.dueDate! < $1.dueDate! }
-        let overdueWork = work.filter { $0.isOverdue(now: now) }.sorted { $0.dueDate! < $1.dueDate! }
-        let dueToday = tasks.filter { t in t.dueDate.map { cal.isDateInToday($0) } == true && !t.isOverdue(now: now) }
         let priorityTasks = model.data.tasks.filter { t in t.deletedAt == nil && t.priorityDay.map { cal.isDate($0, inSameDayAs: today) } == true }
         let priorityWork = model.data.assignments.filter { a in a.deletedAt == nil && a.priorityDay.map { cal.isDate($0, inSameDayAs: today) } == true }
-        // Items already listed under priorities aren't repeated.
-        let dueTodayRest = dueToday.filter { t in !priorityTasks.contains { $0.id == t.id } }
-        let upcomingWork = work.filter { a in a.dueDate.map { $0 >= today && $0 < weekEnd } == true && !a.isOverdue(now: now) }
+        // Each item is listed once: priorities lead, tomorrow belongs to the rail, and the rest are not repeated.
+        let priorityIDs = Set(priorityTasks.map(\.id) + priorityWork.map(\.id))
+        let dayAfter = cal.date(byAdding: .day, value: 2, to: today)!
+        let overdueTasks = tasks.filter { $0.isOverdue(now: now) && !priorityIDs.contains($0.id) }.sorted { $0.dueDate! < $1.dueDate! }
+        let overdueWork = work.filter { $0.isOverdue(now: now) && !priorityIDs.contains($0.id) }.sorted { $0.dueDate! < $1.dueDate! }
+        let dueTodayRest = tasks.filter { t in t.dueDate.map { cal.isDateInToday($0) } == true && !t.isOverdue(now: now) && !priorityIDs.contains(t.id) }
+        let dueTodayWork = work.filter { a in a.dueDate.map { cal.isDateInToday($0) } == true && !a.isOverdue(now: now) && !priorityIDs.contains(a.id) }
+            .sorted { $0.dueDate! < $1.dueDate! }
+        let upcomingWork = work.filter { a in a.dueDate.map { $0 >= dayAfter && $0 < weekEnd } == true && !priorityIDs.contains(a.id) }
             .sorted { $0.dueDate! < $1.dueDate! }
         let schedule = model.visibleAgenda(from: today, to: tomorrow).filter { !$0.isDeadline && $0.category != .school && $0.category != .workSessions }
         let classesToday = model.visibleAgenda(from: today, to: tomorrow).filter { $0.category == .school }.count
@@ -47,7 +50,7 @@ struct DashboardView: View {
         let projects = model.data.projects.filter { !$0.archived }
         let assessments = work.filter { a in
             a.isAssessment
-                && a.dueDate.map { $0 >= today && $0 < cal.date(byAdding: .day, value: 22, to: today)! } == true
+                && a.dueDate.map { $0 >= weekEnd && $0 < cal.date(byAdding: .day, value: 30, to: today)! } == true
         }.sorted { $0.dueDate! < $1.dueDate! }
 
         // Sections with nothing to show are left out altogether; the page is only what there is.
@@ -75,13 +78,14 @@ struct DashboardView: View {
                     ForEach(priorityTasks) { TaskRow(task: $0) }
                 })
             case .todos:
-                guard !dueTodayRest.isEmpty else { return nil }
-                return AnyView(FeedSection(title: "To do today", count: dueTodayRest.count) {
+                guard !dueTodayRest.isEmpty || !dueTodayWork.isEmpty else { return nil }
+                return AnyView(FeedSection(title: "Due today", count: dueTodayRest.count + dueTodayWork.count) {
+                    ForEach(dueTodayWork) { AssignmentRow(assignment: $0) }
                     ForEach(dueTodayRest.sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }) { TaskRow(task: $0) }
                 })
             case .assignments:
                 guard !upcomingWork.isEmpty else { return nil }
-                return AnyView(FeedSection(title: "Due this week", count: upcomingWork.count) {
+                return AnyView(FeedSection(title: "Later this week", count: upcomingWork.count) {
                     ForEach(upcomingWork.prefix(7)) { AssignmentRow(assignment: $0) }
                     if upcomingWork.count > 7 { Button("Show all") { model.section = .tasks }.buttonStyle(.link).font(desk.font(12.5)).padding(.leading, 8) }
                 })
@@ -134,6 +138,7 @@ struct DashboardView: View {
 
         let feed = VStack(alignment: .leading, spacing: 26) {
             if heroShown { TodayHero(snap: snap) }
+            inlineCapture
             notices(now: now)
             ForEach(shown) { sectionView($0, cards) }
             if shown.isEmpty {
@@ -150,11 +155,12 @@ struct DashboardView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 HStack(alignment: .firstTextBaseline) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(now.formatted(.dateTime.weekday(.wide))).font(desk.font(40, heading: true)).tracking(desk.tracking * 0.7)
-                        Text(now.formatted(.dateTime.month(.wide).day()) + " · " + summary(overdueTasks.count + overdueWork.count, dueToday.count + upcomingWork.filter { cal.isDateInToday($0.dueDate!) }.count,
-                                                                                         schedule.count, classesToday))
-                            .font(desk.font(14)).foregroundStyle(desk.muted)
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Text(now.formatted(.dateTime.weekday(.wide))).font(desk.font(26, heading: true)).tracking(desk.tracking * 0.4)
+                            Text(now.formatted(.dateTime.month(.wide).day())).font(desk.font(26, .regular)).foregroundStyle(desk.muted)
+                        }
+                        Text(summary(model.workCounts, schedule.count, classesToday)).font(desk.font(13)).foregroundStyle(desk.muted)
                     }
                     Spacer()
                     Button { customizing = true } label: { Image(systemName: "slider.horizontal.3").font(.system(size: 13, weight: .medium)).frame(width: 34, height: 30) }
@@ -172,7 +178,7 @@ struct DashboardView: View {
                     VStack(alignment: .leading, spacing: 26) { feed; rail }
                 }
             }
-            .padding(.horizontal, 36).padding(.top, 14).padding(.bottom, 90)
+            .padding(.horizontal, 36).padding(.top, 14).padding(.bottom, 32)
             .frame(maxWidth: 1180)
             .frame(maxWidth: .infinity)
         }
@@ -184,26 +190,21 @@ struct DashboardView: View {
                 .allowsHitTesting(false)
                 .animation(.easeInOut(duration: 0.9), value: heroBlock?.colorHex)
         }
-        .overlay(alignment: .bottom) { floatingCapture }
     }
 
-    /// Capture floats above the page: always there, never in the way.
-    private var floatingCapture: some View {
-        VStack(spacing: 6) {
-            if !capture.isEmpty { CapturePreview(text: capture).padding(.horizontal, 6) }
-            HStack(spacing: 8) {
-                Image(systemName: "plus").foregroundStyle(desk.muted)
-                TextField("Add a task or assignment…", text: $capture)
+    /// Adding something is a line of the page, like any other: quiet until you use it.
+    private var inlineCapture: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 10) {
+                Image(systemName: "plus").font(.system(size: 12, weight: .medium)).foregroundStyle(desk.muted).frame(width: 20)
+                TextField("Add a task or assignment", text: $capture)
                     .textFieldStyle(.plain).font(desk.font(14))
                     .onSubmit { model.capture(capture); capture = "" }
             }
+            .padding(.vertical, 8)
+            .overlay(alignment: .bottom) { Rectangle().fill(desk.border.opacity(0.7)).frame(height: 1) }
+            if !capture.isEmpty { CapturePreview(text: capture) }
         }
-        .padding(.horizontal, 16).padding(.vertical, 11)
-        .frame(maxWidth: 520)
-        .deskGlass(RoundedRectangle(cornerRadius: capture.isEmpty ? 20 : 18, style: .continuous), interactive: true)
-        .shadow(color: .black.opacity(0.14), radius: 14, y: 6)
-        .padding(.bottom, 16)
-        .animation(.snappy, value: capture.isEmpty)
     }
 
     /// Anything the app needs said: only when there is something.
@@ -246,13 +247,13 @@ struct DashboardView: View {
         }
     }
 
-    private func summary(_ overdue: Int, _ today: Int, _ events: Int, _ classes: Int) -> String {
+    private func summary(_ counts: WorkCounts, _ events: Int, _ classes: Int) -> String {
         var parts: [String] = []
         if classes > 0 { parts.append("\(classes) class\(classes == 1 ? "" : "es")") }
-        if overdue > 0 { parts.append("\(overdue) overdue") }
-        if today > 0 { parts.append("\(today) due today") }
+        if counts.overdue > 0 { parts.append("\(counts.overdue) overdue") }
+        if counts.dueToday > 0 { parts.append("\(counts.dueToday) due today") }
         if events > 0 { parts.append("\(events) event\(events == 1 ? "" : "s")") }
-        return parts.isEmpty ? "A clear day" : parts.joined(separator: ", ")
+        return parts.isEmpty ? "A clear day" : parts.joined(separator: " · ")
     }
 }
 

@@ -1,0 +1,204 @@
+import SwiftUI
+import NexusCore
+
+// The sidebar: where you are, and your courses in their own colours. Custom rows so the selection can follow the theme;
+// a compact mode keeps only the symbols.
+
+/// The numbers shown in more than one place, counted once.
+struct WorkCounts: Equatable {
+    var overdue = 0
+    var dueToday = 0
+}
+
+extension AppModel {
+    /// Open assignments and tasks that are late, and those due today that are not yet late.
+    var workCounts: WorkCounts {
+        let cal = Calendar.current
+        var c = WorkCounts()
+        for a in data.assignments where a.deletedAt == nil && a.isOpen {
+            if a.isOverdue(now: now) { c.overdue += 1 } else if let d = a.dueDate, cal.isDate(d, inSameDayAs: now) { c.dueToday += 1 }
+        }
+        for t in data.tasks where t.deletedAt == nil && !t.isCompleted {
+            if t.isOverdue(now: now) { c.overdue += 1 } else if let d = t.dueDate, cal.isDate(d, inSameDayAs: now) { c.dueToday += 1 }
+        }
+        return c
+    }
+
+    /// Courses as the sidebar lists them: pinned first, then your order, then by name. Hidden and archived ones are left out.
+    var sidebarCourses: [Course] {
+        data.courses.filter { !$0.archived && $0.hidden != true }.sorted {
+            if ($0.pinned == true) != ($1.pinned == true) { return $0.pinned == true }
+            let (a, b) = ($0.order ?? Int.max, $1.order ?? Int.max)
+            if a != b { return a < b }
+            return courseLabel($0).localizedStandardCompare(courseLabel($1)) == .orderedAscending
+        }
+    }
+}
+
+struct SidebarView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.desk) private var desk
+    @Environment(\.openSettings) private var openSettings
+    @Binding var compact: Bool
+    @AppStorage("sidebarCoursesOpen") private var coursesOpen = true
+
+    private func go(_ s: Section) { model.selectedCourseID = nil; model.section = s }
+    private func isOn(_ s: Section) -> Bool { model.section == s && (s != .school || model.selectedCourseID == nil) }
+
+    var body: some View {
+        let counts = model.workCounts
+        let attention = InboxView.count(model.data, now: model.now)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 2) {
+                SidebarNow(compact: compact).padding(.bottom, 8)
+                row(.dashboard); row(.schedule); row(.calendar)
+                header("Work")
+                row(.tasks, count: counts.dueToday)
+                row(.projects)
+                row(.inbox, count: attention, alert: counts.overdue > 0)
+                header("Courses")
+                coursesRow
+                if coursesOpen || compact {
+                    ForEach(model.sidebarCourses) { c in courseRow(c) }
+                }
+            }
+            .padding(.horizontal, compact ? 8 : 10).padding(.top, 6).padding(.bottom, 10)
+        }
+        .scrollIndicators(.never)
+        .modifier(SidebarGround())
+        .safeAreaInset(edge: .bottom, spacing: 0) { footer }
+    }
+
+    @ViewBuilder private func header(_ title: String) -> some View {
+        if compact {
+            Rectangle().fill(desk.muted.opacity(0.2)).frame(height: 1).padding(.horizontal, 10).padding(.vertical, 8)
+        } else {
+            Text(title).font(.system(size: 10.5, weight: .semibold)).tracking(0.8).textCase(.uppercase)
+                .foregroundStyle(desk.muted.opacity(0.85)).padding(.horizontal, 10).padding(.top, 14).padding(.bottom, 3)
+        }
+    }
+
+    private func row(_ s: Section, count: Int = 0, alert: Bool = false) -> some View {
+        NavRow(icon: s.icon, title: s.rawValue, count: count, alert: alert, selected: isOn(s), compact: compact) { go(s) }
+    }
+
+    private var coursesRow: some View {
+        NavRow(icon: Section.school.icon, title: "All courses", selected: isOn(.school), compact: compact,
+               trailing: compact ? nil : AnyView(
+                Button { withAnimation(.snappy(duration: 0.2)) { coursesOpen.toggle() } } label: {
+                    Image(systemName: "chevron.right").font(.system(size: 9.5, weight: .bold)).rotationEffect(.degrees(coursesOpen ? 90 : 0))
+                        .foregroundStyle(desk.muted).frame(width: 22, height: 22).contentShape(Rectangle())
+                }.buttonStyle(.plain).help(coursesOpen ? "Hide courses" : "Show courses").accessibilityLabel(coursesOpen ? "Hide courses" : "Show courses"))) { go(.school) }
+    }
+
+    private func courseRow(_ c: Course) -> some View {
+        let open = model.data.assignments.filter { $0.deletedAt == nil && $0.isOpen && $0.courseID == c.id }.count
+        let color = Color(hex: c.colorHex)
+        return NavRow(dot: color, title: model.courseLabel(c), count: open, selected: model.section == .school && model.selectedCourseID == c.id,
+                      compact: compact, tint: color, indent: !compact) {
+            model.selectedCourseID = c.id; model.section = .school
+        }
+        .contextMenu {
+            Button("Edit Course…") { model.selectedCourseID = c.id; model.section = .school }
+        }
+    }
+
+    private var footer: some View {
+        let layout = compact ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 4))
+        return VStack(alignment: compact ? .center : .leading, spacing: 8) {
+            if model.isTestData { Chip(compact ? "Test" : "Test data", color: Theme.warm) }
+            layout {
+                Button { openSettings() } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "gearshape").font(.system(size: 13.5, weight: .medium))
+                        if !compact { Text("Settings").font(desk.font(13, .medium)) }
+                    }
+                    .foregroundStyle(desk.muted).padding(.horizontal, 8).frame(height: 28).contentShape(Rectangle())
+                }.buttonStyle(.plain).help("Settings  ⌘,")
+                if !compact { Spacer() }
+                Button { withAnimation(.snappy(duration: 0.25)) { compact.toggle() } } label: {
+                    Image(systemName: compact ? "sidebar.right" : "sidebar.left").font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(desk.muted).frame(width: 28, height: 28).contentShape(Rectangle())
+                }.buttonStyle(.plain).help(compact ? "Expand the sidebar" : "Collapse to symbols").accessibilityLabel(compact ? "Expand the sidebar" : "Collapse the sidebar")
+            }
+        }
+        .padding(.horizontal, compact ? 8 : 12).padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: compact ? .center : .leading)
+    }
+}
+
+/// One line of the sidebar.
+private struct NavRow: View {
+    @Environment(\.desk) private var desk
+    var icon: String?
+    var dot: Color?
+    var title: String
+    var count = 0
+    var alert = false
+    var selected: Bool
+    var compact: Bool
+    var tint: Color?
+    var indent = false
+    var trailing: AnyView?
+    var action: () -> Void
+    @State private var hover = false
+
+    init(icon: String? = nil, dot: Color? = nil, title: String, count: Int = 0, alert: Bool = false, selected: Bool, compact: Bool,
+         tint: Color? = nil, indent: Bool = false, trailing: AnyView? = nil, action: @escaping () -> Void) {
+        self.icon = icon; self.dot = dot; self.title = title; self.count = count; self.alert = alert; self.selected = selected
+        self.compact = compact; self.tint = tint; self.indent = indent; self.trailing = trailing; self.action = action
+    }
+
+    var body: some View {
+        let accent = tint ?? desk.accent
+        let shape = RoundedRectangle(cornerRadius: min(9, desk.radius + 4), style: .continuous)
+        HStack(spacing: 4) {
+            Button(action: action) {
+                HStack(spacing: 10) {
+                    Group {
+                        if let icon { Image(systemName: icon).font(.system(size: 13.5, weight: .medium)).symbolRenderingMode(.monochrome) }
+                        else if let dot { Circle().fill(dot).frame(width: 8, height: 8) }
+                    }
+                    .frame(width: 20)
+                    .foregroundStyle(selected ? accent : (desk.native ? Color.primary.opacity(0.62) : desk.sidebarText.opacity(0.7)))
+                    if !compact {
+                        Text(title).font(desk.font(13, selected ? .semibold : .medium)).lineLimit(1)
+                            .foregroundStyle(desk.native ? Color.primary.opacity(selected ? 1 : 0.86) : desk.sidebarText.opacity(selected ? 1 : 0.86))
+                        Spacer(minLength: 4)
+                        if count > 0 {
+                            Text("\(count)").font(.system(size: 11, weight: .semibold)).monospacedDigit()
+                                .foregroundStyle(alert ? desk.danger : desk.muted)
+                                .padding(.horizontal, alert ? 7 : 0).padding(.vertical, alert ? 1.5 : 0)
+                                .background(alert ? desk.danger.opacity(0.15) : .clear, in: Capsule())
+                        }
+                    }
+                }
+                .padding(.leading, compact ? 0 : (indent ? 22 : 8)).padding(.trailing, compact ? 0 : 8)
+                .frame(maxWidth: .infinity, alignment: compact ? .center : .leading)
+                .frame(height: 30)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if let trailing { trailing }
+        }
+        .background(shape.fill(accent.opacity(selected ? 0.16 : hover ? 0.07 : 0)))
+        .overlay(alignment: .topTrailing) {
+            if compact && alert && count > 0 { Circle().fill(desk.danger).frame(width: 7, height: 7).offset(x: -4, y: 4) }
+        }
+        .onHover { hover = $0 }
+        .help(compact ? title : "")
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(title + (count > 0 ? ", \(count)" : ""))
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+/// On a Mac the sidebar is the system's material for Nexus Light and Dark; other themes colour it themselves.
+struct SidebarGround: ViewModifier {
+    @Environment(\.desk) private var desk
+    func body(content: Content) -> some View {
+        if desk.native { content } else {
+            content.background(desk.sidebar).environment(\.colorScheme, desk.isDark ? .dark : .light)
+        }
+    }
+}

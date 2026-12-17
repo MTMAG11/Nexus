@@ -290,3 +290,7 @@ Approval: owner approved the plan; no checkpoint reached yet.
 ## 2026-12-17: V1.4.3 checkpoint A refinement, Claude Sonnet 5.5
 - Owner found checkpoint A generic, flat and too rectangular. Reworked Today: Liquid Glass on floating elements only, new Day Line (class names, times, progress pin, tap to focus, tomorrow mode after school), containerless feed with empty sections omitted, Tomorrow and This week rail, ambient course-colour glow.
 - Desk tests passed. Checked visually in Nexus Dark, Nexus Light, Paper and the after-school state on made-up data.
+
+## 2026-12-17: V1.4.3 sidebar and dashboard refinement, Claude Sonnet 5.5
+- Owner feedback: sidebar generic and oversized; heading too large; Day Line too saturated; floating add bar like a chatbot input and overlapping content; duplicated items and inconsistent counts.
+- New sidebar with grouping, course shortcuts in course colours, compact mode; inline capture; one `WorkCounts`; de-duplicated Today lists. Desk tests passed; visual checks in Nexus Dark and Terminal on made-up data.

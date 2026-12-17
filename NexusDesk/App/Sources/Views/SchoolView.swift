@@ -20,7 +20,7 @@ struct SchoolView: View {
         let selected = selection.intersection(groups.flatMap { $0.items.map(\.id) })
 
         VStack(spacing: 0) {
-            PageHeader(title: "Courses", subtitle: subtitle) {
+            PageHeader(title: model.course(model.selectedCourseID).map { model.courseLabel($0) } ?? "Courses", subtitle: subtitle) {
                 TextField("Filter", text: $query).textFieldStyle(.roundedBorder).frame(width: 160)
                 if model.hasFeedURL {
                     Button { Task { await model.syncFeed(announce: true) } } label: {
@@ -37,19 +37,6 @@ struct SchoolView: View {
             if let error = model.feedError {
                 Label(error, systemImage: "wifi.exclamationmark").foregroundStyle(.red)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).padding(.bottom, 6)
-            }
-            if !courses.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 2) {
-                        courseCard(nil, all)
-                        ForEach(courses) { course in
-                            courseCard(course, all)
-                                .contextMenu { Button("Edit Course…") { editingCourse = course } }
-                        }
-                    }
-                    .padding(.horizontal, 24)
-                }
-                .padding(.bottom, 10)
             }
             HStack {
                 Picker("Show", selection: $model.assignmentFilter) {

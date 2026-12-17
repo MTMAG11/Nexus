@@ -165,6 +165,7 @@ struct PageHeader<Actions: View>: View {
 /// A course's name without the section code Schoology adds, unless two courses would then look the same.
 extension AppModel {
     func courseLabel(_ course: Course) -> String {
+        if let nick = course.nickname?.trimmingCharacters(in: .whitespaces), !nick.isEmpty { return nick }
         let base = course.name.components(separatedBy: " : ").first ?? course.name
         let twins = data.courses.filter { !$0.archived && $0.id != course.id && ($0.name.components(separatedBy: " : ").first ?? $0.name) == base }
         return twins.isEmpty ? base : course.name

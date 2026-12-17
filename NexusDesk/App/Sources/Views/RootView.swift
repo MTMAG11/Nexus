@@ -7,14 +7,15 @@ struct RootView: View {
     @Environment(\.undoManager) private var undoManager
     @Environment(\.openSettings) private var openSettings
     @State private var courseName = ""
+    @AppStorage("sidebarCompact") private var compactSidebar = false
 
     private static let groups: [[Section]] = [[.dashboard, .schedule, .calendar], [.tasks, .school, .projects], [.inbox]]
 
     var body: some View {
         @Bindable var model = model
         NavigationSplitView {
-            sidebar
-                .navigationSplitViewColumnWidth(min: 180, ideal: 208, max: 260)
+            SidebarView(compact: $compactSidebar)
+                .navigationSplitViewColumnWidth(compactSidebar ? 64 : 212)
         } detail: {
             Group {
                 switch model.section {
@@ -100,25 +101,6 @@ struct RootView: View {
         }
     }
 
-    private var sidebar: some View {
-        List(selection: Binding(get: { model.section }, set: { if let s = $0 { model.section = s } })) {
-            ForEach(Array(Self.groups.enumerated()), id: \.offset) { _, group in
-                SwiftUI.Section {
-                    ForEach(group) { section in
-                        Label(section.rawValue, systemImage: section.icon)
-                            .font(desk.font(14, .medium))
-                            .badge(badge(section))
-                            .tag(section)
-                    }
-                }
-            }
-        }
-        .listStyle(.sidebar)
-        .modifier(SidebarGround())
-        .safeAreaInset(edge: .top, spacing: 0) { SidebarNow() }
-        .safeAreaInset(edge: .bottom) { SidebarFooter() }
-    }
-
     @ToolbarContentBuilder private var toolbarContent: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
             Button { model.showSearch = true } label: { Label("Search", systemImage: "magnifyingglass") }
@@ -131,49 +113,11 @@ struct RootView: View {
             .help("New  ⌘N")
         }
     }
-
-    private func badge(_ section: Section) -> Int {
-        switch section {
-        case .tasks: return model.data.tasks.filter { $0.deletedAt == nil && $0.isOverdue(now: model.now) }.count
-        case .school: return model.data.assignments.filter { $0.deletedAt == nil && !$0.conflicts.isEmpty }.count
-        case .inbox: return InboxView.count(model.data, now: model.now)
-        default: return 0
-        }
-    }
-}
-
-/// On a Mac the sidebar is the system's material for Nexus Light and Dark; other themes colour it themselves.
-private struct SidebarGround: ViewModifier {
-    @Environment(\.desk) private var desk
-    func body(content: Content) -> some View {
-        if desk.native { content } else {
-            content.scrollContentBackground(.hidden).background(desk.sidebar).environment(\.colorScheme, desk.isDark ? .dark : .light)
-        }
-    }
 }
 
 /// The window title is the sidebar's selection; the page names itself, so the toolbar doesn't say it twice.
 private struct HideTitle: ViewModifier {
     func body(content: Content) -> some View {
         if #available(macOS 15, *) { content.toolbar(removing: .title) } else { content }
-    }
-}
-
-/// Test-data badge and the way to Settings, kept at the foot of the sidebar where a Mac app keeps them.
-private struct SidebarFooter: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.desk) private var desk
-    @Environment(\.openSettings) private var openSettings
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if model.isTestData { Chip("Test data", color: Theme.warm) }
-            HStack {
-                Button { openSettings() } label: { Label("Settings", systemImage: "gearshape") }
-                    .buttonStyle(.plain).foregroundStyle(desk.muted).font(desk.font(13))
-                    .help("Settings  ⌘,")
-                Spacer()
-            }
-        }
-        .padding(.horizontal, 14).padding(.vertical, 10)
     }
 }
