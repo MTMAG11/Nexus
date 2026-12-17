@@ -32,3 +32,6 @@ Chrome Profile*/
 *.tmp
 .vscode/
 .idea/
+
+# Archive of every beta package: kept locally, never committed, never part of a build
+beta-builds/

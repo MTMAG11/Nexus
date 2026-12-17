@@ -84,13 +84,14 @@ A worktree starts with only tracked files, so copy any such local files into a n
 Every completed, versioned extension build gets an installable beta ZIP: not every intermediate commit.
 
 1. Commit the finished source, then run `cd NexusExtension && ./scripts/test.sh` from a clean tree.
-2. Copy `NexusExtension/build/nexus-extension-<public version>.zip` to the Desktop as
-   `Nexus-Extension-<public version>-beta.zip`, beside the earlier ones. Never overwrite or delete one.
+2. Copy `NexusExtension/build/nexus-extension-<public version>.zip` to `~/Github/Nexus/beta-builds/` as
+   `Nexus-Extension-<public version>-beta.zip`, beside the earlier ones. The folder is ignored by Git and is not part of any
+   package or Xcode target. Never overwrite or delete one.
 3. Check the packaged extension in a real Chrome (`tests/e2e/`).
 4. Record product version, manifest version, commit, size, SHA-256 and path in `NexusExtension/CHANGELOG.md`.
 
 Building a ZIP is not permission to distribute it. Uploads, sending it to testers,
-tags, GitHub releases, Web Store publishing and Mac distribution each need the owner's explicit approval. Tester guides are written on request.
+tags, GitHub releases, Web Store publishing and Mac distribution each need the owner's explicit approval. Tester and user guides are written only on request.
 
 ## Versions and releases
 
