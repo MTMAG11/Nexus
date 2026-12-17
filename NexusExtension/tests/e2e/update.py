@@ -202,7 +202,7 @@ try:
         parts = {'courses': (pick(a), pick(b)), 'gpa': (gpa(a), gpa(b)), 'pictures': (sorted(imgs(mine)), sorted(imgs(back))), 'picture bytes': (imgs(mine) == imgs(back), True), 'settings': (prefs(mine), prefs(back))}
         diff = {k: v for k, v in parts.items() if v[0] != v[1]}
         check('course customisation, GPA entries, pictures and theme come back', not diff, diff)
-        cal_a, cal_b = mine.get('nx:cal:' + str(mine.get('nx:scope'))) or mine.get('nx:cal') or {}, back.get('nx:cal:' + str(back.get('nx:scope'))) or back.get('nx:cal') or {}
+        cal_a, cal_b = mine.get('nx:cal:' + str(mine.get('nx:scope'))) or mine.get('nx:cal') or {}, back.get('nx:cal:' + str(mine.get('nx:scope'))) or back.get('nx:cal') or {}
         names = lambda x: sorted(e['title'] for e in (x.get('events') or {}).values())
         check('the calendar comes back in a clean install, with sharing still off', names(cal_a) == names(cal_b) == ['Dentist'] and len(cal_b.get('timetables') or {}) == 1 and not (cal_b.get('shared') or {}).get('on'), (names(cal_a), names(cal_b)))
     finally:
