@@ -11,7 +11,7 @@
     const st = root.NexusKit.syncState(ctx);
     const busy = st.kind === 'refreshing' || st.kind === 'stalled';
     return h('div', { class: 'row between', 'data-nx-status': 'home' },
-      h('p', { class: 'muted small', role: 'status' }, st.kind === 'never' ? 'Nothing has been read yet. Open Schoology and refresh.' : `${st.text} · ${ctx.rows.length} assignments in this copy`,
+      h('p', { class: 'muted small', role: 'status' }, st.kind === 'never' ? 'Nothing has been read yet. Open Schoology and refresh.' : st.text,
         st.stale ? badge('may be out of date', 'warn') : null),
       ctx.needsLogin ? badge('sign in to Schoology to refresh', 'warn') : null,
       btn(busy ? 'Refreshing…' : 'Refresh', () => ctx.act.refresh('quick'), { disabled: busy || !ctx.origin, title: ctx.origin ? 'Checks Schoology for recent work' : 'Open your Schoology home page once first' }));
@@ -104,7 +104,7 @@
     const tab = (id) => h('button', { type: 'button', 'aria-pressed': String(p.view === id), on: { click: () => go({ view: id }) } }, A.VIEWS[id].label, h('span', { class: 'n' }, ` ${counts[id]}`));
     const others = Object.keys(A.VIEWS).filter((id) => !MAIN_VIEWS.includes(id));
     return h('div', { class: 'work' },
-      h('div', { class: 'head' }, h('h1', {}, 'Assignments'), status(ctx, k)),
+      h('div', { class: 'head' }, h('h1', {}, 'Assignments', k.help('A tick is your own note. Only Schoology knows whether work was submitted, and Nexus never submits anything.')), status(ctx, k)),
       h('div', { class: 'views', role: 'group', 'aria-label': 'View' }, MAIN_VIEWS.map(tab),
         h('select', { class: 'moreviews' + (others.includes(p.view) ? ' on' : ''), 'aria-label': 'More views', on: { change: (e) => e.target.value && go({ view: e.target.value }) } },
           h('option', { value: '', selected: !others.includes(p.view) }, 'More'), others.map((id) => h('option', { value: id, selected: p.view === id }, `${A.VIEWS[id].label} (${counts[id]})`)))),
@@ -114,7 +114,7 @@
           ctx.courseViews.map((c) => h('option', { value: c.id, selected: c.id === p.courseId }, c.name))),
         h('select', { 'aria-label': 'Sort', on: { change: (e) => go({ sort: e.target.value }) } }, [['due', 'By due date'], ['course', 'By course'], ['title', 'By title'], ['recent', 'Recently seen']].map(([v, t]) => h('option', { value: v, selected: p.sort === v }, t)))),
       body, list.length > 300 ? h('p', { class: 'muted small' }, `Showing the first 300 of ${list.length}.`) : null,
-      h('p', { class: 'muted small foot' }, 'A tick is your own note. Only Schoology knows whether work was submitted, and Nexus never submits anything.'));
+      null);
   }
 
   function courseCard(ctx, k, c, manage) {
@@ -142,10 +142,10 @@
     const k = make(ctx.doc); const { h, empty } = k;
     const D = root.NexusViewsDashboard;
     return h('div', { class: 'courses' },
-      h('div', { class: 'head' }, h('div', {}, h('p', { class: 'kicker' }, `${ctx.courseViews.filter((c) => !c.hidden).length} courses`), h('h1', {}, 'Courses'))),
+      h('div', { class: 'head' }, h('div', {}, h('p', { class: 'kicker' }, `${ctx.courseViews.filter((c) => !c.hidden).length} courses`), h('h1', {}, 'Courses', k.help('Names, colours, pictures and order are yours and stay on this device. Schoology never changes.')))),
       ctx.courseViews.length ? D.courseGrid(ctx, k, true) : empty('No courses have been read yet. Open your Schoology home page, then refresh.'),
       D.hiddenList(ctx, k, ctx.courseViews.filter((c) => c.hidden)),
-      h('p', { class: 'muted small foot' }, 'Names, colours, pictures and order are yours and stay on this device. Schoology never changes.'));
+      null);
   }
 
   function calendar(ctx, params) {

@@ -255,7 +255,6 @@
     const warnings = T().warnings(theme);
     const changed = (s.themeTweaks || {})[targetId(ctx)] || Object.keys(s.overrides || {}).length;
     return h('div', { class: 'card stack studio' }, h('h2', {}, 'Appearance Studio'),
-      h('p', { class: 'small muted' }, 'Choose a theme to preview it on this screen. Nothing is saved until you press Apply.'),
       h('div', { class: 'studiogrid' }, gallery(ctx, k, st.themeId, (id) => { ctx.ui.studio = { themeId: id, tweaks: null, base: s.themeId }; ctx.act.rerender(); }), sample(ctx, k, theme)),
       h('div', { class: 'applybar row between', role: 'region', 'aria-label': 'Apply changes' },
         h('span', { role: 'status' }, dirty ? 'Previewing ' + theme.name + ', not applied yet' : theme.name + ' is in use'),

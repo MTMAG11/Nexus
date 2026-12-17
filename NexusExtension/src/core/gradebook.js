@@ -233,7 +233,8 @@
   }
 
   // ---------- how a grade is shown (never what is stored, and never what the GPA is computed from)
-  const DISPLAYS = [['original', 'As Schoology gives it'], ['percent', 'Percentage'], ['letter', 'Letter'], ['both', 'Letter and percentage']];
+  // 'original' is the default and shows both together where it can; 'both' is the same, kept so earlier choices still work.
+  const DISPLAYS = [['original', 'Percentage and letter'], ['percent', 'Percentage only'], ['letter', 'Letter only']];
   /** A scale may turn a percentage into a letter on screen only once you have entered it or said it matches your school. */
   const scaleIsYours = (cfg) => !!cfg && (cfg.gradingSource === 'custom' || cfg.scaleConfirmed === true);
   /** The percentages a letter covers on your scale, in words, or ''. */
@@ -250,7 +251,7 @@
    */
   function show(g, mode, cfg) {
     if (!g || (!g.letter && !finite(g.percent))) return { text: 'Not available', note: '' };
-    if (!mode || mode === 'original') return { text: describe(g), note: '' };
+    if (!mode || mode === 'original' || mode === 'both') { const p = pair(g, 'original', cfg); return { text: p.text, note: p.assumed ? p.note : '', converted: p.derived }; }
     const number = g.percentShown || (finite(g.percent) ? `${Math.round(g.percent * 100) / 100}%` : '');
     const converted = !g.letter && number && scaleIsYours(cfg) ? letterFor(g.percent, cfg.gradingScale) : '';
     const letter = g.letter || converted || '';

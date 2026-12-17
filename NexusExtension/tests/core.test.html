@@ -790,7 +790,7 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
 {
   const B4 = NexusGradebook, yours = B4.gpaConfig({ scaleConfirmed: true }), preset = B4.gpaConfig(null);
   const num = { letter: '', percent: 88.2, percentShown: '88.20%' }, let_ = { letter: 'B+', percent: null };
-  check('as given: the digits and letter Schoology used', [B4.show(num, 'original', yours).text, B4.show(let_, 'original', yours).text], ['88.20%', 'B+']);
+  check('the default shows the digits with a letter together, and a letter-only grade as a letter', [B4.show(num, 'original', yours).text, B4.show(let_, 'original', yours).text, B4.show(num, 'percent', yours).text], ['88.20% \u2013 B+', 'B+', '88.20%']);
   check('a letter never becomes a percentage, only the range your scale gives it', [B4.show(let_, 'percent', yours), B4.show(let_, 'percent', preset)], [{ text: 'B+', note: 'Equivalent range on your scale: 87% to under 90%' }, { text: 'B+', note: '' }]);
   check('a letter from a percentage needs your scale', [B4.show(num, 'letter', yours).text, B4.show(num, 'letter', preset).text], ['B+', '88.20%']);
   {

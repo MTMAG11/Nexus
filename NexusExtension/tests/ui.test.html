@@ -141,7 +141,7 @@ app.go('assignments', { view: 'completed' }); await wait(60);
 check('it appears under "Marked done by me" and not as submitted', [all('ul.list > li').length, text().includes('Submitted (Schoology)')], [1, false]);
 app.go('assignments', { view: 'submitted' }); await wait(60);
 check('submitted comes from Schoology', [all('ul.list > li').length, text().includes('Lab report')], [1, true]);
-check('the page explains the difference', /never submits anything/.test(text()), true);
+check('the page explains the difference, in a tooltip rather than a paragraph', [all('.help').some((e) => /never submits anything/.test(e.getAttribute('title'))), /never submits anything/.test(text())], [true, false]);
 app.go('assignments', { view: 'all', text: 'quiz' }); await wait(60);
 check('text filter', all('ul.list > li').length, 2);
 
@@ -360,11 +360,11 @@ click(buttonByText('Calculate')); await wait(80);
 check('the target calculator answers and lists its assumptions', /You would need|cannot be reached|already/.test(text()) && /• /.test(text()), true);
 const off = all('input[type=number]').find((i) => i.placeholder === 'e.g. 91.5'); off.value = '95'; click(buttonByText('Save official grade')); await wait(300);
 app.go('grades', { courseId: '20' }); await wait(80);
-check('an official grade that differs is explained, not hidden', /points below the official grade/.test(text()), true);
+check('an official grade that differs is explained, not hidden', /points below Schoology’s grade/.test(text()), true);
 
 // ---- GPA (inside Grades; weighting is optional and off by default)
 app.go('gpa'); await wait(80);
-check('the old GPA address lands in Grades, GPA section', [/Grades/.test(text()), /not your official GPA/.test(text()), all('select[aria-label^="Course level"]').length], [true, true, 0]);
+check('the old GPA address lands in Grades, GPA section', [/Grades/.test(text()), /Not an official GPA/.test(text()), all('select[aria-label^="Course level"]').length], [true, true, 0]);
 check('GPA is not a primary navigation item any more', all('nav a, nav button').some((n) => n.textContent.trim() === 'GPA'), false);
 check('weighted GPA is off by default: one tile, no level pickers', [/Weighted GPA \(calculated\)/.test(text()), /Unweighted/.test(text())], [false, false]);
 check('a recorded grade counts without a repeated label, and is not called an estimate', [/Official grade/.test(text()), /Estimated from scores|estimates from scores/.test(text())], [false, false]);
@@ -375,7 +375,7 @@ const wsw = all('input[type=checkbox]').find((c) => c.parentElement.textContent.
 wsw.checked = true; change(wsw); await wait(300); app.go('grades', { tab: 'gpa' }); await wait(80);
 check('turning weighting on shows levels and the weighted tile', [/Weighted GPA \(calculated\)/.test(text()), all('select[aria-label^="Course level"]').length > 0], [true, true]);
 app.go('grades', { tab: 'scales' }); await wait(80);
-check('scales are labelled as presets, not the school policy', /not your school’s official policy/.test(text()), true);
+check('scales are labelled as presets to be set to your school', /start as presets/.test(text()), true);
 
 // ---- settings
 app.go('settings', { tab: 'general' }); await wait(60);
@@ -435,7 +435,7 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   const parsed = NexusReport.parse(new DOMParser().parseFromString('<!doctype html><body>' + GradeReportFixture.page(), 'text/html'));
   await area.set({ ['nx:grades:' + SCOPE]: { fetchedAt: Date.now() - 120000, courses: parsed.courses }, 'nx:gradesState': { scope: SCOPE, at: Date.now() - 120000, running: false, ok: true, why: '' } });
   app.go('grades'); await wait(500);
-  check('overview shows the official grades from Schoology, letter-only as a letter, without a label on each', [text().includes('95.39%'), text().includes('B+'), /Official \(from Schoology\)/.test(text()), /Estimate from scores/.test(text()), /Grades retrieved from Schoology\. Last refreshed/.test(text())], [true, true, false, false, true]);
+  check('overview shows the official grades from Schoology, letter-only as a letter, without a label on each', [text().includes('95.39%'), text().includes('B+'), /Official \(from Schoology\)/.test(text()), /Estimate from scores/.test(text()), /Updated \d+ min ago/.test(text())], [true, true, false, false, true]);
   // The preset menus say which preset is in use, instead of always reading "Start from a preset".
   {
     app.go('grades', { tab: 'scales' }); await wait(300);
@@ -463,7 +463,7 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
     mem['nx:settings'] = NexusSettings.sanitize({ ...mem['nx:settings'], grades: { display: 'letter' } }); await wait(500); app.go('grades'); await wait(300);
     check('showing letters without a confirmed scale invents none, and leaves the GPA alone', [text().includes('(converted)'), text().includes('95.39%'), overviewGpa()], [false, true, weighted]);
     await store.mutateData(SCOPE, (d) => { d.gpaConfig = { creditsOn: true, scaleConfirmed: true }; }); await wait(500);
-    check('with a confirmed scale a plain letter is shown, explained once rather than on each grade', [all('.gradeRow .big').some((e) => e.textContent === 'A'), text().includes('(converted)'), text().includes('follows your grading scale')], [true, false, true]);
+    check('with a confirmed scale a plain letter is shown, explained once rather than on each grade', [all('.gradeRow .big').some((e) => e.textContent === 'A'), text().includes('(converted)'), all('.help').some((e) => /follows your grading scale/.test(e.getAttribute('title')))], [true, false, true]);
     mem['nx:settings'] = NexusSettings.sanitize({ ...mem['nx:settings'], grades: { display: 'original' } });
     await store.mutateData(SCOPE, (d) => { d.gpaCourses = []; d.gpaConfig = null; }); await wait(500); app.go('grades'); await wait(300);
   }

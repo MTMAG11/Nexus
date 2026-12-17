@@ -19,7 +19,9 @@
     const tabs = (items, current, onPick, label) => h('div', { class: 'tabs', role: 'tablist', 'aria-label': label || '' },
       items.map(([id, text]) => h('button', { type: 'button', role: 'tab', 'aria-selected': id === current ? 'true' : 'false', on: { click: () => onPick(id) } }, text)));
     const ico = (name, size) => icon(doc, name, size);
-    return { h, btn, chip, field, dot, badge, empty, link, tabs, ico };
+    // Explanations live here, in a tooltip, instead of in a paragraph under every heading.
+    const help = (text) => h('span', { class: 'help', tabindex: '0', role: 'img', 'aria-label': text, title: text }, '?');
+    return { h, btn, chip, field, dot, badge, empty, link, tabs, ico, help };
   };
 
   /** "Tue, Dec 16 at 1:00 PM" from a parsed due ({date,time}); never converts time zones. */

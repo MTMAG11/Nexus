@@ -37,10 +37,11 @@
     const failed = r.state && !r.state.running && !r.state.ok;
     const text = running ? 'Reading your grade report…'
       : failed ? `${WHY[r.state.why] || 'The grade report could not be read.'}${r.saved ? ` Showing what was read ${ago(r.fetchedAt)}.` : ''}`
-      : r.saved ? `Grades retrieved from Schoology. Last refreshed ${ago(r.fetchedAt)}.` : 'Your grade report has not been read yet.';
+      : r.saved ? `Updated ${ago(r.fetchedAt)}` : 'Not read yet';
     const link = ctx.origin ? h('a', { href: ctx.origin + root.NexusReport.PATH }, 'Schoology’s grade report') : null;
-    return h('div', { class: 'row between small muted', role: 'status' }, h('span', {}, text, link ? [' ', link] : null),
-      btn('Refresh grades', () => ctx.act.grades(true), { kind: 'quiet', disabled: !!running }));
+    // One quiet line: when the grades were read, a way to Schoology's own report, and the refresh.
+    return h('div', { class: 'row small muted', role: 'status', 'data-nx-status': 'grades' }, h('span', {}, text, link ? [' \u00b7 ', link] : null),
+      btn('Refresh', () => ctx.act.grades(true), { kind: 'quiet', disabled: !!running, aria: 'Refresh grades from Schoology' }));
   }
 
   function grades(ctx, params) {
@@ -58,8 +59,8 @@
     else body = overview(ctx, k, courses, go);
     if (!ctx.ui.gradesAsked) { ctx.ui.gradesAsked = true; ctx.act.grades(false); }
     return h('div', { class: 'stack' },
-      h('div', { class: 'head' }, h('div', {}, h('h1', {}, 'Grades'), h('p', { class: 'muted small' }, 'Grades come from Schoology unless marked. A letter beside a Schoology percentage follows your grading scale.')), h('label', { class: 'small row' }, 'Show grades as ', h('select', { 'aria-label': 'Show grades as', on: { change: (e) => ctx.act.settings({ grades: { display: e.target.value } }) } }, B.DISPLAYS.map(([v, t]) => h('option', { value: v, selected: v === ctx.settings.grades.display }, t))))),
-      reportStatus(ctx, k), tabs(TABS, TABS.some(([id]) => id === tab) ? tab : 'overview', (t) => go(t, t === 'course' || t === 'history' || t === 'insights' ? { courseId: params && params.courseId } : {}), 'Grades sections'), body);
+      h('div', { class: 'head' }, h('div', {}, h('h1', {}, 'Grades', k.help('Grades are Schoology’s unless marked. A letter shown beside a Schoology percentage follows your grading scale.')), reportStatus(ctx, k)), h('label', { class: 'small row' }, 'Show grades as ', h('select', { 'aria-label': 'Show grades as', on: { change: (e) => ctx.act.settings({ grades: { display: e.target.value } }) } }, B.DISPLAYS.map(([v, t]) => h('option', { value: v, selected: v === ctx.settings.grades.display }, t))))),
+      tabs(TABS, TABS.some(([id]) => id === tab) ? tab : 'overview', (t) => go(t, t === 'course' || t === 'history' || t === 'insights' ? { courseId: params && params.courseId } : {}), 'Grades sections'), body);
   }
 
   // ---------- overview
@@ -86,10 +87,9 @@
         h('div', { class: 'figure' }, g.unweighted === null ? '—' : g.unweighted.toFixed(2)), h('div', { class: 'small muted' }, g.counted ? `${g.counted} of ${g.eligible} courses${g.incomplete ? ' (incomplete)' : ''}` : 'No grades to count yet')),
         btn('Open the GPA calculator', () => go('gpa'), { kind: 'quiet' })),
       h('ul', { class: 'list' }, rows),
-      courses.some((c) => { const off = officialOf(ctx, c.id); return off && /^Confirm your grading scale/.test(shown(ctx, off).note); }) ? h('p', { class: 'small muted' }, 'Confirm your grading scale under Scales to see letters.') : null,
       unlinkedCard(ctx, k, courses),
       earlierCard(ctx, k),
-      h('p', { class: 'small muted' }, used === courses.length ? 'Every course has an official grade.' : `${used} of ${courses.length} courses have an official grade. Nexus does not guess one. You can type one on a course page.`));
+      used < courses.length ? h('p', { class: 'small muted' }, `${courses.length - used} without a grade yet. Open a course to enter one from Schoology.`) : null);
   }
 
   // ---------- report courses that could not be matched
@@ -187,7 +187,7 @@
       h('div', { class: 'small muted' }, 'Grade' + (official && official.period ? ' · ' + official.period : '')), h('div', { class: 'big' }, official ? shown(ctx, official).text : 'Not available'),
       official && shown(ctx, official).note ? h('p', { class: 'small muted' }, shown(ctx, official).note) : null,
       official && shown(ctx, official).converted ? h('p', { class: 'small muted' }, `Schoology gives ${B.describe(official)}. The letter follows your grading scale.`) : null,
-      official ? (sourceLabel(official) ? badge(sourceLabel(official)) : null) : h('p', { class: 'small muted' }, 'No official grade has been read for this course. You can type it from Schoology.'),
+      official ? (sourceLabel(official) ? badge(sourceLabel(official)) : null) : h('p', { class: 'small muted' }, 'No grade read yet. Enter it from Schoology below.'),
       // With the official grade on screen, the calculation only matters for what-ifs, so it is not headlined.
       fromSchool ? null : h('div', {}, h('div', { class: 'small muted', style: { 'margin-top': '8px' } }, 'Calculated from the scores Schoology showed'),
         h('div', { class: 'big small-big calcbig' }, result.percent === null ? '—' : pct(result.rounded ?? result.percent, base.rounding.decimals), ' ', result.letter && !letterOnly ? badge(result.letter + ' (estimate)', 'warn') : null)),
@@ -195,8 +195,8 @@
     const headRight = fromSchool ? null : h('div', { class: 'stack' },
       h('div', { class: 'row' }, field('Letter', lIn), field('Percent', pIn), perSel ? field('Period', perSel) : null),
       h('div', { class: 'row' }, btn('Save official grade', saveOfficial, { kind: 'primary' }), official ? btn('Clear', () => ctx.act.op('setOfficialGrade', { courseId: course.id, letter: '', percent: null, record }), { kind: 'quiet' }) : null),
-      !cmp.known ? h('p', { class: 'small muted' }, official && official.percent === null ? 'A letter alone does not say which percentage it is, so it cannot be compared with the calculation.' : 'Add an official percentage to see how close the calculation is.')
-        : h('p', { class: 'small', role: 'status' }, cmp.matches ? 'This calculation matches the official grade within half a point.' : `This calculation is ${Math.abs(cmp.diff).toFixed(1)} points ${cmp.diff > 0 ? 'above' : 'below'} the official grade. The official grade is the one that counts; the difference usually comes from weights, dropped scores or work not read yet.`));
+      !cmp.known ? h('p', { class: 'small muted' }, official && official.percent === null ? 'A letter has no percentage to compare with.' : 'Add Schoology’s percentage to compare it with the calculation.')
+        : h('p', { class: 'small', role: 'status' }, cmp.matches ? 'Matches Schoology’s grade within half a point.' : `Calculated ${Math.abs(cmp.diff).toFixed(1)} points ${cmp.diff > 0 ? 'above' : 'below'} Schoology’s grade. Schoology’s is the one that counts.`));
     const head = h('div', { class: 'card' }, h('div', { class: 'row between' }, headLeft, headRight));
 
     // ----- setup of the calculation
@@ -267,7 +267,7 @@
         : r.achievable ? h('p', {}, `You would need ${r.needed.toFixed(1)} out of ${tmax.value} (${(r.needed / Number(tmax.value) * 100).toFixed(1)}%) on one more assignment${tcat ? ' in that category' : ''}.`)
         : h('p', { class: 'notice' }, `That target cannot be reached with one more assignment of ${tmax.value} points. The best it could give is ${pct(r.best)}.`),
         h('ul', { class: 'small muted' }, (r.assumptions || []).map((a) => h('li', {}, '• ' + a))),
-        cmp.known && !cmp.matches ? h('p', { class: 'small notice' }, 'The calculation does not match your official grade, so this answer is approximate.') : null);
+        cmp.known && !cmp.matches ? h('p', { class: 'small notice' }, 'The calculation differs from Schoology’s grade, so this is approximate.') : null);
     };
     const target = h('div', { class: 'card stack' }, h('h2', {}, 'What score do I need?'),
       h('div', { class: 'row' }, field('Target grade %', tgt), field('Next assignment is out of', tmax), tcat ? field('In category', tcat) : null, btn('Calculate', calc, { kind: 'primary' })), tout);
@@ -349,8 +349,8 @@
     const n1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
     const percent = (v) => (v === null ? '—' : `${n1(v)}%`);
     const basis = a.matches === true ? h('p', { class: 'small muted', role: 'status' }, `Worked out from your scores, this comes to ${percent(a.percent)}, within half a point of the grade Schoology shows.`)
-      : a.matches === false ? h('p', { class: 'notice small', role: 'status' }, `Worked out from your scores this comes to ${percent(a.percent)}, but Schoology shows ${percent(a.official)}. Something the report does not say affects the grade, so treat the effects below as approximate.`)
-      : h('p', { class: 'notice info small', role: 'status' }, `Worked out from your scores this comes to ${percent(a.percent)}. There is no official percentage to check it against, so treat the effects below as approximate.`);
+      : a.matches === false ? h('p', { class: 'notice small', role: 'status' }, `Calculated ${percent(a.percent)}; Schoology records ${percent(a.official)}. Effects below are approximate.`)
+      : h('p', { class: 'notice info small', role: 'status' }, `Calculated ${percent(a.percent)}, with no recorded percentage to check it against. Effects below are approximate.`);
     const table = (title, heads, rows, note) => (rows.length ? h('div', { class: 'card stack' }, h('h2', {}, title), note ? h('p', { class: 'small muted' }, note) : null,
       h('div', { class: 'tablewrap' }, h('table', {}, h('thead', {}, h('tr', {}, heads.map((t, i) => h('th', { class: i ? 'num' : '' }, t)))), h('tbody', {}, rows.map((r) => h('tr', {}, r.map((v, i) => h('td', { class: i ? 'num' : '' }, v)))))))) : null);
     const what = (x) => h('span', {}, x.name, x.category ? h('span', { class: 'small muted' }, ' · ' + x.category) : null);
@@ -468,7 +468,7 @@
       calc.incomplete ? h('p', { class: 'notice small', role: 'status' }, `This GPA is incomplete: ${gaps.length} course${gaps.length === 1 ? '' : 's'} could not be counted (${gaps.map((e) => `${e.name}: ${e.why}`).join('; ')}).`) : null,
       calc.used.some((u) => rows.find((r) => r.id === u.id && r.source === 'estimate')) ? h('p', { class: 'notice info small' }, 'Some grades here are estimates from scores, not official grades.') : null);
     return h('div', { class: 'stack' },
-      h('p', { class: 'small muted' }, 'A calculator for your own planning, using Schoology’s grades unless you enter another. It is not your official GPA or transcript. Schools differ, so check the scales under Scales.'),
+      h('p', { class: 'small muted' }, 'For your own planning. Not an official GPA or transcript; check Scales against your school’s.'),
       summary, total,
       overridden.length > 1 ? h('div', { class: 'row' }, btn(`Use Schoology grades for all ${overridden.length}`, () => { if (ctx.act.confirm(`Remove the grades you entered for ${overridden.map((r) => r.name).join(', ')} and use Schoology’s? Credits and levels stay.`)) reset(overridden.map((r) => r.courseId)); }, { kind: 'quiet' })) : null,
       h('ul', { class: 'list card' }, rowEls.length ? rowEls : empty('No courses yet.')),
@@ -491,7 +491,7 @@
     const { h, btn, field, empty } = k;
     const on = !!ctx.settings.features.gradeHistory;
     const toggle = h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, on: { change: (e) => ctx.act.settings({ features: { gradeHistory: e.target.checked } }) } }),
-      h('span', {}, h('b', {}, 'Keep grade history on this device'), h('br'), h('span', { class: 'small muted' }, 'Records an official grade each time it changes. It stays in this browser, is separate for each account, and is never sent anywhere. Nexus does not make up earlier history.')));
+      h('span', {}, h('b', {}, 'Keep grade history on this device'), h('br'), h('span', { class: 'small muted' }, 'Stays in this browser, separate for each account, never sent anywhere.')));
     if (!on) return h('div', { class: 'stack' }, h('div', { class: 'card stack' }, toggle), empty('History is off. Nothing is recorded.'));
     // once it is on, the switch and clearing sit under the chart; the chart is what you came for
     const pref = ctx.settings.graph;
@@ -550,7 +550,7 @@
     if (axis === 'percent' && left.length) notes.push(`Not drawn, because Schoology gave letters only: ${left.map((x) => x.course.name).join(', ')}. No percentage is made up for a letter.`);
     if (axis === 'percent' && !everyCourse && series.length && series[0].kind === 'mixed') notes.push('This course has both percentages and letters. Only the percentages are drawn; the letters are in the list below.');
     if (axis === 'letter') notes.push(B.scaleIsYours(cfg) ? 'A percentage is placed at the letter your grading scale gives it. What was recorded is not changed.' : 'Only letters Schoology gave are drawn. Confirm your grading scale under Scales to place percentages too.');
-    const chart = !series.length ? empty(everyCourse ? 'No official grade has been recorded in this range.' : 'No official grade has been recorded for this course in this range. Nexus keeps each change it reads from your grade report from now on.')
+    const chart = !series.length ? empty(everyCourse ? 'No grades recorded in this range.' : 'No grades recorded for this course in this range. Each change Nexus reads is kept from now on.')
       : h('div', { class: 'card stack' }, drawable.length ? drawChart(ctx, drawable, cfg, axis, value, readout) : empty(hidden.size ? 'Every course is hidden. Tick one above.' : 'Nothing can be drawn in this form. The readings are listed below.'),
         legend, readout, notes.map((t) => h('p', { class: 'small muted' }, t)));
 
@@ -688,7 +688,7 @@
     const { h } = k;
     const cfg = gpaState(ctx);
     return h('div', { class: 'stack' },
-      h('p', { class: 'notice info small' }, 'Nexus has not found a way to read your school’s grading scale from Schoology, so these start as presets and are yours to change. A preset is not your school’s official policy.'),
+      h('p', { class: 'notice info small' }, 'These start as presets. Set them to match your school.'),
       scaleEditor(ctx, k, { kind: 'grading', title: 'Grading scale: percentage to letter', valueLabel: 'Starts at %', help: 'Used only when a course has a percentage but no letter. A letter from Schoology is never converted into a percentage.' }),
       scaleEditor(ctx, k, { kind: 'gpa', title: 'GPA scale: letter to points', valueLabel: 'Points', help: 'Used by the GPA calculator. Different schools give different points to the same letter.' }),
       h('label', { class: 'check card' }, h('input', { type: 'checkbox', checked: cfg.scaleConfirmed, on: { change: (e) => ctx.act.op('setGpaConfig', { config: { ...cfg, scaleConfirmed: e.target.checked } }) } }),

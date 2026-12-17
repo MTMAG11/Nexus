@@ -180,6 +180,8 @@
 .nx .swatch-btn{width:22px;height:22px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
 .nx .swatch-btn[aria-pressed=true]{border-color:var(--nx-text)}
 .nx .swatch-btn.rainbow{background:conic-gradient(from 0deg,#f43f5e,#f59e0b,#eab308,#22c55e,#06b6d4,#3b82f6,#8b5cf6,#ec4899,#f43f5e)}
+.nx .help{display:inline-grid;place-items:center;width:16px;height:16px;margin-left:8px;border:1px solid var(--nx-border);border-radius:50%;color:var(--nx-text-muted);font:600 10px/1 system-ui,sans-serif;cursor:help;vertical-align:middle;flex:none}
+.nx .help:hover,.nx .help:focus-visible{color:var(--nx-accent);border-color:var(--nx-accent)}
 .nx .cpwrap{display:contents}
 .nx .cpop{position:fixed;z-index:2147483600;display:flex;flex-direction:column;gap:14px;width:min(360px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;padding:16px;border:1px solid var(--nx-border);border-radius:calc(var(--r) + 4px);background:var(--nx-surface);color:var(--nx-text);box-shadow:0 18px 48px rgba(0,0,0,.28),0 2px 6px rgba(0,0,0,.18);box-sizing:border-box;cursor:default}
 .nx .cpop[hidden]{display:none}
