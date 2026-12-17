@@ -48,22 +48,52 @@
 & .settings .card,& .overview .card{background:var(--nx-surface);border:2px solid var(--nx-border);padding:16px}& .now .lead{border-left-width:10px}`),
     cover('retro', 'background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.22) 0 2px,transparent 2px 6px)!important;border-bottom:2px solid var(--nx-border)'),
 
-    // ---- Terminal: structure made of lines, compact and monospaced
-    S('terminal', `& h1::before{content:"$ ";color:var(--nx-accent)}& h2::before{content:"# ";color:var(--nx-text-muted);font-weight:400}
-& .side{border-right:1px solid var(--nx-border)}& .side a,& .side .navbtn{border-radius:0}
-& .side a[aria-current=page]{background:var(--nx-accent);color:var(--nx-on-accent)}
-& .btn,& .chip{background:transparent}& .btn:hover:not(:disabled),& .chip:hover{background:var(--nx-accent);color:var(--nx-on-accent)}
-& .btn.quiet{color:var(--nx-accent)}& .btn.primary{background:var(--nx-accent);color:var(--nx-on-accent)}
-& .card>h2:first-child{border-bottom:1px dashed var(--nx-border);padding-bottom:5px}
-& .list>li{border-top-style:dashed}& .tabs button[aria-selected=true]{background:var(--nx-surface2);border-bottom-color:var(--nx-accent)}
-& .big{font-weight:500}`),
-    S('terminal', `& .main h1,& .now h1,& h1{font-size:1.9em;font-weight:600}& .now .lead{border-left:0;padding-left:0}& .now .left b{font-weight:400}
-& .now{border-bottom:1px dashed var(--nx-border);padding-bottom:12px}
-& .dayline .blk,& .weekline .wk{border-radius:0;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 70%,transparent);background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 14%,transparent) 0 4px,transparent 4px 8px)}
-& .dayline .blk.cur{box-shadow:inset 0 0 0 2px var(--c)}& .dayline .blk.plain{border-radius:0}& .dayline .nowmark span{border-radius:0}
-& .sechead h2{text-transform:uppercase;letter-spacing:.14em;font-size:.82em}& .sechead,& .ledger .grp,& .graderail li{border-bottom-style:dashed}& .coursestrip{border-top-style:dashed}
-& .tick,& .dot,& .wrow .meta .dot{border-radius:0}`),
-    cover('terminal', 'background-color:var(--nx-surface2)!important;box-shadow:inset 6px 0 0 var(--nx-course,var(--nx-accent));border-bottom:1px solid var(--nx-border);' + ON_SURFACE),
+    // ---- Terminal: a character-cell screen. One typeface everywhere (controls and navigation included), square corners, a
+    // single line weight, panes titled in their top rule, [bracketed] controls, inverse video for selection and focus, a
+    // block cursor. Only theme variables and course colours are used, so what you change still applies.
+    S('terminal', `&,& *{font-family:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace!important;font-variant-ligatures:none;border-radius:0!important;text-shadow:none!important}
+& input,& select,& textarea,& button{font:inherit;letter-spacing:inherit}
+& ::selection{background:var(--nx-accent);color:var(--nx-on-accent)}
+& :focus-visible{outline:1px solid var(--nx-accent)!important;outline-offset:1px;background:color-mix(in srgb,var(--nx-accent) 22%,transparent)}
+& h1::before{content:"$ ";color:var(--nx-accent)}& h1::after{content:"\\2588";color:var(--nx-accent);margin-left:.4ch}
+& h2::before{content:"## ";color:var(--nx-text-muted);font-weight:400}& h3::before{content:"> ";color:var(--nx-text-muted);font-weight:400}
+& .side{border-right:1px solid var(--nx-border);gap:0}& .side a,& .side .navbtn{text-align:left;padding:2px 6px;font-size:.82em;letter-spacing:0}
+& .side a:hover,& .side .navbtn:hover{background:color-mix(in srgb,var(--nx-accent) 18%,transparent)}
+& .side a[aria-current=page]{background:var(--nx-accent);color:var(--nx-on-accent)}& .side a[aria-current=page]::before{content:"> "}
+& .rail .ritem{border-radius:0}& .rail .ritem[aria-current=page]{background:var(--nx-accent);color:var(--nx-on-accent)}
+& .card,& .ccard,& .modal,& .panel{border:1px solid var(--nx-border);box-shadow:none;background:transparent}
+& .card>h2:first-child{margin:calc(-16px*var(--s)) calc(-16px*var(--s)) 10px;padding:2px 1ch;border-bottom:1px solid var(--nx-border);background:var(--nx-surface2);font-size:.9em;font-weight:600;letter-spacing:.04em}
+& .card>h2:first-child::before{content:"\\250C\\2500 ";color:var(--nx-accent)}
+& .btn,& .chip{background:transparent;border:0;padding:0 1ch;color:var(--nx-text);box-shadow:none;min-height:0}
+& .btn::before,& .chip::before{content:"[";color:var(--nx-text-muted)}& .btn::after,& .chip::after{content:"]";color:var(--nx-text-muted)}
+& .btn:hover:not(:disabled),& .chip:hover{background:var(--nx-accent);color:var(--nx-on-accent)}& .btn:hover:not(:disabled)::before,& .btn:hover:not(:disabled)::after,& .chip:hover::before,& .chip:hover::after{color:inherit}
+& .btn.quiet{color:var(--nx-accent)}& .btn.primary,& .chip[aria-pressed=true]{background:var(--nx-accent);color:var(--nx-on-accent)}
+& .btn.primary::before,& .btn.primary::after,& .chip[aria-pressed=true]::before,& .chip[aria-pressed=true]::after{color:inherit}
+& .btn:disabled{opacity:.45}
+& input[type=text],& input[type=search],& input[type=number],& input[type=date],& input[type=time],& input[type=url],& input:not([type]),& select,& textarea{background:transparent;border:0;border-bottom:1px solid var(--nx-border);padding:2px 0;color:var(--nx-text);caret-color:var(--nx-accent)}
+& input:focus,& select:focus,& textarea:focus{border-bottom-color:var(--nx-accent)}
+& input[type=checkbox],& input[type=radio]{appearance:none;-webkit-appearance:none;width:3ch;height:1.3em;border:0;background:none;margin:0;display:inline-grid;place-items:center;vertical-align:middle;cursor:pointer;accent-color:var(--nx-accent)}
+& input[type=checkbox]::before{content:"[ ]";color:var(--nx-text-muted)}& input[type=checkbox]:checked::before{content:"[x]";color:var(--nx-accent)}
+& input[type=radio]::before{content:"( )";color:var(--nx-text-muted)}& input[type=radio]:checked::before{content:"(*)";color:var(--nx-accent)}
+& .tick{appearance:none;width:3ch;height:1.3em;border:0;background:none;display:inline-grid;place-items:center;color:var(--nx-text-muted)}
+& .tick::before{content:"[ ]"}& .tick:checked::before,& .tick[aria-checked=true]::before{content:"[x]";color:var(--nx-accent)}& .tick>*{display:none}
+& .badge{border:0;padding:0}& .badge::before{content:"["}& .badge::after{content:"]"}
+& .list>li{border-top:1px dashed var(--nx-border)}& .list>li:first-child{border-top:0}
+& .tabs{border-bottom:1px solid var(--nx-border);gap:0}& .tabs button{border:0;background:none;padding:2px 1.5ch;color:var(--nx-text-muted)}
+& .tabs button[aria-selected=true]{background:var(--nx-accent);color:var(--nx-on-accent);border:0}
+& table{border-collapse:collapse}& th{text-transform:uppercase;letter-spacing:.08em;font-size:.8em;color:var(--nx-text-muted);border-bottom:1px solid var(--nx-border);font-weight:400}& td{border-bottom:1px dashed var(--nx-border)}
+& .big,& .figure{font-weight:500}& .num,& td.num,& time,& .when{font-variant-numeric:tabular-nums}
+& a{text-decoration:underline;text-underline-offset:2px}
+& *{scrollbar-width:thin;scrollbar-color:var(--nx-border) transparent}
+@media (prefers-reduced-motion:no-preference){& h1::after{animation:nxblink 1.1s steps(1) infinite}@keyframes nxblink{50%{opacity:0}}}`),
+    S('terminal', `& .main h1,& .now h1,& h1{font-size:1.7em;font-weight:600}& .now .lead{border-left:0;padding-left:0}& .now .left b{font-weight:400}
+& .now{border-bottom:1px solid var(--nx-border);padding-bottom:12px}
+& .dayline .blk,& .weekline .wk{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 70%,transparent);background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 14%,transparent) 0 4px,transparent 4px 8px)}
+& .dayline .blk.cur{box-shadow:inset 0 0 0 2px var(--c);background:color-mix(in srgb,var(--c) 30%,transparent)}
+& .sechead h2{text-transform:uppercase;letter-spacing:.14em;font-size:.82em}& .sechead,& .ledger .grp,& .graderail li{border-bottom:1px dashed var(--nx-border)}& .coursestrip{border-top:1px dashed var(--nx-border)}
+& .dot,& .wrow .meta .dot{border-radius:0;width:1ch;height:1em}
+& .cal .ev,& .cal .due{border-left-width:1ch}`),
+    cover('terminal', 'background-color:var(--nx-surface2)!important;box-shadow:inset 1ch 0 0 var(--nx-course,var(--nx-accent));border-bottom:1px solid var(--nx-border);' + ON_SURFACE),
 
     // ---- Paper: editorial hierarchy on warm stock
     S('paper', `& .main h1{font-size:2em}& .head{border-bottom:3px double var(--nx-border);padding-bottom:10px}

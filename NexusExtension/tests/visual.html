@@ -59,7 +59,7 @@ if (q.get('cal')) {   // made-up personal events and a made-up school schedule, 
   t.templates[1].blocks.forEach((b, i) => { if (b.kind === 'classPeriod' && i > 3) { b.startMinute += 35; b.endMinute += 35; } });
   t.exceptions = [{ id: NexusTimetable.uuid(), start: iso(5), end: iso(5), name: 'Teacher workday', kind: 'closed', rotation: 'pause', createdAt: 1 }];
   t.createdAt = t.modifiedAt = 1;
-  mem['nx:cal'] = { v: 1, events: Object.fromEntries(evs), timetables: { [t.id]: t }, prefs: { view: q.get('calview') || 'month' }, shared: { on: false, values: {} } };
+  mem['nx:cal:school.schoology.com|1'] = { v: 1, events: Object.fromEntries(evs), timetables: { [t.id]: t }, prefs: { view: q.get('calview') || 'month' }, shared: { on: false, values: {} } };
 }
 mem['nx:settings'] = NexusSettings.sanitize(mem['nx:settings']);
 mem[dataKey] = NexusStore.sanitizeData(mem[dataKey]);
