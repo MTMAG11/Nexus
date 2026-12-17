@@ -98,7 +98,7 @@
     if (!signed(reply)) return { ok: false, why: 'unrecognised' };
     const doc = new DOMParser().parseFromString(reply.text, 'text/html');
     const report = NexusReport.parse(doc);
-    return report.ok ? { ok: true, userId: NexusScope.detectUser(doc), courses: report.courses, counts: report.counts, dropped: report.dropped } : { ok: false, why: report.why };
+    return report.ok ? { ok: true, userId: NexusScope.detectUser(doc), courses: report.courses, counts: report.counts, dropped: report.dropped, droppedBy: report.droppedBy } : { ok: false, why: report.why };
   }
 
   chrome.runtime.onMessage.addListener((message, sender, reply) => {

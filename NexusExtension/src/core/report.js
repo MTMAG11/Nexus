@@ -10,7 +10,7 @@
   const U = root.NexusUtil;
   const ID = /^[\w-]{1,40}$/;
   const LETTER = /^[A-Za-z]{1,2}[+-]?$/;
-  const MAX = { courses: 60, periods: 16, categories: 60, items: 1500 };
+  const MAX = { courses: 60, periods: 16, categories: 60, items: 5000 };
 
   const clean = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   const textOf = (el) => (el ? clean(el.textContent) : '');
@@ -128,40 +128,43 @@
     const courses = [];
     const byId = new Map();
     let course = null, period = null, category = null, dropped = 0;
+    // Why rows were left out, so a short report is never a silent one: { course, period, category, item, limit }.
+    const why = {};
+    const skip = (reason) => { dropped++; why[reason] = (why[reason] || 0) + 1; };
     for (const row of rows) {
       const id = String(row.getAttribute('data-id') || ''), parent = String(row.getAttribute('data-parent-id') || '');
       const is = (c) => row.classList.contains(c);
       if (is('course-row')) {
         period = category = null; course = null;
-        if (!ID.test(id) || counts.courses >= MAX.courses || byId.has(id)) { dropped++; continue; }
+        if (!ID.test(id) || counts.courses >= MAX.courses || byId.has(id)) { skip(counts.courses >= MAX.courses ? 'limit' : 'course'); continue; }
         const around = surroundings(row);
         course = { id, linkId: around.linkId, title: headingOf(row) || around.title, grade: gradeOf(row), periods: [] };
         courses.push(course); byId.set(id, course); counts.courses++;
       } else if (is('period-row')) {
         period = category = null;
-        if (!course || parent !== course.id || !ID.test(id) || course.periods.length >= MAX.periods || course.periods.some((p) => p.id === id)) { dropped++; continue; }
+        if (!course || parent !== course.id || !ID.test(id) || course.periods.length >= MAX.periods || course.periods.some((p) => p.id === id)) { skip(course && course.periods.length >= MAX.periods ? 'limit' : 'period'); continue; }
         period = { id, name: id === '0' ? '' : titleOf(row, 'Grading Period'), weight: weightOf(row), grade: gradeOf(row), categories: [], items: [] };
         course.periods.push(period); counts.periods++;
       } else if (is('category-row')) {
         category = null;
-        if (!period || parent !== period.id || !ID.test(id) || period.categories.length >= MAX.categories) { dropped++; continue; }
+        if (!period || parent !== period.id || !ID.test(id) || period.categories.length >= MAX.categories) { skip(period && period.categories.length >= MAX.categories ? 'limit' : 'category'); continue; }
         const key = `${course.id}:${period.id}:${id}`;
         category = { id, key, name: titleOf(row, 'Category'), weight: weightOf(row), grade: gradeOf(row), items: [] };
         period.categories.push(category); counts.categories++;
       } else if (is('item-row')) {
-        if (!period || !ID.test(id) || counts.items >= MAX.items) { dropped++; continue; }
+        if (!period || !ID.test(id) || counts.items >= MAX.items) { skip(counts.items >= MAX.items ? 'limit' : 'item'); continue; }
         const own = category && (parent === category.id || !parent) ? category : null;
         if (own) own.items.push(itemOf(row, own.id));
         else if (parent === period.id) period.items.push(itemOf(row, ''));
-        else { dropped++; continue; }
+        else { skip('item'); continue; }
         counts.items++;
       }
     }
-    if (!courses.length) return { ok: false, why: 'unrecognised', courses: [], counts, dropped };
+    if (!courses.length) return { ok: false, why: 'unrecognised', courses: [], counts, dropped, droppedBy: why };
     // The "no grading period" placeholder is kept only when it really holds work.
     for (const c of courses) c.periods = c.periods.filter((p) => p.id !== '0' || p.items.length || p.categories.some((x) => x.items.length))
       .map((p) => (p.id === '0' ? { ...p, categories: p.categories.filter((x) => x.items.length) } : p));
-    return { ok: true, why: '', courses, counts, dropped };
+    return { ok: true, why: '', courses, counts, dropped, droppedBy: why };
   }
 
   // ---------- which course each report course is
@@ -285,6 +288,24 @@
     return JSON.stringify(next) === JSON.stringify(before) ? null : next;
   }
 
+  /**
+   * Every graded row Schoology's report lists, flat and in report order, each marked as RECORDED (read from the report as
+   * shown, never calculated or reconstructed). The base for later history and insight work: it adds no number of its own.
+   * Returns [{ courseId, courseTitle, periodId, periodName, categoryId, categoryName, categoryWeight, itemId, key, title,
+   *            score, max, percent, letter, graded, exempt, missing, recorded: true }].
+   */
+  function rowsOf(report) {
+    const out = [];
+    for (const c of (report && report.courses) || []) for (const p of c.periods || []) {
+      const lists = [{ cat: null, items: p.items || [] }, ...(p.categories || []).map((cat) => ({ cat, items: cat.items || [] }))];
+      for (const { cat, items } of lists) for (const i of items) out.push({
+        courseId: c.id, courseTitle: c.title, periodId: p.id, periodName: p.name, categoryId: cat ? cat.id : '', categoryName: cat ? cat.name : '', categoryWeight: cat ? cat.weight : null,
+        itemId: i.id, key: i.key || (i.assignmentId ? 'a:' + i.assignmentId : ''), title: i.title, score: i.score, max: i.max, percent: i.percent, letter: i.letter,
+        graded: !!i.graded, exempt: !!i.exempt, missing: !!i.missing, recorded: true });
+    }
+    return out;
+  }
+
   const hasGrade = (g) => !!g && (!!g.letter || typeof g.percent === 'number');
   const NAMED = (p) => p.id !== '0';
 
@@ -304,12 +325,62 @@
     return { percent: weight ? Math.round((sum / weight) * 1000) / 1000 : null, used, left, weight };
   }
 
+  const okPeriodShape = (p) => U.isObject(p) && U.isObject(p.grade) && Array.isArray(p.categories) && Array.isArray(p.items) && p.categories.every((c) => U.isObject(c) && U.isObject(c.grade) && Array.isArray(c.items));
+  const okCourseShape = (c) => U.isObject(c) && ID.test(String(c.id)) && U.isObject(c.grade) && Array.isArray(c.periods) && c.periods.every(okPeriodShape);
+  const EARLIER_MAX = 120;
+
+  /**
+   * Schoology's report shows what it shows today: a course or grading period that rolls off the page (a new school year, a
+   * closed term) would vanish from a plain replacement, taking its recorded rows with it. This keeps them. A course in the
+   * previous reading that is not in the new one, and a grading period of a course that is in both but is not on the page
+   * any more, are kept whole as `earlier`, stamped with when they were last on the page. Nothing in the live report is
+   * altered, so calculations and matching never see kept rows; they are shown as earlier, read-only records.
+   * before: the stored report ({ courses, earlier, fetchedAt }) or null. courses: the new reading. at: when it was read.
+   */
+  function retain(before, courses, at) {
+    if (!before) return [];
+    const now = new Map((courses || []).map((c) => [c.id, c]));
+    const out = [];
+    const keep = (c) => { const rest = { ...c }; delete rest.earlierWhy; return rest; };
+    for (const c of before.courses || []) {
+      const live = now.get(c.id);
+      if (!live) { out.push({ ...keep(c), lastSeen: before.fetchedAt || at, why: 'course' }); continue; }
+      const here = new Set(live.periods.map((p) => p.id));
+      const gone = (c.periods || []).filter((p) => !here.has(p.id) && (p.items.length || p.categories.some((x) => x.items.length)));
+      if (gone.length) out.push({ id: c.id, linkId: c.linkId, title: c.title, grade: c.grade, periods: gone, lastSeen: before.fetchedAt || at, why: 'period' });
+    }
+    // What was already kept stays kept, unless the page shows that course/period again (then the live copy is the record).
+    for (const e of before.earlier || []) {
+      const live = now.get(e.id);
+      const periods = live ? e.periods.filter((p) => !live.periods.some((q) => q.id === p.id)) : e.periods;
+      if (periods.length) out.push({ ...e, periods });
+    }
+    // The same course and period kept twice (kept earlier, then rolled off again) is one record, the newer.
+    const seen = new Set(), unique = [];
+    for (const e of out.reverse()) {
+      const periods = e.periods.filter((p) => { const k = e.id + '/' + p.id + '/' + (e.why === 'course' ? 'c' : 'p'); if (seen.has(k)) return false; seen.add(k); return true; });
+      if (periods.length) unique.push({ ...e, periods });
+    }
+    return unique.reverse().slice(-EARLIER_MAX);
+  }
+
+  /** Two lists of kept courses/periods combined, each course-and-period once (the first list wins). */
+  function mergeEarlier(first, second) {
+    const seen = new Set(), out = [];
+    for (const e of [...(first || []), ...(second || [])]) {
+      const periods = (e.periods || []).filter((p) => { const k = e.id + '/' + p.id + '/' + e.why; if (seen.has(k)) return false; seen.add(k); return true; });
+      if (periods.length) out.push({ ...e, periods });
+    }
+    return out.slice(-EARLIER_MAX);
+  }
+
   /** Stored reports are read back through this, so a damaged record cannot reach the screens. */
   function restore(v) {
     if (!U.isObject(v) || !Array.isArray(v.courses)) return null;
-    const okPeriod = (p) => U.isObject(p) && U.isObject(p.grade) && Array.isArray(p.categories) && Array.isArray(p.items) && p.categories.every((c) => U.isObject(c) && U.isObject(c.grade) && Array.isArray(c.items));
-    return { fetchedAt: U.num(v.fetchedAt, 0), courses: v.courses.filter((c) => U.isObject(c) && ID.test(String(c.id)) && U.isObject(c.grade) && Array.isArray(c.periods) && c.periods.every(okPeriod)) };
+    const earlier = (Array.isArray(v.earlier) ? v.earlier : []).filter((c) => okCourseShape(c)).slice(-EARLIER_MAX)
+      .map((c) => ({ ...c, lastSeen: U.num(c.lastSeen, 0), why: c.why === 'period' ? 'period' : 'course' }));
+    return { fetchedAt: U.num(v.fetchedAt, 0), courses: v.courses.filter(okCourseShape), earlier };
   }
 
-  root.NexusReport = { PATH: '/grades/grades', METHODS, parse, match, linksAfter, heading, materialKey, restore, fromCategories, hasGrade, NAMED };
+  root.NexusReport = { PATH: '/grades/grades', METHODS, parse, match, linksAfter, heading, materialKey, restore, retain, mergeEarlier, fromCategories, hasGrade, NAMED, rowsOf };
 })(globalThis);

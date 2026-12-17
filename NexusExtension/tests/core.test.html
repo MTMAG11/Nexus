@@ -484,6 +484,27 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   check('report: an empty "no grading period" is dropped, one with work is kept', [hist.periods.map((p) => p.id), eng.periods.map((p) => p.id)], [['900'], ['900', '0']]);
   check('report: names and weights, without the type label or the weight in the name', hist.periods[0].categories.map((c) => [c.name, c.weight]), [['Homework', 20], ['Tests', 50], ['Quizzes', 30], ['Final Exam', 0]]);
   check('report: category keys include course and period', hist.periods[0].categories[0].key, '7100:900:900-1');
+  // Rows are never lost silently, and what rolls off the page is kept.
+  {
+    const bad = F.page().replace(/(<tr class="report-row item-row[^>]*data-id=")([^"]*)(")/, '$1bad id!$3');
+    const rb = R.parse(doc(bad));
+    check('report: a row that cannot be placed is counted with its reason', [rb.dropped, rb.droppedBy], [1, { item: 1 }]);
+    const flat = R.rowsOf(r);
+    check('report: every item is one recorded row, none calculated', [flat.length, flat.every((x) => x.recorded === true)], [r.counts.items, true]);
+    const stored = { fetchedAt: 1000, courses: r.courses };
+    const nowCourses = r.courses.filter((c) => c.id !== '7300').map((c) => (c.id === '7200' ? { ...c, periods: c.periods.filter((p) => p.id !== '0') } : c));
+    const kept = R.retain(R.restore(stored), nowCourses, 2000);
+    check('report: a course that left the page is kept whole, stamped with when it was last seen', [kept.filter((e) => e.why === 'course').map((e) => [e.id, e.lastSeen, e.periods.length])], [[['7300', 1000, chem.periods.length]]]);
+    check('report: a grading period that left a course still on the page is kept', [kept.filter((e) => e.why === 'period').map((e) => [e.id, e.periods.map((p) => p.id)])], [[['7200', ['0']]]]);
+    check('report: the new reading is untouched by what is kept', [nowCourses.length, nowCourses.every((c) => !('lastSeen' in c))], [2, true]);
+    const again = R.restore({ fetchedAt: 2000, courses: nowCourses, earlier: kept });
+    const next = R.retain(again, nowCourses, 3000);
+    check('report: kept rows stay kept across readings without duplicating', [next.length, next.map((e) => e.id + e.why + e.lastSeen).sort()], [kept.length, kept.map((e) => e.id + e.why + e.lastSeen).sort()]);
+    const back = R.retain(again, r.courses, 4000);
+    check('report: a course that comes back is read from the page, not kept twice', [back.some((e) => e.id === '7300' && e.why === 'course')], [false]);
+    check('report: damaged kept records are left out when read back', [R.restore({ courses: [], earlier: [{ id: 'x y', periods: [] }, 5, null, kept[0]] }).earlier.length], [1]);
+    check('report: merging two lists keeps each course and period once', [R.mergeEarlier(kept, kept).length], [kept.length]);
+  }
   check('report: an ungraded category has no number, not zero', [hist.periods[0].categories[3].grade.percent, hist.periods[0].categories[3].grade.letter], [null, '']);
   const q = hist.periods[0].categories[2].items;
   check('report: points are read, and an ungraded assessment has none', q.map((i) => [i.assignmentId, i.score, i.max]), [['8003', 33, 39], ['8004', null, null]]);

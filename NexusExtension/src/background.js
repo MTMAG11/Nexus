@@ -957,7 +957,9 @@ async function commitGrades(reply, { scope, gen, key }) {
   }
   const before = NexusReport.restore((await chrome.storage.local.get(key))[key]);
   try {
-    await withRoom(() => chrome.storage.local.set({ [key]: { fetchedAt: now, courses: reply.courses }, 'nx:gradesState': { scope, at: now, running: false, ok: true, why: '', counts: reply.counts, dropped: reply.dropped } }));
+    // Courses and grading periods that have rolled off the page are kept (read-only) instead of disappearing with the replacement.
+    const earlier = NexusReport.retain(before, reply.courses, now);
+    await withRoom(() => chrome.storage.local.set({ [key]: { fetchedAt: now, courses: reply.courses, earlier }, 'nx:gradesState': { scope, at: now, running: false, ok: true, why: '', counts: reply.counts, dropped: reply.dropped, droppedBy: reply.droppedBy || {} } }));
   } catch (error) {
     await chrome.storage.local.set({ 'nx:gradesState': { scope, at: now, running: false, ok: false, why: 'storage' } }).catch(() => {});
     return { ok: false, why: 'storage' };

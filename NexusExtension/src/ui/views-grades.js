@@ -88,6 +88,7 @@
       h('ul', { class: 'list' }, rows),
       courses.some((c) => { const off = officialOf(ctx, c.id); return off && /^Confirm your grading scale/.test(shown(ctx, off).note); }) ? h('p', { class: 'small muted' }, 'Confirm your grading scale under Scales to see letters.') : null,
       unlinkedCard(ctx, k, courses),
+      earlierCard(ctx, k),
       h('p', { class: 'small muted' }, used === courses.length ? 'Every course has an official grade.' : `${used} of ${courses.length} courses have an official grade. Nexus does not guess one. You can type one on a course page.`));
   }
 
@@ -98,6 +99,26 @@
     duplicate: 'Another report entry points to the same course.',
     none: 'Its number, name and section match no course here, and there are not enough shared assignments yet. Searching older materials may settle it.',
   };
+  /** Rows exactly as Schoology's report listed them: periods, then categories, then work. Read-only; nothing here is calculated. */
+  function recordedRows(k, periods) {
+    const { h, badge } = k;
+    const itemGrade = (i) => (i.score !== null && i.max !== null ? `${i.score} / ${i.max}` : i.letter || i.percentShown || i.exception || '—');
+    const list = (items) => h('ul', { class: 'list' }, items.map((i) => h('li', {}, h('div', { class: 'grow' }, i.title || 'Untitled', ' ', i.missing ? badge('Missing', 'bad') : null), h('span', {}, itemGrade(i)))));
+    return periods.map((p) => h('details', {}, h('summary', {}, (p.name || 'No grading period') + ' · ' + B.describe(p.grade)),
+      p.categories.filter((c) => c.items.length).map((c) => h('div', { class: 'stack' }, h('div', { class: 'small' }, h('b', {}, c.name || 'Category'), typeof c.weight === 'number' ? ` · ${c.weight}%` : '', ' · ' + B.describe(c.grade)), list(c.items))),
+      p.items.length ? h('div', { class: 'stack' }, h('div', { class: 'small' }, h('b', {}, 'Work with no category')), list(p.items)) : null));
+  }
+
+  function earlierCard(ctx, k) {
+    const { h } = k;
+    const list = (ctx.report && ctx.report.earlier) || [];
+    if (!list.length) return null;
+    const when = (t) => (t ? new Date(t).toLocaleDateString() : 'earlier');
+    return h('div', { class: 'card stack', 'data-nx-earlier': '1' }, h('h2', {}, 'Kept from earlier readings'),
+      h('p', { class: 'small muted' }, 'Schoology’s grade report no longer shows these, so Nexus kept them as they were last read. They are records, not calculations, and are not counted in your GPA.'),
+      h('ul', { class: 'list' }, list.map((e) => h('li', {}, h('div', { class: 'grow stack' }, h('div', {}, h('b', {}, e.title || 'Untitled course'), h('span', { class: 'small muted' }, ` · ${e.why === 'period' ? 'earlier grading period' : 'course no longer listed'} · last seen ${when(e.lastSeen)}`)), recordedRows(k, e.periods))))));
+  }
+
   function unlinkedCard(ctx, k, courses) {
     const { h, btn } = k;
     const list = (ctx.report && ctx.report.unmatched) || [];
@@ -113,7 +134,7 @@
         ctx.act.op('linkReport', { reportId: rc.id, courseId: course.id, heading: rc.title, meta: rc.meta, from: ctx.report.fetchedAt });
       };
       return h('li', { 'data-nx-unlinked': rc.why }, h('div', { class: 'grow stack' }, h('div', {}, h('b', {}, rc.title || 'Untitled course')), h('div', { class: 'small muted' }, UNLINKED[rc.why] || UNLINKED.none),
-        pick ? h('div', { class: 'row' }, pick, btn('Link', link, { kind: 'quiet' })) : null), h('b', {}, shown(ctx, rc.grade).text));
+        pick ? h('div', { class: 'row' }, pick, btn('Link', link, { kind: 'quiet' })) : null, recordedRows(k, rc.periods || [])), h('b', {}, shown(ctx, rc.grade).text));
     };
     return h('div', { class: 'card stack' }, h('h2', {}, 'In your grade report, not linked to a course here'),
       h('p', { class: 'small muted' }, 'Nexus does not guess. These are not counted in your GPA.'), h('ul', { class: 'list' }, list.map(row)));

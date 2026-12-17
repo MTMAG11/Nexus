@@ -13,7 +13,7 @@
   const S = () => root.NexusSettings;
 
   /** Collected pages, the grade report and sync state are not here: Schoology gives them again. */
-  const INCLUDES = ['grade history and grade changes', 'grades you entered, GPA setup, grade scales and what-ifs', 'completion marks, notes and bookmarks', 'course names, colours, order and pictures', 'school calendar and period choices', 'your own calendar events and school schedules', 'settings, themes and background picture'];
+  const INCLUDES = ['grade history and grade changes', 'grades you entered, GPA setup, grade scales and what-ifs', 'completion marks, notes and bookmarks', 'course names, colours, order and pictures', 'school calendar and period choices', 'your own calendar events and school schedules', 'grading periods and courses that have rolled off Schoology’s grade report', 'settings, themes and background picture'];
 
   /**
    * `all` is everything in extension storage. `scope` is the confirmed account; `everyAccount` adds the others saved in
@@ -31,7 +31,10 @@
         if (typeof value === 'string') images[id] = value;
       }
       const current = s === scope;
+      const kept = root.NexusReport ? (root.NexusReport.restore(all[store().KEYS.grades(s)]) || { earlier: [] }).earlier : [];
       return { scope: s, current, data, images,
+        // Courses and grading periods that rolled off Schoology's grade report: Schoology cannot give these back.
+        reportEarlier: kept,
         // Courses you chose not to read, kept with the account whose course list is collected now.
         excludedCourses: current ? (all.courses || []).filter((c) => c.excluded).map((c) => String(c.id)) : [] };
     });
@@ -102,7 +105,8 @@
         if (ok) images[id] = value; else bad++;
       }
       if (bad) notes.push(`${bad} picture${bad === 1 ? '' : 's'} in the file ${bad === 1 ? 'is' : 'are'} damaged and will be left out.`);
-      accounts.push({ scope: a.scope, data, images, excludedCourses: (Array.isArray(a.excludedCourses) ? a.excludedCourses : []).map(String).filter((x) => /^\d{1,20}$/.test(x)).slice(0, 500) });
+      const reportEarlier = root.NexusReport ? root.NexusReport.restore({ courses: [], earlier: Array.isArray(a.reportEarlier) ? a.reportEarlier : [] }).earlier : [];
+      accounts.push({ scope: a.scope, data, images, reportEarlier, excludedCourses: (Array.isArray(a.excludedCourses) ? a.excludedCourses : []).map(String).filter((x) => /^\d{1,20}$/.test(x)).slice(0, 500) });
     }
     const calendar = calendarOf(file.calendar);
     const hosts = Object.fromEntries(Object.keys(U.isObject(file.idHosts) ? file.idHosts : {}).filter((h) => accounts.some((a) => a.scope.startsWith(h + '|'))).map((h) => [h, true]));
@@ -212,6 +216,10 @@
       if (got.why) return got;
       reshare(got.data, a.data, a.scope.split('|')[0], replica);
       writes[K.data(a.scope)] = got.data;
+      if (a.reportEarlier && a.reportEarlier.length && root.NexusReport) {
+        const have = root.NexusReport.restore(all[K.grades(a.scope)]) || { fetchedAt: 0, courses: [], earlier: [] };
+        writes[K.grades(a.scope)] = { fetchedAt: have.fetchedAt, courses: have.courses, earlier: root.NexusReport.mergeEarlier(have.earlier, a.reportEarlier) };
+      }
       // Only pictures a course ends up using.
       for (const c of Object.values(got.data.courses)) {
         const id = c.cover.startsWith('asset:') ? c.cover.slice(6) : '';
