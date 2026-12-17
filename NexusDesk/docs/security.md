@@ -33,6 +33,13 @@ An extension ID is not cryptographic authentication: another extension cannot cl
 running as you could write to the queue folder. Everything imported is validated the same way as a file import,
 and unusual removals are held back (see ../docs/import-format.md).
 
+Looks, presets and pictures (1.4.3, sync protocol 3) are validated by shape and size like every other value (`LookSync.isValid`).
+A picture is accepted only if its bytes are a real PNG, JPEG, GIF or WebP and its content matches the 24-digit name it arrived
+under; it is staged by the bridge and checked again before the app files it. Desk keeps at most 64 MB of pictures and refuses
+more rather than removing any. Themes carry no scripts or remote fonts. Grades and academic history are not part of this
+channel; if they are ever sent, it will be one way (extension to Desk), only after an explicit opt-in, and stored only in Desk's
+local database (planned for the Courses redesign and documented here when built).
+
 ## Stored data
 The database is an ordinary SQLite file in your private Application Support folder (permissions 0700/0600).
 **It is not encrypted by Nexus Desk**; FileVault protects it at rest. Backups can be encrypted with a password

@@ -102,6 +102,10 @@ final class AppModel {
     var editor: Editor?
     var showSearch = false
     var errorMessage: String?
+    /// Set when pictures from the extension could not be kept for lack of room; nothing was removed to make room.
+    var assetsFull = false
+    /// Changes whenever a picture is filed, so course covers show it as soon as it arrives.
+    var assetsRevision = 0
     var statusMessage: String?
     var calendarMode = CalendarMode.week
     var calendarDate = Date()
@@ -473,6 +477,9 @@ final class AppModel {
     /// Files queued by the bridge. Each gets a receipt the extension can ask for.
     private func processInbox() {
         Inbox.process(AppPaths.inbox) { try apply($0) }
+        // Pictures sent by the extension are checked and filed here; the bridge only stages them.
+        let filed = AssetStore.drain(inbox: AppPaths.inbox)
+        if filed.stored > 0 || assetsFull != (filed.full > 0) { assetsFull = filed.full > 0; assetsRevision += 1 }
         SyncQueue.process(AppPaths.inbox) { batch in
             let replica = store.replica
             // The first link marks work done in many places at once, so a copy is kept first.

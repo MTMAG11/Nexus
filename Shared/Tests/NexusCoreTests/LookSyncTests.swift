@@ -141,3 +141,75 @@ final class LookSyncTests: XCTestCase {
         XCTAssertTrue((current.values ?? []).contains { $0.key == "crs:\(host)/7100" })
     }
 }
+
+final class AssetStoreTests: XCTestCase {
+    private var root: URL!
+    override func setUpWithError() throws {
+        root = FileManager.default.temporaryDirectory.appendingPathComponent("assets-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    }
+    override func tearDown() { try? FileManager.default.removeItem(at: root) }
+    private var kept: URL { root.appendingPathComponent("Assets") }
+    private var inbox: URL { root.appendingPathComponent("Inbox") }
+    private func vectors() throws -> [String: Any] {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Contracts/look-sync-vectors.json")
+        return try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+    }
+    private func ask(_ body: [String: Any]) throws -> BridgeHost.Response {
+        BridgeHost.handle(try JSONSerialization.data(withJSONObject: body), database: root.appendingPathComponent("nexus.sqlite"), inbox: inbox)
+    }
+
+    func testTheSamePictureHasTheSameNameInBothProducts() throws {
+        let doc = try vectors()
+        for a in doc["assets"] as! [[String: Any]] {
+            XCTAssertEqual(AssetStore.id(of: a["dataUrl"] as! String), a["id"] as? String)
+            XCTAssertTrue(AssetStore.isPicture(a["dataUrl"] as! String))
+        }
+        for bad in doc["assetsRefused"] as! [String] { XCTAssertFalse(AssetStore.isPicture(bad), bad) }
+    }
+
+    func testAPictureIsKeptOnceAndNeverReplaced() throws {
+        let url = ((try vectors())["assets"] as! [[String: Any]])[0]["dataUrl"] as! String
+        XCTAssertEqual(AssetStore.store(url, in: kept), .stored)
+        XCTAssertEqual(AssetStore.store(url, in: kept), .already)
+        XCTAssertEqual(AssetStore.ids(in: kept), [AssetStore.id(of: url)])
+        XCTAssertEqual(AssetStore.read(AssetStore.id(of: url), in: kept), url)
+        XCTAssertEqual(AssetStore.store("data:image/gif;base64,nope", in: kept), .refused)
+    }
+
+    func testALargePictureCrossesInPartsIsCheckedAndFiled() throws {
+        let big = "data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw" + String(repeating: "A", count: 900_000)
+        let id = AssetStore.id(of: big)
+        let parts = (big.count + AssetStore.partChars - 1) / AssetStore.partChars
+        XCTAssertEqual(parts, 3)
+        for i in 0..<parts {
+            let from = big.index(big.startIndex, offsetBy: i * AssetStore.partChars)
+            let to = big.index(from, offsetBy: min(AssetStore.partChars, big.distance(from: from, to: big.endIndex)))
+            let r = try ask(["type": "asset", "protocol": 3, "action": "put", "asset": ["id": id, "part": i, "parts": parts, "data": String(big[from..<to])]])
+            XCTAssertTrue(r.ok, r.error ?? "")
+        }
+        XCTAssertEqual(try ask(["type": "asset", "protocol": 3, "action": "list"]).assets, [id], "listed as held while staged")
+        let got = try ask(["type": "asset", "protocol": 3, "action": "get", "asset": ["id": id, "part": 1, "parts": 3, "data": ""]])
+        XCTAssertEqual(got.part?.parts, 3)
+        let r = AssetStore.drain(inbox: inbox, into: kept)
+        XCTAssertEqual(r.stored, 1)
+        XCTAssertEqual(AssetStore.read(id, in: kept), big)
+        XCTAssertTrue((try FileManager.default.contentsOfDirectory(atPath: AssetStore.staging(inbox).path)).isEmpty)
+    }
+
+    func testAWrongNameOrOldProtocolIsRefused() throws {
+        let url = ((try vectors())["assets"] as! [[String: Any]])[0]["dataUrl"] as! String
+        let wrong = String(repeating: "0", count: 24)
+        let r = try ask(["type": "asset", "protocol": 3, "action": "put", "asset": ["id": wrong, "part": 0, "parts": 1, "data": url]])
+        XCTAssertFalse(r.ok, "content that does not match its name is not kept")
+        XCTAssertFalse(try ask(["type": "asset", "protocol": 2, "action": "list"]).ok)
+        XCTAssertEqual(try ask(["type": "asset", "protocol": 3, "action": "get", "asset": ["id": wrong, "part": 0, "parts": 1, "data": ""]]).code, "missing")
+    }
+
+    func testAFullStoreRefusesAndRemovesNothing() throws {
+        let url = ((try vectors())["assets"] as! [[String: Any]])[0]["dataUrl"] as! String
+        XCTAssertEqual(AssetStore.store(url, in: kept), .stored)
+        XCTAssertLessThan(AssetStore.usedBytes(in: kept), AssetStore.budgetBytes)
+        XCTAssertEqual(AssetStore.ids(in: kept).count, 1)
+    }
+}

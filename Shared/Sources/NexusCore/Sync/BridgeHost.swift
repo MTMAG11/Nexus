@@ -20,8 +20,12 @@ public enum BridgeHost {
         var values: [WireValue]?
         /// Where the previous reply stopped: the last key and field received.
         var after: String?
+        // asset: list | get | put
+        var action: String?
+        var asset: AssetStore.Part?
+        var ids: [String]?
         enum CodingKeys: String, CodingKey {
-            case type, payload, batches, account, replica, link, preview, calendar, values, after
+            case type, payload, batches, account, replica, link, preview, calendar, values, after, action, asset, ids
             case protocolNumber = "protocol"
         }
     }
@@ -49,6 +53,9 @@ public enum BridgeHost {
         public var next: String?
         /// Assignments here that stay local because their number or school isn't known.
         public var unmatched: Int?
+        /// Pictures held (asset list), or one part of one (asset get).
+        public var assets: [String]?
+        public var part: AssetStore.Part?
     }
     static let pageSize = 1500
     /// Chrome refuses a native messaging reply over 1 MB; replies are paged to stay below it.
@@ -88,6 +95,8 @@ public enum BridgeHost {
                 guard !checked.assignments.isEmpty else { throw StoreError("There is nothing to import.") }
                 let batch = try Inbox.queue(encoded, in: inbox, now: now)
                 return Response(ok: true, queued: checked.assignments.count, lastImport: last, batch: batch)
+            case "asset":
+                return asset(request, inbox: inbox)
             case "status":
                 let asked = (request.batches ?? []).prefix(200)
                 return Response(ok: true, lastImport: last,
@@ -97,6 +106,24 @@ public enum BridgeHost {
             }
         } catch {
             return Response(ok: false, error: error.localizedDescription)
+        }
+    }
+
+    /// Pictures: which are held, one part of one, or a part being sent. Needs protocol 3 and is never part of an older exchange.
+    private static func asset(_ request: Request, inbox: URL) -> Response {
+        guard (request.protocolNumber ?? 0) >= 3 else { return Response(ok: false, error: "Update Nexus Desk or Nexus Extension so their sync versions match.", code: "version") }
+        switch request.action {
+        case "list":
+            return Response(ok: true, assets: AssetStore.held(inbox: inbox))
+        case "get":
+            guard let p = request.asset, let part = AssetStore.part(p.id, p.part, staged: inbox) else { return Response(ok: false, error: "No such picture.", code: "missing") }
+            return Response(ok: true, part: part)
+        case "put":
+            guard let p = request.asset else { return Response(ok: false, error: "The request could not be understood.") }
+            if AssetStore.usedBytes() >= AssetStore.budgetBytes { return Response(ok: false, error: "Nexus Desk has no room for more pictures.", code: "full") }
+            return AssetStore.receive(p, inbox: inbox) ? Response(ok: true) : Response(ok: false, error: "That picture could not be accepted.", code: "refused")
+        default:
+            return Response(ok: false, error: "Unknown request.")
         }
     }
 

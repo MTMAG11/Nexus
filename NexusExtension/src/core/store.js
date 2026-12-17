@@ -206,6 +206,27 @@
       await sweepAssets(scope, d);
       return d;
     });
+    /**
+     * Keeps a picture that arrived from Nexus Desk under its own name, after checking it is that picture and a real one.
+     * Returns 'stored', 'have', 'refused' or 'full'. Nothing already kept is ever replaced or removed to make room.
+     */
+    const putAsset = (scope, id, dataUrl) => locked(async () => {
+      const I = root.NexusImages;
+      if (!/^[a-f0-9]{24}$/.test(String(id)) || !I.checkDataUrl(dataUrl).ok || (await I.assetId(dataUrl)) !== id) return 'refused';
+      const key = K.asset(scope, id);
+      if ((await area.get(key))[key]) return 'have';
+      const d = sanitizeData(await get(K.data(scope)));
+      const keys = Object.keys(await area.get(null)).filter((k) => k.startsWith(K.assetPrefix(scope)));
+      const stored = keys.length ? await area.get(keys) : {};
+      const used = keys.reduce((n, k) => n + (typeof stored[k] === 'string' ? stored[k].length : 0), 0);
+      if (used + dataUrl.length > I.LIMITS.assetBudgetChars) return 'full';
+      if (area.getBytesInUse) {
+        const [total, cache] = await Promise.all([area.getBytesInUse(null), area.getBytesInUse(['items'])]);
+        if (total - cache + dataUrl.length > (area.QUOTA_BYTES || 10_485_760) - 2_000_000) return 'full';
+      }
+      try { await area.set({ [key]: dataUrl }); } catch (_) { return 'full'; }
+      return 'stored';
+    });
     /** Deletes this account's pictures that no course refers to. Returns how many were removed. */
     async function sweepAssets(scope, d) {
       const prefix = K.assetPrefix(scope);
@@ -335,7 +356,7 @@
     const getBackground = () => get(K.bg);
     const setBackground = (dataUrl) => locked(() => (dataUrl ? area.set({ [K.bg]: dataUrl }) : area.remove(K.bg)));
 
-    return { replica, init, restore, legacy, getAssets, setCover, sweep, assetUsage, getSettings, setSettings, getLook, absorbLook, enrolLook, getData, mutateData, clearData, getScope, setScope, getBackground, setBackground };
+    return { replica, init, restore, legacy, getAssets, setCover, putAsset, sweep, assetUsage, getSettings, setSettings, getLook, absorbLook, enrolLook, getData, mutateData, clearData, getScope, setScope, getBackground, setBackground };
   }
 
   root.NexusStore = { SCHEMA, KEYS: K, LIMITS, emptyData, sanitizeData, create };

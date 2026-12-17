@@ -266,3 +266,18 @@ native theme fidelity, two-way pictures, navigation, sync cadence).
 Not done: Desk was not run or screenshotted yet (the visual audit is phase 0 of the plan); no code changed.
 Approval: none recorded; awaiting answers.
 
+---
+
+### 2026-12-17, V1.4.3 phase 1 (shared data foundation)   (agent: Claude Code, Claude Sonnet 5.5)
+Prompt (condensed): proceed with the plan and all six recommendations with refinements (explicit opt-in, local, one-way grades; native themes
+over recolours; discoverable Settings; full Needs attention view; immediate sync with fallback and Sync Now; read-only snapshot for the dev
+build and isolated data for two-way tests; pictures deduplicated and never lost); phases with recoverable checkpoints; stop at A, B, C.
+Done: branch `feature/v1.4.3` in worktree `Nexus-143`. Sync protocol 3: course looks, active theme, presets as stamped per-field values
+(`looksync.js`, `AppearanceValues.swift`, shared `look-sync-vectors.json`); pictures by content in parts (`asset` request, `AssetStore`,
+extension `putAsset`/`assetRound`); Desk schema 6; docs (sync.md, integration.md, Desk security.md). `sync.js`'s `absorb` now projects a
+value only where it just won, so a restored value is never undone by an older one. Old (protocol 2) peers are neither sent nor accepted
+these values (tested both sides). Tests: extension look 60, sync 249, core 501, ui 234, page 153; Desk Shared 372, NexusDesk 4; Desk
+Release build. Not run yet: e2e suites, upgrade tests (phase 6 battery).
+Not done: grades channel (moved to phase 4 with the screen that uses it, still required); Desk UI (phases 2-6); visual audit and audit doc.
+Approval: owner approved the plan; no checkpoint reached yet.
+

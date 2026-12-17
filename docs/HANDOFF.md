@@ -18,13 +18,26 @@ Last updated: 2026-12-17, V1.4.3 plan written.
 
 ## Active work
 
-**V1.4.3 (Nexus Desk redesign, connectivity, shared themes): phase 0, plan proposed, awaiting the owner's answers.** Plan and
-open decisions: [plan-1.4.3.md](plan-1.4.3.md). No code changed yet. Do not begin building before the decisions are answered.
-Out of scope for it: calendar overhaul and widgets (1.4.4); grade reconstruction, letter-grade insights, multi-year GPA (1.4.5).
+**V1.4.3 (Nexus Desk redesign, connectivity, shared themes): in progress on branch `feature/v1.4.3`, worktree `~/Github/Nexus-143`.**
+The owner approved [plan-1.4.3.md](plan-1.4.3.md) and its six recommendations, with refinements: grades cross only with explicit opt-in
+and stay local and one-way; polished native themes over recolours (all extension themes stay compatible through shared tokens);
+Settings is a Settings window (⌘,) that must stay discoverable; Needs attention gets its own full view; sync is immediate while both
+are active, two-minute fallback, manual Sync Now, honest messaging when Chrome is closed; the Xcode build gets a read-only real-data
+snapshot, and two-way sync is tested on isolated data; synced pictures are deduplicated, never lost, and limits are reported.
+**The owner reviews in Xcode at checkpoints A (Today, Schedule, Tasks), B (Courses, Projects, Needs attention) and C (connectivity,
+presets, final audit). Stop at each. Do not finalize, bump the version, merge to main or distribute before approval.**
+
+Phase state:
+- Phase 0 audit: code and design audit done (plan doc). Still owed: run Desk in isolated "Test data" mode for a visual audit, write `docs/audit-1.4.3.md` (consistency of assignments, completion, grades, schedules, course identity, time zones), add the Desk section to DESIGN.md.
+- Phase 1 shared data foundation: **done except grades** (commit `6e07231` and the next on the branch). Sync protocol 3: course looks (`crs:`), active theme (`app:look`), presets (`pre:`), pictures by content (`asset` request, `AssetStore`). Extension: `looksync.js`, `store.js` look store (`nx:look`), `background.js` (`assetRound`). Desk: `AppearanceValues.swift` (`LookSync`), `AssetStore.swift`, schema 6 (theme presets, course look fields, `preferences.look`). Shared vectors: `Contracts/look-sync-vectors.json`. Tests: extension look 60, sync 249; Desk Shared 372.
+  - Grades channel (decision 1) is deliberately built in phase 4 together with the Courses screen that uses it, so its schema is designed from what is shown. It is not dropped: explicit opt-in, extension to Desk only, local only; update `NexusDesk/docs/security.md` when built.
+  - `nx:look` holds only sync stamps; the data itself (settings, courses) is already in the backup, so the backup format did not change. A restore does not push restored looks to Desk until they are changed; this is intended (a restore never switches sharing or overwrites the other product).
+  - Not yet wired: Desk does not yet display covers/GIFs or use `Course.nickname` etc.; the bridge `ping` reports sync 3. Desk-side UI for looks comes with phases 2-4.
+- Phases 2-6: not started (Desk shell and design system; Today/Schedule/Tasks; Courses/Projects/Needs attention; connectivity, snapshot import; presets, two-way themes, audits, beta).
 
 ## Roadmap and pending features
 
-Not decided by the owner yet except where marked. V1.4.3 has not been started.
+Not decided by the owner yet except where marked. V1.4.3 is in progress (above).
 
 - **V1.4.3 (scope and design direction to be set by the owner; Desk and cross-platform integration):** per `docs/audit-1.4.2.md`: historical grade reconstruction,
   letter-grade insights and multi-year GPA. Foundation: `NexusReport.rowsOf` and the kept earlier-record sets; every row is

@@ -18,6 +18,9 @@
     for (const w of vec.valid) check('shared: accepted ' + w.key + ' ' + w.field, L.isValid({ ...w, at: [1, 0, 'x'] }, vec.host) === true);
     for (const w of vec.refused) check('shared: refused ' + w.key + ' ' + w.field + ' ' + JSON.stringify(w.value), L.isValid({ ...w, at: [1, 0, 'x'] }, vec.host) === false);
 
+    for (const x of vec.assets) check('shared: a picture has the same name in both products (' + x.name + ')', (await NexusImages.assetId(x.dataUrl)) === x.id && NexusImages.checkDataUrl(x.dataUrl).ok);
+    for (const bad of vec.assetsRefused) check('shared: not a usable picture ' + bad.slice(0, 30), !NexusImages.checkDataUrl(bad).ok);
+
     // ---- a course edit stamps exactly what changed, only while linked
     const a = await device('ext-a'), b = await device('ext-b');
     await a.store.mutateData(SCOPE, (d) => { d.courses['7100'] = L.blankCourse(); d.courses['7100'].nickname = 'Bio'; });

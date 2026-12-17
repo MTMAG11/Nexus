@@ -399,9 +399,51 @@ async function shareRound({ again = true } = {}) {
   const waiting = NexusSync.pending(lookOf(after.shared)) + (withCalendar ? NexusSync.pending((await cal.read()).shared) : 0) + lookWaiting;
   const log = overridden.filter((o) => o.field === 'done').map((o) => ({ id: NexusSync.idOf(o.key, host), done: o.kept === true, at: Date.now() })).filter((o) => o.id);
   await chrome.storage.local.set({ 'nx:deskSync': { scope, state: waiting || !reply.linked ? 'waiting' : 'ok', why: '', waiting, at: Date.now(), overridden: [...log, ...(kept.overridden || [])].slice(0, 20) } });
+  let assets = { full: false, left: 0 };
+  if (withLook && reply.linked) { try { assets = await assetRound(scope); } catch (_) { /* pictures are retried next round */ } }
+  if (assets.full) await chrome.storage.local.set({ 'nx:deskAssets': { full: true, at: Date.now() } });
+  else await chrome.storage.local.remove('nx:deskAssets');
   // The app applies what was queued within a few seconds; one more look confirms it.
-  if (again && (waiting || !reply.linked)) setTimeout(() => locked(() => shareRound({ again: false })).catch(() => {}), 8000);
+  if (again && (waiting || !reply.linked || assets.left)) setTimeout(() => locked(() => shareRound({ again: false })).catch(() => {}), 8000);
   return { ok: true, waiting, linked: reply.linked };
+}
+
+/**
+ * Pictures travel by content: a cover named asset:<id> reaches the other product as that same picture, in parts, checked
+ * against its name. Only what one side lacks is moved, a few at a time. A side with no room says so; nothing is removed.
+ */
+async function assetRound(scope) {
+  const ASSET = /^asset:([a-f0-9]{24})$/;
+  const data = await nx.getData(scope);
+  const wanted = [...new Set(Object.values(data.courses).map((c) => (ASSET.exec(c.cover || '') || [])[1]).filter(Boolean))];
+  if (!wanted.length) return { full: false, left: 0 };
+  const list = await nativeCall({ type: 'asset', protocol: 3, action: 'list' });
+  if (!list.ok || !Array.isArray(list.assets)) return { full: false, left: 0, unavailable: true };
+  const theirs = new Set(list.assets.filter((x) => /^[a-f0-9]{24}$/.test(x)));
+  const mine = await nx.getAssets(scope, wanted);
+  const toSend = wanted.filter((id) => mine[id] && !theirs.has(id)), toGet = wanted.filter((id) => !mine[id] && theirs.has(id));
+  const PART = 400000;
+  let full = false, did = 0;
+  for (const id of toSend) {
+    if (did++ >= 3) break;
+    const url = mine[id], parts = Math.max(1, Math.ceil(url.length / PART));
+    if (parts > 8) continue;
+    for (let i = 0; i < parts; i++) {
+      const r = await nativeCall({ type: 'asset', protocol: 3, action: 'put', asset: { id, part: i, parts, data: url.slice(i * PART, (i + 1) * PART) } });
+      if (!r.ok) { if (r.code === 'full') full = true; break; }
+    }
+  }
+  for (const id of toGet) {
+    if (did++ >= 3) break;
+    let url = '', parts = 1;
+    for (let i = 0; i < parts; i++) {
+      const r = await nativeCall({ type: 'asset', protocol: 3, action: 'get', asset: { id, part: i, parts: 1, data: '' } });
+      if (!r.ok || !r.part || r.part.id !== id || r.part.part !== i || !(r.part.parts >= 1 && r.part.parts <= 8)) { url = ''; break; }
+      parts = r.part.parts; url += String(r.part.data || '');
+    }
+    if (url && (await nx.putAsset(scope, id, url)) === 'full') full = true;
+  }
+  return { full, left: Math.max(0, toSend.length + toGet.length - 3) };
 }
 
 async function setBadge(tabId, count) {
@@ -714,7 +756,7 @@ const handlers = {
     if (!scope) return { ok: false, error: 'Nexus cannot confirm which Schoology account this is. Open Schoology, then try again.' };
     if (action === 'off') {
       await nx.mutateData(scope, (d) => { d.shared = NexusSync.empty(); }, { quiet: true });
-      await chrome.storage.local.remove('nx:deskSync');
+      await chrome.storage.local.remove(['nx:deskSync', 'nx:deskAssets']);
       await scheduleShare(false);
       return { ok: true };
     }
@@ -1090,7 +1132,7 @@ async function trackScope(origin, userId) {
   if (NexusScope.changed(previous, who.scope)) {
     // Nothing that belonged to the previous account carries on: its run is stopped and its walk of older materials is forgotten.
     if ((await state()).sync?.running) await handlers.cancelSync();
-    await chrome.storage.local.remove([...MAPS, 'lastScan', 'lastSync', 'lastAutoSend', 'courses', 'needsLogin', 'autoSend', 'nx:index', 'indexRun', 'autoAt', 'nx:gradesState', 'storageNote', 'nx:deskSync']);
+    await chrome.storage.local.remove([...MAPS, 'lastScan', 'lastSync', 'lastAutoSend', 'courses', 'needsLogin', 'autoSend', 'nx:index', 'indexRun', 'autoAt', 'nx:gradesState', 'storageNote', 'nx:deskSync', 'nx:deskAssets']);
   }
   await nx.setScope(who.scope);
   return who;

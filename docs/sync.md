@@ -157,6 +157,31 @@ switches it on; a restored event joins sharing already switched on, stamped with
 Test cases: `calendar-sync-vectors.json` (events to values and back, incomplete and refused values), run by both
 products, and `event-vectors.json` / `schedule-vectors.json` for the engines.
 
+## Looks and presets (protocol 3)
+
+Protocol 3 shares how things look, not what they contain. The two products keep their own layouts (dashboard, navigation,
+window) and only agree on these. Contract: `Contracts/look-sync-vectors.json`, run by both
+(`NexusExtension/src/core/looksync.js`, `Shared/Sources/NexusCore/Sync/AppearanceValues.swift`).
+
+| Key | Fields |
+|---|---|
+| `crs:<school host>/<course number>` | `color`, `nickname`, `icon`, `pinned`, `hidden`, `order`, `cover`, `coverStyle`, `coverHeight` |
+| `app:look` | `theme`, `accent`, `density`, `fontScale`, `tweaks:<theme id>` |
+| `pre:<theme id>` | `name`, `theme` (the shared `nexus-theme` object), `deleted` |
+
+- Unset is `null`, so clearing a nickname or a cover travels like any change. A preset is never hard-deleted: `deleted: true`.
+- A course that only just appeared (imported, restored) is not a decision and is not stamped. A value that arrives is
+  applied without a stamp of the receiver's own, and only where it just won, so a restored backup is never undone.
+- First connection: the extension is authoritative for course looks and the active theme; Desk offers only its saved presets.
+- A peer that speaks protocol 2 is never sent these values, and what a protocol 2 request sends of this kind is refused.
+- Layout and navigation preferences, grades, history, notes and anything private are not part of this and never travel.
+- Pictures: a cover is `lib:<id>`, an `https://` address, or `asset:<24 hex>`: the first 12 bytes of the SHA-256 of the
+  picture's data URL, so the same picture is the same asset in both products and every transfer is checked against its
+  name. The `asset` request (`list`, `get`, `put`) moves a picture in parts of at most 400,000 characters, a few per round.
+  Chunks are staged by the bridge (it still writes no database); Nexus Desk checks the picture and files it, up to 64 MB.
+  When the extension's picture budget (5 million characters) or Desk's is full, the side that cannot keep a picture says so
+  and removes nothing.
+
 ## Adding a field later (notes, course colours)
 
 1. Choose a `field` name and the rule: *newer wins* (a value) or *keep both* (free text: store a conflict copy).
@@ -164,8 +189,7 @@ products, and `event-vectors.json` / `schedule-vectors.json` for the engines.
 3. Add cases to `sync-vectors.json` and to both test suites.
 4. Add it to the complete backup and restore in the same change.
 
-The transport, the paging, the link and the status do not change. A field must be small; large items (pictures) are
-not sent this way.
+The transport, the paging, the link and the status do not change. A field must be small; pictures use the asset request above.
 
 ## Limits
 
