@@ -75,7 +75,8 @@ try:
     expect = {x['nav']: x['expect'] for x in SITE['school']}
     shown = json.loads(c.ev(app, "JSON.stringify([...document.querySelectorAll('.gradeRow')].map(r=>[r.querySelector('b').textContent,(r.querySelector('.right .big')||{}).textContent]))"))
     by_name = [(x['name'], x['expect'] or '—') for x in SITE['school']]
-    check('every course shows its own grade and no other', sorted(map(tuple, shown)) == sorted(by_name), shown)
+    fits = lambda got, exp: got == exp or got.startswith(exp + ' \u2013 ')      # Schoology's grade, now with a letter beside a bare percentage
+    check('every course shows its own grade and no other', sorted(n for n, _ in shown) == sorted(n for n, _ in by_name) and all(any(n == m and fits(g, e) for m, e in by_name) for n, g in shown), shown)
     text = lambda: c.ev(app, 'document.body.innerText')
     check('the look-alike sections stay unresolved, with a reason', 'More than one course here has this name and section' in text(), text()[-600:])
     recorded = sorted({e['c'] for e in data.get('gradeHistory', [])})

@@ -61,7 +61,7 @@ try:
     text = lambda: c.ev(app, 'document.body.innerText')
     saved = store('nx:grades:' + scope)
     check('the report is fetched and saved for this account', saved and len(saved['courses']) == 3, saved and len(saved['courses']))
-    check('official grades are shown, a letter-only one as a letter', '95.39%' in text() and 'B+' in text() and 'Grades retrieved from Schoology' in text() and 'Official (from Schoology)' not in text(), text()[:300])
+    check('official grades are shown, a letter-only one as a letter', '95.39%' in text() and 'B+' in text() and 'Updated' in text() and 'Schoology’s grade report' in text() and 'Official (from Schoology)' not in text(), text()[:300])
     check('one request for the report, and none per course or assessment', [p for _, p in SEEN].count('/grades/grades') == 1, [p for _, p in SEEN])
     check('no comment text is stored', 'private comment' not in c.ev(w, "chrome.storage.local.get(null).then(r=>JSON.stringify(r))"))
     check('history holds what Schoology said', any(e['src'] == 'schoology' for e in store('nx:data:' + scope)['gradeHistory']))
