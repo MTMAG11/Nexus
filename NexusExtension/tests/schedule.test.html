@@ -1,0 +1,61 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Schedule engine tests</title>
+<pre id="out">running</pre>
+<script src="../src/core/util.js"></script>
+<script src="../src/core/timetable.js"></script>
+<script src="../src/core/events.js"></script>
+<script>
+const lines = []; let checks = 0, failures = 0;
+const check = (name, ok, detail) => { checks++; if (!ok) { failures++; lines.push('FAIL ' + name + (detail !== undefined ? ' -> ' + JSON.stringify(detail) : '')); } };
+const T = NexusTimetable;
+const canon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((q) => [q, x[q]])) : x));
+const load = (url) => { const x = new XMLHttpRequest(); x.open('GET', url, false); x.send(); return JSON.parse(x.responseText); };
+try {
+  // The cases Nexus Desk generates: this engine must give the same answer on every day of every case.
+  const doc = load('../../docs/schedule-vectors.json');
+  const summary = (d) => ({ date: d.date, state: d.state, label: d.label, rotationIndex: d.rotationIndex, exception: d.exceptionName, template: d.templateName,
+    timetable: d.timetableId ? String(d.timetableId).toUpperCase() : null, blocks: d.blocks.map((b) => [b.title, b.kind, b.startMinute, b.endMinute, b.className || '', b.period || '', b.label]) });
+  for (const c of doc.cases) {
+    let bad = null, n = 0;
+    c.days.forEach((want, i) => {
+      const got = summary(T.day(T.parse(c.from) + i, c.timetables)); n++;
+      if (canon(got) !== canon(want) && !bad) bad = { got, want };
+    });
+    check('shared: ' + c.name + ' (' + n + ' days)', !bad, bad);
+  }
+  check('shared cases were loaded', doc.cases.length >= 8, doc.cases.length);
+  // A few plain facts, so a failure reads clearly.
+  const ab = doc.cases[0].timetables[0];
+  check('a school day shows its rotation label', T.day('2026-09-01', [ab]).label === 'A day');
+  check('a weekend is not a school day', T.day('2026-09-05', [ab]).state === 'none');
+  check('a holiday is closed', T.day('2026-09-10', [ab]).state === 'closed');
+  check('a day outside every term is nothing', T.day('2030-01-01', [ab]).state === 'none');
+  check('dates round-trip', T.iso(T.parse('2028-02-29')) === '2028-02-29' && T.weekdayOf(T.parse('2026-12-14')) === 2 && T.weekdayOf(T.parse('1970-01-01')) === 5);
+  check('problems: a term that ends before it starts', T.problems([{ id: 'x', name: 'Bad', start: '2026-09-02', end: '2026-09-01' }]).some((p) => p.isError));
+
+  // Events: the cases Nexus Desk generates, then the edge cases of editing a series.
+  const E = NexusEvents;
+  const evdoc = load('../../docs/event-vectors.json');
+  for (const c of evdoc.cases) {
+    const got = E.occurrences(E.sanitize(c.event), c.from, c.to).map((o) => [o.start, o.end]);
+    check('events: ' + c.name, canon(got) === canon(c.occurrences), { got, want: c.occurrences });
+  }
+  const weekly = E.sanitize({ id: 'a', title: 'Practice', start: '2027-02-01T16:00', end: '2027-02-01T17:00', recurrence: { frequency: 'weekly', interval: 1 } });
+  const starts = (e, a, b) => E.occurrences(e, a, b).map((o) => o.start);
+  const one = E.detach(weekly, '2027-02-08T16:00', (e) => Object.assign(e, { start: '2027-02-08T18:00', end: '2027-02-08T19:00' }));
+  check('moving one repeat leaves the rest of the series', canon(starts(one.series, '2027-02-01', '2027-02-23')) === canon(['2027-02-01T16:00', '2027-02-15T16:00', '2027-02-22T16:00']) && starts(one.one, '2027-02-01', '2027-02-23')[0] === '2027-02-08T18:00');
+  const tail = E.splitFuture(weekly, '2027-02-15T16:00', (e) => Object.assign(e, { title: 'Match' }));
+  check('editing this and later ends the old series the day before', canon(starts(tail.series, '2027-02-01', '2027-03-10')) === canon(['2027-02-01T16:00', '2027-02-08T16:00']) && starts(tail.future, '2027-02-01', '2027-03-10')[0] === '2027-02-15T16:00' && tail.future.title === 'Match' && tail.future.id !== weekly.id);
+  check('deleting one repeat skips it', starts(E.skipOccurrence(weekly, '2027-02-08T16:00', 1), '2027-02-01', '2027-02-16').length === 2);
+  check('deleting a single event removes it', E.occurrences(E.skipOccurrence(E.sanitize({ id: 'b', start: '2027-02-01T10:00', end: '2027-02-01T11:00' }), '2027-02-01T10:00', 5), '2027-01-01', '2027-03-01').length === 0);
+  check('a multi-day event shows on each day it covers', E.on([E.sanitize({ id: 'c', allDay: true, start: '2027-03-01', end: '2027-03-03' })], '2027-03-02').length === 1 && E.on([E.sanitize({ id: 'c', allDay: true, start: '2027-03-01', end: '2027-03-03' })], '2027-03-04').length === 0);
+  check('a timed event that runs past midnight shows on the second day', E.on([E.sanitize({ id: 'd', start: '2027-03-01T22:00', end: '2027-03-02T01:00' })], '2027-03-02').length === 1);
+  check('an event with a bad date is refused', E.sanitize({ id: 'e', start: '2027-02-30T10:00', end: '2027-02-30T11:00' }) === null && E.sanitize({ id: 'e', start: '2027-02-01T25:00', end: '2027-02-01T26:00' }) === null);
+  check('an end before the start is repaired, not trusted', E.sanitize({ id: 'f', start: '2027-02-01T10:00', end: '2027-02-01T09:00' }).end === '2027-02-01T10:00');
+  check('unknown categories and long text are tamed', (() => { const e = E.sanitize({ id: 'g', title: 'x'.repeat(999), category: 'weird', start: '2027-02-01', end: '2027-02-01', allDay: true }); return e.title.length === 200 && e.category === 'personal'; })());
+  check('a series can never run away', E.occurrences(E.sanitize({ id: 'h', start: '2027-01-01T00:00', end: '2027-01-01T00:01', recurrence: { frequency: 'daily', interval: 1 } }), '2027-01-01', '2999-01-01').length <= 5000);
+} catch (e) { failures++; lines.push('ERROR ' + (e.stack || e)); }
+lines.push('RESULT: ' + checks + ' checks, ' + failures + ' failures');
+document.getElementById('out').textContent = lines.join('\n');
+</script>

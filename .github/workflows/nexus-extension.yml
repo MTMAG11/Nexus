@@ -12,6 +12,8 @@ on:
       - 'docs/integration.md'
       - 'docs/sync.md'
       - 'docs/sync-vectors.json'
+      - 'docs/schedule-vectors.json'
+      - 'docs/event-vectors.json'
       - 'scripts/**'
       - '.github/workflows/nexus-extension.yml'
   pull_request:
@@ -22,6 +24,8 @@ on:
       - 'docs/integration.md'
       - 'docs/sync.md'
       - 'docs/sync-vectors.json'
+      - 'docs/schedule-vectors.json'
+      - 'docs/event-vectors.json'
       - 'scripts/**'
       - '.github/workflows/nexus-extension.yml'
   workflow_dispatch:
