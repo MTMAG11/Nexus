@@ -24,8 +24,10 @@ public enum BridgeHost {
         var action: String?
         var asset: AssetStore.Part?
         var ids: [String]?
+        // grades: put | clear
+        var grades: JSONValue?
         enum CodingKeys: String, CodingKey {
-            case type, payload, batches, account, replica, link, preview, calendar, values, after, action, asset, ids
+            case type, payload, batches, account, replica, link, preview, calendar, values, after, action, asset, ids, grades
             case protocolNumber = "protocol"
         }
     }
@@ -97,6 +99,8 @@ public enum BridgeHost {
                 return Response(ok: true, queued: checked.assignments.count, lastImport: last, batch: batch)
             case "asset":
                 return asset(request, inbox: inbox)
+            case "grades":
+                return grades(request, linked: data.syncLink != nil, inbox: inbox)
             case "status":
                 let asked = (request.batches ?? []).prefix(200)
                 return Response(ok: true, lastImport: last,
@@ -106,6 +110,23 @@ public enum BridgeHost {
             }
         } catch {
             return Response(ok: false, error: error.localizedDescription)
+        }
+    }
+
+    /// Grades the student chose to show here: one way in, only from the linked account, checked, and filed by the app.
+    private static func grades(_ request: Request, linked: Bool, inbox: URL) -> Response {
+        guard linked else { return Response(ok: false, error: "Link Nexus Desk to the extension first.", code: "not-linked") }
+        switch request.action {
+        case "put":
+            guard let g = request.grades, let data = try? JSONEncoder().encode(g), GradeShare.stage(data, inbox: inbox) else {
+                return Response(ok: false, error: "The grades could not be accepted.", code: "refused")
+            }
+            return Response(ok: true)
+        case "clear":
+            GradeShare.stageClear(inbox: inbox)
+            return Response(ok: true)
+        default:
+            return Response(ok: false, error: "Unknown request.")
         }
     }
 

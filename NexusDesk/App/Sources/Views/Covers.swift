@@ -1,0 +1,93 @@
+import SwiftUI
+import AppKit
+import NexusCore
+
+// Course pictures: stills and animated GIFs kept in the asset store, shown filling their frame. A course with no picture Desk
+// can show (none chosen, one from the extension's built-in library, or one linked from the internet) gets a drawn cover in its
+// own colour instead. Desk never fetches a picture from the internet.
+
+/// Pictures decoded once. Cleared when new ones arrive.
+@MainActor
+enum CoverCache {
+    private static let cache = NSCache<NSString, NSImage>()
+    static func image(_ id: String) -> NSImage? {
+        if let hit = cache.object(forKey: id as NSString) { return hit }
+        guard let url = AssetStore.read(id), let comma = url.firstIndex(of: ","),
+              let data = Data(base64Encoded: String(url[url.index(after: comma)...])), let image = NSImage(data: data) else { return nil }
+        cache.setObject(image, forKey: id as NSString)
+        return image
+    }
+}
+
+extension Course {
+    /// The asset a cover points at, when it is one Desk holds.
+    var coverAssetID: String? {
+        guard let c = cover, c.hasPrefix("asset:") else { return nil }
+        let id = String(c.dropFirst(6))
+        return AssetStore.isID(id) ? id : nil
+    }
+}
+
+/// A picture filling its frame without distortion, animated when it is a GIF (and the Mac is not set to reduce motion).
+private struct FilledImage: NSViewRepresentable {
+    var image: NSImage
+    var animate: Bool
+    func makeNSView(context: Context) -> NSImageView {
+        let v = NSImageView()
+        v.imageScaling = .scaleAxesIndependently
+        v.imageAlignment = .alignCenter
+        return v
+    }
+    func updateNSView(_ v: NSImageView, context: Context) {
+        v.image = image
+        v.animates = animate && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    }
+}
+
+struct CoverView: View {
+    @Environment(AppModel.self) private var model
+    var course: Course
+    /// Whether a still frame is enough (small tiles): GIFs then do not animate.
+    var still = false
+
+    var body: some View {
+        let _ = model.assetsRevision
+        GeometryReader { geo in
+            if let id = course.coverAssetID, let image = CoverCache.image(id) {
+                let iw = max(1, image.size.width), ih = max(1, image.size.height)
+                let scale = max(geo.size.width / iw, geo.size.height / ih)
+                FilledImage(image: image, animate: !still)
+                    .frame(width: iw * scale, height: ih * scale)
+                    .position(x: geo.size.width / 2, y: geo.size.height / 2)
+            } else {
+                DrawnCover(course: course)
+            }
+        }
+        .clipped()
+        .accessibilityHidden(true)
+    }
+}
+
+/// A cover drawn from the course's colour and symbol: quiet, and the same every time.
+struct DrawnCover: View {
+    var course: Course
+    var body: some View {
+        let c = Color(hex: course.colorHex)
+        ZStack {
+            LinearGradient(colors: [c.opacity(0.95), c.opacity(0.55)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            Canvas { ctx, size in
+                // soft overlapping discs, seeded by the course so each looks its own
+                var seed = course.name.unicodeScalars.reduce(UInt64(7)) { $0 &* 31 &+ UInt64($1.value) }
+                func next() -> Double { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Double(seed >> 33) / Double(1 << 31) }
+                for _ in 0..<5 {
+                    let r = size.height * (0.35 + next() * 0.7)
+                    let rect = CGRect(x: next() * size.width - r / 2, y: next() * size.height - r / 2, width: r, height: r)
+                    ctx.fill(Path(ellipseIn: rect), with: .color(.white.opacity(0.07 + next() * 0.07)))
+                }
+            }
+            if let icon = course.icon, !icon.isEmpty {
+                Text(icon).font(.system(size: 44)).opacity(0.35)
+            }
+        }
+    }
+}

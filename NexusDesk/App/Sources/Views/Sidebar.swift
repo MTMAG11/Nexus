@@ -162,14 +162,15 @@ private struct NavRow: View {
                     .frame(width: 20)
                     .foregroundStyle(selected ? accent : (desk.native ? Color.primary.opacity(0.62) : desk.sidebarText.opacity(0.7)))
                     if !compact {
-                        Text(title).font(desk.font(13, selected ? .semibold : .medium)).lineLimit(1)
+                        Text(title).font(desk.font(13, selected ? .semibold : .medium)).lineLimit(1).minimumScaleFactor(0.85)
                             .foregroundStyle(desk.native ? Color.primary.opacity(selected ? 1 : 0.86) : desk.sidebarText.opacity(selected ? 1 : 0.86))
                         Spacer(minLength: 4)
                         if count > 0 {
                             Text("\(count)").font(.system(size: 11, weight: .semibold)).monospacedDigit()
-                                .foregroundStyle(alert ? desk.danger : desk.muted)
-                                .padding(.horizontal, alert ? 7 : 0).padding(.vertical, alert ? 1.5 : 0)
-                                .background(alert ? desk.danger.opacity(0.15) : .clear, in: Capsule())
+                                .foregroundStyle(alert ? Color.white : desk.muted)
+                                .padding(.horizontal, alert ? 6 : 0).padding(.vertical, alert ? 1.5 : 0)
+                                .background(alert ? desk.danger.opacity(0.9) : .clear, in: Capsule())
+                                .fixedSize()
                         }
                     }
                 }

@@ -1,6 +1,9 @@
 #if DEBUG
 import Foundation
 import NexusCore
+import AppKit
+import ImageIO
+import UniformTypeIdentifiers
 
 /// Made-up data for looking at the app while designing it (Debug builds only, `NEXUSDESK_DEMO=1`, only into an empty
 /// "Test data" folder). Nothing here is anyone's record: invented courses, work and times, relative to today.
@@ -12,12 +15,14 @@ enum DemoData {
         func day(_ offset: Int, _ hour: Int = 0, _ minute: Int = 0) -> Date {
             cal.date(byAdding: .minute, value: hour * 60 + minute, to: cal.date(byAdding: .day, value: offset, to: cal.startOfDay(for: Date()))!)!
         }
+        let covers = makeCovers()
+        seedGrades()
         _ = try? store.mutate(stamping: false) { d in
             d.preferences.onboardingDone = true
             if let id = env["NEXUSDESK_LOOK"] { var l = LookState(); l.theme = id; d.preferences.look = l }
             let names: [(String, String, String)] = [("Biology 2", "#3E8EDE", "7101"), ("English Literature", "#D9547A", "7102"), ("Algebra 2", "#E8912D", "7103"),
                                                      ("World History", "#8A6BD1", "7104"), ("Spanish 3", "#5FA05A", "7105"), ("Studio Art", "#C9A227", "7106")]
-            d.courses = names.map { n in var c = Course(name: n.0, colorHex: n.1); c.schoologyIDs = [n.2]; return c }
+            d.courses = names.enumerated().map { i, n in var c = Course(name: n.0, colorHex: n.1); c.schoologyIDs = [n.2]; if i < covers.count { c.cover = covers[i] }; if i == 1 { c.pinned = true }; return c }
             func a(_ title: String, _ course: Int, _ due: Date, time: Bool = true, done: Bool = false, mins: Int? = nil) -> Assignment {
                 var x = Assignment(title: title, dueDate: due, hasTime: time)
                 x.courseID = d.courses[course].id; x.courseName = d.courses[course].name; x.estimatedMinutes = mins
@@ -49,6 +54,79 @@ enum DemoData {
             for t in tt.templates.indices { for b in tt.templates[t].blocks.indices { tt.templates[t].blocks[b].period = "\(b + 1)" } }
             d.timetables = [tt]
         }
+    }
+
+    // MARK: Pictures and grades (made up)
+
+    /// Three drawn stills and one animated GIF, filed in the asset store like pictures from the extension; returns `asset:<id>` references.
+    private static func makeCovers() -> [String] {
+        func rep(_ w: Int, _ h: Int, _ draw: (CGContext) -> Void) -> CGImage? {
+            guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+            draw(ctx); return ctx.makeImage()
+        }
+        func gradient(_ ctx: CGContext, _ w: Int, _ h: Int, _ a: [CGFloat], _ b: [CGFloat]) {
+            let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [CGColor(red: a[0], green: a[1], blue: a[2], alpha: 1), CGColor(red: b[0], green: b[1], blue: b[2], alpha: 1)] as CFArray, locations: [0, 1])!
+            ctx.drawLinearGradient(g, start: .zero, end: CGPoint(x: w, y: h), options: [])
+        }
+        func png(_ image: CGImage) -> String {
+            let d = NSMutableData()
+            guard let dest = CGImageDestinationCreateWithData(d, UTType.png.identifier as CFString, 1, nil) else { return "" }
+            CGImageDestinationAddImage(dest, image, nil); CGImageDestinationFinalize(dest)
+            return "data:image/png;base64," + (d as Data).base64EncodedString()
+        }
+        var urls: [String] = []
+        let palettes: [([CGFloat], [CGFloat])] = [([0.05, 0.25, 0.45], [0.25, 0.7, 0.8]), ([0.45, 0.1, 0.25], [0.95, 0.55, 0.45]), ([0.35, 0.2, 0.05], [0.95, 0.75, 0.3])]
+        for (i, p) in palettes.enumerated() {
+            if let img = rep(640, 220, { ctx in
+                gradient(ctx, 640, 220, p.0, p.1)
+                ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.10))
+                for k in 0..<6 { ctx.fillEllipse(in: CGRect(x: 60 + k * 100 + i * 17, y: 30 + (k * 37) % 120, width: 150, height: 150)) }
+                ctx.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 0.18))
+                ctx.fill(CGRect(x: 0, y: 0, width: 640, height: 40 + i * 14))
+            }) { urls.append(png(img)) }
+        }
+        // a small animated loop: a sun sliding over a ridge
+        let gifData = NSMutableData()
+        if let dest = CGImageDestinationCreateWithData(gifData, UTType.gif.identifier as CFString, 8, nil) {
+            CGImageDestinationSetProperties(dest, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary)
+            for f in 0..<8 {
+                if let img = rep(320, 110, { ctx in
+                    gradient(ctx, 320, 110, [0.12, 0.08, 0.3], [0.85, 0.4, 0.5])
+                    ctx.setFillColor(CGColor(red: 1, green: 0.9, blue: 0.6, alpha: 1))
+                    ctx.fillEllipse(in: CGRect(x: 30 + f * 32, y: 50 + abs(4 - f) * 3, width: 34, height: 34))
+                    ctx.setFillColor(CGColor(red: 0.06, green: 0.04, blue: 0.14, alpha: 1))
+                    ctx.move(to: CGPoint(x: 0, y: 0)); ctx.addLine(to: CGPoint(x: 0, y: 40))
+                    for x in stride(from: 0, through: 320, by: 40) { ctx.addLine(to: CGPoint(x: x, y: 30 + (x / 40 % 2) * 22)) }
+                    ctx.addLine(to: CGPoint(x: 320, y: 0)); ctx.fillPath()
+                }) {
+                    CGImageDestinationAddImage(dest, img, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: 0.18]] as CFDictionary)
+                }
+            }
+            CGImageDestinationFinalize(dest)
+            urls.append("data:image/gif;base64," + (gifData as Data).base64EncodedString())
+        }
+        var refs: [String] = urls.map { _ in "" }
+        for (i, u) in urls.enumerated() where AssetStore.store(u) != .refused { refs[i] = "asset:" + AssetStore.id(of: u) }
+        // Biology and English get stills, World History the GIF, Algebra a still; Spanish and Art are drawn from their colour.
+        return [refs[0], refs[1], refs[2], refs.count > 3 ? refs[3] : "", "", ""]
+    }
+
+    static func seedGrades() {
+        let now = Date().timeIntervalSince1970 * 1000, day = 86_400_000.0
+        func course(_ letter: String, _ pct: Double, _ start: Double, _ drift: Double, changes: [(String, String, String, String, Double)]) -> CourseGrade {
+            let series: [[Double]] = (0..<24).map { i in [now - Double(24 - i) * 2 * day, (start + (pct - start) * Double(i) / 23 + sin(Double(i) * 1.3) * drift * 100).rounded() / 100] }
+            return CourseGrade(period: "Semester 1", letter: letter, pct: pct, at: now - 2 * 3_600_000, src: "schoology", series: series,
+                               changes: changes.map { .init(t: $0.0, n: $0.1, from: $0.2, to: $0.3, at: now - $0.4 * day, p: "Semester 1") })
+        }
+        let snap = GradeSnapshot(v: 1, at: now, courses: [
+            "7101": course("A-", 91.4, 87.5, 0.6, changes: [("graded", "Unit 4 test", "88", "92", 3), ("graded", "Lab: enzymes", "18", "20", 7)]),
+            "7102": course("B+", 88.2, 90.5, 0.5, changes: [("graded", "Gatsby essay draft", "47", "42", 2)]),
+            "7103": course("B", 84.9, 79, 0.8, changes: [("rescored", "Quiz 5", "14", "17", 1), ("graded", "Problem set 3", "20", "19", 6)]),
+            "7104": course("A", 94.0, 92.8, 0.3, changes: []),
+            "7105": course("A-", 90.1, 90.1, 0.2, changes: [("graded", "Vocabulario 5", "10", "10", 5)]),
+        ])
+        if let data = try? JSONEncoder().encode(snap) { GradeShare.stage(data, inbox: AppPaths.inbox); GradeShare.drain(inbox: AppPaths.inbox) }
     }
 }
 #endif

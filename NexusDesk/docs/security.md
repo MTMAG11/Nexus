@@ -36,9 +36,16 @@ and unusual removals are held back (see ../docs/import-format.md).
 Looks, presets and pictures (1.4.3, sync protocol 3) are validated by shape and size like every other value (`LookSync.isValid`).
 A picture is accepted only if its bytes are a real PNG, JPEG, GIF or WebP and its content matches the 24-digit name it arrived
 under; it is staged by the bridge and checked again before the app files it. Desk keeps at most 64 MB of pictures and refuses
-more rather than removing any. Themes carry no scripts or remote fonts. Grades and academic history are not part of this
-channel; if they are ever sent, it will be one way (extension to Desk), only after an explicit opt-in, and stored only in Desk's
-local database (planned for the Courses redesign and documented here when built).
+more rather than removing any. Themes carry no scripts or remote fonts. 
+
+Grades (1.4.3) are a separate, opt-in channel (`grades` request, `GradeShare.swift`). Nothing is built or sent unless the student
+turns on "Share my grades with Nexus Desk" in the extension (`settings.deskShare.grades`, off by default and not part of any look
+or preset). The flow is one way, extension to Desk: the bridge refuses it unless the account is linked, validates the snapshot
+(shape, ≤600 KB, ≤60 courses, ≤120 readings and ≤8 changes per course, numeric course ids only) and only stages it; the app files it
+as `Grades/grades.json` (mode 0600), kept apart from the database, replaced whole by each newer snapshot and excluded from Desk
+backups and exports. It holds a course's current letter and percentage, the reading history and recent changes, never assignment
+scores, notes or names beyond the course number. Turning sharing off in the extension sends `clear`, and Settings → Data in Desk
+has "Erase Grades from Nexus Desk". Desk never sends grades anywhere. `Contracts/grade-share-vectors.json` is run by both products.
 
 ## Stored data
 The database is an ordinary SQLite file in your private Application Support folder (permissions 0700/0600).

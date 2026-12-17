@@ -383,6 +383,15 @@
     return box;
   }
 
+  /** Grades in Nexus Desk: off until the student chooses, one way, and removable. */
+  function gradeShare(ctx, k) {
+    const { h } = k; const on = ctx.settings.deskShare.grades === true;
+    return h('div', { class: 'card stack' }, h('h2', {}, 'Grades in Nexus Desk'),
+      h('p', { class: 'small' }, 'Show your current grades and how they have moved in Nexus Desk. They go only to the Nexus Desk app on this computer, in one direction: Desk can show them but can never change them or anything in Schoology. Off by default.'),
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, on: { change: (e) => ctx.act.settings({ deskShare: { grades: e.target.checked } }) } }), h('b', {}, 'Share my grades with Nexus Desk')),
+      h('p', { class: 'small muted' }, on ? 'Shared: each course’s current grade, a short history and the latest changes. Turn this off and Nexus Desk erases them.' : 'Not shared. Nothing about grades is sent.'));
+  }
+
   function desk(ctx, k) {
     const { h, btn } = k; const on = ctx.settings.features.desk;
     const status = h('p', { class: 'small muted', role: 'status' }, on ? 'Not checked yet.' : '');
@@ -393,7 +402,7 @@
         on ? h('div', { class: 'row' }, btn('Check connection', async () => { status.textContent = 'Checking…'; const r = await ctx.act.pingDesk(); status.textContent = r.ok ? 'Connected to Nexus Desk.' : (r.error || 'Nexus Desk did not answer. Is the app installed and open at least once?'); }),
           btn('Open sync and review', () => ctx.act.openPage('manage.html#review'), { kind: 'primary' }), btn('Open sync panel', () => ctx.act.openPage('desk.html'))) : h('p', { class: 'muted small' }, 'Off: the extension makes no attempt to contact the Mac app.'),
         status),
-      on ? doneSync(ctx, k) : null, on ? root.NexusViewsSchedule.calendarSync(ctx, k) : null);
+      on ? doneSync(ctx, k) : null, on ? gradeShare(ctx, k) : null, on ? root.NexusViewsSchedule.calendarSync(ctx, k) : null);
   }
 
   function settings(ctx, params) {

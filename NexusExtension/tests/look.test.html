@@ -2,7 +2,7 @@
 <meta charset="utf-8">
 <title>Look sync tests</title>
 <pre id="out">running</pre>
-<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/themes.js"></script><script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/looksync.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script>
+<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/themes.js"></script><script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/looksync.js"></script><script src="../src/core/gradeshare.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script>
 <script>
 (async () => {
   const lines = []; let checks = 0, failures = 0;
@@ -23,6 +23,21 @@
 
     const builtin = await (await fetch('../../Contracts/builtin-themes.json')).json();
     check('shared: Contracts/builtin-themes.json is exactly the built-in themes (run the generator when a theme changes)', canon(builtin) === canon(NexusThemes.BUILTIN));
+
+
+    // ---- grades the student may share with Desk: the same checks in both products
+    const gv = await (await fetch('../../Contracts/grade-share-vectors.json')).json();
+    const G = NexusGradeShare;
+    for (const g of gv.valid) check('grades: accepted unchanged: ' + g.name, canon(G.sanitize(g.snapshot)) === canon(g.snapshot), G.sanitize(g.snapshot));
+    for (const g of gv.refused) check('grades: refused: ' + g.why, G.sanitize(g.snapshot) === null);
+    const built = G.build({ officialGrades: { '7100': { letter: 'a-', percent: 91.4, period: 'S1', at: 5, src: 'schoology' } },
+      gradeHistory: [{ c: '7100', p: 'S1', l: 'B', pct: 88, at: 1, src: 'schoology' }, { c: '7100', p: 'S1', l: 'A-', pct: 91.4, at: 5, src: 'schoology' }, { c: 'xyz', p: 'S1', l: 'A', pct: 99, at: 3, src: 'entered' }],
+      gradeChanges: [{ c: '7100', p: 'S1', t: 'graded', n: 'Quiz', from: '8', to: '9', at: 4 }] }, 9);
+    check('grades: built from stored data, letters upper-cased, only numbered courses', Object.keys(built.courses).join() === '7100' && built.courses['7100'].letter === 'A-' && built.courses['7100'].series.length === 2 && built.courses['7100'].changes.length === 1, built);
+    check('grades: what is built passes the receiver\'s check', canon(G.sanitize(built)) === canon(built));
+    check('grades: no assignment scores, notes or ids beyond the course number leave', !/score|note|bookmark|student/i.test(JSON.stringify(built)));
+    check('grades: an unchanged snapshot has the same digest, a changed one does not', G.digest(built) === G.digest(JSON.parse(JSON.stringify(built))) && G.digest(built) !== G.digest(G.build({ officialGrades: { '7100': { letter: 'B', percent: 80, period: 'S1', at: 6, src: 'schoology' } } }, 9)));
+    check('grades: the share is off by default', NexusSettings.sanitize(undefined).deskShare.grades === false && NexusSettings.sanitize({ deskShare: { grades: 'yes' } }).deskShare.grades === false && NexusSettings.sanitize({ deskShare: { grades: true } }).deskShare.grades === true);
 
     // ---- a course edit stamps exactly what changed, only while linked
     const a = await device('ext-a'), b = await device('ext-b');

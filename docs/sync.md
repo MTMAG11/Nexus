@@ -189,6 +189,8 @@ window) and only agree on these. Contract: `Contracts/look-sync-vectors.json`, r
 3. Add cases to `sync-vectors.json` and to both test suites.
 4. Add it to the complete backup and restore in the same change.
 
+- Grades (optional, one way): not a synced value, so no stamps or merging. When the student turns on `deskShare.grades` in the extension, each sync round sends a `grades` snapshot (`put`) if it changed (digest kept in `nx:deskGradesSent`); turning it off sends `clear`. Desk replaces its copy wholesale and never sends grades back.
+
 The transport, the paging, the link and the status do not change. A field must be small; pictures use the asset request above.
 
 ## Limits

@@ -312,6 +312,16 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var data: some View {
+        SwiftUI.Section("Grades from Nexus Extension") {
+            if let g = model.grades {
+                LabeledContent("Shown here", value: "\(g.courses.count) course\(g.courses.count == 1 ? "" : "s")")
+                LabeledContent("Last received", value: Date(timeIntervalSince1970: g.at / 1000).formatted(.relative(presentation: .named)))
+                Button("Erase Grades from Nexus Desk", role: .destructive) { model.eraseGrades() }
+                Hint("Grades are read only here and are never changed or sent anywhere. They are not part of backups. Turning sharing off in the extension erases them too.")
+            } else {
+                Hint("Not sharing. To see your grades in Nexus Desk, turn on “Share my grades with Nexus Desk” in the extension’s settings. They are copied to this Mac only, one way, and you can erase them here at any time.")
+            }
+        }
         SwiftUI.Section("Backup") {
             Toggle("Encrypt exported backup with a password", isOn: $encryptBackup)
             if encryptBackup {

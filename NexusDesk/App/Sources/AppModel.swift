@@ -110,6 +110,9 @@ final class AppModel {
     var assetsFull = false
     /// Changes whenever a picture is filed, so course covers show it as soon as it arrives.
     var assetsRevision = 0
+    /// Grades the student chose to show here from Nexus Extension: read only, kept apart from the database.
+    var grades: GradeSnapshot?
+    var gradesRevision = 0
     var statusMessage: String?
     var calendarMode = CalendarMode.week
     var calendarDate = Date()
@@ -151,11 +154,26 @@ final class AppModel {
         #endif
         self.store = store
         self.data = store.data
+        self.grades = GradeShare.read()
         do { hasFeedURL = try Keychain.feedURL() != nil }
         catch { feedError = error.localizedDescription }
         if !store.loadWarnings.isEmpty {
             errorMessage = "\(store.loadWarnings.count) saved records could not be read. They were left untouched on disk."
         }
+    }
+
+    /// What the extension shared about a course's grade, if the student turned that on.
+    func grade(for course: Course) -> CourseGrade? {
+        guard let g = grades else { return nil }
+        for id in course.schoologyIDs ?? [] { if let x = g.courses[id] { return x } }
+        return nil
+    }
+
+    func eraseGrades() {
+        GradeShare.erase()
+        grades = nil
+        gradesRevision += 1
+        statusMessage = "Grades erased from Nexus Desk. Turn sharing off in the extension to stop them returning."
     }
 
     var isTestData: Bool { ProcessInfo.processInfo.environment["NEXUSDESK_HOME"] != nil }
@@ -499,6 +517,7 @@ final class AppModel {
     private func processInbox() {
         Inbox.process(AppPaths.inbox) { try apply($0) }
         // Pictures sent by the extension are checked and filed here; the bridge only stages them.
+        if GradeShare.drain(inbox: AppPaths.inbox) { grades = GradeShare.read(); gradesRevision += 1 }
         let filed = AssetStore.drain(inbox: AppPaths.inbox)
         if filed.stored > 0 || assetsFull != (filed.full > 0) { assetsFull = filed.full > 0; assetsRevision += 1 }
         SyncQueue.process(AppPaths.inbox) { batch in

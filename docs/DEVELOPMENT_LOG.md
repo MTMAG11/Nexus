@@ -294,3 +294,8 @@ Approval: owner approved the plan; no checkpoint reached yet.
 ## 2026-12-17: V1.4.3 sidebar and dashboard refinement, Claude Sonnet 5.5
 - Owner feedback: sidebar generic and oversized; heading too large; Day Line too saturated; floating add bar like a chatbot input and overlapping content; duplicated items and inconsistent counts.
 - New sidebar with grouping, course shortcuts in course colours, compact mode; inline capture; one `WorkCounts`; de-duplicated Today lists. Desk tests passed; visual checks in Nexus Dark and Terminal on made-up data.
+
+## 2026-12-17: V1.4.3 checkpoint B (courses, covers, grades), Claude Sonnet 5.5
+- Grades channel, opt-in, one way, local: extension `deskShare.grades` setting and card, `gradeshare.js`, `gradesRound`; Desk `GradeShare`, `BridgeHost` `grades`, Settings erase; shared vectors; docs in security.md, sync.md, integration.md.
+- Courses overview and course header with covers (stills and GIFs from the asset store), grade panel and sparkline; Today rail in surfaces with a Courses glance; Terminal sidebar truncation fixed.
+- Tests: extension all pass (look 74, ui 234), Shared 378, Desk 4. Visual checks in Nexus Dark and Terminal on made-up data. Stopped for the owner's Xcode review (checkpoint B). Nothing merged, versioned or distributed.

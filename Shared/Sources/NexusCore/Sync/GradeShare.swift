@@ -1,0 +1,130 @@
+import Foundation
+
+/// Grades the student has chosen to show in Nexus Desk. One way: the extension sends, Desk keeps and displays; nothing here ever
+/// goes back. Kept apart from the main database (and from backups and exports), replaced whole by each snapshot, and erased on
+/// request or when the student turns sharing off in the extension. `Contracts/grade-share-vectors.json` is run by both products.
+public struct CourseGrade: Codable, Equatable, Sendable {
+    public struct Change: Codable, Equatable, Sendable {
+        public var t: String
+        public var n: String
+        public var from: String
+        public var to: String
+        public var at: Double
+        public var p: String
+        public init(t: String, n: String, from: String, to: String, at: Double, p: String) { self.t = t; self.n = n; self.from = from; self.to = to; self.at = at; self.p = p }
+    }
+    public var period: String
+    public var letter: String
+    public var pct: Double?
+    public var at: Double
+    public var src: String
+    /// `[milliseconds, percent]` pairs, oldest first.
+    public var series: [[Double]]
+    public var changes: [Change]
+
+    public init(period: String, letter: String, pct: Double?, at: Double, src: String, series: [[Double]], changes: [Change]) {
+        self.period = period; self.letter = letter; self.pct = pct; self.at = at; self.src = src; self.series = series; self.changes = changes
+    }
+
+    public var readingDate: Date? { at > 0 ? Date(timeIntervalSince1970: at / 1000) : nil }
+    /// The change over the readings kept: positive when the grade has risen.
+    public var trend: Double? {
+        guard let first = series.first?.last, let last = series.last?.last, series.count > 1 else { return nil }
+        return last - first
+    }
+}
+
+public struct GradeSnapshot: Codable, Equatable, Sendable {
+    public var v: Int
+    public var at: Double
+    public var courses: [String: CourseGrade]
+    public init(v: Int, at: Double, courses: [String: CourseGrade]) { self.v = v; self.at = at; self.courses = courses }
+}
+
+public enum GradeShare {
+    public static let maxBytes = 600_000
+    static let maxCourses = 60, maxSeries = 120, maxChanges = 8
+    static let kinds: Set<String> = ["graded", "rescored", "withdrawn", "missing", "unmissing", "exempt", "unexempt", "category", "weight"]
+
+    public static var folder: URL { AppPaths.root.appendingPathComponent("Grades", isDirectory: true) }
+    static func staging(_ inbox: URL) -> URL { inbox.appendingPathComponent("Grades", isDirectory: true) }
+
+    private static func clean(_ s: String, _ n: Int) -> String {
+        String(String(s.unicodeScalars.map { $0.value < 32 || $0.value == 127 ? " " : Character($0) }).trimmingCharacters(in: .whitespaces).prefix(n))
+    }
+    private static func pct(_ v: Double) -> Double? { v.isFinite && v >= 0 && v <= 1000 ? (v * 100).rounded() / 100 : nil }
+    private static func ms(_ v: Double) -> Double? { v.isFinite && v >= 0 && v < 4e12 ? v.rounded() : nil }
+
+    /// The clean snapshot, or nil when it is not one. The same rules as `NexusGradeShare.sanitize` in the extension.
+    public static func validate(_ data: Data) -> GradeSnapshot? {
+        guard data.count <= maxBytes, (try? JSONGuard.checkDepth(data, limit: 8)) != nil,
+              let raw = try? JSONDecoder().decode(GradeSnapshot.self, from: data), raw.v == 1, let at = ms(raw.at),
+              raw.courses.count <= maxCourses else { return nil }
+        var courses: [String: CourseGrade] = [:]
+        for (id, c) in raw.courses {
+            guard id.range(of: "^[0-9]{4,20}$", options: .regularExpression) != nil else { return nil }
+            let series: [[Double]] = c.series.compactMap { p in
+                guard p.count == 2, let t = ms(p[0]), let g = pct(p[1]) else { return nil }
+                return [t, g]
+            }.suffix(maxSeries).map { $0 }
+            let changes: [CourseGrade.Change] = c.changes.compactMap { ch in
+                guard kinds.contains(ch.t), let t = ms(ch.at) else { return nil }
+                return .init(t: ch.t, n: clean(ch.n, 80), from: clean(ch.from, 30), to: clean(ch.to, 30), at: t, p: clean(ch.p, 30))
+            }.suffix(maxChanges).map { $0 }
+            let entry = CourseGrade(period: clean(c.period, 30), letter: clean(c.letter, 6).uppercased(), pct: c.pct.flatMap(pct), at: ms(c.at) ?? 0,
+                                    src: c.src == "schoology" ? "schoology" : "entered", series: series, changes: changes)
+            guard !entry.letter.isEmpty || entry.pct != nil else { return nil }
+            courses[id] = entry
+        }
+        return GradeSnapshot(v: 1, at: at, courses: courses)
+    }
+
+    // MARK: The inbox (the bridge only stages; the app files)
+
+    /// Stages a checked snapshot. The bridge never writes the store.
+    @discardableResult
+    public static func stage(_ snapshot: Data, inbox: URL) -> Bool {
+        guard validate(snapshot) != nil else { return false }
+        let dir = staging(inbox)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try? FileManager.default.removeItem(at: dir.appendingPathComponent("clear"))
+        return (try? snapshot.write(to: dir.appendingPathComponent("snapshot.json"), options: .atomic)) != nil
+    }
+
+    public static func stageClear(inbox: URL) {
+        let dir = staging(inbox)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try? FileManager.default.removeItem(at: dir.appendingPathComponent("snapshot.json"))
+        FileManager.default.createFile(atPath: dir.appendingPathComponent("clear").path, contents: Data())
+    }
+
+    /// Files what was staged. Returns true when what Desk holds changed.
+    @discardableResult
+    public static func drain(inbox: URL, into folder: URL = folder) -> Bool {
+        let dir = staging(inbox), fm = FileManager.default
+        if fm.fileExists(atPath: dir.appendingPathComponent("clear").path) {
+            try? fm.removeItem(at: dir.appendingPathComponent("clear"))
+            let had = fm.fileExists(atPath: folder.appendingPathComponent("grades.json").path)
+            erase(in: folder)
+            return had
+        }
+        let staged = dir.appendingPathComponent("snapshot.json")
+        guard fm.fileExists(atPath: staged.path) else { return false }
+        defer { try? fm.removeItem(at: staged) }
+        guard let data = try? BoundedFile.read(staged, limit: maxBytes), let snap = validate(data) else { return false }
+        if let have = read(in: folder), have.at > snap.at { return false }
+        try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        guard let out = try? JSONEncoder().encode(snap) else { return false }
+        let file = folder.appendingPathComponent("grades.json")
+        guard (try? out.write(to: file, options: .atomic)) != nil else { return false }
+        try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        return true
+    }
+
+    public static func read(in folder: URL = folder) -> GradeSnapshot? {
+        guard let d = try? BoundedFile.read(folder.appendingPathComponent("grades.json"), limit: maxBytes) else { return nil }
+        return validate(d)
+    }
+
+    public static func erase(in folder: URL = folder) { try? FileManager.default.removeItem(at: folder.appendingPathComponent("grades.json")) }
+}

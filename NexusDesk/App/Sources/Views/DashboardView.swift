@@ -146,9 +146,10 @@ struct DashboardView: View {
                     .font(desk.font(14)).foregroundStyle(desk.muted)
             }
         }
-        let rail = VStack(alignment: .leading, spacing: 26) {
-            TomorrowGlance(workOnly: laterHero)
-            WeekStrip()
+        let rail = VStack(alignment: .leading, spacing: 14) {
+            TomorrowGlance(workOnly: laterHero).deskSurface(padding: 14)
+            WeekStrip().deskSurface(padding: 12)
+            CoursesGlance()
             ActivityLine(now: now)
         }
 

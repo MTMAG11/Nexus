@@ -1,5 +1,5 @@
 // The only writer of the collected list, and the only code that talks to the Mac app.
-importScripts('shared.js', 'core/util.js', 'core/grades.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/media.js', 'core/gradebook.js', 'core/report.js', 'core/whatif.js', 'core/insights.js', 'core/schedule.js', 'core/sync.js', 'core/timetable.js', 'core/events.js', 'core/calsync.js', 'core/looksync.js', 'core/calstore.js', 'core/store.js', 'core/scope.js', 'core/ops.js', 'core/backup.js');
+importScripts('shared.js', 'core/util.js', 'core/grades.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/media.js', 'core/gradebook.js', 'core/report.js', 'core/whatif.js', 'core/insights.js', 'core/schedule.js', 'core/sync.js', 'core/timetable.js', 'core/events.js', 'core/calsync.js', 'core/looksync.js', 'core/gradeshare.js', 'core/calstore.js', 'core/store.js', 'core/scope.js', 'core/ops.js', 'core/backup.js');
 const HOST = 'com.nexusdesk.bridge';
 let queue = Promise.resolve();
 
@@ -401,11 +401,33 @@ async function shareRound({ again = true } = {}) {
   await chrome.storage.local.set({ 'nx:deskSync': { scope, state: waiting || !reply.linked ? 'waiting' : 'ok', why: '', waiting, at: Date.now(), overridden: [...log, ...(kept.overridden || [])].slice(0, 20) } });
   let assets = { full: false, left: 0 };
   if (withLook && reply.linked) { try { assets = await assetRound(scope); } catch (_) { /* pictures are retried next round */ } }
+  if (withLook && reply.linked) { try { await gradesRound(data); } catch (_) { /* tried again next round */ } }
   if (assets.full) await chrome.storage.local.set({ 'nx:deskAssets': { full: true, at: Date.now() } });
   else await chrome.storage.local.remove('nx:deskAssets');
   // The app applies what was queued within a few seconds; one more look confirms it.
   if (again && (waiting || !reply.linked || assets.left)) setTimeout(() => locked(() => shareRound({ again: false })).catch(() => {}), 8000);
   return { ok: true, waiting, linked: reply.linked };
+}
+
+/**
+ * Grades, only when the student has turned that on: one way, to the app on this computer. Turning it off asks the app to erase
+ * what it holds. An unchanged snapshot is not sent again.
+ */
+async function gradesRound(data) {
+  const on = (await nx.getSettings()).deskShare.grades === true;
+  const KEY = 'nx:deskGradesSent';
+  const sent = (await chrome.storage.local.get(KEY))[KEY];
+  if (!on) {
+    if (!sent) return;
+    const r = await nativeCall({ type: 'grades', protocol: 3, action: 'clear' });
+    if (r.ok) await chrome.storage.local.remove(KEY);
+    return;
+  }
+  const snap = NexusGradeShare.build(data, Date.now());
+  const d = NexusGradeShare.digest(snap);
+  if (sent && sent.digest === d) return;
+  const r = await nativeCall({ type: 'grades', protocol: 3, action: 'put', grades: snap });
+  if (r.ok) await chrome.storage.local.set({ [KEY]: { digest: d, at: snap.at } });
 }
 
 /**
@@ -907,6 +929,7 @@ const handlers = {
     await ready;
     if (reset) { await nx.setSettings(() => NexusSettings.sanitize(undefined), { keepPresets: true }); shareSoon(); return { ok: true }; }
     const next = await nx.setSettings((current) => NexusSettings.merge(current, patch && 'mode' in patch ? { ...patch, modeChangedAt: Date.now() } : patch));
+    if (next.features.desk && patch && patch.deskShare && patch.deskShare.grades !== undefined) shareSoon(300);
     if (next.features.desk && patch && (patch.themeId !== undefined || patch.overrides || patch.customThemes || patch.themeTweaks)) shareSoon();
     await afterSettings(next);
     return { ok: true, settings: next };
