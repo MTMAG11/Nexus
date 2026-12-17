@@ -1,10 +1,10 @@
 {
-  "ecosystem": "1.4.2.1",
+  "ecosystem": "1.4.2.2",
   "extension": {
-    "manifest": "1.9.3"
+    "manifest": "1.9.4"
   },
   "desk": {
-    "build": 15
+    "build": 16
   },
   "history": [
     {
@@ -27,6 +27,13 @@
       "deskMarketing": "1.4.2",
       "deskBuild": 14,
       "note": "per-account calendar, school-clock days"
+    },
+    {
+      "ecosystem": "1.4.2.1",
+      "extensionManifest": "1.9.3",
+      "deskMarketing": "1.4.2",
+      "deskBuild": 15,
+      "note": "grade report what-if, colour picker, percent and letter"
     }
   ]
 }

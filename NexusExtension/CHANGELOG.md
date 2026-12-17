@@ -2,6 +2,21 @@
 
 Beta packages are built locally, kept on the owner's Desktop and not published.
 
+## 1.4.2.2 (manifest 1.9.4)
+
+- Grade Report what-if redesigned: the what-if field is in the same row as the real score; theme-aware controls; the maximum is
+  an input only when Schoology gives none (or you ask to change it); per-row Reset only after a change; course and global reset;
+  a sticky summary of current, projected and point difference per changed course; shorter notes. Engine unchanged. The grade
+  report is no longer recorded as a Recent page.
+- Colour picker is a floating popover (viewport-clamped, Escape and outside click close it); large spectrum and sliders, hex and
+  RGB, current and new previews, recent and preset colours, Use, Cancel and Reset. It no longer changes card layout. Card dragging
+  ignores presses on controls.
+- Letters: root cause of 1.4.2.1 showing percentages only was that letters needed a confirmed grading scale, which existing users
+  never had. A percentage now always gets a letter: from your scale when confirmed, otherwise the standard preset (marked, with a
+  "Set your grading scale" link on the dashboard Grades panel).
+- Assignment pages: the Nexus summary, completion mark and notes moved below Schoology's own content (they were above it in
+  1.4.2.1); notes are collapsed by default and saved notes are unchanged.
+
 ## 1.4.2.1 (manifest 1.9.3)
 
 - Grade Report what-if mode (`/grades/grades`): a toggle above the report; hypothetical score, maximum and exclude fields on each

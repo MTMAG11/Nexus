@@ -87,6 +87,10 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
+    ['1.4.2.2', ['What-if mode on the grade report is redesigned: the what-if score sits beside the real one, a known maximum stays out of the way, and a summary shows each course’s current grade, projected grade and the difference in points.',
+      'The custom colour picker is now a roomy floating panel with a large spectrum, hex and RGB entry, recent and preset colours, and it no longer resizes your course cards or drags them when you use its sliders.',
+      'Letter grades appear beside percentages on the dashboard even if you have not set up a grading scale yet; they use a standard scale (shown dotted) until you set yours.',
+      'On an assignment page, Nexus’s summary, completion mark and notes now sit below Schoology’s own content, and private notes start collapsed.']],
     ['1.4.2.1', ['What-if mode on Schoology’s own grade report: turn it on at the top of the Grades page, type hypothetical scores (and a maximum for work that has none), exclude assignments, and see the category, period and course grades change. Nothing is sent to Schoology, saved or added to grade history, and one tap resets it.',
       'Pick any colour for a course: a rainbow button next to the swatches opens a spectrum with saturation and brightness, hex and RGB entry, a preview, recent colours and Reset to default.',
       'Grades now show the percentage and the letter together (97% – A). A letter worked out from your grading scale is marked as derived.',
