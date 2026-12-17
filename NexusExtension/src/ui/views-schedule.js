@@ -12,7 +12,7 @@
   const pad = (n) => String(n).padStart(2, '0');
   const hhmm = (m) => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
   const minutes = (s) => { const m = /^(\d{1,2}):(\d{2})$/.exec(s || ''); return m ? +m[1] * 60 + +m[2] : null; };
-  const todayIso = (ctx) => root.NexusAssignments.todayDate(ctx.now);
+  const todayIso = (ctx) => root.NexusAssignments.todayDate(ctx.now, ctx.offset);
   const dateText = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); };
   const timeText = (m) => new Date(2000, 0, 1, Math.floor(m / 60) % 24, m % 60).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const low = (s) => String(s || '').toLowerCase();

@@ -59,7 +59,7 @@
     const k = root.NexusKit.make(ctx.doc || document); const { h, btn } = k;
     const ui = ctx.ui.cal = ctx.ui.cal || {};
     const S = setup(ctx);
-    const today = A.todayDate(ctx.now);
+    const today = A.todayDate(ctx.now, ctx.offset);
     const mode = ['month', 'week', 'day', 'agenda'].includes(params && params.view) ? params.view : S.cal.prefs.view;
     const date = (params && /^\d{4}-\d{2}-\d{2}$/.test(params.date || '') && params.date) || ui.date || today;
     ui.date = date;
@@ -99,7 +99,7 @@
     });
     return wrap;
   }
-  const nowMinutes = (ctx) => { const key = A.nowKey(ctx.now); return +key.slice(11, 13) * 60 + +key.slice(14, 16); };
+  const nowMinutes = (ctx) => { const key = A.nowKey(ctx.now, ctx.offset); return +key.slice(11, 13) * 60 + +key.slice(14, 16); };
 
   function keys(api, e) {
     const t = e.target; if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;

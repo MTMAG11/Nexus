@@ -470,6 +470,16 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   check('clearing remembered changes leaves grade history, which has its own button', ((x) => { x.gradeHistory = [{ c: '1' }]; x.history = [{}]; NexusOps.apply(x, 'clearHistory', {}); return [x.history.length, x.gradeHistory.length]; })(NexusStore.emptyData()), [0, 1]);
 }
 
+// ---------- the school's clock decides "today", whatever zone the browser is in (travel, daylight saving)
+{
+  const A = NexusAssignments, NY = 'America/New_York', SYD = 'Australia/Sydney';
+  const at = (zone, iso) => A.nowKey(Date.parse(iso), A.zoneOffset(zone, Date.parse(iso)));
+  check('school clock: the day after the clocks go forward in New York keeps the same wall time order', [at(NY, '2027-03-14T06:30:00Z'), at(NY, '2027-03-14T07:30:00Z')], ['2027-03-14T01:30', '2027-03-14T03:30']);
+  check('school clock: the day the clocks go back in New York has one hour twice', [at(NY, '2027-11-07T05:30:00Z'), at(NY, '2027-11-07T06:30:00Z')], ['2027-11-07T01:30', '2027-11-07T01:30']);
+  check('school clock: a browser far from the school still gets the school date', [at(NY, '2027-03-14T03:00:00Z').slice(0, 10), at(SYD, '2027-03-14T03:00:00Z').slice(0, 10)], ['2027-03-13', '2027-03-14']);
+  check('school clock: southern hemisphere changes at other dates', [A.zoneOffset(SYD, Date.parse('2027-04-03T15:00:00Z')) / 3600000, A.zoneOffset(SYD, Date.parse('2027-04-03T17:00:00Z')) / 3600000], [11, 10]);
+  check('school clock: with no school zone known the browser clock is used, unchanged', [A.nowKey(1e12, null), A.nowKey(1e12)], [A.nowKey(1e12), A.nowKey(1e12)]);
+}
 // ---------- Schoology's grade report (invented data in the observed shape)
 {
   const R = NexusReport, F = GradeReportFixture;

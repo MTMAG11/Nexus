@@ -36,7 +36,7 @@
     const customizing = !!(params && params.customize);
     const sections = {
       upcoming: () => {
-        const list = A_.select(ctx.rows, { view: 'upcoming' }, 'due', now).filter((r) => r.due && r.due.date <= addDays(A_.nowKey(now).slice(0, 10), 7)).slice(0, 10);
+        const list = A_.select(ctx.rows, { view: 'upcoming' }, 'due', now).filter((r) => r.due && r.due.date <= addDays(A_.nowKey(now, ctx.offset).slice(0, 10), 7)).slice(0, 10);
         return list.length ? h('ul', { class: 'list' }, list.map((r) => rowItem(ctx, k, r))) : empty(ctx.rows.length ? 'Nothing due in the next 7 days that Schoology has shown.' : 'No assignments collected yet.');
       },
       overdue: () => {
@@ -70,7 +70,7 @@
 
   /** Rows under the day they fall on. Past work and long lists are not split into many tiny groups. */
   function grouped(ctx, list, sort) {
-    const T = root.NexusViewsToday, today = A.nowKey(ctx.now).slice(0, 10), groups = [];
+    const T = root.NexusViewsToday, today = A.nowKey(ctx.now, ctx.offset).slice(0, 10), groups = [];
     const name = (r) => {
       if (sort === 'course') return r.courseName;
       if (sort !== 'due') return '';
@@ -160,7 +160,7 @@
     for (let i = 0; i < first.getDay(); i++) cells.push(h('div', { 'aria-hidden': 'true' }));
     for (let d = 1; d <= days; d++) {
       const list = byDay.get(key(d)) || [];
-      const isToday = key(d) === A.nowKey(ctx.now).slice(0, 10);
+      const isToday = key(d) === A.nowKey(ctx.now, ctx.offset).slice(0, 10);
       cells.push(h('div', { class: 'day' + (isToday ? ' today' : ''), role: 'group', 'aria-label': `${first.toLocaleString(undefined, { month: 'long' })} ${d}: ${list.length} due` },
         h('div', { class: 'num' }, String(d)),
         list.slice(0, 3).map((r) => h('div', { class: 'ev', style: { '--c': r.courseColor }, title: `${r.title}, ${r.courseName}` }, r.title)),

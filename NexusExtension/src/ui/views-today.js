@@ -16,7 +16,7 @@
   const dayName = (wall, opts) => new Date(wall).toLocaleDateString(undefined, { ...opts, timeZone: 'UTC' });
   const addDays = (date, n) => { const [y, m, d] = date.split('-').map(Number); const t = new Date(y, m - 1, d + n); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
   const dateOf = (key, opts) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, opts); };
-  const todayKey = (ctx) => A.nowKey(ctx.now).slice(0, 10);
+  const todayKey = (ctx) => A.nowKey(ctx.now, ctx.offset).slice(0, 10);
 
   /** The schedule set up in Nexus comes first; an imported calendar file is used only when there is none for today. */
   const plan = (ctx, now = Date.now()) => {
