@@ -174,14 +174,14 @@ check('a card colour is saved locally', /^#[0-9a-f]{6}$/.test(data().courses[cid
   const rainbow = find('.ccard .swatches .swatch-btn.rainbow');
   check('the card menu keeps the preset colours and adds a rainbow button for any colour', [all('.ccard .swatches .swatch-btn').length > 10, !!rainbow, rainbow && rainbow.getAttribute('aria-expanded')], [true, true, 'false']);
   click(rainbow); await wait(100);
-  const panel = find('.ccard .cpicker');
+  const panel = find('.cpop');
   check('the picker offers a spectrum, saturation and brightness, hex and RGB, a preview and reset', [!panel.hidden, !!panel.querySelector('.cp-sv'), !!panel.querySelector('.cp-hue'), panel.querySelectorAll('input[type=range]').length, !!panel.querySelector('input[aria-label="Hex colour"]'), panel.querySelectorAll('.cp-rgb input').length, !!panel.querySelector('.cp-preview'), !!buttonByText('Reset to default')], [true, true, true, 3, true, 3, true, true]);
   const hexIn = panel.querySelector('input[aria-label="Hex colour"]'); change(hexIn, '#12AB9C'); await wait(100);
-  check('typing a hex colour updates RGB and the preview live', [[...find('.ccard .cp-rgb').querySelectorAll('input')].map((i) => i.value), find('.ccard .cp-preview b').textContent], [['18', '171', '156'], '#12ab9c']);
-  const r = find('.ccard .cp-rgb input'); change(r, '255'); await wait(100);
-  check('editing one RGB channel is reflected in the hex', find('.ccard input[aria-label="Hex colour"]').value, '#ffab9c');
-  change(find('.ccard input[aria-label="Hex colour"]'), 'zzz'); await wait(50);
-  check('an invalid hex is refused, not applied', [find('.ccard input[aria-label="Hex colour"]').getAttribute('aria-invalid'), find('.ccard .cp-preview b').textContent], ['true', '#ffab9c']);
+  check('typing a hex colour updates RGB and the preview live', [[...find('.cpop .cp-rgb').querySelectorAll('input')].map((i) => i.value), find('.cpop .cp-preview b').textContent], [['18', '171', '156'], '#12ab9c']);
+  const r = find('.cpop .cp-rgb input'); change(r, '255'); await wait(100);
+  check('editing one RGB channel is reflected in the hex', find('.cpop input[aria-label="Hex colour"]').value, '#ffab9c');
+  change(find('.cpop input[aria-label="Hex colour"]'), 'zzz'); await wait(50);
+  check('an invalid hex is refused, not applied', [find('.cpop input[aria-label="Hex colour"]').getAttribute('aria-invalid'), find('.cpop .cp-preview b').textContent], ['true', '#ffab9c']);
   click(buttonByText('Use this colour')); await wait(400);
   const cid0 = all('article.ccard')[0].getAttribute('data-course');
   check('the custom colour is stored as #rrggbb on the course and remembered as recent', [data().courses[cid0].color, (JSON.parse(JSON.stringify(mem['nx:settings'] || {})).courseColors || {}).recent], ['#ffab9c', ['#ffab9c']]);
@@ -189,8 +189,21 @@ check('a card colour is saved locally', /^#[0-9a-f]{6}$/.test(data().courses[cid
   click(all('article.ccard')[0].querySelector('button[aria-expanded]')); await wait(100);
   if (!find('.ccard .swatches')) click(all('article.ccard')[0].querySelector('button[aria-expanded]'));
   await wait(100); click(find('.ccard .swatch-btn.rainbow')); await wait(100);
-  check('recent colours are offered next time', !!find('.ccard .cp-recent button[aria-label="Recent colour #ffab9c"]'), true);
+  check('recent colours are offered next time', !!find('.cpop .cp-recent button[aria-label="Recent colour #ffab9c"]'), true);
   click(buttonByText('Reset to default')); await wait(400);
+  check('closing the picker leaves no popover behind', document.querySelectorAll('.cpop').length + (find('.cpop') ? 1 : 0), 0);
+  {
+    // dragging: pressing on a control must never start a card drag; pressing on the card's plain area still does
+    const card = all('article.ccard')[0];
+    const press = (el) => el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    const tryDrag = () => { const ev = new Event('dragstart', { bubbles: true, cancelable: true }); ev.dataTransfer = { setData() {}, effectAllowed: '' }; card.dispatchEvent(ev); return ev.defaultPrevented; };
+    app.state.ctx.ui.dragging = null;
+    press(card.querySelector('button')); const blockedButton = tryDrag(); const startedAfterButton = app.state.ctx.ui.dragging;
+    app.state.ctx.ui.dragging = null; press(card.querySelector('.cover')); const blockedCover = tryDrag(); const startedAfterCover = app.state.ctx.ui.dragging;
+    app.state.ctx.ui.dragging = null; card.classList.remove('dragging');
+    check('a press on a button or field cannot start a card drag, a press on the cover can', [blockedButton, startedAfterButton, blockedCover, startedAfterCover === cid0], [true, null, false, true]);
+    app.state.ctx.ui.dragging = null; card.classList.remove('dragging');
+  }
   check('reset to default clears the custom colour and keeps recent ones', [data().courses[cid0].color, ((mem['nx:settings'] || {}).courseColors || {}).recent.length], ['', 1]);
 }
 const wasPinned = !!data().courses[cid].pinned;

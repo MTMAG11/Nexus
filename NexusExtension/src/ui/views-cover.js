@@ -185,7 +185,7 @@
               h('p', { class: 'small muted' }, 'These only change how the picture is shown. The picture itself, including an animated GIF, is not altered.')) : null,
             h('h3', {}, 'Colour'),
             h('div', { class: 'swatches', role: 'group', 'aria-label': 'Course colour' }, COLORS.map((col) => h('button', { type: 'button', class: 'swatch-btn', style: { background: col }, 'aria-label': 'Colour ' + col, 'aria-pressed': String(d.color === col), on: { click: () => { d.color = col; ctx.act.rerender(); } } })),
-              root.NexusColorPicker.field(k, { value: COLORS.includes(d.color) ? '' : d.color, fallback: c.color, label: 'Custom course colour', recent: (ctx.settings.courseColors || {}).recent || [],
+              root.NexusColorPicker.field(k, { value: COLORS.includes(d.color) ? '' : d.color, fallback: c.color, label: 'Custom course colour', presets: COLORS, recent: (ctx.settings.courseColors || {}).recent || [],
                 onLive: (hex) => { if (hex) { d.color = hex; drawPreview(); } }, onApply: (hex) => { d.color = hex; ctx.act.rerender(); }, onReset: () => { d.color = ''; ctx.act.rerender(); },
                 onRemember: (list) => ctx.act.settings({ courseColors: { recent: list } }) }))),
           h('div', { class: 'stack' }, h('h3', {}, 'Preview'), preview,

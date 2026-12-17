@@ -197,7 +197,8 @@
       known.length ? h('ul', {}, known.map(({ c, g }) => h('li', { style: { '--c': c.color } }, h('button', { type: 'button', on: { click: () => ctx.act.go('grades', { courseId: c.id }) } },
         h('span', { class: 'dot', 'aria-hidden': 'true' }), h('span', { class: 'n' }, c.name), G.spark(ctx, c, 56, 16), h('span', { class: 'v' + (g.derived ? ' derived' : ''), title: g.title }, g.text)))))
         : h('p', { class: 'weeknote' }, 'No grades yet. They appear after Nexus has read your grade report.'),
-      known.length && unknown ? h('p', { class: 'weeknote' }, `${plural(unknown, 'course')} with no grade yet.`) : null);
+      known.length && unknown ? h('p', { class: 'weeknote' }, `${plural(unknown, 'course')} with no grade yet.`) : null,
+      known.some((x) => x.g.assumed) ? h('p', { class: 'weeknote', 'data-nx-scale-hint': '1' }, 'Dotted letters use a standard scale. ', btn('Set your grading scale', () => ctx.act.go('grades', { tab: 'scales' }), { kind: 'quiet' })) : null);
   }
 
   /** The live school day, or null when there is no readable timetable for it. */

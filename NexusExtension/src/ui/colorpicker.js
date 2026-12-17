@@ -47,13 +47,35 @@
 
     const button = h('button', { type: 'button', class: 'swatch-btn rainbow', 'aria-label': opts.label || 'Custom colour', 'aria-expanded': 'false', title: 'Choose any colour',
       on: { click: () => toggle() } });
-    const panel = h('div', { class: 'cpicker', role: 'group', 'aria-label': 'Custom colour', hidden: true });
-    const wrap = h('span', { class: 'cpwrap' }, button, panel);
+    const panel = h('div', { class: 'cpop', role: 'dialog', 'aria-label': 'Choose a colour', hidden: true });
+    // Nothing inside the panel may start a drag of whatever card or list it was opened from, or be taken for a click outside it.
+    for (const t of ['pointerdown', 'mousedown', 'dragstart', 'click']) panel.addEventListener(t, (e) => { e.stopPropagation(); if (t === 'dragstart') e.preventDefault(); });
+    let off = null;
+    const wrap = h('span', { class: 'cpwrap' }, button);
 
+    const hostOf = () => { const r = button.getRootNode(); return (r && r.querySelector && r.querySelector('.nx')) || (r && r.host ? r : button.ownerDocument.body); };
+    function place() {
+      const win = button.ownerDocument.defaultView, vw = win.innerWidth, vh = win.innerHeight, b = button.getBoundingClientRect();
+      const w = panel.offsetWidth || 360, ph = panel.offsetHeight || 520;
+      let left = Math.min(Math.max(12, b.left), vw - w - 12); left = Math.max(12, left);
+      let top = b.bottom + 8; if (top + ph > vh - 12) top = b.top - ph - 8; if (top < 12) top = Math.max(12, Math.min(12, vh - ph - 12));
+      panel.style.left = left + 'px'; panel.style.top = top + 'px';
+    }
     function toggle(force) {
-      open = force === undefined ? !open : force;
-      panel.hidden = !open; button.setAttribute('aria-expanded', String(open));
-      if (open) { fromHex(parseHex(opts.value) || parseHex(opts.fallback) || start); draw(); }
+      const next = force === undefined ? !open : force;
+      if (next === open) return;
+      open = next; button.setAttribute('aria-expanded', String(open));
+      const doc = button.ownerDocument, win = doc.defaultView;
+      if (open) {
+        fromHex(parseHex(opts.value) || parseHex(opts.fallback) || start); draw();
+        hostOf().append(panel); panel.hidden = false; place();
+        const away = (e) => { const path = e.composedPath ? e.composedPath() : []; if (!path.includes(panel) && !path.includes(button)) toggle(false), opts.onLive && opts.onLive(null); };
+        const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); if (opts.onLive) opts.onLive(null); toggle(false); button.focus(); } };
+        const resize = () => place();
+        doc.addEventListener('pointerdown', away, true); doc.addEventListener('keydown', key, true); win.addEventListener('resize', resize); win.addEventListener('scroll', resize, true);
+        off = () => { doc.removeEventListener('pointerdown', away, true); doc.removeEventListener('keydown', key, true); win.removeEventListener('resize', resize); win.removeEventListener('scroll', resize, true); };
+        const first = panel.querySelector('.cp-sv'); if (first) first.focus({ preventScroll: true });
+      } else { panel.hidden = true; panel.remove(); if (off) { off(); off = null; } }
     }
 
     function draw() {
@@ -73,14 +95,17 @@
       const num = (key) => h('input', { type: 'number', min: 0, max: 255, value: Math.round(rgb[key]), 'aria-label': key.toUpperCase() === 'R' ? 'Red' : key === 'g' ? 'Green' : 'Blue', class: 'tiny',
         on: { change: (e) => { fromHex(toHex({ ...toRgb(hexNow()), [key]: clamp(Number(e.target.value) || 0, 0, 255) })); live(); } } });
       const recent = (opts.recent || []).filter((c) => parseHex(c));
+      const presets = (opts.presets || []).filter((c) => parseHex(c));
       U.setChildren(panel,
+        h('div', { class: 'cpop-head' }, h('h3', {}, 'Custom colour'), k.btn('Close', () => { if (opts.onLive) opts.onLive(null); toggle(false); button.focus(); }, { kind: 'quiet' })),
         sv,
         slider('Hue', 'h', 359, 'cp-hue'), slider('Saturation', 's', 100), slider('Brightness', 'v', 100),
         h('div', { class: 'cp-row' }, h('span', {}, 'Hex'), hexIn),
         h('div', { class: 'cp-row' }, h('span', {}, 'RGB'), h('span', { class: 'cp-rgb' }, num('r'), num('g'), num('b'))),
-        h('div', { class: 'cp-preview', 'aria-label': 'Preview' }, h('span', { class: 'cp-old', style: { background: parseHex(opts.value) || parseHex(opts.fallback) || start }, title: 'Current' }), h('span', { class: 'cp-new', style: { background: hex }, title: 'New' }), h('b', {}, hex)),
+        h('div', { class: 'cp-preview', 'aria-label': 'Preview' }, h('span', { class: 'cp-old', style: { background: parseHex(opts.value) || parseHex(opts.fallback) || start }, title: 'Current' }, 'Current'), h('span', { class: 'cp-new', style: { background: hex }, title: 'New' }, 'New'), h('b', {}, hex)),
         recent.length ? h('div', { class: 'cp-recent' }, h('span', { class: 'small muted' }, 'Recent'), recent.map((c) => h('button', { type: 'button', class: 'swatch-btn', style: { background: c }, 'aria-label': 'Recent colour ' + c, title: c, on: { click: () => { fromHex(c); live(); } } }))) : null,
-        h('div', { class: 'row' },
+        presets.length ? h('div', { class: 'cp-presets' }, h('span', { class: 'small muted' }, 'Preset colours'), presets.map((c) => h('button', { type: 'button', class: 'swatch-btn', style: { background: c }, 'aria-label': 'Preset colour ' + c, title: c, on: { click: () => { fromHex(c); live(); } } }))) : null,
+        h('div', { class: 'cp-actions' },
           k.btn('Use this colour', () => { const c = hexNow(); const list = remember(opts.recent, c); opts.recent = list; if (opts.onRemember) opts.onRemember(list); opts.value = c; opts.onApply(c); toggle(false); }, { kind: 'primary' }),
           k.btn('Cancel', () => { if (opts.onLive) opts.onLive(null); toggle(false); }, { kind: 'quiet' }),
           opts.onReset ? k.btn('Reset to default', () => { opts.value = ''; opts.onReset(); toggle(false); }, { kind: 'quiet', title: 'Go back to the colour Nexus picks for this course' }) : null));
@@ -92,10 +117,11 @@
         const knob = q('.cp-knob'), svEl = q('.cp-sv');
         if (knob) { knob.style.left = hsv.s + '%'; knob.style.top = (100 - hsv.v) + '%'; knob.style.background = hex; }
         if (svEl) svEl.style.background = `linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,hsl(${hsv.h} 100% 50%))`;
+        const rngs = panel.querySelectorAll('input[type=range]'); if (rngs.length === 3) { rngs[0].value = hsv.h; rngs[1].value = hsv.s; rngs[2].value = hsv.v; }
         const outs = panel.querySelectorAll('output'); if (outs[0]) outs[0].textContent = hsv.h + '°'; if (outs[1]) outs[1].textContent = hsv.s + '%'; if (outs[2]) outs[2].textContent = hsv.v + '%';
         const hx = q('input[aria-label="Hex colour"]'); if (hx) hx.value = hex;
         const nums = panel.querySelectorAll('.cp-rgb input'); if (nums.length === 3) { nums[0].value = Math.round(rgb.r); nums[1].value = Math.round(rgb.g); nums[2].value = Math.round(rgb.b); }
-        const nw = q('.cp-new'); if (nw) nw.style.background = hex; const pb = q('.cp-preview b'); if (pb) pb.textContent = hex;
+        const nw = q('.cp-new'); if (nw) nw.style.background = hex; const hp = q('.cp-hex'); if (hp) hp.textContent = hex; const pb = q('.cp-preview b'); if (pb) pb.textContent = hex;
       } else draw();
     }
     return wrap;

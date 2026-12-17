@@ -120,7 +120,7 @@
     const msg = h('p', { class: 'small', role: 'status' });
     return h('div', { class: 'stack', style: { padding: '12px 14px', 'border-top': '1px solid var(--nx-border)' } },
       h('div', { class: 'swatches', role: 'group', 'aria-label': 'Colour' }, COVER_COLORS.map((col) => h('button', { type: 'button', class: 'swatch-btn', style: { background: col }, 'aria-label': 'Colour ' + col, 'aria-pressed': String(c.color === col), on: { click: () => set({ color: col }) } })),
-        root.NexusColorPicker.field(k, { value: COVER_COLORS.includes(c.color) ? '' : c.color, fallback: c.color, label: 'Custom colour for ' + c.name, recent: (ctx.settings.courseColors || {}).recent || [],
+        root.NexusColorPicker.field(k, { value: COVER_COLORS.includes(c.color) ? '' : c.color, fallback: c.color, label: 'Custom colour for ' + c.name, presets: COVER_COLORS, recent: (ctx.settings.courseColors || {}).recent || [],
           onApply: (hex) => set({ color: hex }), onReset: () => set({ color: '' }), onRemember: (list) => ctx.act.settings({ courseColors: { recent: list } }) })),
       h('div', { class: 'row' }, field('Name (only here)', h('input', { type: 'text', value: c.nickname, maxlength: 60, placeholder: c.original, on: { change: (e) => set({ nickname: e.target.value.trim() }) } })),
         field('Icon', h('input', { type: 'text', value: c.icon, maxlength: 2, size: 3, placeholder: '📘', on: { change: (e) => set({ icon: e.target.value.trim() }) } }))),
@@ -147,7 +147,8 @@
     const card = h('article', { class: 'ccard', draggable: 'true', 'data-course': c.id, 'aria-label': c.name,
       on: {
         pointerenter: () => play(true), pointerleave: () => play(false),
-        dragstart: (e) => { ctx.ui.dragging = c.id; card.classList.add('dragging'); try { e.dataTransfer.setData('text/plain', c.id); e.dataTransfer.effectAllowed = 'move'; } catch (_) { /* synthetic event */ } },
+        pointerdown: (e) => { card.__down = e.target; },
+        dragstart: (e) => { const t = card.__down; if (t && t.closest && t.closest('input,select,textarea,button,a,label,[role=slider],.cardmenu,.cpop')) { e.preventDefault(); return; } ctx.ui.dragging = c.id; card.classList.add('dragging'); try { e.dataTransfer.setData('text/plain', c.id); e.dataTransfer.effectAllowed = 'move'; } catch (_) { /* synthetic event */ } },
         dragend: () => { ctx.ui.dragging = null; card.classList.remove('dragging'); },
         dragover: (e) => { const hasFile = e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files'); if (hasFile || (ctx.ui.dragging && ctx.ui.dragging !== c.id)) { e.preventDefault(); card.classList.add('drop'); } },
         dragleave: () => card.classList.remove('drop'),

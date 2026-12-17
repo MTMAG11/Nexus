@@ -272,13 +272,17 @@
   function pair(g, mode, cfg) {
     if (!g || (!g.letter && !finite(g.percent))) return { text: 'Not available', percent: '', letter: '', derived: false, note: '' };
     const percent = g.percentShown || (finite(g.percent) ? `${Math.round(g.percent * 100) / 100}%` : '');
-    const derivedLetter = !g.letter && finite(g.percent) && scaleIsYours(cfg) ? letterFor(g.percent, cfg.gradingScale) : '';
+    // A percentage always gets a letter. Your confirmed scale is used when there is one; until then the standard preset
+    // the settings start from stands in (`assumed`), and the note says so and where to change it.
+    const scale = cfg && Array.isArray(cfg.gradingScale) && cfg.gradingScale.length ? cfg.gradingScale : null;
+    const derivedLetter = !g.letter && finite(g.percent) && scale ? letterFor(g.percent, scale) : '';
     const letter = g.letter || derivedLetter || '';
     const derived = !g.letter && !!derivedLetter;
-    const note = derived ? 'Letter from your grading scale; Schoology did not report one.' : !letter && percent ? 'Confirm your grading scale to see a letter.' : '';
+    const assumed = derived && !scaleIsYours(cfg);
+    const note = assumed ? 'Letter estimated from a standard grading scale; Schoology did not report one. Set your school\u2019s scale in Grades.' : derived ? 'Letter from your grading scale; Schoology did not report one.' : '';
     let parts = [percent, letter && typeset(letter)];
     if (mode === 'percent') parts = [percent || typeset(letter)]; else if (mode === 'letter') parts = [letter ? typeset(letter) : percent];
-    return { text: parts.filter(Boolean).join(' \u2013 '), percent, letter, derived, note };
+    return { text: parts.filter(Boolean).join(' \u2013 '), percent, letter, derived, assumed, note };
   }
 
   root.NexusGradebook = { DISPLAYS, show, pair, typeset, rangeOf, scaleIsYours, parseGradeText, GRADING_PRESETS, GPA_PRESETS, DEFAULT_LEVELS, validateGradingScale, validateGpaScale, cleanRows, letterFor, pointsFor, gpaConfig, scaleSource, gpa, observe, HISTORY_MAX, series, ordinal, officialOf, describe };
