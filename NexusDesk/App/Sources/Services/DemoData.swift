@@ -8,6 +8,7 @@ import UniformTypeIdentifiers
 /// Made-up data for looking at the app while designing it (Debug builds only, `NEXUSDESK_DEMO=1`, only into an empty
 /// "Test data" folder). Nothing here is anyone's record: invented courses, work and times, relative to today.
 enum DemoData {
+    static let demoAccount = SyncAccount(host: "demo.schoology.com", userId: "1")
     static func seedIfRequested(_ store: Store) {
         let env = ProcessInfo.processInfo.environment
         guard env["NEXUSDESK_DEMO"] == "1", env["NEXUSDESK_HOME"] != nil, store.data.courses.isEmpty, store.data.tasks.isEmpty else { return }
@@ -19,6 +20,7 @@ enum DemoData {
         seedGrades()
         _ = try? store.mutate(stamping: false) { d in
             d.preferences.onboardingDone = true
+            if d.syncLink == nil { d.syncLink = SyncLink(account: demoAccount, now: Date()) }
             if let id = env["NEXUSDESK_LOOK"] { var l = LookState(); l.theme = id; d.preferences.look = l }
             let names: [(String, String, String)] = [("Biology 2", "#3E8EDE", "7101"), ("English Literature", "#D9547A", "7102"), ("Algebra 2", "#E8912D", "7103"),
                                                      ("World History", "#8A6BD1", "7104"), ("Spanish 3", "#5FA05A", "7105"), ("Studio Art", "#C9A227", "7106")]
@@ -146,7 +148,7 @@ enum DemoData {
             "7104": course("A", 94.0, 92.8, 0.3, changes: []),
             "7105": course("A-", 90.1, 90.1, 0.2, changes: [("graded", "Vocabulario 5", "10", "10", 5)]),
         ])
-        if let data = try? JSONEncoder().encode(snap) { GradeShare.stage(data, inbox: AppPaths.inbox); GradeShare.drain(inbox: AppPaths.inbox) }
+        if let data = try? JSONEncoder().encode(snap) { GradeShare.stage(data, account: demoAccount, inbox: AppPaths.inbox); GradeShare.drain(inbox: AppPaths.inbox, linked: demoAccount) }
     }
 }
 #endif

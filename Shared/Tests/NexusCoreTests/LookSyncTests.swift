@@ -155,8 +155,28 @@ final class AssetStoreTests: XCTestCase {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Contracts/look-sync-vectors.json")
         return try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
     }
-    private func ask(_ body: [String: Any]) throws -> BridgeHost.Response {
-        BridgeHost.handle(try JSONSerialization.data(withJSONObject: body), database: root.appendingPathComponent("nexus.sqlite"), inbox: inbox)
+    private let linked = SyncAccount(host: "school.schoology.com", userId: "111")
+    /// Pictures are exchanged only with the account Desk is linked to: by default the requester is that account.
+    private func ask(_ body: [String: Any], as who: SyncAccount? = SyncAccount(host: "school.schoology.com", userId: "111"), linkedTo: SyncAccount? = SyncAccount(host: "school.schoology.com", userId: "111")) throws -> BridgeHost.Response {
+        let db = root.appendingPathComponent("nexus.sqlite"), store = try Store(url: db)
+        try store.mutate { $0.syncLink = linkedTo.map { SyncLink(account: $0, now: Date()) } }
+        var body = body
+        if let who { body["account"] = ["host": who.host, "userId": who.userId] }
+        return BridgeHost.handle(try JSONSerialization.data(withJSONObject: body), database: db, inbox: inbox)
+    }
+
+    func testPicturesAreOnlyExchangedWithTheLinkedAccount() throws {
+        let url = ((try vectors())["assets"] as! [[String: Any]])[0]["dataUrl"] as! String
+        let id = AssetStore.id(of: url)
+        let other = SyncAccount(host: "school.schoology.com", userId: "222")
+        let put: [String: Any] = ["type": "asset", "protocol": 3, "action": "put", "asset": ["id": id, "part": 0, "parts": 1, "data": url]]
+        XCTAssertEqual(try ask(put, as: other).code, "other-account")
+        XCTAssertEqual(try ask(put, as: nil).code, "other-account", "no account named")
+        XCTAssertEqual(try ask(put, linkedTo: nil).code, "not-linked")
+        XCTAssertEqual(try ask(["type": "asset", "protocol": 3, "action": "list"], as: other).code, "other-account")
+        XCTAssertEqual(try ask(["type": "asset", "protocol": 3, "action": "get", "asset": ["id": id, "part": 0, "parts": 1, "data": ""]], as: other).code, "other-account")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: AssetStore.staging(inbox).path), "a refused request stages nothing")
+        XCTAssertTrue(try ask(put).ok, "the linked account still works")
     }
 
     func testTheSamePictureHasTheSameNameInBothProducts() throws {

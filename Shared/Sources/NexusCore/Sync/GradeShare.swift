@@ -38,7 +38,10 @@ public struct GradeSnapshot: Codable, Equatable, Sendable {
     public var v: Int
     public var at: Double
     public var courses: [String: CourseGrade]
-    public init(v: Int, at: Double, courses: [String: CourseGrade]) { self.v = v; self.at = at; self.courses = courses }
+    /// The Schoology account these grades belong to. Set by the bridge from the verified request, never taken from the extension's
+    /// own file, and checked again when filed and when shown.
+    public var account: SyncAccount?
+    public init(v: Int, at: Double, courses: [String: CourseGrade], account: SyncAccount? = nil) { self.v = v; self.at = at; self.courses = courses; self.account = account }
 }
 
 public enum GradeShare {
@@ -76,43 +79,56 @@ public enum GradeShare {
             guard !entry.letter.isEmpty || entry.pct != nil else { return nil }
             courses[id] = entry
         }
-        return GradeSnapshot(v: 1, at: at, courses: courses)
+        return GradeSnapshot(v: 1, at: at, courses: courses, account: raw.account?.isValid == true ? raw.account : nil)
     }
 
     // MARK: The inbox (the bridge only stages; the app files)
 
     /// Stages a checked snapshot. The bridge never writes the store.
     @discardableResult
-    public static func stage(_ snapshot: Data, inbox: URL) -> Bool {
-        guard validate(snapshot) != nil else { return false }
+    public static func stage(_ snapshot: Data, account: SyncAccount, inbox: URL) -> Bool {
+        guard var snap = validate(snapshot) else { return false }
+        snap.account = account
+        guard let snapshot = try? JSONEncoder().encode(snap) else { return false }
         let dir = staging(inbox)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         try? FileManager.default.removeItem(at: dir.appendingPathComponent("clear"))
         return (try? snapshot.write(to: dir.appendingPathComponent("snapshot.json"), options: .atomic)) != nil
     }
 
-    public static func stageClear(inbox: URL) {
+    public static func stageClear(account: SyncAccount, inbox: URL) {
         let dir = staging(inbox)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         try? FileManager.default.removeItem(at: dir.appendingPathComponent("snapshot.json"))
-        FileManager.default.createFile(atPath: dir.appendingPathComponent("clear").path, contents: Data())
+        FileManager.default.createFile(atPath: dir.appendingPathComponent("clear").path, contents: try? JSONEncoder().encode(account))
     }
 
-    /// Files what was staged. Returns true when what Desk holds changed.
+    /// Files what was staged, for the account the app is linked to now. A transfer for any other account (the link changed after
+    /// it was staged, or a stale one) is dropped and what is held stays untouched. A clear only erases grades of its own account.
+    /// Returns true when what Desk holds changed.
     @discardableResult
-    public static func drain(inbox: URL, into folder: URL = folder) -> Bool {
+    public static func drain(inbox: URL, linked: SyncAccount?, into folder: URL = folder) -> Bool {
         let dir = staging(inbox), fm = FileManager.default
+        let held = read(in: folder)
         if fm.fileExists(atPath: dir.appendingPathComponent("clear").path) {
+            let asked = (try? BoundedFile.read(dir.appendingPathComponent("clear"), limit: 400)).flatMap { try? JSONDecoder().decode(SyncAccount.self, from: $0) }
             try? fm.removeItem(at: dir.appendingPathComponent("clear"))
-            let had = fm.fileExists(atPath: folder.appendingPathComponent("grades.json").path)
+            guard let held, asked != nil, held.account == nil || held.account == asked else { return false }
             erase(in: folder)
-            return had
+            return true
         }
         let staged = dir.appendingPathComponent("snapshot.json")
         guard fm.fileExists(atPath: staged.path) else { return false }
         defer { try? fm.removeItem(at: staged) }
-        guard let data = try? BoundedFile.read(staged, limit: maxBytes), let snap = validate(data) else { return false }
-        if let have = read(in: folder), have.at > snap.at { return false }
+        guard let data = try? BoundedFile.read(staged, limit: maxBytes), let snap = validate(data), let owner = snap.account, owner == linked else { return false }
+        if let held, held.account == owner, held.at > snap.at { return false }
+        return write(snap, to: folder)
+    }
+
+    /// Replaces what is held with this snapshot, whole.
+    @discardableResult
+    static func write(_ snap: GradeSnapshot, to folder: URL) -> Bool {
+        let fm = FileManager.default
         try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
         guard let out = try? JSONEncoder().encode(snap) else { return false }
         let file = folder.appendingPathComponent("grades.json")

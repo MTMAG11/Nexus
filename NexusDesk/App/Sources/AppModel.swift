@@ -164,9 +164,17 @@ final class AppModel {
 
     /// What the extension shared about a course's grade, if the student turned that on.
     func grade(for course: Course) -> CourseGrade? {
-        guard let g = grades else { return nil }
+        // Only grades that belong to the account Desk is linked to are shown; otherwise they are kept, hidden, not erased.
+        guard let g = grades, let owner = g.account, owner == data.syncLink?.account else { return nil }
         for id in course.schoologyIDs ?? [] { if let x = g.courses[id] { return x } }
         return nil
+    }
+
+    /// Linking a different account is a deliberate act (the link has to be removed first), so grades held for the old account are
+    /// erased then. Unlinking alone keeps them, hidden, so linking the same account again shows them without a new transfer.
+    func dropGradesOfAnotherAccount() {
+        guard let g = grades, let owner = g.account, let link = data.syncLink?.account, owner != link else { return }
+        GradeShare.erase(); grades = nil; gradesRevision += 1
     }
 
     func eraseGrades() {
@@ -528,7 +536,8 @@ final class AppModel {
     private func processInbox() {
         Inbox.process(AppPaths.inbox) { try apply($0) }
         // Pictures sent by the extension are checked and filed here; the bridge only stages them.
-        if GradeShare.drain(inbox: AppPaths.inbox) { grades = GradeShare.read(); gradesRevision += 1 }
+        if GradeShare.drain(inbox: AppPaths.inbox, linked: data.syncLink?.account) { grades = GradeShare.read(); gradesRevision += 1 }
+        dropGradesOfAnotherAccount()
         let filed = AssetStore.drain(inbox: AppPaths.inbox)
         if filed.stored > 0 || assetsFull != (filed.full > 0) { assetsFull = filed.full > 0; assetsRevision += 1 }
         SyncQueue.process(AppPaths.inbox) { batch in

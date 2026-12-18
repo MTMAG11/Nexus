@@ -401,7 +401,7 @@ async function shareRound({ again = true } = {}) {
   await chrome.storage.local.set({ 'nx:deskSync': { scope, state: waiting || !reply.linked ? 'waiting' : 'ok', why: '', waiting, at: Date.now(), overridden: [...log, ...(kept.overridden || [])].slice(0, 20) } });
   let assets = { full: false, left: 0 };
   if (withLook && reply.linked) { try { assets = await assetRound(scope); } catch (_) { /* pictures are retried next round */ } }
-  if (withLook && reply.linked) { try { await gradesRound(data); } catch (_) { /* tried again next round */ } }
+  if (withLook && reply.linked) { try { await gradesRound(scope, data); } catch (_) { /* tried again next round */ } }
   if (assets.full) await chrome.storage.local.set({ 'nx:deskAssets': { full: true, at: Date.now() } });
   else await chrome.storage.local.remove('nx:deskAssets');
   // The app applies what was queued within a few seconds; one more look confirms it.
@@ -413,22 +413,24 @@ async function shareRound({ again = true } = {}) {
  * Grades, only when the student has turned that on: one way, to the app on this computer. Turning it off asks the app to erase
  * what it holds. An unchanged snapshot is not sent again.
  */
-async function gradesRound(data) {
+async function gradesRound(scope, data) {
   const on = (await nx.getSettings()).deskShare.grades === true;
-  const KEY = 'nx:deskGradesSent';
+  const KEY = 'nx:deskGradesSent', account = accountOf(scope);
   const sent = (await chrome.storage.local.get(KEY))[KEY];
-  if (!on) {
-    if (!sent) return;
-    const r = await nativeCall({ type: 'grades', protocol: 3, action: 'clear' });
-    if (r.ok) await chrome.storage.local.remove(KEY);
+  const p = NexusGradeShare.plan({ on, sent, held: (await chrome.storage.local.get('nx:deskOfficial'))['nx:deskOfficial'], scope });
+  if (p.dropOfficial) await chrome.storage.local.remove('nx:deskOfficial');
+  if (p.action === 'none') return;
+  if (p.action === 'clear') {
+    // Withdrawing consent asks Desk to erase the grades of the account they were sent for, and only that account's.
+    const r = await nativeCall({ type: 'grades', protocol: 3, action: 'clear', account: accountOf(p.clearFor) });
+    if (r.ok || r.code === 'other-account') await chrome.storage.local.remove(KEY);
     return;
   }
-  const official = ((await chrome.storage.local.get('nx:deskOfficial'))['nx:deskOfficial'] || {}).map;
-  const snap = NexusGradeShare.build(data, Date.now(), official);
+  const snap = NexusGradeShare.build(data, Date.now(), p.official);
   const d = NexusGradeShare.digest(snap);
-  if (sent && sent.digest === d) return;
-  const r = await nativeCall({ type: 'grades', protocol: 3, action: 'put', grades: snap });
-  if (r.ok) await chrome.storage.local.set({ [KEY]: { digest: d, at: snap.at } });
+  if (p.lastDigest === d) return;
+  const r = await nativeCall({ type: 'grades', protocol: 3, action: 'put', account, grades: snap });
+  if (r.ok) await chrome.storage.local.set({ [KEY]: { scope, digest: d, at: snap.at } });
 }
 
 /**
@@ -440,7 +442,7 @@ async function assetRound(scope) {
   const data = await nx.getData(scope);
   const wanted = [...new Set(Object.values(data.courses).flatMap((c) => [c.cover, c.coverArt]).map((v) => (ASSET.exec(v || '') || [])[1]).filter(Boolean))];
   if (!wanted.length) return { full: false, left: 0 };
-  const list = await nativeCall({ type: 'asset', protocol: 3, action: 'list' });
+  const list = await nativeCall({ type: 'asset', protocol: 3, action: 'list', account: accountOf(scope) });
   if (!list.ok || !Array.isArray(list.assets)) return { full: false, left: 0, unavailable: true };
   const theirs = new Set(list.assets.filter((x) => /^[a-f0-9]{24}$/.test(x)));
   const mine = await nx.getAssets(scope, wanted);
@@ -452,7 +454,7 @@ async function assetRound(scope) {
     const url = mine[id], parts = Math.max(1, Math.ceil(url.length / PART));
     if (parts > 8) continue;
     for (let i = 0; i < parts; i++) {
-      const r = await nativeCall({ type: 'asset', protocol: 3, action: 'put', asset: { id, part: i, parts, data: url.slice(i * PART, (i + 1) * PART) } });
+      const r = await nativeCall({ type: 'asset', protocol: 3, action: 'put', account: accountOf(scope), asset: { id, part: i, parts, data: url.slice(i * PART, (i + 1) * PART) } });
       if (!r.ok) { if (r.code === 'full') full = true; break; }
     }
   }
@@ -460,7 +462,7 @@ async function assetRound(scope) {
     if (did++ >= 3) break;
     let url = '', parts = 1;
     for (let i = 0; i < parts; i++) {
-      const r = await nativeCall({ type: 'asset', protocol: 3, action: 'get', asset: { id, part: i, parts: 1, data: '' } });
+      const r = await nativeCall({ type: 'asset', protocol: 3, action: 'get', account: accountOf(scope), asset: { id, part: i, parts: 1, data: '' } });
       if (!r.ok || !r.part || r.part.id !== id || r.part.part !== i || !(r.part.parts >= 1 && r.part.parts <= 8)) { url = ''; break; }
       parts = r.part.parts; url += String(r.part.data || '');
     }
@@ -988,18 +990,22 @@ const handlers = {
    * file holds school work and course looks (and grades only if asked), so it stays private; it is never uploaded.
    */
   /** The grade the dashboard shows for each course, kept so the next share to Desk is what the student sees here. */
-  async nxOfficial({ officials }) {
+  async nxOfficial({ officials, scope: pageScope }) {
     await ready;
     if (!NexusUtil.isObject(officials)) return { ok: false };
+    // Only for the account this browser is on now: a tab left open on another account, or an unverified one, changes nothing.
+    const scope = await currentScope();
+    if (!scope || pageScope !== scope) return { ok: false, why: 'account' };
     const map = {};
     for (const [id, o] of Object.entries(officials).slice(0, 80)) if (/^\d{4,20}$/.test(id) && NexusUtil.isObject(o)) map[id] = { letter: String(o.letter || '').slice(0, 6), percent: typeof o.percent === 'number' ? o.percent : null, period: String(o.period || '').slice(0, 30), at: Number(o.at) || 0, src: o.src === 'schoology' ? 'schoology' : 'entered' };
-    await chrome.storage.local.set({ 'nx:deskOfficial': { at: Date.now(), map } });
+    await chrome.storage.local.set({ 'nx:deskOfficial': { scope, at: Date.now(), map } });
     shareSoon(300);
     return { ok: true };
   },
-  async nxSnapshot({ grades, facts }) {
+  async nxSnapshot({ grades, facts, scope: pageScope }) {
     await ready;
     const scope = await currentScope();
+    if (scope && pageScope && pageScope !== scope) return { ok: false, error: 'This page was opened for another Schoology account. Reload it, then try again.' };
     if (!scope) return { ok: false, error: 'Nexus cannot confirm which Schoology account this is. Open Schoology, sign in, then try again.' };
     const stored = await state(), data = await nx.getData(scope), settings = await nx.getSettings(), replica = await nx.replica(), acc = accountOf(scope);
     const cal = await calOf(scope).read(), now = Date.now(), m = chrome.runtime.getManifest();

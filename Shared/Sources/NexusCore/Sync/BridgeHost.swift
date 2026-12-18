@@ -98,9 +98,9 @@ public enum BridgeHost {
                 let batch = try Inbox.queue(encoded, in: inbox, now: now)
                 return Response(ok: true, queued: checked.assignments.count, lastImport: last, batch: batch)
             case "asset":
-                return asset(request, inbox: inbox)
+                return asset(request, linked: data.syncLink?.account, inbox: inbox)
             case "grades":
-                return grades(request, linked: data.syncLink != nil, inbox: inbox)
+                return grades(request, linked: data.syncLink?.account, inbox: inbox)
             case "status":
                 let asked = (request.batches ?? []).prefix(200)
                 return Response(ok: true, lastImport: last,
@@ -113,17 +113,30 @@ public enum BridgeHost {
         }
     }
 
+    /// A request that names an account must name the one Desk is linked to. Anything else is refused and nothing is changed: it
+    /// is a stale tab, another account or an old exchange, never a reason to touch what is held.
+    private static func refusal(_ request: Request, linked: SyncAccount?) -> Response? {
+        guard let linked else { return Response(ok: false, error: "Link Nexus Desk to the extension first.", code: "not-linked") }
+        guard let who = request.account, who.isValid, who == linked else {
+            return Response(ok: false, error: "Nexus Desk is linked to a different Schoology account.", code: "other-account")
+        }
+        return nil
+    }
+
     /// Grades the student chose to show here: one way in, only from the linked account, checked, and filed by the app.
-    private static func grades(_ request: Request, linked: Bool, inbox: URL) -> Response {
-        guard linked else { return Response(ok: false, error: "Link Nexus Desk to the extension first.", code: "not-linked") }
+    /// A withdrawal (clear) is allowed for the account the grades belong to even after Desk has been unlinked.
+    private static func grades(_ request: Request, linked: SyncAccount?, inbox: URL) -> Response {
         switch request.action {
         case "put":
-            guard let g = request.grades, let data = try? JSONEncoder().encode(g), GradeShare.stage(data, inbox: inbox) else {
+            if let no = refusal(request, linked: linked) { return no }
+            guard let g = request.grades, let data = try? JSONEncoder().encode(g), let who = request.account, GradeShare.stage(data, account: who, inbox: inbox) else {
                 return Response(ok: false, error: "The grades could not be accepted.", code: "refused")
             }
             return Response(ok: true)
         case "clear":
-            GradeShare.stageClear(inbox: inbox)
+            guard let who = request.account, who.isValid else { return Response(ok: false, error: "The request could not be understood.", code: "refused") }
+            if let linked, linked != who { return Response(ok: false, error: "Nexus Desk is linked to a different Schoology account.", code: "other-account") }
+            GradeShare.stageClear(account: who, inbox: inbox)
             return Response(ok: true)
         default:
             return Response(ok: false, error: "Unknown request.")
@@ -131,8 +144,9 @@ public enum BridgeHost {
     }
 
     /// Pictures: which are held, one part of one, or a part being sent. Needs protocol 3 and is never part of an older exchange.
-    private static func asset(_ request: Request, inbox: URL) -> Response {
+    private static func asset(_ request: Request, linked: SyncAccount?, inbox: URL) -> Response {
         guard (request.protocolNumber ?? 0) >= 3 else { return Response(ok: false, error: "Update Nexus Desk or Nexus Extension so their sync versions match.", code: "version") }
+        if let no = refusal(request, linked: linked) { return no }
         switch request.action {
         case "list":
             return Response(ok: true, assets: AssetStore.held(inbox: inbox))

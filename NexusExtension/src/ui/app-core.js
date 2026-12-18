@@ -54,7 +54,7 @@
       cover: (id, change) => send({ type: 'nxCover', id, change, userId: options.userId ? options.userId() : undefined }),
       snapshot: async (grades) => {
         const ctx = state.ctx, F = root.NexusDeskFacts;
-        if (!ctx || !F) return send({ type: 'nxSnapshot', grades, facts: null });
+        if (!ctx || !F) return send({ type: 'nxSnapshot', grades, scope: ctx && ctx.scope, facts: null });
         // Library and web covers are drawn here (only a page can draw) so Desk can show the same artwork.
         const renders = {};
         for (const v of ctx.courseViews || []) {
@@ -63,7 +63,7 @@
           const url = await root.NexusCoverArt.render(c.cover, { remote: ctx.settings.images.remote === true });
           if (url) renders[v.id] = url;
         }
-        return send({ type: 'nxSnapshot', grades, facts: { officials: F.officials(ctx), defaults: F.defaults(ctx), timeZone: F.timeZone(ctx), renders } });
+        return send({ type: 'nxSnapshot', grades, scope: ctx.scope, facts: { officials: F.officials(ctx), defaults: F.defaults(ctx), timeZone: F.timeZone(ctx), renders } });
       },
       sweepImages: () => send({ type: 'nxSweepImages', userId: options.userId ? options.userId() : undefined }),
       setBackground: (dataUrl) => send({ type: 'nxBackground', dataUrl }),
@@ -109,10 +109,10 @@
     /** While grades are shared with Desk, the grade shown for each course is what Desk gets (the dashboard resolves it). */
     function shareOfficials(ctx) {
       if (ctx.restricted || !root.NexusDeskFacts || !ctx.settings.deskShare || ctx.settings.deskShare.grades !== true || !ctx.settings.features.desk) return;
-      const officials = root.NexusDeskFacts.officials(ctx), key = JSON.stringify(officials);
+      const officials = root.NexusDeskFacts.officials(ctx), key = ctx.scope + JSON.stringify(officials);
       if (state.officialsSent === key) return;
       state.officialsSent = key;
-      send({ type: 'nxOfficial', officials, userId: options.userId ? options.userId() : undefined }).catch(() => {});
+      send({ type: 'nxOfficial', officials, scope: ctx.scope, userId: options.userId ? options.userId() : undefined }).catch(() => {});
     }
 
     /** Library and web covers get a checked copy Nexus Desk can show. Once per cover, and only while Desk is linked. */

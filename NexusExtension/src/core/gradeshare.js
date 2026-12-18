@@ -59,5 +59,15 @@
   /** A short fingerprint, so an unchanged snapshot is not sent again. */
   const digest = (s) => { let h = 5381; const t = JSON.stringify(s.courses); for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(36) + ':' + t.length; };
 
-  root.NexusGradeShare = { LIMITS, sanitize, build, digest };
+  /**
+   * What to do about grades this round. Everything remembered (what was sent, what the dashboard resolved) belongs to one account;
+   * another account's never counts as this one's. Consent off means: erase what was sent, for the account it was sent for.
+   */
+  function plan({ on, sent, held, scope }) {
+    if (!on) return { action: sent ? 'clear' : 'none', clearFor: sent ? (sent.scope || scope) : null, dropOfficial: true };
+    const official = held && held.scope === scope ? held.map : undefined;
+    return { action: 'put', official, lastDigest: sent && sent.scope === scope ? sent.digest : null };
+  }
+
+  root.NexusGradeShare = { plan, LIMITS, sanitize, build, digest };
 })(typeof self !== 'undefined' ? self : this);

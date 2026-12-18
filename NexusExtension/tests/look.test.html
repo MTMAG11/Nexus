@@ -29,6 +29,16 @@
       check('shared tokens: background kinds', canon(T.BG_KINDS) === canon(tok.background.kinds));
     }
 
+    {
+      const P = NexusGradeShare.plan, A = 'school.schoology.com|1', B2 = 'school.schoology.com|2', map = { 7101: { letter: 'A' } };
+      check('grades plan: consent off and nothing sent does nothing', P({ on: false, sent: null, held: null, scope: A }).action === 'none');
+      check('grades plan: consent off erases for the account they were sent for, not the current one', canon(P({ on: false, sent: { scope: A, digest: 'x' }, held: null, scope: B2 })) === canon({ action: 'clear', clearFor: A, dropOfficial: true }));
+      check('grades plan: another account\'s resolved grades are never used', P({ on: true, sent: null, held: { scope: A, map }, scope: B2 }).official === undefined);
+      check('grades plan: this account\'s resolved grades are used', P({ on: true, sent: null, held: { scope: A, map }, scope: A }).official === map);
+      check('grades plan: a digest sent for another account is not "already sent"', P({ on: true, sent: { scope: A, digest: 'x' }, held: null, scope: B2 }).lastDigest === null);
+      check('grades plan: a digest sent for this account is remembered', P({ on: true, sent: { scope: A, digest: 'x' }, held: null, scope: A }).lastDigest === 'x');
+    }
+
     const builtin = await (await fetch('../../Contracts/builtin-themes.json')).json();
     check('shared: Contracts/builtin-themes.json is exactly the built-in themes (run the generator when a theme changes)', canon(builtin) === canon(NexusThemes.BUILTIN));
 
