@@ -21,11 +21,12 @@ enum CoverCache {
 
 extension Course {
     /// The asset a cover points at, when it is one Desk holds.
-    var coverAssetID: String? {
-        // a picture the user chose here is shown as it is; for a library or web cover the extension shares a checked copy
-        guard let c = cover?.hasPrefix("asset:") == true ? cover : coverArt, c.hasPrefix("asset:") else { return nil }
-        let id = String(c.dropFirst(6))
-        return AssetStore.isID(id) ? id : nil
+    var coverAssetID: String? { coverAssetIDs.first }
+    /// Pictures this cover can be drawn from, best first: a picture chosen here, then the checked copy the extension shared for a
+    /// library or web cover. The view uses the first Desk actually holds, so a reference to a picture that never arrived falls
+    /// back to the next, and finally to the drawn colour.
+    var coverAssetIDs: [String] {
+        [cover, coverArt].compactMap { $0 }.filter { $0.hasPrefix("asset:") }.map { String($0.dropFirst(6)) }.filter(AssetStore.isID)
     }
 }
 
@@ -54,7 +55,7 @@ struct CoverView: View {
     var body: some View {
         let _ = model.assetsRevision
         GeometryReader { geo in
-            if let id = course.coverAssetID, let image = CoverCache.image(id) {
+            if let image = course.coverAssetIDs.lazy.compactMap({ CoverCache.image($0) }).first {
                 let iw = max(1, image.size.width), ih = max(1, image.size.height)
                 let scale = max(geo.size.width / iw, geo.size.height / ih)
                 FilledImage(image: image, animate: !still)

@@ -351,6 +351,23 @@ final class SharedSyncTests: XCTestCase {
         let record = try XCTUnwrap(store.data.assignments.first { $0.schoologyID == parts[0] }).id
         try store.mutate { AssignmentActions.apply(parts[1] == "done" ? .complete : .reopen, to: [record], in: &$0) }
     }
+    /// A reply is paged by size too: large values never push it over what Chrome accepts, and every value still arrives once.
+    func testRepliesArePagedBySizeAndEveryValueArrivesOnce() throws {
+        let big = String(repeating: "x", count: 19_000)
+        let values = (0..<120).map { WireValue(key: "crs:\(host)/71\(String(format: "%02d", $0))", field: "nickname", value: .string(big), at: Stamp(ms: 5, by: "ext-1")) }
+        var pages: [[WireValue]] = []
+        var rest = values
+        while !rest.isEmpty {
+            let page = BridgeHost.page(rest)
+            XCTAssertFalse(page.isEmpty)
+            XCTAssertLessThanOrEqual(try JSONEncoder().encode(page).count, BridgeHost.maxReplyBytes)
+            pages.append(page); rest.removeFirst(page.count)
+        }
+        XCTAssertGreaterThan(pages.count, 1)
+        XCTAssertEqual(pages.flatMap { $0 }.map(\.key), values.map(\.key))
+        let one = BridgeHost.page([values[0]], bytes: 10)
+        XCTAssertEqual(one.count, 1, "a value over the limit still goes alone")
+    }
 }
 
 final class SharedSyncSafetyTests: XCTestCase {
@@ -375,4 +392,5 @@ final class SharedSyncSafetyTests: XCTestCase {
         let elsewhere = try ExtensionImport.decode(Data(item.replacingOccurrences(of: "a.schoology", with: "b.schoology").data(using: .utf8).map { Data(#"{"format":"nexusdesk-import","formatVersion":1,"assignments":["#.utf8) + $0 + Data("]}".utf8) }!))
         XCTAssertNotNil(ExtensionImport.otherAccount(elsewhere, data))
     }
+
 }

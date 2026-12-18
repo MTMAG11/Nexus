@@ -33,34 +33,45 @@ public enum SnapshotImport {
         return s
     }
 
-    /// Takes the snapshot into `data` and the folders given. Courses, work, schedule, looks and done marks go through the same
-    /// checks as the live link; pictures and grades are validated again here.
+    /// Takes the snapshot into `data` and the folders given, all or nothing. Everything is checked first, on a copy: the account must
+    /// be the one Desk is linked to (or Desk is unlinked), and every part must decode. Only when all of that holds is `data`
+    /// replaced and the pictures and grades filed, so a refused or broken snapshot changes nothing. Courses, work, schedule, looks and
+    /// done marks go through the same checks as the live link; pictures and grades are validated again here.
     @discardableResult
     public static func apply(_ s: DeskSnapshot, to data: inout AppData, replica: String = "snapshot", now: Date = Date(),
                              assets: URL = AssetStore.assetsFolder, grades: URL = GradeShare.folder) throws -> SnapshotReport {
-        var report = SnapshotReport()
+        if let linked = data.syncLink?.account, linked != s.account { throw StoreError(ExtensionImport.accountRefusal) }
+        var work = data, report = SnapshotReport()
         for w in s.works {
-            let bytes = try JSONEncoder().encode(w)
-            let run = ExtensionImport.apply(try ExtensionImport.decode(bytes), to: &data, now: now)
+            let run = ExtensionImport.apply(try ExtensionImport.decode(try JSONEncoder().encode(w)), to: &work, now: now)
+            if run.status == .failed { throw StoreError(run.message ?? "The snapshot could not be applied.") }
             report.assignments += run.added + run.updated
         }
-        if data.syncLink == nil || data.syncLink?.account == s.account {
-            let batch = SyncBatch(account: s.account, replica: replica, link: true, values: s.values)
-            guard SharedSync.receive(batch, in: &data, replica: replica, now: now) else { throw StoreError("The snapshot could not be applied.") }
+        guard SharedSync.receive(SyncBatch(account: s.account, replica: replica, link: true, values: s.values), in: &work, replica: replica, now: now) else {
+            throw StoreError("The snapshot could not be applied.")
         }
+        if work.preferences.schoolTimeZone == nil, let zone = s.schoolTimeZone, TimeZone(identifier: zone) != nil { work.preferences.schoolTimeZone = zone }
+        var pictures: [(String, String)] = []
         for (id, url) in s.assets {
             guard AssetStore.isID(id), AssetStore.id(of: url) == id else { report.picturesRefused += 1; continue }
+            pictures.append((id, url))
+        }
+        var snap: GradeSnapshot?
+        if let g = s.grades, let bytes = try? JSONEncoder().encode(g), var checked = GradeShare.validate(bytes) {
+            checked.account = s.account
+            let held = GradeShare.read(in: grades)
+            // grades already held for this account that are newer are kept; another account's are replaced (the link is new here)
+            if held == nil || held?.account != s.account || (held?.at ?? 0) <= checked.at { snap = checked }
+        }
+        // Everything held together: commit.
+        data = work
+        for (_, url) in pictures {
             switch AssetStore.store(url, in: assets) {
             case .stored, .already: report.pictures += 1
             case .refused, .full: report.picturesRefused += 1
             }
         }
-        if let g = s.grades, let bytes = try? JSONEncoder().encode(g), let snap = GradeShare.validate(bytes), let out = try? JSONEncoder().encode(snap) {
-            try? FileManager.default.createDirectory(at: grades, withIntermediateDirectories: true)
-            let file = grades.appendingPathComponent("grades.json")
-            if (try? out.write(to: file, options: .atomic)) != nil { try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path); report.grades = snap.courses.count }
-        }
-        if let zone = s.schoolTimeZone, TimeZone(identifier: zone) != nil { data.preferences.schoolTimeZone = zone }
+        if let snap, GradeShare.write(snap, to: grades) { report.grades = snap.courses.count }
         report.courses = data.courses.count
         return report
     }

@@ -60,6 +60,21 @@ public enum BridgeHost {
         public var part: AssetStore.Part?
     }
     static let pageSize = 1500
+    /// A page is also limited by size, with room left for the rest of the reply under `maxReplyBytes`: a few large values (presets,
+    /// long nicknames) must never push a reply over the limit, where Chrome would refuse it and sync would stop for good.
+    static let pageBytes = 700_000
+
+    /// The values that go in one reply: as many as fit by count and by encoded size, never none (a single value is at most
+    /// `SharedSync.valueBytes`). The rest follow on the next request, after the last slot sent.
+    static func page(_ values: [WireValue], bytes limit: Int = pageBytes, count: Int = pageSize) -> [WireValue] {
+        var out: [WireValue] = [], used = 0
+        for v in values {
+            let n = (try? JSONEncoder().encode(v).count) ?? 0
+            if !out.isEmpty && (used + n > limit || out.count >= count) { break }
+            out.append(v); used += n
+        }
+        return out
+    }
     /// Chrome refuses a native messaging reply over 1 MB; replies are paged to stay below it.
     public static let maxReplyBytes = 1_000_000
 
@@ -201,8 +216,9 @@ public enum BridgeHost {
         }
         saved.sort { $0.slot < $1.slot }
         if let after = request.after { saved.removeAll { $0.slot <= after } }
-        var response = Response(ok: true, linked: linked != nil, values: Array(saved.prefix(pageSize)))
-        if saved.count > pageSize { response.next = saved[pageSize - 1].slot }
+        let first = page(saved)
+        var response = Response(ok: true, linked: linked != nil, values: first)
+        if first.count < saved.count, let last = first.last { response.next = last.slot }
         if request.preview == true { response.unmatched = SharedSync.unmatched(data) }
         return response
     }

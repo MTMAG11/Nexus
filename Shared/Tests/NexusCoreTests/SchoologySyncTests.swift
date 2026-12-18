@@ -144,6 +144,17 @@ final class SchoologySyncTests: XCTestCase {
         }
     }
 
+    func testTheSchoolTimeZoneFromTheExtensionFillsAnEmptyChoiceOnly() {
+        var data = AppData()
+        var p = payload([item("8000002")]); p.schoolTimeZone = "America/Chicago"
+        apply(p, to: &data)
+        XCTAssertEqual(data.preferences.schoolTimeZone, "America/Chicago")
+        p.schoolTimeZone = "Europe/Paris"; apply(p, to: &data)
+        XCTAssertEqual(data.preferences.schoolTimeZone, "America/Chicago", "a zone already chosen is not replaced")
+        var other = AppData(); p.schoolTimeZone = "Not/AZone"; apply(p, to: &other)
+        XCTAssertNil(other.preferences.schoolTimeZone, "a name that is not a time zone is ignored")
+    }
+
     func testCoursesJoinByIdOrNameAndSectionButSeparateSectionsStayApart() {
         var data = AppData()
         _ = CourseDirectory.findOrCreate("World History : HIST1-S1-A", in: &data, now: now)

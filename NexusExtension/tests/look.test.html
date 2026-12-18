@@ -39,6 +39,33 @@
       check('grades plan: a digest sent for this account is remembered', P({ on: true, sent: { scope: A, digest: 'x' }, held: null, scope: A }).lastDigest === 'x');
     }
 
+    {
+      // defaults: the same for the live exchange and the snapshot, stamped 0, never overriding a choice
+      const host = 'school.schoology.com', art = { 'tide': 'a'.repeat(24) };
+      const defaults = { 7101: { color: '#AA5500', art: 'px-tide' }, 7102: { color: '#112233', art: '' }, 7103: { color: '#445566', art: 'px-tide' }, 99: { color: '#000000', art: '' } };
+      const data = { courses: { 7102: { color: '#0000ff' }, 7103: { cover: 'lib:px-tide' } } };
+      const got = L.defaultValues(data, host, defaults, 'rep-1', art), by = (k, f) => got.find((w) => w.key === 'crs:' + host + '/' + k && w.field === f);
+      check('defaults: a course with nothing chosen gets its colour, scene and the scene\'s picture', [by(7101, 'color').value, by(7101, 'cover').value, by(7101, 'coverArt').value], ['#aa5500', 'lib:px-tide', 'asset:' + art.tide]);
+      check('defaults: a chosen colour is never replaced', by(7102, 'color') === undefined);
+      check('defaults: a chosen library scene keeps its cover and gets only its picture', [by(7103, 'cover'), by(7103, 'coverArt').value], [undefined, 'asset:' + art.tide]);
+      check('defaults: a number that is not a Schoology course is ignored', got.every((w) => !w.key.endsWith('/99')));
+      check('defaults: every one is stamped 0 so it loses to any real edit', got.every((w) => w.at[0] === 0 && w.at[2] === 'rep-1'));
+      check('defaults: every one passes the same validation as a real value', got.every((w) => L.isValid({ ...w }, host)), got.filter((w) => !L.isValid({ ...w }, host)));
+      check('defaults: nothing without resolved facts', L.defaultValues(data, host, null, 'rep-1', art).length === 0);
+    }
+
+    {
+      // pages are limited by size as well as count
+      const big = (n) => ({ key: 'crs:h/7101', field: 'f' + n, value: 'x'.repeat(19000), at: [1, 0, 'r'] });
+      const vs = Array.from({ length: 200 }, (_, i) => big(i));
+      const first = S.pageLength(vs, 0);
+      check('pages: large values are paged by size, under the app\'s request limit', first > 0 && first < 200 && JSON.stringify(vs.slice(0, first)).length <= 1500000, first);
+      let sent = 0, rounds = 0; while (sent < vs.length) { sent += S.pageLength(vs, sent); rounds++; }
+      check('pages: every value goes out exactly once and the rounds end', [sent, rounds > 1], [vs.length, true]);
+      check('pages: one value larger than the limit still goes alone, never zero', S.pageLength([big(1)], 0, 100, 1500) === 1);
+      check('pages: small values still go by count', S.pageLength(Array.from({ length: 4000 }, () => ({ key: 'k', field: 'f', value: 1, at: [1, 0, 'r'] })), 0) === 1500);
+    }
+
     const builtin = await (await fetch('../../Contracts/builtin-themes.json')).json();
     check('shared: Contracts/builtin-themes.json is exactly the built-in themes (run the generator when a theme changes)', canon(builtin) === canon(NexusThemes.BUILTIN));
 

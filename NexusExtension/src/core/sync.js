@@ -16,6 +16,19 @@
 
   const isStamp = (s) => Array.isArray(s) && s.length === 3 && Number.isSafeInteger(s[0]) && s[0] >= 0
     && Number.isInteger(s[1]) && s[1] >= 0 && s[1] < 1e9 && typeof s[2] === 'string' && BY.test(s[2]);
+  /**
+   * How many of `values` from `start` go in one request: by count and by encoded size (Nexus Desk refuses a request over about
+   * 5 MB, and a few large values must not make every round fail). Never fewer than one.
+   */
+  function pageLength(values, start, maxChars = 1500000, maxCount = 1500) {
+    let n = 0, used = 0;
+    for (let i = start; i < values.length && n < maxCount; i++) {
+      const size = JSON.stringify(values[i]).length;
+      if (n && used + size > maxChars) break;
+      n++; used += size;
+    }
+    return n;
+  }
   const compare = (a, b) => a[0] - b[0] || a[1] - b[1] || (a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0);
   /** Later than now and than anything seen. */
   const nextStamp = (seen, by, now) => (seen && seen[0] >= now ? [seen[0], seen[1] + 1, by] : [now, 0, by]);
@@ -128,5 +141,5 @@
     return overridden;
   }
 
-  root.NexusSync = { PROTOCOL, MAX_FUTURE, isStamp, empty, compare, nextStamp, keyFor, idOf, isValid, merge, outgoing, pending, sanitize, project, capture, enrolment, absorb, absorbInto };
+  root.NexusSync = { pageLength, PROTOCOL, MAX_FUTURE, isStamp, empty, compare, nextStamp, keyFor, idOf, isValid, merge, outgoing, pending, sanitize, project, capture, enrolment, absorb, absorbInto };
 })(globalThis);

@@ -56,6 +56,21 @@ final class LookSyncTests: XCTestCase {
         XCTAssertEqual(d.sharedValues.first?.value, .string("#aa5500"))
     }
 
+    /// What the extension shows when nothing was chosen arrives stamped 0: it fills the course's look, and any later choice, here
+    /// or in the extension, wins over it.
+    func testADefaultFromTheExtensionFillsTheLookButLosesToAnyChoice() throws {
+        var d = linked(); let key = "crs:\(host)/7100"
+        let defaults = [WireValue(key: key, field: "color", value: .string("#aa5500"), at: Stamp(ms: 0, by: "ext-1")),
+                        WireValue(key: key, field: "cover", value: .string("lib:px-tide"), at: Stamp(ms: 0, by: "ext-1"))]
+        XCTAssertTrue(SharedSync.receive(SyncBatch(account: account, replica: "ext-1", link: false, values: defaults), in: &d, replica: "desk-1", now: Date()))
+        XCTAssertEqual(d.courses[0].colorHex.lowercased(), "#aa5500"); XCTAssertEqual(d.courses[0].cover, "lib:px-tide")
+        // a choice made in Desk is stamped later and survives the same default arriving again
+        let before = d; d.courses[0].colorHex = "#112233"; var newest: Stamp?
+        LookSync.capture(before: before, after: &d, account: account.scope, replica: "desk-1", now: Date(), newest: &newest)
+        XCTAssertTrue(SharedSync.receive(SyncBatch(account: account, replica: "ext-1", link: false, values: defaults), in: &d, replica: "desk-1", now: Date()))
+        XCTAssertEqual(d.courses[0].colorHex.lowercased(), "#112233", "a default never replaces a choice")
+    }
+
     func testClearingANicknameIsAValueAndAnArrivingValueIsNotRestamped() throws {
         var d = linked(); d.courses[0].nickname = "Bio"
         var before = d
@@ -215,6 +230,49 @@ final class AssetStoreTests: XCTestCase {
         XCTAssertEqual(r.stored, 1)
         XCTAssertEqual(AssetStore.read(id, in: kept), big)
         XCTAssertTrue((try FileManager.default.contentsOfDirectory(atPath: AssetStore.staging(inbox).path)).isEmpty)
+    }
+
+    private func parts(of big: String) -> [String] {
+        (0..<((big.count + AssetStore.partChars - 1) / AssetStore.partChars)).map { i in
+            let from = big.index(big.startIndex, offsetBy: i * AssetStore.partChars)
+            return String(big[from..<big.index(from, offsetBy: min(AssetStore.partChars, big.distance(from: from, to: big.endIndex)))])
+        }
+    }
+    private func send(_ id: String, _ index: Int, of all: [String]) throws -> BridgeHost.Response {
+        try ask(["type": "asset", "protocol": 3, "action": "put", "asset": ["id": id, "part": index, "parts": all.count, "data": all[index]]])
+    }
+    private var bigPicture: String { "data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw" + String(repeating: "A", count: 900_000) }
+
+    /// A transfer cut off between parts is never listed as held, can be finished later by sending the rest, and an old leftover is dropped.
+    func testAnInterruptedTransferIsNotHeldCanResumeAndExpires() throws {
+        let big = bigPicture, id = AssetStore.id(of: big), all = parts(of: big)
+        XCTAssertTrue(try send(id, 0, of: all).ok); XCTAssertTrue(try send(id, 1, of: all).ok)
+        XCTAssertEqual(try ask(["type": "asset", "protocol": 3, "action": "list"]).assets, [], "a partial picture is not held")
+        XCTAssertEqual(AssetStore.drain(inbox: inbox, into: kept).stored, 0)
+        XCTAssertTrue(try send(id, 1, of: all).ok, "a repeated part is harmless")
+        XCTAssertTrue(try send(id, 2, of: all).ok)
+        XCTAssertEqual(try ask(["type": "asset", "protocol": 3, "action": "list"]).assets, [id], "complete once the last part is in")
+        XCTAssertEqual(AssetStore.drain(inbox: inbox, into: kept).stored, 1); XCTAssertEqual(AssetStore.read(id, in: kept), big)
+        // a leftover from a transfer nobody finished goes after a day
+        let other = big + "A", oid = AssetStore.id(of: other), oall = parts(of: other)
+        XCTAssertTrue(try send(oid, 0, of: oall).ok)
+        let left = AssetStore.staging(inbox).appendingPathComponent("\(oid).0of\(oall.count).part")
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-90_000)], ofItemAtPath: left.path)
+        AssetStore.drain(inbox: inbox, into: kept)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: left.path))
+    }
+
+    /// A part damaged in transit makes the whole fail its name: nothing is kept and no part is left to confuse a retry.
+    func testACorruptedTransferIsRefusedWholeAndLeavesNothing() throws {
+        let big = bigPicture, id = AssetStore.id(of: big); var all = parts(of: big)
+        all[1] = String(all[1].dropLast()) + "B"
+        _ = try send(id, 0, of: all); _ = try send(id, 1, of: all)
+        XCTAssertFalse(try send(id, 2, of: all).ok)
+        XCTAssertEqual(try ask(["type": "asset", "protocol": 3, "action": "list"]).assets, [])
+        XCTAssertEqual((try? FileManager.default.contentsOfDirectory(atPath: AssetStore.staging(inbox).path)) ?? [], [], "no leftovers")
+        all = parts(of: big)   // a clean retry works
+        for i in 0..<all.count { XCTAssertTrue(try send(id, i, of: all).ok) }
+        XCTAssertEqual(AssetStore.drain(inbox: inbox, into: kept).stored, 1)
     }
 
     func testAWrongNameOrOldProtocolIsRefused() throws {

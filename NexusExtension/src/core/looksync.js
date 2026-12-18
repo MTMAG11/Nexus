@@ -147,6 +147,28 @@
     return out;
   }
 
+  /**
+   * What the dashboard shows for a course when nothing was chosen: its own colour and a default pixel-art scene (a `lib:px-` cover
+   * and the scene's animated picture). Sent in both the live exchange and the test snapshot, stamped at time 0: they fill an
+   * empty slot in Nexus Desk and lose to any choice made on either side. Nothing is stored on this side, so a default never
+   * becomes a choice. `defaults` is what the dashboard resolved ({id: {color, art}}); `artIds` names each scene's picture.
+   */
+  function defaultValues(data, host, defaults, replica, artIds) {
+    const out = [], at = [0, 0, replica];
+    if (!U.isObject(defaults)) return out;
+    for (const [id, d] of Object.entries(defaults).slice(0, 80)) {
+      const key = courseKey(host, id); if (!key || !U.isObject(d)) continue;
+      const mine = (data.courses || {})[id] || {};
+      if (!mine.color && HEX.test(d.color || '')) out.push({ key, field: 'color', value: String(d.color).toLowerCase(), at });
+      const cover = mine.cover || '';
+      const scene = !cover && /^px-[a-z0-9-]{1,40}$/.test(d.art || '') ? d.art : /^lib:px-[a-z0-9-]{1,40}$/.test(cover) ? cover.slice(4) : '';
+      if (!cover && scene) out.push({ key, field: 'cover', value: 'lib:' + scene, at });
+      const art = scene && !mine.coverArt && U.isObject(artIds) ? artIds[scene.slice(3)] : '';
+      if (art && /^[a-f0-9]{24}$/.test(art)) out.push({ key, field: 'coverArt', value: 'asset:' + art, at });
+    }
+    return out;
+  }
+
   // ---------- validation of what the other side sends
   const FIELD = /^[a-zA-Z][a-zA-Z0-9:._ -]{0,63}$/;
   const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -187,5 +209,5 @@
   }
 
   root.NexusLookSync = { PROTOCOL: 3, COURSE_FIELDS, LOOK_SCALARS, LOOK_KEY, courseKey, courseIdOf, presetKey, kindOf, courseFields, applyCourse, blankCourse, captureCourses,
-    projectCourses, lookFields, presetFields, captureSettings, projectSettings, enrolment, isValid };
+    projectCourses, defaultValues, lookFields, presetFields, captureSettings, projectSettings, enrolment, isValid };
 })(globalThis);

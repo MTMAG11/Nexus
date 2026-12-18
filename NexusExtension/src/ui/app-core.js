@@ -101,18 +101,20 @@
       state.ctx = ctx;
       rememberArt(ctx);
       shareCoverArt(ctx);
-      shareOfficials(ctx);
+      shareFacts(ctx);
       if (light && lightUpdate(ctx)) return;
       draw();
     }
 
-    /** While grades are shared with Desk, the grade shown for each course is what Desk gets (the dashboard resolves it). */
-    function shareOfficials(ctx) {
-      if (ctx.restricted || !root.NexusDeskFacts || !ctx.settings.deskShare || ctx.settings.deskShare.grades !== true || !ctx.settings.features.desk) return;
-      const officials = root.NexusDeskFacts.officials(ctx), key = ctx.scope + JSON.stringify(officials);
-      if (state.officialsSent === key) return;
-      state.officialsSent = key;
-      send({ type: 'nxOfficial', officials, scope: ctx.scope, userId: options.userId ? options.userId() : undefined }).catch(() => {});
+    /** What only the dashboard can work out goes to the background for the next exchange with Desk (see `nxFacts`). */
+    function shareFacts(ctx) {
+      if (ctx.restricted || !root.NexusDeskFacts || !ctx.settings.features.desk) return;
+      const share = ctx.settings.deskShare && ctx.settings.deskShare.grades === true;
+      const facts = { officials: share ? root.NexusDeskFacts.officials(ctx) : {}, defaults: root.NexusDeskFacts.defaults(ctx), timeZone: root.NexusDeskFacts.timeZone(ctx) };
+      const key = ctx.scope + JSON.stringify(facts);
+      if (state.factsSent === key) return;
+      state.factsSent = key;
+      send({ type: 'nxFacts', ...facts, scope: ctx.scope, userId: options.userId ? options.userId() : undefined }).catch(() => {});
     }
 
     /** Library and web covers get a checked copy Nexus Desk can show. Once per cover, and only while Desk is linked. */

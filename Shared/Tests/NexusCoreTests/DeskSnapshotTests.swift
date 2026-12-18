@@ -28,6 +28,43 @@ final class DeskSnapshotTests: XCTestCase {
         XCTAssertEqual(GradeShare.read(in: root.appendingPathComponent("Grades"))?.courses["7101"]?.letter, "A")
     }
 
+    private var assetsDir: URL { root.appendingPathComponent("Assets") }
+    private var gradesDir: URL { root.appendingPathComponent("Grades") }
+
+    /// A snapshot of another account into a linked Desk: refused whole, with nothing touched.
+    func testAnotherAccountsSnapshotChangesNothing() throws {
+        var data = AppData(); data.syncLink = SyncLink(account: SyncAccount(host: "school.schoology.com", userId: "1"), now: Date())
+        let before = data
+        XCTAssertThrowsError(try SnapshotImport.apply(try SnapshotImport.decode(file()), to: &data, assets: assetsDir, grades: gradesDir))
+        XCTAssertEqual(data.assignments.count, before.assignments.count); XCTAssertEqual(data.syncLink?.account.userId, "1")
+        XCTAssertTrue(data.sharedValues.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: assetsDir.path)); XCTAssertNil(GradeShare.read(in: gradesDir))
+    }
+
+    /// A snapshot with a part that cannot be applied does not leave the parts before it behind.
+    func testABrokenSnapshotIsAllOrNothing() throws {
+        var doc = try JSONSerialization.jsonObject(with: file()) as! [String: Any]
+        var works = doc["works"] as! [[String: Any]]; works.append(["format": "nexusdesk-import", "formatVersion": 9, "assignments": []]); doc["works"] = works
+        var data = AppData()
+        XCTAssertThrowsError(try SnapshotImport.apply(try SnapshotImport.decode(try JSONSerialization.data(withJSONObject: doc)), to: &data, assets: assetsDir, grades: gradesDir))
+        XCTAssertTrue(data.assignments.isEmpty, "the first part was not kept"); XCTAssertNil(data.syncLink)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: assetsDir.path)); XCTAssertNil(GradeShare.read(in: gradesDir))
+    }
+
+    func testGradesAreFiledForTheSnapshotsAccountAndOlderOnesNeverReplaceNewer() throws {
+        let mine = SyncAccount(host: "school.schoology.com", userId: "9"), other = SyncAccount(host: "school.schoology.com", userId: "1")
+        // another account's grades are replaced when the snapshot is imported into an unlinked folder
+        GradeShare.write(GradeSnapshot(v: 1, at: 9_999_999, courses: ["7101": CourseGrade(period: "", letter: "F", pct: 1, at: 1, src: "schoology", series: [], changes: [])], account: other), to: gradesDir)
+        var data = AppData()
+        try SnapshotImport.apply(try SnapshotImport.decode(file()), to: &data, assets: assetsDir, grades: gradesDir)
+        XCTAssertEqual(GradeShare.read(in: gradesDir)?.account, mine); XCTAssertEqual(GradeShare.read(in: gradesDir)?.courses["7101"]?.letter, "A")
+        // the same account's newer grades are kept over an older snapshot
+        GradeShare.write(GradeSnapshot(v: 1, at: 9_999_999, courses: ["7101": CourseGrade(period: "", letter: "B", pct: 85, at: 1, src: "schoology", series: [], changes: [])], account: mine), to: gradesDir)
+        var again = AppData()
+        try SnapshotImport.apply(try SnapshotImport.decode(file()), to: &again, assets: assetsDir, grades: gradesDir)
+        XCTAssertEqual(GradeShare.read(in: gradesDir)?.courses["7101"]?.letter, "B")
+    }
+
     func testRefusesAnythingElse() {
         XCTAssertThrowsError(try SnapshotImport.decode(file(format: "something-else")))
         XCTAssertThrowsError(try SnapshotImport.decode(Data("{}".utf8)))

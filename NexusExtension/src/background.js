@@ -183,10 +183,16 @@ const context = (stored) => ({ courses: stored.courses, host: stored.origin ? ne
 
 /** Whose work is being sent. Only over the direct connection, never in an export file. */
 const accountOf = (scope) => { const [host, userId] = String(scope).split('|'); return { host, userId }; };
+/** The school's time zone as the dashboard works it out, for this account only. */
+async function zoneOf(scope) {
+  const f = (await chrome.storage.local.get('nx:deskFacts'))['nx:deskFacts'];
+  return f && f.scope === scope ? f.timeZone || '' : '';
+}
 const nativePayload = async (list, parserVersion, complete, warnings, stored) => {
   const scope = await currentScope();
   const out = NexusShared.payload(list, parserVersion, complete, warnings, context(stored));
-  return scope ? { ...out, account: accountOf(scope) } : out;
+  const zone = scope ? await zoneOf(scope) : '';
+  return scope ? { ...out, account: accountOf(scope), ...(zone ? { schoolTimeZone: zone } : {}) } : out;
 };
 
 /**
@@ -322,13 +328,14 @@ async function exchange(scope, outgoing, extra, protocol = 1) {
   const got = [];
   let after, sent = 0, linked = false, unmatched = 0;
   do {
-    const reply = await native({ type: 'sync', protocol, account: accountOf(scope), replica, values: outgoing.slice(sent, sent + SHARE_PAGE), after, ...extra });
+    const take = NexusSync.pageLength(outgoing, sent, 1500000, SHARE_PAGE);
+    const reply = await native({ type: 'sync', protocol, account: accountOf(scope), replica, values: outgoing.slice(sent, sent + take), after, ...extra });
     if (!reply.ok) return reply;
     if (!Array.isArray(reply.values)) return { ok: false, error: 'Nexus Desk sent no values. Update the app.' };
     got.push(...reply.values);
     linked = !!reply.linked;
     unmatched = reply.unmatched || 0;
-    sent += SHARE_PAGE;
+    sent += take;
     after = reply.next || (sent < outgoing.length ? END : undefined);
   } while (after || sent < outgoing.length);
   const host = accountOf(scope).host, now = Date.now();
@@ -337,6 +344,8 @@ async function exchange(scope, outgoing, extra, protocol = 1) {
 }
 
 let shareTimer = null;
+/** The default scenes' pictures for the round in progress, so the picture exchange can send them too. */
+let deskDefaultArt = {};
 function shareSoon(delay = 1500) {
   clearTimeout(shareTimer);
   shareTimer = setTimeout(() => locked(shareRound).catch(() => {}), delay);
@@ -368,7 +377,9 @@ async function shareRound({ again = true } = {}) {
   const lookOf = (shared) => (withLook ? shared : { ...shared, values: Object.fromEntries(Object.entries(shared.values).filter(([k]) => !k.startsWith('crs:'))) });
   const lookState = withLook ? await nx.getLook() : null;
   const dataShared = lookOf(data.shared);
-  const out = NexusSync.outgoing(dataShared).concat(withCalendar ? NexusSync.outgoing(calState.shared) : [], lookState ? NexusSync.outgoing(lookState) : []);
+  const defaults = withLook ? await deskDefaults(scope, data, await nx.replica()) : { values: [], assets: {} };
+  deskDefaultArt = defaults.assets;
+  const out = NexusSync.outgoing(dataShared).concat(withCalendar ? NexusSync.outgoing(calState.shared) : [], lookState ? NexusSync.outgoing(lookState) : [], defaults.values);
   const reply = await exchange(scope, out, { link: !data.shared.confirmed, ...(withCalendar ? { calendar: true } : {}) }, withLook ? 3 : withCalendar ? 2 : 1);
   // The account may have changed while the app was answering: nothing is then written anywhere.
   if (gen !== (await generation()) || scope !== (await currentScope())) return { ok: false, why: 'account' };
@@ -386,7 +397,8 @@ async function shareRound({ again = true } = {}) {
   let overridden = [];
   const after = await nx.mutateData(scope, (d) => {
     if (!d.shared.linked) return;
-    overridden = NexusSync.absorb(d, host, reply.values.filter((w) => w.key.startsWith('sgy:') || (withLook && NexusLookSync.kindOf(w.key) === 'course')));
+    // Defaults (stamped 0) only ever fill an empty slot in Desk: coming back, they are not this side's choice.
+    overridden = NexusSync.absorb(d, host, reply.values.filter((w) => w.key.startsWith('sgy:') || (withLook && NexusLookSync.kindOf(w.key) === 'course' && w.at[0] > 0)));
     if (reply.linked) d.shared.confirmed = true;
   }, { quiet: true });
   if (withCalendar) await cal.absorb(reply.values.filter((w) => ['event', 'schedule', 'colour'].includes(NexusCalSync.kindOf(w.key))), host);
@@ -417,8 +429,8 @@ async function gradesRound(scope, data) {
   const on = (await nx.getSettings()).deskShare.grades === true;
   const KEY = 'nx:deskGradesSent', account = accountOf(scope);
   const sent = (await chrome.storage.local.get(KEY))[KEY];
-  const p = NexusGradeShare.plan({ on, sent, held: (await chrome.storage.local.get('nx:deskOfficial'))['nx:deskOfficial'], scope });
-  if (p.dropOfficial) await chrome.storage.local.remove('nx:deskOfficial');
+  const p = NexusGradeShare.plan({ on, sent, held: heldOfficials((await chrome.storage.local.get('nx:deskFacts'))['nx:deskFacts']), scope });
+  if (p.dropOfficial) await dropOfficials();
   if (p.action === 'none') return;
   if (p.action === 'clear') {
     // Withdrawing consent asks Desk to erase the grades of the account they were sent for, and only that account's.
@@ -433,6 +445,43 @@ async function gradesRound(scope, data) {
   if (r.ok) await chrome.storage.local.set({ [KEY]: { scope, digest: d, at: snap.at } });
 }
 
+const heldOfficials = (f) => (f && f.officials ? { scope: f.scope, map: f.officials } : null);
+/** Grades are only kept here while sharing is on. */
+async function dropOfficials() {
+  const f = (await chrome.storage.local.get('nx:deskFacts'))['nx:deskFacts'];
+  if (f && f.officials && Object.keys(f.officials).length) await chrome.storage.local.set({ 'nx:deskFacts': { ...f, officials: {} } });
+}
+
+const gifCache = new Map();
+/** A packaged scene's animated picture, read from the extension's own files so it stays animated; '' when it cannot be had. */
+async function sceneGif(name) {
+  if (!/^[a-z0-9-]{1,40}$/.test(name)) return '';
+  if (gifCache.has(name)) return gifCache.get(name);
+  let url = '';
+  try {
+    const res = await fetch(chrome.runtime.getURL('src/media/pixel/' + name + '.gif'));
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    url = res.ok ? 'data:image/gif;base64,' + btoa(bin) : '';
+    if (!NexusImages.checkDataUrl(url).ok) url = '';
+  } catch (_) { url = ''; }
+  gifCache.set(name, url);
+  return url;
+}
+
+/**
+ * The defaults Desk should show (see `NexusLookSync.defaultValues`) and the pictures they name. The one place both the live
+ * exchange and the test snapshot take them from.
+ */
+async function deskDefaults(scope, data, replica) {
+  const f = (await chrome.storage.local.get('nx:deskFacts'))['nx:deskFacts'];
+  if (!f || f.scope !== scope || !f.defaults) return { values: [], assets: {} };
+  const names = [...new Set(Object.values(f.defaults).map((d) => d.art).concat(Object.values(data.courses || {}).map((c) => (/^lib:px-/.test(c.cover || '') && !c.coverArt ? c.cover.slice(4) : ''))).filter(Boolean))];
+  const artIds = {}, assets = {};
+  for (const n of names) { const url = await sceneGif(n.slice(3)); if (url) { const id = await NexusImages.assetId(url); artIds[n.slice(3)] = id; assets[id] = url; } }
+  return { values: NexusLookSync.defaultValues(data, accountOf(scope).host, f.defaults, replica, artIds), assets, timeZone: f.timeZone || '' };
+}
+
 /**
  * Pictures travel by content: a cover named asset:<id> reaches the other product as that same picture, in parts, checked
  * against its name. Only what one side lacks is moved, a few at a time. A side with no room says so; nothing is removed.
@@ -441,11 +490,12 @@ async function assetRound(scope) {
   const ASSET = /^asset:([a-f0-9]{24})$/;
   const data = await nx.getData(scope);
   const wanted = [...new Set(Object.values(data.courses).flatMap((c) => [c.cover, c.coverArt]).map((v) => (ASSET.exec(v || '') || [])[1]).filter(Boolean))];
+  for (const id of Object.keys(deskDefaultArt)) if (!wanted.includes(id)) wanted.push(id);
   if (!wanted.length) return { full: false, left: 0 };
   const list = await nativeCall({ type: 'asset', protocol: 3, action: 'list', account: accountOf(scope) });
   if (!list.ok || !Array.isArray(list.assets)) return { full: false, left: 0, unavailable: true };
   const theirs = new Set(list.assets.filter((x) => /^[a-f0-9]{24}$/.test(x)));
-  const mine = await nx.getAssets(scope, wanted);
+  const mine = { ...(await nx.getAssets(scope, wanted)), ...deskDefaultArt };
   const toSend = wanted.filter((id) => mine[id] && !theirs.has(id)), toGet = wanted.filter((id) => !mine[id] && theirs.has(id));
   const PART = 400000;
   let full = false, did = 0;
@@ -672,7 +722,7 @@ async function onAlarm() {
   await startSync({ mode: !lastSync?.fullAt || Date.now() - lastSync.fullAt > week ? 'full' : 'quick' });
 }
 
-const PAGE_MESSAGES = new Set(['scanned', 'signedOut', 'nxGrades', 'nxAdoptLegacy', 'nxClearCollected', 'nxOp', 'nxCal', 'nxCover', 'nxCoverArt', 'nxSnapshot', 'nxOfficial', 'nxSweepImages', 'nxSettings', 'openPage', 'nxRefresh', 'nxCancel', 'nxEnsure', 'nxIndex']);
+const PAGE_MESSAGES = new Set(['scanned', 'signedOut', 'nxGrades', 'nxAdoptLegacy', 'nxClearCollected', 'nxOp', 'nxCal', 'nxCover', 'nxCoverArt', 'nxSnapshot', 'nxFacts', 'nxSweepImages', 'nxSettings', 'openPage', 'nxRefresh', 'nxCancel', 'nxEnsure', 'nxIndex']);
 const OWN_PAGES = new Set(['app/app.html', 'manage.html', 'desk.html']);
 
 const handlers = {
@@ -989,16 +1039,23 @@ const handlers = {
    * test data (Nexus Desk › Settings › Data › Import Snapshot). Nothing here changes any data, links anything or contacts anything. The
    * file holds school work and course looks (and grades only if asked), so it stays private; it is never uploaded.
    */
-  /** The grade the dashboard shows for each course, kept so the next share to Desk is what the student sees here. */
-  async nxOfficial({ officials, scope: pageScope }) {
+  /**
+   * What only the dashboard can work out, kept for the next exchange with Desk: the grade shown for each course (only while the
+   * student shares grades), the colour and default scene each course has when none was chosen, and the school's time zone. It is
+   * stored for one account; a tab left open on another account, or an unverified one, changes nothing.
+   */
+  async nxFacts({ officials, defaults, timeZone, scope: pageScope }) {
     await ready;
-    if (!NexusUtil.isObject(officials)) return { ok: false };
-    // Only for the account this browser is on now: a tab left open on another account, or an unverified one, changes nothing.
     const scope = await currentScope();
     if (!scope || pageScope !== scope) return { ok: false, why: 'account' };
-    const map = {};
-    for (const [id, o] of Object.entries(officials).slice(0, 80)) if (/^\d{4,20}$/.test(id) && NexusUtil.isObject(o)) map[id] = { letter: String(o.letter || '').slice(0, 6), percent: typeof o.percent === 'number' ? o.percent : null, period: String(o.period || '').slice(0, 30), at: Number(o.at) || 0, src: o.src === 'schoology' ? 'schoology' : 'entered' };
-    await chrome.storage.local.set({ 'nx:deskOfficial': { scope, at: Date.now(), map } });
+    const facts = { scope, at: Date.now(), officials: {}, defaults: {}, timeZone: /^[A-Za-z_]+(\/[A-Za-z0-9_+\-]+){1,2}$/.test(timeZone || '') ? timeZone : '' };
+    if (NexusUtil.isObject(officials)) for (const [id, o] of Object.entries(officials).slice(0, 80)) {
+      if (/^\d{4,20}$/.test(id) && NexusUtil.isObject(o)) facts.officials[id] = { letter: String(o.letter || '').slice(0, 6), percent: typeof o.percent === 'number' ? o.percent : null, period: String(o.period || '').slice(0, 30), at: Number(o.at) || 0, src: o.src === 'schoology' ? 'schoology' : 'entered' };
+    }
+    if (NexusUtil.isObject(defaults)) for (const [id, d] of Object.entries(defaults).slice(0, 80)) {
+      if (/^\d{4,20}$/.test(id) && NexusUtil.isObject(d)) facts.defaults[id] = { color: /^#[0-9a-fA-F]{6}$/.test(d.color || '') ? d.color : '', art: /^px-[a-z0-9-]{1,40}$/.test(d.art || '') ? d.art : '' };
+    }
+    await chrome.storage.local.set({ 'nx:deskFacts': facts });
     shareSoon(300);
     return { ok: true };
   },
@@ -1011,34 +1068,23 @@ const handlers = {
     const cal = await calOf(scope).read(), now = Date.now(), m = chrome.runtime.getManifest();
     const values = [...NexusSync.enrolment(data, acc.host, replica), ...NexusLookSync.enrolment(data, settings, acc.host, replica, now), ...NexusCalSync.enrolment(cal, replica)];
     const list = Object.values(stored.items || {}).filter((i) => i.due);
-    const works = NexusShared.chunks(list).map((part) => NexusShared.payload(part, m.version, stored.lastSync?.status !== 'partial', [], context(stored)));
+    const zoneNow = await zoneOf(scope);
+    const works = NexusShared.chunks(list).map((part) => ({ ...NexusShared.payload(part, m.version, stored.lastSync?.status !== 'partial', [], context(stored)), ...(zoneNow ? { schoolTimeZone: zoneNow } : {}) }));
     const ASSET = /^asset:([a-f0-9]{24})$/;
     const ids = [...new Set(Object.values(data.courses).flatMap((c) => [c.cover, c.coverArt]).map((v) => (ASSET.exec(v || '') || [])[1]).filter(Boolean))];
-    const assets = await nx.getAssets(scope, ids), have = new Set(values.map((w) => w.key + '|' + w.field));
-    const put = (id, field, value) => { const key = NexusLookSync.courseKey(acc.host, id); if (key && !have.has(key + '|' + field)) { have.add(key + '|' + field); values.push({ key, field, value, at: [now, 0, replica] }); } };
-    // What the dashboard shows when nothing was chosen (colour and the default pixel-art scene) and a copy of library or web covers,
-    // so Desk looks the same. These are stamped as values here only for this read-only copy; nothing is stored or linked.
-    const gif = async (name) => {
-      try {
-        const res = await fetch(chrome.runtime.getURL('src/media/pixel/' + name + '.gif'));
-        const bytes = new Uint8Array(await res.arrayBuffer());
-        let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-        const url = res.ok ? 'data:image/gif;base64,' + btoa(bin) : '';
-        return NexusImages.checkDataUrl(url).ok ? url : '';
-      } catch (_) { return ''; }
-    };
-    const attach = async (id, url) => { if (!url || !NexusImages.checkDataUrl(url).ok) return; const art = await NexusImages.assetId(url); assets[art] = url; put(id, 'coverArt', 'asset:' + art); };
-    const f = NexusUtil.isObject(facts) ? facts : {}, defaults = NexusUtil.isObject(f.defaults) ? f.defaults : {}, renders = NexusUtil.isObject(f.renders) ? f.renders : {};
-    for (const [id, d] of Object.entries(defaults).slice(0, 80)) {
-      if (!/^\d{4,20}$/.test(id) || !NexusUtil.isObject(d)) continue;
-      const mine = data.courses[id] || {};
-      if (!mine.color && /^#[0-9a-f]{6}$/.test(d.color || '')) put(id, 'color', d.color);
-      const cover = mine.cover || '';
-      if (!cover && /^px-[a-z0-9-]{1,40}$/.test(d.art || '')) { put(id, 'cover', 'lib:' + d.art); await attach(id, await gif(d.art.slice(3))); }
-      else if (/^lib:px-[a-z0-9-]{1,40}$/.test(cover) && !mine.coverArt) await attach(id, await gif(cover.slice(7)));
-      else if (cover && !/^asset:/.test(cover) && !mine.coverArt && typeof renders[id] === 'string') await attach(id, renders[id]);
+    const assets = await nx.getAssets(scope, ids);
+    // The same defaults the live exchange sends (one function, stamped 0), then a copy of library and web covers drawn by the page
+    // that have not been shared yet (live, the page shares them once linked).
+    const f = NexusUtil.isObject(facts) ? facts : {}, renders = NexusUtil.isObject(f.renders) ? f.renders : {};
+    const defaults = await deskDefaults(scope, data, replica);
+    values.push(...defaults.values); Object.assign(assets, defaults.assets);
+    const have = new Set(values.map((w) => w.key + '|' + w.field));
+    for (const [id, url] of Object.entries(renders).slice(0, 80)) {
+      const c = data.courses[id] || {}, key = NexusLookSync.courseKey(acc.host, id);
+      if (!key || !c.cover || /^asset:/.test(c.cover) || /^lib:px-/.test(c.cover) || c.coverArt || have.has(key + '|coverArt') || typeof url !== 'string' || !NexusImages.checkDataUrl(url).ok) continue;
+      const art = await NexusImages.assetId(url); assets[art] = url; values.push({ key, field: 'coverArt', value: 'asset:' + art, at: [0, 0, replica] });
     }
-    const zone = typeof f.timeZone === 'string' && /^[A-Za-z_]+(\/[A-Za-z0-9_+\-]+){1,2}$/.test(f.timeZone) ? f.timeZone : '';
+    const zone = defaults.timeZone || '';
     return { ok: true, snapshot: { format: 'nexus-desk-snapshot', v: 1, at: now, product: m.version_name || m.version, account: acc, works, values, assets, schoolTimeZone: zone,
       grades: grades === true ? NexusGradeShare.build(data, now, f.officials) : null } };
   },
