@@ -45,7 +45,7 @@ struct DeskTheme: Equatable {
 
     func font(_ size: CGFloat, _ weight: Font.Weight = .regular, heading: Bool = false) -> Font { make(size, weight, heading: heading) }
     /// A number that matters (time left, a grade): large, light, tabular.
-    func figure(_ size: CGFloat) -> Font { .system(size: size * scale, weight: .light, design: design == .monospaced ? .monospaced : .rounded).monospacedDigit() }
+    func figure(_ size: CGFloat) -> Font { .system(size: size * scale * DeskFonts.boost, weight: .light, design: design == .monospaced ? .monospaced : .rounded).monospacedDigit() }
     func gap(_ n: CGFloat) -> CGFloat { (n * space).rounded() }
 }
 

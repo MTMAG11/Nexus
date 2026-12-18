@@ -80,7 +80,7 @@ struct InboxView: View {
                 .padding(.horizontal, 24).padding(.bottom, 24)
             }
         }
-        .frame(maxWidth: 860)
+        .frame(maxWidth: 980)
         .frame(maxWidth: .infinity)
     }
 }

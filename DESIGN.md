@@ -196,6 +196,14 @@ A theme changes how it feels, not what it says: the same information in the same
   anything while nobody is looking.
 - **Native adaptation over literal translation.** Where a web effect would look worse on a Mac (a CSS stripe, a CSS blur), Desk
   draws the intent with native means. The shared token table (`Contracts/theme-tokens.json`) is the contract; both products clamp to it.
+- **Room to read.** Desk's type is Mac-large, not Mac-compact: every size is scaled by `DeskFonts.boost` (1.14) on top of the user's
+  text scale, panels pad 20, rows breathe (10 / `gap(8)`), the content column and Today's rail are wider. This is Desk-only: the shared
+  token defaults in `Contracts/theme-tokens.json` do not change.
+- **An empty screen is a finished state, not a blank one.** With nothing due, Today says "You're clear for today", names the next
+  thing and where it is due, and offers one way on; the page subtitle never repeats it. Empty lists use the same larger treatment.
+- **Connecting is one button.** In the extension, Settings › Nexus Desk shows one **Connect** card (with the optional grades
+  choice) until connected, then one status line with Sync now and Disconnect. Permission, link, check, preview, link and first sync
+  are steps the button takes; it stops only when connecting would remove marks made here, or the app cannot be reached.
 - **Verification is rendered:** every theme is looked at on Today, Projects and Needs attention, wide and narrow, before a change ships.
 
 ## 15. Other platforms

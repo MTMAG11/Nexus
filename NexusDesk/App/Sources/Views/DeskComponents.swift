@@ -9,7 +9,7 @@ import NexusCore
 /// the page show through. Fill opacity and blur (glass) come from the theme's own values.
 struct DeskSurface: ViewModifier {
     @Environment(\.desk) private var desk
-    var padding: CGFloat = 16
+    var padding: CGFloat = 20
     var selected = false
     func body(content: Content) -> some View {
         let st = desk.style
@@ -45,7 +45,7 @@ struct DeskSurface: ViewModifier {
         else { shape.fill(desk.surface.opacity(st.fillOpacity)) }
     }
 }
-extension View { func deskSurface(padding: CGFloat = 16, selected: Bool = false) -> some View { modifier(DeskSurface(padding: padding, selected: selected)) } }
+extension View { func deskSurface(padding: CGFloat = 20, selected: Bool = false) -> some View { modifier(DeskSurface(padding: padding, selected: selected)) } }
 
 /// The little title above a group of rows.
 struct SectionTitle: View {
@@ -116,11 +116,11 @@ struct DeskEmpty: View {
     var perform: (() -> Void)?
     var body: some View {
         VStack(spacing: 10) {
-            Image(systemName: icon).deskFont(size: 26, weight: .light).foregroundStyle(desk.muted)
-            Text(title).font(desk.font(15, .semibold, heading: true))
-            Text(detail).font(desk.font(13)).foregroundStyle(desk.muted).multilineTextAlignment(.center).frame(maxWidth: 340)
+            Image(systemName: icon).deskFont(size: 34, weight: .light).foregroundStyle(desk.muted)
+            Text(title).font(desk.font(18, .semibold, heading: true))
+            Text(detail).font(desk.font(14)).foregroundStyle(desk.muted).multilineTextAlignment(.center).frame(maxWidth: 380)
             if let action, let perform { Button(action, action: perform).buttonStyle(.borderedProminent).controlSize(.regular).padding(.top, 4) }
         }
-        .frame(maxWidth: .infinity).padding(.vertical, 28)
+        .frame(maxWidth: .infinity).padding(.vertical, 44)
     }
 }

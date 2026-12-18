@@ -19,13 +19,13 @@ struct RootView: View {
         } detail: {
             Group {
                 switch model.section {
-                case .dashboard: DashboardView().frame(maxWidth: CGFloat(desk.style.contentWidth))
+                case .dashboard: DashboardView().frame(maxWidth: CGFloat(desk.style.contentWidth) * DeskFonts.boost)
                 case .schedule: ScheduleView()
                 case .calendar: CalendarView()
-                case .tasks: TasksView().frame(maxWidth: CGFloat(desk.style.contentWidth))
-                case .school: SchoolView().frame(maxWidth: CGFloat(desk.style.contentWidth))
-                case .projects: ProjectsView().frame(maxWidth: CGFloat(desk.style.contentWidth))
-                case .inbox: InboxView().frame(maxWidth: CGFloat(desk.style.contentWidth))
+                case .tasks: TasksView().frame(maxWidth: CGFloat(desk.style.contentWidth) * DeskFonts.boost)
+                case .school: SchoolView().frame(maxWidth: CGFloat(desk.style.contentWidth) * DeskFonts.boost)
+                case .projects: ProjectsView().frame(maxWidth: CGFloat(desk.style.contentWidth) * DeskFonts.boost)
+                case .inbox: InboxView().frame(maxWidth: CGFloat(desk.style.contentWidth) * DeskFonts.boost)
                 case .settings: EmptyView()
                 }
             }

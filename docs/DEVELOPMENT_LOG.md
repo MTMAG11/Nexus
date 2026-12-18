@@ -338,3 +338,12 @@ grade withdrawal is a durable request independent of linked exchanges (`withdraw
 records are compacted once stamped, backups tolerate them, the extension counts and later takes in themes beyond 60; pictures are explicitly
 shared, owned or unknown. Tests: `AssetOwnershipTests`, `PresetLifecycleTests`, look.test.html (withdrawal, capacity), `appearance_sync.py` section 8.
 No version bump, beta, merge or tag.
+
+## 2026-12-19: V1.4.3 look and connect pass after hands-on live testing (Claude Sonnet 5.5, Claude Code)
+
+Owner feedback after live sync worked: Desk felt compact and squished, empty Today was a blank page, sync setup was too long. Desk: type boost
+1.14 (`DeskFonts.boost`), panel padding 20, row padding, wider Today rail and content, wider Tasks/Inbox/Plan columns, a real "You're clear for
+today" panel (`ClearDay`), larger `DeskEmpty`. Extension: Settings › Nexus Desk is one **Connect** card (permission, link on, restart of the
+worker when Chrome needs it, ping, preview, link, first sync, optional grades), a connected status card, and a "More" section for tools;
+new background messages `nxNativeReady`, `nxRestart`, `nxConnectPending`. `desk_sync.py` updated (18 checks); first_run, appearance_sync, run and
+unit suites pass. DESIGN.md records the decisions. No version bump, beta, merge or tag.

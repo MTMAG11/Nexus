@@ -139,7 +139,7 @@ struct TasksView: View {
                 }
             }
         }
-        .frame(maxWidth: 860)
+        .frame(maxWidth: 980)
         .frame(maxWidth: .infinity)
     }
 }

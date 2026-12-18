@@ -72,6 +72,12 @@ enum DemoData {
             tt.periods = tt.classes.enumerated().map { i, k in PeriodDef(label: "\(i + 1)", classID: k.id) }
             for t in tt.templates.indices { for b in tt.templates[t].blocks.indices { tt.templates[t].blocks[b].period = "\(b + 1)" } }
             d.timetables = [tt]
+            // Debug only: NEXUSDESK_CLEARDAY=1 leaves nothing due today, to look at the empty state.
+            if env["NEXUSDESK_CLEARDAY"] == "1" {
+                d.events = []; d.timetables = []
+                for i in d.tasks.indices { d.tasks[i].completedAt = Date() }
+                d.projects = []; d.assignments = Array(d.assignments.prefix(1)); d.assignments[0].dueDate = day(11, 9); d.assignments[0].completedAt = nil
+            }
         }
     }
 

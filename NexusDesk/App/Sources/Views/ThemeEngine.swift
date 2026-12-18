@@ -29,6 +29,9 @@ enum DeskFonts {
         default: return .default
         }
     }
+    /// Desk's reading size: the screens were drawn at the Mac's small control sizes and read as cramped in a large window, so every
+    /// themed size is raised by this much (layout widths and panel padding follow it). The text size setting still multiplies it.
+    static let boost: CGFloat = 1.14
     /// macOS point sizes of the text styles the screens use.
     static func size(_ style: Font.TextStyle) -> CGFloat {
         switch style {
@@ -59,9 +62,10 @@ extension DeskTheme {
         let st = style
         let key = heading ? spec.headingFont : spec.font
         let w: Font.Weight = heading ? headingWeight : (weight == .regular ? Self.weight(st.bodyWeight) : weight)
-        if st.monoEverywhere { return .system(size: size * scale, weight: w, design: .monospaced) }
-        if let family = DeskFonts.family(key) { return Font.custom(family, size: size * scale).weight(w) }
-        return .system(size: size * scale, weight: w, design: DeskFonts.design(key))
+        let pt = size * scale * DeskFonts.boost
+        if st.monoEverywhere { return .system(size: pt, weight: w, design: .monospaced) }
+        if let family = DeskFonts.family(key) { return Font.custom(family, size: pt).weight(w) }
+        return .system(size: pt, weight: w, design: DeskFonts.design(key))
     }
     static func weight(_ n: Double) -> Font.Weight { n >= 800 ? .heavy : n >= 700 ? .bold : n >= 600 ? .semibold : n >= 500 ? .medium : .regular }
 

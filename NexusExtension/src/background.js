@@ -851,6 +851,21 @@ const handlers = {
     return { ok: !!r.ok, started: !!r.ok, mode };
   },
   /** Setting up and running the done-mark link. Extension pages only. */
+  /**
+   * Chrome gives the native-app permission to extension pages at once but this worker only sees it after it restarts. The Connect
+   * button asks, and when the worker cannot talk to the app yet it restarts the extension once, with what was chosen kept.
+   */
+  async nxNativeReady() { return { ok: true, ready: typeof chrome.runtime.sendNativeMessage === 'function' }; },
+  async nxRestart({ grades }) {
+    await chrome.storage.local.set({ 'nx:deskConnect': { grades: grades === true, at: Date.now() } });
+    setTimeout(() => chrome.runtime.reload(), 400);
+    return { ok: true };
+  },
+  async nxConnectPending({ clear }) {
+    const st = (await chrome.storage.local.get('nx:deskConnect'))['nx:deskConnect'];
+    if (clear) await chrome.storage.local.remove('nx:deskConnect');
+    return { ok: true, pending: st && Date.now() - st.at < 10 * 60 * 1000 ? st : null };
+  },
   async nxDeskSync({ action }) {
     await ready;
     const scope = await currentScope();

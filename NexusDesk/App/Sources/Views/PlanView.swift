@@ -84,7 +84,7 @@ struct PlanView: View {
                     }
                 }
                 .padding(24)
-                .frame(maxWidth: 980, alignment: .leading)
+                .frame(maxWidth: 1100, alignment: .leading)
                 .frame(maxWidth: .infinity)
             }
         }

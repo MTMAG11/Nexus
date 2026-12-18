@@ -107,8 +107,8 @@ private struct HoverHighlight: ViewModifier {
     @State private var hovering = false
     func body(content: Content) -> some View {
         content
-            .padding(.horizontal, 8)
-            .padding(.vertical, desk.gap(5))
+            .padding(.horizontal, 10)
+            .padding(.vertical, desk.gap(8))
             .background((desk.isDark ? Color.white : Color.black).opacity(hovering ? 0.055 : 0), in: RoundedRectangle(cornerRadius: max(4, desk.radius + 2), style: .continuous))
             .contentShape(Rectangle())
             .onHover { hovering = $0 }

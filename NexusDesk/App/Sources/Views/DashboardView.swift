@@ -136,17 +136,20 @@ struct DashboardView: View {
         let shown = DashboardLayout.visible(model.data.preferences) { $0 != .classes && cards($0) != nil }
         let laterHero = TodayHero.showsLater(snap)
 
-        let feed = VStack(alignment: .leading, spacing: 26) {
+        let feed = VStack(alignment: .leading, spacing: 34) {
             if heroShown { TodayHero(snap: snap) }
             inlineCapture
             notices(now: now)
             ForEach(shown) { sectionView($0, cards) }
             if shown.isEmpty {
-                Text(DashboardLayout.visible(model.data.preferences) { _ in true }.isEmpty ? "Every section is hidden. Customize brings them back." : "Nothing is due. Enjoy it.")
-                    .font(desk.font(14)).foregroundStyle(desk.muted)
+                if DashboardLayout.visible(model.data.preferences, hasContent: { _ in true }).isEmpty {
+                    Text("Every section is hidden. Customize brings them back.").font(desk.font(14)).foregroundStyle(desk.muted)
+                } else {
+                    ClearDay(next: work.filter { $0.dueDate.map { $0 >= now } == true }.min { $0.dueDate! < $1.dueDate! })
+                }
             }
         }
-        let rail = VStack(alignment: .leading, spacing: 14) {
+        let rail = VStack(alignment: .leading, spacing: 18) {
             TomorrowGlance(workOnly: laterHero).deskSurface(padding: 14)
             WeekStrip().deskSurface(padding: 12)
             CoursesGlance()
@@ -161,7 +164,8 @@ struct DashboardView: View {
                             Text(now.formatted(.dateTime.weekday(.wide))).font(desk.font(26, heading: true)).tracking(desk.tracking * 0.4)
                             Text(now.formatted(.dateTime.month(.wide).day())).font(desk.font(26, .regular)).foregroundStyle(desk.muted)
                         }
-                        Text(summary(model.workCounts, schedule.count, classesToday)).font(desk.font(13)).foregroundStyle(desk.muted)
+                        let line = summary(model.workCounts, schedule.count, classesToday)
+                        if !line.isEmpty { Text(line).font(desk.font(13)).foregroundStyle(desk.muted) }
                     }
                     Spacer()
                     Button { customizing = true } label: { Image(systemName: "slider.horizontal.3").deskFont(size: 13, weight: .medium).frame(width: 34, height: 30) }
@@ -173,13 +177,13 @@ struct DashboardView: View {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .top, spacing: 44) {
                         feed.frame(minWidth: 520)
-                        rail.frame(width: 288)
+                        rail.frame(width: 330)
                     }
                     .frame(minWidth: 900)
                     VStack(alignment: .leading, spacing: 26) { feed; rail }
                 }
             }
-            .padding(.horizontal, 36).padding(.top, 14).padding(.bottom, 32)
+            .padding(.horizontal, 44).padding(.top, 22).padding(.bottom, 40)
             .frame(maxWidth: .infinity)
         }
         .background(alignment: .top) {
@@ -253,7 +257,7 @@ struct DashboardView: View {
         if counts.overdue > 0 { parts.append("\(counts.overdue) overdue") }
         if counts.dueToday > 0 { parts.append("\(counts.dueToday) due today") }
         if events > 0 { parts.append("\(events) event\(events == 1 ? "" : "s")") }
-        return parts.isEmpty ? "A clear day" : parts.joined(separator: " · ")
+        return parts.joined(separator: " · ")   // nothing to count: the page says so once, in its own clear-day panel
     }
 }
 
@@ -275,5 +279,37 @@ private struct TodayTimetable: View {
                 else { Hint(today.state == .closed ? "No school today." : "No classes today.") }
             }
         }
+    }
+}
+
+
+/// What Today shows when nothing is due: a finished state, not a blank page. It says so, and what is next.
+struct ClearDay: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.desk) private var desk
+    var next: Assignment?
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "checkmark.seal").deskFont(size: 38, weight: .light).foregroundStyle(desk.accent.opacity(0.85))
+            Text("You're clear for today").font(desk.font(20, heading: true))
+            if let next, let due = next.dueDate {
+                VStack(spacing: 6) {
+                    Text("Next up").font(desk.font(11, .semibold)).textCase(.uppercase).tracking(0.8).foregroundStyle(desk.muted)
+                    Text(next.title).font(desk.font(15, .semibold)).multilineTextAlignment(.center).lineLimit(2)
+                    HStack(spacing: 6) {
+                        if !next.courseName.isEmpty { Circle().fill(Color(hex: model.course(next.courseID)?.colorHex ?? "#8E8E93")).frame(width: 8, height: 8); Text(next.courseName) }
+                        Text("·").foregroundStyle(desk.muted)
+                        Text(Format.due(due, hasTime: next.hasTime))
+                    }
+                    .font(desk.font(13)).foregroundStyle(desk.muted)
+                }
+                .padding(.top, 2)
+                Button("See everything coming up") { model.section = .tasks }.buttonStyle(.bordered).controlSize(.large).padding(.top, 4)
+            } else {
+                Text("Nothing is due soon. Add something above, or enjoy the time.").font(desk.font(13)).foregroundStyle(desk.muted).multilineTextAlignment(.center)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .deskSurface(padding: 36)
     }
 }
