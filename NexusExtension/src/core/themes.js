@@ -263,5 +263,8 @@
     return r;
   }
 
-  root.NexusThemes = { EXTRA_COLORS, FONT_NAMES, SKINS, TEXTURES, NUMBERS, BG_KINDS, PALETTES, builtin, tweaks, layer, COLOR_KEYS, FONTS, DENSITY, BUILTIN, allThemes, validate, warnings, contrast, normaliseColor, resolve, variables, cssText, exportTheme, importTheme };
+  /** The most custom themes kept (Contracts/theme-tokens.json: both products accept what the other sends). */
+  const MAX_CUSTOM = 60;
+
+  root.NexusThemes = { MAX_CUSTOM, EXTRA_COLORS, FONT_NAMES, SKINS, TEXTURES, NUMBERS, BG_KINDS, PALETTES, builtin, tweaks, layer, COLOR_KEYS, FONTS, DENSITY, BUILTIN, allThemes, validate, warnings, contrast, normaliseColor, resolve, variables, cssText, exportTheme, importTheme };
 })(globalThis);

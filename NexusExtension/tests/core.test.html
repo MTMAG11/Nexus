@@ -1101,6 +1101,18 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   check('whatif: trust says whether the engine matches the shown grade', [W.trust(95.38, 95.39), W.trust(80, 95), W.trust(null, 95)], ['matches', 'differs', 'unknown']);
 }
 
+{
+  // ---- the overdue rule both products share (Contracts/status-vectors.json)
+  const vec = await (await fetch('../../Contracts/status-vectors.json')).json();
+  const at = Date.parse(vec.now), HR = 3600000, A = NexusAssignments;
+  for (const c of vec.cases) {
+    const item = { schoologyId: '9001', title: 'X', kind: 'assignment', courseId: '7100', courseName: 'Course', due: new Date(at + c.dueHours * HR).toISOString().replace(/\.\d+Z$/, 'Z'), dueExact: true,
+      dueLocal: '2026-12-15 12:00 PM', seenAt: at - 1000, ...(c.submission ? { submission: c.submission } : {}), ...(c.grade ? { grade: c.grade } : {}),
+      ...(c.listedOverdueHoursAgo !== undefined ? { overdueAt: at - c.listedOverdueHoursAgo * HR } : {}), ...(c.checkedHours !== undefined ? { checkedAt: at + c.checkedHours * HR } : {}) };
+    const row = A.rows({ 9001: item }, [{ id: '7100', name: 'Course' }], { completed: c.completed ? { 9001: at } : {} }, at, 'UTC')[0];
+    check('status vector: ' + c.name + ' is ' + c.expect, [row.state, row.pastDue], [c.expect, c.overdue]);
+  }
+}
 document.getElementById('out').textContent = results.join('\n') + `\nRESULT: ${results.length} checks, ${failures} failures`;
 })();
 </script>

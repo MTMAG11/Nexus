@@ -66,7 +66,7 @@ public enum Themes {
             guard case .object(var o) = p.theme else { return nil }
             o["id"] = .string(p.presetID); o["name"] = .string(p.name)
             guard let data = try? JSONEncoder().encode(JSONValue.object(o)) else { return nil }
-            return try? JSONDecoder().decode(ThemeSpec.self, from: data)
+            return (try? JSONDecoder().decode(ThemeSpec.self, from: data))?.clamped()
         }
         let all = builtin + custom
         let id = wanted == "system" ? (systemIsDark ? "nexus-dark" : "nexus-light") : wanted
@@ -80,6 +80,6 @@ public enum Themes {
             num("radius") { t.radius = $0 }; num("cardRadius") { t.cardRadius = $0 }; num("fontScale") { t.fontScale = $0 }
             if case .string(let s)? = tw["density"] { t.density = s }
         }
-        return t
+        return t.clamped()
     }
 }

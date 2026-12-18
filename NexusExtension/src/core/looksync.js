@@ -130,7 +130,7 @@
       if (typeof v.name !== 'string' || !U.isObject(v.theme)) continue;
       const r = T.validate({ ...v.theme, format: 'nexus-theme', version: 2, id, name: v.name });
       if (!r.ok) continue;
-      if (at >= 0) list[at] = r.theme; else if (list.length < 30) list.push(r.theme);
+      if (at >= 0) list[at] = r.theme; else if (list.length < T.MAX_CUSTOM) list.push(r.theme);
     }
     out.customThemes = list;
     return out;

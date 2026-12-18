@@ -21,6 +21,14 @@
     for (const x of vec.assets) check('shared: a picture has the same name in both products (' + x.name + ')', (await NexusImages.assetId(x.dataUrl)) === x.id && NexusImages.checkDataUrl(x.dataUrl).ok);
     for (const bad of vec.assetsRefused) check('shared: not a usable picture ' + bad.slice(0, 30), !NexusImages.checkDataUrl(bad).ok);
 
+    {
+      const tok = await (await fetch('../../Contracts/theme-tokens.json')).json(), T = NexusThemes;
+      check('shared tokens: the preset limit is the one in the contract', T.MAX_CUSTOM === tok.presetLimit);
+      check('shared tokens: every number has the contract range and default', canon(Object.fromEntries(Object.entries(T.NUMBERS).map(([k, n]) => [k, [n[0], n[1], n[2]]]))) === canon(tok.numbers), T.NUMBERS);
+      check('shared tokens: colours, skins, textures, fonts and density are the contract lists', canon([T.COLOR_KEYS, T.EXTRA_COLORS, T.SKINS, T.TEXTURES, Object.keys(T.FONTS), Object.keys(T.DENSITY).sort()]) === canon([tok.colors, tok.extraColors, tok.skins, tok.textures, tok.fonts, [...tok.density].sort()]));
+      check('shared tokens: background kinds', canon(T.BG_KINDS) === canon(tok.background.kinds));
+    }
+
     const builtin = await (await fetch('../../Contracts/builtin-themes.json')).json();
     check('shared: Contracts/builtin-themes.json is exactly the built-in themes (run the generator when a theme changes)', canon(builtin) === canon(NexusThemes.BUILTIN));
 

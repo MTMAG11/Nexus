@@ -59,7 +59,7 @@
       if (U.num(s.overrides.fontScale) !== null) out.overrides.fontScale = U.clamp(s.overrides.fontScale, 0.8, 1.5);
     }
     if (Array.isArray(s.customThemes) && root.NexusThemes) {
-      out.customThemes = s.customThemes.slice(0, 30).map((t) => root.NexusThemes.validate({ ...t, id: t && t.id })).filter((r) => r.ok).map((r) => r.theme);
+      out.customThemes = s.customThemes.slice(0, root.NexusThemes.MAX_CUSTOM).map((t) => root.NexusThemes.validate({ ...t, id: t && t.id })).filter((r) => r.ok).map((r) => r.theme);
     }
     const T = root.NexusThemes;
     if (U.isObject(s.themeTweaks) && T) for (const [id, t] of Object.entries(s.themeTweaks).slice(0, 60)) {

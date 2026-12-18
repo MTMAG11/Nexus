@@ -210,7 +210,7 @@
     const say = (text) => { ctx.ui.studioMsg = text; msg.textContent = text; };
     const stored = () => { const t = copy(theme); delete t.builtin; delete t.motion; return t; };
     const add = async (id, title) => {
-      if (s.customThemes.length >= 30) return say('You already have 30 saved themes. Delete one first.');
+      if (s.customThemes.length >= NexusThemes.MAX_CUSTOM) return say('You already have ' + NexusThemes.MAX_CUSTOM + ' saved themes. Delete one first.');
       const v = T().validate({ ...stored(), id, name: title });
       if (!v.ok) return say(v.errors.join(' '));
       ctx.ui.studio = null; ctx.ui.studioMsg = 'Saved “' + v.theme.name + '”.';
@@ -221,7 +221,7 @@
       if (f.size > 200_000) return say('Not imported: that file is too large for a theme.');
       const r = T().importTheme(await f.text());
       if (!r.ok) return say('Not imported: ' + r.errors.join(' '));
-      if (s.customThemes.length >= 30) return say('You already have 30 saved themes. Delete one first.');
+      if (s.customThemes.length >= NexusThemes.MAX_CUSTOM) return say('You already have ' + NexusThemes.MAX_CUSTOM + ' saved themes. Delete one first.');
       ctx.ui.studio = null; ctx.ui.studioMsg = 'Imported “' + r.theme.name + '”.';
       await ctx.act.settings({ customThemes: [...s.customThemes, r.theme], themeId: r.theme.id });
     } } });

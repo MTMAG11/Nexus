@@ -123,7 +123,7 @@ enum DemoData {
         let live = d.assignments.filter { $0.deletedAt == nil }
         var lines: [String] = []
         lines.append("assignments \(live.count), open \(live.filter { $0.isOpen }.count), archived \(live.filter { $0.archivedAt != nil }.count)")
-        lines.append("overdue \(live.filter { $0.isOverdue(now: now) }.count), settledBySchool \(live.filter { $0.isSettledBySchool }.count), pastWithoutEvidence \(live.filter { $0.isPastWithoutEvidence }.count)")
+        lines.append("overdue \(live.filter { $0.isOverdue(now: now) }.count), settledBySchool \(live.filter { $0.isSettledBySchool }.count), unverifiedPast \(live.filter { $0.isUnverifiedPast }.count)")
         lines.append("flaggedByExtension \(live.filter { $0.source(.browserExtension)?.outstanding == true }.count), missing \(live.filter { $0.school?.submission == .missing }.count)")
         lines.append("courses \(d.courses.count), withColor \(d.courses.filter { !$0.colorHex.isEmpty }.count), withCover \(d.courses.filter { $0.cover != nil }.count), withCoverArt \(d.courses.filter { $0.coverAssetID != nil }.count), withGrade \(d.courses.filter { model.grade(for: $0) != nil }.count)")
         let miss = live.filter { $0.school?.submission == .missing }

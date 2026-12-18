@@ -274,10 +274,14 @@ public struct Assignment: Record {
     public var isArchived: Bool { archivedAt != nil && completedAt == nil }
     /// Still something to do: not finished and not merely historical.
     public var isOpen: Bool { completedAt == nil && archivedAt == nil }
-    /// Past due and not done. Handing work in doesn't finish it: only you say when it's done.
+    /// Past due and not done, by the rule both products share (`Contracts/status-vectors.json`). Work from Schoology is overdue only
+    /// with evidence: Schoology listed it as overdue, or an empty drop box was seen at or after the deadline. A passed deadline
+    /// with neither is `isUnverifiedPast`. Handed-in or graded work is not late, but stays open until you tick it: nothing here
+    /// marks work done. Your own work and calendar-feed work is overdue when it is past due and open.
     public func isOverdue(now: Date = Date(), calendar: Calendar = .current) -> Bool {
         guard DueDate.isOverdue(dueDate, hasTime: hasTime, completed: !isOpen, now: now, calendar: calendar) else { return false }
-        return !isSettledBySchool && !isPastWithoutEvidence
+        if isSettledBySchool { return false }
+        return !isUnverifiedPast
     }
     /// Schoology shows a grade for it, or says it was handed in: it is not late, whether or not you have ticked it yet.
     public var isSettledBySchool: Bool {
@@ -285,14 +289,13 @@ public struct Assignment: Record {
         if let sub = school?.submission, sub.handedIn { return true }
         return false
     }
-    /// Work first seen from Schoology after its deadline, with nothing saying it is late (Schoology did not list it as overdue
-    /// and does not say it is missing). It is history of unknown state, not something known to be overdue. Work you were already
-    /// tracking before its deadline, and work from the calendar feed or your own, is unchanged.
-    public var isPastWithoutEvidence: Bool {
+    /// Work from Schoology whose deadline has passed with nothing saying it is late: Schoology did not list it as overdue, and no
+    /// empty drop box was seen at or after the deadline. Its state is unknown, so it is not called overdue.
+    public var isUnverifiedPast: Bool {
         guard let ext = source(.browserExtension), school != nil, let due = dueDate else { return false }
-        if ext.outstanding == true || school?.submission == .missing { return false }
-        if source(.ical) != nil { return false }
-        return ext.firstSeen > due
+        if ext.outstanding == true { return false }
+        if school?.submission == .missing, let seen = school?.checkedAt, seen >= due { return false }
+        return true
     }
     /// Handed in according to Schoology but not yet marked done here.
     public var awaitingYourTick: Bool { isOpen && school?.submission?.handedIn == true }

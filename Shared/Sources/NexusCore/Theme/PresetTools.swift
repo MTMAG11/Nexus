@@ -5,7 +5,7 @@ import Foundation
 /// no pictures, and nothing about the student (no grades, courses, work, notes or accounts).
 public enum PresetTools {
     public static let maxBytes = 200_000
-    public static let maxPresets = 60
+    public static let maxPresets = ThemeTokens.presetLimit
 
     public static func newID() -> String { "t_" + String((0..<6).map { _ in "0123456789abcdef".randomElement()! }) }
 
@@ -32,23 +32,7 @@ public enum PresetTools {
     }
 
     /// Colours must be plain hex; type and numbers are bounded. Anything else is dropped.
-    static func sanitised(_ spec: ThemeSpec) -> ThemeSpec {
-        var s = spec
-        s.colors = s.colors.filter { $0.key.range(of: "^[a-zA-Z0-9]{1,24}$", options: .regularExpression) != nil
-            && $0.value.range(of: "^#[0-9a-fA-F]{6}$", options: .regularExpression) != nil }
-        let font = "^[A-Za-z0-9 ,'._-]{1,120}$"
-        if s.font.range(of: font, options: .regularExpression) == nil { s.font = "system" }
-        if s.headingFont.range(of: font, options: .regularExpression) == nil { s.headingFont = s.font }
-        s.skin = ["classic", "minimal", "retro", "terminal", "paper", "midnight", "pastel", "y2k", "glass", "blueprint", "brutalist"].contains(s.skin) ? s.skin : "classic"
-        if !["none", "grain", "ruled", "grid", "dots", "stripes"].contains(s.texture) { s.texture = "none" }
-        if !["compact", "comfortable", "spacious"].contains(s.density) { s.density = "comfortable" }
-        func c(_ v: Double, _ lo: Double, _ hi: Double) -> Double { v.isFinite ? min(hi, max(lo, v)) : lo }
-        s.radius = c(s.radius, 0, 40); s.cardRadius = c(s.cardRadius, 0, 40); s.borderWidth = c(s.borderWidth, 0, 6); s.shadow = c(s.shadow, 0, 1)
-        s.surfaceAlpha = c(s.surfaceAlpha, 0.3, 1); s.blur = c(s.blur, 0, 60); s.fontScale = c(s.fontScale, 0.8, 1.5)
-        s.headingWeight = c(s.headingWeight, 300, 900); s.bodyWeight = c(s.bodyWeight, 300, 900); s.tracking = c(s.tracking, -2, 4)
-        s.contentWidth = c(s.contentWidth, 600, 2000); s.navWidth = c(s.navWidth, 120, 400); s.cardMin = c(s.cardMin, 150, 600); s.control = c(s.control, 0.8, 1.6)
-        return s
-    }
+    static func sanitised(_ spec: ThemeSpec) -> ThemeSpec { spec.clamped() }
 
     /// The file for one preset.
     public static func export(_ p: ThemePreset) -> Data? {

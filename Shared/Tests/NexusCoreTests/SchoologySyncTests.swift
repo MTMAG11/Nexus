@@ -114,20 +114,34 @@ final class SchoologySyncTests: XCTestCase {
     func testHandedInWorkStaysOpenButIsNotCalledLateAndGradedWorkIsSettled() {
         var data = AppData()
         apply(payload([item("8000002") { $0.due = "2026-12-10"; $0.submission = "submitted" },
-                       item("8000003", "Lab") { $0.due = "2026-12-10"; $0.submission = "missing" },
+                       item("8000003", "Lab") { $0.due = "2026-12-10"; $0.submission = "missing"; $0.checkedAt = "2026-12-12T10:00:00Z" },
                        item("8000004", "Quiz") { $0.due = "2026-12-10"; $0.grade = "1/1" }]), to: &data)
         let late = Set(data.assignments.filter { $0.isOverdue(now: now, calendar: calendar) }.map(\.title))
-        XCTAssertEqual(late, ["Lab"], "only work Schoology says is missing is late; handed in or graded work is not")
+        XCTAssertEqual(late, ["Lab"], "only an empty drop box seen after the deadline is late; handed in or graded work is not")
         XCTAssertTrue(data.assignments.first { $0.title == "Essay" }!.awaitingYourTick, "handed-in work waits for your tick, still open")
         XCTAssertTrue(data.assignments.allSatisfy { $0.isOpen }, "nothing is finished for you")
     }
 
-    func testWorkFirstSeenAfterItsDeadlineWithNoEvidenceIsNotCalledOverdue() {
-        var data = AppData()
-        apply(payload([item("8000005", "Old") { $0.due = "2026-12-10" },
-                       item("8000006", "Flagged") { $0.due = "2026-12-10"; $0.overdue = true }]), to: &data)
-        let late = Set(data.assignments.filter { $0.isOverdue(now: now, calendar: calendar) }.map(\.title))
-        XCTAssertEqual(late, ["Flagged"], "Schoology's own overdue list counts; a past deadline first seen today with no sign it is late does not")
+    /// The rule both products share: the extension's tests run the same file.
+    func testStatusVectorsMatchTheExtension() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Contracts/status-vectors.json")
+        let vec = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+        let iso = ISO8601DateFormatter(); let at = iso.date(from: vec["now"] as! String)!
+        for c in vec["cases"] as! [[String: Any]] {
+            var data = AppData()
+            let hours = { (h: Double) in iso.string(from: at.addingTimeInterval(h * 3600)) }
+            let due = hours(c["dueHours"] as! Double)
+            apply(payload([item("9001") {
+                $0.due = due
+                if let s = c["submission"] as? String { $0.submission = s }
+                if let g = c["grade"] as? String { $0.grade = g }
+                if let l = c["listedOverdueHoursAgo"] as? Double, l < 168 { $0.overdue = true }
+                if let k = c["checkedHours"] as? Double { $0.checkedAt = hours(k) }
+            }]), to: &data, at: at.addingTimeInterval(-3600 * 24 * 30))
+            if c["completed"] as? Bool == true { data.assignments[0].completedAt = at }
+            let name = c["name"] as! String
+            XCTAssertEqual(data.assignments[0].isOverdue(now: at, calendar: calendar), c["overdue"] as? Bool, name)
+        }
     }
 
     func testCoursesJoinByIdOrNameAndSectionButSeparateSectionsStayApart() {
