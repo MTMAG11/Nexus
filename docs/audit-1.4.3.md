@@ -52,3 +52,29 @@ Test locations: `Shared/Tests/NexusCoreTests/` (Swift), `NexusExtension/tests/*.
 
 `tests/e2e/all.sh` (new: live progress, per-script timing and limit). run 61, first_run 21, grades 16, history 8, links 11, backup 5, calendar_sync 19, desk_sync 20, appearance_sync 22, whatif_layout, and the upgrade test (30 checks each) from every beta 1.4.0 to 1.4.2.5. Shared 405+ Swift tests, extension suites, `make check`.
 A 47-minute silence during the run was not a stall: the battery had finished; the foreground rerun of one script had its output filtered. The runner now shows each check as it happens.
+
+## Second independent review (of 9d6ef97)
+
+| Finding | Resolution | Regression tests |
+|---|---|---|
+| `backgroundArt` at stamp 0 (equal-stamp rejection, no removal) | Real, strictly rising stamp (time of change); removal is a stamped `null`; every change, including returning to an earlier picture, is later than the last; only the latest state is sent after offline changes | `testTheBackgroundCanBeReplacedRemovedAndRestoredWithoutBeingRefused`, look.test.html "background:" (6), `appearance_sync.py` (replace, remove, restore, theme switch, offline) |
+| `Themes.resolve` applied a subset of per-theme overrides | One generic overlay mirroring the extension's `tweaks()`: every contract number in range, density, both typefaces, texture, any valid colour, every background field; out-of-range values ignored (not half-applied); the skin is never a tweak | `ThemeTweakTests` (4: every number, colour, list and background field; out-of-range; reaches `ThemeStyle`) |
+| Global asset store, account only checked at the door | Pictures are owned by the sending account (`<id>.owners`); list/get serve only own or Desk-chosen pictures; snapshot pictures are owned by the snapshot's account; nothing is deleted on unlink | `testAPictureOfOneAccountIsNeverOfferedToAnotherLinkedLater`, `testAPictureChosenInDeskHasNoOwnerAndIsSharedWithTheLinkedAccount` |
+| 200-record preset limit | Live themes limited to 60 on both sides; deleted-before-arrival themes need no record; surplus waits as a value and is reported in Desk | `testDeskKeepsTheSameNumberOfLiveThemesAsTheExtensionAndReportsTheRest`, `testDeletedThemesNeedNoRecordsAndNeverFillTheCapacity` |
+| Grade consent while disconnected, failed clear, relink | Upload marked "maybe" before sending, so a lost reply is cleared on withdrawal; clear kept until the erase worked; staged upload older than a clear is dropped, newer kept; late clear for another account is refused | `testAWithdrawalAfterAStagedUploadLeavesNoGradesBehind`, `testSharingTurnedBackOnAfterAWithdrawalIsKept`, `testAFailedEraseKeepsTheRequestUntilItWorks`, `testGradesOfTheFirstAccountDoNotSurviveRelinking…`, look.test.html "grades plan" (2 new) |
+| Snapshot grades and partial commit | `prepare` changes only the database copy; `commit` (pictures, grades) runs after the save succeeded; another account's held grades are erased even when the snapshot has none; same account's newer grades are kept | `testNothingOutsideTheDatabaseChangesUntilTheCallerSaysTheSaveWorked`, `testASnapshotWithoutGradesErasesAnotherAccountsHeldGrades`, `testASnapshotWithoutGradesKeepsTheSameAccountsNewerGrades` |
+
+Also: a scrim (the page colour at 40%) sits over any picture or scene behind the pages so text stays readable at any opacity.
+
+### Resources (animated covers and background, measured with `top` on the test copy)
+
+Foreground, course page (large animated cover) with an animated background: 0.9 to 1.5% CPU, 92 MB. The same screen with the app hidden:
+0.0 to 0.1% CPU. Nothing animated, foreground: 0.0 to 0.1%. Course tiles in the Courses overview and the sidebar are always still;
+only a course's own page animates its cover. Window Server load could not be separated from other activity on the machine (it
+moved between 20 and 40% regardless), so GPU use is not measured; the animation stops completely when the app is in the background or the Mac asks for reduced motion.
+(An earlier reading of 0% for "foreground" was taken while another app was in front; the pause worked, the label was wrong.)
+
+### Unresolved
+
+- The extension drops arriving themes beyond 60 without telling the person; Desk does tell.
+- Pictures that Desk filed before this change (development builds only) have no owner and stay shared.

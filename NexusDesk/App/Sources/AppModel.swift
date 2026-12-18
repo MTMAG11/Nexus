@@ -578,10 +578,13 @@ final class AppModel {
         guard isTestData else { errorMessage = "Snapshots can only be imported while Nexus Desk is using its own test data, never your real data."; return }
         do {
             let snapshot = try SnapshotImport.decode(BoundedFile.read(url, limit: SnapshotImport.maxBytes))
-            var report = SnapshotReport()
+            var plan: SnapshotImport.Plan?
             var failure: Error?
-            try save { do { report = try SnapshotImport.apply(snapshot, to: &$0) } catch { failure = error } }
+            try save { do { plan = try SnapshotImport.prepare(snapshot, to: &$0) } catch { failure = error } }
             if let failure { throw failure }
+            // Pictures and grades are filed only now that the database change is saved (a failed save leaves nothing behind).
+            guard let plan else { return }
+            let report = SnapshotImport.commit(plan)
             grades = GradeShare.read(); gradesRevision += 1; assetsRevision += 1; noteSnapshot()
             statusMessage = "Snapshot imported: \(report.courses) courses, \(report.assignments) assignments, \(report.pictures) pictures" + (report.grades > 0 ? ", grades for \(report.grades)" : "")
         } catch {

@@ -55,6 +55,7 @@ final class PresetToolsTests: XCTestCase {
         let got = Themes.resolve(look: look, presets: [ThemePreset(presetID: "t_zzz", name: "Wild", theme: value)], systemIsDark: false)
         XCTAssertEqual(got.radius, 20); XCTAssertEqual(got.shadow, 2, "shadow 2 is valid and survives (it was clamped to 1)")
         XCTAssertEqual(got.navWidth, 180); XCTAssertEqual(got.tracking, 0.08); XCTAssertEqual(got.texture, "none")
-        XCTAssertEqual(got.blur, 20); XCTAssertEqual(got.cardRadius, 28)
+        XCTAssertEqual(got.blur, 20)
+        XCTAssertEqual(got.cardRadius, Themes.builtin.first { $0.id == "nexus-dark" }!.cardRadius, "an out-of-range change is ignored, as in the extension, not clamped to the edge")
     }
 }

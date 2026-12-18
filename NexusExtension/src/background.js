@@ -441,6 +441,8 @@ async function gradesRound(scope, data) {
   const snap = NexusGradeShare.build(data, Date.now(), p.official);
   const d = NexusGradeShare.digest(snap);
   if (p.lastDigest === d) return;
+  // Written before the request: if the reply is lost the grades may still have arrived, and withdrawing consent must then clear them.
+  if (!sent || sent.scope !== scope) await chrome.storage.local.set({ [KEY]: { scope, digest: '', at: 0, maybe: true } });
   const r = await nativeCall({ type: 'grades', protocol: 3, action: 'put', account, grades: snap });
   if (r.ok) await chrome.storage.local.set({ [KEY]: { scope, digest: d, at: snap.at } });
 }
@@ -481,7 +483,7 @@ async function deskDefaults(scope, data, replica) {
   for (const n of names) { const url = await sceneGif(n.slice(3)); if (url) { const id = await NexusImages.assetId(url); artIds[n.slice(3)] = id; assets[id] = url; } }
   const bg = /^[a-f0-9]{24}$/.test(f.bgArt || '') ? f.bgArt : '';
   if (bg) { const have = await nx.getAssets(scope, [bg]); if (have[bg]) assets[bg] = have[bg]; }
-  return { values: NexusLookSync.defaultValues(data, accountOf(scope).host, f.defaults, replica, artIds, bg), assets, timeZone: f.timeZone || '' };
+  return { values: NexusLookSync.defaultValues(data, accountOf(scope).host, f.defaults, replica, artIds, { id: bg, at: f.bgAt > 0 ? f.bgAt : (bg ? 1 : 0) }), assets, timeZone: f.timeZone || '' };
 }
 
 /**
@@ -1058,7 +1060,7 @@ const handlers = {
       if (/^\d{4,20}$/.test(id) && NexusUtil.isObject(d)) facts.defaults[id] = { color: /^#[0-9a-fA-F]{6}$/.test(d.color || '') ? d.color : '', art: /^px-[a-z0-9-]{1,40}$/.test(d.art || '') ? d.art : '' };
     }
     const kept = (await chrome.storage.local.get('nx:deskFacts'))['nx:deskFacts'];
-    if (kept && kept.scope === scope && kept.bgArt) facts.bgArt = kept.bgArt;
+    if (kept && kept.scope === scope) { if (kept.bgArt) facts.bgArt = kept.bgArt; if (kept.bgAt) facts.bgAt = kept.bgAt; }
     await chrome.storage.local.set({ 'nx:deskFacts': facts });
     shareSoon(300);
     return { ok: true };
@@ -1082,7 +1084,9 @@ const handlers = {
     }
     const f = (await chrome.storage.local.get('nx:deskFacts'))['nx:deskFacts'] || { scope, at: Date.now(), officials: {}, defaults: {}, timeZone: '' };
     if (f.scope !== scope) return { ok: false, why: 'account' };
-    await chrome.storage.local.set({ 'nx:deskFacts': { ...f, bgArt: id } });
+    // Every change (a new picture, none, an earlier one again) gets a later time than the last, so Desk always takes it.
+    const changed = id !== (f.bgArt || '') && !(id === '' && !(f.bgAt > 0));
+    await chrome.storage.local.set({ 'nx:deskFacts': { ...f, bgArt: id, bgAt: changed ? Math.max(Date.now(), (f.bgAt || 0) + 1) : (f.bgAt || 0) } });
     shareSoon(300);
     return { ok: true };
   },

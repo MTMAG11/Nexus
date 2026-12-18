@@ -104,12 +104,38 @@ public enum Themes {
         if let a = look?.accent, a.range(of: "^#[0-9a-fA-F]{6}$", options: .regularExpression) != nil { t.colors["accent"] = a.lowercased() }
         if let d = look?.density, ["compact", "comfortable", "spacious"].contains(d) { t.density = d }
         if let f = look?.fontScale, (0.8...1.5).contains(f) { t.fontScale = f }
-        if case .object(let tw)? = look?.tweaks[t.id] {
-            if case .object(let cs)? = tw["colors"] { for (k, v) in cs { if case .string(let s) = v { t.colors[k] = s } } }
-            func num(_ k: String, _ set: (Double) -> Void) { if case .number(let n)? = tw[k] { set(n) } }
-            num("radius") { t.radius = $0 }; num("cardRadius") { t.cardRadius = $0 }; num("fontScale") { t.fontScale = $0 }
-            if case .string(let s)? = tw["density"] { t.density = s }
-        }
+        if case .object(let tw)? = look?.tweaks[t.id] { t = applyTweaks(tw, to: t) }
         return t.clamped()
+    }
+
+    /// The changes made on one theme, applied the way the extension's `tweaks()` does: every number inside its range, density, the
+    /// two typefaces, texture, any valid colour, and the background field by field. A value outside what is allowed is ignored,
+    /// never half-applied. (The skin is never a tweak.) The contract table is `Contracts/theme-tokens.json`.
+    static func applyTweaks(_ tw: [String: JSONValue], to theme: ThemeSpec) -> ThemeSpec {
+        guard let data = try? JSONEncoder().encode(theme), case .object(var o)? = try? JSONDecoder().decode(JSONValue.self, from: data) else { return theme }
+        if case .object(let cs)? = tw["colors"] {
+            var merged: [String: JSONValue] = [:]
+            if case .object(let have)? = o["colors"] { merged = have }
+            for (k, v) in cs { if ThemeTokens.colors.contains(k), case .string(let h) = v, ThemeTokens.isHex(h) { merged[k] = .string(h.lowercased()) } }
+            o["colors"] = .object(merged)
+        }
+        for (k, range) in ThemeTokens.numbers { if case .number(let n)? = tw[k], n.isFinite, n >= range[0], n <= range[1] { o[k] = .number(n) } }
+        for (k, allowed) in [("density", ThemeTokens.density), ("font", ThemeTokens.fonts), ("headingFont", ThemeTokens.fonts), ("texture", ThemeTokens.textures)] {
+            if case .string(let v)? = tw[k], allowed.contains(v) { o[k] = .string(v) }
+        }
+        if case .object(let b)? = tw["background"] {
+            var merged: [String: JSONValue] = [:]
+            if case .object(let have)? = o["background"] { merged = have }
+            for k in ["enabled", "animate"] { if case .bool? = b[k] { merged[k] = b[k] } }
+            if case .string(let v)? = b["kind"], ThemeTokens.backgroundKinds.contains(v) { merged["kind"] = .string(v) }
+            if case .string(let v)? = b["fit"], ["cover", "contain"].contains(v) { merged["fit"] = .string(v) }
+            if case .string(let v)? = b["position"], ["center", "top", "bottom", "left", "right"].contains(v) { merged["position"] = .string(v) }
+            for (k, lo, hi) in [("opacity", 0.0, 1.0), ("blur", 0.0, 24.0), ("angle", 0.0, 360.0)] { if case .number(let n)? = b[k], n.isFinite, n >= lo, n <= hi { merged[k] = .number(n) } }
+            for k in ["color", "color2"] { if case .string(let v)? = b[k], ThemeTokens.isHex(v) { merged[k] = .string(v.lowercased()) } }
+            if case .string(let v)? = b["media"], v.isEmpty || v.range(of: "^[a-z0-9-]{1,60}$", options: .regularExpression) != nil { merged["media"] = .string(v) }
+            o["background"] = .object(merged)
+        }
+        guard let out = try? JSONEncoder().encode(JSONValue.object(o)), let spec = try? JSONDecoder().decode(ThemeSpec.self, from: out) else { return theme }
+        return spec
     }
 }

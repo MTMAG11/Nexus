@@ -110,14 +110,18 @@ public enum GradeShare {
     public static func drain(inbox: URL, linked: SyncAccount?, into folder: URL = folder) -> Bool {
         let dir = staging(inbox), fm = FileManager.default
         let held = read(in: folder)
-        if fm.fileExists(atPath: dir.appendingPathComponent("clear").path) {
-            let asked = (try? BoundedFile.read(dir.appendingPathComponent("clear"), limit: 400)).flatMap { try? JSONDecoder().decode(SyncAccount.self, from: $0) }
-            try? fm.removeItem(at: dir.appendingPathComponent("clear"))
-            guard let held, asked != nil, held.account == nil || held.account == asked else { return false }
-            erase(in: folder)
+        let clearFile = dir.appendingPathComponent("clear"), staged = dir.appendingPathComponent("snapshot.json")
+        if fm.fileExists(atPath: clearFile.path) {
+            let asked = (try? BoundedFile.read(clearFile, limit: 400)).flatMap { try? JSONDecoder().decode(SyncAccount.self, from: $0) }
+            func modified(_ u: URL) -> Date { ((try? fm.attributesOfItem(atPath: u.path)[.modificationDate]) as? Date) ?? .distantPast }
+            // A snapshot staged after the withdrawal (sharing turned on again) stays; one staged before it goes with it.
+            if fm.fileExists(atPath: staged.path), modified(staged) <= modified(clearFile) { try? fm.removeItem(at: staged) }
+            guard let held, let asked, held.account == nil || held.account == asked else { try? fm.removeItem(at: clearFile); return false }
+            // The request is kept until the grades are really gone, so a failed erase is tried again.
+            guard erase(in: folder) else { return false }
+            try? fm.removeItem(at: clearFile)
             return true
         }
-        let staged = dir.appendingPathComponent("snapshot.json")
         guard fm.fileExists(atPath: staged.path) else { return false }
         defer { try? fm.removeItem(at: staged) }
         guard let data = try? BoundedFile.read(staged, limit: maxBytes), let snap = validate(data), let owner = snap.account, owner == linked else { return false }
@@ -142,5 +146,10 @@ public enum GradeShare {
         return validate(d)
     }
 
-    public static func erase(in folder: URL = folder) { try? FileManager.default.removeItem(at: folder.appendingPathComponent("grades.json")) }
+    @discardableResult
+    public static func erase(in folder: URL = folder) -> Bool {
+        let file = folder.appendingPathComponent("grades.json")
+        guard FileManager.default.fileExists(atPath: file.path) else { return true }
+        do { try FileManager.default.removeItem(at: file); return true } catch { return false }
+    }
 }

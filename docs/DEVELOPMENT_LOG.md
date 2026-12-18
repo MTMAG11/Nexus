@@ -321,3 +321,12 @@ New `tests/e2e/appearance_sync.py` (22 checks: two-way appearance sync, offline 
 `tests/e2e/all.sh` (live progress, timings, limits). Stale protocol-2 expectations in `desk_sync.py` and `calendar_sync.py` updated to 3.
 Full battery and upgrade tests from every beta 1.4.0 to 1.4.2.5 passed. An apparent 47-minute stall was a filtered foreground rerun, not a hang.
 `docs/audit-1.4.3.md` written. No version bump, beta, merge or tag.
+
+## 2026-12-18: V1.4.3 second independent review fixes (Claude Sonnet 5.5, Claude Code)
+
+Fixed the six findings on 9d6ef97 (table in `docs/audit-1.4.3.md`): stamped `backgroundArt` with removal, generic per-theme tweak overlay,
+per-account picture ownership, 60-theme limit with waiting notice, grade-clear and consent edge cases, snapshot prepare/commit. Regression tests in
+`AuditFollowUpTests.swift`, `ThemeTweakTests`, look.test.html; `appearance_sync.py` now 28 checks (background replace/remove/restore/theme switch/offline).
+Added a scrim over background pictures, DEBUG env `NEXUSDESK_ART`/`NEXUSDESK_ANIMATED` for resource tests, and `NexusDesk/scripts/live-test.sh`
+(isolated Chrome profile + Dev Desk for live sync on real data). Measured CPU/memory with animated covers and background, foreground and hidden.
+No version bump, beta, merge or tag.

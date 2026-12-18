@@ -180,13 +180,28 @@ public enum LookSync {
                 if let i {
                     var p = data.presets[i]; p.name = name; p.theme = theme; p.deletedAt = gone ? (p.deletedAt ?? now) : nil
                     if p != data.presets[i] { p.modifiedAt = now; data.presets[i] = p }
-                } else if data.presets.count < 200 {
-                    var p = ThemePreset(presetID: id, name: name, theme: theme); p.deletedAt = gone ? now : nil; p.modifiedAt = now
-                    data.presets.append(p)
+                } else if !gone, data.presets.filter({ $0.deletedAt == nil }).count < ThemeTokens.presetLimit {
+                    // A preset deleted before it ever arrived needs no record here: the deletion is kept as a value and wins over
+                    // anything older. Live presets are limited to `ThemeTokens.presetLimit`, the same as the extension's; one that
+                    // does not fit waits as a value (see `presetsWaiting`) and appears when there is room.
+                    data.presets.append(ThemePreset(presetID: id, name: name, theme: theme))
+                    data.presets[data.presets.count - 1].modifiedAt = now
                 }
             case nil: break
             }
         }
+    }
+
+    /// How many saved themes have arrived from the extension and cannot be shown because Desk already holds the most it keeps.
+    public static func presetsWaiting(_ data: AppData) -> Int {
+        guard let link = data.syncLink else { return 0 }
+        var live: [String: Bool] = [:]
+        for v in registers(data, link.account.scope).values where kind(of: v.key) == .preset {
+            let id = String(v.key.dropFirst(4)); if live[id] == nil { live[id] = true }
+            if v.field == "deleted", case .bool(true) = v.value { live[id] = false }
+        }
+        let held = Set(data.presets.map(\.presetID))
+        return live.filter { $0.value && !held.contains($0.key) }.count
     }
 
     /// Stamps what changed in courses' looks, the active look and presets between two states.

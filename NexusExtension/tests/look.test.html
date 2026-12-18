@@ -31,6 +31,8 @@
 
     {
       const P = NexusGradeShare.plan, A = 'school.schoology.com|1', B2 = 'school.schoology.com|2', map = { 7101: { letter: 'A' } };
+      check('grades plan: an upload whose reply was lost (marked maybe) is cleared when consent is withdrawn', P({ on: false, sent: { scope: A, digest: '', at: 0, maybe: true }, held: null, scope: A }).action === 'clear');
+      check('grades plan: that marker never stops the next upload', P({ on: true, sent: { scope: A, digest: '', at: 0, maybe: true }, held: null, scope: A }).lastDigest === '');
       check('grades plan: consent off and nothing sent does nothing', P({ on: false, sent: null, held: null, scope: A }).action === 'none');
       check('grades plan: consent off erases for the account they were sent for, not the current one', canon(P({ on: false, sent: { scope: A, digest: 'x' }, held: null, scope: B2 })) === canon({ action: 'clear', clearFor: A, dropOfficial: true }));
       check('grades plan: another account\'s resolved grades are never used', P({ on: true, sent: null, held: { scope: A, map }, scope: B2 }).official === undefined);
@@ -51,9 +53,14 @@
       check('defaults: a number that is not a Schoology course is ignored', got.every((w) => !w.key.endsWith('/99')));
       check('defaults: every one is stamped 0 so it loses to any real edit', got.every((w) => w.at[0] === 0 && w.at[2] === 'rep-1'));
       check('defaults: every one passes the same validation as a real value', got.every((w) => L.isValid({ ...w }, host)), got.filter((w) => !L.isValid({ ...w }, host)));
-      const bgv = L.defaultValues(data, host, {}, 'rep-1', {}, 'b'.repeat(24)).find((w) => w.key === 'app:look' && w.field === 'backgroundArt');
-      check('defaults: the page background travels as a stamped-0 look value that validates', bgv && bgv.value === 'asset:' + 'b'.repeat(24) && bgv.at[0] === 0 && L.isValid({ ...bgv }, host));
-      check('defaults: a background copy that is not a 24-hex name is never sent', L.defaultValues(data, host, {}, 'rep-1', {}, 'nope').length === 0);
+      const bgOf = (art) => L.defaultValues(data, host, {}, 'rep-1', {}, art).find((w) => w.key === 'app:look' && w.field === 'backgroundArt');
+      const first = bgOf({ id: 'b'.repeat(24), at: 1000 }), second = bgOf({ id: 'c'.repeat(24), at: 2000 }), gone = bgOf({ id: '', at: 3000 }), back = bgOf({ id: 'b'.repeat(24), at: 4000 });
+      check('background: a picture travels as a real stamp that validates', first && first.value === 'asset:' + 'b'.repeat(24) && first.at[0] === 1000 && L.isValid({ ...first }, host));
+      check('background: replacing it is a strictly later stamp, never an equal one', second.at[0] > first.at[0] && second.value === 'asset:' + 'c'.repeat(24));
+      check('background: removing it is a stamped null that validates', gone.value === null && gone.at[0] > second.at[0] && L.isValid({ ...gone }, host));
+      check('background: going back to an earlier picture is later again', back.at[0] > gone.at[0] && back.value === first.value);
+      check('background: nothing is sent before a background was ever reported', bgOf({ id: '', at: 0 }) === undefined && bgOf(undefined) === undefined);
+      check('background: a name that is not 24 hex is sent as removed, never as a picture', bgOf({ id: 'nope', at: 5000 }).value === null);
       check('defaults: nothing without resolved facts', L.defaultValues(data, host, null, 'rep-1', art).length === 0);
     }
 

@@ -153,7 +153,11 @@ struct DeskBackdrop: View {
         let b = desk.spec.background
         ZStack {
             desk.bg
-            if b.enabled { art(b) }
+            if b.enabled {
+                art(b)
+                // Whatever the picture is, the page stays readable: the page's own colour sits over it.
+                if b.kind == "picture" || b.kind == "library" { desk.bg.opacity(0.4) }
+            }
             TextureView(kind: desk.style.texture, dark: desk.isDark)
         }
         .ignoresSafeArea()

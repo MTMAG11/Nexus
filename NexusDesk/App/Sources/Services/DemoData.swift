@@ -25,6 +25,23 @@ enum DemoData {
             let names: [(String, String, String)] = [("Biology 2", "#3E8EDE", "7101"), ("English Literature", "#D9547A", "7102"), ("Algebra 2", "#E8912D", "7103"),
                                                      ("World History", "#8A6BD1", "7104"), ("Spanish 3", "#5FA05A", "7105"), ("Studio Art", "#C9A227", "7106")]
             d.courses = names.enumerated().map { i, n in var c = Course(name: n.0, colorHex: n.1); c.schoologyIDs = [n.2]; if i < covers.count { c.cover = covers[i] }; if i == 1 { c.pinned = true }; return c }
+            // Debug only, for resource comparison: NEXUSDESK_ART=<folder of animated GIFs> gives every course an animated cover and the page an
+            // animated background (NEXUSDESK_ANIMATED=covers|background|both).
+            if let art = env["NEXUSDESK_ART"], let mode = env["NEXUSDESK_ANIMATED"] {
+                let files = ((try? FileManager.default.contentsOfDirectory(atPath: art)) ?? []).filter { $0.hasSuffix(".gif") }.sorted()
+                func asset(_ i: Int) -> String? {
+                    guard i < files.count, let data = try? Data(contentsOf: URL(fileURLWithPath: art).appendingPathComponent(files[i])) else { return nil }
+                    let url = "data:image/gif;base64," + data.base64EncodedString()
+                    return AssetStore.store(url) == .refused ? nil : "asset:" + AssetStore.id(of: url)
+                }
+                if mode == "covers" || mode == "both" { for i in d.courses.indices { if let r = asset(i) { d.courses[i].cover = r } } }
+                if mode == "background" || mode == "both" {
+                    var l = d.preferences.look ?? LookState(); l.backgroundArt = asset(9)
+                    var bg = ThemeSpec.Background(); bg.enabled = true; bg.kind = "library"; bg.media = "px-demo"; bg.opacity = 0.5; bg.animate = true
+                    if let data = try? JSONEncoder().encode(bg), let v = try? JSONDecoder().decode(JSONValue.self, from: data) { l.tweaks[l.theme ?? "nexus-light"] = .object(["background": v]) }
+                    d.preferences.look = l
+                }
+            }
             func a(_ title: String, _ course: Int, _ due: Date, time: Bool = true, done: Bool = false, mins: Int? = nil) -> Assignment {
                 var x = Assignment(title: title, dueDate: due, hasTime: time)
                 x.courseID = d.courses[course].id; x.courseName = d.courses[course].name; x.estimatedMinutes = mins

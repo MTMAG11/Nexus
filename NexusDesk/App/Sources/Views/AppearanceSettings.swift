@@ -59,6 +59,9 @@ struct AppearanceSettings: View {
                     Spacer()
                 }
                 if presets.isEmpty { Hint("Your own themes appear here. Right-click one to rename, duplicate, export or delete it.") }
+                if LookSync.presetsWaiting(model.data) > 0 {
+                    Hint("\(LookSync.presetsWaiting(model.data)) saved theme\(LookSync.presetsWaiting(model.data) == 1 ? " is" : "s are") waiting in Chrome: Nexus Desk keeps at most \(ThemeTokens.presetLimit). Delete one here to make room.")
+                }
                 if model.data.syncLink != nil {
                     Label("Your theme is shared with Nexus Extension.", systemImage: "arrow.triangle.2.circlepath").deskFont(.callout).foregroundStyle(.secondary)
                 }

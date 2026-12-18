@@ -190,11 +190,22 @@ window) and only agree on these. Contract: `Contracts/look-sync-vectors.json`, r
   A refused request changes nothing. A stale tab or another account cannot overwrite or leak the current account's data.
 - **Facts the page works out** (official grades, default colours and covers, school time zone) are stored per account scope
   (`nx:deskFacts`); the page sends its own scope and the background rejects a mismatch.
-- **Defaults** (a course's colour, library cover and drawn art, the page background picture) are sent as ordinary values at stamp 0,
+- **Defaults** (a course's colour, library cover and drawn art) are sent as ordinary values at stamp 0,
   so a choice made anywhere beats them. The snapshot file and live sync use the same resolver (`NexusLookSync.defaultValues`).
 - **`backgroundArt`** (`asset:<24 hex>`) is the extension's own page background (a picture, or a packaged scene read from the
   extension's files so it stays animated). Desk draws it behind its pages with the theme's opacity, blur, fit and position and never
-  sends it back. The extension keeps the copy only while it is the active background.
+  sends it back. It is **not** a stamp-0 default: it travels with a real, strictly rising stamp (the time it changed) so replacing it,
+  removing it (`null`) and returning to an earlier picture are never refused as equal or older; only the latest state is sent after
+  an offline period. The extension keeps the copy only while it is the active background.
+- **Whose pictures:** the shared asset store is by content, so each picture arriving from the extension is filed with the account
+  that sent it (`<id>.owners`); `list`/`get` serve only pictures with no owners file (chosen in Desk) or owned by the requesting
+  account. Unlinking and linking another account therefore never exposes the first account's pictures, and nothing is deleted.
+- **Saved themes:** at most 60 live themes on both sides (`Contracts/theme-tokens.json`). A theme deleted before it ever arrived
+  leaves no record in Desk (the deletion is a value); one that does not fit waits as a value, is shown as "N waiting" in Desk's
+  Appearance settings and appears when there is room. The extension drops arrivals beyond 60 the same way (not yet reported there).
+- **Grades consent:** the extension records an upload as possible before sending it, so a lost reply is still cleared when consent is
+  withdrawn; Desk keeps a clear request until the erase really happened; a snapshot staged before a withdrawal never comes back;
+  one staged after (sharing turned on again) is kept.
 - **Pages** of values are cut by bytes as well as by count: at most 700,000 bytes from Desk, 1.5 million characters from the
   extension, never empty, every value exactly once.
 - **Snapshot import** validates everything first, applies on a working copy and commits once; it refuses another linked account and

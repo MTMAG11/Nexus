@@ -164,14 +164,14 @@ public enum BridgeHost {
         if let no = refusal(request, linked: linked) { return no }
         switch request.action {
         case "list":
-            return Response(ok: true, assets: AssetStore.held(inbox: inbox))
+            return Response(ok: true, assets: AssetStore.held(inbox: inbox, for: linked?.scope))
         case "get":
-            guard let p = request.asset, let part = AssetStore.part(p.id, p.part, staged: inbox) else { return Response(ok: false, error: "No such picture.", code: "missing") }
+            guard let p = request.asset, let part = AssetStore.part(p.id, p.part, staged: inbox, for: linked?.scope) else { return Response(ok: false, error: "No such picture.", code: "missing") }
             return Response(ok: true, part: part)
         case "put":
             guard let p = request.asset else { return Response(ok: false, error: "The request could not be understood.") }
             if AssetStore.usedBytes() >= AssetStore.budgetBytes { return Response(ok: false, error: "Nexus Desk has no room for more pictures.", code: "full") }
-            return AssetStore.receive(p, inbox: inbox) ? Response(ok: true) : Response(ok: false, error: "That picture could not be accepted.", code: "refused")
+            return AssetStore.receive(p, inbox: inbox, owner: linked?.scope) ? Response(ok: true) : Response(ok: false, error: "That picture could not be accepted.", code: "refused")
         default:
             return Response(ok: false, error: "Unknown request.")
         }

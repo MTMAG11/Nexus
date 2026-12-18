@@ -149,6 +149,32 @@ try:
     art = desk_prefs().get('backgroundArt') or ''
     check('the page background reaches the app as a picture kept by content', art.startswith('asset:') and len(art) == 30, desk_prefs())
 
+    # 5b. replace, remove, restore, switch themes, change while the app is closed
+    def bg(media):
+        b = {'enabled': True, 'kind': 'library', 'media': media, 'animate': True, 'opacity': 0.5} if media else {'enabled': False}
+        set_settings(lambda st: st.setdefault('themeTweaks', {}).update({'nexus-light': {'background': b}, 'nexus-dark': {'background': b}}))
+        c.send('Page.navigate', {'url': 'chrome-extension://%s/src/app/app.html' % ext}, app); time.sleep(5)
+    def art(): return desk_prefs().get('backgroundArt')
+    first = art()
+    bg('px-aurora'); sync(2)
+    second = art()
+    check('replacing the background replaces it in the app (never refused as an equal stamp)', second and second != first, (first, second))
+    bg(None); sync(2)
+    check('removing the background removes it in the app', art() is None, desk_prefs())
+    bg('px-ramen'); sync(2)
+    check('and putting the first one back restores it', art() == first, (art(), first))
+    set_settings(lambda st: st.update({'themeId': 'paper'}))
+    set_settings(lambda st: st.setdefault('themeTweaks', {}).update({'paper': {'background': {'enabled': True, 'kind': 'library', 'media': 'px-aurora', 'animate': True}}}))
+    c.send('Page.navigate', {'url': 'chrome-extension://%s/src/app/app.html' % ext}, app); time.sleep(5); sync(2)
+    check('switching to a theme with a different background changes it in the app', art() == second, (art(), second))
+    set_settings(lambda st: st.update({'themeId': 'nexus-light'})); c.send('Page.navigate', {'url': 'chrome-extension://%s/src/app/app.html' % ext}, app); time.sleep(5); sync(2)
+    check('and switching back changes it back', art() == first, (art(), first))
+    quit_app()
+    bg('px-aurora'); sync(1)
+    open_app(); time.sleep(6); sync(2)
+    check('a background changed while the app was closed arrives after reconnecting', art() == second, (art(), second))
+    bg(None); sync(2)
+
     # 6. offline: the app closed, edits on both sides, then reconnection (the newer edit wins on both)
     quit_app()
     setcourse({'nickname': 'Chrome-offline'}); time.sleep(1.2)

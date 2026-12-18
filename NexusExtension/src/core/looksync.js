@@ -155,7 +155,11 @@
    */
   function defaultValues(data, host, defaults, replica, artIds, backgroundArt) {
     const out = [], at = [0, 0, replica];
-    if (/^[a-f0-9]{24}$/.test(backgroundArt || '')) out.push({ key: LOOK_KEY, field: 'backgroundArt', value: 'asset:' + backgroundArt, at });
+    // The page background is the extension's own and Desk never edits it, so it travels as a real, strictly rising stamp (the time it
+    // changed), not as a stamp-0 default: replacing it, removing it (null) or switching back to an earlier picture is never refused
+    // as an equal or older value. `backgroundArt` is { id, at }; `at` is 0 until a background has ever been reported.
+    const bg = U.isObject(backgroundArt) ? backgroundArt : {};
+    if (Number.isInteger(bg.at) && bg.at > 0) out.push({ key: LOOK_KEY, field: 'backgroundArt', value: /^[a-f0-9]{24}$/.test(bg.id || '') ? 'asset:' + bg.id : null, at: [bg.at, 0, replica] });
     if (!U.isObject(defaults)) return out;
     for (const [id, d] of Object.entries(defaults).slice(0, 80)) {
       const key = courseKey(host, id); if (!key || !U.isObject(d)) continue;

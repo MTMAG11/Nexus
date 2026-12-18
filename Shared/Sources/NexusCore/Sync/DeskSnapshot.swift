@@ -37,11 +37,28 @@ public enum SnapshotImport {
     /// be the one Desk is linked to (or Desk is unlinked), and every part must decode. Only when all of that holds is `data`
     /// replaced and the pictures and grades filed, so a refused or broken snapshot changes nothing. Courses, work, schedule, looks and
     /// done marks go through the same checks as the live link; pictures and grades are validated again here.
+    /// What `prepare` decided to write outside the database: pictures, grades, and whether another account's grades must go.
+    public struct Plan {
+        var pictures: [(String, String)] = []
+        var grades: GradeSnapshot?
+        var account: SyncAccount
+        public var report = SnapshotReport()
+    }
+
+    /// Takes the snapshot into `data` and the folders, all or nothing: `prepare`, then `commit`. A caller that saves the database
+    /// itself should call `prepare` inside the change and `commit` only after the save succeeded (see `Plan`).
     @discardableResult
     public static func apply(_ s: DeskSnapshot, to data: inout AppData, replica: String = "snapshot", now: Date = Date(),
                              assets: URL = AssetStore.assetsFolder, grades: URL = GradeShare.folder) throws -> SnapshotReport {
+        let plan = try prepare(s, to: &data, replica: replica, now: now, grades: grades)
+        return commit(plan, assets: assets, grades: grades)
+    }
+
+    /// Checks everything and changes only `data` (a working copy replaces it at the end). Nothing outside the database is touched.
+    public static func prepare(_ s: DeskSnapshot, to data: inout AppData, replica: String = "snapshot", now: Date = Date(),
+                               grades: URL = GradeShare.folder) throws -> Plan {
         if let linked = data.syncLink?.account, linked != s.account { throw StoreError(ExtensionImport.accountRefusal) }
-        var work = data, report = SnapshotReport()
+        var work = data, report = SnapshotReport(), plan = Plan(account: s.account)
         for w in s.works {
             let run = ExtensionImport.apply(try ExtensionImport.decode(try JSONEncoder().encode(w)), to: &work, now: now)
             if run.status == .failed { throw StoreError(run.message ?? "The snapshot could not be applied.") }
@@ -51,10 +68,9 @@ public enum SnapshotImport {
             throw StoreError("The snapshot could not be applied.")
         }
         if work.preferences.schoolTimeZone == nil, let zone = s.schoolTimeZone, TimeZone(identifier: zone) != nil { work.preferences.schoolTimeZone = zone }
-        var pictures: [(String, String)] = []
         for (id, url) in s.assets {
-            guard AssetStore.isID(id), AssetStore.id(of: url) == id else { report.picturesRefused += 1; continue }
-            pictures.append((id, url))
+            guard AssetStore.isID(id), AssetStore.id(of: url) == id, AssetStore.isPicture(url) else { report.picturesRefused += 1; continue }
+            plan.pictures.append((id, url))
         }
         var snap: GradeSnapshot?
         if let g = s.grades, let bytes = try? JSONEncoder().encode(g), var checked = GradeShare.validate(bytes) {
@@ -63,16 +79,26 @@ public enum SnapshotImport {
             // grades already held for this account that are newer are kept; another account's are replaced (the link is new here)
             if held == nil || held?.account != s.account || (held?.at ?? 0) <= checked.at { snap = checked }
         }
-        // Everything held together: commit.
         data = work
-        for (_, url) in pictures {
-            switch AssetStore.store(url, in: assets) {
+        plan.grades = snap
+        report.courses = data.courses.count
+        plan.report = report
+        return plan
+    }
+
+    /// Files the pictures (marked as this account's) and the grades, after the database change was saved. Grades of another account
+    /// that are still held are erased, whether or not this snapshot has grades of its own.
+    @discardableResult
+    public static func commit(_ plan: Plan, assets: URL = AssetStore.assetsFolder, grades: URL = GradeShare.folder) -> SnapshotReport {
+        var report = plan.report
+        for (_, url) in plan.pictures {
+            switch AssetStore.store(url, in: assets, owner: plan.account.scope) {
             case .stored, .already: report.pictures += 1
             case .refused, .full: report.picturesRefused += 1
             }
         }
-        if let snap, GradeShare.write(snap, to: grades) { report.grades = snap.courses.count }
-        report.courses = data.courses.count
+        if let held = GradeShare.read(in: grades), held.account != plan.account { GradeShare.erase(in: grades) }
+        if let snap = plan.grades, GradeShare.write(snap, to: grades) { report.grades = snap.courses.count }
         return report
     }
 }

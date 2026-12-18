@@ -67,3 +67,48 @@ final class ThemeContrastTests: XCTestCase {
         }
     }
 }
+
+/// Every appearance property a person can customise on one theme reaches the theme that is drawn.
+final class ThemeTweakTests: XCTestCase {
+    private func resolved(_ tweak: [String: JSONValue], theme: String = "paper") -> ThemeSpec {
+        var look = LookState(); look.theme = theme; look.tweaks[theme] = .object(tweak)
+        return Themes.resolve(look: look, presets: [], systemIsDark: false)
+    }
+    private func base(_ theme: String = "paper") -> ThemeSpec { var l = LookState(); l.theme = theme; return Themes.resolve(look: l, presets: [], systemIsDark: false) }
+
+    func testEveryNumberInTheContractCanBeCustomised() {
+        let b = base()
+        for (key, range) in ThemeTokens.numbers {
+            let now = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(b)) as? [String: Any])?[key] as? Double ?? range[2]
+            let target = abs(now - range[1]) > 0.0001 ? range[1] : range[0]
+            let out = resolved([key: .number(target)])
+            let got = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(out)) as? [String: Any])?[key] as? Double
+            XCTAssertEqual(got ?? -1, target, accuracy: 0.0001, key)
+        }
+    }
+    func testOutOfRangeNumbersAreIgnoredNotHalfApplied() {
+        let b = base()
+        XCTAssertEqual(resolved(["radius": .number(500), "navWidth": .number(1), "bodyWeight": .number(.nan)]), b)
+    }
+    func testEveryColourListAndBackgroundFieldCanBeCustomised() {
+        for k in ThemeTokens.colors { XCTAssertEqual(resolved(["colors": .object([k: .string("#123456")])]).colors[k], "#123456", k) }
+        XCTAssertEqual(base().colors, resolved(["colors": .object(["accent": .string("red"), "bg": .string("#12")])]).colors, "invalid colours change nothing")
+        XCTAssertEqual(resolved(["font": .string("typewriter"), "headingFont": .string("geometric"), "texture": .string("dots"), "density": .string("compact")]).texture, "dots")
+        let t = resolved(["font": .string("typewriter"), "headingFont": .string("geometric"), "density": .string("compact")])
+        XCTAssertEqual([t.font, t.headingFont, t.density], ["typewriter", "geometric", "compact"])
+        XCTAssertEqual(resolved(["skin": .string("terminal")]).skin, base().skin, "the skin is never a tweak, as in the extension")
+        let bg = resolved(["background": .object(["enabled": .bool(true), "kind": .string("gradient"), "color": .string("#abcdef"), "color2": .string("#010203"),
+                                                     "angle": .number(45), "opacity": .number(0.8), "blur": .number(6), "fit": .string("contain"), "position": .string("top"),
+                                                     "media": .string("px-ramen"), "animate": .bool(true)])]).background
+        XCTAssertEqual([bg.kind, bg.color, bg.color2, bg.fit, bg.position, bg.media], ["gradient", "#abcdef", "#010203", "contain", "top", "px-ramen"])
+        XCTAssertEqual([bg.angle, bg.opacity, bg.blur], [45, 0.8, 6]); XCTAssertTrue(bg.enabled && bg.animate)
+        XCTAssertEqual(resolved(["background": .object(["opacity": .number(3), "kind": .string("remote"), "media": .string("<x>")])]).background, base().background)
+    }
+    /// What the renderer reads (`ThemeStyle`) follows the customised value.
+    func testCustomisedValuesReachTheRenderer() {
+        let s = ThemeStyle(resolved(["navWidth": .number(300), "contentWidth": .number(1700), "cardMin": .number(340), "control": .number(1.25), "bodyWeight": .number(600), "surfaceAlpha": .number(0.6), "borderWidth": .number(3), "shadow": .number(3), "cardRadius": .number(24)], theme: "nexus-light"))
+        XCTAssertEqual([s.navWidth, s.contentWidth, s.cardMin, s.control, s.bodyWeight], [300, 1700, 340, 1.25, 600])
+        XCTAssertEqual(s.fillOpacity, 0.6, accuracy: 0.0001); XCTAssertEqual(s.panelCorner, 24); XCTAssertGreaterThanOrEqual(s.line, 3)
+        XCTAssertEqual(s.softShadow, 3)
+    }
+}
