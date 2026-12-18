@@ -71,10 +71,10 @@ struct SidebarView: View {
 
     @ViewBuilder private func header(_ title: String) -> some View {
         if compact {
-            Rectangle().fill(desk.muted.opacity(0.2)).frame(height: 1).padding(.horizontal, 10).padding(.vertical, 8)
+            Rectangle().fill(desk.sidebarQuiet.opacity(0.4)).frame(height: 1).padding(.horizontal, 10).padding(.vertical, 8)
         } else {
             Text(title).deskFont(size: 10.5, weight: .semibold).tracking(0.8).textCase(.uppercase)
-                .foregroundStyle(desk.muted.opacity(0.85)).padding(.horizontal, 10).padding(.top, 14).padding(.bottom, 3)
+                .foregroundStyle(desk.sidebarQuiet).padding(.horizontal, 10).padding(.top, 14).padding(.bottom, 3)
         }
     }
 
@@ -87,7 +87,7 @@ struct SidebarView: View {
                trailing: compact ? nil : AnyView(
                 Button { withAnimation(.snappy(duration: 0.2)) { coursesOpen.toggle() } } label: {
                     Image(systemName: "chevron.right").deskFont(size: 9.5, weight: .bold).rotationEffect(.degrees(coursesOpen ? 90 : 0))
-                        .foregroundStyle(desk.muted).frame(width: 22, height: 22).contentShape(Rectangle())
+                        .foregroundStyle(desk.sidebarQuiet).frame(width: 22, height: 22).contentShape(Rectangle())
                 }.buttonStyle(.plain).help(coursesOpen ? "Hide courses" : "Show courses").accessibilityLabel(coursesOpen ? "Hide courses" : "Show courses"))) { go(.school) }
     }
 
@@ -114,12 +114,12 @@ struct SidebarView: View {
                         Image(systemName: "gearshape").deskFont(size: 13.5, weight: .medium)
                         if !compact { Text("Settings").font(desk.font(13, .medium)) }
                     }
-                    .foregroundStyle(desk.muted).padding(.horizontal, 8).frame(height: 28).contentShape(Rectangle())
+                    .foregroundStyle(desk.sidebarQuiet).padding(.horizontal, 8).frame(height: 28).contentShape(Rectangle())
                 }.buttonStyle(.plain).help("Settings  ⌘,")
                 if !compact { Spacer() }
                 Button { withAnimation(.snappy(duration: 0.25)) { compact.toggle() } } label: {
                     Image(systemName: compact ? "sidebar.right" : "sidebar.left").deskFont(size: 13, weight: .medium)
-                        .foregroundStyle(desk.muted).frame(width: 28, height: 28).contentShape(Rectangle())
+                        .foregroundStyle(desk.sidebarQuiet).frame(width: 28, height: 28).contentShape(Rectangle())
                 }.buttonStyle(.plain).help(compact ? "Expand the sidebar" : "Collapse to symbols").accessibilityLabel(compact ? "Expand the sidebar" : "Collapse the sidebar")
             }
         }
@@ -184,7 +184,7 @@ private struct NavRow: View {
                         Spacer(minLength: 4)
                         if count > 0 {
                             Text("\(count)").deskFont(size: 11, weight: .semibold).monospacedDigit()
-                                .foregroundStyle(alert ? Color.white : desk.muted)
+                                .foregroundStyle(alert ? Color.white : desk.sidebarQuiet)
                                 .padding(.horizontal, alert ? 6 : 0).padding(.vertical, alert ? 1.5 : 0)
                                 .background(alert ? desk.danger.opacity(0.9) : .clear, in: Capsule())
                                 .fixedSize()

@@ -49,6 +49,11 @@ backups and exports. It holds a course's current letter and percentage, the read
 scores, notes or names beyond the course number. Turning sharing off in the extension sends `clear`, and Settings → Data in Desk
 has "Erase Grades from Nexus Desk". Desk never sends grades anywhere. `Contracts/grade-share-vectors.json` is run by both products.
 
+Account checks (1.4.3 audit): `grades` and `asset` requests carry the requester's account and the bridge compares it with the link
+before staging anything (`not-linked`, `other-account`); a grades `clear` is honoured for the account that owns the held grades even
+after unlinking. Desk shows held grades only for the linked account and erases grades of another account. Snapshot import is
+all-or-nothing and refuses another linked account. Regression tests are listed in `../../docs/audit-1.4.3.md`.
+
 ## Stored data
 The database is an ordinary SQLite file in your private Application Support folder (permissions 0700/0600).
 **It is not encrypted by Nexus Desk**; FileVault protects it at rest. Backups can be encrypted with a password

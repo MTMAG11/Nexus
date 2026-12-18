@@ -58,7 +58,7 @@ struct CoverView: View {
             if let image = course.coverAssetIDs.lazy.compactMap({ CoverCache.image($0) }).first {
                 let iw = max(1, image.size.width), ih = max(1, image.size.height)
                 let scale = max(geo.size.width / iw, geo.size.height / ih)
-                FilledImage(image: image, animate: !still)
+                FilledImage(image: image, animate: !still && AppActivity.shared.active)
                     .frame(width: iw * scale, height: ih * scale)
                     .position(x: geo.size.width / 2, y: geo.size.height / 2)
             } else {

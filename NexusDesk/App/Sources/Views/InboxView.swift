@@ -4,6 +4,7 @@ import NexusCore
 /// Needs attention: what is late and what has not been placed yet, in one complete view. Today only points here.
 struct InboxView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.desk) private var desk
     @State private var capture = ""
 
     /// Open tasks that haven't been given a date, project or course yet.
@@ -25,6 +26,11 @@ struct InboxView: View {
         overdueAssignments(data, now: now).count + overdueTasks(data, now: now).count + inbox(data).count
     }
 
+    /// "2 overdue · 3 not placed": what the count in the sidebar is made of, so the page does not repeat it as a bare number.
+    static func summary(late: Int, unplaced: Int) -> String {
+        [late > 0 ? "\(late) overdue" : nil, unplaced > 0 ? "\(unplaced) not placed" : nil].compactMap { $0 }.joined(separator: " · ")
+    }
+
     var body: some View {
         let late = Self.overdueAssignments(model.data, now: model.now)
         let lateTasks = Self.overdueTasks(model.data, now: model.now)
@@ -32,7 +38,7 @@ struct InboxView: View {
         let notes = model.data.notes.sorted { $0.modifiedAt > $1.modifiedAt }
         let nothing = late.isEmpty && lateTasks.isEmpty && items.isEmpty
         VStack(spacing: 0) {
-            PageHeader(title: "Needs attention", subtitle: nothing ? "" : "\(late.count + lateTasks.count + items.count) to look at") {
+            PageHeader(title: "Needs attention", subtitle: nothing ? "" : Self.summary(late: late.count + lateTasks.count, unplaced: items.count)) {
                 Button { model.editor = .note(Note(title: ""), isNew: true) } label: { Label("New Note", systemImage: "square.and.pencil") }
             }
             ScrollView {
@@ -62,7 +68,7 @@ struct InboxView: View {
                             ForEach(notes) { note in
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(note.title.isEmpty ? "Untitled" : note.title).lineLimit(1)
-                                    if !note.body.isEmpty { Text(note.body).deskFont(.caption).foregroundStyle(.secondary).lineLimit(2) }
+                                    if !note.body.isEmpty { Text(note.body).font(desk.font(12)).foregroundStyle(desk.muted).lineLimit(2) }
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .hoverRow()

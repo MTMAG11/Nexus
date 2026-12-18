@@ -70,7 +70,7 @@ struct ConnectionRow: View {
         Button(action: action) {
             HStack(spacing: 7) {
                 Circle().fill(model.connection.dot).frame(width: 7, height: 7)
-                if !compact { Text(model.connectionLabel).font(desk.font(11.5)).foregroundStyle(desk.muted).lineLimit(1) }
+                if !compact { Text(model.connectionLabel).font(desk.font(11.5)).foregroundStyle(desk.sidebarQuiet).lineLimit(1) }
             }
             .padding(.horizontal, 8).frame(height: 22).contentShape(Rectangle())
         }

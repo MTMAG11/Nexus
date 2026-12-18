@@ -312,3 +312,12 @@ Approval: owner approved the plan; no checkpoint reached yet.
 
 ## 2026-12-18: review of cab7534, assessment, Claude Sonnet 5.5
 - Traced the independent review's findings in code: all P1 and P2 items confirmed except asset interruption/stale references (partly, needs tests). Assessment and order of work: docs/review-1.4.3-assessment.md. No code changed yet; roadmap updated for the later appearance library.
+
+## 2026-12-18: V1.4.3 Phases 6 and 7 (Claude Sonnet 5.5, Claude Code)
+
+Desk appearance engine (shared `ThemeStyle`, `ThemeEngine.swift`, skins/textures/background/fonts/sizes/reduced motion), `backgroundArt` look value
+and `nxBackgroundArt`, sidebar-quiet and Retro contrast fixes with `ThemeContrastTests`, Projects and Needs attention restyle, activity-aware animation.
+New `tests/e2e/appearance_sync.py` (22 checks: two-way appearance sync, offline edits, reconnection, account isolation, deletion, background) and
+`tests/e2e/all.sh` (live progress, timings, limits). Stale protocol-2 expectations in `desk_sync.py` and `calendar_sync.py` updated to 3.
+Full battery and upgrade tests from every beta 1.4.0 to 1.4.2.5 passed. An apparent 47-minute stall was a filtered foreground rerun, not a hang.
+`docs/audit-1.4.3.md` written. No version bump, beta, merge or tag.

@@ -105,7 +105,7 @@ try:
         c.send('Page.navigate', {'url': 'chrome-extension://%s/src/app/app.html%s' % (ext, route)}, app); time.sleep(2.5)
 
     ping = ask({'type': 'native', 'message': {'type': 'ping'}})
-    check('Chrome reaches the test bridge', ping.get('ok') and ping.get('protocols') == {'sync': 2}, ping)
+    check('Chrome reaches the test bridge', ping.get('ok') and ping.get('protocols') == {'sync': 3}, ping)
     sent = ask({'type': 'send', 'ids': ['9001', '9002', '9003'], 'parserVersion': '1', 'complete': True, 'warnings': []})
     time.sleep(7)
     check('assignments arrive in the app', len(records('assignment')) == 3, (sent, records('assignment')))

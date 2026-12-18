@@ -348,6 +348,34 @@ final class SharedSyncTests: XCTestCase {
             }
             return
         }
+        // Appearance changes: course:<section id>:nickname|color|pinned:<value>, look:accent:<hex>, look:density:<name>, preset:delete:<id>
+        if parts[0] == "course" {
+            try store.mutate { data in
+                guard let i = data.courses.firstIndex(where: { $0.schoologyIDs?.contains(parts[1]) == true }) else { return }
+                switch parts[2] {
+                case "nickname": data.courses[i].nickname = parts[3].isEmpty ? nil : parts[3]
+                case "color": data.courses[i].colorHex = parts[3]
+                case "pinned": data.courses[i].pinned = parts[3] == "true"
+                default: break
+                }
+                data.courses[i].modifiedAt = Date()
+            }
+            return
+        }
+        if parts[0] == "look" {
+            try store.mutate { data in
+                var l = data.preferences.look ?? LookState()
+                if parts[1] == "accent" { l.accent = parts[2] } else if parts[1] == "density" { l.density = parts[2] } else if parts[1] == "theme" { l.theme = parts[2] }
+                data.preferences.look = l
+            }
+            return
+        }
+        if parts[0] == "preset" {
+            try store.mutate { data in
+                if let i = data.presets.firstIndex(where: { $0.presetID == parts[2] }) { data.presets[i].deletedAt = Date(); data.presets[i].modifiedAt = Date() }
+            }
+            return
+        }
         let record = try XCTUnwrap(store.data.assignments.first { $0.schoologyID == parts[0] }).id
         try store.mutate { AssignmentActions.apply(parts[1] == "done" ? .complete : .reopen, to: [record], in: &$0) }
     }

@@ -46,6 +46,12 @@ enum DeskFonts {
 
 extension DeskTheme {
     var style: ThemeStyle { ThemeStyle(spec) }
+    /// Quiet text in the sidebar: system secondary for the native look, else the sidebar's own text softened to stay legible.
+    var sidebarQuiet: Color {
+        if native { return Color.primary.opacity(0.5) }
+        let q = ThemeStyle.sidebarQuiet(ThemeContrastRGB.of(spec.color("sidebarText")), ThemeContrastRGB.of(spec.color("sidebar")))
+        return Color(red: q.0, green: q.1, blue: q.2)
+    }
 
     /// A font at a size and weight in the theme's typeface; headings use the heading face. Body text at the regular weight takes
     /// the theme's body weight.
@@ -165,11 +171,23 @@ struct DeskBackdrop: View {
         default:
             if let id = model.data.preferences.look?.backgroundArt.flatMap({ $0.hasPrefix("asset:") ? String($0.dropFirst(6)) : nil }), AssetStore.isID(id),
                let image = CoverCache.image(id) {
-                BackgroundPicture(image: image, fit: b.fit, position: b.position, animate: b.animate && !reduceMotion && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+                BackgroundPicture(image: image, fit: b.fit, position: b.position, animate: b.animate && !reduceMotion && AppActivity.shared.active)
                     .opacity(b.opacity).blur(radius: b.blur)
                     .clipped()
             }
         }
+    }
+}
+
+/// Whether the app is in front. Animated backgrounds stop while Nexus Desk is in the background, so it costs no CPU, GPU or battery
+/// when nobody is looking at it.
+@Observable final class AppActivity {
+    static let shared = AppActivity()
+    var active = NSApplication.shared.isActive
+    private init() {
+        let c = NotificationCenter.default
+        c.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in self.active = true }
+        c.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { _ in self.active = false }
     }
 }
 
@@ -187,5 +205,12 @@ private struct BackgroundPicture: View {
             let y = position == "top" ? h / 2 : position == "bottom" ? geo.size.height - h / 2 : geo.size.height / 2
             FilledImage(image: image, animate: animate).frame(width: w, height: h).position(x: x, y: y)
         }
+    }
+}
+
+enum ThemeContrastRGB {
+    static func of(_ hex: String) -> (Double, Double, Double) {
+        let v = UInt64(hex.trimmingCharacters(in: CharacterSet(charactersIn: "#")), radix: 16) ?? 0
+        return (Double((v >> 16) & 255) / 255, Double((v >> 8) & 255) / 255, Double(v & 255) / 255)
     }
 }

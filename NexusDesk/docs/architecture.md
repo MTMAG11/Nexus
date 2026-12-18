@@ -76,6 +76,16 @@ links are kept only if they are plain http(s). The bridge reads the database but
 this extension's ID, and accepts only batch names it generated. The extension's content script can report
 what it saw and nothing else.
 
+## Appearance engine (1.4.3)
+
+`ThemeStyle` (shared, `Shared/Sources/NexusCore/Theme/ThemeStyle.swift`, tested) turns a clamped theme into what a screen needs: the
+skin's panel (card, rule, window, bracket), title (plain, uppercase, small caps, command, titlebar) and selected-row style (pill,
+bar, inverse), corners, lines, shadows, fill opacity, blur, sizes and weights. `DeskTheme.style` hands it to the views;
+`DeskSurface`, `SectionTitle`, the sidebar row, `RootView` (nav and content widths), the course and project grids and `deskFont` read
+it. `DeskBackdrop` draws the page: ground colour, texture (drawn once, never animated) and the background (colour, gradient or the
+synced picture). Animated pictures pause when the app is in the background or the Mac asks for reduced motion. Quiet text in the
+sidebar comes from the sidebar's own colours, and every built-in theme is contrast-tested. Contract: `Contracts/theme-tokens.json`.
+
 ## History, undo and backups
 
 Whether work is history is decided in one place (`Reconciler.classify`) for every import, new record or old,

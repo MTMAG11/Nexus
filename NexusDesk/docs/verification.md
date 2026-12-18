@@ -102,6 +102,13 @@ new permission), click **Install Connection** and set the school time zone.
 6. Settings › Data › Restore from a backup: Check each backup, then restore one and confirm a copy of your
    current data was saved first.
 
+## 1.4.3 automated checks against real Chrome
+
+`NexusExtension/tests/e2e/desk_sync.py` and `appearance_sync.py` run headless Chrome (temporary profile and native-host registration)
+against a Release build of Desk on a throwaway data folder: done marks, course names, colours and pins, accent and density, saved
+themes (rename, delete, no resurrection), the page background picture, edits made on either side while the other is closed (the later
+edit wins on both), reconnection, and another account in both directions. Build first with `xcodebuild … -configuration Release`.
+
 ## 1.4 checks in the app
 1. Schedule › Set Up Timetable…: create a 3-day rotation, Monday as Day 1. The preview shows Day 1, 2, 3, 1, 2 then
    nothing on the weekend, and Monday after is Day 3.

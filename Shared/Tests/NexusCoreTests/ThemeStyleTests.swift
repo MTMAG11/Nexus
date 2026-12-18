@@ -37,3 +37,33 @@ final class ThemeStyleTests: XCTestCase {
         XCTAssertEqual(bad.background.kind, "picture"); XCTAssertEqual(bad.background.media, "")
     }
 }
+
+/// Legibility of every built-in theme: text on its page, quiet text on its page and panels, and the sidebar's own text.
+final class ThemeContrastTests: XCTestCase {
+    static func rgb(_ hex: String) -> (Double, Double, Double) {
+        let h = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#")); let v = UInt64(h, radix: 16) ?? 0
+        return (Double((v >> 16) & 255) / 255, Double((v >> 8) & 255) / 255, Double(v & 255) / 255)
+    }
+    static func lum(_ c: (Double, Double, Double)) -> Double {
+        func f(_ x: Double) -> Double { x <= 0.03928 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4) }
+        return 0.2126 * f(c.0) + 0.7152 * f(c.1) + 0.0722 * f(c.2)
+    }
+    static func mix(_ a: (Double, Double, Double), _ b: (Double, Double, Double), _ t: Double) -> (Double, Double, Double) {
+        (a.0 * t + b.0 * (1 - t), a.1 * t + b.1 * (1 - t), a.2 * t + b.2 * (1 - t))
+    }
+    static func ratio(_ a: (Double, Double, Double), _ b: (Double, Double, Double)) -> Double {
+        let x = lum(a), y = lum(b); return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+    }
+    func testEveryThemeIsLegible() {
+        for t in Themes.builtin {
+            let bg = Self.rgb(t.color("bg")), surface = Self.rgb(t.color("surface")), text = Self.rgb(t.color("text")), muted = Self.rgb(t.color("textMuted"))
+            let side = Self.rgb(t.color("sidebar")), sideText = Self.rgb(t.color("sidebarText"))
+            XCTAssertGreaterThanOrEqual(Self.ratio(text, bg), 4.5, "\(t.id): text on the page")
+            XCTAssertGreaterThanOrEqual(Self.ratio(text, surface), 4.5, "\(t.id): text on a panel")
+            XCTAssertGreaterThanOrEqual(Self.ratio(muted, bg), 3.0, "\(t.id): quiet text on the page")
+            XCTAssertGreaterThanOrEqual(Self.ratio(muted, surface), 3.0, "\(t.id): quiet text on a panel")
+            XCTAssertGreaterThanOrEqual(Self.ratio(sideText, side), 4.5, "\(t.id): sidebar text")
+            XCTAssertGreaterThanOrEqual(Self.ratio(ThemeStyle.sidebarQuiet(sideText, side), side), 3.0, "\(t.id): quiet sidebar text")
+        }
+    }
+}

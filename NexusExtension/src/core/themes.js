@@ -64,7 +64,7 @@
 
     make('minimal', 'Minimal', 'light', { accent: '#111111', bg: '#ffffff', surface: '#ffffff', surface2: '#f4f4f2', text: '#141414', textMuted: '#62625e', border: '#e4e4e0', sidebar: '#ffffff', sidebarText: '#1a1a1a' },
       { skin: 'minimal', radius: 2, cardRadius: 0, headingWeight: 600, tracking: -0.005, font: 'grotesk', headingFont: 'grotesk', contentWidth: 1040, navWidth: 200 }),
-    make('retro', 'Retro', 'light', { accent: '#1f4e8c', bg: '#5f8f8b', surface: '#ece7da', surface2: '#dcd5c2', text: '#17150f', textMuted: '#4a463a', border: '#3b382e', sidebar: '#d9d2bf', sidebarText: '#17150f', positive: '#1d5c33', warning: '#7a4300', danger: '#8f1f16' },
+    make('retro', 'Retro', 'light', { accent: '#1f4e8c', bg: '#5f8f8b', surface: '#ece7da', surface2: '#dcd5c2', text: '#17150f', textMuted: '#2e2b22', border: '#3b382e', sidebar: '#d9d2bf', sidebarText: '#17150f', positive: '#1d5c33', warning: '#7a4300', danger: '#8f1f16' },
       { skin: 'retro', radius: 0, cardRadius: 0, borderWidth: 2, shadow: 2, font: 'geneva', headingFont: 'geneva', headingWeight: 700 }),
     make('terminal', 'Terminal', 'dark', { accent: '#5ee27a', bg: '#0a0f0a', surface: '#0d140d', surface2: '#142014', text: '#d3ead3', textMuted: '#86a886', border: '#28462c', sidebar: '#070b07', sidebarText: '#b7dcb7', positive: '#5ee27a', warning: '#f2c14e', danger: '#ff8270' },
       { skin: 'terminal', radius: 0, cardRadius: 0, font: 'mono', headingFont: 'mono', headingWeight: 600, density: 'compact', fontScale: 0.95, contentWidth: 1240 }),

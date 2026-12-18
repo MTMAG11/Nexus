@@ -67,3 +67,18 @@ public struct ThemeStyle: Equatable, Sendable {
         }
     }
 }
+
+extension ThemeStyle {
+    /// Quiet text in the sidebar (section labels, footer): the sidebar's own text, softened but never below what stays legible
+    /// on the sidebar colour. Used by Desk and checked for every built-in theme.
+    public static func sidebarQuiet(_ text: (Double, Double, Double), _ side: (Double, Double, Double)) -> (Double, Double, Double) {
+        for t in stride(from: 0.7, through: 1.0, by: 0.05) {
+            let c = (text.0 * t + side.0 * (1 - t), text.1 * t + side.1 * (1 - t), text.2 * t + side.2 * (1 - t))
+            func f(_ x: Double) -> Double { x <= 0.03928 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4) }
+            func l(_ c: (Double, Double, Double)) -> Double { 0.2126 * f(c.0) + 0.7152 * f(c.1) + 0.0722 * f(c.2) }
+            let a = l(c), b = l(side)
+            if (max(a, b) + 0.05) / (min(a, b) + 0.05) >= 3.6 { return c }
+        }
+        return text
+    }
+}

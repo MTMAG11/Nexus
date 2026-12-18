@@ -178,6 +178,26 @@ screen is worse than the prototype, it is not finished.
 - Quick add is a single line at the bottom with "More options"; drag moves in 15-minute steps; every change offers Undo.
 - Not in the calendar: estimated durations, suggested study time, automatic plans.
 
+## Nexus Desk (V1.4.3)
+
+Desk is native first: it follows the Mac (system materials, sidebar, controls, Settings window with ⌘,) and the Day Line is its signature.
+A theme changes how it feels, not what it says: the same information in the same places, drawn with the theme's own skin.
+
+- **One job per screen, no duplicated information.** Today points to Needs attention rather than repeating it; the sidebar count and
+  the page subtitle say what the count is made of; a missing description or an empty project says nothing instead of a placeholder.
+- **A skin is a set of treatments, not a tint.** Panels are cards, a hairline rule, a window (heavy line, hard shadow, striped
+  title bar) or a bracket outline; titles are plain, uppercase, small caps, command (`## `) or a title bar; the selected row is a
+  pill, a bar or inverse video. Square skins stay square whatever the radius says. Glass uses real material blur.
+- **Colour still means a course.** A theme never recolours a course or changes data; the course colour is the only strong colour on a panel.
+- **Legibility is a rule, tested:** text 4.5:1, quiet text 3:1 on both the page and its panels, the sidebar's text and quiet text on the
+  sidebar colour, for every built-in theme (`ThemeContrastTests`). A coloured sidebar never borrows the page's quiet colour.
+- **Backgrounds never fight the content.** Opacity and blur come from the theme; a texture is drawn once and never animated; an
+  animated picture stops when Desk is in the background or the Mac asks for reduced motion; covers and the background never cost
+  anything while nobody is looking.
+- **Native adaptation over literal translation.** Where a web effect would look worse on a Mac (a CSS stripe, a CSS blur), Desk
+  draws the intent with native means. The shared token table (`Contracts/theme-tokens.json`) is the contract; both products clamp to it.
+- **Verification is rendered:** every theme is looked at on Today, Projects and Needs attention, wide and narrow, before a change ships.
+
 ## 15. Other platforms
 Keep the sentence, the Day Line, course colours and the truth rules. Desk: native sidebar and type, the current class in
 the menu bar, the Day Line turned upright for a week view. Phone and glances: the current block, minutes left, next item.

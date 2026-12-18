@@ -166,7 +166,7 @@ window) and only agree on these. Contract: `Contracts/look-sync-vectors.json`, r
 | Key | Fields |
 |---|---|
 | `crs:<school host>/<course number>` | `color`, `nickname`, `icon`, `pinned`, `hidden`, `order`, `cover`, `coverStyle`, `coverHeight` |
-| `app:look` | `theme`, `accent`, `density`, `fontScale`, `tweaks:<theme id>` |
+| `app:look` | `theme`, `accent`, `density`, `fontScale`, `backgroundArt`, `tweaks:<theme id>` |
 | `pre:<theme id>` | `name`, `theme` (the shared `nexus-theme` object), `deleted` |
 
 - Unset is `null`, so clearing a nickname or a cover travels like any change. A preset is never hard-deleted: `deleted: true`.
@@ -181,6 +181,25 @@ window) and only agree on these. Contract: `Contracts/look-sync-vectors.json`, r
   Chunks are staged by the bridge (it still writes no database); Nexus Desk checks the picture and files it, up to 64 MB.
   When the extension's picture budget (5 million characters) or Desk's is full, the side that cannot keep a picture says so
   and removes nothing.
+
+### Account scoping, defaults, pages and the background (1.4.3 audit)
+
+- **Every request that moves grades or pictures names its account** (`account: {host, userId}`). The bridge answers `not-linked` when
+  Desk is linked to nobody and `other-account` when the requester is not the linked account, before anything is staged. Only a grades
+  *clear* is also accepted from the account that owns the held grades while unlinked, so consent withdrawn is always honoured.
+  A refused request changes nothing. A stale tab or another account cannot overwrite or leak the current account's data.
+- **Facts the page works out** (official grades, default colours and covers, school time zone) are stored per account scope
+  (`nx:deskFacts`); the page sends its own scope and the background rejects a mismatch.
+- **Defaults** (a course's colour, library cover and drawn art, the page background picture) are sent as ordinary values at stamp 0,
+  so a choice made anywhere beats them. The snapshot file and live sync use the same resolver (`NexusLookSync.defaultValues`).
+- **`backgroundArt`** (`asset:<24 hex>`) is the extension's own page background (a picture, or a packaged scene read from the
+  extension's files so it stays animated). Desk draws it behind its pages with the theme's opacity, blur, fit and position and never
+  sends it back. The extension keeps the copy only while it is the active background.
+- **Pages** of values are cut by bytes as well as by count: at most 700,000 bytes from Desk, 1.5 million characters from the
+  extension, never empty, every value exactly once.
+- **Snapshot import** validates everything first, applies on a working copy and commits once; it refuses another linked account and
+  never replaces newer held grades with older ones.
+- **Status** (overdue and the rest) has one written meaning and `Contracts/status-vectors.json`, run by both products.
 
 ## Adding a field later (notes, course colours)
 

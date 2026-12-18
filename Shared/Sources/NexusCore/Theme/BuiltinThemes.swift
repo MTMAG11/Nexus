@@ -398,7 +398,7 @@ enum BuiltinThemeData {
    "surface": "#ece7da",
    "surface2": "#dcd5c2",
    "text": "#17150f",
-   "textMuted": "#4a463a",
+   "textMuted": "#2e2b22",
    "border": "#3b382e",
    "sidebar": "#d9d2bf",
    "sidebarText": "#17150f",

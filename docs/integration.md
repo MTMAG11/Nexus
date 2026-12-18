@@ -27,10 +27,10 @@ over the size limit, nested more than nine levels, or that do not decode are ref
 | `ping` | nothing | `ok`, `lastImport` (time of the last successful import from the extension) |
 | `preview` | `payload` (import format) | `statuses` (what each assignment would do), `conflicts`, `conflicted`, `lastImport`. Changes nothing |
 | `import` | `payload` | `queued` (count), `batch` (a name), `lastImport`. The payload is validated and **queued**, not yet applied |
-| `grades` | `action` `put` (with `grades`, the snapshot in `Contracts/grade-share-vectors.json`) or `clear`; protocol 3, linked account only | `ok`. Opt-in, one way, local; staged by the bridge, filed by the app. See NexusDesk/docs/security.md |
+| `grades` | `action` `put` (with `grades`, the snapshot in `Contracts/grade-share-vectors.json`) or `clear`, and `account`; protocol 3, linked account only (`not-linked` or `other-account` otherwise) | `ok`. Opt-in, one way, local; staged by the bridge, filed by the app. See NexusDesk/docs/security.md |
 | `status` | `batches` (up to 200 names the app issued) | `receipts`: for each batch, what the app did with it |
 | `sync` | `protocol`, `account`, `replica`, `values`, … | the app's saved `values`, `linked`. Your own changes both ways: see [sync.md](sync.md) |
-| `asset` | `protocol` (3), `action` (`list`, `get`, `put`), `asset` (`id`, `part`, `parts`, `data`) | `assets` (ids held), or one `part`. Course pictures by content: see [sync.md](sync.md) |
+| `asset` | `protocol` (3), `account`, `action` (`list`, `get`, `put`), `asset` (`id`, `part`, `parts`, `data`) | `assets` (ids held), or one `part`. Course pictures by content: see [sync.md](sync.md) |
 
 `ping` also reports `protocols` (`{"sync": 3}`). `import` and `preview` answer `code: "other-account"` when Desk is
 linked to a different Schoology account than the payload's `account`.
