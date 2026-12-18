@@ -361,6 +361,7 @@ async function scheduleShare(on) {
 async function shareRound({ again = true } = {}) {
   await ready;
   const scope = await currentScope();
+  await withdrawGrades().catch(() => {});
   if (!(await sharing(scope))) { await scheduleShare(false); return { ok: false, off: true }; }
   await scheduleShare(true);
   const gen = await generation();
@@ -402,15 +403,16 @@ async function shareRound({ again = true } = {}) {
     if (reply.linked) d.shared.confirmed = true;
   }, { quiet: true });
   if (withCalendar) await cal.absorb(reply.values.filter((w) => ['event', 'schedule', 'colour'].includes(NexusCalSync.kindOf(w.key))), host);
-  let lookWaiting = 0;
+  let lookWaiting = 0, presetsWaiting = 0;
   if (withLook) {
     const got = await nx.absorbLook(reply.values.filter((w) => ['look', 'preset'].includes(NexusLookSync.kindOf(w.key))));
     lookWaiting = NexusSync.pending(await nx.getLook());
+    presetsWaiting = got.presetsWaiting || 0;
     overridden = overridden.concat(got.overridden);
   }
   const waiting = NexusSync.pending(lookOf(after.shared)) + (withCalendar ? NexusSync.pending((await cal.read()).shared) : 0) + lookWaiting;
   const log = overridden.filter((o) => o.field === 'done').map((o) => ({ id: NexusSync.idOf(o.key, host), done: o.kept === true, at: Date.now() })).filter((o) => o.id);
-  await chrome.storage.local.set({ 'nx:deskSync': { scope, state: waiting || !reply.linked ? 'waiting' : 'ok', why: '', waiting, at: Date.now(), overridden: [...log, ...(kept.overridden || [])].slice(0, 20) } });
+  await chrome.storage.local.set({ 'nx:deskSync': { scope, state: waiting || !reply.linked ? 'waiting' : 'ok', why: '', waiting, presetsWaiting, at: Date.now(), overridden: [...log, ...(kept.overridden || [])].slice(0, 20) } });
   let assets = { full: false, left: 0 };
   if (withLook && reply.linked) { try { assets = await assetRound(scope); } catch (_) { /* pictures are retried next round */ } }
   if (withLook && reply.linked) { try { await gradesRound(scope, data); } catch (_) { /* tried again next round */ } }
@@ -425,19 +427,47 @@ async function shareRound({ again = true } = {}) {
  * Grades, only when the student has turned that on: one way, to the app on this computer. Turning it off asks the app to erase
  * what it holds. An unchanged snapshot is not sent again.
  */
+const GRADES_SENT = 'nx:deskGradesSent', GRADES_CLEAR = 'nx:deskGradesClear';
+/**
+ * Withdrawing grades from Desk does not depend on an ordinary exchange. It runs whenever sharing might have ended (setting off, the
+ * Desk link switched off or unlinked, settings reset, everything erased) and on a retry alarm while a request is undelivered. What was
+ * sent for an account is turned into a durable request first, so closing Chrome or Desk, or a lost reply, never loses it.
+ */
+async function withdrawGrades() {
+  await ready;
+  const st = await chrome.storage.local.get([GRADES_SENT, GRADES_CLEAR]);
+  const sent = st[GRADES_SENT];
+  let queue = st[GRADES_CLEAR] || [];
+  if (sent && sent.scope) {
+    const s = await nx.getSettings();
+    const linked = !!(await nx.getData(sent.scope)).shared.linked;
+    if (NexusGradeShare.withdrawn({ consent: s.deskShare.grades, deskOn: s.features.desk, linked, sent })) {
+      queue = NexusGradeShare.enqueue(queue, sent.scope, Date.now());
+      await chrome.storage.local.set({ [GRADES_CLEAR]: queue });
+      await chrome.storage.local.remove(GRADES_SENT);
+      await dropOfficials();
+    }
+  }
+  const left = [];
+  for (const e of queue) {
+    const r = await nativeCall({ type: 'grades', protocol: 3, action: 'clear', account: accountOf(e.scope) });
+    if (!(r.ok || r.code === 'other-account')) left.push(e);
+  }
+  if (left.length) await chrome.storage.local.set({ [GRADES_CLEAR]: left }); else await chrome.storage.local.remove(GRADES_CLEAR);
+  if (left.length) { if (!(await chrome.alarms?.get('nexus-grades'))) chrome.alarms?.create('nexus-grades', { periodInMinutes: 5 }); }
+  else chrome.alarms?.clear('nexus-grades');
+}
+const withdrawSoon = () => locked(withdrawGrades).catch(() => {});
+
 async function gradesRound(scope, data) {
   const on = (await nx.getSettings()).deskShare.grades === true;
-  const KEY = 'nx:deskGradesSent', account = accountOf(scope);
+  const KEY = GRADES_SENT, account = accountOf(scope);
+  // A withdrawal still undelivered goes first: a new upload never overtakes it.
+  if ((await chrome.storage.local.get(GRADES_CLEAR))[GRADES_CLEAR]) { await withdrawGrades(); if ((await chrome.storage.local.get(GRADES_CLEAR))[GRADES_CLEAR]) return; }
   const sent = (await chrome.storage.local.get(KEY))[KEY];
   const p = NexusGradeShare.plan({ on, sent, held: heldOfficials((await chrome.storage.local.get('nx:deskFacts'))['nx:deskFacts']), scope });
   if (p.dropOfficial) await dropOfficials();
-  if (p.action === 'none') return;
-  if (p.action === 'clear') {
-    // Withdrawing consent asks Desk to erase the grades of the account they were sent for, and only that account's.
-    const r = await nativeCall({ type: 'grades', protocol: 3, action: 'clear', account: accountOf(p.clearFor) });
-    if (r.ok || r.code === 'other-account') await chrome.storage.local.remove(KEY);
-    return;
-  }
+  if (p.action !== 'put') return;
   const snap = NexusGradeShare.build(data, Date.now(), p.official);
   const d = NexusGradeShare.digest(snap);
   if (p.lastDigest === d) return;
@@ -831,12 +861,13 @@ const handlers = {
       return { ok: true, account: true, linked: data.shared.linked, waiting: NexusSync.pending(data.shared) + (c.shared.on ? NexusSync.pending(c.shared) : 0),
         calendar: c.shared.on, status: saved && saved.scope === scope ? saved : null };
     }
-    if (!(await nx.getSettings()).features.desk) return DESK_OFF;
+    if (!(await nx.getSettings()).features.desk) { withdrawSoon(); return DESK_OFF; }      // a pending withdrawal still goes out
     if (!scope) return { ok: false, error: 'Nexus cannot confirm which Schoology account this is. Open Schoology, then try again.' };
     if (action === 'off') {
       await nx.mutateData(scope, (d) => { d.shared = NexusSync.empty(); }, { quiet: true });
       await chrome.storage.local.remove(['nx:deskSync', 'nx:deskAssets']);
       await scheduleShare(false);
+      withdrawSoon();      // an unlinked account's grades are withdrawn from Desk too
       return { ok: true };
     }
     if (action === 'preview' || action === 'link' || action === 'calendarPreview' || action === 'calendarOn') {
@@ -984,10 +1015,11 @@ const handlers = {
   /** Nexus Extension settings (validated and merged), and the per-account data operations. */
   async nxSettings({ patch, reset }) {
     await ready;
-    if (reset) { await nx.setSettings(() => NexusSettings.sanitize(undefined), { keepPresets: true }); shareSoon(); return { ok: true }; }
+    if (reset) { await nx.setSettings(() => NexusSettings.sanitize(undefined), { keepPresets: true }); shareSoon(); withdrawSoon(); return { ok: true }; }
     const next = await nx.setSettings((current) => NexusSettings.merge(current, patch && 'mode' in patch ? { ...patch, modeChangedAt: Date.now() } : patch));
     if (next.features.desk && patch && patch.deskShare && patch.deskShare.grades !== undefined) shareSoon(300);
     if (next.features.desk && patch && (patch.themeId !== undefined || patch.overrides || patch.customThemes || patch.themeTweaks)) shareSoon();
+    if (patch && (patch.deskShare || patch.features)) withdrawSoon();
     await afterSettings(next);
     return { ok: true, settings: next };
   },
@@ -1161,14 +1193,19 @@ const handlers = {
     const scope = await currentScope();
     if (scope && (await calOf(scope).read()).shared.on) { await calOf(scope).enrol(await nx.replica()).catch(() => {}); shareSoon(); }   // restored events join the sharing already switched on
     if (scope) await linkGrades(scope).catch(() => {});
+    withdrawSoon();
     return { ok: true };
   },
   /** Deletes everything this extension keeps (settings, your notes, collected work). Asked for explicitly by the user. */
   async nxEraseAll() {
     await ready;
     const gen = await generation();
+    // Grades already sent are withdrawn from Desk even though everything here is erased: the request itself is kept.
+    const held = await chrome.storage.local.get([GRADES_SENT, GRADES_CLEAR]);
+    let queue = held[GRADES_CLEAR] || [];
+    if (held[GRADES_SENT] && held[GRADES_SENT].scope) queue = NexusGradeShare.enqueue(queue, held[GRADES_SENT].scope, Date.now());
     await chrome.storage.local.clear();
-    await chrome.storage.local.set({ 'nx:gen': gen + 1 });      // anything still in flight belongs to what was erased
+    await chrome.storage.local.set({ 'nx:gen': gen + 1, ...(queue.length ? { [GRADES_CLEAR]: queue } : {}) });      // anything still in flight belongs to what was erased
     await nx.init();
     return { ok: true };
   },
@@ -1452,6 +1489,7 @@ chrome.alarms?.onAlarm.addListener((alarm) => {
   else if (alarm.name === 'nexus-watch') locked(watchdog);
   else if (alarm.name === 'nexus-index') locked(indexSlice);
   else if (alarm.name === 'nexus-desk') locked(shareRound).catch(() => {});
+  else if (alarm.name === 'nexus-grades') withdrawSoon();
 });
 // A reload or update ends any run (its hidden page goes with it), so a run left marked as running is recorded as interrupted at once.
 chrome.runtime.onInstalled?.addListener(() => { ready.catch(() => {}); locked(async () => { await noteInterrupted(); await schedule(); const { 'nx:index': idx } = await state(); if (idx && ['pending', 'running'].includes(idx.status)) scheduleIndex(1); }); });
@@ -1461,4 +1499,5 @@ chrome.runtime.onStartup?.addListener(() => locked(async () => {
   await schedule();
   const { 'nx:index': idx } = await state();
   if (idx && ['pending', 'running'].includes(idx.status)) scheduleIndex(1);
+  withdrawSoon();
 }));

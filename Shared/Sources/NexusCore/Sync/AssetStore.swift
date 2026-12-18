@@ -40,27 +40,68 @@ public enum AssetStore {
 
     // MARK: Whose pictures
 
-    // A picture that arrives from the extension is filed with the account that sent it (`<id>.owners`, a list of account scopes).
-    // The store itself is shared by content, so this is what keeps one account's pictures from being listed to or fetched by
-    // another account that is linked later. A picture with no owners file was chosen in Desk and is shared with whoever is linked.
+    // The store is shared by content, so who may be offered a picture is recorded next to it (`<id>.owners`). Three states are told
+    // apart, never guessed:
+    //   shared  a picture chosen in Desk, marked on purpose; offered to whoever is linked;
+    //   owned   a picture an account's extension sent; offered only to the accounts on its list;
+    //   unknown no record, or a record that cannot be read (an older build, an interrupted write, damage). Kept and shown in Desk,
+    //           but offered to nobody until an account proves it holds the picture by sending it again, which makes it theirs.
+    public enum Access: Equatable { case shared, owned([String]), unknown }
+
+    private struct Record: Codable { var v: Int = 1; var shared: Bool?; var owners: [String]? }
+
+    static func access(of id: String, in folder: URL) -> Access {
+        let file = folder.appendingPathComponent(id + ".owners")
+        guard FileManager.default.fileExists(atPath: file.path) else { return .unknown }
+        guard let d = try? BoundedFile.read(file, limit: 20_000) else { return .unknown }
+        if let r = try? JSONDecoder().decode(Record.self, from: d), r.v == 1 {
+            if r.shared == true { return .shared }
+            if let o = r.owners, !o.isEmpty, o.count <= 20 { return .owned(o) }
+            return .unknown
+        }
+        if let list = try? JSONDecoder().decode([String].self, from: d), !list.isEmpty, list.count <= 20 { return .owned(list) }   // the first development format
+        return .unknown
+    }
+    /// The accounts a picture is filed for (nil unless it is owned).
     static func owners(of id: String, in folder: URL) -> [String]? {
-        guard let d = try? BoundedFile.read(folder.appendingPathComponent(id + ".owners"), limit: 20_000),
-              let list = try? JSONDecoder().decode([String].self, from: d) else { return nil }
-        return list
+        if case .owned(let list) = access(of: id, in: folder) { return list }
+        return nil
     }
     static func mayServe(_ id: String, to scope: String?, in folder: URL) -> Bool {
-        guard let scope else { return true }
-        guard let list = owners(of: id, in: folder) else { return true }
-        return list.contains(scope)
+        switch access(of: id, in: folder) {
+        case .shared: return scope != nil
+        case .owned(let list): return scope.map(list.contains) ?? false
+        case .unknown: return false
+        }
     }
-    private static func addOwner(_ scope: String, to id: String, in folder: URL) {
-        var list = owners(of: id, in: folder) ?? []
-        guard !list.contains(scope) else { return }
-        list = (list + [scope]).suffix(20).map { $0 }
+    /// Writes the record; false when it could not be written (the caller then does not keep what it could not label).
+    @discardableResult
+    private static func write(_ access: Access, for id: String, in folder: URL) -> Bool {
+        let record: Record
+        switch access {
+        case .shared: record = Record(shared: true, owners: nil)
+        case .owned(let list): record = Record(shared: nil, owners: Array(list.suffix(20)))
+        case .unknown: return true
+        }
         let file = folder.appendingPathComponent(id + ".owners")
-        try? JSONEncoder().encode(list).write(to: file, options: .atomic)
-        FilePermissions.restrict(file)
+        do {
+            try FilePermissions.createPrivateDirectory(folder)
+            try JSONEncoder().encode(record).write(to: file, options: .atomic)
+            FilePermissions.restrict(file)
+            return true
+        } catch { return false }
     }
+    /// An account proves it holds a picture: it becomes (or stays) theirs. A shared picture stays shared; an unreadable or missing
+    /// record is replaced by this one account, which is the only claim that can be trusted.
+    @discardableResult
+    private static func claim(_ scope: String, _ id: String, in folder: URL) -> Bool {
+        switch access(of: id, in: folder) {
+        case .shared: return true
+        case .owned(let list): return list.contains(scope) ? true : write(.owned(list + [scope]), for: id, in: folder)
+        case .unknown: return write(.owned([scope]), for: id, in: folder)
+        }
+    }
+    static func removeRecord(_ id: String, in folder: URL) { try? FileManager.default.removeItem(at: folder.appendingPathComponent(id + ".owners")) }
 
     // MARK: Kept pictures
 
@@ -75,20 +116,39 @@ public enum AssetStore {
         ids(in: folder).reduce(0) { $0 + ((try? FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent($1 + ".txt").path)[.size] as? Int) ?? 0) }
     }
     public enum Outcome: Equatable { case stored, already, refused, full }
-    /// Keeps a picture under its own name once its content is checked. Never replaces or removes another.
+    /// Keeps a picture under its own name once its content is checked. Never replaces or removes another. `owner` nil means the
+    /// picture was chosen in Desk and is shared on purpose; with an owner it is filed for that account. A picture is never kept
+    /// without the record that says which: when the record cannot be written the picture is not kept either.
     @discardableResult
     public static func store(_ dataURL: String, in folder: URL = assetsFolder, owner: String? = nil) -> Outcome {
+        store(dataURL, in: folder, access: owner.map { .owned([$0]) } ?? .shared)
+    }
+    @discardableResult
+    static func store(_ dataURL: String, in folder: URL, access wanted: Access) -> Outcome {
         guard isPicture(dataURL) else { return .refused }
         let id = id(of: dataURL), file = folder.appendingPathComponent(id + ".txt")
-        if FileManager.default.fileExists(atPath: file.path) { if owner != nil, owners(of: id, in: folder) != nil { addOwner(owner!, to: id, in: folder) }; return .already }
+        if FileManager.default.fileExists(atPath: file.path) {
+            switch wanted {
+            case .owned(let list): for o in list { if !claim(o, id, in: folder) { return .refused } }
+            case .shared: if case .unknown = access(of: id, in: folder) { write(.shared, for: id, in: folder) }   // chosen here too: now said so
+            case .unknown: break
+            }
+            return .already
+        }
         guard usedBytes(in: folder) + dataURL.utf8.count <= budgetBytes else { return .full }
+        let hadRecord: Bool = { if case .unknown = access(of: id, in: folder) { return false } else { return true } }()
+        // The record comes first: a picture without one would be unknown. An orphaned record is harmless (only .txt files are pictures).
+        if !hadRecord, !write(wanted, for: id, in: folder) { return .refused }
         do {
             try FilePermissions.createPrivateDirectory(folder)
             try Data(dataURL.utf8).write(to: file, options: .atomic)
             FilePermissions.restrict(file)
-            if let owner { addOwner(owner, to: id, in: folder) }
+            if case .owned(let list) = wanted { for o in list where !claim(o, id, in: folder) { try? FileManager.default.removeItem(at: file); return .refused } }
             return .stored
-        } catch { return .refused }
+        } catch {
+            if !hadRecord { removeRecord(id, in: folder) }
+            return .refused
+        }
     }
 
     // MARK: What the bridge does for the extension
@@ -102,7 +162,10 @@ public enum AssetStore {
 
     /// One part of a kept picture, for the extension to fetch.
     static func part(_ id: String, _ index: Int, in folder: URL = assetsFolder, staged inbox: URL, for scope: String? = nil) -> Part? {
-        guard mayServe(id, to: scope, in: folder), mayServe(id, to: scope, in: staging(inbox)), let whole = read(id, in: folder) ?? stagedWhole(id, inbox) else { return nil }
+        let whole: String
+        if let kept = read(id, in: folder) { guard mayServe(id, to: scope, in: folder) else { return nil }; whole = kept }
+        else if let waiting = stagedWhole(id, inbox) { guard mayServe(id, to: scope, in: staging(inbox)) else { return nil }; whole = waiting }
+        else { return nil }
         let n = max(1, (whole.count + partChars - 1) / partChars)
         guard (0..<n).contains(index) else { return nil }
         let from = whole.index(whole.startIndex, offsetBy: index * partChars)
@@ -141,9 +204,13 @@ public enum AssetStore {
             for i in 0..<p.parts { try? FileManager.default.removeItem(at: folder.appendingPathComponent("\(p.id).\(i)of\(p.parts).part")) }
             guard id(of: whole) == p.id, isPicture(whole) else { return false }
             let file = folder.appendingPathComponent(p.id + ".txt")
-            try Data(whole.utf8).write(to: file, options: .atomic)
-            FilePermissions.restrict(file)
-            if let owner { addOwner(owner, to: p.id, in: folder) }
+            // Staged pictures are labelled too (the sender, or nothing when no account is linked: then it stays unknown and is refused above).
+            let had: Bool = { if case .unknown = access(of: p.id, in: folder) { return false } else { return true } }()
+            guard let owner, claim(owner, p.id, in: folder) else { return false }
+            do {
+                try Data(whole.utf8).write(to: file, options: .atomic)
+                FilePermissions.restrict(file)
+            } catch { if !had { removeRecord(p.id, in: folder) }; return false }
             return true
         } catch { return false }
     }
@@ -161,20 +228,25 @@ public enum AssetStore {
                 if let m = (try? FileManager.default.attributesOfItem(atPath: file.path)[.modificationDate]) as? Date, Date().timeIntervalSince(m) > 86_400 { try? FileManager.default.removeItem(at: file) }
                 continue
             }
+            if name.hasSuffix(".owners") {      // a label belongs to its picture; one left without a picture is dropped
+                let id = String(name.dropLast(7))
+                if !FileManager.default.fileExists(atPath: staged.appendingPathComponent(id + ".txt").path) { try? FileManager.default.removeItem(at: file) }
+                continue
+            }
             guard name.hasSuffix(".txt"), isID(String(name.dropLast(4))),
                   let d = try? BoundedFile.read(file, limit: maxChars + 100), let s = String(data: d, encoding: .utf8) else { try? FileManager.default.removeItem(at: file); continue }
             let id = String(name.dropLast(4)), sender = owners(of: id, in: staged)
-            switch store(s, in: folder) {
-            case .stored:
-                stored += 1; try? FileManager.default.removeItem(at: file)
-                for o in sender ?? [] { addOwner(o, to: id, in: folder) }
-            case .already:
-                // A picture Desk already holds with owners gains this sender; one with none (chosen in Desk) stays shared.
-                if owners(of: id, in: folder) != nil { for o in sender ?? [] { addOwner(o, to: id, in: folder) } }
-                try? FileManager.default.removeItem(at: file)
-            case .refused: try? FileManager.default.removeItem(at: file)
+            // A staged picture nobody can vouch for (no sender recorded) is dropped: the extension still has its own copy and sends it again.
+            guard let sender, !sender.isEmpty else { try? FileManager.default.removeItem(at: file); try? FileManager.default.removeItem(at: staged.appendingPathComponent(id + ".owners")); continue }
+            switch store(s, in: folder, access: .owned(sender)) {
+            case .stored: stored += 1
+            case .already: break
+            case .refused:
+                // Not a picture: gone. A picture whose label could not be written stays staged and is tried again.
+                if isPicture(s) { continue }
             case .full: full += 1; continue
             }
+            try? FileManager.default.removeItem(at: file)
             try? FileManager.default.removeItem(at: staged.appendingPathComponent(id + ".owners"))
         }
         return (stored, full)

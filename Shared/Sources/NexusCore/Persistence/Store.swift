@@ -136,6 +136,7 @@ public final class Store {
         var next = data
         let result = try body(&next)
         if stamping, next != data { SharedSync.capture(before: data, after: &next, replica: replica, now: Date()) }
+        LookSync.pruneDeletionRecords(&next)
         guard next != data else { return result }
         try db.transaction {
             try write("task", old: data.tasks, new: &next.tasks)

@@ -49,6 +49,8 @@ backups and exports. It holds a course's current letter and percentage, the read
 scores, notes or names beyond the course number. Turning sharing off in the extension sends `clear`, and Settings → Data in Desk
 has "Erase Grades from Nexus Desk". Desk never sends grades anywhere. `Contracts/grade-share-vectors.json` is run by both products.
 
+Third review (1.4.3): pictures are *shared*, *owned* or *unknown* and unknown ones are offered to nobody; a picture is never kept without its record; grade withdrawal is a durable request that does not need an ordinary exchange; deleted saved themes need no record once the deletion is stamped.
+
 Second review (1.4.3): pictures are filed per sending account and served only to it (see `../../docs/sync.md`); snapshot import is split into `prepare` (database copy only) and `commit` (pictures, grades, erasing another account's grades), and commit runs only after the database save succeeded; grade clear requests survive a failed erase.
 
 Account checks (1.4.3 audit): `grades` and `asset` requests carry the requester's account and the bridge compares it with the link

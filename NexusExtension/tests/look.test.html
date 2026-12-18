@@ -38,6 +38,18 @@
       check('grades plan: another account\'s resolved grades are never used', P({ on: true, sent: null, held: { scope: A, map }, scope: B2 }).official === undefined);
       check('grades plan: this account\'s resolved grades are used', P({ on: true, sent: null, held: { scope: A, map }, scope: A }).official === map);
       check('grades plan: a digest sent for another account is not "already sent"', P({ on: true, sent: { scope: A, digest: 'x' }, held: null, scope: B2 }).lastDigest === null);
+      const W = NexusGradeShare.withdrawn, sentA = { scope: A, digest: 'x' };
+      check('withdrawal: nothing sent, nothing to withdraw', !W({ consent: false, deskOn: true, linked: true, sent: null }));
+      check('withdrawal: sharing on, Desk on, account linked: kept', !W({ consent: true, deskOn: true, linked: true, sent: sentA }));
+      check('withdrawal: sharing turned off', W({ consent: false, deskOn: true, linked: true, sent: sentA }));
+      check('withdrawal: the Desk link switched off', W({ consent: true, deskOn: false, linked: true, sent: sentA }));
+      check('withdrawal: the account unlinked', W({ consent: true, deskOn: true, linked: false, sent: sentA }));
+      check('withdrawal: settings reset (consent back to off)', W({ consent: undefined, deskOn: true, linked: true, sent: sentA }));
+      check('withdrawal: an unreadable record is not guessed at', !W({ consent: false, deskOn: true, linked: true, sent: {} }));
+      const Q = NexusGradeShare.enqueue;
+      check('withdrawal queue: one durable request per account', canon(Q(Q([], A, 1), A, 2)) === canon([{ scope: A, at: 2 }]));
+      check('withdrawal queue: other accounts keep theirs', canon(Q(Q([], A, 1), B2, 2)) === canon([{ scope: A, at: 1 }, { scope: B2, at: 2 }]));
+      check('withdrawal queue: bounded, junk ignored', Q(Array.from({ length: 40 }, (_, i) => ({ scope: 'h|' + i, at: i })), 'x|y', 1).length === 20 && canon(Q([null, 5, { scope: 3 }], 'nonsense', 1)) === canon([]));
       check('grades plan: a digest sent for this account is remembered', P({ on: true, sent: { scope: A, digest: 'x' }, held: null, scope: A }).lastDigest === 'x');
     }
 
@@ -175,6 +187,22 @@
     await d1.store.setSettings(() => NexusSettings.sanitize(undefined), { keepPresets: true });
     check('resetting the settings stamps no preset deletion', (await d1.store.getLook()).values['pre:' + keep.id + '|deleted'].v === false);
 
+    // capacity: arrivals beyond the limit wait, are counted, and appear when there is room; a deletion of a waiting one needs no record
+    {
+      const base = (await d2.store.getSettings()).customThemes.length, room = NexusThemes.MAX_CUSTOM - base;
+      const mk = (i) => NexusThemes.validate({ format: 'nexus-theme', version: 2, id: 't_cap' + i, name: 'Cap ' + i, base: 'light' }).theme;
+      const wires = [];
+      for (let i = 0; i < room + 3; i++) { const f = L.presetFields(mk(i)); for (const k of ['name', 'theme', 'deleted']) wires.push({ key: 'pre:t_cap' + i, field: k, value: f[k], at: [5000 + i, 0, 'ext-9'] }); }
+      const got = await d2.store.absorbLook(wires);
+      check('capacity: saved themes up to the limit are taken, the rest are counted as waiting', (await d2.store.getSettings()).customThemes.length === NexusThemes.MAX_CUSTOM && got.presetsWaiting === 3, got.presetsWaiting);
+      check('capacity: nothing waiting is lost from the stored look', Object.keys((await d2.store.getLook()).values).filter((k) => /^pre:t_cap\d+\|name$/.test(k)).length === room + 3);
+      await d2.store.setSettings((s) => ({ ...s, customThemes: s.customThemes.filter((t) => t.id !== 't_cap0') }));
+      const again = await d2.store.absorbLook([]);
+      check('capacity: making room lets a waiting theme in, without it being asked for again', (await d2.store.getSettings()).customThemes.length === NexusThemes.MAX_CUSTOM && again.presetsWaiting === 2, again.presetsWaiting);
+      check('capacity: the theme the person deleted stays deleted', !(await d2.store.getSettings()).customThemes.some((t) => t.id === 't_cap0'));
+      const w = L.presetsWaiting(await d2.store.getSettings(), (await d2.store.getLook()).values);
+      check('capacity: waiting ids are reported', w.ids.length === 2 && w.slots.size === 6, w.ids);
+    }
     // a value that is not valid is never taken
     check('a preset whose theme is invalid is ignored, not half applied', (() => {
       const out = L.projectSettings(NexusSettings.sanitize(undefined), { ['pre:t_bad|name']: { v: 'x', at: [1, 0, 'x'] }, ['pre:t_bad|theme']: { v: { colors: { bg: 'nope' } }, at: [1, 0, 'x'] } });

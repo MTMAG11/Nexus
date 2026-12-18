@@ -78,3 +78,16 @@ moved between 20 and 40% regardless), so GPU use is not measured; the animation 
 
 - The extension drops arriving themes beyond 60 without telling the person; Desk does tell.
 - Pictures that Desk filed before this change (development builds only) have no owner and stay shared.
+
+## Third independent review (of e3ee7a0)
+
+| Finding | Resolution | Tests |
+|---|---|---|
+| `live-test.sh` hid build failures (`\|\| true`) | Build failure stops with the log tail; the opened build must be newer than every source file; the bridge registration, script, build and data folder are checked and the bridge pinged (protocol 3); every bridge call is logged and `live-test.sh verify` proves the test Chrome reached the isolated bridge | manual run of the script (build current, bridge check) |
+| Grade withdrawal only after a linked exchange | `withdrawGrades`: durable per-account request made when sharing is off, the Desk link is off, the account is unlinked, settings are reset or all is erased; delivered every round, on a retry alarm, at start and after a restore; uploads never overtake it | look.test.html `withdrawal` (10); `appearance_sync.py` section 8: Desk unreachable (setting off, reset, unlink), app closed, re-enable, grades never return |
+| Deletion records piled up in `AppData.presets`; backup rejected over 200 | A stamped deletion is a value, so the record is removed (`LookSync.pruneDeletionRecords`, run on every store mutation); backup accepts up to 2000 preset records; extension counts, reports and later takes in themes beyond 60 | `PresetLifecycleTests` (260 create/delete cycles, backup export/restore, offline replica older/newer values, limit and room), look.test.html `capacity` (5) |
+| Missing or unreadable ownership meant "shared" | Explicit *shared* / *owned* / *unknown*; unknown is kept but offered to nobody until an account sends it again; no picture without its record; interrupted and corrupted cases; the retry of an unlabelled staged file; staged labels no longer removed by the drain loop | `AssetOwnershipTests` (10) |
+
+Known limits: the extension's value registers keep one entry per deleted theme (bounded at 50 000 values); a Desk database holding deletion
+records nobody ever stamped (only from an imported backup) keeps them until stamped; pictures filed by development builds before this
+version have no record and are *unknown* (kept, shown in Desk, re-claimed when an extension sends them again).

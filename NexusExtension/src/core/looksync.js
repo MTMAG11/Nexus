@@ -109,6 +109,25 @@
     }
     return changed;
   }
+  /**
+   * Saved themes that arrived from Nexus Desk and are not here only because the limit is reached: their ids and the value slots to
+   * look at again once there is room. Nothing is dropped for good; the person is told how many are waiting.
+   */
+  function presetsWaiting(settings, values) {
+    const have = new Set((settings.customThemes || []).map((t) => t.id)), by = {};
+    for (const [slot, e] of Object.entries(values || {})) {
+      const cut = slot.lastIndexOf('|'), key = slot.slice(0, cut);
+      if (kindOf(key) !== 'preset') continue;
+      (by[key.slice(4)] = by[key.slice(4)] || {})[slot.slice(cut + 1)] = e.v;
+    }
+    const ids = [];
+    for (const [id, v] of Object.entries(by)) {
+      if (have.has(id) || v.deleted === true || typeof v.name !== 'string' || !U.isObject(v.theme)) continue;
+      if (T.validate({ ...v.theme, format: 'nexus-theme', version: 2, id, name: v.name }).ok) ids.push(id);
+    }
+    const slots = new Set(); for (const id of ids) for (const f of ['name', 'theme', 'deleted']) slots.add('pre:' + id + '|' + f);
+    return { ids: ids.sort(), slots };
+  }
   /** Settings with the stored look values applied. Nothing is written; the caller saves what comes back. */
   function projectSettings(settings, values, changed) {
     const out = clone(settings), look = {}, presets = {};
@@ -215,5 +234,5 @@
   }
 
   root.NexusLookSync = { PROTOCOL: 3, COURSE_FIELDS, LOOK_SCALARS, LOOK_KEY, courseKey, courseIdOf, presetKey, kindOf, courseFields, applyCourse, blankCourse, captureCourses,
-    projectCourses, defaultValues, lookFields, presetFields, captureSettings, projectSettings, enrolment, isValid };
+    projectCourses, defaultValues, lookFields, presetFields, captureSettings, projectSettings, presetsWaiting, enrolment, isValid };
 })(globalThis);

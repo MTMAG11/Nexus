@@ -204,6 +204,19 @@ public enum LookSync {
         return live.filter { $0.value && !held.contains($0.key) }.count
     }
 
+    /// A deleted saved theme is a value (`pre:<id>` field `deleted` = true) and needs no record of its own: with the deletion stamped
+    /// the record is removed, so creating and deleting themes never piles records up. A later live value for the same id still wins
+    /// by its stamp and creates a new record then; an older one never does. Without a link nothing is shared, so nothing is kept.
+    public static func pruneDeletionRecords(_ data: inout AppData) {
+        guard data.presets.contains(where: { $0.deletedAt != nil }) else { return }
+        guard let link = data.syncLink else { data.presets.removeAll { $0.deletedAt != nil }; return }
+        let gone = Set(registers(data, link.account.scope).values.compactMap { v -> String? in
+            guard kind(of: v.key) == .preset, v.field == "deleted", case .bool(true) = v.value else { return nil }
+            return String(v.key.dropFirst(4))
+        })
+        data.presets.removeAll { $0.deletedAt != nil && gone.contains($0.presetID) }
+    }
+
     /// Stamps what changed in courses' looks, the active look and presets between two states.
     public static func capture(before: AppData, after data: inout AppData, account: String, replica: String, now: Date, newest: inout Stamp?) {
         guard let host = data.syncLink?.account.host else { return }

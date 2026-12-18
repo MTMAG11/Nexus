@@ -268,9 +268,12 @@
       const look = await getLook();
       const overridden = root.NexusSync.absorbInto(look.values, wires);
       const current = root.NexusSettings.sanitize(await get(K.settings));
-      const next = root.NexusSettings.sanitize(root.NexusLookSync.projectSettings(current, look.values, overridden.changed));
+      // Saved themes that did not fit earlier are looked at again whenever there is room for them.
+      const slots = new Set(overridden.changed);
+      if ((current.customThemes || []).length < root.NexusThemes.MAX_CUSTOM) for (const s of root.NexusLookSync.presetsWaiting(current, look.values).slots) slots.add(s);
+      const next = root.NexusSettings.sanitize(root.NexusLookSync.projectSettings(current, look.values, slots));
       await area.set({ [K.look]: look, [K.settings]: next });
-      return { overridden, changed: JSON.stringify(next) !== JSON.stringify(current) };
+      return { overridden, changed: JSON.stringify(next) !== JSON.stringify(current), presetsWaiting: root.NexusLookSync.presetsWaiting(next, look.values).ids.length };
     });
     /** Stamps the look as it is now (the first connection), so the other side sees it as the person's choice. */
     const enrolLook = (host, now) => locked(async () => {

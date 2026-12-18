@@ -233,7 +233,7 @@ public enum Backup {
         }
         for p in data.projects { try check([p.name, p.details, p.notes] + p.milestones.map(\.title), [p.deadline]) }
         for n in data.notes { try check([n.title, n.body], []) }
-        for p in data.presets { try check([p.presetID, p.name], [p.deletedAt]); guard p.presetID.range(of: "^[a-zA-Z0-9_-]{1,40}$", options: .regularExpression) != nil, data.presets.count <= 200 else { throw bad } }
+        for p in data.presets { try check([p.presetID, p.name], [p.deletedAt]); guard p.presetID.range(of: "^[a-zA-Z0-9_-]{1,40}$", options: .regularExpression) != nil, data.presets.count <= 2000 else { throw bad } }
         for c in data.courses { try check([c.nickname ?? "", c.icon ?? "", c.cover ?? ""], []) }
         for t in data.timetables {
             try check([t.name] + t.classes.flatMap { [$0.name, $0.room, $0.teacher, $0.notes] } + t.exceptions.map(\.name)

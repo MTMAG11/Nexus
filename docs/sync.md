@@ -197,14 +197,23 @@ window) and only agree on these. Contract: `Contracts/look-sync-vectors.json`, r
   sends it back. It is **not** a stamp-0 default: it travels with a real, strictly rising stamp (the time it changed) so replacing it,
   removing it (`null`) and returning to an earlier picture are never refused as equal or older; only the latest state is sent after
   an offline period. The extension keeps the copy only while it is the active background.
-- **Whose pictures:** the shared asset store is by content, so each picture arriving from the extension is filed with the account
-  that sent it (`<id>.owners`); `list`/`get` serve only pictures with no owners file (chosen in Desk) or owned by the requesting
-  account. Unlinking and linking another account therefore never exposes the first account's pictures, and nothing is deleted.
+- **Whose pictures:** the shared asset store is by content, so each picture carries a record (`<id>.owners`) that says one of three
+  things, never guessed: *shared* (chosen in Desk, marked on purpose), *owned* (a list of the accounts whose extension sent it) or
+  *unknown* (no record, or one that cannot be read: an older build, an interrupted write, damage). `list`/`get` serve shared pictures
+  and the requesting account's own; unknown pictures are kept and shown in Desk but offered to nobody until an account proves it holds
+  one by sending it again, which makes it that account's. A picture is never kept without its record (a failed record write refuses
+  or keeps it staged for the next round); an unlabelled staged picture is dropped, since the extension still has its copy. Unlinking and linking another account therefore never exposes the first account's pictures, and nothing is deleted.
 - **Saved themes:** at most 60 live themes on both sides (`Contracts/theme-tokens.json`). A theme deleted before it ever arrived
   leaves no record in Desk (the deletion is a value); one that does not fit waits as a value, is shown as "N waiting" in Desk's
-  Appearance settings and appears when there is room. The extension drops arrivals beyond 60 the same way (not yet reported there).
+  Appearance settings and appears when there is room. The extension keeps arrivals beyond 60 as values, counts them ("N saved themes from Nexus Desk are waiting" in Settings › Nexus Desk), and
+  takes them in when there is room. A deleted theme is only a stamped value: Desk removes its record once the deletion is stamped, so creating
+  and deleting themes never piles records up (a backup holds at most 2000 records of this kind); an older live value for a deleted id
+  never brings it back, a later one does.
 - **Grades consent:** the extension records an upload as possible before sending it, so a lost reply is still cleared when consent is
-  withdrawn; Desk keeps a clear request until the erase really happened; a snapshot staged before a withdrawal never comes back;
+  withdrawn. Withdrawal does not depend on a linked exchange: a durable request (`nx:deskGradesClear`, one per account) is made as soon as
+  sharing is turned off, the Nexus Desk link is switched off, the account is unlinked, settings are reset or everything is erased (the
+  request survives the erase), and it is delivered on the next round, on a 5-minute retry alarm, at browser start and after a restore. A new
+  upload never overtakes an undelivered withdrawal; Desk keeps a clear request until the erase really happened; a snapshot staged before a withdrawal never comes back;
   one staged after (sharing turned on again) is kept.
 - **Pages** of values are cut by bytes as well as by count: at most 700,000 bytes from Desk, 1.5 million characters from the
   extension, never empty, every value exactly once.

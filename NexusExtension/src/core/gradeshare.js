@@ -69,5 +69,19 @@
     return { action: 'put', official, lastDigest: sent && sent.scope === scope ? sent.digest : null };
   }
 
-  root.NexusGradeShare = { plan, LIMITS, sanitize, build, digest };
+  /**
+   * Whether grades already sent for `sent.scope` must now be withdrawn: sharing was turned off, the Nexus Desk link as a whole was
+   * switched off, or that account was unlinked. Independent of any exchange, so it can be decided with Desk closed.
+   */
+  function withdrawn({ consent, deskOn, linked, sent }) {
+    return !!sent && !!sent.scope && !(consent === true && deskOn === true && linked === true);
+  }
+  /** The durable list of withdrawals still to be delivered, one per account, newest last, bounded. */
+  function enqueue(list, scope, at) {
+    const out = Array.isArray(list) ? list.filter((e) => e && typeof e.scope === 'string' && e.scope !== scope) : [];
+    if (typeof scope === 'string' && scope.includes('|')) out.push({ scope, at: Number.isFinite(at) ? at : 0 });
+    return out.slice(-20);
+  }
+
+  root.NexusGradeShare = { withdrawn, enqueue, plan, LIMITS, sanitize, build, digest };
 })(typeof self !== 'undefined' ? self : this);

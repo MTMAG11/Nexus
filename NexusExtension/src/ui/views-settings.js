@@ -355,6 +355,7 @@
         : s.waiting || st.state === 'waiting' ? `Waiting for Nexus Desk${s.waiting ? `: ${count(s.waiting, 'change')} to send` : ''}. Open the app.`
         : st.at ? `In sync. Checked ${new Date(st.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.` : 'On.';
       body.append(h('p', { class: st.state === 'attention' ? 'notice' : 'small', role: 'status' }, line));
+      if (st.presetsWaiting) body.append(h('p', { class: 'notice info small', role: 'status' }, `${count(st.presetsWaiting, 'saved theme')} from Nexus Desk ${st.presetsWaiting === 1 ? 'is' : 'are'} waiting: Nexus keeps at most ${T.MAX_CUSTOM}. Delete one here to make room.`));
       const changed = (st.overridden || []).slice(0, 5);
       if (changed.length) body.append(h('p', { class: 'small muted' }, 'Changed in both places while apart. The later choice was kept:'),
         h('ul', { class: 'list small' }, changed.map((o) => h('li', {}, `${(ctx.items[o.id] && ctx.items[o.id].title) || 'An assignment'}: ${o.done ? 'done' : 'not done'}`))));

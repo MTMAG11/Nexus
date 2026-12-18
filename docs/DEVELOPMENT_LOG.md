@@ -330,3 +330,11 @@ per-account picture ownership, 60-theme limit with waiting notice, grade-clear a
 Added a scrim over background pictures, DEBUG env `NEXUSDESK_ART`/`NEXUSDESK_ANIMATED` for resource tests, and `NexusDesk/scripts/live-test.sh`
 (isolated Chrome profile + Dev Desk for live sync on real data). Measured CPU/memory with animated covers and background, foreground and hidden.
 No version bump, beta, merge or tag.
+
+## 2026-12-18: V1.4.3 third independent review fixes (Claude Sonnet 5.5, Claude Code)
+
+Four targeted corrections (table in `docs/audit-1.4.3.md`): `live-test.sh` fails on build errors and verifies build, bridge and Chrome profile;
+grade withdrawal is a durable request independent of linked exchanges (`withdrawGrades`, retry alarm, survives erase-all); saved-theme deletion
+records are compacted once stamped, backups tolerate them, the extension counts and later takes in themes beyond 60; pictures are explicitly
+shared, owned or unknown. Tests: `AssetOwnershipTests`, `PresetLifecycleTests`, look.test.html (withdrawal, capacity), `appearance_sync.py` section 8.
+No version bump, beta, merge or tag.
