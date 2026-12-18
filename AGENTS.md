@@ -85,7 +85,7 @@ feature branch only for a particularly risky or substantial change, in its own w
 (`git worktree add ../Nexus-feature -b feature/name main`), so the primary folder stays on `main` and keeps loading cleanly;
 merge it back (fast-forward, history preserved) only when tested and, for visible changes, approved. Remove the worktree and
 branch when finished (no `--force`). Never force-push or rewrite history. The older `dev` branch is history only.
-Commits are plain and descriptive; work done with an AI tool carries that tool's co-author trailer. Local-only instruction files are kept out of
+Commits are plain and descriptive; work done with an AI tool is acknowledged in plain text (a line such as "AI-assisted: developed with Claude Sonnet 5.5 (Claude Code).") and in docs/DEVELOPMENT_LOG.md, not through an automatic co-author trailer. Do not add `Co-Authored-By` lines for tools. Local-only instruction files are kept out of
 Git through `.git/info/exclude`, not `.gitignore`.
 
 The owner's Chrome loads the `NexusExtension/` folder in the primary checkout as the daily extension, so an edit there reaches

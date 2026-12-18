@@ -12,7 +12,7 @@ Beta packages are built locally, kept on the owner's Desktop and not published.
   a duplicate "Reset all settings" button beside "Erase everything" was removed (with a test), and the picture-host disclosure
   restored. See `docs/DEVELOPMENT_LOG.md`.
 
-Package `~/Github/Nexus/beta-builds/Nexus-Extension-1.4.2.5-beta.zip`, public version 1.4.2.5, manifest 1.9.7 (Desk build 19), built from commit `95bb6cb`,
+Package `~/Github/Nexus/beta-builds/Nexus-Extension-1.4.2.5-beta.zip`, public version 1.4.2.5, manifest 1.9.7 (Desk build 19), built from commit `dbfe12b` (`95bb6cb` before the 2026-12-18 message-only history rewrite, see `docs/history-rewrite-2026-12-18.md`),
 1035433 bytes, SHA-256 `745b8b9e6e526954ec1873e222c181255df792c8b20efaf30c8e98536fe1d8e5`. Manifest key and extension ID kept.
 Checked before release: extension, Desk (Shared 361, NexusDesk 4) and repository suites; end-to-end suites (run, backup, first_run,
 grades, links, history, desk_sync, calendar_sync, whatif_layout); upgrades from every packaged version 1.0.2 to 1.4.2.4 (14 runs).

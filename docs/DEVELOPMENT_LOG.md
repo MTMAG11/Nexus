@@ -306,3 +306,6 @@ Approval: owner approved the plan; no checkpoint reached yet.
 
 ## 2026-12-18: V1.4.3 real-data discrepancies, Claude Sonnet 5.5
 - Investigated the owner's snapshot with counts only: overdue 30 vs 3, graded work overdue, no colours/covers/grades/time zone. Fixed the overdue rule (graded/handed-in settled; Schoology-sourced work first seen after its deadline is history unless flagged late or missing), kept missing work open, resolved grades and default colours/art in the dashboard for the snapshot and live share, shared the school time zone. Tests: Shared 384, extension all pass. Wrote docs/theme-packs.md.
+
+## 2026-12-18: history rewrite for the co-author trailers, Claude Sonnet 5.5
+- Owner-approved (limited rewrite, force-push with lease). Replaced 15 automatic co-author trailers with a plain-text AI acknowledgement; trees, authors and dates verified identical. Old-to-new hashes: docs/history-rewrite-2026-12-18.md. Earlier entries citing old hashes (for example `95bb6cb` is now `dbfe12b`) use the table there. AGENTS.md now says to acknowledge AI help in plain text, not by trailer.
