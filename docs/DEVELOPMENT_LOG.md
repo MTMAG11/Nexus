@@ -309,3 +309,6 @@ Approval: owner approved the plan; no checkpoint reached yet.
 
 ## 2026-12-18: history rewrite for the co-author trailers, Claude Sonnet 5.5
 - Owner-approved (limited rewrite, force-push with lease). Replaced 15 automatic co-author trailers with a plain-text AI acknowledgement; trees, authors and dates verified identical. Old-to-new hashes: docs/history-rewrite-2026-12-18.md. Earlier entries citing old hashes (for example `95bb6cb` is now `dbfe12b`) use the table there. AGENTS.md now says to acknowledge AI help in plain text, not by trailer.
+
+## 2026-12-18: review of cab7534, assessment, Claude Sonnet 5.5
+- Traced the independent review's findings in code: all P1 and P2 items confirmed except asset interruption/stale references (partly, needs tests). Assessment and order of work: docs/review-1.4.3-assessment.md. No code changed yet; roadmap updated for the later appearance library.

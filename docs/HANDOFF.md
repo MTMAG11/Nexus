@@ -49,6 +49,7 @@ Not decided by the owner yet except where marked. V1.4.3 is in progress (above).
 - **V1.4.3 (scope and design direction to be set by the owner; Desk and cross-platform integration):** per `docs/audit-1.4.2.md`: historical grade reconstruction,
   letter-grade insights and multi-year GPA. Foundation: `NexusReport.rowsOf` and the kept earlier-record sets; every row is
   marked recorded and no number is calculated.
+- **Appearance library (later release, owner 2026-12-18):** curated collections (Cyberpunk, Pixel Worlds, Botanical, Retro Computing, Cosmic, Studio) as complete experiences (artwork, type, surfaces, backgrounds, covers, optional animation); quality over quantity, licensed or original art only; larger library in Desk, extension stays independent and portable. 1.4.3 prepares the architecture only: `docs/review-1.4.3-assessment.md`, `docs/theme-packs.md`.
 - Appearance sharing between the extension and Desk, and a preset system (save, edit, duplicate, import, export): needs a
   sync capability on both sides (`docs/audit-1.4.2.md`, "Not done").
 - Calendar redesign beyond 1.4.2 (overlap handling, drag and resize, event types in Desk); a full Desk redesign.
