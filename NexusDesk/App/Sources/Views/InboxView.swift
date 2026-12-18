@@ -62,7 +62,7 @@ struct InboxView: View {
                             ForEach(notes) { note in
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(note.title.isEmpty ? "Untitled" : note.title).lineLimit(1)
-                                    if !note.body.isEmpty { Text(note.body).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+                                    if !note.body.isEmpty { Text(note.body).deskFont(.caption).foregroundStyle(.secondary).lineLimit(2) }
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .hoverRow()

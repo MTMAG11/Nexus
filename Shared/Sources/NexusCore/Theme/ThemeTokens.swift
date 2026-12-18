@@ -15,6 +15,7 @@ public enum ThemeTokens {
     public static let skins = ["classic", "minimal", "retro", "terminal", "paper", "midnight", "pastel", "y2k", "glass", "blueprint", "brutalist"]
     public static let textures = ["none", "grain", "ruled", "grid", "dots", "stripes"]
     public static let fonts = ["system", "humanist", "rounded", "serif", "mono", "grotesk", "geneva", "editorial", "geometric", "typewriter"]
+    public static let backgroundKinds = ["picture", "gradient", "color", "library"]
     public static let colors = ["accent", "bg", "surface", "surface2", "text", "textMuted", "border", "sidebar", "sidebarText", "positive", "warning", "danger", "link", "navActive"]
 
     /// Not a number, or past its range: the nearest value inside it. A value that is not a number is the default.
@@ -44,6 +45,17 @@ extension ThemeSpec {
         s.bodyWeight = ThemeTokens.clamp("bodyWeight", s.bodyWeight); s.tracking = ThemeTokens.clamp("tracking", s.tracking)
         s.contentWidth = ThemeTokens.clamp("contentWidth", s.contentWidth); s.navWidth = ThemeTokens.clamp("navWidth", s.navWidth)
         s.cardMin = ThemeTokens.clamp("cardMin", s.cardMin); s.control = ThemeTokens.clamp("control", s.control)
+        var b = s.background
+        if !ThemeTokens.backgroundKinds.contains(b.kind) { b.kind = "picture" }
+        if !["cover", "contain"].contains(b.fit) { b.fit = "cover" }
+        if !["center", "top", "bottom", "left", "right"].contains(b.position) { b.position = "center" }
+        b.opacity = b.opacity.isFinite ? min(1, max(0, b.opacity)) : 0.25
+        b.blur = b.blur.isFinite ? min(24, max(0, b.blur)) : 0
+        b.angle = b.angle.isFinite ? min(360, max(0, b.angle)) : 160
+        if !ThemeTokens.isHex(b.color) { b.color = "#335577" }
+        if !ThemeTokens.isHex(b.color2) { b.color2 = "#112233" }
+        if b.media.range(of: "^[a-z0-9-]{1,60}$", options: .regularExpression) == nil { b.media = "" }
+        s.background = b
         return s
     }
 }

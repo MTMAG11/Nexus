@@ -2,6 +2,7 @@ import SwiftUI
 import NexusCore
 
 struct ProjectsView: View {
+    @Environment(\.desk) private var desk
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -24,7 +25,7 @@ struct ProjectsView: View {
                                        description: Text("Group tasks, milestones and notes around anything: code, robotics, school or a personal goal."))
             } else {
                 ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 14)], spacing: 14) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: CGFloat(desk.style.cardMin) + 10), spacing: 14)], spacing: 14) {
                         ForEach(projects) { card($0) }
                     }
                     .padding(24)
@@ -40,16 +41,16 @@ struct ProjectsView: View {
         return Button { withAnimation { model.selectedProjectID = p.id } } label: {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Image(systemName: p.icon).font(.title2).foregroundStyle(color)
+                    Image(systemName: p.icon).deskFont(.title2).foregroundStyle(color)
                     Spacer()
                     if p.archived { Chip("Archived", color: .secondary) }
                     else if let d = p.deadline { Chip(Format.day(d), color: color) }
                 }
-                Text(p.name).font(.headline).lineLimit(1)
-                Text(p.details.isEmpty ? "No description" : p.details).font(.callout).foregroundStyle(.secondary).lineLimit(2, reservesSpace: true)
+                Text(p.name).deskFont(.headline).lineLimit(1)
+                Text(p.details.isEmpty ? "No description" : p.details).deskFont(.callout).foregroundStyle(.secondary).lineLimit(2, reservesSpace: true)
                 ProgressView(value: fraction ?? 0).tint(color)
                 Text("\(open) open task\(open == 1 ? "" : "s")" + (fraction.map { " · \($0.formatted(.percent.precision(.fractionLength(0))))" } ?? ""))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .deskFont(.caption).foregroundStyle(.secondary)
             }
             .padding(16)
             .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: Theme.cardRadius))
@@ -81,9 +82,9 @@ struct ProjectDetailView: View {
                 Button { withAnimation { model.selectedProjectID = nil } } label: { Label("All Projects", systemImage: "chevron.left") }
                     .buttonStyle(.link)
                 HStack(spacing: 12) {
-                    Image(systemName: project.icon).font(.largeTitle).foregroundStyle(color)
+                    Image(systemName: project.icon).deskFont(.largeTitle).foregroundStyle(color)
                     VStack(alignment: .leading) {
-                        Text(project.name).font(.system(size: 26, weight: .bold))
+                        Text(project.name).deskFont(size: 26, weight: .bold)
                         if !project.details.isEmpty { Text(project.details).foregroundStyle(.secondary) }
                     }
                     Spacer()
@@ -117,7 +118,7 @@ struct ProjectDetailView: View {
                                 .onSubmit { addMilestone() }
                         }
                         Card(title: "Notes", tint: color) {
-                            TextEditor(text: $notes).font(.body).frame(minHeight: 120).scrollContentBackground(.hidden)
+                            TextEditor(text: $notes).deskFont(.body).frame(minHeight: 120).scrollContentBackground(.hidden)
                                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.primary.opacity(0.1)))
                             ForEach(linkedNotes) { n in
                                 Label(n.title, systemImage: "note.text").hoverRow().onTapGesture { model.editor = .note(n, isNew: false) }
@@ -179,7 +180,7 @@ struct ProjectDetailView: View {
             }
             Text(m.title).strikethrough(m.completedAt != nil)
             Spacer()
-            if let d = m.dueDate { Text(Format.day(d)).font(.caption).foregroundStyle(.secondary) }
+            if let d = m.dueDate { Text(Format.day(d)).deskFont(.caption).foregroundStyle(.secondary) }
             Menu {
                 Button("Set Date to Today") { setDate(m, Calendar.current.startOfDay(for: Date())) }
                 Button("Push Back One Week") { setDate(m, Calendar.current.date(byAdding: .day, value: 7, to: m.dueDate ?? Calendar.current.startOfDay(for: Date()))) }

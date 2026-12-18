@@ -233,6 +233,9 @@
       const prefix = K.assetPrefix(scope);
       const keys = Object.keys(await area.get(null)).filter((k) => k.startsWith(prefix));
       const wanted = new Set(Object.values(d.courses).flatMap((c) => [c.cover, c.coverArt]));
+      // the copy of the page background kept for Nexus Desk belongs to no course
+      const facts = (await area.get('nx:deskFacts'))['nx:deskFacts'];
+      if (facts && facts.scope === scope && /^[a-f0-9]{24}$/.test(facts.bgArt || '')) wanted.add('asset:' + facts.bgArt);
       const dead = keys.filter((k) => !wanted.has('asset:' + k.slice(prefix.length)));
       if (dead.length) await area.remove(dead);
       return dead.length;

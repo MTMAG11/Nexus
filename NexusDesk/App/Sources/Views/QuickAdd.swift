@@ -42,7 +42,7 @@ struct QuickAddForm: View {
             Picker("", selection: $kind) { ForEach(Kind.allCases) { Text($0.rawValue).tag($0) } }
                 .pickerStyle(.segmented).labelsHidden()
             TextField(kind == .event ? "Event title" : "What needs doing?", text: $title)
-                .textFieldStyle(.roundedBorder).font(.title3)
+                .textFieldStyle(.roundedBorder).deskFont(.title3)
                 .focused($titleFocused)
                 .onSubmit { if canSave { save() } }
             HStack {
@@ -51,7 +51,7 @@ struct QuickAddForm: View {
                 DatePicker("", selection: $end, displayedComponents: [.hourAndMinute]).labelsHidden()
             }
             .environment(\.timeZone, zone)
-            if end <= start { Text("The end has to be after the start.").font(.caption).foregroundStyle(.red) }
+            if end <= start { Text("The end has to be after the start.").deskFont(.caption).foregroundStyle(.red) }
             if kind == .event {
                 TextField("Location", text: $location).textFieldStyle(.roundedBorder)
             } else {
@@ -63,12 +63,12 @@ struct QuickAddForm: View {
                 }
                 if assignmentID != nil {
                     Text("Linking only connects them. Finishing this to-do does not mark the assignment done.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .deskFont(.caption).foregroundStyle(.secondary)
                 }
             }
             TextField("Notes", text: $notes, axis: .vertical).lineLimit(1...3).textFieldStyle(.roundedBorder)
             HStack {
-                if kind == .todo { Text("Appears on the Dashboard.").font(.caption).foregroundStyle(.secondary) }
+                if kind == .todo { Text("Appears on the Dashboard.").deskFont(.caption).foregroundStyle(.secondary) }
                 Spacer()
                 Button("Cancel", action: close).keyboardShortcut(.cancelAction)
                 Button("Add") { save() }.keyboardShortcut(.defaultAction).disabled(!canSave)

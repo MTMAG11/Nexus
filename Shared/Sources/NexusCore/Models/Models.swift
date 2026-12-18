@@ -512,6 +512,8 @@ public struct LookState: Codable, Equatable, Sendable {
     public var density: String?
     public var fontScale: Double?
     public var tweaks: [String: JSONValue] = [:]
+    /// A checked copy (`asset:<id>`) of the picture behind the pages, shared by the extension, so Desk can draw it.
+    public var backgroundArt: String?
     public init() {}
 }
 

@@ -60,11 +60,11 @@ struct ScheduleView: View {
                 if let period = academicLine(day) { Text("·").foregroundStyle(.tertiary); Text(period).foregroundStyle(.secondary) }
                 if let note = model.zoneNote {
                     Label("School time · \(note.school.localizedName(for: .shortStandard, locale: .current) ?? note.school.identifier)", systemImage: "globe")
-                        .font(.caption).padding(.horizontal, 6).padding(.vertical, 2)
+                        .deskFont(.caption).padding(.horizontal, 6).padding(.vertical, 2)
                         .background(Theme.warm.opacity(0.18), in: Capsule())
                         .help("Class times follow the school's clock (\(note.school.identifier)). Your Mac is on \(note.device.identifier), \(offsetText(note)) the school's. Change it in Settings › Planning.")
                 }
-            }.font(.callout)
+            }.deskFont(.callout)
         }
         .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -130,7 +130,7 @@ struct ScheduleView: View {
         HStack(spacing: 12) {
             Image(systemName: "calendar.badge.clock").foregroundStyle(Theme.moss)
             Text("Add your periods, classes and how your school's days rotate, and Schedule shows what is on, what is next and which day it is.")
-                .font(.callout).foregroundStyle(.secondary)
+                .deskFont(.callout).foregroundStyle(.secondary)
             Spacer()
             Button(model.setupPlan == nil ? "Set Up Timetable…" : "Continue Setting Up…") { model.timetableSheet = .setup }.buttonStyle(.borderedProminent)
         }
@@ -242,7 +242,7 @@ struct ScheduleDay: View {
             if showNow && day == model.schoolToday { NowAndNext() }
             if !banners.isEmpty {
                 VStack(alignment: .leading, spacing: 2) {
-                    if !compact { Text("Due and all day").font(.caption).foregroundStyle(.secondary) }
+                    if !compact { Text("Due and all day").deskFont(.caption).foregroundStyle(.secondary) }
                     ForEach(banners) { AgendaRow(item: $0) }
                 }
             }
@@ -297,9 +297,9 @@ struct NowAndNext: View {
         HStack(spacing: 10) {
             RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 4)
             VStack(alignment: .leading, spacing: 2) {
-                Text(label).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                Text(title).font(.headline).lineLimit(1)
-                Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Text(label).deskFont(.caption, weight: .semibold).foregroundStyle(.secondary)
+                Text(title).deskFont(.headline).lineLimit(1)
+                Text(detail).deskFont(.caption).foregroundStyle(.secondary).lineLimit(2)
             }
             Spacer(minLength: 0)
         }
@@ -322,10 +322,10 @@ struct BlockRow: View {
             RoundedRectangle(cornerRadius: 2).fill(Color(hex: block.colorHex).opacity(quiet ? 0.35 : 1)).frame(width: 3)
             VStack(alignment: .leading, spacing: 1) {
                 Text(block.title).font(compact ? .caption.weight(.semibold) : .callout.weight(.medium)).foregroundStyle(quiet ? .secondary : .primary).lineLimit(1)
-                Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(compact ? 2 : 1)
+                Text(detail).deskFont(.caption).foregroundStyle(.secondary).lineLimit(compact ? 2 : 1)
             }
             Spacer(minLength: 0)
-            if !compact { Text("\(block.block.minutes) min").font(.caption).foregroundStyle(.tertiary).monospacedDigit() }
+            if !compact { Text("\(block.block.minutes) min").deskFont(.caption).foregroundStyle(.tertiary).monospacedDigit() }
         }
         .padding(.horizontal, 6).padding(.vertical, compact ? 3 : 6)
         .background(live ? Color(hex: block.colorHex).opacity(0.14) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
@@ -352,7 +352,7 @@ private struct ItemRow: View {
             RoundedRectangle(cornerRadius: 2).fill(Color(hex: item.colorHex)).frame(width: 3)
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.title).font(compact ? .caption.weight(.semibold) : .callout.weight(.medium)).lineLimit(1).strikethrough(item.completed)
-                Text("\(Format.time(item.start))–\(Format.time(item.end)) · \(item.subtitle)").font(.caption).foregroundStyle(.secondary).lineLimit(compact ? 2 : 1)
+                Text("\(Format.time(item.start))–\(Format.time(item.end)) · \(item.subtitle)").deskFont(.caption).foregroundStyle(.secondary).lineLimit(compact ? 2 : 1)
             }
             Spacer(minLength: 0)
         }

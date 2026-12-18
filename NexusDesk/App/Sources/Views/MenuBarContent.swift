@@ -10,55 +10,55 @@ struct MenuBarContent: View {
         let state = MenuBarState.make(model.data, now: Date(), calendar: Calendar.current)
         VStack(alignment: .leading, spacing: 10) {
             if let label = state.snapshot.rotationLabel, state.snapshot.day.state == .school {
-                Text(label).font(.caption).foregroundStyle(.secondary)
+                Text(label).deskFont(.caption).foregroundStyle(.secondary)
             }
             if let c = state.snapshot.current {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Now").font(.caption).foregroundStyle(.secondary)
-                    Text(c.title).font(.headline).lineLimit(1)
-                    Text("until \(model.schoolTime(c.end)) · \(state.snapshot.minutesLeft ?? 0) min left").font(.callout).foregroundStyle(.secondary)
+                    Text("Now").deskFont(.caption).foregroundStyle(.secondary)
+                    Text(c.title).deskFont(.headline).lineLimit(1)
+                    Text("until \(model.schoolTime(c.end)) · \(state.snapshot.minutesLeft ?? 0) min left").deskFont(.callout).foregroundStyle(.secondary)
                 }
             }
             if let n = state.snapshot.next {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Next class").font(.caption).foregroundStyle(.secondary)
-                    Text(n.title).font(.headline).lineLimit(1)
-                    Text(state.snapshot.nextIsToday ? "\(model.schoolTime(n.start))" + (n.room.isEmpty ? "" : " · \(n.room)") : "\(Format.day(n.start)), \(model.schoolTime(n.start))").font(.callout).foregroundStyle(.secondary)
+                    Text("Next class").deskFont(.caption).foregroundStyle(.secondary)
+                    Text(n.title).deskFont(.headline).lineLimit(1)
+                    Text(state.snapshot.nextIsToday ? "\(model.schoolTime(n.start))" + (n.room.isEmpty ? "" : " · \(n.room)") : "\(Format.day(n.start)), \(model.schoolTime(n.start))").deskFont(.callout).foregroundStyle(.secondary)
                 }
             }
             if let e = state.nextEvent {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Next event").font(.caption).foregroundStyle(.secondary)
+                    Text("Next event").deskFont(.caption).foregroundStyle(.secondary)
                     Text(e.title).lineLimit(1)
-                    Text(Format.time(e.start)).font(.caption).foregroundStyle(.secondary)
+                    Text(Format.time(e.start)).deskFont(.caption).foregroundStyle(.secondary)
                 }
             }
             if state.snapshot.current != nil || state.snapshot.next != nil || state.nextEvent != nil { Divider() }
             if let next = state.nextDeadline {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Next deadline").font(.caption).foregroundStyle(.secondary)
-                    Text(next.title).font(.headline).lineLimit(2)
-                    Text(Format.due(next.due, hasTime: true)).font(.callout).foregroundStyle(Theme.dueColor(next.due, overdue: false, now: Date()))
+                    Text("Next deadline").deskFont(.caption).foregroundStyle(.secondary)
+                    Text(next.title).deskFont(.headline).lineLimit(2)
+                    Text(Format.due(next.due, hasTime: true)).deskFont(.callout).foregroundStyle(Theme.dueColor(next.due, overdue: false, now: Date()))
                 }
-            } else { Text("Nothing upcoming").font(.headline) }
+            } else { Text("Nothing upcoming").deskFont(.headline) }
             HStack(spacing: 14) {
                 if state.overdue > 0 { Label("\(state.overdue) overdue", systemImage: "exclamationmark.circle").foregroundStyle(.red) }
                 Label("\(state.dueToday) due today", systemImage: "calendar")
-            }.font(.callout)
+            }.deskFont(.callout)
             if let current = state.currentSession {
                 Divider()
-                Text("Working now").font(.caption).foregroundStyle(.secondary)
+                Text("Working now").deskFont(.caption).foregroundStyle(.secondary)
                 Text(current.title.isEmpty ? "Work session" : current.title).lineLimit(1)
-                Text("until \(Format.time(current.end))").font(.caption).foregroundStyle(.secondary)
+                Text("until \(Format.time(current.end))").deskFont(.caption).foregroundStyle(.secondary)
                 Button("Mark Session Done") { model.startOrFinishCurrentSession() }
             } else if let next = state.nextSession {
                 Divider()
-                Text("Next session").font(.caption).foregroundStyle(.secondary)
+                Text("Next session").deskFont(.caption).foregroundStyle(.secondary)
                 Text(next.title.isEmpty ? "Work session" : next.title).lineLimit(1)
-                Text("\(Format.day(next.start)), \(Format.time(next.start))").font(.caption).foregroundStyle(.secondary)
+                Text("\(Format.day(next.start)), \(Format.time(next.start))").deskFont(.caption).foregroundStyle(.secondary)
             }
             Divider()
-            Text(state.lastSync).font(.caption).foregroundStyle(.secondary)
+            Text(state.lastSync).deskFont(.caption).foregroundStyle(.secondary)
             HStack {
                 Button("Open") { activate(.dashboard) }
                 Button("Schedule") { activate(.schedule) }

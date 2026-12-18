@@ -28,7 +28,7 @@ struct TaskRow: View {
                     if !task.category.isEmpty { Chip(task.category, color: .secondary) }
                     if task.source == .reminders { Image(systemName: "list.bullet.circle").help("From Apple Reminders") }
                 }
-                .font(.caption)
+                .deskFont(.caption)
                 .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
@@ -76,7 +76,7 @@ struct AssignmentRow: View {
                 Text(assignment.title).strikethrough(assignment.isCompleted)
                     .foregroundStyle(assignment.isCompleted ? .secondary : .primary).lineLimit(2)
                 details(course)
-                    .font(.caption)
+                    .deskFont(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -147,17 +147,17 @@ struct AgendaRow: View {
             RoundedRectangle(cornerRadius: 2).fill(Color(hex: item.colorHex)).frame(width: 4, height: 30)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
-                    if let icon = item.icon { Image(systemName: icon).font(.caption).foregroundStyle(.secondary) }
+                    if let icon = item.icon { Image(systemName: icon).deskFont(.caption).foregroundStyle(.secondary) }
                     Text(item.title).strikethrough(item.completed).lineLimit(1)
                 }
-                Text(item.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(item.subtitle).deskFont(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
                 if showDay { Text(Format.day(item.start)) }
                 Text(item.allDay ? "All day" : Format.time(item.start)).foregroundStyle(.secondary)
             }
-            .font(.caption)
+            .deskFont(.caption)
             .monospacedDigit()
         }
         .hoverRow()

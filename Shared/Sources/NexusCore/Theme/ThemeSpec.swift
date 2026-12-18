@@ -15,12 +15,41 @@ public struct ThemeSpec: Codable, Equatable, Sendable, Identifiable {
     public var fontScale: Double, headingWeight: Double, bodyWeight: Double, tracking: Double
     public var contentWidth: Double, navWidth: Double, cardMin: Double, control: Double
     public var font: String, headingFont: String, texture: String
+    public var background: Background
+
+    /// The picture, gradient or colour behind the pages. `media` names a library scene, which Desk draws from the picture the
+    /// extension shares for it (`LookState.backgroundArt`); `animate` is honoured unless the Mac is set to reduce motion.
+    public struct Background: Codable, Equatable, Sendable {
+        public var enabled = false
+        public var kind = "picture"
+        public var opacity = 0.25, blur = 0.0, angle = 160.0
+        public var fit = "cover", position = "center"
+        public var color = "#335577", color2 = "#112233"
+        public var media = ""
+        public var animate = false
+        public init() {}
+        public init(from d: Decoder) throws {
+            let c = try d.container(keyedBy: CodingKeys.self)
+            let base = Background()
+            enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? base.enabled
+            kind = try c.decodeIfPresent(String.self, forKey: .kind) ?? base.kind
+            opacity = try c.decodeIfPresent(Double.self, forKey: .opacity) ?? base.opacity
+            blur = try c.decodeIfPresent(Double.self, forKey: .blur) ?? base.blur
+            angle = try c.decodeIfPresent(Double.self, forKey: .angle) ?? base.angle
+            fit = try c.decodeIfPresent(String.self, forKey: .fit) ?? base.fit
+            position = try c.decodeIfPresent(String.self, forKey: .position) ?? base.position
+            color = try c.decodeIfPresent(String.self, forKey: .color) ?? base.color
+            color2 = try c.decodeIfPresent(String.self, forKey: .color2) ?? base.color2
+            media = try c.decodeIfPresent(String.self, forKey: .media) ?? base.media
+            animate = try c.decodeIfPresent(Bool.self, forKey: .animate) ?? base.animate
+        }
+    }
 
     public enum Base: String, Codable, Sendable { case light, dark }
 
     enum CodingKeys: String, CodingKey {
         case id, name, base, builtin, skin, colors, density, radius, cardRadius, borderWidth, shadow, surfaceAlpha, blur, fontScale
-        case headingWeight, bodyWeight, tracking, contentWidth, navWidth, cardMin, control, font, headingFont, texture
+        case headingWeight, bodyWeight, tracking, contentWidth, navWidth, cardMin, control, font, headingFont, texture, background
     }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -39,6 +68,7 @@ public struct ThemeSpec: Codable, Equatable, Sendable, Identifiable {
         font = try c.decodeIfPresent(String.self, forKey: .font) ?? "system"
         headingFont = try c.decodeIfPresent(String.self, forKey: .headingFont) ?? font
         texture = try c.decodeIfPresent(String.self, forKey: .texture) ?? "none"
+        background = try c.decodeIfPresent(Background.self, forKey: .background) ?? Background()
     }
 
     /// Space multiplier for the density.

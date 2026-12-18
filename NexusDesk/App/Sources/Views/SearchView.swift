@@ -23,7 +23,7 @@ struct SearchView: View {
             HStack {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField("Search tasks, assignments, projects, events and notes", text: $query)
-                    .textFieldStyle(.plain).font(.title3).focused($focused)
+                    .textFieldStyle(.plain).deskFont(.title3).focused($focused)
                     .onSubmit { open(results) }
                     .onKeyPress(.downArrow) { selection = min(selection + 1, max(0, results.count - 1)); return .handled }
                     .onKeyPress(.upArrow) { selection = max(selection - 1, 0); return .handled }
@@ -39,15 +39,15 @@ struct SearchView: View {
                         LazyVStack(alignment: .leading, spacing: 2) {
                             ForEach(Array(results.enumerated()), id: \.element.id) { index, result in
                                 if index == 0 || results[index - 1].kind != result.kind {
-                                    Text(result.kind.rawValue).font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 8)
+                                    Text(result.kind.rawValue).deskFont(.caption, weight: .semibold).foregroundStyle(.secondary).padding(.top, 8)
                                 }
                                 HStack {
                                     VStack(alignment: .leading) {
                                         Text(result.title).lineLimit(1)
-                                        if !result.snippet.isEmpty { Text(result.snippet).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                                        if !result.snippet.isEmpty { Text(result.snippet).deskFont(.caption).foregroundStyle(.secondary).lineLimit(1) }
                                     }
                                     Spacer()
-                                    if let d = result.date { Text(Format.day(d)).font(.caption).foregroundStyle(.secondary) }
+                                    if let d = result.date { Text(Format.day(d)).deskFont(.caption).foregroundStyle(.secondary) }
                                 }
                                 .padding(8)
                                 .background(Theme.accent.opacity(index == selection ? 0.18 : 0), in: RoundedRectangle(cornerRadius: 8))

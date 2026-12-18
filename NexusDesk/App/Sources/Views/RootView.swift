@@ -15,22 +15,22 @@ struct RootView: View {
         @Bindable var model = model
         NavigationSplitView {
             SidebarView(compact: $compactSidebar)
-                .navigationSplitViewColumnWidth(compactSidebar ? 64 : 212)
+                .navigationSplitViewColumnWidth(compactSidebar ? 64 : CGFloat(desk.style.navWidth) + 20)
         } detail: {
             Group {
                 switch model.section {
-                case .dashboard: DashboardView()
+                case .dashboard: DashboardView().frame(maxWidth: CGFloat(desk.style.contentWidth))
                 case .schedule: ScheduleView()
                 case .calendar: CalendarView()
-                case .tasks: TasksView()
-                case .school: SchoolView()
-                case .projects: ProjectsView()
-                case .inbox: InboxView()
+                case .tasks: TasksView().frame(maxWidth: CGFloat(desk.style.contentWidth))
+                case .school: SchoolView().frame(maxWidth: CGFloat(desk.style.contentWidth))
+                case .projects: ProjectsView().frame(maxWidth: CGFloat(desk.style.contentWidth))
+                case .inbox: InboxView().frame(maxWidth: CGFloat(desk.style.contentWidth))
                 case .settings: EmptyView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(desk.bg)
+            .background(DeskBackdrop())
             .navigationTitle(model.section.rawValue)
             .toolbar { toolbarContent }
             .modifier(HideTitle())

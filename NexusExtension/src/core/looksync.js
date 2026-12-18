@@ -17,7 +17,7 @@
   const U = root.NexusUtil, T = root.NexusThemes, C = root.NexusCalSync, S = root.NexusSync;
 
   const COURSE_FIELDS = ['color', 'nickname', 'icon', 'pinned', 'hidden', 'order', 'cover', 'coverStyle', 'coverHeight', 'coverArt'];
-  const LOOK_SCALARS = ['theme', 'accent', 'density', 'fontScale'];
+  const LOOK_SCALARS = ['theme', 'accent', 'density', 'fontScale', 'backgroundArt'];
   const ID = /^[a-zA-Z0-9_-]{1,40}$/;
   const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
   const orNull = (v) => (v === '' || v === undefined ? null : v);
@@ -153,8 +153,9 @@
    * empty slot in Nexus Desk and lose to any choice made on either side. Nothing is stored on this side, so a default never
    * becomes a choice. `defaults` is what the dashboard resolved ({id: {color, art}}); `artIds` names each scene's picture.
    */
-  function defaultValues(data, host, defaults, replica, artIds) {
+  function defaultValues(data, host, defaults, replica, artIds, backgroundArt) {
     const out = [], at = [0, 0, replica];
+    if (/^[a-f0-9]{24}$/.test(backgroundArt || '')) out.push({ key: LOOK_KEY, field: 'backgroundArt', value: 'asset:' + backgroundArt, at });
     if (!U.isObject(defaults)) return out;
     for (const [id, d] of Object.entries(defaults).slice(0, 80)) {
       const key = courseKey(host, id); if (!key || !U.isObject(d)) continue;
@@ -196,6 +197,7 @@
       if (w.field === 'accent') return v === null || HEX.test(v);
       if (w.field === 'density') return v === null || ['compact', 'comfortable', 'spacious'].includes(v);
       if (w.field === 'fontScale') return v === null || (typeof v === 'number' && v >= 0.8 && v <= 1.5);
+      if (w.field === 'backgroundArt') return v === null || (typeof v === 'string' && /^asset:[a-f0-9]{24}$/.test(v));
       return /^tweaks:[a-zA-Z0-9_-]{1,40}$/.test(w.field) && (v === null || (U.isObject(v) && small(v, 8000)));
     }
     if (kind === 'preset') {

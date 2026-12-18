@@ -43,9 +43,7 @@ struct DeskTheme: Equatable {
 
     static let standard = DeskTheme(Themes.builtin.first { $0.id == "nexus-light" } ?? Themes.builtin[0], following: true)
 
-    func font(_ size: CGFloat, _ weight: Font.Weight = .regular, heading: Bool = false) -> Font {
-        .system(size: size * scale, weight: heading ? headingWeight : weight, design: heading ? headingDesign : design)
-    }
+    func font(_ size: CGFloat, _ weight: Font.Weight = .regular, heading: Bool = false) -> Font { make(size, weight, heading: heading) }
     /// A number that matters (time left, a grade): large, light, tabular.
     func figure(_ size: CGFloat) -> Font { .system(size: size * scale, weight: .light, design: design == .monospaced ? .monospaced : .rounded).monospacedDigit() }
     func gap(_ n: CGFloat) -> CGFloat { (n * space).rounded() }
@@ -79,7 +77,9 @@ struct DeskThemed: ViewModifier {
         content
             .environment(\.desk, desk)
             .tint(desk.accent)
-            .fontDesign(desk.design)
+            .fontDesign(desk.style.monoEverywhere ? .monospaced : desk.design)
+            .controlSize(desk.style.control < 0.95 ? .small : desk.style.control > 1.1 ? .large : .regular)
+            .buttonBorderShape(.roundedRectangle(radius: CGFloat(min(12, desk.style.controlCorner))))
             .preferredColorScheme(model.forcedScheme(desk))
     }
 }

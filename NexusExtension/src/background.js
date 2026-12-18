@@ -479,7 +479,9 @@ async function deskDefaults(scope, data, replica) {
   const names = [...new Set(Object.values(f.defaults).map((d) => d.art).concat(Object.values(data.courses || {}).map((c) => (/^lib:px-/.test(c.cover || '') && !c.coverArt ? c.cover.slice(4) : ''))).filter(Boolean))];
   const artIds = {}, assets = {};
   for (const n of names) { const url = await sceneGif(n.slice(3)); if (url) { const id = await NexusImages.assetId(url); artIds[n.slice(3)] = id; assets[id] = url; } }
-  return { values: NexusLookSync.defaultValues(data, accountOf(scope).host, f.defaults, replica, artIds), assets, timeZone: f.timeZone || '' };
+  const bg = /^[a-f0-9]{24}$/.test(f.bgArt || '') ? f.bgArt : '';
+  if (bg) { const have = await nx.getAssets(scope, [bg]); if (have[bg]) assets[bg] = have[bg]; }
+  return { values: NexusLookSync.defaultValues(data, accountOf(scope).host, f.defaults, replica, artIds, bg), assets, timeZone: f.timeZone || '' };
 }
 
 /**
@@ -722,7 +724,7 @@ async function onAlarm() {
   await startSync({ mode: !lastSync?.fullAt || Date.now() - lastSync.fullAt > week ? 'full' : 'quick' });
 }
 
-const PAGE_MESSAGES = new Set(['scanned', 'signedOut', 'nxGrades', 'nxAdoptLegacy', 'nxClearCollected', 'nxOp', 'nxCal', 'nxCover', 'nxCoverArt', 'nxSnapshot', 'nxFacts', 'nxSweepImages', 'nxSettings', 'openPage', 'nxRefresh', 'nxCancel', 'nxEnsure', 'nxIndex']);
+const PAGE_MESSAGES = new Set(['scanned', 'signedOut', 'nxGrades', 'nxAdoptLegacy', 'nxClearCollected', 'nxOp', 'nxCal', 'nxCover', 'nxCoverArt', 'nxSnapshot', 'nxFacts', 'nxBackgroundArt', 'nxSweepImages', 'nxSettings', 'openPage', 'nxRefresh', 'nxCancel', 'nxEnsure', 'nxIndex']);
 const OWN_PAGES = new Set(['app/app.html', 'manage.html', 'desk.html']);
 
 const handlers = {
@@ -1055,7 +1057,32 @@ const handlers = {
     if (NexusUtil.isObject(defaults)) for (const [id, d] of Object.entries(defaults).slice(0, 80)) {
       if (/^\d{4,20}$/.test(id) && NexusUtil.isObject(d)) facts.defaults[id] = { color: /^#[0-9a-fA-F]{6}$/.test(d.color || '') ? d.color : '', art: /^px-[a-z0-9-]{1,40}$/.test(d.art || '') ? d.art : '' };
     }
+    const kept = (await chrome.storage.local.get('nx:deskFacts'))['nx:deskFacts'];
+    if (kept && kept.scope === scope && kept.bgArt) facts.bgArt = kept.bgArt;
     await chrome.storage.local.set({ 'nx:deskFacts': facts });
+    shareSoon(300);
+    return { ok: true };
+  },
+  /**
+   * A checked copy of the picture behind the pages (a picture you chose, or a library scene) kept for Nexus Desk, which draws the
+   * same one. A packaged animated scene is read from the extension's own files so it stays animated. With no background, or none
+   * that can be copied, nothing is kept.
+   */
+  async nxBackgroundArt({ scope: pageScope, kind, media, url }) {
+    await ready;
+    const scope = await currentScope();
+    if (!scope || pageScope !== scope) return { ok: false, why: 'account' };
+    let dataUrl = typeof url === 'string' ? url : '';
+    if (kind === 'library' && /^px-[a-z0-9-]{1,40}$/.test(media || '') && !dataUrl) dataUrl = await sceneGif(String(media).slice(3));
+    let id = '';
+    if ((kind === 'picture' || kind === 'library') && dataUrl && NexusImages.checkDataUrl(dataUrl).ok) {
+      id = await NexusImages.assetId(dataUrl);
+      const put = await nx.putAsset(scope, id, dataUrl);
+      if (put === 'refused' || put === 'full') id = '';
+    }
+    const f = (await chrome.storage.local.get('nx:deskFacts'))['nx:deskFacts'] || { scope, at: Date.now(), officials: {}, defaults: {}, timeZone: '' };
+    if (f.scope !== scope) return { ok: false, why: 'account' };
+    await chrome.storage.local.set({ 'nx:deskFacts': { ...f, bgArt: id } });
     shareSoon(300);
     return { ok: true };
   },

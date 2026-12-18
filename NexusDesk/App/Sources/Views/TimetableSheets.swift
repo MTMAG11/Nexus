@@ -10,16 +10,16 @@ private struct ChangePreview: View {
     var body: some View {
         let rows = TimetableEngine.preview(of: change, on: timetable, from: from, days: 28, zone: model.schoolZone)
         VStack(alignment: .leading, spacing: 4) {
-            Text(rows.isEmpty ? "No other days change." : "Days that change").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            Text(rows.isEmpty ? "No other days change." : "Days that change").deskFont(.caption, weight: .semibold).foregroundStyle(.secondary)
             ForEach(rows.prefix(8), id: \.date) { r in
                 HStack {
                     Text(model.date(r.date).formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())).frame(width: 100, alignment: .leading)
                     Text(r.before).foregroundStyle(.secondary)
-                    Image(systemName: "arrow.right").font(.caption)
+                    Image(systemName: "arrow.right").deskFont(.caption)
                     Text(r.after)
-                }.font(.callout)
+                }.deskFont(.callout)
             }
-            if rows.count > 8 { Text("and \(rows.count - 8) more in the next four weeks").font(.caption).foregroundStyle(.secondary) }
+            if rows.count > 8 { Text("and \(rows.count - 8) more in the next four weeks").deskFont(.caption).foregroundStyle(.secondary) }
         }
     }
 }
@@ -39,7 +39,7 @@ struct RemoveDaySheet: View {
         let chosen = effect ?? t?.defaultClosure ?? .pause
         let end = multi ? max(model.localDate(lastDay), day) : nil
         VStack(alignment: .leading, spacing: 12) {
-            Text("Remove \(model.date(day).formatted(.dateTime.weekday(.wide).month().day()))").font(.headline)
+            Text("Remove \(model.date(day).formatted(.dateTime.weekday(.wide).month().day()))").deskFont(.headline)
             TextField("Reason", text: $name)
             Toggle("Remove a range of days", isOn: $multi)
             if multi { DatePicker("Through", selection: $lastDay, in: model.date(day)..., displayedComponents: .date) }
@@ -51,7 +51,7 @@ struct RemoveDaySheet: View {
                 Text(chosen == .pause
                      ? "Pause: the removed days do not use up a rotation day, so the next school day gets the day that was missed."
                      : "Keep going: the rotation counts the removed days as if school had been held, so later days keep their usual rotation day.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .deskFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Toggle("Use this as my usual choice", isOn: $remember)
             }
             if let t { ChangePreview(timetable: t, from: day) { $0 = $0.closing(from: day, to: end, name: name.isEmpty ? "No school" : name, rotation: chosen) } }
@@ -87,7 +87,7 @@ struct SpecialScheduleSheet: View {
     var body: some View {
         let t = model.timetable(on: day)
         VStack(alignment: .leading, spacing: 12) {
-            Text("Special schedule for \(model.date(day).formatted(.dateTime.weekday(.wide).month().day()))").font(.title3.weight(.semibold))
+            Text("Special schedule for \(model.date(day).formatted(.dateTime.weekday(.wide).month().day()))").deskFont(.title3, weight: .semibold)
             if let t {
                 let saved = t.specialTemplates
                 let copyable = t.templates.filter { tpl in !saved.contains { $0.id == tpl.id } }
@@ -99,9 +99,9 @@ struct SpecialScheduleSheet: View {
                     else { Picker("Schedule", selection: Binding(get: { tid }, set: { chosen = $0 })) { ForEach(saved) { Text($0.name).tag(UUID?.some($0.id)) } } }
                 case .copy:
                     Picker("Copy of", selection: Binding(get: { tid }, set: { chosen = $0 })) { ForEach(copyable) { Text(label(t, $0)).tag(UUID?.some($0.id)) } }
-                    Text("You get your own copy to change. The day it came from is not touched.").font(.callout).foregroundStyle(.secondary)
+                    Text("You get your own copy to change. The day it came from is not touched.").deskFont(.callout).foregroundStyle(.secondary)
                 case .blank:
-                    Text("An empty day. Add class slots, Lunch and anything else, then set the times.").font(.callout).foregroundStyle(.secondary)
+                    Text("An empty day. Add class slots, Lunch and anything else, then set the times.").deskFont(.callout).foregroundStyle(.secondary)
                 }
                 if source != .saved { TextField("Name, for example Early dismissal", text: $name).scheduleField() }
                 Toggle("A range of days", isOn: $multi)
@@ -175,7 +175,7 @@ struct CorrectRotationSheet: View {
     var body: some View {
         let t = model.timetable(on: day)
         VStack(alignment: .leading, spacing: 12) {
-            Text("Correct the rotation day").font(.headline)
+            Text("Correct the rotation day").deskFont(.headline)
             if let t {
                 Picker("\(model.date(day).formatted(.dateTime.weekday(.wide).month().day())) is", selection: $position) {
                     ForEach(Array(t.rotationDays.enumerated()), id: \.offset) { Text($1.label).tag($0) }
@@ -185,7 +185,7 @@ struct CorrectRotationSheet: View {
                     Text("Only this day").tag(false)
                 }.pickerStyle(.radioGroup)
                 Text(future ? "Earlier days keep what they had. Use this when the school's rotation moved." : "The days after it stay as they were. Use this for a one-off swap.")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .deskFont(.callout).foregroundStyle(.secondary)
                 ChangePreview(timetable: t, from: day) { $0 = future ? $0.reanchoring(day, position: position) : $0.overriding(day, position: position) }
                 Spacer(minLength: 0)
                 HStack {
@@ -214,13 +214,13 @@ struct ClassBlockSheet: View {
         let t = model.data.timetables.first { block.id.hasPrefix($0.id.uuidString) }
         let cls = t?.classes.first { $0.name == block.title && $0.colorHex == block.colorHex }
         VStack(alignment: .leading, spacing: 10) {
-            HStack { Circle().fill(Color(hex: block.colorHex)).frame(width: 12, height: 12); Text(block.title).font(.headline) }
+            HStack { Circle().fill(Color(hex: block.colorHex)).frame(width: 12, height: 12); Text(block.title).deskFont(.headline) }
             Text("\(Format.day(block.start)), \(model.schoolTime(block.start))–\(model.schoolTime(block.end))").foregroundStyle(.secondary)
             if !block.block.label.isEmpty { LabeledContent("Period", value: block.block.label) }
             if !block.room.isEmpty { LabeledContent("Room", value: block.room) }
             if t != nil, let cls, !cls.teacher.isEmpty { LabeledContent("Teacher", value: cls.teacher) }
             Divider()
-            Text("Classes come from your timetable, so changing one here would change them all. Choose what to change:").font(.callout).foregroundStyle(.secondary)
+            Text("Classes come from your timetable, so changing one here would change them all. Choose what to change:").deskFont(.callout).foregroundStyle(.secondary)
             if t != nil {
                 let day = model.localDate(block.start)
                 Menu("Edit This Day…") { DayActions(day: day, dismissFirst: { dismiss() }) }.fixedSize()
@@ -242,8 +242,8 @@ struct PlanningSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("Planning").font(.headline)
-                Text("Optional. Nothing here changes a deadline or schedules anything without you.").font(.caption).foregroundStyle(.secondary)
+                Text("Planning").deskFont(.headline)
+                Text("Optional. Nothing here changes a deadline or schedules anything without you.").deskFont(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
             }.padding(12)

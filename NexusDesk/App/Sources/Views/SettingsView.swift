@@ -175,7 +175,7 @@ struct SettingsView: View {
                 Circle().fill(model.connection.dot).frame(width: 8, height: 8).padding(.top, 5)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(model.connectionLabel).fontWeight(.medium)
-                    Text(model.connectionDetail).font(.callout).foregroundStyle(.secondary)
+                    Text(model.connectionDetail).deskFont(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button("Check Now") { model.checkNow() }
@@ -216,8 +216,8 @@ struct SettingsView: View {
                         LabeledContent(course.name) {
                             Text("\(count) assignment\(count == 1 ? "" : "s") · \(Format.stamp(course.lastScannedAt))")
                         }
-                        if course.scanComplete == false { Text("The last sync of this course was incomplete.").font(.caption).foregroundStyle(Theme.warm) }
-                        ForEach(course.scanWarnings ?? [], id: \.self) { Text($0).font(.caption).foregroundStyle(.secondary) }
+                        if course.scanComplete == false { Text("The last sync of this course was incomplete.").deskFont(.caption).foregroundStyle(Theme.warm) }
+                        ForEach(course.scanWarnings ?? [], id: \.self) { Text($0).deskFont(.caption).foregroundStyle(.secondary) }
                     }
                 }
             }
@@ -235,8 +235,8 @@ struct SettingsView: View {
                     }
                     Text(run.status == .failed ? run.message
                          : "\(run.added) new · \(run.updated) updated · \(run.unchanged) unchanged · \(run.removed) removed · \(run.conflicts) to review")
-                        .font(.caption).foregroundStyle(.secondary)
-                    if run.status != .failed && !run.message.isEmpty { Text(run.message).font(.caption).foregroundStyle(.secondary) }
+                        .deskFont(.caption).foregroundStyle(.secondary)
+                    if run.status != .failed && !run.message.isEmpty { Text(run.message).deskFont(.caption).foregroundStyle(.secondary) }
                 }
             }
         }
@@ -407,7 +407,7 @@ struct SettingsView: View {
                             if info.valid == true { Chip("Checked", color: Theme.accent) }
                             if info.valid == false { Chip("Unreadable", color: .red) }
                         }
-                        Text(info.summary).font(.caption).foregroundStyle(.secondary)
+                        Text(info.summary).deskFont(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Button("Check") { checked[url] = Recovery.inspect(url, password: checkPassword.isEmpty ? nil : checkPassword) }

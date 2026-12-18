@@ -1,388 +1,413 @@
 {
-  "about": "Courses' looks, the active theme and presets as the shared values that describe them (sync protocol 3). Written by hand; Nexus Desk (AppearanceValues.swift) and the extension (looksync.js) must both produce and read exactly these.",
-  "host": "school.schoology.com",
-  "courses": [
-    {
-      "name": "a course with every look set",
-      "number": "7100",
-      "ext": {
-        "color": "#AA5500",
-        "nickname": "Bio",
-        "icon": "🧬",
-        "pinned": true,
-        "hidden": false,
-        "order": 2,
-        "cover": "lib:ridge",
-        "coverStyle": {
-          "fit": "cover",
-          "x": 50,
-          "y": 40,
-          "zoom": 1.5,
-          "brightness": 1,
-          "overlay": 0.2
-        },
-        "coverHeight": 150
-      },
-      "desk": {
-        "colorHex": "#AA5500",
-        "nickname": "Bio",
-        "icon": "🧬",
-        "pinned": true,
-        "hidden": null,
-        "order": 2,
-        "cover": "lib:ridge",
-        "coverStyle": {
-          "fit": "cover",
-          "x": 50,
-          "y": 40,
-          "zoom": 1.5,
-          "brightness": 1,
-          "overlay": 0.2
-        },
-        "coverHeight": 150
-      },
-      "fields": {
-        "color": "#aa5500",
-        "nickname": "Bio",
-        "icon": "🧬",
-        "pinned": true,
-        "hidden": false,
-        "order": 2,
-        "cover": "lib:ridge",
-        "coverStyle": {
-          "fit": "cover",
-          "x": 50,
-          "y": 40,
-          "zoom": 1.5,
-          "brightness": 1,
-          "overlay": 0.2
-        },
-        "coverHeight": 150,
-        "coverArt": null
-      }
+ "about": "Courses' looks, the active theme and presets as the shared values that describe them (sync protocol 3). Written by hand; Nexus Desk (AppearanceValues.swift) and the extension (looksync.js) must both produce and read exactly these.",
+ "host": "school.schoology.com",
+ "courses": [
+  {
+   "name": "a course with every look set",
+   "number": "7100",
+   "ext": {
+    "color": "#AA5500",
+    "nickname": "Bio",
+    "icon": "\ud83e\uddec",
+    "pinned": true,
+    "hidden": false,
+    "order": 2,
+    "cover": "lib:ridge",
+    "coverStyle": {
+     "fit": "cover",
+     "x": 50,
+     "y": 40,
+     "zoom": 1.5,
+     "brightness": 1,
+     "overlay": 0.2
     },
-    {
-      "name": "a course with nothing chosen",
-      "number": "7200",
-      "ext": {
-        "color": "",
-        "nickname": "",
-        "icon": "",
-        "pinned": false,
-        "hidden": false,
-        "order": null,
-        "cover": "",
-        "coverHeight": null
-      },
-      "desk": {
-        "colorHex": "#808080"
-      },
-      "fields": {
-        "color": "#808080",
-        "nickname": null,
-        "icon": null,
-        "pinned": false,
-        "hidden": false,
-        "order": null,
-        "cover": null,
-        "coverStyle": null,
-        "coverHeight": null,
-        "coverArt": null
-      },
-      "fieldsExt": {
-        "color": null,
-        "nickname": null,
-        "icon": null,
-        "pinned": false,
-        "hidden": false,
-        "order": null,
-        "cover": null,
-        "coverStyle": null,
-        "coverHeight": null,
-        "coverArt": null
-      }
+    "coverHeight": 150
+   },
+   "desk": {
+    "colorHex": "#AA5500",
+    "nickname": "Bio",
+    "icon": "\ud83e\uddec",
+    "pinned": true,
+    "hidden": null,
+    "order": 2,
+    "cover": "lib:ridge",
+    "coverStyle": {
+     "fit": "cover",
+     "x": 50,
+     "y": 40,
+     "zoom": 1.5,
+     "brightness": 1,
+     "overlay": 0.2
     },
-    {
-      "name": "a local picture is named by its content",
-      "number": "7300",
-      "ext": {
-        "color": "#112233",
-        "nickname": "",
-        "icon": "",
-        "pinned": false,
-        "hidden": true,
-        "order": 0,
-        "cover": "asset:0123456789abcdef01234567",
-        "coverStyle": {
-          "fit": "contain",
-          "x": 50,
-          "y": 50,
-          "zoom": 1,
-          "brightness": 1,
-          "overlay": 0.2
-        },
-        "coverHeight": null
-      },
-      "desk": {
-        "colorHex": "#112233",
-        "hidden": true,
-        "order": 0,
-        "cover": "asset:0123456789abcdef01234567",
-        "coverStyle": {
-          "fit": "contain",
-          "x": 50,
-          "y": 50,
-          "zoom": 1,
-          "brightness": 1,
-          "overlay": 0.2
-        }
-      },
-      "fields": {
-        "color": "#112233",
-        "nickname": null,
-        "icon": null,
-        "pinned": false,
-        "hidden": true,
-        "order": 0,
-        "cover": "asset:0123456789abcdef01234567",
-        "coverStyle": {
-          "fit": "contain",
-          "x": 50,
-          "y": 50,
-          "zoom": 1,
-          "brightness": 1,
-          "overlay": 0.2
-        },
-        "coverHeight": null,
-        "coverArt": null
-      }
+    "coverHeight": 150
+   },
+   "fields": {
+    "color": "#aa5500",
+    "nickname": "Bio",
+    "icon": "\ud83e\uddec",
+    "pinned": true,
+    "hidden": false,
+    "order": 2,
+    "cover": "lib:ridge",
+    "coverStyle": {
+     "fit": "cover",
+     "x": 50,
+     "y": 40,
+     "zoom": 1.5,
+     "brightness": 1,
+     "overlay": 0.2
     },
-    {
-      "name": "a library cover that also has a picture Desk can show",
-      "number": "7103",
-      "ext": {
-        "color": "#AA5500",
-        "nickname": "Bio",
-        "icon": "🧬",
-        "pinned": true,
-        "hidden": false,
-        "order": 2,
-        "cover": "lib:ridge",
-        "coverStyle": {
-          "fit": "cover",
-          "x": 50,
-          "y": 40,
-          "zoom": 1.5,
-          "brightness": 1,
-          "overlay": 0.2
-        },
-        "coverHeight": 150,
-        "coverArt": "asset:0123456789abcdef01234567",
-        "coverArtOf": "lib:ridge"
-      },
-      "desk": {
-        "colorHex": "#AA5500",
-        "nickname": "Bio",
-        "icon": "🧬",
-        "pinned": true,
-        "hidden": null,
-        "order": 2,
-        "cover": "lib:ridge",
-        "coverStyle": {
-          "fit": "cover",
-          "x": 50,
-          "y": 40,
-          "zoom": 1.5,
-          "brightness": 1,
-          "overlay": 0.2
-        },
-        "coverHeight": 150,
-        "coverArt": "asset:0123456789abcdef01234567"
-      },
-      "fields": {
-        "color": "#aa5500",
-        "nickname": "Bio",
-        "icon": "🧬",
-        "pinned": true,
-        "hidden": false,
-        "order": 2,
-        "cover": "lib:ridge",
-        "coverStyle": {
-          "fit": "cover",
-          "x": 50,
-          "y": 40,
-          "zoom": 1.5,
-          "brightness": 1,
-          "overlay": 0.2
-        },
-        "coverHeight": 150,
-        "coverArt": "asset:0123456789abcdef01234567"
-      }
+    "coverHeight": 150,
+    "coverArt": null
+   }
+  },
+  {
+   "name": "a course with nothing chosen",
+   "number": "7200",
+   "ext": {
+    "color": "",
+    "nickname": "",
+    "icon": "",
+    "pinned": false,
+    "hidden": false,
+    "order": null,
+    "cover": "",
+    "coverHeight": null
+   },
+   "desk": {
+    "colorHex": "#808080"
+   },
+   "fields": {
+    "color": "#808080",
+    "nickname": null,
+    "icon": null,
+    "pinned": false,
+    "hidden": false,
+    "order": null,
+    "cover": null,
+    "coverStyle": null,
+    "coverHeight": null,
+    "coverArt": null
+   },
+   "fieldsExt": {
+    "color": null,
+    "nickname": null,
+    "icon": null,
+    "pinned": false,
+    "hidden": false,
+    "order": null,
+    "cover": null,
+    "coverStyle": null,
+    "coverHeight": null,
+    "coverArt": null
+   }
+  },
+  {
+   "name": "a local picture is named by its content",
+   "number": "7300",
+   "ext": {
+    "color": "#112233",
+    "nickname": "",
+    "icon": "",
+    "pinned": false,
+    "hidden": true,
+    "order": 0,
+    "cover": "asset:0123456789abcdef01234567",
+    "coverStyle": {
+     "fit": "contain",
+     "x": 50,
+     "y": 50,
+     "zoom": 1,
+     "brightness": 1,
+     "overlay": 0.2
+    },
+    "coverHeight": null
+   },
+   "desk": {
+    "colorHex": "#112233",
+    "hidden": true,
+    "order": 0,
+    "cover": "asset:0123456789abcdef01234567",
+    "coverStyle": {
+     "fit": "contain",
+     "x": 50,
+     "y": 50,
+     "zoom": 1,
+     "brightness": 1,
+     "overlay": 0.2
     }
-  ],
-  "valid": [
-    {
-      "key": "crs:school.schoology.com/7100",
-      "field": "color",
-      "value": "#aa5500"
+   },
+   "fields": {
+    "color": "#112233",
+    "nickname": null,
+    "icon": null,
+    "pinned": false,
+    "hidden": true,
+    "order": 0,
+    "cover": "asset:0123456789abcdef01234567",
+    "coverStyle": {
+     "fit": "contain",
+     "x": 50,
+     "y": 50,
+     "zoom": 1,
+     "brightness": 1,
+     "overlay": 0.2
     },
-    {
-      "key": "crs:school.schoology.com/7100",
-      "field": "color",
-      "value": null
+    "coverHeight": null,
+    "coverArt": null
+   }
+  },
+  {
+   "name": "a library cover that also has a picture Desk can show",
+   "number": "7103",
+   "ext": {
+    "color": "#AA5500",
+    "nickname": "Bio",
+    "icon": "\ud83e\uddec",
+    "pinned": true,
+    "hidden": false,
+    "order": 2,
+    "cover": "lib:ridge",
+    "coverStyle": {
+     "fit": "cover",
+     "x": 50,
+     "y": 40,
+     "zoom": 1.5,
+     "brightness": 1,
+     "overlay": 0.2
     },
-    {
-      "key": "crs:school.schoology.com/7100",
-      "field": "nickname",
-      "value": "Bio"
+    "coverHeight": 150,
+    "coverArt": "asset:0123456789abcdef01234567",
+    "coverArtOf": "lib:ridge"
+   },
+   "desk": {
+    "colorHex": "#AA5500",
+    "nickname": "Bio",
+    "icon": "\ud83e\uddec",
+    "pinned": true,
+    "hidden": null,
+    "order": 2,
+    "cover": "lib:ridge",
+    "coverStyle": {
+     "fit": "cover",
+     "x": 50,
+     "y": 40,
+     "zoom": 1.5,
+     "brightness": 1,
+     "overlay": 0.2
     },
-    {
-      "key": "crs:school.schoology.com/7100",
-      "field": "cover",
-      "value": "https://upload.wikimedia.org/a.gif"
+    "coverHeight": 150,
+    "coverArt": "asset:0123456789abcdef01234567"
+   },
+   "fields": {
+    "color": "#aa5500",
+    "nickname": "Bio",
+    "icon": "\ud83e\uddec",
+    "pinned": true,
+    "hidden": false,
+    "order": 2,
+    "cover": "lib:ridge",
+    "coverStyle": {
+     "fit": "cover",
+     "x": 50,
+     "y": 40,
+     "zoom": 1.5,
+     "brightness": 1,
+     "overlay": 0.2
     },
-    {
-      "key": "crs:school.schoology.com/7100",
-      "field": "cover",
-      "value": "asset:0123456789abcdef01234567"
-    },
-    {
-      "key": "crs:school.schoology.com/7100",
-      "field": "order",
-      "value": 3
-    },
-    {
-      "key": "app:look",
-      "field": "theme",
-      "value": "midnight"
-    },
-    {
-      "key": "app:look",
-      "field": "fontScale",
-      "value": 1.2
-    },
-    {
-      "key": "app:look",
-      "field": "tweaks:paper",
-      "value": {
-        "colors": {
-          "accent": "#aa5500"
-        }
-      }
-    },
-    {
-      "key": "pre:t_abc123",
-      "field": "name",
-      "value": "Exam week"
-    },
-    {
-      "key": "pre:t_abc123",
-      "field": "deleted",
-      "value": false
-    },
-    {
-      "key": "pre:t_abc123",
-      "field": "theme",
-      "value": {
-        "format": "nexus-theme",
-        "version": 2,
-        "base": "dark"
-      }
+    "coverHeight": 150,
+    "coverArt": "asset:0123456789abcdef01234567"
+   }
+  }
+ ],
+ "valid": [
+  {
+   "key": "crs:school.schoology.com/7100",
+   "field": "color",
+   "value": "#aa5500"
+  },
+  {
+   "key": "crs:school.schoology.com/7100",
+   "field": "color",
+   "value": null
+  },
+  {
+   "key": "crs:school.schoology.com/7100",
+   "field": "nickname",
+   "value": "Bio"
+  },
+  {
+   "key": "crs:school.schoology.com/7100",
+   "field": "cover",
+   "value": "https://upload.wikimedia.org/a.gif"
+  },
+  {
+   "key": "crs:school.schoology.com/7100",
+   "field": "cover",
+   "value": "asset:0123456789abcdef01234567"
+  },
+  {
+   "key": "crs:school.schoology.com/7100",
+   "field": "order",
+   "value": 3
+  },
+  {
+   "key": "app:look",
+   "field": "theme",
+   "value": "midnight"
+  },
+  {
+   "key": "app:look",
+   "field": "fontScale",
+   "value": 1.2
+  },
+  {
+   "key": "app:look",
+   "field": "tweaks:paper",
+   "value": {
+    "colors": {
+     "accent": "#aa5500"
     }
-  ],
-  "refused": [
-    {
-      "key": "crs:other.schoology.com/7100",
-      "field": "color",
-      "value": "#aa5500"
-    },
-    {
-      "key": "crs:school.schoology.com/12",
-      "field": "color",
-      "value": "#aa5500"
-    },
-    {
-      "key": "crs:school.schoology.com/7100",
-      "field": "color",
-      "value": "red"
-    },
-    {
-      "key": "crs:school.schoology.com/7100",
-      "field": "nickname",
-      "value": 7
-    },
-    {
-      "key": "crs:school.schoology.com/7100",
-      "field": "cover",
-      "value": "http://insecure.example/a.gif"
-    },
-    {
-      "key": "crs:school.schoology.com/7100",
-      "field": "cover",
-      "value": "data:image/gif;base64,AAAA"
-    },
-    {
-      "key": "crs:school.schoology.com/7100",
-      "field": "order",
-      "value": 2.5
-    },
-    {
-      "key": "crs:school.schoology.com/7100",
-      "field": "pinned",
-      "value": "yes"
-    },
-    {
-      "key": "crs:school.schoology.com/7100",
-      "field": "unknownField",
-      "value": true
-    },
-    {
-      "key": "app:look",
-      "field": "density",
-      "value": "huge"
-    },
-    {
-      "key": "app:look",
-      "field": "fontScale",
-      "value": 9
-    },
-    {
-      "key": "app:look",
-      "field": "theme",
-      "value": "has spaces"
-    },
-    {
-      "key": "pre:bad id",
-      "field": "name",
-      "value": "x"
-    },
-    {
-      "key": "pre:t_abc123",
-      "field": "name",
-      "value": ""
-    },
-    {
-      "key": "pre:t_abc123",
-      "field": "theme",
-      "value": "not an object"
-    },
-    {
-      "key": "pre:t_abc123",
-      "field": "extra",
-      "value": true
-    }
-  ],
-  "assets": [
-    {
-      "name": "a one pixel GIF",
-      "dataUrl": "data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==",
-      "id": "a7f28e33d6a65a4269a7f4e3"
-    }
-  ],
-  "assetsRefused": [
-    "data:image/gif;base64,AAAAAAAAAAAAAAAAAAAA",
-    "data:text/html;base64,PGI+",
-    "data:image/png;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==",
-    "https://example.com/a.gif"
-  ]
+   }
+  },
+  {
+   "key": "pre:t_abc123",
+   "field": "name",
+   "value": "Exam week"
+  },
+  {
+   "key": "pre:t_abc123",
+   "field": "deleted",
+   "value": false
+  },
+  {
+   "key": "pre:t_abc123",
+   "field": "theme",
+   "value": {
+    "format": "nexus-theme",
+    "version": 2,
+    "base": "dark"
+   }
+  },
+  {
+   "key": "app:look",
+   "field": "backgroundArt",
+   "value": "asset:3e1d826e97f74cacf3575405"
+  },
+  {
+   "key": "app:look",
+   "field": "backgroundArt",
+   "value": null
+  }
+ ],
+ "refused": [
+  {
+   "key": "crs:other.schoology.com/7100",
+   "field": "color",
+   "value": "#aa5500"
+  },
+  {
+   "key": "crs:school.schoology.com/12",
+   "field": "color",
+   "value": "#aa5500"
+  },
+  {
+   "key": "crs:school.schoology.com/7100",
+   "field": "color",
+   "value": "red"
+  },
+  {
+   "key": "crs:school.schoology.com/7100",
+   "field": "nickname",
+   "value": 7
+  },
+  {
+   "key": "crs:school.schoology.com/7100",
+   "field": "cover",
+   "value": "http://insecure.example/a.gif"
+  },
+  {
+   "key": "crs:school.schoology.com/7100",
+   "field": "cover",
+   "value": "data:image/gif;base64,AAAA"
+  },
+  {
+   "key": "crs:school.schoology.com/7100",
+   "field": "order",
+   "value": 2.5
+  },
+  {
+   "key": "crs:school.schoology.com/7100",
+   "field": "pinned",
+   "value": "yes"
+  },
+  {
+   "key": "crs:school.schoology.com/7100",
+   "field": "unknownField",
+   "value": true
+  },
+  {
+   "key": "app:look",
+   "field": "density",
+   "value": "huge"
+  },
+  {
+   "key": "app:look",
+   "field": "fontScale",
+   "value": 9
+  },
+  {
+   "key": "app:look",
+   "field": "theme",
+   "value": "has spaces"
+  },
+  {
+   "key": "pre:bad id",
+   "field": "name",
+   "value": "x"
+  },
+  {
+   "key": "pre:t_abc123",
+   "field": "name",
+   "value": ""
+  },
+  {
+   "key": "pre:t_abc123",
+   "field": "theme",
+   "value": "not an object"
+  },
+  {
+   "key": "pre:t_abc123",
+   "field": "extra",
+   "value": true
+  },
+  {
+   "key": "app:look",
+   "field": "backgroundArt",
+   "value": "asset:xyz"
+  },
+  {
+   "key": "app:look",
+   "field": "backgroundArt",
+   "value": "https://example.com/a.png"
+  },
+  {
+   "key": "app:look",
+   "field": "backgroundArt",
+   "value": 7
+  }
+ ],
+ "assets": [
+  {
+   "name": "a one pixel GIF",
+   "dataUrl": "data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==",
+   "id": "a7f28e33d6a65a4269a7f4e3"
+  }
+ ],
+ "assetsRefused": [
+  "data:image/gif;base64,AAAAAAAAAAAAAAAAAAAA",
+  "data:text/html;base64,PGI+",
+  "data:image/png;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==",
+  "https://example.com/a.gif"
+ ]
 }

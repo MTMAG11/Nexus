@@ -51,6 +51,9 @@
       check('defaults: a number that is not a Schoology course is ignored', got.every((w) => !w.key.endsWith('/99')));
       check('defaults: every one is stamped 0 so it loses to any real edit', got.every((w) => w.at[0] === 0 && w.at[2] === 'rep-1'));
       check('defaults: every one passes the same validation as a real value', got.every((w) => L.isValid({ ...w }, host)), got.filter((w) => !L.isValid({ ...w }, host)));
+      const bgv = L.defaultValues(data, host, {}, 'rep-1', {}, 'b'.repeat(24)).find((w) => w.key === 'app:look' && w.field === 'backgroundArt');
+      check('defaults: the page background travels as a stamped-0 look value that validates', bgv && bgv.value === 'asset:' + 'b'.repeat(24) && bgv.at[0] === 0 && L.isValid({ ...bgv }, host));
+      check('defaults: a background copy that is not a 24-hex name is never sent', L.defaultValues(data, host, {}, 'rep-1', {}, 'nope').length === 0);
       check('defaults: nothing without resolved facts', L.defaultValues(data, host, null, 'rep-1', art).length === 0);
     }
 

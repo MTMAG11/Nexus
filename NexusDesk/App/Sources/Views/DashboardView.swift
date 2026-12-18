@@ -120,7 +120,7 @@ struct DashboardView: View {
                             Spacer()
                             ProgressView(value: fraction ?? 0).tint(Color(hex: p.colorHex)).frame(width: 110)
                             Text(fraction.map { $0.formatted(.percent.precision(.fractionLength(0))) } ?? "—")
-                                .font(.caption).monospacedDigit().foregroundStyle(.secondary).frame(width: 36, alignment: .trailing)
+                                .deskFont(.caption).monospacedDigit().foregroundStyle(.secondary).frame(width: 36, alignment: .trailing)
                         }
                         .hoverRow()
                         .onTapGesture { model.selectedProjectID = p.id; model.section = .projects }
@@ -164,7 +164,7 @@ struct DashboardView: View {
                         Text(summary(model.workCounts, schedule.count, classesToday)).font(desk.font(13)).foregroundStyle(desk.muted)
                     }
                     Spacer()
-                    Button { customizing = true } label: { Image(systemName: "slider.horizontal.3").font(.system(size: 13, weight: .medium)).frame(width: 34, height: 30) }
+                    Button { customizing = true } label: { Image(systemName: "slider.horizontal.3").deskFont(size: 13, weight: .medium).frame(width: 34, height: 30) }
                         .buttonStyle(.plain)
                         .deskGlass(Capsule(), interactive: true)
                         .help("Choose which sections show and in what order")
@@ -180,7 +180,6 @@ struct DashboardView: View {
                 }
             }
             .padding(.horizontal, 36).padding(.top, 14).padding(.bottom, 32)
-            .frame(maxWidth: 1180)
             .frame(maxWidth: .infinity)
         }
         .background(alignment: .top) {
@@ -197,7 +196,7 @@ struct DashboardView: View {
     private var inlineCapture: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 10) {
-                Image(systemName: "plus").font(.system(size: 12, weight: .medium)).foregroundStyle(desk.muted).frame(width: 20)
+                Image(systemName: "plus").deskFont(size: 12, weight: .medium).foregroundStyle(desk.muted).frame(width: 20)
                 TextField("Add a task or assignment", text: $capture)
                     .textFieldStyle(.plain).font(desk.font(14))
                     .onSubmit { model.capture(capture); capture = "" }
@@ -267,7 +266,7 @@ private struct TodayTimetable: View {
             let today = model.resolved(model.schoolToday)
             Card(title: "Today's classes", tint: Theme.moss) {
                 HStack {
-                    if let label = today.label { Text(label).font(.callout.weight(.semibold)) }
+                    if let label = today.label { Text(label).deskFont(.callout, weight: .semibold) }
                     if let name = today.exceptionName, today.state != .school { Text(name).foregroundStyle(.secondary) }
                     Spacer()
                     Button("Open Schedule") { model.goToSchoolToday(); model.section = .schedule }.buttonStyle(.link)

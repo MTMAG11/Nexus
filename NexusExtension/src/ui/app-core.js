@@ -115,6 +115,21 @@
       if (state.factsSent === key) return;
       state.factsSent = key;
       send({ type: 'nxFacts', ...facts, scope: ctx.scope, userId: options.userId ? options.userId() : undefined }).catch(() => {});
+      shareBackground(ctx);
+    }
+
+    /** The picture behind the pages goes to Desk as a checked copy: a picture you chose, or a library scene drawn here. */
+    async function shareBackground(ctx) {
+      const theme = root.NexusThemes.resolve(ctx.settings, false), b = theme.background;
+      const kind = b.enabled && (b.kind === 'picture' || b.kind === 'library') ? b.kind : '';
+      let url = '';
+      if (kind === 'picture' && /^data:image\/(png|jpeg|webp);base64,/.test(ctx.background || '')) url = ctx.background;
+      const media = kind === 'library' ? b.media : '';
+      const key = ctx.scope + '|' + kind + '|' + media + '|' + (url ? url.length + url.slice(-24) : '');
+      if (state.bgSent === key) return;
+      state.bgSent = key;
+      if (kind === 'library' && media && !/^px-/.test(media) && root.NexusCoverArt) url = (await root.NexusCoverArt.render('lib:' + media, { remote: false })) || '';
+      send({ type: 'nxBackgroundArt', scope: ctx.scope, kind, media, url }).catch(() => {});
     }
 
     /** Library and web covers get a checked copy Nexus Desk can show. Once per cover, and only while Desk is linked. */

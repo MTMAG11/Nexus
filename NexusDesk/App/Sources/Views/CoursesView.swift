@@ -22,6 +22,7 @@ struct CourseFacts {
 
 /// All your courses as covers: the picture you chose, the grade if you share it, and what is waiting.
 struct CoursesOverview: View {
+    @Environment(\.desk) private var desk
     @Environment(AppModel.self) private var model
     var edit: (Course) -> Void
 
@@ -32,7 +33,7 @@ struct CoursesOverview: View {
                 DeskEmpty(icon: "graduationcap", title: "No courses yet", detail: "Courses appear when you connect Schoology through the extension or the calendar feed.")
                     .padding(.top, 40)
             } else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 260, maximum: 380), spacing: 18)], spacing: 18) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: CGFloat(desk.style.cardMin) + 10, maximum: CGFloat(desk.style.cardMin) + 130), spacing: 18)], spacing: 18) {
                     ForEach(courses) { c in
                         CourseCard(course: c) { model.selectedCourseID = c.id }
                             .contextMenu { Button("Edit Course…") { edit(c) } }
@@ -62,7 +63,7 @@ struct CourseCard: View {
                 CoverView(course: course, still: true).frame(height: 104)
                     .overlay(alignment: .bottom) { LinearGradient(colors: [.clear, .black.opacity(0.28)], startPoint: .top, endPoint: .bottom).frame(height: 48) }
                     .overlay(alignment: .topTrailing) {
-                        if course.pinned == true { Image(systemName: "pin.fill").font(.system(size: 10)).foregroundStyle(.white.opacity(0.9)).padding(10) }
+                        if course.pinned == true { Image(systemName: "pin.fill").deskFont(size: 10).foregroundStyle(.white.opacity(0.9)).padding(10) }
                     }
                     .overlay(alignment: .bottomTrailing) {
                         if let grade { GradeMark(grade: grade, size: 14).padding(.horizontal, 10).padding(.vertical, 4).deskGlass(Capsule()).padding(10) }

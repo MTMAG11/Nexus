@@ -6,8 +6,8 @@ struct OnboardingView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Image(systemName: "point.3.connected.trianglepath.dotted").font(.system(size: 44)).foregroundStyle(Theme.accent)
-            Text("Welcome to Nexus Desk").font(.system(size: 28, weight: .bold))
+            Image(systemName: "point.3.connected.trianglepath.dotted").deskFont(size: 44).foregroundStyle(Theme.accent)
+            Text("Welcome to Nexus Desk").deskFont(size: 28, weight: .bold)
             Text("School, projects and everyday life in one place. Everything stays on this Mac.").foregroundStyle(.secondary)
             row("tray.and.arrow.down", "Capture from anywhere", "Press ⌃⌥Space and type “Finish essay Thursday”.")
             row("graduationcap", "Connect Schoology", "Add your calendar feed, the browser extension, or both.")
@@ -27,10 +27,10 @@ struct OnboardingView: View {
 
     private func row(_ icon: String, _ title: String, _ text: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: icon).font(.title3).foregroundStyle(Theme.accent).frame(width: 28)
+            Image(systemName: icon).deskFont(.title3).foregroundStyle(Theme.accent).frame(width: 28)
             VStack(alignment: .leading) {
-                Text(title).font(.headline)
-                Text(text).font(.callout).foregroundStyle(.secondary)
+                Text(title).deskFont(.headline)
+                Text(text).deskFont(.callout).foregroundStyle(.secondary)
             }
         }
     }

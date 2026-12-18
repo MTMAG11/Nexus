@@ -69,6 +69,7 @@ public enum LookSync {
             case "accent": if case .string(let s) = v { return isHex(s) }; return v == .null
             case "density": if case .string(let s) = v { return ["compact", "comfortable", "spacious"].contains(s) }; return v == .null
             case "fontScale": if case .number(let n) = v { return (0.8...1.5).contains(n) }; return v == .null
+            case "backgroundArt": if case .string(let s) = v { return s.range(of: "^asset:[a-f0-9]{24}$", options: .regularExpression) != nil }; return v == .null
             default:
                 guard w.field.range(of: "^tweaks:[a-zA-Z0-9_-]{1,40}$", options: .regularExpression) != nil else { return false }
                 if case .object = v { return bytes(v) <= 8_000 }; return v == .null
@@ -134,6 +135,7 @@ public enum LookSync {
         if let x = v["accent"] { if case .string(let s) = x { l.accent = s } else { l.accent = nil } }
         if let x = v["density"] { if case .string(let s) = x { l.density = s } else { l.density = nil } }
         if let x = v["fontScale"] { if case .number(let n) = x { l.fontScale = n } else { l.fontScale = nil } }
+        if let x = v["backgroundArt"] { if case .string(let s) = x { l.backgroundArt = s } else { l.backgroundArt = nil } }
         for (f, x) in v where f.hasPrefix("tweaks:") {
             let id = String(f.dropFirst(7))
             if case .object = x { l.tweaks[id] = x } else { l.tweaks[id] = nil }

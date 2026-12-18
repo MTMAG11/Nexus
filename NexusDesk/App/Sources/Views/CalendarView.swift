@@ -64,12 +64,12 @@ private struct ItemChip: View {
     var body: some View {
         let color = Color(hex: item.colorHex)
         HStack(spacing: 3) {
-            if let icon = item.icon { Image(systemName: icon).font(.system(size: 9)) }
+            if let icon = item.icon { Image(systemName: icon).deskFont(size: 9) }
             Text(item.title).strikethrough(item.completed).lineLimit(1)
             if showTime && !item.allDay { Text(Format.time(item.start)).foregroundStyle(.secondary).lineLimit(1) }
             Spacer(minLength: 0)
         }
-        .font(.caption)
+        .deskFont(.caption)
         .padding(.horizontal, 5)
         .padding(.vertical, 2)
         // Events are filled; deadlines are outlined so the two are easy to tell apart.
@@ -120,7 +120,7 @@ private struct TimeGrid: View {
                         ForEach(banners.prefix(days.count == 1 ? 20 : 4)) { ItemChip(item: $0, showTime: true) }
                         if days.count > 1 && banners.count > 4 {
                             Button("+\(banners.count - 4) more") { model.calendarDate = day; model.calendarMode = .day }
-                                .buttonStyle(.link).font(.caption)
+                                .buttonStyle(.link).deskFont(.caption)
                         }
                     }
                     .frame(maxWidth: .infinity)
@@ -135,7 +135,7 @@ private struct TimeGrid: View {
                         VStack(spacing: 0) {
                             ForEach(0..<24, id: \.self) { hour in
                                 Text(cal.date(bySettingHour: hour, minute: 0, second: 0, of: days[0])!.formatted(.dateTime.hour()))
-                                    .font(.caption2).foregroundStyle(.secondary)
+                                    .deskFont(.caption2).foregroundStyle(.secondary)
                                     .frame(width: gutter - 6, height: hourHeight, alignment: .topTrailing)
                                     .padding(.trailing, 6)
                                     .id(hour)
@@ -183,8 +183,8 @@ private struct TimeGrid: View {
                     let width = geo.size.width / CGFloat(count)
                     let color = Color(hex: item.colorHex)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(item.title).font(.caption.weight(.semibold))
-                        Text(Format.time(item.start)).font(.caption2).foregroundStyle(.secondary)
+                        Text(item.title).deskFont(.caption, weight: .semibold)
+                        Text(Format.time(item.start)).deskFont(.caption2).foregroundStyle(.secondary)
                     }
                     .padding(4)
                     .frame(width: width - 3, height: max(22, bottom - top - 1), alignment: .topLeading)
@@ -234,7 +234,7 @@ private struct MonthGrid: View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 ForEach(days.prefix(7), id: \.self) { d in
-                    Text(d.formatted(.dateTime.weekday(.abbreviated))).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                    Text(d.formatted(.dateTime.weekday(.abbreviated))).deskFont(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
                 }
             }
             .padding(.bottom, 4)
@@ -269,7 +269,7 @@ private struct MonthGrid: View {
                 .background(Circle().fill(cal.isDateInToday(day) ? Theme.accent : .clear))
             ForEach(mine.prefix(mine.count > visible ? visible - 1 : visible)) { ItemChip(item: $0) }
             if mine.count > visible {
-                Text("+\(mine.count - max(0, visible - 1)) more").font(.caption).foregroundStyle(.secondary)
+                Text("+\(mine.count - max(0, visible - 1)) more").deskFont(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
         }
@@ -313,13 +313,13 @@ private struct AgendaList: View {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 8) {
                             Text(cal.isDateInToday(day) ? "Today" : cal.isDateInTomorrow(day) ? "Tomorrow" : day.formatted(.dateTime.weekday(.wide)))
-                                .font(.headline).foregroundStyle(cal.isDateInToday(day) ? Theme.accent : .primary)
+                                .deskFont(.headline).foregroundStyle(cal.isDateInToday(day) ? Theme.accent : .primary)
                             Text(day.formatted(.dateTime.month().day())).foregroundStyle(.secondary)
                         }
                         ForEach(items.filter { covers($0, day) }.sorted(by: order)) { item in
                             HStack(spacing: 10) {
                                 Text(item.allDay ? "All day" : item.isDeadline ? "Due" : "\(Format.time(item.start))–\(Format.time(item.end))")
-                                    .font(.caption).foregroundStyle(.secondary).monospacedDigit().frame(width: 96, alignment: .leading)
+                                    .deskFont(.caption).foregroundStyle(.secondary).monospacedDigit().frame(width: 96, alignment: .leading)
                                 ItemChip(item: item)
                             }
                         }

@@ -73,7 +73,7 @@ struct SidebarView: View {
         if compact {
             Rectangle().fill(desk.muted.opacity(0.2)).frame(height: 1).padding(.horizontal, 10).padding(.vertical, 8)
         } else {
-            Text(title).font(.system(size: 10.5, weight: .semibold)).tracking(0.8).textCase(.uppercase)
+            Text(title).deskFont(size: 10.5, weight: .semibold).tracking(0.8).textCase(.uppercase)
                 .foregroundStyle(desk.muted.opacity(0.85)).padding(.horizontal, 10).padding(.top, 14).padding(.bottom, 3)
         }
     }
@@ -86,7 +86,7 @@ struct SidebarView: View {
         NavRow(icon: Section.school.icon, title: "All courses", selected: isOn(.school), compact: compact,
                trailing: compact ? nil : AnyView(
                 Button { withAnimation(.snappy(duration: 0.2)) { coursesOpen.toggle() } } label: {
-                    Image(systemName: "chevron.right").font(.system(size: 9.5, weight: .bold)).rotationEffect(.degrees(coursesOpen ? 90 : 0))
+                    Image(systemName: "chevron.right").deskFont(size: 9.5, weight: .bold).rotationEffect(.degrees(coursesOpen ? 90 : 0))
                         .foregroundStyle(desk.muted).frame(width: 22, height: 22).contentShape(Rectangle())
                 }.buttonStyle(.plain).help(coursesOpen ? "Hide courses" : "Show courses").accessibilityLabel(coursesOpen ? "Hide courses" : "Show courses"))) { go(.school) }
     }
@@ -111,14 +111,14 @@ struct SidebarView: View {
             layout {
                 Button { openSettings() } label: {
                     HStack(spacing: 8) {
-                        Image(systemName: "gearshape").font(.system(size: 13.5, weight: .medium))
+                        Image(systemName: "gearshape").deskFont(size: 13.5, weight: .medium)
                         if !compact { Text("Settings").font(desk.font(13, .medium)) }
                     }
                     .foregroundStyle(desk.muted).padding(.horizontal, 8).frame(height: 28).contentShape(Rectangle())
                 }.buttonStyle(.plain).help("Settings  ⌘,")
                 if !compact { Spacer() }
                 Button { withAnimation(.snappy(duration: 0.25)) { compact.toggle() } } label: {
-                    Image(systemName: compact ? "sidebar.right" : "sidebar.left").font(.system(size: 13, weight: .medium))
+                    Image(systemName: compact ? "sidebar.right" : "sidebar.left").deskFont(size: 13, weight: .medium)
                         .foregroundStyle(desk.muted).frame(width: 28, height: 28).contentShape(Rectangle())
                 }.buttonStyle(.plain).help(compact ? "Expand the sidebar" : "Collapse to symbols").accessibilityLabel(compact ? "Expand the sidebar" : "Collapse the sidebar")
             }
@@ -150,24 +150,40 @@ private struct NavRow: View {
         self.compact = compact; self.tint = tint; self.indent = indent; self.trailing = trailing; self.action = action
     }
 
+    /// The selected row: a tinted pill, a bar on the leading edge, or inverse video, by skin.
+    @ViewBuilder private func rowBackground(shape: RoundedRectangle, accent: Color, sel: ThemeStyle.Selection) -> some View {
+        switch sel {
+        case .pill: shape.fill(accent.opacity(selected ? 0.16 : hover ? 0.07 : 0))
+        case .bar:
+            ZStack(alignment: .leading) {
+                Rectangle().fill(accent.opacity(selected ? 0.07 : hover ? 0.05 : 0))
+                if selected { Rectangle().fill(accent).frame(width: 2) }
+            }
+        case .inverse: Rectangle().fill(selected ? desk.sidebarText : accent.opacity(hover ? 0.18 : 0))
+        }
+    }
+
     var body: some View {
         let accent = tint ?? desk.accent
-        let shape = RoundedRectangle(cornerRadius: min(9, desk.radius + 4), style: .continuous)
+        let sel = desk.style.selection
+        let corner = desk.style.controlCorner == 0 ? 0 : min(9, desk.radius + 4)
+        let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
+        let inverse = selected && sel == .inverse
         HStack(spacing: 4) {
             Button(action: action) {
                 HStack(spacing: 10) {
                     Group {
-                        if let icon { Image(systemName: icon).font(.system(size: 13.5, weight: .medium)).symbolRenderingMode(.monochrome) }
+                        if let icon { Image(systemName: icon).deskFont(size: 13.5, weight: .medium).symbolRenderingMode(.monochrome) }
                         else if let dot { Circle().fill(dot).frame(width: 8, height: 8) }
                     }
                     .frame(width: 20)
-                    .foregroundStyle(selected ? accent : (desk.native ? Color.primary.opacity(0.62) : desk.sidebarText.opacity(0.7)))
+                    .foregroundStyle(inverse ? desk.sidebar : selected ? accent : (desk.native ? Color.primary.opacity(0.62) : desk.sidebarText.opacity(0.7)))
                     if !compact {
                         Text(title).font(desk.font(13, selected ? .semibold : .medium)).lineLimit(1).minimumScaleFactor(0.85)
-                            .foregroundStyle(desk.native ? Color.primary.opacity(selected ? 1 : 0.86) : desk.sidebarText.opacity(selected ? 1 : 0.86))
+                            .foregroundStyle(inverse ? desk.sidebar : (desk.native ? Color.primary.opacity(selected ? 1 : 0.86) : desk.sidebarText.opacity(selected ? 1 : 0.86)))
                         Spacer(minLength: 4)
                         if count > 0 {
-                            Text("\(count)").font(.system(size: 11, weight: .semibold)).monospacedDigit()
+                            Text("\(count)").deskFont(size: 11, weight: .semibold).monospacedDigit()
                                 .foregroundStyle(alert ? Color.white : desk.muted)
                                 .padding(.horizontal, alert ? 6 : 0).padding(.vertical, alert ? 1.5 : 0)
                                 .background(alert ? desk.danger.opacity(0.9) : .clear, in: Capsule())
@@ -183,7 +199,7 @@ private struct NavRow: View {
             .buttonStyle(.plain)
             if let trailing { trailing }
         }
-        .background(shape.fill(accent.opacity(selected ? 0.16 : hover ? 0.07 : 0)))
+        .background { rowBackground(shape: shape, accent: accent, sel: sel) }
         .overlay(alignment: .topTrailing) {
             if compact && alert && count > 0 { Circle().fill(desk.danger).frame(width: 7, height: 7).offset(x: -4, y: 4) }
         }

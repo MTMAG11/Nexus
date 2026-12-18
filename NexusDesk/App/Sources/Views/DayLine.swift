@@ -132,7 +132,7 @@ struct DayStrip: View {
                 Capsule().fill(desk.text).frame(width: 2.5, height: height + 10)
                     .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
                     .offset(y: 23)
-                Text(label).font(.system(size: 11, weight: .semibold)).monospacedDigit()
+                Text(label).deskFont(size: 11, weight: .semibold).monospacedDigit()
                     .padding(.horizontal, 8).padding(.vertical, 3)
                     .fixedSize()
                     .deskGlass(Capsule())
@@ -161,7 +161,7 @@ struct DayStrip: View {
                 if quiet {
                     VStack(spacing: 4) {
                         Capsule().fill(desk.muted.opacity(past ? 0.25 : 0.45)).frame(width: 2, height: 26)
-                        if width >= 44 { Text(block.title).font(.system(size: 10.5, weight: .medium)).foregroundStyle(desk.muted).lineLimit(1) }
+                        if width >= 44 { Text(block.title).deskFont(size: 10.5, weight: .medium).foregroundStyle(desk.muted).lineLimit(1) }
                     }
                     .frame(width: width, height: height)
                 } else {
@@ -174,10 +174,10 @@ struct DayStrip: View {
                         .overlay(alignment: .topLeading) {
                             VStack(alignment: .leading, spacing: 2) {
                                 if !live { Capsule().fill(c.opacity(past ? 0.4 : 0.95)).frame(width: 16, height: 3).padding(.bottom, 3) }
-                                Text(label).font(.system(size: 12.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
-                                if width >= 70 { Text(time).font(.system(size: 11, weight: .medium)).monospacedDigit().opacity(0.75) }
+                                Text(label).deskFont(size: 12.5, weight: .semibold).lineLimit(1).minimumScaleFactor(0.75)
+                                if width >= 70 { Text(time).deskFont(size: 11, weight: .medium).monospacedDigit().opacity(0.75) }
                                 Spacer(minLength: 0)
-                                if width >= 90, let p = block.periodName { Text(p).font(.system(size: 10, weight: .medium)).opacity(0.6).lineLimit(1) }
+                                if width >= 90, let p = block.periodName { Text(p).deskFont(size: 10, weight: .medium).opacity(0.6).lineLimit(1) }
                             }
                             .foregroundStyle(ink)
                             .padding(10)
@@ -185,7 +185,7 @@ struct DayStrip: View {
                         .overlay { shape.strokeBorder(live ? .white.opacity(0.22) : c.opacity(past ? 0.10 : 0.28), lineWidth: 0.75) }
                         .overlay { if selected { shape.strokeBorder(desk.text.opacity(0.9), lineWidth: 2) } }
                         .overlay(alignment: .bottomTrailing) {
-                            if past { Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)).foregroundStyle(desk.text.opacity(0.45)).padding(9) }
+                            if past { Image(systemName: "checkmark").deskFont(size: 9, weight: .bold).foregroundStyle(desk.text.opacity(0.45)).padding(9) }
                         }
                         .shadow(color: c.opacity(live ? 0.38 : hover ? 0.22 : 0.0), radius: live ? 14 : 9, y: live ? 6 : 4)
                         .frame(width: width, height: height)

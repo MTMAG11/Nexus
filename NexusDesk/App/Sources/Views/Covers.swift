@@ -31,7 +31,7 @@ extension Course {
 }
 
 /// A picture filling its frame without distortion, animated when it is a GIF (and the Mac is not set to reduce motion).
-private struct FilledImage: NSViewRepresentable {
+struct FilledImage: NSViewRepresentable {
     var image: NSImage
     var animate: Bool
     func makeNSView(context: Context) -> NSImageView {
@@ -88,7 +88,7 @@ struct DrawnCover: View {
                 }
             }
             if let icon = course.icon, !icon.isEmpty {
-                Text(icon).font(.system(size: 44)).opacity(0.35)
+                Text(icon).deskFont(size: 44).opacity(0.35)
             }
         }
     }

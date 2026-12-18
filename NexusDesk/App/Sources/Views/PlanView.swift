@@ -13,7 +13,7 @@ struct WorkloadBars: View {
                 let over = day.isOverloaded
                 VStack(spacing: 4) {
                     Text(day.dueMinutes > 0 ? Workload.hours(day.dueMinutes) : (day.unknownCount > 0 ? "?" : ""))
-                        .font(.caption2).monospacedDigit().foregroundStyle(over ? Color.red : .secondary).frame(height: 12)
+                        .deskFont(.caption2).monospacedDigit().foregroundStyle(over ? Color.red : .secondary).frame(height: 12)
                     ZStack(alignment: .bottom) {
                         RoundedRectangle(cornerRadius: 4).fill(Color.primary.opacity(0.07)).frame(height: 84)
                         // Time you have, behind; work due, in front.
@@ -27,7 +27,7 @@ struct WorkloadBars: View {
                         }
                     }
                     .frame(height: 84)
-                    Text(day.day.formatted(.dateTime.weekday(.abbreviated))).font(.caption)
+                    Text(day.day.formatted(.dateTime.weekday(.abbreviated))).deskFont(.caption)
                         .foregroundStyle(Calendar.current.isDateInToday(day.day) ? Theme.accent : .secondary)
                 }
                 .frame(maxWidth: .infinity)
@@ -56,7 +56,7 @@ struct WarningsList: View {
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: w.kind == .unknownEffort ? "questionmark.circle" : "exclamationmark.triangle.fill")
                     .foregroundStyle(w.kind == .unknownEffort ? Color.secondary : (w.kind == .notEnoughTime ? Color.red : Theme.warm))
-                Text(w.message).font(.callout).fixedSize(horizontal: false, vertical: true)
+                Text(w.message).deskFont(.callout).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
         }
@@ -104,9 +104,9 @@ struct PlanView: View {
             HStack(spacing: 14) {
                 legend(Theme.accent, "Work due"); legend(Theme.sky.opacity(0.5), "Time you have"); legend(Theme.violet, "Scheduled")
                 Spacer()
-                if model.availability.isDefault { Button("Set your working hours") { model.section = .settings }.buttonStyle(.link).font(.caption) }
+                if model.availability.isDefault { Button("Set your working hours") { model.section = .settings }.buttonStyle(.link).deskFont(.caption) }
             }
-            .font(.caption).foregroundStyle(.secondary)
+            .deskFont(.caption).foregroundStyle(.secondary)
             if warnings.isEmpty { Hint("Nothing here looks too much for the time you have.") } else { WarningsList(warnings: warnings) }
         }
 
@@ -134,7 +134,7 @@ struct PlanView: View {
                     HStack(spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(s.title).lineLimit(1)
-                            Text("\(Format.day(s.start)), \(Format.time(s.start))–\(Format.time(s.end)) · \(s.reason)").font(.caption).foregroundStyle(.secondary)
+                            Text("\(Format.day(s.start)), \(Format.time(s.start))–\(Format.time(s.end)) · \(s.reason)").deskFont(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
                         Button("Add") { model.accept([s]) }
@@ -147,7 +147,7 @@ struct PlanView: View {
                 }
                 ForEach(plan.unplaced.sorted { $0.value > $1.value }, id: \.key) { id, minutes in
                     if let item = Workload.items(model.data, now: now, calendar: cal).first(where: { $0.id == id }) {
-                        Label("\(Workload.hours(minutes)) of “\(item.title)” doesn’t fit before it’s due.", systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(Theme.warm)
+                        Label("\(Workload.hours(minutes)) of “\(item.title)” doesn’t fit before it’s due.", systemImage: "exclamationmark.triangle").deskFont(.callout).foregroundStyle(Theme.warm)
                     }
                 }
             } else {
@@ -162,7 +162,7 @@ struct PlanView: View {
                 ForEach(issues.prefix(8)) { issue in
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.warm)
-                        Text(issue.message).font(.callout)
+                        Text(issue.message).deskFont(.callout)
                         Spacer()
                         if let id = issue.sessionID, let s = model.data.workSessions.first(where: { $0.id == id }) {
                             Button("Edit") { model.editor = .session(s, isNew: false) }.buttonStyle(.link)
@@ -201,8 +201,8 @@ struct PlanView: View {
             stat("Work sessions done", "\(last.sessionsCompleted)" + (last.missedSessions > 0 ? " · \(last.missedSessions) not done" : ""))
             stat("Time planned / worked", "\(Workload.hours(last.plannedMinutes)) / \(Workload.hours(last.workedMinutes))")
             if last.carriedOver.isEmpty { Hint("Nothing was left past its deadline.") } else {
-                Text("Still open from that week").font(.subheadline.weight(.semibold)).padding(.top, 4)
-                ForEach(last.carriedOver.prefix(8), id: \.self) { Text("• \($0)").font(.callout) }
+                Text("Still open from that week").deskFont(.subheadline, weight: .semibold).padding(.top, 4)
+                ForEach(last.carriedOver.prefix(8), id: \.self) { Text("• \($0)").deskFont(.callout) }
             }
         }
         Card(title: "Next week", tint: Theme.sky) {
@@ -211,14 +211,14 @@ struct PlanView: View {
             stat("Working time you have", Workload.hours(up.capacityMinutes))
             if up.overloadedDays.isEmpty { Hint("No single day is over what you can fit.") } else {
                 Label("Over capacity on " + up.overloadedDays.map { $0.formatted(.dateTime.weekday(.wide)) }.joined(separator: ", ") + ".", systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(Color.red).font(.callout)
+                    .foregroundStyle(Color.red).deskFont(.callout)
             }
             Button("Plan Next Week") { tab = .week; model.suggestPlan() }
         }
     }
 
     private func stat(_ label: String, _ value: String) -> some View {
-        HStack { Text(label).foregroundStyle(.secondary); Spacer(); Text(value).monospacedDigit() }.font(.callout)
+        HStack { Text(label).foregroundStyle(.secondary); Spacer(); Text(value).monospacedDigit() }.deskFont(.callout)
     }
 }
 
@@ -236,7 +236,7 @@ struct SessionRow: View {
                 Text(name).strikethrough(session.isCompleted).foregroundStyle(session.isCompleted ? .secondary : .primary).lineLimit(1)
                 Text("\(Format.day(session.start)), \(Format.time(session.start))–\(Format.time(session.end)) · \(Workload.hours(session.plannedMinutes))"
                      + (session.isCompleted && session.actualMinutes != nil ? " · worked \(Workload.hours(session.actualMinutes ?? 0))" : ""))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .deskFont(.caption).foregroundStyle(.secondary)
             }
             Spacer()
         }

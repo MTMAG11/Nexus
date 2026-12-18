@@ -73,7 +73,7 @@ struct CourseGradePanel: View {
                     if let p = grade.pct { Text(String(format: "%.1f%%", p)).font(desk.font(18, .medium)).monospacedDigit().foregroundStyle(desk.muted) }
                 }
                 HStack(spacing: 6) {
-                    if let s = grade.trendSymbol { Image(systemName: s).font(.system(size: 11, weight: .bold)) }
+                    if let s = grade.trendSymbol { Image(systemName: s).deskFont(size: 11, weight: .bold) }
                     if let w = grade.trendWords { Text(w + (grade.series.count > 1 ? " over \(grade.series.count) readings" : "")) }
                 }
                 .font(desk.font(12.5)).foregroundStyle(desk.muted)

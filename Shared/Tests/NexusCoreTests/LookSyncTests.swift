@@ -71,6 +71,14 @@ final class LookSyncTests: XCTestCase {
         XCTAssertEqual(d.courses[0].colorHex.lowercased(), "#112233", "a default never replaces a choice")
     }
 
+    func testTheBackgroundPictureCopyArrivesInTheLook() throws {
+        var d = linked(); let id = String(repeating: "b", count: 24)
+        let v = WireValue(key: "app:look", field: "backgroundArt", value: .string("asset:" + id), at: Stamp(ms: 0, by: "ext-1"))
+        XCTAssertTrue(SharedSync.receive(SyncBatch(account: account, replica: "ext-1", link: false, values: [v]), in: &d, replica: "desk-1", now: Date()))
+        XCTAssertEqual(d.preferences.look?.backgroundArt, "asset:" + id)
+        XCTAssertNil(LookSync.fields(d.preferences.look)["backgroundArt"], "Desk never sends it back: it is the extension's copy")
+    }
+
     func testClearingANicknameIsAValueAndAnArrivingValueIsNotRestamped() throws {
         var d = linked(); d.courses[0].nickname = "Bio"
         var before = d

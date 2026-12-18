@@ -66,7 +66,7 @@ struct SchoolView: View {
                     Text("Course pages synced \(Format.stamp(scanned))\(course.scanComplete == false ? " · incomplete" : "")")
                     ForEach(course.scanWarnings ?? [], id: \.self) { Text($0).foregroundStyle(Theme.warm) }
                 }
-                .font(.caption).foregroundStyle(.secondary)
+                .deskFont(.caption).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 24).padding(.bottom, 4)
             }
@@ -80,7 +80,7 @@ struct SchoolView: View {
                             ForEach(group.items) { AssignmentRow(assignment: $0, selectable: true).tag($0.id) }
                         } header: {
                             HStack(spacing: 6) {
-                                Text(group.kind.rawValue).font(.subheadline.weight(.semibold))
+                                Text(group.kind.rawValue).deskFont(.subheadline, weight: .semibold)
                                     .foregroundStyle(group.kind == .overdue ? Color.red : .primary)
                                 Text("\(group.items.count)").foregroundStyle(.secondary).monospacedDigit()
                             }

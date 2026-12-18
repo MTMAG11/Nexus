@@ -60,7 +60,7 @@ struct AppearanceSettings: View {
                 }
                 if presets.isEmpty { Hint("Your own themes appear here. Right-click one to rename, duplicate, export or delete it.") }
                 if model.data.syncLink != nil {
-                    Label("Your theme is shared with Nexus Extension.", systemImage: "arrow.triangle.2.circlepath").font(.callout).foregroundStyle(.secondary)
+                    Label("Your theme is shared with Nexus Extension.", systemImage: "arrow.triangle.2.circlepath").deskFont(.callout).foregroundStyle(.secondary)
                 }
             }
             SwiftUI.Section("Adjust") {
