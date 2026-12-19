@@ -1,0 +1,19 @@
+{
+  "about": "What counts as overdue for work read from Schoology. Both products run these. Overdue needs evidence: Schoology listed it under Overdue in the last 7 days, or an empty drop box was seen at or after the deadline. A passed deadline with neither is 'unverified', not overdue. Handed-in, graded, pending or exempt work is 'finished' (not late) but stays open until the student ticks it. A tick is 'done'. Nothing here ever marks work done.",
+  "now": "2026-12-17T18:00:00Z",
+  "cases": [
+    { "name": "past, nothing says it is late", "dueHours": -48, "expect": "unverified", "overdue": false },
+    { "name": "past, Schoology listed it overdue 5 hours ago", "dueHours": -48, "listedOverdueHoursAgo": 5, "expect": "overdue", "overdue": true },
+    { "name": "past, Schoology's overdue listing is 8 days old", "dueHours": -400, "listedOverdueHoursAgo": 192, "expect": "unverified", "overdue": false },
+    { "name": "past, empty drop box seen after the deadline", "dueHours": -48, "submission": "missing", "checkedHours": -10, "expect": "overdue", "overdue": true },
+    { "name": "past, empty drop box seen before the deadline", "dueHours": -48, "submission": "missing", "checkedHours": -60, "expect": "unverified", "overdue": false },
+    { "name": "past, handed in", "dueHours": -48, "submission": "submitted", "expect": "finished", "overdue": false },
+    { "name": "past, handed in late", "dueHours": -48, "submission": "late", "expect": "finished", "overdue": false },
+    { "name": "past, graded 1/1", "dueHours": -48, "grade": "1/1", "expect": "finished", "overdue": false },
+    { "name": "past, graded and still listed overdue", "dueHours": -48, "grade": "8/10", "listedOverdueHoursAgo": 5, "expect": "finished", "overdue": false },
+    { "name": "past, handed in and still listed overdue", "dueHours": -48, "submission": "submitted", "listedOverdueHoursAgo": 5, "expect": "finished", "overdue": false },
+    { "name": "past, listed overdue but ticked done", "dueHours": -48, "listedOverdueHoursAgo": 5, "completed": true, "expect": "done", "overdue": false },
+    { "name": "due later", "dueHours": 30, "expect": "upcoming", "overdue": false },
+    { "name": "due later, listed overdue for an earlier deadline", "dueHours": 30, "listedOverdueHoursAgo": 5, "expect": "upcoming", "overdue": false }
+  ]
+}

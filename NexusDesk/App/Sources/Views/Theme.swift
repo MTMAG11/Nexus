@@ -3,11 +3,13 @@ import NexusCore
 
 enum Theme {
     /// A deep teal that brightens in dark mode. The one colour the app owns; the rest are plain system colours.
-    static let accent = Color(nsColor: NSColor(name: nil) { appearance in
+    static let nativeAccent = Color(nsColor: NSColor(name: nil) { appearance in
         appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             ? NSColor(srgbRed: 0.30, green: 0.74, blue: 0.62, alpha: 1)
             : NSColor(srgbRed: 0.09, green: 0.51, blue: 0.43, alpha: 1)
     })
+    /// The theme's accent as the view hierarchy's tint (set once by `deskThemed`).
+    static let accent = Color.accentColor
     static let warm = Color(hex: "#E8912D")
     static let sky = Color(hex: "#3E8EDE")
     static let rose = Color(hex: "#D9547A")
@@ -58,39 +60,35 @@ enum Format {
 
 /// A short label. Plain text with a faint backing, so a row doesn't turn into a row of buttons.
 struct Chip: View {
+    @Environment(\.desk) private var desk
     var text: String
     var color: Color
     init(_ text: String, color: Color) { self.text = text; self.color = color }
     var body: some View {
         Text(text)
             .lineLimit(1)
-            .font(.caption)
+            .font(desk.font(11.5, .medium))
             .padding(.horizontal, 6)
-            .padding(.vertical, 1)
-            .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 4))
+            .padding(.vertical, 1.5)
+            .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: max(3, desk.radius * 0.6), style: .continuous))
             .foregroundStyle(color)
     }
 }
 
-/// A section of a page: a small caps title with its count over a hairline, then its rows. No box and no decorative
-/// colour: colour in this app means a course, so a section header is neutral (`tint` is kept so callers still compile).
+/// A group of rows on a panel of the theme's surface, under a small title. (`tint` is kept so callers still compile:
+/// colour in this app means a course, so a panel is neutral.)
 struct Card<Content: View>: View {
+    @Environment(\.desk) private var desk
     var title: String
     var count: Int?
-    var tint: Color = Theme.accent
+    var tint: Color = .clear
     @ViewBuilder var content: Content
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                Text(title.uppercased()).font(.caption.weight(.semibold)).tracking(0.9).foregroundStyle(.secondary)
-                if let count, count > 0 { Text("\(count)").font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(.tertiary) }
-                Spacer()
-            }
-            .padding(.horizontal, 8)
-            Divider().padding(.horizontal, 8).padding(.bottom, 2)
+        VStack(alignment: .leading, spacing: desk.gap(6)) {
+            SectionTitle(title, count: count).padding(.horizontal, 8).padding(.bottom, 2)
             content
         }
-        .padding(.vertical, 6)
+        .deskSurface(padding: desk.gap(12))
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title)
@@ -98,18 +96,20 @@ struct Card<Content: View>: View {
 }
 
 struct Hint: View {
+    @Environment(\.desk) private var desk
     var text: String
     init(_ text: String) { self.text = text }
-    var body: some View { Text(text).font(.callout).foregroundStyle(.secondary).padding(.vertical, 4) }
+    var body: some View { Text(text).font(desk.font(13)).foregroundStyle(desk.muted).padding(.horizontal, 8).padding(.vertical, 6) }
 }
 
 private struct HoverHighlight: ViewModifier {
+    @Environment(\.desk) private var desk
     @State private var hovering = false
     func body(content: Content) -> some View {
         content
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .background(Color.primary.opacity(hovering ? 0.06 : 0), in: RoundedRectangle(cornerRadius: 8))
+            .padding(.horizontal, 10)
+            .padding(.vertical, desk.gap(8))
+            .background((desk.isDark ? Color.white : Color.black).opacity(hovering ? 0.055 : 0), in: RoundedRectangle(cornerRadius: max(4, desk.radius + 2), style: .continuous))
             .contentShape(Rectangle())
             .onHover { hovering = $0 }
             .animation(.easeOut(duration: 0.12), value: hovering)
@@ -120,16 +120,21 @@ extension View {
 }
 
 struct CheckButton: View {
+    @Environment(\.desk) private var desk
     var done: Bool
     var color: Color
     var label: String
     var action: () -> Void
     var body: some View {
-        Button { withAnimation(.spring(duration: 0.25)) { action() } } label: {
-            Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                .font(.title3)
-                .foregroundStyle(done ? Theme.accent : color)
-                .contentTransition(.symbolEffect(.replace))
+        Button {
+            if !done { NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now) }
+            withAnimation(.spring(duration: 0.28, bounce: 0.3)) { action() }
+        } label: {
+            ZStack {
+                Circle().strokeBorder(done ? desk.accent : color.opacity(0.9), lineWidth: 1.6).frame(width: 18, height: 18)
+                if done { Circle().fill(desk.accent).frame(width: 18, height: 18).overlay(Image(systemName: "checkmark").deskFont(size: 9, weight: .bold).foregroundStyle(.white).symbolEffect(.bounce, value: done)).transition(.scale.combined(with: .opacity)) }
+            }
+            .frame(width: 22, height: 22).contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(done ? "Mark \(label) not done" : "Complete \(label)")
@@ -138,6 +143,7 @@ struct CheckButton: View {
 
 /// A screen title with its primary actions.
 struct PageHeader<Actions: View>: View {
+    @Environment(\.desk) private var desk
     var title: String
     var subtitle: String = ""
     @ViewBuilder var actions: Actions
@@ -146,8 +152,8 @@ struct PageHeader<Actions: View>: View {
             VStack(alignment: .leading, spacing: 2) {
                 // The title never wraps or shrinks: a wide control beside it must give way, not squeeze it into a tall,
                 // empty column (which once covered the top of Settings).
-                Text(title).font(.system(size: 26, weight: .bold, design: .rounded)).lineLimit(1).fixedSize(horizontal: true, vertical: false)
-                if !subtitle.isEmpty { Text(subtitle).foregroundStyle(.secondary).lineLimit(2) }
+                Text(title).font(desk.font(28, heading: true)).tracking(desk.tracking * 0.5).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                if !subtitle.isEmpty { Text(subtitle).font(desk.font(13)).foregroundStyle(desk.muted).lineLimit(2) }
             }
             .layoutPriority(1)
             Spacer(minLength: 12)
@@ -162,6 +168,7 @@ struct PageHeader<Actions: View>: View {
 /// A course's name without the section code Schoology adds, unless two courses would then look the same.
 extension AppModel {
     func courseLabel(_ course: Course) -> String {
+        if let nick = course.nickname?.trimmingCharacters(in: .whitespaces), !nick.isEmpty { return nick }
         let base = course.name.components(separatedBy: " : ").first ?? course.name
         let twins = data.courses.filter { !$0.archived && $0.id != course.id && ($0.name.components(separatedBy: " : ").first ?? $0.name) == base }
         return twins.isEmpty ? base : course.name

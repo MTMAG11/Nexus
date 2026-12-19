@@ -6,7 +6,7 @@ import NexusCore
 import NexusNativeMessaging
 
 enum Section: String, CaseIterable, Identifiable {
-    case dashboard = "Dashboard", schedule = "Schedule", calendar = "Calendar", tasks = "Tasks", school = "School", projects = "Projects", inbox = "Inbox", settings = "Settings"
+    case dashboard = "Today", schedule = "Schedule", calendar = "Calendar", tasks = "Tasks", school = "Courses", projects = "Projects", inbox = "Needs attention", settings = "Settings"
     var id: String { rawValue }
     var icon: String {
         switch self {
@@ -98,10 +98,21 @@ final class AppModel {
     @ObservationIgnored private var reminderSyncRunning = false
     @ObservationIgnored private var eventCache: [String: [ExternalEvent]] = [:]
 
-    var section: Section = .dashboard
+    /// Settings is its own window (⌘,); asking for it from anywhere just asks the window scene to open.
+    var section: Section = .dashboard {
+        didSet { if section == .settings { section = oldValue == .settings ? .dashboard : oldValue; settingsRequests += 1 } }
+    }
+    var settingsRequests = 0
     var editor: Editor?
     var showSearch = false
     var errorMessage: String?
+    /// Set when pictures from the extension could not be kept for lack of room; nothing was removed to make room.
+    var assetsFull = false
+    /// Changes whenever a picture is filed, so course covers show it as soon as it arrives.
+    var assetsRevision = 0
+    /// Grades the student chose to show here from Nexus Extension: read only, kept apart from the database.
+    var grades: GradeSnapshot?
+    var gradesRevision = 0
     var statusMessage: String?
     var calendarMode = CalendarMode.week
     var calendarDate = Date()
@@ -135,16 +146,42 @@ final class AppModel {
     /// Bumped when Apple Calendar changes so views re-read it.
     private(set) var calendarRevision = 0
     /// Changes every minute so "today" and overdue states stay current.
-    private(set) var now = Date()
+    private(set) var now = AppModel.clock()
 
     init(store: Store) {
+        #if DEBUG
+        DemoData.seedIfRequested(store)
+        #endif
         self.store = store
         self.data = store.data
+        self.grades = GradeShare.read()
         do { hasFeedURL = try Keychain.feedURL() != nil }
         catch { feedError = error.localizedDescription }
         if !store.loadWarnings.isEmpty {
             errorMessage = "\(store.loadWarnings.count) saved records could not be read. They were left untouched on disk."
         }
+    }
+
+    /// What the extension shared about a course's grade, if the student turned that on.
+    func grade(for course: Course) -> CourseGrade? {
+        // Only grades that belong to the account Desk is linked to are shown; otherwise they are kept, hidden, not erased.
+        guard let g = grades, let owner = g.account, owner == data.syncLink?.account else { return nil }
+        for id in course.schoologyIDs ?? [] { if let x = g.courses[id] { return x } }
+        return nil
+    }
+
+    /// Linking a different account is a deliberate act (the link has to be removed first), so grades held for the old account are
+    /// erased then. Unlinking alone keeps them, hidden, so linking the same account again shows them without a new transfer.
+    func dropGradesOfAnotherAccount() {
+        guard let g = grades, let owner = g.account, let link = data.syncLink?.account, owner != link else { return }
+        GradeShare.erase(); grades = nil; gradesRevision += 1
+    }
+
+    func eraseGrades() {
+        GradeShare.erase()
+        grades = nil
+        gradesRevision += 1
+        statusMessage = "Grades erased from Nexus Desk. Turn sharing off in the extension to stop them returning."
     }
 
     var isTestData: Bool { ProcessInfo.processInfo.environment["NEXUSDESK_HOME"] != nil }
@@ -174,6 +211,9 @@ final class AppModel {
         NotificationCenter.default.addObserver(forName: .NSSystemClockDidChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.clockChanged() }
         }
+        #if DEBUG
+        DemoData.importAndReport(self)
+        #endif
         FilePermissions.restrictAll(in: AppPaths.root)
         do { try Backup.autoBackup(store, directory: AppPaths.backups) }
         catch { errorMessage = "Automatic backup failed: \(error.localizedDescription)" }
@@ -185,15 +225,29 @@ final class AppModel {
         reschedule()
     }
 
+    /// The time the app works from. Debug builds can pin it (`NEXUSDESK_NOW=2026-12-17T10:20:00`, local time) to look at a moment of the day.
+    static func clock() -> Date {
+        #if DEBUG
+        if let t = ProcessInfo.processInfo.environment["NEXUSDESK_NOW"] {
+            let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
+            if let d = f.date(from: t) { return d }
+            // a bare time pins today at that time
+            let g = DateFormatter(); g.dateFormat = "HH:mm"
+            if let d = g.date(from: t) { let c = Calendar.current; let h = c.dateComponents([.hour, .minute], from: d); return c.date(bySettingHour: h.hour!, minute: h.minute!, second: 0, of: Date())! }
+        }
+        #endif
+        return Date()
+    }
+
     private func clockChanged() {
-        now = Date()
+        now = AppModel.clock()
         eventCache = [:]
         calendarRevision += 1
         reschedule()
     }
 
     private func tick() {
-        let current = Date()
+        let current = AppModel.clock()
         if current.timeIntervalSince(now) >= 60 || !Calendar.current.isDate(current, inSameDayAs: now) {
             let newDay = !Calendar.current.isDate(current, inSameDayAs: now)
             now = current
@@ -471,8 +525,21 @@ final class AppModel {
     // MARK: Extension imports
 
     /// Files queued by the bridge. Each gets a receipt the extension can ask for.
+    /// Looks for anything the extension has just handed over and refreshes the calendar feed. Desk cannot call the extension:
+    /// the extension syncs when Chrome is open (straight away after a change, and every two minutes).
+    func checkNow() {
+        processInbox()
+        if hasFeedURL { Task { await syncFeed() } }
+        statusMessage = "Checked for new changes."
+    }
+
     private func processInbox() {
         Inbox.process(AppPaths.inbox) { try apply($0) }
+        // Pictures sent by the extension are checked and filed here; the bridge only stages them.
+        if GradeShare.drain(inbox: AppPaths.inbox, linked: data.syncLink?.account) { grades = GradeShare.read(); gradesRevision += 1 }
+        dropGradesOfAnotherAccount()
+        let filed = AssetStore.drain(inbox: AppPaths.inbox)
+        if filed.stored > 0 || assetsFull != (filed.full > 0) { assetsFull = filed.full > 0; assetsRevision += 1 }
         SyncQueue.process(AppPaths.inbox) { batch in
             let replica = store.replica
             // The first link marks work done in many places at once, so a copy is kept first.
@@ -504,6 +571,88 @@ final class AppModel {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    /// A read-only snapshot saved by the extension, taken only while the app uses its own test data. Nothing flows back.
+    func importSnapshot(_ url: URL) {
+        guard isTestData else { errorMessage = "Snapshots can only be imported while Nexus Desk is using its own test data, never your real data."; return }
+        do {
+            let snapshot = try SnapshotImport.decode(BoundedFile.read(url, limit: SnapshotImport.maxBytes))
+            var plan: SnapshotImport.Plan?
+            var failure: Error?
+            try save { do { plan = try SnapshotImport.prepare(snapshot, to: &$0) } catch { failure = error } }
+            if let failure { throw failure }
+            // Pictures and grades are filed only now that the database change is saved (a failed save leaves nothing behind).
+            guard let plan else { return }
+            let report = SnapshotImport.commit(plan)
+            grades = GradeShare.read(); gradesRevision += 1; assetsRevision += 1; noteSnapshot()
+            statusMessage = "Snapshot imported: \(report.courses) courses, \(report.assignments) assignments, \(report.pictures) pictures" + (report.grades > 0 ? ", grades for \(report.grades)" : "")
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func chooseSnapshot() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.message = "Choose a snapshot saved by the extension (Settings › Nexus Desk › Test copy)"
+        if panel.runModal() == .OK, let url = panel.url { importSnapshot(url) }
+    }
+
+    // MARK: Named looks (presets). They sync with the extension like everything else in the shared look.
+
+    private func livePresets() -> [ThemePreset] { data.presets.filter { $0.deletedAt == nil } }
+
+    func savePreset(named name: String, from spec: ThemeSpec) {
+        guard livePresets().count < PresetTools.maxPresets, let theme = PresetTools.themeValue(spec) else { errorMessage = "No more themes can be saved."; return }
+        let id = PresetTools.newID(), unique = PresetTools.uniqueName(name, among: livePresets().map(\.name))
+        edit {
+            $0.presets.append(ThemePreset(presetID: id, name: unique, theme: theme))
+            // the adjustments are now part of the saved theme
+            var l = $0.preferences.look ?? LookState(); l.theme = id; l.accent = nil; l.density = nil; l.fontScale = nil; $0.preferences.look = l
+        }
+        statusMessage = "Saved “\(unique)”."
+    }
+
+    func renamePreset(_ id: String, to name: String) {
+        let others = livePresets().filter { $0.presetID != id }.map(\.name)
+        edit { d in if let i = d.presets.firstIndex(where: { $0.presetID == id }) { d.presets[i].name = PresetTools.uniqueName(name, among: others); d.presets[i].modifiedAt = Date() } }
+    }
+
+    func duplicatePreset(_ id: String, as name: String) {
+        guard livePresets().count < PresetTools.maxPresets, let src = data.presets.first(where: { $0.presetID == id }) else { return }
+        let unique = PresetTools.uniqueName(name, among: livePresets().map(\.name))
+        edit { $0.presets.append(ThemePreset(presetID: PresetTools.newID(), name: unique, theme: src.theme)) }
+    }
+
+    func deletePreset(_ p: ThemePreset) {
+        edit { d in
+            if let i = d.presets.firstIndex(where: { $0.presetID == p.presetID }) { d.presets[i].deletedAt = Date(); d.presets[i].modifiedAt = Date() }
+            if d.preferences.look?.theme == p.presetID { d.preferences.look?.theme = nil }
+        }
+    }
+
+    func exportPreset(_ p: ThemePreset) {
+        guard let bytes = PresetTools.export(p) else { return }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = p.name.replacingOccurrences(of: "/", with: "-") + ".nexus-theme.json"
+        panel.allowedContentTypes = [.json]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do { try bytes.write(to: url, options: .atomic); statusMessage = "Exported “\(p.name)”." } catch { errorMessage = error.localizedDescription }
+    }
+
+    func importPreset() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.message = "Choose a Nexus theme file"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let parsed = try PresetTools.parse(BoundedFile.read(url, limit: PresetTools.maxBytes))
+            guard livePresets().count < PresetTools.maxPresets else { throw StoreError("No more themes can be saved.") }
+            let unique = PresetTools.uniqueName(parsed.name, among: livePresets().map(\.name))
+            edit { $0.presets.append(ThemePreset(presetID: PresetTools.newID(), name: unique, theme: parsed.theme)) }
+            statusMessage = "Imported “\(unique)”."
+        } catch { errorMessage = error.localizedDescription }
     }
 
     func chooseImportFile() {

@@ -41,7 +41,7 @@
     }
     const missed = !busy && !opts.compact ? root.NexusKit.problems(ctx.lastSync) : [];
     if (missed.length) parts.push(h('details', { class: 'small missed', open: !!ctx.ui.missedOpen, on: { toggle: (e) => { ctx.ui.missedOpen = e.target.open; } } }, h('summary', {}, 'What was missed'),
-      h('ul', {}, missed.map((m) => h('li', {}, m.text))), h('p', { class: 'muted' }, 'Everything that was read is kept. Settings, About has diagnostic information you can copy.')));
+      h('ul', {}, missed.map((m) => h('li', {}, m.text)))));
     return h('div', { class: 'status', role: 'status', 'aria-live': 'polite', 'data-nx-status': 'dashboard' }, parts);
   }
 

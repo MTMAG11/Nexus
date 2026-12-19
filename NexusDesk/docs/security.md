@@ -33,6 +33,31 @@ An extension ID is not cryptographic authentication: another extension cannot cl
 running as you could write to the queue folder. Everything imported is validated the same way as a file import,
 and unusual removals are held back (see ../docs/import-format.md).
 
+Looks, presets and pictures (1.4.3, sync protocol 3) are validated by shape and size like every other value (`LookSync.isValid`).
+A picture is accepted only if its bytes are a real PNG, JPEG, GIF or WebP and its content matches the 24-digit name it arrived
+under; it is staged by the bridge and checked again before the app files it. Desk keeps at most 64 MB of pictures and refuses
+more rather than removing any. Themes carry no scripts or remote fonts. 
+
+A snapshot file (1.4.3) is applied only while Desk is using its own test data folder (`NEXUSDESK_HOME`/"Test data"), never the real one; it is size-bounded (40 MB), depth-checked, applied through the same checks as the live link, its pictures must match their content names, and nothing is sent back. The extension saves it only when asked and it is never uploaded.
+
+Grades (1.4.3) are a separate, opt-in channel (`grades` request, `GradeShare.swift`). Nothing is built or sent unless the student
+turns on "Share my grades with Nexus Desk" in the extension (`settings.deskShare.grades`, off by default and not part of any look
+or preset). The flow is one way, extension to Desk: the bridge refuses it unless the account is linked, validates the snapshot
+(shape, ≤600 KB, ≤60 courses, ≤120 readings and ≤8 changes per course, numeric course ids only) and only stages it; the app files it
+as `Grades/grades.json` (mode 0600), kept apart from the database, replaced whole by each newer snapshot and excluded from Desk
+backups and exports. It holds a course's current letter and percentage, the reading history and recent changes, never assignment
+scores, notes or names beyond the course number. Turning sharing off in the extension sends `clear`, and Settings → Data in Desk
+has "Erase Grades from Nexus Desk". Desk never sends grades anywhere. `Contracts/grade-share-vectors.json` is run by both products.
+
+Third review (1.4.3): pictures are *shared*, *owned* or *unknown* and unknown ones are offered to nobody; a picture is never kept without its record; grade withdrawal is a durable request that does not need an ordinary exchange; deleted saved themes need no record once the deletion is stamped.
+
+Second review (1.4.3): pictures are filed per sending account and served only to it (see `../../docs/sync.md`); snapshot import is split into `prepare` (database copy only) and `commit` (pictures, grades, erasing another account's grades), and commit runs only after the database save succeeded; grade clear requests survive a failed erase.
+
+Account checks (1.4.3 audit): `grades` and `asset` requests carry the requester's account and the bridge compares it with the link
+before staging anything (`not-linked`, `other-account`); a grades `clear` is honoured for the account that owns the held grades even
+after unlinking. Desk shows held grades only for the linked account and erases grades of another account. Snapshot import is
+all-or-nothing and refuses another linked account. Regression tests are listed in `../../docs/audit-1.4.3.md`.
+
 ## Stored data
 The database is an ordinary SQLite file in your private Application Support folder (permissions 0700/0600).
 **It is not encrypted by Nexus Desk**; FileVault protects it at rest. Backups can be encrypted with a password

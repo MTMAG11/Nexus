@@ -3,9 +3,11 @@ import UniformTypeIdentifiers
 import NexusCore
 
 struct SettingsView: View {
-    enum Tab: String, CaseIterable { case general = "General", planning = "Planning", schoology = "Schoology", apple = "Calendar & Reminders", notifications = "Notifications", data = "Data" }
+    enum Tab: String, CaseIterable { case general = "General", appearance = "Appearance", planning = "Planning", schoology = "Schoology", apple = "Calendar & Reminders", notifications = "Notifications", data = "Data"
+        var icon: String { switch self { case .general: return "gearshape"; case .appearance: return "paintpalette"; case .planning: return "calendar.badge.clock"; case .schoology: return "graduationcap"; case .apple: return "calendar"; case .notifications: return "bell"; case .data: return "externaldrive" } }
+    }
     @Environment(AppModel.self) private var model
-    @State private var tab = Tab.schoology
+    @State private var tab = Tab.general
     @State private var feedText = ""
     @State private var confirmUnlink = false
     @State private var restoreURL: URL?
@@ -21,30 +23,25 @@ struct SettingsView: View {
     @AppStorage("menuBarEnabled") private var menuBarEnabled = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            PageHeader(title: "Settings") { EmptyView() }
-            // Six labelled sections do not fit beside the title in a narrow window, so they get their own row and fall back
-            // to a menu when even that is too narrow.
-            ViewThatFits(in: .horizontal) {
-                Picker("Section", selection: $tab) { ForEach(Tab.allCases, id: \.self) { Text($0.rawValue) } }
-                    .pickerStyle(.segmented).labelsHidden().fixedSize()
-                Picker("Section", selection: $tab) { ForEach(Tab.allCases, id: \.self) { Text($0.rawValue) } }
-                    .pickerStyle(.menu).labelsHidden().fixedSize()
-            }
-            .padding(.horizontal, 24).padding(.bottom, 8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Form {
-                switch tab {
-                case .general: general
-                case .planning: planning
-                case .schoology: schoology
-                case .apple: apple
-                case .notifications: notifications
-                case .data: data
+        TabView(selection: $tab) {
+            ForEach(Tab.allCases, id: \.self) { t in
+                Form {
+                    switch t {
+                    case .general: general
+                    case .appearance: AppearanceSettings()
+                    case .planning: planning
+                    case .schoology: schoology
+                    case .apple: apple
+                    case .notifications: notifications
+                    case .data: data
+                    }
                 }
+                .formStyle(.grouped)
+                .tabItem { Label(t.rawValue, systemImage: t.icon) }
+                .tag(t)
             }
-            .formStyle(.grouped)
         }
+        .frame(width: 680, height: 600)
         .alert("Restore this backup?", isPresented: Binding(get: { restoreURL != nil }, set: { if !$0 { restoreURL = nil } })) {
             if let url = restoreURL, Backup.isEncrypted(url) { SecureField("Backup password", text: $restorePassword) }
             Button("Replace Current Data", role: .destructive) {
@@ -86,18 +83,15 @@ struct SettingsView: View {
                     Spacer()
                 }
             }
-            Hint("Planning only uses these hours, minus anything on your calendar. Free calendar time outside them is never treated as work time.")
         }
         SwiftUI.Section("Estimates") {
             Toggle("Show estimates in lists", isOn: Binding(get: { model.data.preferences.showEstimates == true }, set: { on in model.edit { $0.preferences.showEstimates = on ? true : nil } }))
-            Hint("Estimates are optional and only what you type into an assignment or task. They are never guessed, and a missing estimate stays unknown.")
         }
         SwiftUI.Section("Menu bar") {
             Toggle("Show Nexus Desk in the menu bar", isOn: $menuBarEnabled)
             Picker("Text beside the icon", selection: Binding(get: { model.data.preferences.menuBarTitle ?? "none" }, set: { v in model.edit { $0.preferences.menuBarTitle = v == "none" ? nil : v } })) {
                 Text("Nothing").tag("none"); Text("Current or next class").tag("class"); Text("Next deadline").tag("deadline"); Text("Rotation day").tag("rotation")
             }
-            Hint("Shows your current and next class, rotation day, next deadline and current work session. It never shows Schoology as connected; it only knows what was last imported.")
         }
         SwiftUI.Section("Classes") {
             Toggle("Notify before a class starts", isOn: Binding(get: { model.data.preferences.notifyClasses == true }, set: { on in model.edit { $0.preferences.notifyClasses = on ? true : nil }; model.refreshNotifications() }))
@@ -106,7 +100,6 @@ struct SettingsView: View {
                     ForEach([0, 2, 5, 10, 15], id: \.self) { Text("\($0)").tag($0) }
                 }
             }
-            Hint("Off by default. Alerts follow your timetable, so a holiday removes them.")
         }
     }
 
@@ -129,7 +122,6 @@ struct SettingsView: View {
             }))
             if model.hotKeyUnavailable { Label("Another app is already using ⌃⌥Space.", systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
             Toggle("Open Nexus Desk at login", isOn: Binding(get: { model.launchAtLogin }, set: { model.launchAtLogin = $0 }))
-            Hint("The shortcut works while Nexus Desk is running, even with its window closed.")
         }
         SwiftUI.Section("Keyboard") {
             ForEach([("Search", "⌘K"), ("New task", "⌘N"), ("New event", "⇧⌘N"), ("New assignment", "⇧⌘A"), ("Quick capture", "⇧⌘K"),
@@ -143,7 +135,6 @@ struct SettingsView: View {
         if model.hasTimetable {
             SwiftUI.Section("Timetable") {
                 Button("Academic Periods…") { model.timetableSheet = .academic }
-                Hint("Semesters, trimesters, quarters and other divisions of the year, each able to change classes or the schedule. Optional.")
             }
         }
         SwiftUI.Section("School time zone") {
@@ -174,6 +165,15 @@ struct SettingsView: View {
             if let error = model.feedError { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
         }
         SwiftUI.Section("Browser extension") {
+            HStack(alignment: .top, spacing: 8) {
+                Circle().fill(model.connection.dot).frame(width: 8, height: 8).padding(.top, 5)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(model.connectionLabel).fontWeight(.medium)
+                    Text(model.connectionDetail).deskFont(.callout).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Check Now") { model.checkNow() }
+            }
             LabeledContent("Direct connection to Chrome", value: model.bridgeInstalled ? "Installed" : "Not installed")
             HStack {
                 Button(model.bridgeInstalled ? "Reinstall" : "Install Connection") { model.installBridge() }
@@ -210,8 +210,8 @@ struct SettingsView: View {
                         LabeledContent(course.name) {
                             Text("\(count) assignment\(count == 1 ? "" : "s") · \(Format.stamp(course.lastScannedAt))")
                         }
-                        if course.scanComplete == false { Text("The last sync of this course was incomplete.").font(.caption).foregroundStyle(Theme.warm) }
-                        ForEach(course.scanWarnings ?? [], id: \.self) { Text($0).font(.caption).foregroundStyle(.secondary) }
+                        if course.scanComplete == false { Text("The last sync of this course was incomplete.").deskFont(.caption).foregroundStyle(Theme.warm) }
+                        ForEach(course.scanWarnings ?? [], id: \.self) { Text($0).deskFont(.caption).foregroundStyle(.secondary) }
                     }
                 }
             }
@@ -229,8 +229,8 @@ struct SettingsView: View {
                     }
                     Text(run.status == .failed ? run.message
                          : "\(run.added) new · \(run.updated) updated · \(run.unchanged) unchanged · \(run.removed) removed · \(run.conflicts) to review")
-                        .font(.caption).foregroundStyle(.secondary)
-                    if run.status != .failed && !run.message.isEmpty { Text(run.message).font(.caption).foregroundStyle(.secondary) }
+                        .deskFont(.caption).foregroundStyle(.secondary)
+                    if run.status != .failed && !run.message.isEmpty { Text(run.message).deskFont(.caption).foregroundStyle(.secondary) }
                 }
             }
         }
@@ -260,7 +260,6 @@ struct SettingsView: View {
         SwiftUI.Section("Apple Reminders") {
             if service.reminderAccess {
                 let lists = service.reminderLists()
-                Hint("Reminders from switched-on lists appear as tasks and stay in step both ways.")
                 ForEach(lists) { list in
                     Toggle(list.title, isOn: Binding(get: { model.data.preferences.remindersListIDs.contains(list.id) }, set: { on in
                         model.edit { d in
@@ -309,12 +308,34 @@ struct SettingsView: View {
             Picker("Morning summary time", selection: pref(\.morningHour)) {
                 ForEach(5..<12, id: \.self) { Text("\($0):00").tag($0) }
             }
-            Hint("Apple Calendar events and linked reminders use their own alerts, so you aren't told twice.")
         }
         .disabled(!model.data.preferences.notificationsEnabled)
     }
 
     @ViewBuilder private var data: some View {
+        // The one place that says how data is handled; the rest of Desk stays quiet about it.
+        SwiftUI.Section("Your data and privacy") {
+            Hint("Everything is stored on this Mac, in Desk's own data folder. FileVault protects it; Desk does not encrypt the database itself.")
+            Hint("Nothing leaves this Mac. Nexus Extension and Desk talk only to each other, through a connection only this extension can use.")
+            Hint("Grades arrive only if you turn sharing on in the extension. They are read only here, one way, kept out of backups, and erased when sharing is turned off.")
+            Hint("A backup is made each day and before a restore. Restoring saves a copy of your current data first and replaces it only once the backup has been read in full.")
+            Hint("Desk never changes anything in Schoology or Chrome.")
+        }
+        SwiftUI.Section("Try with your real school data") {
+            if model.isTestData {
+                Button("Import Snapshot…") { model.chooseSnapshot() }
+                Hint("In the extension: Settings › Nexus Desk › More › Save snapshot file.")
+            } else {
+            }
+        }
+        SwiftUI.Section("Grades from Nexus Extension") {
+            if let g = model.grades {
+                LabeledContent("Shown here", value: "\(g.courses.count) course\(g.courses.count == 1 ? "" : "s")")
+                LabeledContent("Last received", value: Date(timeIntervalSince1970: g.at / 1000).formatted(.relative(presentation: .named)))
+                Button("Erase Grades from Nexus Desk", role: .destructive) { model.eraseGrades() }
+            } else {
+            }
+        }
         SwiftUI.Section("Backup") {
             Toggle("Encrypt exported backup with a password", isOn: $encryptBackup)
             if encryptBackup {
@@ -364,7 +385,6 @@ struct SettingsView: View {
             } else {
                 Button("Protect with a Password…") { protecting = true }
             }
-            Hint("A backup is made each day and before a restore; the last 14 daily ones are kept. You are only asked for the password when restoring. The database itself is not encrypted by Nexus Desk; FileVault protects it.")
         }
         SwiftUI.Section("Restore from a backup") {
             let backups = Recovery.backups(in: AppPaths.backups)
@@ -383,14 +403,13 @@ struct SettingsView: View {
                             if info.valid == true { Chip("Checked", color: Theme.accent) }
                             if info.valid == false { Chip("Unreadable", color: .red) }
                         }
-                        Text(info.summary).font(.caption).foregroundStyle(.secondary)
+                        Text(info.summary).deskFont(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Button("Check") { checked[url] = Recovery.inspect(url, password: checkPassword.isEmpty ? nil : checkPassword) }
                     Button("Restore…") { restoreURL = url }.disabled(info.valid == false)
                 }
             }
-            Hint("Checking reads the backup and changes nothing. Restoring first saves a copy of your current data, and your data is only replaced once the backup has been read in full.")
         }
         SwiftUI.Section("Recently deleted") {
             let tasks = model.data.tasks.filter { $0.deletedAt != nil }

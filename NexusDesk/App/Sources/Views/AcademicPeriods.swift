@@ -39,9 +39,7 @@ struct AcademicPeriodsSheet: View {
         VStack(spacing: 0) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Academic Periods").font(.title3.weight(.semibold))
-                    Text("Years, semesters, quarters and anything else your school uses. Optional: a year with one timetable needs none of this.")
-                        .font(.callout).foregroundStyle(.secondary)
+                    Text("Academic Periods").deskFont(.title3, weight: .semibold)
                 }
                 Spacer()
                 Button { model.timetableSheet = .setup } label: { Label("New Academic Year…", systemImage: "plus") }
@@ -78,10 +76,10 @@ struct AcademicPeriodsSheet: View {
                             Image(systemName: depth == 0 ? "calendar" : "arrow.turn.down.right").foregroundStyle(.secondary).frame(width: 16)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(t.name).fontWeight(selected == t.id ? .semibold : .regular)
-                                Text(summary(t)).font(.caption).foregroundStyle(.secondary)
+                                Text(summary(t)).deskFont(.caption).foregroundStyle(.secondary)
                             }
                             Spacer(minLength: 0)
-                            if let k = t.periodKind { Text(k).font(.caption2).padding(.horizontal, 5).padding(.vertical, 1).overlay(Capsule().strokeBorder(Color.secondary.opacity(0.5))) }
+                            if let k = t.periodKind { Text(k).deskFont(.caption2).padding(.horizontal, 5).padding(.vertical, 1).overlay(Capsule().strokeBorder(Color.secondary.opacity(0.5))) }
                         }
                         .padding(.vertical, 5).padding(.horizontal, 8)
                         .padding(.leading, CGFloat(depth) * 18)
@@ -124,12 +122,11 @@ struct AcademicPeriodsSheet: View {
                     }
                     if s.end == nil {
                         DatePicker("\(s.name) ends", selection: $yearEnd, in: model.date(s.start.adding(days: 60))..., displayedComponents: .date)
-                        Text("The periods split the dates between its start and this end evenly.").font(.caption).foregroundStyle(.secondary)
+                        Text("The periods split the dates between its start and this end evenly.").deskFont(.caption).foregroundStyle(.secondary)
                     }
                     Toggle("Start the rotation again at its first day in each new period", isOn: $restart)
-                    Text("Names and dates can be changed afterwards. Even divisions are only a starting point.").font(.caption).foregroundStyle(.secondary)
                     Divider()
-                    Text("Or add one yourself").font(.subheadline.weight(.semibold))
+                    Text("Or add one yourself").deskFont(.subheadline, weight: .semibold)
                     HStack {
                         TextField("Name", text: $name, prompt: Text("Semester 1")).scheduleField()
                         TextField("Kind", text: $kind).scheduleField().frame(width: 130)
@@ -206,7 +203,7 @@ struct AcademicPeriodsSheet: View {
             DatePicker("Date", selection: $previewDate, in: model.date(s.start)...model.date(s.end ?? s.start.adding(days: 366)), displayedComponents: .date)
             if let active {
                 Text("\(model.date(day).formatted(.dateTime.weekday(.wide).month().day())) uses " + active.pathName(in: all) + (shown.label.map { " · \($0)" } ?? ""))
-                    .font(.callout.weight(.medium))
+                    .deskFont(.callout, weight: .medium)
             }
             if shown.blocks.isEmpty { Text("Nothing is scheduled on this date.").foregroundStyle(.secondary) }
             ForEach(shown.blocks) { b in
@@ -214,8 +211,8 @@ struct AcademicPeriodsSheet: View {
                     Circle().fill(Color(hex: b.colorHex)).frame(width: 8, height: 8)
                     Text("\(model.schoolTime(b.start))").monospacedDigit().foregroundStyle(.secondary).frame(width: 70, alignment: .leading)
                     Text(b.title)
-                    if let p = b.periodName, b.isClass { Text(p).font(.caption).foregroundStyle(.secondary) }
-                }.font(.callout)
+                    if let p = b.periodName, b.isClass { Text(p).deskFont(.caption).foregroundStyle(.secondary) }
+                }.deskFont(.callout)
             }
         }
     }
@@ -232,7 +229,7 @@ struct AcademicPeriodsSheet: View {
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(Array(problems.prefix(3).enumerated()), id: \.offset) { _, p in
                     Label(p.message, systemImage: p.isError ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
-                        .font(.caption).foregroundStyle(p.isError ? Color.red : Theme.warm)
+                        .deskFont(.caption).foregroundStyle(p.isError ? Color.red : Theme.warm)
                 }
             }
             Spacer()

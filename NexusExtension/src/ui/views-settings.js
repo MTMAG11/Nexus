@@ -85,6 +85,7 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
+    ['1.4.3', ['Connecting to Nexus Desk is now one button, and looks, themes, course pictures and (only if you choose) grades follow you between the extension and the Desk app. Desk has a new Today with your school day, course pictures and a calmer layout; most explanatory captions are gone from both apps.']],
     ['1.4.2.5', ['Quieter, more consistent Schedule, Insights, GPA, History and Settings pages: controls that reflow on narrow windows, aligned GPA columns, a clearer History chart, and explanations moved into help icons.']],
     ['1.4.2.4', ['What-if is always on, with no switch: the report on the left, a results panel on the right wherever Schoology nests the report, listing every course’s grade from the start. On narrow windows a “Show results panel” button opens it.',
       'Each assignment has one score box, filled with the posted score and editable, over the maximum your teacher set. Projected grades, category changes, differences and resets live only in the panel.']],
@@ -269,7 +270,6 @@
         s.notes.map((n) => h('p', { class: 'notice small' }, n)),
         h('div', { class: 'row' }, h('span', {}, 'Where the two differ,'), prefer),
         h('label', { class: 'row' }, withSettings, h('span', {}, 'Also restore appearance and preferences')),
-        h('p', { class: 'small muted' }, 'Restoring adds what is missing and never deletes. Grade history from both is kept, without duplicates. Each account’s records stay under that account.'),
         h('div', { class: 'row' }, btn('Restore this backup', restore, { kind: 'primary' }), btn('Cancel', () => U.setChildren(out))));
     };
     const file = h('input', { type: 'file', accept: '.json,application/json', 'aria-label': 'Restore from a backup file' });
@@ -306,7 +306,12 @@
     });
     return h('div', { class: 'stack' },
       h('div', { class: 'card stack' }, h('h2', {}, 'What this extension keeps on this device'),
-        h('p', { class: 'small' }, 'Everything is stored locally in Chrome extension storage and is not encrypted, so anyone with access to this browser profile could read it. Nothing leaves this computer unless you enable Nexus Desk sync. No accounts, ads or analytics.'),
+        h('ul', { class: 'bullets small' },
+          h('li', {}, 'Everything is stored on this computer, in Chrome extension storage, and is not encrypted: anyone with access to this browser profile could read it. No accounts, ads or analytics.'),
+          h('li', {}, 'Nothing leaves this computer except to the Nexus Desk app on this Mac, if you connect it. Grades go only if you choose, one way: Desk shows them and can never change them or anything in Schoology.'),
+          h('li', {}, 'What-if scores, themes and pictures never change Schoology or your real record. Theme files hold only colours, fonts, sizes and shapes.'),
+          h('li', {}, 'A linked picture is loaded by your browser from the website that hosts it, which can see your internet address. Nexus sends it nothing about you or your school.'),
+          h('li', {}, 'Pictures stay on this device and are in your complete backup, not in exported themes. Restoring a backup adds what is missing and never deletes.')),
         h('div', { class: 'tablewrap' }, h('table', { class: 'datatable' }, h('tbody', {}, counts.map(([label, n, op]) => h('tr', {}, h('td', {}, label), h('td', { class: 'num' }, String(n)), h('td', {}, op ? btn('Clear', () => { if (ctx.act.confirm(`Delete ${label.toLowerCase()}? This cannot be undone.`)) ctx.act.op(op, {}); }, { kind: 'quiet', disabled: !n }) : null)))))),
         h('div', { class: 'row between' },
           h('div', { class: 'stack', style: { gap: '2px' } },
@@ -318,8 +323,8 @@
       h('div', { class: 'card stack' }, h('h2', {}, 'Preferences only, or erase'),
         h('div', { class: 'row' },
           btn('Export preferences only', () => download(ctx.doc, 'nexus-preferences.json', JSON.stringify({ format: 'nexus-extension-preferences', version: 1, settings: ctx.settings }, null, 2))),
-          btn('Erase everything this extension stores', () => { if (ctx.act.confirm('Erase all settings, notes, bookmarks, grade history and collected data from this extension? This cannot be undone. Export a complete backup first if you may want any of it. Nothing in Schoology or Nexus Desk is touched.')) ctx.act.eraseAll(); }, { kind: 'danger' })),
-        h('p', { class: 'small muted' }, 'Preferences only exports settings and themes without grades, history or notes.')),
+          btn('Erase everything this extension stores', () => { if (ctx.act.confirm('Erase all settings, notes, bookmarks, grade history and collected data from this extension? This cannot be undone. Export a complete backup first if you may want any of it. Nothing in Schoology is touched. Grades already shared with Nexus Desk are erased there too; if the app is closed, that happens as soon as it can be reached.')) ctx.act.eraseAll(); }, { kind: 'danger' })),
+        ),
       h('div', { class: 'card stack' }, h('h2', {}, 'What the extension is allowed to do'), h('ul', { class: 'bullets small' },
         h('li', {}, 'Read and add to pages on schoology.com, to collect your assignments and apply your theme.'),
         h('li', {}, 'Store data on this device (storage).'), h('li', {}, 'Run a background timer for optional automatic refresh (alarms) and read pages in a hidden tab (offscreen).'),
@@ -327,73 +332,139 @@
   }
 
   /** Keeping "done" the same here and in Nexus Desk. Nothing is shared until you have seen what would change. */
-  function doneSync(ctx, k) {
+  /**
+   * One card for the whole connection. Not connected: a single Connect button that asks Chrome for the permission, switches the link
+   * on, checks the app answers, links this Schoology account and does the first sync. Connected: one status line, Sync now and
+   * Disconnect. A confirmation appears only when connecting would remove marks made here.
+   */
+  function doneSync(ctx, k, linkedChanged = () => {}) {
     const { h, btn } = k;
-    const box = h('div', { class: 'card stack donesync' }, h('h2', {}, 'Done marks in both places'));
+    const box = h('div', { class: 'card stack donesync' });
     const say = h('p', { class: 'small', role: 'status' });
     const body = h('div', { class: 'stack' });
     box.append(body, say);
     if (ctx.env === 'page') {
-      body.append(h('p', { class: 'small muted' }, 'Set this up from Nexus’s own settings page.'), btn('Open Nexus', () => ctx.act.openPage('app/app.html')));
+      box.append(h('h2', {}, 'Connect to Nexus Desk'));
+      body.append(h('p', { class: 'small' }, 'Chrome only lets Nexus ask for this from its own window, not from a Schoology page.'), btn('Open Nexus settings', () => ctx.act.openPage('app/app.html#settings?%7B%22tab%22%3A%22desk%22%7D'), { kind: 'primary' }));
       return box;
     }
-    const busy = async (work) => { say.textContent = 'Working…'; const r = await work(); say.textContent = r && !r.ok && !r.off ? (r.error || 'Nexus Desk did not answer.') : ''; return r; };
     const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
-    const show = async () => {
-      const s = await ctx.act.deskSync('status');
+    const failure = (r, fallback) => (r && (r.error || r.why)) || fallback;
+    const finish = async (wantGrades) => {
+      say.textContent = 'Linking and syncing…';
+      // The choice about grades, yes or no, is applied before linking starts anything: a no withdraws what an earlier yes shared.
+      const before = ctx.settings.deskShare.grades === true;
+      if (before !== wantGrades) await ctx.act.settings({ deskShare: { grades: wantGrades } });
+      const linked = await ctx.act.deskSync('link');
+      if (!linked || !linked.ok) {
+        if (before !== wantGrades) await ctx.act.settings({ deskShare: { grades: before } });      // nothing was connected: the earlier choice stands
+        say.textContent = failure(linked, 'Nexus Desk did not answer.'); return render();
+      }
+      await ctx.act.deskSync('now');
+      say.textContent = '';
+      render();
+    };
+    const connect = async (wantGrades) => {
+      say.textContent = 'Connecting…';
+      if (!ctx.settings.features.desk) {
+        if (!ctx.act.requestPermission) { say.textContent = 'Open Nexus from the toolbar icon to connect.'; return; }
+        const granted = await ctx.act.requestPermission('nativeMessaging');
+        if (!granted) { say.textContent = 'Nexus needs that permission to talk to the app on this Mac. Nothing was changed.'; return; }
+        await ctx.act.settings({ features: { desk: true } });
+      }
+      const ready = await ctx.act.nativeReady();
+      if (!ready || !ready.ready) {
+        // Chrome lets this page use the permission at once but the background worker only after a restart.
+        say.textContent = 'Finishing the connection: Nexus restarts once. Open Settings › Nexus Desk again and it carries on by itself.';
+        return ctx.act.restart(wantGrades);
+      }
+      const ping = await ctx.act.pingDesk();
+      if (!ping || !ping.ok) { say.textContent = `${failure(ping, 'Nexus Desk did not answer.')} Open Nexus Desk, then press Connect again.`; return render(); }
+      say.textContent = 'Checking what will be shared…';
+      const p = await ctx.act.deskSync('preview');
+      if (!p || !p.ok) { say.textContent = failure(p, 'Nexus Desk did not answer.'); return render(); }
+      if (p.untick) { say.textContent = ''; return confirmStep(p, wantGrades); }
+      return finish(wantGrades);
+    };
+    const confirmStep = (p, wantGrades) => {
       body.textContent = '';
-      if (!s || !s.ok) { body.append(h('p', { class: 'small muted' }, (s && s.error) || 'Not available.')); return; }
-      if (!s.account) { body.append(h('p', { class: 'small muted' }, 'Open Schoology while signed in first, so Nexus knows which account this is.')); return; }
-      if (!s.linked && ctx.ui.donePreview) { choose(ctx.ui.donePreview); return; }
-      if (!s.linked) {
-        body.append(h('p', { class: 'small' }, 'Tick work off here or in Nexus Desk and it shows as done in both. Only your own marks are shared; nothing from Schoology is changed. Save a backup first if you want a way back (Data and privacy).'),
-          h('div', { class: 'row' }, btn('Set up sync', preview, { kind: 'primary' })));
+      body.append(h('h2', {}, 'One thing to check'),
+        h('p', { class: 'small' }, `${count(p.untick, 'mark')} made here will be removed, because Nexus Desk has a later choice for ${p.untick === 1 ? 'it' : 'them'}.`),
+        h('p', { class: 'small muted' }, `${count(p.there, 'assignment')} will become done in Nexus Desk and ${count(p.here, 'assignment')} here. This copy of Nexus Desk will belong to the Schoology account you are signed in to here.`),
+        h('div', { class: 'row' }, btn('Connect', () => finish(wantGrades), { kind: 'primary' }), btn('Cancel', () => render(), { kind: 'quiet' })));
+    };
+    const render = async () => {
+      body.textContent = '';
+      const on = ctx.settings.features.desk;
+      const s = on ? await ctx.act.deskSync('status') : null;
+      if (on) { const pend = await ctx.act.connectPending(false); if (pend && pend.pending && (await ctx.act.nativeReady()).ready) { await ctx.act.connectPending(true); return connect(pend.pending.grades === true); } }
+      const isLinked = !!(on && s && s.ok && s.account && s.linked);
+      linkedChanged(isLinked);
+      if (isLinked) {
+        const st = s.status || {};
+        const line = st.state === 'attention' ? `Needs attention: ${st.why}`
+          : s.waiting || st.state === 'waiting' ? `Connected. Waiting for Nexus Desk${s.waiting ? `: ${count(s.waiting, 'change')} to send` : ''}. Open the app.`
+          : st.at ? `Connected and in sync. Checked ${new Date(st.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.` : 'Connected.';
+        body.append(h('h2', {}, 'Nexus Desk is connected'), h('p', { class: st.state === 'attention' ? 'notice' : 'small', role: 'status' }, line));
+        if (st.presetsWaiting) body.append(h('p', { class: 'notice info small', role: 'status' }, `${count(st.presetsWaiting, 'saved theme')} from Nexus Desk ${st.presetsWaiting === 1 ? 'is' : 'are'} waiting: Nexus keeps at most ${T.MAX_CUSTOM}. Delete one here to make room.`));
+        const changed = (st.overridden || []).slice(0, 5);
+        if (changed.length) body.append(h('p', { class: 'small muted' }, 'Changed in both places while apart. The later choice was kept:'),
+          h('ul', { class: 'list small' }, changed.map((o) => h('li', {}, `${(ctx.items[o.id] && ctx.items[o.id].title) || 'An assignment'}: ${o.done ? 'done' : 'not done'}`))));
+        body.append(h('div', { class: 'row' }, btn('Sync now', async () => { say.textContent = 'Syncing…'; const r = await ctx.act.deskSync('now'); say.textContent = r && !r.ok && !r.off ? failure(r, '') : ''; render(); }),
+          btn('Disconnect', async () => { if (!ctx.act.confirm('Disconnect from Nexus Desk? Done marks stay as they are in both places, and grades are removed from Nexus Desk.')) return; await ctx.act.deskSync('off'); render(); }, { kind: 'quiet' })));
         return;
       }
-      const st = s.status || {};
-      const line = st.state === 'attention' ? `Needs attention: ${st.why}`
-        : s.waiting || st.state === 'waiting' ? `Waiting for Nexus Desk${s.waiting ? `: ${count(s.waiting, 'change')} to send` : ''}. Open the app.`
-        : st.at ? `In sync. Checked ${new Date(st.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.` : 'On.';
-      body.append(h('p', { class: st.state === 'attention' ? 'notice' : 'small', role: 'status' }, line));
-      const changed = (st.overridden || []).slice(0, 5);
-      if (changed.length) body.append(h('p', { class: 'small muted' }, 'Changed in both places while apart. The later choice was kept:'),
-        h('ul', { class: 'list small' }, changed.map((o) => h('li', {}, `${(ctx.items[o.id] && ctx.items[o.id].title) || 'An assignment'}: ${o.done ? 'done' : 'not done'}`))));
-      body.append(h('div', { class: 'row' }, btn('Sync now', async () => { await busy(() => ctx.act.deskSync('now')); show(); }),
-        btn('Turn off', async () => { if (!ctx.act.confirm('Stop sharing done marks? Marks stay as they are in both places.')) return; await busy(() => ctx.act.deskSync('off')); show(); }, { kind: 'quiet' })));
+      body.append(h('h2', {}, 'Connect to Nexus Desk'),
+        h('p', { class: 'small' }, 'Keep done marks, looks and themes the same in the Nexus Desk app on this Mac.'));
+      if (on && s && s.ok && !s.account) body.append(h('p', { class: 'small muted' }, 'Open Schoology while signed in first, so Nexus knows which account this is.'));
+      const grades = h('input', { type: 'checkbox', checked: ctx.settings.deskShare.grades === true });
+      body.append(h('label', { class: 'check' }, grades, h('span', {}, 'Also show my grades in Nexus Desk (one way: Desk can show them, never change them)')),
+        h('div', { class: 'row' }, btn('Connect', () => connect(grades.checked), { kind: 'primary' })));
     };
-    // The screen is drawn again whenever stored data changes, so what is being decided is kept outside it.
-    const preview = async () => {
-      const p = await busy(() => ctx.act.deskSync('preview'));
-      if (!p || !p.ok) return;
-      ctx.ui.donePreview = p;
-      show();
-    };
-    const choose = (p) => {
-      body.textContent = '';
-      body.append(h('p', {}, h('b', {}, 'What turning this on will do')),
-        h('ul', { class: 'list small' },
-          h('li', {}, `${count(p.there, 'assignment')} will become done in Nexus Desk.`),
-          h('li', {}, `${count(p.here, 'assignment')} will become done here.`),
-          p.untick ? h('li', {}, `${count(p.untick, 'mark')} here will be removed, because Desk has a later choice.`) : null,
-          p.unmatched ? h('li', {}, `${count(p.unmatched, 'assignment')} in Desk can’t be matched and will stay local.`) : null),
-        h('p', { class: 'small muted' }, 'This copy of Nexus Desk will belong to the Schoology account you are signed in to here.'),
-        h('div', { class: 'row' }, btn('Turn on', async () => { ctx.ui.donePreview = null; await busy(() => ctx.act.deskSync('link')); show(); }, { kind: 'primary' }), btn('Cancel', () => { ctx.ui.donePreview = null; show(); })));
-    };
-    show();
+    render();
     return box;
+  }
+
+  /** Grades in Nexus Desk: off until the student chooses, one way, and removable. */
+  function gradeShare(ctx, k) {
+    const { h } = k; const on = ctx.settings.deskShare.grades === true;
+    return h('div', { class: 'card stack' }, h('h2', {}, 'Grades in Nexus Desk'),
+      h('p', { class: 'small' }, 'Show your current grades and how they have moved in Nexus Desk. They go only to the app on this computer, one way. Off by default.'),
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, on: { change: (e) => ctx.act.settings({ deskShare: { grades: e.target.checked } }) } }), h('b', {}, 'Share my grades with Nexus Desk')),
+      on ? h('p', { class: 'small muted' }, 'Shared. Turn this off and Nexus Desk erases them.') : null);
+  }
+
+  /** A file for trying Nexus Desk on real data without linking anything (Desk must be using its own test data to take it). */
+  function snapshotCard(ctx, k) {
+    const { h, btn } = k; const status = h('p', { class: 'small muted', role: 'status' }, '');
+    const withGrades = h('input', { type: 'checkbox' }), stamp = () => new Date().toISOString().slice(0, 10);
+    return h('div', { class: 'card stack' }, h('h2', {}, 'Test copy for Nexus Desk'),
+      h('p', { class: 'small' }, 'Save a read-only copy of your courses, work, schedule and looks as a file, to try a Nexus Desk build with its own test data.'),
+      h('label', { class: 'check' }, withGrades, h('span', {}, 'Include my grades')),
+      h('div', { class: 'row' }, btn('Save snapshot file', async () => {
+        status.textContent = 'Preparing…';
+        const r = await ctx.act.snapshot(withGrades.checked);
+        if (!r || !r.ok) { status.textContent = (r && r.error) || 'Could not prepare the file.'; return; }
+        download(ctx.doc, `nexus-desk-snapshot-${stamp()}.json`, JSON.stringify(r.snapshot));
+        status.textContent = 'Saved to your downloads. In Nexus Desk: Settings › Data › Import Snapshot.';
+      })), status);
   }
 
   function desk(ctx, k) {
     const { h, btn } = k; const on = ctx.settings.features.desk;
-    const status = h('p', { class: 'small muted', role: 'status' }, on ? 'Not checked yet.' : '');
-    return h('div', { class: 'stack' },
-      h('div', { class: 'card stack' }, h('h2', {}, 'Nexus Desk link'),
-        h('p', { class: 'small' }, 'Nexus Desk is a separate Mac app; this extension works fully without it. When linked, you can review collected work and send it to the app on this computer.'),
-        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, on: { change: (e) => setDesk(ctx, e.target.checked) } }), h('b', {}, 'Enable the Nexus Desk link')),
-        on ? h('div', { class: 'row' }, btn('Check connection', async () => { status.textContent = 'Checking…'; const r = await ctx.act.pingDesk(); status.textContent = r.ok ? 'Connected to Nexus Desk.' : (r.error || 'Nexus Desk did not answer. Is the app installed and open at least once?'); }),
-          btn('Open sync and review', () => ctx.act.openPage('manage.html#review'), { kind: 'primary' }), btn('Open sync panel', () => ctx.act.openPage('desk.html'))) : h('p', { class: 'muted small' }, 'Off: the extension makes no attempt to contact the Mac app.'),
-        status),
-      on ? doneSync(ctx, k) : null, on ? root.NexusViewsSchedule.calendarSync(ctx, k) : null);
+    const status = h('p', { class: 'small muted', role: 'status' }, '');
+    const advanced = h('details', { class: 'card stack' }, h('summary', {}, h('b', {}, 'More')),
+      h('div', { class: 'row' },
+        on ? btn('Check connection', async () => { status.textContent = 'Checking…'; const r = await ctx.act.pingDesk(); status.textContent = r.ok ? 'Connected to Nexus Desk.' : (r.error || 'Nexus Desk did not answer.'); }) : null,
+        on ? btn('Open sync and review', () => ctx.act.openPage('manage.html#review')) : null,
+        on ? btn('Open sync panel', () => ctx.act.openPage('desk.html')) : null),
+      status,
+      on ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: true, on: { change: (e) => setDesk(ctx, e.target.checked) } }), h('span', {}, 'The Nexus Desk link is on. Untick to switch it off completely.')) : null,
+      snapshotCard(ctx, k));
+    // What can be shared is chosen once connected (the Connect card has the grades choice before that).
+    const extras = h('div', { class: 'stack' }, on ? gradeShare(ctx, k) : null, on ? root.NexusViewsSchedule.calendarSync(ctx, k) : null);
+    extras.hidden = true;
+    return h('div', { class: 'stack' }, doneSync(ctx, k, (linked) => { extras.hidden = !linked; }), extras, advanced);
   }
 
   function settings(ctx, params) {
@@ -420,7 +491,7 @@
 
   const navCard = (ctx, k) => k.h('div', { class: 'card stack' }, k.h('h2', {}, 'Navigation'), navLayout(ctx, k),
     k.h('label', { class: 'check' }, k.h('input', { type: 'checkbox', checked: ctx.settings.page.schoolLogo, on: { change: (e) => ctx.act.settings({ page: { schoolLogo: e.target.checked } }) } }), k.h('span', {}, 'Show school logo in Schoology’s header')),
-    k.h('p', { class: 'small muted' }, 'Redesigned hides it. Classic, and Nexus switched off, always show it.'));
+    );
 
   /** The optional class countdown: a calendar file from the school, read on this device. */
   function scheduleCard(ctx, k) {
@@ -468,7 +539,6 @@
     const recentChanges = CHANGES.slice(0, 3), olderChanges = CHANGES.slice(3);
     return h('div', { class: 'stack' },
       h('div', { class: 'card stack' }, h('h2', {}, 'Troubleshooting', k.help('Copies extension and browser versions, enabled features, and counts of read/missed items. Contains no names, grades, notes, account ids or web addresses, and sends nothing.')),
-        h('p', { class: 'small muted' }, 'Include what you did, what you expected and which page it was on. Diagnostic info contains counts only — no names, grades or addresses.'),
         h('div', { class: 'row' }, k.btn('Copy diagnostic information', async () => { try { await ctx.doc.defaultView.navigator.clipboard.writeText(diagnostics(ctx)); diag.textContent = 'Copied. Check it, then paste it where you are reporting the problem.'; } catch (_) { diag.textContent = diagnostics(ctx); } })), diag),
       h('div', { class: 'card stack' }, h('h2', {}, 'Nexus Extension ' + (m.version_name || m.version || '')),
         h('p', { class: 'small muted' }, 'Technical version ' + (m.version || '') + ' · Independent of Nexus Desk · Not affiliated with or endorsed by Schoology or PowerSchool.'),
@@ -541,13 +611,13 @@
     const f = ctx.settings.features;
     const pages = [
       () => [h('h2', {}, 'Welcome to Nexus Extension'), h('p', {}, 'Nexus makes the Schoology you already use clearer: your school day at a glance, your courses, a calendar, search, notes, bookmarks, and grade calculators. It reads only what Schoology already shows you.'),
-        h('p', { class: 'muted small' }, 'This takes about a minute. You can skip it now and run it again from Settings.')],
+        ],
       () => [h('h2', {}, 'How much should Schoology change?'), h('div', { class: 'stack' }, S.MODES.map((m) => h('label', { class: 'card flat row', style: { cursor: 'pointer' } },
         h('input', { type: 'radio', name: 'nx-mode', checked: ctx.settings.mode === m, on: { change: () => ctx.act.settings({ mode: m }) } }), h('div', {}, h('b', {}, MODE_INFO[m][0]), h('div', { class: 'small muted' }, MODE_INFO[m][1])))))],
-      () => [h('h2', {}, 'Pick a look'), h('p', { class: 'small muted' }, 'You can change this any time. Your place in this tour is kept.'),
+      () => [h('h2', {}, 'Pick a look'), 
         h('div', { class: 'cgrid', style: { 'grid-template-columns': 'repeat(auto-fill,minmax(118px,1fr))' } }, [['system', null], ...T.BUILTIN.map((t) => [t.id, t])].map(([id, t]) => themeTile(ctx, k, t || T.resolve({ ...ctx.settings, themeId: 'system' }, ctx.prefersDark), ctx.settings.themeId === id, () => ctx.act.settings({ themeId: id })))
           .map((tile, i) => { if (i === 0) tile.querySelector('.tname').textContent = 'Match my system'; return tile; }))],
-      () => [h('h2', {}, 'Optional features'), h('p', { class: 'small muted' }, 'Everything here is off or on at your choice, and each can be changed later.'),
+      () => [h('h2', {}, 'Optional features'), 
         h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: f.search, on: { change: (e) => ctx.act.settings({ features: { search: e.target.checked } }) } }), h('span', {}, h('b', {}, 'Search'), h('div', { class: 'small muted' }, 'Ctrl+K or ⌘K on Schoology pages.'))),
         h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: f.notes, on: { change: (e) => ctx.act.settings({ features: { notes: e.target.checked } }) } }), h('span', {}, h('b', {}, 'Private notes and bookmarks'), h('div', { class: 'small muted' }, 'Stored only on this device.'))),
         h('p', { class: 'small muted' }, 'Nexus works fully on its own. If you also use the Nexus Desk Mac app, you can link it later in Settings › Nexus Desk.')],

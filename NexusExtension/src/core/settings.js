@@ -27,6 +27,7 @@
     media: { favorites: [], recent: [] },   // covers from the built-in library
     features: { navigation: true, courseAppearance: true, assignments: true, search: true, bookmarks: true, notes: true, grades: true,
       gradeHistory: false, notifications: false, desk: false },
+    deskShare: { grades: false },     // what is shown to Nexus Desk beyond done marks and looks. Off until the student turns it on.
     dashboard: { layout: '', order: SECTIONS, hidden: [], density: 'comfortable', coverHeight: 112, off: [], defaultArt: '', showCodes: false, showGpa: false, showPeriod: true },
     nav: { hidden: [], layout: 'full' },          // layout: full | compact | hidden. It changes nothing about the look.
     notifications: { hideValues: true },
@@ -58,7 +59,7 @@
       if (U.num(s.overrides.fontScale) !== null) out.overrides.fontScale = U.clamp(s.overrides.fontScale, 0.8, 1.5);
     }
     if (Array.isArray(s.customThemes) && root.NexusThemes) {
-      out.customThemes = s.customThemes.slice(0, 30).map((t) => root.NexusThemes.validate({ ...t, id: t && t.id })).filter((r) => r.ok).map((r) => r.theme);
+      out.customThemes = s.customThemes.slice(0, root.NexusThemes.MAX_CUSTOM).map((t) => root.NexusThemes.validate({ ...t, id: t && t.id })).filter((r) => r.ok).map((r) => r.theme);
     }
     const T = root.NexusThemes;
     if (U.isObject(s.themeTweaks) && T) for (const [id, t] of Object.entries(s.themeTweaks).slice(0, 60)) {
@@ -71,6 +72,7 @@
     if (U.isObject(s.media)) for (const k of ['favorites', 'recent']) if (Array.isArray(s.media[k]))
       out.media[k] = [...new Set(s.media[k].filter((x) => typeof x === 'string' && /^[a-z0-9-]{1,60}$/.test(x)))].slice(0, k === 'recent' ? 24 : 150);
     if (U.isObject(s.features)) for (const f of FEATURES) if (typeof s.features[f] === 'boolean') out.features[f] = s.features[f];
+    if (U.isObject(s.deskShare) && typeof s.deskShare.grades === 'boolean') out.deskShare.grades = s.deskShare.grades;
     if (U.isObject(s.dashboard)) {
       if (['day', 'courses'].includes(s.dashboard.layout)) out.dashboard.layout = s.dashboard.layout;
       if (Array.isArray(s.dashboard.order)) {

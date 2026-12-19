@@ -47,11 +47,11 @@ struct DayEditorSheet: View {
     private func header(_ t: Timetable) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Edit Schedule").font(.title3.weight(.semibold))
+                Text("Edit Schedule").deskFont(.title3, weight: .semibold)
                 TextField("Name", text: $draft.name).scheduleField().frame(maxWidth: 260)
                 Spacer()
             }
-            Text(usage(t)).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(usage(t)).deskFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let date {
                 Picker("Apply changes to", selection: $scope) {
                     Text("Every date that uses this schedule (\(reach(t)))").tag(Scope.everywhere)
@@ -60,7 +60,7 @@ struct DayEditorSheet: View {
                 .pickerStyle(.radioGroup)
                 Text(scope == .everywhere ? "The saved schedule changes, so every date shown above changes with it."
                      : "A separate copy is made for this one date. The saved schedule and every other date stay as they are.")
-                    .font(.callout).foregroundStyle(scope == .everywhere ? Theme.warm : .secondary)
+                    .deskFont(.callout).foregroundStyle(scope == .everywhere ? Theme.warm : .secondary)
             }
         }
         .padding(14)
@@ -112,9 +112,9 @@ struct DayEditorSheet: View {
                         Button("Earlier") { shift(-shiftMinutes) }
                         Button("Later") { shift(shiftMinutes) }
                     }
-                    Text(selection == nil ? "Applies to the whole day." : "Applies from the selected entry to the end of the day.").font(.caption).foregroundStyle(.secondary)
+                    Text(selection == nil ? "Applies to the whole day." : "Applies from the selected entry to the end of the day.").deskFont(.caption).foregroundStyle(.secondary)
                 }
-                if let note { Label(note, systemImage: "info.circle").font(.callout).foregroundStyle(Theme.warm) }
+                if let note { Label(note, systemImage: "info.circle").deskFont(.callout).foregroundStyle(Theme.warm) }
             }
             .padding(12)
         }
@@ -134,12 +134,12 @@ struct DayEditorSheet: View {
                 .onSubmit(applySequence)
             if !sequenceText.isEmpty {
                 if !parsed.unknown.isEmpty {
-                    Label("“\(parsed.unknown.joined(separator: ", "))” is not one of your periods.", systemImage: "xmark.octagon.fill").foregroundStyle(.red).font(.callout)
+                    Label("“\(parsed.unknown.joined(separator: ", "))” is not one of your periods.", systemImage: "xmark.octagon.fill").foregroundStyle(.red).deskFont(.callout)
                 } else {
-                    Text(preview(result, t)).font(.callout)
-                    if !result.excess.isEmpty { Label("\(result.excess.count) more period\(result.excess.count == 1 ? "" : "s") than slots (\(result.excess.joined(separator: ", "))). They will not be used.", systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(Theme.warm) }
-                    if result.unfilled > 0 { Label("\(result.unfilled) slot\(result.unfilled == 1 ? "" : "s") left as they are, because only \(parsed.periods.count) period\(parsed.periods.count == 1 ? " was" : "s were") given.", systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(Theme.warm) }
-                    if result.replacedOverrides > 0 { Text("Replaces \(result.replacedOverrides) class chosen by hand.").font(.caption).foregroundStyle(.secondary) }
+                    Text(preview(result, t)).deskFont(.callout)
+                    if !result.excess.isEmpty { Label("\(result.excess.count) more period\(result.excess.count == 1 ? "" : "s") than slots (\(result.excess.joined(separator: ", "))). They will not be used.", systemImage: "exclamationmark.triangle.fill").deskFont(.callout).foregroundStyle(Theme.warm) }
+                    if result.unfilled > 0 { Label("\(result.unfilled) slot\(result.unfilled == 1 ? "" : "s") left as they are, because only \(parsed.periods.count) period\(parsed.periods.count == 1 ? " was" : "s were") given.", systemImage: "exclamationmark.triangle.fill").deskFont(.callout).foregroundStyle(Theme.warm) }
+                    if result.replacedOverrides > 0 { Text("Replaces \(result.replacedOverrides) class chosen by hand.").deskFont(.caption).foregroundStyle(.secondary) }
                 }
             }
             HStack {
@@ -148,7 +148,6 @@ struct DayEditorSheet: View {
                     ForEach(t.periods) { p in Button(p.displayName) { fillSequentially(from: p.label, t) } }
                 }.fixedSize()
             }
-            Text("Type periods with spaces or commas. “6-3” means 6, 7, 1, 2, 3 and wraps round.").font(.caption).foregroundStyle(.secondary)
         }
     }
 
@@ -180,9 +179,9 @@ struct DayEditorSheet: View {
         let problems = problems(t)
         return HStack {
             VStack(alignment: .leading, spacing: 2) {
-                ForEach(problems.prefix(3), id: \.self) { Label($0, systemImage: "exclamationmark.octagon.fill").font(.callout).foregroundStyle(.red) }
+                ForEach(problems.prefix(3), id: \.self) { Label($0, systemImage: "exclamationmark.octagon.fill").deskFont(.callout).foregroundStyle(.red) }
                 if problems.isEmpty, draft.sortedBlocks.contains(where: { $0.kind == .classPeriod && $0.activityID == nil && $0.period == nil && $0.classID == nil }) {
-                    Text("Some class slots have no period yet. They show as “Class”.").font(.callout).foregroundStyle(.secondary)
+                    Text("Some class slots have no period yet. They show as “Class”.").deskFont(.callout).foregroundStyle(.secondary)
                 }
             }
             Spacer()
@@ -246,7 +245,7 @@ struct EntriesEditor: View {
         let t = context
         return VStack(spacing: 0) {
             HStack {
-                Text("Entries").font(.headline)
+                Text("Entries").deskFont(.headline)
                 Spacer()
                 Picker("When moving", selection: $mode) {
                     Text("Times stay in place").tag(ReorderMode.keepTimes)
@@ -392,10 +391,10 @@ private struct EntryRow: View {
     @ViewBuilder private func content(_ resolved: (block: TimetableBlock, schoolClass: SchoolClass?, activity: TimetableActivity?, periodName: String?)) -> some View {
         if let id = block.activityID {
             Button { editActivity(id) } label: { Text(resolved.block.label).fontWeight(.medium) }.buttonStyle(.link).help("Edit this entry")
-            if let place = resolved.activity?.location ?? resolved.block.room, !place.isEmpty { Text(place).font(.caption).foregroundStyle(.secondary) }
+            if let place = resolved.activity?.location ?? resolved.block.room, !place.isEmpty { Text(place).deskFont(.caption).foregroundStyle(.secondary) }
         } else if block.kind == .classPeriod && !showPeriods {
             Text("Class slot").fontWeight(.medium)
-            Text("filled from each day's period sequence").font(.caption).foregroundStyle(.secondary)
+            Text("filled from each day's period sequence").deskFont(.caption).foregroundStyle(.secondary)
         } else if block.kind == .classPeriod {
             Picker("Period", selection: Binding(get: { block.period ?? "" }, set: { block.period = $0.isEmpty ? nil : $0; block.classID = nil })) {
                 Text("No period yet").tag("")
@@ -404,7 +403,7 @@ private struct EntryRow: View {
                 }
                 if let stray = block.period, timetable.period(stray) == nil { Text("Period \(stray) (not in list)").tag(stray) }
             }.labelsHidden().frame(width: 230)
-            if block.classID != nil { Text("class chosen by hand").font(.caption).foregroundStyle(Theme.warm) }
+            if block.classID != nil { Text("class chosen by hand").deskFont(.caption).foregroundStyle(Theme.warm) }
             Menu {
                 Button("Use the period's class") { block.classID = nil }.disabled(block.classID == nil)
                 Divider()
@@ -436,8 +435,7 @@ struct ActivityEditorSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(isNew ? "New Custom Entry" : "Edit Entry").font(.headline)
-            Text("Name it once, then add it to any day or special schedule. Changing it here changes it everywhere it is used.").font(.callout).foregroundStyle(.secondary)
+            Text(isNew ? "New Custom Entry" : "Edit Entry").deskFont(.headline)
             Form {
                 TextField("Name", text: $activity.name, prompt: Text("Community Time"))
                 Toggle("Colour", isOn: $hasColor)
@@ -448,7 +446,6 @@ struct ActivityEditorSheet: View {
                 TextField("Notes", text: Binding(get: { activity.notes ?? "" }, set: { activity.notes = $0.isEmpty ? nil : $0 }), axis: .vertical).lineLimit(1...4)
                 DisclosureGroup("More") {
                     Toggle("Keep it off Calendar", isOn: Binding(get: { activity.isQuiet }, set: { activity.isQuiet = $0 }))
-                    Text("For breaks and free time you would rather not see in Calendar. Schedule still shows it.").font(.caption).foregroundStyle(.secondary)
                 }
             }.formStyle(.grouped)
             HStack {
@@ -482,19 +479,19 @@ struct CopyFromSheet: View {
         let sources = timetable.templates.filter { $0.id != into.id }
         let source = sources.first { $0.id == sourceID } ?? sources.first
         VStack(alignment: .leading, spacing: 12) {
-            Text("Copy From Another Day").font(.headline)
+            Text("Copy From Another Day").deskFont(.headline)
             if sources.isEmpty { Text("There is no other day to copy from yet.").foregroundStyle(.secondary) }
             else {
                 Picker("Copy from", selection: Binding(get: { source?.id }, set: { sourceID = $0 })) {
                     ForEach(sources) { s in Text(label(s)).tag(UUID?.some(s.id)) }
                 }
-                Text("Choose what to copy").font(.subheadline.weight(.semibold))
+                Text("Choose what to copy").deskFont(.subheadline, weight: .semibold)
                 Toggle("Entries: class slots, Lunch, Community Time and the rest, in order", isOn: $entries)
                 Toggle("Start and end times", isOn: $times)
                 Toggle("Which period is in each class slot", isOn: $sequence)
                 Text(entries ? "This replaces the entries of “\(into.name)”." : "Only the parts you choose change. Entries stay as they are.")
-                    .font(.callout).foregroundStyle(entries && !into.blocks.isEmpty ? Theme.warm : .secondary)
-                Text("A copy is independent: editing it later never changes “\(source?.name ?? "")”. To make days share one schedule, choose the same schedule for them in the rotation editor.").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .deskFont(.callout).foregroundStyle(entries && !into.blocks.isEmpty ? Theme.warm : .secondary)
+                Text("A copy is independent: editing it later never changes “\(source?.name ?? "")”. To make days share one schedule, choose the same schedule for them in the rotation editor.").deskFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
             HStack {

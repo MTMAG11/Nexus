@@ -98,7 +98,7 @@ try:
     day = lambda n, hm: time.strftime('%Y-%m-%d', time.localtime(time.time() + n * 86400)) + 'T' + hm
 
     ping = ask({'type': 'native', 'message': {'type': 'ping'}})
-    check('Chrome reaches the test bridge and Desk speaks protocol 2', ping.get('ok') and ping.get('protocols') == {'sync': 2}, ping)
+    check('Chrome reaches the test bridge and Desk speaks the current protocol', ping.get('ok') and ping.get('protocols') == {'sync': 3}, ping)
 
     # 1. made here, before anything is shared
     ev = ask({'type': 'nxCal', 'op': 'saveEvent', 'args': {'event': {'title': 'Swim practice', 'start': day(1, '16:00'), 'end': day(1, '17:30'), 'allDay': False, 'category': 'activity', 'location': 'Pool'}}})

@@ -16,7 +16,8 @@ window.chrome = {
     sendMessage: async (message) => { toOffscreen.push(message); if (message.type === 'grades') return app.grades ? app.grades() : { ok: false, why: 'network' }; return { ok: true }; },
     sendNativeMessage: (host, message, done) => {
       if (message.type === 'status') return done({ ok: true, receipts: Object.fromEntries(message.batches.map((b) => [b, app.receipts[b] || { status: 'queued' }])) });
-      if (message.type === 'ping') return done(app.desk ? { ok: true, protocols: { sync: 1 } } : { ok: true });
+      if (message.type === 'ping') return done(app.desk ? { ok: true, protocols: { sync: app.syncProtocol || 1 } } : { ok: true });
+      if (message.type === 'asset') return done(app.asset ? app.asset(message) : { ok: false, error: 'Unknown request.' });
       if (message.type === 'sync') return done(app.desk ? app.desk(message) : { ok: false, error: 'Unknown request.' });
       sentToApp.push(message);
       if (message.type === 'preview') {
@@ -44,7 +45,7 @@ const tell = (message, sender = { id: 'x' }) => new Promise((done) => { if (!onM
 <script src="../src/scanner.js"></script>
 <script src="../src/shared.js"></script>
 <script src="../src/ui.js"></script>
-<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/themes.js"></script><script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script><script src="../src/core/backup.js"></script>
+<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/themes.js"></script><script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/looksync.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script><script src="../src/core/backup.js"></script>
 <script>store["nx:schema"] = 1; store["nx:settings"] = { features: { desk: true } };</script>
 <script src="../src/background.js"></script>
 <script src="fixtures/schoology-pages.js"></script>
@@ -705,6 +706,81 @@ try {
     check('turning it off keeps every mark and forgets the values', [Object.keys(data().completed).length >= 3200, data().shared.linked, data().shared.values, alarms.some((a) => a.name === 'nexus-desk')], [true, false, {}, false]);
     check('a Schoology page cannot set sharing up', await tell({ type: 'nxDeskSync', action: 'link' }, { id: 'x', tab: { id: 1 }, url: 'https://school.schoology.com/home' }), 'ignored');
     app.desk = null;
+  }
+
+  // ---- V1.4.3: course looks and pictures travel to a Desk that speaks protocol 3, and never to an older one
+  {
+    const host = 'school.schoology.com', scope = host + '|1', Y = NexusSync, own = { id: 'x' };
+    const settle = () => new Promise((r) => setTimeout(r, 0));
+    const gifA = 'data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==';
+    const gifB = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+    const idA = await NexusImages.assetId(gifA), idB = await NexusImages.assetId(gifB);
+    const fake = { account: scope, saved: {}, queue: [], files: {}, staged: {}, seen: [] };
+    const room = { full: false };
+    app.syncProtocol = 3;
+    app.desk = (m) => {
+      fake.seen.push(m);
+      const accepted = m.protocol >= 3 ? m.values : m.values.filter((v) => !/^(crs:|app:|pre:)/.test(v.key));
+      Y.merge(fake.saved, accepted);
+      let saved = Y.outgoing({ values: fake.saved });
+      if (m.protocol < 3) saved = saved.filter((v) => !/^(crs:|app:|pre:)/.test(v.key));
+      if (m.after) saved = saved.filter((v) => v.key + '|' + v.field > m.after);
+      return { ok: true, linked: true, values: saved.slice(0, 1500), next: saved.length > 1500 ? saved[1499].key + '|' + saved[1499].field : undefined, unmatched: 0 };
+    };
+    app.asset = (m) => {
+      if (m.action === 'list') return { ok: true, assets: [...Object.keys(fake.files), ...Object.keys(fake.staged)] };
+      if (m.action === 'get') { const u = fake.files[m.asset.id]; return u ? { ok: true, part: { id: m.asset.id, part: 0, parts: 1, data: u } } : { ok: false, code: 'missing' }; }
+      if (m.action === 'put') { if (room.full) return { ok: false, code: 'full' }; fake.staged[m.asset.id] = (fake.staged[m.asset.id] || '') + m.asset.data; return { ok: true }; }
+      return { ok: false };
+    };
+    store['nx:scope'] = scope; delete store['nx:locked']; delete store['nx:data:' + scope];
+    store['nx:settings'] = NexusSettings.sanitize({ features: { desk: true } });
+    store['nx:img:' + scope + ':' + idA] = gifA;
+    await tell({ type: 'nxOp', name: 'setCourse', args: { id: '7100', patch: { nickname: 'Bio' } } }, own);
+    await tell({ type: 'nxDeskSync', action: 'link' }, own); await settle();
+    await tell({ type: 'nxDeskSync', action: 'now' }, own); await settle();
+    check('a course nickname and colour reach a protocol 3 Desk', [fake.saved['crs:' + host + '/7100|nickname']?.v, fake.seen.some((m) => m.type === 'sync' && m.protocol === 3)], ['Bio', true]);
+    // choose the picture through the normal path, so it is stamped, and let rounds carry it
+    await NexusStore.create(window.chrome.storage.local).mutateData(scope, (d) => { d.courses['7100'].cover = 'asset:' + idA; d.courses['7100'].color = '#aa5500'; });
+    await tell({ type: 'nxDeskSync', action: 'now' }, own); await settle(); await tell({ type: 'nxDeskSync', action: 'now' }, own); await settle();
+    check('the cover is named by content and the picture crosses once, checked by its name', [fake.saved['crs:' + host + '/7100|cover']?.v, fake.staged[idA] === gifA], ['asset:' + idA, true]);
+    const puts = fake.seen.length;
+    fake.files[idA] = fake.staged[idA]; delete fake.staged[idA];
+    await tell({ type: 'nxDeskSync', action: 'now' }, own); await settle();
+    check('a picture Desk already holds is not sent again', Object.keys(fake.staged).length, 0);
+
+    // a cover chosen in Desk arrives as a name; the picture follows and is checked before it is kept
+    fake.files[idB] = gifB;
+    Y.merge(fake.saved, [{ key: 'crs:' + host + '/7200', field: 'cover', value: 'asset:' + idB, at: [Date.now() + 1000, 0, 'desk-1'] }]);
+    await tell({ type: 'nxDeskSync', action: 'now' }, own); await settle(); await tell({ type: 'nxDeskSync', action: 'now' }, own); await settle();
+    check('a cover chosen in Desk reaches the course and its picture is kept', [store['nx:data:' + scope].courses['7200']?.cover, store['nx:img:' + scope + ':' + idB]], ['asset:' + idB, gifB]);
+    check('and the one the extension already had is still there', store['nx:img:' + scope + ':' + idA], gifA);
+
+    // a Desk that sends a picture that is not what its name says is not trusted
+    const evil = 'f'.repeat(24);
+    fake.files[evil] = gifB;
+    Y.merge(fake.saved, [{ key: 'crs:' + host + '/7300', field: 'cover', value: 'asset:' + evil, at: [Date.now() + 2000, 0, 'desk-1'] }]);
+    await tell({ type: 'nxDeskSync', action: 'now' }, own); await settle();
+    check('a picture that does not match its name is refused', store['nx:img:' + scope + ':' + evil], undefined);
+
+    // a Desk with no room says so and the extension keeps its own pictures
+    const idC = await NexusImages.assetId(gifA + 'x');
+    room.full = true;
+    store['nx:img:' + scope + ':' + idC] = gifA + 'x';
+    await NexusStore.create(window.chrome.storage.local).mutateData(scope, (d) => { d.courses['7100'].cover = 'asset:' + idC; });
+    await tell({ type: 'nxDeskSync', action: 'now' }, own); await settle();
+    check('a Desk with no room is reported, and nothing the extension holds is removed', [store['nx:deskAssets']?.full, store['nx:img:' + scope + ':' + idB]], [true, gifB]);
+    room.full = false;
+    await tell({ type: 'nxDeskSync', action: 'now' }, own); await settle();
+    check('and the report clears once there is room', store['nx:deskAssets'], undefined);
+
+    // an older Desk is never sent these values
+    app.syncProtocol = 2; fake.seen.length = 0;
+    await NexusStore.create(window.chrome.storage.local).mutateData(scope, (d) => { d.courses['7100'].nickname = 'Biology'; });
+    await tell({ type: 'nxDeskSync', action: 'now' }, own); await settle();
+    check('a protocol 2 Desk is sent no course looks', fake.seen.filter((m) => m.type === 'sync').every((m) => m.protocol < 3 && m.values.every((v) => !/^(crs:|app:|pre:)/.test(v.key))), true);
+    await tell({ type: 'nxDeskSync', action: 'off' }, own);
+    app.syncProtocol = 1; app.desk = null; app.asset = null;
   }
 
   // ---- V1.4: your own events and school schedules, through the one handler the screens use

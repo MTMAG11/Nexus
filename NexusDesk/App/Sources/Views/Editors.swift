@@ -30,7 +30,7 @@ private struct SheetFrame<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text(title).font(.headline).padding(.top, 14)
+            Text(title).deskFont(.headline).padding(.top, 14)
             Form { content }.formStyle(.grouped)
             Divider()
             HStack {
@@ -155,8 +155,6 @@ struct TaskEditor: View {
                                    displayedComponents: [.hourAndMinute])
                     }
                 }
-            } footer: {
-                Text("Linking connects the to-do to the assignment. Finishing the to-do does not mark the assignment done.").font(.caption).foregroundStyle(.secondary)
             }
             if !isNew {
                 SwiftUI.Section {

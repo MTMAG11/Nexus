@@ -7,7 +7,7 @@
 <script src="../src/core/gpa.js"></script>
 <script src="../src/core/themes.js"></script>
 <script src="../src/core/settings.js"></script>
-<script src="../src/core/images.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script><script src="../src/core/ops.js"></script>
+<script src="../src/core/images.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/looksync.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script><script src="../src/core/ops.js"></script>
 <script src="../src/core/backup.js"></script>
 <script src="../src/core/scope.js"></script>
 <script src="../src/shared.js"></script>
@@ -204,7 +204,7 @@ check('the signed-in user is read from the header profile link', NexusScope.dete
 check('no profile link gives no user', NexusScope.detectUser(new DOMParser().parseFromString('<p>hi</p>', 'text/html')), null);
 const huge = NexusStore.sanitizeData({ notes: { 'a:1': { text: 'x'.repeat(99999) }, 'bad key': { text: 'y' }, '__proto__': { text: 'z' } }, bookmarks: [{ title: 'ok', url: 'https://a.schoology.com/x' }, { title: 'bad', url: 'javascript:alert(1)' }, { title: 5 }] });
 check('stored notes are size-limited, odd keys dropped, javascript: bookmarks dropped', [huge.notes['a:1'].text.length, Object.keys(huge.notes), huge.bookmarks.map((b) => b.title)], [5000, ['a:1'], ['ok']]);
-check('course appearance is validated', NexusStore.sanitizeData({ courses: { 5: { nickname: 'Bio', color: 'url(x)', pinned: true } } }).courses[5], { nickname: 'Bio', color: '', icon: '', pinned: true, hidden: false, order: null, cover: '', coverStyle: NexusImages.STYLE_DEFAULTS, coverHeight: null });
+check('course appearance is validated', NexusStore.sanitizeData({ courses: { 5: { nickname: 'Bio', color: 'url(x)', pinned: true } } }).courses[5], { nickname: 'Bio', color: '', icon: '', pinned: true, hidden: false, order: null, cover: '', coverStyle: NexusImages.STYLE_DEFAULTS, coverHeight: null, coverArt: '', coverArtOf: '' });
 
 // ---------- assignments
 const NOW = new Date(2026, 11, 15, 10, 0).getTime();
@@ -1101,6 +1101,18 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   check('whatif: trust says whether the engine matches the shown grade', [W.trust(95.38, 95.39), W.trust(80, 95), W.trust(null, 95)], ['matches', 'differs', 'unknown']);
 }
 
+{
+  // ---- the overdue rule both products share (Contracts/status-vectors.json)
+  const vec = await (await fetch('../../Contracts/status-vectors.json')).json();
+  const at = Date.parse(vec.now), HR = 3600000, A = NexusAssignments;
+  for (const c of vec.cases) {
+    const item = { schoologyId: '9001', title: 'X', kind: 'assignment', courseId: '7100', courseName: 'Course', due: new Date(at + c.dueHours * HR).toISOString().replace(/\.\d+Z$/, 'Z'), dueExact: true,
+      dueLocal: '2026-12-15 12:00 PM', seenAt: at - 1000, ...(c.submission ? { submission: c.submission } : {}), ...(c.grade ? { grade: c.grade } : {}),
+      ...(c.listedOverdueHoursAgo !== undefined ? { overdueAt: at - c.listedOverdueHoursAgo * HR } : {}), ...(c.checkedHours !== undefined ? { checkedAt: at + c.checkedHours * HR } : {}) };
+    const row = A.rows({ 9001: item }, [{ id: '7100', name: 'Course' }], { completed: c.completed ? { 9001: at } : {} }, at, 'UTC')[0];
+    check('status vector: ' + c.name + ' is ' + c.expect, [row.state, row.pastDue], [c.expect, c.overdue]);
+  }
+}
 document.getElementById('out').textContent = results.join('\n') + `\nRESULT: ${results.length} checks, ${failures} failures`;
 })();
 </script>

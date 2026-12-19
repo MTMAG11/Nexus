@@ -1,0 +1,18 @@
+{
+  "note": "Grades the extension may share with Nexus Desk (opt-in, one way, local). Run by NexusExtension/tests/look.test.html and Shared/Tests (GradeShareTests). `valid` snapshots must come out unchanged; `refused` ones must be rejected whole.",
+  "valid": [
+    { "name": "one course, official reading",
+      "snapshot": { "v": 1, "at": 1766000000000, "courses": { "7100": { "period": "Semester 1", "letter": "A-", "pct": 91.4, "at": 1765990000000, "src": "schoology",
+        "series": [[1765000000000, 88.2], [1765500000000, 90], [1765990000000, 91.4]],
+        "changes": [{ "t": "graded", "n": "Unit 4 test", "from": "88", "to": "92", "at": 1765990000000, "p": "Semester 1" }] } } } },
+    { "name": "no history yet", "snapshot": { "v": 1, "at": 1766000000000, "courses": { "7200": { "period": "", "letter": "B", "pct": null, "at": 0, "src": "entered", "series": [], "changes": [] } } } },
+    { "name": "no courses", "snapshot": { "v": 1, "at": 5, "courses": {} } }
+  ],
+  "refused": [
+    { "why": "wrong version", "snapshot": { "v": 2, "at": 1, "courses": {} } },
+    { "why": "course id is not a Schoology number", "snapshot": { "v": 1, "at": 1, "courses": { "abc": { "letter": "A", "pct": 90, "at": 1, "src": "entered", "series": [], "changes": [] } } } },
+    { "why": "a course with nothing in it", "snapshot": { "v": 1, "at": 1, "courses": { "7100": { "letter": "", "pct": null, "at": 1, "src": "entered", "series": [], "changes": [] } } } },
+    { "why": "not an object", "snapshot": "grades" },
+    { "why": "missing time", "snapshot": { "v": 1, "courses": {} } }
+  ]
+}

@@ -14,10 +14,10 @@ struct ChipToggleStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         Button { configuration.isOn.toggle() } label: {
             HStack(spacing: 4) {
-                if configuration.isOn { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)) }
+                if configuration.isOn { Image(systemName: "checkmark").deskFont(size: 10, weight: .bold) }
                 configuration.label
             }
-            .font(.callout.weight(.medium))
+            .deskFont(.callout, weight: .medium)
             .padding(.horizontal, 10).padding(.vertical, 4)
             .foregroundStyle(configuration.isOn ? Theme.onAccent : Color.primary)
             .background(configuration.isOn ? Theme.accent : Color.primary.opacity(0.06), in: Capsule())
@@ -73,8 +73,8 @@ struct EditorSection<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.headline)
-            if let help { Text(help).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            Text(title).deskFont(.headline)
+            if let help { Text(help).deskFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
             content
         }
         .padding(12)

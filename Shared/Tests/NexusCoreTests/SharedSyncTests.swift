@@ -251,14 +251,14 @@ final class SharedSyncTests: XCTestCase {
         XCTAssertEqual(reply.values?.map(\.key), [key("1111")])
         XCTAssertEqual(reply.unmatched, 0)
         XCTAssertTrue(SyncQueue.isEmpty(inbox))
-        XCTAssertEqual(try ask(["type": "ping"]).protocols, ["sync": 2])
+        XCTAssertEqual(try ask(["type": "ping"]).protocols, ["sync": 3])
     }
 
     func testBadRequestsAreRefused() throws {
         _ = try store([item("1111", "Lab")])
         XCTAssertEqual(try ask(request()).code, "not-linked")
         var newer = try request(link: true)
-        newer["protocol"] = 3
+        newer["protocol"] = 4
         XCTAssertEqual(try ask(newer).code, "version")
         XCTAssertFalse(try ask(request([value("1111", true, now + 3 * SharedSync.maxFuture)], link: true)).ok, "a stamp far ahead")
         let elsewhere = WireValue(key: "sgy:b.schoology.com/a/1111", field: "done", value: .bool(true), at: Stamp(ms: 1, by: "ext-1"))
@@ -348,8 +348,53 @@ final class SharedSyncTests: XCTestCase {
             }
             return
         }
+        // Appearance changes: course:<section id>:nickname|color|pinned:<value>, look:accent:<hex>, look:density:<name>, preset:delete:<id>
+        if parts[0] == "course" {
+            try store.mutate { data in
+                guard let i = data.courses.firstIndex(where: { $0.schoologyIDs?.contains(parts[1]) == true }) else { return }
+                switch parts[2] {
+                case "nickname": data.courses[i].nickname = parts[3].isEmpty ? nil : parts[3]
+                case "color": data.courses[i].colorHex = parts[3]
+                case "pinned": data.courses[i].pinned = parts[3] == "true"
+                default: break
+                }
+                data.courses[i].modifiedAt = Date()
+            }
+            return
+        }
+        if parts[0] == "look" {
+            try store.mutate { data in
+                var l = data.preferences.look ?? LookState()
+                if parts[1] == "accent" { l.accent = parts[2] } else if parts[1] == "density" { l.density = parts[2] } else if parts[1] == "theme" { l.theme = parts[2] }
+                data.preferences.look = l
+            }
+            return
+        }
+        if parts[0] == "preset" {
+            try store.mutate { data in
+                if let i = data.presets.firstIndex(where: { $0.presetID == parts[2] }) { data.presets[i].deletedAt = Date(); data.presets[i].modifiedAt = Date() }
+            }
+            return
+        }
         let record = try XCTUnwrap(store.data.assignments.first { $0.schoologyID == parts[0] }).id
         try store.mutate { AssignmentActions.apply(parts[1] == "done" ? .complete : .reopen, to: [record], in: &$0) }
+    }
+    /// A reply is paged by size too: large values never push it over what Chrome accepts, and every value still arrives once.
+    func testRepliesArePagedBySizeAndEveryValueArrivesOnce() throws {
+        let big = String(repeating: "x", count: 19_000)
+        let values = (0..<120).map { WireValue(key: "crs:\(host)/71\(String(format: "%02d", $0))", field: "nickname", value: .string(big), at: Stamp(ms: 5, by: "ext-1")) }
+        var pages: [[WireValue]] = []
+        var rest = values
+        while !rest.isEmpty {
+            let page = BridgeHost.page(rest)
+            XCTAssertFalse(page.isEmpty)
+            XCTAssertLessThanOrEqual(try JSONEncoder().encode(page).count, BridgeHost.maxReplyBytes)
+            pages.append(page); rest.removeFirst(page.count)
+        }
+        XCTAssertGreaterThan(pages.count, 1)
+        XCTAssertEqual(pages.flatMap { $0 }.map(\.key), values.map(\.key))
+        let one = BridgeHost.page([values[0]], bytes: 10)
+        XCTAssertEqual(one.count, 1, "a value over the limit still goes alone")
     }
 }
 
@@ -375,4 +420,5 @@ final class SharedSyncSafetyTests: XCTestCase {
         let elsewhere = try ExtensionImport.decode(Data(item.replacingOccurrences(of: "a.schoology", with: "b.schoology").data(using: .utf8).map { Data(#"{"format":"nexusdesk-import","formatVersion":1,"assignments":["#.utf8) + $0 + Data("]}".utf8) }!))
         XCTAssertNotNil(ExtensionImport.otherAccount(elsewhere, data))
     }
+
 }

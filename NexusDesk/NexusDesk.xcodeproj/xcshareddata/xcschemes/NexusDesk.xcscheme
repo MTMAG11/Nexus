@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Scheme
    LastUpgradeVersion = "1600"
-   version = "1.7">
+   version = "1.3">
    <BuildAction
       parallelizeBuildables = "YES"
       buildImplicitDependencies = "YES"
-      buildArchitectures = "Automatic"
-      runPostActionsOnFailure = "NO">
+      buildArchitectures = "Automatic">
       <BuildActionEntries>
          <BuildActionEntry
             buildForTesting = "YES"
@@ -17,7 +16,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "5BA65B5391025322138938F2"
-               BuildableName = "NexusDesk.app"
+               BuildableName = "Nexus Desk Dev.app"
                BlueprintName = "NexusDesk"
                ReferencedContainer = "container:NexusDesk.xcodeproj">
             </BuildableReference>
@@ -28,13 +27,12 @@
       buildConfiguration = "Debug"
       selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
       selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
-      shouldUseLaunchSchemeArgsEnv = "YES"
-      onlyGenerateCoverageForSpecifiedTargets = "NO">
+      shouldUseLaunchSchemeArgsEnv = "YES">
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "5BA65B5391025322138938F2"
-            BuildableName = "NexusDesk.app"
+            BuildableName = "Nexus Desk Dev.app"
             BlueprintName = "NexusDesk"
             ReferencedContainer = "container:NexusDesk.xcodeproj">
          </BuildableReference>
@@ -59,12 +57,10 @@
                BlueprintIdentifier = "NexusNativeMessagingTests"
                BuildableName = "NexusNativeMessagingTests"
                BlueprintName = "NexusNativeMessagingTests"
-               ReferencedContainer = "container:.">
+               ReferencedContainer = "container:">
             </BuildableReference>
          </TestableReference>
       </Testables>
-      <CommandLineArguments>
-      </CommandLineArguments>
    </TestAction>
    <LaunchAction
       buildConfiguration = "Debug"
@@ -81,13 +77,11 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "5BA65B5391025322138938F2"
-            BuildableName = "NexusDesk.app"
+            BuildableName = "Nexus Desk Dev.app"
             BlueprintName = "NexusDesk"
             ReferencedContainer = "container:NexusDesk.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
-      <CommandLineArguments>
-      </CommandLineArguments>
       <EnvironmentVariables>
          <EnvironmentVariable
             key = "NEXUSDESK_HOME"
@@ -107,13 +101,11 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "5BA65B5391025322138938F2"
-            BuildableName = "NexusDesk.app"
+            BuildableName = "Nexus Desk Dev.app"
             BlueprintName = "NexusDesk"
             ReferencedContainer = "container:NexusDesk.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
-      <CommandLineArguments>
-      </CommandLineArguments>
    </ProfileAction>
    <AnalyzeAction
       buildConfiguration = "Debug">

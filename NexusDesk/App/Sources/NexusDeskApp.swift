@@ -26,8 +26,8 @@ struct NexusDeskApp: App {
         Window("Nexus Desk", id: "main") {
             if let model {
                 RootView()
+                    .deskThemed()
                     .environment(model)
-                    .tint(Theme.accent)
                     .frame(minWidth: 940, minHeight: 620)
                     .onAppear { model.start() }
             } else {
@@ -39,6 +39,9 @@ struct NexusDeskApp: App {
             }
         }
         .defaultSize(width: 1200, height: 780)
+        Settings {
+            if let model { SettingsView().deskThemed().environment(model) }
+        }
         MenuBarExtra(isInserted: $menuBarEnabled) {
             if let model { MenuBarContent().environment(model) } else { Text("Nexus Desk couldn’t open its data.") }
         } label: {
@@ -53,13 +56,10 @@ struct NexusDeskApp: App {
                     Button("New Assignment") { model.newAssignment() }.keyboardShortcut("a", modifiers: [.command, .shift])
                     Button("Quick Capture") { model.showQuickCapture() }.keyboardShortcut("k", modifiers: [.command, .shift])
                 }
-                CommandGroup(replacing: .appSettings) {
-                    Button("Settings…") { model.section = .settings }.keyboardShortcut(",")
-                }
                 CommandMenu("Go") {
                     Button("Search…") { model.showSearch = true }.keyboardShortcut("k")
                     Divider()
-                    ForEach(Array(Section.allCases.enumerated()), id: \.element) { index, section in
+                    ForEach(Array(Section.allCases.filter { $0 != .settings }.enumerated()), id: \.element) { index, section in
                         Button(section.rawValue) { model.section = section }
                             .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
                     }

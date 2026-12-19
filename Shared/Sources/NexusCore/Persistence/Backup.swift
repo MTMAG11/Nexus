@@ -200,7 +200,7 @@ public enum Backup {
     /// Refuses data that could not have come from the app, and drops links that are unsafe to open.
     static func validate(_ data: inout AppData) throws {
         let bad = StoreError("The backup contains invalid data and was not restored.")
-        let kinds: [[any Record]] = [data.tasks, data.assignments, data.projects, data.courses, data.events, data.notes, data.syncRuns, data.workSessions, data.timetables]
+        let kinds: [[any Record]] = [data.tasks, data.assignments, data.projects, data.courses, data.events, data.notes, data.syncRuns, data.workSessions, data.timetables, data.presets]
         for records in kinds {
             guard records.count <= maxRecords, Set(records.map { $0.id }).count == records.count else { throw bad }
         }
@@ -233,6 +233,8 @@ public enum Backup {
         }
         for p in data.projects { try check([p.name, p.details, p.notes] + p.milestones.map(\.title), [p.deadline]) }
         for n in data.notes { try check([n.title, n.body], []) }
+        for p in data.presets { try check([p.presetID, p.name], [p.deletedAt]); guard p.presetID.range(of: "^[a-zA-Z0-9_-]{1,40}$", options: .regularExpression) != nil, data.presets.count <= 2000 else { throw bad } }
+        for c in data.courses { try check([c.nickname ?? "", c.icon ?? "", c.cover ?? ""], []) }
         for t in data.timetables {
             try check([t.name] + t.classes.flatMap { [$0.name, $0.room, $0.teacher, $0.notes] } + t.exceptions.map(\.name)
                       + t.periods.flatMap { [$0.label, $0.name ?? ""] } + t.activities.flatMap { [$0.name, $0.location ?? "", $0.notes ?? ""] }, [])

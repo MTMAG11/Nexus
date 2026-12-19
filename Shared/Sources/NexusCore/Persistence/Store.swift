@@ -29,6 +29,10 @@ struct Migration {
             // Sharing changes with the extension adds two kinds of record. Nothing existing changes. An older app
             // would change done marks without stamping them, so it must not open the file.
         },
+        Migration { _ in
+            // 1.4.3 adds saved theme presets (a new kind of record) and optional course look fields. Nothing existing
+            // changes. An older app would drop presets and course looks it rewrites, so it must not open the file.
+        },
     ]
 }
 
@@ -110,6 +114,7 @@ public final class Store {
         let prefs: [Preferences] = try loadRecords("preferences")
         data.preferences = prefs.first ?? Preferences()
         data.sharedValues = try loadRecords("sharedValue")
+        data.presets = try loadRecords("themePreset")
         let links: [SyncLink] = try loadRecords("syncLink")
         data.syncLink = links.first
     }
@@ -131,6 +136,7 @@ public final class Store {
         var next = data
         let result = try body(&next)
         if stamping, next != data { SharedSync.capture(before: data, after: &next, replica: replica, now: Date()) }
+        LookSync.pruneDeletionRecords(&next)
         guard next != data else { return result }
         try db.transaction {
             try write("task", old: data.tasks, new: &next.tasks)
@@ -143,6 +149,7 @@ public final class Store {
             try write("workSession", old: data.workSessions, new: &next.workSessions)
             try write("timetable", old: data.timetables, new: &next.timetables)
             try write("sharedValue", old: data.sharedValues, new: &next.sharedValues)
+            try write("themePreset", old: data.presets, new: &next.presets)
             var link = next.syncLink.map { [$0] } ?? []
             try write("syncLink", old: data.syncLink.map { [$0] } ?? [], new: &link)
             next.syncLink = link.first

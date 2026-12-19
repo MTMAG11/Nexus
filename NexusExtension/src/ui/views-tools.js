@@ -67,7 +67,7 @@
           area, h('div', { class: 'row' }, btn('Save', () => ctx.act.op('setNote', { key, text: area.value })), btn('Delete', () => ctx.act.op('setNote', { key, text: '' }), { kind: 'danger' }), h('span', { class: 'small muted' }, 'Edited ' + ago(n.at)))));
       })) : empty('No notes yet. Add one to an assignment from the Assignments page.');
     }
-    return h('div', { class: 'stack' }, h('div', { class: 'head' }, h('h1', {}, 'Bookmarks and notes'), h('p', { class: 'muted small' }, 'Stored privately on this device, for this Schoology account only.')),
+    return h('div', { class: 'stack' }, h('div', { class: 'head' }, h('h1', {}, 'Bookmarks and notes')),
       tabs([['bookmarks', 'Bookmarks'], ['notes', 'Notes']], tab, (t) => ctx.act.go('library', { tab: t }), 'Library'), body);
   }
 

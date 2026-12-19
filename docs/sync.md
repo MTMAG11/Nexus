@@ -157,6 +157,70 @@ switches it on; a restored event joins sharing already switched on, stamped with
 Test cases: `calendar-sync-vectors.json` (events to values and back, incomplete and refused values), run by both
 products, and `event-vectors.json` / `schedule-vectors.json` for the engines.
 
+## Looks and presets (protocol 3)
+
+Protocol 3 shares how things look, not what they contain. The two products keep their own layouts (dashboard, navigation,
+window) and only agree on these. Contract: `Contracts/look-sync-vectors.json`, run by both
+(`NexusExtension/src/core/looksync.js`, `Shared/Sources/NexusCore/Sync/AppearanceValues.swift`).
+
+| Key | Fields |
+|---|---|
+| `crs:<school host>/<course number>` | `color`, `nickname`, `icon`, `pinned`, `hidden`, `order`, `cover`, `coverStyle`, `coverHeight` |
+| `app:look` | `theme`, `accent`, `density`, `fontScale`, `backgroundArt`, `tweaks:<theme id>` |
+| `pre:<theme id>` | `name`, `theme` (the shared `nexus-theme` object), `deleted` |
+
+- Unset is `null`, so clearing a nickname or a cover travels like any change. A preset is never hard-deleted: `deleted: true`.
+- A course that only just appeared (imported, restored) is not a decision and is not stamped. A value that arrives is
+  applied without a stamp of the receiver's own, and only where it just won, so a restored backup is never undone.
+- First connection: the extension is authoritative for course looks and the active theme; Desk offers only its saved presets.
+- A peer that speaks protocol 2 is never sent these values, and what a protocol 2 request sends of this kind is refused.
+- Layout and navigation preferences, grades, history, notes and anything private are not part of this and never travel.
+- Pictures: a cover is `lib:<id>`, an `https://` address, or `asset:<24 hex>`: the first 12 bytes of the SHA-256 of the
+  picture's data URL, so the same picture is the same asset in both products and every transfer is checked against its
+  name. The `asset` request (`list`, `get`, `put`) moves a picture in parts of at most 400,000 characters, a few per round.
+  Chunks are staged by the bridge (it still writes no database); Nexus Desk checks the picture and files it, up to 64 MB.
+  When the extension's picture budget (5 million characters) or Desk's is full, the side that cannot keep a picture says so
+  and removes nothing.
+
+### Account scoping, defaults, pages and the background (1.4.3 audit)
+
+- **Every request that moves grades or pictures names its account** (`account: {host, userId}`). The bridge answers `not-linked` when
+  Desk is linked to nobody and `other-account` when the requester is not the linked account, before anything is staged. Only a grades
+  *clear* is also accepted from the account that owns the held grades while unlinked, so consent withdrawn is always honoured.
+  A refused request changes nothing. A stale tab or another account cannot overwrite or leak the current account's data.
+- **Facts the page works out** (official grades, default colours and covers, school time zone) are stored per account scope
+  (`nx:deskFacts`); the page sends its own scope and the background rejects a mismatch.
+- **Defaults** (a course's colour, library cover and drawn art) are sent as ordinary values at stamp 0,
+  so a choice made anywhere beats them. The snapshot file and live sync use the same resolver (`NexusLookSync.defaultValues`).
+- **`backgroundArt`** (`asset:<24 hex>`) is the extension's own page background (a picture, or a packaged scene read from the
+  extension's files so it stays animated). Desk draws it behind its pages with the theme's opacity, blur, fit and position and never
+  sends it back. It is **not** a stamp-0 default: it travels with a real, strictly rising stamp (the time it changed) so replacing it,
+  removing it (`null`) and returning to an earlier picture are never refused as equal or older; only the latest state is sent after
+  an offline period. The extension keeps the copy only while it is the active background.
+- **Whose pictures:** the shared asset store is by content, so each picture carries a record (`<id>.owners`) that says one of three
+  things, never guessed: *shared* (chosen in Desk, marked on purpose), *owned* (a list of the accounts whose extension sent it) or
+  *unknown* (no record, or one that cannot be read: an older build, an interrupted write, damage). `list`/`get` serve shared pictures
+  and the requesting account's own; unknown pictures are kept and shown in Desk but offered to nobody until an account proves it holds
+  one by sending it again, which makes it that account's. A picture is never kept without its record (a failed record write refuses
+  or keeps it staged for the next round); an unlabelled staged picture is dropped, since the extension still has its copy. Unlinking and linking another account therefore never exposes the first account's pictures, and nothing is deleted.
+- **Saved themes:** at most 60 live themes on both sides (`Contracts/theme-tokens.json`). A theme deleted before it ever arrived
+  leaves no record in Desk (the deletion is a value); one that does not fit waits as a value, is shown as "N waiting" in Desk's
+  Appearance settings and appears when there is room. The extension keeps arrivals beyond 60 as values, counts them ("N saved themes from Nexus Desk are waiting" in Settings › Nexus Desk), and
+  takes them in when there is room. A deleted theme is only a stamped value: Desk removes its record once the deletion is stamped, so creating
+  and deleting themes never piles records up (a backup holds at most 2000 records of this kind); an older live value for a deleted id
+  never brings it back, a later one does.
+- **Grades consent:** the extension records an upload as possible before sending it, so a lost reply is still cleared when consent is
+  withdrawn. Withdrawal does not depend on a linked exchange: a durable request (`nx:deskGradesClear`, one per account) is made as soon as
+  sharing is turned off, the Nexus Desk link is switched off, the account is unlinked, settings are reset or everything is erased (the
+  request survives the erase), and it is delivered on the next round, on a 5-minute retry alarm, at browser start and after a restore. A new
+  upload never overtakes an undelivered withdrawal; Desk keeps a clear request until the erase really happened; a snapshot staged before a withdrawal never comes back;
+  one staged after (sharing turned on again) is kept.
+- **Pages** of values are cut by bytes as well as by count: at most 700,000 bytes from Desk, 1.5 million characters from the
+  extension, never empty, every value exactly once.
+- **Snapshot import** validates everything first, applies on a working copy and commits once; it refuses another linked account and
+  never replaces newer held grades with older ones.
+- **Status** (overdue and the rest) has one written meaning and `Contracts/status-vectors.json`, run by both products.
+
 ## Adding a field later (notes, course colours)
 
 1. Choose a `field` name and the rule: *newer wins* (a value) or *keep both* (free text: store a conflict copy).
@@ -164,8 +228,11 @@ products, and `event-vectors.json` / `schedule-vectors.json` for the engines.
 3. Add cases to `sync-vectors.json` and to both test suites.
 4. Add it to the complete backup and restore in the same change.
 
-The transport, the paging, the link and the status do not change. A field must be small; large items (pictures) are
-not sent this way.
+- Library and web covers: a course's `cover` stays `lib:<id>` or `https://…`; the extension also sends `coverArt`, an `asset:<id>` copy Desk can show. A packaged animated GIF is copied byte for byte (animated); a drawn library scene is rendered to a still; a web picture is copied as a still only when the student already allows pictures from the internet and the site lets it be read (otherwise Desk draws the course colour). Made once per cover by an extension page (`ui/coverart.js`) or the background, checked like any picture, deduplicated by content, never fetched by Desk. Desk never writes `coverArt`.
+- Snapshot file (`nexus-desk-snapshot`, v1): the extension's Settings › Nexus Desk › Test copy saves what the link would send (import payloads, every look/done/calendar value, pictures, optionally grades) for a Desk using its own test data (`Import Snapshot…`, refused otherwise). One time, read only, links nothing.
+- Grades (optional, one way): not a synced value, so no stamps or merging. When the student turns on `deskShare.grades` in the extension, each sync round sends a `grades` snapshot (`put`) if it changed (digest kept in `nx:deskGradesSent`); turning it off sends `clear`. Desk replaces its copy wholesale and never sends grades back.
+
+The transport, the paging, the link and the status do not change. A field must be small; pictures use the asset request above.
 
 ## Limits
 

@@ -13,12 +13,12 @@ struct CalendarView: View {
                     .pickerStyle(.segmented).labelsHidden().fixedSize()
                 HStack(spacing: 2) {
                     Button { move(-1) } label: { Image(systemName: "chevron.left") }.keyboardShortcut("[", modifiers: .command)
-                    Button("Today") { model.calendarDate = Date() }.keyboardShortcut("t", modifiers: .command)
+                    Button("Today") { model.calendarDate = Date() }.keyboardShortcut("t", modifiers: .command).fixedSize()
                     Button { move(1) } label: { Image(systemName: "chevron.right") }.keyboardShortcut("]", modifiers: .command)
                 }
-                DatePicker("Go to", selection: $model.calendarDate, displayedComponents: .date).labelsHidden()
+                DatePicker("Go to", selection: $model.calendarDate, displayedComponents: .date).labelsHidden().fixedSize()
                 CategoryFilter()
-                Button { model.showPlanning = true } label: { Label("Planning", systemImage: "chart.bar.xaxis") }.help("Estimates, work sessions and workload. Optional.")
+                Button { model.showPlanning = true } label: { Label("Planning", systemImage: "chart.bar.xaxis").labelStyle(.iconOnly) }.help("Estimates, work sessions and workload. Optional.")
                 Button { model.editor = .newEvent(model.calendarDate) } label: { Label("New Event", systemImage: "plus") }
                     .buttonStyle(.borderedProminent)
             }
@@ -64,12 +64,12 @@ private struct ItemChip: View {
     var body: some View {
         let color = Color(hex: item.colorHex)
         HStack(spacing: 3) {
-            if let icon = item.icon { Image(systemName: icon).font(.system(size: 9)) }
+            if let icon = item.icon { Image(systemName: icon).deskFont(size: 9) }
             Text(item.title).strikethrough(item.completed).lineLimit(1)
             if showTime && !item.allDay { Text(Format.time(item.start)).foregroundStyle(.secondary).lineLimit(1) }
             Spacer(minLength: 0)
         }
-        .font(.caption)
+        .deskFont(.caption)
         .padding(.horizontal, 5)
         .padding(.vertical, 2)
         // Events are filled; deadlines are outlined so the two are easy to tell apart.
@@ -120,7 +120,7 @@ private struct TimeGrid: View {
                         ForEach(banners.prefix(days.count == 1 ? 20 : 4)) { ItemChip(item: $0, showTime: true) }
                         if days.count > 1 && banners.count > 4 {
                             Button("+\(banners.count - 4) more") { model.calendarDate = day; model.calendarMode = .day }
-                                .buttonStyle(.link).font(.caption)
+                                .buttonStyle(.link).deskFont(.caption)
                         }
                     }
                     .frame(maxWidth: .infinity)
@@ -135,14 +135,14 @@ private struct TimeGrid: View {
                         VStack(spacing: 0) {
                             ForEach(0..<24, id: \.self) { hour in
                                 Text(cal.date(bySettingHour: hour, minute: 0, second: 0, of: days[0])!.formatted(.dateTime.hour()))
-                                    .font(.caption2).foregroundStyle(.secondary)
+                                    .deskFont(.caption2).foregroundStyle(.secondary)
                                     .frame(width: gutter - 6, height: hourHeight, alignment: .topTrailing)
                                     .padding(.trailing, 6)
                                     .id(hour)
                             }
                         }
                         ForEach(days, id: \.self) { day in
-                            column(day, items.filter { !isBanner($0) && covers($0, day) })
+                            column(day, items.filter { (!isBanner($0) || ($0.isDeadline && !$0.allDay)) && covers($0, day) })
                         }
                     }
                 }
@@ -178,18 +178,36 @@ private struct TimeGrid: View {
                     }
                 }
                 ForEach(lanes(items, on: day), id: \.0.id) { item, lane, count in
-                    let top = max(0, item.start.timeIntervalSince(day) / 3600) * hourHeight
-                    let bottom = min(24, item.end.timeIntervalSince(day) / 3600) * hourHeight
+                    let due = item.isDeadline
+                    let top = min(max(0, item.start.timeIntervalSince(day) / 3600) * hourHeight, due ? hourHeight * 24 - 26 : .infinity)
+                    let bottom = due ? top + 26 : min(24, item.end.timeIntervalSince(day) / 3600) * hourHeight
                     let width = geo.size.width / CGFloat(count)
                     let color = Color(hex: item.colorHex)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(item.title).font(.caption.weight(.semibold))
-                        Text(Format.time(item.start)).font(.caption2).foregroundStyle(.secondary)
+                    Group {
+                        if due {
+                            // An assignment: drawn at the minute it is due, its top edge on that time, outlined like the deadline chips above.
+                            HStack(spacing: 4) {
+                                Image(systemName: item.completed ? "checkmark.circle.fill" : "flag.fill").deskFont(size: 9)
+                                Text(item.title).deskFont(.caption, weight: .semibold).strikethrough(item.completed).lineLimit(1)
+                                Text(Format.time(item.start)).deskFont(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                        } else {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(item.title).deskFont(.caption, weight: .semibold)
+                                Text(Format.time(item.start)).deskFont(.caption2).foregroundStyle(.secondary)
+                            }
+                        }
                     }
                     .padding(4)
-                    .frame(width: width - 3, height: max(22, bottom - top - 1), alignment: .topLeading)
-                    .background(color.opacity(0.22), in: RoundedRectangle(cornerRadius: 6))
-                    .overlay(alignment: .leading) { RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 3) }
+                    .frame(width: width - 3, height: due ? 26 : max(22, bottom - top - 1), alignment: .topLeading)
+                    .background(color.opacity(due ? 0.10 : 0.22), in: RoundedRectangle(cornerRadius: 6))
+                    .overlay {
+                        if due { RoundedRectangle(cornerRadius: 6).strokeBorder(color.opacity(0.85), style: StrokeStyle(lineWidth: 1, dash: [3, 2])) }
+                    }
+                    .overlay(alignment: due ? .top : .leading) {
+                        if due { Rectangle().fill(color).frame(height: 2) } else { RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 3) }
+                    }
+                    .opacity(item.completed ? 0.55 : 1)
                     .clipped()
                     .contentShape(Rectangle())
                     .onTapGesture { model.open(item) }
@@ -234,7 +252,7 @@ private struct MonthGrid: View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 ForEach(days.prefix(7), id: \.self) { d in
-                    Text(d.formatted(.dateTime.weekday(.abbreviated))).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                    Text(d.formatted(.dateTime.weekday(.abbreviated))).deskFont(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
                 }
             }
             .padding(.bottom, 4)
@@ -269,7 +287,7 @@ private struct MonthGrid: View {
                 .background(Circle().fill(cal.isDateInToday(day) ? Theme.accent : .clear))
             ForEach(mine.prefix(mine.count > visible ? visible - 1 : visible)) { ItemChip(item: $0) }
             if mine.count > visible {
-                Text("+\(mine.count - max(0, visible - 1)) more").font(.caption).foregroundStyle(.secondary)
+                Text("+\(mine.count - max(0, visible - 1)) more").deskFont(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
         }
@@ -313,13 +331,13 @@ private struct AgendaList: View {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 8) {
                             Text(cal.isDateInToday(day) ? "Today" : cal.isDateInTomorrow(day) ? "Tomorrow" : day.formatted(.dateTime.weekday(.wide)))
-                                .font(.headline).foregroundStyle(cal.isDateInToday(day) ? Theme.accent : .primary)
+                                .deskFont(.headline).foregroundStyle(cal.isDateInToday(day) ? Theme.accent : .primary)
                             Text(day.formatted(.dateTime.month().day())).foregroundStyle(.secondary)
                         }
                         ForEach(items.filter { covers($0, day) }.sorted(by: order)) { item in
                             HStack(spacing: 10) {
                                 Text(item.allDay ? "All day" : item.isDeadline ? "Due" : "\(Format.time(item.start))–\(Format.time(item.end))")
-                                    .font(.caption).foregroundStyle(.secondary).monospacedDigit().frame(width: 96, alignment: .leading)
+                                    .deskFont(.caption).foregroundStyle(.secondary).monospacedDigit().frame(width: 96, alignment: .leading)
                                 ItemChip(item: item)
                             }
                         }

@@ -20,7 +20,7 @@ struct SchoolView: View {
         let selected = selection.intersection(groups.flatMap { $0.items.map(\.id) })
 
         VStack(spacing: 0) {
-            PageHeader(title: "School", subtitle: subtitle) {
+            PageHeader(title: model.selectedCourseID == nil ? "Courses" : "Assignments", subtitle: model.selectedCourseID == nil ? subtitle : "") {
                 TextField("Filter", text: $query).textFieldStyle(.roundedBorder).frame(width: 160)
                 if model.hasFeedURL {
                     Button { Task { await model.syncFeed(announce: true) } } label: {
@@ -38,18 +38,11 @@ struct SchoolView: View {
                 Label(error, systemImage: "wifi.exclamationmark").foregroundStyle(.red)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).padding(.bottom, 6)
             }
-            if !courses.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 2) {
-                        courseCard(nil, all)
-                        ForEach(courses) { course in
-                            courseCard(course, all)
-                                .contextMenu { Button("Edit Course…") { editingCourse = course } }
-                        }
-                    }
-                    .padding(.horizontal, 24)
-                }
-                .padding(.bottom, 10)
+            if model.selectedCourseID == nil {
+                CoursesOverview { editingCourse = $0 }
+            } else {
+            if let course = model.course(model.selectedCourseID) {
+                CourseHeader(course: course) { editingCourse = course }.padding(.horizontal, 28).padding(.bottom, 12)
             }
             HStack {
                 Picker("Show", selection: $model.assignmentFilter) {
@@ -73,7 +66,7 @@ struct SchoolView: View {
                     Text("Course pages synced \(Format.stamp(scanned))\(course.scanComplete == false ? " · incomplete" : "")")
                     ForEach(course.scanWarnings ?? [], id: \.self) { Text($0).foregroundStyle(Theme.warm) }
                 }
-                .font(.caption).foregroundStyle(.secondary)
+                .deskFont(.caption).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 24).padding(.bottom, 4)
             }
@@ -87,7 +80,7 @@ struct SchoolView: View {
                             ForEach(group.items) { AssignmentRow(assignment: $0, selectable: true).tag($0.id) }
                         } header: {
                             HStack(spacing: 6) {
-                                Text(group.kind.rawValue).font(.subheadline.weight(.semibold))
+                                Text(group.kind.rawValue).deskFont(.subheadline, weight: .semibold)
                                     .foregroundStyle(group.kind == .overdue ? Color.red : .primary)
                                 Text("\(group.items.count)").foregroundStyle(.secondary).monospacedDigit()
                             }
@@ -105,6 +98,7 @@ struct SchoolView: View {
                 .onDeleteCommand { if !selected.isEmpty { model.bulk(.delete, selected) } }
             }
             if selected.count > 1 { selectionBar(selected) }
+            }
         }
         .onChange(of: model.assignmentFilter) { selection = [] }
         .sheet(item: $editingCourse) { CourseEditor(course: $0).environment(model) }
@@ -205,7 +199,7 @@ struct AssignmentMenu: View {
             if chosen.contains(where: { !$0.isCompleted }) { Button("Mark Done") { model.bulk(.complete, ids) } }
             if chosen.contains(where: \.isCompleted) { Button("Mark Not Done") { model.bulk(.reopen, ids) } }
             if chosen.contains(where: \.isArchived) { Button("Move to Open") { model.bulk(.reopen, ids) } }
-            if chosen.allSatisfy({ $0.isOverdue(now: model.now) }) {
+            if chosen.allSatisfy({ $0.isOverdue(now: model.now, calendar: model.schoolCalendar) }) {
                 Button("Move to Earlier") { model.bulk(.moveToEarlier, ids) }
             }
             Button(isPriority ? "Remove from Today's Priorities" : "Make a Priority for Today") {

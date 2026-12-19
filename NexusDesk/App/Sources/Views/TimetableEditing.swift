@@ -17,7 +17,7 @@ struct PeriodsEditor: View {
                 Text("Colour").frame(width: 50)
                 Text("Course").frame(width: 150, alignment: .leading)
                 Color.clear.frame(width: 52)
-            }.font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            }.deskFont(.caption, weight: .semibold).foregroundStyle(.secondary)
             ForEach(periods.indices, id: \.self) { i in
                 let p = periods[i]
                 HStack(spacing: 8) {
@@ -48,8 +48,6 @@ struct PeriodsEditor: View {
                     ForEach([4, 5, 6, 7, 8, 9, 10], id: \.self) { n in Button("1 to \(n)") { number(n) } }
                 }.fixedSize()
             }
-            Text("Use any labels: 1, 2, 3, A, B, Block C. The class you enter here appears everywhere that period is used. Leave it empty for a period you have no class in.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -179,9 +177,9 @@ struct TimetableSetupSheet: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Set Up Your Timetable").font(.title3.weight(.semibold))
+                Text("Set Up Your Timetable").deskFont(.title3, weight: .semibold)
                 Spacer()
-                Text("Your progress is kept if you close this.").font(.callout).foregroundStyle(.secondary)
+                Text("Your progress is kept if you close this.").deskFont(.callout).foregroundStyle(.secondary)
             }
             HStack(spacing: 6) {
                 ForEach(Array(Self.steps.enumerated()), id: \.offset) { i, name in
@@ -205,7 +203,7 @@ struct TimetableSetupSheet: View {
         let errors = plan.wrappedValue.issues().filter(\.isError)
         return HStack {
             Button("Discard Setup…") { confirmDiscard = true }
-            if step == 4, let first = errors.first { Label(first.message, systemImage: "xmark.octagon.fill").foregroundStyle(.red).font(.callout) }
+            if step == 4, let first = errors.first { Label(first.message, systemImage: "xmark.octagon.fill").foregroundStyle(.red).deskFont(.callout) }
             Spacer()
             Button("Close") { dismiss() }.keyboardShortcut(.cancelAction).help("Closes this window and keeps what you entered")
             if step > 0 { Button("Back") { model.setupStep = step - 1 } }
@@ -236,7 +234,7 @@ struct TimetableSetupSheet: View {
                 Picker("Schedule type", selection: Binding(get: { p.wrappedValue.kind }, set: { p.wrappedValue.kind = $0; p.wrappedValue.resetDays(symbols: symbols) })) {
                     ForEach(Timetable.Starter.allCases, id: \.self) { Text($0.label).tag($0) }
                 }.pickerStyle(.radioGroup)
-                Text(description(p.wrappedValue.kind)).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(description(p.wrappedValue.kind)).deskFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 if p.wrappedValue.kind == .rotation {
                     Stepper("Days in the rotation: \(p.wrappedValue.rotationLength)", value: Binding(get: { p.wrappedValue.rotationLength }, set: { p.wrappedValue.rotationLength = $0; p.wrappedValue.resetDays(symbols: symbols) }), in: 2...12)
                 }
@@ -258,9 +256,8 @@ struct TimetableSetupSheet: View {
                             ForEach(AcademicStarter.allCases, id: \.self) { Text($0.label).tag(AcademicStarter?.some($0)) }
                         }
                         if p.wrappedValue.academicStarter != nil {
-                            if p.wrappedValue.end == nil { Label("Turn on “Has an end date” above so the year can be divided.", systemImage: "info.circle").font(.callout).foregroundStyle(Theme.warm) }
+                            if p.wrappedValue.end == nil { Label("Turn on “Has an end date” above so the year can be divided.", systemImage: "info.circle").deskFont(.callout).foregroundStyle(Theme.warm) }
                             Toggle("Start the rotation again at its first day in each period", isOn: p.restartEachPeriod)
-                            Text("The periods start with the same classes and schedule as the year. You can change any of them later without rebuilding anything.").font(.caption).foregroundStyle(.secondary)
                         }
                     }.padding(.top, 6)
                 }
@@ -307,7 +304,7 @@ struct TimetableSetupSheet: View {
                         p.wrappedValue.structure = SetupPlan.evenSlots(classSlots: slotCount, firstStart: firstStart, length: length, gap: gap)
                         note = "Laid out \(slotCount) class slots. Add Lunch or other entries below, and adjust any time."
                     }
-                    Text(p.wrappedValue.structure.isEmpty ? "" : "Replaces the entries below.").font(.callout).foregroundStyle(Theme.warm)
+                    Text(p.wrappedValue.structure.isEmpty ? "" : "Replaces the entries below.").deskFont(.callout).foregroundStyle(Theme.warm)
                 }
             }
             EditorSection(title: "The day", help: "Add Lunch, Community Time or anything else. Drag entries, or use the arrows, to put them in order.") {
@@ -315,7 +312,7 @@ struct TimetableSetupSheet: View {
                               context: Binding(get: { p.wrappedValue.context }, set: { p.wrappedValue.context = $0 }),
                               showPeriods: false, selection: $selection, note: $note)
                     .frame(height: 330)
-                if let note { Label(note, systemImage: "info.circle").font(.callout).foregroundStyle(.secondary) }
+                if let note { Label(note, systemImage: "info.circle").deskFont(.callout).foregroundStyle(.secondary) }
             }
         }
     }
@@ -328,7 +325,7 @@ struct TimetableSetupSheet: View {
                 HStack {
                     Button("Fill Every Day In Order") { p.wrappedValue.fillSequentially() }
                         .help("Day 1 gets the first periods, day 2 carries on after them, wrapping round. Only if your school works that way.")
-                    Text("Only if your school rotates in order. You can still change any day.").font(.callout).foregroundStyle(.secondary)
+                    Text("Only if your school rotates in order. You can still change any day.").deskFont(.callout).foregroundStyle(.secondary)
                 }
             }
             ForEach(Array(p.wrappedValue.days.enumerated()), id: \.element.id) { i, day in
@@ -350,14 +347,14 @@ struct TimetableSetupSheet: View {
                         }.fixedSize()
                     }
                     if !parsed.unknown.isEmpty {
-                        Label("“\(parsed.unknown.joined(separator: ", "))” is not one of your periods.", systemImage: "xmark.octagon.fill").foregroundStyle(.red).font(.callout)
+                        Label("“\(parsed.unknown.joined(separator: ", "))” is not one of your periods.", systemImage: "xmark.octagon.fill").foregroundStyle(.red).deskFont(.callout)
                     } else if !day.sequenceText.isEmpty && parsed.periods.count != slots {
                         Label(parsed.periods.count > slots ? "\(parsed.periods.count) periods but only \(slots) class slots. The extra \(parsed.periods.count - slots) will not be used."
                               : "\(parsed.periods.count) periods for \(slots) class slots. The last \(slots - parsed.periods.count) will stay empty.", systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(Theme.warm).font(.callout)
-                    } else if !day.sequenceText.isEmpty { Label("\(slots) of \(slots) slots filled", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.accent).font(.callout) }
+                            .foregroundStyle(Theme.warm).deskFont(.callout)
+                    } else if !day.sequenceText.isEmpty { Label("\(slots) of \(slots) slots filled", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.accent).deskFont(.callout) }
                     if built.templates.indices.contains(i) {
-                        Text(built.entryTitles(built.templates[i]).joined(separator: "  ·  ")).font(.callout).foregroundStyle(.secondary)
+                        Text(built.entryTitles(built.templates[i]).joined(separator: "  ·  ")).deskFont(.callout).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -380,7 +377,7 @@ struct TimetableSetupSheet: View {
                     HStack {
                         Text(c.name).fontWeight(.medium)
                         Text(verbatim: c.start == c.end ? "\(c.start)" : "\(c.start) to \(c.end)").foregroundStyle(.secondary)
-                        Text(c.rotation == .pause ? "pauses the rotation" : "keeps the rotation going").font(.caption).foregroundStyle(.secondary)
+                        Text(c.rotation == .pause ? "pauses the rotation" : "keeps the rotation going").deskFont(.caption).foregroundStyle(.secondary)
                         Spacer()
                         Button(role: .destructive) { p.wrappedValue.closures.removeAll { $0.id == c.id } } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless).accessibilityLabel("Remove \(c.name)")
                     }
@@ -400,7 +397,7 @@ struct TimetableSetupSheet: View {
             if !problems.isEmpty {
                 EditorSection(title: "Check") {
                     ForEach(Array(problems.enumerated()), id: \.offset) { _, i in
-                        Label(i.message, systemImage: i.isError ? "xmark.octagon.fill" : "exclamationmark.triangle.fill").foregroundStyle(i.isError ? Color.red : Theme.warm).font(.callout)
+                        Label(i.message, systemImage: i.isError ? "xmark.octagon.fill" : "exclamationmark.triangle.fill").foregroundStyle(i.isError ? Color.red : Theme.warm).deskFont(.callout)
                     }
                 }
             }
@@ -417,18 +414,17 @@ struct TimetableSetupSheet: View {
         let shown = (0..<30).map { first.adding(days: $0) }.map { t.resolve($0, zone: zone) }.filter(\.hasSchool).prefix(6)
         return ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Preview").font(.headline)
-                Text("What the next school days will look like. It updates as you change things.").font(.caption).foregroundStyle(.secondary)
+                Text("Preview").deskFont(.headline)
                 ForEach(Array(shown), id: \.date) { day in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(model.date(day.date).formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())) · \(day.label ?? "")").font(.callout.weight(.semibold))
+                        Text("\(model.date(day.date).formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())) · \(day.label ?? "")").deskFont(.callout, weight: .semibold)
                         ForEach(day.blocks) { b in
                             HStack(spacing: 6) {
                                 Circle().fill(Color(hex: b.colorHex)).frame(width: 7, height: 7)
                                 Text(clockText(b.block.startMinute)).monospacedDigit().foregroundStyle(.secondary).frame(width: 62, alignment: .leading)
                                 Text(b.title).lineLimit(1)
-                                if let name = b.periodName, b.schoolClass != nil { Text(name.replacingOccurrences(of: "Period ", with: "P")).font(.caption).foregroundStyle(.secondary) }
-                            }.font(.caption)
+                                if let name = b.periodName, b.schoolClass != nil { Text(name.replacingOccurrences(of: "Period ", with: "P")).deskFont(.caption).foregroundStyle(.secondary) }
+                            }.deskFont(.caption)
                         }
                     }
                     Divider()
@@ -466,7 +462,7 @@ struct TimetableEditSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack { Text("Edit Timetable").font(.title3.weight(.semibold)); Spacer() }.padding(14)
+            HStack { Text("Edit Timetable").deskFont(.title3, weight: .semibold); Spacer() }.padding(14)
             Divider()
             ScrollView {
                 if t != nil {
@@ -543,13 +539,13 @@ struct TimetableEditSheet: View {
             DatePicker("Starts", selection: Binding(get: { model.date(t!.start) }, set: { t!.start = model.localDate($0) }), displayedComponents: .date)
             Toggle("Has an end date", isOn: Binding(get: { t!.end != nil }, set: { t!.end = $0 ? t!.start.adding(days: 180) : nil }))
             if let end = t!.end { DatePicker("Ends", selection: Binding(get: { model.date(end) }, set: { t!.end = model.localDate($0) }), displayedComponents: .date) }
-            Text("School days").font(.subheadline.weight(.semibold))
+            Text("School days").deskFont(.subheadline, weight: .semibold)
             WeekdayChips(selection: Binding(get: { t!.schoolWeekdays }, set: { t!.schoolWeekdays = $0 })).disabled(locked)
             Picker("When a school day is removed", selection: Binding(get: { t!.defaultClosure }, set: { t!.defaultClosure = $0 })) {
                 Text("Pause the rotation").tag(RotationEffect.pause)
                 Text("Keep the rotation going").tag(RotationEffect.keep)
             }.disabled(locked)
-            if locked { Text("Same as \(parentName). Turn on “Use its own school days and rotation” below to change them for this period.").font(.caption).foregroundStyle(.secondary) }
+            if locked { Text("Same as \(parentName). Turn on “Use its own school days and rotation” below to change them for this period.").deskFont(.caption).foregroundStyle(.secondary) }
         }
     }
 
@@ -570,7 +566,7 @@ struct TimetableEditSheet: View {
                 if t!.parentID != nil {
                     Toggle("Takes its schedule, periods and classes from \(parentName)", isOn: Binding(get: { t!.inherits == true }, set: { t!.inherits = $0 ? true : nil }))
                     Text(t!.inherits == true ? "Only what you change here is kept for this period. Changes to \(parentName) reach it automatically."
-                         : "This is a complete timetable of its own. Changes to \(parentName) do not reach it.").font(.caption).foregroundStyle(.secondary)
+                         : "This is a complete timetable of its own. Changes to \(parentName) do not reach it.").deskFont(.caption).foregroundStyle(.secondary)
                 }
                 if t!.isInheriting && t!.pattern == .rotation {
                     Picker("Rotation at its start", selection: Binding(get: { t!.restartRotation == true }, set: { t!.restartRotation = $0 ? true : nil })) {
@@ -580,7 +576,7 @@ struct TimetableEditSheet: View {
                     Toggle("Use its own school days and rotation", isOn: Binding(get: { t!.ownsDays }, set: { t!.ownDays = $0 ? true : nil }))
                 }
                 TextField("What it is called (optional)", text: Binding(get: { t!.periodKind ?? "" }, set: { t!.periodKind = $0.isEmpty ? nil : $0 }), prompt: Text("Semester, Quarter, Trimester…")).scheduleField()
-                if childCount > 0 { Text("\(childCount) period\(childCount == 1 ? "" : "s") inside it. Manage them from Schedule › Edit Day › Academic Periods.").font(.caption).foregroundStyle(.secondary) }
+                if childCount > 0 { Text("\(childCount) period\(childCount == 1 ? "" : "s") inside it. Manage them from Schedule › Edit Day › Academic Periods.").deskFont(.caption).foregroundStyle(.secondary) }
             }
         }
     }
@@ -597,7 +593,7 @@ struct TimetableEditSheet: View {
                     }.labelsHidden().frame(width: 200).disabled(locked)
                     Button("Edit…") { if let id = day.templateID { openDay(id) } }.disabled(day.templateID == nil)
                     if !shared.isEmpty {
-                        Text("shared with \(shared.joined(separator: ", "))").font(.caption).foregroundStyle(Theme.warm)
+                        Text("shared with \(shared.joined(separator: ", "))").deskFont(.caption).foregroundStyle(Theme.warm)
                         Button("Make Separate Copy") { t = t!.unlinkingRotationDay(day.id) }.disabled(locked)
                     }
                     Spacer()
@@ -611,7 +607,7 @@ struct TimetableEditSheet: View {
                     t!.templates.append(copy)
                     t!.rotationDays.append(RotationDay(label: copy.name, templateID: copy.id))
                 } label: { Label("Add Rotation Day", systemImage: "plus") }.disabled(locked)
-                Text("Starts as a copy of the last day.").font(.callout).foregroundStyle(.secondary)
+                Text("Starts as a copy of the last day.").deskFont(.callout).foregroundStyle(.secondary)
             }
         }
     }
@@ -642,7 +638,7 @@ struct TimetableEditSheet: View {
                 HStack {
                     Circle().fill(a.colorHex.map(Color.init(hex:)) ?? Color.secondary.opacity(0.5)).frame(width: 10, height: 10)
                     Text(a.name).fontWeight(.medium)
-                    Text([a.defaultMinutes.map { "\($0) min" }, a.location].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+                    Text([a.defaultMinutes.map { "\($0) min" }, a.location].compactMap { $0 }.joined(separator: " · ")).deskFont(.caption).foregroundStyle(.secondary)
                     Spacer()
                     Button("Edit…") { activityIsNew = false; activityDraft = a }
                     Button(role: .destructive) { remove(a) } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless).accessibilityLabel("Remove \(a.name)")
@@ -666,7 +662,7 @@ struct TimetableEditSheet: View {
                 let uses = t!.usages(of: s.id).count
                 HStack {
                     Text(s.name).fontWeight(.medium)
-                    Text(uses == 0 ? "not used" : "used on \(uses) date\(uses == 1 ? "" : "s")").font(.caption).foregroundStyle(.secondary)
+                    Text(uses == 0 ? "not used" : "used on \(uses) date\(uses == 1 ? "" : "s")").deskFont(.caption).foregroundStyle(.secondary)
                     Spacer()
                     Button("Edit…") { openDay(s.id) }
                     Button("Duplicate") { var c = s.copy(named: s.name + " copy"); c.special = true; t = t!.addingTemplate(c) }
@@ -689,14 +685,13 @@ struct TimetableEditSheet: View {
                         Button(role: .destructive) { t!.anchors.removeAll { $0.id == a.id } } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless).disabled(t!.anchors.count <= 1).accessibilityLabel("Remove")
                     }
                 }
-                Text("The first one starts the count; later ones are corrections that apply from their date on.").font(.callout).foregroundStyle(.secondary)
                 Divider()
             }
             if t!.exceptions.isEmpty { Text("No holidays or special days.").foregroundStyle(.secondary) }
             ForEach(t!.exceptions) { e in
                 HStack {
                     Text(e.name).fontWeight(.medium)
-                    Text(e.kind == .closed ? "No school" : e.kind == .special ? "Special schedule" : "Corrected day").font(.caption).foregroundStyle(.secondary)
+                    Text(e.kind == .closed ? "No school" : e.kind == .special ? "Special schedule" : "Corrected day").deskFont(.caption).foregroundStyle(.secondary)
                     Spacer()
                     Text(verbatim: e.start == e.end ? "\(e.start)" : "\(e.start) to \(e.end)").foregroundStyle(.secondary)
                     Button(role: .destructive) { t = t!.removingException(e.id) } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless).accessibilityLabel("Remove \(e.name)")
@@ -710,7 +705,7 @@ struct TimetableEditSheet: View {
         if !found.isEmpty {
             EditorSection(title: "Check") {
                 ForEach(Array(found.enumerated()), id: \.offset) { _, p in
-                    Label(p.message, systemImage: p.isError ? "xmark.octagon.fill" : "exclamationmark.triangle.fill").foregroundStyle(p.isError ? Color.red : Theme.warm).font(.callout)
+                    Label(p.message, systemImage: p.isError ? "xmark.octagon.fill" : "exclamationmark.triangle.fill").foregroundStyle(p.isError ? Color.red : Theme.warm).deskFont(.callout)
                 }
             }
         }
@@ -730,7 +725,7 @@ struct NewTermSheet: View {
     var body: some View {
         let old = model.data.timetables.first { $0.id == from }
         VStack(alignment: .leading, spacing: 12) {
-            Text("Copy Into a New Period").font(.headline)
+            Text("Copy Into a New Period").deskFont(.headline)
             Text("This makes an independent copy of “\(old?.name ?? "")” for a new stretch of time, so you can change its classes or times without touching the old one. Past days do not change. To keep following the old one instead, add a period inside it from Academic Periods.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             TextField("Name", text: $name)

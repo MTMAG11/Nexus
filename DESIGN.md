@@ -178,7 +178,53 @@ screen is worse than the prototype, it is not finished.
 - Quick add is a single line at the bottom with "More options"; drag moves in 15-minute steps; every change offers Undo.
 - Not in the calendar: estimated durations, suggested study time, automatic plans.
 
+## Nexus Desk (V1.4.3)
+
+Desk is native first: it follows the Mac (system materials, sidebar, controls, Settings window with ⌘,) and the Day Line is its signature.
+A theme changes how it feels, not what it says: the same information in the same places, drawn with the theme's own skin.
+
+- **One job per screen, no duplicated information.** Today points to Needs attention rather than repeating it; the sidebar count and
+  the page subtitle say what the count is made of; a missing description or an empty project says nothing instead of a placeholder.
+- **A skin is a set of treatments, not a tint.** Panels are cards, a hairline rule, a window (heavy line, hard shadow, striped
+  title bar) or a bracket outline; titles are plain, uppercase, small caps, command (`## `) or a title bar; the selected row is a
+  pill, a bar or inverse video. Square skins stay square whatever the radius says. Glass uses real material blur.
+- **Colour still means a course.** A theme never recolours a course or changes data; the course colour is the only strong colour on a panel.
+- **Legibility is a rule, tested:** text 4.5:1, quiet text 3:1 on both the page and its panels, the sidebar's text and quiet text on the
+  sidebar colour, for every built-in theme (`ThemeContrastTests`). A coloured sidebar never borrows the page's quiet colour.
+- **Backgrounds never fight the content.** Opacity and blur come from the theme; a texture is drawn once and never animated; an
+  animated picture stops when Desk is in the background or the Mac asks for reduced motion; covers and the background never cost
+  anything while nobody is looking.
+- **Native adaptation over literal translation.** Where a web effect would look worse on a Mac (a CSS stripe, a CSS blur), Desk
+  draws the intent with native means. The shared token table (`Contracts/theme-tokens.json`) is the contract; both products clamp to it.
+- **The sidebar is its own system.** It does not take the reading boost: navigation type stays at the Mac's compact sizes
+  (`DeskTheme.nav`, 12.5 rows, 10 caps headings), rows are 26 high, the selected row is a restrained 12% tint (bar or inverse video where
+  the skin says so). Order: the Nexus mark and name; Today, Schedule, Calendar; Work; one Courses heading that folds the list, with an
+  "All" link to the overview; course rows with no indent, a small colour dot, right-aligned counts and the full name as a tooltip. The
+  footer is one bar: a status dot (green synced, amber idle, grey not connected) with one short word, Settings and collapse; the
+  timestamp lives in the tooltip. Width is resizable 188-300 (compact 60: symbols, a dot per course, a red dot for overdue).
+  Native Nexus Light and Dark use the system sidebar material; other skins colour it themselves; no extra glass is added.
+- **Say it once.** Reassurance and how-it-works prose does not sit under controls. How data is handled (local storage, one-way grades,
+  what-ifs and themes never touching Schoology, linked pictures, backups) is stated in one place per product: Settings › Data and
+  privacy in the extension, Settings › Data in Desk. Elsewhere text exists only to label a value, explain an empty or error state, warn
+  before something destructive, or disclose a consent choice in one short line.
+- **Room to read.** Desk's type is Mac-large, not Mac-compact: every size is scaled by `DeskFonts.boost` (1.14) on top of the user's
+  text scale, panels pad 20, rows breathe (10 / `gap(8)`), the content column and Today's rail are wider. This is Desk-only: the shared
+  token defaults in `Contracts/theme-tokens.json` do not change.
+- **An empty screen is a finished state, not a blank one.** With nothing due, Today says "You're clear for today", names the next
+  thing and where it is due, and offers one way on; the page subtitle never repeats it. Empty lists use the same larger treatment.
+- **Connecting is one button.** In the extension, Settings › Nexus Desk shows one **Connect** card (with the optional grades
+  choice) until connected, then one status line with Sync now and Disconnect. Permission, link, check, preview, link and first sync
+  are steps the button takes; it stops only when connecting would remove marks made here, or the app cannot be reached.
+- **Verification is rendered:** every theme is looked at on Today, Projects and Needs attention, wide and narrow, before a change ships.
+
 ## 15. Other platforms
 Keep the sentence, the Day Line, course colours and the truth rules. Desk: native sidebar and type, the current class in
 the menu bar, the Day Line turned upright for a week view. Phone and glances: the current block, minutes left, next item.
 None of those are built yet.
+
+## Desk refinement, V1.4.3 final (design scope frozen)
+- A course's picture is the course's face: behind the Today lead, on the Day Line's class that is on, as tiles in the Courses panel, on its header, in the
+  clear-day state. One picture per area, never repeated within a panel; small surfaces stay a still until pointed at.
+- Fun is feedback, not decoration: completion bounces and taps the trackpad, covers lift and move on hover, the Day Line previews a course on hover.
+- Today's content has a readable maximum width; extra window width is margin, not stretched rows.
+

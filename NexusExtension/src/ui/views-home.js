@@ -169,7 +169,6 @@
     return h('div', { class: 'stack' },
       h('div', { class: 'head' }, h('h1', {}, first.toLocaleString(undefined, { month: 'long', year: 'numeric' })),
         h('div', { class: 'row' }, btn('Previous', () => ctx.act.go('calendar', { month: off - 1 })), btn('This month', () => ctx.act.go('calendar', { month: 0 })), btn('Next', () => ctx.act.go('calendar', { month: off + 1 })))),
-      h('p', { class: 'muted small' }, 'Shows due dates Schoology has displayed. It does not read your class timetable, and it is not a replacement for the Schoology calendar.'),
       ctx.rows.length ? h('div', { class: 'month' }, ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => h('div', { class: 'wd' }, d)), cells) : empty('Nothing collected yet.'));
   }
 

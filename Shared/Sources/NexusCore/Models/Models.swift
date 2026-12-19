@@ -274,9 +274,28 @@ public struct Assignment: Record {
     public var isArchived: Bool { archivedAt != nil && completedAt == nil }
     /// Still something to do: not finished and not merely historical.
     public var isOpen: Bool { completedAt == nil && archivedAt == nil }
-    /// Past due and not done. Handing work in doesn't finish it: only you say when it's done.
+    /// Past due and not done, by the rule both products share (`Contracts/status-vectors.json`). Work from Schoology is overdue only
+    /// with evidence: Schoology listed it as overdue, or an empty drop box was seen at or after the deadline. A passed deadline
+    /// with neither is `isUnverifiedPast`. Handed-in or graded work is not late, but stays open until you tick it: nothing here
+    /// marks work done. Your own work and calendar-feed work is overdue when it is past due and open.
     public func isOverdue(now: Date = Date(), calendar: Calendar = .current) -> Bool {
-        DueDate.isOverdue(dueDate, hasTime: hasTime, completed: !isOpen, now: now, calendar: calendar)
+        guard DueDate.isOverdue(dueDate, hasTime: hasTime, completed: !isOpen, now: now, calendar: calendar) else { return false }
+        if isSettledBySchool { return false }
+        return !isUnverifiedPast
+    }
+    /// Schoology shows a grade for it, or says it was handed in: it is not late, whether or not you have ticked it yet.
+    public var isSettledBySchool: Bool {
+        if let g = school?.grade, !g.trimmingCharacters(in: .whitespaces).isEmpty { return true }
+        if let sub = school?.submission, sub.handedIn { return true }
+        return false
+    }
+    /// Work from Schoology whose deadline has passed with nothing saying it is late: Schoology did not list it as overdue, and no
+    /// empty drop box was seen at or after the deadline. Its state is unknown, so it is not called overdue.
+    public var isUnverifiedPast: Bool {
+        guard let ext = source(.browserExtension), school != nil, let due = dueDate else { return false }
+        if ext.outstanding == true { return false }
+        if school?.submission == .missing, let seen = school?.checkedAt, seen >= due { return false }
+        return true
     }
     /// Handed in according to Schoology but not yet marked done here.
     public var awaitingYourTick: Bool { isOpen && school?.submission?.handedIn == true }
@@ -308,6 +327,18 @@ public struct Course: Record {
     public var lastScannedAt: Date?
     public var scanComplete: Bool?
     public var scanWarnings: [String]?
+    /// The course's own look, shared with the extension (sync protocol 3). All optional: older data has none.
+    public var nickname: String?
+    public var icon: String?
+    public var pinned: Bool?
+    public var hidden: Bool?
+    public var order: Int?
+    /// `lib:<id>`, an `https://` address, or `asset:<24 hex>` (a picture kept in the asset store).
+    public var cover: String?
+    public var coverStyle: JSONValue?
+    public var coverHeight: Double?
+    /// A copy of a library or web cover that Desk can show, `asset:<24 hex>`, made by the extension. Desk never writes it.
+    public var coverArt: String?
     public var createdAt = Date()
     public var modifiedAt = Date()
     public init(name: String, colorHex: String) { self.name = name; self.colorHex = colorHex }
@@ -449,6 +480,8 @@ public struct Preferences: Record {
     public var showEstimates: Bool?
     /// Calendar categories you chose to hide (see `CalendarCategory`). Nothing is hidden by default.
     public var hiddenCalendarCategories: [String]?
+    /// The active theme, tweaks and accent, shared with the extension while linked (nil: never chosen).
+    public var look: LookState?
     /// Dashboard sections in the order you chose, and the ones you hid. Nil means the standard layout.
     public var dashboardOrder: [String]?
     public var dashboardHidden: [String]?
@@ -472,6 +505,30 @@ public enum Palette {
     }
 }
 
+/// The active appearance, as chosen in either product. Layout choices of a window are not part of it.
+public struct LookState: Codable, Equatable, Sendable {
+    public var theme: String?
+    public var accent: String?
+    public var density: String?
+    public var fontScale: Double?
+    public var tweaks: [String: JSONValue] = [:]
+    /// A checked copy (`asset:<id>`) of the picture behind the pages, shared by the extension, so Desk can draw it.
+    public var backgroundArt: String?
+    public init() {}
+}
+
+/// A named theme the person saved. The theme itself is the shared theme format (`nexus-theme`) kept as it arrived, so a
+/// preset made in one product round-trips through the other unchanged. Deleting sets `deletedAt`; nothing is hard-deleted.
+public struct ThemePreset: Record {
+    public var id = UUID()
+    public var presetID: String
+    public var name: String
+    public var theme: JSONValue
+    public var deletedAt: Date?
+    public var modifiedAt = Date()
+    public init(presetID: String, name: String, theme: JSONValue) { self.presetID = presetID; self.name = name; self.theme = theme }
+}
+
 public struct AppData: Codable, Equatable {
     public var tasks: [TaskItem] = []
     public var assignments: [Assignment] = []
@@ -484,6 +541,7 @@ public struct AppData: Codable, Equatable {
     public var timetables: [Timetable] = []
     public var preferences = Preferences()
     public var sharedValues: [SharedValue] = []
+    public var presets: [ThemePreset] = []
     public var syncLink: SyncLink?
     public init() {}
 
@@ -502,6 +560,7 @@ public struct AppData: Codable, Equatable {
         timetables = try list(.timetables)
         preferences = try c.decodeIfPresent(Preferences.self, forKey: .preferences) ?? Preferences()
         sharedValues = try list(.sharedValues)
+        presets = try list(.presets)
         syncLink = try c.decodeIfPresent(SyncLink.self, forKey: .syncLink)
     }
 }

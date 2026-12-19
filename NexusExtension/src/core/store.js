@@ -6,7 +6,7 @@
   const U = root.NexusUtil;
 
   const SCHEMA = 2;   // 2: course pictures live in separate asset keys (see images.js)
-  const K = { schema: 'nx:schema', settings: 'nx:settings', scope: 'nx:scope', bg: 'nx:bg', replica: 'nx:replica', data: (scope) => 'nx:data:' + scope, asset: (scope, id) => 'nx:img:' + scope + ':' + id, assetPrefix: (scope) => 'nx:img:' + scope + ':', grades: (scope) => 'nx:grades:' + scope };
+  const K = { schema: 'nx:schema', settings: 'nx:settings', scope: 'nx:scope', bg: 'nx:bg', look: 'nx:look', replica: 'nx:replica', data: (scope) => 'nx:data:' + scope, asset: (scope, id) => 'nx:img:' + scope + ':' + id, assetPrefix: (scope) => 'nx:img:' + scope + ':', grades: (scope) => 'nx:grades:' + scope };
   const LIMITS = { noteChars: 5000, notes: 1500, bookmarks: 600, history: 600, recent: 30, searches: 10, sims: 30 };
 
   const emptyData = () => ({ v: 1, notes: {}, bookmarks: [], completed: {}, courses: {}, art: {}, sims: {}, official: {}, gradeConfig: {}, gpaCourses: [], officialGrades: {}, reportLinks: {}, schedule: null, shared: { linked: false, confirmed: false, values: {} }, gradeHistory: [], gradeChanges: [], setAside: [], gpaConfig: null, history: [], recent: [], searches: [], seenGrades: {} });
@@ -68,7 +68,8 @@
       d.courses[id] = { nickname: typeof c.nickname === 'string' ? c.nickname.slice(0, 60) : '', color: root.NexusThemes && root.NexusThemes.normaliseColor(c.color) || '', icon: typeof c.icon === 'string' ? c.icon.slice(0, 4) : '',
         pinned: c.pinned === true, hidden: c.hidden === true, order: U.num(c.order),
         cover: sanitizeCover(c.cover), coverStyle: root.NexusImages.sanitizeStyle(c.coverStyle),
-        coverHeight: U.num(c.coverHeight) === null ? null : U.clamp(Math.round(c.coverHeight), 60, 320) };
+        coverHeight: U.num(c.coverHeight) === null ? null : U.clamp(Math.round(c.coverHeight), 60, 320),
+        coverArt: root.NexusImages.ASSET_RE.test(String(c.coverArt || '')) ? c.coverArt : '', coverArtOf: typeof c.coverArtOf === 'string' ? c.coverArtOf.slice(0, 2000) : '' };
     }
     // the pixel-art scene each course was given when it had no picture of yours, so it stays the same one
     if (U.isObject(s.art)) for (const [id, name] of Object.entries(s.art).slice(0, 500)) if (/^[\w-]{1,40}$/.test(id) && typeof name === 'string' && /^[a-z0-9-]{1,40}$/.test(name)) d.art[id] = name;
@@ -166,6 +167,7 @@
       const I = root.NexusImages;
       const d = sanitizeData(await get(K.data(scope)));
       const before = (d.courses[courseId] || {}).cover || '';
+      const wasCourses = JSON.parse(JSON.stringify(d.courses || {}));
       const writes = {}; let cover = before, newKey = null;
       if (change.kind === 'clear') cover = '';
       else if (change.kind === 'keep') cover = before;
@@ -199,16 +201,41 @@
       d.courses[courseId] = c;
       // 1) the new picture, 2) the course that points at it, 3) only then remove pictures nothing refers to.
       if (Object.keys(writes).length) await area.set(writes).catch(() => { throw new Error('Chrome could not save that picture (storage may be full).'); });
+      if (d.shared && d.shared.linked && root.NexusLookSync) root.NexusLookSync.captureCourses(d.shared, hostOf(scope), wasCourses, d.courses, await replicaName(), Date.now());
       try { await area.set({ [K.data(scope)]: sanitizeData(d) }); }
       catch (e) { if (newKey && writes[newKey]) await area.remove(newKey).catch(() => {}); throw new Error('Chrome could not save that picture (storage may be full).'); }
       await sweepAssets(scope, d);
       return d;
     });
+    /**
+     * Keeps a picture that arrived from Nexus Desk under its own name, after checking it is that picture and a real one.
+     * Returns 'stored', 'have', 'refused' or 'full'. Nothing already kept is ever replaced or removed to make room.
+     */
+    const putAsset = (scope, id, dataUrl) => locked(async () => {
+      const I = root.NexusImages;
+      if (!/^[a-f0-9]{24}$/.test(String(id)) || !I.checkDataUrl(dataUrl).ok || (await I.assetId(dataUrl)) !== id) return 'refused';
+      const key = K.asset(scope, id);
+      if ((await area.get(key))[key]) return 'have';
+      const d = sanitizeData(await get(K.data(scope)));
+      const keys = Object.keys(await area.get(null)).filter((k) => k.startsWith(K.assetPrefix(scope)));
+      const stored = keys.length ? await area.get(keys) : {};
+      const used = keys.reduce((n, k) => n + (typeof stored[k] === 'string' ? stored[k].length : 0), 0);
+      if (used + dataUrl.length > I.LIMITS.assetBudgetChars) return 'full';
+      if (area.getBytesInUse) {
+        const [total, cache] = await Promise.all([area.getBytesInUse(null), area.getBytesInUse(['items'])]);
+        if (total - cache + dataUrl.length > (area.QUOTA_BYTES || 10_485_760) - 2_000_000) return 'full';
+      }
+      try { await area.set({ [key]: dataUrl }); } catch (_) { return 'full'; }
+      return 'stored';
+    });
     /** Deletes this account's pictures that no course refers to. Returns how many were removed. */
     async function sweepAssets(scope, d) {
       const prefix = K.assetPrefix(scope);
       const keys = Object.keys(await area.get(null)).filter((k) => k.startsWith(prefix));
-      const wanted = new Set(Object.values(d.courses).map((c) => c.cover));
+      const wanted = new Set(Object.values(d.courses).flatMap((c) => [c.cover, c.coverArt]));
+      // the copy of the page background kept for Nexus Desk belongs to no course
+      const facts = (await area.get('nx:deskFacts'))['nx:deskFacts'];
+      if (facts && facts.scope === scope && /^[a-f0-9]{24}$/.test(facts.bgArt || '')) wanted.add('asset:' + facts.bgArt);
       const dead = keys.filter((k) => !wanted.has('asset:' + k.slice(prefix.length)));
       if (dead.length) await area.remove(dead);
       return dead.length;
@@ -220,11 +247,43 @@
       return { count: keys.length, chars: keys.reduce((n, k) => n + (typeof v[k] === 'string' ? v[k].length : 0), 0) };
     };
     const getSettings = async () => root.NexusSettings.sanitize(await get(K.settings));
-    const setSettings = (change) => locked(async () => {
+    const emptyLook = () => root.NexusSync.sanitize({ linked: true, values: {} });
+    const getLook = async () => root.NexusSync.sanitize({ linked: true, ...(await get(K.look)) });
+    /** `quiet`: taking in the other side's values, so nothing is stamped as the person's own change. */
+    const setSettings = (change, { quiet = false, keepPresets = false } = {}) => locked(async () => {
       const current = root.NexusSettings.sanitize(await get(K.settings));
       const next = root.NexusSettings.sanitize(typeof change === 'function' ? change(current) || current : { ...current, ...change });
-      await area.set({ [K.settings]: next });
+      const writes = { [K.settings]: next };
+      // While the Desk link is on, a change to the look (theme, tweaks, presets) is stamped so it can travel.
+      if (!quiet && root.NexusLookSync && root.NexusSync && (next.features.desk || current.features.desk)) {
+        const look = await getLook();
+        root.NexusLookSync.captureSettings(look, current, next, await replicaName(), Date.now(), { keepPresets });
+        writes[K.look] = look;
+      }
+      await area.set(writes);
       return next;
+    });
+    /** Takes in the look values (theme, tweaks, presets) the other side sent. Returns what was overridden. */
+    const absorbLook = (wires) => locked(async () => {
+      const look = await getLook();
+      const overridden = root.NexusSync.absorbInto(look.values, wires);
+      const current = root.NexusSettings.sanitize(await get(K.settings));
+      // Saved themes that did not fit earlier are looked at again whenever there is room for them.
+      const slots = new Set(overridden.changed);
+      if ((current.customThemes || []).length < root.NexusThemes.MAX_CUSTOM) for (const s of root.NexusLookSync.presetsWaiting(current, look.values).slots) slots.add(s);
+      const next = root.NexusSettings.sanitize(root.NexusLookSync.projectSettings(current, look.values, slots));
+      await area.set({ [K.look]: look, [K.settings]: next });
+      return { overridden, changed: JSON.stringify(next) !== JSON.stringify(current), presetsWaiting: root.NexusLookSync.presetsWaiting(next, look.values).ids.length };
+    });
+    /** Stamps the look as it is now (the first connection), so the other side sees it as the person's choice. */
+    const enrolLook = (host, now) => locked(async () => {
+      const look = await getLook();
+      const settings = root.NexusSettings.sanitize(await get(K.settings));
+      const replica = await replicaName();
+      const wires = root.NexusLookSync.enrolment({ courses: {} }, settings, host, replica, now).filter((w) => !look.values[w.key + '|' + w.field]);
+      root.NexusSync.merge(look.values, wires);
+      await area.set({ [K.look]: look });
+      return look;
     });
     const getData = async (scope) => sanitizeData(await get(K.data(scope)));
     const replica = () => locked(replicaName);
@@ -233,9 +292,14 @@
       if (newer) throw new Error('This data was saved by a newer version of Nexus, so nothing was changed. Update the extension.');
       const d = sanitizeData(await get(K.data(scope)));
       const before = { ...d.completed };
+      const beforeCourses = JSON.parse(JSON.stringify(d.courses || {}));
       const r = change(d);
       let next = r || d;
-      if (!quiet && root.NexusSync && next.shared?.linked) { root.NexusSync.capture(next, before, hostOf(scope), await replicaName(), Date.now()); }
+      if (!quiet && root.NexusSync && next.shared?.linked) {
+        const host = hostOf(scope), by = await replicaName(), now = Date.now();
+        root.NexusSync.capture(next, before, host, by, now);
+        if (root.NexusLookSync) root.NexusLookSync.captureCourses(next.shared, host, beforeCourses, next.courses, by, now);
+      }
       next = sanitizeData(next);
       await area.set({ [K.data(scope)]: next });
       return next;
@@ -299,7 +363,7 @@
     const getBackground = () => get(K.bg);
     const setBackground = (dataUrl) => locked(() => (dataUrl ? area.set({ [K.bg]: dataUrl }) : area.remove(K.bg)));
 
-    return { replica, init, restore, legacy, getAssets, setCover, sweep, assetUsage, getSettings, setSettings, getData, mutateData, clearData, getScope, setScope, getBackground, setBackground };
+    return { replica, init, restore, legacy, getAssets, setCover, putAsset, sweep, assetUsage, getSettings, setSettings, getLook, absorbLook, enrolLook, getData, mutateData, clearData, getScope, setScope, getBackground, setBackground };
   }
 
   root.NexusStore = { SCHEMA, KEYS: K, LIMITS, emptyData, sanitizeData, create };

@@ -266,3 +266,154 @@ native theme fidelity, two-way pictures, navigation, sync cadence).
 Not done: Desk was not run or screenshotted yet (the visual audit is phase 0 of the plan); no code changed.
 Approval: none recorded; awaiting answers.
 
+---
+
+### 2026-12-17, V1.4.3 phase 1 (shared data foundation)   (agent: Claude Code, Claude Sonnet 5.5)
+Prompt (condensed): proceed with the plan and all six recommendations with refinements (explicit opt-in, local, one-way grades; native themes
+over recolours; discoverable Settings; full Needs attention view; immediate sync with fallback and Sync Now; read-only snapshot for the dev
+build and isolated data for two-way tests; pictures deduplicated and never lost); phases with recoverable checkpoints; stop at A, B, C.
+Done: branch `feature/v1.4.3` in worktree `Nexus-143`. Sync protocol 3: course looks, active theme, presets as stamped per-field values
+(`looksync.js`, `AppearanceValues.swift`, shared `look-sync-vectors.json`); pictures by content in parts (`asset` request, `AssetStore`,
+extension `putAsset`/`assetRound`); Desk schema 6; docs (sync.md, integration.md, Desk security.md). `sync.js`'s `absorb` now projects a
+value only where it just won, so a restored value is never undone by an older one. Old (protocol 2) peers are neither sent nor accepted
+these values (tested both sides). Tests: extension look 60, sync 249, core 501, ui 234, page 153; Desk Shared 372, NexusDesk 4; Desk
+Release build. Not run yet: e2e suites, upgrade tests (phase 6 battery).
+Not done: grades channel (moved to phase 4 with the screen that uses it, still required); Desk UI (phases 2-6); visual audit and audit doc.
+Approval: owner approved the plan; no checkpoint reached yet.
+
+
+## 2026-12-17: V1.4.3 phases 2-3 (checkpoint A), Claude Sonnet 5.5
+- Desk theme engine and shell, Today Day Line hero, Settings window with Appearance tab, Tasks grouped by when, Needs attention view, Schedule opens at the current time.
+- Tests: `NexusDesk/scripts/test.sh` passed (Shared 374, Desk 4). Visual checks on made-up demo data only.
+- Stopped for the owner's Xcode review (checkpoint A). Nothing merged, versioned or distributed.
+
+## 2026-12-17: V1.4.3 checkpoint A refinement, Claude Sonnet 5.5
+- Owner found checkpoint A generic, flat and too rectangular. Reworked Today: Liquid Glass on floating elements only, new Day Line (class names, times, progress pin, tap to focus, tomorrow mode after school), containerless feed with empty sections omitted, Tomorrow and This week rail, ambient course-colour glow.
+- Desk tests passed. Checked visually in Nexus Dark, Nexus Light, Paper and the after-school state on made-up data.
+
+## 2026-12-17: V1.4.3 sidebar and dashboard refinement, Claude Sonnet 5.5
+- Owner feedback: sidebar generic and oversized; heading too large; Day Line too saturated; floating add bar like a chatbot input and overlapping content; duplicated items and inconsistent counts.
+- New sidebar with grouping, course shortcuts in course colours, compact mode; inline capture; one `WorkCounts`; de-duplicated Today lists. Desk tests passed; visual checks in Nexus Dark and Terminal on made-up data.
+
+## 2026-12-17: V1.4.3 checkpoint B (courses, covers, grades), Claude Sonnet 5.5
+- Grades channel, opt-in, one way, local: extension `deskShare.grades` setting and card, `gradeshare.js`, `gradesRound`; Desk `GradeShare`, `BridgeHost` `grades`, Settings erase; shared vectors; docs in security.md, sync.md, integration.md.
+- Courses overview and course header with covers (stills and GIFs from the asset store), grade panel and sparkline; Today rail in surfaces with a Courses glance; Terminal sidebar truncation fixed.
+- Tests: extension all pass (look 74, ui 234), Shared 378, Desk 4. Visual checks in Nexus Dark and Terminal on made-up data. Stopped for the owner's Xcode review (checkpoint B). Nothing merged, versioned or distributed.
+
+## 2026-12-17: V1.4.3 library/web covers, snapshot import, connectivity, presets, Claude Sonnet 5.5
+- Owner approved synchronising library and web covers as validated local copies. Built `coverArt` (extension and Desk), snapshot export/import for real-data review on the test build, connection status, 2-minute extension share alarm, preset management in Desk, and a calmer Today (glow, Day Line height, duplicate course info).
+- Tests: extension all pass, Shared swift tests pass, Desk build passes. Not run: e2e/upgrade tests, Release build.
+
+## 2026-12-18: V1.4.3 real-data discrepancies, Claude Sonnet 5.5
+- Investigated the owner's snapshot with counts only: overdue 30 vs 3, graded work overdue, no colours/covers/grades/time zone. Fixed the overdue rule (graded/handed-in settled; Schoology-sourced work first seen after its deadline is history unless flagged late or missing), kept missing work open, resolved grades and default colours/art in the dashboard for the snapshot and live share, shared the school time zone. Tests: Shared 384, extension all pass. Wrote docs/theme-packs.md.
+
+## 2026-12-18: history rewrite for the co-author trailers, Claude Sonnet 5.5
+- Owner-approved (limited rewrite, force-push with lease). Replaced 15 automatic co-author trailers with a plain-text AI acknowledgement; trees, authors and dates verified identical. Old-to-new hashes: docs/history-rewrite-2026-12-18.md. Earlier entries citing old hashes (for example `95bb6cb` is now `dbfe12b`) use the table there. AGENTS.md now says to acknowledge AI help in plain text, not by trailer.
+
+## 2026-12-18: review of cab7534, assessment, Claude Sonnet 5.5
+- Traced the independent review's findings in code: all P1 and P2 items confirmed except asset interruption/stale references (partly, needs tests). Assessment and order of work: docs/review-1.4.3-assessment.md. No code changed yet; roadmap updated for the later appearance library.
+
+## 2026-12-18: V1.4.3 Phases 6 and 7 (Claude Sonnet 5.5, Claude Code)
+
+Desk appearance engine (shared `ThemeStyle`, `ThemeEngine.swift`, skins/textures/background/fonts/sizes/reduced motion), `backgroundArt` look value
+and `nxBackgroundArt`, sidebar-quiet and Retro contrast fixes with `ThemeContrastTests`, Projects and Needs attention restyle, activity-aware animation.
+New `tests/e2e/appearance_sync.py` (22 checks: two-way appearance sync, offline edits, reconnection, account isolation, deletion, background) and
+`tests/e2e/all.sh` (live progress, timings, limits). Stale protocol-2 expectations in `desk_sync.py` and `calendar_sync.py` updated to 3.
+Full battery and upgrade tests from every beta 1.4.0 to 1.4.2.5 passed. An apparent 47-minute stall was a filtered foreground rerun, not a hang.
+`docs/audit-1.4.3.md` written. No version bump, beta, merge or tag.
+
+## 2026-12-18: V1.4.3 second independent review fixes (Claude Sonnet 5.5, Claude Code)
+
+Fixed the six findings on 9d6ef97 (table in `docs/audit-1.4.3.md`): stamped `backgroundArt` with removal, generic per-theme tweak overlay,
+per-account picture ownership, 60-theme limit with waiting notice, grade-clear and consent edge cases, snapshot prepare/commit. Regression tests in
+`AuditFollowUpTests.swift`, `ThemeTweakTests`, look.test.html; `appearance_sync.py` now 28 checks (background replace/remove/restore/theme switch/offline).
+Added a scrim over background pictures, DEBUG env `NEXUSDESK_ART`/`NEXUSDESK_ANIMATED` for resource tests, and `NexusDesk/scripts/live-test.sh`
+(isolated Chrome profile + Dev Desk for live sync on real data). Measured CPU/memory with animated covers and background, foreground and hidden.
+No version bump, beta, merge or tag.
+
+## 2026-12-18: V1.4.3 third independent review fixes (Claude Sonnet 5.5, Claude Code)
+
+Four targeted corrections (table in `docs/audit-1.4.3.md`): `live-test.sh` fails on build errors and verifies build, bridge and Chrome profile;
+grade withdrawal is a durable request independent of linked exchanges (`withdrawGrades`, retry alarm, survives erase-all); saved-theme deletion
+records are compacted once stamped, backups tolerate them, the extension counts and later takes in themes beyond 60; pictures are explicitly
+shared, owned or unknown. Tests: `AssetOwnershipTests`, `PresetLifecycleTests`, look.test.html (withdrawal, capacity), `appearance_sync.py` section 8.
+No version bump, beta, merge or tag.
+
+## 2026-12-19: V1.4.3 look and connect pass after hands-on live testing (Claude Sonnet 5.5, Claude Code)
+
+Owner feedback after live sync worked: Desk felt compact and squished, empty Today was a blank page, sync setup was too long. Desk: type boost
+1.14 (`DeskFonts.boost`), panel padding 20, row padding, wider Today rail and content, wider Tasks/Inbox/Plan columns, a real "You're clear for
+today" panel (`ClearDay`), larger `DeskEmpty`. Extension: Settings › Nexus Desk is one **Connect** card (permission, link on, restart of the
+worker when Chrome needs it, ping, preview, link, first sync, optional grades), a connected status card, and a "More" section for tools;
+new background messages `nxNativeReady`, `nxRestart`, `nxConnectPending`. `desk_sync.py` updated (18 checks); first_run, appearance_sync, run and
+unit suites pass. DESIGN.md records the decisions. No version bump, beta, merge or tag.
+
+## 2026-12-19: V1.4.3 navigation shell redesign (Claude Sonnet 5.5, Claude Code)
+
+Owner: the larger type made the sidebar bulky. Rebuilt `Sidebar.swift`: `DeskTheme.nav` (unboosted navigation type), `NexusMark` brand header,
+26-pt rows, one Courses heading with fold and "All", compact course rows with tooltips, a single footer bar (status dot, Settings, collapse),
+resizable 188-300 wide (compact 60). Also fixed the Calendar toolbar (Today and date were collapsing) and the extension's "Open Nexus settings"
+link (opens Settings › Nexus Desk). Checked in Nexus Dark, Nexus Light, Retro, Glass and compact mode; tests pass. No version bump, beta, merge or tag.
+
+## 2026-12-19: V1.4.3 assignments on the Calendar time grid (Claude Sonnet 5.5, Claude Code)
+
+Owner: assignments must be visible on the Calendar at their due time. Timed deadlines are now drawn on the Day and Week time grid as outlined
+flag blocks whose top edge is the due minute (same lanes as events, completed ones dimmed); the top strip of deadline chips stays as the
+at-a-glance row. Not part of the later Calendar overhaul (V1.4.4). No version bump, beta, merge or tag.
+
+## 2026-12-19: V1.4.3 copy cleanup (Claude Sonnet 5.5, Claude Code)
+
+Owner: explanatory and reassurance text under controls is clutter. Removed about 45 captions across the extension (grades what-if and history,
+covers, Studio, Settings, schedule, home, tour) and Desk (Settings hints, timetable, day and period editors, quick add, onboarding); trimmed the
+Nexus Desk connect, grades and snapshot cards. The statements were merged into one list each: extension Settings › Data and privacy, Desk Settings › Data
+("Your data and privacy"). Kept: honest-data labels (scales start as presets), empty and error states, destructive confirmations. Tests pass.
+
+## 2026-12-19: prototype experiments recorded; V1.4.3 final refinement (Claude Sonnet 5.5, Claude Code)
+
+Three disposable browser prototypes (outside the repo) explored Desk's direction; the owner rejected all three as wholes and froze the V1.4.3 design
+scope. Findings are in HANDOFF (Roadmap). One targeted refinement of the production Desk, with the extension as the reference: `DayLine.swift` (course
+picture behind the Today lead, figure on glass, class-on block shows its cover, hover hint), `CoursesView.swift` (`CoursesGlance` is a grid of
+`CourseTile` covers; taller `CourseHeader`), `DashboardView.swift` (content width cap, clear-day picture), `Theme.swift` (`CheckButton` haptic and bounce).
+No navigation, feature, storage, sync or theme-contract change. Release verification: see the next entry. No version bump, beta, merge or tag.
+
+Release verification of this state (2026-12-19): Desk tests (Shared 436, Desk 4), extension suites, `make check`, Release build of Desk; real-Chrome
+battery run 61, first_run 21, grades 16, history 8, links 11, backup 5, calendar_sync 19, desk_sync 18, appearance_sync 43, all 0 failures; upgrade
+test from each of the 21 packaged betas (1.0.2 to 1.4.2.5), all 0 failures. Review of the branch diff: no network calls, no HTML injection, no new
+permission or entitlement, no change to stored data or backup format (`nx:look` holds sync stamps only).
+
+## 2026-12-19: V1.4.3 release verification pass (Claude Sonnet 5.5, Claude Code)
+
+- **Time zones.** Cause of the Today date versus week-strip mismatch: the Today header formatted `now` on the Mac's calendar while the week strip, Day Line
+  and Schedule use the school's day (`schoolToday`). Reproduced with a debug-only `NEXUSDESK_SCHOOLZONE` and `TZ` (Mac in Auckland, school in Los Angeles,
+  02:00: header said Saturday 19, strip highlighted Friday 18). The header, week strip day-matching and Tomorrow now use the school's day; checked with the
+  same setup (both Friday December 18). Not changed (known limit, in HANDOFF): Due today and "Today" wording in due dates use the Mac's calendar; Calendar
+  views use the Mac's clock.
+- **Performance** (Debug check copy, demo data, nothing else running): idle with the window not visible, 0.0-0.2 percent CPU and about 95 MB over 30 s,
+  also with animated covers and an animated background set (animation is paused while the app is not active, by design). Animated playback with the window
+  frontmost could not be measured: the owner's current Space is full screen, so the window could not be shown. Earlier foreground figures are in the
+  2026-12-18 entry. Tiles are stills until pointed at, so at most the hero picture and the class-on block animate.
+- **Themes.** Checked Today in Nexus Light, Nexus Dark, Glass and Retro (art, glass figure, tiles, completion with Undo toast). Not checked: Terminal and
+  Brutalist, and hover states (cannot be driven in the background).
+- **Text cleanup audit.** Compared removed strings of the cleanup commit: consent, erase, privacy and warning statements survive once in Settings › Data and
+  privacy (extension) and Settings › Data (Desk); accessibility labels and `.help` text counts are unchanged. One gap fixed: the extension's grade switch lost
+  where grades go; it now says "only to the app on this computer, one way. Off by default."
+- **Tests on the final state:** Shared 436 and Desk 4, extension suites, `make check`, Release build; real Chrome: run 61, first_run 21, grades 16,
+  history 8, links 11, backup 5, calendar_sync 19, desk_sync 18, appearance_sync 43; upgrade from each of the 21 betas (1.0.2 to 1.4.2.5); all 0 failures
+  (the full battery ran before the time-zone and text edits; desk_sync, first_run, extension and Desk suites re-run after them).
+- **Review of the branch diff:** no network calls, no HTML injection, no new permissions or entitlements, no storage or backup format change.
+No version bump, beta, merge or tag.
+
+## 2026-12-19: review corrections to 5471d02 (Claude Sonnet 5.5, Claude Code)
+
+Independent review of 5471d02 found three blockers; all fixed, no other change.
+1. **Connect and grade consent** (`views-settings.js`): the choice, yes or no, is applied before the link starts any sync; a failed link restores the earlier choice. Previously only "yes" was written, so reconnecting with the box unchecked could keep sharing. Regression test in `tests/e2e/desk_sync.py`: disconnect, reconnect unchecked, grades setting off and the sent record withdrawn.
+2. **Erase everything** (`background.js` `nxEraseAll`): the pending withdrawal is stored, a repeating `nexus-grades` alarm is created before the first attempt, and delivery starts at once (not waited for, so a closed app cannot hold the screen). It survives a closed Desk, worker stop and browser restart (startup and alarm both run `withdrawGrades`). The confirmation now says grades already shared are erased in Desk too, as soon as it can be reached. e2e: app closed (withdrawal and alarm kept, delivered after the app opens) and app open (delivered at once).
+3. **Today day boundaries** (Desk): every count and list on Today, the sidebar counts, the Inbox count and the Overdue marks use one school-zone calendar (`AppModel.schoolCalendar`): Overdue, Due today, Tomorrow, the header counts and the clear-day state can no longer gap or overlap. The "today" priority marker is still stamped and read on the Mac's day (Rows sets it). `SchoolDayBoundaryTests` (3 tests): Mac ahead of and behind the school, every 15 minutes either side of the school's midnight across three zones, all-day deadlines. Visual check: Mac in Auckland, school in Los Angeles, 02:00: header, counts, list and week strip all Friday December 18.
+Known, unchanged: date wording ("Today, 11:59 PM") shows the Mac's clock and Calendar screens use the Mac's clock; Desk's zone note already says so.
+Tests after the corrections: Shared 439 (3 new) and Desk 4; extension suites all pass; `make check` pass; Release build OK; full real-Chrome battery (run 61, first_run 21, grades 16, history 8, links 11, backup 5, calendar_sync 19, desk_sync 25 including the new grade-consent and erase checks, appearance_sync 43) and the upgrade test from every one of the 21 betas: 0 failures. No version bump, merge, package or new branch.
+
+## 2026-12-19: V1.4.3 finalized (Claude Sonnet 5.5, Claude Code)
+
+Owner approved after independent review. `version.json`: public 1.4.3, extension manifest 1.9.7 to 1.9.8, Desk build 19 to 20 (history gained the missing 1.4.2.5 row); `scripts/version.py sync`; What's new entry in the extension; changelog and handoff finalized. Merged `feature/v1.4.3` into `main`; beta package and results recorded in `NexusExtension/CHANGELOG.md`; feature branch and worktree removed. No release, tag or distribution.
+Final checks on 1.4.3: `make check`, Shared 439 and Desk 4, extension suites, Release build (1.4.3, build 20), nine real-Chrome scripts and the upgrade test from all 21 betas (0 failures). The first upgrade run used a stale 1.4.2.5 package left in `build/` (all 21 failed on version, correctly); `tests/e2e/all.sh` now uses the package of the version in `version.json` and stops if it is missing.
+

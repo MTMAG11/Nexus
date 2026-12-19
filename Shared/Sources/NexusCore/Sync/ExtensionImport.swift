@@ -54,6 +54,8 @@ public struct ImportPayload: Codable {
     public var assignments: [Item]
     /// Whose work this is. Sent over the direct connection by newer extensions, never written to export files.
     public var account: SyncAccount?
+    /// The school's time zone as the extension works it out (a name such as America/Chicago). Used only while Desk has none chosen.
+    public var schoolTimeZone: String?
 }
 
 public enum ExtensionImport {
@@ -227,6 +229,7 @@ public enum ExtensionImport {
             SyncHistory.record(run, in: &data)
             return run
         }
+        if data.preferences.schoolTimeZone == nil, let name = payload.schoolTimeZone, TimeZone(identifier: name) != nil { data.preferences.schoolTimeZone = name }
         let zone = SchoolTime.zone(data.preferences)
         let courses = resolveCourses(payload, in: &data, now: now)
         let screened = withoutSuspectRemovals(payload.assignments.map { imported($0, zone: zone, courses: courses) }, data: data)

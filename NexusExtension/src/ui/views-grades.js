@@ -115,7 +115,6 @@
     if (!list.length) return null;
     const when = (t) => (t ? new Date(t).toLocaleDateString() : 'earlier');
     return h('div', { class: 'card stack', 'data-nx-earlier': '1' }, h('h2', {}, 'Kept from earlier readings'),
-      h('p', { class: 'small muted' }, 'Schoology’s grade report no longer shows these, so Nexus kept them as they were last read. They are records, not calculations, and are not counted in your GPA.'),
       h('ul', { class: 'list' }, list.map((e) => h('li', {}, h('div', { class: 'grow stack' }, h('div', {}, h('b', {}, e.title || 'Untitled course'), h('span', { class: 'small muted' }, ` · ${e.why === 'period' ? 'earlier grading period' : 'course no longer listed'} · last seen ${when(e.lastSeen)}`)), recordedRows(k, e.periods))))));
   }
 
@@ -137,7 +136,7 @@
         pick ? h('div', { class: 'row' }, pick, btn('Link', link, { kind: 'quiet' })) : null, recordedRows(k, rc.periods || [])), h('b', {}, shown(ctx, rc.grade).text));
     };
     return h('div', { class: 'card stack' }, h('h2', {}, 'In your grade report, not linked to a course here'),
-      h('p', { class: 'small muted' }, 'Nexus does not guess. These are not counted in your GPA.'), h('ul', { class: 'list' }, list.map(row)));
+      h('ul', { class: 'list' }, list.map(row)));
   }
 
   const HOW = { direct: 'the same number', title: 'its name and section', assessments: 'shared assignments', saved: 'an earlier match', user: 'your choice' };
@@ -242,7 +241,6 @@
     const limited = letterOnly && est.scored === 0;
     const table = h('div', { class: 'card stack' }, h('h2', {}, 'Scores and what-ifs'),
       limited ? h('p', { class: 'notice info small' }, 'This course shows letter grades, not points. A letter does not say what percentage it is, so Nexus will not average or simulate them. You can still add hypothetical assignments with points.') : null,
-      h('p', { class: 'small muted' }, 'Type a score in “What if” to see how it would change the calculation. Nothing here changes Schoology or your real record.'),
       h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Assignment'), base.model === 'weighted' ? h('th', {}, 'Category') : null, h('th', { class: 'num' }, 'Score'), h('th', {}, 'What if'), h('th', {}, 'Leave out'))), h('tbody', {}, rows, added)),
       h('div', { class: 'row' }, newName, newScore, newMax, newCat, btn('Add hypothetical assignment', () => {
         const s = Number(newScore.value), m = Number(newMax.value);
@@ -322,7 +320,6 @@
     if (!ctx.settings.features.gradeHistory) return h('p', { class: 'small muted' }, 'Grade history is off. Turn it on under History to keep a private list of grades seen from now on.');
     const list = ctx.data.history.filter((e) => e.courseId === course.id).slice(-30).reverse();
     return h('div', { class: 'card stack' }, h('h2', {}, 'Scores seen on this device'),
-      h('p', { class: 'small muted' }, 'Only scores noticed while you used Schoology are listed. It shows when Nexus saw them, not when the teacher entered them.'),
       list.length ? h('ul', { class: 'list' }, list.map((e) => h('li', {}, h('div', { class: 'grow' }, e.title, h('span', { class: 'small muted' }, ' ' + new Date(e.at).toLocaleDateString())), e.from ? `${e.from} → ${e.to}` : `first seen: ${e.to}`)))
         : h('p', { class: 'muted' }, 'None yet.'));
   }
@@ -477,7 +474,6 @@
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: cfg.weighted, on: { change: (e) => saveCfg({ weighted: e.target.checked }) } }),
           h('span', {}, h('b', {}, 'Weighted GPA'), h('br'), h('span', { class: 'small muted' }, 'Off by default. Turn it on only if your school adds points for some courses.'))),
         cfg.weighted ? h('div', { class: 'stack' },
-          h('p', { class: 'small muted' }, 'Course levels (example defaults; rename or adjust to match your school).'),
           cfg.levels.map((l, i) => h('div', { class: 'row gpa-level-row' },
             h('input', { type: 'text', value: l.name, maxlength: 30, 'aria-label': 'Level name', disabled: l.id === 'regular', on: { change: (e) => { const ls = cfg.levels.map((x) => ({ ...x })); ls[i].name = e.target.value.trim() || l.name; saveCfg({ levels: ls }); } } }),
             h('input', { type: 'number', min: 0, max: 4, step: 0.05, value: l.bonus, 'aria-label': 'Bonus points for ' + l.name, disabled: l.id === 'regular', on: { change: (e) => { const ls = cfg.levels.map((x) => ({ ...x })); ls[i].bonus = Number(e.target.value); saveCfg({ levels: ls }); } } }),

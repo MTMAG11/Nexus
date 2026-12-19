@@ -2,6 +2,16 @@
 
 Beta packages are built locally, kept on the owner's Desktop and not published.
 
+## 1.4.3 (manifest 1.9.8; Desk build 20; sync protocol 3)
+
+- Nexus Desk link: one Connect card in Settings › Nexus Desk (permission, link, first sync, optional grades), a connected status card, "Open Nexus settings"
+  from the Schoology page. Sync protocol 3: course looks, theme, presets and pictures travel both ways; grades only with explicit opt-in, one way,
+  local. Explanatory captions were removed across the extension; the necessary statements live once in Settings › Data and privacy, and the grade
+  switch keeps its consent line. No change to stored data or the backup format. Details: `docs/DEVELOPMENT_LOG.md`.
+- Grade consent is applied (yes or no) before linking starts any sync; "Erase everything" delivers the withdrawal of shared grades durably (stored,
+  retried by alarm, attempted at once). Nexus Desk: new Today (Day Line, course pictures, school-day counts), school-zone day boundaries throughout Today.
+- Known limits: date wording ("Today, 11:59 PM") and the Calendar screens use the Mac's clock; the Desk sidebar is plain (future design).
+
 ## 1.4.2.5 (manifest 1.9.7)
 
 - Polish of Schedule, Insights, GPA, History and Settings: controls reflow on narrow windows; GPA gets a summary card and aligned
@@ -12,7 +22,7 @@ Beta packages are built locally, kept on the owner's Desktop and not published.
   a duplicate "Reset all settings" button beside "Erase everything" was removed (with a test), and the picture-host disclosure
   restored. See `docs/DEVELOPMENT_LOG.md`.
 
-Package `~/Github/Nexus/beta-builds/Nexus-Extension-1.4.2.5-beta.zip`, public version 1.4.2.5, manifest 1.9.7 (Desk build 19), built from commit `95bb6cb`,
+Package `~/Github/Nexus/beta-builds/Nexus-Extension-1.4.2.5-beta.zip`, public version 1.4.2.5, manifest 1.9.7 (Desk build 19), built from commit `dbfe12b` (`95bb6cb` before the 2026-12-18 message-only history rewrite, see `docs/history-rewrite-2026-12-18.md`),
 1035433 bytes, SHA-256 `745b8b9e6e526954ec1873e222c181255df792c8b20efaf30c8e98536fe1d8e5`. Manifest key and extension ID kept.
 Checked before release: extension, Desk (Shared 361, NexusDesk 4) and repository suites; end-to-end suites (run, backup, first_run,
 grades, links, history, desk_sync, calendar_sync, whatif_layout); upgrades from every packaged version 1.0.2 to 1.4.2.4 (14 runs).

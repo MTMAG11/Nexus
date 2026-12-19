@@ -1,0 +1,88 @@
+import SwiftUI
+import NexusCore
+
+/// What the active theme means for Nexus Desk. The theme itself is the shared `nexus-theme` data (the extension draws the
+/// same data as CSS); this turns it into native colours, shapes and type. Nexus Light and Dark are the Mac's own look
+/// (system materials, system accent behaviour); the others draw their own surfaces so a theme has a personality, not just a tint.
+struct DeskTheme: Equatable {
+    var spec: ThemeSpec
+    var bg: Color, surface: Color, surface2: Color, text: Color, muted: Color, border: Color
+    var sidebar: Color, sidebarText: Color, accent: Color, positive: Color, warning: Color, danger: Color
+    var isDark: Bool
+    /// Nexus Light and Dark (or following the Mac): native materials in the sidebar and toolbar.
+    var native: Bool
+    var radius: CGFloat, cardRadius: CGFloat, borderWidth: CGFloat
+    var shadow: Int
+    var design: Font.Design, headingDesign: Font.Design
+    var headingWeight: Font.Weight
+    var tracking: CGFloat
+    var scale: CGFloat, space: CGFloat
+
+    init(_ spec: ThemeSpec, following system: Bool) {
+        self.spec = spec
+        func c(_ k: String) -> Color { Color(hex: spec.color(k)) }
+        bg = c("bg"); surface = c("surface"); surface2 = c("surface2"); text = c("text"); muted = c("textMuted"); border = c("border")
+        sidebar = c("sidebar"); sidebarText = c("sidebarText"); accent = c("accent"); positive = c("positive"); warning = c("warning"); danger = c("danger")
+        isDark = spec.base == .dark
+        native = system || ["nexus-light", "nexus-dark"].contains(spec.id)
+        radius = spec.radius; cardRadius = spec.cardRadius; borderWidth = spec.borderWidth
+        shadow = Int(spec.shadow)
+        func design(_ f: String) -> Font.Design {
+            switch f {
+            case "rounded", "geometric": return .rounded
+            case "serif", "editorial": return .serif
+            case "mono", "typewriter": return .monospaced
+            default: return .default
+            }
+        }
+        self.design = design(spec.font); headingDesign = design(spec.headingFont)
+        headingWeight = [400: .regular, 500: .medium, 600: .semibold, 700: .bold, 800: .heavy][Int(spec.headingWeight)] ?? .bold
+        tracking = spec.tracking * 14
+        scale = spec.fontScale; space = spec.space
+    }
+
+    static let standard = DeskTheme(Themes.builtin.first { $0.id == "nexus-light" } ?? Themes.builtin[0], following: true)
+
+    func font(_ size: CGFloat, _ weight: Font.Weight = .regular, heading: Bool = false) -> Font { make(size, weight, heading: heading) }
+    /// Navigation type: the sidebar keeps the Mac's own compact sizes (not Desk's reading boost) in the theme's typeface.
+    func nav(_ size: CGFloat, _ weight: Font.Weight = .medium) -> Font { make(size, weight, heading: false, boosted: false) }
+    /// A number that matters (time left, a grade): large, light, tabular.
+    func figure(_ size: CGFloat) -> Font { .system(size: size * scale * DeskFonts.boost, weight: .light, design: design == .monospaced ? .monospaced : .rounded).monospacedDigit() }
+    func gap(_ n: CGFloat) -> CGFloat { (n * space).rounded() }
+}
+
+private struct DeskThemeKey: EnvironmentKey { static let defaultValue = DeskTheme.standard }
+extension EnvironmentValues {
+    var desk: DeskTheme { get { self[DeskThemeKey.self] } set { self[DeskThemeKey.self] = newValue } }
+}
+
+extension AppModel {
+    /// The theme to draw. Nothing chosen (or "system") follows the Mac's light or dark setting.
+    func deskTheme(systemIsDark: Bool) -> DeskTheme {
+        let look = data.preferences.look
+        let spec = Themes.resolve(look: look, presets: data.presets, systemIsDark: systemIsDark)
+        return DeskTheme(spec, following: look?.theme == nil || look?.theme == "system")
+    }
+    /// A scheme to force, or nil to follow the Mac.
+    func forcedScheme(_ theme: DeskTheme) -> ColorScheme? {
+        let t = data.preferences.look?.theme
+        return t == nil || t == "system" ? nil : (theme.isDark ? .dark : .light)
+    }
+}
+
+/// Puts the theme on a whole window: scheme, tint, type design, the environment the components read, and the window ground.
+struct DeskThemed: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var scheme
+    func body(content: Content) -> some View {
+        let desk = model.deskTheme(systemIsDark: scheme == .dark)
+        content
+            .environment(\.desk, desk)
+            .tint(desk.accent)
+            .fontDesign(desk.style.monoEverywhere ? .monospaced : desk.design)
+            .controlSize(desk.style.control < 0.95 ? .small : desk.style.control > 1.1 ? .large : .regular)
+            .buttonBorderShape(.roundedRectangle(radius: CGFloat(min(12, desk.style.controlCorner))))
+            .preferredColorScheme(model.forcedScheme(desk))
+    }
+}
+extension View { func deskThemed() -> some View { modifier(DeskThemed()) } }

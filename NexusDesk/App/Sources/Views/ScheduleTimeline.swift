@@ -52,7 +52,11 @@ struct ScheduleTimeline: View {
                     ScrollView(.vertical, showsIndicators: true) {
                         grid(columns, range: range, width: geo.size.width, hourHeight: hh, minHeight: geo.size.height)
                     }
-                    .onAppear { jump(proxy, columns, range, hh, geo.size.height, animated: false) }
+                    .onAppear {
+                        jump(proxy, columns, range, hh, geo.size.height, animated: false)
+                        // The grid has no height on the first pass, so a jump then lands at the top; once more after layout.
+                        for delay in [0.25, 0.7] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { jump(proxy, columns, range, hh, geo.size.height, animated: false) } }
+                    }
                     .onChange(of: model.scheduleJump) { jump(proxy, columns, range, hh, geo.size.height, animated: true) }
                     .onChange(of: days) { jump(proxy, columns, range, hh, geo.size.height, animated: false) }
                 }
@@ -86,7 +90,7 @@ struct ScheduleTimeline: View {
         let hasNow = columns.contains { DayTimeline.nowMinute(model.now, on: $0.day, zone: zone) != nil }
         // Today opens at the current time; any other day opens at its first entry (or the morning).
         let target = hasNow ? "now" : "first"
-        let anchor: UnitPoint = hasNow ? .center : .top
+        let anchor: UnitPoint = .center
         if animated { withAnimation { proxy.scrollTo(target, anchor: anchor) } } else { proxy.scrollTo(target, anchor: anchor) }
     }
 
@@ -102,8 +106,8 @@ struct ScheduleTimeline: View {
             }
             if !column.banners.isEmpty {
                 VStack(alignment: .leading, spacing: 2) {
-                    ForEach(column.banners.prefix(5)) { AgendaRow(item: $0) }
-                    if column.banners.count > 5 { Text("+\(column.banners.count - 5) more in Calendar").font(.caption).foregroundStyle(.secondary) }
+                    ForEach(column.banners.prefix(3)) { AgendaRow(item: $0) }
+                    if column.banners.count > 3 { Text("+\(column.banners.count - 3) more in Calendar").deskFont(.caption).foregroundStyle(.secondary) }
                 }
             }
         }
@@ -113,7 +117,7 @@ struct ScheduleTimeline: View {
     }
 
     private func headerNote(_ text: String, _ icon: String) -> some View {
-        Label(text, systemImage: icon).font(.callout).foregroundStyle(.secondary)
+        Label(text, systemImage: icon).deskFont(.callout).foregroundStyle(.secondary)
     }
 
     private func weekHeader(_ columns: [DayColumn]) -> some View {
@@ -124,14 +128,14 @@ struct ScheduleTimeline: View {
                 Button { model.scheduleDate = model.date(c.day); model.scheduleMode = .day } label: {
                     VStack(spacing: 2) {
                         HStack(spacing: 4) {
-                            Text(model.date(c.day).formatted(.dateTime.weekday(.abbreviated))).font(.caption.weight(.medium)).foregroundStyle(today ? Theme.accent : .secondary)
+                            Text(model.date(c.day).formatted(.dateTime.weekday(.abbreviated))).deskFont(.caption, weight: .medium).foregroundStyle(today ? Theme.accent : .secondary)
                             Text(model.date(c.day).formatted(.dateTime.day()))
-                                .font(.callout.weight(.semibold)).foregroundStyle(today ? Theme.onAccent : .primary)
+                                .deskFont(.callout, weight: .semibold).foregroundStyle(today ? Theme.onAccent : .primary)
                                 .padding(.horizontal, 6).padding(.vertical, 1)
                                 .background(today ? Theme.accent : Color.clear, in: Capsule())
                         }
-                        Text(dayCaption(c)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                        if !c.banners.isEmpty { Label("\(c.banners.count) due", systemImage: "flag").font(.caption2).foregroundStyle(.secondary) }
+                        Text(dayCaption(c)).deskFont(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                        if !c.banners.isEmpty { Label("\(c.banners.count) due", systemImage: "flag").deskFont(.caption2).foregroundStyle(.secondary) }
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 4).contentShape(Rectangle())
                 }
@@ -160,13 +164,16 @@ struct ScheduleTimeline: View {
         return ZStack(alignment: .topLeading) {
             Color.clear.frame(width: width, height: max(total + 8, minHeight)).id("top")
             let firstMinute = columns.flatMap(\.placements).map(\.startMinute).min() ?? 8 * 60
-            Color.clear.frame(width: 1, height: 1).padding(.top, max(0, y(Double(max(range.start, firstMinute - 45))))).id("first")
+            Color.clear.frame(width: 1, height: 300).padding(.top, max(0, y(Double(max(range.start, firstMinute - 45))))).id("first")
+            if let m = columns.compactMap({ DayTimeline.nowMinute(model.now, on: $0.day, zone: zone) }).first {
+                Color.clear.frame(width: 1, height: 300).padding(.top, max(0, y(min(max(m, Double(range.start)), Double(range.end))) - 150)).id("now")
+            }
             // Hour lines and labels.
             ForEach(Array(stride(from: range.start, through: range.end, by: 60)), id: \.self) { minute in
                 Rectangle().fill(Color.primary.opacity(0.10)).frame(width: width - gutter, height: 1)
                     .offset(x: gutter, y: y(Double(minute)) + 4)
                 if minute < range.end || range.end == 24 * 60 {
-                    Text(hourLabel(minute)).font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+                    Text(hourLabel(minute)).deskFont(.caption2).foregroundStyle(.secondary).monospacedDigit()
                         .frame(width: gutter - 8, alignment: .trailing)
                         .offset(x: 0, y: y(Double(minute)) - 2)
                 }
@@ -192,7 +199,7 @@ struct ScheduleTimeline: View {
         RoundedRectangle(cornerRadius: 6).fill(Theme.accent.opacity(0.25))
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.accent, lineWidth: 1.5))
             .overlay(alignment: .topLeading) {
-                Text(label).font(.caption.weight(.semibold)).foregroundStyle(Theme.accent).padding(6)
+                Text(label).deskFont(.caption, weight: .semibold).foregroundStyle(Theme.accent).padding(6)
             }
             .overlay(alignment: .center) {
                 // Anchored mid-block so the form has room on either side and is never pushed off-screen.
@@ -261,10 +268,9 @@ struct ScheduleTimeline: View {
         ZStack(alignment: .topLeading) {
             Rectangle().fill(Color.red).frame(width: width, height: 1.5).offset(x: x, y: y)
             Circle().fill(Color.red).frame(width: 8, height: 8).offset(x: x - 4, y: y - 3)
-            Text(model.schoolTime(model.now)).font(.system(size: 9, weight: .bold)).monospacedDigit().foregroundStyle(.white)
+            Text(model.schoolTime(model.now)).deskFont(size: 9, weight: .bold).monospacedDigit().foregroundStyle(.white)
                 .padding(.horizontal, 3).padding(.vertical, 1).background(Color.red, in: RoundedRectangle(cornerRadius: 3))
                 .offset(x: x - gutter + 2, y: y - 7)
-            Color.clear.frame(width: 1, height: 1).padding(.top, y).id("now")
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -307,21 +313,21 @@ private struct TimelineEntryView: View {
         VStack(alignment: .leading, spacing: 1) {
             if medium || !style.time.isEmpty && height >= 16 {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    if let icon = style.icon, medium { Image(systemName: icon).font(.system(size: 9)).foregroundStyle(.secondary) }
+                    if let icon = style.icon, medium { Image(systemName: icon).deskFont(size: 9).foregroundStyle(.secondary) }
                     Text(style.title).font(.system(size: roomy ? 12.5 : 11.5, weight: .semibold)).lineLimit(1).strikethrough(style.struck)
-                    if !medium { Text(style.shortTime).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1) }
+                    if !medium { Text(style.shortTime).deskFont(size: 10).foregroundStyle(.secondary).lineLimit(1) }
                     Spacer(minLength: 0)
-                    if isNow { Text("NOW").font(.system(size: 8, weight: .heavy)).foregroundStyle(Theme.onAccent).padding(.horizontal, 3).background(Theme.accent, in: Capsule()) }
-                    else if isNext && medium { Text("NEXT").font(.system(size: 8, weight: .bold)).foregroundStyle(.secondary).padding(.horizontal, 3).overlay(Capsule().strokeBorder(Color.secondary.opacity(0.6))) }
+                    if isNow { Text("NOW").deskFont(size: 8, weight: .heavy).foregroundStyle(Theme.onAccent).padding(.horizontal, 3).background(Theme.accent, in: Capsule()) }
+                    else if isNext && medium { Text("NEXT").deskFont(size: 8, weight: .bold).foregroundStyle(.secondary).padding(.horizontal, 3).overlay(Capsule().strokeBorder(Color.secondary.opacity(0.6))) }
                 }
             } else {
-                Text(style.title).font(.system(size: 10, weight: .semibold)).lineLimit(1)
+                Text(style.title).deskFont(size: 10, weight: .semibold).lineLimit(1)
             }
             if medium {
-                Text(style.detail(roomy: roomy, width: width)).font(.system(size: 10.5)).foregroundStyle(.secondary).lineLimit(1)
+                Text(style.detail(roomy: roomy, width: width)).deskFont(size: 10.5).foregroundStyle(.secondary).lineLimit(1)
             }
             if roomy, let extra = style.location, height >= 62 {
-                Label(extra, systemImage: "mappin").font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
+                Label(extra, systemImage: "mappin").deskFont(size: 10).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 0)
         }
@@ -441,8 +447,8 @@ struct StatusStrip: View {
             HStack(spacing: 10) {
                 if let color = line.color { RoundedRectangle(cornerRadius: 2).fill(Color(hex: color)).frame(width: 4, height: 30) }
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(line.primary).font(.callout.weight(.semibold))
-                    if let secondary = line.secondary { Text(secondary).font(.caption).foregroundStyle(.secondary) }
+                    Text(line.primary).deskFont(.callout, weight: .semibold)
+                    if let secondary = line.secondary { Text(secondary).deskFont(.caption).foregroundStyle(.secondary) }
                 }
                 Spacer(minLength: 0)
             }

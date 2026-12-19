@@ -3,8 +3,8 @@
 (function (root) {
   'use strict';
 
-  /** The newest sync version this extension speaks. 1: done marks. 2: also events and schedules (docs/sync.md). */
-  const PROTOCOL = 2;
+  /** The newest sync version this extension speaks. 1: done marks. 2: also events and schedules. 3: also courses' looks, the active theme and presets (docs/sync.md). */
+  const PROTOCOL = 3;
   const MAX_VALUES = 50000;
   const MAX_FUTURE = 86400000;       // a stamp further ahead would win over everything done for a long time
   const VALUE_CHARS = 20000;
@@ -16,6 +16,19 @@
 
   const isStamp = (s) => Array.isArray(s) && s.length === 3 && Number.isSafeInteger(s[0]) && s[0] >= 0
     && Number.isInteger(s[1]) && s[1] >= 0 && s[1] < 1e9 && typeof s[2] === 'string' && BY.test(s[2]);
+  /**
+   * How many of `values` from `start` go in one request: by count and by encoded size (Nexus Desk refuses a request over about
+   * 5 MB, and a few large values must not make every round fail). Never fewer than one.
+   */
+  function pageLength(values, start, maxChars = 1500000, maxCount = 1500) {
+    let n = 0, used = 0;
+    for (let i = start; i < values.length && n < maxCount; i++) {
+      const size = JSON.stringify(values[i]).length;
+      if (n && used + size > maxChars) break;
+      n++; used += size;
+    }
+    return n;
+  }
   const compare = (a, b) => a[0] - b[0] || a[1] - b[1] || (a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0);
   /** Later than now and than anything seen. */
   const nextStamp = (seen, by, now) => (seen && seen[0] >= now ? [seen[0], seen[1] + 1, by] : [now, 0, by]);
@@ -62,7 +75,7 @@
     out.linked = input.linked === true;
     out.confirmed = out.linked && input.confirmed === true;
     if (isObject(input.values)) for (const [k, e] of Object.entries(input.values).slice(0, MAX_VALUES)) {
-      if (!/^sgy:[\w.-]+\/[\w/.-]{1,240}\|[a-zA-Z]{1,40}$/.test(k) || !isObject(e) || !isStamp(e.at) || e.v === undefined) continue;
+      if (!/^(sgy:[\w.-]+\/[\w/.-]{1,240}|crs:[\w.-]+\/\d{4,20}|app:look|pre:[\w-]{1,40})\|[a-zA-Z][a-zA-Z0-9:._ -]{0,63}$/.test(k) || !isObject(e) || !isStamp(e.at) || e.v === undefined) continue;
       if (k.endsWith('|done') && typeof e.v !== 'boolean') continue;
       out.values[k] = isStamp(e.base) ? { v: e.v, at: e.at, base: e.base } : { v: e.v, at: e.at };
     }
@@ -70,7 +83,7 @@
   }
 
   /** Makes the done marks agree with the stored values. */
-  function project(data, host) {
+  function project(data, host, changed) {
     for (const [k, e] of Object.entries(data.shared.values)) {
       if (!k.endsWith('|done')) continue;
       const id = idOf(k.slice(0, -5), host);
@@ -78,6 +91,8 @@
       if (e.v === true) { if (!(id in data.completed)) data.completed[id] = e.at[0]; }
       else delete data.completed[id];
     }
+    // Courses' looks are applied only where the other side's value just won, so a restored backup is never undone by an older value.
+    if (root.NexusLookSync && changed) root.NexusLookSync.projectCourses(data, data.shared.values, host, new Set([...changed].map((x) => x.slice(0, x.lastIndexOf('|')))));
   }
 
   /** Stamps what was just ticked or unticked. `before` is the done marks as they were. */
@@ -107,18 +122,24 @@
    * Takes in what Nexus Desk has saved. Returns the marks where both sides had changed since they last agreed and
    * disagreed, with the one that was kept.
    */
-  function absorb(data, host, wires) {
-    const values = data.shared.values, overridden = [];
+  function absorbInto(values, wires) {
+    const overridden = [], changed = new Set();
     for (const w of wires) {
-      const mine = values[slot(w)];
+      const mine = values[slot(w)], was = mine && mine.at;
       if (mine && mine.base && compare(mine.at, mine.base) !== 0 && compare(w.at, mine.base) !== 0 && compare(w.at, mine.at) !== 0
-        && JSON.stringify(w.value) !== JSON.stringify(mine.v)) overridden.push({ key: w.key, field: w.field, kept: compare(w.at, mine.at) > 0 ? w.value : mine.v });
+        && JSON.stringify(w.value) !== JSON.stringify(mine.v)) overridden.push({ key: w.key, field: w.field, kept: compare(w.at, mine.at) > 0 ? w.value : mine.v, mine: mine.v, theirs: w.value, mineAt: mine.at, theirsAt: w.at });
       merge(values, [w]);
-      values[slot(w)].base = w.at;
+      const now = values[slot(w)];
+      if (now) { now.base = w.at; if (!was || compare(was, now.at) !== 0) changed.add(slot(w)); }
     }
-    project(data, host);
+    overridden.changed = changed;
+    return overridden;
+  }
+  function absorb(data, host, wires) {
+    const overridden = absorbInto(data.shared.values, wires);
+    project(data, host, overridden.changed);
     return overridden;
   }
 
-  root.NexusSync = { PROTOCOL, MAX_FUTURE, isStamp, empty, compare, nextStamp, keyFor, idOf, isValid, merge, outgoing, pending, sanitize, project, capture, enrolment, absorb };
+  root.NexusSync = { pageLength, PROTOCOL, MAX_FUTURE, isStamp, empty, compare, nextStamp, keyFor, idOf, isValid, merge, outgoing, pending, sanitize, project, capture, enrolment, absorb, absorbInto };
 })(globalThis);

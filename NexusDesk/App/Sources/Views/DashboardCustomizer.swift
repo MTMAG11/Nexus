@@ -10,9 +10,7 @@ struct DashboardCustomizer: View {
         let order = DashboardLayout.order(prefs)
         let hidden = DashboardLayout.hidden(prefs)
         VStack(alignment: .leading, spacing: 10) {
-            Text("Dashboard").font(.headline)
-            Text("Order the sections and hide the ones you don't want. Sections with nothing to show stay out of the way.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text("Dashboard").deskFont(.headline)
             VStack(spacing: 2) {
                 ForEach(Array(order.enumerated()), id: \.element) { index, section in
                     HStack(spacing: 6) {
@@ -37,7 +35,7 @@ struct DashboardCustomizer: View {
                                                set: { on in model.edit { $0.preferences.dashboardOneColumn = on ? true : nil } }))
             HStack {
                 Text(prefs.dashboardOneColumn == true ? "Sections run top to bottom in this order." : "Sections fill two columns left to right, top to bottom.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .deskFont(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button("Reset") { model.edit { DashboardLayout.reset(&$0.preferences) } }
                     .disabled(prefs.dashboardOrder == nil && prefs.dashboardHidden == nil && prefs.dashboardOneColumn == nil)

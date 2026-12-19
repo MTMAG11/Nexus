@@ -18,7 +18,7 @@
   function mount(options) {
     const { doc, host, env, send, area } = options;
     const life = U.life();
-    const state = { view: options.view || 'home', params: options.params || {}, ctx: null, ui: {}, token: 0, pending: false, destroyed: false };
+    const state = { view: options.view || 'home', params: options.params || {}, ctx: null, ui: {}, artTried: new Set(), token: 0, pending: false, destroyed: false };
     const c = root.chrome;
 
     root.NexusStyles.install(options.styleTarget || doc);
@@ -52,6 +52,19 @@
       resetSettings: () => send({ type: 'nxSettings', reset: true }),
       eraseAll: () => send({ type: 'nxEraseAll' }).then(() => reload()),
       cover: (id, change) => send({ type: 'nxCover', id, change, userId: options.userId ? options.userId() : undefined }),
+      snapshot: async (grades) => {
+        const ctx = state.ctx, F = root.NexusDeskFacts;
+        if (!ctx || !F) return send({ type: 'nxSnapshot', grades, scope: ctx && ctx.scope, facts: null });
+        // Library and web covers are drawn here (only a page can draw) so Desk can show the same artwork.
+        const renders = {};
+        for (const v of ctx.courseViews || []) {
+          const c = ctx.data.courses[v.id];
+          if (!c || !c.cover || /^asset:/.test(c.cover) || /^lib:px-/.test(c.cover) || c.coverArt || !root.NexusCoverArt) continue;
+          const url = await root.NexusCoverArt.render(c.cover, { remote: ctx.settings.images.remote === true });
+          if (url) renders[v.id] = url;
+        }
+        return send({ type: 'nxSnapshot', grades, scope: ctx.scope, facts: { officials: F.officials(ctx), defaults: F.defaults(ctx), timeZone: F.timeZone(ctx), renders } });
+      },
       sweepImages: () => send({ type: 'nxSweepImages', userId: options.userId ? options.userId() : undefined }),
       setBackground: (dataUrl) => send({ type: 'nxBackground', dataUrl }),
       go(view, params, replace, silent) {
@@ -75,6 +88,9 @@
       async dropPermission(name) { try { return await c.permissions.remove({ permissions: [name] }); } catch (_) { return false; } },
       pingDesk: () => send({ type: 'native', message: { type: 'ping' } }),
       deskSync: (action) => send({ type: 'nxDeskSync', action }),
+      nativeReady: () => send({ type: 'nxNativeReady' }),
+      restart: (grades) => send({ type: 'nxRestart', grades }),
+      connectPending: (clear) => send({ type: 'nxConnectPending', clear }),
       openPage: (path) => send({ type: 'openPage', path }),
       setFallback: options.setFallback || null,
     };
@@ -87,8 +103,55 @@
       Object.assign(ctx, { doc, act, ui: state.ui, env });
       state.ctx = ctx;
       rememberArt(ctx);
+      shareCoverArt(ctx);
+      shareFacts(ctx);
       if (light && lightUpdate(ctx)) return;
       draw();
+    }
+
+    /** What only the dashboard can work out goes to the background for the next exchange with Desk (see `nxFacts`). */
+    function shareFacts(ctx) {
+      if (ctx.restricted || !root.NexusDeskFacts || !ctx.settings.features.desk) return;
+      const share = ctx.settings.deskShare && ctx.settings.deskShare.grades === true;
+      const facts = { officials: share ? root.NexusDeskFacts.officials(ctx) : {}, defaults: root.NexusDeskFacts.defaults(ctx), timeZone: root.NexusDeskFacts.timeZone(ctx) };
+      const key = ctx.scope + JSON.stringify(facts);
+      if (state.factsSent === key) return;
+      state.factsSent = key;
+      send({ type: 'nxFacts', ...facts, scope: ctx.scope, userId: options.userId ? options.userId() : undefined }).catch(() => {});
+      shareBackground(ctx);
+    }
+
+    /** The picture behind the pages goes to Desk as a checked copy: a picture you chose, or a library scene drawn here. */
+    async function shareBackground(ctx) {
+      const theme = root.NexusThemes.resolve(ctx.settings, false), b = theme.background;
+      const kind = b.enabled && (b.kind === 'picture' || b.kind === 'library') ? b.kind : '';
+      let url = '';
+      if (kind === 'picture' && /^data:image\/(png|jpeg|webp);base64,/.test(ctx.background || '')) url = ctx.background;
+      const media = kind === 'library' ? b.media : '';
+      const key = ctx.scope + '|' + kind + '|' + media + '|' + (url ? url.length + url.slice(-24) : '');
+      if (state.bgSent === key) return;
+      state.bgSent = key;
+      if (kind === 'library' && media && !/^px-/.test(media) && root.NexusCoverArt) url = (await root.NexusCoverArt.render('lib:' + media, { remote: false })) || '';
+      send({ type: 'nxBackgroundArt', scope: ctx.scope, kind, media, url }).catch(() => {});
+    }
+
+    /** Library and web covers get a checked copy Nexus Desk can show. Once per cover, and only while Desk is linked. */
+    function shareCoverArt(ctx) {
+      if (ctx.restricted || !root.NexusCoverArt || !ctx.settings.features.desk || !ctx.data.shared || !ctx.data.shared.linked) return;
+      const todo = Object.entries(ctx.data.courses).filter(([id, c]) => c.cover && !/^asset:/.test(c.cover) && !(c.coverArt && c.coverArtOf === c.cover) && !state.artTried.has(id + c.cover));
+      if (!todo.length) return;
+      for (const [id, c] of todo) state.artTried.add(id + c.cover);
+      (async () => {
+        let did = 0;
+        for (const [id, c] of todo) {
+          const packaged = /^lib:px-/.test(c.cover);
+          const url = packaged ? '' : await root.NexusCoverArt.render(c.cover, { remote: ctx.settings.images.remote === true });
+          if (!url && !packaged) continue;
+          const r = await send({ type: 'nxCoverArt', id, cover: c.cover, dataUrl: url, userId: options.userId ? options.userId() : undefined }).catch(() => null);
+          if (r && r.ok) did++;
+        }
+        if (did) reload(true);
+      })();
     }
 
     /** Writes down the artwork a course has just been given. Once per set of courses, so a refused save cannot loop. */
