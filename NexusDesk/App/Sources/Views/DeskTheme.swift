@@ -44,6 +44,8 @@ struct DeskTheme: Equatable {
     static let standard = DeskTheme(Themes.builtin.first { $0.id == "nexus-light" } ?? Themes.builtin[0], following: true)
 
     func font(_ size: CGFloat, _ weight: Font.Weight = .regular, heading: Bool = false) -> Font { make(size, weight, heading: heading) }
+    /// Navigation type: the sidebar keeps the Mac's own compact sizes (not Desk's reading boost) in the theme's typeface.
+    func nav(_ size: CGFloat, _ weight: Font.Weight = .medium) -> Font { make(size, weight, heading: false, boosted: false) }
     /// A number that matters (time left, a grade): large, light, tabular.
     func figure(_ size: CGFloat) -> Font { .system(size: size * scale * DeskFonts.boost, weight: .light, design: design == .monospaced ? .monospaced : .rounded).monospacedDigit() }
     func gap(_ n: CGFloat) -> CGFloat { (n * space).rounded() }

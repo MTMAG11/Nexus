@@ -347,3 +347,10 @@ today" panel (`ClearDay`), larger `DeskEmpty`. Extension: Settings › Nexus Des
 worker when Chrome needs it, ping, preview, link, first sync, optional grades), a connected status card, and a "More" section for tools;
 new background messages `nxNativeReady`, `nxRestart`, `nxConnectPending`. `desk_sync.py` updated (18 checks); first_run, appearance_sync, run and
 unit suites pass. DESIGN.md records the decisions. No version bump, beta, merge or tag.
+
+## 2026-12-19: V1.4.3 navigation shell redesign (Claude Sonnet 5.5, Claude Code)
+
+Owner: the larger type made the sidebar bulky. Rebuilt `Sidebar.swift`: `DeskTheme.nav` (unboosted navigation type), `NexusMark` brand header,
+26-pt rows, one Courses heading with fold and "All", compact course rows with tooltips, a single footer bar (status dot, Settings, collapse),
+resizable 188-300 wide (compact 60). Also fixed the Calendar toolbar (Today and date were collapsing) and the extension's "Open Nexus settings"
+link (opens Settings › Nexus Desk). Checked in Nexus Dark, Nexus Light, Retro, Glass and compact mode; tests pass. No version bump, beta, merge or tag.

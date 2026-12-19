@@ -50,6 +50,17 @@ extension AppModel {
         }
     }
 
+    /// The footer's words: short, with the detail (and any timestamp) in the tooltip.
+    var connectionShort: String {
+        switch connection {
+        case .none: return "Not connected"
+        case .needsLink: return "Set up sync"
+        case .live: return "Synced"
+        case .resting: return "Idle"
+        case .snapshot: return "Snapshot"
+        }
+    }
+
     var connectionLabel: String {
         switch connection {
         case .none: return "Not connected"

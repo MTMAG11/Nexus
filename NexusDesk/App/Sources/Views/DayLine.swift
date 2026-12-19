@@ -415,12 +415,12 @@ struct SidebarNow: View {
                     HStack(spacing: 8) {
                         Circle().fill(Color(hex: c.colorHex)).frame(width: 8, height: 8)
                         if !compact {
-                            Text(c.title).font(desk.font(12.5, .semibold)).lineLimit(1)
+                            Text(c.title).font(desk.nav(12, .semibold)).lineLimit(1)
                             Spacer(minLength: 4)
-                            Text("\(m)m").font(desk.font(12, .medium)).monospacedDigit().foregroundStyle(desk.muted)
+                            Text("\(m)m").font(desk.nav(11.5, .medium)).monospacedDigit().foregroundStyle(desk.muted)
                         }
                     }
-                    .padding(.horizontal, compact ? 0 : 12).frame(maxWidth: .infinity).frame(height: 30)
+                    .padding(.horizontal, compact ? 0 : 10).frame(maxWidth: .infinity).frame(height: 26)
                     .deskGlass(Capsule(), tint: Color(hex: c.colorHex), interactive: true)
                 }
                 .buttonStyle(.plain)

@@ -58,11 +58,11 @@ extension DeskTheme {
 
     /// A font at a size and weight in the theme's typeface; headings use the heading face. Body text at the regular weight takes
     /// the theme's body weight.
-    func make(_ size: CGFloat, _ weight: Font.Weight, heading: Bool) -> Font {
+    func make(_ size: CGFloat, _ weight: Font.Weight, heading: Bool, boosted: Bool = true) -> Font {
         let st = style
         let key = heading ? spec.headingFont : spec.font
         let w: Font.Weight = heading ? headingWeight : (weight == .regular ? Self.weight(st.bodyWeight) : weight)
-        let pt = size * scale * DeskFonts.boost
+        let pt = size * scale * (boosted ? DeskFonts.boost : 1)
         if st.monoEverywhere { return .system(size: pt, weight: w, design: .monospaced) }
         if let family = DeskFonts.family(key) { return Font.custom(family, size: pt).weight(w) }
         return .system(size: pt, weight: w, design: DeskFonts.design(key))

@@ -30,6 +30,8 @@ presets, final audit). Stop at each. Do not finalize, bump the version, merge to
 **Latest (2026-12-19):** after the owner's live test, a look and connect pass: Desk type/spacing/width larger, real clear-day state, and the
 extension's one-button Connect card (see DESIGN.md and the development log). Awaiting the owner's re-test in the isolated live setup.
 
+**Navigation shell (2026-12-19):** sidebar redesigned (own type system, brand header, one footer bar); the user inspects the Dev build. Open question: Calendar due dates on the time grid (V1.4.4?).
+
 Phase state:
 - Phase 0 audit: code and design audit done (plan doc). Still owed: run Desk in isolated "Test data" mode for a visual audit, write `docs/audit-1.4.3.md` (consistency of assignments, completion, grades, schedules, course identity, time zones), add the Desk section to DESIGN.md.
 - Phase 1 shared data foundation: **done except grades** (commit `6e07231` and the next on the branch). Sync protocol 3: course looks (`crs:`), active theme (`app:look`), presets (`pre:`), pictures by content (`asset` request, `AssetStore`). Extension: `looksync.js`, `store.js` look store (`nx:look`), `background.js` (`assetRound`). Desk: `AppearanceValues.swift` (`LookSync`), `AssetStore.swift`, schema 6 (theme presets, course look fields, `preferences.look`). Shared vectors: `Contracts/look-sync-vectors.json`. Tests: extension look 60, sync 249; Desk Shared 372.
