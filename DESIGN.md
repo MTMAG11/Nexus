@@ -221,3 +221,10 @@ A theme changes how it feels, not what it says: the same information in the same
 Keep the sentence, the Day Line, course colours and the truth rules. Desk: native sidebar and type, the current class in
 the menu bar, the Day Line turned upright for a week view. Phone and glances: the current block, minutes left, next item.
 None of those are built yet.
+
+## Desk refinement, V1.4.3 final (design scope frozen)
+- A course's picture is the course's face: behind the Today lead, on the Day Line's class that is on, as tiles in the Courses panel, on its header, in the
+  clear-day state. One picture per area, never repeated within a panel; small surfaces stay a still until pointed at.
+- Fun is feedback, not decoration: completion bounces and taps the trackpad, covers lift and move on hover, the Day Line previews a course on hover.
+- Today's content has a readable maximum width; extra window width is margin, not stretched rows.
+

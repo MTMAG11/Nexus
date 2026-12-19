@@ -30,6 +30,8 @@ presets, final audit). Stop at each. Do not finalize, bump the version, merge to
 **Latest (2026-12-19):** after the owner's live test, a look and connect pass: Desk type/spacing/width larger, real clear-day state, and the
 extension's one-button Connect card (see DESIGN.md and the development log). Awaiting the owner's re-test in the isolated live setup.
 
+**Final refinement (2026-12-19, design scope frozen):** Today's lead shows the focused course's picture behind the heading and the time-left figure on glass, the Day Line shows the class on with its cover (and a hint on hover), the Courses panel is a grid of cover tiles (grade chip, overdue dot, animate on hover), course headers are taller, the clear-day panel shows the next course's picture, completion has a haptic and a bounce, Today content is capped at a readable width. No navigation, feature or data change.
+
 **Navigation shell (2026-12-19):** sidebar redesigned (own type system, brand header, one footer bar); the user inspects the Dev build. Open question: Calendar due dates on the time grid (V1.4.4?).
 
 Phase state:
@@ -58,6 +60,14 @@ Not decided by the owner yet except where marked. V1.4.3 is in progress (above).
   letter-grade insights and multi-year GPA. Foundation: `NexusReport.rowsOf` and the kept earlier-record sets; every row is
   marked recorded and no number is calculated.
 - **Appearance library (later release, owner 2026-12-18):** curated collections (Cyberpunk, Pixel Worlds, Botanical, Retro Computing, Cosmic, Studio) as complete experiences (artwork, type, surfaces, backgrounds, covers, optional animation); quality over quantity, licensed or original art only; larger library in Desk, extension stays independent and portable. 1.4.3 prepares the architecture only: `docs/review-1.4.3-assessment.md`, `docs/theme-packs.md`.
+- **Prototype experiments (2026-12-19, disposable HTML, kept outside the repo; findings only):** three browser prototypes were built and rejected as
+  wholes. (1) *Atelier / Tidepool*: a refined sidebar layout and an immersive scene-backdrop layout. (2) *Workbench*: command centre, inspector, focus
+  sessions, quick notes, drag-and-drop planning, live Studio preview; owner: overwhelming. (3) *Quiet surface*: extension-style Today and a Course
+  workspace with row details that expand in place, right-click menus, a dedicated Studio with a live preview. Owner: none to be pursued in full. What
+  stays as ideas for later releases, each needing its own approval: a Studio screen with a live preview of Today; row details that expand in place;
+  planning drag-and-drop in Schedule only; a focus timer; quick notes per course; menu-bar current class; a stronger command centre (Search);
+  higher-quality or licensed artwork, animated scenes and covers (the packaged 160x64 scenes look blocky when large); a larger theme contract
+  (composition, not only skins) with presets staying compatible. **V1.4.3 design scope is frozen after the refinement pass of 2026-12-19.**
 - Appearance sharing between the extension and Desk, and a preset system (save, edit, duplicate, import, export): needs a
   sync capability on both sides (`docs/audit-1.4.2.md`, "Not done").
 - Calendar redesign beyond 1.4.2 (overlap handling, drag and resize, event types in Desk); a full Desk redesign.

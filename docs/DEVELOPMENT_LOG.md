@@ -367,3 +367,17 @@ Owner: explanatory and reassurance text under controls is clutter. Removed about
 covers, Studio, Settings, schedule, home, tour) and Desk (Settings hints, timetable, day and period editors, quick add, onboarding); trimmed the
 Nexus Desk connect, grades and snapshot cards. The statements were merged into one list each: extension Settings › Data and privacy, Desk Settings › Data
 ("Your data and privacy"). Kept: honest-data labels (scales start as presets), empty and error states, destructive confirmations. Tests pass.
+
+## 2026-12-19: prototype experiments recorded; V1.4.3 final refinement (Claude Sonnet 5.5, Claude Code)
+
+Three disposable browser prototypes (outside the repo) explored Desk's direction; the owner rejected all three as wholes and froze the V1.4.3 design
+scope. Findings are in HANDOFF (Roadmap). One targeted refinement of the production Desk, with the extension as the reference: `DayLine.swift` (course
+picture behind the Today lead, figure on glass, class-on block shows its cover, hover hint), `CoursesView.swift` (`CoursesGlance` is a grid of
+`CourseTile` covers; taller `CourseHeader`), `DashboardView.swift` (content width cap, clear-day picture), `Theme.swift` (`CheckButton` haptic and bounce).
+No navigation, feature, storage, sync or theme-contract change. Release verification: see the next entry. No version bump, beta, merge or tag.
+
+Release verification of this state (2026-12-19): Desk tests (Shared 436, Desk 4), extension suites, `make check`, Release build of Desk; real-Chrome
+battery run 61, first_run 21, grades 16, history 8, links 11, backup 5, calendar_sync 19, desk_sync 18, appearance_sync 43, all 0 failures; upgrade
+test from each of the 21 packaged betas (1.0.2 to 1.4.2.5), all 0 failures. Review of the branch diff: no network calls, no HTML injection, no new
+permission or entitlement, no change to stored data or backup format (`nx:look` holds sync stamps only).
+

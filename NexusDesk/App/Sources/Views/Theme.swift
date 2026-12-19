@@ -126,10 +126,13 @@ struct CheckButton: View {
     var label: String
     var action: () -> Void
     var body: some View {
-        Button { withAnimation(.spring(duration: 0.28, bounce: 0.3)) { action() } } label: {
+        Button {
+            if !done { NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now) }
+            withAnimation(.spring(duration: 0.28, bounce: 0.3)) { action() }
+        } label: {
             ZStack {
                 Circle().strokeBorder(done ? desk.accent : color.opacity(0.9), lineWidth: 1.6).frame(width: 18, height: 18)
-                if done { Circle().fill(desk.accent).frame(width: 18, height: 18).overlay(Image(systemName: "checkmark").deskFont(size: 9, weight: .bold).foregroundStyle(.white)).transition(.scale.combined(with: .opacity)) }
+                if done { Circle().fill(desk.accent).frame(width: 18, height: 18).overlay(Image(systemName: "checkmark").deskFont(size: 9, weight: .bold).foregroundStyle(.white).symbolEffect(.bounce, value: done)).transition(.scale.combined(with: .opacity)) }
             }
             .frame(width: 22, height: 22).contentShape(Circle())
         }

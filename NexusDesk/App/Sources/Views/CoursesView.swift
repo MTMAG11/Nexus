@@ -112,7 +112,7 @@ struct CourseHeader: View {
         let shape = RoundedRectangle(cornerRadius: desk.cardRadius + 8, style: .continuous)
         VStack(spacing: 0) {
             CoverView(course: course)
-                .frame(height: min(150, max(104, (course.coverHeight ?? 112) * 1.0)))
+                .frame(height: min(190, max(136, (course.coverHeight ?? 112) * 1.25)))
                 .overlay(alignment: .bottom) { LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom).frame(height: 92) }
                 .overlay(alignment: .bottomLeading) {
                     VStack(alignment: .leading, spacing: 3) {
@@ -142,7 +142,8 @@ struct CourseHeader: View {
     }
 }
 
-/// Your courses on Today: each as a small cover, with its grade when shared and what is waiting. The way back into any course.
+/// Your courses on Today: each a cover with its name and grade; the way back into any course. Covers are the picture of a course,
+/// so they are shown at a size you can recognise, and move when pointed at.
 struct CoursesGlance: View {
     @Environment(AppModel.self) private var model
     @Environment(\.desk) private var desk
@@ -150,32 +151,48 @@ struct CoursesGlance: View {
         let _ = model.gradesRevision
         let courses = model.sidebarCourses
         if !courses.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 10) {
                 SectionTitle("Courses", trailing: "All", action: { model.selectedCourseID = nil; model.section = .school })
-                VStack(spacing: 2) {
-                    ForEach(courses.prefix(7)) { c in
-                        let facts = CourseFacts(c, model: model)
-                        let grade = model.grade(for: c)
-                        Button { model.selectedCourseID = c.id; model.section = .school } label: {
-                            HStack(spacing: 10) {
-                                CoverView(course: c, still: true).frame(width: 38, height: 28)
-                                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(model.courseLabel(c)).font(desk.font(13, .medium)).lineLimit(1)
-                                    // the sidebar already counts what is open; here only what needs a look
-                                    if facts.overdue > 0 { Text("\(facts.overdue) overdue").font(desk.font(11.5)).foregroundStyle(desk.danger).lineLimit(1) }
-                                }
-                                Spacer(minLength: 4)
-                                if let grade { GradeMark(grade: grade, size: 13) }
-                            }
-                            .padding(.vertical, 5).padding(.horizontal, 6)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                    ForEach(courses.prefix(8)) { c in CourseTile(course: c) }
                 }
             }
-            .deskSurface(padding: 12)
         }
+    }
+}
+
+/// One course as a small cover: art, name, grade when shared, a dot when something is overdue.
+struct CourseTile: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.desk) private var desk
+    var course: Course
+    @State private var hover = false
+    var body: some View {
+        let facts = CourseFacts(course, model: model)
+        let grade = model.grade(for: course)
+        let shape = RoundedRectangle(cornerRadius: min(14, desk.cardRadius + 2), style: .continuous)
+        Button { model.selectedCourseID = course.id; model.section = .school } label: {
+            CoverView(course: course, still: !hover)
+                .frame(height: 66)
+                .overlay { LinearGradient(colors: [.black.opacity(0.05), .black.opacity(0.62)], startPoint: .top, endPoint: .bottom) }
+                .overlay(alignment: .bottomLeading) {
+                    Text(model.courseLabel(course)).font(desk.font(12, .semibold)).foregroundStyle(.white).lineLimit(1)
+                        .shadow(color: .black.opacity(0.5), radius: 2, y: 1).padding(.horizontal, 9).padding(.bottom, 7)
+                }
+                .overlay(alignment: .topTrailing) {
+                    if let grade { GradeMark(grade: grade, size: 11).padding(.horizontal, 7).padding(.vertical, 2).deskGlass(Capsule()).padding(6) }
+                }
+                .overlay(alignment: .topLeading) {
+                    if facts.overdue > 0 { Circle().fill(desk.danger).frame(width: 9, height: 9).overlay(Circle().strokeBorder(.white.opacity(0.8), lineWidth: 1.5)).padding(8).help("\(facts.overdue) overdue") }
+                }
+                .clipShape(shape)
+                .overlay(shape.strokeBorder(Color(hex: course.colorHex).opacity(hover ? 0.9 : 0.35), lineWidth: hover ? 2 : 1))
+                .shadow(color: Color(hex: course.colorHex).opacity(hover ? 0.35 : 0), radius: 10, y: 4)
+                .scaleEffect(hover ? 1.03 : 1)
+                .animation(.snappy(duration: 0.18), value: hover)
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .accessibilityLabel("\(model.courseLabel(course)), \(facts.line)\(grade.map { ", grade \($0.letter)" } ?? "")")
     }
 }

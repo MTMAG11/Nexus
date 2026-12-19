@@ -151,6 +151,7 @@ struct DayStrip: View {
         var quiet: Bool
         var selected: Bool
         var time: String
+        @Environment(AppModel.self) private var model
         @State private var hover = false
 
         var body: some View {
@@ -168,9 +169,19 @@ struct DayStrip: View {
                     // Only the class that is on is full colour; the rest are quiet, with the course colour as a mark.
                     let dark = !(Color.isLight(hex: block.colorHex))
                     let ink: Color = live ? (dark ? .white : .black.opacity(0.78)) : (past ? desk.text.opacity(0.45) : desk.text.opacity(0.92))
+                    let course = block.schoolClass?.courseID.flatMap { model.course($0) }
                     shape.fill(live
                                ? AnyShapeStyle(LinearGradient(colors: [c.opacity(0.92), c.opacity(0.74)], startPoint: .top, endPoint: .bottom))
                                : AnyShapeStyle(c.opacity(past ? 0.07 : 0.15)))
+                        .overlay {
+                            // The course's own picture: on the class that is on, and a hint of it when you point at another.
+                            if let course, live || (hover && !past) {
+                                CoverView(course: course, still: !live).clipShape(shape)
+                                    .overlay { LinearGradient(colors: [.black.opacity(live ? 0.12 : 0.30), .black.opacity(live ? 0.62 : 0.55)], startPoint: .top, endPoint: .bottom).clipShape(shape) }
+                                    .opacity(live ? 1 : 0.9)
+                                    .transition(.opacity)
+                            }
+                        }
                         .overlay(alignment: .topLeading) {
                             VStack(alignment: .leading, spacing: 2) {
                                 if !live { Capsule().fill(c.opacity(past ? 0.4 : 0.95)).frame(width: 16, height: 3).padding(.bottom, 3) }
@@ -179,7 +190,8 @@ struct DayStrip: View {
                                 Spacer(minLength: 0)
                                 if width >= 90, let p = block.periodName { Text(p).deskFont(size: 10, weight: .medium).opacity(0.6).lineLimit(1) }
                             }
-                            .foregroundStyle(ink)
+                            .foregroundStyle(hasArt(live: live, past: past) ? Color.white : ink)
+                            .shadow(color: hasArt(live: live, past: past) ? .black.opacity(0.45) : .clear, radius: 2, y: 1)
                             .padding(10)
                         }
                         .overlay { shape.strokeBorder(live ? .white.opacity(0.22) : c.opacity(past ? 0.10 : 0.28), lineWidth: 0.75) }
@@ -191,6 +203,7 @@ struct DayStrip: View {
                         .frame(width: width, height: height)
                         .scaleEffect(hover && !selected ? 1.025 : 1)
                         .animation(.snappy(duration: 0.18), value: hover)
+                        .animation(.easeInOut(duration: 0.25), value: hover)
                 }
             }
             .contentShape(Rectangle())
@@ -199,6 +212,11 @@ struct DayStrip: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(block.title), \(time)\(live ? ", now" : past ? ", over" : "")")
             .accessibilityAddTraits(.isButton)
+        }
+
+        private func hasArt(live: Bool, past: Bool) -> Bool {
+            guard let id = block.schoolClass?.courseID, model.course(id) != nil else { return false }
+            return live || (hover && !past)
         }
 
         private var label: String {
@@ -249,9 +267,12 @@ struct TodayHero: View {
                         Text(f.0).font(desk.figure(42)).foregroundStyle(desk.text).contentTransition(.numericText())
                         Text(f.1).font(desk.font(12.5, .medium)).foregroundStyle(desk.muted)
                     }
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .deskGlass(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
             }
             .animation(.snappy(duration: 0.25), value: focus?.id)
+            .background(alignment: .trailing) { heroArt(focus) }
             if !blocks.isEmpty {
                 DayStrip(blocks: blocks, now: model.now, live: !showsLater && snap.day.state == .school, picked: $picked)
             }
@@ -268,6 +289,22 @@ struct TodayHero: View {
             }
         }
         .contextMenu { Button("Open Schedule") { model.goToSchoolToday(); model.section = .schedule } }
+    }
+
+    /// The course's picture fading in behind the heading: it changes as you point at another class.
+    @ViewBuilder private func heroArt(_ b: ResolvedBlock?) -> some View {
+        if let id = b?.schoolClass?.courseID, let course = model.course(id) {
+            CoverView(course: course)
+                .frame(width: 340, height: 110)
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.85), location: 0.6), .init(color: .black, location: 1)], startPoint: .leading, endPoint: .trailing))
+                .mask(LinearGradient(colors: [.black, .black.opacity(0.9)], startPoint: .top, endPoint: .bottom))
+                .opacity(desk.isDark ? 0.85 : 0.95)
+                .id(course.id)
+                .transition(.opacity)
+                .allowsHitTesting(false)
+                .offset(y: -6)
+        }
     }
 
     private func eyebrow(_ b: ResolvedBlock?, isNow: Bool, showsLater: Bool, day: ResolvedDay) -> String {

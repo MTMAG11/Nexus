@@ -184,6 +184,7 @@ struct DashboardView: View {
                 }
             }
             .padding(.horizontal, 44).padding(.top, 22).padding(.bottom, 40)
+            .frame(maxWidth: 1360 * DeskFonts.boost)
             .frame(maxWidth: .infinity)
         }
         .background(alignment: .top) {
@@ -290,7 +291,15 @@ struct ClearDay: View {
     var next: Assignment?
     var body: some View {
         VStack(spacing: 14) {
-            Image(systemName: "checkmark.seal").deskFont(size: 38, weight: .light).foregroundStyle(desk.accent.opacity(0.85))
+            if let course = model.course(next?.courseID) {
+                // The next course's own picture, moving: a clear day is a good moment to look at it.
+                CoverView(course: course)
+                    .frame(width: 260, height: 96)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(alignment: .bottomTrailing) { Image(systemName: "checkmark.seal.fill").foregroundStyle(.white).padding(8).shadow(radius: 3) }
+            } else {
+                Image(systemName: "checkmark.seal").deskFont(size: 38, weight: .light).foregroundStyle(desk.accent.opacity(0.85))
+            }
             Text("You're clear for today").font(desk.font(20, heading: true))
             if let next, let due = next.dueDate {
                 VStack(spacing: 6) {
