@@ -142,7 +142,7 @@ private struct TimeGrid: View {
                             }
                         }
                         ForEach(days, id: \.self) { day in
-                            column(day, items.filter { !isBanner($0) && covers($0, day) })
+                            column(day, items.filter { (!isBanner($0) || ($0.isDeadline && !$0.allDay)) && covers($0, day) })
                         }
                     }
                 }
@@ -178,18 +178,36 @@ private struct TimeGrid: View {
                     }
                 }
                 ForEach(lanes(items, on: day), id: \.0.id) { item, lane, count in
-                    let top = max(0, item.start.timeIntervalSince(day) / 3600) * hourHeight
-                    let bottom = min(24, item.end.timeIntervalSince(day) / 3600) * hourHeight
+                    let due = item.isDeadline
+                    let top = min(max(0, item.start.timeIntervalSince(day) / 3600) * hourHeight, due ? hourHeight * 24 - 26 : .infinity)
+                    let bottom = due ? top + 26 : min(24, item.end.timeIntervalSince(day) / 3600) * hourHeight
                     let width = geo.size.width / CGFloat(count)
                     let color = Color(hex: item.colorHex)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(item.title).deskFont(.caption, weight: .semibold)
-                        Text(Format.time(item.start)).deskFont(.caption2).foregroundStyle(.secondary)
+                    Group {
+                        if due {
+                            // An assignment: drawn at the minute it is due, its top edge on that time, outlined like the deadline chips above.
+                            HStack(spacing: 4) {
+                                Image(systemName: item.completed ? "checkmark.circle.fill" : "flag.fill").deskFont(size: 9)
+                                Text(item.title).deskFont(.caption, weight: .semibold).strikethrough(item.completed).lineLimit(1)
+                                Text(Format.time(item.start)).deskFont(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                        } else {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(item.title).deskFont(.caption, weight: .semibold)
+                                Text(Format.time(item.start)).deskFont(.caption2).foregroundStyle(.secondary)
+                            }
+                        }
                     }
                     .padding(4)
-                    .frame(width: width - 3, height: max(22, bottom - top - 1), alignment: .topLeading)
-                    .background(color.opacity(0.22), in: RoundedRectangle(cornerRadius: 6))
-                    .overlay(alignment: .leading) { RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 3) }
+                    .frame(width: width - 3, height: due ? 26 : max(22, bottom - top - 1), alignment: .topLeading)
+                    .background(color.opacity(due ? 0.10 : 0.22), in: RoundedRectangle(cornerRadius: 6))
+                    .overlay {
+                        if due { RoundedRectangle(cornerRadius: 6).strokeBorder(color.opacity(0.85), style: StrokeStyle(lineWidth: 1, dash: [3, 2])) }
+                    }
+                    .overlay(alignment: due ? .top : .leading) {
+                        if due { Rectangle().fill(color).frame(height: 2) } else { RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 3) }
+                    }
+                    .opacity(item.completed ? 0.55 : 1)
                     .clipped()
                     .contentShape(Rectangle())
                     .onTapGesture { model.open(item) }

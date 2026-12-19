@@ -354,3 +354,9 @@ Owner: the larger type made the sidebar bulky. Rebuilt `Sidebar.swift`: `DeskThe
 26-pt rows, one Courses heading with fold and "All", compact course rows with tooltips, a single footer bar (status dot, Settings, collapse),
 resizable 188-300 wide (compact 60). Also fixed the Calendar toolbar (Today and date were collapsing) and the extension's "Open Nexus settings"
 link (opens Settings › Nexus Desk). Checked in Nexus Dark, Nexus Light, Retro, Glass and compact mode; tests pass. No version bump, beta, merge or tag.
+
+## 2026-12-19: V1.4.3 assignments on the Calendar time grid (Claude Sonnet 5.5, Claude Code)
+
+Owner: assignments must be visible on the Calendar at their due time. Timed deadlines are now drawn on the Day and Week time grid as outlined
+flag blocks whose top edge is the due minute (same lanes as events, completed ones dimmed); the top strip of deadline chips stays as the
+at-a-glance row. Not part of the later Calendar overhaul (V1.4.4). No version bump, beta, merge or tag.
