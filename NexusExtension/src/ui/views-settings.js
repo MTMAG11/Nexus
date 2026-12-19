@@ -340,7 +340,7 @@
     box.append(body, say);
     if (ctx.env === 'page') {
       box.append(h('h2', {}, 'Connect to Nexus Desk'));
-      body.append(h('p', { class: 'small' }, 'Chrome only lets Nexus ask for this from its own window, not from a Schoology page.'), btn('Open Nexus settings', () => ctx.act.openPage('app/app.html'), { kind: 'primary' }));
+      body.append(h('p', { class: 'small' }, 'Chrome only lets Nexus ask for this from its own window, not from a Schoology page.'), btn('Open Nexus settings', () => ctx.act.openPage('app/app.html#settings?%7B%22tab%22%3A%22desk%22%7D'), { kind: 'primary' }));
       return box;
     }
     const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;

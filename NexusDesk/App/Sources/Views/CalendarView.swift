@@ -13,12 +13,12 @@ struct CalendarView: View {
                     .pickerStyle(.segmented).labelsHidden().fixedSize()
                 HStack(spacing: 2) {
                     Button { move(-1) } label: { Image(systemName: "chevron.left") }.keyboardShortcut("[", modifiers: .command)
-                    Button("Today") { model.calendarDate = Date() }.keyboardShortcut("t", modifiers: .command)
+                    Button("Today") { model.calendarDate = Date() }.keyboardShortcut("t", modifiers: .command).fixedSize()
                     Button { move(1) } label: { Image(systemName: "chevron.right") }.keyboardShortcut("]", modifiers: .command)
                 }
-                DatePicker("Go to", selection: $model.calendarDate, displayedComponents: .date).labelsHidden()
+                DatePicker("Go to", selection: $model.calendarDate, displayedComponents: .date).labelsHidden().fixedSize()
                 CategoryFilter()
-                Button { model.showPlanning = true } label: { Label("Planning", systemImage: "chart.bar.xaxis") }.help("Estimates, work sessions and workload. Optional.")
+                Button { model.showPlanning = true } label: { Label("Planning", systemImage: "chart.bar.xaxis").labelStyle(.iconOnly) }.help("Estimates, work sessions and workload. Optional.")
                 Button { model.editor = .newEvent(model.calendarDate) } label: { Label("New Event", systemImage: "plus") }
                     .buttonStyle(.borderedProminent)
             }
