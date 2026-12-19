@@ -1,10 +1,10 @@
 {
-  "ecosystem": "1.4.2.5",
+  "ecosystem": "1.4.3",
   "extension": {
-    "manifest": "1.9.7"
+    "manifest": "1.9.8"
   },
   "desk": {
-    "build": 19
+    "build": 20
   },
   "history": [
     {
@@ -55,6 +55,13 @@
       "deskMarketing": "1.4.2",
       "deskBuild": 18,
       "note": "what-if always on, one score box, panel follows open courses"
+    },
+    {
+      "ecosystem": "1.4.2.5",
+      "extensionManifest": "1.9.7",
+      "deskMarketing": "1.4.2",
+      "deskBuild": 19,
+      "note": "polish of Schedule, Insights, GPA, History and Settings"
     }
   ]
 }

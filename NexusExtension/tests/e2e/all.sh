@@ -15,7 +15,8 @@ for t in run first_run grades history links backup calendar_sync desk_sync appea
   echo "=== $t finished in $((SECONDS-start))s, exit $rc"; [ "$rc" = 0 ] || fail=1
 done
 if [ -n "$BETAS" ]; then
-  NEW="$(ls build/nexus-extension-*.zip | grep -v store | head -1)"
+  NEW="build/nexus-extension-$(python3 -I -c "import json;print(json.load(open('../version.json'))['ecosystem'])").zip"   # the package of the current version, never a stale one
+  [ -f "$NEW" ] || { echo "no package $NEW: run scripts/test.sh first"; exit 1; }
   for Z in "$BETAS"/Nexus-Extension-*-beta.zip; do
     MV="$(python3 -I -c "import zipfile,json,sys;print(json.load(zipfile.ZipFile(sys.argv[1]).open('manifest.json'))['version'])" "$Z")"
     echo "=== update from $(basename "$Z") (manifest $MV)  $(date +%H:%M:%S)"; start=$SECONDS

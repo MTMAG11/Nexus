@@ -2,12 +2,15 @@
 
 Beta packages are built locally, kept on the owner's Desktop and not published.
 
-## Unreleased: 1.4.3 (manifest 1.9.8), in review, not versioned or packaged
+## 1.4.3 (manifest 1.9.8; Desk build 20; sync protocol 3)
 
 - Nexus Desk link: one Connect card in Settings › Nexus Desk (permission, link, first sync, optional grades), a connected status card, "Open Nexus settings"
   from the Schoology page. Sync protocol 3: course looks, theme, presets and pictures travel both ways; grades only with explicit opt-in, one way,
   local. Explanatory captions were removed across the extension; the necessary statements live once in Settings › Data and privacy, and the grade
   switch keeps its consent line. No change to stored data or the backup format. Details: `docs/DEVELOPMENT_LOG.md`.
+- Grade consent is applied (yes or no) before linking starts any sync; "Erase everything" delivers the withdrawal of shared grades durably (stored,
+  retried by alarm, attempted at once). Nexus Desk: new Today (Day Line, course pictures, school-day counts), school-zone day boundaries throughout Today.
+- Known limits: date wording ("Today, 11:59 PM") and the Calendar screens use the Mac's clock; the Desk sidebar is plain (future design).
 
 ## 1.4.2.5 (manifest 1.9.7)
 

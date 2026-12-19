@@ -4,28 +4,32 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-17, V1.4.3 at checkpoint B.
+Last updated: 2026-12-19, V1.4.3 finalized and merged to main.
 
 ## State
 
-- **Completed version:** 1.4.2.5 (extension manifest 1.9.7, Desk build 19): UI polish of Schedule, Insights, GPA, History and
-  Settings. Released as a local beta only (`beta-builds/Nexus-Extension-1.4.2.5-beta.zip`); nothing tagged, published or
-  distributed. The owner approved the rendered pages. Real Chrome and Schoology are the owner's to check.
-- **Branch:** `main` only, pushed. The 1.4.2.5 worktree and feature branch were removed after the merge (history kept on main).
-- **Beta archive:** `beta-builds/` holds every package from 1.0.2 to 1.4.2.5 (ignored by Git; details in `NexusExtension/CHANGELOG.md`).
+- **Completed version:** 1.4.3 (extension manifest 1.9.8, Desk build 20, sync protocol 3): Nexus Desk redesign and Nexus Extension connection
+  (one-button Connect; looks, themes, pictures and opt-in grades). Local beta only (`beta-builds/Nexus-Extension-1.4.3-beta.zip`); nothing
+  tagged, published or distributed. Independent review complete; owner approved finalization.
+- **Branch:** `main` only, pushed. The `feature/v1.4.3` branch and its worktree were removed after the merge.
+- **Beta archive:** `beta-builds/` holds every package from 1.0.2 to 1.4.3 (ignored by Git; details in `NexusExtension/CHANGELOG.md`).
+- **Remaining limits (accepted for 1.4.3, candidates for V1.4.3.1):** the Desk sidebar still feels bland; Sol's question-mark button report
+  (details to be collected); minor visual feedback from the owner; date wording ("Today, 11:59 PM") and the Calendar screens use the
+  Mac's clock when it differs from the school's zone (Today, its counts, the sidebar and the Inbox use the school's day); Retro theme has low
+  contrast for some list text; pixel-art covers look blocky at large sizes; animated-cover CPU was not measured with the window frontmost.
 - **Working copy:** clean. One old stash (`stash@{0}`, on the retired `feature/v1.4.2`) exists: not ours to drop.
 - **The owner's Chrome** loads `NexusExtension/` from this checkout as the daily extension. Never ask them to Remove it; Reload.
 
 ## Active work
 
-**V1.4.3 (Nexus Desk redesign, connectivity, shared themes): in progress on branch `feature/v1.4.3`, worktree `~/Github/Nexus-143`.**
+**V1.4.3 (Nexus Desk redesign, connectivity, shared themes): finished and merged; the notes below are its record. Next: V1.4.3.1 only when the owner starts it, then V1.4.4 (Calendar overhaul, native widgets).**
 The owner approved [plan-1.4.3.md](plan-1.4.3.md) and its six recommendations, with refinements: grades cross only with explicit opt-in
 and stay local and one-way; polished native themes over recolours (all extension themes stay compatible through shared tokens);
 Settings is a Settings window (⌘,) that must stay discoverable; Needs attention gets its own full view; sync is immediate while both
 are active, two-minute fallback, manual Sync Now, honest messaging when Chrome is closed; the Xcode build gets a read-only real-data
 snapshot, and two-way sync is tested on isolated data; synced pictures are deduplicated, never lost, and limits are reported.
 **The owner reviews in Xcode at checkpoints A (Today, Schedule, Tasks), B (Courses, Projects, Needs attention) and C (connectivity,
-presets, final audit). Stop at each. Do not finalize, bump the version, merge to main or distribute before approval.**
+presets, final audit). (All done.) Distribution still needs explicit approval.**
 
 **Latest (2026-12-19):** after the owner's live test, a look and connect pass: Desk type/spacing/width larger, real clear-day state, and the
 extension's one-button Connect card (see DESIGN.md and the development log). Awaiting the owner's re-test in the isolated live setup.

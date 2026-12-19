@@ -85,6 +85,7 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
+    ['1.4.3', ['Connecting to Nexus Desk is now one button, and looks, themes, course pictures and (only if you choose) grades follow you between the extension and the Desk app. Desk has a new Today with your school day, course pictures and a calmer layout; most explanatory captions are gone from both apps.']],
     ['1.4.2.5', ['Quieter, more consistent Schedule, Insights, GPA, History and Settings pages: controls that reflow on narrow windows, aligned GPA columns, a clearer History chart, and explanations moved into help icons.']],
     ['1.4.2.4', ['What-if is always on, with no switch: the report on the left, a results panel on the right wherever Schoology nests the report, listing every course’s grade from the start. On narrow windows a “Show results panel” button opens it.',
       'Each assignment has one score box, filled with the posted score and editable, over the maximum your teacher set. Projected grades, category changes, differences and resets live only in the panel.']],
