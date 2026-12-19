@@ -12,6 +12,9 @@ Beta packages are built locally, kept on the owner's Desktop and not published.
   retried by alarm, attempted at once). Nexus Desk: new Today (Day Line, course pictures, school-day counts), school-zone day boundaries throughout Today.
 - Known limits: date wording ("Today, 11:59 PM") and the Calendar screens use the Mac's clock; the Desk sidebar is plain (future design).
 
+Package `~/Github/Nexus/beta-builds/Nexus-Extension-1.4.3-beta.zip`, public version 1.4.3, manifest 1.9.8 (Desk build 20), built from commit `a6638ab`, 1055996 bytes,
+SHA-256 `ddcdc02caa7873265dbf256f45372ccfb18516e728e14a2d98818e1511f51258`. Manifest key kept. Upgrade test passed from all 21 earlier betas. Not published or distributed.
+
 ## 1.4.2.5 (manifest 1.9.7)
 
 - Polish of Schedule, Insights, GPA, History and Settings: controls reflow on narrow windows; GPA gets a summary card and aligned
