@@ -21,6 +21,8 @@ enum DemoData {
         _ = try? store.mutate(stamping: false) { d in
             d.preferences.onboardingDone = true
             if d.syncLink == nil { d.syncLink = SyncLink(account: demoAccount, now: Date()) }
+            // Debug only: NEXUSDESK_SCHOOLZONE=<identifier> sets the school's time zone, to look at a school on a different clock than the Mac.
+            if let z = env["NEXUSDESK_SCHOOLZONE"], TimeZone(identifier: z) != nil { d.preferences.schoolTimeZone = z }
             if let id = env["NEXUSDESK_LOOK"] { var l = LookState(); l.theme = id; d.preferences.look = l }
             let names: [(String, String, String)] = [("Biology 2", "#3E8EDE", "7101"), ("English Literature", "#D9547A", "7102"), ("Algebra 2", "#E8912D", "7103"),
                                                      ("World History", "#8A6BD1", "7104"), ("Spanish 3", "#5FA05A", "7105"), ("Studio Art", "#C9A227", "7106")]

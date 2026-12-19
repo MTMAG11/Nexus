@@ -364,10 +364,11 @@ struct WeekStrip: View {
         let cal = Calendar.current
         let days = (0..<7).map { model.schoolToday.adding(days: $0) }
         let items: [(LocalDate, [Color])] = days.map { d in
-            let date = model.date(d)
-            let work = model.data.assignments.filter { $0.deletedAt == nil && $0.isOpen && $0.dueDate.map { cal.isDate($0, inSameDayAs: date) } == true }
+            // A deadline belongs to the day it falls on at the school, not on the Mac.
+            let onDay: (Date?) -> Bool = { $0.map { LocalDate($0, zone: model.schoolZone) == d } == true }
+            let work = model.data.assignments.filter { $0.deletedAt == nil && $0.isOpen && onDay($0.dueDate) }
                 .map { Color(hex: model.course($0.courseID)?.colorHex ?? "#8E8E93") }
-            let tasks = model.data.tasks.filter { $0.deletedAt == nil && !$0.isCompleted && $0.dueDate.map { cal.isDate($0, inSameDayAs: date) } == true }
+            let tasks = model.data.tasks.filter { $0.deletedAt == nil && !$0.isCompleted && onDay($0.dueDate) }
                 .map { _ in desk.muted }
             return (d, work + tasks)
         }
@@ -415,12 +416,13 @@ struct TomorrowGlance: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let cal = Calendar.current
-        let day = model.resolved(model.schoolToday.adding(days: 1))
-        let date = model.date(model.schoolToday.adding(days: 1))
-        let due = model.data.assignments.filter { $0.deletedAt == nil && $0.isOpen && $0.dueDate.map { cal.isDate($0, inSameDayAs: date) } == true }
+        let tomorrow = model.schoolToday.adding(days: 1)
+        let day = model.resolved(tomorrow)
+        let date = model.date(tomorrow)
+        let onDay: (Date?) -> Bool = { $0.map { LocalDate($0, zone: model.schoolZone) == tomorrow } == true }
+        let due = model.data.assignments.filter { $0.deletedAt == nil && $0.isOpen && onDay($0.dueDate) }
             .sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
-        let tasks = model.data.tasks.filter { $0.deletedAt == nil && !$0.isCompleted && $0.dueDate.map { cal.isDate($0, inSameDayAs: date) } == true }
+        let tasks = model.data.tasks.filter { $0.deletedAt == nil && !$0.isCompleted && onDay($0.dueDate) }
         let classes = day.blocks.filter(\.isClass)
         if (day.state == .school && !workOnly) || !due.isEmpty || !tasks.isEmpty {
             FeedSection(title: "Tomorrow") {

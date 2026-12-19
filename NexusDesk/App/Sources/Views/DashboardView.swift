@@ -161,8 +161,10 @@ struct DashboardView: View {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            Text(now.formatted(.dateTime.weekday(.wide))).font(desk.font(26, heading: true)).tracking(desk.tracking * 0.4)
-                            Text(now.formatted(.dateTime.month(.wide).day())).font(desk.font(26, .regular)).foregroundStyle(desk.muted)
+                            // The school's day, the same one the week strip and the Day Line call today.
+                            let shownDay = model.date(model.schoolToday)
+                            Text(shownDay.formatted(.dateTime.weekday(.wide))).font(desk.font(26, heading: true)).tracking(desk.tracking * 0.4)
+                            Text(shownDay.formatted(.dateTime.month(.wide).day())).font(desk.font(26, .regular)).foregroundStyle(desk.muted)
                         }
                         let line = summary(model.workCounts, schedule.count, classesToday)
                         if !line.isEmpty { Text(line).font(desk.font(13)).foregroundStyle(desk.muted) }

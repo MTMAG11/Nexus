@@ -381,3 +381,25 @@ battery run 61, first_run 21, grades 16, history 8, links 11, backup 5, calendar
 test from each of the 21 packaged betas (1.0.2 to 1.4.2.5), all 0 failures. Review of the branch diff: no network calls, no HTML injection, no new
 permission or entitlement, no change to stored data or backup format (`nx:look` holds sync stamps only).
 
+## 2026-12-19: V1.4.3 release verification pass (Claude Sonnet 5.5, Claude Code)
+
+- **Time zones.** Cause of the Today date versus week-strip mismatch: the Today header formatted `now` on the Mac's calendar while the week strip, Day Line
+  and Schedule use the school's day (`schoolToday`). Reproduced with a debug-only `NEXUSDESK_SCHOOLZONE` and `TZ` (Mac in Auckland, school in Los Angeles,
+  02:00: header said Saturday 19, strip highlighted Friday 18). The header, week strip day-matching and Tomorrow now use the school's day; checked with the
+  same setup (both Friday December 18). Not changed (known limit, in HANDOFF): Due today and "Today" wording in due dates use the Mac's calendar; Calendar
+  views use the Mac's clock.
+- **Performance** (Debug check copy, demo data, nothing else running): idle with the window not visible, 0.0-0.2 percent CPU and about 95 MB over 30 s,
+  also with animated covers and an animated background set (animation is paused while the app is not active, by design). Animated playback with the window
+  frontmost could not be measured: the owner's current Space is full screen, so the window could not be shown. Earlier foreground figures are in the
+  2026-12-18 entry. Tiles are stills until pointed at, so at most the hero picture and the class-on block animate.
+- **Themes.** Checked Today in Nexus Light, Nexus Dark, Glass and Retro (art, glass figure, tiles, completion with Undo toast). Not checked: Terminal and
+  Brutalist, and hover states (cannot be driven in the background).
+- **Text cleanup audit.** Compared removed strings of the cleanup commit: consent, erase, privacy and warning statements survive once in Settings › Data and
+  privacy (extension) and Settings › Data (Desk); accessibility labels and `.help` text counts are unchanged. One gap fixed: the extension's grade switch lost
+  where grades go; it now says "only to the app on this computer, one way. Off by default."
+- **Tests on the final state:** Shared 436 and Desk 4, extension suites, `make check`, Release build; real Chrome: run 61, first_run 21, grades 16,
+  history 8, links 11, backup 5, calendar_sync 19, desk_sync 18, appearance_sync 43; upgrade from each of the 21 betas (1.0.2 to 1.4.2.5); all 0 failures
+  (the full battery ran before the time-zone and text edits; desk_sync, first_run, extension and Desk suites re-run after them).
+- **Review of the branch diff:** no network calls, no HTML injection, no new permissions or entitlements, no storage or backup format change.
+No version bump, beta, merge or tag.
+

@@ -423,7 +423,7 @@
   function gradeShare(ctx, k) {
     const { h } = k; const on = ctx.settings.deskShare.grades === true;
     return h('div', { class: 'card stack' }, h('h2', {}, 'Grades in Nexus Desk'),
-      h('p', { class: 'small' }, 'Show your current grades and how they have moved in Nexus Desk. Off by default.'),
+      h('p', { class: 'small' }, 'Show your current grades and how they have moved in Nexus Desk. They go only to the app on this computer, one way. Off by default.'),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, on: { change: (e) => ctx.act.settings({ deskShare: { grades: e.target.checked } }) } }), h('b', {}, 'Share my grades with Nexus Desk')),
       on ? h('p', { class: 'small muted' }, 'Shared. Turn this off and Nexus Desk erases them.') : null);
   }
