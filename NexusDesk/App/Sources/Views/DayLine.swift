@@ -8,14 +8,20 @@ import NexusCore
 extension View {
     /// Liquid Glass where the system has it, a material elsewhere. Used only on things that float above content.
     @ViewBuilder func deskGlass<S: InsettableShape>(_ shape: S, tint: Color? = nil, interactive: Bool = false) -> some View {
+        // Compiled only with an SDK that has Liquid Glass (Xcode 26, Swift 6.2); older toolchains, such as CI's, get the material.
+        #if compiler(>=6.2)
         if #available(macOS 26, *) {
             self.glassEffect(deskGlassStyle(tint: tint, interactive: interactive), in: shape)
         } else {
             self.background(.regularMaterial, in: shape).overlay(shape.strokeBorder(Color.primary.opacity(0.08)))
         }
+        #else
+        self.background(.regularMaterial, in: shape).overlay(shape.strokeBorder(Color.primary.opacity(0.08)))
+        #endif
     }
 }
 
+#if compiler(>=6.2)
 @available(macOS 26, *)
 private func deskGlassStyle(tint: Color?, interactive: Bool) -> Glass {
     var glass = Glass.regular
@@ -23,6 +29,7 @@ private func deskGlassStyle(tint: Color?, interactive: Bool) -> Glass {
     if interactive { glass = glass.interactive() }
     return glass
 }
+#endif
 
 extension Color {
     /// Whether dark type reads better than light on this colour.
