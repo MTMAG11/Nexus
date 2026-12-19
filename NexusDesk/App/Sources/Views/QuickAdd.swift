@@ -61,10 +61,6 @@ struct QuickAddForm: View {
                         Text(a.title + (a.dueDate.map { " · due " + Format.due($0, hasTime: a.hasTime) } ?? "")).tag(UUID?.some(a.id))
                     }
                 }
-                if assignmentID != nil {
-                    Text("Linking only connects them. Finishing this to-do does not mark the assignment done.")
-                        .deskFont(.caption).foregroundStyle(.secondary)
-                }
             }
             TextField("Notes", text: $notes, axis: .vertical).lineLimit(1...3).textFieldStyle(.roundedBorder)
             HStack {

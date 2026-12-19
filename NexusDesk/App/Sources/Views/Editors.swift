@@ -155,8 +155,6 @@ struct TaskEditor: View {
                                    displayedComponents: [.hourAndMinute])
                     }
                 }
-            } footer: {
-                Text("Linking connects the to-do to the assignment. Finishing the to-do does not mark the assignment done.").deskFont(.caption).foregroundStyle(.secondary)
             }
             if !isNew {
                 SwiftUI.Section {

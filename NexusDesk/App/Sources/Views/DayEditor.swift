@@ -148,7 +148,6 @@ struct DayEditorSheet: View {
                     ForEach(t.periods) { p in Button(p.displayName) { fillSequentially(from: p.label, t) } }
                 }.fixedSize()
             }
-            Text("Type periods with spaces or commas. “6-3” means 6, 7, 1, 2, 3 and wraps round.").deskFont(.caption).foregroundStyle(.secondary)
         }
     }
 
@@ -437,7 +436,6 @@ struct ActivityEditorSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(isNew ? "New Custom Entry" : "Edit Entry").deskFont(.headline)
-            Text("Name it once, then add it to any day or special schedule. Changing it here changes it everywhere it is used.").deskFont(.callout).foregroundStyle(.secondary)
             Form {
                 TextField("Name", text: $activity.name, prompt: Text("Community Time"))
                 Toggle("Colour", isOn: $hasColor)
@@ -448,7 +446,6 @@ struct ActivityEditorSheet: View {
                 TextField("Notes", text: Binding(get: { activity.notes ?? "" }, set: { activity.notes = $0.isEmpty ? nil : $0 }), axis: .vertical).lineLimit(1...4)
                 DisclosureGroup("More") {
                     Toggle("Keep it off Calendar", isOn: Binding(get: { activity.isQuiet }, set: { activity.isQuiet = $0 }))
-                    Text("For breaks and free time you would rather not see in Calendar. Schedule still shows it.").deskFont(.caption).foregroundStyle(.secondary)
                 }
             }.formStyle(.grouped)
             HStack {

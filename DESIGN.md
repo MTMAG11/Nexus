@@ -203,6 +203,10 @@ A theme changes how it feels, not what it says: the same information in the same
   footer is one bar: a status dot (green synced, amber idle, grey not connected) with one short word, Settings and collapse; the
   timestamp lives in the tooltip. Width is resizable 188-300 (compact 60: symbols, a dot per course, a red dot for overdue).
   Native Nexus Light and Dark use the system sidebar material; other skins colour it themselves; no extra glass is added.
+- **Say it once.** Reassurance and how-it-works prose does not sit under controls. How data is handled (local storage, one-way grades,
+  what-ifs and themes never touching Schoology, linked pictures, backups) is stated in one place per product: Settings › Data and
+  privacy in the extension, Settings › Data in Desk. Elsewhere text exists only to label a value, explain an empty or error state, warn
+  before something destructive, or disclose a consent choice in one short line.
 - **Room to read.** Desk's type is Mac-large, not Mac-compact: every size is scaled by `DeskFonts.boost` (1.14) on top of the user's
   text scale, panels pad 20, rows breathe (10 / `gap(8)`), the content column and Today's rail are wider. This is Desk-only: the shared
   token defaults in `Contracts/theme-tokens.json` do not change.

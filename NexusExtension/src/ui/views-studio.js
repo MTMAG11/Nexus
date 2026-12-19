@@ -155,8 +155,6 @@
       const n = T().NUMBERS[key];
       return slider(ctx, k, n[3], key, theme[key], n, NUMBER_SHOW[key]);
     });
-    if (id === 'type') body.push(k.h('p', { class: 'small muted' }, 'Only fonts already on your computer are used. Nothing is downloaded.'));
-    if (id === 'layout') body.push(k.h('p', { class: 'small muted' }, 'Cover height is under Dashboard cards below, and each course can set its own.'));
     return section(ctx, k, id, title, body, keys);
   }
 
@@ -193,7 +191,7 @@
     const body = [h('div', { class: 'chips', role: 'group', 'aria-label': 'Background' }, [['none', 'Theme default'], ['color', 'One colour'], ['gradient', 'Gradient'], ['picture', 'My picture'], ['library', 'From the library']].map(([v, t]) => chip(t, v === 'none' ? !b.enabled : kind === v, () => pick(v))))];
     if (kind === 'color') body.push(color('color', 'Colour'));
     if (kind === 'gradient') body.push(h('div', { class: 'row' }, color('color', 'From'), color('color2', 'To')), range('angle', 'Direction', 0, 360, 5, (v) => v + '°'));
-    if (kind === 'picture') body.push(h('div', { class: 'row' }, file, ctx.background ? btn('Remove picture', async () => { await ctx.act.setBackground(''); pick('none'); }, { kind: 'quiet' }) : h('span', { class: 'small muted' }, 'No picture chosen yet.')), h('p', { class: 'small muted' }, 'The picture stays on this device, is in your complete backup and is not in an exported theme.'));
+    if (kind === 'picture') body.push(h('div', { class: 'row' }, file, ctx.background ? btn('Remove picture', async () => { await ctx.act.setBackground(''); pick('none'); }, { kind: 'quiet' }) : h('span', { class: 'small muted' }, 'No picture chosen yet.')));
     if (kind === 'library') body.push(h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: b.animate, on: { change: (e) => change(ctx, e.target, 'background.animate', e.target.checked, true) } }), h('span', {}, 'Let it move (not when animation is off or your system asks for less motion)')),
       library(ctx, k, { key: 'bgLib', selected: b.media, onPick: (id) => change(ctx, ctx.doc.body || ctx.doc.documentElement, 'background.media', id, true) }));
     if (kind !== 'none') body.push(range('opacity', 'Strength', 0, 1, 0.05, percent), range('blur', 'Blur', 0, 24, 1, px));
@@ -237,7 +235,7 @@
       h('div', { class: 'row' }, name, btn('Save as a new theme', () => add(U.uid('theme'), name.value), { kind: 'primary' }), own ? btn('Rename', rename) : null),
       own ? h('div', { class: 'row' }, btn('Save changes into this theme', save), btn('Duplicate', () => add(U.uid('theme'), own.name + ' copy')), btn('Delete theme', remove, { kind: 'danger' })) : null,
       h('div', { class: 'row' }, btn('Export this look as a file', () => download(ctx.doc, (theme.name || 'theme').replace(/[^\w-]+/g, '-') + '.nexus-theme.json', T().exportTheme(theme))), h('span', {}, 'Import: '), importer),
-      h('p', { class: 'small muted' }, 'A theme file holds only colours, fonts, sizes and shapes. It cannot contain code, pictures or anything about your courses or grades, and anything unexpected is rejected.'), msg,
+      msg,
     ]);
   }
   function download(doc, filename, text) {
@@ -320,7 +318,6 @@
       if (ui.source === 'online' && !kept() && !s.images.remote) {
         count.textContent = '';
         U.setChildren(grid, h('div', { class: 'notice' }, h('p', {}, h('b', {}, 'These pictures are on Wikimedia Commons.')),
-          h('p', { class: 'small' }, 'Showing them contacts that website, which can see your internet address. Nexus sends it nothing about you or your school. You can turn this off again in Settings, Appearance.'),
           btn('Allow pictures from the internet', async () => { ctx.settings.images.remote = true; draw(); await ctx.act.settings({ images: { remote: true } }); })));
         U.setChildren(pager);
         return;

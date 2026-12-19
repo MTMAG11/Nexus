@@ -11,8 +11,6 @@ struct DashboardCustomizer: View {
         let hidden = DashboardLayout.hidden(prefs)
         VStack(alignment: .leading, spacing: 10) {
             Text("Dashboard").deskFont(.headline)
-            Text("Order the sections and hide the ones you don't want. Sections with nothing to show stay out of the way.")
-                .deskFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 2) {
                 ForEach(Array(order.enumerated()), id: \.element) { index, section in
                     HStack(spacing: 6) {

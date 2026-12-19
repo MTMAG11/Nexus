@@ -57,7 +57,6 @@
       if (r && r.ok) { ui.creating = false; ui.form = null; ui.id = r.id; ctx.ui.schedNote = 'Schedule created. Next, name your classes and check the times.'; ctx.act.redraw(); }
     };
     return h('div', { class: 'card stack' }, h('h2', {}, hasOthers ? 'Another schedule' : 'Set up your schedule'),
-      h('p', { class: 'small muted' }, 'Pick the shape of your week. You can change everything afterwards.'),
       h('div', { class: 'layoutpicks', role: 'group', 'aria-label': 'Shape of the school week' }, shapes.map(([id, name, line]) => h('button', { type: 'button', class: 'layoutpick', 'aria-pressed': String(f.kind === id), on: { click: () => { f.kind = id; ctx.act.redraw(); } } }, h('b', {}, name), h('small', {}, line)))),
       f.kind === 'rotation' ? field('Days in the rotation', input('rotationLength', 'number', { min: 2, max: 10 })) : null,
       h('div', { class: 'grid2' }, field('Name', input('name', 'text', { maxlength: 80 })), field('Periods a day', input('periods', 'number', { min: 1, max: 14 }))),
@@ -270,7 +269,7 @@
   function importedNote(ctx, k) {
     const sched = ctx.data && ctx.data.schedule;
     if (!sched || !(sched.events || []).length) return null;
-    return k.h('p', { class: 'small muted' }, 'You also have a school calendar imported from a file (Settings › Appearance). It keeps working. When a schedule is set up here, Home and the calendar use that one instead.');
+    return null;
   }
 
   // ---------- sharing with Nexus Desk
@@ -288,11 +287,11 @@
       const s = await ctx.act.deskSync('status');
       body.textContent = '';
       if (!s || !s.ok) { body.append(h('p', { class: 'small muted' }, (s && s.error) || 'Not available.')); return; }
-      if (!s.account) { body.append(h('p', { class: 'small muted' }, 'Open Schoology while signed in first, so Nexus knows which account this is. Your calendar works without it.')); return; }
-      if (!s.linked) { body.append(h('p', { class: 'small muted' }, 'Connect to Nexus Desk above first. It is the same link between this copy of Nexus and Nexus Desk, and it is what keeps your Schoology account and the app matched. Your calendar works fully without it.')); return; }
+      if (!s.account) { body.append(h('p', { class: 'small muted' }, 'Open Schoology while signed in first, so Nexus knows which account this is.')); return; }
+      if (!s.linked) { body.append(h('p', { class: 'small muted' }, 'Connect to Nexus Desk above first.')); return; }
       if (!s.calendar && ctx.ui.calPreview) { choose(ctx.ui.calPreview); return; }
       if (!s.calendar) {
-        body.append(h('p', { class: 'small' }, 'Events you add and your school schedule can appear in both apps, and either can change them. Deadlines from Schoology are never part of this. Everything stays on this computer.'),
+        body.append(h('p', { class: 'small' }, 'Events you add and your school schedule appear in both apps, and either can change them.'),
           h('div', { class: 'row' }, btn('Review and turn on', preview, { kind: 'primary' })));
         return;
       }

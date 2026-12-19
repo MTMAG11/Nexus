@@ -83,18 +83,15 @@ struct SettingsView: View {
                     Spacer()
                 }
             }
-            Hint("Planning only uses these hours, minus anything on your calendar. Free calendar time outside them is never treated as work time.")
         }
         SwiftUI.Section("Estimates") {
             Toggle("Show estimates in lists", isOn: Binding(get: { model.data.preferences.showEstimates == true }, set: { on in model.edit { $0.preferences.showEstimates = on ? true : nil } }))
-            Hint("Estimates are optional and only what you type into an assignment or task. They are never guessed, and a missing estimate stays unknown.")
         }
         SwiftUI.Section("Menu bar") {
             Toggle("Show Nexus Desk in the menu bar", isOn: $menuBarEnabled)
             Picker("Text beside the icon", selection: Binding(get: { model.data.preferences.menuBarTitle ?? "none" }, set: { v in model.edit { $0.preferences.menuBarTitle = v == "none" ? nil : v } })) {
                 Text("Nothing").tag("none"); Text("Current or next class").tag("class"); Text("Next deadline").tag("deadline"); Text("Rotation day").tag("rotation")
             }
-            Hint("Shows your current and next class, rotation day, next deadline and current work session. It never shows Schoology as connected; it only knows what was last imported.")
         }
         SwiftUI.Section("Classes") {
             Toggle("Notify before a class starts", isOn: Binding(get: { model.data.preferences.notifyClasses == true }, set: { on in model.edit { $0.preferences.notifyClasses = on ? true : nil }; model.refreshNotifications() }))
@@ -103,7 +100,6 @@ struct SettingsView: View {
                     ForEach([0, 2, 5, 10, 15], id: \.self) { Text("\($0)").tag($0) }
                 }
             }
-            Hint("Off by default. Alerts follow your timetable, so a holiday removes them.")
         }
     }
 
@@ -126,7 +122,6 @@ struct SettingsView: View {
             }))
             if model.hotKeyUnavailable { Label("Another app is already using ⌃⌥Space.", systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
             Toggle("Open Nexus Desk at login", isOn: Binding(get: { model.launchAtLogin }, set: { model.launchAtLogin = $0 }))
-            Hint("The shortcut works while Nexus Desk is running, even with its window closed.")
         }
         SwiftUI.Section("Keyboard") {
             ForEach([("Search", "⌘K"), ("New task", "⌘N"), ("New event", "⇧⌘N"), ("New assignment", "⇧⌘A"), ("Quick capture", "⇧⌘K"),
@@ -140,7 +135,6 @@ struct SettingsView: View {
         if model.hasTimetable {
             SwiftUI.Section("Timetable") {
                 Button("Academic Periods…") { model.timetableSheet = .academic }
-                Hint("Semesters, trimesters, quarters and other divisions of the year, each able to change classes or the schedule. Optional.")
             }
         }
         SwiftUI.Section("School time zone") {
@@ -266,7 +260,6 @@ struct SettingsView: View {
         SwiftUI.Section("Apple Reminders") {
             if service.reminderAccess {
                 let lists = service.reminderLists()
-                Hint("Reminders from switched-on lists appear as tasks and stay in step both ways.")
                 ForEach(lists) { list in
                     Toggle(list.title, isOn: Binding(get: { model.data.preferences.remindersListIDs.contains(list.id) }, set: { on in
                         model.edit { d in
@@ -315,18 +308,24 @@ struct SettingsView: View {
             Picker("Morning summary time", selection: pref(\.morningHour)) {
                 ForEach(5..<12, id: \.self) { Text("\($0):00").tag($0) }
             }
-            Hint("Apple Calendar events and linked reminders use their own alerts, so you aren't told twice.")
         }
         .disabled(!model.data.preferences.notificationsEnabled)
     }
 
     @ViewBuilder private var data: some View {
+        // The one place that says how data is handled; the rest of Desk stays quiet about it.
+        SwiftUI.Section("Your data and privacy") {
+            Hint("Everything is stored on this Mac, in Desk's own data folder. FileVault protects it; Desk does not encrypt the database itself.")
+            Hint("Nothing leaves this Mac. Nexus Extension and Desk talk only to each other, through a connection only this extension can use.")
+            Hint("Grades arrive only if you turn sharing on in the extension. They are read only here, one way, kept out of backups, and erased when sharing is turned off.")
+            Hint("A backup is made each day and before a restore. Restoring saves a copy of your current data first and replaces it only once the backup has been read in full.")
+            Hint("Desk never changes anything in Schoology or Chrome.")
+        }
         SwiftUI.Section("Try with your real school data") {
             if model.isTestData {
                 Button("Import Snapshot…") { model.chooseSnapshot() }
-                Hint("In the extension: Settings › Nexus Desk › Test copy for Nexus Desk › Save snapshot file. This copies your courses, work, schedule, looks, pictures and (if you choose) grades into this test data only. It links nothing and never changes the extension or your Chrome.")
+                Hint("In the extension: Settings › Nexus Desk › More › Save snapshot file.")
             } else {
-                Hint("Snapshots can only be imported into the “Test data” build, which keeps its own separate data. This copy is using your real data.")
             }
         }
         SwiftUI.Section("Grades from Nexus Extension") {
@@ -334,9 +333,7 @@ struct SettingsView: View {
                 LabeledContent("Shown here", value: "\(g.courses.count) course\(g.courses.count == 1 ? "" : "s")")
                 LabeledContent("Last received", value: Date(timeIntervalSince1970: g.at / 1000).formatted(.relative(presentation: .named)))
                 Button("Erase Grades from Nexus Desk", role: .destructive) { model.eraseGrades() }
-                Hint("Grades are read only here and are never changed or sent anywhere. They are not part of backups. Turning sharing off in the extension erases them too.")
             } else {
-                Hint("Not sharing. To see your grades in Nexus Desk, turn on “Share my grades with Nexus Desk” in the extension’s settings. They are copied to this Mac only, one way, and you can erase them here at any time.")
             }
         }
         SwiftUI.Section("Backup") {
@@ -388,7 +385,6 @@ struct SettingsView: View {
             } else {
                 Button("Protect with a Password…") { protecting = true }
             }
-            Hint("A backup is made each day and before a restore; the last 14 daily ones are kept. You are only asked for the password when restoring. The database itself is not encrypted by Nexus Desk; FileVault protects it.")
         }
         SwiftUI.Section("Restore from a backup") {
             let backups = Recovery.backups(in: AppPaths.backups)
@@ -414,7 +410,6 @@ struct SettingsView: View {
                     Button("Restore…") { restoreURL = url }.disabled(info.valid == false)
                 }
             }
-            Hint("Checking reads the backup and changes nothing. Restoring first saves a copy of your current data, and your data is only replaced once the backup has been read in full.")
         }
         SwiftUI.Section("Recently deleted") {
             let tasks = model.data.tasks.filter { $0.deletedAt != nil }

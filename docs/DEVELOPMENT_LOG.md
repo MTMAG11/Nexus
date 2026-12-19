@@ -360,3 +360,10 @@ link (opens Settings › Nexus Desk). Checked in Nexus Dark, Nexus Light, Retro,
 Owner: assignments must be visible on the Calendar at their due time. Timed deadlines are now drawn on the Day and Week time grid as outlined
 flag blocks whose top edge is the due minute (same lanes as events, completed ones dimmed); the top strip of deadline chips stays as the
 at-a-glance row. Not part of the later Calendar overhaul (V1.4.4). No version bump, beta, merge or tag.
+
+## 2026-12-19: V1.4.3 copy cleanup (Claude Sonnet 5.5, Claude Code)
+
+Owner: explanatory and reassurance text under controls is clutter. Removed about 45 captions across the extension (grades what-if and history,
+covers, Studio, Settings, schedule, home, tour) and Desk (Settings hints, timetable, day and period editors, quick add, onboarding); trimmed the
+Nexus Desk connect, grades and snapshot cards. The statements were merged into one list each: extension Settings › Data and privacy, Desk Settings › Data
+("Your data and privacy"). Kept: honest-data labels (scales start as presets), empty and error states, destructive confirmations. Tests pass.

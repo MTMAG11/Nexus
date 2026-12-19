@@ -225,7 +225,7 @@ html[data-nexus-dark] .nx-wi-delta[data-dir=up]{color:#4ade80}html[data-nexus-da
       const toggle2 = aside.querySelector('.nx-wi-tog2'); toggle2.textContent = collapsed ? 'Show' : 'Hide'; toggle2.setAttribute('aria-expanded', String(!collapsed)); open.setAttribute('aria-expanded', String(!collapsed)); open.textContent = collapsed ? 'Show results panel' : 'Hide results panel';
       const all = aside.querySelector('.nx-wi-resetall'); all.hidden = !total;
       const num2 = (v) => (v === null || v === undefined ? '' : `${r2(v)}%`);
-      U().setChildren(body, !summary.length ? h('p', { class: 'nx-wi-empty' }, 'No courses found on this page.') : [total ? null : h('p', { class: 'nx-wi-empty' }, 'Change a score beside any assignment to see the course grade update. Nothing is saved or sent.'), ...(summary.some((g) => g.open) ? summary.filter((g) => g.open) : summary).map((g) => {
+      U().setChildren(body, !summary.length ? h('p', { class: 'nx-wi-empty' }, 'No courses found on this page.') : [total ? null : h('p', { class: 'nx-wi-empty' }, 'Change a score beside any assignment to see the grade update.'), ...(summary.some((g) => g.open) ? summary.filter((g) => g.open) : summary).map((g) => {
         if (!g.changed) return h('section', { class: 'nx-wi-course nx-wi-idle', 'data-nx-wi-course': g.name }, h('h3', {}, h('span', {}, g.name), h('strong', { class: 'nx-wi-big' }, g.recorded || g.baseline || '—')));
         const dv = g.a !== null && g.b !== null ? r2(g.a - g.b) : null;
         const gap = g.diag && Number.isFinite(g.diag.gap) ? g.diag.gap : null;

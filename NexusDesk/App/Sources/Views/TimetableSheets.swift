@@ -99,9 +99,7 @@ struct SpecialScheduleSheet: View {
                     else { Picker("Schedule", selection: Binding(get: { tid }, set: { chosen = $0 })) { ForEach(saved) { Text($0.name).tag(UUID?.some($0.id)) } } }
                 case .copy:
                     Picker("Copy of", selection: Binding(get: { tid }, set: { chosen = $0 })) { ForEach(copyable) { Text(label(t, $0)).tag(UUID?.some($0.id)) } }
-                    Text("You get your own copy to change. The day it came from is not touched.").deskFont(.callout).foregroundStyle(.secondary)
-                case .blank:
-                    Text("An empty day. Add class slots, Lunch and anything else, then set the times.").deskFont(.callout).foregroundStyle(.secondary)
+                case .blank: EmptyView()
                 }
                 if source != .saved { TextField("Name, for example Early dismissal", text: $name).scheduleField() }
                 Toggle("A range of days", isOn: $multi)
@@ -243,7 +241,6 @@ struct PlanningSheet: View {
         VStack(spacing: 0) {
             HStack {
                 Text("Planning").deskFont(.headline)
-                Text("Optional. Nothing here changes a deadline or schedules anything without you.").deskFont(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
             }.padding(12)

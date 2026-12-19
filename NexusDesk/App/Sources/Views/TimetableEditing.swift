@@ -48,8 +48,6 @@ struct PeriodsEditor: View {
                     ForEach([4, 5, 6, 7, 8, 9, 10], id: \.self) { n in Button("1 to \(n)") { number(n) } }
                 }.fixedSize()
             }
-            Text("Use any labels: 1, 2, 3, A, B, Block C. The class you enter here appears everywhere that period is used. Leave it empty for a period you have no class in.")
-                .deskFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -260,7 +258,6 @@ struct TimetableSetupSheet: View {
                         if p.wrappedValue.academicStarter != nil {
                             if p.wrappedValue.end == nil { Label("Turn on “Has an end date” above so the year can be divided.", systemImage: "info.circle").deskFont(.callout).foregroundStyle(Theme.warm) }
                             Toggle("Start the rotation again at its first day in each period", isOn: p.restartEachPeriod)
-                            Text("The periods start with the same classes and schedule as the year. You can change any of them later without rebuilding anything.").deskFont(.caption).foregroundStyle(.secondary)
                         }
                     }.padding(.top, 6)
                 }
@@ -418,7 +415,6 @@ struct TimetableSetupSheet: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Preview").deskFont(.headline)
-                Text("What the next school days will look like. It updates as you change things.").deskFont(.caption).foregroundStyle(.secondary)
                 ForEach(Array(shown), id: \.date) { day in
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(model.date(day.date).formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())) · \(day.label ?? "")").deskFont(.callout, weight: .semibold)
@@ -689,7 +685,6 @@ struct TimetableEditSheet: View {
                         Button(role: .destructive) { t!.anchors.removeAll { $0.id == a.id } } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless).disabled(t!.anchors.count <= 1).accessibilityLabel("Remove")
                     }
                 }
-                Text("The first one starts the count; later ones are corrections that apply from their date on.").deskFont(.callout).foregroundStyle(.secondary)
                 Divider()
             }
             if t!.exceptions.isEmpty { Text("No holidays or special days.").foregroundStyle(.secondary) }

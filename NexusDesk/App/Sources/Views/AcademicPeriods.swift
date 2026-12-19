@@ -40,8 +40,6 @@ struct AcademicPeriodsSheet: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Academic Periods").deskFont(.title3, weight: .semibold)
-                    Text("Years, semesters, quarters and anything else your school uses. Optional: a year with one timetable needs none of this.")
-                        .deskFont(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button { model.timetableSheet = .setup } label: { Label("New Academic Year…", systemImage: "plus") }
@@ -127,7 +125,6 @@ struct AcademicPeriodsSheet: View {
                         Text("The periods split the dates between its start and this end evenly.").deskFont(.caption).foregroundStyle(.secondary)
                     }
                     Toggle("Start the rotation again at its first day in each new period", isOn: $restart)
-                    Text("Names and dates can be changed afterwards. Even divisions are only a starting point.").deskFont(.caption).foregroundStyle(.secondary)
                     Divider()
                     Text("Or add one yourself").deskFont(.subheadline, weight: .semibold)
                     HStack {

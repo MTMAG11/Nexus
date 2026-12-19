@@ -158,7 +158,6 @@
       k.ico('camera', 22), h('strong', {}, 'Choose a file'), h('span', { class: 'small muted' }, 'or drop a picture here, or paste one (Ctrl/⌘ V). PNG, JPEG, WebP or an animated GIF up to 2 MB.'));
     const consent = d.consent ? h('div', { class: 'notice', role: 'alertdialog', 'aria-label': 'Allow pictures from the internet' },
       h('strong', {}, 'Allow pictures from the internet?'),
-      h('p', { class: 'small' }, 'To show a linked picture, your browser contacts the website that hosts it. That site can see your internet address and that someone loaded the picture. Nexus sends it no Schoology information, no course, no grades and no referrer. You can turn this off at any time in Settings › Appearance, and your saved links are kept.'),
       h('div', { class: 'row' }, btn('Allow and check the link', async () => { await ctx.act.settings({ images: { remote: true } }); ctx.settings.images.remote = true; d.consent = false; d.consentGiven = true; checkLink(ctx); }), btn('Not now', () => { d.consent = false; ctx.act.rerender(); }, { kind: 'quiet' }))) : null;
     const urlRow = h('div', { class: 'row' },
       h('input', { type: 'url', class: 'grow', style: { flex: '1', 'min-width': '0' }, inputmode: 'url', placeholder: 'https://… link to a picture or GIF', 'aria-label': 'Picture link', value: d.urlInput, maxlength: 2000,
@@ -182,14 +181,14 @@
               adjust('zoom', 'Zoom', 1, 3, 0.05, (v) => v.toFixed(2) + '×'), adjust('x', 'Left to right', 0, 100, 1, (v) => v + '%'), adjust('y', 'Top to bottom', 0, 100, 1, (v) => v + '%'),
               adjust('brightness', 'Brightness', 0.4, 1.6, 0.05, (v) => Math.round(v * 100) + '%'), adjust('overlay', 'Dark overlay for readable text', 0, 0.7, 0.05, (v) => Math.round(v * 100) + '%'),
               btn('Reset adjustments', () => { d.style = I().sanitizeStyle(); ctx.act.rerender(); }, { kind: 'quiet' }),
-              h('p', { class: 'small muted' }, 'These only change how the picture is shown. The picture itself, including an animated GIF, is not altered.')) : null,
+              ) : null,
             h('h3', {}, 'Colour'),
             h('div', { class: 'swatches', role: 'group', 'aria-label': 'Course colour' }, COLORS.map((col) => h('button', { type: 'button', class: 'swatch-btn', style: { background: col }, 'aria-label': 'Colour ' + col, 'aria-pressed': String(d.color === col), on: { click: () => { d.color = col; ctx.act.rerender(); } } })),
               root.NexusColorPicker.field(k, { value: COLORS.includes(d.color) ? '' : d.color, fallback: c.color, label: 'Custom course colour', presets: COLORS, recent: (ctx.settings.courseColors || {}).recent || [],
                 onLive: (hex) => { if (hex) { d.color = hex; drawPreview(); } }, onApply: (hex) => { d.color = hex; ctx.act.rerender(); }, onReset: () => { d.color = ''; ctx.act.rerender(); },
                 onRemember: (list) => ctx.act.settings({ courseColors: { recent: list } }) }))),
           h('div', { class: 'stack' }, h('h3', {}, 'Preview'), preview,
-            h('p', { class: 'small muted' }, 'This cover is only on this device and this Schoology account. It is not part of a shared theme.'))),
+            )),
         h('div', { class: 'row between' },
           btn('Restore default look', () => { d.source = { kind: 'clear' }; d.style = I().sanitizeStyle(); d.color = ''; d.error = ''; d.status = ''; ctx.act.rerender(); }, { kind: 'quiet' }),
           h('div', { class: 'row' }, btn('Cancel', () => close(ctx)), btn(d.applying ? 'Saving…' : 'Save', () => save(ctx, c), { kind: 'primary', disabled: d.applying || d.busy })))));
