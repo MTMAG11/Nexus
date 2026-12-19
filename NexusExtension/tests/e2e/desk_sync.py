@@ -151,6 +151,40 @@ try:
     check('and then that it is in sync', 'in sync. Checked' in card(), card())
     shot('4-in-sync.png')
     check('the last change reached the app', desk_done() == ['9001', '9002', '9003'], desk_done())
+
+    # Grades consent: an earlier yes must not survive a reconnect with the box unchecked, and nothing is sent before the choice is applied.
+    def set_grades(on):
+        st = get('nx:settings') or {}
+        st.setdefault('deskShare', {})['grades'] = on
+        put({'nx:settings': st})
+    def grades_on(): return ((get('nx:settings') or {}).get('deskShare') or {}).get('grades')
+    def box(checked):
+        return c.ev(app, "(()=>{const find=(R)=>{const e=R.querySelector('.donesync input[type=checkbox]');if(e)return e;for(const x of R.querySelectorAll('*'))if(x.shadowRoot){const f=find(x.shadowRoot);if(f)return f}return null};const e=find(document);if(!e)return null;if(%s!==null)e.checked=%s;return e.checked})()" % (json.dumps(checked), json.dumps(checked)))
+    ask({'type': 'nxDeskSync', 'action': 'off'}); time.sleep(3)
+    set_grades(True)
+    put({'nx:deskGradesSent': {'scope': scope, 'digest': 'x', 'at': 1}})
+    settings_screen()
+    check('after disconnecting, the grades box shows the earlier yes', box(None) is True, box(None))
+    box(False)
+    click('Connect'); time.sleep(14)
+    check('reconnecting with the box unchecked turns grade sharing off', grades_on() is False, grades_on())
+    check('and what was shared is withdrawn, not kept', get('nx:deskGradesSent') is None and get('nx:deskGradesClear') is None, (get('nx:deskGradesSent'), get('nx:deskGradesClear')))
+    check('the account is connected again', status().get('linked') is True, status())
+
+    # Erasing everything: the withdrawal of shared grades is stored, scheduled, and delivered as soon as the app can be reached.
+    set_grades(True)
+    put({'nx:deskGradesSent': {'scope': scope, 'digest': 'x', 'at': 1}})
+    quit_app()
+    erased = ask({'type': 'nxEraseAll'})
+    alarm = c.ev(s, "chrome.alarms.get('nexus-grades').then(a=>JSON.stringify(a?{period:a.periodInMinutes}:null))", await_=True)
+    check('erasing with the app closed keeps the withdrawal and a retry', erased.get('withdrawing') is True and get('nx:deskGradesClear') and alarm != 'null', (erased, get('nx:deskGradesClear'), alarm))
+    open_app(); time.sleep(4)
+    c.ev(s, "chrome.alarms.create('nexus-grades',{when:Date.now()+500}).then(()=>1)", await_=True); time.sleep(8)
+    check('the retry delivers it once the app is open', get('nx:deskGradesClear') is None, get('nx:deskGradesClear'))
+    put({'nx:deskGradesSent': {'scope': scope, 'digest': 'x', 'at': 1}})
+    again = ask({'type': 'nxEraseAll'})
+    time.sleep(6)
+    check('erasing with the app open delivers it at once', again.get('withdrawing') is True and get('nx:deskGradesClear') is None, (again, get('nx:deskGradesClear')))
 finally:
     quit_app()
     c.close()

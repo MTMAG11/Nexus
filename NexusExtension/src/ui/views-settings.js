@@ -322,7 +322,7 @@
       h('div', { class: 'card stack' }, h('h2', {}, 'Preferences only, or erase'),
         h('div', { class: 'row' },
           btn('Export preferences only', () => download(ctx.doc, 'nexus-preferences.json', JSON.stringify({ format: 'nexus-extension-preferences', version: 1, settings: ctx.settings }, null, 2))),
-          btn('Erase everything this extension stores', () => { if (ctx.act.confirm('Erase all settings, notes, bookmarks, grade history and collected data from this extension? This cannot be undone. Export a complete backup first if you may want any of it. Nothing in Schoology or Nexus Desk is touched.')) ctx.act.eraseAll(); }, { kind: 'danger' })),
+          btn('Erase everything this extension stores', () => { if (ctx.act.confirm('Erase all settings, notes, bookmarks, grade history and collected data from this extension? This cannot be undone. Export a complete backup first if you may want any of it. Nothing in Schoology is touched. Grades already shared with Nexus Desk are erased there too; if the app is closed, that happens as soon as it can be reached.')) ctx.act.eraseAll(); }, { kind: 'danger' })),
         ),
       h('div', { class: 'card stack' }, h('h2', {}, 'What the extension is allowed to do'), h('ul', { class: 'bullets small' },
         h('li', {}, 'Read and add to pages on schoology.com, to collect your assignments and apply your theme.'),
@@ -351,9 +351,14 @@
     const failure = (r, fallback) => (r && (r.error || r.why)) || fallback;
     const finish = async (wantGrades) => {
       say.textContent = 'Linking and syncing…';
+      // The choice about grades, yes or no, is applied before linking starts anything: a no withdraws what an earlier yes shared.
+      const before = ctx.settings.deskShare.grades === true;
+      if (before !== wantGrades) await ctx.act.settings({ deskShare: { grades: wantGrades } });
       const linked = await ctx.act.deskSync('link');
-      if (!linked || !linked.ok) { say.textContent = failure(linked, 'Nexus Desk did not answer.'); return render(); }
-      if (wantGrades) await ctx.act.settings({ deskShare: { grades: true } });
+      if (!linked || !linked.ok) {
+        if (before !== wantGrades) await ctx.act.settings({ deskShare: { grades: before } });      // nothing was connected: the earlier choice stands
+        say.textContent = failure(linked, 'Nexus Desk did not answer.'); return render();
+      }
       await ctx.act.deskSync('now');
       say.textContent = '';
       render();

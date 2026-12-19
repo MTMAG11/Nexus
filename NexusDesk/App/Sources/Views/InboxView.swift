@@ -13,17 +13,17 @@ struct InboxView: View {
             .sorted { $0.createdAt > $1.createdAt }
     }
 
-    static func overdueAssignments(_ data: AppData, now: Date) -> [Assignment] {
-        data.assignments.filter { $0.deletedAt == nil && $0.isOverdue(now: now) }.sorted { ($0.dueDate ?? .distantPast) < ($1.dueDate ?? .distantPast) }
+    static func overdueAssignments(_ data: AppData, now: Date, calendar: Calendar = .current) -> [Assignment] {
+        data.assignments.filter { $0.deletedAt == nil && $0.isOverdue(now: now, calendar: calendar) }.sorted { ($0.dueDate ?? .distantPast) < ($1.dueDate ?? .distantPast) }
     }
 
-    static func overdueTasks(_ data: AppData, now: Date) -> [TaskItem] {
-        data.tasks.filter { $0.deletedAt == nil && $0.isOverdue(now: now) }.sorted { ($0.dueDate ?? .distantPast) < ($1.dueDate ?? .distantPast) }
+    static func overdueTasks(_ data: AppData, now: Date, calendar: Calendar = .current) -> [TaskItem] {
+        data.tasks.filter { $0.deletedAt == nil && $0.isOverdue(now: now, calendar: calendar) }.sorted { ($0.dueDate ?? .distantPast) < ($1.dueDate ?? .distantPast) }
     }
 
     /// The number shown beside the sidebar entry.
-    static func count(_ data: AppData, now: Date) -> Int {
-        overdueAssignments(data, now: now).count + overdueTasks(data, now: now).count + inbox(data).count
+    static func count(_ data: AppData, now: Date, calendar: Calendar = .current) -> Int {
+        overdueAssignments(data, now: now, calendar: calendar).count + overdueTasks(data, now: now, calendar: calendar).count + inbox(data).count
     }
 
     /// "2 overdue · 3 not placed": what the count in the sidebar is made of, so the page does not repeat it as a bare number.
@@ -32,8 +32,8 @@ struct InboxView: View {
     }
 
     var body: some View {
-        let late = Self.overdueAssignments(model.data, now: model.now)
-        let lateTasks = Self.overdueTasks(model.data, now: model.now)
+        let late = Self.overdueAssignments(model.data, now: model.now, calendar: model.schoolCalendar)
+        let lateTasks = Self.overdueTasks(model.data, now: model.now, calendar: model.schoolCalendar)
         let items = Self.inbox(model.data)
         let notes = model.data.notes.sorted { $0.modifiedAt > $1.modifiedAt }
         let nothing = late.isEmpty && lateTasks.isEmpty && items.isEmpty

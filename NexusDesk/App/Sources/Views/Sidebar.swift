@@ -13,13 +13,13 @@ struct WorkCounts: Equatable {
 extension AppModel {
     /// Open assignments and tasks that are late, and those due today that are not yet late.
     var workCounts: WorkCounts {
-        let cal = Calendar.current
+        let cal = schoolCalendar
         var c = WorkCounts()
         for a in data.assignments where a.deletedAt == nil && a.isOpen {
-            if a.isOverdue(now: now) { c.overdue += 1 } else if let d = a.dueDate, cal.isDate(d, inSameDayAs: now) { c.dueToday += 1 }
+            if a.isOverdue(now: now, calendar: cal) { c.overdue += 1 } else if let d = a.dueDate, cal.isDate(d, inSameDayAs: now) { c.dueToday += 1 }
         }
         for t in data.tasks where t.deletedAt == nil && !t.isCompleted {
-            if t.isOverdue(now: now) { c.overdue += 1 } else if let d = t.dueDate, cal.isDate(d, inSameDayAs: now) { c.dueToday += 1 }
+            if t.isOverdue(now: now, calendar: cal) { c.overdue += 1 } else if let d = t.dueDate, cal.isDate(d, inSameDayAs: now) { c.dueToday += 1 }
         }
         return c
     }
@@ -66,7 +66,7 @@ struct SidebarView: View {
 
     var body: some View {
         let counts = model.workCounts
-        let attention = InboxView.count(model.data, now: model.now)
+        let attention = InboxView.count(model.data, now: model.now, calendar: model.schoolCalendar)
         ScrollView {
             VStack(alignment: .leading, spacing: 1) {
                 brand.padding(.bottom, 10)

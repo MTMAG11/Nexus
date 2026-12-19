@@ -24,7 +24,7 @@ struct TasksView: View {
             case .open: return !t.isCompleted
             case .today: return !t.isCompleted && t.dueDate.map { $0 < tomorrow } == true
             case .upcoming: return !t.isCompleted && t.dueDate.map { $0 >= tomorrow } == true
-            case .overdue: return t.isOverdue(now: model.now)
+            case .overdue: return t.isOverdue(now: model.now, calendar: model.schoolCalendar)
             case .completed: return t.isCompleted
             }
         }
@@ -49,7 +49,7 @@ struct TasksView: View {
             case .open: return a.isOpen
             case .today: return a.isOpen && a.dueDate.map { $0 < tomorrow } == true
             case .upcoming: return a.isOpen && a.dueDate.map { $0 >= tomorrow } == true
-            case .overdue: return a.isOverdue(now: model.now)
+            case .overdue: return a.isOverdue(now: model.now, calendar: model.schoolCalendar)
             case .completed: return a.isCompleted
             }
         }
@@ -68,7 +68,7 @@ struct TasksView: View {
         let cal = Calendar.current, today = cal.startOfDay(for: model.now)
         guard let due = e.due else { return (6, "No date") }
         let day = cal.startOfDay(for: due)
-        let overdue: Bool = { switch e { case .task(let t): return t.isOverdue(now: model.now); case .work(let a): return a.isOverdue(now: model.now) } }()
+        let overdue: Bool = { switch e { case .task(let t): return t.isOverdue(now: model.now, calendar: model.schoolCalendar); case .work(let a): return a.isOverdue(now: model.now, calendar: model.schoolCalendar) } }()
         if overdue { return (0, "Overdue") }
         let days = cal.dateComponents([.day], from: today, to: day).day ?? 0
         if days <= 0 { return (1, "Today") }

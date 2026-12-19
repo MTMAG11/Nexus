@@ -43,6 +43,8 @@ extension AppModel {
     func timetable(on day: LocalDate) -> Timetable? { TimetableEngine.active(on: day, in: data.timetables) }
     func resolved(_ day: LocalDate) -> ResolvedDay { TimetableEngine.day(day, in: data.timetables, zone: schoolZone) }
     var schoolToday: LocalDate { LocalDate(now, zone: schoolZone) }
+    /// The calendar whose days are the school's: every "today", "tomorrow" and "overdue" on the Today screen counts on it.
+    var schoolCalendar: Calendar { var c = Calendar.current; c.timeZone = schoolZone; return c }
 
     /// A time of day on the school's clock, which is what its bells follow.
     func schoolTime(_ date: Date) -> String {

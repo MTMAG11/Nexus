@@ -16,7 +16,7 @@ struct TaskRow: View {
                 HStack(spacing: 6) {
                     if let due = task.dueDate {
                         Label(Format.due(due, hasTime: task.hasTime), systemImage: "calendar")
-                            .foregroundStyle(task.isCompleted ? Color.secondary : Theme.dueColor(due, overdue: task.isOverdue(now: model.now), now: model.now))
+                            .foregroundStyle(task.isCompleted ? Color.secondary : Theme.dueColor(due, overdue: task.isOverdue(now: model.now, calendar: model.schoolCalendar), now: model.now))
                     }
                     if task.recurrence != nil { Image(systemName: "repeat") }
                     if let m = task.estimatedMinutes { Label("\(m)m", systemImage: "timer") }
@@ -97,7 +97,7 @@ extension AssignmentRow {
     fileprivate func details(_ course: Course?) -> Text {
         var parts: [Text] = []
         if let due = assignment.dueDate {
-            let late = assignment.isOverdue(now: model.now)
+            let late = assignment.isOverdue(now: model.now, calendar: model.schoolCalendar)
             parts.append(Text(Format.due(due, hasTime: assignment.hasTime)).foregroundStyle(assignment.isCompleted ? Color.secondary : Theme.dueColor(due, overdue: late, now: model.now)))
         }
         if let course {

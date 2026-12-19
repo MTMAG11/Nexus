@@ -1222,7 +1222,13 @@ const handlers = {
     await chrome.storage.local.clear();
     await chrome.storage.local.set({ 'nx:gen': gen + 1, ...(queue.length ? { [GRADES_CLEAR]: queue } : {}) });      // anything still in flight belongs to what was erased
     await nx.init();
-    return { ok: true };
+    if (queue.length) {
+      // The request survives a closed app, a browser restart and a stopped worker: it is stored, a repeating alarm is set before the first
+      // attempt (so it exists even if the worker stops mid-way), and delivery is tried now.
+      chrome.alarms?.create('nexus-grades', { delayInMinutes: 1, periodInMinutes: 5 });
+      locked(withdrawGrades).catch(() => {});      // started now, not waited for: an app that is closed must not hold the erase screen
+    }
+    return { ok: true, withdrawing: queue.length > 0 };
   },
 };
 

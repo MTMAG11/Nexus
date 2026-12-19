@@ -19,22 +19,23 @@ struct DashboardView: View {
     }
 
     var body: some View {
-        let cal = Calendar.current
+        let cal = model.schoolCalendar      // days are the school's, so counts, lists and the Tomorrow panel never disagree
         let now = model.now
         let today = cal.startOfDay(for: now)
+        let macToday = Calendar.current.startOfDay(for: now)      // a day picked as a priority is stamped on the Mac's day (see Rows)
         let tomorrow = cal.date(byAdding: .day, value: 1, to: today)!
         let weekEnd = cal.date(byAdding: .day, value: 8, to: today)!
         let tasks = model.data.tasks.filter { $0.deletedAt == nil && !$0.isCompleted }
         let work = model.data.assignments.filter { $0.deletedAt == nil && $0.isOpen }
-        let priorityTasks = model.data.tasks.filter { t in t.deletedAt == nil && t.priorityDay.map { cal.isDate($0, inSameDayAs: today) } == true }
-        let priorityWork = model.data.assignments.filter { a in a.deletedAt == nil && a.priorityDay.map { cal.isDate($0, inSameDayAs: today) } == true }
+        let priorityTasks = model.data.tasks.filter { t in t.deletedAt == nil && t.priorityDay.map { Calendar.current.isDate($0, inSameDayAs: macToday) } == true }
+        let priorityWork = model.data.assignments.filter { a in a.deletedAt == nil && a.priorityDay.map { Calendar.current.isDate($0, inSameDayAs: macToday) } == true }
         // Each item is listed once: priorities lead, tomorrow belongs to the rail, and the rest are not repeated.
         let priorityIDs = Set(priorityTasks.map(\.id) + priorityWork.map(\.id))
         let dayAfter = cal.date(byAdding: .day, value: 2, to: today)!
-        let overdueTasks = tasks.filter { $0.isOverdue(now: now) && !priorityIDs.contains($0.id) }.sorted { $0.dueDate! < $1.dueDate! }
-        let overdueWork = work.filter { $0.isOverdue(now: now) && !priorityIDs.contains($0.id) }.sorted { $0.dueDate! < $1.dueDate! }
-        let dueTodayRest = tasks.filter { t in t.dueDate.map { cal.isDateInToday($0) } == true && !t.isOverdue(now: now) && !priorityIDs.contains(t.id) }
-        let dueTodayWork = work.filter { a in a.dueDate.map { cal.isDateInToday($0) } == true && !a.isOverdue(now: now) && !priorityIDs.contains(a.id) }
+        let overdueTasks = tasks.filter { $0.isOverdue(now: now, calendar: cal) && !priorityIDs.contains($0.id) }.sorted { $0.dueDate! < $1.dueDate! }
+        let overdueWork = work.filter { $0.isOverdue(now: now, calendar: cal) && !priorityIDs.contains($0.id) }.sorted { $0.dueDate! < $1.dueDate! }
+        let dueTodayRest = tasks.filter { t in t.dueDate.map { cal.isDate($0, inSameDayAs: today) } == true && !t.isOverdue(now: now, calendar: cal) && !priorityIDs.contains(t.id) }
+        let dueTodayWork = work.filter { a in a.dueDate.map { cal.isDate($0, inSameDayAs: today) } == true && !a.isOverdue(now: now, calendar: cal) && !priorityIDs.contains(a.id) }
             .sorted { $0.dueDate! < $1.dueDate! }
         let upcomingWork = work.filter { a in a.dueDate.map { $0 >= dayAfter && $0 < weekEnd } == true && !priorityIDs.contains(a.id) }
             .sorted { $0.dueDate! < $1.dueDate! }

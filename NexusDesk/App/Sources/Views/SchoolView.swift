@@ -199,7 +199,7 @@ struct AssignmentMenu: View {
             if chosen.contains(where: { !$0.isCompleted }) { Button("Mark Done") { model.bulk(.complete, ids) } }
             if chosen.contains(where: \.isCompleted) { Button("Mark Not Done") { model.bulk(.reopen, ids) } }
             if chosen.contains(where: \.isArchived) { Button("Move to Open") { model.bulk(.reopen, ids) } }
-            if chosen.allSatisfy({ $0.isOverdue(now: model.now) }) {
+            if chosen.allSatisfy({ $0.isOverdue(now: model.now, calendar: model.schoolCalendar) }) {
                 Button("Move to Earlier") { model.bulk(.moveToEarlier, ids) }
             }
             Button(isPriority ? "Remove from Today's Priorities" : "Make a Priority for Today") {
