@@ -433,3 +433,13 @@ Final checks on 1.4.3: `make check`, Shared 439 and Desk 4, extension suites, Re
 - **Polish.** Sidebar tiles and swatches; `ThemeInk` for status colours; panels for window skins; rows focusable and labelled as buttons; Reduce
   Motion cancels animations; removed one stale developer hint; "Set up sync" wording now says Connect.
 
+## 2026-12-22: V1.4.3.1 review follow-up (Claude Sonnet 5.6, Claude Code)
+
+- **Date-only deadlines.** The editor, project and milestone dates, quick capture, rescheduling, repeating tasks and Reminders still made local
+  midnight, so a date could move between zones; several readers asked a calendar about the stored instant, which puts a noon-UTC anchor on the
+  next day in Auckland. All now use `DueDate.dateOnly`/`start`/`pickerDate`/`repicked`/`setting`. Opening and saving an older value does not
+  rewrite it; Reminders compares dates by day. An all-day feed item turned into an event now starts at local midnight like other events.
+- Tests: `DateOnlyDeadlineTests` (9), Shared run with TZ India, Seattle, Auckland and UTC.
+- Checks: minimum width, Terminal, Brutalist, help bubble. Keyboard: in the background and in front, Tab stays on the text field with macOS
+  keyboard navigation off; left for the owner.
+

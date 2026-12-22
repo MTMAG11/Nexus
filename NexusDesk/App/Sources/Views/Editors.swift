@@ -50,23 +50,36 @@ private struct DueFields: View {
     @Binding var hasTime: Bool
     var body: some View {
         Toggle("Due date", isOn: Binding(get: { date != nil }, set: { on in
-            date = on ? Calendar.current.startOfDay(for: Date()) : nil
+            date = on ? DueDate.dateOnly(picked: Date()) : nil
             if !on { hasTime = false }
         }))
         if let value = date {
-            // A time is edited on the school's clock, as it is shown everywhere else.
+            // A time is edited on the school's clock, as it is shown everywhere else. A date alone is that date on any clock.
             Group {
-                DatePicker("Date", selection: Binding(get: { value }, set: { date = $0 }), displayedComponents: .date)
+                if hasTime {
+                    DatePicker("Date", selection: Binding(get: { value }, set: { date = $0 }), displayedComponents: .date)
+                } else {
+                    DateOnlyPicker("Date", date: Binding(get: { value }, set: { date = $0 }))
+                }
                 Toggle("At a specific time", isOn: Binding(get: { hasTime }, set: { on in
-                    let day = Format.dueDate(value, hasTime: hasTime)
+                    date = DueDate.setting(hasTime: on, on: value, hadTime: hasTime, school: Format.schoolCalendar)
                     hasTime = on
-                    date = on ? day.instant(minute: 17 * 60, in: Format.school)
-                              : Calendar.current.date(from: DateComponents(year: day.year, month: day.month, day: day.day))
                 }))
                 if hasTime { DatePicker("Time", selection: Binding(get: { value }, set: { date = $0 }), displayedComponents: .hourAndMinute) }
             }
             .environment(\.timeZone, hasTime ? Format.school : .current)
         }
+    }
+}
+
+/// Picks a date with no time. It shows the written day whatever zone the Mac is in.
+struct DateOnlyPicker: View {
+    let title: String
+    @Binding var date: Date
+    init(_ title: String, date: Binding<Date>) { self.title = title; _date = date }
+    var body: some View {
+        DatePicker(title, selection: Binding(get: { DueDate.pickerDate(date) }, set: { date = DueDate.repicked(date, picked: $0) }),
+                   displayedComponents: .date)
     }
 }
 
@@ -519,10 +532,10 @@ struct ProjectEditor: View {
             }
             ColorSwatches(selection: $project.colorHex)
             Toggle("Has a deadline", isOn: Binding(get: { project.deadline != nil }, set: {
-                project.deadline = $0 ? Calendar.current.date(byAdding: .day, value: 14, to: Calendar.current.startOfDay(for: Date())) : nil
+                project.deadline = $0 ? DueDate.dateOnly(LocalDate(Date(), zone: .current).adding(days: 14)) : nil
             }))
             if let deadline = project.deadline {
-                DatePicker("Deadline", selection: Binding(get: { deadline }, set: { project.deadline = $0 }), displayedComponents: .date)
+                DateOnlyPicker("Deadline", date: Binding(get: { deadline }, set: { project.deadline = $0 }))
             }
             if !isNew { Toggle("Archived", isOn: $project.archived) }
         }

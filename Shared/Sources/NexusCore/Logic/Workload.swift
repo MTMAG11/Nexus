@@ -54,9 +54,9 @@ public enum EffortEstimator {
 
 public enum Workload {
     /// A deadline as an instant: the moment itself, or the end of the day for a date without a time.
-    public static func deadline(_ due: Date?, hasTime: Bool, calendar: Calendar) -> Date? {
+    public static func deadline(_ due: Date?, hasTime: Bool, calendar: Calendar, device: Calendar = .current) -> Date? {
         guard let due else { return nil }
-        return hasTime ? due : calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: due))
+        return hasTime ? due : calendar.date(byAdding: .day, value: 1, to: DueDate.start(due, hasTime: false, calendar: calendar, device: device))
     }
 
     /// Everything still to do, with its effort, sorted by deadline.
@@ -152,7 +152,8 @@ public enum Workload {
         return (0..<count).compactMap { offset in
             guard let day = calendar.date(byAdding: .day, value: offset, to: start), let next = calendar.date(byAdding: .day, value: 1, to: day) else { return nil }
             let due = items.filter { item in
-                guard let d = item.due else { return false }
+                guard let due = item.due else { return false }
+                let d = DueDate.start(due, hasTime: item.hasTime, calendar: calendar)
                 return calendar.isDate(d, inSameDayAs: day) || (offset == 0 && calendar.startOfDay(for: d) < day)
             }
             let sessions = data.workSessions.filter { $0.deletedAt == nil && $0.start >= day && $0.start < next }

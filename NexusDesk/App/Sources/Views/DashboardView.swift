@@ -50,7 +50,7 @@ struct DashboardView: View {
         let projects = model.data.projects.filter { !$0.archived }
         let assessments = work.filter { a in
             a.isAssessment
-                && a.dueDate.map { $0 >= weekEnd && $0 < cal.date(byAdding: .day, value: 30, to: today)! } == true
+                && a.dueDate.map { DueDate.start($0, hasTime: a.hasTime, calendar: cal) }.map { $0 >= weekEnd && $0 < cal.date(byAdding: .day, value: 30, to: today)! } == true
         }.sorted { $0.dueDate! < $1.dueDate! }
 
         // Sections with nothing to show are left out altogether; the page is only what there is.
@@ -148,7 +148,7 @@ struct DashboardView: View {
                 if DashboardLayout.visible(model.data.preferences, hasContent: { _ in true }).isEmpty {
                     Text("Every section is hidden. Customize brings them back.").font(desk.font(14)).foregroundStyle(desk.muted)
                 } else {
-                    ClearDay(next: work.filter { $0.dueDate.map { $0 >= now } == true }.min { $0.dueDate! < $1.dueDate! })
+                    ClearDay(next: work.filter { (Workload.deadline($0.dueDate, hasTime: $0.hasTime, calendar: cal) ?? .distantPast) > now }.min { $0.dueDate! < $1.dueDate! })
                 }
             }
         }

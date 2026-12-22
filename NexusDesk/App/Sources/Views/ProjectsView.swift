@@ -45,7 +45,7 @@ struct ProjectsView: View {
                     Image(systemName: p.icon).deskFont(.title2).foregroundStyle(color)
                     Spacer()
                     if p.archived { Chip("Archived", color: .secondary) }
-                    else if let d = p.deadline { Chip(Format.day(d), color: color) }
+                    else if let d = p.deadline { Chip(Format.dueDay(d, hasTime: false), color: color) }
                 }
                 Text(p.name).font(desk.font(15, .semibold, heading: true)).foregroundStyle(desk.text).lineLimit(1)
                 // Nothing is said about what is missing: no placeholder description, no "0 open tasks" for a project with no work.
@@ -97,7 +97,7 @@ struct ProjectDetailView: View {
                 HStack(spacing: 12) {
                     ProgressView(value: fraction ?? 0).tint(color)
                     Text(fraction.map { $0.formatted(.percent.precision(.fractionLength(0))) } ?? "No work yet").monospacedDigit()
-                    if let d = project.deadline { Chip("Due \(Format.day(d))", color: color) }
+                    if let d = project.deadline { Chip("Due \(Format.dueDay(d, hasTime: false))", color: color) }
                 }
                 HStack(alignment: .top, spacing: 16) {
                     VStack(spacing: 16) {
@@ -170,7 +170,7 @@ struct ProjectDetailView: View {
     private func addMilestone() {
         let parsed = QuickCaptureParser.parse(newMilestone)
         guard !parsed.title.isEmpty else { return }
-        change { $0.milestones.append(Milestone(title: parsed.title, dueDate: parsed.due)) }
+        change { $0.milestones.append(Milestone(title: parsed.title, dueDate: parsed.due.map { parsed.hasTime ? DueDate.dateOnly(picked: $0) : $0 })) }
         newMilestone = ""
     }
 
@@ -183,10 +183,11 @@ struct ProjectDetailView: View {
             }
             Text(m.title).strikethrough(m.completedAt != nil)
             Spacer()
-            if let d = m.dueDate { Text(Format.day(d)).deskFont(.caption).foregroundStyle(.secondary) }
+            if let d = m.dueDate { Text(Format.dueDay(d, hasTime: false)).deskFont(.caption).foregroundStyle(.secondary) }
             Menu {
-                Button("Set Date to Today") { setDate(m, Calendar.current.startOfDay(for: Date())) }
-                Button("Push Back One Week") { setDate(m, Calendar.current.date(byAdding: .day, value: 7, to: m.dueDate ?? Calendar.current.startOfDay(for: Date()))) }
+                Button("Set Date to Today") { setDate(m, DueDate.dateOnly(picked: Date())) }
+                Button("Push Back One Week") { let day = m.dueDate.map { Format.dueDate($0, hasTime: false) } ?? LocalDate(Date(), zone: .current)
+                    setDate(m, DueDate.dateOnly(day.adding(days: 7))) }
                 Button("Remove Date") { setDate(m, nil) }
                 Button("Delete Milestone", role: .destructive) { change { $0.milestones.removeAll { $0.id == m.id } } }
             } label: { Image(systemName: "ellipsis") }

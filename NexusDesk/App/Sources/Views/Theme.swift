@@ -58,9 +58,13 @@ enum Format {
     /// The school's time zone (the Mac's when none is set). Kept current by AppModel; used only for deadlines.
     nonisolated(unsafe) static var school: TimeZone = .current
 
-    static func dueDate(_ date: Date, hasTime: Bool) -> LocalDate {
+    static var schoolCalendar: Calendar {
         var calendar = Calendar.current; calendar.timeZone = school
-        return DueDate.day(date, hasTime: hasTime, calendar: calendar)
+        return calendar
+    }
+
+    static func dueDate(_ date: Date, hasTime: Bool) -> LocalDate {
+        DueDate.day(date, hasTime: hasTime, calendar: schoolCalendar)
     }
     /// The day a deadline falls on, in words, counted from the school's today.
     static func dueDay(_ date: Date, hasTime: Bool) -> String {

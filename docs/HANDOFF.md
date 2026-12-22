@@ -26,9 +26,13 @@ Last updated: 2026-12-22, V1.4.3.1 implemented on feature/v1.4.3.1, awaiting ind
 approval. No version bump, merge or package.** Done: Chrome profile routing (`ChromeProfiles.swift`, `BrowserRouter.swift`, Settings › Browser &
 Links, `NexusDesk/scripts/test-browser-routing.py`), "?" help marks made real buttons (Sol's report), school-clock due wording and day grouping
 (`DueDate.day`; date-only deadlines keep the written day), sidebar polish, status-colour legibility, Retro panels, keyboard row actions, Reduce
-Motion, stale "Set up sync" wording. Limits: an existing matching tab is never reused (Chrome gives no reliable way to tell which profile a tab is
-in); Calendar screens and date pickers for events still use the Mac's clock (V1.4.4); quick-capture times are read on the Mac's clock; narrow window,
-Terminal/Brutalist and real keyboard traversal were not checked by eye.
+Motion, stale "Set up sync" wording. Review follow-up: a deadline with no time is stored as its day anchor (noon UTC) wherever it is created or edited, and everything that asks
+a calendar about it goes through `DueDate.start` (rules in `Models.swift`, tests in `DateOnlyDeadlineTests.swift`). Older values are not
+migrated. Checked by eye: minimum window width, Terminal, Brutalist, Retro, the extension's "?" bubble.
+Limits: an existing matching tab is never reused; Calendar screens and event date pickers still use the Mac's clock, and all-day events are
+unchanged (V1.4.4); quick-capture times and "today" are the Mac's; a value saved before this as local midnight is read on the Mac's zone
+(exactly UTC+12 local midnight looks like an anchor for the day before). Tab-key traversal was not verified: it needs System Settings ›
+Keyboard › Keyboard navigation turned on.
 
 **V1.4.3 (Nexus Desk redesign, connectivity, shared themes): finished and merged; the notes below are its record. Next: V1.4.3.1 only when the owner starts it, then V1.4.4 (Calendar overhaul, native widgets).**
 The owner approved [plan-1.4.3.md](plan-1.4.3.md) and its six recommendations, with refinements: grades cross only with explicit opt-in

@@ -366,7 +366,7 @@ struct TodayHero: View {
         let mine = model.data.assignments.filter { $0.deletedAt == nil && $0.isOpen && TextNormalize.key($0.courseName) == key && $0.dueDate != nil }
             .sorted { $0.dueDate! < $1.dueDate! }
         guard let first = mine.first else { return nil }
-        let week = mine.filter { $0.dueDate! < (cal.date(byAdding: .day, value: 8, to: cal.startOfDay(for: model.now)) ?? model.now) }.count
+        let week = mine.filter { DueDate.start($0.dueDate!, hasTime: $0.hasTime, calendar: cal) < (cal.date(byAdding: .day, value: 8, to: cal.startOfDay(for: model.now)) ?? model.now) }.count
         return "\(first.title), due \(Format.due(first.dueDate!, hasTime: first.hasTime))" + (week > 1 ? " · \(week - 1) more this week" : "")
     }
 }

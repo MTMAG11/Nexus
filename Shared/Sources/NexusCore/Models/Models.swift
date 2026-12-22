@@ -111,6 +111,46 @@ public enum DueDate {
         return LocalDate(due, zone: SchoolTime.isDayAnchor(due) ? TimeZone(identifier: "UTC")! : device.timeZone)
     }
 
+    // A date without a time is stored as its day anchor (noon UTC, `SchoolTime.dayAnchor`), the same as imports, so it names
+    // the same day in every zone. Values saved before that (midnight wherever the Mac was) are left as they are and read on the
+    // Mac's zone: which day was meant cannot be recovered. `device` is always the Mac's calendar; only its zone is used.
+
+    /// The stored value for a date-only deadline on `day`.
+    public static func dateOnly(_ day: LocalDate) -> Date {
+        SchoolTime.dayAnchor(year: day.year, month: day.month, day: day.day) ?? day.instant(minute: 12 * 60, in: TimeZone(identifier: "UTC")!)
+    }
+
+    /// The stored value for the day that was picked (or typed) on this Mac.
+    public static func dateOnly(picked: Date, device: Calendar = .current) -> Date {
+        dateOnly(LocalDate(picked, zone: device.timeZone))
+    }
+
+    /// The first moment of a deadline's day in `calendar`, or the moment itself when it has a time. Anything that asks a
+    /// calendar which day a deadline is on must ask about this, not the stored value.
+    public static func start(_ due: Date, hasTime: Bool, calendar: Calendar, device: Calendar = .current) -> Date {
+        if hasTime { return due }
+        return day(due, hasTime: false, calendar: calendar, device: device).instant(minute: 0, in: calendar.timeZone)
+    }
+
+    /// What a date picker on this Mac must be given to show a date-only deadline's day.
+    public static func pickerDate(_ due: Date, device: Calendar = .current) -> Date {
+        day(due, hasTime: false, calendar: device, device: device).instant(minute: 12 * 60, in: device.timeZone)
+    }
+
+    /// The value to store after a date picker reports `picked`. The same day again changes nothing, so opening and saving
+    /// an older deadline never rewrites it.
+    public static func repicked(_ current: Date, picked: Date, device: Calendar = .current) -> Date {
+        let new = LocalDate(picked, zone: device.timeZone)
+        return new == day(current, hasTime: false, calendar: device, device: device) ? current : dateOnly(new)
+    }
+
+    /// Adds or removes the time of a deadline, keeping its day: 5 PM on the school's clock, or the date alone.
+    public static func setting(hasTime: Bool, on due: Date, hadTime: Bool, school: Calendar, device: Calendar = .current) -> Date {
+        if hasTime == hadTime { return due }
+        let day = day(due, hasTime: hadTime, calendar: school, device: device)
+        return hasTime ? day.instant(minute: 17 * 60, in: school.timeZone) : dateOnly(day)
+    }
+
     public static func isOverdue(_ due: Date?, hasTime: Bool, completed: Bool, now: Date, calendar: Calendar, device: Calendar = .current) -> Bool {
         guard let due, !completed else { return false }
         return hasTime ? due < now : day(due, hasTime: false, calendar: calendar, device: device) < LocalDate(now, zone: calendar.timeZone)

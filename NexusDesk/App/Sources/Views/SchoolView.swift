@@ -144,7 +144,8 @@ struct SchoolView: View {
     private func courseCard(_ course: Course?, _ all: [Assignment]) -> some View {
         let mine = course.map { c in all.filter { $0.courseID == c.id } } ?? all
         let open = mine.filter(\.isOpen)
-        let next = open.compactMap(\.dueDate).filter { $0 >= model.now }.min()
+        let next = open.filter { (Workload.deadline($0.dueDate, hasTime: $0.hasTime, calendar: model.schoolCalendar) ?? .distantPast) > model.now }
+            .min { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
         let selected = model.selectedCourseID == course?.id
         return Button {
             model.selectedCourseID = course?.id
@@ -160,7 +161,7 @@ struct SchoolView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help((course?.name ?? "All courses") + (next.map { " · next due \(Format.day($0))" } ?? ""))
+        .help((course?.name ?? "All courses") + (next.flatMap { a in a.dueDate.map { " · next due \(Format.dueDay($0, hasTime: a.hasTime))" } } ?? ""))
     }
 }
 

@@ -109,9 +109,10 @@ final class CalendarService {
                     var components = r.dueDateComponents
                     let hasTime = components?.hour != nil
                     if components?.calendar == nil { components?.calendar = Calendar.current }
+                    let due = components?.date.map { hasTime ? $0 : DueDate.dateOnly(picked: $0) }
                     return ReminderRecord(
                         id: r.calendarItemIdentifier, listID: r.calendar.calendarIdentifier,
-                        fields: ReminderSnapshot(title: r.title ?? "", notes: r.notes ?? "", dueDate: components?.date,
+                        fields: ReminderSnapshot(title: r.title ?? "", notes: r.notes ?? "", dueDate: due,
                                                  hasTime: hasTime, completed: r.isCompleted),
                         modified: r.lastModifiedDate ?? .distantPast)
                 })
@@ -123,7 +124,9 @@ final class CalendarService {
         reminder.title = f.title
         reminder.notes = f.notes.isEmpty ? nil : f.notes
         reminder.dueDateComponents = f.dueDate.map {
-            Calendar.current.dateComponents(f.hasTime ? [.year, .month, .day, .hour, .minute] : [.year, .month, .day], from: $0)
+            if f.hasTime { return Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: $0) }
+            let day = DueDate.day($0, hasTime: false, calendar: .current)
+            return DateComponents(calendar: Calendar(identifier: .gregorian), year: day.year, month: day.month, day: day.day)
         }
         if reminder.isCompleted != f.completed { reminder.isCompleted = f.completed }
     }

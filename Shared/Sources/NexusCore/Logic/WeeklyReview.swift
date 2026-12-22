@@ -31,10 +31,12 @@ public enum WeeklyReview {
         s.missedSessions = sessions.filter { !$0.isCompleted && $0.end < min(now, end) }.count
         let cutoff = min(end, now)
         s.carriedOver = data.assignments.filter { a in
-            guard a.deletedAt == nil, a.isOpen, let due = a.dueDate else { return false }
+            guard a.deletedAt == nil, a.isOpen, let stored = a.dueDate else { return false }
+            let due = DueDate.start(stored, hasTime: a.hasTime, calendar: calendar)
             return due < cutoff && due >= start
         }.map(\.title) + data.tasks.filter { t in
-            guard t.deletedAt == nil, !t.isCompleted, let due = t.dueDate else { return false }
+            guard t.deletedAt == nil, !t.isCompleted, let stored = t.dueDate else { return false }
+            let due = DueDate.start(stored, hasTime: t.hasTime, calendar: calendar)
             return due < cutoff && due >= start
         }.map(\.title)
         return s
@@ -68,7 +70,7 @@ public enum WeeklyReview {
 /// What a menu bar item shows. Computed from stored data only, so it never claims Schoology is reachable.
 public struct MenuBarState: Equatable {
     public var snapshot: DaySnapshot
-    public var nextDeadline: (title: String, due: Date)?
+    public var nextDeadline: (title: String, due: Date, hasTime: Bool)?
     public var dueToday = 0
     public var overdue = 0
     public var currentSession: WorkSession?
@@ -105,7 +107,7 @@ public struct MenuBarState: Equatable {
             sync = "Last import \(f.localizedString(for: run.date, relativeTo: now))"
         }
         var state = MenuBarState(snapshot: DaySnapshot.make(data, now: now, calendar: calendar), lastSync: sync)
-        state.nextDeadline = due.first { $0.1 > now }.map { ($0.0.title, $0.0.due ?? $0.1) }
+        state.nextDeadline = due.first { $0.1 > now }.map { ($0.0.title, $0.0.due ?? $0.1, $0.0.hasTime) }
         state.overdue = due.filter { $0.1 <= now }.count
         state.dueToday = due.filter { $0.1 > now && calendar.isDate($0.1.addingTimeInterval(-1), inSameDayAs: now) }.count
         state.currentSession = sessions.first { $0.start <= now && $0.end > now }

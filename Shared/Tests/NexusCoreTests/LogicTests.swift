@@ -5,15 +5,15 @@ final class LogicTests: XCTestCase {
     func capture(_ s: String) -> QuickCapture { QuickCaptureParser.parse(s, now: T.day(15, 12), calendar: T.calendar) } // Tuesday
 
     func testQuickCaptureDates() {
-        XCTAssertEqual(capture("Finish English essay Thursday."), QuickCapture(title: "Finish English essay", due: T.day(17)))
-        XCTAssertEqual(capture("Prepare for math test next week."), QuickCapture(title: "Prepare for math test", due: T.day(22)))
+        XCTAssertEqual(capture("Finish English essay Thursday."), QuickCapture(title: "Finish English essay", due: T.allDay(17)))
+        XCTAssertEqual(capture("Prepare for math test next week."), QuickCapture(title: "Prepare for math test", due: T.allDay(22)))
         XCTAssertEqual(capture("Review rocket sensor logs."), QuickCapture(title: "Review rocket sensor logs"))
         XCTAssertEqual(capture("Call mom tomorrow at 5pm").due, T.day(16, 17))
-        XCTAssertEqual(capture("Submit form on dec 20").due, T.day(20))
-        XCTAssertEqual(capture("Renew pass 1/5").due, T.day(5, month: 1, year: 2027))
-        XCTAssertEqual(capture("Water plants in 3 days").due, T.day(18))
+        XCTAssertEqual(capture("Submit form on dec 20").due, T.allDay(20))
+        XCTAssertEqual(capture("Renew pass 1/5").due, T.allDay(5, month: 1, year: 2027))
+        XCTAssertEqual(capture("Water plants in 3 days").due, T.allDay(18))
         XCTAssertEqual(capture("Standup at 9am").due, T.day(16, 9), "A time already past means tomorrow")
-        XCTAssertEqual(capture("Ship it next wed").due, T.day(23))
+        XCTAssertEqual(capture("Ship it next wed").due, T.allDay(23))
     }
 
     func testQuickCaptureLeavesOrdinaryWordsAlone() {
@@ -34,7 +34,7 @@ final class LogicTests: XCTestCase {
         data.tasks = [task]
         TaskActions.setCompleted(true, task: task.id, in: &data, now: T.day(16), calendar: T.calendar)
         XCTAssertEqual(data.tasks.count, 2)
-        XCTAssertEqual(data.tasks[1].dueDate, T.day(22))
+        XCTAssertEqual(data.tasks[1].dueDate, T.allDay(22))
         TaskActions.setCompleted(false, task: task.id, in: &data, now: T.day(16), calendar: T.calendar)
         XCTAssertEqual(data.tasks.count, 1)
         TaskActions.setCompleted(true, task: task.id, in: &data, now: T.day(16), calendar: T.calendar)

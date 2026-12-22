@@ -38,7 +38,7 @@ struct MenuBarContent: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Next deadline").deskFont(.caption).foregroundStyle(.secondary)
                     Text(next.title).deskFont(.headline).lineLimit(2)
-                    Text(Format.due(next.due, hasTime: true)).deskFont(.callout).foregroundStyle(Theme.dueColor(next.due, hasTime: true, overdue: false, now: Date()))
+                    Text(Format.due(next.due, hasTime: next.hasTime)).deskFont(.callout).foregroundStyle(Theme.dueColor(next.due, hasTime: next.hasTime, overdue: false, now: Date()))
                 }
             } else { Text("Nothing upcoming").deskFont(.headline) }
             HStack(spacing: 14) {
@@ -75,7 +75,7 @@ struct MenuBarContent: View {
 
     private func nextAssignment() -> Assignment? {
         let now = Date()
-        return model.data.assignments.filter { $0.deletedAt == nil && $0.isOpen && ($0.dueDate ?? .distantPast) > now }.min { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
+        return model.data.assignments.filter { $0.deletedAt == nil && $0.isOpen && (Workload.deadline($0.dueDate, hasTime: $0.hasTime, calendar: model.schoolCalendar) ?? .distantPast) > now }.min { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
     }
 
     private func activate(_ section: Section?) {

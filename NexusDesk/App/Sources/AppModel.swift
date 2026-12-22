@@ -380,7 +380,7 @@ final class AppModel {
     }
 
     func newAssignment(course: Course? = nil) {
-        var a = Assignment(title: "", dueDate: Calendar.current.startOfDay(for: Date().addingTimeInterval(86400)))
+        var a = Assignment(title: "", dueDate: DueDate.dateOnly(picked: Date().addingTimeInterval(86400)))
         a.courseID = course?.id
         a.courseName = course?.name ?? ""
         editor = .assignment(a, isNew: true)

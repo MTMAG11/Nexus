@@ -26,11 +26,14 @@ public enum ReminderSync {
         ReminderSnapshot(title: task.title, notes: task.notes, dueDate: task.dueDate, hasTime: task.hasTime, completed: task.isCompleted)
     }
 
-    static func same(_ a: ReminderSnapshot, _ b: ReminderSnapshot) -> Bool {
+    static func same(_ a: ReminderSnapshot, _ b: ReminderSnapshot, calendar: Calendar = .current) -> Bool {
         let dates: Bool
         switch (a.dueDate, b.dueDate) {
         case (nil, nil): dates = true
-        case let (x?, y?): dates = abs(x.timeIntervalSince(y)) < 60 && a.hasTime == b.hasTime
+        case let (x?, y?):
+            // A date is the same date however it was stored.
+            dates = a.hasTime == b.hasTime && (a.hasTime ? abs(x.timeIntervalSince(y)) < 60
+                : DueDate.day(x, hasTime: false, calendar: calendar, device: calendar) == DueDate.day(y, hasTime: false, calendar: calendar, device: calendar))
         default: dates = false
         }
         return dates && a.title == b.title && a.notes == b.notes && a.completed == b.completed
@@ -48,8 +51,8 @@ public enum ReminderSync {
             guard let remote = byID.removeValue(forKey: rid) else { continue }
             if task.deletedAt != nil { continue }
             let base = task.reminderSnapshot ?? snapshot(of: task)
-            let localChanged = !same(snapshot(of: task), base)
-            let remoteChanged = !same(remote.fields, base)
+            let localChanged = !same(snapshot(of: task), base, calendar: calendar)
+            let remoteChanged = !same(remote.fields, base, calendar: calendar)
             if remoteChanged && (!localChanged || remote.modified > task.modifiedAt) {
                 data.tasks[index].title = remote.fields.title
                 data.tasks[index].notes = remote.fields.notes

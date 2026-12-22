@@ -86,7 +86,8 @@ public enum Agenda {
         func overlaps(_ start: Date, _ end: Date) -> Bool { start < to && (end > from || start >= from) }
 
         for a in data.assignments where a.deletedAt == nil {
-            guard let due = a.dueDate else { continue }
+            guard let stored = a.dueDate else { continue }
+            let due = DueDate.start(stored, hasTime: a.hasTime, calendar: calendar)
             known.insert(signature(a.title, due, !a.hasTime))
             guard overlaps(due, due) else { continue }
             let course = data.courses.first { $0.id == a.courseID }
@@ -131,7 +132,8 @@ public enum Agenda {
         }
 
         for t in data.tasks where t.deletedAt == nil {
-            guard let due = t.dueDate else { continue }
+            guard let stored = t.dueDate else { continue }
+            let due = DueDate.start(stored, hasTime: t.hasTime, calendar: calendar)
             let project = data.projects.first { $0.id == t.projectID }
             let course = data.courses.first { $0.id == t.courseID }
             if t.hasTime, let end = t.blockEnd, end > due {
@@ -148,12 +150,12 @@ public enum Agenda {
         }
 
         for p in data.projects where !p.archived {
-            if let d = p.deadline, overlaps(d, d) {
+            if let d = p.deadline.map({ DueDate.start($0, hasTime: false, calendar: calendar) }), overlaps(d, d) {
                 result.append(AgendaItem(kind: .projectDeadline(p.id), title: "\(p.name) deadline", subtitle: "Project",
                                          start: d, end: d, allDay: true, colorHex: p.colorHex))
             }
             for m in p.milestones {
-                guard let d = m.dueDate, overlaps(d, d) else { continue }
+                guard let d = m.dueDate.map({ DueDate.start($0, hasTime: false, calendar: calendar) }), overlaps(d, d) else { continue }
                 result.append(AgendaItem(kind: .milestone(project: p.id, milestone: m.id), title: m.title, subtitle: p.name,
                                          start: d, end: d, allDay: true, colorHex: p.colorHex, completed: m.completedAt != nil))
             }

@@ -6,7 +6,7 @@ Beta packages are built locally, kept on the owner's Desktop and not published.
 
 - The "?" help marks are now buttons: hover shows the tooltip, and a click or Enter opens the explanation beside them (Escape closes). Before, pressing
   one did nothing.
-- Nexus Desk: Settings › Browser & Links opens web links in a chosen Chrome profile; due dates are worded and grouped on the school's clock; a
+- Nexus Desk: Settings › Browser & Links opens web links in a chosen Chrome profile; due dates are worded and grouped on the school's clock, and a date with no time stays that date in every zone; a
   stronger sidebar; readable status colours in every theme and panel-backed lists in window themes; rows work from the keyboard; Reduce Motion is
   honoured throughout.
 
