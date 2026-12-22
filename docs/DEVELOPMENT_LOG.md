@@ -443,3 +443,17 @@ Final checks on 1.4.3: `make check`, Shared 439 and Desk 4, extension suites, Re
 - Checks: minimum width, Terminal, Brutalist, help bubble. Keyboard: in the background and in front, Tab stays on the text field with macOS
   keyboard navigation off; left for the owner.
 
+
+## 2026-12-22: V1.4.4 and Nexus Mobile investigation (Claude Opus 5.6, Claude Code)
+
+Owner's request: prepare V1.4.4 and Nexus Mobile overnight; investigate, no production changes, no merge, version, package or push. Result: planning
+documents in `docs/planning-1.4.4/` (uncommitted, not approved) and isolated experiments with invented data outside the repository.
+- **Found (reproduced on a copy):** Desk events shift with the Mac's zone, skipped repeats return, and a drag then sends the shifted time; Desk's grid is an
+  hour off on clock-change days; three extension drag faults at midnight, overnight and the bottom of a day.
+- **Shown:** NexusCore unmodified on an iOS simulator (463 tests, 0 failures, 1 skipped); the extension's readers and grade engines unmodified in an iOS app
+  against an invented school, with two separate accounts; three simulated devices converge with today's protocol over encrypted files.
+- **Proposed, not decided:** native app with web fallback; CloudKit with a folder fallback; widgets moved out of V1.4.4; Mobile before V1.4.5.
+- **V1.4.3.1:** Chrome battery and upgrades from 22 betas at `cd9c44e`: 915 checks, 0 failures. Not merged: this request said not to.
+- **Correction:** the earlier claim that the core tests passed in Seattle time at `fd00244` was wrong; one test failed and the output filter hid it. Fixed in
+  `7094589`; 458 pass in 8 zones.
+- Not tested: a real phone, a real Schoology page or sign-in, CloudKit, background refresh.

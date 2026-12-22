@@ -4,7 +4,7 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-22, V1.4.3.1 implemented on feature/v1.4.3.1, awaiting independent review.
+Last updated: 2026-12-22, V1.4.3.1 finalized on feature/v1.4.3.1 and fully checked, **not merged or packaged**; V1.4.4 and Nexus Mobile planned.
 
 ## State
 
@@ -21,6 +21,15 @@ Last updated: 2026-12-22, V1.4.3.1 implemented on feature/v1.4.3.1, awaiting ind
 - **The owner's Chrome** loads `NexusExtension/` from this checkout as the daily extension. Never ask them to Remove it; Reload.
 
 ## Active work
+
+**Next, in order (2026-12-22).**
+1. V1.4.3.1 is reviewed, approved and finalized at `cd9c44e` (versions, changelogs). All checks pass, including the Chrome battery and upgrades from all
+   22 betas (915 checks, 0 failures). The owner gave the go-ahead on 2026-12-23: merge `--no-ff` to `main`, push, CI, beta package with checksum and upgrade
+   check, changelog package record, then remove the branch and worktree. Outstanding: the owner's keyboard navigation check.
+2. V1.4.4 starts with step A1 of `docs/planning-1.4.4/calendar-spec.md`: Desk keeps own events as moments, so they move with the Mac's zone, deleted
+   repeats return, and a drag then sends the wrong time to the extension. Until fixed, do not edit events in Desk in another zone.
+3. `docs/planning-1.4.4/` (untracked in the main checkout, a proposal awaiting the owner) holds the V1.4.4 specification, mobile architecture, Schoology,
+   sync, iPhone and testing documents, the roadmap, risks and decisions. Experiments: `~/NexusExperiments/2026-12-22-mobile-groundwork/`.
 
 **V1.4.3.1 (focused functionality and polish): on branch `feature/v1.4.3.1`, worktree `~/Github/Nexus-1431`; awaiting review and owner
 approval. No version bump, merge or package.** Done: Chrome profile routing (`ChromeProfiles.swift`, `BrowserRouter.swift`, Settings › Browser &
