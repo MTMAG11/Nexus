@@ -15,7 +15,7 @@ struct RootView: View {
         @Bindable var model = model
         NavigationSplitView {
             SidebarView(compact: $compactSidebar)
-                .navigationSplitViewColumnWidth(min: compactSidebar ? 60 : 188, ideal: compactSidebar ? 60 : CGFloat(desk.style.navWidth) + 24, max: compactSidebar ? 60 : 300)
+                .navigationSplitViewColumnWidth(min: compactSidebar ? 60 : 204, ideal: compactSidebar ? 60 : CGFloat(desk.style.navWidth) + 24, max: compactSidebar ? 60 : 300)
         } detail: {
             Group {
                 switch model.section {

@@ -17,12 +17,13 @@ enum Theme {
     static let moss = Color(hex: "#5FA05A")
 
     /// Deadlines get warmer as they get closer, counted in school days.
-    static func dueColor(_ date: Date, hasTime: Bool, overdue: Bool, now: Date) -> Color {
-        if overdue { return .red }
+    static func dueColor(_ date: Date, hasTime: Bool, overdue: Bool, now: Date, desk: DeskTheme? = nil) -> Color {
+        if overdue { return desk?.danger ?? .red }
         let days = LocalDate(now, zone: Format.school).days(until: Format.dueDate(date, hasTime: hasTime))
-        if days <= 0 { return warm }
-        if days == 1 { return Color(hex: "#C9A227") }
-        return .secondary
+        if days <= 0 { return desk?.warning ?? warm }
+        // The theme's warning colour marks today; tomorrow is the same, quieter.
+        if days == 1 { return desk.map { $0.warning.opacity(0.85) } ?? Color(hex: "#C9A227") }
+        return desk?.muted ?? .secondary
     }
     static let cardRadius: CGFloat = 10
     static func priority(_ p: Priority) -> Color {
@@ -199,5 +200,16 @@ extension AppModel {
         let base = course.name.components(separatedBy: " : ").first ?? course.name
         let twins = data.courses.filter { !$0.archived && $0.id != course.id && ($0.name.components(separatedBy: " : ").first ?? $0.name) == base }
         return twins.isEmpty ? base : course.name
+    }
+}
+
+extension View {
+    /// A row that opens something: a click, and for keyboard and VoiceOver users a focusable button that Return or Space presses.
+    func rowAction(_ action: @escaping () -> Void) -> some View {
+        onTapGesture(perform: action)
+            .focusable(interactions: .activate)
+            .onKeyPress(keys: [.return, .space]) { _ in action(); return .handled }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(.default, action)
     }
 }

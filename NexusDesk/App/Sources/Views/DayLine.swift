@@ -47,6 +47,8 @@ struct FeedSection<Content: View>: View {
     var title: String
     var count: Int?
     var tint: Color?
+    /// False where the section already sits inside a panel.
+    var framed = true
     @ViewBuilder var content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -59,8 +61,17 @@ struct FeedSection<Content: View>: View {
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // A window skin sets its page in a strong colour; lists read on a window of their own, as everything else there does.
+        .modifier(WindowPanel(on: framed && desk.style.panel == .window))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title)
+    }
+}
+
+struct WindowPanel: ViewModifier {
+    var on: Bool
+    func body(content: Content) -> some View {
+        if on { content.deskSurface(padding: 14) } else { content }
     }
 }
 
@@ -379,7 +390,7 @@ struct WeekStrip: View {
             return (d, work + tasks)
         }
         let heaviest = items.enumerated().dropFirst().max { $0.element.1.count < $1.element.1.count }
-        FeedSection(title: "This week") {
+        FeedSection(title: "This week", framed: false) {
             HStack(spacing: 4) {
                 ForEach(Array(items.enumerated()), id: \.offset) { i, item in
                     let date = model.date(item.0)
@@ -430,7 +441,7 @@ struct TomorrowGlance: View {
         let tasks = model.data.tasks.filter { $0.deletedAt == nil && !$0.isCompleted && onDay($0.dueDate, $0.hasTime) }
         let classes = day.blocks.filter(\.isClass)
         if (day.state == .school && !workOnly) || !due.isEmpty || !tasks.isEmpty {
-            FeedSection(title: "Tomorrow") {
+            FeedSection(title: "Tomorrow", framed: false) {
                 if !workOnly, day.state == .school, let first = classes.first ?? day.blocks.first {
                     Text("\(day.label.map { $0 + " · " } ?? "")\(classes.count) classes, from \(model.schoolTime(first.start))")
                         .font(desk.font(13)).foregroundStyle(desk.muted)

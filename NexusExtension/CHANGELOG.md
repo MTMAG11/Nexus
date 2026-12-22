@@ -2,6 +2,14 @@
 
 Beta packages are built locally, kept on the owner's Desktop and not published.
 
+## Unreleased: 1.4.3.1, in review, not versioned or packaged
+
+- The "?" help marks are now buttons: hover shows the tooltip, and a click or Enter opens the explanation beside them (Escape closes). Before, pressing
+  one did nothing.
+- Nexus Desk: Settings › Browser & Links opens web links in a chosen Chrome profile; due dates are worded and grouped on the school's clock; a
+  stronger sidebar; readable status colours in every theme and panel-backed lists in window themes; rows work from the keyboard; Reduce Motion is
+  honoured throughout.
+
 ## 1.4.3 (manifest 1.9.8; Desk build 20; sync protocol 3)
 
 - Nexus Desk link: one Connect card in Settings › Nexus Desk (permission, link, first sync, optional grades), a connected status card, "Open Nexus settings"

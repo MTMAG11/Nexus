@@ -123,7 +123,7 @@ struct DashboardView: View {
                                 .deskFont(.caption).monospacedDigit().foregroundStyle(.secondary).frame(width: 36, alignment: .trailing)
                         }
                         .hoverRow()
-                        .onTapGesture { model.selectedProjectID = p.id; model.section = .projects }
+                        .rowAction { model.selectedProjectID = p.id; model.section = .projects }
                     }
                 })
             }
@@ -137,8 +137,11 @@ struct DashboardView: View {
         let laterHero = TodayHero.showsLater(snap)
 
         let feed = VStack(alignment: .leading, spacing: 34) {
-            if heroShown { TodayHero(snap: snap) }
-            inlineCapture
+            VStack(alignment: .leading, spacing: 34) {
+                if heroShown { TodayHero(snap: snap) }
+                inlineCapture
+            }
+            .modifier(WindowPanel(on: desk.style.panel == .window))
             notices(now: now)
             ForEach(shown) { sectionView($0, cards) }
             if shown.isEmpty {

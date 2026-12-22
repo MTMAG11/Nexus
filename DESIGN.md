@@ -197,9 +197,9 @@ A theme changes how it feels, not what it says: the same information in the same
 - **Native adaptation over literal translation.** Where a web effect would look worse on a Mac (a CSS stripe, a CSS blur), Desk
   draws the intent with native means. The shared token table (`Contracts/theme-tokens.json`) is the contract; both products clamp to it.
 - **The sidebar is its own system.** It does not take the reading boost: navigation type stays at the Mac's compact sizes
-  (`DeskTheme.nav`, 12.5 rows, 10 caps headings), rows are 26 high, the selected row is a restrained 12% tint (bar or inverse video where
-  the skin says so). Order: the Nexus mark and name; Today, Schedule, Calendar; Work; one Courses heading that folds the list, with an
-  "All" link to the overview; course rows with no indent, a small colour dot, right-aligned counts and the full name as a tooltip. The
+  (`DeskTheme.nav`, 12.5 rows, 10 caps headings), rows are 29 high with each section's symbol in a small tile; the selected row is a 16% tint with its tile filled in the
+  accent (bar or inverse video where the skin says so), and a course shows a square swatch of its colour. Order: the Nexus mark and name; Today, Schedule, Calendar; Work; one Courses heading that folds the list, with an
+  "All" link to the overview; course rows with no indent, a small colour swatch, right-aligned counts and the full name as a tooltip. The
   footer is one bar: a status dot (green synced, amber idle, grey not connected) with one short word, Settings and collapse; the
   timestamp lives in the tooltip. Width is resizable 188-300 (compact 60: symbols, a dot per course, a red dot for overdue).
   Native Nexus Light and Dark use the system sidebar material; other skins colour it themselves; no extra glass is added.
@@ -227,4 +227,12 @@ None of those are built yet.
   clear-day state. One picture per area, never repeated within a panel; small surfaces stay a still until pointed at.
 - Fun is feedback, not decoration: completion bounces and taps the trackpad, covers lift and move on hover, the Day Line previews a course on hover.
 - Today's content has a readable maximum width; extra window width is margin, not stretched rows.
+
+## Desk, V1.4.3.1
+- **Links go where the student said.** Settings › Browser & Links: the Mac's default browser, or one named Chrome profile. With a profile chosen
+  and unavailable, nothing opens elsewhere without asking.
+- **A skin with a strong page colour keeps lists on panels** (Retro and other window skins): the Day Line, capture line and feed sections each sit
+  on a window.
+- **Status colours are legibility-adjusted per theme** (at least 3:1 on the page and panels); the hue stays the theme's.
+- A help mark is a button that says its words when pressed, never only on hover.
 

@@ -68,3 +68,11 @@ backups, logs or the repository.
 ## Distribution
 The app is ad-hoc signed and not notarized, so macOS asks you to approve it on first launch. Notarizing needs a
 paid Apple Developer account; nothing in 1.3 requires or purchases one.
+
+## Opening links in a Chrome profile
+With a profile chosen (Settings › Browser & Links), Desk reads Chrome's `Local State` file for the profile list only: folder, shown name, account
+display name (to tell equal names apart) and a SHA-256 of the account id (to recognise the profile again). It does not read cookies, history,
+passwords or tokens and needs no Google sign-in or new permission. Only `http`/`https` addresses are passed, as arguments to Chrome
+(`--profile-directory`). Chrome would create a profile for an unknown folder, so only listed, existing folders are passed. The choice is kept in the
+app's preferences on this Mac (not in the database, backups or sync).
+

@@ -124,7 +124,7 @@ struct ProjectDetailView: View {
                             TextEditor(text: $notes).deskFont(.body).frame(minHeight: 120).scrollContentBackground(.hidden)
                                 .overlay(RoundedRectangle(cornerRadius: CGFloat(desk.style.controlCorner)).strokeBorder(desk.border))
                             ForEach(linkedNotes) { n in
-                                Label(n.title, systemImage: "note.text").hoverRow().onTapGesture { model.editor = .note(n, isNew: false) }
+                                Label(n.title, systemImage: "note.text").hoverRow().rowAction { model.editor = .note(n, isNew: false) }
                             }
                         }
                         Hint("Created \(Format.stamp(project.createdAt)) · changed \(Format.stamp(project.modifiedAt))")

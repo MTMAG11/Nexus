@@ -142,6 +142,15 @@ check('it appears under "Marked done by me" and not as submitted', [all('ul.list
 app.go('assignments', { view: 'submitted' }); await wait(60);
 check('submitted comes from Schoology', [all('ul.list > li').length, text().includes('Lab report')], [1, true]);
 check('the page explains the difference, in a tooltip rather than a paragraph', [all('.help').some((e) => /never submits anything/.test(e.getAttribute('title'))), /never submits anything/.test(text())], [true, false]);
+// Sol's report: the question marks did nothing when pressed. Each one is a button that opens its words.
+{ const q = all('.help')[0]; const words = q.getAttribute('title');
+  check('a question mark is a real button', [q.tagName, q.type, q.getAttribute('aria-expanded')], ['BUTTON', 'button', 'false']);
+  click(q); await wait(50);
+  check('pressing it shows its explanation', [q.getAttribute('aria-expanded'), q.nextElementSibling && q.nextElementSibling.textContent === words], ['true', true]);
+  click(q); await wait(50);
+  check('pressing it again closes it', [q.getAttribute('aria-expanded'), all('.helpbubble').length], ['false', 0]);
+  click(q); q.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(50);
+  check('Escape closes it too', all('.helpbubble').length, 0); }
 app.go('assignments', { view: 'all', text: 'quiz' }); await wait(60);
 check('text filter', all('ul.list > li').length, 2);
 

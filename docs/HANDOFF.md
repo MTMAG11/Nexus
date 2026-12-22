@@ -4,7 +4,7 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-19, V1.4.3 finalized and merged to main.
+Last updated: 2026-12-22, V1.4.3.1 implemented on feature/v1.4.3.1, awaiting independent review.
 
 ## State
 
@@ -21,6 +21,14 @@ Last updated: 2026-12-19, V1.4.3 finalized and merged to main.
 - **The owner's Chrome** loads `NexusExtension/` from this checkout as the daily extension. Never ask them to Remove it; Reload.
 
 ## Active work
+
+**V1.4.3.1 (focused functionality and polish): on branch `feature/v1.4.3.1`, worktree `~/Github/Nexus-1431`; awaiting review and owner
+approval. No version bump, merge or package.** Done: Chrome profile routing (`ChromeProfiles.swift`, `BrowserRouter.swift`, Settings › Browser &
+Links, `NexusDesk/scripts/test-browser-routing.py`), "?" help marks made real buttons (Sol's report), school-clock due wording and day grouping
+(`DueDate.day`; date-only deadlines keep the written day), sidebar polish, status-colour legibility, Retro panels, keyboard row actions, Reduce
+Motion, stale "Set up sync" wording. Limits: an existing matching tab is never reused (Chrome gives no reliable way to tell which profile a tab is
+in); Calendar screens and date pickers for events still use the Mac's clock (V1.4.4); quick-capture times are read on the Mac's clock; narrow window,
+Terminal/Brutalist and real keyboard traversal were not checked by eye.
 
 **V1.4.3 (Nexus Desk redesign, connectivity, shared themes): finished and merged; the notes below are its record. Next: V1.4.3.1 only when the owner starts it, then V1.4.4 (Calendar overhaul, native widgets).**
 The owner approved [plan-1.4.3.md](plan-1.4.3.md) and its six recommendations, with refinements: grades cross only with explicit opt-in

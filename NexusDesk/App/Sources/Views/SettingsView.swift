@@ -186,7 +186,6 @@ struct SettingsView: View {
             Toggle("Mark work done when Schoology first shows it as handed in", isOn: Binding(
                 get: { model.data.preferences.completeWhenSubmitted == true },
                 set: { on in model.edit { $0.preferences.completeWhenSubmitted = on } }))
-            Hint("Load the “extension” folder of the project in chrome://extensions with Developer mode on, then press Sync All Courses in its popup. “Import File…” reads an export from the extension if the direct connection isn't available.")
         }
         SwiftUI.Section("Done marks sync") {
             if let link = model.data.syncLink {
@@ -199,7 +198,7 @@ struct SettingsView: View {
                         Text("Your assignments and marks stay here. To sync again, set it up from the extension. This copy of Nexus Desk is meant for one Schoology account.")
                     }
             } else {
-                Hint("Off. To mark work done in one place and see it in both, open Nexus Extension › Settings › Nexus Desk and choose “Set up sync”.")
+                Hint("Off. In Nexus Extension, open Settings › Nexus Desk and press Connect.")
             }
         }
         let scanned = model.data.courses.filter { $0.lastScannedAt != nil && !$0.archived }.sorted { $0.name < $1.name }

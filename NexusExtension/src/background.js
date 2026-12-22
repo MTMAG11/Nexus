@@ -892,7 +892,7 @@ const handlers = {
       if (action.startsWith('calendar') && !(ping.protocols.sync >= 2)) return { ok: false, error: 'This copy of Nexus Desk cannot share the calendar yet. Update the app.' };
     }
     if (action === 'calendarPreview' || action === 'calendarOn' || action === 'calendarOff') {
-      if (!(await nx.getData(scope)).shared.linked) return { ok: false, error: 'Set up done-mark sync first.' };
+      if (!(await nx.getData(scope)).shared.linked) return { ok: false, error: 'Connect to Nexus Desk first.' };
     }
     if (action === 'calendarOff') { await cal.disable(); return { ok: true }; }
     if (action === 'calendarPreview') {

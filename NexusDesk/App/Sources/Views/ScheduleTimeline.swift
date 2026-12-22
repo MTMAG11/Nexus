@@ -339,7 +339,7 @@ private struct TimelineEntryView: View {
         .clipShape(RoundedRectangle(cornerRadius: 6))
         .opacity(style.struck ? 0.6 : 1)
         .contentShape(Rectangle())
-        .onTapGesture { open() }
+        .rowAction { open() }
         .contextMenu {
             switch thing {
             case .block(let b): DayActions(day: b.date)

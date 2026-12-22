@@ -330,7 +330,7 @@ struct BlockRow: View {
         .padding(.horizontal, 6).padding(.vertical, compact ? 3 : 6)
         .background(live ? Color(hex: block.colorHex).opacity(0.14) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
         .contentShape(Rectangle())
-        .onTapGesture { model.editor = .classBlock(block) }
+        .rowAction { model.editor = .classBlock(block) }
         .contextMenu { DayActions(day: block.date) }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(block.title), \(model.schoolTime(block.start)) to \(model.schoolTime(block.end))" + (live ? ", now" : ""))
@@ -358,6 +358,6 @@ private struct ItemRow: View {
         }
         .padding(.horizontal, 6).padding(.vertical, compact ? 3 : 6)
         .contentShape(Rectangle())
-        .onTapGesture { model.open(item) }
+        .rowAction { model.open(item) }
     }
 }

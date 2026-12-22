@@ -205,7 +205,7 @@ public enum BridgeHost {
             }
         } else {
             guard linked != nil || request.link == true else {
-                return Response(ok: false, error: "Nexus Desk isn't linked to this account. Set up sync again.", code: "not-linked")
+                return Response(ok: false, error: "Nexus Desk isn't linked to this account. Connect again from the extension.", code: "not-linked")
             }
             // Only what the app doesn't have yet is queued, so a quiet round writes nothing.
             let known = Dictionary(saved.map { ($0.slot, $0.at) }, uniquingKeysWith: { a, _ in a })

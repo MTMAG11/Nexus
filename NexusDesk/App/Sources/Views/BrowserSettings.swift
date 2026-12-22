@@ -29,7 +29,7 @@ struct BrowserSettings: View {
             }
             if BrowserRouter.chromeURL == nil {
                 Hint("Google Chrome isn’t installed.")
-            } else if !directory.isEmpty {
+            } else if !directory.isEmpty, problem == nil {
                 Hint("If this profile can’t be found, Nexus asks before opening a link anywhere else.")
             }
             Button("Test Connection") { BrowserRouter.test { model.showBrowserSettings() } }

@@ -20,7 +20,29 @@
       items.map(([id, text]) => h('button', { type: 'button', role: 'tab', 'aria-selected': id === current ? 'true' : 'false', on: { click: () => onPick(id) } }, text)));
     const ico = (name, size) => icon(doc, name, size);
     // Explanations live here, in a tooltip, instead of in a paragraph under every heading.
-    const help = (text) => h('span', { class: 'help', tabindex: '0', role: 'img', 'aria-label': text, title: text }, '?');
+    // A real button: hovering shows the tooltip, and a click, tap or Enter opens the same words in a bubble beside it.
+    const help = (text) => {
+      const b = h('button', { type: 'button', class: 'help', 'aria-label': text, 'aria-expanded': 'false', title: text }, '?');
+      let bubble = null;
+      const close = () => { if (bubble) bubble.remove(); bubble = null; b.setAttribute('aria-expanded', 'false'); doc.removeEventListener('scroll', close, true); };
+      const open = () => {
+        bubble = h('span', { class: 'helpbubble', role: 'status', on: { mousedown: (e) => e.preventDefault() } }, text);
+        b.after(bubble);
+        b.setAttribute('aria-expanded', 'true');
+        const view = doc.defaultView, at = b.getBoundingClientRect(), size = bubble.getBoundingClientRect();
+        const left = Math.max(8, Math.min(at.left, view.innerWidth - size.width - 8));
+        const top = at.bottom + 6 + size.height > view.innerHeight ? Math.max(8, at.top - size.height - 6) : at.bottom + 6;
+        bubble.style.left = left + 'px'; bubble.style.top = top + 'px';
+        // A transformed ancestor moves what "fixed" is measured from; put it where it was meant to be.
+        const got = bubble.getBoundingClientRect();
+        bubble.style.left = (2 * left - got.left) + 'px'; bubble.style.top = (2 * top - got.top) + 'px';
+        doc.addEventListener('scroll', close, true);
+      };
+      b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (bubble) close(); else { b.focus(); open(); } });
+      b.addEventListener('keydown', (e) => { if (e.key === 'Escape' && bubble) { e.stopPropagation(); close(); } });
+      b.addEventListener('blur', close);
+      return b;
+    };
     return { h, btn, chip, field, dot, badge, empty, link, tabs, ico, help };
   };
 
