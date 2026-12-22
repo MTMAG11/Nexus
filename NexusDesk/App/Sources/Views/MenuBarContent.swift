@@ -38,7 +38,7 @@ struct MenuBarContent: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Next deadline").deskFont(.caption).foregroundStyle(.secondary)
                     Text(next.title).deskFont(.headline).lineLimit(2)
-                    Text(Format.due(next.due, hasTime: true)).deskFont(.callout).foregroundStyle(Theme.dueColor(next.due, overdue: false, now: Date()))
+                    Text(Format.due(next.due, hasTime: true)).deskFont(.callout).foregroundStyle(Theme.dueColor(next.due, hasTime: true, overdue: false, now: Date()))
                 }
             } else { Text("Nothing upcoming").deskFont(.headline) }
             HStack(spacing: 14) {

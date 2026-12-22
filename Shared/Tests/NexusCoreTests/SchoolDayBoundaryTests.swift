@@ -45,8 +45,17 @@ final class SchoolDayBoundaryTests: XCTestCase {
     }
 
     func testAllDayDeadlinesAreLateOnlyAfterTheirSchoolDayEnds() {
-        let due = instant("2026-12-18T20:00:00Z")      // Friday 12:00 in Los Angeles
+        let due = instant("2026-12-18T12:00:00Z")      // an all-day "Friday" as imports store it
         XCTAssertEqual(bucket(due: due, hasTime: false, now: instant("2026-12-19T07:00:00Z"), zone: "America/Los_Angeles"), .today)     // Friday 23:00 there
         XCTAssertEqual(bucket(due: due, hasTime: false, now: instant("2026-12-19T08:00:00Z"), zone: "America/Los_Angeles"), .overdue)   // Saturday 00:00 there
+    }
+
+    func testADateWithNoTimeKeepsTheDayThatWasPickedWhateverTheSchoolZone() {
+        var auckland = Calendar(identifier: .gregorian); auckland.timeZone = TimeZone(identifier: "Pacific/Auckland")!
+        let picked = auckland.date(from: DateComponents(year: 2026, month: 12, day: 18))!      // midnight on the Mac, still the 17th in Los Angeles
+        let la = school("America/Los_Angeles")
+        XCTAssertEqual(DueDate.day(picked, hasTime: false, calendar: la, device: auckland), LocalDate(year: 2026, month: 12, day: 18))
+        XCTAssertFalse(DueDate.isOverdue(picked, hasTime: false, completed: false, now: instant("2026-12-19T07:00:00Z"), calendar: la, device: auckland))
+        XCTAssertTrue(DueDate.isOverdue(picked, hasTime: false, completed: false, now: instant("2026-12-19T08:00:00Z"), calendar: la, device: auckland))
     }
 }

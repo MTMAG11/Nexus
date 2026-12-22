@@ -320,7 +320,7 @@ struct TodayHero: View {
             return state + " · " + (b.periodName ?? b.block.label)
         }
         if showsLater {
-            let when = Calendar.current.isDateInTomorrow(day.blocks.first?.start ?? model.now) ? "Tomorrow" : Format.day(day.blocks.first?.start ?? model.now)
+            let when = LocalDate(day.blocks.first?.start ?? model.now, zone: model.schoolZone) == model.schoolToday.adding(days: 1) ? "Tomorrow" : Format.day(day.blocks.first?.start ?? model.now)
             let lead = snap.day.state == .school ? "School’s out" : snap.day.state == .closed ? (snap.day.exceptionName ?? "No school") : "No classes today"
             return lead + " · " + when + (day.label.map { " · " + $0 } ?? "")
         }
@@ -368,14 +368,13 @@ struct WeekStrip: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let cal = Calendar.current
         let days = (0..<7).map { model.schoolToday.adding(days: $0) }
         let items: [(LocalDate, [Color])] = days.map { d in
             // A deadline belongs to the day it falls on at the school, not on the Mac.
-            let onDay: (Date?) -> Bool = { $0.map { LocalDate($0, zone: model.schoolZone) == d } == true }
-            let work = model.data.assignments.filter { $0.deletedAt == nil && $0.isOpen && onDay($0.dueDate) }
+            let onDay: (Date?, Bool) -> Bool = { due, timed in due.map { Format.dueDate($0, hasTime: timed) == d } == true }
+            let work = model.data.assignments.filter { $0.deletedAt == nil && $0.isOpen && onDay($0.dueDate, $0.hasTime) }
                 .map { Color(hex: model.course($0.courseID)?.colorHex ?? "#8E8E93") }
-            let tasks = model.data.tasks.filter { $0.deletedAt == nil && !$0.isCompleted && onDay($0.dueDate) }
+            let tasks = model.data.tasks.filter { $0.deletedAt == nil && !$0.isCompleted && onDay($0.dueDate, $0.hasTime) }
                 .map { _ in desk.muted }
             return (d, work + tasks)
         }
@@ -425,11 +424,10 @@ struct TomorrowGlance: View {
     var body: some View {
         let tomorrow = model.schoolToday.adding(days: 1)
         let day = model.resolved(tomorrow)
-        let date = model.date(tomorrow)
-        let onDay: (Date?) -> Bool = { $0.map { LocalDate($0, zone: model.schoolZone) == tomorrow } == true }
-        let due = model.data.assignments.filter { $0.deletedAt == nil && $0.isOpen && onDay($0.dueDate) }
+        let onDay: (Date?, Bool) -> Bool = { due, timed in due.map { Format.dueDate($0, hasTime: timed) == tomorrow } == true }
+        let due = model.data.assignments.filter { $0.deletedAt == nil && $0.isOpen && onDay($0.dueDate, $0.hasTime) }
             .sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
-        let tasks = model.data.tasks.filter { $0.deletedAt == nil && !$0.isCompleted && onDay($0.dueDate) }
+        let tasks = model.data.tasks.filter { $0.deletedAt == nil && !$0.isCompleted && onDay($0.dueDate, $0.hasTime) }
         let classes = day.blocks.filter(\.isClass)
         if (day.state == .school && !workOnly) || !due.isEmpty || !tasks.isEmpty {
             FeedSection(title: "Tomorrow") {

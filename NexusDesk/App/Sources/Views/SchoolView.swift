@@ -11,10 +11,9 @@ struct SchoolView: View {
     var body: some View {
         @Bindable var model = model
         let all = model.data.assignments.filter { $0.deletedAt == nil }
-        let courses = model.data.courses.filter { !$0.archived }.sorted { $0.name < $1.name }
         let filter = model.assignmentFilter
         let groups = AssignmentGroup.make(all, filter: filter, courseID: model.selectedCourseID, query: query,
-                                          assessmentsOnly: assessmentsOnly, now: model.now)
+                                          assessmentsOnly: assessmentsOnly, now: model.now, calendar: model.schoolCalendar)
         let handedIn = Set(all.filter { $0.awaitingYourTick && (model.selectedCourseID == nil || $0.courseID == model.selectedCourseID) }.map(\.id))
         // Only what is on screen can be acted on.
         let selected = selection.intersection(groups.flatMap { $0.items.map(\.id) })
@@ -217,7 +216,7 @@ struct AssignmentMenu: View {
                         .sorted { abs(($0.dueDate ?? .distantFuture).timeIntervalSince(one.dueDate ?? model.now))
                             < abs(($1.dueDate ?? .distantFuture).timeIntervalSince(one.dueDate ?? model.now)) }
                         .prefix(12)) { other in
-                        Button("\(other.title)\(other.dueDate.map { " — " + Format.day($0) } ?? "")") {
+                        Button("\(other.title)\(other.dueDate.map { " — " + Format.dueDay($0, hasTime: other.hasTime) } ?? "")") {
                             model.perform("Merge Assignments") { AssignmentActions.merge(other.id, into: one.id, in: &$0) }
                         }
                     }

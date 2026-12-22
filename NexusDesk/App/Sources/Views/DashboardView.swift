@@ -31,13 +31,12 @@ struct DashboardView: View {
         let priorityWork = model.data.assignments.filter { a in a.deletedAt == nil && a.priorityDay.map { Calendar.current.isDate($0, inSameDayAs: macToday) } == true }
         // Each item is listed once: priorities lead, tomorrow belongs to the rail, and the rest are not repeated.
         let priorityIDs = Set(priorityTasks.map(\.id) + priorityWork.map(\.id))
-        let dayAfter = cal.date(byAdding: .day, value: 2, to: today)!
         let overdueTasks = tasks.filter { $0.isOverdue(now: now, calendar: cal) && !priorityIDs.contains($0.id) }.sorted { $0.dueDate! < $1.dueDate! }
         let overdueWork = work.filter { $0.isOverdue(now: now, calendar: cal) && !priorityIDs.contains($0.id) }.sorted { $0.dueDate! < $1.dueDate! }
-        let dueTodayRest = tasks.filter { t in t.dueDate.map { cal.isDate($0, inSameDayAs: today) } == true && !t.isOverdue(now: now, calendar: cal) && !priorityIDs.contains(t.id) }
-        let dueTodayWork = work.filter { a in a.dueDate.map { cal.isDate($0, inSameDayAs: today) } == true && !a.isOverdue(now: now, calendar: cal) && !priorityIDs.contains(a.id) }
+        let dueTodayRest = tasks.filter { t in t.dueDate.map { Format.dueDate($0, hasTime: t.hasTime) == model.schoolToday } == true && !t.isOverdue(now: now, calendar: cal) && !priorityIDs.contains(t.id) }
+        let dueTodayWork = work.filter { a in a.dueDate.map { Format.dueDate($0, hasTime: a.hasTime) == model.schoolToday } == true && !a.isOverdue(now: now, calendar: cal) && !priorityIDs.contains(a.id) }
             .sorted { $0.dueDate! < $1.dueDate! }
-        let upcomingWork = work.filter { a in a.dueDate.map { $0 >= dayAfter && $0 < weekEnd } == true && !priorityIDs.contains(a.id) }
+        let upcomingWork = work.filter { a in a.dueDate.map { (2..<8).contains(model.schoolToday.days(until: Format.dueDate($0, hasTime: a.hasTime))) } == true && !priorityIDs.contains(a.id) }
             .sorted { $0.dueDate! < $1.dueDate! }
         let schedule = model.visibleAgenda(from: today, to: tomorrow).filter { !$0.isDeadline && $0.category != .school && $0.category != .workSessions }
         let classesToday = model.visibleAgenda(from: today, to: tomorrow).filter { $0.category == .school }.count

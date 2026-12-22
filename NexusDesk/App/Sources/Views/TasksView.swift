@@ -14,16 +14,14 @@ struct TasksView: View {
     @State private var includeAssignments = true
 
     private var tasks: [TaskItem] {
-        let cal = Calendar.current
-        let tomorrow = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: model.now))!
         let key = TextNormalize.key(query)
         let list = model.data.tasks.filter { t in
             guard t.deletedAt == nil, projectID == nil || t.projectID == projectID else { return false }
             if !key.isEmpty && !TextNormalize.key("\(t.title) \(t.notes) \(t.category)").contains(key) { return false }
             switch filter {
             case .open: return !t.isCompleted
-            case .today: return !t.isCompleted && t.dueDate.map { $0 < tomorrow } == true
-            case .upcoming: return !t.isCompleted && t.dueDate.map { $0 >= tomorrow } == true
+            case .today: return !t.isCompleted && t.dueDate.map { Format.dueDate($0, hasTime: t.hasTime) <= model.schoolToday } == true
+            case .upcoming: return !t.isCompleted && t.dueDate.map { Format.dueDate($0, hasTime: t.hasTime) > model.schoolToday } == true
             case .overdue: return t.isOverdue(now: model.now, calendar: model.schoolCalendar)
             case .completed: return t.isCompleted
             }
@@ -39,16 +37,14 @@ struct TasksView: View {
 
     private var assignments: [Assignment] {
         guard includeAssignments, projectID == nil else { return [] }
-        let cal = Calendar.current
-        let tomorrow = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: model.now))!
         let key = TextNormalize.key(query)
         return model.data.assignments.filter { a in
             guard a.deletedAt == nil else { return false }
             if !key.isEmpty && !TextNormalize.key("\(a.title) \(a.courseName) \(a.details)").contains(key) { return false }
             switch filter {
             case .open: return a.isOpen
-            case .today: return a.isOpen && a.dueDate.map { $0 < tomorrow } == true
-            case .upcoming: return a.isOpen && a.dueDate.map { $0 >= tomorrow } == true
+            case .today: return a.isOpen && a.dueDate.map { Format.dueDate($0, hasTime: a.hasTime) <= model.schoolToday } == true
+            case .upcoming: return a.isOpen && a.dueDate.map { Format.dueDate($0, hasTime: a.hasTime) > model.schoolToday } == true
             case .overdue: return a.isOverdue(now: model.now, calendar: model.schoolCalendar)
             case .completed: return a.isCompleted
             }
@@ -60,17 +56,16 @@ struct TasksView: View {
         case task(TaskItem), work(Assignment)
         var id: UUID { switch self { case .task(let t): return t.id; case .work(let a): return a.id } }
         var due: Date? { switch self { case .task(let t): return t.dueDate; case .work(let a): return a.dueDate } }
+        var hasTime: Bool { switch self { case .task(let t): return t.hasTime; case .work(let a): return a.hasTime } }
         var done: Bool { switch self { case .task(let t): return t.isCompleted; case .work(let a): return a.isCompleted } }
     }
 
     /// When an entry is due, in words a person uses: the groups of the list.
     private func bucket(_ e: Entry) -> (rank: Int, title: String) {
-        let cal = Calendar.current, today = cal.startOfDay(for: model.now)
         guard let due = e.due else { return (6, "No date") }
-        let day = cal.startOfDay(for: due)
         let overdue: Bool = { switch e { case .task(let t): return t.isOverdue(now: model.now, calendar: model.schoolCalendar); case .work(let a): return a.isOverdue(now: model.now, calendar: model.schoolCalendar) } }()
         if overdue { return (0, "Overdue") }
-        let days = cal.dateComponents([.day], from: today, to: day).day ?? 0
+        let days = model.schoolToday.days(until: Format.dueDate(due, hasTime: e.hasTime))
         if days <= 0 { return (1, "Today") }
         if days == 1 { return (2, "Tomorrow") }
         if days < 7 { return (3, "This week") }

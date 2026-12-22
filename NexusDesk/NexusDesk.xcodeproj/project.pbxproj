@@ -57,6 +57,8 @@
 		03D24159AAA75617E90BF3E9 /* CoursesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 926C1EC5708C560772923F25 /* CoursesView.swift */; };
 		D19C321FD0227BEEF5C429DB /* Connection.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7D57135D335565CD824C9AD /* Connection.swift */; };
 		DA07E1761DF5A3BD8550EB0D /* ThemeEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06F02108F3F81FC2AD989534 /* ThemeEngine.swift */; };
+		DB82AE48C5A8CC0315CFEB6F /* BrowserRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E0AFE937E8945E8676D236B /* BrowserRouter.swift */; };
+		FFE2E7951E0AE70210E5BC69 /* BrowserSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9AEE8FC91F17EC8C262B5DA /* BrowserSettings.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -135,6 +137,8 @@
 		926C1EC5708C560772923F25 /* CoursesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoursesView.swift; sourceTree = "<group>"; };
 		C7D57135D335565CD824C9AD /* Connection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Connection.swift; sourceTree = "<group>"; };
 		06F02108F3F81FC2AD989534 /* ThemeEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeEngine.swift; sourceTree = "<group>"; };
+		2E0AFE937E8945E8676D236B /* BrowserRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserRouter.swift; sourceTree = "<group>"; };
+		E9AEE8FC91F17EC8C262B5DA /* BrowserSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserSettings.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -162,6 +166,7 @@
 		1029797E9A932B677F896C13 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				2E0AFE937E8945E8676D236B /* BrowserRouter.swift */,
 				1F47360639FB816C78583C95 /* DemoData.swift */,
 				71F7FC36D15CEAF85E2C8789 /* CalendarService.swift */,
 				DCB6D50935D8FF441C1CEE30 /* Keychain.swift */,
@@ -215,6 +220,7 @@
 		C49919BCB3EC4F95F5170381 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				E9AEE8FC91F17EC8C262B5DA /* BrowserSettings.swift */,
 				06F02108F3F81FC2AD989534 /* ThemeEngine.swift */,
 				C7D57135D335565CD824C9AD /* Connection.swift */,
 				926C1EC5708C560772923F25 /* CoursesView.swift */,
@@ -410,6 +416,8 @@
 				03D24159AAA75617E90BF3E9 /* CoursesView.swift in Sources */,
 				D19C321FD0227BEEF5C429DB /* Connection.swift in Sources */,
 				DA07E1761DF5A3BD8550EB0D /* ThemeEngine.swift in Sources */,
+				DB82AE48C5A8CC0315CFEB6F /* BrowserRouter.swift in Sources */,
+				FFE2E7951E0AE70210E5BC69 /* BrowserSettings.swift in Sources */,
 				340B0017472377F60183496E /* NexusDeskApp.swift in Sources */,
 				EFC9476AB7E2666D5B2F292A /* NotificationService.swift in Sources */,
 				A730C0F40FFAC0D227A06F8D /* OnboardingView.swift in Sources */,

@@ -104,9 +104,16 @@ public struct TaskItem: Record {
 }
 
 public enum DueDate {
-    public static func isOverdue(_ due: Date?, hasTime: Bool, completed: Bool, now: Date, calendar: Calendar) -> Bool {
+    /// The calendar day a deadline belongs to. A time is a moment, so it falls on the school's day (`calendar`'s zone). A date with no
+    /// time is a day someone wrote down: an import's day anchor, or the day picked on this Mac. It never shifts with the zone.
+    public static func day(_ due: Date, hasTime: Bool, calendar: Calendar, device: Calendar = .current) -> LocalDate {
+        if hasTime { return LocalDate(due, zone: calendar.timeZone) }
+        return LocalDate(due, zone: SchoolTime.isDayAnchor(due) ? TimeZone(identifier: "UTC")! : device.timeZone)
+    }
+
+    public static func isOverdue(_ due: Date?, hasTime: Bool, completed: Bool, now: Date, calendar: Calendar, device: Calendar = .current) -> Bool {
         guard let due, !completed else { return false }
-        return hasTime ? due < now : calendar.startOfDay(for: due) < calendar.startOfDay(for: now)
+        return hasTime ? due < now : day(due, hasTime: false, calendar: calendar, device: device) < LocalDate(now, zone: calendar.timeZone)
     }
 }
 

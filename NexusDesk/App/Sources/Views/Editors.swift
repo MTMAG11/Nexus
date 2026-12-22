@@ -54,13 +54,18 @@ private struct DueFields: View {
             if !on { hasTime = false }
         }))
         if let value = date {
-            DatePicker("Date", selection: Binding(get: { value }, set: { date = $0 }), displayedComponents: .date)
-            Toggle("At a specific time", isOn: Binding(get: { hasTime }, set: { on in
-                hasTime = on
-                let cal = Calendar.current
-                date = on ? cal.date(bySettingHour: 17, minute: 0, second: 0, of: value) : cal.startOfDay(for: value)
-            }))
-            if hasTime { DatePicker("Time", selection: Binding(get: { value }, set: { date = $0 }), displayedComponents: .hourAndMinute) }
+            // A time is edited on the school's clock, as it is shown everywhere else.
+            Group {
+                DatePicker("Date", selection: Binding(get: { value }, set: { date = $0 }), displayedComponents: .date)
+                Toggle("At a specific time", isOn: Binding(get: { hasTime }, set: { on in
+                    let day = Format.dueDate(value, hasTime: hasTime)
+                    hasTime = on
+                    date = on ? day.instant(minute: 17 * 60, in: Format.school)
+                              : Calendar.current.date(from: DateComponents(year: day.year, month: day.month, day: day.day))
+                }))
+                if hasTime { DatePicker("Time", selection: Binding(get: { value }, set: { date = $0 }), displayedComponents: .hourAndMinute) }
+            }
+            .environment(\.timeZone, hasTime ? Format.school : .current)
         }
     }
 }

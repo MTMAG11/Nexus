@@ -16,10 +16,10 @@ extension AppModel {
         let cal = schoolCalendar
         var c = WorkCounts()
         for a in data.assignments where a.deletedAt == nil && a.isOpen {
-            if a.isOverdue(now: now, calendar: cal) { c.overdue += 1 } else if let d = a.dueDate, cal.isDate(d, inSameDayAs: now) { c.dueToday += 1 }
+            if a.isOverdue(now: now, calendar: cal) { c.overdue += 1 } else if let d = a.dueDate, Format.dueDate(d, hasTime: a.hasTime) == schoolToday { c.dueToday += 1 }
         }
         for t in data.tasks where t.deletedAt == nil && !t.isCompleted {
-            if t.isOverdue(now: now, calendar: cal) { c.overdue += 1 } else if let d = t.dueDate, cal.isDate(d, inSameDayAs: now) { c.dueToday += 1 }
+            if t.isOverdue(now: now, calendar: cal) { c.overdue += 1 } else if let d = t.dueDate, Format.dueDate(d, hasTime: t.hasTime) == schoolToday { c.dueToday += 1 }
         }
         return c
     }
