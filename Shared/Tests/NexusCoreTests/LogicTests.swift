@@ -43,9 +43,11 @@ final class LogicTests: XCTestCase {
 
     func testOverdueDistinguishesDateOnly() {
         let now = T.day(15, 12)
-        XCTAssertFalse(TaskItem(title: "a", dueDate: T.day(15)).isOverdue(now: now, calendar: T.calendar))
+        XCTAssertFalse(TaskItem(title: "a", dueDate: T.allDay(15)).isOverdue(now: now, calendar: T.calendar))
+        // A value saved before day anchors (local midnight) still reads right on a Mac in the zone that saved it.
+        XCTAssertFalse(DueDate.isOverdue(T.day(15), hasTime: false, completed: false, now: now, calendar: T.calendar, device: T.calendar))
         XCTAssertTrue(TaskItem(title: "a", dueDate: T.day(15, 9), hasTime: true).isOverdue(now: now, calendar: T.calendar))
-        XCTAssertTrue(TaskItem(title: "a", dueDate: T.day(14)).isOverdue(now: now, calendar: T.calendar))
+        XCTAssertTrue(TaskItem(title: "a", dueDate: T.allDay(14)).isOverdue(now: now, calendar: T.calendar))
     }
 
     func testAgendaRemovesCrossSourceCopiesAndExpandsRecurrence() {

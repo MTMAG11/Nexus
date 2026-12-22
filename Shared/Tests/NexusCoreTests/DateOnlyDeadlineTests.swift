@@ -124,6 +124,31 @@ final class DateOnlyDeadlineTests: XCTestCase {
         XCTAssertTrue(plan.push.isEmpty)
     }
 
+    func testReminderDateIsTheOneWrittenWhateverZoneItCarries() {
+        for remote in everywhere {
+            for mac in everywhere {
+                // With the zone on the components, on their calendar, and both.
+                var gregorian = Calendar(identifier: .gregorian); gregorian.timeZone = remote.timeZone
+                for c in [DateComponents(timeZone: remote.timeZone, year: 2026, month: 12, day: 25),
+                          DateComponents(calendar: gregorian, year: 2026, month: 12, day: 25),
+                          DateComponents(calendar: mac, timeZone: remote.timeZone, year: 2026, month: 12, day: 25)] {
+                    let due = ReminderSync.due(c)
+                    XCTAssertEqual(due.date, DueDate.dateOnly(christmas), "\(remote.timeZone.identifier) on \(mac.timeZone.identifier)")
+                    XCTAssertFalse(due.hasTime)
+                }
+                let written = ReminderSync.components(DueDate.dateOnly(christmas), hasTime: false, calendar: mac)
+                XCTAssertEqual([written.year, written.month, written.day, written.hour], [2026, 12, 25, nil])
+                XCTAssertNil(written.timeZone)
+            }
+        }
+        var buddhist = Calendar(identifier: .buddhist); buddhist.timeZone = auckland.timeZone
+        XCTAssertEqual(ReminderSync.due(DateComponents(calendar: buddhist, year: 2569, month: 12, day: 25)).date, DueDate.dateOnly(christmas))
+        // A time is a moment in the zone it names.
+        let timed = ReminderSync.due(DateComponents(timeZone: india.timeZone, year: 2026, month: 12, day: 25, hour: 9, minute: 30))
+        XCTAssertEqual(timed.date, at("2026-12-25T04:00:00Z"))
+        XCTAssertTrue(timed.hasTime)
+    }
+
     func testBackupKeepsBothKindsOfValueExactly() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
