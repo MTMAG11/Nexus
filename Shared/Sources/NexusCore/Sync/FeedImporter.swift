@@ -167,7 +167,9 @@ public enum FeedImporter {
               let key = data.assignments[i].icalUID, let state = data.assignments[i].source(.ical), let due = state.due else { return }
         let a = data.assignments.remove(at: i)
         data.preferences.feedOverrides[key] = false
-        var event = EventItem(title: a.title, start: due.date, end: due.date.addingTimeInterval(due.hasTime ? 3600 : 0),
+        // An all-day event is kept as the start of its day on this Mac, like every other event.
+        let start = DueDate.start(due.date, hasTime: due.hasTime, calendar: .current)
+        var event = EventItem(title: a.title, start: start, end: start.addingTimeInterval(due.hasTime ? 3600 : 0),
                               allDay: !due.hasTime)
         event.category = .school
         event.source = .ical

@@ -417,3 +417,43 @@ Tests after the corrections: Shared 439 (3 new) and Desk 4; extension suites all
 Owner approved after independent review. `version.json`: public 1.4.3, extension manifest 1.9.7 to 1.9.8, Desk build 19 to 20 (history gained the missing 1.4.2.5 row); `scripts/version.py sync`; What's new entry in the extension; changelog and handoff finalized. Merged `feature/v1.4.3` into `main`; beta package and results recorded in `NexusExtension/CHANGELOG.md`; feature branch and worktree removed. No release, tag or distribution.
 Final checks on 1.4.3: `make check`, Shared 439 and Desk 4, extension suites, Release build (1.4.3, build 20), nine real-Chrome scripts and the upgrade test from all 21 betas (0 failures). The first upgrade run used a stale 1.4.2.5 package left in `build/` (all 21 failed on version, correctly); `tests/e2e/all.sh` now uses the package of the version in `version.json` and stops if it is missing.
 
+## 2026-12-22: V1.4.3.1 implementation (Claude Sonnet 5.6, Claude Code), branch feature/v1.4.3.1
+
+- **Chrome profile routing.** Mechanism verified first on an isolated Chrome 159 (`--user-data-dir`, mock keychain): a second launch with
+  `--profile-directory` is taken over by the running Chrome, which uses that profile's existing window even when another profile is in front, and
+  opens one if none; a cold start goes straight to the profile; an unknown folder silently creates a new profile, so Desk validates against
+  `Local State` first. Launch is through LaunchServices with a new instance so arguments are not dropped. Missing, changed (different account, or
+  different name when not signed in) or uninstalled: an alert offers Browser Settings, Copy Link, Open in Default Browser or Cancel. Tab reuse was
+  not built: not reliably possible per profile. Selection lives in UserDefaults. Tests: `ChromeProfilesTests` (6), `test-browser-routing.py` (9).
+  An early test run used `data:` URLs, which go to the Mac's default handler and raised a macOS "no application" pop-up; the test now serves local pages.
+- **Sol's report.** The "?" marks were non-interactive spans with a hover tooltip only. Now buttons with a bubble (4 new UI checks).
+- **Time zones.** `DueDate.day` defines a deadline's day: the school's day for a time, the written day for a date. It also fixes a 1.4.3 fault where a
+  date picked on a Mac ahead of the school could count as the day before. Used by wording, colours, Today, sidebar, Tasks, Courses groups. Timed
+  wording is the school's clock, with the zone named when the Mac differs.
+- **Polish.** Sidebar tiles and swatches; `ThemeInk` for status colours; panels for window skins; rows focusable and labelled as buttons; Reduce
+  Motion cancels animations; removed one stale developer hint; "Set up sync" wording now says Connect.
+
+## 2026-12-22: V1.4.3.1 review follow-up (Claude Sonnet 5.6, Claude Code)
+
+- **Date-only deadlines.** The editor, project and milestone dates, quick capture, rescheduling, repeating tasks and Reminders still made local
+  midnight, so a date could move between zones; several readers asked a calendar about the stored instant, which puts a noon-UTC anchor on the
+  next day in Auckland. All now use `DueDate.dateOnly`/`start`/`pickerDate`/`repicked`/`setting`. Opening and saving an older value does not
+  rewrite it; Reminders compares dates by day. An all-day feed item turned into an event now starts at local midnight like other events.
+- Tests: `DateOnlyDeadlineTests` (9), Shared run with TZ India, Seattle, Auckland and UTC.
+- Checks: minimum width, Terminal, Brutalist, help bubble. Keyboard: in the background and in front, Tab stays on the text field with macOS
+  keyboard navigation off; left for the owner.
+
+
+## 2026-12-22: V1.4.4 and Nexus Mobile investigation (Claude Opus 5.6, Claude Code)
+
+Owner's request: prepare V1.4.4 and Nexus Mobile overnight; investigate, no production changes, no merge, version, package or push. Result: planning
+documents in `docs/planning-1.4.4/` (uncommitted, not approved) and isolated experiments with invented data outside the repository.
+- **Found (reproduced on a copy):** Desk events shift with the Mac's zone, skipped repeats return, and a drag then sends the shifted time; Desk's grid is an
+  hour off on clock-change days; three extension drag faults at midnight, overnight and the bottom of a day.
+- **Shown:** NexusCore unmodified on an iOS simulator (463 tests, 0 failures, 1 skipped); the extension's readers and grade engines unmodified in an iOS app
+  against an invented school, with two separate accounts; three simulated devices converge with today's protocol over encrypted files.
+- **Proposed, not decided:** native app with web fallback; CloudKit with a folder fallback; widgets moved out of V1.4.4; Mobile before V1.4.5.
+- **V1.4.3.1:** Chrome battery and upgrades from 22 betas at `cd9c44e`: 915 checks, 0 failures. Not merged: this request said not to.
+- **Correction:** the earlier claim that the core tests passed in Seattle time at `fd00244` was wrong; one test failed and the output filter hid it. Fixed in
+  `7094589`; 458 pass in 8 zones.
+- Not tested: a real phone, a real Schoology page or sign-in, CloudKit, background refresh.

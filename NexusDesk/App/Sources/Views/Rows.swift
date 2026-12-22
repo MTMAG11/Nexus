@@ -2,6 +2,7 @@ import SwiftUI
 import NexusCore
 
 struct TaskRow: View {
+    @Environment(\.desk) private var desk
     @Environment(AppModel.self) private var model
     var task: TaskItem
     var showProject = true
@@ -16,7 +17,7 @@ struct TaskRow: View {
                 HStack(spacing: 6) {
                     if let due = task.dueDate {
                         Label(Format.due(due, hasTime: task.hasTime), systemImage: "calendar")
-                            .foregroundStyle(task.isCompleted ? Color.secondary : Theme.dueColor(due, overdue: task.isOverdue(now: model.now, calendar: model.schoolCalendar), now: model.now))
+                            .foregroundStyle(task.isCompleted ? Color.secondary : Theme.dueColor(due, hasTime: task.hasTime, overdue: task.isOverdue(now: model.now, calendar: model.schoolCalendar), now: model.now, desk: desk))
                     }
                     if task.recurrence != nil { Image(systemName: "repeat") }
                     if let m = task.estimatedMinutes { Label("\(m)m", systemImage: "timer") }
@@ -35,7 +36,7 @@ struct TaskRow: View {
             if isPriority { Image(systemName: "star.fill").foregroundStyle(Theme.warm).help("Priority for today") }
         }
         .hoverRow()
-        .onTapGesture { model.editor = .task(task, isNew: false) }
+        .rowAction { model.editor = .task(task, isNew: false) }
         .contextMenu {
             Button(isPriority ? "Remove from Today's Priorities" : "Make a Priority for Today") {
                 model.perform("Change Priority") { d in if let i = d.tasks.firstIndex(where: { $0.id == task.id }) { d.tasks[i].priorityDay = isPriority ? nil : today } }
@@ -59,6 +60,7 @@ struct TaskRow: View {
 }
 
 struct AssignmentRow: View {
+    @Environment(\.desk) private var desk
     @Environment(AppModel.self) private var model
     var assignment: Assignment
     /// In a selectable list, clicking selects and the list supplies the menu.
@@ -98,7 +100,7 @@ extension AssignmentRow {
         var parts: [Text] = []
         if let due = assignment.dueDate {
             let late = assignment.isOverdue(now: model.now, calendar: model.schoolCalendar)
-            parts.append(Text(Format.due(due, hasTime: assignment.hasTime)).foregroundStyle(assignment.isCompleted ? Color.secondary : Theme.dueColor(due, overdue: late, now: model.now)))
+            parts.append(Text(Format.due(due, hasTime: assignment.hasTime)).foregroundStyle(assignment.isCompleted ? Color.secondary : Theme.dueColor(due, hasTime: assignment.hasTime, overdue: late, now: model.now, desk: desk)))
         }
         if let course {
             let dot = Text(Image(systemName: "circle.fill")).font(.system(size: 6)).baselineOffset(1).foregroundStyle(Color(hex: course.colorHex))
@@ -129,7 +131,7 @@ private struct OpenOnClick: ViewModifier {
     func body(content: Content) -> some View {
         if enabled {
             content
-                .onTapGesture { model.editor = .assignment(assignment, isNew: false) }
+                .rowAction { model.editor = .assignment(assignment, isNew: false) }
                 .contextMenu { AssignmentMenu(ids: [assignment.id]) }
         } else {
             content
@@ -161,7 +163,7 @@ struct AgendaRow: View {
             .monospacedDigit()
         }
         .hoverRow()
-        .onTapGesture { model.open(item) }
+        .rowAction { model.open(item) }
     }
 }
 

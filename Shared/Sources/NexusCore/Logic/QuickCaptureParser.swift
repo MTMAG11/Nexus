@@ -105,7 +105,7 @@ public enum QuickCaptureParser {
             result.due = date
             result.hasTime = true
         } else {
-            result.due = day
+            result.due = day.map { DueDate.dateOnly(picked: $0, device: calendar) }
         }
 
         var title = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")

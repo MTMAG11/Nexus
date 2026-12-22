@@ -47,6 +47,8 @@ struct FeedSection<Content: View>: View {
     var title: String
     var count: Int?
     var tint: Color?
+    /// False where the section already sits inside a panel.
+    var framed = true
     @ViewBuilder var content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -59,8 +61,17 @@ struct FeedSection<Content: View>: View {
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // A window skin sets its page in a strong colour; lists read on a window of their own, as everything else there does.
+        .modifier(WindowPanel(on: framed && desk.style.panel == .window))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title)
+    }
+}
+
+struct WindowPanel: ViewModifier {
+    var on: Bool
+    func body(content: Content) -> some View {
+        if on { content.deskSurface(padding: 14) } else { content }
     }
 }
 
@@ -320,7 +331,7 @@ struct TodayHero: View {
             return state + " · " + (b.periodName ?? b.block.label)
         }
         if showsLater {
-            let when = Calendar.current.isDateInTomorrow(day.blocks.first?.start ?? model.now) ? "Tomorrow" : Format.day(day.blocks.first?.start ?? model.now)
+            let when = LocalDate(day.blocks.first?.start ?? model.now, zone: model.schoolZone) == model.schoolToday.adding(days: 1) ? "Tomorrow" : Format.day(day.blocks.first?.start ?? model.now)
             let lead = snap.day.state == .school ? "School’s out" : snap.day.state == .closed ? (snap.day.exceptionName ?? "No school") : "No classes today"
             return lead + " · " + when + (day.label.map { " · " + $0 } ?? "")
         }
@@ -355,7 +366,7 @@ struct TodayHero: View {
         let mine = model.data.assignments.filter { $0.deletedAt == nil && $0.isOpen && TextNormalize.key($0.courseName) == key && $0.dueDate != nil }
             .sorted { $0.dueDate! < $1.dueDate! }
         guard let first = mine.first else { return nil }
-        let week = mine.filter { $0.dueDate! < (cal.date(byAdding: .day, value: 8, to: cal.startOfDay(for: model.now)) ?? model.now) }.count
+        let week = mine.filter { DueDate.start($0.dueDate!, hasTime: $0.hasTime, calendar: cal) < (cal.date(byAdding: .day, value: 8, to: cal.startOfDay(for: model.now)) ?? model.now) }.count
         return "\(first.title), due \(Format.due(first.dueDate!, hasTime: first.hasTime))" + (week > 1 ? " · \(week - 1) more this week" : "")
     }
 }
@@ -368,19 +379,18 @@ struct WeekStrip: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let cal = Calendar.current
         let days = (0..<7).map { model.schoolToday.adding(days: $0) }
         let items: [(LocalDate, [Color])] = days.map { d in
             // A deadline belongs to the day it falls on at the school, not on the Mac.
-            let onDay: (Date?) -> Bool = { $0.map { LocalDate($0, zone: model.schoolZone) == d } == true }
-            let work = model.data.assignments.filter { $0.deletedAt == nil && $0.isOpen && onDay($0.dueDate) }
+            let onDay: (Date?, Bool) -> Bool = { due, timed in due.map { Format.dueDate($0, hasTime: timed) == d } == true }
+            let work = model.data.assignments.filter { $0.deletedAt == nil && $0.isOpen && onDay($0.dueDate, $0.hasTime) }
                 .map { Color(hex: model.course($0.courseID)?.colorHex ?? "#8E8E93") }
-            let tasks = model.data.tasks.filter { $0.deletedAt == nil && !$0.isCompleted && onDay($0.dueDate) }
+            let tasks = model.data.tasks.filter { $0.deletedAt == nil && !$0.isCompleted && onDay($0.dueDate, $0.hasTime) }
                 .map { _ in desk.muted }
             return (d, work + tasks)
         }
         let heaviest = items.enumerated().dropFirst().max { $0.element.1.count < $1.element.1.count }
-        FeedSection(title: "This week") {
+        FeedSection(title: "This week", framed: false) {
             HStack(spacing: 4) {
                 ForEach(Array(items.enumerated()), id: \.offset) { i, item in
                     let date = model.date(item.0)
@@ -425,14 +435,13 @@ struct TomorrowGlance: View {
     var body: some View {
         let tomorrow = model.schoolToday.adding(days: 1)
         let day = model.resolved(tomorrow)
-        let date = model.date(tomorrow)
-        let onDay: (Date?) -> Bool = { $0.map { LocalDate($0, zone: model.schoolZone) == tomorrow } == true }
-        let due = model.data.assignments.filter { $0.deletedAt == nil && $0.isOpen && onDay($0.dueDate) }
+        let onDay: (Date?, Bool) -> Bool = { due, timed in due.map { Format.dueDate($0, hasTime: timed) == tomorrow } == true }
+        let due = model.data.assignments.filter { $0.deletedAt == nil && $0.isOpen && onDay($0.dueDate, $0.hasTime) }
             .sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
-        let tasks = model.data.tasks.filter { $0.deletedAt == nil && !$0.isCompleted && onDay($0.dueDate) }
+        let tasks = model.data.tasks.filter { $0.deletedAt == nil && !$0.isCompleted && onDay($0.dueDate, $0.hasTime) }
         let classes = day.blocks.filter(\.isClass)
         if (day.state == .school && !workOnly) || !due.isEmpty || !tasks.isEmpty {
-            FeedSection(title: "Tomorrow") {
+            FeedSection(title: "Tomorrow", framed: false) {
                 if !workOnly, day.state == .school, let first = classes.first ?? day.blocks.first {
                     Text("\(day.label.map { $0 + " · " } ?? "")\(classes.count) classes, from \(model.schoolTime(first.start))")
                         .font(desk.font(13)).foregroundStyle(desk.muted)

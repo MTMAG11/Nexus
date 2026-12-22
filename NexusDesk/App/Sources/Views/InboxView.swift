@@ -72,7 +72,7 @@ struct InboxView: View {
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .hoverRow()
-                                .onTapGesture { model.editor = .note(note, isNew: false) }
+                                .rowAction { model.editor = .note(note, isNew: false) }
                             }
                         }
                     }

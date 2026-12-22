@@ -29,7 +29,16 @@ struct NexusDeskApp: App {
                     .deskThemed()
                     .environment(model)
                     .frame(minWidth: 940, minHeight: 620)
-                    .onAppear { model.start() }
+                    .browserRouting(model)
+                    .onAppear {
+                        model.start()
+                        #if DEBUG
+                        // Tests send one link through the same path a click takes.
+                        if let link = ProcessInfo.processInfo.environment["NEXUSDESK_OPEN_URL"].flatMap(URL.init(string:)) {
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { BrowserRouter.open(link) { model.showBrowserSettings() } }
+                        }
+                        #endif
+                    }
             } else {
                 RecoveryView(failure: failure ?? "") {
                     do {
@@ -40,10 +49,10 @@ struct NexusDeskApp: App {
         }
         .defaultSize(width: 1200, height: 780)
         Settings {
-            if let model { SettingsView().deskThemed().environment(model) }
+            if let model { SettingsView().deskThemed().environment(model).browserRouting(model) }
         }
         MenuBarExtra(isInserted: $menuBarEnabled) {
-            if let model { MenuBarContent().environment(model) } else { Text("Nexus Desk couldn’t open its data.") }
+            if let model { MenuBarContent().environment(model).browserRouting(model) } else { Text("Nexus Desk couldn’t open its data.") }
         } label: {
             if let model { MenuBarLabel().environment(model) } else { Image(systemName: "checklist") }
         }

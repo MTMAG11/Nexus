@@ -3,11 +3,11 @@ import UniformTypeIdentifiers
 import NexusCore
 
 struct SettingsView: View {
-    enum Tab: String, CaseIterable { case general = "General", appearance = "Appearance", planning = "Planning", schoology = "Schoology", apple = "Calendar & Reminders", notifications = "Notifications", data = "Data"
-        var icon: String { switch self { case .general: return "gearshape"; case .appearance: return "paintpalette"; case .planning: return "calendar.badge.clock"; case .schoology: return "graduationcap"; case .apple: return "calendar"; case .notifications: return "bell"; case .data: return "externaldrive" } }
+    enum Tab: String, CaseIterable { case general = "General", appearance = "Appearance", browser = "Browser & Links", planning = "Planning", schoology = "Schoology", apple = "Calendar & Reminders", notifications = "Notifications", data = "Data"
+        var icon: String { switch self { case .general: return "gearshape"; case .appearance: return "paintpalette"; case .browser: return "link"; case .planning: return "calendar.badge.clock"; case .schoology: return "graduationcap"; case .apple: return "calendar"; case .notifications: return "bell"; case .data: return "externaldrive" } }
     }
     @Environment(AppModel.self) private var model
-    @State private var tab = Tab.general
+    @AppStorage("settingsTab") private var tab = Tab.general
     @State private var feedText = ""
     @State private var confirmUnlink = false
     @State private var restoreURL: URL?
@@ -29,6 +29,7 @@ struct SettingsView: View {
                     switch t {
                     case .general: general
                     case .appearance: AppearanceSettings()
+                    case .browser: BrowserSettings()
                     case .planning: planning
                     case .schoology: schoology
                     case .apple: apple
@@ -41,7 +42,7 @@ struct SettingsView: View {
                 .tag(t)
             }
         }
-        .frame(width: 680, height: 600)
+        .frame(width: 760, height: 600)
         .alert("Restore this backup?", isPresented: Binding(get: { restoreURL != nil }, set: { if !$0 { restoreURL = nil } })) {
             if let url = restoreURL, Backup.isEncrypted(url) { SecureField("Backup password", text: $restorePassword) }
             Button("Replace Current Data", role: .destructive) {
@@ -185,7 +186,6 @@ struct SettingsView: View {
             Toggle("Mark work done when Schoology first shows it as handed in", isOn: Binding(
                 get: { model.data.preferences.completeWhenSubmitted == true },
                 set: { on in model.edit { $0.preferences.completeWhenSubmitted = on } }))
-            Hint("Load the “extension” folder of the project in chrome://extensions with Developer mode on, then press Sync All Courses in its popup. “Import File…” reads an export from the extension if the direct connection isn't available.")
         }
         SwiftUI.Section("Done marks sync") {
             if let link = model.data.syncLink {
@@ -198,7 +198,7 @@ struct SettingsView: View {
                         Text("Your assignments and marks stay here. To sync again, set it up from the extension. This copy of Nexus Desk is meant for one Schoology account.")
                     }
             } else {
-                Hint("Off. To mark work done in one place and see it in both, open Nexus Extension › Settings › Nexus Desk and choose “Set up sync”.")
+                Hint("Off. In Nexus Extension, open Settings › Nexus Desk and press Connect.")
             }
         }
         let scanned = model.data.courses.filter { $0.lastScannedAt != nil && !$0.archived }.sorted { $0.name < $1.name }

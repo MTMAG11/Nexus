@@ -26,11 +26,36 @@ public enum ReminderSync {
         ReminderSnapshot(title: task.title, notes: task.notes, dueDate: task.dueDate, hasTime: task.hasTime, completed: task.isCompleted)
     }
 
-    static func same(_ a: ReminderSnapshot, _ b: ReminderSnapshot) -> Bool {
+    /// A reminder's due components as Desk stores them. A date with no time is the date written in them, whatever time zone
+    /// they carry: turning it into a moment first would move it for a Mac in another zone. A time is that moment.
+    public static func due(_ components: DateComponents?) -> (date: Date?, hasTime: Bool) {
+        guard var c = components else { return (nil, false) }
+        var calendar = c.calendar ?? Calendar(identifier: .gregorian)
+        if let zone = c.timeZone ?? c.calendar?.timeZone { calendar.timeZone = zone }
+        if c.hour != nil {
+            c.calendar = calendar
+            return (c.date, true)
+        }
+        guard let year = c.year, let month = c.month, let day = c.day,
+              let noon = calendar.date(from: DateComponents(era: c.era, year: year, month: month, day: day, hour: 12)) else { return (nil, false) }
+        return (DueDate.dateOnly(picked: noon, device: calendar), false)     // through the calendar, so a non-Gregorian year is read right
+    }
+
+    /// The components to write to Reminders: a date alone for a date-only deadline, so no zone can move it.
+    public static func components(_ due: Date, hasTime: Bool, calendar: Calendar = .current) -> DateComponents {
+        if hasTime { return calendar.dateComponents([.year, .month, .day, .hour, .minute], from: due) }
+        let day = DueDate.day(due, hasTime: false, calendar: calendar, device: calendar)
+        return DateComponents(calendar: Calendar(identifier: .gregorian), year: day.year, month: day.month, day: day.day)
+    }
+
+    static func same(_ a: ReminderSnapshot, _ b: ReminderSnapshot, calendar: Calendar = .current) -> Bool {
         let dates: Bool
         switch (a.dueDate, b.dueDate) {
         case (nil, nil): dates = true
-        case let (x?, y?): dates = abs(x.timeIntervalSince(y)) < 60 && a.hasTime == b.hasTime
+        case let (x?, y?):
+            // A date is the same date however it was stored.
+            dates = a.hasTime == b.hasTime && (a.hasTime ? abs(x.timeIntervalSince(y)) < 60
+                : DueDate.day(x, hasTime: false, calendar: calendar, device: calendar) == DueDate.day(y, hasTime: false, calendar: calendar, device: calendar))
         default: dates = false
         }
         return dates && a.title == b.title && a.notes == b.notes && a.completed == b.completed
@@ -48,8 +73,8 @@ public enum ReminderSync {
             guard let remote = byID.removeValue(forKey: rid) else { continue }
             if task.deletedAt != nil { continue }
             let base = task.reminderSnapshot ?? snapshot(of: task)
-            let localChanged = !same(snapshot(of: task), base)
-            let remoteChanged = !same(remote.fields, base)
+            let localChanged = !same(snapshot(of: task), base, calendar: calendar)
+            let remoteChanged = !same(remote.fields, base, calendar: calendar)
             if remoteChanged && (!localChanged || remote.modified > task.modifiedAt) {
                 data.tasks[index].title = remote.fields.title
                 data.tasks[index].notes = remote.fields.notes

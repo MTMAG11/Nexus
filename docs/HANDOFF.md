@@ -4,7 +4,7 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-19, V1.4.3 finalized and merged to main.
+Last updated: 2026-12-22, V1.4.3.1 finalized on feature/v1.4.3.1 and fully checked, **not merged or packaged**; V1.4.4 and Nexus Mobile planned.
 
 ## State
 
@@ -21,6 +21,27 @@ Last updated: 2026-12-19, V1.4.3 finalized and merged to main.
 - **The owner's Chrome** loads `NexusExtension/` from this checkout as the daily extension. Never ask them to Remove it; Reload.
 
 ## Active work
+
+**Next, in order (2026-12-22).**
+1. V1.4.3.1 is reviewed, approved and finalized at `cd9c44e` (versions, changelogs). All checks pass, including the Chrome battery and upgrades from all
+   22 betas (915 checks, 0 failures). The owner gave the go-ahead on 2026-12-23: merge `--no-ff` to `main`, push, CI, beta package with checksum and upgrade
+   check, changelog package record, then remove the branch and worktree. Outstanding: the owner's keyboard navigation check.
+2. V1.4.4 starts with step A1 of `docs/planning-1.4.4/calendar-spec.md`: Desk keeps own events as moments, so they move with the Mac's zone, deleted
+   repeats return, and a drag then sends the wrong time to the extension. Until fixed, do not edit events in Desk in another zone.
+3. `docs/planning-1.4.4/` (untracked in the main checkout, a proposal awaiting the owner) holds the V1.4.4 specification, mobile architecture, Schoology,
+   sync, iPhone and testing documents, the roadmap, risks and decisions. Experiments: `~/NexusExperiments/2026-12-22-mobile-groundwork/`.
+
+**V1.4.3.1 (focused functionality and polish): on branch `feature/v1.4.3.1`, worktree `~/Github/Nexus-1431`; awaiting review and owner
+approval. No version bump, merge or package.** Done: Chrome profile routing (`ChromeProfiles.swift`, `BrowserRouter.swift`, Settings › Browser &
+Links, `NexusDesk/scripts/test-browser-routing.py`), "?" help marks made real buttons (Sol's report), school-clock due wording and day grouping
+(`DueDate.day`; date-only deadlines keep the written day), sidebar polish, status-colour legibility, Retro panels, keyboard row actions, Reduce
+Motion, stale "Set up sync" wording. Review follow-up: a deadline with no time is stored as its day anchor (noon UTC) wherever it is created or edited, and everything that asks
+a calendar about it goes through `DueDate.start` (rules in `Models.swift`, tests in `DateOnlyDeadlineTests.swift`). Older values are not
+migrated. Checked by eye: minimum window width, Terminal, Brutalist, Retro, the extension's "?" bubble.
+Limits: an existing matching tab is never reused; Calendar screens and event date pickers still use the Mac's clock, and all-day events are
+unchanged (V1.4.4); quick-capture times and "today" are the Mac's; a value saved before this as local midnight is read on the Mac's zone
+(exactly UTC+12 local midnight looks like an anchor for the day before). Tab-key traversal was not verified: it needs System Settings ›
+Keyboard › Keyboard navigation turned on.
 
 **V1.4.3 (Nexus Desk redesign, connectivity, shared themes): finished and merged; the notes below are its record. Next: V1.4.3.1 only when the owner starts it, then V1.4.4 (Calendar overhaul, native widgets).**
 The owner approved [plan-1.4.3.md](plan-1.4.3.md) and its six recommendations, with refinements: grades cross only with explicit opt-in

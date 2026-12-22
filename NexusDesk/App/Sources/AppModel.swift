@@ -86,7 +86,9 @@ enum Editor: Identifiable {
 @MainActor
 @Observable
 final class AppModel {
-    private(set) var data: AppData
+    private(set) var data: AppData {
+        didSet { Format.school = SchoolTime.zone(data.preferences) ?? .current }      // due dates are worded on the school's clock
+    }
     @ObservationIgnored let store: Store
     @ObservationIgnored let calendar = CalendarService()
     @ObservationIgnored let notifications = NotificationService()
@@ -103,6 +105,11 @@ final class AppModel {
         didSet { if section == .settings { section = oldValue == .settings ? .dashboard : oldValue; settingsRequests += 1 } }
     }
     var settingsRequests = 0
+    func showBrowserSettings() {
+        UserDefaults.standard.set(SettingsView.Tab.browser.rawValue, forKey: "settingsTab")
+        NSApp.activate(ignoringOtherApps: true)
+        section = .settings
+    }
     var editor: Editor?
     var showSearch = false
     var errorMessage: String?
@@ -154,6 +161,7 @@ final class AppModel {
         #endif
         self.store = store
         self.data = store.data
+        Format.school = SchoolTime.zone(store.data.preferences) ?? .current
         self.grades = GradeShare.read()
         do { hasFeedURL = try Keychain.feedURL() != nil }
         catch { feedError = error.localizedDescription }
@@ -372,7 +380,7 @@ final class AppModel {
     }
 
     func newAssignment(course: Course? = nil) {
-        var a = Assignment(title: "", dueDate: Calendar.current.startOfDay(for: Date().addingTimeInterval(86400)))
+        var a = Assignment(title: "", dueDate: DueDate.dateOnly(picked: Date().addingTimeInterval(86400)))
         a.courseID = course?.id
         a.courseName = course?.name ?? ""
         editor = .assignment(a, isNew: true)

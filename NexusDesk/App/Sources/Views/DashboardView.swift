@@ -31,13 +31,12 @@ struct DashboardView: View {
         let priorityWork = model.data.assignments.filter { a in a.deletedAt == nil && a.priorityDay.map { Calendar.current.isDate($0, inSameDayAs: macToday) } == true }
         // Each item is listed once: priorities lead, tomorrow belongs to the rail, and the rest are not repeated.
         let priorityIDs = Set(priorityTasks.map(\.id) + priorityWork.map(\.id))
-        let dayAfter = cal.date(byAdding: .day, value: 2, to: today)!
         let overdueTasks = tasks.filter { $0.isOverdue(now: now, calendar: cal) && !priorityIDs.contains($0.id) }.sorted { $0.dueDate! < $1.dueDate! }
         let overdueWork = work.filter { $0.isOverdue(now: now, calendar: cal) && !priorityIDs.contains($0.id) }.sorted { $0.dueDate! < $1.dueDate! }
-        let dueTodayRest = tasks.filter { t in t.dueDate.map { cal.isDate($0, inSameDayAs: today) } == true && !t.isOverdue(now: now, calendar: cal) && !priorityIDs.contains(t.id) }
-        let dueTodayWork = work.filter { a in a.dueDate.map { cal.isDate($0, inSameDayAs: today) } == true && !a.isOverdue(now: now, calendar: cal) && !priorityIDs.contains(a.id) }
+        let dueTodayRest = tasks.filter { t in t.dueDate.map { Format.dueDate($0, hasTime: t.hasTime) == model.schoolToday } == true && !t.isOverdue(now: now, calendar: cal) && !priorityIDs.contains(t.id) }
+        let dueTodayWork = work.filter { a in a.dueDate.map { Format.dueDate($0, hasTime: a.hasTime) == model.schoolToday } == true && !a.isOverdue(now: now, calendar: cal) && !priorityIDs.contains(a.id) }
             .sorted { $0.dueDate! < $1.dueDate! }
-        let upcomingWork = work.filter { a in a.dueDate.map { $0 >= dayAfter && $0 < weekEnd } == true && !priorityIDs.contains(a.id) }
+        let upcomingWork = work.filter { a in a.dueDate.map { (2..<8).contains(model.schoolToday.days(until: Format.dueDate($0, hasTime: a.hasTime))) } == true && !priorityIDs.contains(a.id) }
             .sorted { $0.dueDate! < $1.dueDate! }
         let schedule = model.visibleAgenda(from: today, to: tomorrow).filter { !$0.isDeadline && $0.category != .school && $0.category != .workSessions }
         let classesToday = model.visibleAgenda(from: today, to: tomorrow).filter { $0.category == .school }.count
@@ -51,7 +50,7 @@ struct DashboardView: View {
         let projects = model.data.projects.filter { !$0.archived }
         let assessments = work.filter { a in
             a.isAssessment
-                && a.dueDate.map { $0 >= weekEnd && $0 < cal.date(byAdding: .day, value: 30, to: today)! } == true
+                && a.dueDate.map { DueDate.start($0, hasTime: a.hasTime, calendar: cal) }.map { $0 >= weekEnd && $0 < cal.date(byAdding: .day, value: 30, to: today)! } == true
         }.sorted { $0.dueDate! < $1.dueDate! }
 
         // Sections with nothing to show are left out altogether; the page is only what there is.
@@ -124,7 +123,7 @@ struct DashboardView: View {
                                 .deskFont(.caption).monospacedDigit().foregroundStyle(.secondary).frame(width: 36, alignment: .trailing)
                         }
                         .hoverRow()
-                        .onTapGesture { model.selectedProjectID = p.id; model.section = .projects }
+                        .rowAction { model.selectedProjectID = p.id; model.section = .projects }
                     }
                 })
             }
@@ -138,15 +137,18 @@ struct DashboardView: View {
         let laterHero = TodayHero.showsLater(snap)
 
         let feed = VStack(alignment: .leading, spacing: 34) {
-            if heroShown { TodayHero(snap: snap) }
-            inlineCapture
+            VStack(alignment: .leading, spacing: 34) {
+                if heroShown { TodayHero(snap: snap) }
+                inlineCapture
+            }
+            .modifier(WindowPanel(on: desk.style.panel == .window))
             notices(now: now)
             ForEach(shown) { sectionView($0, cards) }
             if shown.isEmpty {
                 if DashboardLayout.visible(model.data.preferences, hasContent: { _ in true }).isEmpty {
                     Text("Every section is hidden. Customize brings them back.").font(desk.font(14)).foregroundStyle(desk.muted)
                 } else {
-                    ClearDay(next: work.filter { $0.dueDate.map { $0 >= now } == true }.min { $0.dueDate! < $1.dueDate! })
+                    ClearDay(next: work.filter { (Workload.deadline($0.dueDate, hasTime: $0.hasTime, calendar: cal) ?? .distantPast) > now }.min { $0.dueDate! < $1.dueDate! })
                 }
             }
         }

@@ -61,7 +61,7 @@ public enum SnapshotImport {
         var work = data, report = SnapshotReport(), plan = Plan(account: s.account)
         for w in s.works {
             let run = ExtensionImport.apply(try ExtensionImport.decode(try JSONEncoder().encode(w)), to: &work, now: now)
-            if run.status == .failed { throw StoreError(run.message ?? "The snapshot could not be applied.") }
+            if run.status == .failed { throw StoreError(run.message) }
             report.assignments += run.added + run.updated
         }
         guard SharedSync.receive(SyncBatch(account: s.account, replica: replica, link: true, values: s.values), in: &work, replica: replica, now: now) else {

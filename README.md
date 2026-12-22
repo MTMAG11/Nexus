@@ -11,7 +11,7 @@ It is developed as separate products that share one repository and can be built,
 |---|---|---|
 | [**Nexus Desk**](NexusDesk/README.md) | Native macOS app: dashboard, schedule, calendar, tasks, projects, notes and Schoology assignments | In development. Built and installed from source |
 | [**Nexus Extension**](NexusExtension/README.md) | Chrome extension that reads your own Schoology courses and sends assignments to Nexus Desk | In development. Not published; loaded unpacked |
-| Nexus Mobile | Native iPhone app | Planned. Not started |
+| Nexus Mobile | Native iPhone app | Planned ([roadmap](docs/roadmap.md)). Not started |
 | Website | Public product site | Planned. Not started |
 | Shared | Code or protocols used by more than one product, only where that proves necessary | Planned. Not started |
 

@@ -32,6 +32,7 @@ public enum NotificationPlanner {
             if hasTime {
                 add("\(id)-lead", due.addingTimeInterval(-Double(prefs.leadHours) * 3600), "\(kind) due soon", "\(title) · \(time.string(from: due))")
             } else {
+                let due = DueDate.start(due, hasTime: false, calendar: calendar)
                 let before = calendar.date(byAdding: .day, value: -max(1, prefs.leadHours / 24), to: due)!
                 add("\(id)-lead", morning(of: before), "\(kind) coming up", title)
                 add("\(id)-day", morning(of: due), "\(kind) due today", title)
@@ -49,7 +50,7 @@ public enum NotificationPlanner {
                 // Linked reminders already alert through Reminders.
                 if t.reminderID != nil { continue }
                 if t.hasTime { add("task-\(t.id)", due, "Task due", t.title) }
-                else { add("task-\(t.id)", morning(of: due), "Task due today", t.title) }
+                else { add("task-\(t.id)", morning(of: DueDate.start(due, hasTime: false, calendar: calendar)), "Task due today", t.title) }
             }
         }
         if prefs.notifyEvents {

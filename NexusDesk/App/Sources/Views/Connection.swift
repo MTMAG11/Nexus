@@ -43,7 +43,7 @@ extension AppModel {
     var connectionDetail: String {
         switch connection {
         case .none: return "Not connected to Nexus Extension. Nexus Desk works from its own data and your calendar feed. Settings › Schoology sets up the connection."
-        case .needsLink: return "The Chrome connection is installed. In the extension, open Settings › Nexus Desk and choose Set up sync."
+        case .needsLink: return "The Chrome connection is installed. In the extension, open Settings › Nexus Desk and press Connect."
         case .live(let d): return "Connected. Last heard from Nexus Extension \(d.formatted(.relative(presentation: .named)))."
         case .resting(let d): return "Last synced \(d.formatted(.relative(presentation: .named))). Everything shown is what Desk last received; it syncs again the next time Chrome is open with the extension."
         case .snapshot(let d): return "A read-only snapshot imported \(d.formatted(.relative(presentation: .named))). Nothing here is linked to your Chrome or extension."
@@ -54,7 +54,7 @@ extension AppModel {
     var connectionShort: String {
         switch connection {
         case .none: return "Not connected"
-        case .needsLink: return "Set up sync"
+        case .needsLink: return "Not connected"
         case .live: return "Synced"
         case .resting: return "Idle"
         case .snapshot: return "Snapshot"
@@ -64,7 +64,7 @@ extension AppModel {
     var connectionLabel: String {
         switch connection {
         case .none: return "Not connected"
-        case .needsLink: return "Set up sync"
+        case .needsLink: return "Not connected"
         case .live: return "Synced"
         case .resting(let d): return "Synced \(d.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated)))"
         case .snapshot: return "Snapshot"

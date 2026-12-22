@@ -106,13 +106,11 @@ final class CalendarService {
         return await withCheckedContinuation { continuation in
             _ = store.fetchReminders(matching: predicate) { found in
                 continuation.resume(returning: found?.map { r in
-                    var components = r.dueDateComponents
-                    let hasTime = components?.hour != nil
-                    if components?.calendar == nil { components?.calendar = Calendar.current }
+                    let due = ReminderSync.due(r.dueDateComponents)
                     return ReminderRecord(
                         id: r.calendarItemIdentifier, listID: r.calendar.calendarIdentifier,
-                        fields: ReminderSnapshot(title: r.title ?? "", notes: r.notes ?? "", dueDate: components?.date,
-                                                 hasTime: hasTime, completed: r.isCompleted),
+                        fields: ReminderSnapshot(title: r.title ?? "", notes: r.notes ?? "", dueDate: due.date,
+                                                 hasTime: due.hasTime, completed: r.isCompleted),
                         modified: r.lastModifiedDate ?? .distantPast)
                 })
             }
@@ -122,9 +120,7 @@ final class CalendarService {
     private func fill(_ reminder: EKReminder, _ f: ReminderSnapshot) {
         reminder.title = f.title
         reminder.notes = f.notes.isEmpty ? nil : f.notes
-        reminder.dueDateComponents = f.dueDate.map {
-            Calendar.current.dateComponents(f.hasTime ? [.year, .month, .day, .hour, .minute] : [.year, .month, .day], from: $0)
-        }
+        reminder.dueDateComponents = f.dueDate.map { ReminderSync.components($0, hasTime: f.hasTime) }
         if reminder.isCompleted != f.completed { reminder.isCompleted = f.completed }
     }
 

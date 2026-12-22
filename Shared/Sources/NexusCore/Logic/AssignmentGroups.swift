@@ -36,19 +36,17 @@ public struct AssignmentGroup: Identifiable, Equatable {
             let text = TextNormalize.key("\(a.title) \(a.courseName) \(a.details) \(a.notes) \(school)")
             return words.allSatisfy { text.contains($0) }
         }
-        let today = calendar.startOfDay(for: now)
-        let tomorrow = calendar.date(byAdding: .day, value: 1, to: today)!
-        let dayAfter = calendar.date(byAdding: .day, value: 2, to: today)!
-        let weekEnd = calendar.date(byAdding: .day, value: 8, to: today)!
+        let today = LocalDate(now, zone: calendar.timeZone)
         func kind(_ a: Assignment) -> Kind {
             if filter == .completed { return .completed }
             if filter == .earlier { return .earlier }
             if !a.conflicts.isEmpty && filter == .open { return .review }
             if a.isOverdue(now: now, calendar: calendar) { return .overdue }
             guard let due = a.dueDate else { return .undated }
-            if due < tomorrow { return .today }
-            if due < dayAfter { return .tomorrow }
-            return due < weekEnd ? .week : .later
+            let days = today.days(until: DueDate.day(due, hasTime: a.hasTime, calendar: calendar))
+            if days <= 0 { return .today }
+            if days == 1 { return .tomorrow }
+            return days < 8 ? .week : .later
         }
         let grouped = Dictionary(grouping: chosen, by: kind)
         let order: [Kind] = [.review, .overdue, .today, .tomorrow, .week, .later, .undated, .earlier, .completed]

@@ -68,6 +68,23 @@ final class ThemeContrastTests: XCTestCase {
     }
 }
 
+/// Overdue, due-soon and finished colours are small text: readable on the page and on panels in every theme.
+final class ThemeInkTests: XCTestCase {
+    func testStatusColoursReadOnEveryTheme() {
+        for t in Themes.builtin {
+            let grounds = [t.color("bg"), t.color("surface")]
+            for key in ["danger", "warning", "positive"] {
+                let ink = ThemeInk.readable(t.color(key), on: grounds, ratio: 3)
+                for g in grounds { XCTAssertGreaterThanOrEqual(ThemeInk.contrast(ink, g), 3, "\(t.id): \(key) on \(g)") }
+            }
+        }
+    }
+    func testAColourThatReadsIsLeftAlone() {
+        XCTAssertEqual(ThemeInk.readable("#8b0000", on: ["#ffffff"], ratio: 3), "#8b0000")
+        XCTAssertNotEqual(ThemeInk.readable("#ffee88", on: ["#ffffff"], ratio: 3), "#ffee88")
+    }
+}
+
 /// Every appearance property a person can customise on one theme reaches the theme that is drawn.
 final class ThemeTweakTests: XCTestCase {
     private func resolved(_ tweak: [String: JSONValue], theme: String = "paper") -> ThemeSpec {

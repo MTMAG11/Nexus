@@ -16,10 +16,10 @@ extension AppModel {
         let cal = schoolCalendar
         var c = WorkCounts()
         for a in data.assignments where a.deletedAt == nil && a.isOpen {
-            if a.isOverdue(now: now, calendar: cal) { c.overdue += 1 } else if let d = a.dueDate, cal.isDate(d, inSameDayAs: now) { c.dueToday += 1 }
+            if a.isOverdue(now: now, calendar: cal) { c.overdue += 1 } else if let d = a.dueDate, Format.dueDate(d, hasTime: a.hasTime) == schoolToday { c.dueToday += 1 }
         }
         for t in data.tasks where t.deletedAt == nil && !t.isCompleted {
-            if t.isOverdue(now: now, calendar: cal) { c.overdue += 1 } else if let d = t.dueDate, cal.isDate(d, inSameDayAs: now) { c.dueToday += 1 }
+            if t.isOverdue(now: now, calendar: cal) { c.overdue += 1 } else if let d = t.dueDate, Format.dueDate(d, hasTime: t.hasTime) == schoolToday { c.dueToday += 1 }
         }
         return c
     }
@@ -91,8 +91,8 @@ struct SidebarView: View {
     /// The brand, small: the mark and the name, nothing else.
     private var brand: some View {
         HStack(spacing: 8) {
-            NexusMark(size: compact ? 26 : 22)
-            if !compact { Text("Nexus").font(desk.nav(14, .semibold)).tracking(0.2).foregroundStyle(desk.native ? Color.primary : desk.sidebarText) }
+            NexusMark(size: compact ? 28 : 26)
+            if !compact { Text("Nexus").font(desk.nav(16, .bold)).tracking(0.3).foregroundStyle(desk.native ? Color.primary : desk.sidebarText) }
             if !compact { Spacer(minLength: 0) }
         }
         .padding(.horizontal, compact ? 0 : 8).frame(maxWidth: .infinity, alignment: compact ? .center : .leading)
@@ -103,7 +103,7 @@ struct SidebarView: View {
         if compact {
             Rectangle().fill(desk.sidebarQuiet.opacity(0.35)).frame(height: 1).padding(.horizontal, 12).padding(.vertical, 8)
         } else {
-            Text(title).font(desk.nav(10, .semibold)).tracking(0.9).textCase(.uppercase)
+            Text(title).font(desk.nav(11, .bold))
                 .foregroundStyle(desk.sidebarQuiet).padding(.horizontal, 8).padding(.top, 14).padding(.bottom, 3)
         }
     }
@@ -119,7 +119,7 @@ struct SidebarView: View {
                 Button { withAnimation(.snappy(duration: 0.2)) { coursesOpen.toggle() } } label: {
                     HStack(spacing: 5) {
                         Image(systemName: "chevron.right").font(desk.nav(8, .bold)).rotationEffect(.degrees(coursesOpen ? 90 : 0)).frame(width: 10)
-                        Text("Courses").font(desk.nav(10, .semibold)).tracking(0.9).textCase(.uppercase)
+                        Text("Courses").font(desk.nav(11, .bold))
                     }
                     .foregroundStyle(desk.sidebarQuiet).contentShape(Rectangle())
                 }
@@ -203,7 +203,7 @@ private struct NavRow: View {
     /// The selected row: a tinted pill, a bar on the leading edge, or inverse video, by skin.
     @ViewBuilder private func rowBackground(shape: RoundedRectangle, accent: Color, sel: ThemeStyle.Selection) -> some View {
         switch sel {
-        case .pill: shape.fill(accent.opacity(selected ? 0.12 : hover ? 0.06 : 0))
+        case .pill: shape.fill(accent.opacity(selected ? 0.16 : hover ? 0.08 : 0))
         case .bar:
             ZStack(alignment: .leading) {
                 Rectangle().fill(accent.opacity(selected ? 0.07 : hover ? 0.05 : 0))
@@ -223,11 +223,21 @@ private struct NavRow: View {
             Button(action: action) {
                 HStack(spacing: 8) {
                     Group {
-                        if let icon { Image(systemName: icon).font(desk.nav(12.5, .medium)).symbolRenderingMode(.monochrome) }
-                        else if let dot { Circle().fill(dot).frame(width: 7, height: 7) }
+                        // Where you are is a filled tile in the accent; a course is a swatch of its own colour.
+                        if let icon {
+                            let filled = selected && sel == .pill
+                            Image(systemName: icon).font(desk.nav(12, .semibold)).symbolRenderingMode(.monochrome)
+                                .foregroundStyle(inverse ? desk.sidebar : filled ? (Color.isLight(hex: desk.spec.color("accent")) ? .black : .white)
+                                                 : selected ? accent : (desk.native ? Color.primary.opacity(0.66) : desk.sidebarText.opacity(0.75)))
+                                .frame(width: 22, height: 22)
+                                .background(filled ? accent : (inverse ? .clear : (desk.native ? Color.primary : desk.sidebarText).opacity(0.07)),
+                                            in: RoundedRectangle(cornerRadius: desk.style.controlCorner == 0 ? 0 : 6, style: .continuous))
+                        } else if let dot {
+                            RoundedRectangle(cornerRadius: desk.style.controlCorner == 0 ? 0 : 3, style: .continuous).fill(dot)
+                                .frame(width: selected ? 12 : 10, height: selected ? 12 : 10)
+                        }
                     }
-                    .frame(width: 18)
-                    .foregroundStyle(inverse ? desk.sidebar : selected ? accent : (desk.native ? Color.primary.opacity(0.62) : desk.sidebarText.opacity(0.7)))
+                    .frame(width: 22)
                     if !compact {
                         Text(title).font(desk.nav(12.5, selected ? .semibold : .medium)).lineLimit(1)
                             .foregroundStyle(inverse ? desk.sidebar : (desk.native ? Color.primary.opacity(selected ? 1 : 0.86) : desk.sidebarText.opacity(selected ? 1 : 0.86)))
@@ -243,7 +253,7 @@ private struct NavRow: View {
                 }
                 .padding(.leading, compact ? 0 : 8).padding(.trailing, compact ? 0 : 8)
                 .frame(maxWidth: .infinity, alignment: compact ? .center : .leading)
-                .frame(height: 26)
+                .frame(height: 29)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

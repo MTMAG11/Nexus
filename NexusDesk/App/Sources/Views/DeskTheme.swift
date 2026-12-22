@@ -22,7 +22,9 @@ struct DeskTheme: Equatable {
         self.spec = spec
         func c(_ k: String) -> Color { Color(hex: spec.color(k)) }
         bg = c("bg"); surface = c("surface"); surface2 = c("surface2"); text = c("text"); muted = c("textMuted"); border = c("border")
-        sidebar = c("sidebar"); sidebarText = c("sidebarText"); accent = c("accent"); positive = c("positive"); warning = c("warning"); danger = c("danger")
+        sidebar = c("sidebar"); sidebarText = c("sidebarText"); accent = c("accent")
+        func ink(_ k: String) -> Color { Color(hex: ThemeInk.readable(spec.color(k), on: [spec.color("bg"), spec.color("surface")], ratio: 3)) }
+        positive = ink("positive"); warning = ink("warning"); danger = ink("danger")
         isDark = spec.base == .dark
         native = system || ["nexus-light", "nexus-dark"].contains(spec.id)
         radius = spec.radius; cardRadius = spec.cardRadius; borderWidth = spec.borderWidth
@@ -74,6 +76,7 @@ extension AppModel {
 struct DeskThemed: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func body(content: Content) -> some View {
         let desk = model.deskTheme(systemIsDark: scheme == .dark)
         content
@@ -83,6 +86,8 @@ struct DeskThemed: ViewModifier {
             .controlSize(desk.style.control < 0.95 ? .small : desk.style.control > 1.1 ? .large : .regular)
             .buttonBorderShape(.roundedRectangle(radius: CGFloat(min(12, desk.style.controlCorner))))
             .preferredColorScheme(model.forcedScheme(desk))
+            // Reduce Motion: nothing slides, springs or fades anywhere in the window.
+            .transaction { if reduceMotion { $0.animation = nil } }
     }
 }
 extension View { func deskThemed() -> some View { modifier(DeskThemed()) } }

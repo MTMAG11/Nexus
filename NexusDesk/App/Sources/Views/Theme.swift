@@ -16,13 +16,14 @@ enum Theme {
     static let violet = Color(hex: "#8A6BD1")
     static let moss = Color(hex: "#5FA05A")
 
-    /// Deadlines get warmer as they get closer.
-    static func dueColor(_ date: Date, overdue: Bool, now: Date) -> Color {
-        if overdue { return .red }
-        let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: now), to: Calendar.current.startOfDay(for: date)).day ?? 9
-        if days <= 0 { return warm }
-        if days == 1 { return Color(hex: "#C9A227") }
-        return .secondary
+    /// Deadlines get warmer as they get closer, counted in school days.
+    static func dueColor(_ date: Date, hasTime: Bool, overdue: Bool, now: Date, desk: DeskTheme? = nil) -> Color {
+        if overdue { return desk?.danger ?? .red }
+        let days = LocalDate(now, zone: Format.school).days(until: Format.dueDate(date, hasTime: hasTime))
+        if days <= 0 { return desk?.warning ?? warm }
+        // The theme's warning colour marks today; tomorrow is the same, quieter.
+        if days == 1 { return desk.map { $0.warning.opacity(0.85) } ?? Color(hex: "#C9A227") }
+        return desk?.muted ?? .secondary
     }
     static let cardRadius: CGFloat = 10
     static func priority(_ p: Priority) -> Color {
@@ -54,7 +55,38 @@ enum Format {
         return date.formatted(.dateTime.month().day().year())
     }
     static func time(_ date: Date) -> String { date.formatted(date: .omitted, time: .shortened) }
-    static func due(_ date: Date, hasTime: Bool) -> String { hasTime ? "\(day(date)), \(time(date))" : day(date) }
+    /// The school's time zone (the Mac's when none is set). Kept current by AppModel; used only for deadlines.
+    nonisolated(unsafe) static var school: TimeZone = .current
+
+    static var schoolCalendar: Calendar {
+        var calendar = Calendar.current; calendar.timeZone = school
+        return calendar
+    }
+
+    static func dueDate(_ date: Date, hasTime: Bool) -> LocalDate {
+        DueDate.day(date, hasTime: hasTime, calendar: schoolCalendar)
+    }
+    /// The day a deadline falls on, in words, counted from the school's today.
+    static func dueDay(_ date: Date, hasTime: Bool) -> String {
+        let cal = Calendar.current, day = dueDate(date, hasTime: hasTime), today = LocalDate(Date(), zone: school)
+        let days = today.days(until: day)
+        if days == 0 { return "Today" }
+        if days == 1 { return "Tomorrow" }
+        if days == -1 { return "Yesterday" }
+        let noon = cal.date(from: DateComponents(year: day.year, month: day.month, day: day.day, hour: 12)) ?? date
+        if days > 1 && days < 7 { return noon.formatted(.dateTime.weekday(.wide)) }
+        if day.year == today.year { return noon.formatted(.dateTime.weekday(.abbreviated).month().day()) }
+        return noon.formatted(.dateTime.month().day().year())
+    }
+    /// A time is the school's clock time; its zone is named when the Mac is on a different one, so it cannot be misread.
+    static func due(_ date: Date, hasTime: Bool) -> String {
+        guard hasTime else { return dueDay(date, hasTime: false) }
+        var style = Date.FormatStyle(date: .omitted, time: .shortened)
+        style.timeZone = school
+        var clock = date.formatted(style)
+        if school.secondsFromGMT(for: date) != TimeZone.current.secondsFromGMT(for: date), let zone = school.abbreviation(for: date) { clock += " " + zone }
+        return "\(dueDay(date, hasTime: true)), \(clock)"
+    }
     static func stamp(_ date: Date?) -> String { date.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "Never" }
 }
 
@@ -172,5 +204,16 @@ extension AppModel {
         let base = course.name.components(separatedBy: " : ").first ?? course.name
         let twins = data.courses.filter { !$0.archived && $0.id != course.id && ($0.name.components(separatedBy: " : ").first ?? $0.name) == base }
         return twins.isEmpty ? base : course.name
+    }
+}
+
+extension View {
+    /// A row that opens something: a click, and for keyboard and VoiceOver users a focusable button that Return or Space presses.
+    func rowAction(_ action: @escaping () -> Void) -> some View {
+        onTapGesture(perform: action)
+            .focusable(interactions: .activate)
+            .onKeyPress(keys: [.return, .space]) { _ in action(); return .handled }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(.default, action)
     }
 }

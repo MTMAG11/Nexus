@@ -12,6 +12,8 @@ enum T {
     static func day(_ d: Int, _ h: Int = 0, _ m: Int = 0, month: Int = 12, year: Int = 2026) -> Date {
         calendar.date(from: DateComponents(year: year, month: month, day: d, hour: h, minute: m))!
     }
+    /// A date-only deadline as it is stored.
+    static func allDay(_ d: Int, month: Int = 12, year: Int = 2026) -> Date { DueDate.dateOnly(LocalDate(year: year, month: month, day: d)) }
     static func due(_ d: Int, _ h: Int? = nil) -> DueValue { DueValue(date: day(d, h ?? 0), hasTime: h != nil) }
 
     static func temporaryDirectory() -> URL {

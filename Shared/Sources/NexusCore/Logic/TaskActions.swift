@@ -17,9 +17,11 @@ public enum TaskActions {
             next.createdAt = now
             next.modifiedAt = now
             // Skip occurrences that are already in the past.
-            var due = rule.next(after: task.dueDate ?? calendar.startOfDay(for: now), calendar: calendar)
+            // A date without a time repeats by its written day.
+            let from = task.dueDate.map { DueDate.start($0, hasTime: task.hasTime, calendar: calendar, device: calendar) }
+            var due = rule.next(after: from ?? calendar.startOfDay(for: now), calendar: calendar)
             while due < calendar.startOfDay(for: now) { due = rule.next(after: due, calendar: calendar) }
-            next.dueDate = due
+            next.dueDate = task.hasTime ? due : DueDate.dateOnly(picked: due, device: calendar)
             data.tasks[i].spawnedID = next.id
             data.tasks.append(next)
         } else if !completed, let spawned = task.spawnedID {
@@ -56,7 +58,7 @@ public enum TaskActions {
             let t = calendar.dateComponents([.hour, .minute], from: old)
             data.tasks[i].dueDate = calendar.date(bySettingHour: t.hour!, minute: t.minute!, second: 0, of: day)
         } else {
-            data.tasks[i].dueDate = calendar.startOfDay(for: day)
+            data.tasks[i].dueDate = DueDate.dateOnly(picked: day, device: calendar)
         }
     }
 }
