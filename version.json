@@ -1,10 +1,10 @@
 {
-  "ecosystem": "1.4.3",
+  "ecosystem": "1.4.3.1",
   "extension": {
-    "manifest": "1.9.8"
+    "manifest": "1.9.9"
   },
   "desk": {
-    "build": 20
+    "build": 21
   },
   "history": [
     {
@@ -62,6 +62,13 @@
       "deskMarketing": "1.4.2",
       "deskBuild": 19,
       "note": "polish of Schedule, Insights, GPA, History and Settings"
+    },
+    {
+      "ecosystem": "1.4.3",
+      "extensionManifest": "1.9.8",
+      "deskMarketing": "1.4.3",
+      "deskBuild": 20,
+      "note": "Nexus Desk redesign, Nexus connection, shared looks"
     }
   ]
 }

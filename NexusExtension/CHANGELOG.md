@@ -2,13 +2,20 @@
 
 Beta packages are built locally, kept on the owner's Desktop and not published.
 
-## Unreleased: 1.4.3.1, in review, not versioned or packaged
+## 1.4.3.1 (manifest 1.9.9; Desk build 21; sync protocol 3)
 
 - The "?" help marks are now buttons: hover shows the tooltip, and a click or Enter opens the explanation beside them (Escape closes). Before, pressing
   one did nothing.
-- Nexus Desk: Settings › Browser & Links opens web links in a chosen Chrome profile; due dates are worded and grouped on the school's clock, and a date with no time stays that date in every zone; a
-  stronger sidebar; readable status colours in every theme and panel-backed lists in window themes; rows work from the keyboard; Reduce Motion is
-  honoured throughout.
+- Nexus Desk: Settings › Browser & Links opens web links in a chosen Chrome profile, and never in another one without asking.
+- Nexus Desk: due dates are worded and grouped on the school's clock. A deadline or reminder with no time stays on its date in every time zone,
+  however it was entered.
+- Nexus Desk: a stronger sidebar; readable status colours in every theme and panel-backed lists in window themes; rows work from the keyboard;
+  Reduce Motion is honoured throughout.
+- No change to stored data, the backup format or the sync protocol. Older dates are not rewritten.
+- Outstanding manual check: Tab-key navigation in Desk with macOS "Keyboard navigation" turned on has not been verified.
+- Known limits: a date saved by an earlier version as local midnight is read on the Mac's zone, so it can show a day off on a Mac elsewhere (and a
+  midnight saved exactly at UTC+12 reads as the day before); Calendar screens, event date pickers, all-day events and quick-capture times use the
+  Mac's clock; an already open tab is not reused when opening a link.
 
 ## 1.4.3 (manifest 1.9.8; Desk build 20; sync protocol 3)
 
