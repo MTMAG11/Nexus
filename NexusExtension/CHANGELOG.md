@@ -17,6 +17,10 @@ Beta packages are built locally, kept on the owner's Desktop and not published.
   midnight saved exactly at UTC+12 reads as the day before); Calendar screens, event date pickers, all-day events and quick-capture times use the
   Mac's clock; an already open tab is not reused when opening a link.
 
+Package `~/Github/Nexus/beta-builds/Nexus-Extension-1.4.3.1-beta.zip`, public version 1.4.3.1, manifest 1.9.9 (Desk build 21), built from commit `64d05b9`, 1056766 bytes,
+SHA-256 `72781261b57e14e4797eba272dbbd8dde3746a758abc5395a3748e70837f9153`. Manifest key kept. The full Chrome battery and upgrades from all 22 earlier betas (915 checks, 0 failures) ran on a
+package with identical contents (`cd9c44e`); upgrades from 1.4.3, 1.4.2.5 and 1.0.2 were repeated with this file. Not published or distributed.
+
 ## 1.4.3 (manifest 1.9.8; Desk build 20; sync protocol 3)
 
 - Nexus Desk link: one Connect card in Settings › Nexus Desk (permission, link, first sync, optional grades), a connected status card, "Open Nexus settings"

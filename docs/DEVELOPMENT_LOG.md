@@ -457,3 +457,9 @@ documents in `docs/planning-1.4.4/` (uncommitted, not approved) and isolated exp
 - **Correction:** the earlier claim that the core tests passed in Seattle time at `fd00244` was wrong; one test failed and the output filter hid it. Fixed in
   `7094589`; 458 pass in 8 zones.
 - Not tested: a real phone, a real Schoology page or sign-in, CloudKit, background refresh.
+
+## 2026-12-23: V1.4.3.1 merged and packaged (Claude Opus 5.6, Claude Code)
+
+Owner approved. Merged `feature/v1.4.3.1` as `64d05b9`; its code is identical to `cd9c44e`, which passed the full battery and 22 upgrades (915 checks). Repeated
+on the merge: extension suites, `make check`, Shared 458 with the Mac on Seattle time (the formerly hidden failure, read from the unfiltered log), and upgrades
+from 1.4.3, 1.4.2.5 and 1.0.2 with the packaged file. Package record in `NexusExtension/CHANGELOG.md`. HANDOFF condensed: the 1.4.3 phase notes are in this log.
