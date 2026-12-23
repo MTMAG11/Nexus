@@ -69,6 +69,7 @@ struct TimeGrid: View {
                 Color.clear.frame(width: Self.gutter, height: 1)
                 ForEach(columns) { heading($0) }
             }
+            .fixedSize(horizontal: false, vertical: true)       // every day is as tall as the fullest, so all of the strip takes a drop
             .padding(.bottom, 6)
             Divider()
             ScrollViewReader { proxy in
@@ -136,7 +137,7 @@ struct TimeGrid: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 24, alignment: .top)
+        .frame(maxWidth: .infinity, minHeight: 24, maxHeight: .infinity, alignment: .top)
         .padding(.horizontal, 2)
         .contentShape(Rectangle())
         .dropDestination(for: String.self) { ids, _ in drop(ids.first, on: c.day) }

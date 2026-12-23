@@ -63,6 +63,7 @@
 		21E07DA51F19179FC967911E /* CalendarGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F6F84E5154B1850BC77A614 /* CalendarGrid.swift */; };
 		BCE0FC078467C7424D856AEC /* CalendarMonth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40A6B11F9A43AC47BCF8CD66 /* CalendarMonth.swift */; };
 		67B006E6AA54348AC4A548B0 /* CalendarItems.swift in Sources */ = {isa = PBXBuildFile; fileRef = FECB61D90563B52F124D5D61 /* CalendarItems.swift */; };
+		9079D25E783CB2774721E276 /* CalendarCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A4AA215E13C969B38595F1 /* CalendarCheck.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -147,6 +148,7 @@
 		3F6F84E5154B1850BC77A614 /* CalendarGrid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarGrid.swift; sourceTree = "<group>"; };
 		40A6B11F9A43AC47BCF8CD66 /* CalendarMonth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarMonth.swift; sourceTree = "<group>"; };
 		FECB61D90563B52F124D5D61 /* CalendarItems.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarItems.swift; sourceTree = "<group>"; };
+		F1A4AA215E13C969B38595F1 /* CalendarCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarCheck.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -174,6 +176,7 @@
 		1029797E9A932B677F896C13 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				F1A4AA215E13C969B38595F1 /* CalendarCheck.swift */,
 				9EDAD1B40F3BC1C18A49CD23 /* CalendarActions.swift */,
 				2E0AFE937E8945E8676D236B /* BrowserRouter.swift */,
 				1F47360639FB816C78583C95 /* DemoData.swift */,
@@ -434,6 +437,7 @@
 				21E07DA51F19179FC967911E /* CalendarGrid.swift in Sources */,
 				BCE0FC078467C7424D856AEC /* CalendarMonth.swift in Sources */,
 				67B006E6AA54348AC4A548B0 /* CalendarItems.swift in Sources */,
+				9079D25E783CB2774721E276 /* CalendarCheck.swift in Sources */,
 				340B0017472377F60183496E /* NexusDeskApp.swift in Sources */,
 				EFC9476AB7E2666D5B2F292A /* NotificationService.swift in Sources */,
 				A730C0F40FFAC0D227A06F8D /* OnboardingView.swift in Sources */,
