@@ -17,6 +17,6 @@ final class StateTests: PhoneCase {
         tab("Courses"); text("No courses yet"); shot("no-courses"); tab("Calendar"); app.segmentedControls.buttons["List"].tap(); see("agenda-First thing"); again(); see("row-First thing", 8, "kept")
     }
     func testBackupAndRemove() {
-        launch(); app.buttons["settings"].tap(); press("export"); text("Save “Nexus 2026-12-16"); press("remove-account"); shot("remove"); app.buttons["Remove everything"].tap(); see("start-local"); again(); see("start-local", 8, "gone for good")
+        launch(); app.buttons["settings"].tap(); press("backups"); press("export"); text("Save “Nexus 2026-12-16"); app.navigationBars.buttons.firstMatch.tap(); press("remove-account"); shot("remove"); app.buttons["Remove everything"].tap(); see("start-local"); again(); see("start-local", 8, "gone for good")
     }
 }

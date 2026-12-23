@@ -1,0 +1,61 @@
+import SwiftUI
+import UserNotifications
+import NexusCore
+
+/// Alerts the phone gives by itself, planned by the same rules as Nexus Desk's. Nothing is sent anywhere. Replanned after every change, so what is
+/// finished or moved never alerts at the old time.
+@MainActor final class Reminders: NSObject, UNUserNotificationCenterDelegate {
+    private let center = UNUserNotificationCenter.current()
+    private var pending: Task<Void, Never>?
+    func start() { center.delegate = self }
+    /// Nil until the student has been asked.
+    func allowed() async -> Bool? { switch await center.notificationSettings().authorizationStatus { case .notDetermined: nil; case .denied: false; default: true } }
+    func ask() async -> Bool { (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false }
+    /// Only the open account's: another person's titles never show on this one's lock screen.
+    func plan(_ m: MobileModel) {
+        guard Launch.now == nil else { return }
+        pending?.cancel()
+        pending = Task { @MainActor [weak m] in
+            try? await Task.sleep(for: .milliseconds(400)); guard !Task.isCancelled, let m else { return }
+            center.removeAllPendingNotificationRequests()
+            guard await allowed() == true, !Task.isCancelled else { return }
+            for n in NotificationPlanner.plan(m.data, now: Date(), calendar: m.calendar) {
+                let c = UNMutableNotificationContent(); c.title = n.title; c.body = n.body; c.sound = .default
+                // An exact moment, so travelling between planning and alerting does not shift it.
+                try? await center.add(UNNotificationRequest(identifier: n.id, content: c, trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(1, n.date.timeIntervalSinceNow), repeats: false)))
+                if Task.isCancelled { return }
+            }
+        }
+    }
+    nonisolated func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions { [.banner, .sound] }
+}
+
+struct RemindersScreen: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    @Environment(\.openURL) private var openURL
+    @State private var refused = false
+    private func pref<V>(_ p: WritableKeyPath<Preferences, V>) -> Binding<V> { Binding { model.data.preferences[keyPath: p] } set: { v in model.change { $0.preferences[keyPath: p] = v } } }
+    var body: some View {
+        let on = model.data.preferences.notificationsEnabled
+        Form {
+            Section {
+                Toggle("Remind me", isOn: Binding { on } set: { v in Task { if v, await model.reminders.ask() == false { refused = true; return }; refused = false; model.change { $0.preferences.notificationsEnabled = v } } }).accessibilityIdentifier("remind")
+                if refused { Text("iPhone Settings does not allow Nexus to notify you.").font(.footnote).foregroundStyle(look.warning); Button("Open iPhone Settings") { if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) } } }
+            }
+            if on {
+                Section("About") {
+                    Toggle("Schoolwork", isOn: pref(\.notifyAssignments)); Toggle("My tasks", isOn: pref(\.notifyTasks)); Toggle("Events", isOn: pref(\.notifyEvents))
+                    Toggle("Classes about to start", isOn: Binding { model.data.preferences.notifyClasses == true } set: { v in model.change { $0.preferences.notifyClasses = v ? true : nil } })
+                }
+                Section("When") {
+                    Picker("Before schoolwork is due", selection: pref(\.leadHours)) { Text("2 hours").tag(2); Text("Half a day").tag(12); Text("1 day").tag(24); Text("2 days").tag(48) }
+                    Picker("Before an event", selection: pref(\.eventLeadMinutes)) { ForEach([0, 5, 10, 15, 30, 60], id: \.self) { Text($0 == 0 ? "At the time" : "\($0) minutes").tag($0) } }
+                    Picker("Work due that day", selection: pref(\.morningHour)) { ForEach(6..<21, id: \.self) { h in Text(Calendar.current.date(bySettingHour: h, minute: 0, second: 0, of: Date())!.formatted(date: .omitted, time: .shortened)).tag(h) } }
+                }
+            }
+        }
+        .formScreen(look).navigationTitle("Reminders")
+        .task { if on, await model.reminders.allowed() == false { refused = true } }
+    }
+}

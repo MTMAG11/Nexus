@@ -551,8 +551,15 @@ public struct Preferences: Record {
     public var menuBarTitle: String?
     /// The school-day label (Day 2) is shown beside dates.
     public var showRotationDay: Bool?
+    /// How each course counts toward a GPA, by the course's id. Set on the phone.
+    public var gpa: [String: GPACourse]?
     public var modifiedAt = Date()
     public init() {}
+}
+/// Which kind of course it is ("regular", "honors", "ap"), its credits, and whether it counts. The sums are the extension's own (gpa.js).
+public struct GPACourse: Codable, Equatable, Sendable {
+    public var level: String?, credits: Double?, leftOut: Bool?
+    public init(level: String? = nil, credits: Double? = nil, leftOut: Bool? = nil) { self.level = level; self.credits = credits; self.leftOut = leftOut }
 }
 
 public enum Palette {

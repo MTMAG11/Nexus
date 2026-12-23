@@ -27,11 +27,13 @@ struct SettingsScreen: View {
                 }
                 Section {
                     NavigationLink { AppearanceScreen() } label: { LabeledContent("Appearance", value: (model.data.preferences.look?.theme ?? "system") == "system" ? "Automatic" : look.name) }.accessibilityIdentifier("appearance")
+                    NavigationLink { RemindersScreen() } label: { LabeledContent("Reminders", value: model.data.preferences.notificationsEnabled ? "On" : "Off") }.accessibilityIdentifier("reminders")
+                    NavigationLink("Class times") { ClassTimesScreen() }.accessibilityIdentifier("class-times")
                     NavigationLink { SyncScreen() } label: { LabeledContent("Other devices", value: model.sync.isOn ? "On" : "Off") }.accessibilityIdentifier("devices")
                     NavigationLink { ZoneScreen() } label: { LabeledContent("School time zone", value: zoneName(model.schoolZone)) }
                 }
                 Section("Privacy and data") {
-                    ExportButton()
+                    NavigationLink("Backups") { BackupScreen() }.accessibilityIdentifier("backups")
                     Button("Remove this account from the phone", role: .destructive) { removing = true }.accessibilityIdentifier("remove-account")
                 }
                 Section {} footer: { Text("Nexus \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") alpha. Nothing is sent to a Nexus server; there is none.") }
@@ -103,21 +105,6 @@ private struct ZoneScreen: View {
             Button { model.change("School time: \(zoneName(TimeZone(identifier: z)!))") { SchoolTime.setZone(z, in: &$0) } } label: { HStack { Text(z.replacingOccurrences(of: "_", with: " ")).foregroundStyle(look.ink); Spacer(); if z == model.data.preferences.schoolTimeZone { Image(systemName: "checkmark") } }.contentShape(Rectangle()) }.listRowBackground(look.panel)
         }
         .searchable(text: $query, prompt: "City").screen(look).navigationTitle("School time zone")
-    }
-}
-
-private struct ExportButton: View {
-    @Environment(MobileModel.self) private var model
-    @State private var file: URL?
-    @State private var failed = false
-    var body: some View {
-        Button("Export a backup") {
-            guard let store = model.store else { return }
-            do { let u = try AccountBook.newCopy(named: "Nexus \(model.today).nexusbackup"); try Backup.export(store, to: u); file = u } catch { failed = true }
-        }
-        .accessibilityIdentifier("export")
-        if let file { ShareLink("Save “\(file.lastPathComponent)”", item: file) }
-        if failed { Text("The backup could not be made.").font(.footnote) }
     }
 }
 

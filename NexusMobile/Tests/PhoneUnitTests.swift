@@ -126,4 +126,37 @@ import NexusCore
             XCTAssertEqual(m.book.currentID, first); XCTAssertEqual(AppPaths.home?.lastPathComponent, first.uuidString); XCTAssertTrue(t.written.isEmpty)
         }
     }
+
+    // MARK: Backups and sums
+
+    /// Everything comes back in another place: data, recorded grades, pictures, settings. Values are compared, not counts.
+    func testABackupBringsEverythingBack() async throws {
+        try await withModel { m in
+            m.startSample(.busy); let s = SlowSchool(reading(m)); m.testSources = [s]; let run = Task { await m.readSchoology() }; await s.reply(); await run.value
+            let p = "data:image/png;base64," + (Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) + Data(repeating: 3, count: 60)).base64EncodedString(); XCTAssertEqual(AssetStore.store(p), .stored)
+            m.change { d in d.courses[0].cover = "asset:" + AssetStore.id(of: p); d.preferences.gpa = [d.courses[0].id.uuidString: GPACourse(level: "ap", credits: 2)]; d.preferences.leadHours = 48 }
+            let was = m.data, grades = recorded(m), history = try GradeHistory.read(in: m.home!.appendingPathComponent("Grades")); XCTAssertFalse(history.isEmpty)
+            for lock in [nil, "a long password"] {
+                let f = try m.exportBackup(password: lock); m.startSample(.empty); XCTAssertTrue(m.data.assignments.isEmpty)
+                if lock != nil { do { try await m.restoreBackup(f, password: "the wrong one"); XCTFail() } catch { XCTAssertTrue(m.data.assignments.isEmpty) } }
+                try await m.restoreBackup(f, password: lock)
+                XCTAssertEqual(m.data.courses, was.courses); XCTAssertEqual(m.data.assignments, was.assignments); XCTAssertEqual(m.data.tasks, was.tasks); XCTAssertEqual(m.data.events, was.events); XCTAssertEqual(m.data.timetables, was.timetables)
+                XCTAssertEqual(m.data.preferences.gpa, was.preferences.gpa); XCTAssertEqual(m.data.preferences.leadHours, 48); XCTAssertEqual(recorded(m), grades)
+                XCTAssertEqual(try GradeHistory.read(in: m.home!.appendingPathComponent("Grades")), history); XCTAssertEqual(AssetStore.read(AssetStore.id(of: p)), p)
+                m.use(m.book.accounts[m.book.accounts.count - 2].id); if m.data.assignments.isEmpty { m.startSample(.busy) }
+            }
+        }
+    }
+    func testABackupOfSomeoneElseIsRefused() async throws {
+        try await withModel { m in
+            let other = try Store(url: nil); try other.mutate { $0.syncLink = SyncLink(account: SyncAccount(host: "demo.schoology.com", userId: "77"), now: Date()); $0.tasks = [TaskItem(title: "Not yours")] }
+            let f = try AccountBook.newCopy(named: "x.nexusbackup"); try Backup.export(other, to: f); do { try await m.restoreBackup(f, password: nil); XCTFail("taken") } catch {}; XCTAssertTrue(m.data.tasks.isEmpty)
+        }
+    }
+    /// The figures are the extension's: its own file does the sums.
+    func testGPA() {
+        func row(_ l: String, _ level: String = "regular", _ credits: Double = 1, _ counts: Bool = true) -> GPAEngine.Row { .init(id: UUID().uuidString, letter: l, level: level, credits: credits, counts: counts) }
+        XCTAssertEqual(GPAEngine.calculate([row("A"), row("B")]), .init(weighted: 3.5, unweighted: 3.5, counted: 2)); XCTAssertEqual(GPAEngine.calculate([row("A", "ap", 2), row("B", "honors"), row("F", "ap", 1, false), row("")]), .init(weighted: 4.5, unweighted: 3.667, counted: 2))
+        XCTAssertEqual(GPAEngine.calculate([]), .init(weighted: nil, unweighted: nil, counted: 0)); XCTAssertEqual(GPAEngine.letters.first, "A+")
+    }
 }

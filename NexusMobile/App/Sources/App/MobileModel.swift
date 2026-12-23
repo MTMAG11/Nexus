@@ -20,6 +20,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses }
     @ObservationIgnored private(set) var store: Store?
     @ObservationIgnored private(set) var home: URL?
     @ObservationIgnored let exchange = ExchangeRunner()
+    @ObservationIgnored let reminders = Reminders()
     /// Unit tests put their own school or folder here.
     @ObservationIgnored var testSources: [SchoolSource]?
     @ObservationIgnored var transport: SyncTransport?
@@ -37,7 +38,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses }
     init() {
         if let z = Launch.value("zone").flatMap(TimeZone.init(identifier:)) { setenv("TZ", z.identifier, 1); tzset(); NSTimeZone.resetSystemTimeZone(); NSTimeZone.default = z }
         AppPaths.productName = "Nexus"; AppPaths.replicaPrefix = "phone"
-        AccountBook.clearCopies()
+        reminders.start(); AccountBook.clearCopies()
         if Launch.has("reset") { eraseEverythingForATest() }
         do { book = try AccountBook.load(); if let a = book.current { try open(a) } } catch { problem = "\(error.localizedDescription)" }
         if book.current == nil, problem == nil, let s = Launch.value("sample").flatMap(SampleData.Scene.init) { startSample(s); if let t = Launch.value("theme") { change { var l = $0.preferences.look ?? LookState(); l.theme = t; $0.preferences.look = l } } }
@@ -69,7 +70,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses }
         let g = DeviceExchange.grades(home: home, account: data.syncLink?.account)
         grades = g?.courses ?? [:]; gradesAt = g.map { Date(timeIntervalSince1970: $0.at / 1000) }
         picturesVersion += 1
-        derive()
+        derive(); reminders.plan(self)
     }
 
     // MARK: Changes
@@ -81,7 +82,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses }
         do { try store.mutate { body(&$0) } } catch { notice = Notice(text: "That could not be saved. \(error.localizedDescription)"); return false }
         data = store.data; derive()
         if let name { let u = UndoChange(before: before, after: store.data); if !u.isEmpty { notice = Notice(text: name, undo: u) } }
-        syncSoon()
+        syncSoon(); reminders.plan(self)
         return true
     }
     func undo() {
@@ -165,7 +166,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses }
     func remove(_ id: UUID) async {
         if book.currentID == id { school.reading = nil; await exchange.stop() }
         guard let a = book.accounts.first(where: { $0.id == id }) else { return }
-        if book.currentID == id { store = nil; home = nil; AppPaths.home = nil; data = AppData(); grades = [:]; derive() }
+        if book.currentID == id { store = nil; home = nil; AppPaths.home = nil; data = AppData(); grades = [:]; derive(); reminders.plan(self) }
         for n in Secrets.Name.allCases { try? Secrets.write(nil, n, id) }
         SyncState.forget(id)
         if let w = a.webSession { await SchoolSession.forget(w) }

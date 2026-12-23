@@ -153,4 +153,43 @@ public enum GradeShare {
         guard FileManager.default.fileExists(atPath: file.path) else { return true }
         do { try FileManager.default.removeItem(at: file); return true } catch { return false }
     }
+
+    /// For each course the newest reading, with every reading any of them has.
+    public static func merged(_ all: [GradeSnapshot]) -> GradeSnapshot? {
+        guard var out = all.max(by: { $0.at < $1.at }) else { return nil }
+        for s in all { for (id, c) in s.courses {
+            guard let had = out.courses[id] else { out.courses[id] = c; continue }
+            var new = c.at > had.at ? c : had
+            var seen = Set<[Double]>(); new.series = (had.series + c.series).filter { seen.insert($0).inserted }.sorted { ($0.first ?? 0) < ($1.first ?? 0) }
+            new.changes = had.changes + c.changes.filter { !had.changes.contains($0) }
+            out.courses[id] = new
+        } }
+        return out
+    }
+}
+
+/// One grade as it was read from Schoology at one moment.
+public struct GradeReading: Codable, Equatable, Hashable, Sendable {
+    public var course: String, period: String, letter: String, pct: Double?, at: Double
+    public init(course: String, period: String, letter: String, pct: Double?, at: Double) { self.course = course; self.period = period; self.letter = letter; self.pct = pct; self.at = at }
+}
+/// Every change this device ever read, one line each, only ever added to. `GradeShare` holds a short series for drawing; this is the record.
+public enum GradeHistory {
+    static func file(_ folder: URL) -> URL { folder.appendingPathComponent("history.jsonl") }
+    /// Throws when the file is there and cannot be read, so it is never taken for an empty one. A line that is damaged is passed over, not removed.
+    public static func read(in folder: URL) throws -> [GradeReading] {
+        let f = file(folder); guard FileManager.default.fileExists(atPath: f.path) else { return [] }
+        return try Data(contentsOf: f).split(separator: 10).compactMap { try? JSONDecoder().decode(GradeReading.self, from: Data($0)) }
+    }
+    public static func add(_ new: [GradeReading], in folder: URL) throws {
+        let held = Set(try read(in: folder)); var seen = held
+        let fresh = new.filter { seen.insert($0).inserted }.sorted { $0.at < $1.at }; guard !fresh.isEmpty else { return }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let f = file(folder); if !FileManager.default.fileExists(atPath: f.path) { try Data().write(to: f); FilePermissions.restrict(f) }
+        let h = try FileHandle(forUpdating: f); defer { try? h.close() }
+        var out = Data()
+        let end = try h.seekToEnd(); if end > 0 { try h.seek(toOffset: end - 1); if try h.read(upToCount: 1) != Data([10]) { out.append(10) } }     // a line cut short earlier stays on its own
+        for r in fresh { out.append(try JSONEncoder().encode(r)); out.append(10) }
+        try h.seekToEnd(); try h.write(contentsOf: out); try h.synchronize()
+    }
 }

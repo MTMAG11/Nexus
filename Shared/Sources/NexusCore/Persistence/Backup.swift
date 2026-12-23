@@ -8,6 +8,30 @@ public struct BackupFile: Codable {
     public var schemaVersion: Int
     public var createdAt: Date
     public var data: AppData
+    /// What a product keeps beside its database. Older versions pass over it.
+    public var beside: BackupExtras?
+}
+
+/// Recorded grades and the student's own pictures. On the phone these exist nowhere else, so its backup is not complete without them.
+public struct BackupExtras: Codable, Equatable {
+    public var grades: GradeSnapshot?
+    public var history: [GradeReading]?
+    public var pictures: [String]?
+
+    /// This device's own readings and the pictures in use. What another device gave is that device's to keep.
+    public static func gather(_ data: AppData, home: URL) throws -> BackupExtras {
+        let folder = home.appendingPathComponent("Grades"), assets = home.appendingPathComponent("Assets")
+        let used = Set((data.courses.flatMap { [$0.cover, $0.coverArt] } + [data.preferences.look?.backgroundArt]).compactMap { $0 }.filter { $0.hasPrefix("asset:") }.map { String($0.dropFirst(6)) }.filter(AssetStore.isID))
+        return BackupExtras(grades: GradeShare.read(in: folder), history: try GradeHistory.read(in: folder), pictures: used.sorted().compactMap { AssetStore.read($0, in: assets) })
+    }
+    /// Puts them back beside what is there. Readings are added to, never replaced: a restore cannot shorten a history.
+    public func put(home: URL, account: SyncAccount?) throws {
+        let folder = home.appendingPathComponent("Grades"), assets = home.appendingPathComponent("Assets")
+        for p in pictures ?? [] where AssetStore.isPicture(p) { _ = AssetStore.store(p, in: assets, owner: account?.scope) }
+        try GradeHistory.add(history ?? [], in: folder)
+        guard let g = grades.flatMap({ try? JSONEncoder().encode($0) }).flatMap(GradeShare.validate), g.account == nil || g.account == account else { return }
+        guard let all = GradeShare.merged([GradeShare.read(in: folder), g].compactMap { $0 }), GradeShare.write(all, to: folder) else { throw StoreError("The recorded grades could not be put back.") }
+    }
 }
 
 /// A password-protected backup, sealed with AES-256-GCM.
@@ -116,8 +140,8 @@ public enum Backup {
 
     /// With a password or protection the file is encrypted; with neither it is readable JSON.
     public static func export(_ store: Store, to url: URL, password: String? = nil, protection: BackupProtection? = nil,
-                              now: Date = Date()) throws {
-        let file = BackupFile(schemaVersion: Store.currentSchemaVersion, createdAt: now, data: store.data)
+                              beside: BackupExtras? = nil, now: Date = Date()) throws {
+        let file = BackupFile(schemaVersion: Store.currentSchemaVersion, createdAt: now, data: store.data, beside: beside)
         var bytes = try JSONEncoder().encode(file)
         if let password {
             try checkLength(password)

@@ -1,9 +1,26 @@
 import SwiftUI
+import BackgroundTasks
 import NexusCore
 
 @main struct NexusMobileApp: App {
     @State private var model = MobileModel()
-    var body: some Scene { WindowGroup { RootView().environment(model) } }
+    var body: some Scene {
+        WindowGroup { RootView().environment(model) }
+            .backgroundTask(.appRefresh(Self.refresh)) { await model.refreshInBackground() }
+    }
+    static let refresh = "com.nexusdesk.mobile.refresh"
+    /// iOS decides if and when; an hour is the soonest, never a promise.
+    static func askForRefresh() { let r = BGAppRefreshTaskRequest(identifier: refresh); r.earliestBeginDate = Date().addingTimeInterval(3600); try? BGTaskScheduler.shared.submit(r) }
+}
+
+extension MobileModel {
+    /// The other devices first, which is quick; then Schoology, if it has been a while. iOS ends this after about half a minute and may cancel it.
+    func refreshInBackground() async {
+        NexusMobileApp.askForRefresh(); tick()
+        await syncDevices()
+        if !Task.isCancelled, isConnected, school.lastRead.map({ Date().timeIntervalSince($0) > 1800 }) ?? true { await readSchoology() }
+        reminders.plan(self); try? await Task.sleep(for: .seconds(1))
+    }
 }
 
 struct RootView: View {
@@ -33,6 +50,7 @@ struct RootView: View {
         .preferredColorScheme(follows ? nil : look.dark ? .dark : .light)
         .task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(5)); model.tick() } }
         .onChange(of: phase, initial: true) { _, p in
+            if p == .background { NexusMobileApp.askForRefresh() }
             guard p == .active else { return }
             model.tick()
             Task {

@@ -5,6 +5,7 @@ import Foundation
 ///   -sample <day>     invented data: busy, weekend, holiday, empty
 ///   -now <ISO time>   what "now" is        -zone <id>   the phone's time zone
 ///   -school <answer>  how the invented Schoology answers: ok, offline, expired, slow
+///   -restore <path>   a backup that needs no picking
 ///   -folder <path>    a sync folder that needs no picking        -theme <id>
 enum Launch {
     static func value(_ name: String) -> String? {

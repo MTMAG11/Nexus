@@ -125,6 +125,11 @@ extension MobileModel {
             try FileManager.default.moveItem(at: file, to: folder.appendingPathComponent("unreadable-\(Int(ms)).json"))
         }
         var snap = held ?? GradeSnapshot(v: 1, at: ms, courses: [:], account: account)
+        // The record first: every point drawn so far, then what is new now.
+        var record = (held?.courses ?? [:]).flatMap { id, c in c.series.compactMap { $0.count == 2 ? GradeReading(course: id, period: "", letter: "", pct: $0[1], at: $0[0]) : nil } }
+        let known = try GradeHistory.read(in: folder); if !known.isEmpty { record = [] }
+        for (id, g) in read where snap.courses[id].map({ $0.letter != g.letter.uppercased() || $0.pct != g.pct || $0.period != g.period }) ?? true { record.append(GradeReading(course: id, period: g.period, letter: g.letter, pct: g.pct, at: ms)) }
+        try GradeHistory.add(record, in: folder)
         for (id, g) in read {
             var series = snap.courses[id]?.series ?? []
             if let p = g.pct, series.last?.last != p { series.append([ms, p]) }

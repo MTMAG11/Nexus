@@ -165,15 +165,7 @@ public struct DeviceExchange {
     /// The grades to show: for each course the newest reading, with every reading any of the devices recorded. `mine` false leaves this device's own out.
     public static func grades(home: URL, account: SyncAccount?, mine: Bool = true) -> GradeSnapshot? {
         let all = ((mine ? [own(home)] : []) + givers(home).map { given(home, by: $0) }).compactMap { GradeShare.read(in: $0) }.filter { $0.account == nil || $0.account == account }
-        guard var out = all.max(by: { $0.at < $1.at }) else { return nil }
-        for s in all { for (id, c) in s.courses {
-            guard let had = out.courses[id] else { out.courses[id] = c; continue }
-            var new = c.at > had.at ? c : had
-            var seen = Set<[Double]>(); new.series = (had.series + c.series).filter { seen.insert($0).inserted }.sorted { ($0.first ?? 0) < ($1.first ?? 0) }
-            new.changes = had.changes + c.changes.filter { !had.changes.contains($0) }
-            out.courses[id] = new
-        } }
-        return out
+        return GradeShare.merged(all)
     }
 
     /// Reads every other device's file, then writes this one's. `home` is the folder of this account's data.
