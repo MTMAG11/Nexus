@@ -18,19 +18,27 @@ public struct FolderTransport: SyncTransport {
     }
     public func read(_ name: String) async throws -> Data {
         let url = folder.appendingPathComponent(name)
-        return try await Task.detached {
+        return try await coordinated { c in
             var problem: NSError?, result: Result<Data, Error> = .failure(StoreError("The file could not be read."))
-            NSFileCoordinator().coordinate(readingItemAt: url, options: .withoutChanges, error: &problem) { u in result = Result { try BoundedFile.read(u, limit: DeviceExchange.maxBytes) } }
+            c.coordinate(readingItemAt: url, options: .withoutChanges, error: &problem) { u in result = Result { try BoundedFile.read(u, limit: DeviceExchange.maxBytes) } }
             if let problem { throw problem }
             return try result.get()
-        }.value
+        }
+    }
+    /// Off the main thread, and given up at once when the exchange is stopped: a file still in iCloud can take as long as it likes.
+    private func coordinated<T: Sendable>(_ work: @escaping @Sendable (NSFileCoordinator) throws -> T) async throws -> T {
+        let held = Held()
+        try Task.checkCancellation()
+        return try await withTaskCancellationHandler { try await Task.detached { try work(held.c) }.value } onCancel: { held.c.cancel() }
     }
     public func write(_ name: String, _ data: Data) async throws {
         let url = folder.appendingPathComponent(name)
-        try await Task.detached {
+        try await coordinated { c in
             var problem: NSError?, failure: Error?
-            NSFileCoordinator().coordinate(writingItemAt: url, options: .forReplacing, error: &problem) { u in do { try data.write(to: u, options: .atomic) } catch { failure = error } }
+            c.coordinate(writingItemAt: url, options: .forReplacing, error: &problem) { u in do { try data.write(to: u, options: .atomic) } catch { failure = error } }
             if let e = problem ?? failure { throw e }
-        }.value
+        }
     }
 }
+/// A coordinator may be told to give up from any thread.
+private struct Held: @unchecked Sendable { let c = NSFileCoordinator() }

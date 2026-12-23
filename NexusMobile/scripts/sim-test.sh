@@ -3,6 +3,7 @@
 # screenshots stay in out/. Shuts down only the simulators it started. Invented data only.
 #   scripts/sim-test.sh                      everything
 #   scripts/sim-test.sh only "<device>" <Class[/test]>...     some tests on one device
+#   scripts/sim-test.sh only "<device>" with LABEL=unit      the unit tests
 #   NOBUILD=1 to use the last build, LABEL=name for a second one at the same time, DARK=1 for the tour in the dark theme
 set -uo pipefail
 cd "$(dirname "$0")/.."

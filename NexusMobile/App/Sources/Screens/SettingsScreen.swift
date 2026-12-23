@@ -9,6 +9,7 @@ struct SettingsScreen: View {
     @State private var signingIn = false
     @State private var removing = false
     @State private var leaving = false
+    @State private var stoppingGrades = false
     var body: some View {
         NavigationStack {
             Form {
@@ -18,7 +19,7 @@ struct SettingsScreen: View {
                         if model.isConnected { Button("Read Schoology now") { Task { await model.readSchoology() } }.disabled(model.school.isReading) }
                         if a.kind != .sample {
                             if a.webSession == nil { Button(a.school == nil ? "Connect Schoology" : "Sign in again") { signingIn = true }.accessibilityIdentifier("connect") }
-                            else { Toggle("Read my grades", isOn: Binding { a.readsGrades } set: { model.setGrades($0) }); Button("Sign out of Schoology") { leaving = true } }
+                            else { Toggle("Read my grades", isOn: Binding { a.readsGrades } set: { if $0 { model.setGrades(true) } else { stoppingGrades = true } }).accessibilityIdentifier("read-grades"); Button("Sign out of Schoology") { leaving = true } }
                             NavigationLink("Calendar link") { FeedScreen() }
                         }
                         NavigationLink("Accounts on this phone") { AccountsScreen() }
@@ -37,6 +38,10 @@ struct SettingsScreen: View {
             }
             .formScreen(look).navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .confirmationDialog("Stop reading grades?", isPresented: $stoppingGrades, titleVisibility: .visible) {
+                Button("Stop, and keep what was recorded") { model.setGrades(false) }
+                Button("Stop, and erase recorded grades", role: .destructive) { model.setGrades(false, erase: true) }
+            } message: { Text("Erasing cannot be undone, and asks your other devices to erase what this phone gave them.") }
             .confirmationDialog("Sign out of Schoology?", isPresented: $leaving, titleVisibility: .visible) { Button("Sign out") { Task { await model.signOut() } } } message: { Text("What has been read stays on this phone.") }
             .confirmationDialog("Remove “\(model.book.current?.name ?? "")”?", isPresented: $removing, titleVisibility: .visible) {
                 Button("Remove everything", role: .destructive) { if let id = model.book.currentID { dismiss(); Task { await model.remove(id) } } }
@@ -124,6 +129,7 @@ struct SyncScreen: View {
     @State private var badCode = false
     @State private var showsCode = false
     @State private var sharesGrades = false
+    @State private var takesGrades = true
     var body: some View {
         Form {
             if model.data.syncLink == nil {
@@ -136,24 +142,25 @@ struct SyncScreen: View {
                     if let p = model.sync.problem { Text(p).font(.footnote).foregroundStyle(look.warning) }
                     Button(model.sync.isRunning ? "Exchanging…" : "Exchange now") { Task { await model.syncDevices() } }.disabled(model.sync.isRunning).accessibilityIdentifier("exchange")
                 }
-                Section { Toggle("Share grades with my devices", isOn: $sharesGrades).accessibilityIdentifier("share-grades") } footer: { Text("Off: other devices are asked to erase the grades this phone gave them.") }
+                Section { Toggle("Share grades with my devices", isOn: $sharesGrades).accessibilityIdentifier("share-grades"); Toggle("Show grades from my devices", isOn: $takesGrades).accessibilityIdentifier("take-grades") } footer: { Text("Turning sharing off asks other devices to erase the grades this phone gave them. What this phone recorded itself always stays.") }
                 Section { if showsCode { Text(model.pairingKey?.text ?? "").font(.system(.body, design: .monospaced)).textSelection(.enabled).privacySensitive().accessibilityIdentifier("pairing-text") } else { Button("Show the pairing code") { showsCode = true }.accessibilityIdentifier("show-code") } } footer: { Text("Enter this on your other device, with the same folder. Anyone with the code and the folder can read what is shared.") }
-                Section { Button("Stop on this phone", role: .destructive) { model.stopSync() } }
+                Section { Button("Stop on this phone", role: .destructive) { Task { await model.stopSync() } } }
             } else {
                 Section {
                     TextField("Pairing code from the other device", text: $code, axis: .vertical).font(.system(.body, design: .monospaced)).textInputAutocapitalization(.characters).autocorrectionDisabled().accessibilityIdentifier("pairing-code")
                     if badCode { Text("That code has a mistake in it.").font(.footnote).foregroundStyle(look.danger) }
-                    Button("Choose a folder") { if !code.isEmpty, PairingKey(text: code) == nil { badCode = true } else { badCode = false; if let u = Launch.value("folder") { start(URL(fileURLWithPath: u, isDirectory: true)) } else { picking = true } } }.accessibilityIdentifier("choose-folder")
-                } footer: { Text("Pick a folder your devices can all see, such as one in iCloud Drive. Marks, tasks, events, courses’ looks and themes are shared, sealed with a code only your devices have. Leave the code empty on the first device.\n\nEarly version: two phones can use this now. Nexus Desk cannot yet.") }
+                    Button("Choose a folder") { badCode = (try? PairingKey.entered(code)) == nil && !code.isEmpty; guard !badCode else { return }; if let u = Launch.value("folder") { start(URL(fileURLWithPath: u, isDirectory: true)) } else { picking = true } }.accessibilityIdentifier("choose-folder")
+                } footer: { Text("Pick a folder your devices can all see, such as one in iCloud Drive. Marks, tasks, events, courses’ looks and themes are shared, sealed with a code only your devices have. Leave the code empty on the first device.") }
                 if let p = model.sync.problem { Section { Text(p).foregroundStyle(look.warning) } }
             }
         }
         .formScreen(look).navigationTitle("Other devices")
         .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { if case .success(let u) = $0 { let ok = u.startAccessingSecurityScopedResource(); start(u); if ok { u.stopAccessingSecurityScopedResource() } } }
-        .onAppear { sharesGrades = model.home.map { DeviceExchange.sharesGrades(home: $0) } ?? false }
-        .onChange(of: sharesGrades) { _, on in guard let h = model.home, DeviceExchange.sharesGrades(home: h) != on else { return }; try? DeviceExchange.shareGrades(on, home: h); Task { await model.syncDevices() } }
+        .onAppear { sharesGrades = model.home.map { DeviceExchange.sharesGrades(home: $0) } ?? false; takesGrades = model.home.map { DeviceExchange.takesGrades(home: $0) } ?? true }
+        .onChange(of: sharesGrades) { _, on in if let h = model.home, DeviceExchange.sharesGrades(home: h) != on { model.shareGrades(on) } }
+        .onChange(of: takesGrades) { _, on in if let h = model.home, DeviceExchange.takesGrades(home: h) != on { model.acceptGrades(on) } }
     }
-    private func start(_ u: URL) { model.startSync(folder: u, key: PairingKey(text: code) ?? PairingKey()); code = ""; Task { await model.syncDevices() } }
+    private func start(_ u: URL) { guard model.startSync(folder: u, code: code) else { badCode = model.sync.problem == nil; return }; code = ""; Task { await model.syncDevices() } }
     private func said(_ r: DeviceExchange.Report) -> String {
         var out = [r.devices == 0 ? "No other device has written here yet." : "Read \(r.devices) other \(r.devices == 1 ? "device" : "devices")."]
         if r.foreign > 0 { out.append("\(r.foreign) \(r.foreign == 1 ? "file belongs" : "files belong") to another account or code and \(r.foreign == 1 ? "was" : "were") left alone.") }

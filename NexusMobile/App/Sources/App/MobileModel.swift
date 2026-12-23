@@ -19,6 +19,10 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses }
     private(set) var picturesVersion = 0
     @ObservationIgnored private(set) var store: Store?
     @ObservationIgnored private(set) var home: URL?
+    @ObservationIgnored let exchange = ExchangeRunner()
+    /// Unit tests put their own school or folder here.
+    @ObservationIgnored var testSources: [SchoolSource]?
+    @ObservationIgnored var transport: SyncTransport?
 
     var tab = AppTab.today
     var courseToOpen: UUID?
@@ -62,7 +66,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses }
     func reload() {
         guard let store, let home else { return }
         data = store.data
-        let g = GradeShare.read(in: home.appendingPathComponent("Grades", isDirectory: true)).flatMap { $0.account == nil || $0.account == data.syncLink?.account ? $0 : nil }
+        let g = DeviceExchange.grades(home: home, account: data.syncLink?.account)
         grades = g?.courses ?? [:]; gradesAt = g.map { Date(timeIntervalSince1970: $0.at / 1000) }
         picturesVersion += 1
         derive()
@@ -77,7 +81,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses }
         do { try store.mutate { body(&$0) } } catch { notice = Notice(text: "That could not be saved. \(error.localizedDescription)"); return false }
         data = store.data; derive()
         if let name { let u = UndoChange(before: before, after: store.data); if !u.isEmpty { notice = Notice(text: name, undo: u) } }
-        sync.changed(self)
+        syncSoon()
         return true
     }
     func undo() {
@@ -133,19 +137,14 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses }
         school = SchoolState(); school.lastRead = s.data.syncRuns.filter { $0.status != .failed }.map(\.date).max(); sync = SyncState(); sync.load(a)
         reload()
     }
-    /// Pictures are kept in the open account's folder, so the account never changes under a running exchange.
-    private var isExchanging: Bool {
-        if sync.isRunning { notice = Notice(text: "Still exchanging with your devices. Try again in a moment.") }
-        return sync.isRunning
-    }
-    func exchangeToEnd() async { for _ in 0..<300 where sync.isRunning { try? await Task.sleep(for: .milliseconds(100)) } }
+    /// An exchange belongs to the account it began with, so that account stays open until it has really ended. Switching ends it first.
     func use(_ id: UUID) {
-        guard !isExchanging else { return }
+        if exchange.isBusy { Task { await exchange.stop(); use(id) }; return }
         guard let a = book.accounts.first(where: { $0.id == id }), id != book.currentID else { return }
-        do { try open(a); book.currentID = id; try book.save(); tab = .today } catch { notice = Notice(text: "That account could not be opened. \(error.localizedDescription)"); if let old = book.current { try? open(old) } }
+        do { try open(a); book.currentID = id; try book.save(); tab = .today; Task { await syncDevices() } } catch { notice = Notice(text: "That account could not be opened. \(error.localizedDescription)"); if let old = book.current { try? open(old) } }
     }
     @discardableResult func add(_ a: PhoneAccount) -> Bool {
-        guard !isExchanging else { return false }
+        guard !exchange.isBusy else { notice = Notice(text: "Still exchanging with your devices. Try again in a moment."); return false }
         do { try open(a); book.accounts.append(a); book.currentID = a.id; try book.save(); return true } catch { problem = error.localizedDescription; return false }
     }
     func update(_ body: (inout PhoneAccount) -> Void) {
@@ -164,7 +163,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses }
     }
     /// Removes an account's data from this phone: its folder, its secrets and its web session.
     func remove(_ id: UUID) async {
-        await exchangeToEnd(); guard !isExchanging else { return }
+        if book.currentID == id { school.reading = nil; await exchange.stop() }
         guard let a = book.accounts.first(where: { $0.id == id }) else { return }
         if book.currentID == id { store = nil; home = nil; AppPaths.home = nil; data = AppData(); grades = [:]; derive() }
         for n in Secrets.Name.allCases { try? Secrets.write(nil, n, id) }

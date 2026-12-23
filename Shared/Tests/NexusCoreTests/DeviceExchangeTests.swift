@@ -4,10 +4,12 @@ import XCTest
 /// A desk and a phone of one invented student, exchanging sealed files.
 @MainActor final class DeviceExchangeTests: XCTestCase {
     final class Memory: SyncTransport { var files: [String: Data] = [:]; var offline = false, cut = false
+        /// Something the person does while a file is on its way.
+        var during: ((String) async throws -> Void)?
         struct Offline: Error {}
         func names() async throws -> [String] { if offline { throw Offline() }; return Array(files.keys) }
-        func read(_ n: String) async throws -> Data { if offline { throw Offline() }; return files[n]! }
-        func write(_ n: String, _ d: Data) async throws { if offline { throw Offline() }; files[n] = cut ? Data(d.prefix(d.count / 2)) : d }
+        func read(_ n: String) async throws -> Data { try await during?("read " + n); if offline { throw Offline() }; return files[n]! }
+        func write(_ n: String, _ d: Data) async throws { try await during?("write " + n); if offline { throw Offline() }; files[n] = cut ? Data(d.prefix(d.count / 2)) : d }
     }
     struct Device { let store: Store, home: URL }
     private let account = SyncAccount(host: "demo.schoology.com", userId: "4242"), key = PairingKey()
@@ -32,6 +34,8 @@ import XCTest
         return ImportPayload(format: ImportPayload.formatName, formatVersion: 1, courses: [.init(id: "7101", name: "Biology 2")], assignments: [i], account: account)
     }
     private func grades(_ letter: String, at: Double) -> GradeSnapshot { GradeSnapshot(v: 1, at: at, courses: ["7101": CourseGrade(period: "S1", letter: letter, pct: 91, at: at, src: "schoology", series: [], changes: [])], account: account) }
+    /// What a screen would show: this device's own and what others gave it.
+    private func seen(_ d: Device) -> GradeSnapshot? { DeviceExchange.grades(home: d.home, account: account) }
     private func held(_ d: Device) -> GradeSnapshot? { GradeShare.read(in: d.home.appendingPathComponent("Grades")) }
 
     func testEverythingArrivesOnceAndRepeatingChangesNothing() async throws {
@@ -114,13 +118,13 @@ import XCTest
     func testGradesNeedConsentAndWithdrawalErasesThem() async throws {
         let desk = try device(), phone = try device(), t = Memory(), now = Date().timeIntervalSince1970 * 1000
         XCTAssertTrue(GradeShare.write(grades("A", at: now), to: desk.home.appendingPathComponent("Grades")))
-        try await sync(desk, t); try await sync(phone, t); XCTAssertNil(held(phone), "not shared yet")
+        try await sync(desk, t); try await sync(phone, t); XCTAssertNil(seen(phone), "not shared yet")
         try DeviceExchange.shareGrades(true, home: desk.home); try await sync(desk, t); let shared = t.files; try await sync(phone, t)
-        XCTAssertEqual(held(phone)?.courses["7101"]?.letter, "A")
+        XCTAssertEqual(seen(phone)?.courses["7101"]?.letter, "A")
         try DeviceExchange.shareGrades(false, home: desk.home, now: Date().addingTimeInterval(1)); try await sync(desk, t); try await sync(phone, t)
-        XCTAssertNil(held(phone), "withdrawn"); XCTAssertNotNil(held(desk), "the device that read them keeps them")
+        XCTAssertNil(seen(phone), "withdrawn"); XCTAssertNotNil(held(desk), "the device that read them keeps them")
         for (k, v) in shared { t.files[k] = v }
-        try await sync(phone, t); XCTAssertNil(held(phone), "an old copy does not bring them back")
+        try await sync(phone, t); XCTAssertNil(seen(phone), "an old copy does not bring them back")
     }
 
     func testAnOlderReadingOfSchoologyNeverUndoesANewerOne() async throws {
@@ -143,7 +147,125 @@ import XCTest
         let again = try await sync(phone, t); XCTAssertEqual(again.pictures, 0)
     }
 
+    // MARK: Found in the review of 42413f9: things that happen while an exchange waits for a file
+
+    private func picture(_ n: UInt8) -> String { "data:image/png;base64," + (Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) + Data(repeating: n, count: 60)).base64EncodedString() }
+    private func giveCover(_ d: Device, _ picture: String) throws {
+        XCTAssertNotEqual(AssetStore.store(picture, in: d.home.appendingPathComponent("Assets")), .refused)
+        try d.store.mutate { x in ExtensionImport.apply(self.work(), to: &x) }; try d.store.mutate { $0.courses[0].cover = "asset:" + AssetStore.id(of: picture) }
+    }
+
+    /// Withdrawing while files are being read, or while this device's own is being written, must hold and must reach the others.
+    func testWithdrawingDuringAnExchangeHolds() async throws {
+        for moment in ["read", "write"] {
+            let desk = try device(), phone = try device(), t = Memory(), now = Date().timeIntervalSince1970 * 1000
+            XCTAssertTrue(GradeShare.write(grades("A", at: now), to: desk.home.appendingPathComponent("Grades")))
+            try DeviceExchange.shareGrades(true, home: desk.home); try await sync(phone, t); try await sync(desk, t); try await sync(phone, t)
+            XCTAssertNotNil(seen(phone), moment)
+            t.during = { if $0.hasPrefix(moment) { t.during = nil; try DeviceExchange.shareGrades(false, home: desk.home, now: Date().addingTimeInterval(1)) } }
+            try await sync(desk, t)
+            XCTAssertFalse(DeviceExchange.sharesGrades(home: desk.home), "\(moment): the answer is not overwritten"); try await sync(phone, t)
+            XCTAssertNil(seen(phone), "\(moment): the phone was told")
+        }
+    }
+    /// The phone's own readings are its own: another device's grades are shown beside them and leave without taking them along.
+    func testAnotherDevicesGradesNeverReplaceThisOnesHistory() async throws {
+        let desk = try device(), phone = try device(), t = Memory(), now = Date().timeIntervalSince1970 * 1000
+        var mine = grades("B", at: now - 1000); mine.courses["7101"]?.series = [[now - 9000, 80], [now - 1000, 84]]
+        XCTAssertTrue(GradeShare.write(mine, to: phone.home.appendingPathComponent("Grades"))); let recorded = held(phone)
+        XCTAssertTrue(GradeShare.write(grades("A", at: now), to: desk.home.appendingPathComponent("Grades")))
+        try DeviceExchange.shareGrades(true, home: desk.home); try await sync(desk, t); try await sync(phone, t)
+        XCTAssertEqual(held(phone), recorded); XCTAssertEqual(seen(phone)?.courses["7101"]?.letter, "A", "the newer reading is shown")
+        try DeviceExchange.shareGrades(false, home: desk.home, now: Date().addingTimeInterval(1)); try await sync(desk, t); try await sync(phone, t)
+        XCTAssertEqual(held(phone), recorded); XCTAssertEqual(seen(phone)?.courses["7101"]?.letter, "B")
+    }
+    /// Two accounts may use the same folder and the same picture. Neither may stand in the other's way.
+    func testTheSamePictureOfTwoAccountsInOneFolder() async throws {
+        let bob = SyncAccount(host: "demo.schoology.com", userId: "5353"), bobKey = PairingKey(), p = picture(7), t = Memory()
+        let a1 = try device(), a2 = try device(), b1 = try device(bob), b2 = try device(bob), b = DeviceExchange(account: bob, key: bobKey)
+        try giveCover(a1, p); _ = AssetStore.store(p, in: b1.home.appendingPathComponent("Assets"))
+        try b1.store.mutate { x in var w = self.work(); w.account = bob; ExtensionImport.apply(w, to: &x) }; try b1.store.mutate { $0.courses[0].cover = "asset:" + AssetStore.id(of: p) }
+        try await sync(a1, t); try await sync(b1, t, b); let ra = try await sync(a2, t), rb = try await sync(b2, t, b)
+        XCTAssertEqual(ra.pictures, 1); XCTAssertEqual(rb.pictures, 1, "the second account's picture arrives too")
+        XCTAssertTrue(t.files.keys.allSatisfy { !$0.contains(AssetStore.id(of: p)) }, "a name does not say which picture it is")
+    }
+    /// A picture cut short on the way is sent again.
+    func testAPictureCutShortIsRepaired() async throws {
+        let desk = try device(), phone = try device(), t = Memory(), p = picture(9); try giveCover(desk, p)
+        try await sync(desk, t); let name = try XCTUnwrap(t.files.keys.first { $0.hasPrefix("p-") }); t.files[name] = t.files[name]!.prefix(30)
+        for _ in 0..<2 { try await sync(phone, t); try await sync(desk, t) }; try await sync(phone, t)
+        XCTAssertEqual(AssetStore.read(AssetStore.id(of: p), in: phone.home.appendingPathComponent("Assets")), p)
+    }
+    /// The account shown may change while an exchange ends. What it still writes goes where it began.
+    func testPicturesGoToTheFolderTheExchangeBeganWith() async throws {
+        let desk = try device(), phone = try device(), stranger = try device(), t = Memory(), p = picture(11); try giveCover(desk, p); try await sync(desk, t)
+        t.during = { _ in AppPaths.home = stranger.home }
+        try await sync(phone, t); let id = AssetStore.id(of: p)
+        XCTAssertNil(AssetStore.read(id, in: stranger.home.appendingPathComponent("Assets"))); XCTAssertEqual(AssetStore.read(id, in: phone.home.appendingPathComponent("Assets")), p)
+    }
+    /// What cannot be read back is not taken for "never agreed": nothing is sent until it can be.
+    func testAnUnreadableMemoryStopsTheExchange() async throws {
+        let desk = try device(), t = Memory(); try DeviceExchange.shareGrades(true, home: desk.home); try DeviceExchange.shareGrades(false, home: desk.home)
+        try Data("{".utf8).write(to: desk.home.appendingPathComponent("exchange.json"))
+        do { try await sync(desk, t); XCTFail("it went on") } catch {}
+        XCTAssertTrue(t.files.isEmpty)
+    }
+    /// Stopping ends it: nothing is taken or written afterwards.
+    func testStoppingEndsTheExchange() async throws {
+        let desk = try device(), phone = try device(), t = Memory(); try desk.store.mutate { $0.tasks = [TaskItem(title: "Later")] }; try await sync(desk, t)
+        let before = t.files.count, x = DeviceExchange(account: account, key: key)
+        let run = Task { @MainActor in try await x.run(phone.store, via: t, home: phone.home) }
+        t.during = { _ in run.cancel() }
+        do { _ = try await run.value; XCTFail("it went on") } catch { XCTAssertTrue(error is CancellationError, "\(error)") }
+        XCTAssertTrue(phone.store.data.tasks.isEmpty); XCTAssertEqual(t.files.count, before)
+    }
+
+    /// Grades from other devices can be refused here, and had again later.
+    func testRefusingGradesFromOtherDevices() async throws {
+        let desk = try device(), phone = try device(), t = Memory()
+        XCTAssertTrue(GradeShare.write(grades("A", at: Date().timeIntervalSince1970 * 1000), to: desk.home.appendingPathComponent("Grades")))
+        try DeviceExchange.shareGrades(true, home: desk.home); try await sync(desk, t); try await sync(phone, t); XCTAssertNotNil(seen(phone))
+        t.during = { _ in t.during = nil; try DeviceExchange.acceptGrades(false, home: phone.home) }
+        try await sync(phone, t); XCTAssertNil(seen(phone), "refused while a file was on its way")
+        try await sync(phone, t); XCTAssertNil(seen(phone)); try DeviceExchange.acceptGrades(true, home: phone.home); try await sync(phone, t); XCTAssertNotNil(seen(phone))
+    }
+    /// A reading that stopped half way does not keep out what a complete, older one knows, and is not passed on as complete.
+    func testAnIncompleteReadingIsFilledInAndNotCalledComplete() async throws {
+        let desk = try device(), phone = try device(), t = Memory(); var two = work(due: "2026-12-18"), second = two.assignments[0]; second.schoologyId = "81002"; second.title = "Quiz"; two.assignments.append(second)
+        try desk.store.mutate { d in ExtensionImport.apply(two, to: &d, now: Date().addingTimeInterval(-3600)) }
+        var half = work(due: "2026-12-21"); half.complete = false; try phone.store.mutate { d in ExtensionImport.apply(half, to: &d, now: Date()) }
+        try await sync(desk, t); try await sync(phone, t)
+        XCTAssertEqual(Set(phone.store.data.assignments.map(\.title)), ["Lab report", "Quiz"])
+        XCTAssertEqual(DueDate.day(phone.store.data.assignments.first { $0.title == "Lab report" }!.dueDate!, hasTime: false, calendar: .current).description, "2026-12-21")
+        XCTAssertEqual(try DeviceExchange(account: account, key: key).envelope(phone.store.data, replica: "phone-1", home: phone.home).work?.payload.complete, false)
+    }
+    func testOneExchangeAtATimeAndStoppingWaitsForItsEnd() async throws {
+        let r = ExchangeRunner(); var began = 0, ended = 0, heard = 0
+        let job: ExchangeRunner.Job = { began += 1; defer { ended += 1 }; for _ in 0..<20 { try? await Task.sleep(for: .milliseconds(5)) }; try Task.checkCancellation(); return DeviceExchange.Report() }
+        let first = Task { await r.run(job) { _ in heard += 1 } }; await Task.yield(); try await Task.sleep(for: .milliseconds(10))
+        await r.run(job) { _ in heard += 1 }; await first.value
+        XCTAssertEqual([began, ended, heard], [2, 2, 2], "asked for during the first: once more, never at the same time"); XCTAssertFalse(r.isBusy)
+        let last = Task { await r.run(job) { _ in heard += 1 } }; try await Task.sleep(for: .milliseconds(10)); XCTAssertTrue(r.isBusy)
+        await r.stop(); XCTAssertEqual(ended, 3, "really over"); XCTAssertFalse(r.isBusy); XCTAssertEqual(heard, 2, "a stopped one reports nothing"); await last.value
+    }
+
+    /// Scores on single assignments follow the same consent: not sharing them blanks nobody's, and withdrawing takes back what was given.
+    func testScoresFollowConsent() async throws {
+        let desk = try device(), phone = try device(), t = Memory()
+        func scored(_ g: String?) -> ImportPayload { var w = work(); w.assignments[0].grade = g; return w }
+        func score(_ d: Device) -> String? { d.store.data.assignments.first?.school?.grade }
+        try desk.store.mutate { d in ExtensionImport.apply(scored("18 / 20"), to: &d, now: Date().addingTimeInterval(-3600)) }
+        try phone.store.mutate { d in ExtensionImport.apply(scored(nil), to: &d, now: Date().addingTimeInterval(-60)) }
+        try await sync(phone, t); try await sync(desk, t); XCTAssertEqual(score(desk), "18 / 20", "a phone that shares no grades blanks none")
+        let other = try device(); try await sync(other, t); XCTAssertNil(score(other))
+        try DeviceExchange.shareGrades(true, home: desk.home); try desk.store.mutate { d in ExtensionImport.apply(scored("19 / 20"), to: &d, now: Date()) }
+        try await sync(desk, t); try await sync(phone, t); XCTAssertEqual(score(phone), "19 / 20")
+        try DeviceExchange.shareGrades(false, home: desk.home, now: Date().addingTimeInterval(1)); try await sync(desk, t); try await sync(phone, t)
+        XCTAssertNil(score(phone), "withdrawn"); XCTAssertEqual(score(desk), "19 / 20")
+    }
+
     func testPairingCode() {
+        XCTAssertNil(try PairingKey.entered(" \n")); XCTAssertEqual(try PairingKey.entered(key.text), key); XCTAssertThrowsError(try PairingKey.entered("ABCD-EFGH")); XCTAssertThrowsError(try PairingKey.entered(String(key.text.dropLast())))
         XCTAssertEqual(PairingKey(text: key.text), key); XCTAssertEqual(PairingKey(text: " " + key.text.lowercased().replacingOccurrences(of: "-", with: " ")), key)
         var typed = Array(key.text); typed[3] = typed[3] == "A" ? "B" : "A"; XCTAssertNil(PairingKey(text: String(typed))); XCTAssertNil(PairingKey(text: "ABCD"))
     }

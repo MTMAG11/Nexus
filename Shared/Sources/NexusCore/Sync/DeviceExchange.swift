@@ -36,6 +36,13 @@ public struct PairingKey: Equatable, Sendable {
         guard out.count == 33, Self.check(out.prefix(32)) == out[32] else { return nil }
         bytes = Data(out.prefix(32))
     }
+    public struct Mistyped: Error, Equatable {}
+    /// What was typed as a code: nil when nothing was, which means "this is the first device". A code with a mistake in it is never that.
+    public static func entered(_ text: String) throws -> PairingKey? {
+        guard text.contains(where: { $0.isLetter || $0.isNumber }) else { return nil }
+        guard let k = PairingKey(text: text) else { throw Mistyped() }
+        return k
+    }
 }
 
 /// Exchanges everything two devices of one person share, through any `SyncTransport`. Each device writes one file, always whole, and reads the
@@ -67,9 +74,24 @@ public struct DeviceExchange {
     }
     struct Grades: Codable, Equatable { var shared: Bool; var at: Double; var snapshot: GradeSnapshot? }
     struct Work: Codable { var readAt: Double; var payload: ImportPayload }
-    struct Envelope: Codable { var v = 1; var replica: String; var account: SyncAccount; var values: [WireValue]; var grades: Grades?; var work: Work? }
-    /// What was already taken from each device, so an old file that comes back changes nothing. `gradesFrom` is whose grades are shown.
-    struct Memory: Codable { var grades: [String: Double] = [:]; var work: [String: Double] = [:]; var gradesFrom: String?; var mine: Grades? }
+    struct Envelope: Codable {
+        var v = 1; var replica: String; var account: SyncAccount; var values: [WireValue]; var grades: Grades?; var work: Work?
+        /// Pictures this device found cut short, for whoever holds them to send again.
+        var resend: [String]?
+    }
+    /// What was already taken from each device, so an old file that comes back changes nothing, and what the student agreed to here. It is read
+    /// and written in one step each time (`update`), never carried across a wait: an answer given meanwhile must not be written over.
+    struct Memory: Codable {
+        var grades: [String: Double] = [:]; var work: [String: Double] = [:]; var mine: Grades?
+        /// The time on the last grades sent, so a withdrawal is always newer than what it withdraws.
+        var sent: Double?
+        /// Scores on single assignments that came from another device, by device and Schoology's id: erased when it withdraws them.
+        var scores: [String: [String: String]]?
+        /// Grades from other devices are not wanted here.
+        var refuses: Bool?
+        /// First alpha only: whose grades had been put in place of this device's own.
+        var gradesFrom: String?
+    }
 
     enum Opened { case ok(Data), foreign, damaged }
     private func mark(_ purpose: String) -> Data { Data(SHA256.hash(data: key.bytes + Data("|\(account.scope)|\(purpose)".utf8)).prefix(8)) }
@@ -87,30 +109,78 @@ public struct DeviceExchange {
     }
 
     private static func memoryFile(_ home: URL) -> URL { home.appendingPathComponent("exchange.json") }
-    static func memory(_ home: URL) -> Memory { (try? Data(contentsOf: memoryFile(home))).flatMap { try? JSONDecoder().decode(Memory.self, from: $0) } ?? Memory() }
+    /// Throws when something is there and cannot be read: that is not the same as never having agreed to anything.
+    static func memory(_ home: URL) throws -> Memory {
+        let f = memoryFile(home)
+        guard FileManager.default.fileExists(atPath: f.path) else { return Memory() }
+        guard let d = try? Data(contentsOf: f), let m = try? JSONDecoder().decode(Memory.self, from: d) else { throw StoreError("What was agreed with your other devices could not be read. Nothing was sent. Turn sharing grades on or off to settle it.") }
+        return m
+    }
+    @discardableResult private static func update(_ home: URL, _ body: (inout Memory) throws -> Void) throws -> Memory {
+        var m = try memory(home); try body(&m); try remember(m, home); return m
+    }
     private static func remember(_ m: Memory, _ home: URL) throws {
         let f = memoryFile(home); try JSONEncoder().encode(m).write(to: f, options: .atomic); FilePermissions.restrict(f)
     }
 
     /// Says whether this device's grades may travel. Withdrawing is sent too, so other devices erase what this one gave them.
     public static func shareGrades(_ on: Bool, home: URL, now: Date = Date()) throws {
-        var m = memory(home)
-        if !on, m.mine == nil { return }
-        m.mine = Grades(shared: on, at: now.timeIntervalSince1970 * 1000, snapshot: nil)
+        let held = try? memory(home)
+        if !on, let held, held.mine == nil { return }
+        var m = held ?? Memory()                                    // unreadable: the answer given now settles it
+        m.mine = Grades(shared: on, at: max(now.timeIntervalSince1970 * 1000, (m.sent ?? 0) + 1), snapshot: nil)
         try remember(m, home)
     }
-    public static func sharesGrades(home: URL) -> Bool { memory(home).mine?.shared == true }
+    public static func sharesGrades(home: URL) -> Bool { (try? memory(home))?.mine?.shared == true }
+
+    public static func takesGrades(home: URL) -> Bool { (try? memory(home))?.refuses != true }
+    /// Whether other devices' grades are kept here. Refusing erases what they gave; accepting again takes them at the next exchange.
+    public static func acceptGrades(_ on: Bool, home: URL) throws {
+        try update(home) { m in
+            m.refuses = on ? nil : true
+            guard !on else { return }
+            for r in givers(home) { m.grades[r] = nil; guard GradeShare.erase(in: given(home, by: r)) else { throw StoreError("Grades from another device could not be erased.") } }
+        }
+    }
+
+    /// Grades another device gave are kept apart from this device's own, which is the student's recorded history and is never replaced or erased by them.
+    static func given(_ home: URL, by replica: String) -> URL { home.appendingPathComponent("GradesFrom/\(replica)", isDirectory: true) }
+    private static func own(_ home: URL) -> URL { home.appendingPathComponent("Grades", isDirectory: true) }
+    private static func givers(_ home: URL) -> [String] { ((try? FileManager.default.contentsOfDirectory(atPath: home.appendingPathComponent("GradesFrom").path)) ?? []).filter(SharedSync.isReplica).sorted() }
+
+    /// The grades to show: for each course the newest reading, with every reading any of the devices recorded. `mine` false leaves this device's own out.
+    public static func grades(home: URL, account: SyncAccount?, mine: Bool = true) -> GradeSnapshot? {
+        let all = ((mine ? [own(home)] : []) + givers(home).map { given(home, by: $0) }).compactMap { GradeShare.read(in: $0) }.filter { $0.account == nil || $0.account == account }
+        guard var out = all.max(by: { $0.at < $1.at }) else { return nil }
+        for s in all { for (id, c) in s.courses {
+            guard let had = out.courses[id] else { out.courses[id] = c; continue }
+            var new = c.at > had.at ? c : had
+            var seen = Set<[Double]>(); new.series = (had.series + c.series).filter { seen.insert($0).inserted }.sorted { ($0.first ?? 0) < ($1.first ?? 0) }
+            new.changes = had.changes + c.changes.filter { !had.changes.contains($0) }
+            out.courses[id] = new
+        } }
+        return out
+    }
 
     /// Reads every other device's file, then writes this one's. `home` is the folder of this account's data.
     @MainActor
     public func run(_ store: Store, via transport: SyncTransport, home: URL, now: Date = Date()) async throws -> Report {
-        guard store.data.syncLink?.account == account else { throw StoreError("This account is not the one these changes belong to.") }
-        var report = Report(), memory = Self.memory(home)
+        func still() throws { try Task.checkCancellation(); guard store.data.syncLink?.account == account else { throw StoreError("This account is not the one these changes belong to.") } }
+        try still()
+        if let from = try Self.memory(home).gradesFrom {            // the first alpha put them in place of this device's own
+            if SharedSync.isReplica(from), let s = GradeShare.read(in: Self.own(home)), GradeShare.write(s, to: Self.given(home, by: from)) { GradeShare.erase(in: Self.own(home)) }
+            try Self.update(home) { $0.gradesFrom = nil }
+        }
+        if try Self.memory(home).refuses == true { for d in (try Self.memory(home).scores ?? [:]).keys { try dropScores(of: d, in: store, home: home) } }
+        var report = Report(), asked = Set<String>()
         let before = store.data
         let mine = store.replica + Self.suffix
         let names = try await transport.names().filter { $0.hasSuffix(Self.suffix) }
+        try still()
         for name in names.sorted() where !name.hasPrefix("p-") && name != mine {
-            guard let raw = try? await transport.read(name), raw.count <= Self.maxBytes else { report.damaged += 1; continue }
+            let raw = try? await transport.read(name)
+            try still()
+            guard let raw, raw.count <= Self.maxBytes else { report.damaged += 1; continue }
             switch open(raw, "device") {
             case .foreign: report.foreign += 1
             case .damaged: report.damaged += 1
@@ -120,68 +190,114 @@ public struct DeviceExchange {
                 guard version.v == 1 else { report.newer += 1; continue }
                 guard let e = try? JSONDecoder().decode(Envelope.self, from: plain), e.account == account, SharedSync.isReplica(e.replica) else { report.damaged += 1; continue }
                 if e.replica == store.replica { continue }
-                try take(e, into: store, memory: &memory, home: home, now: now)
+                try take(e, into: store, home: home, now: now)
+                asked.formUnion(e.resend ?? [])
                 report.devices += 1
             }
         }
         try store.mutate(stamping: false) { TaskSync.project(&$0, keys: nil, now: now) }        // a course that has only now arrived
-        report.pictures = await pictures(store, names: Set(names), via: transport)
+        let (taken, broken) = try await pictures(store, home: home, names: Set(names), asked: asked, via: transport)
+        report.pictures = taken
+        try still()
         var after = store.data; after.syncLink?.lastExchange = before.syncLink?.lastExchange; after.syncLink?.modifiedAt = before.syncLink?.modifiedAt ?? now
         report.changed = after != before || report.pictures > 0
-        try Self.remember(memory, home)
-        try await transport.write(mine, try seal(try JSONEncoder().encode(envelope(store.data, replica: store.replica, home: home, memory: memory)), "device"))
+        // Written from what is true at that moment, and again if the student changed their answer about grades while it was on its way.
+        for _ in 0..<5 {
+            var e = try envelope(store.data, replica: store.replica, home: home); e.resend = broken.isEmpty ? nil : broken
+            if let at = e.grades?.at { try Self.update(home) { $0.sent = max($0.sent ?? 0, at) } }
+            let answer = try Self.memory(home).mine
+            try await transport.write(mine, try seal(try JSONEncoder().encode(e), "device"))
+            if try Self.memory(home).mine == answer { break }
+            try still()
+        }
         return report
     }
 
-    @MainActor private func take(_ e: Envelope, into store: Store, memory: inout Memory, home: URL, now: Date) throws {
+    /// Erases the scores one device gave, where nothing newer has replaced them.
+    @MainActor private func dropScores(of replica: String, in store: Store, home: URL) throws {
+        guard let given = try Self.memory(home).scores?[replica] else { return }
+        try store.mutate { d in for i in d.assignments.indices { if let id = d.assignments[i].schoologyID, let g = given[id], d.assignments[i].school?.grade == g { d.assignments[i].school?.grade = nil } } }
+        try Self.update(home) { $0.scores?[replica] = nil }
+    }
+
+    /// Files one device's news in one step: nothing here waits.
+    @MainActor private func take(_ e: Envelope, into store: Store, home: URL, now: Date) throws {
         // Schoolwork first: marks and looks need the work and the courses to be there.
-        if let w = e.work, w.readAt > (memory.work[e.replica] ?? 0) {
-            // Whichever device read Schoology last is right. An older reading never undoes a newer one.
-            let own = Self.lastRead(store.data).map { $0.timeIntervalSince1970 * 1000 } ?? 0
-            if w.readAt > own {
-                try store.mutate { d in ExtensionImport.apply(w.payload, to: &d, now: Date(timeIntervalSince1970: w.readAt / 1000)) }
+        if var w = e.work, w.readAt > (try Self.memory(home).work[e.replica] ?? 0) {
+            // Whichever device read Schoology last is right. An older reading never undoes a newer one; it only fills in what a newer but
+            // incomplete one did not reach.
+            // A device that does not share grades says nothing about scores; that is not the same as there being none.
+            let had = Dictionary(store.data.assignments.compactMap { a in a.schoologyID.flatMap { id in a.school?.grade.map { (id, $0) } } }, uniquingKeysWith: { a, _ in a })
+            let shares = e.grades?.shared == true, wanted = try shares && Self.memory(home).refuses != true
+            if !wanted { for i in w.payload.assignments.indices { w.payload.assignments[i].grade = w.payload.assignments[i].schoologyId.flatMap { had[$0] } } }
+            let own = Self.lastRead(store.data), at = Date(timeIntervalSince1970: w.readAt / 1000)
+            if w.readAt > (own.map { $0.date.timeIntervalSince1970 * 1000 } ?? 0) {
+                try store.mutate { d in ExtensionImport.apply(w.payload, to: &d, now: at) }
+            } else if own?.complete == false {
+                var rest = w.payload; let held = Set(store.data.assignments.compactMap(\.schoologyID))
+                rest.assignments.removeAll { $0.schoologyId.map(held.contains) ?? true }; rest.complete = false
+                if !rest.assignments.isEmpty { try store.mutate { d in ExtensionImport.apply(rest, to: &d, now: at) } }
             }
-            memory.work[e.replica] = w.readAt
+            let new = !wanted ? [:] : Dictionary(store.data.assignments.compactMap { a in a.schoologyID.flatMap { id in a.school?.grade.flatMap { had[id] == $0 ? nil : (id, $0) } } }, uniquingKeysWith: { a, _ in a })
+            try Self.update(home) { $0.work[e.replica] = w.readAt; if !new.isEmpty { $0.scores = ($0.scores ?? [:]).merging([e.replica: new]) { $0.merging($1) { _, n in n } } } }
         }
         try store.mutate { d in SharedSync.receive(SyncBatch(account: account, replica: e.replica, link: false, values: e.values), in: &d, replica: store.replica, now: now) }
-        if let g = e.grades, g.at > (memory.grades[e.replica] ?? 0) {
-            let folder = home.appendingPathComponent("Grades", isDirectory: true)
-            if g.shared, var snap = g.snapshot.flatMap({ try? JSONEncoder().encode($0) }).flatMap(GradeShare.validate) {
+        let m = try Self.memory(home)
+        if let g = e.grades, g.at > (m.grades[e.replica] ?? 0) {
+            let folder = Self.given(home, by: e.replica)
+            if g.shared {
+                // Not wanted here, not sent with it, or not kept: not remembered as taken, so it can still be had later.
+                guard m.refuses != true, var snap = g.snapshot.flatMap({ try? JSONEncoder().encode($0) }).flatMap(GradeShare.validate) else { return }
                 snap.account = account
-                if (GradeShare.read(in: folder)?.at ?? 0) <= snap.at, GradeShare.write(snap, to: folder) { memory.gradesFrom = e.replica }
-            } else if !g.shared, memory.gradesFrom == e.replica {
-                guard GradeShare.erase(in: folder) else { return }       // asked again next time
-                memory.gradesFrom = nil
-            }
-            memory.grades[e.replica] = g.at
+                guard GradeShare.write(snap, to: folder) else { return }
+            } else { guard GradeShare.erase(in: folder) else { return }; try dropScores(of: e.replica, in: store, home: home) }       // asked again next time
+            try Self.update(home) { $0.grades[e.replica] = g.at }
         }
     }
 
-    static func lastRead(_ data: AppData) -> Date? { data.syncRuns.filter { $0.source == .browserExtension && $0.status != .failed }.map(\.date).max() }
+    static func lastRead(_ data: AppData) -> (date: Date, complete: Bool)? {
+        data.syncRuns.filter { $0.source == .browserExtension && $0.status != .failed }.max { $0.date < $1.date }.map { ($0.date, $0.status == .success) }
+    }
 
-    func envelope(_ data: AppData, replica: String, home: URL, memory: Memory) -> Envelope {
-        var grades = memory.mine
+    func envelope(_ data: AppData, replica: String, home: URL) throws -> Envelope {
+        let memory = try Self.memory(home); var grades = memory.mine
         // Only grades this device read itself are passed on; what another device gave is that device's to share.
-        if grades?.shared == true, memory.gradesFrom == nil, let held = GradeShare.read(in: home.appendingPathComponent("Grades", isDirectory: true)), held.account == nil || held.account == account {
+        if grades?.shared == true, let held = GradeShare.read(in: Self.own(home)), held.account == nil || held.account == account {
             let at = max(grades?.at ?? 0, held.at)
             grades?.snapshot = held; grades?.at = at
         }
-        let work = Self.lastRead(data).map { Work(readAt: $0.timeIntervalSince1970 * 1000, payload: SchoolExport.payload(data, account: account, scores: memory.mine?.shared == true, at: $0)) }
+        let work = Self.lastRead(data).map { last in
+            var p = SchoolExport.payload(data, account: account, scores: memory.mine?.shared == true, at: last.date); p.complete = last.complete
+            return Work(readAt: last.date.timeIntervalSince1970 * 1000, payload: p)
+        }
         return Envelope(replica: replica, account: account, values: data.sharedValues.filter { $0.account == account.scope }.map(\.wire), grades: grades, work: work)
     }
 
-    /// Pictures are named by their content, so each is carried once and checked by whoever takes it.
-    @MainActor private func pictures(_ store: Store, names: Set<String>, via transport: SyncTransport) async -> Int {
+    /// A picture's file is named so that only this account's own devices know which picture it is, and two accounts in one folder never share a file.
+    func pictureName(_ id: String) -> String {
+        let code = HMAC<SHA256>.authenticationCode(for: Data("\(account.scope)|picture|\(id)".utf8), using: SymmetricKey(data: key.bytes))
+        return "p-" + Data(code).prefix(16).map { String(format: "%02x", $0) }.joined() + Self.suffix
+    }
+    /// Each picture is carried once and checked against its content by whoever takes it. Returns how many came and which were found broken.
+    @MainActor private func pictures(_ store: Store, home: URL, names: Set<String>, asked: Set<String>, via transport: SyncTransport) async throws -> (Int, [String]) {
+        let folder = home.appendingPathComponent("Assets", isDirectory: true)
         let wanted = Set((store.data.courses.flatMap { [$0.cover, $0.coverArt] } + [store.data.preferences.look?.backgroundArt]).compactMap { $0 }.filter { $0.hasPrefix("asset:") }.map { String($0.dropFirst(6)) }.filter(AssetStore.isID))
-        var taken = 0
+        var taken = 0, broken: [String] = []
         for id in wanted.sorted() {
-            let name = "p-\(id)" + Self.suffix
-            if let held = AssetStore.read(id) {
-                if !names.contains(name), let sealed = try? seal(Data(held.utf8), name) { try? await transport.write(name, sealed) }
-            } else if names.contains(name), let raw = try? await transport.read(name), raw.count <= Self.maxBytes, case .ok(let plain) = open(raw, name),
-                      let text = String(data: plain, encoding: .utf8), AssetStore.id(of: text) == id, AssetStore.store(text, owner: account.scope) == .stored { taken += 1 }
+            let name = pictureName(id)
+            if let held = AssetStore.read(id, in: folder) {
+                if !names.contains(name) || asked.contains(id), let sealed = try? seal(Data(held.utf8), name) { try? await transport.write(name, sealed) }
+            } else if names.contains(name) {
+                let raw = try? await transport.read(name)
+                try Task.checkCancellation()
+                guard let raw, raw.count <= Self.maxBytes else { continue }
+                if case .ok(let plain) = open(raw, name), let text = String(data: plain, encoding: .utf8), AssetStore.id(of: text) == id {
+                    if AssetStore.store(text, in: folder, owner: account.scope) == .stored { taken += 1 }
+                } else { broken.append(id) }
+            }
+            try Task.checkCancellation()
         }
-        return taken
+        return (taken, broken)
     }
 }
 

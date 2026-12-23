@@ -30,11 +30,100 @@ import NexusCore
     func testCopiesDoNotOutliveAnAccount() throws {
         let f = try AccountBook.newCopy(named: "handout.pdf"); try Data("x".utf8).write(to: f); XCTAssertTrue(FileManager.default.fileExists(atPath: f.path)); AccountBook.clearCopies(); XCTAssertFalse(FileManager.default.fileExists(atPath: f.path))
     }
-    /// The account must not change while an exchange may still be writing pictures into its folder.
-    func testAccountStaysPutDuringAnExchange() {
-        let m = MobileModel(), was = m.book.currentID; m.startSample(.empty); let first = m.book.currentID; m.startSample(.empty); let second = m.book.currentID
-        XCTAssertNotEqual(first, second); m.sync.isRunning = true; m.use(first!); XCTAssertEqual(m.book.currentID, second); XCTAssertEqual(AppPaths.home?.lastPathComponent, second!.uuidString); XCTAssertFalse(m.add(PhoneAccount(kind: .local, name: "x")))
-        m.sync.isRunning = false; m.use(first!); XCTAssertEqual(m.book.currentID, first); XCTAssertEqual(AppPaths.home?.lastPathComponent, first!.uuidString)
-        let done = expectation(description: "removed"); Task { await m.remove(first!); await m.remove(second!); XCTAssertFalse(FileManager.default.fileExists(atPath: AccountBook.home(first!).path)); if let was { m.use(was) }; done.fulfill() }; wait(for: [done], timeout: 15)
+
+    // MARK: Things that happen while something else is under way (review of 42413f9)
+
+    /// A school that answers when it is told to.
+    private final class SlowSchool: SchoolSource {
+        var answer: SchoolReading, wait: CheckedContinuation<Void, Never>?, asked = 0
+        init(_ a: SchoolReading) { answer = a }
+        func read(wantsGrades: Bool) async throws -> SchoolReading { asked += 1; await withCheckedContinuation { wait = $0 }; return answer }
+        func reply() async { while wait == nil { await Task.yield() }; wait?.resume(); wait = nil }
+    }
+    /// A folder that is slow to list, and says when something is written.
+    private final class SlowFolder: SyncTransport, @unchecked Sendable {
+        var wait: CheckedContinuation<Void, Never>?, holds = true, written: [String] = []
+        func names() async throws -> [String] { if holds { await withCheckedContinuation { wait = $0 } }; return [] }
+        func read(_ n: String) async throws -> Data { Data() }
+        func write(_ n: String, _ d: Data) async throws { written.append(n) }
+        func remove(_ n: String) async throws {}
+        @MainActor func reply() async { while wait == nil { await Task.yield() }; wait?.resume(); wait = nil }
+    }
+    private func withModel(_ body: (MobileModel) async throws -> Void) async throws {
+        let m = MobileModel(), was = m.book.currentID, had = Set(m.book.accounts.map(\.id))
+        m.startSample(.empty)
+        var failure: Error?; do { try await body(m) } catch { failure = error }
+        for a in m.book.accounts where !had.contains(a.id) { await m.remove(a.id) }
+        if let was { m.use(was) }; if let failure { throw failure }
+    }
+    private func reading(_ m: MobileModel) -> SchoolReading {
+        var w = SampleData.payload(now: m.now); w.assignments[0].grade = "9 / 10"
+        return SchoolReading(account: SampleData.account, work: w, grades: ["7101": .init(period: "", letter: "A", pct: 95)])
+    }
+    private func recorded(_ m: MobileModel) -> GradeSnapshot? { GradeShare.read(in: m.home!.appendingPathComponent("Grades")) }
+
+    func testTurningGradesOffDuringAReadingKeepsThemOut() async throws {
+        try await withModel { m in
+            let s = SlowSchool(reading(m)); m.testSources = [s]; m.setGrades(false, erase: true); m.setGrades(true)
+            let run = Task { await m.readSchoology() }; while s.wait == nil { await Task.yield() }
+            m.setGrades(false); await s.reply(); await run.value
+            XCTAssertNil(recorded(m)); XCTAssertFalse(m.data.assignments.isEmpty, "the work itself is filed"); XCTAssertTrue(m.data.assignments.allSatisfy { $0.school?.grade == nil })
+        }
+    }
+    func testStoppingGradesKeepsWhatWasRecordedUnlessAsked() async throws {
+        try await withModel { m in
+            let s = SlowSchool(reading(m)); m.testSources = [s]; let run = Task { await m.readSchoology() }; await s.reply(); await run.value
+            let was = recorded(m); XCTAssertEqual(was?.courses["7101"]?.pct, 95); m.setGrades(false); XCTAssertEqual(recorded(m), was)
+            let again = Task { await m.readSchoology() }; await s.reply(); await again.value; XCTAssertEqual(recorded(m), was)
+            m.setGrades(false, erase: true); XCTAssertNil(recorded(m)); XCTAssertTrue(m.grades.isEmpty)
+        }
+    }
+    /// Grades that cannot be read back are set aside, not written over.
+    func testUnreadableGradesAreSetAside() async throws {
+        try await withModel { m in
+            let f = m.home!.appendingPathComponent("Grades"); try FileManager.default.createDirectory(at: f, withIntermediateDirectories: true); try Data("{half".utf8).write(to: f.appendingPathComponent("grades.json"))
+            let s = SlowSchool(reading(m)); m.testSources = [s]; let run = Task { await m.readSchoology() }; await s.reply(); await run.value
+            XCTAssertNotNil(recorded(m)); let aside = try XCTUnwrap(FileManager.default.contentsOfDirectory(atPath: f.path).first { $0.hasPrefix("unreadable-") }); XCTAssertEqual(try Data(contentsOf: f.appendingPathComponent(aside)), Data("{half".utf8))
+        }
+    }
+    /// A reading overtaken by another account files nothing there, and does not end the new account's own reading.
+    func testAReadingOvertakenByAnotherAccountIsDropped() async throws {
+        try await withModel { m in
+            let first = m.book.currentID!, s = SlowSchool(reading(m)); m.testSources = [s]
+            let old = Task { await m.readSchoology() }; while s.wait == nil { await Task.yield() }; let held = s.wait; s.wait = nil
+            m.startSample(.empty); let fresh = Task { await m.readSchoology() }; while s.wait == nil { await Task.yield() }
+            held?.resume(); await old.value; XCTAssertTrue(m.school.isReading); XCTAssertTrue(m.data.assignments.isEmpty)
+            await s.reply(); await fresh.value; XCTAssertFalse(m.school.isReading); XCTAssertFalse(m.data.assignments.isEmpty)
+            m.use(first); XCTAssertTrue(m.data.assignments.isEmpty)
+        }
+    }
+    private func folder() throws -> URL { let u = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true); try FileManager.default.createDirectory(at: u, withIntermediateDirectories: true); return u }
+    private func link(_ m: MobileModel) { m.change { d in SharedSync.link(SampleData.account, in: &d, replica: m.store!.replica, now: m.now) } }
+
+    func testAWrongCodeStartsNothing() async throws {
+        try await withModel { m in
+            let f = try folder(); XCTAssertFalse(m.startSync(folder: f, code: "ABCD-EFGH")); XCTAssertFalse(m.sync.isOn); XCTAssertNil(m.pairingKey)
+            let k = PairingKey(); XCTAssertTrue(m.startSync(folder: f, code: k.text.lowercased())); XCTAssertEqual(m.pairingKey, k); await m.stopSync(); XCTAssertNil(m.pairingKey); XCTAssertFalse(m.sync.isOn)
+        }
+    }
+    /// Stopping waits for the exchange to end, and it writes nothing after that. Until then the account stays open.
+    func testStoppingAnExchangeReallyEndsIt() async throws {
+        try await withModel { m in
+            link(m); let t = SlowFolder(); m.transport = t; XCTAssertTrue(m.startSync(folder: try folder(), code: ""))
+            let run = Task { await m.syncDevices() }; while t.wait == nil { await Task.yield() }
+            var over = false; let stop = Task { await m.stopSync(); over = true }; for _ in 0..<50 { await Task.yield() }
+            XCTAssertFalse(over); XCTAssertTrue(m.exchange.isBusy); XCTAssertFalse(m.add(PhoneAccount(kind: .local, name: "x")), "not while it may still write")
+            await t.reply(); await stop.value; await run.value; XCTAssertTrue(t.written.isEmpty); XCTAssertFalse(m.exchange.isBusy); XCTAssertFalse(m.sync.isRunning)
+        }
+    }
+    /// Choosing another account ends the exchange first, then switches.
+    func testSwitchingAccountsEndsTheExchangeFirst() async throws {
+        try await withModel { m in
+            let first = m.book.currentID!; m.startSample(.empty); let second = m.book.currentID!; link(m)
+            let t = SlowFolder(); m.transport = t; XCTAssertTrue(m.startSync(folder: try folder(), code: "")); let run = Task { await m.syncDevices() }; while t.wait == nil { await Task.yield() }
+            m.use(first); for _ in 0..<50 { await Task.yield() }; XCTAssertEqual(m.book.currentID, second); XCTAssertEqual(AppPaths.home?.lastPathComponent, second.uuidString)
+            await t.reply(); await run.value; for _ in 0..<500 where m.book.currentID != first { try await Task.sleep(for: .milliseconds(10)) }
+            XCTAssertEqual(m.book.currentID, first); XCTAssertEqual(AppPaths.home?.lastPathComponent, first.uuidString); XCTAssertTrue(t.written.isEmpty)
+        }
     }
 }

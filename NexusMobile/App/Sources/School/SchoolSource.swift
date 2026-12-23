@@ -62,7 +62,9 @@ struct SampleSource: SchoolSource {
 }
 
 struct SchoolState {
-    var isReading = false
+    /// The reading going on, if any. One that another account, a sign-out or a new sign-in has overtaken no longer counts.
+    var reading: UUID?
+    var isReading: Bool { reading != nil }
     var problem: SchoolProblem?
     var lastRead: Date?
 }
@@ -81,38 +83,48 @@ extension MobileModel {
     /// Reads Schoology and files what it says. What is here already stays readable whatever happens.
     func readSchoology() async {
         guard let account = book.current, !school.isReading else { return }
-        let sources = sources(account)
+        let sources = testSources ?? sources(account)
         guard !sources.isEmpty else { if account.school != nil { school.problem = .signedOut }; return }
-        school.isReading = true; defer { school.isReading = false }
+        let reading = UUID(); school.reading = reading; defer { if school.reading == reading { school.reading = nil } }
         var problem: SchoolProblem?
         for s in sources {
             do {
                 let r = try await s.read(wantsGrades: account.readsGrades)
-                guard book.currentID == account.id else { return }                 // changed accounts while it was reading
-                try file(r, for: account)
+                guard school.reading == reading, book.currentID == account.id else { return }
+                try file(r)
                 school.lastRead = now
-            } catch is CancellationError { return } catch { guard book.currentID == account.id else { return }; problem = SchoolProblem(error) }
+            } catch is CancellationError { return } catch { guard school.reading == reading, book.currentID == account.id else { return }; problem = SchoolProblem(error) }
         }
         school.problem = problem
     }
 
-    private func file(_ r: SchoolReading, for account: PhoneAccount) throws {
-        guard let store, let home else { return }
+    /// Files a reading by what the account says now, not by what it said when the reading began.
+    private func file(_ r: SchoolReading) throws {
+        guard let store, let home, let account = book.current else { return }
         if let who = r.account, who != account.school { throw SchoolProblem.otherAccount }
+        if r.feed != nil, !account.usesFeed { return }
         if var work = r.work {
             work.account = r.account
             guard !work.assignments.isEmpty else { throw SchoolProblem.failed("Schoology answered, but no schoolwork was found. What was read before is still here.") }
+            if !account.readsGrades {                                   // no new scores; what was kept stays as it is
+                let had = Dictionary(store.data.assignments.compactMap { a in a.schoologyID.flatMap { id in a.school?.grade.map { (id, $0) } } }, uniquingKeysWith: { a, _ in a })
+                for i in work.assignments.indices { work.assignments[i].grade = work.assignments[i].schoologyId.flatMap { had[$0] } }
+            }
             try store.mutate { d in ExtensionImport.apply(work, to: &d, now: self.now, calendar: self.calendar) }
         }
         if let feed = r.feed { try store.mutate { d in FeedImporter.apply(feed, to: &d, now: self.now, calendar: self.calendar) } }
         if account.readsGrades, !r.grades.isEmpty, let who = r.account { try keep(r.grades, account: who, in: home) }
-        reload(); sync.changed(self)
+        reload(); syncSoon()
     }
 
     /// Adds this reading to what was recorded before. A course that is not in it keeps what it had.
     private func keep(_ read: [String: SchoolReading.ReadGrade], account: SyncAccount, in home: URL) throws {
         let folder = home.appendingPathComponent("Grades"), ms = (now.timeIntervalSince1970 * 1000).rounded()
-        var snap = GradeShare.read(in: folder) ?? GradeSnapshot(v: 1, at: ms, courses: [:], account: account)
+        let held = GradeShare.read(in: folder), file = folder.appendingPathComponent("grades.json")
+        if held == nil, FileManager.default.fileExists(atPath: file.path) {     // there, and not readable: set aside, never written over
+            try FileManager.default.moveItem(at: file, to: folder.appendingPathComponent("unreadable-\(Int(ms)).json"))
+        }
+        var snap = held ?? GradeSnapshot(v: 1, at: ms, courses: [:], account: account)
         for (id, g) in read {
             var series = snap.courses[id]?.series ?? []
             if let p = g.pct, series.last?.last != p { series.append([ms, p]) }
@@ -125,7 +137,7 @@ extension MobileModel {
 
     /// After signing in: this phone's data, if it had no school yet, becomes that account's; another person's goes in its own place.
     func connect(_ who: SyncAccount, session: UUID, grades: Bool) async {
-        await exchangeToEnd(); guard !sync.isRunning else { school.problem = .failed("Your devices were still exchanging. Sign in again."); await SchoolSession.forget(session); return }
+        await exchange.stop(); school.reading = nil                 // whatever was running belonged to what is being replaced
         if let known = book.accounts.first(where: { $0.school == who && $0.kind != .sample }) {
             use(known.id); if let old = known.webSession, old != session { await SchoolSession.forget(old) }
         } else if book.current?.kind == .local, book.current?.school == nil {
@@ -141,12 +153,20 @@ extension MobileModel {
     /// Ends the web session. What was read stays until the account is removed.
     func signOut() async {
         guard let w = book.current?.webSession else { return }
-        update { $0.webSession = nil }
+        school.reading = nil; update { $0.webSession = nil }
         await SchoolSession.forget(w)
         school.problem = .signedOut
     }
-    func setGrades(_ on: Bool) {
+    /// Stops or starts reading grades. What was recorded is kept unless the student asks for it to be erased.
+    func setGrades(_ on: Bool, erase: Bool = false) {
         update { $0.readsGrades = on }
-        if !on, let home { GradeShare.erase(in: home.appendingPathComponent("Grades")); try? DeviceExchange.shareGrades(false, home: home); reload(); sync.changed(self) }
+        guard erase, let home else { return }
+        do {
+            try DeviceExchange.shareGrades(false, home: home)
+            guard GradeShare.erase(in: home.appendingPathComponent("Grades")) else { throw StoreError("The file could not be removed.") }
+            for i in (try? FileManager.default.contentsOfDirectory(at: home.appendingPathComponent("Grades"), includingPropertiesForKeys: nil)) ?? [] { try FileManager.default.removeItem(at: i) }
+            try store?.mutate { d in for i in d.assignments.indices { d.assignments[i].school?.grade = nil } }
+        } catch { notice = Notice(text: "Your grades could not be erased. \(error.localizedDescription)") }
+        reload(); syncSoon()
     }
 }
