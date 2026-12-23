@@ -92,7 +92,8 @@ Not decided by the owner yet except where marked.
 - **V1.4.4 (2026-12-23), all with 0 failures:** Shared 479 in India, Los Angeles, Auckland and London, and 478 on an iPhone simulator (1 skipped, needs a signed
   app); Desk 4; extension parser 65, sync 249, schedule 99, cal 41, look 124, core 514, ui 238, page 153; `make check`; packaging. Real Chrome:
   run 61, first_run 21, history 8, links 11, grades 16, backup 5, calendar_sync 19, desk_sync 25, appearance_sync 43, calendar_drag 12. Upgrades to the
-  branch from 1.4.3.1, 1.4.3, 1.4.2.5 and 1.0.2; a 1.4.3.1 Desk database opened by the new build. Upgrades from all 23 betas are due before release.
+  branch from 1.4.3.1, 1.4.3, 1.4.2.5 and 1.0.2; a 1.4.3.1 Desk database opened by the new build. Upgrades from all 27 beta packages
+  to the branch: 27 of 27, 0 failures. CI's older Xcode could not compile two long expressions in Desk's calendar (local builds could); split, no change in behaviour.
 - **For the documentation task:** `make check` and a privacy scan only. Nothing else applies.
 - **Still required, always:** the owner's check on their real Chrome and Schoology; the full battery before any version ships.
   Procedure for the battery: run `NexusExtension/scripts/test.sh`, Desk `scripts/test.sh` and a Desk Release build, then every
