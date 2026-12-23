@@ -33,6 +33,7 @@ struct NexusDeskApp: App {
                     .onAppear {
                         model.start()
                         #if DEBUG
+                        CalendarCheck.runIfRequested(model)
                         // Tests send one link through the same path a click takes.
                         if let link = ProcessInfo.processInfo.environment["NEXUSDESK_OPEN_URL"].flatMap(URL.init(string:)) {
                             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { BrowserRouter.open(link) { model.showBrowserSettings() } }

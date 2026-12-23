@@ -481,6 +481,9 @@ Owner approved the calendar specification and asked for the implementation, unat
 - **Later the same day:** upgrades from all 27 beta packages to the branch, 27 of 27, 0 failures. **Found by CI only:** Desk did not compile with GitHub's
   older Xcode ("unable to type-check in reasonable time", `CalendarGrid`, `CalendarMonth`); the first CI run had been cancelled for lack of a Mac runner,
   so this showed only when it was run again. Split into named parts (1.5 s to under 0.1 s here); Desk tests, 479 shared tests and a release build pass.
+- **The checks left for a hand are now a script** (`calendar-check.sh`): Desk is sent pointer, key, swipe, drop and right-click events in its own window, without being brought to
+  the front. **Found by it and fixed:** in the strip above the hours a day with little on it took a drop only at its top. Early failures were the script's (a window
+  that is not in front swallows clicks; columns lie beside the sidebar), not Desk's.
 
 ## 2026-12-23: Nexus Mobile, first alpha (Claude Opus 5.6, Claude Code)
 

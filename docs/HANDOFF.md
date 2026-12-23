@@ -24,8 +24,10 @@ Last updated: 2026-12-23, on `feature/mobile-alpha`: first Nexus Mobile alpha, b
 without them.** What changed and why: `docs/calendar.md` (what time an event has; drags), the development log, and "Unreleased" in the changelog.
 - Desk's database becomes version 7 when this build first opens it; a copy is kept beside it (`nexus.pre-migration-v6.sqlite`). An older build cannot open
   version 7, so try the branch with `make desk-dev`, not on the real data, until it is approved.
-- Not checked by hand: dropping an event on another day in the month or the strip above the hours; right-click menus; saving to Apple Calendar;
-  Escape during a Desk drag; VoiceOver by ear; trackpad swiping; frame rate.
+- `NexusDesk/scripts/calendar-check.sh` works the calendar in Desk's own window with invented data (drags across days, length, Escape, repeats, over midnight, month and
+  strip drops, a trackpad swipe, keys, right-click menus; `ZONE=` for a school elsewhere). 26 checks pass here and for Los Angeles; 25 for Auckland, where one does not apply.
+- Not checked: **saving to Apple Calendar for real** (needs the owner's permission prompt and a calendar to write in; how EventKit reads an all-day event's end was checked
+  without saving), VoiceOver by ear, frame rate.
 - Decisions taken, open to the owner: work due at a time is both listed above the hours and marked at its minute (23:59 only above); Desk's week
   starts as macOS says, the extension keeps its own setting; a single click on empty time adds an event; in the week, three or more things due at the
   same minute share one mark.
