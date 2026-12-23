@@ -3,8 +3,8 @@ import UniformTypeIdentifiers
 import NexusCore
 
 struct SettingsView: View {
-    enum Tab: String, CaseIterable { case general = "General", appearance = "Appearance", browser = "Browser & Links", planning = "Planning", schoology = "Schoology", apple = "Calendar & Reminders", notifications = "Notifications", data = "Data"
-        var icon: String { switch self { case .general: return "gearshape"; case .appearance: return "paintpalette"; case .browser: return "link"; case .planning: return "calendar.badge.clock"; case .schoology: return "graduationcap"; case .apple: return "calendar"; case .notifications: return "bell"; case .data: return "externaldrive" } }
+    enum Tab: String, CaseIterable { case general = "General", appearance = "Appearance", browser = "Browser & Links", planning = "Planning", schoology = "Schoology", devices = "Other Devices", apple = "Calendar & Reminders", notifications = "Notifications", data = "Data"
+        var icon: String { switch self { case .general: return "gearshape"; case .appearance: return "paintpalette"; case .browser: return "link"; case .planning: return "calendar.badge.clock"; case .schoology: return "graduationcap"; case .devices: return "iphone"; case .apple: return "calendar"; case .notifications: return "bell"; case .data: return "externaldrive" } }
     }
     @Environment(AppModel.self) private var model
     @AppStorage("settingsTab") private var tab = Tab.general
@@ -32,6 +32,7 @@ struct SettingsView: View {
                     case .browser: BrowserSettings()
                     case .planning: planning
                     case .schoology: schoology
+                    case .devices: Devices()
                     case .apple: apple
                     case .notifications: notifications
                     case .data: data
@@ -328,7 +329,7 @@ struct SettingsView: View {
             } else {
             }
         }
-        SwiftUI.Section("Grades from Nexus Extension") {
+        SwiftUI.Section("Grades") {
             if let g = model.grades {
                 LabeledContent("Shown here", value: "\(g.courses.count) course\(g.courses.count == 1 ? "" : "s")")
                 LabeledContent("Last received", value: Date(timeIntervalSince1970: g.at / 1000).formatted(.relative(presentation: .named)))

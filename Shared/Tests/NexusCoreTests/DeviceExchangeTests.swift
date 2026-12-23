@@ -264,6 +264,16 @@ import XCTest
         XCTAssertNil(score(phone), "withdrawn"); XCTAssertEqual(score(desk), "19 / 20")
     }
 
+    /// The extension withdraws grades from Desk. Desk's own answer to its devices is still yes, but they must not keep what is gone.
+    func testGradesGoneFromTheMiddleDeviceAreGoneFromTheOthers() async throws {
+        let desk = try device(), phone = try device(), t = Memory(), inbox = desk.home.appendingPathComponent("Inbox"), folder = desk.home.appendingPathComponent("Grades"), now = Date().timeIntervalSince1970 * 1000
+        XCTAssertTrue(GradeShare.write(grades("A", at: now), to: folder)); try DeviceExchange.shareGrades(true, home: desk.home); try await sync(desk, t); try await sync(phone, t); XCTAssertNotNil(seen(phone))
+        GradeShare.stageClear(account: account, inbox: inbox); XCTAssertTrue(GradeShare.drain(inbox: inbox, linked: account, into: folder))
+        for _ in 0..<2 { try await sync(desk, t); try await sync(phone, t); XCTAssertNil(seen(phone)) }
+        XCTAssertTrue(DeviceExchange.sharesGrades(home: desk.home)); XCTAssertTrue(GradeShare.write(grades("B", at: now), to: folder))
+        for _ in 0..<2 { try await sync(desk, t); try await sync(phone, t); XCTAssertEqual(seen(phone)?.courses["7101"]?.letter, "B", "shared again in the extension") }
+    }
+
     func testPairingCode() {
         XCTAssertNil(try PairingKey.entered(" \n")); XCTAssertEqual(try PairingKey.entered(key.text), key); XCTAssertThrowsError(try PairingKey.entered("ABCD-EFGH")); XCTAssertThrowsError(try PairingKey.entered(String(key.text.dropLast())))
         XCTAssertEqual(PairingKey(text: key.text), key); XCTAssertEqual(PairingKey(text: " " + key.text.lowercased().replacingOccurrences(of: "-", with: " ")), key)

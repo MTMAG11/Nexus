@@ -93,6 +93,7 @@ final class AppModel {
     @ObservationIgnored let store: Store
     @ObservationIgnored let calendar = CalendarService()
     @ObservationIgnored let notifications = NotificationService()
+    let devices = DeviceSync()
     @ObservationIgnored private let capturePanel = QuickCaptureController()
     @ObservationIgnored private var hotKey: HotKey?
     @ObservationIgnored private var timer: Timer?
@@ -166,7 +167,7 @@ final class AppModel {
         self.data = store.data
         Format.school = SchoolTime.zone(store.data.preferences) ?? .current
         calendarDate = date(schoolToday)
-        self.grades = GradeShare.read()
+        self.grades = shownGrades()
         do { hasFeedURL = try Keychain.feedURL() != nil }
         catch { feedError = error.localizedDescription }
         if !store.loadWarnings.isEmpty {
@@ -185,14 +186,23 @@ final class AppModel {
     /// Linking a different account is a deliberate act (the link has to be removed first), so grades held for the old account are
     /// erased then. Unlinking alone keeps them, hidden, so linking the same account again shows them without a new transfer.
     func dropGradesOfAnotherAccount() {
-        guard let g = grades, let owner = g.account, let link = data.syncLink?.account, owner != link else { return }
-        GradeShare.erase(); grades = nil; gradesRevision += 1
+        guard let g = GradeShare.read(), let owner = g.account, let link = data.syncLink?.account, owner != link else { return }
+        GradeShare.erase(); refreshGrades()
+    }
+
+    /// The extension's grades, with any the student's other devices share.
+    private func shownGrades() -> GradeSnapshot? { let link = data.syncLink?.account; return link == nil ? GradeShare.read() : DeviceExchange.grades(home: AppPaths.root, account: link) }
+    func refreshGrades() { grades = shownGrades(); gradesRevision += 1 }
+    /// Another device's changes are in the store: show them.
+    func deviceNews(_ r: DeviceExchange.Report) {
+        let shown = shownGrades(); if shown != grades { grades = shown; gradesRevision += 1 }
+        guard r.changed else { return }
+        data = store.data; if r.pictures > 0 { assetsRevision += 1 }; reschedule()
     }
 
     func eraseGrades() {
         GradeShare.erase()
-        grades = nil
-        gradesRevision += 1
+        refreshGrades(); devices.soon(self)
         statusMessage = "Grades erased from Nexus Desk. Turn sharing off in the extension to stop them returning."
     }
 
@@ -226,6 +236,7 @@ final class AppModel {
         #if DEBUG
         DemoData.importAndReport(self)
         DemoData.drawIfRequested(self)
+        DeviceSyncTest.startIfRequested(self)
         #endif
         FilePermissions.restrictAll(in: AppPaths.root)
         do { try Backup.autoBackup(store, directory: AppPaths.backups) }
@@ -275,6 +286,7 @@ final class AppModel {
         if hasFeedURL && current.timeIntervalSince(lastFeedAttempt) >= Double(max(5, data.preferences.icalRefreshMinutes) * 60) {
             Task { await syncFeed() }
         }
+        devices.tick(self)
         if current.timeIntervalSince(lastReminderSync) >= 120 { Task { await syncReminders() } }
     }
 
@@ -323,6 +335,7 @@ final class AppModel {
         try store.mutate { change(&$0) }
         data = store.data
         reschedule()
+        devices.soon(self)
     }
 
     func refreshNotifications() { reschedule() }
@@ -552,7 +565,7 @@ final class AppModel {
     private func processInbox() {
         Inbox.process(AppPaths.inbox) { try apply($0) }
         // Pictures sent by the extension are checked and filed here; the bridge only stages them.
-        if GradeShare.drain(inbox: AppPaths.inbox, linked: data.syncLink?.account) { grades = GradeShare.read(); gradesRevision += 1 }
+        if GradeShare.drain(inbox: AppPaths.inbox, linked: data.syncLink?.account) { refreshGrades(); devices.soon(self) }
         dropGradesOfAnotherAccount()
         let filed = AssetStore.drain(inbox: AppPaths.inbox)
         if filed.stored > 0 || assetsFull != (filed.full > 0) { assetsFull = filed.full > 0; assetsRevision += 1 }
@@ -601,7 +614,7 @@ final class AppModel {
             // Pictures and grades are filed only now that the database change is saved (a failed save leaves nothing behind).
             guard let plan else { return }
             let report = SnapshotImport.commit(plan)
-            grades = GradeShare.read(); gradesRevision += 1; assetsRevision += 1; noteSnapshot()
+            refreshGrades(); assetsRevision += 1; noteSnapshot()
             statusMessage = "Snapshot imported: \(report.courses) courses, \(report.assignments) assignments, \(report.pictures) pictures" + (report.grades > 0 ? ", grades for \(report.grades)" : "")
         } catch {
             errorMessage = error.localizedDescription

@@ -138,7 +138,7 @@ struct SyncScreen: View {
                 Section {
                     LabeledContent("Folder", value: model.sync.folderName ?? "")
                     if let at = model.sync.last { LabeledContent("Last exchange", value: at.formatted(.relative(presentation: .named))) }
-                    if let r = model.sync.report { Text(said(r)).font(.footnote).foregroundStyle(look.quiet).accessibilityIdentifier("sync-report") }
+                    if let r = model.sync.report { Text(r.text).font(.footnote).foregroundStyle(look.quiet).accessibilityIdentifier("sync-report") }
                     if let p = model.sync.problem { Text(p).font(.footnote).foregroundStyle(look.warning) }
                     Button(model.sync.isRunning ? "Exchanging…" : "Exchange now") { Task { await model.syncDevices() } }.disabled(model.sync.isRunning).accessibilityIdentifier("exchange")
                 }
@@ -161,13 +161,6 @@ struct SyncScreen: View {
         .onChange(of: takesGrades) { _, on in if let h = model.home, DeviceExchange.takesGrades(home: h) != on { model.acceptGrades(on) } }
     }
     private func start(_ u: URL) { guard model.startSync(folder: u, code: code) else { badCode = model.sync.problem == nil; return }; code = ""; Task { await model.syncDevices() } }
-    private func said(_ r: DeviceExchange.Report) -> String {
-        var out = [r.devices == 0 ? "No other device has written here yet." : "Read \(r.devices) other \(r.devices == 1 ? "device" : "devices")."]
-        if r.foreign > 0 { out.append("\(r.foreign) \(r.foreign == 1 ? "file belongs" : "files belong") to another account or code and \(r.foreign == 1 ? "was" : "were") left alone.") }
-        if r.damaged > 0 { out.append("\(r.damaged) not complete yet; read again next time.") }
-        if r.newer > 0 { out.append("Another device has a newer Nexus. Update this one.") }
-        return out.joined(separator: " ")
-    }
 }
 
 /// The same themes as Nexus Extension and Nexus Desk, applied when touched, with the way back beside them.

@@ -50,6 +50,7 @@ public enum GradeShare {
     static let kinds: Set<String> = ["graded", "rescored", "withdrawn", "missing", "unmissing", "exempt", "unexempt", "category", "weight"]
 
     public static var folder: URL { AppPaths.root.appendingPathComponent("Grades", isDirectory: true) }
+    static func file(in folder: URL) -> URL { folder.appendingPathComponent("grades.json") }
     static func staging(_ inbox: URL) -> URL { inbox.appendingPathComponent("Grades", isDirectory: true) }
 
     private static func clean(_ s: String, _ n: Int) -> String {
@@ -135,20 +136,20 @@ public enum GradeShare {
         let fm = FileManager.default
         try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
         guard let out = try? JSONEncoder().encode(snap) else { return false }
-        let file = folder.appendingPathComponent("grades.json")
+        let file = Self.file(in: folder)
         guard (try? out.write(to: file, options: .atomic)) != nil else { return false }
         try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
         return true
     }
 
     public static func read(in folder: URL = folder) -> GradeSnapshot? {
-        guard let d = try? BoundedFile.read(folder.appendingPathComponent("grades.json"), limit: maxBytes) else { return nil }
+        guard let d = try? BoundedFile.read(file(in: folder), limit: maxBytes) else { return nil }
         return validate(d)
     }
 
     @discardableResult
     public static func erase(in folder: URL = folder) -> Bool {
-        let file = folder.appendingPathComponent("grades.json")
+        let file = Self.file(in: folder)
         guard FileManager.default.fileExists(atPath: file.path) else { return true }
         do { try FileManager.default.removeItem(at: file); return true } catch { return false }
     }

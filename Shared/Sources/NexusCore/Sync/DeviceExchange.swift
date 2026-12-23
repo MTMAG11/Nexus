@@ -70,6 +70,14 @@ public struct DeviceExchange {
         public var newer = 0
         public var pictures = 0
         public var changed = false
+        /// How it went, in the words both products use.
+        public var text: String {
+            var out = [devices == 0 ? "No other device has written here yet." : "Read \(devices) other \(devices == 1 ? "device" : "devices")."]
+            if foreign > 0 { out.append("\(foreign) \(foreign == 1 ? "file belongs" : "files belong") to another account or code and \(foreign == 1 ? "was" : "were") left alone.") }
+            if damaged > 0 { out.append("\(damaged) not complete yet; read again next time.") }
+            if newer > 0 { out.append("Another device has a newer Nexus. Update this one.") }
+            return out.joined(separator: " ")
+        }
         public init() {}
     }
     struct Grades: Codable, Equatable { var shared: Bool; var at: Double; var snapshot: GradeSnapshot? }
@@ -83,6 +91,8 @@ public struct DeviceExchange {
     /// and written in one step each time (`update`), never carried across a wait: an answer given meanwhile must not be written over.
     struct Memory: Codable {
         var grades: [String: Double] = [:]; var work: [String: Double] = [:]; var mine: Grades?
+        /// Set while other devices may hold grades this one sent, so they are told when those are gone from here.
+        var gave: Bool?
         /// The time on the last grades sent, so a withdrawal is always newer than what it withdraws.
         var sent: Double?
         /// Scores on single assignments that came from another device, by device and Schoology's id: erased when it withdraws them.
@@ -133,6 +143,10 @@ public struct DeviceExchange {
     }
     public static func sharesGrades(home: URL) -> Bool { (try? memory(home))?.mine?.shared == true }
 
+    /// Everything agreed with and given by other devices, forgotten: another person's account is to be shared from here.
+    public static func forget(home: URL) throws {
+        for u in [memoryFile(home), home.appendingPathComponent("GradesFrom")] where FileManager.default.fileExists(atPath: u.path) { try FileManager.default.removeItem(at: u) }
+    }
     public static func takesGrades(home: URL) -> Bool { (try? memory(home))?.refuses != true }
     /// Whether other devices' grades are kept here. Refusing erases what they gave; accepting again takes them at the next exchange.
     public static func acceptGrades(_ on: Bool, home: URL) throws {
@@ -204,7 +218,7 @@ public struct DeviceExchange {
         // Written from what is true at that moment, and again if the student changed their answer about grades while it was on its way.
         for _ in 0..<5 {
             var e = try envelope(store.data, replica: store.replica, home: home); e.resend = broken.isEmpty ? nil : broken
-            if let at = e.grades?.at { try Self.update(home) { $0.sent = max($0.sent ?? 0, at) } }
+            if let g = e.grades { try Self.update(home) { $0.sent = max($0.sent ?? 0, g.at); if g.snapshot != nil { $0.gave = true } else if $0.gave == true, !g.shared { $0.gave = false } } }
             let answer = try Self.memory(home).mine
             try await transport.write(mine, try seal(try JSONEncoder().encode(e), "device"))
             if try Self.memory(home).mine == answer { break }
@@ -264,10 +278,13 @@ public struct DeviceExchange {
         // Only grades this device read itself are passed on; what another device gave is that device's to share.
         if grades?.shared == true, let held = GradeShare.read(in: Self.own(home)), held.account == nil || held.account == account {
             let at = max(grades?.at ?? 0, held.at)
-            grades?.snapshot = held; grades?.at = at
+            grades?.snapshot = held; grades?.at = max(at, (memory.sent ?? 0) + (memory.gave == true ? 0 : 1))
+        } else if grades?.shared == true, memory.gave != nil, !FileManager.default.fileExists(atPath: GradeShare.file(in: Self.own(home)).path) {
+            // Erased or withdrawn here (the extension can do that): the others erase theirs, and get them again if they come back.
+            grades = Grades(shared: false, at: max(grades?.at ?? 0, (memory.sent ?? 0) + (memory.gave == true ? 1 : 0)), snapshot: nil)
         }
         let work = Self.lastRead(data).map { last in
-            var p = SchoolExport.payload(data, account: account, scores: memory.mine?.shared == true, at: last.date); p.complete = last.complete
+            var p = SchoolExport.payload(data, account: account, scores: grades?.shared == true, at: last.date); p.complete = last.complete
             return Work(readAt: last.date.timeIntervalSince1970 * 1000, payload: p)
         }
         return Envelope(replica: replica, account: account, values: data.sharedValues.filter { $0.account == account.scope }.map(\.wire), grades: grades, work: work)

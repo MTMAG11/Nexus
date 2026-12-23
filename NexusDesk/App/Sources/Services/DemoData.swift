@@ -179,6 +179,13 @@ enum DemoData {
             let n = s.split(separator: "x").compactMap { Double($0) }; return n.count == 2 ? NSSize(width: n[0], height: n[1]) : nil }
         Task { @MainActor in
             try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
+            if let tab = env["NEXUSDESK_SETTINGSTAB"] {              // one Settings page instead, by its name
+                UserDefaults.standard.set(tab, forKey: "settingsTab"); model.section = .settings; try? await Task.sleep(for: .seconds(2.5))
+                if let w = NSApp.windows.last(where: { $0.isVisible && $0.title != "Nexus Desk" }), let v = w.contentView?.superview, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
+                    v.cacheDisplay(in: v.bounds, to: rep); try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/settings.png"))
+                }
+                NSApp.terminate(nil); return
+            }
             model.section = .calendar
             for size in sizes { for mode in CalendarMode.allCases {
                 model.calendarMode = mode
