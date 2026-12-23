@@ -25,7 +25,7 @@ struct Tick: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: done ? "checkmark.circle.fill" : "circle").font(.title2.weight(.light)).foregroundStyle(done ? look.quiet : color)
-                .contentTransition(.symbolEffect(.replace)).frame(width: 44, height: 44).contentShape(Rectangle())
+                .contentTransition(.symbolEffect(.replace)).frame(width: 44, height: 44).contentShape(Rectangle()).dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
         .buttonStyle(.plain).sensoryFeedback(.success, trigger: done) { !$0 && $1 }
     }

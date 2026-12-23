@@ -12,8 +12,8 @@ git grep -nIE '(webcal|https?)://[A-Za-z0-9.-]*schoology\.com/calendar/feed/[A-Z
 git grep -nIE -- '-----BEGIN [A-Z ]*PRIVATE KEY-----|ghp_[A-Za-z0-9]{30,}' -- . ':!scripts/check-repo.sh' && fail "a credential is committed"
 # One repository only: no product folder may carry its own .git.
 git ls-files --stage | grep -E '^160000' && fail "a nested repository or submodule is tracked"
-for d in NexusDesk NexusExtension; do [ -e "$d/.git" ] && fail "$d has its own .git"; done
-for f in scripts/*.sh; do bash -n "$f" || fail "syntax error in $f"; done
+for d in NexusDesk NexusExtension NexusMobile; do [ -e "$d/.git" ] && fail "$d has its own .git"; done
+for f in scripts/*.sh NexusMobile/scripts/*.sh; do bash -n "$f" || fail "syntax error in $f"; done
 python3 -I scripts/version.py check || fail "version numbers"
 # Shared/ is the platform-neutral core: no UI, no EventKit, no Chrome transport (those belong to a product).
 git grep -nE '^import (SwiftUI|AppKit|UIKit|EventKit|ServiceManagement|UserNotifications|Carbon|WidgetKit)' -- Shared/Sources && fail "Shared/Sources imports a platform framework"

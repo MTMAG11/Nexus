@@ -34,7 +34,7 @@ struct WeekStrip: View {
                 let chosen = d == day, today = d == clock.today
                 Button { day = d } label: {
                     VStack(spacing: 3) {
-                        Text(clock.text(d, .dateTime.weekday(.narrow))).font(.caption2).foregroundStyle(look.quiet)
+                        Text(clock.text(d, .dateTime.weekday(.narrow))).font(.caption.weight(.medium)).foregroundStyle(look.quiet)
                         Text("\(d.day)").font(.body.weight(chosen || today ? .bold : .regular)).monospacedDigit()
                             .foregroundStyle(chosen ? look.onAccent : today ? look.accent : look.ink)
                             .frame(minWidth: 34, minHeight: 34).background(chosen ? look.accent : .clear, in: Circle())

@@ -18,8 +18,8 @@ struct SyncState {
         folderName = Self.folder(a.id)?.lastPathComponent
     }
     static func folder(_ id: UUID) -> URL? {
-        if let p = Launch.value("folder") { return URL(fileURLWithPath: p, isDirectory: true) }
         guard let b = UserDefaults.standard.data(forKey: bookmarkKey(id)) else { return nil }
+        if let p = Launch.value("folder") { return URL(fileURLWithPath: p, isDirectory: true) }
         var stale = false
         guard let u = try? URL(resolvingBookmarkData: b, bookmarkDataIsStale: &stale) else { return nil }
         if stale, let fresh = try? u.bookmarkData() { UserDefaults.standard.set(fresh, forKey: bookmarkKey(id)) }

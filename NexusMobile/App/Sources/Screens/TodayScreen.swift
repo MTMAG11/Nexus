@@ -65,6 +65,7 @@ struct AddBar: View {
 struct DayLineView: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
+    @Environment(\.dynamicTypeSize) private var type
     @State private var showsEarlier = false
     private struct Stop: Identifiable { var id: String; var start: Date; var end: Date; var title: String; var place: String; var color: String; var course: UUID?; var quiet: Bool; var isEvent = false }
 
@@ -116,16 +117,18 @@ struct DayLineView: View {
     }
     private func row(_ s: Stop, past: Bool, next: Bool) -> some View {
         let minutes = Int(ceil(s.start.timeIntervalSince(model.now) / 60)), now = s.start <= model.now && !past
+        let big = type.isAccessibilitySize, soon = now ? "Now" : next && minutes <= 90 ? "in \(minutes) min" : nil
         return Button { if let c = s.course { model.tab = .courses; model.courseToOpen = c } else if s.isEvent { model.tab = .calendar } } label: {
             HStack(spacing: 10) {
-                Text(model.clock.time(s.start)).font(.footnote).monospacedDigit().foregroundStyle(look.quiet).lineLimit(1).minimumScaleFactor(0.8).frame(width: 66, alignment: .trailing)
+                if !big { Text(model.clock.time(s.start)).font(.footnote).monospacedDigit().foregroundStyle(look.quiet).lineLimit(1).minimumScaleFactor(0.7).frame(width: 66, alignment: .trailing) }
                 ZStack { Rectangle().fill(look.line).frame(width: 2); Circle().fill(s.quiet || past ? look.panel : look.course(s.color)).overlay { Circle().strokeBorder(s.quiet ? look.line : look.course(s.color), lineWidth: 2) }.frame(width: 11, height: 11) }.frame(width: 14)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(s.title).font(s.quiet ? .subheadline : .body).foregroundStyle(s.quiet || past ? look.quiet : look.ink).lineLimit(2)
+                    if big { Text([model.clock.time(s.start), soon].compactMap { $0 }.joined(separator: ", ")).font(.footnote).monospacedDigit().foregroundStyle(look.quiet) }
+                    Text(s.title).font(s.quiet ? .subheadline : .body).foregroundStyle(s.quiet || past ? look.quiet : look.ink).lineLimit(big ? 3 : 2)
                     if !s.place.isEmpty, !past { Text(s.place).font(.footnote).foregroundStyle(look.quiet) }
                 }
                 Spacer(minLength: 4)
-                if now { Text("Now").font(.footnote.weight(.semibold)).foregroundStyle(look.quiet) } else if next, minutes <= 90 { Text("in \(minutes) min").font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(look.ink) }
+                if !big, let soon { Text(soon).font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(now ? look.quiet : look.ink) }
             }
             .padding(.trailing, 14).padding(.leading, 6).frame(minHeight: s.quiet ? 34 : 48).contentShape(Rectangle())
         }

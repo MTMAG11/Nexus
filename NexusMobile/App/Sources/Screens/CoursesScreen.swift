@@ -127,16 +127,18 @@ struct CourseScreen: View {
 private struct GradePanel: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
+    @Environment(\.dynamicTypeSize) private var type
     var grade: CourseGrade, color: String
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionTitle(text: "Grade").padding(.horizontal, 4)
             Panel {
                 VStack(alignment: .leading, spacing: 10) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    let row = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+                    row {
                         Text(grade.letter.isEmpty ? shown(grade.pct) : grade.letter).font(.system(.largeTitle, design: look.design).weight(.light)).accessibilityIdentifier("grade")
                         if !grade.letter.isEmpty, grade.pct != nil { Text(shown(grade.pct)).monospacedDigit().foregroundStyle(look.quiet).accessibilityLabel("\(shown(grade.pct).dropLast()) percent") }
-                        Spacer(); Text(grade.period).font(.footnote).foregroundStyle(look.quiet)
+                        if !type.isAccessibilitySize { Spacer() }; Text(grade.period).font(.footnote).foregroundStyle(look.quiet)
                     }
                     if grade.series.count > 1 { Steps(series: grade.series, color: look.course(color)).frame(height: 44).accessibilityLabel("Recorded grade, \(shown(grade.series.first?.last)) to \(shown(grade.series.last?.last))") }
                     ForEach(Array(grade.changes.suffix(3).reversed().enumerated()), id: \.offset) { _, c in

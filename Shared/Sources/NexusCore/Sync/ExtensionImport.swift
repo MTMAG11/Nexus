@@ -33,7 +33,6 @@ public struct ImportPayload: Codable {
         public var absent: [String]?
         /// ISO 8601: when the assignment's own page was read.
         public var checkedAt: String?
-        public init(title: String) { self.title = title }
     }
     public struct CourseInfo: Codable {
         public var id: String
@@ -66,6 +65,8 @@ public struct ImportPayload: Codable {
         self.courses = courses; self.assignments = assignments; self.account = account; self.schoolTimeZone = schoolTimeZone
     }
 }
+
+extension ImportPayload.Item { public init(title: String) { self.init(schoologyId: nil, title: title) } }
 
 public enum ExtensionImport {
     public static let maxBytes = 5_000_000

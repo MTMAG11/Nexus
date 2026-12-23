@@ -72,7 +72,7 @@ struct CalendarScreen: View {
         let week = CalendarDays.week(shown, weekStart: weekStart), marks = model.clock.byDay(items(week).filter { !isClass($0) }, within: week)
         return VStack(spacing: 0) {
             WeekStrip(day: picked, clock: model.clock, weekStart: weekStart) { d in (marks[d] ?? []).map(\.colorHex) }.padding(.horizontal, 8)
-            if !top.isEmpty { AboveHours(items: top, open: open) }
+            if !top.isEmpty { AboveHours(items: top, open: open, saysDay: wide) }
             Rectangle().fill(look.line).frame(height: 0.5)
             HoursView(days: days, items: all, clock: model.clock, movable: movable, walls: walls, open: open, place: place) { a, b in draft = EventDraft(start: a, end: b) }.id(days).background(look.panel)
         }
@@ -157,20 +157,25 @@ private struct AboveHours: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
     var items: [AgendaItem], open: (AgendaItem) -> Void
+    /// A whole week is on screen, so each says its day.
+    var saysDay = false
+    @Environment(\.verticalSizeClass) private var tall
     @State private var all = false
     var body: some View {
+        // On its side the phone has room for the hours or for a list, not both.
+        let few = tall == .compact ? 0 : 3
         VStack(spacing: 3) {
-            ForEach(all ? items : Array(items.prefix(3))) { i in
+            ForEach(all ? items : Array(items.prefix(few))) { i in
                 Button { open(i) } label: {
                     HStack(spacing: 8) {
                         Mark(item: i); Text(i.title).lineLimit(1).strikethrough(i.completed); Spacer(minLength: 6)
-                        Text(i.allDay ? (i.isDeadline ? "Due" : "All day") : model.clock.time(i.start)).foregroundStyle(look.quiet).lineLimit(1).fixedSize()
+                        Text([saysDay ? model.clock.text(model.clock.days(i).lowerBound, .dateTime.weekday(.abbreviated)) : nil, i.allDay ? (i.isDeadline ? "due" : "all day") : model.clock.time(i.start)].compactMap { $0 }.joined(separator: " ").capitalizedFirst).foregroundStyle(look.quiet).lineLimit(1).fixedSize()
                     }
                     .font(.footnote).padding(.horizontal, 10).frame(minHeight: 32).background(Color(hex: i.colorHex).opacity(0.12), in: RoundedRectangle(cornerRadius: min(7, look.corner))).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).dynamicTypeSize(...DynamicTypeSize.accessibility2).accessibilityElement(children: .combine).accessibilityIdentifier("top-\(i.title)")
             }
-            if items.count > 3 { Button(all ? "Show less" : "\(items.count - 3) more") { withAnimation(.snappy) { all.toggle() } }.font(.footnote).frame(minHeight: 32) }
+            if items.count > few { Button { withAnimation(.snappy) { all.toggle() } } label: { Text(all ? "Show less" : few == 0 ? "\(items.count) due or all day" : "\(items.count - few) more").font(.footnote.weight(.medium)).foregroundStyle(look.accent).frame(minWidth: 120, minHeight: 36).contentShape(Rectangle()) }.buttonStyle(.plain) }
         }
         .padding(.horizontal, 12).padding(.vertical, 6)
     }
@@ -296,3 +301,5 @@ struct EventEditor: View {
         .onAppear { if draft.event == nil { naming = true } }
     }
 }
+
+private extension String { var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() } }
