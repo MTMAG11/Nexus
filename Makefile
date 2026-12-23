@@ -1,5 +1,5 @@
 # Convenience commands. Each only delegates to a product's own scripts; nothing here is required.
-.PHONY: mobile-test mobile-open mobile-run mobile-phone help test check version xcode desk-test desk-build desk-install desk-dev ext-test ext-package
+.PHONY: mobile-check mobile-try mobile-test mobile-open mobile-run mobile-phone help test check version xcode desk-test desk-build desk-install desk-dev ext-test ext-package
 help:
 	@echo "make test          everything: repository checks, Nexus Desk and Nexus Extension"
 	@echo "make check         repository-wide checks only (includes the version check)"
@@ -14,6 +14,8 @@ help:
 	@echo "make mobile-test   Nexus Mobile: all its tests on three simulators (iPhone 17e, 18 Pro, 18 Pro Max)"
 	@echo "make mobile-run    Nexus Mobile: build and open in a simulator, with an invented student"
 	@echo "make mobile-open   Nexus Mobile: make the Xcode project and open it"
+	@echo "make mobile-try    both phone apps in one simulator, on invented data, ready to touch"
+	@echo "make mobile-check  what is ready and missing for your own iPhone"
 	@echo "make mobile-phone  Nexus Mobile: build and install on your own iPhone (needs NexusMobile/device.local)"
 test: check desk-test ext-test
 mobile-test:
@@ -22,6 +24,10 @@ mobile-run:
 	cd NexusMobile && ./scripts/run.sh
 mobile-open:
 	cd NexusMobile && ./scripts/project.sh && open NexusMobile.xcodeproj
+mobile-try:
+	cd NexusMobile && ./scripts/checkpoint.sh
+mobile-check:
+	cd NexusMobile && ./scripts/device.sh check
 mobile-phone:
 	cd NexusMobile && ./scripts/device.sh
 check:

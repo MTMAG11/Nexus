@@ -1,0 +1,26 @@
+#!/usr/bin/env python3
+"""Makes the Safari version of Nexus Extension in Enhanced/Built, from NexusExtension as it is. Run by project.sh.
+LAB=1: also runs on the invented school of lab/server.py on this Mac. Such a build says so in its name and is only for tests."""
+import json, os, re, shutil
+here = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); src = os.path.join(here, '..', 'NexusExtension'); out = os.path.join(here, 'Enhanced', 'Built'); lab = os.environ.get('LAB') == '1'
+shutil.rmtree(out, ignore_errors=True); os.makedirs(out)
+for d in ('src', 'icons'): shutil.copytree(os.path.join(src, d), os.path.join(out, d))
+for f in ('shim.js', 'phone.js'): shutil.copy(os.path.join(here, 'Enhanced', 'Safari', f), os.path.join(out, 'src', f))
+os.remove(os.path.join(out, 'src', 'offscreen.html'))
+m = json.load(open(os.path.join(src, 'manifest.json')))
+for k in ('key', 'minimum_chrome_version', 'optional_permissions'): m.pop(k)          # no link to Desk and no notices from Safari on a phone
+m['permissions'] = [p for p in m['permissions'] if p != 'offscreen']
+worker = open(os.path.join(src, 'src', 'background.js')).read(); imports = re.findall(r"'([^']+)'", re.search(r'^importScripts\((.*)\);$', worker, re.M).group(1))
+page = re.findall(r'src="([^"]+)"', open(os.path.join(src, 'src', 'offscreen.html')).read())
+m['background'] = {'scripts': ['src/' + f for f in ['shim.js', *imports, *[f for f in page if f not in imports], 'background.js']], 'persistent': False}
+m['content_scripts'][1]['js'].append('src/phone.js')
+if lab:
+    place = 'http://127.0.0.1:8765'
+    m['name'] = 'Nexus Extension (invented school)'; m['host_permissions'].append('http://127.0.0.1/*'); m['content_security_policy']['extension_pages'] += ' ' + place
+    for c in m['content_scripts'] + m['web_accessible_resources']: c['matches'].append('http://127.0.0.1/*')
+    for f, old, new in (('src/scanner.js', "u.origin !== origin || u.protocol !== 'https:'", f"u.origin !== origin || (u.protocol !== 'https:' && u.origin !== '{place}')"),
+                        ('src/background.js', "    return u.protocol === 'https:' && /^(?!www", f"    if (u.origin === '{place}') return u.origin;\n    return u.protocol === 'https:' && /^(?!www"),
+                        ('src/core/util.js', "const u = new URL(url); return u.protocol === 'https:' && /(^|", f"const u = new URL(url); if (u.origin === '{place}') return true; return u.protocol === 'https:' && /(^|")):
+        p = os.path.join(out, f); s = open(p).read(); assert s.count(old) == 1, f'{f} changed: look at this script'; open(p, 'w').write(s.replace(old, new))
+json.dump(m, open(os.path.join(out, 'manifest.json'), 'w'), indent=2)
+open(os.path.join(out, '.made'), 'w').write('lab' if lab else 'real')

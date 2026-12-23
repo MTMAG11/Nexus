@@ -1,0 +1,37 @@
+// Fits Nexus to a phone in the Safari build: a bottom bar in place of the side rail, or none at all inside the app, which has its own.
+// It only styles what the extension already draws and never reads or changes anything of the student's.
+(() => {
+  'use strict';
+  if (window.top !== window) return;
+  const html = document.documentElement, inApp = html.hasAttribute('data-nexus-app');
+  const page = document.createElement('style');
+  page.textContent = `
+@media (max-width:760px){
+html[data-nexus-mode][data-nexus-rail] body{margin-left:0!important}
+html[data-nexus-rail]:not([data-nexus-app]) body{padding-bottom:calc(60px + env(safe-area-inset-bottom))!important}
+html:not([data-nexus-app]) #nexus-ext-rail{top:auto!important;left:0!important;right:0!important;bottom:0!important;width:100%!important}
+html body{-webkit-text-size-adjust:100%}
+}
+html[data-nexus-app] #nexus-ext-rail,html[data-nexus-app] #nexus-ext-launcher{display:none!important}
+html[data-nexus-app][data-nexus-mode] body,html[data-nexus-app][data-nexus-rail] body{margin-left:0!important}`;
+  html.append(page);
+  const RAIL = `@media (max-width:760px){.nx.nx{height:auto!important}
+.nx .rail,.nx .rail.compact{flex-direction:row;height:auto;padding:4px 6px calc(4px + env(safe-area-inset-bottom));gap:0;overflow-x:auto;overflow-y:hidden;border-top:1px solid var(--nx-border)}
+.nx .rail .logo,.nx .rail .grow{display:none}.nx .rail .ritem{flex:1 0 56px;min-height:48px;justify-content:center}
+.nx .rail .ritem span{position:static;width:auto;height:auto;clip:auto;font-size:10px;white-space:nowrap}
+.nx .lookpop{left:8px!important;right:8px;bottom:calc(64px + env(safe-area-inset-bottom))!important;max-width:none}}`;
+  const TOUCH = (inApp ? '.nx .nx-visit{display:none}' : '') + '@media (max-width:760px){.nx input,.nx select,.nx textarea{font-size:16px}.nx .btn,.nx .chip{min-height:40px}}';   // smaller text makes iOS zoom the page
+  const dress = (id, css) => { const s = document.getElementById(id)?.shadowRoot; if (!s || s.__nexusPhone) return; s.__nexusPhone = true; const e = document.createElement('style'); e.textContent = css; s.append(e); };
+  let color = null;
+  const fit = () => {
+    if (!inApp) dress('nexus-ext-rail', RAIL);
+    for (const e of html.querySelectorAll(':scope > [id^=nexus-ext-], body > [id^=nexus-ext-], [id^=nexus-ext-workspace]')) if (e.id !== 'nexus-ext-rail') dress(e.id, TOUCH);
+    // The browser's own bars, and the app's, take the theme's ground.
+    const bg = html.hasAttribute('data-nexus-mode') ? html.style.getPropertyValue('--nx-bg').trim() : '';
+    if (bg !== color) { color = bg; let m = document.querySelector('meta[data-nexus-phone]'); if (!bg) { m?.remove(); return; } if (!m) { m = document.createElement('meta'); m.name = 'theme-color'; m.setAttribute('data-nexus-phone', ''); document.head?.prepend(m); } m.content = bg; }
+  };
+  new MutationObserver(fit).observe(html, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'data-nexus-mode'] });
+  fit();
+  // Only the part after # changed and Nexus is not open here yet: it looks at the address when a page loads, so load it.
+  if (inApp) window.addEventListener('hashchange', () => { if (/^#nexus\//.test(location.hash)) setTimeout(() => { if (!document.getElementById('nexus-ext-workspace')) location.reload(); }, 150); });
+})();

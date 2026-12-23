@@ -3,7 +3,7 @@ import json, http.server, urllib.parse, os, sys
 D = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pages.json')))
 USERS = {'alice': '4242', 'bob': '5353'}; dead = set(); log = []
 class H(http.server.BaseHTTPRequestHandler):
-    def log_message(self, *a): pass
+    def log_message(self, f, *a): print(f % a, '| from', self.headers.get('Origin') or self.headers.get('Sec-Fetch-Site'), '| signed in' if self.user() else '| no cookie', flush=True) if hasattr(self, 'headers') else None
     def out(self, code, body, headers=()):
         b = body.encode(); self.send_response(code); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.send_header('Content-Length', str(len(b)))
         self.send_header('Content-Security-Policy', "script-src 'self' 'unsafe-inline'; connect-src 'none'")
@@ -21,7 +21,7 @@ class H(http.server.BaseHTTPRequestHandler):
         who = self.user()
         if not who: return self.out(302, '', [('Location', '/login')])
         nav = '<script>window.siteNavigationUiProps = {"props":{"user":{"uid":%s}}};</script>' % USERS[who]
-        if u.path in ('/', '/home'): return self.out(200, f'<html><head><meta name=viewport content="width=device-width">{nav}</head><body><h1>Home of {who}</h1></body></html>')
+        if u.path in ('/', '/home'): return self.out(200, f'<html><head><title>School kept</title><meta name=viewport content="width=device-width"><meta name="mobile-web-app-capable" content="yes">{nav}</head><body><h1>Home of {who}</h1></body></html>')
         if u.path == '/grades/grades': return self.out(200, nav + D['grades'])
         if u.path.endswith('/info'): u = u._replace(path=u.path[:-5]); key = u.path
         if u.path.startswith('/attachment/'):

@@ -4,15 +4,17 @@
 #   scripts/sim-test.sh                      everything
 #   scripts/sim-test.sh only "<device>" <Class[/test]>...     some tests on one device
 #   scripts/sim-test.sh only "<device>" with LABEL=unit      the unit tests
+#   SCHEME=EnhancedSchoology LAB=1 with "only": the Schoology prototype's tests
 #   NOBUILD=1 to use the last build, LABEL=name for a second one at the same time, DARK=1 for the tour in the dark theme
 set -uo pipefail
 cd "$(dirname "$0")/.."
 export DEVELOPER_DIR="${DEVELOPER_DIR:-$(ls -d /Applications/Xcode*.app/Contents/Developer | tail -1)}"
-A="${LARGE:-iPhone 18 Pro Max}"; B="${SMALL:-iPhone 17e}"; C="${USUAL:-iPhone 18 Pro}"; LIMIT="${LIMIT:-480}"
+A="${LARGE:-iPhone 18 Pro Max}"; B="${SMALL:-iPhone 17e}"; C="${USUAL:-iPhone 18 Pro}"; LIMIT="${LIMIT:-480}"; export SCHEME="${SCHEME:-NexusMobile}"
+[ "$SCHEME" = NexusMobile ] && UI=NexusMobileUITests || UI=EnhancedUITests
 mkdir -p out; fail=0; say() { echo "$(date +%H:%M:%S)  $*"; }
 ./scripts/project.sh || exit 2
 if [ "${NOBUILD:-0}" != 1 ]; then
-  say "building"; xcodebuild build-for-testing -project NexusMobile.xcodeproj -scheme NexusMobile -destination "generic/platform=iOS Simulator" ONLY_ACTIVE_ARCH=YES ARCHS=arm64 -derivedDataPath DD -quiet > out/build.log 2>&1 \
+  say "building"; xcodebuild build-for-testing -project NexusMobile.xcodeproj -scheme "$SCHEME" -destination "generic/platform=iOS Simulator" ONLY_ACTIVE_ARCH=YES ARCHS=arm64 -derivedDataPath DD -quiet > out/build.log 2>&1 \
     || { grep -E "error:" out/build.log | sort -u | head -20; say "BUILD FAILED (out/build.log)"; exit 1; }
 fi
 udid() { xcrun simctl list devices available -j | python3 -I -c "import json,sys;print(next((d['udid'] for l in json.load(sys.stdin)['devices'].values() for d in l if d['name']==sys.argv[1]),''))" "$1"; }
@@ -22,10 +24,12 @@ trap finish EXIT
 caffeinate -i -w $$ &
 if ! nc -z 127.0.0.1 8765 2>/dev/null; then python3 -I lab/server.py > out/server.log 2>&1 & SERVER=$!; fi
 run() { # label, device, tests...
-  local l=$1 d=$2 s=$SECONDS only=() rc; shift 2; for t in "$@"; do only+=("-only-testing:NexusMobileUITests/$t"); done
+  local l=$1 d=$2 s=$SECONDS only=() rc; shift 2; for t in "$@"; do only+=("-only-testing:$UI/$t"); done
   [ "$l" != unit ] || only=("-only-testing:NexusMobileTests")
+  # The prototype starts from nothing: what its extension kept goes with the app.
+  [ "$SCHEME" != EnhancedSchoology ] || xcrun simctl uninstall "$(udid "$d")" com.nexusdesk.schoology 2>/dev/null
   rm -rf "out/$l.xcresult" "out/shots-$l"
-  TEST_RUNNER_TOUR_DARK="${DARK:-0}" perl -e 'alarm shift; exec @ARGV' "$LIMIT" xcodebuild test-without-building -project NexusMobile.xcodeproj -scheme NexusMobile -destination "platform=iOS Simulator,name=$d" -derivedDataPath DD -resultBundlePath "out/$l.xcresult" "${only[@]}" > "out/$l.log" 2>&1
+  TEST_RUNNER_TOUR_DARK="${DARK:-0}" perl -e 'alarm shift; exec @ARGV' "$LIMIT" xcodebuild test-without-building -project NexusMobile.xcodeproj -scheme "$SCHEME" -destination "platform=iOS Simulator,name=$d" -derivedDataPath DD -resultBundlePath "out/$l.xcresult" "${only[@]}" > "out/$l.log" 2>&1
   rc=$?; [ $rc != 142 ] || say "$l TIMED OUT after ${LIMIT}s"
   say "$l on $d: $([ $rc = 0 ] && echo passed || echo "FAILED ($rc)"), $(grep -c "' passed (" "out/$l.log") passed, $(grep -c "' failed (" "out/$l.log") failed, $(grep -c "' skipped (" "out/$l.log") skipped, $((SECONDS-s))s"
   [ $rc = 0 ] || grep -E "error:" "out/$l.log" | sort -u | head -8

@@ -4,7 +4,8 @@ options: { bundleIdPrefix: com.nexusdesk, deploymentTarget: { iOS: "17.0" }, cre
 packages:
   NexusShared: { path: ../Shared }
 settings:
-  base: { SWIFT_VERSION: "5.0", MARKETING_VERSION: "0.1.0", CURRENT_PROJECT_VERSION: "1", CODE_SIGN_STYLE: Automatic, TARGETED_DEVICE_FAMILY: "1,2", ENABLE_USER_SCRIPT_SANDBOXING: "YES" }
+  # NEXUS_ID and NEXUS_MARK give a separate identity to a copy on a real phone: scripts/device.sh sets them.
+  base: { NEXUS_ID: com.nexusdesk, NEXUS_MARK: "", SWIFT_VERSION: "5.0", MARKETING_VERSION: "0.1.0", CURRENT_PROJECT_VERSION: "1", CODE_SIGN_STYLE: Automatic, TARGETED_DEVICE_FAMILY: "1,2", ENABLE_USER_SCRIPT_SANDBOXING: "YES" }
 targets:
   NexusMobile:
     type: application
@@ -22,14 +23,14 @@ targets:
     dependencies: [{ package: NexusShared, product: NexusCore }]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.nexusdesk.mobile
+        PRODUCT_BUNDLE_IDENTIFIER: $(NEXUS_ID).mobile
         PRODUCT_NAME: NexusMobile
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Nexus
+        CFBundleDisplayName: Nexus$(NEXUS_MARK)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: { UIColorName: LaunchGround }
@@ -45,14 +46,61 @@ targets:
     platform: iOS
     sources: [Tests]
     dependencies: [{ target: NexusMobile }, { package: NexusShared, product: NexusCore }]
-    settings: { base: { GENERATE_INFOPLIST_FILE: "YES", PRODUCT_BUNDLE_IDENTIFIER: com.nexusdesk.mobile.tests } }
+    settings: { base: { GENERATE_INFOPLIST_FILE: "YES", PRODUCT_BUNDLE_IDENTIFIER: $(NEXUS_ID).mobile.tests } }
   NexusMobileUITests:
     type: bundle.ui-testing
     platform: iOS
     sources: [UITests]
     dependencies: [{ target: NexusMobile }]
-    settings: { base: { GENERATE_INFOPLIST_FILE: "YES", PRODUCT_BUNDLE_IDENTIFIER: com.nexusdesk.mobile.uitests } }
+    settings: { base: { GENERATE_INFOPLIST_FILE: "YES", PRODUCT_BUNDLE_IDENTIFIER: $(NEXUS_ID).mobile.uitests } }
+  # Enhanced Schoology, a prototype beside Nexus Mobile: see Enhanced/README.md.
+  EnhancedSchoology:
+    type: application
+    platform: iOS
+    deploymentTarget: "18.4"
+    sources: [Enhanced/App, { path: App/Assets.xcassets }]
+    dependencies: [{ target: NexusSafari, embed: true }]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(NEXUS_ID).schoology, PRODUCT_NAME: EnhancedSchoology, ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon, ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor } }
+    info:
+      path: Enhanced/App/Info.plist
+      properties:
+        CFBundleDisplayName: Nexus for Schoology$(NEXUS_MARK)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: { UIColorName: LaunchGround }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: Take a picture to hand in with your work.
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
+  NexusSafari:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "18.4"
+    sources:
+      - Enhanced/Safari/Handler.swift
+      - { path: Enhanced/Built/manifest.json, buildPhase: resources }
+      - { path: Enhanced/Built/src, type: folder, buildPhase: resources }
+      - { path: Enhanced/Built/icons, type: folder, buildPhase: resources }
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(NEXUS_ID).schoology.safari, PRODUCT_NAME: NexusSafari } }
+    info:
+      path: Enhanced/Safari/Info.plist
+      properties:
+        CFBundleDisplayName: Nexus Extension
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension: { NSExtensionPointIdentifier: com.apple.Safari.web-extension, NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).Handler }
+  EnhancedUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "18.4"
+    sources: [Enhanced/UITests]
+    dependencies: [{ target: EnhancedSchoology }]
+    settings: { base: { GENERATE_INFOPLIST_FILE: "YES", PRODUCT_BUNDLE_IDENTIFIER: $(NEXUS_ID).schoology.uitests } }
 schemes:
+  EnhancedSchoology:
+    build: { targets: { EnhancedSchoology: all, NexusSafari: all, EnhancedUITests: [test] } }
+    run: { config: Debug }
+    test: { targets: [EnhancedUITests] }
   NexusMobile:
     build: { targets: { NexusMobile: all, NexusMobileTests: [test], NexusMobileUITests: [test] } }
     run: { config: Debug }

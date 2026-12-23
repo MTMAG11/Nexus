@@ -3,3 +3,6 @@ App/Info.plist
 DD*/
 out/
 device.local
+Enhanced/Built/
+Enhanced/App/Info.plist
+Enhanced/Safari/Info.plist
