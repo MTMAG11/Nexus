@@ -45,7 +45,9 @@ who may start the host, and the host manifest is in `NexusNativeMessaging`.
 |---|---|---|---|
 | Sync values, keys, merge | `Sync/SharedValues.swift` | `core/sync.js` | `Contracts/sync-vectors.json` |
 | Events to values and back | `Sync/CalendarValues.swift` | `core/calsync.js` | `Contracts/calendar-sync-vectors.json` |
-| Event recurrence | `Logic/Agenda.swift`, `EventMove.swift` | `core/events.js` | `Contracts/event-vectors.json` |
+| Event recurrence | `Logic/Agenda.swift` | `core/events.js` | `Contracts/event-vectors.json` |
+| Changing one, some or all repeats | `Logic/EventSeries.swift` | `core/events.js` | `Contracts/event-edit-vectors.json` |
+| What a drag means | `Timetable/CalendarDrag.swift` | `core/events.js` | `Contracts/calendar-drag-vectors.json` |
 | School schedule engine | `Timetable/` | `core/timetable.js` | `Contracts/schedule-vectors.json` |
 | Import payload | `Sync/ExtensionImport.swift` | `core/shared.js` | `NexusExtension/tests/fixtures/sync-payload.js` |
 

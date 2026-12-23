@@ -167,7 +167,7 @@ struct AgendaList: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if days.isEmpty {
                     ContentUnavailableView("Nothing planned", systemImage: "calendar", description: Text("These three weeks are clear."))
-                        .padding(.top, 40)
+                        .frame(maxWidth: .infinity).padding(.top, 40)
                 }
                 ForEach(days, id: \.0) { day, mine in
                     HStack(alignment: .top, spacing: 16) {

@@ -149,6 +149,9 @@
       style: { '--c': r.courseColor, top: ((Math.min(p.from, 1440 - 28) - startH * 60) * HOUR / 60) + 'px', left: `calc(${(p.col / p.cols) * 100}% + 1px)`, width: `calc(${100 / p.cols}% - 3px)` }, title: `Due ${t}: ${r.title} (${r.courseName})` },
       k.h('span', {}, r.title), k.h('small', {}, t));
   };
+  const dueMany = (api, p, startH, date) => api.k.h('button', { type: 'button', class: 'dueat', title: 'Open this day', on: { click: (e) => { e.stopPropagation(); api.go({ view: 'day', date }); } },
+    style: { '--c': 'currentColor', top: ((Math.min(p.from, 1440 - 28) - startH * 60) * HOUR / 60) + 'px', left: `calc(${(p.col / p.cols) * 100}% + 1px)`, width: `calc(${100 / p.cols}% - 3px)` } },
+  api.k.h('span', {}, `${p.many} due`), api.k.h('small', {}, clockText(p.from, true)));
   const eventChip = (api, o, date, opts = {}) => {
     const { k, ui } = api; const e = o.event, sl = slice(o, date);
     const time = e.allDay || opts.noTime ? '' : clockText(minutesOf(o.start), true);
@@ -227,8 +230,10 @@
           h('b', {}, b.title), h('small', {}, `${clockText(b.startMinute, true)}–${clockText(b.endMinute, true)}${b.room ? ' · ' + b.room : ''}`)));
       }
       const timed = it.events.filter((o) => !isBanner(o, d)).map((o) => { const sl = slice(o, d); return { o, from: sl.from, to: sl.to, sl }; });
-      for (const r of it.due) { const m = dueMinute(r); if (m !== null) timed.push({ r, from: m, to: m + 30 }); }
-      const placed = layout(timed).map((p) => (p.r ? dueAt(k, p, startH) : h('button', { type: 'button', class: 'ev blockev' + (p.sl.first ? '' : ' cont') + (p.sl.last ? '' : ' more') + (ui.drag && ui.drag.id === p.o.event.id && ui.drag.occ === p.o.occurrence ? ' dragging' : ''),
+      // Three or more due at one minute share a mark in the week, where each alone would be too narrow to read; the day shows them all.
+      const dues = new Map(); for (const r of it.due) { const m = dueMinute(r); if (m !== null) dues.set(m, [...(dues.get(m) || []), r]); }
+      for (const [m, rs] of dues) { if (days.length > 1 && rs.length > 2) timed.push({ many: rs.length, from: m, to: m + 30 }); else for (const r of rs) timed.push({ r, from: m, to: m + 30 }); }
+      const placed = layout(timed).map((p) => (p.many ? dueMany(api, p, startH, d) : p.r ? dueAt(k, p, startH) : h('button', { type: 'button', class: 'ev blockev' + (p.sl.first ? '' : ' cont') + (p.sl.last ? '' : ' more') + (ui.drag && ui.drag.id === p.o.event.id && ui.drag.occ === p.o.occurrence ? ' dragging' : ''),
         style: { '--c': p.o.color, top: ((p.from - startH * 60) * HOUR / 60) + 'px', height: Math.max(18, (p.to - p.from) * HOUR / 60 - 1) + 'px', left: `calc(${(p.col / p.cols) * 100}% + 1px)`, width: `calc(${100 / p.cols}% - 3px)` },
         'data-event': p.o.event.id, 'data-occ': p.o.occurrence, 'data-date': d, title: `${p.o.event.title} · ${clockText(minutesOf(p.o.start))}–${clockText(minutesOf(p.o.end))}`,
         on: { click: (ev) => { ev.stopPropagation(); openEditor(api, fromOccurrence(api, p.o)); }, pointerdown: (ev) => beginDrag(api, ev, p.o, d, 'grid') } },

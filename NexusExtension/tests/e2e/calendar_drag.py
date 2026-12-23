@@ -27,6 +27,7 @@ try:
     day = '2027-03-10'        # a Wednesday; the clocks change on the 14th in Los Angeles
     items = {'9001': {'schoologyId': '9001', 'title': 'Cell lab', 'courseId': '101', 'courseName': 'AP Biology', 'due': day + 'T14:00', 'url': 'https://test.schoology.com/assignment/9001', 'seenAt': 1},
              '9002': {'schoologyId': '9002', 'title': 'Essay', 'courseId': '101', 'courseName': 'AP Biology', 'due': day + 'T23:59', 'url': 'https://test.schoology.com/assignment/9002', 'seenAt': 1}}
+    for i in range(4): items['91%d' % i] = dict(items['9001'], schoologyId='91%d' % i, title='Same minute %d' % i, due='2027-03-13T15:00')
     ev('chrome.storage.local.set(%s).then(()=>1)' % json.dumps({'nx:settings': {'onboarded': True}, 'nx:scope': scope, 'origin': 'https://test.schoology.com', 'courses': [{'id': '101', 'name': 'AP Biology', 'listed': True}], 'items': items}))
     def add(title, start, end, **more):
         r = ask({'type': 'nxCal', 'op': 'saveEvent', 'args': {'event': {'title': title, 'start': start, 'end': end, 'allDay': False, 'category': 'personal', **more}}})
@@ -64,9 +65,16 @@ try:
     b = block('Late show'); drag(b['x'] + 40, b['y'] + 20, 0, HOUR / 2)
     check('an event over midnight moves whole', times('Late show') == ('2027-03-11T23:00', '2027-03-12T01:00'), times('Late show'))
 
-    due = js("[...document.querySelectorAll('.dueat')].map(e=>e.textContent)")
+    sat = '.tgcol[data-date="2027-03-13"] .dueat'
+    many = js("[...document.querySelectorAll(%s)].map(e=>e.textContent)" % json.dumps(sat))
+    check('much due at one minute shares one mark in the week', len(many) == 1 and '4 due' in many[0], many)
+    due = js("[...document.querySelectorAll('.tgcol[data-date=\"%s\"] .dueat')].map(e=>e.textContent)" % day)
     check('work due at a time is drawn at it; work due at the end of the day only above', len(due) == 1 and 'Cell lab' in due[0] and js("document.querySelectorAll('.tghead a.due').length") >= 1, due)
     c.shot(s, OUT + '/calendar-drag-week.png')
+
+    ev("document.querySelector(%s).click();1" % json.dumps(sat)); time.sleep(1)
+    check('and opens the day, where each has its own', js("document.querySelectorAll('.tgcol').length") == 1 and js("document.querySelectorAll('.dueat').length") == 4, js("document.querySelectorAll('.dueat').length"))
+    open_week()
 
     b = block('Club'); drag(b['x'] + 40, b['y'] + 10, 0, HOUR)
     asked = js("!!document.querySelector('.modal.scope')")

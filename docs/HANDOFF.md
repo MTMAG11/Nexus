@@ -4,26 +4,35 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-23, V1.4.3.1 released to `main`; V1.4.4 (calendar) started on `feature/v1.4.4`.
+Last updated: 2026-12-23, V1.4.4 (calendar) complete on `feature/v1.4.4` and pushed for review; Nexus Mobile continues on its own branch.
 
 ## State
 
-- **Completed version:** 1.4.3.1 (extension manifest 1.9.9, Desk build 21, sync protocol 3), merged as `64d05b9`. Local beta only
+- **Released to `main`:** 1.4.3.1 (extension manifest 1.9.9, Desk build 21, sync protocol 3), merged as `64d05b9`, CI green. Local beta only
   (`beta-builds/Nexus-Extension-1.4.3.1-beta.zip`); nothing tagged, published or distributed.
 - **Outstanding from 1.4.3.1:** the owner's keyboard check: Tab-key navigation in Desk with System Settings > Keyboard > Keyboard navigation on.
 - **Beta archive:** `beta-builds/` holds every package from 1.0.2 to 1.4.3.1 (ignored by Git; details in `NexusExtension/CHANGELOG.md`).
-- **Known limits:** Desk's Calendar and event date pickers use the Mac's clock and its own events move with the Mac's zone (V1.4.4 fixes this:
-  until then, do not edit events in Desk in another zone); an open browser tab is not reused; the extension drops themes beyond 60; Desk cannot
-  choose a background picture itself; a deadline saved before 1.4.3.1 as local midnight is read on the Mac's zone.
+- **Known limits on `main`:** Desk's events move with the Mac's zone (fixed on this branch: until it is merged, do not edit events in Desk in another
+  zone); an open browser tab is not reused; the extension drops themes beyond 60; Desk cannot choose a background picture itself; a deadline saved
+  before 1.4.3.1 as local midnight is read on the Mac's zone.
 - **Stash:** `stash@{0}` (retired `feature/v1.4.2`) is not ours to drop.
 - **The owner's Chrome** loads `NexusExtension/` from the main checkout as the daily extension. Never ask them to Remove it; Reload.
 
 ## Active work
 
-**V1.4.4, calendar overhaul:** branch `feature/v1.4.4`, worktree `~/Github/Nexus-1.4.4`. Specification: `docs/planning-1.4.4/calendar-spec.md` on that
-branch, approved in principle on 2026-12-23. Its own HANDOFF has the current state. No merge, version bump or package without the owner.
-**Then:** Nexus Mobile preparation (`docs/planning-1.4.4/`: architecture, Schoology, sync, iPhone, testing, roadmap). Experiments:
-`~/NexusExperiments/2026-12-22-mobile-groundwork/`.
+**V1.4.4, calendar:** branch `feature/v1.4.4`, worktree `~/Github/Nexus-1.4.4`. **Waiting for the owner's review. No merge, version bump or package
+without them.** What changed and why: `docs/calendar.md` (what time an event has; drags), the development log, and "Unreleased" in the changelog.
+- Desk's database becomes version 7 when this build first opens it; a copy is kept beside it (`nexus.pre-migration-v6.sqlite`). An older build cannot open
+  version 7, so try the branch with `make desk-dev`, not on the real data, until it is approved.
+- Not checked by hand: dropping an event on another day in the month or the strip above the hours; right-click menus; saving to Apple Calendar;
+  Escape during a Desk drag; VoiceOver by ear; trackpad swiping; frame rate.
+- Decisions taken, open to the owner: work due at a time is both listed above the hours and marked at its minute (23:59 only above); Desk's week
+  starts as macOS says, the extension keeps its own setting; a single click on empty time adds an event; in the week, three or more things due at the
+  same minute share one mark.
+- Look at the calendar without touching the screen: `NEXUSDESK_SHOTS=<folder> NEXUSDESK_SIZES=940x620,1680x1000` (Debug, test data).
+
+**Nexus Mobile:** branch `feature/mobile-alpha`, started from this one; its own HANDOFF has the state. Lab it grew from:
+`~/NexusExperiments/2026-12-23-mobile-calendar/` (one command: `mobile-sim.sh`), results in `docs/planning-1.4.4/experiments.md`.
 
 Notes that still matter from 1.4.3 (details in the development log and `docs/audit-1.4.3.md`):
 - `nx:look` holds only sync stamps; the looks themselves are in the backup. A restore does not push looks to Desk until they are changed (intended).
@@ -34,7 +43,7 @@ Notes that still matter from 1.4.3 (details in the development log and `docs/aud
 
 ## Roadmap and pending features
 
-Not decided by the owner yet except where marked. V1.4.3 is in progress (above).
+Not decided by the owner yet except where marked.
 
 - **V1.4.3 (scope and design direction to be set by the owner; Desk and cross-platform integration):** per `docs/audit-1.4.2.md`: historical grade reconstruction,
   letter-grade insights and multi-year GPA. Foundation: `NexusReport.rowsOf` and the kept earlier-record sets; every row is
@@ -50,8 +59,7 @@ Not decided by the owner yet except where marked. V1.4.3 is in progress (above).
   (composition, not only skins) with presets staying compatible. **V1.4.3 design scope is frozen after the refinement pass of 2026-12-19.**
 - Appearance sharing between the extension and Desk, and a preset system (save, edit, duplicate, import, export): needs a
   sync capability on both sides (`docs/audit-1.4.2.md`, "Not done").
-- Calendar redesign beyond 1.4.2 (overlap handling, drag and resize, event types in Desk); a full Desk redesign.
-- Nexus Mobile, Website and Shared products: not started.
+- Widgets for Mac and iPhone together; Website.
 
 ## Known bugs and limitations
 
@@ -81,10 +89,10 @@ Not decided by the owner yet except where marked. V1.4.3 is in progress (above).
 
 ## Tests
 
-- **Completed for 1.4.2.4 (all passing):** extension suites (parser 65, sync 240, schedule 47, cal 41, core 501, ui 233, page 153),
-  Desk Swift tests (Shared 361, NexusDesk 4), `make check`, packaging, e2e suites (run, backup, first_run, grades, links, history,
-  desk_sync, calendar_sync), upgrades from 1.0.2, 1.3.0, 1.3.5, 1.3.6, 1.3.7, 1.3.8 beta 4 and 5, 1.4.0, 1.4.1, 1.4.2, 1.4.2.1,
-  1.4.2.2, 1.4.2.3, and the rendered-layout check `tests/e2e/whatif_layout.py` at 1280, 1440, 1920 px.
+- **V1.4.4 (2026-12-23), all with 0 failures:** Shared 479 in India, Los Angeles, Auckland and London, and 478 on an iPhone simulator (1 skipped, needs a signed
+  app); Desk 4; extension parser 65, sync 249, schedule 99, cal 41, look 124, core 514, ui 238, page 153; `make check`; packaging. Real Chrome:
+  run 61, first_run 21, history 8, links 11, grades 16, backup 5, calendar_sync 19, desk_sync 25, appearance_sync 43, calendar_drag 12. Upgrades to the
+  branch from 1.4.3.1, 1.4.3, 1.4.2.5 and 1.0.2; a 1.4.3.1 Desk database opened by the new build. Upgrades from all 23 betas are due before release.
 - **For the documentation task:** `make check` and a privacy scan only. Nothing else applies.
 - **Still required, always:** the owner's check on their real Chrome and Schoology; the full battery before any version ships.
   Procedure for the battery: run `NexusExtension/scripts/test.sh`, Desk `scripts/test.sh` and a Desk Release build, then every
@@ -101,6 +109,6 @@ Not decided by the owner yet except where marked. V1.4.3 is in progress (above).
 
 ## Recommended next steps
 
-1. Ask the owner to confirm the V1.4.3 scope (or something else), and the open decisions above.
-2. Start from a fresh `main`; use a feature worktree only if the change is risky.
+1. The owner reviews V1.4.4; then version, full upgrade battery, merge and package.
+2. Continue Nexus Mobile on its branch.
 3. Keep this file and the development log up to date as you go, not at the end only.

@@ -170,6 +170,28 @@ enum DemoData {
         try? lines.joined(separator: "\n").write(toFile: out, atomically: true, encoding: .utf8)
     }
 
+    /// Debug only: `NEXUSDESK_SHOTS=<folder>` with `NEXUSDESK_SIZES=940x620,1680x1000` has the app draw its own window for each calendar view and
+    /// leave. It needs no permission to see the screen and touches test data only. Materials behind the window are not drawn.
+    @MainActor static func drawIfRequested(_ model: AppModel) {
+        let env = ProcessInfo.processInfo.environment
+        guard model.isTestData, let out = env["NEXUSDESK_SHOTS"] else { return }
+        let sizes = (env["NEXUSDESK_SIZES"] ?? "1200x780").split(separator: ",").compactMap { s -> NSSize? in
+            let n = s.split(separator: "x").compactMap { Double($0) }; return n.count == 2 ? NSSize(width: n[0], height: n[1]) : nil }
+        Task { @MainActor in
+            try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
+            model.section = .calendar
+            for size in sizes { for mode in CalendarMode.allCases {
+                model.calendarMode = mode
+                guard let w = NSApp.windows.first(where: { $0.canBecomeMain && $0.isVisible }) else { continue }
+                w.setContentSize(size); try? await Task.sleep(for: .seconds(1.2))
+                guard let v = w.contentView?.superview ?? w.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { continue }
+                v.cacheDisplay(in: v.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/\(mode.rawValue)-\(Int(size.width)).png"))
+            } }
+            NSApp.terminate(nil)
+        }
+    }
+
     static func seedGrades() {
         let now = Date().timeIntervalSince1970 * 1000, day = 86_400_000.0
         func course(_ letter: String, _ pct: Double, _ start: Double, _ drift: Double, changes: [(String, String, String, String, Double)]) -> CourseGrade {

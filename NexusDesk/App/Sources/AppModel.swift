@@ -225,6 +225,7 @@ final class AppModel {
         }
         #if DEBUG
         DemoData.importAndReport(self)
+        DemoData.drawIfRequested(self)
         #endif
         FilePermissions.restrictAll(in: AppPaths.root)
         do { try Backup.autoBackup(store, directory: AppPaths.backups) }

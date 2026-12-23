@@ -25,3 +25,19 @@ Core 458 and Desk 4 pass; extension suites pass; Release build and `make check` 
 
 **Correction to an earlier report:** at `fd00244` the core tests were said to pass with the Mac on Seattle time. One failed
 (`LogicTests.testOverdueDistinguishesDateOnly`), hidden by how the output was filtered. The test itself built an old-style value. It was fixed in `7094589`, and all 458 now pass in 8 zones.
+
+# Experiments, 2026-12-23
+
+`~/NexusExperiments/2026-12-23-mobile-calendar/`, invented data only, built on `feature/v1.4.4`. One command, `./mobile-sim.sh`, builds, runs three simulators at
+once, then two phones in turn, then the core's own tests on iOS (about 4 minutes; keep the Mac's lid open).
+
+| Question | Result |
+|---|---|
+| Do calendar parts written for reuse work on a phone? | Yes: hold-and-drag, scrolling, week swipe, one repeat moved or deleted, school and local time, India to Auckland, largest text, landscape week |
+| Two phones through a folder? | Yes: Los Angeles and India agree, a repeat deleted on one goes on the other, another account's file is refused |
+| Sign-in check screen | Works against the invented school: signed in, readers run hidden from the page, survives relaunch, forgets. **Real Schoology: not tried** |
+| Shared core on iOS | 478 tests, 0 failures, 1 skipped |
+| CloudKit without a membership or account | The app builds and `CKSyncEngine` starts. Account status "none"; sending fails with "not authenticated" and **the unsent change stays queued**. Sync itself: not shown |
+
+What went wrong and was fixed: the day opened at midnight; a gesture on the week strip never fired over its buttons; a question could not open while a sheet was
+closing; one test passed without showing what it claimed (the week on a folded Duo) and now checks for it.

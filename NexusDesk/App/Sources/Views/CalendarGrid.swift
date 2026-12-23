@@ -31,6 +31,8 @@ struct TimeGrid: View {
         var day: LocalDate
         var closed: String?
         var banners: [AgendaItem] = []
+        /// Work due at one minute that stands behind a single mark, by the mark's item.
+        var together: [String: Int] = [:]
         var classes: [(AgendaItem, TimelinePlacement)] = []
         var timed: [(AgendaItem, TimelinePlacement)] = []
         var id: LocalDate { day }
@@ -53,7 +55,9 @@ struct TimeGrid: View {
             column.banners = mine.filter { whole($0) || $0.isDeadline }.sorted { ($0.isDeadline ? 1 : 0, $0.start, $0.title) < ($1.isDeadline ? 1 : 0, $1.start, $1.title) }
             let hours = mine.filter { !whole($0) && !($0.isDeadline && WallTime($0.start, zone: zone).minute == 1439) }
             column.classes = place(hours.filter { $0.category == .school }, room: 0)
-            column.timed = place(hours.filter { $0.category != .school }, room: 30)
+            let own = days.count > 1 ? AgendaItem.dueTogether(hours.filter { $0.category != .school }) : (hours.filter { $0.category != .school }, [:])
+            column.together = own.1
+            column.timed = place(own.0, room: 30)
             return column
         }
     }
@@ -161,11 +165,22 @@ struct TimeGrid: View {
                     let over = c.classes.contains { $0.1.startMinute < p.endMinute && p.startMinute < $0.1.endMinute }
                     let left: CGFloat = over ? min(26, width * 0.2) : 2, lane = (width - left - 2) / CGFloat(p.laneCount)
                     let height = item.isDeadline ? 24 : max(20, y(p.minutes) - 1)
-                    TimedBlock(item: item, height: height, placement: p)
+                    Group {
+                        if let n = c.together[item.id] {
+                            Button { model.calendarDay = c.day; model.calendarMode = .day } label: {
+                                Label("\(n) due", systemImage: "flag.fill").deskFont(.caption, weight: .semibold).padding(.horizontal, 6)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                                    .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
+                                    .overlay(alignment: .top) { Rectangle().fill(.secondary).frame(height: 2) }
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain).help("Open this day")
+                        } else { TimedBlock(item: item, height: height, placement: p) }
+                    }
                         .frame(width: lane - 1, height: height)
                         .overlay(alignment: .bottom) { if model.isResizable(item) && !p.continuesAfter { handle(item, day: c.day) } }
                         .opacity(drag?.item.id == item.id ? 0.35 : 1)
-                        .gesture(model.isMovable(item) ? move(item, day: c.day, width: width) : nil)
+                        .gesture(model.isMovable(item) && c.together[item.id] == nil ? move(item, day: c.day, width: width) : nil)
                         .offset(x: x + left + CGFloat(p.lane) * lane, y: min(y(p.startMinute), hour * 24 - height))
                 }
                 if let m = DayTimeline.nowMinute(model.now, on: c.day, zone: model.calendarZone) {

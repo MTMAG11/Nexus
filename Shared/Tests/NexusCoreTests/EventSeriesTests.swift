@@ -105,4 +105,14 @@ final class TaskMoveTests: XCTestCase {
         XCTAssertEqual(d.tasks[0].dueDate, DueDate.dateOnly(LocalDate(year: 2026, month: 11, day: 2)))
         XCTAssertFalse(d.tasks[0].hasTime)
     }
+
+    func testWorkDueAtOneMinuteStandsTogetherOnlyWhenThereIsMuchOfIt() {
+        func due(_ n: Int, _ at: TimeInterval) -> AgendaItem { AgendaItem(kind: .assignment(UUID()), title: "\(n)", subtitle: "", start: Date(timeIntervalSince1970: at), end: Date(timeIntervalSince1970: at), allDay: false, colorHex: "#000000", completed: false) }
+        let two = [due(1, 60), due(2, 60)], four = (3...6).map { due($0, 120) }
+        let event = AgendaItem(kind: .event(UUID()), title: "e", subtitle: "", start: Date(timeIntervalSince1970: 120), end: Date(timeIntervalSince1970: 240), allDay: false, colorHex: "#000000", completed: false)
+        let r = AgendaItem.dueTogether(two + four + [event])
+        XCTAssertEqual(r.shown.count, 4); XCTAssertEqual(Array(r.counts.values), [4])
+        XCTAssertTrue(r.shown.contains { $0.id == event.id })
+        XCTAssertEqual(AgendaItem.dueTogether(two).shown.map(\.id), two.map(\.id))
+    }
 }

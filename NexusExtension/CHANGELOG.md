@@ -2,6 +2,17 @@
 
 Beta packages are built locally, kept on the owner's Desktop and not published.
 
+## Unreleased: 1.4.4, calendar (branch `feature/v1.4.4`; no version, manifest or package yet)
+
+- Nexus Desk: an event keeps the time it was written with, wherever the Mac is; deleted repeats stay deleted; what is shared is what was typed.
+  All-day events keep their last day, and "this and following" no longer doubles the day it splits on. Older data is read once, with a copy saved first;
+  an event that could be either of two times is asked about, never guessed.
+- Nexus Desk: Calendar rebuilt: day, week, month and list on the school's clock with local time on offer; drag to move, resize or draw; keyboard, menus
+  and VoiceOver for the same; course filter; an opened repeat shows its own date.
+- Extension calendar: drags keep the grabbed place, cross midnight and stop with Escape; pulling an edge quickly or a notice fading no longer loses the drag;
+  dragging empty time draws an event; work due at a time is marked at it; "all events" no longer brings deleted repeats back.
+- No change to the extension's stored data, the backup format or the sync protocol. Desk's database becomes version 7.
+
 ## 1.4.3.1 (manifest 1.9.9; Desk build 21; sync protocol 3)
 
 - The "?" help marks are now buttons: hover shows the tooltip, and a click or Enter opens the explanation beside them (Escape closes). Before, pressing

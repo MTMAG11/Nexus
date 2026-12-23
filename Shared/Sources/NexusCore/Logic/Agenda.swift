@@ -198,3 +198,18 @@ public enum Agenda {
         }
     }
 }
+
+public extension AgendaItem {
+    /// Work due at the very same minute, `atLeast` or more of it, leaves one item standing for all: side by side in a narrow column none could be
+    /// read. Says how many each one stands for. Everything else is returned as it was.
+    static func dueTogether(_ items: [AgendaItem], atLeast: Int = 3) -> (shown: [AgendaItem], counts: [String: Int]) {
+        let groups = Dictionary(grouping: items.filter(\.isDeadline), by: \.start).filter { $0.value.count >= atLeast }
+        var counts: [String: Int] = [:]
+        let shown = items.filter { i in
+            guard i.isDeadline, let g = groups[i.start], let first = g.map(\.id).min() else { return true }
+            if i.id == first { counts[first] = g.count; return true }
+            return false
+        }
+        return (shown, counts)
+    }
+}

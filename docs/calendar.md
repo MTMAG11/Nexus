@@ -17,9 +17,31 @@ The calendar is useful with no Schoology account and no Nexus Desk. Nothing is e
 Title, start, end, all day, place, notes, kind (personal, school, work, sports and activities, appointment, other) and
 an optional repeat: daily, every weekday, weekly on chosen days, monthly, yearly, every N, until a last day.
 Changing a repeating event asks: this one, this and later ones, or all of them. The first becomes an event of its own;
-the second ends the old series the day before and starts a new one. Times are wall-clock ("floating"): 16:00 stays 16:00
-across a change of clocks, and moving an event by whole days keeps its time of day. Code: `NexusExtension/src/core/events.js`,
-`Shared/Sources/NexusCore/Logic/Agenda.swift` and `EventMove.swift`; vectors: `event-vectors.json`.
+the second ends the old series the day before and starts a new one; chosen on the first repeat it means all of them. Code:
+`NexusExtension/src/core/events.js`, `Shared/Sources/NexusCore/Logic/EventSeries.swift` and `Agenda.swift`; vectors:
+`event-vectors.json` (repeats), `event-edit-vectors.json` (changes and deletions).
+
+### What time an event has (V1.4.4)
+
+| Kind | Example | In another zone or after a clock change |
+|---|---|---|
+| A **date** | an all-day event; a feed entry with a date only | the same date |
+| A **written time** | anything made by hand; a feed entry naming no zone | the same clock time, on the school's clock |
+| A **moment** | a feed entry or Apple Calendar event naming an exact instant | the same instant, so it reads differently |
+
+- Desk keeps the written time itself (`EventItem.wall`, `EventClock.swift`). Its stored moments are worked out from it on the school's zone, or
+  the Mac's when no school zone is set, and again when either changes. They are never the source.
+- A repeat is known by its **date**, so changing a series' time of day, travelling or a clock change never brings a deleted one back.
+- What is sent when syncing is the written time, unchanged from protocol 2 and 3.
+- **Older Desk data** holds moments only. Opening it once (database version 7, after a copy of the database is saved) reads each on this Mac's
+  clock, or on the zone in which it matches what was already shared, so nothing appears to move. If the school is in another zone the event is
+  marked as assumed and Calendar asks once, showing both readings. Backups from before are read the same way.
+
+### Drags
+
+`calendar-drag-vectors.json` says what every drag means, and both products answer it: `CalendarDrag` in Swift, `drag` in `events.js`. The place
+that was grabbed stays under the pointer, steps are 15 minutes, an event over midnight moves whole, and the grid is laid out by the clock, not by
+elapsed time, so a day the clocks change on is drawn like any other.
 
 ## School schedule
 
@@ -43,5 +65,6 @@ and the imported file only when no schedule covers the day.
 | Home | Day Line from the live school day | Dashboard, menu bar |
 | Backup | complete backup `calendar` section | Desk backup |
 
+Desk's calendar is on the school's clock. When the Mac is on another, a "School time / Local time" choice appears. The extension shows written times.
 Time zones: the schedule and events are wall-clock. The Day Line converts a class to an instant with the school's own
 clock (the offset read from Schoology), so it is right when the computer is in another zone.
