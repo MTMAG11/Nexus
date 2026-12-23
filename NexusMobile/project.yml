@@ -1,0 +1,57 @@
+# Nexus Mobile. The Xcode project is generated from this file: scripts/project.sh (needs XcodeGen).
+name: NexusMobile
+options: { bundleIdPrefix: com.nexusdesk, deploymentTarget: { iOS: "17.0" }, createIntermediateGroups: true }
+packages:
+  NexusShared: { path: ../Shared }
+settings:
+  base: { SWIFT_VERSION: "5.0", MARKETING_VERSION: "0.1.0", CURRENT_PROJECT_VERSION: "1", CODE_SIGN_STYLE: Automatic, TARGETED_DEVICE_FAMILY: "1,2", ENABLE_USER_SCRIPT_SANDBOXING: "YES" }
+targets:
+  NexusMobile:
+    type: application
+    platform: iOS
+    sources:
+      - App/Sources
+      - { path: App/Assets.xcassets }
+      - { path: App/Readers, buildPhase: resources }
+      # The extension's own files, used as they are: one set of page readers, one set of artwork.
+      - { path: ../NexusExtension/src/media/pixel, group: Shared from the extension, buildPhase: resources, includes: ["*.gif"] }
+      - { path: ../NexusExtension/src/core, group: Shared from the extension, buildPhase: resources, includes: [util.js, grades.js, gpa.js, gradebook.js, report.js, scope.js] }
+      - { path: ../NexusExtension/src/parser.js, group: Shared from the extension, buildPhase: resources }
+      - { path: ../NexusExtension/src/scanner.js, group: Shared from the extension, buildPhase: resources }
+      - { path: ../NexusExtension/src/shared.js, group: Shared from the extension, buildPhase: resources }
+    dependencies: [{ package: NexusShared, product: NexusCore }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nexusdesk.mobile
+        PRODUCT_NAME: NexusMobile
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Nexus
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: { UIColorName: LaunchGround }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        ITSAppUsesNonExemptEncryption: false
+        # Only for the invented school on this Mac (debug builds). Everything else must be https.
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
+  NexusMobileTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies: [{ target: NexusMobile }, { package: NexusShared, product: NexusCore }]
+    settings: { base: { GENERATE_INFOPLIST_FILE: "YES", PRODUCT_BUNDLE_IDENTIFIER: com.nexusdesk.mobile.tests } }
+  NexusMobileUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies: [{ target: NexusMobile }]
+    settings: { base: { GENERATE_INFOPLIST_FILE: "YES", PRODUCT_BUNDLE_IDENTIFIER: com.nexusdesk.mobile.uitests } }
+schemes:
+  NexusMobile:
+    build: { targets: { NexusMobile: all, NexusMobileTests: [test], NexusMobileUITests: [test] } }
+    run: { config: Debug }
+    test: { targets: [NexusMobileTests, NexusMobileUITests] }

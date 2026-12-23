@@ -1,0 +1,295 @@
+import SwiftUI
+import NexusCore
+
+struct CalendarScreen: View {
+    enum Mode: String, CaseIterable { case day = "Day", month = "Month", list = "List" }
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    @State private var day: LocalDate?
+    @State private var mode = Mode(rawValue: UserDefaults.standard.string(forKey: "calendarMode") ?? "") ?? .day
+    @State private var draft: EventDraft?
+    @State private var asking: Question?
+    @State private var afterSheet: (() -> Void)?
+    @State private var path = NavigationPath()
+    struct Question { var title: String; var run: (RepeatScope) -> Void }
+
+    private var weekStart: Int { Calendar.current.firstWeekday == 2 ? 2 : 1 }
+    private var shown: LocalDate { day ?? model.clock.today }
+    private var picked: Binding<LocalDate> { Binding { shown } set: { day = $0 } }
+
+    private func items(_ days: [LocalDate]) -> [AgendaItem] {
+        let z = model.clock.zone; var cal = Calendar.current; cal.timeZone = z
+        return Agenda.items(model.data, from: days[0].instant(minute: 0, in: z), to: days[days.count - 1].adding(days: 1).instant(minute: 0, in: z), calendar: cal)
+    }
+    private func isClass(_ i: AgendaItem) -> Bool { if case .classBlock = i.kind { return true }; return false }
+
+    var body: some View {
+        GeometryReader { geo in
+            // One day in the hand; the week when there is room for its columns.
+            let wide = geo.size.width >= 600
+            NavigationStack(path: $path) {
+                Group {
+                    switch mode {
+                    case .day: dayView(wide: wide)
+                    case .month: MonthView(day: picked, weekStart: weekStart, items: items, open: open) { draft = EventDraft(on: shown, clock: model.clock) }
+                    case .list: listView
+                    }
+                }
+                .screen(look).workDestinations()
+                .navigationTitle(model.clock.text(shown, mode == .month ? .dateTime.month(.wide).year() : .dateTime.month(.wide).day())).navigationBarTitleDisplayMode(.inline)
+                .toolbar { bar }
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    Picker("View", selection: $mode) { ForEach(Mode.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).padding(.horizontal, 16).padding(.vertical, 6).background(look.ground).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                }
+                .onChange(of: mode) { UserDefaults.standard.set(mode.rawValue, forKey: "calendarMode") }
+            }
+        }
+        .sheet(item: $draft, onDismiss: { let next = afterSheet; afterSheet = nil; next?() }) { d in
+            EventEditor(draft: d) { e in afterSheet = { save(e) } } delete: { e in afterSheet = { delete(e) } }
+        }
+        .confirmationDialog(asking?.title ?? "", isPresented: Binding { asking != nil } set: { if !$0 { asking = nil } }, titleVisibility: .visible) {
+            ForEach(RepeatScope.allCases, id: \.self) { s in Button(s.label) { asking?.run(s); asking = nil } }
+        }
+    }
+
+    @ToolbarContentBuilder private var bar: some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarLeading) {
+            if shown != model.clock.today { Button("Today") { withAnimation { day = nil } } }
+            if model.travelling {
+                Menu { Picker("Clock", selection: Bindable(model).showsLocalTime) { Text("School time").tag(false); Text("Local time").tag(true) } } label: { Label(model.showsLocalTime ? "Local time" : "School time", systemImage: "globe").labelStyle(.titleAndIcon).font(.footnote) }.accessibilityIdentifier("clock")
+            }
+        }
+        ToolbarItem(placement: .topBarTrailing) { Button { draft = EventDraft(on: shown, clock: model.clock) } label: { Image(systemName: "plus") }.accessibilityLabel("New event").accessibilityIdentifier("new-event") }
+    }
+
+    // MARK: Day
+
+    private func dayView(wide: Bool) -> some View {
+        let days = wide ? CalendarDays.week(shown, weekStart: weekStart) : [shown], all = items(days), top = all.filter { $0.allDay || $0.isDeadline }
+        let week = CalendarDays.week(shown, weekStart: weekStart), marks = model.clock.byDay(items(week).filter { !isClass($0) }, within: week)
+        return VStack(spacing: 0) {
+            WeekStrip(day: picked, clock: model.clock, weekStart: weekStart) { d in (marks[d] ?? []).map(\.colorHex) }.padding(.horizontal, 8)
+            if !top.isEmpty { AboveHours(items: top, open: open) }
+            Rectangle().fill(look.line).frame(height: 0.5)
+            HoursView(days: days, items: all, clock: model.clock, movable: movable, walls: walls, open: open, place: place) { a, b in draft = EventDraft(start: a, end: b) }.id(days)
+        }
+    }
+
+    // MARK: List
+
+    private var listView: some View {
+        let days = (0..<42).map { shown.adding(days: $0) }, all = items(days).filter { !isClass($0) }
+        let by = model.clock.byDay(all, within: days), filled = days.filter { by[$0] != nil }
+        return List {
+            ForEach(filled, id: \.self) { d in
+                Section {
+                    ForEach(by[d] ?? []) { AgendaRow(item: $0, open: open) }
+                } header: { SectionTitle(text: d == model.clock.today ? "Today" : model.clock.text(d, .dateTime.weekday(.wide).month().day())) }
+                    .textCase(nil).listRowBackground(look.panel).listRowInsets(EdgeInsets(top: 4, leading: 14, bottom: 4, trailing: 14)).listRowSeparatorTint(look.line)
+            }
+        }
+        .listStyle(.insetGrouped)
+        .overlay { if filled.isEmpty { EmptyNote(symbol: "calendar", title: "Nothing in the next six weeks", text: "Deadlines and your own events appear here.", action: ("New event", { draft = EventDraft(on: shown, clock: model.clock) })) } }
+    }
+
+    // MARK: What a touch means
+
+    private func movable(_ i: AgendaItem) -> Bool { if case .event(let id) = i.kind { return model.data.events.first { $0.id == id }.map(EventSeries.isMovable) ?? false }; return false }
+    private func walls(_ i: AgendaItem) -> (start: WallTime, end: WallTime) { (WallTime(i.start, zone: model.clock.zone), WallTime(i.end, zone: model.clock.zone)) }
+    /// Events are written on the school's clock, whichever one is showing.
+    private func written(_ t: WallTime) -> WallTime { model.clock.zone == model.schoolZone ? t : WallTime(t.instant(in: model.clock.zone), zone: model.schoolZone) }
+    private func open(_ i: AgendaItem) {
+        switch i.kind {
+        case .assignment(let id): path.append(WorkEntry.Ref.assignment(id))
+        case .task(let id): path.append(WorkEntry.Ref.task(id))
+        case .classBlock: if let c = i.courseID { model.tab = .courses; model.courseToOpen = c }
+        case .event(let id):
+            guard let e = model.data.events.first(where: { $0.id == id }) else { return }
+            let w = i.occurrence.flatMap { o in e.wall.map { (start: o, end: o.adding(minutes: $0.end.total - $0.start.total)) } } ?? walls(i)
+            // The editor shows the clock on screen; an all-day event has only dates.
+            let shown = e.allDay || model.clock.zone == model.schoolZone ? w : walls(i)
+            draft = EventDraft(event: id, occurrence: i.occurrence, title: e.title, place: e.location, notes: e.notes, category: e.category, allDay: e.allDay, start: shown.start, end: shown.end, rule: e.recurrence, until: e.wall?.until, readOnly: !EventSeries.isMovable(e))
+        default: break
+        }
+    }
+    private func place(_ i: AgendaItem, _ start: WallTime, _ end: WallTime) {
+        guard case .event(let id) = i.kind else { return }
+        let a = written(start), b = written(end)
+        scoped(id, title: "Move “\(i.title)”") { s in model.change("Moved to \(model.clock.time(start.instant(in: model.clock.zone)))") { d in EventSeries.change(id, occurrence: i.occurrence, scope: s, in: &d) { $0.wall?.start = a; $0.wall?.end = b } } }
+    }
+    private func delete(_ e: EventDraft) {
+        guard let id = e.event else { return }
+        scoped(id, title: "Delete “\(e.title)”") { s in model.change("Deleted \(e.title)") { EventSeries.delete(id, occurrence: e.occurrence, scope: s, in: &$0) } }
+    }
+    private func scoped(_ id: UUID, title: String, _ run: @escaping (RepeatScope) -> Void) {
+        if model.data.events.first(where: { $0.id == id })?.recurrence == nil { run(.all) } else { asking = Question(title: title, run: run) }
+    }
+    private func save(_ e: EventDraft) {
+        let a = e.allDay ? WallTime(e.start.day) : written(e.start), b = e.allDay ? WallTime(max(e.start.day, e.end.day)) : written(max(e.start, e.end))
+        func fill(_ x: inout EventItem) {
+            x.title = e.title.trimmingCharacters(in: .whitespacesAndNewlines); x.location = e.place; x.notes = e.notes; x.category = e.category; x.allDay = e.allDay; x.recurrence = e.rule
+            if x.wall == nil { x.wall = EventWall(start: a, end: b) } else { x.wall?.start = a; x.wall?.end = b }
+            x.wall?.until = e.rule == nil ? nil : e.until
+        }
+        if let id = e.event { scoped(id, title: "Change “\(e.title)”") { s in model.change("Saved") { d in EventSeries.change(id, occurrence: e.occurrence, scope: s, in: &d, edit: fill) } } }
+        else { model.change("Added \(e.title)") { d in var x = EventItem(title: e.title, start: self.model.now, end: self.model.now); fill(&x); d.events.append(x) } }
+    }
+}
+
+struct EventDraft: Identifiable {
+    let id = UUID()
+    var event: UUID?, occurrence: WallTime?, title = "", place = "", notes = "", category = EventCategory.personal, allDay = false, start: WallTime, end: WallTime, rule: RecurrenceRule?, until: LocalDate?, readOnly = false
+    init(event: UUID? = nil, occurrence: WallTime? = nil, title: String = "", place: String = "", notes: String = "", category: EventCategory = .personal, allDay: Bool = false, start: WallTime, end: WallTime, rule: RecurrenceRule? = nil, until: LocalDate? = nil, readOnly: Bool = false) {
+        self.event = event; self.occurrence = occurrence; self.title = title; self.place = place; self.notes = notes; self.category = category; self.allDay = allDay; self.start = start; self.end = end; self.rule = rule; self.until = until; self.readOnly = readOnly
+    }
+    /// The next whole hour today; the end of school on another day.
+    init(on day: LocalDate, clock: CalendarClock) {
+        let hour = day == clock.today ? min(22, WallTime(clock.now, zone: clock.zone).minute / 60 + 1) : 15
+        self.init(start: WallTime(day, minute: hour * 60), end: WallTime(day, minute: hour * 60 + 60))
+    }
+}
+
+/// Days with something only at the top of the day: deadlines and all-day events.
+private struct AboveHours: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    var items: [AgendaItem], open: (AgendaItem) -> Void
+    @State private var all = false
+    var body: some View {
+        VStack(spacing: 3) {
+            ForEach(all ? items : Array(items.prefix(3))) { i in
+                Button { open(i) } label: {
+                    HStack(spacing: 8) {
+                        Mark(item: i); Text(i.title).lineLimit(1).strikethrough(i.completed); Spacer(minLength: 6)
+                        Text(i.allDay ? (i.isDeadline ? "Due" : "All day") : model.clock.time(i.start)).foregroundStyle(look.quiet).lineLimit(1).fixedSize()
+                    }
+                    .font(.footnote).padding(.horizontal, 10).frame(minHeight: 32).background(Color(hex: i.colorHex).opacity(0.12), in: RoundedRectangle(cornerRadius: min(7, look.corner))).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).dynamicTypeSize(...DynamicTypeSize.accessibility2).accessibilityElement(children: .combine).accessibilityIdentifier("top-\(i.title)")
+            }
+            if items.count > 3 { Button(all ? "Show less" : "\(items.count - 3) more") { withAnimation(.snappy) { all.toggle() } }.font(.footnote).frame(minHeight: 32) }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 6)
+    }
+}
+/// Hollow for a deadline, filled for something that takes time.
+struct Mark: View {
+    @Environment(\.look) private var look
+    var item: AgendaItem
+    var body: some View { Circle().fill(item.isDeadline ? .clear : look.course(item.colorHex)).overlay { Circle().strokeBorder(look.course(item.colorHex), lineWidth: 2) }.frame(width: 10, height: 10).accessibilityHidden(true) }
+}
+struct AgendaRow: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    var item: AgendaItem, open: (AgendaItem) -> Void
+    var body: some View {
+        Button { open(item) } label: {
+            HStack(spacing: 12) {
+                Mark(item: item)
+                VStack(alignment: .leading, spacing: 1) { Text(item.title).strikethrough(item.completed).foregroundStyle(item.completed ? look.quiet : look.ink); Text(item.subtitle).font(.footnote).foregroundStyle(look.quiet) }
+                Spacer(minLength: 8)
+                Text(item.allDay ? (item.isDeadline ? "Due" : "All day") : (item.isDeadline ? "Due " : "") + model.clock.time(item.start)).font(.footnote).monospacedDigit().foregroundStyle(look.quiet)
+            }
+            .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityIdentifier("agenda-\(item.title)")
+    }
+}
+
+/// A month, and the chosen day beneath it.
+private struct MonthView: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    @Binding var day: LocalDate
+    var weekStart: Int, items: ([LocalDate]) -> [AgendaItem], open: (AgendaItem) -> Void, add: () -> Void
+    var body: some View {
+        let days = CalendarDays.month(day, weekStart: weekStart), all = items(days).filter { if case .classBlock = $0.kind { return false }; return true }
+        let by = model.clock.byDay(all, within: days), mine = by[day] ?? []
+        ScrollView {
+            VStack(spacing: 14) {
+                VStack(spacing: 2) {
+                    HStack(spacing: 0) { ForEach(days.prefix(7), id: \.self) { Text(model.clock.text($0, .dateTime.weekday(.narrow))).font(.caption2).foregroundStyle(look.quiet).frame(maxWidth: .infinity) } }.accessibilityHidden(true)
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 2) { ForEach(days, id: \.self) { cell($0, by[$0] ?? []) } }
+                }
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .gesture(DragGesture(minimumDistance: 30).onEnded { v in
+                    if abs(v.translation.width) > abs(v.translation.height) { withAnimation(.snappy(duration: 0.18)) { day = LocalDate(year: day.year, month: day.month, day: 1).adding(months: v.translation.width < 0 ? 1 : -1) } }
+                })
+                VStack(alignment: .leading, spacing: 8) {
+                    SectionTitle(text: day == model.clock.today ? "Today" : model.clock.text(day, .dateTime.weekday(.wide).month().day())).padding(.horizontal, 4)
+                    Panel(padding: 0) {
+                        if mine.isEmpty { Button(action: add) { HStack { Text("Nothing this day").foregroundStyle(look.quiet); Spacer(); Text("Add an event") }.font(.subheadline).padding(.horizontal, 14).frame(minHeight: 48) } }
+                        else { VStack(spacing: 0) { ForEach(mine) { i in AgendaRow(item: i, open: open).padding(.horizontal, 14).padding(.vertical, 3); if i.id != mine.last?.id { Rectangle().fill(look.line).frame(height: 0.5).padding(.leading, 36) } } }.padding(.vertical, 3) }
+                    }
+                }
+            }
+            .padding(.horizontal, 14).padding(.vertical, 8)
+        }
+    }
+    private func cell(_ d: LocalDate, _ on: [AgendaItem]) -> some View {
+        let chosen = d == day, today = d == model.clock.today, inside = d.month == day.month
+        return Button { withAnimation(.snappy(duration: 0.12)) { day = d } } label: {
+            VStack(spacing: 3) {
+                Text("\(d.day)").font(.callout.weight(chosen || today ? .bold : .regular)).monospacedDigit().foregroundStyle(chosen ? look.onAccent : today ? look.accent : inside ? look.ink : look.quiet.opacity(0.7))
+                    .frame(width: 32, height: 32).background(chosen ? look.accent : .clear, in: Circle())
+                HStack(spacing: 2) { ForEach(Array(on.prefix(3).enumerated()), id: \.offset) { Mark(item: $0.element).scaleEffect(0.6).frame(width: 6, height: 6) } }.frame(height: 7).opacity(inside ? 1 : 0.5)
+            }
+            .frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityLabel(model.clock.text(d, .dateTime.weekday(.wide).month(.wide).day()) + (on.isEmpty ? "" : ", \(on.count) \(on.count == 1 ? "item" : "items")")).accessibilityAddTraits(chosen ? .isSelected : []).accessibilityIdentifier("month-\(d)")
+    }
+}
+
+struct EventEditor: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    @Environment(\.dismiss) private var dismiss
+    @State var draft: EventDraft
+    var save: (EventDraft) -> Void, delete: (EventDraft) -> Void
+    @FocusState private var naming: Bool
+
+    /// The pickers show the written time itself, so no zone can move it.
+    private func bind(_ k: WritableKeyPath<EventDraft, WallTime>) -> Binding<Date> {
+        Binding { draft[keyPath: k].instant(in: .gmt) } set: { new in
+            let t = WallTime(new, zone: .gmt), length = draft.end.total - draft.start.total
+            draft[keyPath: k] = t
+            if k == \.start { draft.end = t.adding(minutes: max(0, length)) } else if draft.end < draft.start { draft.start = t }
+        }
+    }
+    private var repeats: Binding<RecurrenceRule.Frequency?> {
+        Binding { draft.rule?.frequency } set: { f in draft.rule = f.map { var r = draft.rule ?? RecurrenceRule(frequency: $0); if r.frequency != $0 { r = RecurrenceRule(frequency: $0) }; return r }; if f == nil { draft.until = nil } }
+    }
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Title", text: $draft.title).focused($naming).accessibilityIdentifier("event-title")
+                    TextField("Place", text: $draft.place)
+                }
+                Section {
+                    Toggle("All day", isOn: $draft.allDay)
+                    DatePicker("Starts", selection: bind(\.start), displayedComponents: draft.allDay ? .date : [.date, .hourAndMinute])
+                    DatePicker("Ends", selection: bind(\.end), displayedComponents: draft.allDay ? .date : [.date, .hourAndMinute])
+                } footer: { if model.travelling, !draft.allDay { Text(model.showsLocalTime ? "In your local time." : "In the school’s time.") } }
+                Section {
+                    Picker("Repeats", selection: repeats) { Text("Never").tag(RecurrenceRule.Frequency?.none); ForEach(RecurrenceRule.Frequency.allCases, id: \.self) { Text($0 == .weekdays ? "Monday to Friday" : $0.rawValue.capitalized).tag(RecurrenceRule.Frequency?.some($0)) } }
+                    if draft.rule != nil {
+                        Toggle("Ends", isOn: Binding { draft.until != nil } set: { draft.until = $0 ? draft.start.day.adding(days: 90) : nil })
+                        if let u = draft.until { DatePicker("Last day", selection: Binding { u.instant(minute: 720, in: .gmt) } set: { draft.until = LocalDate($0, zone: .gmt) }, displayedComponents: .date) }
+                    }
+                    Picker("Kind", selection: $draft.category) { ForEach(EventCategory.allCases, id: \.self) { Text($0.label).tag($0) } }
+                }
+                Section { TextField("Notes", text: $draft.notes, axis: .vertical).lineLimit(2...6) }
+                if draft.event != nil, !draft.readOnly { Section { Button("Delete event", role: .destructive) { let d = draft; delete(d); dismiss() }.accessibilityIdentifier("delete-event") } }
+            }
+            .disabled(draft.readOnly).environment(\.timeZone, .gmt).screen(look)
+            .navigationTitle(draft.event == nil ? "New event" : draft.readOnly ? "Event" : "Edit event").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(draft.readOnly ? "Close" : "Cancel") { dismiss() } }
+                if !draft.readOnly { ToolbarItem(placement: .confirmationAction) { Button("Save") { save(draft); dismiss() }.disabled(draft.title.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityIdentifier("save-event") } }
+            }
+            .safeAreaInset(edge: .top) { if draft.readOnly { Text("This event comes from your school calendar and is changed there.").font(.footnote).foregroundStyle(look.quiet).padding(8) } }
+        }
+        .onAppear { if draft.event == nil { naming = true } }
+    }
+}

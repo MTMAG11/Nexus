@@ -1,0 +1,89 @@
+import Foundation
+import NexusCore
+
+/// An invented student, for looking around and for tests: the same for the same day, every time. Nothing here is anyone's record.
+enum SampleData {
+    enum Scene: String, CaseIterable { case busy, weekend, holiday, empty }
+    static let account = SyncAccount(host: "demo.schoology.com", userId: "1")
+    static let zone = TimeZone(identifier: "America/Los_Angeles")!
+    static let courses: [(String, String, String, String)] = [
+        ("Biology 2", "#3E8EDE", "7101", "Room 112"), ("English Literature", "#D9547A", "7102", "Room 204"), ("Algebra 2", "#E8912D", "7103", "Room 118"),
+        ("World History", "#8A6BD1", "7104", "Room 220"), ("Spanish 3", "#5FA05A", "7105", "Room 131"), ("Studio Art", "#C9A227", "7106", "Art studio")]
+
+    /// The same thing has the same id each time, so a repeated reading finds it.
+    static func id(_ n: Int) -> UUID { UUID(uuidString: String(format: "00000000-0000-4000-8000-%012d", n))! }
+
+    static func fill(_ store: Store, scene: Scene, now: Date) throws {
+        let today = LocalDate(now, zone: zone)
+        try store.mutate(stamping: false) { d in
+            d.preferences.onboardingDone = true; d.preferences.schoolTimeZone = zone.identifier
+            d.syncLink = SyncLink(account: account, now: now)
+        }
+        guard scene != .empty else { return }
+        try store.mutate { d in
+            ExtensionImport.apply(payload(now: now), to: &d, now: now)
+            for (i, c) in courses.enumerated() { if let j = d.courses.firstIndex(where: { $0.schoologyIDs == [c.2] }) { d.courses[j].colorHex = c.1; d.courses[j].order = i } }
+            func course(_ n: Int) -> UUID? { d.courses.first { $0.schoologyIDs == [courses[n].2] }?.id }
+            func at(_ days: Int, _ h: Int, _ m: Int = 0) -> Date { today.adding(days: days).instant(minute: h * 60 + m, in: zone) }
+            func task(_ n: Int, _ title: String, _ due: Date?, time: Bool = false, _ edit: (inout TaskItem) -> Void = { _ in }) { var t = TaskItem(title: title, dueDate: due, hasTime: time); t.id = id(n); t.createdAt = now; t.modifiedAt = now; edit(&t); d.tasks.append(t) }
+            task(1, "Email Ms. Okafor about the lab partner", at(0, 15), time: true) { $0.priority = .high }
+            task(2, "Print permission slip", DueDate.dateOnly(today.adding(days: 1))) { $0.priority = .medium }
+            task(3, "Buy a sketchbook", nil) { $0.category = "Errands"; $0.courseID = course(5) }
+            task(4, "Practice piano, 30 minutes", at(0, 19), time: true) { $0.recurrence = RecurrenceRule(frequency: .daily) }
+            func event(_ n: Int, _ title: String, _ s: WallTime, _ e: WallTime, _ category: EventCategory, _ place: String = "", weekly: Bool = false, allDay: Bool = false) {
+                var x = EventItem(title: title, start: now, end: now, allDay: allDay); x.id = id(n); x.category = category; x.location = place
+                x.wall = EventWall(start: s, end: e); if weekly { x.recurrence = RecurrenceRule(frequency: .weekly) }; d.events.append(x)
+            }
+            func w(_ days: Int, _ h: Int, _ m: Int = 0) -> WallTime { WallTime(today.adding(days: days), minute: h * 60 + m) }
+            event(21, "Robotics club", w(0, 16), w(0, 17, 30), .activity, "Room 204", weekly: true)
+            event(22, "Dentist", w(2, 15), w(2, 16), .appointment)
+            event(23, "Family trip", w(3, 0), w(5, 0), .personal, allDay: true)
+            var t = Timetable.starter(.alternatingDays, name: "Fall", start: LocalDate(year: today.year, month: 1, day: 1), rotationLength: 2, periods: 6)
+            t.classes = courses.indices.map { i in var k = SchoolClass(name: courses[i].0, colorHex: courses[i].1); k.id = id(40 + i); k.courseID = course(i); k.room = courses[i].3; return k }
+            t.periods = t.classes.enumerated().map { PeriodDef(label: "\($0 + 1)", classID: $1.id) }
+            for i in t.templates.indices { for b in t.templates[i].blocks.indices { t.templates[i].blocks[b].period = "\(b + 1)" } }
+            if scene == .holiday { t.exceptions = [ScheduleException(start: today.adding(days: -1), end: today.adding(days: 6), name: "Winter break", kind: .closed)] }
+            t.id = id(60); d.timetables = [t]
+        }
+    }
+
+    /// What the invented Schoology says, written the way the page readers write it.
+    static func payload(now: Date) -> ImportPayload {
+        let today = LocalDate(now, zone: zone), iso = ISO8601DateFormatter()
+        func item(_ n: Int, _ title: String, _ course: Int, _ days: Int, _ h: Int?, _ m: Int = 0, folder: [String], _ text: String = "", kind: String = "assignment", links: [ResourceLink] = [], edit: (inout ImportPayload.Item) -> Void = { _ in }) -> ImportPayload.Item {
+            var i = ImportPayload.Item(title: title); let c = courses[course], day = today.adding(days: days)
+            i.schoologyId = "\(810000 + n)"; i.courseId = c.2; i.courseName = c.0; i.host = account.host; i.kind = kind; i.folder = folder
+            i.url = "https://demo.schoology.com/assignment/\(810000 + n)"; i.due = h.map { iso.string(from: day.instant(minute: $0 * 60 + m, in: zone)) } ?? day.description
+            i.description = text; i.descriptionComplete = true; i.resources = links; i.checkedAt = iso.string(from: now); edit(&i); return i
+        }
+        let pdf = ResourceLink(title: "Lab handout.pdf", url: "https://demo.schoology.com/attachment/5501/lab-handout.pdf"), site = ResourceLink(title: "Cell respiration, animated", url: "https://example.org/respiration")
+        return ImportPayload(format: ImportPayload.formatName, formatVersion: 1, complete: true, courses: courses.map { .init(id: $0.2, name: $0.0, complete: true, scannedAt: iso.string(from: now)) }, assignments: [
+            item(1, "Cell respiration lab report", 0, 0, 23, 59, folder: ["Unit 5", "Labs"], "Write up the yeast experiment: question, method, results and what you would change.\n\nUse the table from class.", links: [pdf, site]),
+            item(2, "Chapter 12 reading questions", 1, 0, 18, folder: ["The Great Gatsby"], "Answer questions 1 to 6 in full sentences."),
+            item(3, "Quadratics problem set 4", 2, 1, 8, 30, folder: ["Unit 4"], "Problems 1 to 20, odd numbers only."),
+            item(4, "Primary source response", 3, 1, 23, 59, folder: ["Industrial Revolution"]),
+            item(5, "Vocabulario, unidad 6", 4, 2, 8, folder: ["Unidad 6"]),
+            item(6, "Still life, final pass", 5, 4, 15, folder: ["Drawing"]),
+            item(7, "Unit 5 test: Genetics", 0, 5, 9, folder: ["Unit 5"], kind: "assessment"),
+            item(8, "Essay draft, The Great Gatsby", 1, 6, 23, 59, folder: ["The Great Gatsby"]),
+            item(9, "Reflection journal", 3, -2, 23, 59, folder: ["Industrial Revolution"]) { $0.overdue = true; $0.submission = "missing" },
+            item(10, "Problem set 3", 2, -3, 8, 30, folder: ["Unit 4"]) { $0.submission = "submitted"; $0.grade = "19 / 20" },
+        ], account: account, schoolTimeZone: zone.identifier)
+    }
+
+    static func grades(now: Date) -> GradeSnapshot {
+        let ms = now.timeIntervalSince1970 * 1000, day = 86_400_000.0
+        func course(_ letter: String, _ pct: Double, _ from: Double, _ changes: [(String, String, String, String, Double)]) -> CourseGrade {
+            var series: [[Double]] = []
+            for i in 0..<12 {
+                let n = Double(i), line: Double = from + (pct - from) * n / 11, wave: Double = sin(n * 1.3) * 0.6
+                series.append([ms - (12 - n) * 4 * day, i == 11 ? pct : ((line + wave) * 100).rounded() / 100])
+            }
+            let marks = changes.map { c in CourseGrade.Change(t: c.0, n: c.1, from: c.2, to: c.3, at: ms - c.4 * day, p: "Semester 1") }
+            return CourseGrade(period: "Semester 1", letter: letter, pct: pct, at: ms - 7_200_000, src: "schoology", series: series, changes: marks)
+        }
+        return GradeSnapshot(v: 1, at: ms, courses: [
+            "7101": course("A-", 91.4, 87.5, [("graded", "Lab: enzymes", "", "18 / 20", 7), ("graded", "Unit 4 test", "", "92 / 100", 3)]), "7102": course("B+", 88.2, 90.5, [("graded", "Gatsby essay outline", "", "42 / 50", 2)]),
+            "7103": course("B", 84.9, 79, [("graded", "Problem set 3", "", "19 / 20", 6), ("rescored", "Quiz 5", "14 / 20", "17 / 20", 1)]), "7104": course("A", 94, 92.8, []), "7105": course("A-", 90.1, 90.1, [])], account: account)
+    }
+}

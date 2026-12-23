@@ -1,0 +1,115 @@
+import SwiftUI
+import NexusCore
+
+/// Everything to do, Schoology's and yours, in one list.
+struct TasksScreen: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    @State private var filter = WorkListFilter.all
+    @State private var course: UUID?
+    @State private var query = ""
+    @State private var adding = false
+    @State private var open: Set<WorkSection.Kind> = []
+    /// Long tails start closed; nothing is hidden without its count.
+    private static let tails: Set<WorkSection.Kind> = [.settled, .past]
+
+    var body: some View {
+        let groups = WorkList.groups(model.work, filter: filter, courseID: course, query: query, now: model.now, calendar: model.calendar)
+        NavigationStack {
+            List {
+                ForEach(groups) { g in
+                    let closed = Self.tails.contains(g.kind) && !open.contains(g.kind) && query.isEmpty
+                    Section {
+                        if !closed { ForEach(g.items) { row($0) } }
+                    } header: {
+                        if Self.tails.contains(g.kind), query.isEmpty {
+                            Button { withAnimation { if closed { open.insert(g.kind) } else { open.remove(g.kind) } } } label: { HStack { SectionTitle(text: g.kind.rawValue, count: g.items.count); Image(systemName: "chevron.down").rotationEffect(.degrees(closed ? 0 : 180)).font(.caption.weight(.semibold)) }.frame(minHeight: 44) }.foregroundStyle(look.quiet)
+                        } else { SectionTitle(text: g.kind == .settled ? "Handed in" : g.kind.rawValue, count: g.items.count, color: g.kind == .overdue ? look.danger : nil) }
+                    }
+                    .textCase(nil).listRowBackground(look.panel).listRowInsets(EdgeInsets()).listRowSeparatorTint(look.line)
+                }
+            }
+            .listStyle(.insetGrouped).screen(look).workDestinations()
+            .overlay { if groups.isEmpty { empty } }
+            .animation(.snappy(duration: 0.24), value: groups.map { $0.items.map(\.id) })
+            .refreshable { await model.readSchoology() }
+            .searchable(text: $query, prompt: "Title or course")
+            .navigationTitle("Tasks").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Menu {
+                        Picker("Course", selection: $course) { Text("All courses").tag(UUID?.none); ForEach(model.courses) { Text($0.nickname ?? $0.name).tag(UUID?.some($0.id)) } }
+                    } label: { Image(systemName: course == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") }
+                        .accessibilityLabel(course == nil ? "Filter by course" : "Showing \(model.course(course)?.name ?? "one course")")
+                }
+                ToolbarItem(placement: .topBarTrailing) { Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("Add a task").accessibilityIdentifier("add") }
+            }
+            .safeAreaInset(edge: .top) {
+                Picker("Show", selection: $filter) { ForEach(WorkListFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).padding(.horizontal, 16).padding(.bottom, 8).background(look.ground).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            }
+        }
+        .sheet(isPresented: $adding) { AddTaskSheet(course: course) }
+    }
+    private func row(_ e: WorkEntry) -> some View {
+        WorkRow(entry: e)
+            .swipeActions(edge: .leading, allowsFullSwipe: true) { Button(e.isDone ? "Not done" : "Done", systemImage: e.isDone ? "arrow.uturn.backward" : "checkmark") { model.setDone(e.id, !e.isDone) }.tint(look.positive) }
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                if case .task(let id) = e.id { Button("Delete", systemImage: "trash", role: .destructive) { model.deleteTask(id) } }
+                if !e.isDone { Button(e.isStarred ? "Unstar" : "Priority", systemImage: e.isStarred ? "star.slash" : "star") { model.setStar(e.id, !e.isStarred) }.tint(look.warning) }
+            }
+    }
+    @ViewBuilder private var empty: some View {
+        if !query.isEmpty { ContentUnavailableView.search(text: query) }
+        else {
+            switch filter {
+            case .done: EmptyNote(symbol: "checkmark", title: "Nothing marked done yet", text: "What you finish is kept here, and can be taken back.")
+            case .tasks: EmptyNote(symbol: "square.and.pencil", title: "No tasks of your own", text: "Add anything school does not know about.", action: ("Add a task", { adding = true }))
+            default: EmptyNote(symbol: "checkmark", title: course == nil ? "Nothing left to do" : "Nothing left in this course", text: model.school.lastRead == nil && model.book.current?.kind == .local ? "Schoology is not connected. You can do that in Settings." : "New work appears here when it is read.")
+            }
+        }
+    }
+}
+
+/// A line of text that understands dates, with what it understood shown before anything is saved.
+struct AddTaskSheet: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+    @State var course: UUID?
+    @FocusState private var typing: Bool
+
+    var body: some View {
+        let read = QuickCaptureParser.parse(text, now: model.now, calendar: model.calendar)
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 14) {
+                TextField("Print poem friday 4pm !high", text: $text, axis: .vertical).font(.title3).focused($typing).submitLabel(.done).lineLimit(1...3).accessibilityLabel("New task").accessibilityIdentifier("new-task")
+                    .onChange(of: text) { if text.contains("\n") { text = text.replacingOccurrences(of: "\n", with: ""); add() } }
+                HStack(spacing: 8) {
+                    if let due = read.due { chip("calendar", model.clock.text(DueDate.day(due, hasTime: read.hasTime, calendar: model.calendar), .dateTime.weekday(.abbreviated).month().day()) + (read.hasTime ? ", " + model.clock.time(due) : "")) }
+                    if read.priority != .none { chip("flag", read.priority.label) }
+                    Menu { Picker("Course", selection: $course) { Text("No course").tag(UUID?.none); ForEach(model.courses) { Text($0.nickname ?? $0.name).tag(UUID?.some($0.id)) } } } label: { chip("book.closed", model.course(course).map { $0.nickname ?? $0.name } ?? "Course") }.accessibilityLabel("Course")
+                }
+                .accessibilityIdentifier("understood")
+                if text.isEmpty { Text("A day, a time and !high are understood as you type.").font(.footnote).foregroundStyle(look.quiet) }
+                Spacer()
+            }
+            .padding(18).frame(maxWidth: .infinity, alignment: .leading).background(look.ground.ignoresSafeArea()).foregroundStyle(look.ink)
+            .navigationTitle("New task").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Add", action: add).disabled(read.title.isEmpty).accessibilityIdentifier("add-now") }
+            }
+        }
+        .presentationDetents([.height(250), .medium]).onAppear { typing = true }
+    }
+    private func chip(_ symbol: String, _ t: String) -> some View { Label(t, systemImage: symbol).font(.footnote.weight(.medium)).lineLimit(1).padding(.horizontal, 10).frame(minHeight: 32).background(look.raised, in: Capsule()).foregroundStyle(look.ink) }
+    private func add() {
+        guard !QuickCaptureParser.parse(text, now: model.now, calendar: model.calendar).title.isEmpty else { return }
+        withAnimation(.snappy) { _ = model.change("Added") { d in
+            guard let id = QuickCaptureParser.add(self.text, to: &d, now: self.model.now, calendar: self.model.calendar) else { return }
+            if let c = self.course, let i = d.tasks.firstIndex(where: { $0.id == id }) { d.tasks[i].courseID = c }
+        } }
+        dismiss()
+    }
+}

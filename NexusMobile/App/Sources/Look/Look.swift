@@ -1,0 +1,96 @@
+import SwiftUI
+import NexusCore
+
+extension Color {
+    init(hex: String) {
+        let v = UInt64(hex.drop { $0 == "#" }.prefix(6), radix: 16) ?? 0x808080
+        self.init(.sRGB, red: Double(v >> 16 & 255) / 255, green: Double(v >> 8 & 255) / 255, blue: Double(v & 255) / 255)
+    }
+}
+extension UIColor {
+    var hex: String {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0; getRed(&r, green: &g, blue: &b, alpha: &a)
+        func n(_ v: CGFloat) -> Int { Int((min(max(v, 0), 1) * 255).rounded()) }
+        return String(format: "#%02x%02x%02x", n(r), n(g), n(b))
+    }
+}
+
+/// The shared theme, as an iPhone draws it: its colours, type, corners and panel treatment on native controls. What a theme says about widths,
+/// sidebars and density belongs to bigger screens and is left alone.
+struct Look: Equatable {
+    var id: String, name: String, dark: Bool
+    var ground, panel, raised, ink, quiet, line, accent, onAccent, danger, warning, positive: Color
+    var accentHex: String, groundHex: String
+    var corner: CGFloat, border: CGFloat, hardShadow: CGFloat
+    var design: Font.Design?
+    var heading: Font.Weight
+
+    init(_ t: ThemeSpec) {
+        let s = ThemeStyle(t), bg = t.color("bg"), top = t.color("surface")
+        func ink(_ k: String, _ ratio: Double) -> Color { Color(hex: ThemeInk.readable(t.color(k), on: [bg, top], ratio: ratio)) }
+        id = t.id; name = t.name; dark = t.base == .dark
+        ground = Color(hex: bg); panel = Color(hex: top); raised = Color(hex: t.color("surface2")); line = Color(hex: t.color("border"))
+        self.ink = ink("text", 7); quiet = ink("textMuted", 4.5)
+        // The accent is also small text ("Undo", "Today"), so it must read as text does.
+        accentHex = ThemeInk.readable(t.color("accent"), on: [bg, top], ratio: 4.5); accent = Color(hex: accentHex); groundHex = bg
+        onAccent = ThemeInk.contrast(accentHex, "#ffffff") >= ThemeInk.contrast(accentHex, "#111111") ? .white : Color(hex: "#111111")
+        danger = ink("danger", 4.5); warning = ink("warning", 4.5); positive = ink("positive", 4.5)
+        // A phone's panels are larger than their corners on a Mac suggest; square themes stay square.
+        corner = s.panelCorner == 0 ? 0 : min(22, s.panelCorner + 8); border = min(3, s.line); hardShadow = s.hardShadow
+        switch t.font { case "rounded": design = .rounded; case "serif", "editorial": design = .serif; case "mono", "typewriter": design = .monospaced; default: design = nil }
+        heading = t.headingWeight >= 700 ? .bold : t.headingWeight >= 550 ? .semibold : .medium
+    }
+    static func make(_ data: AppData, systemIsDark: Bool) -> Look { Look(Themes.resolve(look: data.preferences.look, presets: data.presets, systemIsDark: systemIsDark)) }
+    func pick(_ hex: String) -> Color { Color(hex: hex) }
+    /// A course's colour, moved only as far as small text or a thin line needs to be seen on this theme.
+    func course(_ hex: String) -> Color { Color(hex: ThemeInk.readable(hex, on: [groundHex], ratio: 2.2)) }
+}
+
+private struct LookKey: EnvironmentKey { static let defaultValue = Look(Themes.builtin[0]) }
+extension EnvironmentValues { var look: Look { get { self[LookKey.self] } set { self[LookKey.self] = newValue } } }
+
+/// The one box on a screen. Never one inside another.
+struct Panel<Content: View>: View {
+    @Environment(\.look) private var look
+    var padding: CGFloat = 14
+    @ViewBuilder var content: Content
+    var body: some View {
+        content.padding(padding).frame(maxWidth: .infinity, alignment: .leading)
+            .background(look.panel, in: RoundedRectangle(cornerRadius: look.corner, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: look.corner, style: .continuous).strokeBorder(look.line, lineWidth: look.border) }
+            .clipShape(RoundedRectangle(cornerRadius: look.corner, style: .continuous))
+            .background { if look.hardShadow > 0 { Rectangle().fill(look.ink).offset(x: look.hardShadow, y: look.hardShadow) } }
+    }
+}
+struct SectionTitle: View {
+    @Environment(\.look) private var look
+    var text: String, count: Int? = nil, color: Color? = nil
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(text).font(.subheadline.weight(.semibold)).foregroundStyle(color ?? look.ink)
+            if let count { Text("\(count)").font(.subheadline).monospacedDigit().foregroundStyle(look.quiet) }
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+    }
+}
+/// Nothing here, and what that means.
+struct EmptyNote: View {
+    @Environment(\.look) private var look
+    var symbol: String, title: String, text: String, action: (String, () -> Void)? = nil
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: symbol).font(.title2).foregroundStyle(look.quiet).accessibilityHidden(true)
+            Text(title).font(.headline).foregroundStyle(look.ink)
+            Text(text).font(.subheadline).foregroundStyle(look.quiet).multilineTextAlignment(.center)
+            if let action { Button(action.0, action: action.1).buttonStyle(.bordered).padding(.top, 4) }
+        }
+        .frame(maxWidth: .infinity).padding(.vertical, 28).padding(.horizontal, 20)
+    }
+}
+extension View {
+    /// A screen on the theme's ground, with bars that match.
+    func screen(_ look: Look) -> some View {
+        scrollContentBackground(.hidden).background(look.ground.ignoresSafeArea()).foregroundStyle(look.ink).toolbarBackground(look.ground, for: .navigationBar)
+    }
+}

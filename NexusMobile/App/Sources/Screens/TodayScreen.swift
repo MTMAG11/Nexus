@@ -1,0 +1,155 @@
+import SwiftUI
+import NexusCore
+
+struct TodayScreen: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    @State private var showsSettings = false
+    @State private var adding = false
+
+    var body: some View {
+        let groups = Dictionary(uniqueKeysWithValues: WorkList.groups(model.work, now: model.now, calendar: model.calendar).map { ($0.kind, $0.items) })
+        let soon = (groups[.week] ?? []) + (groups[.later] ?? [])
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(subtitle(groups)).font(.subheadline).foregroundStyle(look.quiet).padding(.horizontal, 4).accessibilityIdentifier("today-facts")
+                        ConnectionLine()
+                    }
+                    DayLineView()
+                    if let v = groups[.starred] { WorkPanel(title: "Priorities", entries: v) }
+                    if let v = groups[.overdue] { WorkPanel(title: "Overdue", entries: v, color: look.danger) }
+                    if let v = groups[.today] { WorkPanel(title: "Due today", entries: v) }
+                    if let v = groups[.tomorrow] { WorkPanel(title: "Tomorrow", entries: v) }
+                    if model.work.isEmpty {
+                        Panel { EmptyNote(symbol: "tray", title: "Nothing here yet", text: "Add a task below, or connect Schoology in Settings to see your schoolwork.", action: ("Open Settings", { showsSettings = true })) }
+                    } else if groups[.starred] == nil, groups[.overdue] == nil, groups[.today] == nil, groups[.tomorrow] == nil {
+                        Panel { EmptyNote(symbol: "checkmark", title: "Nothing due today or tomorrow", text: soon.isEmpty ? "No open work ahead either." : "What comes next is below.") }
+                    }
+                    if !soon.isEmpty { WorkPanel(title: "Coming up", entries: Array(soon.prefix(3))) }
+                }
+                .padding(.horizontal, 16).padding(.bottom, 12)
+            }
+            .refreshable { await model.readSchoology() }
+            .screen(look).workDestinations()
+            .navigationTitle(model.clock.text(model.today, .dateTime.weekday(.wide)))
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showsSettings = true } label: { Image(systemName: "person.crop.circle") }.accessibilityLabel("Account and settings").accessibilityIdentifier("settings") } }
+            .safeAreaInset(edge: .bottom) { AddBar { adding = true } }
+        }
+        .sheet(isPresented: $showsSettings) { SettingsScreen() }
+        .sheet(isPresented: $adding) { AddTaskSheet() }
+    }
+    private func subtitle(_ g: [WorkSection.Kind: [WorkEntry]]) -> String {
+        let due = (g[.today] ?? []).count + (g[.starred] ?? []).filter { $0.day == model.today }.count
+        return [model.clock.text(model.today, .dateTime.month(.wide).day()), model.day.day.label, due > 0 ? "\(due) due today" : nil].compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+/// One line within the thumb's reach that opens the keyboard.
+struct AddBar: View {
+    @Environment(\.look) private var look
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack { Image(systemName: "plus").foregroundStyle(look.accent); Text("Add a task").foregroundStyle(look.quiet); Spacer() }
+                .padding(.horizontal, 16).frame(minHeight: 48).background(look.raised, in: Capsule()).overlay { Capsule().strokeBorder(look.line) }.contentShape(Capsule())
+        }
+        .buttonStyle(.plain).padding(.horizontal, 16).padding(.bottom, 8).accessibilityIdentifier("add-task")
+    }
+}
+
+/// The Day Line, standing up: today from top to bottom in course colours, opened at now.
+struct DayLineView: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    @State private var showsEarlier = false
+    private struct Stop: Identifiable { var id: String; var start: Date; var end: Date; var title: String; var place: String; var color: String; var course: UUID?; var quiet: Bool }
+
+    private var stops: [Stop] {
+        let blocks = model.day.day.blocks.filter { $0.block.kind != .passing }.map { b in
+            Stop(id: b.id, start: b.start, end: b.end, title: model.course(b.schoolClass?.courseID)?.nickname ?? b.title, place: b.room, color: b.colorHex, course: b.schoolClass?.courseID, quiet: !b.isClass) }
+        let from = model.today.instant(minute: 0, in: model.schoolZone), to = model.today.adding(days: 1).instant(minute: 0, in: model.schoolZone)
+        let own = Agenda.items(model.data, from: from, to: to, calendar: model.calendar).filter { i in if case .classBlock = i.kind { return false }; return !i.allDay && !i.isDeadline }
+            .map { Stop(id: $0.id, start: $0.start, end: $0.end, title: $0.title, place: $0.subtitle, color: $0.colorHex, course: nil, quiet: false) }
+        return (blocks + own).sorted { ($0.start, $0.title) < ($1.start, $1.title) }
+    }
+    private var allDay: [AgendaItem] {
+        let from = model.today.instant(minute: 0, in: model.schoolZone)
+        return Agenda.items(model.data, from: from, to: from.addingTimeInterval(3600), calendar: model.calendar).filter { $0.allDay && !$0.isDeadline }
+    }
+    var body: some View {
+        let all = stops, earlier = all.filter { $0.end <= model.now }, ahead = all.filter { $0.end > model.now }, firstNext = ahead.first { $0.start > model.now }
+        let shown = showsEarlier ? all : ahead
+        if !all.isEmpty || model.day.day.state != .none || !allDay.isEmpty {
+            Panel(padding: 0) {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(allDay) { i in HStack(spacing: 8) { Circle().fill(Color(hex: i.colorHex)).frame(width: 8, height: 8); Text(i.title); Spacer(); Text("All day").foregroundStyle(look.quiet) }.font(.subheadline).padding(.horizontal, 14).padding(.top, 12).accessibilityElement(children: .combine) }
+                    if model.day.day.state == .closed { line("No school today", model.day.day.exceptionName ?? nextSchool) }
+                    else if ahead.isEmpty, !all.isEmpty { line("Nothing more today", nextSchool) }
+                    else if all.isEmpty, let nextSchool { line("No classes today", nextSchool) }
+                    if !earlier.isEmpty {
+                        Button { withAnimation(.snappy(duration: 0.24)) { showsEarlier.toggle() } } label: {
+                            HStack(spacing: 6) { Image(systemName: "chevron.down").rotationEffect(.degrees(showsEarlier ? 180 : 0)).font(.caption2.weight(.semibold)); Text(showsEarlier ? "Hide earlier" : "\(earlier.count) earlier") ; Spacer() }
+                                .font(.footnote).foregroundStyle(look.quiet).padding(.horizontal, 14).frame(minHeight: 44).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).accessibilityIdentifier("earlier")
+                    }
+                    ForEach(shown) { s in
+                        if s.start <= model.now, s.end > model.now, !s.quiet { NowStop(title: s.title, place: s.place, color: s.color, course: model.course(s.course), start: s.start, end: s.end) }
+                        else { row(s, past: s.end <= model.now, next: s.id == firstNext?.id) }
+                    }
+                }
+                .padding(.vertical, 6)
+            }
+            .accessibilityElement(children: .contain).accessibilityIdentifier("day-line")
+        }
+    }
+    private var nextSchool: String? {
+        guard let n = model.day.next, !model.day.nextIsToday else { return nil }
+        return "Next: \(n.title), \(n.date == model.today.adding(days: 1) ? "tomorrow" : model.clock.text(n.date, .dateTime.weekday(.wide))) at \(model.clock.time(n.start))"
+    }
+    private func line(_ title: String, _ text: String?) -> some View {
+        VStack(alignment: .leading, spacing: 2) { Text(title).font(.headline); if let text { Text(text).font(.subheadline).foregroundStyle(look.quiet) } }.padding(14).accessibilityElement(children: .combine)
+    }
+    private func row(_ s: Stop, past: Bool, next: Bool) -> some View {
+        let minutes = Int(ceil(s.start.timeIntervalSince(model.now) / 60)), now = s.start <= model.now && !past
+        return Button { if let c = s.course { model.tab = .courses; model.courseToOpen = c } } label: {
+            HStack(spacing: 10) {
+                Text(model.clock.time(s.start)).font(.footnote).monospacedDigit().foregroundStyle(look.quiet).lineLimit(1).minimumScaleFactor(0.8).frame(width: 66, alignment: .trailing)
+                ZStack { Rectangle().fill(look.line).frame(width: 2); Circle().fill(s.quiet || past ? look.panel : look.course(s.color)).overlay { Circle().strokeBorder(s.quiet ? look.line : look.course(s.color), lineWidth: 2) }.frame(width: 11, height: 11) }.frame(width: 14)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(s.title).font(s.quiet ? .subheadline : .body).foregroundStyle(s.quiet || past ? look.quiet : look.ink).lineLimit(2)
+                    if !s.place.isEmpty, !past { Text(s.place).font(.footnote).foregroundStyle(look.quiet) }
+                }
+                Spacer(minLength: 4)
+                if now { Text("Now").font(.footnote.weight(.semibold)).foregroundStyle(look.quiet) } else if next, minutes <= 90 { Text("in \(minutes) min").font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(look.ink) }
+            }
+            .padding(.trailing, 14).padding(.leading, 6).frame(minHeight: s.quiet ? 34 : 48).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).disabled(s.course == nil).accessibilityElement(children: .combine)
+    }
+}
+
+/// The class you are in: its picture, and the one large number that matters.
+private struct NowStop: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    @Environment(\.dynamicTypeSize) private var type
+    var title: String, place: String, color: String, course: Course?, start: Date, end: Date
+    var body: some View {
+        let left = max(1, Int(ceil(end.timeIntervalSince(model.now) / 60))), part = min(1, max(0, model.now.timeIntervalSince(start) / max(1, end.timeIntervalSince(start))))
+        Button { if let course { model.tab = .courses; model.courseToOpen = course.id } } label: {
+            VStack(spacing: 0) {
+                if let course { CourseArt(course: course, mayMove: true).frame(height: 78).clipped() }
+                let words = VStack(alignment: .leading, spacing: 2) { Text(title).font(.title3.weight(look.heading)); Text([place, "until " + model.clock.time(end)].filter { !$0.isEmpty }.joined(separator: " · ")).font(.footnote).foregroundStyle(look.quiet) }
+                let number = HStack(alignment: .firstTextBaseline, spacing: 4) { Text("\(left)").font(.system(.largeTitle, design: look.design).weight(.light)).monospacedDigit().contentTransition(.numericText(countsDown: true)); Text("min left").font(.footnote).foregroundStyle(look.quiet) }
+                Group { if type.isAccessibilitySize { VStack(alignment: .leading) { words; number }.frame(maxWidth: .infinity, alignment: .leading) } else { HStack { words; Spacer(minLength: 8); number.fixedSize() } } }.padding(.horizontal, 14).padding(.vertical, 8)
+                GeometryReader { g in Rectangle().fill(look.line); Rectangle().fill(look.course(color)).frame(width: g.size.width * part) }.frame(height: 3)
+            }
+            .background(look.course(color).opacity(0.10)).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).padding(.vertical, 4)
+        .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton).accessibilityLabel("Now: \(title), \(place), \(left) minutes left").accessibilityIdentifier("now")
+    }
+}

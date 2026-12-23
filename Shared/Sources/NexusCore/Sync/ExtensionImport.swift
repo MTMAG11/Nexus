@@ -33,6 +33,7 @@ public struct ImportPayload: Codable {
         public var absent: [String]?
         /// ISO 8601: when the assignment's own page was read.
         public var checkedAt: String?
+        public init(title: String) { self.title = title }
     }
     public struct CourseInfo: Codable {
         public var id: String
@@ -41,6 +42,9 @@ public struct ImportPayload: Codable {
         public var complete: Bool?
         public var scannedAt: String?
         public var warnings: [String]?
+        public init(id: String, name: String, section: String? = nil, complete: Bool? = nil, scannedAt: String? = nil, warnings: [String]? = nil) {
+            self.id = id; self.name = name; self.section = section; self.complete = complete; self.scannedAt = scannedAt; self.warnings = warnings
+        }
     }
     public static let formatName = "nexusdesk-import"
     public static let formatVersion = 1
@@ -56,6 +60,11 @@ public struct ImportPayload: Codable {
     public var account: SyncAccount?
     /// The school's time zone as the extension works it out (a name such as America/Chicago). Used only while Desk has none chosen.
     public var schoolTimeZone: String?
+    public init(format: String, formatVersion: Int, parserVersion: String? = nil, complete: Bool? = nil, warnings: [String]? = nil, courses: [CourseInfo]? = nil, assignments: [Item],
+                account: SyncAccount? = nil, schoolTimeZone: String? = nil) {
+        self.format = format; self.formatVersion = formatVersion; self.parserVersion = parserVersion; self.complete = complete; self.warnings = warnings
+        self.courses = courses; self.assignments = assignments; self.account = account; self.schoolTimeZone = schoolTimeZone
+    }
 }
 
 public enum ExtensionImport {

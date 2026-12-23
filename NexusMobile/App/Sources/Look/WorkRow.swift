@@ -1,0 +1,128 @@
+import SwiftUI
+import NexusCore
+
+/// When something is due, in the fewest words that are still exact.
+enum Due {
+    static func text(_ e: WorkEntry, today: LocalDate, clock: CalendarClock) -> String {
+        guard let day = e.day else { return "" }
+        // Handed in by midnight is "today", not "11:59 PM".
+        let end = e.hasTime && e.due.map { WallTime($0, zone: clock.zone).minute >= 1435 } == true
+        let time = e.hasTime && !end ? " " + clock.time(e.due!) : ""
+        switch today.days(until: day) {
+        case 0: return end ? "Tonight" : e.hasTime ? clock.time(e.due!) : "Today"
+        case 1: return "Tomorrow" + time
+        case -1: return "Yesterday"
+        case 2...6: return clock.text(day, .dateTime.weekday(.abbreviated)) + time
+        default: return clock.text(day, day.year == today.year ? .dateTime.month(.abbreviated).day() : .dateTime.month(.abbreviated).day().year())
+        }
+    }
+}
+
+struct Tick: View {
+    @Environment(\.look) private var look
+    var done: Bool, color: Color, action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: done ? "checkmark.circle.fill" : "circle").font(.title2.weight(.light)).foregroundStyle(done ? look.quiet : color)
+                .contentTransition(.symbolEffect(.replace)).frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).sensoryFeedback(.success, trigger: done) { !$0 && $1 }
+    }
+}
+
+/// One thing to do: tick, what, which course, when.
+struct WorkRow: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    @Environment(\.dynamicTypeSize) private var type
+    var entry: WorkEntry
+    var showsCourse = true
+
+    var body: some View {
+        let course = model.course(entry.courseID), color = course.map { look.course($0.colorHex) } ?? look.quiet
+        let due = Due.text(entry, today: model.today, clock: model.clock)
+        HStack(alignment: .center, spacing: 2) {
+            Tick(done: entry.isDone, color: color) { withAnimation(.snappy(duration: 0.24)) { model.setDone(entry.id, !entry.isDone) } }
+                .accessibilityLabel(entry.isDone ? "Mark not done: \(entry.title)" : "Mark done: \(entry.title)").accessibilityIdentifier("tick-\(entry.title)")
+            NavigationLink(value: entry.id) {
+                let words = VStack(alignment: .leading, spacing: 2) {
+                    Text(entry.title).strikethrough(entry.isDone).foregroundStyle(entry.isDone ? look.quiet : look.ink).lineLimit(type.isAccessibilitySize ? 4 : 2).multilineTextAlignment(.leading)
+                    HStack(spacing: 5) {
+                        if entry.isStarred { Image(systemName: "star.fill").foregroundStyle(look.warning).accessibilityLabel("Priority today") }
+                        if entry.isAssessment { Text("Test").fontWeight(.semibold) }
+                        if showsCourse, let course { Circle().fill(color).frame(width: 7, height: 7).accessibilityHidden(true); Text(course.nickname ?? course.name).lineLimit(1) }
+                        else if case .task = entry.id, showsCourse { Text("My task") }
+                        if entry.priority == .high { Text("High").foregroundStyle(look.danger) }
+                    }
+                    .font(.footnote).foregroundStyle(look.quiet)
+                }
+                let when = Text(due).font(.footnote).monospacedDigit().foregroundStyle(entry.isOverdue ? look.danger : look.quiet)
+                if type.isAccessibilitySize { VStack(alignment: .leading, spacing: 4) { words; if !due.isEmpty { when } }.frame(maxWidth: .infinity, alignment: .leading) }
+                else { HStack(alignment: .center) { words; Spacer(minLength: 8); when.lineLimit(1).layoutPriority(1) } }
+            }
+            .buttonStyle(.plain).accessibilityIdentifier("row-\(entry.title)")
+        }
+        .padding(.vertical, 5).padding(.trailing, 14).padding(.leading, 4)
+        .contentShape(Rectangle())
+        .contextMenu { WorkMenu(entry: entry) }
+    }
+}
+
+struct WorkMenu: View {
+    @Environment(MobileModel.self) private var model
+    var entry: WorkEntry
+    var body: some View {
+        Button(entry.isDone ? "Mark not done" : "Mark done", systemImage: entry.isDone ? "arrow.uturn.backward" : "checkmark") { model.setDone(entry.id, !entry.isDone) }
+        if !entry.isDone { Button(entry.isStarred ? "Remove from priorities" : "Make a priority today", systemImage: entry.isStarred ? "star.slash" : "star") { withAnimation { model.setStar(entry.id, !entry.isStarred) } } }
+        if case .task(let id) = entry.id {
+            if !entry.isDone {
+                Button("Move to tomorrow", systemImage: "arrow.right") { model.move(id, to: model.today.adding(days: 1)) }
+                Button("Move to next week", systemImage: "calendar") { model.move(id, to: model.today.adding(days: 7)) }
+            }
+            Button("Delete", systemImage: "trash", role: .destructive) { withAnimation { model.deleteTask(id) } }
+        }
+        if let c = entry.courseID { Button("Open course", systemImage: "book.closed") { model.tab = .courses; model.courseToOpen = c } }
+    }
+}
+
+/// Rows in one panel with hairlines between, for screens that are not lists.
+struct WorkPanel: View {
+    @Environment(\.look) private var look
+    var title: String, entries: [WorkEntry], color: Color? = nil, showsCourse = true
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionTitle(text: title, count: entries.count, color: color).padding(.horizontal, 4)
+            Panel(padding: 0) {
+                VStack(spacing: 0) {
+                    ForEach(entries) { e in
+                        WorkRow(entry: e, showsCourse: showsCourse)
+                        if e.id != entries.last?.id { Rectangle().fill(look.line).frame(height: 0.5).padding(.leading, 50) }
+                    }
+                }
+                .padding(.vertical, 3)
+            }
+        }
+    }
+}
+
+/// What just happened, and the way back.
+struct NoticeBar: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    var notice: MobileModel.Notice
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(notice.text).font(.subheadline).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+            if notice.undo != nil { Button("Undo") { withAnimation(.snappy) { model.undo() } }.font(.subheadline.weight(.semibold)).foregroundStyle(look.accent).frame(minWidth: 44, minHeight: 44).accessibilityIdentifier("undo") }
+        }
+        .padding(.leading, 16).padding(.trailing, 12).frame(minHeight: 48)
+        .background(look.raised, in: RoundedRectangle(cornerRadius: max(look.corner, 4), style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: max(look.corner, 4), style: .continuous).strokeBorder(look.line) }
+        .shadow(color: .black.opacity(0.18), radius: 10, y: 4).padding(.horizontal, 14)
+        .task(id: notice.id) {
+            UIAccessibility.post(notification: .announcement, argument: notice.text)
+            try? await Task.sleep(for: .seconds(UIAccessibility.isVoiceOverRunning ? 15 : 6))
+            if !Task.isCancelled, model.notice?.id == notice.id { withAnimation(.easeOut(duration: 0.18)) { model.notice = nil } }
+        }
+    }
+}

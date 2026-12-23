@@ -1,0 +1,228 @@
+import SwiftUI
+import UniformTypeIdentifiers
+import NexusCore
+
+struct SettingsScreen: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    @Environment(\.dismiss) private var dismiss
+    @State private var signingIn = false
+    @State private var removing = false
+    @State private var leaving = false
+    var body: some View {
+        NavigationStack {
+            Form {
+                if let a = model.book.current {
+                    Section("Account") {
+                        HStack { VStack(alignment: .leading, spacing: 2) { Text(a.name).font(.headline); Text(status(a)).font(.footnote).foregroundStyle(look.quiet) }; Spacer(); if model.school.isReading { ProgressView() } }.accessibilityElement(children: .combine).accessibilityIdentifier("account")
+                        if model.isConnected { Button("Read Schoology now") { Task { await model.readSchoology() } }.disabled(model.school.isReading) }
+                        if a.kind != .sample {
+                            if a.webSession == nil { Button(a.school == nil ? "Connect Schoology" : "Sign in again") { signingIn = true }.accessibilityIdentifier("connect") }
+                            else { Toggle("Read my grades", isOn: Binding { a.readsGrades } set: { model.setGrades($0) }); Button("Sign out of Schoology") { leaving = true } }
+                            NavigationLink("Calendar link") { FeedScreen() }
+                        }
+                        NavigationLink("Accounts on this phone") { AccountsScreen() }
+                    }
+                }
+                Section {
+                    NavigationLink { AppearanceScreen() } label: { LabeledContent("Appearance", value: look.name) }.accessibilityIdentifier("appearance")
+                    NavigationLink { SyncScreen() } label: { LabeledContent("Other devices", value: model.sync.isOn ? "On" : "Off") }.accessibilityIdentifier("devices")
+                    NavigationLink { ZoneScreen() } label: { LabeledContent("School time zone", value: zoneName(model.schoolZone)) }
+                }
+                Section("Privacy and data") {
+                    ExportButton()
+                    Button("Remove this account from the phone", role: .destructive) { removing = true }.accessibilityIdentifier("remove-account")
+                }
+                Section {} footer: { Text("Nexus \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") alpha. Nothing is sent to a Nexus server; there is none.") }
+            }
+            .screen(look).navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .confirmationDialog("Sign out of Schoology?", isPresented: $leaving, titleVisibility: .visible) { Button("Sign out") { Task { await model.signOut() } } } message: { Text("What has been read stays on this phone.") }
+            .confirmationDialog("Remove “\(model.book.current?.name ?? "")”?", isPresented: $removing, titleVisibility: .visible) {
+                Button("Remove everything", role: .destructive) { if let id = model.book.currentID { dismiss(); Task { await model.remove(id) } } }
+            } message: { Text("Its tasks, events, marks, recorded grades and sign-in are deleted from this phone. Export them first if you want to keep them. This cannot be undone.") }
+        }
+        .sheet(isPresented: $signingIn) { SignInScreen() }
+    }
+    private func status(_ a: PhoneAccount) -> String {
+        if let p = model.school.problem { return p.title }
+        guard model.isConnected else { return "Not connected to Schoology" }
+        return model.school.lastRead.map { "Read " + $0.formatted(.relative(presentation: .named)) } ?? "Not read yet"
+    }
+}
+private func zoneName(_ z: TimeZone) -> String { z.identifier.split(separator: "/").last.map { $0.replacingOccurrences(of: "_", with: " ") } ?? z.identifier }
+
+private struct AccountsScreen: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    @State private var signingIn = false
+    var body: some View {
+        Form {
+            Section { ForEach(model.book.accounts) { a in Button { model.use(a.id) } label: { HStack { Text(a.name).foregroundStyle(look.ink); Spacer(); if a.id == model.book.currentID { Image(systemName: "checkmark").accessibilityLabel("In use") } }.contentShape(Rectangle()) }.accessibilityIdentifier("account-\(a.name)") } } footer: { Text("Each account has its own data and sign-in. Nothing is shared between them.") }
+            Section { Button("Add a Schoology account") { signingIn = true }; if !model.book.accounts.contains(where: { $0.kind == .sample }) { Button("Add the sample student") { model.startSample() } } }
+        }
+        .screen(look).navigationTitle("Accounts").sheet(isPresented: $signingIn) { SignInScreen() }
+    }
+}
+
+/// Schoology's own calendar link: due dates without signing in.
+private struct FeedScreen: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    @State private var link = ""
+    @State private var bad = false
+    var body: some View {
+        Form {
+            Section {
+                if model.book.current?.usesFeed == true { Text("Your calendar link is in use."); Button("Stop using it", role: .destructive) { if let id = model.book.currentID { try? Secrets.write(nil, .feed, id); model.update { $0.usesFeed = false } } } }
+                else {
+                    SecureField("Paste the link", text: $link).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("feed-link")
+                    if bad { Text("That is not a calendar link. It starts with webcal or https.").font(.footnote).foregroundStyle(look.danger) }
+                    Button("Use this link") {
+                        guard let id = model.book.currentID, FeedFetcher.normalize(link) != nil else { bad = true; return }
+                        do { try Secrets.write(link.trimmingCharacters(in: .whitespacesAndNewlines), .feed, id); model.update { $0.usesFeed = true }; link = ""; Task { await model.readSchoology() } } catch { bad = true }
+                    }.disabled(link.isEmpty)
+                }
+            } footer: { Text("In Schoology on a computer: Calendar, then the export icon. The link gives titles and due dates, not grades or files. Anyone who has it can see your calendar, so it is kept in this phone’s keychain.") }
+        }
+        .screen(look).navigationTitle("Calendar link")
+    }
+}
+private struct ZoneScreen: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    @State private var query = ""
+    var body: some View {
+        let all = TimeZone.knownTimeZoneIdentifiers.filter { query.isEmpty || $0.replacingOccurrences(of: "_", with: " ").localizedCaseInsensitiveContains(query) }
+        List(all, id: \.self) { z in
+            Button { model.change("School time: \(zoneName(TimeZone(identifier: z)!))") { SchoolTime.setZone(z, in: &$0) } } label: { HStack { Text(z.replacingOccurrences(of: "_", with: " ")).foregroundStyle(look.ink); Spacer(); if z == model.data.preferences.schoolTimeZone { Image(systemName: "checkmark") } }.contentShape(Rectangle()) }.listRowBackground(look.panel)
+        }
+        .searchable(text: $query, prompt: "City").screen(look).navigationTitle("School time zone")
+    }
+}
+
+private struct ExportButton: View {
+    @Environment(MobileModel.self) private var model
+    @State private var file: URL?
+    @State private var failed = false
+    var body: some View {
+        Button("Export a backup") {
+            guard let store = model.store else { return }
+            let u = URL.cachesDirectory.appendingPathComponent("Nexus \(model.today).nexusbackup")
+            do { try? FileManager.default.removeItem(at: u); try Backup.export(store, to: u); file = u } catch { failed = true }
+        }
+        .accessibilityIdentifier("export")
+        if let file { ShareLink("Save “\(file.lastPathComponent)”", item: file) }
+        if failed { Text("The backup could not be made.").font(.footnote) }
+    }
+}
+
+struct SyncScreen: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    @State private var picking = false
+    @State private var code = ""
+    @State private var badCode = false
+    @State private var showsCode = false
+    @State private var sharesGrades = false
+    var body: some View {
+        Form {
+            if model.data.syncLink == nil {
+                Section { Text("Connect a Schoology account first. Devices recognise each other by it.") }
+            } else if model.sync.isOn {
+                Section {
+                    LabeledContent("Folder", value: model.sync.folderName ?? "")
+                    if let at = model.sync.last { LabeledContent("Last exchange", value: at.formatted(.relative(presentation: .named))) }
+                    if let r = model.sync.report { Text(said(r)).font(.footnote).foregroundStyle(look.quiet).accessibilityIdentifier("sync-report") }
+                    if let p = model.sync.problem { Text(p).font(.footnote).foregroundStyle(look.warning) }
+                    Button(model.sync.isRunning ? "Exchanging…" : "Exchange now") { Task { await model.syncDevices() } }.disabled(model.sync.isRunning).accessibilityIdentifier("exchange")
+                }
+                Section { Toggle("Share grades with my devices", isOn: $sharesGrades).accessibilityIdentifier("share-grades") } footer: { Text("Off: other devices are asked to erase the grades this phone gave them.") }
+                Section { if showsCode { Text(model.pairingKey?.text ?? "").font(.system(.body, design: .monospaced)).textSelection(.enabled).privacySensitive() } else { Button("Show the pairing code") { showsCode = true } } } footer: { Text("Enter this on your other device, with the same folder. Anyone with the code and the folder can read what is shared.") }
+                Section { Button("Stop on this phone", role: .destructive) { model.stopSync() } }
+            } else {
+                Section {
+                    TextField("Pairing code from the other device", text: $code, axis: .vertical).font(.system(.body, design: .monospaced)).textInputAutocapitalization(.characters).autocorrectionDisabled().accessibilityIdentifier("pairing-code")
+                    if badCode { Text("That code has a mistake in it.").font(.footnote).foregroundStyle(look.danger) }
+                    Button("Choose a folder") { if !code.isEmpty, PairingKey(text: code) == nil { badCode = true } else { badCode = false; if let u = Launch.value("folder") { start(URL(fileURLWithPath: u, isDirectory: true)) } else { picking = true } } }.accessibilityIdentifier("choose-folder")
+                } footer: { Text("Pick a folder your devices can all see, such as one in iCloud Drive. Marks, tasks, events, courses’ looks and themes are shared, sealed with a code only your devices have. Leave the code empty on the first device.\n\nEarly version: two phones can use this now. Nexus Desk cannot yet.") }
+                if let p = model.sync.problem { Section { Text(p).foregroundStyle(look.warning) } }
+            }
+        }
+        .screen(look).navigationTitle("Other devices")
+        .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { if case .success(let u) = $0 { let ok = u.startAccessingSecurityScopedResource(); start(u); if ok { u.stopAccessingSecurityScopedResource() } } }
+        .onAppear { sharesGrades = model.home.map { DeviceExchange.sharesGrades(home: $0) } ?? false }
+        .onChange(of: sharesGrades) { _, on in guard let h = model.home, DeviceExchange.sharesGrades(home: h) != on else { return }; try? DeviceExchange.shareGrades(on, home: h); Task { await model.syncDevices() } }
+    }
+    private func start(_ u: URL) { model.startSync(folder: u, key: PairingKey(text: code) ?? PairingKey()); code = ""; Task { await model.syncDevices() } }
+    private func said(_ r: DeviceExchange.Report) -> String {
+        var out = [r.devices == 0 ? "No other device has written here yet." : "Read \(r.devices) other \(r.devices == 1 ? "device" : "devices")."]
+        if r.foreign > 0 { out.append("\(r.foreign) \(r.foreign == 1 ? "file belongs" : "files belong") to another account or code and \(r.foreign == 1 ? "was" : "were") left alone.") }
+        if r.damaged > 0 { out.append("\(r.damaged) not complete yet; read again next time.") }
+        if r.newer > 0 { out.append("Another device has a newer Nexus. Update this one.") }
+        return out.joined(separator: " ")
+    }
+}
+
+/// The same themes as Nexus Extension and Nexus Desk, applied when touched, with the way back beside them.
+struct AppearanceScreen: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    @Environment(\.colorScheme) private var scheme
+    @AppStorage("movingCovers") private var moving = true
+    @AppStorage("coverStyle") private var coverStyle = "scenes"
+    private static let featured = ["system", "nexus-light", "nexus-dark", "lights-out", "paper", "terminal", "retro"]
+    private var chosen: String { model.data.preferences.look?.theme ?? "system" }
+
+    var body: some View {
+        let own = model.data.presets.filter { $0.deletedAt == nil }, rest = Themes.builtin.filter { !Self.featured.contains($0.id) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                group("Themes", Self.featured.map { id in (id, id == "system" ? "Automatic" : Themes.builtin.first { $0.id == id }?.name ?? id) })
+                if !own.isEmpty { group("Yours", own.map { ($0.presetID, $0.name) }) }
+                group("More themes", rest.map { ($0.id, $0.name) })
+                VStack(alignment: .leading, spacing: 8) {
+                    SectionTitle(text: "Accent").padding(.horizontal, 4)
+                    Panel {
+                        ColorPicker("Color", selection: Binding { look.accent } set: { v in set { $0.accent = UIColor(v).hex } }, supportsOpacity: false)
+                        if model.data.preferences.look?.accent != nil { Button("Use the theme’s own") { set { $0.accent = nil } }.frame(minHeight: 44) }
+                    }
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    SectionTitle(text: "Course pictures").padding(.horizontal, 4)
+                    Panel { VStack(spacing: 10) { Toggle("Move while you look at one course", isOn: $moving); Picker("Without a picture of your own", selection: $coverStyle) { Text("Pixel scenes").tag("scenes"); Text("Color lines").tag("lines") } } }
+                    Text("Text size follows iPhone Settings. Pictures stay still with Reduce Motion or Low Power Mode.").font(.footnote).foregroundStyle(look.quiet).padding(.horizontal, 4)
+                }
+            }
+            .padding(16)
+        }
+        .screen(look).navigationTitle("Appearance").navigationBarTitleDisplayMode(.inline)
+    }
+    private func set(_ body: (inout LookState) -> Void) { var l = model.data.preferences.look ?? LookState(); body(&l); withAnimation(.easeInOut(duration: 0.24)) { _ = model.change { $0.preferences.look = l } } }
+    private func group(_ title: String, _ themes: [(String, String)]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionTitle(text: title).padding(.horizontal, 4)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 12)], spacing: 12) {
+                ForEach(themes, id: \.0) { id, name in
+                    let t = Look({ var l = LookState(); l.theme = id; return Themes.resolve(look: l, presets: model.data.presets, systemIsDark: scheme == .dark) }())
+                    Button { set { $0.theme = id == "system" ? nil : id } } label: { VStack(spacing: 6) { Preview(t: t, chosen: chosen == id); Text(name).font(.footnote).lineLimit(1).foregroundStyle(look.ink) } }
+                        .buttonStyle(.plain).accessibilityLabel(name).accessibilityAddTraits(chosen == id ? [.isButton, .isSelected] : .isButton).accessibilityIdentifier("theme-\(id)")
+                }
+            }
+        }
+    }
+    /// A small Today, drawn with the theme.
+    private struct Preview: View {
+        @Environment(\.look) private var look
+        var t: Look, chosen: Bool
+        var body: some View {
+            VStack(alignment: .leading, spacing: 5) {
+                RoundedRectangle(cornerRadius: 2).fill(t.ink).frame(width: 34, height: 5)
+                VStack(alignment: .leading, spacing: 5) { ForEach(["#3E8EDE", "#D9547A", "#5FA05A"], id: \.self) { c in HStack(spacing: 5) { Circle().strokeBorder(Color(hex: c), lineWidth: 1.5).frame(width: 7, height: 7); RoundedRectangle(cornerRadius: 1.5).fill(t.quiet).frame(height: 3) } } }
+                    .padding(7).background(t.panel, in: RoundedRectangle(cornerRadius: t.corner / 3)).overlay { RoundedRectangle(cornerRadius: t.corner / 3).strokeBorder(t.line, lineWidth: min(1.5, t.border)) }
+                Capsule().fill(t.accent).frame(width: 26, height: 7)
+            }
+            .padding(9).background(t.ground, in: RoundedRectangle(cornerRadius: 12)).overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(chosen ? look.accent : look.line, lineWidth: chosen ? 3 : 1) }
+        }
+    }
+}

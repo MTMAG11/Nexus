@@ -1,0 +1,56 @@
+import Foundation
+import WebKit
+import NexusCore
+
+/// One person's data on this phone. Each has its own folder, database, web session and secrets, so nothing of one is reachable from another.
+struct PhoneAccount: Codable, Identifiable, Equatable {
+    enum Kind: String, Codable { case local, school, sample }
+    var id = UUID()
+    var kind: Kind
+    var name: String
+    /// Which Schoology account this is, once a page has said so.
+    var school: SyncAccount?
+    /// The signed-in web session. New on every sign-in; removed on sign-out.
+    var webSession: UUID?
+    var readsGrades = false
+    var usesFeed = false
+}
+
+/// The accounts on this phone, and where each keeps its things.
+struct AccountBook: Codable {
+    var accounts: [PhoneAccount] = []
+    var currentID: UUID?
+    var current: PhoneAccount? { accounts.first { $0.id == currentID } }
+
+    static var root: URL { URL.applicationSupportDirectory.appendingPathComponent("Nexus", isDirectory: true) }
+    private static var file: URL { root.appendingPathComponent("accounts.json") }
+    static func home(_ id: UUID) -> URL { root.appendingPathComponent("Accounts/\(id.uuidString)", isDirectory: true) }
+
+    /// Nil when nothing was saved; throws when something is there and cannot be read, so it is never mistaken for a new phone.
+    static func load() throws -> AccountBook {
+        guard FileManager.default.fileExists(atPath: file.path) else { return AccountBook() }
+        return try JSONDecoder().decode(AccountBook.self, from: Data(contentsOf: file))
+    }
+    func save() throws {
+        try Self.prepare(Self.root)
+        try JSONEncoder().encode(self).write(to: Self.file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+    static func prepare(_ folder: URL) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+    }
+    /// The database is in the phone's own backup; pictures, which can be large and can be fetched again, are not.
+    static func openHome(_ id: UUID) throws -> URL {
+        let home = home(id); try prepare(home)
+        var pictures = home.appendingPathComponent("Assets", isDirectory: true); try prepare(pictures)
+        var v = URLResourceValues(); v.isExcludedFromBackup = true; try? pictures.setResourceValues(v)
+        return home
+    }
+}
+
+/// What must not be in a file: the calendar address and the key other devices read with. This phone only; never in a backup of another.
+enum Secrets {
+    enum Name: String, CaseIterable { case feed, pairing }
+    private static func store(_ n: Name, _ id: UUID) -> SecretStore { SecretStore(service: "com.nexusdesk.mobile", account: "\(n.rawValue)-\(id.uuidString)", label: "Nexus") }
+    static func read(_ n: Name, _ id: UUID) -> String? { (try? store(n, id).read()) ?? nil }
+    static func write(_ v: String?, _ n: Name, _ id: UUID) throws { try store(n, id).write(v) }
+}

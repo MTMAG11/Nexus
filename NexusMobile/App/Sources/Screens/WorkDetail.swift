@@ -1,0 +1,186 @@
+import SwiftUI
+import NexusCore
+
+extension View {
+    /// Where a row leads, the same from every tab.
+    func workDestinations() -> some View {
+        navigationDestination(for: WorkEntry.Ref.self) { ref in
+            switch ref { case .assignment(let id): AssignmentScreen(id: id); case .task(let id): TaskScreen(id: id) }
+        }
+    }
+}
+
+/// A date and time on the clock being shown, for a deadline that may have no time.
+struct DuePicker: View {
+    @Environment(MobileModel.self) private var model
+    var due: Date?
+    var hasTime: Bool
+    var write: (Date?, Bool) -> Void
+    var body: some View {
+        let cal = model.calendar, zone = model.schoolZone
+        Toggle("Due date", isOn: Binding { due != nil } set: { write($0 ? DueDate.dateOnly(model.today) : nil, false) }).accessibilityIdentifier("has-date")
+        if let due {
+            let day = DueDate.day(due, hasTime: hasTime, calendar: cal), minute = hasTime ? WallTime(due, zone: zone).minute : 720
+            DatePicker("Day", selection: Binding { day.instant(minute: 720, in: .gmt) } set: { let d = LocalDate($0, zone: .gmt); write(hasTime ? d.instant(minute: minute, in: zone) : DueDate.dateOnly(d), hasTime) }, displayedComponents: .date).environment(\.timeZone, .gmt).accessibilityIdentifier("due-day")
+            Toggle("Time", isOn: Binding { hasTime } set: { write(DueDate.setting(hasTime: $0, on: due, hadTime: hasTime, school: cal), $0) })
+            if hasTime { DatePicker(model.travelling ? "At (school time)" : "At", selection: Binding { day.instant(minute: minute, in: .gmt) } set: { write(day.instant(minute: WallTime($0, zone: .gmt).minute, in: zone), true) }, displayedComponents: .hourAndMinute).environment(\.timeZone, .gmt) }
+        }
+    }
+}
+
+struct AssignmentScreen: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    @Environment(\.openURL) private var openURL
+    @State private var editing = false
+    @State private var page: SchoolLink?
+    var id: UUID
+
+    var body: some View {
+        if let a = model.data.assignments.first(where: { $0.id == id && $0.deletedAt == nil }), let e = model.entry(.assignment(id)) {
+            let course = model.course(a.courseID)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        if let course { HStack(spacing: 6) { Circle().fill(look.course(course.colorHex)).frame(width: 9, height: 9); Text(course.nickname ?? course.name) }.font(.subheadline).foregroundStyle(look.quiet).accessibilityElement(children: .combine) }
+                        Text(a.title).font(.title2.weight(look.heading)).accessibilityAddTraits(.isHeader)
+                        Text(dueLine(a, e)).font(.subheadline).foregroundStyle(e.isOverdue ? look.danger : look.quiet)
+                    }
+                    .padding(.horizontal, 4)
+                    if let s = a.school, s.submission != nil || s.grade != nil {
+                        Panel { VStack(alignment: .leading, spacing: 4) {
+                            if let sub = s.submission { LabeledContent("On Schoology", value: sub.label) }
+                            if let g = s.grade { LabeledContent("Score", value: g).monospacedDigit() }
+                            if let at = s.checkedAt { Text("Read \(at.formatted(.relative(presentation: .named)))").font(.footnote).foregroundStyle(look.quiet) }
+                        } }
+                    }
+                    if !a.details.isEmpty { Panel { Text(linked(a.details)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) } }
+                    if !a.resources.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            SectionTitle(text: "Attachments and links", count: a.resources.count).padding(.horizontal, 4)
+                            Panel(padding: 0) { VStack(spacing: 0) { ForEach(a.resources, id: \.self) { r in ResourceRow(link: r) { open(r.url, title: r.title) } } } }
+                        }
+                    }
+                    if !a.notes.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "My notes").padding(.horizontal, 4); Panel { Text(a.notes).textSelection(.enabled) } } }
+                }
+                .padding(16)
+            }
+            .screen(look).navigationTitle("").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button { withAnimation { model.setStar(e.id, !e.isStarred) } } label: { Image(systemName: e.isStarred ? "star.fill" : "star") }.accessibilityLabel(e.isStarred ? "Remove from priorities" : "Make a priority today")
+                    Button("Edit") { editing = true }.accessibilityIdentifier("edit")
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                HStack(spacing: 10) {
+                    if let u = a.url { Button { open(u, title: a.title) } label: { Label("Open in Schoology", systemImage: "arrow.up.right").frame(maxWidth: .infinity, minHeight: 34) }.buttonStyle(.bordered).accessibilityIdentifier("open-school") }
+                    DoneButton(done: e.isDone) { withAnimation(.snappy) { model.setDone(e.id, !e.isDone) } }
+                }
+                .padding(.horizontal, 16).padding(.vertical, 8).background(look.ground)
+            }
+            .sheet(isPresented: $editing) { AssignmentEditor(base: a) }
+            .sheet(item: $page) { SchoolPage(link: $0) }
+        } else { EmptyNote(symbol: "questionmark", title: "This is no longer here", text: "It was removed on another screen or device.").screen(look) }
+    }
+    private func dueLine(_ a: Assignment, _ e: WorkEntry) -> String {
+        guard let day = e.day else { return "No due date" }
+        let t = "Due " + model.clock.text(day, .dateTime.weekday(.wide).month(.wide).day()) + (a.hasTime ? " at " + model.clock.time(a.dueDate!) : "")
+        return e.isOverdue ? t + " · overdue" : e.isDone ? t + " · done" : t
+    }
+    private func linked(_ s: String) -> AttributedString {
+        var out = AttributedString(s)
+        let d = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+        for m in d?.matches(in: s, range: NSRange(s.startIndex..., in: s)) ?? [] { if let u = m.url, u.scheme == "https", let r = Range(m.range, in: s), let lo = AttributedString.Index(r.lowerBound, within: out), let hi = AttributedString.Index(r.upperBound, within: out) { out[lo..<hi].link = u } }
+        return out
+    }
+    /// Schoology's own pages open inside Nexus, signed in; everything else goes to the browser.
+    private func open(_ url: String, title: String) {
+        guard let u = URL(string: url) else { return }
+        if SchoolSession.isSchool(u) { page = SchoolLink(url: u, title: title) } else { openURL(u) }
+    }
+}
+struct ResourceRow: View {
+    @Environment(\.look) private var look
+    var link: ResourceLink, action: () -> Void
+    var body: some View {
+        let host = URL(string: link.url)?.host ?? "", file = SchoolSession.isSchool(URL(string: link.url))
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: file ? "doc" : "link").foregroundStyle(look.quiet).frame(width: 22)
+                VStack(alignment: .leading, spacing: 1) { Text(link.title.isEmpty ? host : link.title).lineLimit(2); if !file { Text(host).font(.footnote).foregroundStyle(look.quiet) } }
+                Spacer(); Image(systemName: file ? "chevron.right" : "arrow.up.right").font(.footnote).foregroundStyle(look.quiet)
+            }
+            .padding(.horizontal, 14).frame(minHeight: 50).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityHint(file ? "Opens in Schoology" : "Opens in your browser")
+    }
+}
+struct DoneButton: View {
+    @Environment(\.look) private var look
+    var done: Bool, action: () -> Void
+    var body: some View {
+        Button(action: action) { Label(done ? "Done" : "Mark done", systemImage: done ? "checkmark.circle.fill" : "circle").frame(maxWidth: .infinity, minHeight: 34).foregroundStyle(done ? look.ink : look.onAccent) }
+            .buttonStyle(.borderedProminent).tint(done ? look.raised : look.accent).accessibilityIdentifier("done").sensoryFeedback(.success, trigger: done) { !$0 && $1 }
+    }
+}
+
+/// What you may change about schoolwork: your own copy, never Schoology's.
+private struct AssignmentEditor: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    @Environment(\.dismiss) private var dismiss
+    var base: Assignment
+    @State private var a: Assignment
+    init(base: Assignment) { self.base = base; _a = State(initialValue: base) }
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section { DuePicker(due: a.dueDate, hasTime: a.hasTime) { a.dueDate = $0; a.hasTime = $1 } } footer: { Text("This changes your copy only. A date you set here is kept when Schoology is read again.") }
+                Section { Picker("Priority", selection: $a.priority) { ForEach(Priority.allCases, id: \.self) { Text($0.label).tag($0) } } }
+                Section("My notes") { TextField("Notes", text: $a.notes, axis: .vertical).lineLimit(3...10) }
+            }
+            .screen(look).navigationTitle("Edit").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { model.change("Saved") { AssignmentActions.saveEdit(a, base: base, in: &$0) }; dismiss() }.disabled(a == base).accessibilityIdentifier("save") }
+            }
+        }
+    }
+}
+
+/// A task of your own: every field here, saved as one change.
+struct TaskScreen: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft: TaskItem?
+    var id: UUID
+    var body: some View {
+        if let base = model.data.tasks.first(where: { $0.id == id && $0.deletedAt == nil }), let e = model.entry(.task(id)) {
+            let t = Binding { draft ?? base } set: { draft = $0 }
+            Form {
+                Section {
+                    TextField("Title", text: t.title, axis: .vertical).font(.title3.weight(look.heading)).accessibilityIdentifier("task-title")
+                    TextField("Notes", text: t.notes, axis: .vertical).lineLimit(1...8)
+                }
+                Section { DuePicker(due: t.wrappedValue.dueDate, hasTime: t.wrappedValue.hasTime) { d, h in var x = t.wrappedValue; x.dueDate = d; x.hasTime = h; if d == nil { x.recurrence = nil }; if !h { x.blockEnd = nil }; draft = x }
+                    if t.wrappedValue.dueDate != nil { Picker("Repeats", selection: Binding { t.wrappedValue.recurrence?.frequency } set: { f in t.wrappedValue.recurrence = f.map { RecurrenceRule(frequency: $0) } }) { Text("Never").tag(RecurrenceRule.Frequency?.none); ForEach(RecurrenceRule.Frequency.allCases, id: \.self) { Text($0 == .weekdays ? "Monday to Friday" : $0.rawValue.capitalized).tag(RecurrenceRule.Frequency?.some($0)) } } }
+                }
+                Section {
+                    Picker("Priority", selection: t.priority) { ForEach(Priority.allCases, id: \.self) { Text($0.label).tag($0) } }
+                    Picker("Course", selection: t.courseID) { Text("None").tag(UUID?.none); ForEach(model.courses) { Text($0.nickname ?? $0.name).tag(UUID?.some($0.id)) } }
+                }
+                Section { Button("Delete task", role: .destructive) { model.deleteTask(id); dismiss() } }
+            }
+            .screen(look).navigationTitle("Task").navigationBarTitleDisplayMode(.inline).navigationBarBackButtonHidden(draft != nil && draft != base)
+            .toolbar {
+                if let d = draft, d != base {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { draft = nil } }
+                    ToolbarItem(placement: .confirmationAction) { Button("Save") { model.change("Saved") { TaskActions.saveEdit(d, base: base, in: &$0) }; draft = nil }.disabled(d.title.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityIdentifier("save") }
+                }
+            }
+            .safeAreaInset(edge: .bottom) { if draft == nil || draft == base { DoneButton(done: e.isDone) { withAnimation(.snappy) { model.setDone(.task(id), !e.isDone) } }.padding(.horizontal, 16).padding(.vertical, 8).background(look.ground) } }
+        } else { EmptyNote(symbol: "trash", title: "Deleted", text: "This task is gone.").screen(look) }
+    }
+}
