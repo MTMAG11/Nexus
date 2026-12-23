@@ -7,7 +7,6 @@
   'use strict';
   const E = root.NexusEvents, T = root.NexusTimetable, A = root.NexusAssignments;
   const HOUR = 48;                     // px per hour in the time grid
-  const SNAP = 15;                     // minutes
   const MINUTE = 60000;
   const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const CATEGORY_NAMES = { personal: 'Personal', school: 'School', work: 'Work', activity: 'Sports and activities', appointment: 'Appointment', other: 'Other' };
@@ -52,6 +51,8 @@
     const d0 = day(date) * 1440, a = E.wall(o.start) - d0, b = E.wall(o.end) - d0;
     return { allDay: false, from: Math.max(0, a), to: Math.min(1440, Math.max(b, a + 1)), first: a >= 0, last: b <= 1440 };
   }
+  /** The minute a deadline is drawn at in the day and week, or null: one at 23:59 means "by the end of the day", so it stays above the hours. */
+  const dueMinute = (r) => (r.due.time && r.due.time !== '23:59' ? +r.due.time.slice(0, 2) * 60 + +r.due.time.slice(3, 5) : null);
   const isBanner = (o, date) => o.event.allDay || (!o.event.allDay && o.start.slice(0, 10) !== o.end.slice(0, 10) && slice(o, date).from === 0 && slice(o, date).to === 1440);
 
   /** Travelling: which clock the highlighted day and the time line follow. Personal events are shown as they were written. */
@@ -141,6 +142,13 @@
     return k.h('a', { class: 'due' + (r.completedLocal || r.state === 'done' ? ' done' : ''), on: { click: (e) => e.stopPropagation() }, href: r.url || null, target: '_blank', rel: 'noopener noreferrer', style: { '--c': r.courseColor }, title: `Due${t}: ${r.title} (${r.courseName}). A Schoology deadline: Nexus never changes it.` },
       k.h('i', { 'aria-hidden': 'true' }), k.h('span', {}, r.title), t ? k.h('small', {}, t.trim()) : null);
   };
+  /** A deadline on the hours: its top edge is the minute it is due. Hollow and fixed, so it never reads as something planned. */
+  const dueAt = (k, p, startH) => {
+    const r = p.r, t = clockText(p.from, true);
+    return k.h('a', { class: 'dueat' + (r.completedLocal || r.state === 'done' ? ' done' : ''), href: r.url || null, target: '_blank', rel: 'noopener noreferrer', on: { click: (e) => e.stopPropagation() },
+      style: { '--c': r.courseColor, top: ((Math.min(p.from, 1440 - 28) - startH * 60) * HOUR / 60) + 'px', left: `calc(${(p.col / p.cols) * 100}% + 1px)`, width: `calc(${100 / p.cols}% - 3px)` }, title: `Due ${t}: ${r.title} (${r.courseName})` },
+      k.h('span', {}, r.title), k.h('small', {}, t));
+  };
   const eventChip = (api, o, date, opts = {}) => {
     const { k, ui } = api; const e = o.event, sl = slice(o, date);
     const time = e.allDay || opts.noTime ? '' : clockText(minutesOf(o.start), true);
@@ -164,7 +172,7 @@
       const school = it.school && it.school.state === 'closed' ? h('div', { class: 'closed', title: it.school.exceptionName || 'No school' }, it.school.exceptionName || 'No school')
         : it.school && it.school.state === 'school' ? h('span', { class: 'rot', title: [it.school.label, it.school.exceptionName].filter(Boolean).join(' · ') || 'School day' }, it.school.rotationIndex !== null && it.school.label ? it.school.label.replace(/ day$/i, '') : '') : null;
       cells.push(h('div', { class: 'cell' + (d === today ? ' today' : '') + (inMonth ? '' : ' out') + (d === date ? ' sel' : ''), role: 'gridcell', 'data-date': d, 'aria-label': `${dateText(d, { weekday: 'long', month: 'long', day: 'numeric' })}: ${lines.length} items`,
-        on: { click: () => openQuick(api, d), dblclick: () => api.go({ view: 'day', date: d }) } },
+        on: { click: () => openQuick(api, { start: d, end: d }), dblclick: () => api.go({ view: 'day', date: d }) } },
         h('div', { class: 'cellhead' }, h('button', { type: 'button', class: 'num', title: 'Open this day', on: { click: (e) => { e.stopPropagation(); api.go({ view: 'day', date: d }); } } }, d.slice(8).replace(/^0/, '')), school),
         shown.map((l) => l.el),
         lines.length > shown.length ? h('button', { type: 'button', class: 'moreitems', on: { click: (e) => { e.stopPropagation(); api.go({ view: 'day', date: d }); } } }, `+${lines.length - shown.length} more`) : null));
@@ -196,6 +204,7 @@
     for (const { d, it } of per) {
       for (const o of it.events) if (!isBanner(o, d)) { const s = slice(o, d); lo = Math.min(lo, s.from); hi = Math.max(hi, s.to); }
       if (it.school && it.school.state === 'school') for (const b of it.school.blocks) { lo = Math.min(lo, b.startMinute); hi = Math.max(hi, b.endMinute); }
+      for (const r of it.due) { const m = dueMinute(r); if (m !== null) { lo = Math.min(lo, m); hi = Math.max(hi, Math.min(1440, m + 30)); } }
     }
     const startH = Math.floor(lo / 60), endH = Math.min(24, Math.ceil(hi / 60)), span = (endH - startH) * HOUR;
     ui.gridStart = startH;
@@ -218,14 +227,15 @@
           h('b', {}, b.title), h('small', {}, `${clockText(b.startMinute, true)}–${clockText(b.endMinute, true)}${b.room ? ' · ' + b.room : ''}`)));
       }
       const timed = it.events.filter((o) => !isBanner(o, d)).map((o) => { const sl = slice(o, d); return { o, from: sl.from, to: sl.to, sl }; });
-      const placed = layout(timed).map((p) => h('button', { type: 'button', class: 'ev blockev' + (p.sl.first ? '' : ' cont') + (p.sl.last ? '' : ' more') + (ui.drag && ui.drag.id === p.o.event.id && ui.drag.occ === p.o.occurrence ? ' dragging' : ''),
+      for (const r of it.due) { const m = dueMinute(r); if (m !== null) timed.push({ r, from: m, to: m + 30 }); }
+      const placed = layout(timed).map((p) => (p.r ? dueAt(k, p, startH) : h('button', { type: 'button', class: 'ev blockev' + (p.sl.first ? '' : ' cont') + (p.sl.last ? '' : ' more') + (ui.drag && ui.drag.id === p.o.event.id && ui.drag.occ === p.o.occurrence ? ' dragging' : ''),
         style: { '--c': p.o.color, top: ((p.from - startH * 60) * HOUR / 60) + 'px', height: Math.max(18, (p.to - p.from) * HOUR / 60 - 1) + 'px', left: `calc(${(p.col / p.cols) * 100}% + 1px)`, width: `calc(${100 / p.cols}% - 3px)` },
         'data-event': p.o.event.id, 'data-occ': p.o.occurrence, 'data-date': d, title: `${p.o.event.title} · ${clockText(minutesOf(p.o.start))}–${clockText(minutesOf(p.o.end))}`,
         on: { click: (ev) => { ev.stopPropagation(); openEditor(api, fromOccurrence(api, p.o)); }, pointerdown: (ev) => beginDrag(api, ev, p.o, d, 'grid') } },
-        h('b', {}, p.o.event.title), h('small', {}, `${clockText(minutesOf(p.o.start), true)}–${clockText(minutesOf(p.o.end), true)}${p.o.event.location ? ' · ' + p.o.event.location : ''}`), p.sl.last ? h('i', { class: 'grip', 'aria-hidden': 'true' }) : null));
+        h('b', {}, p.o.event.title), h('small', {}, `${clockText(minutesOf(p.o.start), true)}–${clockText(minutesOf(p.o.end), true)}${p.o.event.location ? ' · ' + p.o.event.location : ''}`), p.sl.last ? h('i', { class: 'grip', 'aria-hidden': 'true' }) : null)));
       const now = d === today ? h('div', { class: 'now', style: { top: ((nowMinutes(ctx) - startH * 60) * HOUR / 60) + 'px' }, 'aria-hidden': 'true' }) : null;
       return h('div', { class: 'tgcol' + (d === today ? ' today' : ''), 'data-date': d, style: { height: span + 'px' },
-        on: { click: (e) => { if (e.target !== e.currentTarget) return; const r = e.currentTarget.getBoundingClientRect(); const m = Math.floor(((e.clientY - r.top) / HOUR * 60 + startH * 60) / 30) * 30; openQuick(api, d, m); } } }, blocks, placed, now);
+        on: { pointerdown: (e) => { if (e.target === e.currentTarget) beginDrag(api, e, null, d, 'create'); }, click: (e) => { if (e.target !== e.currentTarget) return; openQuick(api, E.drag({ mode: 'create', grabDay: d, grabMinute: minuteAt(api, e.currentTarget, e.clientY), day: d, minute: null })); } } }, blocks, placed, now);
     });
     const empty = !per.some(({ it }) => it.school || it.events.length || it.due.length);
     return h('div', { class: 'tg' + (days.length === 1 ? ' one' : ''), style: { '--days': String(days.length) } }, head,
@@ -271,15 +281,15 @@
   }
   const redraw = (api) => { api.ctx.act.redraw && api.ctx.act.redraw(); };
   function openEditor(api, d) { api.ui.editor = d; api.ui.quick = null; redraw(api); }
-  function openQuick(api, date, minute) { api.ui.quick = { ...draftAt(api, date, minute === undefined ? 9 * 60 : minute, minute === undefined), at: { date, minute } }; redraw(api); }
+  function openQuick(api, { start, end }) { const allDay = start.length === 10; api.ui.quick = { ...draftAt(api, start.slice(0, 10), null, allDay), start, end }; redraw(api); }
 
   function quickPop(api) {
     const { k, ui } = api; const { h, btn } = k; const q = ui.quick;
     const input = h('input', { type: 'text', class: 'q-title', placeholder: q.allDay ? `Add to ${dateText(q.start, { weekday: 'long', month: 'short', day: 'numeric' })}` : `Add at ${clockText(minutesOf(q.start))}`, maxlength: 200, 'aria-label': 'Event title' });
-    const save = async () => { const title = input.value.trim(); if (!title) return; const r = await api.cal('saveEvent', { event: { ...q, title, at: undefined, isNew: undefined } }); ui.quick = null; if (r && r.ok) note(api, `Added “${title}”`, { remove: [r.id] }); redraw(api); };
+    const save = async () => { const title = input.value.trim(); if (!title) return; const r = await api.cal('saveEvent', { event: { ...q, title, isNew: undefined } }); ui.quick = null; if (r && r.ok) note(api, `Added “${title}”`, { remove: [r.id] }); redraw(api); };
     queueMicrotask(() => input.focus());
     return h('div', { class: 'quick', role: 'dialog', 'aria-label': 'Quick event' },
-      input, h('div', { class: 'row' }, btn('Add', save, { kind: 'primary' }), btn('More options', () => openEditor(api, { ...q, title: input.value.trim(), at: undefined }), { kind: 'quiet' }), btn('Cancel', () => { ui.quick = null; redraw(api); }, { kind: 'quiet' })));
+      input, h('div', { class: 'row' }, btn('Add', save, { kind: 'primary' }), btn('More options', () => openEditor(api, { ...q, title: input.value.trim() }), { kind: 'quiet' }), btn('Cancel', () => { ui.quick = null; redraw(api); }, { kind: 'quiet' })));
   }
 
   function editorDialog(api) {
@@ -310,8 +320,8 @@
     const problem = h('p', { class: 'warn small', role: 'alert' });
     const save = async () => {
       if (!d.title.trim()) { problem.textContent = 'Give the event a title.'; title.focus(); return; }
-      const event = { ...d, title: d.title.trim() }; for (const key of ['__len', 'isNew', 'series', 'occurrence', 'at']) delete event[key];
-      if (d.recurrence && d.recurrence.frequency === 'weekly') event.recurrence = { ...d.recurrence, weekStart: api.S.cal.prefs.weekStart };
+      const event = { ...d, title: d.title.trim() }; for (const key of ['__len', 'isNew', 'series', 'occurrence']) delete event[key];
+      if (d.recurrence && d.recurrence.frequency === 'weekly') event.recurrence = { weekStart: api.S.cal.prefs.weekStart, ...d.recurrence };      // which weeks "every other week" means belongs to the rule once it is made
       if (!d.isNew && d.series) { ui.pick = { kind: 'save', d, event }; ui.editor = null; redraw(api); return; }
       const before = !d.isNew ? clone(api.S.cal.events[d.id]) : null;
       const r = await api.cal('saveEvent', { event: { ...event, id: d.isNew ? undefined : d.id } });
@@ -347,29 +357,19 @@
     const run = async (scope) => {
       ui.pick = null;
       if (p.kind === 'remove') {
-        const r = scope === 'all' ? await api.cal('removeEvent', { id: e.id }) : scope === 'this' ? await api.cal('removeEvent', { id: e.id, occurrence: p.d.occurrence }) : await api.cal('removeFuture', { id: e.id, occurrence: p.d.occurrence });
+        await api.cal('removeEvent', { id: e.id, occurrence: p.d.occurrence, scope });
         note(api, `Deleted “${e.title}”`, { restore: [before] });
       } else {
-        const patch = { ...p.event }; delete patch.id; delete patch.recurrence;
-        if (scope === 'all') {
-          // The whole series keeps its own first date; only what the person changed moves it.
-          const shiftDays = p.d.allDay ? day(p.event.start) - day(p.d.occurrence) : 0;
-          const mins = p.d.allDay ? 0 : E.wall(p.event.start) - E.wall(p.d.occurrence);
-          const moved = p.d.allDay ? E.shift(e, 0, shiftDays) : E.shift(e, mins, 0);
-          const len = p.d.allDay ? day(p.event.end) - day(p.event.start) : E.wall(p.event.end) - E.wall(p.event.start);
-          const next = { ...moved, ...patch, id: e.id, recurrence: p.event.recurrence, start: moved.start, end: p.d.allDay ? iso(day(moved.start) + len) : E.fromWall(E.wall(moved.start) + len), skipped: e.skipped };
-          await api.cal('saveEvent', { event: next }); note(api, `Saved “${e.title}”`, { restore: [before] });
-        } else {
-          const r = await api.cal('editRepeat', { id: e.id, occurrence: p.d.occurrence, scope, patch: { ...patch, recurrence: scope === 'this' ? null : p.event.recurrence } });
-          note(api, `Saved “${e.title}”`, { restore: [before], remove: r && r.id ? [r.id] : [] });
-        }
+        const patch = { ...p.event }; delete patch.id; delete patch.skipped;
+        const r = await api.cal('editRepeat', { id: e.id, occurrence: p.d.occurrence, scope, patch });
+        note(api, `Saved “${e.title}”`, { restore: [before], remove: r && r.id && r.id !== e.id ? [r.id] : [] });
       }
       redraw(api);
     };
     return h('div', { class: 'modalback', on: { mousedown: (ev) => { if (ev.target === ev.currentTarget) close(); } } },
       h('div', { class: 'modal scope', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Which events?', tabindex: '-1', on: { keydown: (ev) => { if (ev.key === 'Escape') close(); } } },
         h('h2', {}, p.kind === 'remove' ? 'Delete which events?' : 'Change which events?'),
-        h('div', { class: 'stack' }, btn('This event only', () => run('this'), { kind: 'primary' }), btn('This and following events', () => run('future')), btn('All events in the series', () => run('all')), btn('Cancel', close, { kind: 'quiet' }))));
+        h('div', { class: 'stack' }, btn('This event only', () => run('this'), { kind: 'primary' }), btn('This and following events', () => run('following')), btn('All events in the series', () => run('all')), btn('Cancel', close, { kind: 'quiet' }))));
   }
 
   // ---------- undo
@@ -385,72 +385,64 @@
   }
 
   // ---------- dragging
+  const gridStart = (api) => (api.ui.gridStart === undefined ? api.S.cal.prefs.dayStart : api.ui.gridStart);
+  /** Minutes after midnight at a height on the screen, in one day's column. */
+  const minuteAt = (api, column, y) => (y - column.getBoundingClientRect().top) / HOUR * 60 + gridStart(api) * 60;
+
   /**
-   * Press on one of your own events and drag: the grid moves it to the day and time under the pointer (15-minute steps),
-   * the bottom edge changes its end. A click with no movement opens the editor. A repeating event asks which ones.
+   * Press and drag: one of your own events moves by what the pointer moves, its lower edge changes the end, and empty time
+   * draws a new event. Escape puts everything back. A click with no movement opens the editor. What a drag means is E.drag.
    */
   function beginDrag(api, ev, o, date, where) {
     if (ev.button !== 0 || (ev.pointerType === 'touch')) return;
-    const { ui, S } = api; const e = o.event;
-    const el = ev.currentTarget, start = { x: ev.clientX, y: ev.clientY };
-    const resize = where === 'grid' && ev.target.classList.contains('grip');
-    let moved = false, target = null;
-    const doc = el.ownerDocument, rootNode = el.getRootNode();
-    const col = (x, y) => { const hit = (rootNode.elementsFromPoint ? rootNode.elementsFromPoint(x, y) : doc.elementsFromPoint(x, y)).find((n) => n.getAttribute && n.getAttribute('data-date') && (n.classList.contains('tgcol') || n.classList.contains('cell'))); return hit || null; };
+    const el = ev.currentTarget, from = { x: ev.clientX, y: ev.clientY };
+    const mode = where === 'create' ? 'create' : where === 'grid' && ev.target.classList.contains('grip') ? 'end' : 'move';
+    const timed = where !== 'month' && !(o && o.event.allDay);
+    const doc = el.ownerDocument, rootNode = el.getRootNode(), body = el.closest('.tgbody');
+    const own = timed ? el.closest('.tgcol') : null;
+    const grabMinute = timed ? minuteAt(api, own, ev.clientY) : null;
+    let moved = false, result = null;
+    const under = (x, y) => (rootNode.elementsFromPoint ? rootNode.elementsFromPoint(x, y) : doc.elementsFromPoint(x, y)).find((n) => n.getAttribute && n.getAttribute('data-date') && ['tgcol', 'cell', 'tgday'].some((c) => n.classList.contains(c))) || null;
     const move = (m) => {
-      if (!moved && Math.hypot(m.clientX - start.x, m.clientY - start.y) < 5) return;
-      if (!moved) { moved = true; el.setPointerCapture && el.setPointerCapture(ev.pointerId); el.classList.add('dragging'); }
-      const c = col(m.clientX, m.clientY); if (!c) return;
-      const d = c.getAttribute('data-date');
-      if (c.classList.contains('tgcol')) {
-        const r = c.getBoundingClientRect(), startH = ui.gridStart === undefined ? S.cal.prefs.dayStart : ui.gridStart;
-        const minute = Math.round(((m.clientY - r.top) / HOUR * 60 + startH * 60) / SNAP) * SNAP;
-        target = { date: d, minute: Math.max(0, Math.min(1440, minute)) };
-      } else target = { date: d };
-      ghost(el, c, target, resize, ui.gridStart === undefined ? S.cal.prefs.dayStart : ui.gridStart);
+      if (!moved && Math.hypot(m.clientX - from.x, m.clientY - from.y) < 5) return;
+      if (!moved) { moved = true; try { el.setPointerCapture(ev.pointerId); } catch (_) { /* a synthetic press has no pointer */ } if (o) el.classList.add('dragging'); }
+      if (timed && body) { const r = body.getBoundingClientRect(); if (m.clientY > r.bottom - 20) body.scrollTop += 12; else if (m.clientY < r.top + 20) body.scrollTop -= 12; }
+      const column = mode === 'move' ? under(m.clientX, m.clientY) : own; if (!column) return;
+      const day = column.getAttribute('data-date');
+      result = E.drag({ mode, start: o && o.start, end: o && o.end, grabDay: date, grabMinute, day, minute: timed && own ? minuteAt(api, own, m.clientY) : null });
+      ghost(api, el, column, day, result);
     };
     const finish = () => {
-      el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', cancel);
-      el.classList.remove('dragging'); const g = (rootNode.querySelector && rootNode.querySelector('.ghost')); if (g) g.remove();
+      el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', finish); doc.removeEventListener('keydown', escape, true);
+      el.classList.remove('dragging'); const g = rootNode.querySelector('.ghost'); if (g) g.remove();
     };
-    const cancel = () => finish();
+    const escape = (e) => { if (e.key !== 'Escape' || !moved) return; e.preventDefault(); e.stopPropagation(); finish(); doc.addEventListener('pointerup', () => suppressClick(el), { capture: true, once: true }); };
     const up = () => {
       finish();
-      if (!moved || !target) return;
+      if (!moved || !result) return;
       suppressClick(el);
-      apply(api, o, date, target, resize, where);
+      if (mode === 'create') openQuick(api, result); else apply(api, o, result);
     };
-    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', cancel);
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', finish); doc.addEventListener('keydown', escape, true);
   }
   const suppressClick = (el) => { const stop = (e) => { e.stopPropagation(); e.preventDefault(); }; el.addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => el.removeEventListener('click', stop, { capture: true }), 0); };
-  function ghost(el, column, target, resize, startH) {
-    const rootNode = el.getRootNode(); let g = rootNode.querySelector('.ghost');
-    if (!g) { g = el.ownerDocument.createElement('div'); g.className = 'ghost'; g.style.setProperty('--c', getComputedStyle(el).getPropertyValue('--c')); rootNode.querySelector('.cal').append(g); }
-    const r = column.getBoundingClientRect(), host = rootNode.querySelector('.cal').getBoundingClientRect();
+  /** Shows where the event would land, with its new times. */
+  function ghost(api, el, column, day, result) {
+    const rootNode = el.getRootNode(), cal = rootNode.querySelector('.cal'); let g = rootNode.querySelector('.ghost');
+    if (!g) { g = el.ownerDocument.createElement('div'); g.className = 'ghost'; g.style.setProperty('--c', getComputedStyle(el).getPropertyValue('--c') || 'var(--nx-accent)'); cal.append(g); }
+    const r = column.getBoundingClientRect(), host = cal.getBoundingClientRect();
     g.style.left = (r.left - host.left + 2) + 'px'; g.style.width = (r.width - 4) + 'px';
-    if (target.minute !== undefined) { g.style.top = (r.top - host.top + (target.minute - startH * 60) * HOUR / 60) + 'px'; g.style.height = Math.max(18, el.getBoundingClientRect().height) + 'px'; g.textContent = clockText(target.minute % 1440, true); }
-    else { g.style.top = (r.top - host.top + 28) + 'px'; g.style.height = '20px'; g.textContent = ''; }
+    if (column.classList.contains('tgcol') && result.start.length > 10) {
+      const zero = E.dayOf(day) * 1440, first = gridStart(api) * 60, a = Math.max(first, E.wall(result.start) - zero), b = Math.min(1440, E.wall(result.end) - zero);
+      g.style.top = (r.top - host.top + (a - first) * HOUR / 60) + 'px'; g.style.height = Math.max(18, (b - a) * HOUR / 60) + 'px';
+      g.textContent = `${clockText(minutesOf(result.start), true)}–${clockText(minutesOf(result.end), true)}`;
+    } else { g.style.top = (r.top - host.top + 28) + 'px'; g.style.height = '20px'; g.textContent = ''; }
   }
-  async function apply(api, o, date, target, resize, where) {
+  async function apply(api, o, result) {
     const e = o.event, ui = api.ui, before = clone(e);
-    let moved;
-    if (e.allDay || where === 'month' || target.minute === undefined) {
-      const dd = day(target.date) - day(date);
-      if (!dd) return;
-      moved = (x) => (x.allDay ? E.shift(x, 0, dd) : E.shift(x, dd * 1440, 0));
-      var patchFor = (x) => { const s = moved(x); return { start: s.start, end: s.end }; };
-    } else if (resize) {
-      const endMinute = Math.max(minutesOf(o.start) + SNAP, target.minute); const endStamp = `${o.start.slice(0, 10)}T${pad(Math.floor(endMinute / 60) % 24)}:${pad(endMinute % 60)}`;
-      var patchFor = (x) => ({ start: o.start, end: E.wall(endStamp) > E.wall(o.start) ? endStamp : o.end });
-    } else {
-      const sl = E.wall(o.end) - E.wall(o.start);
-      const startStamp = `${target.date}T${pad(Math.floor(target.minute / 60) % 24)}:${pad(target.minute % 60)}`;
-      if (startStamp === o.start) return;
-      var patchFor = () => ({ start: startStamp, end: E.fromWall(E.wall(startStamp) + sl) });
-    }
-    if (e.recurrence) { ui.pick = { kind: 'save', d: { ...fromOccurrence(api, o), id: e.id }, event: { ...clone(e), ...patchFor(e) } }; redraw(api); return; }
-    const patch = patchFor(e);
-    const r = await api.cal('saveEvent', { event: { ...e, ...patch } });
+    if (result.start === o.start && result.end === o.end) return;
+    if (e.recurrence) { ui.pick = { kind: 'save', d: fromOccurrence(api, o), event: { ...clone(e), ...result } }; redraw(api); return; }
+    const r = await api.cal('saveEvent', { event: { ...e, ...result } });
     if (r && r.ok) note(api, `Moved “${e.title}”`, { restore: [before] });
     redraw(api);
   }

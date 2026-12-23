@@ -795,7 +795,7 @@ try {
     check('deleting one repeat skips it and keeps the series', [cal().events[a.id].skipped, cal().events[a.id].deletedAt], [['2027-03-08T16:00'], null]);
     const e = await call('editRepeat', { id: a.id, occurrence: '2027-03-15T16:00', scope: 'this', patch: { title: 'Swim meet', recurrence: null } });
     check('changing one repeat makes an event of its own', [e.ok, cal().events[e.id].title, cal().events[e.id].start, cal().events[e.id].recurrence, cal().events[a.id].skipped.includes('2027-03-15T16:00')], [true, 'Swim meet', '2027-03-15T16:00', null, true]);
-    const f = await call('editRepeat', { id: a.id, occurrence: '2027-03-22T16:00', scope: 'future', patch: { title: 'Swim squad' } });
+    const f = await call('editRepeat', { id: a.id, occurrence: '2027-03-22T16:00', scope: 'following', patch: { title: 'Swim squad' } });
     check('changing this and later ends the old series the day before', [cal().events[a.id].recurrence.until, cal().events[f.id].start, cal().events[f.id].title], ['2027-03-21', '2027-03-22T16:00', 'Swim squad']);
     await call('setEntities', { events: [before] });
     check('undo puts back exactly what was there', [cal().events[a.id].skipped, cal().events[a.id].recurrence.until, cal().events[a.id].title], [[], undefined, 'Swim']);

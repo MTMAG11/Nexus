@@ -953,16 +953,15 @@ const handlers = {
       if (!clean) return { ok: false, error: 'That event has a date that does not exist.' };
       return act((c) => { const old = c.events[clean.id]; c.events[clean.id] = { ...clean, createdAt: old ? old.createdAt : now, deletedAt: old ? old.deletedAt : null }; return { id: clean.id }; });
     }
-    if (op === 'removeEvent') return act((c) => { const e = ev(c, a.id); if (!e) return; if (a.occurrence && e.recurrence) c.events[e.id] = E.skipOccurrence(e, a.occurrence, now); else e.deletedAt = now; });
-    if (op === 'removeFuture') return act((c) => { const e = ev(c, a.id); if (!e || !e.recurrence) return; const day = E.dayOf(a.occurrence); c.events[e.id] = { ...e, recurrence: { ...e.recurrence, until: E.dayIso(day - 1) } };
-      if (E.dayIso(day - 1) < e.start.slice(0, 10)) c.events[e.id].deletedAt = now; });
+    // a.scope: 'this', 'following' or 'all' of a repeating event; a.occurrence: the repeat it was chosen on
+    if (op === 'removeEvent') return act((c) => { const e = ev(c, a.id); if (e) c.events[e.id] = E.remove(e, a.occurrence, a.scope || (a.occurrence ? 'this' : 'all'), now); });
     if (op === 'restoreEvent') return act((c) => { const e = ev(c, a.id); if (e) e.deletedAt = null; });
-    if (op === 'editRepeat') return act((c) => {                       // a.scope: 'this' | 'future'; a.patch: the changed fields
-      const e = ev(c, a.id); if (!e || !e.recurrence) return;
-      const edit = (x) => E.sanitize({ ...x, ...a.patch, id: x.id }) || x;
-      if (a.scope === 'this') { const r = E.detach(e, a.occurrence, edit); c.events[e.id] = r.series; c.events[r.one.id] = { ...r.one, createdAt: now }; result = { id: r.one.id }; }
-      else { const r = E.splitFuture(e, a.occurrence, edit); c.events[e.id] = r.series; c.events[r.future.id] = { ...r.future, createdAt: now }; result = { id: r.future.id }; }
-      return result; });
+    if (op === 'editRepeat') return act((c) => {                       // a.patch: the changed fields, with the times of that repeat
+      const e = ev(c, a.id); if (!e || !['this', 'following', 'all'].includes(a.scope)) return;
+      const r = E.change(e, a.occurrence, a.scope, (x) => E.sanitize({ ...x, ...a.patch, id: x.id }) || x);
+      for (const x of r.events) c.events[x.id] = { ...x, createdAt: c.events[x.id] ? c.events[x.id].createdAt : now };
+      return { id: r.id };
+    });
     if (op === 'setEntities') return act((c) => {                      // exact records back, for undo
       for (const e of a.events || []) { const clean = E.sanitize(e); if (clean) c.events[clean.id] = { ...clean, createdAt: e.createdAt || now }; }
       for (const t of a.timetables || []) { const clean = NexusCalStore.sanitize({ timetables: { [t.id]: t } }).timetables[String(t.id).toLowerCase()]; if (clean) c.timetables[clean.id] = clean; }

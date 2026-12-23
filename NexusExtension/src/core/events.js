@@ -4,7 +4,7 @@
 //   { id, title, start, end, allDay, notes, location, category, recurrence, skipped, deletedAt }
 //   timed:   start/end 'YYYY-MM-DDTHH:mm'         all day: start/end 'YYYY-MM-DD', end is the LAST day (inclusive)
 //   recurrence: { frequency: daily|weekdays|weekly|monthly|yearly, interval, weekdays: [1..7], weekStart: 1|2, until: 'YYYY-MM-DD' }
-//   skipped: occurrence starts removed from a repeating event ("delete just this one")
+//   skipped: occurrence starts removed from a repeating event ("delete just this one"); the date is what counts
 (function (root) {
   'use strict';
   const U = root.NexusUtil;
@@ -46,12 +46,13 @@
     };
     const rule = e.recurrence;
     if (!rule) return overlaps(startW(e.start)) ? [make(startW(e.start))] : [];
-    const skipped = new Set((e.skipped || []).map(String));
+    // A series never happens twice in a day, so the date identifies a repeat: changing its time cannot bring a deleted one back.
+    const skipped = new Set((e.skipped || []).map(dayOf));
     const untilW = rule.until ? dayOf(rule.until) * MIN + MIN - 1 : null;      // inclusive: the whole last day
     const interval = Math.max(1, rule.interval || 1);
     const first = startW(e.start), firstDay = Math.floor(first / MIN), timeOfDay = first - firstDay * MIN;
     const out = []; let count = 0;
-    const emit = (s) => { if (!skipped.has(make(s).occurrence) && overlaps(s)) out.push(make(s)); };
+    const emit = (s) => { if (!skipped.has(Math.floor(s / MIN)) && overlaps(s)) out.push(make(s)); };
     if (rule.frequency === 'weekly' && rule.weekdays && rule.weekdays.length) {
       const ws = rule.weekStart === 2 ? 2 : 1;
       const weekStartDay = firstDay - ((weekday(firstDay) - ws + 7) % 7);
@@ -89,30 +90,76 @@
 
   // ---- changes: each returns the new event(s); nothing is edited in place
   const uuid = () => { const b = root.crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128; const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join(''); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`; };
-  const shift = (e, deltaMinutes, deltaDays) => {
-    const out = Object.assign({}, e);
-    if (e.allDay) { out.start = dayIso(dayOf(e.start) + deltaDays); out.end = dayIso(dayOf(e.end) + deltaDays); }
-    else { out.start = fromWall(wall(e.start) + deltaMinutes); out.end = fromWall(wall(e.end) + deltaMinutes); }
-    return out;
-  };
-  /** "Delete this one": the occurrence is remembered as skipped. A single event is simply deleted. */
-  function skipOccurrence(e, occurrence, now) {
-    if (!e.recurrence) return Object.assign({}, e, { deletedAt: now });
-    return Object.assign({}, e, { skipped: [...(e.skipped || []), occurrence].slice(-LIMITS.skipped) });
+  /** Moves the date of an occurrence by whole days and gives it a time of day (or none, for all day). */
+  const restamp = (s, days, minute) => (minute === null ? dayIso(dayOf(s) + days) : fromWall((dayOf(s) + days) * MIN + minute));
+  const minuteOf = (s) => (s.length > 10 ? +s.slice(11, 13) * 60 + +s.slice(14, 16) : 0);
+  const shiftWeekdays = (list, days) => list.map((w) => ((w - 1 + days) % 7 + 7) % 7 + 1).sort((a, b) => a - b);
+  const endBefore = (e, day) => Object.assign({}, e, { recurrence: Object.assign({}, e.recurrence, { until: dayIso(day - 1) }) });
+  /** Which repeats a choice really covers: "this and following" from the first one is all of them. */
+  const realScope = (e, occurrence, scope) => (!e.recurrence || (scope === 'following' && dayOf(occurrence) <= dayOf(e.start)) ? 'all' : scope);
+
+  /** Deletes one repeat, it and the later ones, or everything. Returns the event as it should now be stored. */
+  function remove(e, occurrence, scope, now) {
+    const real = occurrence ? realScope(e, occurrence, scope) : 'all';
+    if (real === 'all') return Object.assign({}, e, { deletedAt: now });
+    if (real === 'following') return endBefore(e, dayOf(occurrence));
+    return Object.assign({}, e, { skipped: [...(e.skipped || []).filter((s) => dayOf(s) !== dayOf(occurrence)), occurrence].slice(-LIMITS.skipped) });
   }
-  /** Edit only one repeat: it is skipped in the series and becomes an event of its own. */
-  function detach(e, occurrence, edit) {
-    const base = Object.assign({}, e, { id: uuid(), recurrence: null, skipped: [], deletedAt: null });
-    const moved = e.allDay ? shift(base, 0, dayOf(occurrence) - dayOf(e.start)) : shift(base, wall(occurrence) - wall(e.start), 0);
-    return { series: skipOccurrence(e, occurrence), one: edit(moved) };
+
+  /**
+   * Changes one repeat, it and the later ones, or the whole series. `edit` gets the chosen repeat as an event of its own with the
+   * series' rule, and returns it as it should read. Returns { events: what to store, id: the event that now holds that repeat }.
+   * A series moves by the days the chosen repeat moved and takes its time and length; repeats that were deleted stay deleted.
+   * Nexus Desk does the same (EventSeries.swift, Contracts/event-edit-vectors.json).
+   */
+  function change(e, occurrence, scope, edit) {
+    if (!e.recurrence) return { events: [Object.assign({}, edit(e), { id: e.id, skipped: [] })], id: e.id };
+    const at = occurrence || e.start, real = realScope(e, at, scope), length = span(e);
+    const chosen = Object.assign({}, e, { start: at, end: e.allDay ? dayIso(dayOf(at) + length) : fromWall(wall(at) + length), skipped: [], recurrence: JSON.parse(JSON.stringify(e.recurrence)) });
+    const next = edit(chosen);
+    if (real === 'this') {
+      const one = Object.assign({}, next, { id: uuid(), recurrence: null, skipped: [], deletedAt: null });
+      return { events: [remove(e, at, 'this'), one], id: one.id };
+    }
+    let days = dayOf(next.start) - dayOf(at);
+    if (real === 'all' && e.recurrence.frequency === 'weekdays') days = 0;      // Monday to Friday stays Monday to Friday
+    const rule = next.recurrence ? Object.assign({}, next.recurrence) : null, minute = next.allDay ? null : minuteOf(next.start), size = span(next);
+    if (rule && days) {
+      const was = e.recurrence;
+      if (rule.frequency === 'weekly' && was.weekdays && JSON.stringify(rule.weekdays) === JSON.stringify(was.weekdays)) rule.weekdays = shiftWeekdays(was.weekdays, days);
+      if (was.until && rule.until === was.until) rule.until = dayIso(dayOf(was.until) + days);
+    }
+    const start = restamp(real === 'all' ? e.start : at, days, minute);
+    const kept = (e.skipped || []).filter((s) => real === 'all' || dayOf(s) >= dayOf(at)).map((s) => restamp(s, days, minute));
+    const out = Object.assign({}, next, { start, end: next.allDay ? dayIso(dayOf(start) + size) : fromWall(wall(start) + size), recurrence: rule, skipped: rule ? kept : [] });
+    if (real === 'all') return { events: [Object.assign(out, { id: e.id })], id: e.id };
+    Object.assign(out, { id: uuid(), deletedAt: null });
+    return { events: [endBefore(e, dayOf(at)), out], id: out.id };
   }
-  /** Edit this and all later repeats: the old series ends the day before, a new one starts here. */
-  function splitFuture(e, occurrence, edit) {
-    const day = dayOf(occurrence);
-    const old = Object.assign({}, e, { recurrence: Object.assign({}, e.recurrence, { until: dayIso(day - 1) }) });
-    const moved = e.allDay ? shift(e, 0, day - dayOf(e.start)) : shift(e, wall(occurrence) - wall(e.start), 0);
-    const future = edit(Object.assign({}, moved, { id: uuid(), skipped: (e.skipped || []).filter((s) => s >= occurrence), deletedAt: null }));
-    return { series: old, future };
+
+  /**
+   * What a drag on the calendar means. `mode`: 'move' (start and end are the repeat being moved), 'end' (its lower edge) or 'create'.
+   * grabDay and grabMinute are where the pointer went down, day and minute where it is; minute is null where there are no hours (the
+   * month), or for a press without a drag. Fifteen-minute steps. Returns { start, end } in the event's own form.
+   * Nexus Desk does the same (CalendarDrag.swift, Contracts/calendar-drag-vectors.json).
+   */
+  function drag({ mode, start, end, grabDay, grabMinute, day, minute }) {
+    const STEP = 15, near = (m) => Math.floor(m / STEP + 0.5) * STEP, within = (m) => Math.max(0, Math.min(MIN, m)), d0 = dayOf(grabDay);
+    if (mode === 'create') {
+      const a = Math.min(MIN - STEP, Math.floor(within(grabMinute) / STEP) * STEP);
+      if (minute === null || minute === undefined) return { start: fromWall(d0 * MIN + a), end: fromWall(d0 * MIN + a + 60) };
+      const lo = Math.min(MIN - STEP, Math.floor(within(Math.min(grabMinute, minute)) / STEP) * STEP), hi = Math.max(lo + STEP, Math.ceil(within(Math.max(grabMinute, minute)) / STEP) * STEP);
+      return { start: fromWall(d0 * MIN + lo), end: fromWall(d0 * MIN + hi) };
+    }
+    if (mode === 'end') return { start, end: fromWall(Math.max(wall(start) + STEP, d0 * MIN + near(within(minute)))) };
+    const days = dayOf(day) - d0;
+    if (start.length === 10) return { start: dayIso(dayOf(start) + days), end: dayIso(dayOf(end) + days) };
+    let s = wall(start) + days * MIN;
+    if (minute !== null && minute !== undefined && grabMinute !== null) {
+      s += near(minute - grabMinute);
+      if (dayOf(start) === d0) s = Math.max(dayOf(day) * MIN, Math.min(dayOf(day) * MIN + MIN - STEP, s));    // it stays on the day it is dropped on
+    }
+    return { start: fromWall(s), end: fromWall(s + wall(end) - wall(start)) };
   }
 
   const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
@@ -136,5 +183,5 @@
     return out;
   }
 
-  root.NexusEvents = { CATEGORIES, LIMITS, dayOf, dayIso, wall, fromWall, weekday, valid, span, occurrences, on, shift, skipOccurrence, detach, splitFuture, sanitize, uuid };
+  root.NexusEvents = { CATEGORIES, LIMITS, dayOf, dayIso, wall, fromWall, weekday, valid, span, occurrences, on, remove, change, drag, sanitize, uuid };
 })(globalThis);
