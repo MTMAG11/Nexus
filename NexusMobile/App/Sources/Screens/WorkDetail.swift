@@ -74,7 +74,7 @@ struct AssignmentScreen: View {
             }
             .safeAreaInset(edge: .bottom) {
                 HStack(spacing: 10) {
-                    if let u = a.url { Button { open(u, title: a.title) } label: { Label("Open in Schoology", systemImage: "arrow.up.right").frame(maxWidth: .infinity, minHeight: 34) }.buttonStyle(.bordered).accessibilityIdentifier("open-school") }
+                    if let u = a.url { Button { open(u, title: a.title) } label: { Label("Schoology", systemImage: "arrow.up.right").lineLimit(1).frame(maxWidth: .infinity, minHeight: 34) }.buttonStyle(.bordered).accessibilityLabel("Open in Schoology").accessibilityIdentifier("open-school") }
                     DoneButton(done: e.isDone) { withAnimation(.snappy) { model.setDone(e.id, !e.isDone) } }
                 }
                 .padding(.horizontal, 16).padding(.vertical, 8).background(look.ground)
@@ -140,7 +140,7 @@ private struct AssignmentEditor: View {
                 Section { Picker("Priority", selection: $a.priority) { ForEach(Priority.allCases, id: \.self) { Text($0.label).tag($0) } } }
                 Section("My notes") { TextField("Notes", text: $a.notes, axis: .vertical).lineLimit(3...10) }
             }
-            .screen(look).navigationTitle("Edit").navigationBarTitleDisplayMode(.inline)
+            .formScreen(look).navigationTitle("Edit").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { model.change("Saved") { AssignmentActions.saveEdit(a, base: base, in: &$0) }; dismiss() }.disabled(a == base).accessibilityIdentifier("save") }
@@ -173,7 +173,7 @@ struct TaskScreen: View {
                 }
                 Section { Button("Delete task", role: .destructive) { model.deleteTask(id); dismiss() } }
             }
-            .screen(look).navigationTitle("Task").navigationBarTitleDisplayMode(.inline).navigationBarBackButtonHidden(draft != nil && draft != base)
+            .formScreen(look).navigationTitle("Task").navigationBarTitleDisplayMode(.inline).navigationBarBackButtonHidden(draft != nil && draft != base)
             .toolbar {
                 if let d = draft, d != base {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { draft = nil } }

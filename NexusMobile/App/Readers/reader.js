@@ -22,7 +22,8 @@ if (args.wantsGrades) {
     const page = await fetchPage(origin + '/grades/grades');
     const report = NexusReport.parse(parseHTML(page.text));
     const has = (g) => !!g && (!!g.letter || typeof g.percent === 'number');
-    if (report.ok) {
+    const whose = NexusScope.detectUser(parseHTML(page.text));
+    if (report.ok && (!whose || whose === user)) {
       out.grades = {};
       for (const c of report.courses) {
         const p = [...c.periods].reverse().find((x) => has(x.grade)), g = has(c.grade) ? c.grade : p && p.grade, id = c.linkId || c.id;

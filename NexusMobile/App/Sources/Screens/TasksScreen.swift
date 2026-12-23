@@ -20,7 +20,7 @@ struct TasksScreen: View {
                 ForEach(groups) { g in
                     let closed = Self.tails.contains(g.kind) && !open.contains(g.kind) && query.isEmpty
                     Section {
-                        if !closed { ForEach(g.items) { row($0) } }
+                        if !closed { ForEach(g.items) { row($0, saysDay: g.kind != .tomorrow) } }
                     } header: {
                         if Self.tails.contains(g.kind), query.isEmpty {
                             Button { withAnimation { if closed { open.insert(g.kind) } else { open.remove(g.kind) } } } label: { HStack { SectionTitle(text: g.kind.rawValue, count: g.items.count); Image(systemName: "chevron.down").rotationEffect(.degrees(closed ? 0 : 180)).font(.caption.weight(.semibold)) }.frame(minHeight: 44) }.foregroundStyle(look.quiet)
@@ -50,8 +50,8 @@ struct TasksScreen: View {
         }
         .sheet(isPresented: $adding) { AddTaskSheet(course: course) }
     }
-    private func row(_ e: WorkEntry) -> some View {
-        WorkRow(entry: e)
+    private func row(_ e: WorkEntry, saysDay: Bool) -> some View {
+        WorkRow(entry: e, saysDay: saysDay)
             .swipeActions(edge: .leading, allowsFullSwipe: true) { Button(e.isDone ? "Not done" : "Done", systemImage: e.isDone ? "arrow.uturn.backward" : "checkmark") { model.setDone(e.id, !e.isDone) }.tint(look.positive) }
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 if case .task(let id) = e.id { Button("Delete", systemImage: "trash", role: .destructive) { model.deleteTask(id) } }
@@ -78,6 +78,8 @@ struct AddTaskSheet: View {
     @State private var text = ""
     @State var course: UUID?
     @FocusState private var typing: Bool
+    /// One height, so nothing jumps when the keyboard comes up under it.
+    @ScaledMetric(relativeTo: .title3) private var height: CGFloat = 220
 
     var body: some View {
         let read = QuickCaptureParser.parse(text, now: model.now, calendar: model.calendar)
@@ -101,7 +103,7 @@ struct AddTaskSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Add", action: add).disabled(read.title.isEmpty).accessibilityIdentifier("add-now") }
             }
         }
-        .presentationDetents([.height(250), .medium]).onAppear { typing = true }
+        .presentationDetents([.height(min(height, 460))]).onAppear { typing = true }
     }
     private func chip(_ symbol: String, _ t: String) -> some View { Label(t, systemImage: symbol).font(.footnote.weight(.medium)).lineLimit(1).padding(.horizontal, 10).frame(minHeight: 32).background(look.raised, in: Capsule()).foregroundStyle(look.ink) }
     private func add() {

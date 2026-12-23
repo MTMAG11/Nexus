@@ -1,0 +1,52 @@
+#!/bin/bash
+# Builds Nexus Mobile once and runs its tests on several simulators at the same time. Every result comes from an exit code; full logs, results and
+# screenshots stay in out/. Shuts down only the simulators it started. Invented data only.
+#   scripts/sim-test.sh                      everything
+#   scripts/sim-test.sh only "<device>" <Class[/test]>...     some tests on one device
+#   NOBUILD=1 to use the last build, LABEL=name for a second one at the same time, DARK=1 for the tour in the dark theme
+set -uo pipefail
+cd "$(dirname "$0")/.."
+export DEVELOPER_DIR="${DEVELOPER_DIR:-$(ls -d /Applications/Xcode*.app/Contents/Developer | tail -1)}"
+A="${LARGE:-iPhone 18 Pro Max}"; B="${SMALL:-iPhone 17e}"; C="${USUAL:-iPhone 18 Pro}"; LIMIT="${LIMIT:-480}"
+mkdir -p out; fail=0; say() { echo "$(date +%H:%M:%S)  $*"; }
+./scripts/project.sh || exit 2
+if [ "${NOBUILD:-0}" != 1 ]; then
+  say "building"; xcodebuild build-for-testing -project NexusMobile.xcodeproj -scheme NexusMobile -destination "generic/platform=iOS Simulator" ONLY_ACTIVE_ARCH=YES ARCHS=arm64 -derivedDataPath DD -quiet > out/build.log 2>&1 \
+    || { grep -E "error:" out/build.log | sort -u | head -20; say "BUILD FAILED (out/build.log)"; exit 1; }
+fi
+udid() { xcrun simctl list devices available -j | python3 -I -c "import json,sys;print(next((d['udid'] for l in json.load(sys.stdin)['devices'].values() for d in l if d['name']==sys.argv[1]),''))" "$1"; }
+started=(); boot() { local u; u=$(udid "$1"); [ -n "$u" ] || { say "no simulator called $1"; exit 2; }; xcrun simctl list devices booted | grep -q "$u" || { xcrun simctl boot "$u" && started+=("$u"); }; }
+SERVER=""; finish() { [ -z "$SERVER" ] || kill "$SERVER" 2>/dev/null; for u in ${started[@]+"${started[@]}"}; do xcrun simctl shutdown "$u" 2>/dev/null; done; }
+trap finish EXIT
+caffeinate -i -w $$ &
+if ! nc -z 127.0.0.1 8765 2>/dev/null; then python3 -I lab/server.py > out/server.log 2>&1 & SERVER=$!; fi
+run() { # label, device, tests...
+  local l=$1 d=$2 s=$SECONDS only=() rc; shift 2; for t in "$@"; do only+=("-only-testing:NexusMobileUITests/$t"); done
+  [ "$l" != unit ] || only=("-only-testing:NexusMobileTests")
+  rm -rf "out/$l.xcresult" "out/shots-$l"
+  TEST_RUNNER_TOUR_DARK="${DARK:-0}" perl -e 'alarm shift; exec @ARGV' "$LIMIT" xcodebuild test-without-building -project NexusMobile.xcodeproj -scheme NexusMobile -destination "platform=iOS Simulator,name=$d" -derivedDataPath DD -resultBundlePath "out/$l.xcresult" "${only[@]}" > "out/$l.log" 2>&1
+  rc=$?; [ $rc != 142 ] || say "$l TIMED OUT after ${LIMIT}s"
+  say "$l on $d: $([ $rc = 0 ] && echo passed || echo "FAILED ($rc)"), $(grep -c "' passed (" "out/$l.log") passed, $(grep -c "' failed (" "out/$l.log") failed, $(grep -c "' skipped (" "out/$l.log") skipped, $((SECONDS-s))s"
+  [ $rc = 0 ] || grep -E "error:" "out/$l.log" | sort -u | head -8
+  xcrun xcresulttool export attachments --path "out/$l.xcresult" --output-path "out/shots-$l" > /dev/null 2>&1
+  python3 -I - "out/shots-$l" <<'P' 2>/dev/null
+import json,os,re,sys
+d=sys.argv[1]
+for t in json.load(open(d+'/manifest.json')):
+    for a in t['attachments']:
+        n=re.sub(r'_\d+_[0-9A-F-]{36}','',a['suggestedHumanReadableName']); os.replace(f"{d}/{a['exportedFileName']}",f"{d}/{n}")
+P
+  return $rc
+}
+if [ "${1:-}" = only ]; then shift; d=$1; shift; boot "$d"; run "${LABEL:-only}" "$d" "$@" || fail=1
+else
+  say "starting simulators"; boot "$A"; boot "$B"; boot "$C"
+  run large "$A" TourTests AppearanceTests CalendarTests & p1=$!
+  run small "$B" TourTests AccessTests SchoolTests & p2=$!
+  run usual "$C" WorkTests StateTests & p3=$!
+  for p in $p1 $p2 $p3; do wait $p || fail=1; done
+  run unit "$C" || fail=1
+  rm -rf /tmp/nexus-mobile-pair /tmp/nexus-mobile-pair-code.txt; mkdir -p /tmp/nexus-mobile-pair      # this test's own folder, invented data only
+  run pair-1 "$A" PairTests/testFirst && run pair-2 "$B" PairTests/testSecond && run pair-3 "$A" PairTests/testFirstAgain || fail=1
+fi
+say "$([ $fail = 0 ] && echo "ALL PASSED" || echo "SOMETHING FAILED: see NexusMobile/out/")"; exit $fail

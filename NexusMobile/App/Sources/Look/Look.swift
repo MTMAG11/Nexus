@@ -88,7 +88,16 @@ struct EmptyNote: View {
         .frame(maxWidth: .infinity).padding(.vertical, 28).padding(.horizontal, 20)
     }
 }
+/// A button in a form: words in the accent, red when it removes something. Rows that lead somewhere keep their own look.
+struct FormAction: ButtonStyle {
+    @Environment(\.look) private var look
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration c: Configuration) -> some View {
+        c.label.foregroundStyle(!enabled ? look.quiet : c.role == .destructive ? look.danger : look.accent).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()).opacity(c.isPressed ? 0.5 : 1)
+    }
+}
 extension View {
+    func formScreen(_ look: Look) -> some View { buttonStyle(FormAction()).screen(look) }
     /// A screen on the theme's ground, with bars that match.
     func screen(_ look: Look) -> some View {
         scrollContentBackground(.hidden).background(look.ground.ignoresSafeArea()).foregroundStyle(look.ink).toolbarBackground(look.ground, for: .navigationBar)

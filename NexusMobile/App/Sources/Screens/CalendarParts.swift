@@ -145,7 +145,7 @@ struct HoursView: View {
         }
         .padding(.leading, 8).padding(.top, height > 20 ? 3 : 0)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background { ZStack { if !school { look.ground }; color.opacity(school ? 0.10 : due ? 0.05 : 0.28) } }
+        .background { ZStack { if !school { look.panel }; color.opacity(school ? 0.10 : due ? 0.05 : 0.28) } }
         .overlay(alignment: due ? .top : .leading) { if due { color.frame(height: 2) } else { color.opacity(school ? 0.6 : 1).frame(width: school ? 3 : 4) } }
         .clipShape(RoundedRectangle(cornerRadius: school ? 3 : 7))
         .overlay { if due { RoundedRectangle(cornerRadius: 7).strokeBorder(color.opacity(0.8), style: StrokeStyle(lineWidth: 1, dash: [3, 2])) } }

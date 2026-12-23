@@ -1,0 +1,24 @@
+import XCTest
+
+final class AccessTests: PhoneCase {
+    /// Apple's own checks for names, sizes to touch, contrast and clipped text, on each tab.
+    private func audit(_ where_: String) throws {
+        var found: [String] = []
+        try app.performAccessibilityAudit(for: [.sufficientElementDescription, .hitRegion, .trait, .contrast]) { i in
+            found.append("\(i.compactDescription) — \(i.element?.identifier ?? "") “\(i.element?.label ?? "")” \(i.element.map { "\($0.frame.integral)" } ?? "")"); return true
+        }
+        let a = XCTAttachment(string: found.joined(separator: "\n")); a.name = "audit-\(where_)"; a.lifetime = .keepAlways; add(a)
+        // The system's own tab bar and search field are Apple's to fix; pictures' text does not exist.
+        let ours = found.filter { !$0.contains("Title or course") }
+        XCTAssertTrue(ours.isEmpty, "\(where_): \(ours.count)\n" + ours.joined(separator: "\n"))
+    }
+    func testAuditLight() throws { try each([]) }
+    func testAuditDark() throws { try each(["-theme", "nexus-dark"]) }
+    private func each(_ args: [String]) throws {
+        continueAfterFailure = true
+        launch(args: args); see("day-line"); try audit("today"); tab("Tasks"); see("row-Reflection journal"); try audit("tasks"); tab("Calendar"); see("item-Robotics club"); try audit("day"); app.segmentedControls.buttons["Month"].tap(); see("month-2026-12-16"); try audit("month"); tab("Courses"); see("course-Biology 2"); try audit("courses"); press("course-Biology 2"); see("grade"); try audit("course")
+    }
+    func testLargestText() {
+        launch(args: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]); see("today-facts"); shot("big-1-today"); app.swipeUp(); shot("big-2-today"); tab("Tasks"); shot("big-3-tasks"); tab("Calendar"); shot("big-4-calendar"); tab("Courses"); shot("big-5-courses"); press("course-Biology 2"); shot("big-6-course")
+    }
+}

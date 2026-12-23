@@ -58,7 +58,7 @@ struct WelcomeScreen: View {
     @State private var signingIn = false
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 0) { ForEach(["aurora", "koi-pond", "snow-fox"], id: \.self) { n in CourseArt(course: { var c = Course(name: n, colorHex: "#5550d6"); c.cover = "lib:px-\(n)"; return c }(), mayMove: true).frame(height: 150).clipped() } }.accessibilityHidden(true)
+            HStack(spacing: 0) { ForEach(["aurora", "koi-pond", "snow-fox"], id: \.self) { n in CourseArt(course: { var c = Course(name: n, colorHex: "#5550d6"); c.cover = "lib:px-\(n)"; return c }(), mayMove: true).frame(height: 250).clipped() } }.accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 10) {
                 Text("Nexus").font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
                 Text("Your classes, your work and your own plans, in one place. Everything stays on this phone.").foregroundStyle(look.quiet)

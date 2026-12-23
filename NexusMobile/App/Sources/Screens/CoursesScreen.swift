@@ -12,7 +12,7 @@ struct CoursesScreen: View {
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: type.isAccessibilitySize ? 300 : 158), spacing: 14)], spacing: 14) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: type.isAccessibilitySize ? 300 : 158), spacing: 14, alignment: .top)], spacing: 14) {
                     ForEach(model.courses) { c in
                         NavigationLink(value: c.id) { CourseCard(course: c, next: next(c)) }.buttonStyle(.plain).accessibilityIdentifier("course-\(c.name)")
                             .contextMenu {
@@ -135,7 +135,7 @@ private struct GradePanel: View {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(grade.letter.isEmpty ? shown(grade.pct) : grade.letter).font(.system(.largeTitle, design: look.design).weight(.light)).accessibilityIdentifier("grade")
-                        if !grade.letter.isEmpty, grade.pct != nil { Text(shown(grade.pct)).monospacedDigit().foregroundStyle(look.quiet) }
+                        if !grade.letter.isEmpty, grade.pct != nil { Text(shown(grade.pct)).monospacedDigit().foregroundStyle(look.quiet).accessibilityLabel("\(shown(grade.pct).dropLast()) percent") }
                         Spacer(); Text(grade.period).font(.footnote).foregroundStyle(look.quiet)
                     }
                     if grade.series.count > 1 { Steps(series: grade.series, color: look.course(color)).frame(height: 44).accessibilityLabel("Recorded grade, \(shown(grade.series.first?.last)) to \(shown(grade.series.last?.last))") }
@@ -236,10 +236,10 @@ struct CourseEditor: View {
                     }
                 }
             }
-            .screen(look).navigationTitle("Customize").navigationBarTitleDisplayMode(.inline)
+            .formScreen(look).navigationTitle("Customize").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { model.change("Saved") { d in guard let i = d.courses.firstIndex(where: { $0.id == base.id }) else { return }; d.courses[i].nickname = c.nickname; d.courses[i].icon = c.icon; d.courses[i].colorHex = c.colorHex; d.courses[i].cover = c.cover; d.courses[i].coverArt = c.coverArt }; dismiss() }.accessibilityIdentifier("save") }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { model.change("Saved") { d in guard let i = d.courses.firstIndex(where: { $0.id == base.id }) else { return }; d.courses[i].nickname = c.nickname; d.courses[i].icon = c.icon; d.courses[i].colorHex = c.colorHex; d.courses[i].cover = c.cover; d.courses[i].coverArt = c.coverArt }; dismiss() }.disabled(c == base).accessibilityIdentifier("save") }
             }
             .onChange(of: photo) { Task { await take() } }
         }

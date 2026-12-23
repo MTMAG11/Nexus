@@ -14,7 +14,7 @@ struct ConnectionLine: View {
             if model.school.isReading { HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Reading Schoology…") }.foregroundStyle(look.quiet).accessibilityElement(children: .combine) }
             else if let p = model.school.problem {
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack { Text(p.title).fontWeight(.semibold).foregroundStyle(p == .offline ? look.quiet : look.warning); Spacer(); Button(p == .signedOut || p == .otherAccount ? "Sign in" : "Try again") { if p == .signedOut || p == .otherAccount { signingIn = true } else { Task { await model.readSchoology() } } }.frame(minHeight: 44) }
+                    HStack { Text(p.title).fontWeight(.semibold).foregroundStyle(p == .offline ? look.quiet : look.warning); Spacer(); Button(p == .signedOut || p == .otherAccount ? "Sign in" : "Try again") { if p == .signedOut || p == .otherAccount { signingIn = true } else { Task { await model.readSchoology() } } }.fontWeight(.semibold).foregroundStyle(look.accent).frame(minWidth: 44, minHeight: 44) }
                     Text(p.text).foregroundStyle(look.quiet)
                 }
             }
@@ -47,7 +47,7 @@ struct SignInScreen: View {
                     }
                 }
             }
-            .screen(look).navigationTitle("Connect Schoology").navigationBarTitleDisplayMode(.inline)
+            .formScreen(look).navigationTitle("Connect Schoology").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
         .onAppear { if address.isEmpty, let h = model.book.current?.school?.host, model.book.current?.kind == .school { address = h == SchoolSite.labHost ? "lab" : h } }

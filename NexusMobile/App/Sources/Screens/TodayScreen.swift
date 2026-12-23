@@ -21,7 +21,7 @@ struct TodayScreen: View {
                     if let v = groups[.starred] { WorkPanel(title: "Priorities", entries: v) }
                     if let v = groups[.overdue] { WorkPanel(title: "Overdue", entries: v, color: look.danger) }
                     if let v = groups[.today] { WorkPanel(title: "Due today", entries: v) }
-                    if let v = groups[.tomorrow] { WorkPanel(title: "Tomorrow", entries: v) }
+                    if let v = groups[.tomorrow] { WorkPanel(title: "Tomorrow", entries: v, saysDay: false) }
                     if model.work.isEmpty {
                         Panel { EmptyNote(symbol: "tray", title: "Nothing here yet", text: "Add a task below, or connect Schoology in Settings to see your schoolwork.", action: ("Open Settings", { showsSettings = true })) }
                     } else if groups[.starred] == nil, groups[.overdue] == nil, groups[.today] == nil, groups[.tomorrow] == nil {
@@ -55,7 +55,9 @@ struct AddBar: View {
             HStack { Image(systemName: "plus").foregroundStyle(look.accent); Text("Add a task").foregroundStyle(look.quiet); Spacer() }
                 .padding(.horizontal, 16).frame(minHeight: 48).background(look.raised, in: Capsule()).overlay { Capsule().strokeBorder(look.line) }.contentShape(Capsule())
         }
-        .buttonStyle(.plain).padding(.horizontal, 16).padding(.bottom, 8).accessibilityIdentifier("add-task")
+        .buttonStyle(.plain).padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 8).accessibilityIdentifier("add-task")
+        // Rows fade out under it instead of showing between it and the tab bar.
+        .background { LinearGradient(stops: [.init(color: look.ground.opacity(0), location: 0), .init(color: look.ground, location: 0.3)], startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false) }
     }
 }
 
@@ -64,14 +66,14 @@ struct DayLineView: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
     @State private var showsEarlier = false
-    private struct Stop: Identifiable { var id: String; var start: Date; var end: Date; var title: String; var place: String; var color: String; var course: UUID?; var quiet: Bool }
+    private struct Stop: Identifiable { var id: String; var start: Date; var end: Date; var title: String; var place: String; var color: String; var course: UUID?; var quiet: Bool; var isEvent = false }
 
     private var stops: [Stop] {
         let blocks = model.day.day.blocks.filter { $0.block.kind != .passing }.map { b in
             Stop(id: b.id, start: b.start, end: b.end, title: model.course(b.schoolClass?.courseID)?.nickname ?? b.title, place: b.room, color: b.colorHex, course: b.schoolClass?.courseID, quiet: !b.isClass) }
         let from = model.today.instant(minute: 0, in: model.schoolZone), to = model.today.adding(days: 1).instant(minute: 0, in: model.schoolZone)
         let own = Agenda.items(model.data, from: from, to: to, calendar: model.calendar).filter { i in if case .classBlock = i.kind { return false }; return !i.allDay && !i.isDeadline }
-            .map { Stop(id: $0.id, start: $0.start, end: $0.end, title: $0.title, place: $0.subtitle, color: $0.colorHex, course: nil, quiet: false) }
+            .map { Stop(id: $0.id, start: $0.start, end: $0.end, title: $0.title, place: $0.subtitle, color: $0.colorHex, course: nil, quiet: false, isEvent: true) }
         return (blocks + own).sorted { ($0.start, $0.title) < ($1.start, $1.title) }
     }
     private var allDay: [AgendaItem] {
@@ -114,7 +116,7 @@ struct DayLineView: View {
     }
     private func row(_ s: Stop, past: Bool, next: Bool) -> some View {
         let minutes = Int(ceil(s.start.timeIntervalSince(model.now) / 60)), now = s.start <= model.now && !past
-        return Button { if let c = s.course { model.tab = .courses; model.courseToOpen = c } } label: {
+        return Button { if let c = s.course { model.tab = .courses; model.courseToOpen = c } else if s.isEvent { model.tab = .calendar } } label: {
             HStack(spacing: 10) {
                 Text(model.clock.time(s.start)).font(.footnote).monospacedDigit().foregroundStyle(look.quiet).lineLimit(1).minimumScaleFactor(0.8).frame(width: 66, alignment: .trailing)
                 ZStack { Rectangle().fill(look.line).frame(width: 2); Circle().fill(s.quiet || past ? look.panel : look.course(s.color)).overlay { Circle().strokeBorder(s.quiet ? look.line : look.course(s.color), lineWidth: 2) }.frame(width: 11, height: 11) }.frame(width: 14)
@@ -127,7 +129,7 @@ struct DayLineView: View {
             }
             .padding(.trailing, 14).padding(.leading, 6).frame(minHeight: s.quiet ? 34 : 48).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).disabled(s.course == nil).accessibilityElement(children: .combine)
+        .buttonStyle(.plain).allowsHitTesting(s.course != nil || s.isEvent).accessibilityElement(children: .combine)
     }
 }
 

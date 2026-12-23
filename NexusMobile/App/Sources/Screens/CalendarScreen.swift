@@ -19,7 +19,10 @@ struct CalendarScreen: View {
 
     private func items(_ days: [LocalDate]) -> [AgendaItem] {
         let z = model.clock.zone; var cal = Calendar.current; cal.timeZone = z
-        return Agenda.items(model.data, from: days[0].instant(minute: 0, in: z), to: days[days.count - 1].adding(days: 1).instant(minute: 0, in: z), calendar: cal)
+        // A color means a course. A task that belongs to none is gray, not the shared code's blue, which would read as someone's class.
+        return Agenda.items(model.data, from: days[0].instant(minute: 0, in: z), to: days[days.count - 1].adding(days: 1).instant(minute: 0, in: z), calendar: cal).map { i in
+            var i = i; if i.colorHex == "#0090FF" || i.colorHex == "#5B5BD6" { i.colorHex = "#8B8D98" }; return i
+        }
     }
     private func isClass(_ i: AgendaItem) -> Bool { if case .classBlock = i.kind { return true }; return false }
 
@@ -71,7 +74,7 @@ struct CalendarScreen: View {
             WeekStrip(day: picked, clock: model.clock, weekStart: weekStart) { d in (marks[d] ?? []).map(\.colorHex) }.padding(.horizontal, 8)
             if !top.isEmpty { AboveHours(items: top, open: open) }
             Rectangle().fill(look.line).frame(height: 0.5)
-            HoursView(days: days, items: all, clock: model.clock, movable: movable, walls: walls, open: open, place: place) { a, b in draft = EventDraft(start: a, end: b) }.id(days)
+            HoursView(days: days, items: all, clock: model.clock, movable: movable, walls: walls, open: open, place: place) { a, b in draft = EventDraft(start: a, end: b) }.id(days).background(look.panel)
         }
     }
 
@@ -282,7 +285,7 @@ struct EventEditor: View {
                 Section { TextField("Notes", text: $draft.notes, axis: .vertical).lineLimit(2...6) }
                 if draft.event != nil, !draft.readOnly { Section { Button("Delete event", role: .destructive) { let d = draft; delete(d); dismiss() }.accessibilityIdentifier("delete-event") } }
             }
-            .disabled(draft.readOnly).environment(\.timeZone, .gmt).screen(look)
+            .disabled(draft.readOnly).environment(\.timeZone, .gmt).formScreen(look)
             .navigationTitle(draft.event == nil ? "New event" : draft.readOnly ? "Event" : "Edit event").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(draft.readOnly ? "Close" : "Cancel") { dismiss() } }

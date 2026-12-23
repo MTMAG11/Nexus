@@ -31,11 +31,11 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses }
     struct Notice: Identifiable { let id = UUID(); var text: String; var undo: UndoChange? }
 
     init() {
-        if let z = Launch.value("zone").flatMap(TimeZone.init(identifier:)) { NSTimeZone.default = z }
+        if let z = Launch.value("zone").flatMap(TimeZone.init(identifier:)) { setenv("TZ", z.identifier, 1); tzset(); NSTimeZone.resetSystemTimeZone(); NSTimeZone.default = z }
         AppPaths.productName = "Nexus"; AppPaths.replicaPrefix = "phone"
         if Launch.has("reset") { eraseEverythingForATest() }
         do { book = try AccountBook.load(); if let a = book.current { try open(a) } } catch { problem = "\(error.localizedDescription)" }
-        if book.current == nil, problem == nil, let s = Launch.value("sample").flatMap(SampleData.Scene.init) { startSample(s) }
+        if book.current == nil, problem == nil, let s = Launch.value("sample").flatMap(SampleData.Scene.init) { startSample(s); if let t = Launch.value("theme") { change { var l = $0.preferences.look ?? LookState(); l.theme = t; $0.preferences.look = l } } }
     }
 
     // MARK: Clocks

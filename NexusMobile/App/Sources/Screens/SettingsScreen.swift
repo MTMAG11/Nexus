@@ -25,7 +25,7 @@ struct SettingsScreen: View {
                     }
                 }
                 Section {
-                    NavigationLink { AppearanceScreen() } label: { LabeledContent("Appearance", value: look.name) }.accessibilityIdentifier("appearance")
+                    NavigationLink { AppearanceScreen() } label: { LabeledContent("Appearance", value: (model.data.preferences.look?.theme ?? "system") == "system" ? "Automatic" : look.name) }.accessibilityIdentifier("appearance")
                     NavigationLink { SyncScreen() } label: { LabeledContent("Other devices", value: model.sync.isOn ? "On" : "Off") }.accessibilityIdentifier("devices")
                     NavigationLink { ZoneScreen() } label: { LabeledContent("School time zone", value: zoneName(model.schoolZone)) }
                 }
@@ -35,7 +35,7 @@ struct SettingsScreen: View {
                 }
                 Section {} footer: { Text("Nexus \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") alpha. Nothing is sent to a Nexus server; there is none.") }
             }
-            .screen(look).navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
+            .formScreen(look).navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .confirmationDialog("Sign out of Schoology?", isPresented: $leaving, titleVisibility: .visible) { Button("Sign out") { Task { await model.signOut() } } } message: { Text("What has been read stays on this phone.") }
             .confirmationDialog("Remove “\(model.book.current?.name ?? "")”?", isPresented: $removing, titleVisibility: .visible) {
@@ -61,7 +61,7 @@ private struct AccountsScreen: View {
             Section { ForEach(model.book.accounts) { a in Button { model.use(a.id) } label: { HStack { Text(a.name).foregroundStyle(look.ink); Spacer(); if a.id == model.book.currentID { Image(systemName: "checkmark").accessibilityLabel("In use") } }.contentShape(Rectangle()) }.accessibilityIdentifier("account-\(a.name)") } } footer: { Text("Each account has its own data and sign-in. Nothing is shared between them.") }
             Section { Button("Add a Schoology account") { signingIn = true }; if !model.book.accounts.contains(where: { $0.kind == .sample }) { Button("Add the sample student") { model.startSample() } } }
         }
-        .screen(look).navigationTitle("Accounts").sheet(isPresented: $signingIn) { SignInScreen() }
+        .formScreen(look).navigationTitle("Accounts").sheet(isPresented: $signingIn) { SignInScreen() }
     }
 }
 
@@ -85,7 +85,7 @@ private struct FeedScreen: View {
                 }
             } footer: { Text("In Schoology on a computer: Calendar, then the export icon. The link gives titles and due dates, not grades or files. Anyone who has it can see your calendar, so it is kept in this phone’s keychain.") }
         }
-        .screen(look).navigationTitle("Calendar link")
+        .formScreen(look).navigationTitle("Calendar link")
     }
 }
 private struct ZoneScreen: View {
@@ -138,7 +138,7 @@ struct SyncScreen: View {
                     Button(model.sync.isRunning ? "Exchanging…" : "Exchange now") { Task { await model.syncDevices() } }.disabled(model.sync.isRunning).accessibilityIdentifier("exchange")
                 }
                 Section { Toggle("Share grades with my devices", isOn: $sharesGrades).accessibilityIdentifier("share-grades") } footer: { Text("Off: other devices are asked to erase the grades this phone gave them.") }
-                Section { if showsCode { Text(model.pairingKey?.text ?? "").font(.system(.body, design: .monospaced)).textSelection(.enabled).privacySensitive() } else { Button("Show the pairing code") { showsCode = true } } } footer: { Text("Enter this on your other device, with the same folder. Anyone with the code and the folder can read what is shared.") }
+                Section { if showsCode { Text(model.pairingKey?.text ?? "").font(.system(.body, design: .monospaced)).textSelection(.enabled).privacySensitive().accessibilityIdentifier("pairing-text") } else { Button("Show the pairing code") { showsCode = true }.accessibilityIdentifier("show-code") } } footer: { Text("Enter this on your other device, with the same folder. Anyone with the code and the folder can read what is shared.") }
                 Section { Button("Stop on this phone", role: .destructive) { model.stopSync() } }
             } else {
                 Section {
@@ -149,7 +149,7 @@ struct SyncScreen: View {
                 if let p = model.sync.problem { Section { Text(p).foregroundStyle(look.warning) } }
             }
         }
-        .screen(look).navigationTitle("Other devices")
+        .formScreen(look).navigationTitle("Other devices")
         .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { if case .success(let u) = $0 { let ok = u.startAccessingSecurityScopedResource(); start(u); if ok { u.stopAccessingSecurityScopedResource() } } }
         .onAppear { sharesGrades = model.home.map { DeviceExchange.sharesGrades(home: $0) } ?? false }
         .onChange(of: sharesGrades) { _, on in guard let h = model.home, DeviceExchange.sharesGrades(home: h) != on else { return }; try? DeviceExchange.shareGrades(on, home: h); Task { await model.syncDevices() } }

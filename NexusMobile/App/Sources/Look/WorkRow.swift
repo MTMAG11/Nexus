@@ -3,11 +3,12 @@ import NexusCore
 
 /// When something is due, in the fewest words that are still exact.
 enum Due {
-    static func text(_ e: WorkEntry, today: LocalDate, clock: CalendarClock) -> String {
+    static func text(_ e: WorkEntry, today: LocalDate, clock: CalendarClock, saysDay: Bool = true) -> String {
         guard let day = e.day else { return "" }
         // Handed in by midnight is "today", not "11:59 PM".
         let end = e.hasTime && e.due.map { WallTime($0, zone: clock.zone).minute >= 1435 } == true
         let time = e.hasTime && !end ? " " + clock.time(e.due!) : ""
+        if !saysDay { return time.trimmingCharacters(in: .whitespaces) }
         switch today.days(until: day) {
         case 0: return end ? "Tonight" : e.hasTime ? clock.time(e.due!) : "Today"
         case 1: return "Tomorrow" + time
@@ -37,10 +38,12 @@ struct WorkRow: View {
     @Environment(\.dynamicTypeSize) private var type
     var entry: WorkEntry
     var showsCourse = true
+    /// False under a heading that already names the day.
+    var saysDay = true
 
     var body: some View {
         let course = model.course(entry.courseID), color = course.map { look.course($0.colorHex) } ?? look.quiet
-        let due = Due.text(entry, today: model.today, clock: model.clock)
+        let due = Due.text(entry, today: model.today, clock: model.clock, saysDay: saysDay)
         HStack(alignment: .center, spacing: 2) {
             Tick(done: entry.isDone, color: color) { withAnimation(.snappy(duration: 0.24)) { model.setDone(entry.id, !entry.isDone) } }
                 .accessibilityLabel(entry.isDone ? "Mark not done: \(entry.title)" : "Mark done: \(entry.title)").accessibilityIdentifier("tick-\(entry.title)")
@@ -88,14 +91,14 @@ struct WorkMenu: View {
 /// Rows in one panel with hairlines between, for screens that are not lists.
 struct WorkPanel: View {
     @Environment(\.look) private var look
-    var title: String, entries: [WorkEntry], color: Color? = nil, showsCourse = true
+    var title: String, entries: [WorkEntry], color: Color? = nil, showsCourse = true, saysDay = true
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionTitle(text: title, count: entries.count, color: color).padding(.horizontal, 4)
             Panel(padding: 0) {
                 VStack(spacing: 0) {
                     ForEach(entries) { e in
-                        WorkRow(entry: e, showsCourse: showsCourse)
+                        WorkRow(entry: e, showsCourse: showsCourse, saysDay: saysDay)
                         if e.id != entries.last?.id { Rectangle().fill(look.line).frame(height: 0.5).padding(.leading, 50) }
                     }
                 }
