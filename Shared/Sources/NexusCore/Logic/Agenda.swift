@@ -13,6 +13,8 @@ public struct ExternalEvent: Identifiable, Equatable, Sendable {
     public var location: String
     public var notes: String
     public var editable: Bool
+    /// One of a repeating series in its own calendar.
+    public var repeats = false
     public init(id: String, title: String, start: Date, end: Date, allDay: Bool, calendarID: String = "", calendarName: String = "",
                 colorHex: String = "#8B8D98", location: String = "", notes: String = "", editable: Bool = true) {
         self.id = id; self.title = title; self.start = start; self.end = end; self.allDay = allDay
@@ -52,6 +54,9 @@ public struct AgendaItem: Identifiable, Equatable {
     public var isAssessment = false
     /// A to-do that was given a block of time: it happens, rather than being due.
     public var isTimedTask = false
+    /// For an event you made: the written start of this repeat. It identifies the repeat on every device, in every zone.
+    public var occurrence: WallTime?
+    public var courseID: UUID?
     public var category: CalendarCategory {
         switch kind {
         case .classBlock: return .school
@@ -62,7 +67,7 @@ public struct AgendaItem: Identifiable, Equatable {
         case .workSession: return .workSessions
         }
     }
-    public var id: String { "\(kind)@\(start.timeIntervalSince1970)" }
+    public var id: String { occurrence.map { "\(kind)@\($0)" } ?? "\(kind)@\(start.timeIntervalSince1970)" }
     /// True for things that are due, as opposed to things that happen.
     public var isDeadline: Bool {
         switch kind {
@@ -74,7 +79,8 @@ public struct AgendaItem: Identifiable, Equatable {
 }
 
 public enum Agenda {
-    /// All items overlapping [from, to), with copies of the same event from several sources removed.
+    /// All items overlapping [from, to), with copies of the same event from several sources removed. `calendar` is the clock being shown;
+    /// written times are on the school's, and a date is the same date on both.
     public static func items(_ data: AppData, external: [ExternalEvent] = [], from: Date, to: Date,
                              calendar: Calendar = .current) -> [AgendaItem] {
         var result: [AgendaItem] = []
@@ -91,17 +97,22 @@ public enum Agenda {
             known.insert(signature(a.title, due, !a.hasTime))
             guard overlaps(due, due) else { continue }
             let course = data.courses.first { $0.id == a.courseID }
-            result.append(AgendaItem(kind: .assignment(a.id), title: a.title, subtitle: course?.name ?? "Assignment",
-                                     start: due, end: due, allDay: !a.hasTime, colorHex: course?.colorHex ?? "#5B5BD6",
-                                     completed: a.isCompleted, isAssessment: a.isAssessment))
+            var item = AgendaItem(kind: .assignment(a.id), title: a.title, subtitle: course?.name ?? "Assignment",
+                                  start: due, end: due, allDay: !a.hasTime, colorHex: course?.colorHex ?? "#5B5BD6",
+                                  completed: a.isCompleted, isAssessment: a.isAssessment)
+            item.courseID = a.courseID
+            result.append(item)
         }
 
+        let written = SchoolTime.zone(data.preferences) ?? calendar.timeZone
         for e in data.events where e.deletedAt == nil && !e.missingFromFeed {
-            for (start, end) in occurrences(e, from: from, to: to, calendar: calendar) {
+            for (start, end, occurrence) in occurrences(e, from: from, to: to, zone: e.allDay ? calendar.timeZone : written) {
                 guard known.insert(signature(e.title, start, e.allDay)).inserted else { continue }
-                result.append(AgendaItem(kind: .event(e.id), title: e.title,
-                                         subtitle: e.location.isEmpty ? e.category.label : e.location,
-                                         start: start, end: end, allDay: e.allDay, colorHex: e.category.colorHex))
+                var item = AgendaItem(kind: .event(e.id), title: e.title,
+                                      subtitle: e.location.isEmpty ? e.category.label : e.location,
+                                      start: start, end: end, allDay: e.allDay, colorHex: e.category.colorHex)
+                item.occurrence = occurrence
+                result.append(item)
             }
         }
 
@@ -110,8 +121,10 @@ public enum Agenda {
         for b in TimetableEngine.blocks(from: from, to: to, in: data.timetables, zone: zone) where ![.free, .passing, .breakTime].contains(b.block.kind) {
             let day = TimetableEngine.day(b.date, in: data.timetables, zone: zone)
             let detail = [b.block.label == b.title ? nil : b.block.label, day.label, b.room.isEmpty ? nil : b.room].compactMap { $0 }.joined(separator: " · ")
-            result.append(AgendaItem(kind: .classBlock(b.id), title: b.title, subtitle: detail.isEmpty ? "Class" : detail,
-                                     start: b.start, end: b.end, allDay: false, colorHex: b.colorHex))
+            var item = AgendaItem(kind: .classBlock(b.id), title: b.title, subtitle: detail.isEmpty ? "Class" : detail,
+                                  start: b.start, end: b.end, allDay: false, colorHex: b.colorHex)
+            item.courseID = b.schoolClass?.courseID
+            result.append(item)
         }
 
         // Planned time to work. Shown with what it is for; never a second copy of the deadline.
@@ -141,12 +154,15 @@ public enum Agenda {
                 var item = AgendaItem(kind: .task(t.id), title: t.title, subtitle: data.assignments.first { $0.id == t.assignmentID }.map { "To-do · for \($0.title)" } ?? "To-do",
                                       start: due, end: end, allDay: false, colorHex: course?.colorHex ?? project?.colorHex ?? "#0090FF", completed: t.isCompleted)
                 item.isTimedTask = true
+                item.courseID = t.courseID
                 result.append(item)
                 continue
             }
             guard overlaps(due, due) else { continue }
-            result.append(AgendaItem(kind: .task(t.id), title: t.title, subtitle: project?.name ?? "Task", start: due, end: due,
-                                     allDay: !t.hasTime, colorHex: project?.colorHex ?? "#0090FF", completed: t.isCompleted))
+            var item = AgendaItem(kind: .task(t.id), title: t.title, subtitle: project?.name ?? "Task", start: due, end: due,
+                                  allDay: !t.hasTime, colorHex: project?.colorHex ?? "#0090FF", completed: t.isCompleted)
+            item.courseID = t.courseID
+            result.append(item)
         }
 
         for p in data.projects where !p.archived {
@@ -167,43 +183,18 @@ public enum Agenda {
         }
     }
 
-    static func occurrences(_ e: EventItem, from: Date, to: Date, calendar: Calendar) -> [(Date, Date)] {
-        let duration = e.end.timeIntervalSince(e.start)
-        func overlaps(_ s: Date) -> Bool { s < to && (s.addingTimeInterval(duration) > from || s >= from) }
-        guard let rule = e.recurrence else { return overlaps(e.start) ? [(e.start, e.end)] : [] }
-        var result: [(Date, Date)] = []
-        var start = e.start
-        var count = 0
-        let skipped = Set((e.skipped ?? []).map { $0.timeIntervalSince1970 })
-        // Selected weekdays: each week in the cycle has one occurrence per chosen weekday.
-        if rule.frequency == .weekly, let days = rule.weekdays, !days.isEmpty {
-            let weekStart = calendar.dateInterval(of: .weekOfYear, for: e.start)?.start ?? e.start
-            var week = 0
-            while count < 5000 {
-                guard let base = calendar.date(byAdding: .weekOfYear, value: week * rule.interval, to: weekStart), base < to else { break }
-                for weekday in days.sorted() {
-                    guard let day = calendar.date(byAdding: .day, value: (weekday - calendar.firstWeekday + 7) % 7, to: base) else { continue }
-                    let parts = calendar.dateComponents([.hour, .minute, .second], from: e.start)
-                    guard let s = calendar.date(bySettingHour: parts.hour ?? 0, minute: parts.minute ?? 0, second: parts.second ?? 0, of: day),
-                          s >= e.start, rule.until.map({ s <= $0 }) ?? true, !skipped.contains(s.timeIntervalSince1970) else { continue }
-                    if overlaps(s) { result.append((s, s.addingTimeInterval(duration))) }
-                    count += 1
-                }
-                week += 1
-            }
-            return result.sorted { $0.0 < $1.0 }
+    /// The repeats of an event that touch [from, to) as moments, with written times read on `zone`. An all-day event ends at the
+    /// midnight after its last day.
+    static func occurrences(_ e: EventItem, from: Date, to: Date, zone: TimeZone) -> [(Date, Date, WallTime?)] {
+        func overlaps(_ s: Date, _ f: Date) -> Bool { s < to && (f > from || s >= from) }
+        guard EventClock.isWritten(e) else { return overlaps(e.start, e.end) ? [(e.start, e.end, nil)] : [] }
+        let wall = e.wall ?? EventClock.wall(of: e, zone: zone)
+        // A day more either side: moments and written minutes differ by an hour around a clock change.
+        let found = EventClock.occurrences(e, wall, from: WallTime(from, zone: zone).total - 1440, to: WallTime(to, zone: zone).total + 1440)
+        return found.compactMap { o in
+            let start = o.start.instant(in: zone)
+            let end = e.allDay ? o.end.day.adding(days: 1).instant(minute: 0, in: zone) : max(start, o.end.instant(in: zone))
+            return overlaps(start, end) ? (start, end, o.start) : nil
         }
-        while start < to && count < 5000 {
-            if let until = rule.until, start > until { break }
-            if overlaps(start), !skipped.contains(start.timeIntervalSince1970) { result.append((start, start.addingTimeInterval(duration))) }
-            count += 1
-            // Monthly and yearly steps are measured from the first date so the 31st doesn't drift.
-            switch rule.frequency {
-            case .monthly: start = calendar.date(byAdding: .month, value: count * rule.interval, to: e.start)!
-            case .yearly: start = calendar.date(byAdding: .year, value: count * rule.interval, to: e.start)!
-            default: start = rule.next(after: start, calendar: calendar)
-            }
-        }
-        return result
     }
 }

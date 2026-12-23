@@ -194,6 +194,7 @@ public enum Backup {
         if schema < 2 {
             for i in file.data.assignments.indices { DataRepair.toSchema2(&file.data.assignments[i]) }
         }
+        if schema < 7 { DataRepair.toSchema7(&file.data) }
         return file
     }
 
@@ -277,6 +278,7 @@ public enum Backup {
         }
         restored.sharedValues = values
         SharedSync.project(&restored)
+        EventClock.derive(&restored, zone: EventClock.zone(restored))        // it may have been made in another zone
         // Restoring older data must not quietly turn backup protection off.
         if let protection { restored.preferences.backupProtection = protection }
         try store.mutate(stamping: false) { $0 = restored }

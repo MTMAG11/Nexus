@@ -126,9 +126,8 @@ final class ScheduleIntegrationTests: XCTestCase {
 
     func testEditingOneOccurrenceDoesNotChangeTheRest() {
         var rule = RecurrenceRule(frequency: .weekly); rule.until = at(2027, 1, 20, 0)
-        var data = AppData(); let series = weekly(rule); data.events = [series]
-        let second = at(2026, 12, 21, 17)
-        let copy = EventSeries.detach(second, of: series.id, in: &data) { $0.title = "Practice (moved)"; $0.start = at(2026, 12, 21, 18); $0.end = at(2026, 12, 21, 19) }
+        var data = AppData(); data.preferences.schoolTimeZone = cal.timeZone.identifier; let series = weekly(rule); data.events = [series]
+        let copy = EventSeries.change(series.id, occurrence: WallTime("2026-12-21T17:00")!, scope: .this, in: &data) { $0.title = "Practice (moved)"; $0.start = at(2026, 12, 21, 18); $0.end = at(2026, 12, 21, 19) }
         XCTAssertNotNil(copy)
         let all = Agenda.items(data, from: at(2026, 12, 1, 0), to: at(2027, 2, 1, 0), calendar: cal).filter { $0.category == .personal }
         XCTAssertEqual(all.filter { $0.title == "Practice" }.count, 5, "one of six occurrences was taken out")
@@ -137,8 +136,8 @@ final class ScheduleIntegrationTests: XCTestCase {
 
     func testEditingFutureOccurrencesSplitsTheSeries() {
         var rule = RecurrenceRule(frequency: .weekly); rule.until = at(2027, 1, 20, 0)
-        var data = AppData(); let series = weekly(rule); data.events = [series]
-        EventSeries.splitFuture(from: at(2026, 12, 28, 17), of: series.id, in: &data, calendar: cal) { $0.title = "New time" }
+        var data = AppData(); data.preferences.schoolTimeZone = cal.timeZone.identifier; let series = weekly(rule); data.events = [series]
+        EventSeries.change(series.id, occurrence: WallTime("2026-12-28T17:00")!, scope: .following, in: &data) { $0.title = "New time" }
         let all = Agenda.items(data, from: at(2026, 12, 1, 0), to: at(2027, 2, 1, 0), calendar: cal).filter { $0.category == .personal }
         XCTAssertEqual(all.filter { $0.title == "Practice" }.count, 2, "14 and 21 December stay as they were")
         XCTAssertEqual(all.filter { $0.title == "New time" }.count, 4)
@@ -209,7 +208,7 @@ final class ScheduleIntegrationTests: XCTestCase {
         XCTAssertEqual(reopened.data.assignments.first?.estimatedMinutes, 90)
         XCTAssertEqual(reopened.data.events.count, 1)
         XCTAssertTrue(reopened.data.timetables.isEmpty)
-        XCTAssertEqual(Store.currentSchemaVersion, 6)
+        XCTAssertEqual(Store.currentSchemaVersion, 7)
         try reopened.mutate { $0.timetables = [Timetable.starter(.fixedDaily, name: "Year", start: LocalDate("2026-08-24")!)] }
         XCTAssertEqual(try Store(url: url).data.timetables.count, 1)
     }

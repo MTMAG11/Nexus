@@ -120,9 +120,11 @@ public enum Workload {
         return pieces
     }
 
-    /// Places on your calendar that block work: timed events, local and from Apple Calendar.
+    /// Places on your calendar that block work: timed events (each repeat of a repeating one), local and from Apple Calendar.
     public static func busyIntervals(_ data: AppData, external: [ExternalEvent] = [], from: Date, to: Date) -> [DateInterval] {
-        var result = data.events.filter { $0.deletedAt == nil && !$0.allDay && $0.end > from && $0.start < to }.map { DateInterval(start: $0.start, end: $0.end) }
+        var result = data.events.filter { $0.deletedAt == nil && !$0.allDay }.flatMap { e in
+            Agenda.occurrences(e, from: from, to: to, zone: EventClock.zone(data)).filter { $0.1 > from }.map { DateInterval(start: $0.0, end: $0.1) }
+        }
         result += external.filter { !$0.allDay && $0.end > from && $0.start < to }.map { DateInterval(start: $0.start, end: max($0.end, $0.start)) }
         return result
     }

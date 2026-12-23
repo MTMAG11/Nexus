@@ -107,7 +107,7 @@ struct RootView: View {
                 .help("Search  ⌘K")
             Menu {
                 Button("New Task") { model.newTask() }.keyboardShortcut("n")
-                Button("New Event") { model.editor = .newEvent(Date()) }.keyboardShortcut("n", modifiers: [.command, .shift])
+                Button("New Event") { model.newEvent(on: model.calendarToday) }.keyboardShortcut("n", modifiers: [.command, .shift])
                 Button("New Assignment") { model.newAssignment() }.keyboardShortcut("a", modifiers: [.command, .shift])
             } label: { Label("New", systemImage: "plus") }
             .help("New  ⌘N")

@@ -83,6 +83,11 @@ public enum FeedImporter {
                 event.category = .school
                 event.source = .ical
                 event.externalKey = item.key
+                // A date, or a time the feed gave no zone for, is kept as written; a time with a zone is a moment.
+                if item.allDay || item.wall != nil {
+                    event.wall = EventClock.wall(of: event, zone: calendar.timeZone)
+                    EventClock.derive(&event, zone: EventClock.zone(data))
+                }
                 event.notes = item.details
                 event.location = item.location
                 event.url = link
@@ -124,7 +129,8 @@ public enum FeedImporter {
             for i in data.events.indices {
                 let e = data.events[i]
                 guard e.source == .ical, let key = e.externalKey else { continue }
-                let gone = !seen.contains(key) && e.end >= today
+                let ahead = e.allDay ? (e.wall?.end.day ?? LocalDate(e.end, zone: calendar.timeZone)) >= LocalDate(now, zone: calendar.timeZone) : e.end >= today
+                let gone = !seen.contains(key) && ahead
                 if gone && !e.missingFromFeed { run.removed += 1 }
                 if !seen.contains(key) { if gone { data.events[i].missingFromFeed = true } }
                 else if e.missingFromFeed { data.events[i].missingFromFeed = false }
@@ -156,7 +162,7 @@ public enum FeedImporter {
         data.preferences.feedOverrides[key] = true
         var reconciler = Reconciler(now: now, calendar: calendar)
         var imported = ImportedAssignment(source: .ical, title: e.title, icalUID: key, url: e.url, details: e.notes,
-                                          due: DueValue(date: e.allDay ? SchoolTime.dayAnchor(e.start, calendar: calendar) : e.start,
+                                          due: DueValue(date: e.allDay ? e.wall.map { DueDate.dateOnly($0.start.day) } ?? SchoolTime.dayAnchor(e.start, calendar: calendar) : e.start,
                                                         hasTime: !e.allDay))
         imported.exact = !e.allDay
         reconciler.apply(imported, to: &data)
@@ -176,6 +182,11 @@ public enum FeedImporter {
         event.externalKey = key
         event.notes = a.details
         event.url = a.url
+        if !due.hasTime {
+            let day = WallTime(DueDate.day(due.date, hasTime: false, calendar: .current))
+            event.wall = EventWall(start: day, end: day)
+            EventClock.derive(&event, zone: EventClock.zone(data))
+        }
         data.events.append(event)
     }
 }

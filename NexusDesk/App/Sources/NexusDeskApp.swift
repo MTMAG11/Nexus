@@ -61,7 +61,7 @@ struct NexusDeskApp: App {
             if let model {
                 CommandGroup(replacing: .newItem) {
                     Button("New Task") { model.newTask() }.keyboardShortcut("n")
-                    Button("New Event") { model.editor = .newEvent(Date()) }.keyboardShortcut("n", modifiers: [.command, .shift])
+                    Button("New Event") { model.newEvent(on: model.calendarToday) }.keyboardShortcut("n", modifiers: [.command, .shift])
                     Button("New Assignment") { model.newAssignment() }.keyboardShortcut("a", modifiers: [.command, .shift])
                     Button("Quick Capture") { model.showQuickCapture() }.keyboardShortcut("k", modifiers: [.command, .shift])
                 }

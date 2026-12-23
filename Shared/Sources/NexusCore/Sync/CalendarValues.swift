@@ -7,7 +7,7 @@ import Foundation
 //   event     key ev:<id>   title start end allDay notes location category rule deleted, and skip:<occurrence>
 //   schedule  key tt:<id>   scalars, whole lists, and one field per element (class: activity: template: period: exception:)
 //
-// Events are wall-clock ("floating"): 09:00 stays 09:00 wherever the Mac is. Only events made by hand are shared;
+// Events travel as they were written: 09:00 stays 09:00 wherever the Mac is. Only events made by hand are shared;
 // events mirrored from a feed or read from Apple Calendar are somebody else's information and never leave.
 
 public enum CalendarSync {
@@ -59,64 +59,66 @@ public enum CalendarSync {
     static func ms(_ d: Date) -> JSONValue { .number((d.timeIntervalSince1970 * 1000).rounded()) }
     static func date(ms: JSONValue?) -> Date? { if case .number(let n)? = ms { return Date(timeIntervalSince1970: n / 1000) }; return nil }
 
-    // MARK: Events (wall-clock strings, in the Mac's calendar)
-
-    private static func formatter(_ calendar: Calendar, _ pattern: String) -> DateFormatter {
-        let f = DateFormatter(); f.calendar = calendar; f.timeZone = calendar.timeZone
-        f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = pattern; return f
-    }
-    static func text(_ d: Date, allDay: Bool, _ calendar: Calendar) -> String { formatter(calendar, allDay ? "yyyy-MM-dd" : "yyyy-MM-dd'T'HH:mm").string(from: d) }
-    static func parse(_ s: String, _ calendar: Calendar) -> Date? {
-        let parts = s.split(whereSeparator: { "-T:".contains($0) }).compactMap { Int($0) }
-        guard parts.count == 3 || parts.count == 5 else { return nil }
-        return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: parts.count > 3 ? parts[3] : 0, minute: parts.count > 3 ? parts[4] : 0))
-    }
+    // MARK: Events (as written: see EventClock.swift)
 
     /// Events made by hand are shared; everything else is not.
     public static func isShared(_ e: EventItem) -> Bool { e.source == .manual && e.externalKey == nil }
 
-    public static func fields(_ e: EventItem, calendar: Calendar = .current) -> [String: JSONValue] {
+    static func text(_ t: WallTime, allDay: Bool) -> String { allDay ? t.day.description : t.description }
+
+    /// The values that describe an event. `zone` is used only for one that has not been written down yet.
+    public static func fields(_ e: EventItem, zone: TimeZone = Calendar.current.timeZone) -> [String: JSONValue] {
+        let w = e.wall ?? EventClock.wall(of: e, zone: zone)
         var f: [String: JSONValue] = [:]
         f["title"] = .string(e.title); f["allDay"] = .bool(e.allDay)
-        f["start"] = .string(text(e.start, allDay: e.allDay, calendar)); f["end"] = .string(text(max(e.end, e.start), allDay: e.allDay, calendar))
+        f["start"] = .string(text(w.start, allDay: e.allDay)); f["end"] = .string(text(w.end, allDay: e.allDay))
         f["notes"] = .string(e.notes); f["location"] = .string(e.location); f["category"] = .string(e.category.rawValue)
         if let r = e.recurrence {
             var rule: [String: JSONValue] = ["frequency": .string(r.frequency.rawValue), "interval": .number(Double(max(1, r.interval)))]
             if let days = r.weekdays, !days.isEmpty, r.frequency == .weekly { rule["weekdays"] = .array(Array(Set(days)).sorted().map { .number(Double($0)) }) }
-            rule["weekStart"] = .number(calendar.firstWeekday == 2 ? 2 : 1)
-            if let until = r.until { rule["until"] = .string(text(until, allDay: true, calendar)) }
+            rule["weekStart"] = .number((r.weekStart ?? Calendar.current.firstWeekday) == 2 ? 2 : 1)
+            if let until = w.until { rule["until"] = .string(until.description) }
             f["rule"] = .object(rule)
         } else { f["rule"] = .null }
-        for d in e.skipped ?? [] { f["skip:" + text(d, allDay: e.allDay, calendar)] = .bool(true) }
+        for s in w.skipped ?? [] { f["skip:" + text(s, allDay: e.allDay)] = .bool(true) }
         f["deleted"] = .bool(e.deletedAt != nil)
         return f
     }
 
+    private static func whole(_ v: JSONValue?, _ range: ClosedRange<Int>) -> Int? {
+        guard case .number(let n)? = v, n.isFinite else { return nil }
+        return Int(min(max(n.rounded(.down), Double(range.lowerBound)), Double(range.upperBound)))
+    }
+
     /// An event from its values, keeping what is only Desk's (link, creation time) from `existing`. Nil until the
-    /// values that make an event have all arrived.
-    public static func event(id: UUID, from v: [String: JSONValue], existing: EventItem?, now: Date, calendar: Calendar = .current) -> EventItem? {
-        guard case .string(let title)? = v["title"], case .string(let s)? = v["start"], case .string(let e)? = v["end"], case .bool(let allDay)? = v["allDay"],
-              var start = parse(s, calendar), var end = parse(e, calendar) else { return nil }
-        if allDay { start = calendar.startOfDay(for: start); end = calendar.startOfDay(for: end) }
-        if end < start { end = start }
-        var out = existing ?? EventItem(title: title, start: start, end: end, allDay: allDay)
-        out.id = id; out.title = title; out.start = start; out.end = end; out.allDay = allDay
+    /// values that make an event have all arrived. Its moments are worked out on `zone`.
+    public static func event(id: UUID, from v: [String: JSONValue], existing: EventItem?, now: Date, zone: TimeZone = Calendar.current.timeZone) -> EventItem? {
+        guard case .string(let title)? = v["title"], case .string(let s)? = v["start"], case .string(let f)? = v["end"], case .bool(let allDay)? = v["allDay"],
+              var start = WallTime(s), var end = WallTime(f) else { return nil }
+        if allDay { start.minute = 0; end.minute = 0 }
+        var out = existing ?? EventItem(title: title, start: now, end: now, allDay: allDay)
+        out.id = id; out.title = title; out.allDay = allDay
         if case .string(let n)? = v["notes"] { out.notes = n }
         if case .string(let l)? = v["location"] { out.location = l }
         if case .string(let c)? = v["category"] { out.category = EventCategory(rawValue: c) ?? .other }
         out.source = .manual
-        if case .object(let r)? = v["rule"], case .string(let freq)? = r["frequency"], let f = RecurrenceRule.Frequency(rawValue: freq) {
-            var rule = RecurrenceRule(frequency: f, interval: { if case .number(let n)? = r["interval"] { return Int(n) }; return 1 }())
-            if case .array(let days)? = r["weekdays"] { rule.weekdays = days.compactMap { if case .number(let n) = $0 { return Int(n) }; return nil } }
-            if case .string(let u)? = r["until"], let day = parse(u, calendar) { rule.until = calendar.date(bySettingHour: 23, minute: 59, second: 0, of: day) }
+        var until: LocalDate?
+        if case .object(let r)? = v["rule"], case .string(let name)? = r["frequency"], let frequency = RecurrenceRule.Frequency(rawValue: name) {
+            var rule = RecurrenceRule(frequency: frequency, interval: whole(r["interval"], 1...99) ?? 1)
+            if case .array(let days)? = r["weekdays"], frequency == .weekly {
+                let chosen = Set(days.compactMap { whole($0, 0...8) }.filter { (1...7).contains($0) }).sorted()
+                rule.weekdays = chosen.isEmpty ? nil : chosen
+            }
+            rule.weekStart = whole(r["weekStart"], 1...2)
+            if case .string(let u)? = r["until"] { until = LocalDate(u) }
             out.recurrence = rule
         } else { out.recurrence = nil }
-        let time = calendar.dateComponents([.hour, .minute, .second], from: start)
-        let skipped: [Date] = v.compactMap { key, value in
-            guard key.hasPrefix("skip:"), case .bool(true) = value, let d = parse(String(key.dropFirst(5)), calendar) else { return nil }
-            return allDay ? calendar.date(bySettingHour: time.hour ?? 0, minute: time.minute ?? 0, second: time.second ?? 0, of: d) : d
+        let skipped: [WallTime] = v.compactMap { key, value in
+            guard key.hasPrefix("skip:"), case .bool(true) = value else { return nil }
+            return WallTime(String(key.dropFirst(5)))
         }.sorted()
-        out.skipped = skipped.isEmpty ? nil : skipped
+        out.wall = EventWall(start: start, end: end, skipped: skipped.isEmpty ? nil : skipped, until: until)
+        EventClock.derive(&out, zone: zone)
         if case .bool(true)? = v["deleted"] { out.deletedAt = out.deletedAt ?? now } else { out.deletedAt = nil }
         return out
     }
@@ -186,8 +188,9 @@ public enum CalendarSync {
     }
 
     /// Makes events and schedules agree with the stored values, for the keys given (nil: all).
-    public static func project(_ data: inout AppData, keys: Set<String>?, now: Date, calendar: Calendar = .current) {
+    public static func project(_ data: inout AppData, keys: Set<String>?, now: Date) {
         guard let account = data.syncLink?.account.scope else { return }
+        let zone = EventClock.zone(data)
         var things: [String: [String: JSONValue]] = [:]
         for v in registers(data, account).values where keys?.contains(v.key) != false { things[v.key, default: [:]][v.field] = v.value }
         for (key, v) in things.sorted(by: { $0.key < $1.key }) {
@@ -198,7 +201,7 @@ public enum CalendarSync {
                 let i = data.events.firstIndex { $0.id == id }
                 if let i, !isShared(data.events[i]) { continue }
                 if gone, i == nil { continue }
-                guard let next = event(id: id, from: v, existing: i.map { data.events[$0] }, now: now, calendar: calendar) else { continue }
+                guard let next = event(id: id, from: v, existing: i.map { data.events[$0] }, now: now, zone: zone) else { continue }
                 if let i { if data.events[i] != next { var n = next; n.modifiedAt = now; data.events[i] = n } } else { data.events.append(next) }
             case .schedule?:
                 let i = data.timetables.firstIndex { $0.id == id }
@@ -211,16 +214,17 @@ public enum CalendarSync {
     }
 
     /// Stamps what changed in events and schedules between two states. A record that vanished counts as deleted.
-    public static func capture(before: AppData, after data: inout AppData, account: String, replica: String, now: Date, newest: inout Stamp?, calendar: Calendar = .current) {
+    public static func capture(before: AppData, after data: inout AppData, account: String, replica: String, now: Date, newest: inout Stamp?) {
         guard before.events != data.events || before.timetables != data.timetables else { return }
-        let values = registers(data, account)
+        let values = registers(data, account), zone = EventClock.zone(data)
         var changed: [WireValue] = []
         func stamp(_ key: String, _ was: [String: JSONValue]?, _ now_: [String: JSONValue]?) {
             let a = was ?? [:]
             var b = now_ ?? [:]
             if now_ == nil, was != nil { b = a; b["deleted"] = .bool(true) }
             for f in Set(a.keys).union(b.keys).sorted() {
-                let old = a[f], new = b[f] ?? .null
+                // A repeat that is put back is a value too; "not skipped" is one the other side accepts.
+                let old = a[f], new = b[f] ?? (f.hasPrefix("skip:") ? .bool(false) : .null)
                 if was != nil, old == new || (old == nil && new == .null) { continue }
                 if was == nil, new == .null { continue }
                 if let mine = values["\(key)|\(f)"], mine.value == new { continue }
@@ -233,7 +237,7 @@ public enum CalendarSync {
         let newEvents = Dictionary(data.events.filter(isShared).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         for id in Set(oldEvents.keys).union(newEvents.keys).sorted(by: { $0.uuidString < $1.uuidString }) {
             if let o = oldEvents[id], let n = newEvents[id], o == n { continue }
-            stamp(eventKey(id), oldEvents[id].map { fields($0, calendar: calendar) }, newEvents[id].map { fields($0, calendar: calendar) })
+            stamp(eventKey(id), oldEvents[id].map { fields($0, zone: zone) }, newEvents[id].map { fields($0, zone: zone) })
         }
         let oldT = Dictionary(before.timetables.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let newT = Dictionary(data.timetables.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -245,14 +249,15 @@ public enum CalendarSync {
     }
 
     /// Everything already here, stamped with when it was last changed, for the first connection.
-    public static func enrolment(_ data: AppData, replica: String, calendar: Calendar = .current) -> [WireValue] {
+    public static func enrolment(_ data: AppData, replica: String) -> [WireValue] {
+        let zone = EventClock.zone(data)
         var out: [WireValue] = []
         func put(_ key: String, _ f: [String: JSONValue], _ at: Date) {
             for (field, value) in f.sorted(by: { $0.key < $1.key }) where value != .null || field == "deleted" {
                 out.append(WireValue(key: key, field: field, value: value, at: Stamp(ms: SharedSync.milliseconds(at), by: replica)))
             }
         }
-        for e in data.events where isShared(e) { put(eventKey(e.id), fields(e, calendar: calendar), e.modifiedAt) }
+        for e in data.events where isShared(e) { put(eventKey(e.id), fields(e, zone: zone), e.modifiedAt) }
         for t in data.timetables { put(scheduleKey(t.id), fields(t), t.modifiedAt) }
         return out
     }

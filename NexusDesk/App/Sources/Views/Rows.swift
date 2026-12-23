@@ -156,8 +156,8 @@ struct AgendaRow: View {
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                if showDay { Text(Format.day(item.start)) }
-                Text(item.allDay ? "All day" : Format.time(item.start)).foregroundStyle(.secondary)
+                if showDay { Text(Format.dueDay(item.start, hasTime: true)) }
+                Text(item.allDay ? "All day" : model.schoolTime(item.start)).foregroundStyle(.secondary)
             }
             .deskFont(.caption)
             .monospacedDigit()

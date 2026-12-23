@@ -60,7 +60,8 @@ enum TimetableSheet: Identifiable {
 enum Editor: Identifiable {
     case task(TaskItem, isNew: Bool)
     case assignment(Assignment, isNew: Bool)
-    case localEvent(EventItem, isNew: Bool)
+    /// An event of yours, and which repeat of it was opened.
+    case localEvent(EventItem, isNew: Bool, at: WallTime?)
     case appleEvent(ExternalEvent)
     case newEvent(Date)
     case project(Project, isNew: Bool)
@@ -72,7 +73,7 @@ enum Editor: Identifiable {
         switch self {
         case .task(let t, _): return "t\(t.id)"
         case .assignment(let a, _): return "a\(a.id)"
-        case .localEvent(let e, _): return "e\(e.id)"
+        case .localEvent(let e, _, _): return "e\(e.id)"
         case .appleEvent(let e): return "x\(e.id)\(e.start)"
         case .newEvent(let d): return "n\(d)"
         case .project(let p, _): return "p\(p.id)"
@@ -123,6 +124,10 @@ final class AppModel {
     var statusMessage: String?
     var calendarMode = CalendarMode.week
     var calendarDate = Date()
+    /// Shows Calendar on this Mac's clock instead of the school's. Display only: nothing that was written changes.
+    var calendarLocal = UserDefaults.standard.bool(forKey: "calendarLocalTime") { didSet { UserDefaults.standard.set(calendarLocal, forKey: "calendarLocalTime") } }
+    /// A change to a repeating event, waiting for which repeats it is for.
+    var repeatChange: RepeatChange?
     /// Time suggested for your work, waiting for you to accept or dismiss each block.
     var plan: Planner.Plan?
     /// The day Schedule is showing.
@@ -134,8 +139,6 @@ final class AppModel {
     /// A half-finished timetable setup, kept so closing the window does not lose it.
     var setupPlan: SetupPlan?
     var setupStep = 0
-    /// The date of the occurrence being opened, when a repeating event is opened from the calendar.
-    var occurrenceStart: Date?
     var timetableSheet: TimetableSheet?
     var selectedProjectID: UUID?
     var selectedCourseID: UUID?
@@ -162,6 +165,7 @@ final class AppModel {
         self.store = store
         self.data = store.data
         Format.school = SchoolTime.zone(store.data.preferences) ?? .current
+        calendarDate = date(schoolToday)
         self.grades = GradeShare.read()
         do { hasFeedURL = try Keychain.feedURL() != nil }
         catch { feedError = error.localizedDescription }
@@ -249,6 +253,8 @@ final class AppModel {
 
     private func clockChanged() {
         now = AppModel.clock()
+        if store.readClock() { data = store.data }
+        Format.school = schoolZone
         eventCache = [:]
         calendarRevision += 1
         reschedule()
@@ -335,27 +341,25 @@ final class AppModel {
         return events
     }
 
-    func agenda(from: Date, to: Date) -> [AgendaItem] {
-        Agenda.items(data, external: externalEvents(from: from, to: to), from: from, to: to)
+    /// What is on between two moments, on the school's clock unless another is asked for.
+    func agenda(from: Date, to: Date, zone: TimeZone? = nil) -> [AgendaItem] {
+        var calendar = Calendar.current
+        calendar.timeZone = zone ?? schoolZone
+        let device = TimeZone.current, shown = calendar.timeZone
+        var external = externalEvents(from: from.addingTimeInterval(shown == device ? 0 : -86400), to: to.addingTimeInterval(shown == device ? 0 : 86400))
+        // Apple gives an all-day event as this Mac's midnights. It is a date, so it is the same date on any clock.
+        for i in external.indices where external[i].allDay {
+            let first = LocalDate(external[i].start, zone: device), last = LocalDate(max(external[i].start, external[i].end.addingTimeInterval(-1)), zone: device)
+            external[i].start = first.instant(minute: 0, in: shown)
+            external[i].end = last.adding(days: 1).instant(minute: 0, in: shown)
+        }
+        return Agenda.items(data, external: external, from: from, to: to, calendar: calendar)
     }
 
-    /// The same, less the categories hidden in Calendar and Schedule.
-    func visibleAgenda(from: Date, to: Date) -> [AgendaItem] {
-        let hidden = Set(data.preferences.hiddenCalendarCategories ?? [])
-        return agenda(from: from, to: to).filter { !hidden.contains($0.category.rawValue) }
-    }
-
-    /// Moves a calendar item you made yourself (undoable). Deadlines from Schoology, feed and Apple Calendar events stay where they are.
-    func moveEvent(_ item: AgendaItem, days: Int, minutes: Int) {
-        guard case .event(let id) = item.kind else { return }
-        var moved = false
-        perform("Move Event", announce: "Moved “\(item.title)”") { moved = EventSeries.move(id, occurrence: item.start, days: days, minutes: minutes, in: &$0) }
-        if !moved { show("That event can’t be moved here.") }
-    }
-
-    func isMovable(_ item: AgendaItem) -> Bool {
-        guard case .event(let id) = item.kind, let e = data.events.first(where: { $0.id == id }) else { return false }
-        return EventSeries.isMovable(e)
+    /// The same, less the categories and courses hidden in Calendar and Schedule.
+    func visibleAgenda(from: Date, to: Date, zone: TimeZone? = nil) -> [AgendaItem] {
+        let hidden = Set(data.preferences.hiddenCalendarCategories ?? []), courses = Set(data.preferences.hiddenCalendarCourses ?? [])
+        return agenda(from: from, to: to, zone: zone).filter { !hidden.contains($0.category.rawValue) && !($0.courseID.map(courses.contains) ?? false) }
     }
 
     /// Times for classes are the school's, not the Mac's.
@@ -430,10 +434,13 @@ final class AppModel {
         case .assignment(let id):
             if let a = data.assignments.first(where: { $0.id == id }) { editor = .assignment(a, isNew: false) }
         case .event(let id):
-            if let e = data.events.first(where: { $0.id == id }) { occurrenceStart = e.recurrence == nil ? nil : item.start; editor = .localEvent(e, isNew: false) }
+            if let e = data.events.first(where: { $0.id == id }) { editor = .localEvent(e, isNew: false, at: e.recurrence == nil ? nil : item.occurrence) }
         case .appleEvent(let id):
-            if let e = externalEvents(from: item.start.addingTimeInterval(-1), to: item.end.addingTimeInterval(1))
-                .first(where: { $0.id == id && $0.start == item.start }) { editor = .appleEvent(e) }
+            // An all-day one is matched by its date: it may be shown on another clock than this Mac's.
+            let day = LocalDate(item.start, zone: calendarZone), other = LocalDate(item.start, zone: schoolZone)
+            if let e = externalEvents(from: item.start.addingTimeInterval(-86400), to: item.end.addingTimeInterval(86400)).first(where: {
+                $0.id == id && (item.allDay ? [day, other].contains(LocalDate($0.start, zone: .current)) : $0.start == item.start)
+            }) { editor = .appleEvent(e) }
         case .classBlock(let id):
             let zone = schoolZone
             if let b = TimetableEngine.blocks(from: item.start.addingTimeInterval(-1), to: item.end.addingTimeInterval(1), in: data.timetables, zone: zone).first(where: { $0.id == id }) { editor = .classBlock(b) }
@@ -456,9 +463,9 @@ final class AppModel {
             selectedProjectID = result.recordID
             section = .projects
         case .event:
-            if let date = result.date { calendarDate = date; calendarMode = .day }
+            if let found = result.date { calendarDate = date(LocalDate(found, zone: calendarZone)); calendarMode = .day }
             section = .calendar
-            if let e = data.events.first(where: { $0.id == result.recordID }) { editor = .localEvent(e, isNew: false) }
+            if let e = data.events.first(where: { $0.id == result.recordID }) { editor = .localEvent(e, isNew: false, at: nil) }
         case .note:
             if let n = data.notes.first(where: { $0.id == result.recordID }) { section = .inbox; editor = .note(n, isNew: false) }
         }
