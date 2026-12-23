@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from cdp import CDP
 
 EXT, OUT = sys.argv[1], sys.argv[2]; os.makedirs(OUT, exist_ok=True)
-PORT = 8443; BASE = 'https://test.schoology.com:%d' % PORT
+PORT = int(os.environ.get('NEXUS_E2E_PORT', 8443)); BASE = 'https://test.schoology.com:%d' % PORT
 SITE = {'report': ''}; results = []
 HEAD = '<script>window.siteNavigationUiProps={"props":{"user":{"uid":12345,"parentUid":7}}}</script><div id="header"><button>Account</button></div>'
 

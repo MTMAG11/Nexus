@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from cdp import CDP
 
 EXT, OUT = sys.argv[1], sys.argv[2]; os.makedirs(OUT, exist_ok=True)
-PORT = 8443; BASE = 'https://test.schoology.com:%d' % PORT
+PORT = int(os.environ.get('NEXUS_E2E_PORT', 8443)); BASE = 'https://test.schoology.com:%d' % PORT
 SITE = {'report': '', 'school': []}; SEEN = []; results = []
 
 def check(name, ok, detail=''):

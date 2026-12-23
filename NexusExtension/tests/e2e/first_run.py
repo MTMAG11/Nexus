@@ -7,7 +7,7 @@ sys.dont_write_bytecode = True   # Chrome will not load a folder holding __pycac
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'perf'))
 from cdp import CDP
 import synth
-EXT, OUT = sys.argv[1], sys.argv[2]; PORT = int(sys.argv[3]) if len(sys.argv) > 3 else 8443
+EXT, OUT = sys.argv[1], sys.argv[2]; PORT = int(sys.argv[3]) if len(sys.argv) > 3 else int(os.environ.get('NEXUS_E2E_PORT', 8443))
 BASE = 'https://test.schoology.com:%d' % PORT
 os.makedirs(OUT, exist_ok=True)
 results = []

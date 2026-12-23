@@ -398,22 +398,25 @@
     const el = ev.currentTarget, from = { x: ev.clientX, y: ev.clientY };
     const mode = where === 'create' ? 'create' : where === 'grid' && ev.target.classList.contains('grip') ? 'end' : 'move';
     const timed = where !== 'month' && !(o && o.event.allDay);
-    const doc = el.ownerDocument, rootNode = el.getRootNode(), body = el.closest('.tgbody');
-    const own = timed ? el.closest('.tgcol') : null;
-    const grabMinute = timed ? minuteAt(api, own, ev.clientY) : null;
+    const doc = el.ownerDocument, rootNode = el.getRootNode();
+    // The page may draw itself again during a drag (a notice fades, a sync ends), so the day is looked up, never held on to.
+    const ownDay = timed ? el.closest('.tgcol').getAttribute('data-date') : null;
+    const own = () => (ownDay ? rootNode.querySelector(`.tgcol[data-date="${ownDay}"]`) : null);
+    const grabMinute = timed ? minuteAt(api, own(), ev.clientY) : null;
     let moved = false, result = null;
     const under = (x, y) => (rootNode.elementsFromPoint ? rootNode.elementsFromPoint(x, y) : doc.elementsFromPoint(x, y)).find((n) => n.getAttribute && n.getAttribute('data-date') && ['tgcol', 'cell', 'tgday'].some((c) => n.classList.contains(c))) || null;
     const move = (m) => {
       if (!moved && Math.hypot(m.clientX - from.x, m.clientY - from.y) < 5) return;
       if (!moved) { moved = true; try { el.setPointerCapture(ev.pointerId); } catch (_) { /* a synthetic press has no pointer */ } if (o) el.classList.add('dragging'); }
-      if (timed && body) { const r = body.getBoundingClientRect(); if (m.clientY > r.bottom - 20) body.scrollTop += 12; else if (m.clientY < r.top + 20) body.scrollTop -= 12; }
-      const column = mode === 'move' ? under(m.clientX, m.clientY) : own; if (!column) return;
+      const body = timed && rootNode.querySelector('.tgbody'), mine = own();
+      if (body) { const r = body.getBoundingClientRect(); if (m.clientY > r.bottom - 20) body.scrollTop += 12; else if (m.clientY < r.top + 20) body.scrollTop -= 12; }
+      const column = mode === 'move' ? under(m.clientX, m.clientY) : mine; if (!column) return;
       const day = column.getAttribute('data-date');
-      result = E.drag({ mode, start: o && o.start, end: o && o.end, grabDay: date, grabMinute, day, minute: timed && own ? minuteAt(api, own, m.clientY) : null });
+      result = E.drag({ mode, start: o && o.start, end: o && o.end, grabDay: date, grabMinute, day, minute: mine ? minuteAt(api, mine, m.clientY) : null });
       ghost(api, el, column, day, result);
     };
     const finish = () => {
-      el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', finish); doc.removeEventListener('keydown', escape, true);
+      for (const [n, f] of heard) doc.removeEventListener(n, f, true); doc.removeEventListener('keydown', escape, true);
       el.classList.remove('dragging'); const g = rootNode.querySelector('.ghost'); if (g) g.remove();
     };
     const escape = (e) => { if (e.key !== 'Escape' || !moved) return; e.preventDefault(); e.stopPropagation(); finish(); doc.addEventListener('pointerup', () => suppressClick(el), { capture: true, once: true }); };
@@ -423,9 +426,13 @@
       suppressClick(el);
       if (mode === 'create') openQuick(api, result); else apply(api, o, result);
     };
-    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', finish); doc.addEventListener('keydown', escape, true);
+    // On the document: a quick pull leaves the event before it counts as a drag.
+    const heard = [['pointermove', move], ['pointerup', up], ['pointercancel', finish]];
+    for (const [n, f] of heard) doc.addEventListener(n, f, true);
+    doc.addEventListener('keydown', escape, true);
   }
-  const suppressClick = (el) => { const stop = (e) => { e.stopPropagation(); e.preventDefault(); }; el.addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => el.removeEventListener('click', stop, { capture: true }), 0); };
+  /** The click that ends a drag goes to whatever holds both ends of it, the event or the day behind, so it is stopped before any. */
+  const suppressClick = (el) => { const d = el.ownerDocument, stop = (e) => { e.stopPropagation(); e.preventDefault(); }; d.addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => d.removeEventListener('click', stop, { capture: true }), 0); };
   /** Shows where the event would land, with its new times. */
   function ghost(api, el, column, day, result) {
     const rootNode = el.getRootNode(), cal = rootNode.querySelector('.cal'); let g = rootNode.querySelector('.ghost');
