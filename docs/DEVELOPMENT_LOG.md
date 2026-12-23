@@ -478,3 +478,6 @@ Owner approved the calendar specification and asked for the implementation, unat
 - **Convergence:** three devices in three zones agree after partial, shuffled and repeated exchange (12 seeds), reopened in London.
 - **Correction:** `appearance_sync` was reported as passed when only its wrapper had exited 0. Run again alone: 43 checks, 0 failures.
 - **Mobile lab** (outside the repository): see `docs/planning-1.4.4/experiments.md`.
+- **Later the same day:** upgrades from all 27 beta packages to the branch, 27 of 27, 0 failures. **Found by CI only:** Desk did not compile with GitHub's
+  older Xcode ("unable to type-check in reasonable time", `CalendarGrid`, `CalendarMonth`); the first CI run had been cancelled for lack of a Mac runner,
+  so this showed only when it was run again. Split into named parts (1.5 s to under 0.1 s here); Desk tests, 479 shared tests and a release build pass.

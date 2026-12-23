@@ -89,13 +89,19 @@ struct TimeGrid: View {
                 }
                 .onAppear {
                     // Opens at the first thing on; after that the hour you scrolled to stays, whatever day you go to.
-                    let first = columns.flatMap { $0.classes + $0.timed }.map(\.1.startMinute).filter { $0 >= 6 * 60 }.min() ?? 8 * 60
-                    let target = min(14, max(0, (first - 30) / 60))
+                    let target = opening(columns)
                     DispatchQueue.main.async { proxy.scrollTo(target, anchor: .top) }
                 }
             }
         }
         .onDisappear { escape.stop() }
+    }
+
+    /// The hour to open at: half an hour before the first thing after six, or eight o'clock.
+    private func opening(_ columns: [Column]) -> Int {
+        var first: Int?
+        for c in columns { for p in c.classes + c.timed where p.1.startMinute >= 360 { first = min(first ?? Int.max, p.1.startMinute) } }
+        return min(14, max(0, ((first ?? 480) - 30) / 60))
     }
 
     private func hourLabel(_ h: Int) -> String {

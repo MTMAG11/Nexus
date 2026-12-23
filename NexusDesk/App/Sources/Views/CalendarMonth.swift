@@ -64,11 +64,16 @@ private struct MonthGrid: View {
         let mine = items[day] ?? [], shown = mine.prefix(mine.count > room ? max(0, room - 1) : room)
         let today = day == model.calendarToday, inMonth = day.month == model.calendarDay.month, chosen = day == model.calendarDay
         let resolved = model.resolved(day)
-        return VStack(alignment: .leading, spacing: 2) {
+        // Typed and named one by one: as one expression this is more than an older compiler will work out.
+        let ink: Color = today ? Theme.onAccent : inMonth ? Color.primary : Color.secondary, pill: Color = today ? Theme.accent : Color.clear
+        let ground: Color = chosen ? Theme.accent.opacity(0.10) : inMonth ? Color.clear : Color.primary.opacity(0.03)
+        let edge: Color = chosen ? Theme.accent.opacity(0.7) : Color.primary.opacity(0.08), edgeWidth: CGFloat = chosen ? 1.5 : 0.5
+        let name: String = model.date(day).formatted(.dateTime.weekday(.wide).month().day()), label: String = "\(name), \(mine.count) item\(mine.count == 1 ? "" : "s")"
+        let face = VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 4) {
                 Text("\(day.day)").deskFont(.callout, weight: today || chosen ? .bold : nil).monospacedDigit()
-                    .foregroundStyle(today ? Theme.onAccent : inMonth ? .primary : .secondary)
-                    .frame(width: 24, height: 22).background(today ? Theme.accent : .clear, in: Capsule())
+                    .foregroundStyle(ink)
+                    .frame(width: 24, height: 22).background(pill, in: Capsule())
                 if resolved.state == .closed { Text(resolved.exceptionName ?? "No school").deskFont(.caption2).foregroundStyle(.secondary).lineLimit(1) }
             }
             ForEach(shown) { item in
@@ -79,8 +84,9 @@ private struct MonthGrid: View {
         }
         .padding(3)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(chosen ? Theme.accent.opacity(0.10) : inMonth ? .clear : Color.primary.opacity(0.03))
-        .overlay(Rectangle().strokeBorder(chosen ? Theme.accent.opacity(0.7) : Color.primary.opacity(0.08), lineWidth: chosen ? 1.5 : 0.5))
+        .background(ground)
+        .overlay(Rectangle().strokeBorder(edge, lineWidth: edgeWidth))
+        return face
         .contentShape(Rectangle()).clipped()
         .onTapGesture(count: 2) { model.calendarDay = day; model.calendarMode = .day }
         .simultaneousGesture(TapGesture().onEnded { model.calendarDay = day })
@@ -91,7 +97,7 @@ private struct MonthGrid: View {
             return true
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(model.date(day).formatted(.dateTime.weekday(.wide).month().day())), \(mine.count) item\(mine.count == 1 ? "" : "s")")
+        .accessibilityLabel(label)
         .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }
