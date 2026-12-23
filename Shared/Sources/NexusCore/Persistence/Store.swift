@@ -68,7 +68,7 @@ public final class Store {
     public private(set) lazy var replica: String = Store.replicaName(beside: url)
 
     public static func replicaName(beside database: URL?) -> String {
-        let fresh = "desk-" + UUID().uuidString.lowercased().prefix(8)
+        let fresh = AppPaths.replicaPrefix + "-" + UUID().uuidString.lowercased().prefix(8)
         guard let database else { return fresh }
         let file = database.deletingLastPathComponent().appendingPathComponent("sync-replica")
         if let saved = try? String(contentsOf: file, encoding: .utf8), SharedSync.isReplica(saved) { return saved }
@@ -92,7 +92,7 @@ public final class Store {
         if let url, !readOnly { FilePermissions.restrict(url) }
         let version = try db.userVersion()
         if version > migrations.count {
-            throw StoreError("This database was written by a newer version of Nexus Desk. Update the app to open it.")
+            throw StoreError("This database was written by a newer version of \(AppPaths.productName). Update the app to open it.")
         }
         if version < migrations.count {
             // The bridge only reads; an older database is still safe to look at.

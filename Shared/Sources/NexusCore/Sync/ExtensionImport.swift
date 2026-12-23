@@ -280,7 +280,7 @@ public enum ExtensionImport {
         // An older extension names no account; a different school is still plainly not this one.
         return payload.assignments.contains { $0.host.map { $0.lowercased() != linked.host } ?? false } ? accountRefusal : nil
     }
-    public static let accountRefusal = "Nexus Desk is linked to a different Schoology account, so nothing was imported."
+    public static var accountRefusal: String { "\(AppPaths.productName) is linked to a different Schoology account, so nothing was imported." }
 
     /// What an import would do, per item, without changing anything.
     public static func preview(_ payload: ImportPayload, against data: AppData, now: Date = Date(), calendar: Calendar = .current) -> [String] {

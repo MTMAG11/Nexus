@@ -124,6 +124,7 @@ public enum SharedSync {
         guard isReplica(v.at.by), v.at.ms >= 0, v.at.n >= 0, v.at.n < 1_000_000_000, v.at.ms <= milliseconds(now) + maxFuture else { return false }
         if CalendarSync.kind(of: v.key) != nil { return CalendarSync.isValid(v) }
         if LookSync.kind(of: v.key) != nil { return LookSync.isValid(v, host: host) }
+        if TaskSync.isTask(v.key) { return TaskSync.isValid(v) }
         guard v.key.hasPrefix("sgy:\(host)/"), v.key.utf8.count <= 260,
               v.field.range(of: "^[a-zA-Z]{1,40}$", options: .regularExpression) != nil else { return false }
         if v.field == done, case .bool = v.value { return true }
@@ -217,6 +218,7 @@ public enum SharedSync {
         var newest = data.sharedValues.map(\.at).max()
         CalendarSync.capture(before: before, after: &data, account: account, replica: replica, now: now, newest: &newest)
         LookSync.capture(before: before, after: &data, account: account, replica: replica, now: now, newest: &newest)
+        TaskSync.capture(before: before, after: &data, account: account, replica: replica, now: now, newest: &newest)
         LookSync.project(&data, now: now)
         guard before.assignments != data.assignments else { return }
         var was: [UUID: Assignment] = [:]
@@ -262,7 +264,7 @@ public enum SharedSync {
 
     public static func link(_ account: SyncAccount, in data: inout AppData, replica: String, now: Date) {
         data.syncLink = SyncLink(account: account, now: now)
-        merge(&data.sharedValues, enrolment(data, account: account.scope, replica: replica) + CalendarSync.enrolment(data, replica: replica) + LookSync.enrolment(data, replica: replica), account: account.scope)
+        merge(&data.sharedValues, enrolment(data, account: account.scope, replica: replica) + CalendarSync.enrolment(data, replica: replica) + LookSync.enrolment(data, replica: replica) + TaskSync.enrolment(data, replica: replica), account: account.scope)
     }
 
     /// Applies what the extension sent. Returns false when it isn't for this copy of Desk.
@@ -280,6 +282,8 @@ public enum SharedSync {
         let calendarKeys = Set(good.filter { CalendarSync.kind(of: $0.key) != nil }.map(\.key))
         if !calendarKeys.isEmpty { CalendarSync.project(&data, keys: calendarKeys, now: now) }
         LookSync.project(&data, now: now)
+        let taskKeys = Set(good.map(\.key).filter(TaskSync.isTask))
+        if !taskKeys.isEmpty { TaskSync.project(&data, keys: taskKeys, now: now) }
         data.syncLink?.lastExchange = now
         return true
     }

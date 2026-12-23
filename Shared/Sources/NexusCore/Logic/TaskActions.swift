@@ -9,7 +9,7 @@ public enum TaskActions {
         let task = data.tasks[i]
         if completed, let rule = task.recurrence, task.spawnedID == nil {
             var next = task
-            next.id = UUID()
+            next.id = TaskSync.nextID(id)
             next.completedAt = nil
             next.priorityDay = nil
             next.reminderID = nil
@@ -23,7 +23,8 @@ public enum TaskActions {
             while due < calendar.startOfDay(for: now) { due = rule.next(after: due, calendar: calendar) }
             next.dueDate = task.hasTime ? due : DueDate.dateOnly(picked: due, device: calendar)
             data.tasks[i].spawnedID = next.id
-            data.tasks.append(next)
+            // It may be here already: made on another device, or removed after an earlier undo.
+            if let j = data.tasks.firstIndex(where: { $0.id == next.id }) { if data.tasks[j].deletedAt != nil { data.tasks[j] = next } } else { data.tasks.append(next) }
         } else if !completed, let spawned = task.spawnedID {
             if let j = data.tasks.firstIndex(where: { $0.id == spawned }),
                !data.tasks[j].isCompleted, data.tasks[j].modifiedAt == data.tasks[j].createdAt, data.tasks[j].reminderID == nil {

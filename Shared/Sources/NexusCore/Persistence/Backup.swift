@@ -164,11 +164,11 @@ public enum Backup {
         var bytes = try BoundedFile.read(url, limit: maxBytes)
         try JSONGuard.checkDepth(bytes)
         guard var header = try? JSONDecoder().decode(Header.self, from: bytes) else {
-            throw StoreError("That file is not a Nexus Desk backup, or it is damaged.")
+            throw StoreError("That file is not a Nexus backup, or it is damaged.")
         }
         if header.format == EncryptedBackup.formatName {
             guard let version = header.version, (1...EncryptedBackup.newestVersion).contains(version) else {
-                throw StoreError("This encrypted backup uses a newer format. Update Nexus Desk.")
+                throw StoreError("This encrypted backup uses a newer format. Update \(AppPaths.productName).")
             }
             guard let password, !password.isEmpty else { throw StoreError("This backup is encrypted. Enter its password.") }
             guard let envelope = try? JSONDecoder().decode(EncryptedBackup.self, from: bytes) else {
@@ -182,10 +182,10 @@ public enum Backup {
             header = inner
         }
         guard header.format == BackupFile.formatName, let schema = header.schemaVersion, schema >= 1 else {
-            throw StoreError("That file is not a Nexus Desk backup.")
+            throw StoreError("That file is not a Nexus backup.")
         }
         guard schema <= Store.currentSchemaVersion else {
-            throw StoreError("This backup was made by a newer version of Nexus Desk.")
+            throw StoreError("This backup was made by a newer version of \(AppPaths.productName).")
         }
         var file: BackupFile
         do { file = try JSONDecoder().decode(BackupFile.self, from: bytes) }
