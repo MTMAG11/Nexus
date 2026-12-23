@@ -45,24 +45,43 @@ late, twice, out of order or half-written: a half-written one is left for next t
 course looks, pictures, themes, presets, and Schoology's readings (an older one never undoes a newer). Grades only with consent; withdrawing asks the others to
 erase them. For each field the newer edit wins. The bridge between the extension and Desk is unchanged, and tasks never go to the extension.
 
-**Not there yet:** Desk has no screen for the folder, so today this works between phones. iCloud needs a paid Apple membership and a container in the owner's account.
+Desk takes part: Settings › Other Devices, the same code and the same folder. A grade history from another device is kept beside your own, never over it. iCloud
+needs a paid Apple membership and a container in the owner's account.
+
+## Kept on the phone, and backups
+
+Every grade the phone reads is added to `Grades/history.jsonl`, which is only ever added to; the short series the screens draw and devices share is separate. A backup
+(Settings › Backups, with or without a password) holds the data, the grades and their history, and the pictures in use. Restoring first keeps a copy of what was there, only
+adds to grade history, and refuses a backup of another Schoology account. Desk opens these backups too, and passes over the parts it does not keep.
+
+- **Reminders** are planned on the phone by Desk's rules and planned again after every change. Only the open account's.
+- **GPA and what if** run the extension's own `gpa.js`. Level, credits and "counts" are stored; tried letters are not.
+- **Class times** make and edit the same timetables as Desk.
+- **Background refresh** is asked for at most hourly. iOS decides whether it ever happens; it has not been seen to.
 
 ## Put it on your iPhone
 
-Done once, about 15 minutes, by the owner (passwords and trust prompts are theirs):
+Passwords, trust and Apple's prompts are the owner's. `make mobile-check` says at any time what is ready and what is missing.
 
-1. Xcode › Settings › Accounts › **+** › Apple Account. A "Personal Team" appears. Free is enough to begin.
-2. Connect the iPhone by cable, unlock it, tap **Trust**.
-3. On the iPhone: Settings › Privacy & Security › **Developer Mode** › on. It restarts and asks again.
-4. `xcrun devicectl list devices` shows the phone's identifier. `make mobile-open`, target NexusMobile › Signing & Capabilities shows the team.
-5. Write both in `NexusMobile/device.local` (ignored by Git): `TEAM=…` and `PHONE=…`.
-6. `make mobile-phone`. If iOS refuses the first launch: Settings › General › VPN & Device Management › trust the developer, then open Nexus.
+1. Xcode › Settings › Accounts › **+** › Apple Account. A "Personal Team" appears; free is enough.
+2. Connect the iPhone by cable, unlock it, tap **Trust**. Then Settings › Privacy & Security › **Developer Mode** › on; it restarts.
+3. In `NexusMobile/device.local` (ignored by Git) write `TEAM=…` (Xcode, Accounts) and `PHONE=…` (`xcrun devicectl list devices`).
+4. `make mobile-phone`. If iOS will not open it the first time: Settings › General › VPN & Device Management › trust yourself.
 
-Installing again keeps the data; **deleting the app erases it**. On a free account the app stops opening after 7 days until `make mobile-phone` is run again. If Apple
-says the bundle id is taken, change `com.nexusdesk.mobile` in `project.yml`. `device.sh` has never been run: expect one or two corrections.
+The copy is called **Nexus Dev** and has its own identity, so a later real Nexus never meets its data. Installing again keeps its data; deleting the app erases it. On a free account it stops
+opening after 7 days until step 4 is done again, and at most three such apps fit on a phone.
 
-**First things to try together:** open the sample student; then Connect Schoology with the school's address and sign in; if that is refused, the calendar link. Watch for:
-does the sign-in page load, does "You are signed in" appear, are the courses and dates right against Schoology itself.
+### The first session, in this order
+
+| | Do | Learn |
+|---|---|---|
+| 1 | `scripts/device.sh mobile sample` | It opens; scrolling, keyboard, turning, dark, largest text by hand |
+| 2 | `scripts/device.sh test` (type yes) | The touch tests on real hardware. Erases this copy's data, so before any sign-in |
+| 3 | Connect Schoology, the owner signs in | **The question everything waits on.** If refused: note the exact words, use the calendar link |
+| 4 | Compare courses, dates, grades, one attachment with Schoology | Whether the readers understand the real pages on a phone. Change and hand in nothing |
+| 5 | `scripts/device.sh schoology`, then the same extension in Safari | Whether the prototype deserves to go on, and in which form (`docs/mobile-schoology.md`) |
+| 6 | Settings › Other devices: a folder in iCloud Drive, the same in `make desk-dev` | Whether the free folder is good enough, before paying for anything |
+| 7 | Lock the phone, come back in an hour | Reminders, a session that lasts, background refresh |
 
 ## Tests
 

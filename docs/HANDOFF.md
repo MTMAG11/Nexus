@@ -4,7 +4,7 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-23, on `feature/mobile-alpha`: first Nexus Mobile alpha, built on the V1.4.4 calendar branch. Neither is merged.
+Last updated: 2026-12-24, on `feature/mobile-alpha`: Mobile's missing features, Desk in the device exchange, the extension on iPhone. Nothing is merged.
 
 ## State
 
@@ -33,17 +33,18 @@ without them.** What changed and why: `docs/calendar.md` (what time an event has
   same minute share one mark.
 - Look at the calendar without touching the screen: `NEXUSDESK_SHOTS=<folder> NEXUSDESK_SIZES=940x620,1680x1000` (Debug, test data).
 
-**Nexus Mobile, alpha 0.1.0:** branch `feature/mobile-alpha`, worktree `~/Github/Nexus-Mobile`, on top of `feature/v1.4.4` (merge that one first; bring its later
-changes in with `git merge feature/v1.4.4`). **No merge or release without the owner.** How it is made, how to run and install it: `docs/mobile.md`.
-- Works in the simulator, on invented data: Today, Tasks, Calendar, Courses, appearance, accounts, sign-in and reading against an invented school, attachments,
-  calendar link, exchange between two phones through a folder, backup export.
-- **Never tried:** a real iPhone, a real school's sign-in, a real Schoology page inside the app, a real calendar link in this app, iCloud Drive's own delays, VoiceOver by ear.
-- **Not built:** Desk's screen for the folder exchange (the core is ready), iCloud, reminders, restoring a backup on the phone, editing the timetable on the phone,
-  what-if and GPA, widgets (deferred by the owner), reading in the background.
-- Core changes Desk also gets from this branch: tasks have shared values (`tk:`, never sent to the extension), public initialisers on `ImportPayload`, the product's
-  name and data folder can be set (`AppPaths`). Desk behaves as before; its tests pass.
-- The Xcode project is generated and not committed. There is no CI job for Mobile yet (GitHub's Mac machines were scarce and have an older Xcode).
-- Seen, not explained: in one test run XCTest kept waiting 60 s for "animations complete" while the app was idle.
+**Nexus Mobile, alpha 0.1.0, and Enhanced Schoology, a prototype:** branch `feature/mobile-alpha`, worktree `~/Github/Nexus-Mobile`, on top of `feature/v1.4.4` (merge
+that one first; bring its later changes in with `git merge feature/v1.4.4`). **No merge or release without the owner.** Target: V1.5.0, not to be hurried.
+How Mobile is made, run and installed: `docs/mobile.md`. The extension on iPhone: `docs/mobile-schoology.md`. `make mobile-try` opens both on invented data.
+- **The next step is the owner's iPhone** (planned for 2026-12-24): the table "The first session" in `docs/mobile.md`. `device.sh` builds for a phone but has never installed on one.
+- Works in the simulator, on invented data: the four tabs, accounts, reading, attachments, calendar link, reminders planning, class times, GPA and what if, backups that restore
+  grades and pictures, exchange between Chrome's extension, Desk and two phones through a folder; the extension in Safari and inside an app.
+- **Never tried:** a real iPhone, a real school's sign-in, a real Schoology page inside the app or Safari on iPhone, iCloud Drive's own delays, a reminder arriving, background refresh, VoiceOver by ear.
+- **Not built:** iCloud's own database, widgets (deferred by the owner), a link between the extension on a phone and other devices.
+- **Waiting for the owner:** which number Desk and Mobile share. `docs/versioning.md`, "Proposed: two tracks". Nothing about versions has been changed.
+- Core changes Desk also gets from this branch: `DeviceExchange` and the Other Devices settings, shared task values (`tk:`, never sent to the extension), an optional
+  `beside` part in backups, an optional `gpa` in preferences. Older builds pass over both.
+- The Xcode project and the Safari build are generated and not committed. There is no CI job for Mobile yet.
 
 Notes that still matter from 1.4.3 (details in the development log and `docs/audit-1.4.3.md`):
 - `nx:look` holds only sync stamps; the looks themselves are in the backup. A restore does not push looks to Desk until they are changed (intended).

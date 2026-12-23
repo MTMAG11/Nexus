@@ -246,4 +246,6 @@ None of those are built yet.
 - **A heading that names the day is not repeated in its rows.** Gray means no course; a task never borrows a course's colour.
 - **Pictures move only where one leads the screen**, and never with Reduce Motion or in Low Power Mode.
 - **The largest text size changes the layout, not just the type:** times go above titles, columns become rows. Lists of due work shrink to one line when the phone is on its side.
+- **A tried grade is never mistaken for a real one:** the figure says "What if", tried letters take the warning colour, and one touch goes back.
+- **Enhanced Schoology** is the extension's design with a bar at the bottom. It adds no look of its own.
 - **Problems are one line on Today**, with what is still true and the one thing to do. What was read before is always there.

@@ -503,3 +503,17 @@ Owner asked for a real native app, unattended, without merging or releasing.
   for "animations complete" with the app idle, and went on doing so in newly launched copies. Not explained; it has not come back in a new session.
 - **Measured** (simulator, release build): 35 MB, about 0.5% of one core at rest; a moving cover costs nothing measurable. Not a phone's battery.
 - **Not shown:** anything on a real phone, a real sign-in, iCloud. See `docs/mobile.md`.
+
+## 2026-12-23 and 24: review corrections, Desk in the exchange, Mobile's missing parts, the extension on iPhone (Claude Opus 5.6, Claude Code)
+
+Owner's brief: finish V1.4.4's checks, correct an outside review of `42413f9`, then everything that needs no phone; V1.5.0 is the target, not to be released early.
+- **Review:** all five suspected defects were real. Nine tests showed them before the fixes. The audit around them found more: another device's grades replaced one's own history; a device that
+  does not share grades blanked scores; an unreadable consent file read as "never agreed"; an incomplete reading passed as complete; a reading overtaken by an account switch ended
+  the new account's; turning grade reading off erased its history without asking; a withdrawal in the extension did not reach the phone.
+- **Desk** has Settings › Other Devices. Real Chrome with the extension, Desk and a simulator exchanged work, marks, looks and grades both ways, and a withdrawal.
+- **Mobile:** reminders, class times, GPA and what if (the extension's `gpa.js`), complete backups with restore, an append-only grade record, a request for background refresh.
+- **The extension on iPhone:** one Safari build generated from the unchanged source runs in Safari and, through `WKWebExtension`, in an app. It does not run on a page kept on the Home Screen.
+  Schoology's app accepts only `/mobile/go`, so there is no handing over of assignments.
+- **Failures on the way that were the tests':** typing before the keyboard was up; Safari keeping a sign-in and an extension's data between runs; the scanner rightly refusing an invented school without https.
+  The Mac slept during one run, which made it look hung.
+- **Not shown:** anything on a real phone, a real sign-in, a real Schoology page on a phone, iCloud, a delivered reminder, background refresh.
