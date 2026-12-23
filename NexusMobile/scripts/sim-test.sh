@@ -41,11 +41,11 @@ P
 if [ "${1:-}" = only ]; then shift; d=$1; shift; boot "$d"; run "${LABEL:-only}" "$d" "$@" || fail=1
 else
   say "starting simulators"; boot "$A"; boot "$B"; boot "$C"
-  run large "$A" TourTests AppearanceTests CalendarTests & p1=$!
-  run small "$B" TourTests AccessTests SchoolTests & p2=$!
+  # Each device works through its own list, so none waits for another; only the pair test needs two at once.
+  run large "$A" TourTests CalendarTests AppearanceTests & p1=$!
+  { r=0; run small "$B" TourTests AccessTests SchoolTests || r=1; run unit "$B" || r=1; exit $r; } & p2=$!
   run usual "$C" WorkTests StateTests & p3=$!
   for p in $p1 $p2 $p3; do wait $p || fail=1; done
-  run unit "$C" || fail=1
   rm -rf /tmp/nexus-mobile-pair /tmp/nexus-mobile-pair-code.txt; mkdir -p /tmp/nexus-mobile-pair      # this test's own folder, invented data only
   run pair-1 "$A" PairTests/testFirst && run pair-2 "$B" PairTests/testSecond && run pair-3 "$A" PairTests/testFirstAgain || fail=1
 fi

@@ -238,3 +238,12 @@ None of those are built yet.
 - **Status colours are legibility-adjusted per theme** (at least 3:1 on the page and panels); the hue stays the theme's.
 - A help mark is a button that says its words when pressed, never only on hover.
 
+## Nexus Mobile (alpha)
+- **Four tabs: Today, Tasks, Calendar, Courses.** Settings is a button on Today. Not a smaller Desk: one column, one job per tab, the thumb's reach first.
+- **The Day Line stands up.** Today runs top to bottom in course colours, opened at now: the class you are in shows its picture and the one large number, minutes
+  left. What is over folds into one line. When travelling, times are the school's and the screen says so.
+- **A row is the same everywhere:** tick, title, course, when. Touch opens it, holding it offers the rest, and every change that hides something offers Undo.
+- **A heading that names the day is not repeated in its rows.** Gray means no course; a task never borrows a course's colour.
+- **Pictures move only where one leads the screen**, and never with Reduce Motion or in Low Power Mode.
+- **The largest text size changes the layout, not just the type:** times go above titles, columns become rows. Lists of due work shrink to one line when the phone is on its side.
+- **Problems are one line on Today**, with what is still true and the one thing to do. What was read before is always there.

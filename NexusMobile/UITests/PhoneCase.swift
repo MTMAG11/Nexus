@@ -26,7 +26,19 @@ class PhoneCase: XCTestCase {
     func tab(_ n: String) { let b = app.tabBars.buttons[n]; XCTAssertTrue(b.waitForExistence(timeout: 8), "tab \(n)"); b.tap() }
     /// Types a new task into the add sheet, once the keyboard has settled.
     func addTask(_ t: String) { let f = see("new-task"); _ = app.keyboards.firstMatch.waitForExistence(timeout: 4); f.typeText(t) }
-    func addNow(file: StaticString = #filePath, line: UInt = #line) { app.buttons["add-now"].tap(); gone("add-now", "the sheet closes", file: file, line: line) }
+    func addNow(file: StaticString = #filePath, line: UInt = #line) { still(app.buttons["add-now"], file: file, line: line).tap(); gone("add-now", "the sheet closes", file: file, line: line) }
+    /// Waits until it has stopped moving: a touch that lands while a sheet follows the keyboard is dropped, as it would be for a person.
+    @discardableResult func still(_ e: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        XCTAssertTrue(e.waitForExistence(timeout: 8), file: file, line: line); var last = CGRect.null, same = 0
+        for _ in 0..<40 { let f = e.frame; same = f == last ? same + 1 : 0; last = f; if same >= 3 { return e }; usleep(200_000) }
+        XCTFail("it never stopped moving", file: file, line: line); return e
+    }
+    /// Touches a field until it is the one being typed into.
+    func focus(_ e: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let p = NSPredicate(format: "hasKeyboardFocus == true")
+        for _ in 0..<4 { still(e, file: file, line: line).tap(); if XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: p, object: e)], timeout: 4) == .completed { return } }
+        XCTFail("the field never took the keyboard", file: file, line: line)
+    }
     /// Scrolls until it can be touched, then touches it.
     func press(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
         let e = find(id, file: file, line: line); for _ in 0..<6 where !reachable(e) { app.swipeUp(velocity: .slow) }

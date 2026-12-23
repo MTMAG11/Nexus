@@ -32,6 +32,7 @@ make desk-test          # swift test in Shared/ and NexusDesk/
 make desk-build         # Release build of "Nexus Desk" (identity unchanged); desk-install copies it to /Applications
 make desk-dev           # Debug build opened on separate data
 make ext-test           # extension checks, test pages, package
+make mobile-test        # Nexus Mobile on three iPhone simulators (needs XcodeGen); mobile-run opens it. See mobile.md
 make check              # private data, credentials, version numbers, shared-code rules
 make version            # what each platform is given
 ```

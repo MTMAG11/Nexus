@@ -240,5 +240,6 @@ The transport, the paging, the link and the status do not change. A field must b
 
 ## Not done in this version
 
-Sync works only while Chrome is running on the same Mac as Nexus Desk. Several Schoology accounts in one Desk, an iPhone
-transport, and any server are not built; the values, keys and rules above do not depend on the transport.
+Sync works only while Chrome is running on the same Mac as Nexus Desk. Several Schoology accounts in one Desk, and any
+server are not built; the values, keys and rules above do not depend on the transport. Between a person's own devices the same values travel as sealed files:
+[mobile.md](mobile.md), "Devices" (`DeviceExchange`, `tk:` values for tasks, which the extension is never sent).

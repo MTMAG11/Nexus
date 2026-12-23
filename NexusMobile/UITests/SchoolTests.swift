@@ -5,7 +5,7 @@ final class SchoolTests: PhoneCase {
     private func lab(_ path: String) { let e = expectation(description: path); URLSession.shared.dataTask(with: URL(string: "http://127.0.0.1:8765" + path)!) { _, r, _ in if (r as? HTTPURLResponse)?.statusCode == 200 { e.fulfill() } }.resume(); wait(for: [e], timeout: 10) }
     override func setUp() { super.setUp(); lab("/lab/revive") }
     private func address(_ a: String) { let f = see("school-address"); f.tap(); if let v = f.value as? String, v != "school.schoology.com" { f.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: v.count)) }; f.typeText(a); press("continue") }
-    private func signIn(_ who: String) { let u = app.webViews.textFields.firstMatch; XCTAssertTrue(u.waitForExistence(timeout: 15), "the school's own page"); u.tap(); _ = app.keyboards.firstMatch.waitForExistence(timeout: 3); u.typeText(who); XCTAssertEqual(u.value as? String, who); app.webViews.buttons["Sign in"].tap() }
+    private func signIn(_ who: String) { let u = app.webViews.textFields.firstMatch; XCTAssertTrue(u.waitForExistence(timeout: 15), "the school's own page"); focus(u); u.typeText(who); XCTAssertEqual(u.value as? String, who); app.webViews.buttons["Sign in"].tap() }
 
     func testSignInReadExpireReturn() {
         launch(nil); app.buttons["Connect Schoology"].tap(); address("example.com"); text("It ends in schoology.com"); address("lab"); signIn("nobody"); XCTAssertTrue(app.webViews.textFields.firstMatch.waitForExistence(timeout: 8)); XCTAssertFalse(el("read-now").exists, "a refused sign-in is not a sign-in")

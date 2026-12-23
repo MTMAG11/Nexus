@@ -125,6 +125,7 @@ extension MobileModel {
 
     /// After signing in: this phone's data, if it had no school yet, becomes that account's; another person's goes in its own place.
     func connect(_ who: SyncAccount, session: UUID, grades: Bool) async {
+        await exchangeToEnd(); guard !sync.isRunning else { school.problem = .failed("Your devices were still exchanging. Sign in again."); await SchoolSession.forget(session); return }
         if let known = book.accounts.first(where: { $0.school == who && $0.kind != .sample }) {
             use(known.id); if let old = known.webSession, old != session { await SchoolSession.forget(old) }
         } else if book.current?.kind == .local, book.current?.school == nil {

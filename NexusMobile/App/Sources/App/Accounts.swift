@@ -35,6 +35,10 @@ struct AccountBook: Codable {
         try Self.prepare(Self.root)
         try JSONEncoder().encode(self).write(to: Self.file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
+    /// Opened attachments and exported backups are copies made for looking at or saving. None outlives the next start, or the account they came from.
+    static var copies: URL { URL.cachesDirectory.appendingPathComponent("Copies", isDirectory: true) }
+    static func clearCopies() { try? FileManager.default.removeItem(at: copies) }
+    static func newCopy(named name: String) throws -> URL { let f = copies.appendingPathComponent(UUID().uuidString, isDirectory: true); try prepare(f); return f.appendingPathComponent(name) }
     static func prepare(_ folder: URL) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
     }

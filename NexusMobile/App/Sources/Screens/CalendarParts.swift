@@ -51,6 +51,7 @@ struct WeekStrip: View {
         .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { v in
             if abs(v.translation.width) > abs(v.translation.height) { day = day.adding(days: v.translation.width < 0 ? 7 : -7) }
         })
+        .accessibilityScrollAction { e in if e == .leading || e == .trailing { day = day.adding(days: e == .trailing ? 7 : -7) } }
     }
 }
 

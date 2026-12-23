@@ -62,8 +62,20 @@ struct CalendarScreen: View {
                 Menu { Picker("Clock", selection: Bindable(model).showsLocalTime) { Text("School time").tag(false); Text("Local time").tag(true) } } label: { Label(model.showsLocalTime ? "Local time" : "School time", systemImage: "globe").labelStyle(.titleAndIcon).font(.footnote) }.accessibilityIdentifier("clock")
             }
         }
+        if mode == .month {
+            ToolbarItem(placement: .principal) {
+                HStack(spacing: 0) {
+                    Button { month(-1) } label: { Image(systemName: "chevron.left").font(.footnote.weight(.semibold)).frame(width: 40, height: 44).contentShape(Rectangle()) }.accessibilityLabel("Previous month").accessibilityIdentifier("month-back")
+                    Text(model.clock.text(shown, .dateTime.month(.wide).year())).font(.headline).foregroundStyle(look.ink).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
+                    Button { month(1) } label: { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).frame(width: 40, height: 44).contentShape(Rectangle()) }.accessibilityLabel("Next month").accessibilityIdentifier("month-on")
+                }
+                .buttonStyle(.plain).foregroundStyle(look.accent).dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            }
+        }
         ToolbarItem(placement: .topBarTrailing) { Button { draft = EventDraft(on: shown, clock: model.clock) } label: { Image(systemName: "plus") }.accessibilityLabel("New event").accessibilityIdentifier("new-event") }
     }
+
+    private func month(_ by: Int) { withAnimation(.snappy(duration: 0.18)) { day = LocalDate(year: shown.year, month: shown.month, day: 1).adding(months: by) } }
 
     // MARK: Day
 
@@ -220,9 +232,6 @@ private struct MonthView: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 2) { ForEach(days, id: \.self) { cell($0, by[$0] ?? []) } }
                 }
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                .gesture(DragGesture(minimumDistance: 30).onEnded { v in
-                    if abs(v.translation.width) > abs(v.translation.height) { withAnimation(.snappy(duration: 0.18)) { day = LocalDate(year: day.year, month: day.month, day: 1).adding(months: v.translation.width < 0 ? 1 : -1) } }
-                })
                 VStack(alignment: .leading, spacing: 8) {
                     SectionTitle(text: day == model.clock.today ? "Today" : model.clock.text(day, .dateTime.weekday(.wide).month().day())).padding(.horizontal, 4)
                     Panel(padding: 0) {
@@ -232,6 +241,11 @@ private struct MonthView: View {
                 }
             }
             .padding(.horizontal, 14).padding(.vertical, 8)
+            .contentShape(Rectangle())   // the whole page turns the month, not only the grid
+            // Before the rows: a swipe across one must not open it. Up and down still scrolls.
+            .highPriorityGesture(DragGesture(minimumDistance: 30).onEnded { v in
+                if abs(v.translation.width) > abs(v.translation.height) { withAnimation(.snappy(duration: 0.18)) { day = LocalDate(year: day.year, month: day.month, day: 1).adding(months: v.translation.width < 0 ? 1 : -1) } }
+            })
         }
     }
     private func cell(_ d: LocalDate, _ on: [AgendaItem]) -> some View {

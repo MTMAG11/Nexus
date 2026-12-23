@@ -108,8 +108,7 @@ private struct ExportButton: View {
     var body: some View {
         Button("Export a backup") {
             guard let store = model.store else { return }
-            let u = URL.cachesDirectory.appendingPathComponent("Nexus \(model.today).nexusbackup")
-            do { try? FileManager.default.removeItem(at: u); try Backup.export(store, to: u); file = u } catch { failed = true }
+            do { let u = try AccountBook.newCopy(named: "Nexus \(model.today).nexusbackup"); try Backup.export(store, to: u); file = u } catch { failed = true }
         }
         .accessibilityIdentifier("export")
         if let file { ShareLink("Save “\(file.lastPathComponent)”", item: file) }

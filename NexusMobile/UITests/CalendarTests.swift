@@ -1,10 +1,12 @@
 import XCTest
 
 final class CalendarTests: PhoneCase {
+    /// A finger from right to left at this height.
+    private func drag(on y: CGFloat) { let o = app.coordinate(withNormalizedOffset: .zero), w = app.frame.width; o.withOffset(CGVector(dx: w * 0.8, dy: y)).press(forDuration: 0.05, thenDragTo: o.withOffset(CGVector(dx: w * 0.2, dy: y))) }
     /// Made in California, read in Auckland: the hour written does not move.
     func testNewEventSurvivesTravel() {
         launch(); tab("Calendar"); app.buttons["new-event"].tap(); let f = see("event-title"); f.tap(); f.typeText("Study group"); app.buttons["save-event"].tap(); says("item-Study group", "11:00")
-        again(zone: "Pacific/Auckland"); tab("Calendar"); says("item-Study group", "11:00", "after flying"); shot("travelling")
+        again(zone: "Pacific/Auckland"); says("today-facts", "school time"); tab("Calendar"); says("item-Study group", "11:00", "after flying"); shot("travelling")
         press("clock"); app.buttons["Local time"].tap(); see("day-2026-12-17").tap(); says("item-Study group", "8:00", "19:00 UTC on Auckland's clock")
     }
     func testOneRepeatOnly() {
@@ -16,10 +18,14 @@ final class CalendarTests: PhoneCase {
         again(now: "2026-12-30T18:20:00Z"); tab("Calendar"); see("item-Robotics club", 8, "the week after is still there")
     }
     func testMonthAndToday() {
-        launch(); tab("Calendar"); app.segmentedControls.buttons["Month"].tap(); see("month-2026-12-18").tap(); text("Dentist"); app.swipeLeft(); XCTAssertTrue(el("month-2027-01-15").waitForExistence(timeout: 6)); shot("january")
+        launch(); tab("Calendar"); app.segmentedControls.buttons["Month"].tap(); see("month-2026-12-18").tap(); text("Dentist"); drag(on: el("month-2026-12-18").frame.midY); see("month-2027-01-15", 6, "a swipe on the grid"); press("month-back"); see("month-2026-12-18").tap()
+        drag(on: el("agenda-Dentist").exists ? el("agenda-Dentist").frame.midY : app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Dentist'")).firstMatch.frame.midY); see("month-2027-01-15", 6, "a swipe below it"); press("month-on"); see("month-2027-02-10"); shot("february")
+        press("month-back"); press("month-back"); see("month-2026-12-16").tap()   // a full day: on the small phone, more than fits under the month
+        let last = el("month-2026-12-18"), was = still(last).frame.midY; if app.frame.height < 860 { app.swipeUp(); XCTAssertLessThan(still(last).frame.midY, was - 20, "up and down still scrolls, from a row too"); app.swipeDown() }
+        see("month-2026-12-18").tap()
         app.navigationBars.buttons["Today"].tap(); see("month-2026-12-16")
     }
     func testLandscapeWeek() {
-        launch(); tab("Calendar"); XCUIDevice.shared.orientation = .landscapeLeft; text("Dentist"); shot("landscape-week"); XCUIDevice.shared.orientation = .portrait
+        launch(); tab("Calendar"); XCUIDevice.shared.orientation = .landscapeLeft; see("item-Dentist"); text("due or all day"); shot("landscape-week"); XCUIDevice.shared.orientation = .portrait
     }
 }

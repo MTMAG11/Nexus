@@ -33,6 +33,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses }
     init() {
         if let z = Launch.value("zone").flatMap(TimeZone.init(identifier:)) { setenv("TZ", z.identifier, 1); tzset(); NSTimeZone.resetSystemTimeZone(); NSTimeZone.default = z }
         AppPaths.productName = "Nexus"; AppPaths.replicaPrefix = "phone"
+        AccountBook.clearCopies()
         if Launch.has("reset") { eraseEverythingForATest() }
         do { book = try AccountBook.load(); if let a = book.current { try open(a) } } catch { problem = "\(error.localizedDescription)" }
         if book.current == nil, problem == nil, let s = Launch.value("sample").flatMap(SampleData.Scene.init) { startSample(s); if let t = Launch.value("theme") { change { var l = $0.preferences.look ?? LookState(); l.theme = t; $0.preferences.look = l } } }
@@ -132,11 +133,19 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses }
         school = SchoolState(); school.lastRead = s.data.syncRuns.filter { $0.status != .failed }.map(\.date).max(); sync = SyncState(); sync.load(a)
         reload()
     }
+    /// Pictures are kept in the open account's folder, so the account never changes under a running exchange.
+    private var isExchanging: Bool {
+        if sync.isRunning { notice = Notice(text: "Still exchanging with your devices. Try again in a moment.") }
+        return sync.isRunning
+    }
+    func exchangeToEnd() async { for _ in 0..<300 where sync.isRunning { try? await Task.sleep(for: .milliseconds(100)) } }
     func use(_ id: UUID) {
+        guard !isExchanging else { return }
         guard let a = book.accounts.first(where: { $0.id == id }), id != book.currentID else { return }
         do { try open(a); book.currentID = id; try book.save(); tab = .today } catch { notice = Notice(text: "That account could not be opened. \(error.localizedDescription)"); if let old = book.current { try? open(old) } }
     }
     @discardableResult func add(_ a: PhoneAccount) -> Bool {
+        guard !isExchanging else { return false }
         do { try open(a); book.accounts.append(a); book.currentID = a.id; try book.save(); return true } catch { problem = error.localizedDescription; return false }
     }
     func update(_ body: (inout PhoneAccount) -> Void) {
@@ -155,12 +164,13 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses }
     }
     /// Removes an account's data from this phone: its folder, its secrets and its web session.
     func remove(_ id: UUID) async {
+        await exchangeToEnd(); guard !isExchanging else { return }
         guard let a = book.accounts.first(where: { $0.id == id }) else { return }
         if book.currentID == id { store = nil; home = nil; AppPaths.home = nil; data = AppData(); grades = [:]; derive() }
         for n in Secrets.Name.allCases { try? Secrets.write(nil, n, id) }
         SyncState.forget(id)
         if let w = a.webSession { await SchoolSession.forget(w) }
-        try? FileManager.default.removeItem(at: AccountBook.home(id))
+        AccountBook.clearCopies(); try? FileManager.default.removeItem(at: AccountBook.home(id))
         book.accounts.removeAll { $0.id == id }
         if book.currentID == id { book.currentID = nil }
         do { try book.save(); if book.currentID == nil, let next = book.accounts.first { use(next.id) } } catch { problem = error.localizedDescription }

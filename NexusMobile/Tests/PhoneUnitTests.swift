@@ -27,4 +27,14 @@ import NexusCore
         XCTAssertEqual(Due.text(e(-1, nil), today: today, clock: clock), "Yesterday"); XCTAssertEqual(Due.text(e(9, nil), today: today, clock: clock), "Dec 25")
     }
     func testEveryPictureNamedIsInTheApp() { for g in Scenes.groups { for (id, name) in g.1 { XCTAssertNotNil(Bundle.main.url(forResource: id, withExtension: "gif"), name) } } }
+    func testCopiesDoNotOutliveAnAccount() throws {
+        let f = try AccountBook.newCopy(named: "handout.pdf"); try Data("x".utf8).write(to: f); XCTAssertTrue(FileManager.default.fileExists(atPath: f.path)); AccountBook.clearCopies(); XCTAssertFalse(FileManager.default.fileExists(atPath: f.path))
+    }
+    /// The account must not change while an exchange may still be writing pictures into its folder.
+    func testAccountStaysPutDuringAnExchange() {
+        let m = MobileModel(), was = m.book.currentID; m.startSample(.empty); let first = m.book.currentID; m.startSample(.empty); let second = m.book.currentID
+        XCTAssertNotEqual(first, second); m.sync.isRunning = true; m.use(first!); XCTAssertEqual(m.book.currentID, second); XCTAssertEqual(AppPaths.home?.lastPathComponent, second!.uuidString); XCTAssertFalse(m.add(PhoneAccount(kind: .local, name: "x")))
+        m.sync.isRunning = false; m.use(first!); XCTAssertEqual(m.book.currentID, first); XCTAssertEqual(AppPaths.home?.lastPathComponent, first!.uuidString)
+        let done = expectation(description: "removed"); Task { await m.remove(first!); await m.remove(second!); XCTAssertFalse(FileManager.default.fileExists(atPath: AccountBook.home(first!).path)); if let was { m.use(was) }; done.fulfill() }; wait(for: [done], timeout: 15)
+    }
 }

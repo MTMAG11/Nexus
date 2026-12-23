@@ -113,9 +113,7 @@ struct SchoolSite: Equatable {
     func webView(_ w: WKWebView, navigationAction: WKNavigationAction, didBecome d: WKDownload) { d.delegate = self }
     func webView(_ w: WKWebView, navigationResponse: WKNavigationResponse, didBecome d: WKDownload) { d.delegate = self; isLoading = true }
     func download(_ d: WKDownload, decideDestinationUsing r: URLResponse, suggestedFilename name: String) async -> URL? {
-        let folder = URL.cachesDirectory.appendingPathComponent("Attachments/\(UUID().uuidString)", isDirectory: true)
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        saving = folder.appendingPathComponent(name.isEmpty ? "Attachment" : (name as NSString).lastPathComponent); return saving
+        saving = try? AccountBook.newCopy(named: name.isEmpty ? "Attachment" : (name as NSString).lastPathComponent); return saving
     }
     func downloadDidFinish(_ d: WKDownload) { isLoading = false; file = saving }
     func download(_ d: WKDownload, didFailWithError e: Error, resumeData: Data?) { isLoading = false; problem = SchoolProblem(e) }

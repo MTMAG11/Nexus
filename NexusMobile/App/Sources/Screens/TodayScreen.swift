@@ -42,7 +42,7 @@ struct TodayScreen: View {
     }
     private func subtitle(_ g: [WorkSection.Kind: [WorkEntry]]) -> String {
         let due = (g[.today] ?? []).count + (g[.starred] ?? []).filter { $0.day == model.today }.count
-        return [model.clock.text(model.today, .dateTime.month(.wide).day()), model.day.day.label, due > 0 ? "\(due) due today" : nil].compactMap { $0 }.joined(separator: " · ")
+        return [model.clock.text(model.today, .dateTime.month(.wide).day()), model.day.day.label, due > 0 ? "\(due) due today" : nil, model.travelling && !model.showsLocalTime ? "school time" : nil].compactMap { $0 }.joined(separator: " · ")
     }
 }
 

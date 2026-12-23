@@ -4,7 +4,7 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-23, V1.4.4 (calendar) complete on `feature/v1.4.4` and pushed for review; Nexus Mobile continues on its own branch.
+Last updated: 2026-12-23, on `feature/mobile-alpha`: first Nexus Mobile alpha, built on the V1.4.4 calendar branch. Neither is merged.
 
 ## State
 
@@ -31,8 +31,17 @@ without them.** What changed and why: `docs/calendar.md` (what time an event has
   same minute share one mark.
 - Look at the calendar without touching the screen: `NEXUSDESK_SHOTS=<folder> NEXUSDESK_SIZES=940x620,1680x1000` (Debug, test data).
 
-**Nexus Mobile:** branch `feature/mobile-alpha`, started from this one; its own HANDOFF has the state. Lab it grew from:
-`~/NexusExperiments/2026-12-23-mobile-calendar/` (one command: `mobile-sim.sh`), results in `docs/planning-1.4.4/experiments.md`.
+**Nexus Mobile, alpha 0.1.0:** branch `feature/mobile-alpha`, worktree `~/Github/Nexus-Mobile`, on top of `feature/v1.4.4` (merge that one first; bring its later
+changes in with `git merge feature/v1.4.4`). **No merge or release without the owner.** How it is made, how to run and install it: `docs/mobile.md`.
+- Works in the simulator, on invented data: Today, Tasks, Calendar, Courses, appearance, accounts, sign-in and reading against an invented school, attachments,
+  calendar link, exchange between two phones through a folder, backup export.
+- **Never tried:** a real iPhone, a real school's sign-in, a real Schoology page inside the app, a real calendar link in this app, iCloud Drive's own delays, VoiceOver by ear.
+- **Not built:** Desk's screen for the folder exchange (the core is ready), iCloud, reminders, restoring a backup on the phone, editing the timetable on the phone,
+  what-if and GPA, widgets (deferred by the owner), reading in the background.
+- Core changes Desk also gets from this branch: tasks have shared values (`tk:`, never sent to the extension), public initialisers on `ImportPayload`, the product's
+  name and data folder can be set (`AppPaths`). Desk behaves as before; its tests pass.
+- The Xcode project is generated and not committed. There is no CI job for Mobile yet (GitHub's Mac machines were scarce and have an older Xcode).
+- Seen, not explained: in one test run XCTest kept waiting 60 s for "animations complete" while the app was idle.
 
 Notes that still matter from 1.4.3 (details in the development log and `docs/audit-1.4.3.md`):
 - `nx:look` holds only sync stamps; the looks themselves are in the backup. A restore does not push looks to Desk until they are changed (intended).
@@ -94,6 +103,10 @@ Not decided by the owner yet except where marked.
   run 61, first_run 21, history 8, links 11, grades 16, backup 5, calendar_sync 19, desk_sync 25, appearance_sync 43, calendar_drag 12. Upgrades to the
   branch from 1.4.3.1, 1.4.3, 1.4.2.5 and 1.0.2; a 1.4.3.1 Desk database opened by the new build. Upgrades from all 27 beta packages
   to the branch: 27 of 27, 0 failures. CI's older Xcode could not compile two long expressions in Desk's calendar (local builds could); split, no change in behaviour.
+- **Nexus Mobile (2026-12-23), one complete run on the final app code, 0 failures:** 33 screen tests across iPhone 18 Pro Max, 17e and 18 Pro (iOS 27.3 simulators), 7 unit
+  tests, the exchange between two phones in three steps. Also 0 failures: the tour in the dark theme (before the month page's swipe changed), Shared 491 in four zones and
+  on iOS (1 skipped, needs a signed app), Desk's tests on this branch. The accessibility audit leaves out the contrast of rows behind the bottom bars. A signed-in reading is
+  tested against `NexusMobile/lab`, an invented school, only.
 - **For the documentation task:** `make check` and a privacy scan only. Nothing else applies.
 - **Still required, always:** the owner's check on their real Chrome and Schoology; the full battery before any version ships.
   Procedure for the battery: run `NexusExtension/scripts/test.sh`, Desk `scripts/test.sh` and a Desk Release build, then every

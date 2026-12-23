@@ -11,7 +11,7 @@ It is developed as separate products that share one repository and can be built,
 |---|---|---|
 | [**Nexus Desk**](NexusDesk/README.md) | Native macOS app: dashboard, schedule, calendar, tasks, projects, notes and Schoology assignments | In development. Built and installed from source |
 | [**Nexus Extension**](NexusExtension/README.md) | Chrome extension that reads your own Schoology courses and sends assignments to Nexus Desk | In development. Not published; loaded unpacked |
-| Nexus Mobile | Native iPhone app | Planned ([roadmap](docs/roadmap.md)). Not started |
+| [Nexus Mobile](docs/mobile.md) | Native iPhone app: today, tasks, calendar, courses and grades | Alpha, on its own branch. Runs in the simulator |
 | Website | Public product site | Planned. Not started |
 | Shared | Code or protocols used by more than one product, only where that proves necessary | Planned. Not started |
 
@@ -31,13 +31,14 @@ Nothing here is published to the Mac App Store, the Chrome Web Store or any othe
 Shared/           Swift package NexusCore: models, engines, sync, persistence (no UI, no platform transport)
 NexusDesk/        Mac app: NexusDesk.xcodeproj, App/, Config/, the Chrome bridge, scripts/, docs/
 NexusExtension/   Chrome extension: manifest.json, src/, tests/, scripts/
+NexusMobile/      iPhone app: project.yml (the Xcode project is generated), App/, Tests/, UITests/, lab/, scripts/
 Contracts/        Test vectors both languages must answer identically
 docs/             architecture.md, versioning.md, integration.md, sync.md, development.md ...
 Nexus.xcworkspace Open in Xcode
 version.json      The one public version
 ```
 
-Future products get their own top-level folder (`NexusMobile/`, `Website/`) when work on them starts.
+Future products get their own top-level folder (`Website/`) when work on them starts.
 Both products share one public version, `version.json` (see [docs/versioning.md](docs/versioning.md)).
 
 ## Get started
