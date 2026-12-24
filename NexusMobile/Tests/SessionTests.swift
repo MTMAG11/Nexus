@@ -148,4 +148,17 @@ import NexusCore
             await m.remove(a); m.use(local); try await m.restoreBackup(mine, password: nil); XCTAssertEqual(m.book.current?.school, alice); XCTAssertEqual(m.book.current?.kind, .school); XCTAssertEqual(m.data.syncLink?.account, alice)
         }
     }
+
+    /// Schoology's own sign-in is a cookie with no date: it lives as long as the store that holds it. Each reading opens a page of its own and lets go of it.
+    func testASessionOutlivesThePageThatMadeIt() async throws {
+        let id = UUID()
+        func cookies(_ s: SchoolSession) async -> [HTTPCookie] { await s.web.configuration.websiteDataStore.httpCookieStore.allCookies() }
+        func open() async -> SchoolSession { let s = SchoolSession(site: SchoolSite(host: "example.schoology.com"), session: id); s.web.loadHTMLString("<p>x", baseURL: nil); try? await Task.sleep(for: .seconds(1)); return s }
+        var s: SchoolSession? = await open()
+        await s!.web.configuration.websiteDataStore.httpCookieStore.setCookie(HTTPCookie(properties: [.name: "SESSinvented", .value: "1", .domain: "example.schoology.com", .path: "/"])!)
+        let before = await cookies(s!).map(\.name); XCTAssertEqual(before, ["SESSinvented"])
+        s!.close(); s = nil; try await Task.sleep(for: .seconds(5))
+        let next = await open(), after = await cookies(next).map(\.name)
+        XCTAssertEqual(after, ["SESSinvented"], "the next page is signed in too")
+    }
 }

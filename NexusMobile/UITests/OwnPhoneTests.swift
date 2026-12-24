@@ -36,6 +36,78 @@ final class OwnPhoneTests: PhoneCase {
         app.activate(); tab("Tasks")
         XCTAssertTrue(came, "the reminder came"); putBack(); XCTAssertFalse(mine().firstMatch.exists, "its own tasks are gone")
     }
+    private var again: XCUIElement { app.buttons["Sign in"].firstMatch }
+    private func rest(_ s: Double) -> Bool { let end = Date().addingTimeInterval(s); while Date() < end { let r = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Reading Schoology'")).firstMatch.exists; if !r { return true }; sleep(2) }; return false }
+    private func signInAgain() throws {
+        tab("Today")
+        // It begins a moment after opening, and then takes a while to notice that nobody is signed in.
+        let going = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Reading Schoology'")).firstMatch, end = Date().addingTimeInterval(20); while Date() < end, !going.exists, !again.exists { usleep(500_000) }
+        say("came to rest: \(rest(240))"); shot("1-opened")
+        if again.exists {
+            say("signed out on opening"); again.tap(); sleep(8); shot("2-sign-in")
+            let web = app.webViews.firstMatch
+            if web.exists {
+                guard !web.secureTextFields.firstMatch.exists else { say("a password is wanted"); throw XCTSkip("the owner signs in") }
+                let who = web.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '@' AND (elementType == %d OR elementType == %d)", XCUIElement.ElementType.link.rawValue, XCUIElement.ElementType.button.rawValue))
+                say("accounts offered: \(who.count)"); guard who.count == 1 else { throw XCTSkip("the owner chooses") }
+                who.firstMatch.tap(); say("account chosen: one touch"); sleep(10); shot("3-after-choice")
+            }
+            XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30), "back in Nexus"); sleep(3); let t = Date(); say("read after signing in: \(rest(260)), \(Int(Date().timeIntervalSince(t))) s"); shot("4-read"); XCTAssertFalse(again.exists, "signed in, and read")
+        } else { say("still signed in on opening") }
+    }
+    /// Signs in again with what the school's sign-in service remembers, then reads twice. Types nothing: it stops at a password, and at more than one account.
+    func testSignInLasts() throws {
+        #if targetEnvironment(simulator)
+        throw XCTSkip("the real school only")
+        #else
+        try signInAgain()
+        for n in 1...2 { settings(); app.buttons["Read Schoology now"].firstMatch.tap(); let t = Date(); app.navigationBars.buttons.firstMatch.tap(); tab("Today"); sleep(2); say("reading \(n) came to rest: \(rest(260)), \(Int(Date().timeIntervalSince(t))) s"); shot("5-reading-\(n)"); XCTAssertFalse(again.exists, "reading \(n) is signed in too") }
+        #endif
+    }
+    private func say(_ t: String) { print("own: \(t)"); XCTContext.runActivity(named: t) { _ in } }
+    /// The real search answers. A common word, so that nothing about the owner's school is written here. Nothing is added.
+    func testRealSearch() throws {
+        #if targetEnvironment(simulator)
+        throw XCTSkip("the real search only")
+        #else
+        settings(); let add = app.buttons["Add a Schoology account"], all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Accounts' OR label BEGINSWITH 'Add or switch'")).firstMatch
+        for _ in 0..<5 where !all.isHittable { app.swipeUp() }; all.tap(); XCTAssertTrue(add.waitForExistence(timeout: 6)); add.tap()
+        let f = see("school-search"); f.tap(); let t = Date(); f.typeText("lincoln high"); let found = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'school-Lincoln'"))
+        XCTAssertTrue(found.firstMatch.waitForExistence(timeout: 20), "the real search answers"); say("schools shown: \(found.count) after \(Int(Date().timeIntervalSince(t))) s"); shot("search"); app.buttons["Cancel"].firstMatch.tap()
+        #endif
+    }
+    /// Opens the attachment of one assignment. Which one comes from outside (OWN_WORK), so no real title is written here.
+    func testAttachment() throws {
+        guard let work = ProcessInfo.processInfo.environment["OWN_WORK"], let file = ProcessInfo.processInfo.environment["OWN_FILE"] else { throw XCTSkip("OWN_WORK and OWN_FILE say which") }
+        try signInAgain(); tab("Tasks"); let f = app.searchFields.firstMatch; for _ in 0..<3 where !f.isHittable { app.swipeDown() }; f.tap(); f.typeText(work)
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'row-' AND identifier CONTAINS %@", work)).firstMatch; XCTAssertTrue(row.waitForExistence(timeout: 8)); row.tap()
+        let link = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", file)).firstMatch; for _ in 0..<6 where !(link.exists && link.isHittable) { app.swipeUp() }; shot("work"); say("name shown once: \(!link.label.contains("_"))"); link.tap()
+        sleep(8)
+        let who = app.webViews.firstMatch.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '@' AND (elementType == %d OR elementType == %d)", XCUIElement.ElementType.link.rawValue, XCUIElement.ElementType.button.rawValue))
+        if who.count == 1 { say("the school asks for the account first"); who.firstMatch.tap(); sleep(12) }; shot("file")
+    }
+    /// The real Schoology in Enhanced Schoology, only looked at: pages are opened and one menu, nothing is typed, sent, handed in or marked.
+    func testSchoologyLook() throws {
+        #if targetEnvironment(simulator)
+        throw XCTSkip("the real school only")
+        #else
+        guard let me = Bundle.main.bundleIdentifier, let r = me.range(of: ".mobile.uitests") else { throw XCTSkip("no such app") }
+        let s = XCUIApplication(bundleIdentifier: me[..<r.lowerBound] + ".schoology"), web = s.webViews.firstMatch; s.launch(); sleep(10); shot("a-opened")
+        if !s.buttons["tab-Today"].waitForExistence(timeout: 15) || web.links.matching(NSPredicate(format: "label CONTAINS '@'")).firstMatch.exists {
+            guard !web.secureTextFields.firstMatch.exists else { say("a password is wanted"); throw XCTSkip("the owner signs in") }
+            let who = web.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '@' AND (elementType == %d OR elementType == %d)", XCUIElement.ElementType.link.rawValue, XCUIElement.ElementType.button.rawValue))
+            say("accounts offered: \(who.count)"); guard who.count == 1 else { throw XCTSkip("the owner chooses") }; who.firstMatch.tap(); sleep(12); shot("b-after-choice")
+        }
+        XCTAssertTrue(s.buttons["tab-Today"].waitForExistence(timeout: 20), "signed in"); continueAfterFailure = true
+        func wide(_ n: String) { say("\(n): back \(s.descendants(matching: .any).matching(identifier: "page-back").firstMatch.exists), notice \(s.descendants(matching: .any).matching(identifier: "notice").firstMatch.exists)") }
+        for t in ["Today", "Courses", "Grades"] { let b = s.buttons["tab-\(t)"]; if b.exists { b.tap(); sleep(6); shot("c-\(t)") } }
+        for n in ["Schoology home", "Messages", "Notifications"] {
+            s.buttons["More"].tap(); let b = s.buttons[n]; guard b.waitForExistence(timeout: 5) else { say("\(n) is not in the menu"); continue }; b.tap(); sleep(8); shot("d-\(n)"); wide(n)
+        }
+        s.buttons["More"].tap(); s.buttons["Schoology home"].tap(); sleep(8)
+        for n in ["Courses", "Groups"] { let b = web.descendants(matching: .any).matching(NSPredicate(format: "label == %@", n)).firstMatch; if b.exists, b.isHittable { b.tap(); sleep(3); shot("e-menu-\(n)"); b.tap(); sleep(1) } else { say("header has no \(n) to touch") } }
+        #endif
+    }
     /// After a run that was cut off before it could tidy up.
     func testPutBack() { putBack(); XCTAssertFalse(mine().firstMatch.exists) }
 

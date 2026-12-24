@@ -8,7 +8,9 @@ import WebKit
         for (n, a) in m.book.accounts.enumerated() {
             guard let w = a.webSession else { print("account \(n + 1): no web session kept"); continue }
             print("account \(n + 1):")
-            for c in await WKWebsiteDataStore(forIdentifier: w).httpCookieStore.allCookies().sorted(by: { $0.name < $1.name }) { print("  " + line(c)) }
+            // A store that no page has used yet answers with nothing.
+            let c = WKWebViewConfiguration(); c.websiteDataStore = WebStores.open(w); let page = WKWebView(frame: .zero, configuration: c); page.loadHTMLString("<p>", baseURL: nil); try? await Task.sleep(for: .seconds(2)); defer { page.stopLoading() }
+            for c in await c.websiteDataStore.httpCookieStore.allCookies().sorted(by: { $0.name < $1.name }) { print("  " + line(c)) }
         }
         print("end of sign-in report")
     }

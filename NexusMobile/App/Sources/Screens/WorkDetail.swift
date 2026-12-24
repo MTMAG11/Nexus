@@ -55,10 +55,11 @@ struct AssignmentScreen: View {
                         } }
                     }
                     if !a.details.isEmpty { Panel { Text(linked(a.details)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) } }
-                    if !a.resources.isEmpty {
+                    let files = ResourceLink.tidy(a.resources)      // work read before 2026-12-25 still has the double names
+                    if !files.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
-                            SectionTitle(text: "Attachments and links", count: a.resources.count).padding(.horizontal, 4)
-                            Panel(padding: 0) { VStack(spacing: 0) { ForEach(a.resources, id: \.self) { r in ResourceRow(link: r) { open(r.url, title: r.title) } } } }
+                            SectionTitle(text: "Attachments and links", count: files.count).padding(.horizontal, 4)
+                            Panel(padding: 0) { VStack(spacing: 0) { ForEach(files, id: \.self) { r in ResourceRow(link: r) { open(r.url, title: r.title) } } } }
                         }
                     }
                     if !a.notes.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "My notes").padding(.horizontal, 4); Panel { Text(a.notes).textSelection(.enabled) } } }

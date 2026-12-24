@@ -80,7 +80,7 @@ import NexusCore
     func use(_ t: Place) async { guard let p = place, p.id != t.id else { return }; shut(); await erase(p); book.remove(p.id); book.open(t.id); await open(t) }
     /// The stranger's sign-in ends here, and begins again in an account of its own.
     func addStranger() async { guard let p = place else { return }; let s = p.school; shut(); await forget(p); await add(s) }
-    private func store(_ p: Place) -> WKWebsiteDataStore { p.isFirst ? .default() : WKWebsiteDataStore(forIdentifier: p.id) }
+    private func store(_ p: Place) -> WKWebsiteDataStore { p.isFirst ? .default() : WebStores.open(p.id) }
     private func forget(_ p: Place) async { await store(p).removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) }
     private func erase(_ p: Place) async {
         await forget(p)

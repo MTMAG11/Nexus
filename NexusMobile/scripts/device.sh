@@ -50,11 +50,13 @@ SIGN=(DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic "CODE_SIGN_IDENTITY=App
 full() { ! grep -qiE "maximum number of (installed )?apps|0xe8008021|free development profile" "$1" || note full "three apps of a free account are on the phone already. Make room with: scripts/device.sh clean"; }
 tests() { # label, seconds, tests...
   local l=$1 t=$2 only=() rc; shift 2; for x in "$@"; do only+=("-only-testing:NexusMobileUITests/$x"); done
-  perl -e 'alarm shift; exec @ARGV' "$t" xcodebuild test -project NexusMobile.xcodeproj -scheme NexusMobile -destination "id=$PHONE" -derivedDataPath $DD -allowProvisioningUpdates "${SIGN[@]}" "${only[@]}" > out/device-$l.log 2>&1 & local p=$!
+  perl -e 'alarm shift; exec @ARGV' "$t" xcodebuild test -project NexusMobile.xcodeproj -scheme NexusMobile -destination "id=$PHONE" -derivedDataPath $DD -allowProvisioningUpdates -collect-test-diagnostics never "${SIGN[@]}" "${only[@]}" > out/device-$l.log 2>&1 & local p=$!
+  # No diagnostics: after a failure Xcode would copy the phone's own logs, with its owner's name and places, to this Mac.
   # What is going on, while it goes on.
   while kill -0 $p 2>/dev/null; do sleep "${TICK:-5}"; local now; now=$(grep -oE "[A-Za-z]+Tests test[A-Za-z]+\]' (started|passed|failed)" out/device-$l.log 2>/dev/null | tail -1); [ -z "$now" ] || [ "$now" = "${last:-}" ] || { last=$now; echo "  $(date +%H:%M:%S) ${now/\]\'/}"; }; done
   wait $p; rc=$?; [ $rc != 142 ] || note stopped "after ${t}s"
   note "$([ $rc = 0 ] && echo passed || echo FAILED)" "$(grep -c "' passed (" out/device-$l.log) passed, $(grep -c "' failed (" out/device-$l.log) failed (NexusMobile/out/device-$l.log)"
+  ! grep -q "enabling automation mode" out/device-$l.log || note waiting "the phone asks for its passcode, to let tests touch it. Enter it, then run this again. Nothing was changed"
   [ $rc = 0 ] || { problems out/device-$l.log; full out/device-$l.log; }; return $rc
 }
 case "$what" in
