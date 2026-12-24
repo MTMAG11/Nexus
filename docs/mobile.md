@@ -1,7 +1,7 @@
 # Nexus Mobile
 
-A native iPhone app (SwiftUI, iOS 17 and later) on the same core as Nexus Desk. **Alpha, on `feature/mobile-alpha`; never yet run on a real phone, a real
-Schoology account or iCloud.** Planning that led here: `docs/planning-1.4.4/`. Design rules: `DESIGN.md`, "Nexus Mobile".
+A native iPhone app (SwiftUI, iOS 17 and later) on the same core as Nexus Desk. **Alpha, on `feature/mobile-alpha`; first run on
+the owner's iPhone with real Schoology on 2026-12-24, never yet with iCloud.** Planning that led here: `docs/planning-1.4.4/`. Design rules: `DESIGN.md`, "Nexus Mobile".
 
 ## Run it
 
@@ -33,6 +33,10 @@ One device or a few tests: `NexusMobile/scripts/sim-test.sh only "iPhone 17e" Wo
 
 - Sign-in happens on the school's own page inside the app. Nexus never sees the password, does not read or copy cookies, and does not disguise the app
   as a browser. **If Google or a school refuses sign-in inside apps, the app says so** and offers the calendar link instead.
+- **The sign-in lasts until the app is fully closed** (seen on a real phone): Schoology's own session ends with it. Google remembers the account, so signing in again was
+  a tap there. What was read stays. Copying or keeping cookies to avoid this is not allowed.
+- A first reading comes in steps: what is coming up from the calendars, then every folder in up to four rounds, each saved. One long reading ran out of time on a real school.
+- The grade report numbers most courses differently from the course list; the extension's own matching (`report.js`) decides which is which. `scripts/reader-check.py` tries the reader in seconds.
 - Before anything is saved, the page's own user number must be the account's. A different one changes nothing and is reported.
 - Handing in, discussions, tests and messages open on Schoology's own page. Links to other sites open in the browser.
 - The calendar link (Schoology › Calendar › export) needs no sign-in and gives titles and due dates only. It is kept in the keychain.
@@ -73,14 +77,17 @@ opening after 7 days until step 4 is done again, and at most three such apps fit
 
 ### The first session, in this order
 
+Steps 1 to 3 and 5 were done on 2026-12-24, 4 only by a quick look. Open: the attachment, airplane mode, 6, and 7 except the reminder.
+
 | | Do | Learn |
 |---|---|---|
 | 1 | `scripts/device.sh mobile sample` | It opens; scrolling, keyboard, turning, dark, largest text by hand |
 | 2 | `scripts/device.sh test` (type yes) | The touch tests on real hardware. Erases this copy's data, so before any sign-in |
 | 3 | Connect Schoology, the owner signs in | **The question everything waits on.** If refused: note the exact words, use the calendar link |
-| 4 | Compare courses, dates, grades, one attachment with Schoology | Whether the readers understand the real pages on a phone. Change and hand in nothing |
+| 4 | Compare courses, dates, grades, one attachment with Schoology | Whether the readers understand the real pages on a phone. Change and hand in nothing. Then airplane mode by hand: the work is still there |
 | 5 | `scripts/device.sh schoology`, then the same extension in Safari | Whether the prototype deserves to go on, and in which form (`docs/mobile-schoology.md`) |
 | 6 | Settings › Other devices: a folder in iCloud Drive, the same in `make desk-dev` | Whether the free folder is good enough, before paying for anything |
+| | `scripts/device.sh own` | On the app as it is, resetting nothing: a theme is kept, a real reminder arrives. The person allows notifications |
 | 7 | Lock the phone, come back in an hour | Reminders, a session that lasts, background refresh |
 
 ## Tests

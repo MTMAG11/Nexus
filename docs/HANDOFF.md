@@ -4,7 +4,7 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-24, on `feature/mobile-alpha`: Mobile's missing features, Desk in the device exchange, the extension on iPhone. Nothing is merged.
+Last updated: 2026-12-24, on `feature/mobile-alpha`: first session on the owner's iPhone, whose grades are whose in the device exchange. Mobile is not merged.
 
 ## State
 
@@ -36,10 +36,15 @@ Last updated: 2026-12-24, on `feature/mobile-alpha`: Mobile's missing features, 
 
 **Nexus Mobile, alpha 0.1.0, and Enhanced Schoology, a prototype:** branch `feature/mobile-alpha`, worktree `~/Github/Nexus-Mobile`, holding all of `main`. **No merge or release without the owner.** Target: V1.5.0, not to be hurried.
 How Mobile is made, run and installed: `docs/mobile.md`. The extension on iPhone: `docs/mobile-schoology.md`. `make mobile-try` opens both on invented data.
-- **The next step is the owner's iPhone** (planned for 2026-12-24): the table "The first session" in `docs/mobile.md`. `device.sh` builds for a phone but has never installed on one.
+- **First session on a real iPhone, 2026-12-24** (18 Pro Max, iOS 27.3, free Apple Account): both apps install and open; the owner signed in to the real school in both and in Safari;
+  real work, courses and grades appear. The owner's look at grades was quick ("I think it looks good"), not a line-by-line comparison. Touch tests: 19 of 21 passed; the two failures were one contrast fault,
+  since fixed and rechecked in the simulator only. On the app as the owner uses it (`scripts/device.sh own`): a theme is kept
+  after closing, a real reminder arrived on time.
+- **Scores belong to the device that read them:** one received from another device is kept apart (`shared`), never exported or passed on as one's own, and goes when that device withdraws. `DeviceExchangeTests`.
 - Works in the simulator, on invented data: the four tabs, accounts, reading, attachments, calendar link, reminders planning, class times, GPA and what if, backups that restore
   grades and pictures, exchange between Chrome's extension, Desk and two phones through a folder; the extension in Safari and inside an app.
-- **Never tried:** a real iPhone, a real school's sign-in, a real Schoology page inside the app or Safari on iPhone, iCloud Drive's own delays, a reminder arriving, background refresh, VoiceOver by ear.
+- **Not tried on a real phone:** iCloud Drive between phone and Mac, an attachment, offline (a test cannot: airplane mode cuts the Mac's link, so the person does it), background refresh,
+  VoiceOver by ear, grades compared line by line, Schoology's other pages in Enhanced Schoology.
 - **Not built:** iCloud's own database, widgets (deferred by the owner), a link between the extension on a phone and other devices.
 - Core changes Desk also gets from this branch: `DeviceExchange` and the Other Devices settings, shared task values (`tk:`, never sent to the extension), an optional
   `beside` part in backups, an optional `gpa` in preferences. Older builds pass over both.
@@ -128,6 +133,6 @@ Not decided by the owner yet except where marked.
 
 ## Recommended next steps
 
-1. Continue Nexus Mobile on its branch: the real iPhone first.
+1. Nexus Mobile on its branch: what is left under "Not tried on a real phone", then Schoology's header above Nexus in Enhanced Schoology.
 2. With the next release, split the version tracks (`docs/versioning.md`).
 3. Keep this file and the development log up to date as you go, not at the end only.

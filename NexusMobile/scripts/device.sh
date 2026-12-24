@@ -4,6 +4,7 @@
 #   scripts/device.sh             build, install and open Nexus Mobile (invented student: "device.sh mobile sample")
 #   scripts/device.sh schoology   the same for Enhanced Schoology, with its Safari extension
 #   scripts/device.sh test        touch tests on the phone with the invented student. ERASES this test copy's data, so do it before signing in
+#   scripts/device.sh own         looks and a real reminder on the app as it is: resets nothing, removes its own tasks. The person allows notifications
 #   scripts/device.sh build       build for a phone without signing: works without a phone or an account
 # NexusMobile/device.local holds two lines and is never committed:
 #   TEAM=XXXXXXXXXX               Xcode > Settings > Accounts, or a target's Signing tab
@@ -38,6 +39,10 @@ fi
 [ -n "$TEAM" ] && [ -n "$PHONE" ] || { ./scripts/device.sh check; exit 2; }
 # A bundle identifier must be nobody else's in the world, so it is made from the team.
 ID="dev.nexus.$(echo "$TEAM" | tr 'A-Z' 'a-z')"; SIGN=(DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic "CODE_SIGN_IDENTITY=Apple Development" NEXUS_ID="$ID" "NEXUS_MARK= Dev")
+if [ "$what" = own ]; then
+  perl -e 'alarm shift; exec @ARGV' 900 xcodebuild test -project NexusMobile.xcodeproj -scheme NexusMobile -destination "id=$PHONE" -derivedDataPath DD-device -allowProvisioningUpdates "${SIGN[@]}" "-only-testing:NexusMobileUITests/OwnPhoneTests${2:+/$2}" > out/device-own.log 2>&1
+  rc=$?; grep -E "' (passed|failed) \(|reminder came|airplane mode was" out/device-own.log | sed 's/.*NexusMobileUITests\.//'; [ $rc = 0 ] || grep "error:" out/device-own.log | sed 's/.*error: //' | sort -u | head -6; exit $rc
+fi
 if [ "$what" = test ]; then
   read -r -p "This erases everything in the Nexus Dev app on the phone. Type yes: " a; [ "$a" = yes ] || exit 1
   perl -e 'alarm shift; exec @ARGV' 900 xcodebuild test -project NexusMobile.xcodeproj -scheme NexusMobile -destination "id=$PHONE" -derivedDataPath DD-device -allowProvisioningUpdates "${SIGN[@]}" \

@@ -1,18 +1,18 @@
 # Enhanced Schoology on iPhone: what works, and what to choose
 
 Prototype on `feature/mobile-alpha`, written 2026-12-24. This is Schoology itself with Nexus's look and tools: the phone's counterpart of Nexus Extension.
-Nexus Mobile (`docs/mobile.md`) is a different thing, the counterpart of Nexus Desk. **Everything here was seen in the iOS 27.3 simulator against an invented
-school. No real school, no real iPhone yet.**
+Nexus Mobile (`docs/mobile.md`) is a different thing, the counterpart of Nexus Desk. **Findings come from the iOS 27.3 simulator and an invented
+school, unless they say "real phone"** (the owner's iPhone and school, 2026-12-24).
 
 ## Findings
 
 | Question | Answer | How it is known |
 |---|---|---|
-| Does Nexus Extension run in Safari on iPhone? | **Yes**, from its own source, unchanged | `SafariTests`: turned on in Settings, allowed for the site, draws on the page, workspace opens |
+| Does Nexus Extension run in Safari on iPhone? | **Yes**, from its own source, unchanged | `SafariTests`: turned on in Settings, allowed for the site, draws on the page, workspace opens. Real phone: the owner turned it on, signed in and says it works at a readable size |
 | Does it run inside an app of ours? | **Yes.** From iOS 18.4 an app may load a web extension into its own web view (`WKWebExtension`) | `AppTests`: courses, artwork, grade report, GPA and the background reading; kept after a restart |
 | Does it run on a page kept on the Home Screen? | **No.** The page opens, and stays signed in, but no extension runs there | `SafariTests` asserts it, so a change by Apple will show |
 | Can we open an assignment in the official Schoology app? | **No.** The app claims one address only, `app.schoology.com/mobile/go` | Apple's public copy of Schoology's link file, read 2026-12-24 |
-| Does a real school's sign-in work in an app? | **Unknown.** Google refuses sign-in inside apps; other sign-ins may not. Schoology's site is also behind a service that checks browsers | To be tried by the owner on the phone. It is not to be worked around |
+| Does a real school's sign-in work in an app? | **Yes, at the owner's school**, which signs in through Google. Another school's may still refuse; that is not to be worked around | Real phone, in Enhanced Schoology and in Nexus Mobile. It lasts until the app is fully closed |
 
 ## Recommendation
 
@@ -36,7 +36,8 @@ The app target `EnhancedSchoology` embeds the extension and loads that same copy
 
 ## Known limits
 
-- Schoology's own pages on a narrow screen, beside Nexus, have not been seen: the invented pages are plain. Expect work there after the first real look.
+- Schoology serves these views a page made for a desktop, which the phone shrank until nothing was readable. `phone.js` now sets the width of the phone. Still open: Schoology's own header
+  stays above Nexus, and its account menu is cut off at the right edge. Its other pages have hardly been looked at.
 - iOS may stop a background page after some seconds. A long first reading may need several visits; the extension already records an interrupted one and goes on.
 - A site must be allowed once per extension in Safari ("Always Allow").
 - Handing in work, quizzes and discussions are Schoology's own pages in both. Never tried with real work, and not to be.

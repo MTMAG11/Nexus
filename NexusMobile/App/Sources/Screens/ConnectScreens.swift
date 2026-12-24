@@ -42,7 +42,7 @@ struct SignInScreen: View {
                         Section {
                             TextField("school.schoology.com", text: $address).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL).submitLabel(.go).onSubmit(open).accessibilityIdentifier("school-address")
                             if bad { Text("Enter the address you use for Schoology. It ends in schoology.com.").font(.footnote).foregroundStyle(look.danger) }
-                        } header: { Text("Your school’s Schoology address") } footer: { Text("You sign in on your school’s own page. Nexus never sees your password, and what it reads stays on this phone.\n\nEarly version: this has been tried only with an invented school. Some schools’ sign-in may refuse to open inside an app; the calendar link in Settings works without signing in.") }
+                        } header: { Text("Your school’s Schoology address") } footer: { Text("You sign in on your school’s own page. Nexus never sees your password, and what it reads stays on this phone.\n\nEarly version: tried with one real school so far. Some schools’ sign-in may refuse to open inside an app; the calendar link in Settings works without signing in.") }
                         Section { Button("Continue", action: open).accessibilityIdentifier("continue") }
                     }
                 }

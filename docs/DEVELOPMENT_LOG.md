@@ -527,3 +527,18 @@ once the branch's own CI passed and the calendar checks were complete.
   not know a brand new iCloud calendar for a moment. The app's own store had all five dates throughout. The check now waits; no defect in Desk.
 - **Checkpoint:** everything in HANDOFF, "Tests". `history` and `links` first failed because two scripts wanted the same port at once; run alone, both pass.
 - **CI:** two runs lost a job because GitHub had no free Mac (0 steps ran). The job was run again until it had really run.
+
+## 2026-12-24, evening: whose grades are whose, and the first session on a real iPhone (Claude Opus 5.6, Claude Code)
+
+Owner's brief: check whether scores received from another device are passed on as one's own, fix it, then put the phone before new features. The owner did every sign-in, trust and permission.
+- **The suspicion was right.** B passed on A's scores as B's own, so A's withdrawal did not reach C, and a received score could replace one's own. A score now says who read it, and only its reader
+  shares it. Five tests, three devices.
+- **Real phone** (18 Pro Max, iOS 27.3, free Apple Account): sign-in through Google works in both apps, and the extension works in Safari. What only the real school showed:
+  - Schoology serves a desktop page, shrunk until unreadable; the app also stayed on it after signing in. Both fixed.
+  - Reading every folder at once ran out of time and kept nothing. Now what is coming up first, then rounds, each kept.
+  - Most courses had no grade and graded work was called late, because the report numbers courses differently. The extension's own matching is now used.
+  - Class names in the calendar had too little contrast (2 of 21 touch tests). Fixed, rechecked in the simulator only.
+  - A sign-in ends when the app is fully closed. The agent had first said it would be kept; it was wrong.
+- **By test on the owner's own copy:** a theme kept after closing; a reminder delivered on time; its tasks removed afterwards.
+- **A mistake:** a test turned airplane mode on, which cut the Mac's link before it could turn it off. It stayed on about a minute until a second test put it back. That test is gone; offline is checked by hand.
+- **Not shown:** see HANDOFF, "Not tried on a real phone". The owner's word on grades was "I think it looks good", not a comparison.
