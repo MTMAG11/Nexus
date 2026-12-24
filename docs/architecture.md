@@ -11,7 +11,7 @@ Nexus/
   Shared/                 Swift package NexusShared -> library NexusCore. No UI, no platform transport.
     Sources/NexusCore/      Models, Persistence (SQLite, migrations, backup), Sync (reconciler, shared values, bridge
                             request handler), Timetable + Logic (schedule and recurrence engines), ICal
-    Tests/NexusCoreTests/   361 tests; also read the contracts below
+    Tests/NexusCoreTests/   522 tests; also read the contracts below
   Contracts/              language-independent test vectors both languages must answer identically
   NexusDesk/              the Mac product
     NexusDesk.xcodeproj     the app and the bridge tool (committed; Xcode is the source of truth)

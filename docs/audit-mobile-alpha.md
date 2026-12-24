@@ -35,6 +35,8 @@ test first, then fixed, with a test unless it says otherwise. **All of it was ch
 |---|---|
 | Schoology's page showed below Nexus: the phone's styles outweighed the extension's own hiding | Hidden stays hidden |
 | One school, one account; signing out was the only way to change | Accounts apart, each with its own session and its own extension data. The first keeps the store it had |
+| School search: results vanished with every further letter, and a search cancelled by leaving the page left its wheel turning behind the next one. The likely cause of two test runs in which the app never came to rest (seen twice on 2026-12-24, never on demand, so the link is not proven) | Results stay until newer ones; the wheel stops however a search ends; a test chooses a school while the next search is going |
+| Somebody else signing in where an account was took over its name (found in review, never released) | Asked: sign in as the first one, or add another account |
 | A failed download or page replaced the page one was on | A line at the bottom; the page stays |
 | "Try again" always went home | Goes to the page that failed. **A form is never sent again by the app** |
 | Account menu cut off, pages as wide as a desk | Header wraps, menus and dialogs take the phone's width, wide tables scroll on their own |

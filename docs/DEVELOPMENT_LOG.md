@@ -542,3 +542,15 @@ Owner's brief: check whether scores received from another device are passed on a
 - **By test on the owner's own copy:** a theme kept after closing; a reminder delivered on time; its tasks removed afterwards.
 - **A mistake:** a test turned airplane mode on, which cut the Mac's link before it could turn it off. It stayed on about a minute until a second test put it back. That test is gone; offline is checked by hand.
 - **Not shown:** see HANDOFF, "Not tried on a real phone". The owner's word on grades was "I think it looks good", not a comparison.
+
+## 2026-12-24, night: signing in, finding a school, setup from the Mac, and an audit (Claude Opus 5.6, Claude Code)
+
+Owner's brief: make both phone apps usable every day, fix first run and signing in, review the code of the last days. The phone was not available, so everything here is from simulators.
+- **Why a sign-in did not last,** in two parts. Ours: every sign-in made a new web store, so Google had forgotten the person too, and a page on the way through a sign-in service was read as "signed out".
+  Theirs: Schoology's session appears to be one that ends with the browser, and it asks Google to show the choice of account every time. The first is fixed; the second is one touch and stays.
+- **School search:** Schoology's own sign-in page has one that answers without an account. Used for what a student types, nothing else. There is no official directory.
+- **Audit:** `docs/audit-mobile-alpha.md`. The worst: a restore that could end half done, a backup that could go into another person's account, and a script that could erase the owner's copy.
+- **Mistakes on the way.** The first fix for a time limit that did not work let one question to a page cancel another, so nothing was read after signing in; the tests found it. The code of a
+  used setup could not be stored and ended the app. A test server was reset by hand while a test used it, and a test script was edited while it ran; both runs were thrown away and repeated. Three simulators
+  with builds beside them were too much for the Mac and looked like failures; the limits were raised, not the checks lowered.
+- **Not shown:** anything of this on a real phone, or against a real school's pages.
