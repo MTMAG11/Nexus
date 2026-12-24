@@ -17,6 +17,14 @@ import NexusCore
         pending?.cancel()
         pending = Task { @MainActor [weak m] in
             try? await Task.sleep(for: .milliseconds(400)); guard !Task.isCancelled, let m else { return }
+            await fill(m)
+        }
+    }
+    /// At once, and over when it returns: in the background nothing goes on afterwards.
+    func planNow(_ m: MobileModel) async { guard Launch.now == nil else { return }; pending?.cancel(); let t = Task { await fill(m) }; pending = t; await t.value }
+    /// Another account is opened, or this one is removed: what it already showed goes as well as what it planned.
+    func clear() { pending?.cancel(); center.removeAllPendingNotificationRequests(); center.removeAllDeliveredNotifications() }
+    private func fill(_ m: MobileModel) async {
             center.removeAllPendingNotificationRequests()
             guard await allowed() == true, !Task.isCancelled else { return }
             for n in NotificationPlanner.plan(m.data, now: Date(), calendar: m.calendar) {
@@ -25,7 +33,6 @@ import NexusCore
                 try? await center.add(UNNotificationRequest(identifier: n.id, content: c, trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(1, n.date.timeIntervalSinceNow), repeats: false)))
                 if Task.isCancelled { return }
             }
-        }
     }
     nonisolated func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions { [.banner, .sound] }
 }

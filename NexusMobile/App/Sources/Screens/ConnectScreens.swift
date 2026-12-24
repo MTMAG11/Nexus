@@ -18,66 +18,97 @@ struct ConnectionLine: View {
                     Text(p.text).foregroundStyle(look.quiet)
                 }
             }
+            else if model.school.isUnfinished { Text("Not everything has been read yet. It goes on when you come back.").foregroundStyle(look.quiet) }
         }
-        .font(.footnote).padding(.horizontal, 4).sheet(isPresented: $signingIn) { SignInScreen() }.accessibilityIdentifier("connection")
+        .font(.footnote).padding(.horizontal, 4).sheet(isPresented: $signingIn) { SignInScreen(again: model.book.current?.school) }.accessibilityIdentifier("connection")
     }
 }
 
-/// Signing in happens on the school's own page. Nexus learns only which account it was.
+/// Signing in happens on the school's own page. Nexus learns only which account it was. For an account that is here already (`again`) the school's
+/// page opens at once, with whatever the school and Google remember from last time; `setup` is what a Mac said.
 struct SignInScreen: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
     @Environment(\.dismiss) private var dismiss
-    @State private var address = ""
-    @State private var bad = false
-    @State private var session: (id: UUID, page: SchoolSession)?
+    var again: SyncAccount?
+    var setup: SetupCode?
+    /// After the account is open. Nothing here means: close.
+    var next: (() -> Void)?
+    @State private var going: Going?
     @State private var grades = true
     @State private var kept = false
+    private struct Going { var id: UUID, page: SchoolSession, school: School, isNew: Bool }
+    private var expected: SyncAccount? { setup?.account ?? again }
     var body: some View {
-        NavigationStack {
-            Group {
-                if let s = session { SignInPage(session: s.page, grades: $grades, useLink: { self.session = nil }) { who in kept = true; dismiss(); Task { await model.connect(who, session: s.id, grades: grades) } } }
-                else {
-                    Form {
-                        Section {
-                            TextField("school.schoology.com", text: $address).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL).submitLabel(.go).onSubmit(open).accessibilityIdentifier("school-address")
-                            if bad { Text("Enter the address you use for Schoology. It ends in schoology.com.").font(.footnote).foregroundStyle(look.danger) }
-                        } header: { Text("Your school’s Schoology address") } footer: { Text("You sign in on your school’s own page. Nexus never sees your password, and what it reads stays on this phone.\n\nEarly version: tried with one real school so far. Some schools’ sign-in may refuse to open inside an app; the calendar link in Settings works without signing in.") }
-                        Section { Button("Continue", action: open).accessibilityIdentifier("continue") }
-                    }
-                }
-            }
-            .formScreen(look).navigationTitle("Connect Schoology").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        Group {
+            if let g = going { SignInPage(session: g.page, start: g.school, expected: expected, strict: setup != nil, grades: $grades, back: back, restart: { begin(g.school, fresh: true) }) { who in finish(who, g) }.id(g.id) }
+            else if expected == nil { Form { SchoolPicker(quiet: look.quiet, wrong: look.danger, elsewhere: "It uses an address of its own, which Nexus cannot open yet. Your due dates can still come from the calendar link in Settings.") { begin($0, fresh: true) } } }
+            else { Color.clear }
         }
-        .onAppear { if address.isEmpty, let h = model.book.current?.school?.host, model.book.current?.kind == .school { address = h == SchoolSite.labHost ? "lab" : h } }
-        .onDisappear { if !kept, let id = session?.id { session = nil; Task { await SchoolSession.forget(id) } } }
+        .formScreen(look).navigationTitle(again != nil ? "Sign in again" : "Connect Schoology").navigationBarTitleDisplayMode(.inline)
+        .modifier(OwnBar(alone: setup == nil) { dismiss() })
+        .onAppear { if going == nil, let e = expected { begin(School(host: e.host), fresh: false) } }
+        .onDisappear { going?.page.close(); if !kept { discard() } }
     }
-    private func open() {
-        guard let site = SchoolSite(typed: address) else { bad = true; return }
-        bad = false; let id = UUID(), page = SchoolSession(site: site, session: id); page.open("home"); session = (id, page)
+    /// A sign-in that was given up leaves nothing. One that belongs to an account stays with it.
+    private func discard() { if let g = going, g.isNew { Task { await SchoolSession.forget(g.id) } }; going = nil }
+    private func back() { going?.page.close(); discard(); if expected != nil { dismiss() } }
+    private func begin(_ s: School, fresh: Bool) {
+        going?.page.close(); discard()
+        let mine = fresh ? nil : expected.flatMap { e in model.book.accounts.first { $0.school == e && $0.kind != .sample }?.webSession }, id = mine ?? UUID()
+        let page = SchoolSession(site: SchoolSite(host: s.host), session: id, hostIsOpen: s.hostIsOpen && expected == nil); page.open(URL(string: s.start)!); going = Going(id: id, page: page, school: s, isNew: mine == nil)
     }
+    private func finish(_ who: SyncAccount, _ g: Going) {
+        guard !kept else { return }; kept = true
+        SchoolList.add(g.school.hostIsOpen && who.host != School.common ? School(host: who.host) : g.school, .standard)
+        let answer = again != nil ? model.book.accounts.first { $0.school == who }?.readsGrades ?? grades : grades
+        let reading = Task { await model.connect(who, session: g.id, grades: answer) }
+        if let next { Task { while model.data.syncLink?.account != who, !model.school.isReading { if reading.isCancelled { break }; try? await Task.sleep(for: .milliseconds(50)) }; next() } } else { dismiss() }
+    }
+}
+/// A sheet of its own has a bar; a step of another one uses that one's.
+private struct OwnBar: ViewModifier {
+    var alone: Bool, cancel: () -> Void
+    func body(content: Content) -> some View { if alone { NavigationStack { content.toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: cancel) } } } } else { content } }
 }
 private struct SignInPage: View {
     @Environment(\.look) private var look
     @ObservedObject var session: SchoolSession
+    var start: School, expected: SyncAccount?, strict: Bool
     @Binding var grades: Bool
-    var useLink: () -> Void, done: (SyncAccount) -> Void
+    var back: () -> Void, restart: () -> Void, done: (SyncAccount) -> Void
+    @State private var took = false
+    private var isOther: Bool { if let w = session.user, let e = expected { return w != e }; return false }
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 6) { Image(systemName: "lock.fill").font(.caption2); Text(session.web.url?.host ?? session.site.host).lineLimit(1); if session.isLoading { ProgressView().controlSize(.mini) } }.font(.footnote).foregroundStyle(look.quiet).padding(.vertical, 6)
-            WebBox(web: session.web)
-            VStack(alignment: .leading, spacing: 10) {
-                if session.refusedByGoogle { Text("Google does not allow signing in inside other apps").font(.headline); Text("That is Google’s decision and Nexus respects it. The calendar link in Settings works without signing in.").font(.subheadline).foregroundStyle(look.quiet); Button("Back", action: useLink) }
-                else if let p = session.problem { Text(p.title).font(.headline); Text(p.text).font(.subheadline).foregroundStyle(look.quiet); Button("Try again") { session.open("home") } }
-                else if let who = session.user {
-                    Text("You are signed in").font(.headline)
-                    Toggle("Also read my grades", isOn: $grades)
-                    Button { done(who) } label: { Text("Read my schoolwork").frame(maxWidth: .infinity, minHeight: 34).foregroundStyle(look.onAccent) }.buttonStyle(.borderedProminent).accessibilityIdentifier("read-now")
-                }
-            }
-            .padding(session.user != nil || session.problem != nil || session.refusedByGoogle ? 16 : 0).background(look.panel)
+            if session.user == nil {
+                HStack(spacing: 6) { Image(systemName: "lock.fill").font(.caption2).accessibilityHidden(true); Text(session.web.url?.host ?? session.site.host).lineLimit(1); if session.isLoading { ProgressView().controlSize(.mini) } }.font(.footnote).foregroundStyle(look.quiet).padding(.vertical, 6)
+                ZStack { WebBox(web: session.web).ignoresSafeArea(.container, edges: .bottom); if session.problem != nil || session.refusedByGoogle { trouble.frame(maxWidth: .infinity, maxHeight: .infinity).background(look.ground) } }
+            } else { signedIn }
         }
+        .onChange(of: session.user) { _, w in if let w, w == expected, !strict, !took { took = true; done(w) } }        // the same person again: nothing to ask
+    }
+    @ViewBuilder private var trouble: some View {
+        if session.refusedByGoogle { EmptyNote(symbol: "hand.raised", title: "Google does not allow signing in here", text: "For this account Google wants its own app or browser. Your due dates can still come from the calendar link in Settings.", action: ("Back", back)) }
+        else if let p = session.problem { EmptyNote(symbol: "wifi.exclamationmark", title: p == .offline ? p.title : "The school’s page did not open", text: p == .offline ? "Signing in needs a connection." : "Try again, or go back and check the school.", action: ("Try again", { session.open(URL(string: start.start)!) })) }
+    }
+    /// The school's page has done its part and is as wide as a desk: what is asked next is asked here.
+    private var signedIn: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Spacer()
+            Image(systemName: isOther ? "person.crop.circle.badge.questionmark" : "checkmark.circle").font(.system(size: 44)).foregroundStyle(isOther ? look.warning : look.positive).accessibilityHidden(true)
+            Text(isOther ? "That is a different account" : "You’re signed in").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            if isOther {
+                Text(strict ? "Your Mac uses another Schoology account. Sign in here with that one." : "This is not the account that was open here. Its data stays as it is.").foregroundStyle(look.quiet)
+                Spacer()
+                Button { restart() } label: { Text("Sign in as someone else").frame(maxWidth: .infinity, minHeight: 38).foregroundStyle(look.onAccent) }.buttonStyle(.borderedProminent).accessibilityIdentifier("other-person")
+                if !strict { Button { session.user.map(done) } label: { Text("Open it as another account").frame(maxWidth: .infinity, minHeight: 38) }.buttonStyle(.bordered).accessibilityIdentifier("add-person") }
+            } else {
+                Toggle("Read my grades too", isOn: $grades).accessibilityIdentifier("with-grades")
+                Spacer()
+                Button { if !took { took = true; session.user.map(done) } } label: { Text("Continue").frame(maxWidth: .infinity, minHeight: 38).foregroundStyle(look.onAccent) }.buttonStyle(.borderedProminent).disabled(took).accessibilityIdentifier("read-now")
+            }
+        }.padding(24)
     }
 }
 
@@ -105,15 +136,15 @@ struct SchoolPage: View {
             guard session == nil, let a = model.book.current, let id = a.webSession, let who = a.school else { return }
             let s = SchoolSession(site: SchoolSite(host: who.host), session: id); s.openOutside = { openURL($0) }; s.open(link.url); session = s
         }
-        .onDisappear { Task { await model.readAfterVisiting() } }
+        .onDisappear { session?.close(); session = nil; Task { await model.readAfterVisiting() } }
     }
     private struct PageBody: View {
         @Environment(\.look) private var look
         @ObservedObject var session: SchoolSession
         var body: some View {
-            WebBox(web: session.web).overlay(alignment: .top) { if session.isLoading { ProgressView().padding(8).background(look.panel, in: Circle()).padding(8) } }
+            WebBox(web: session.web).overlay(alignment: .top) { if session.isLoading || session.files.isSaving { ProgressView().padding(8).background(look.panel, in: Circle()).padding(8) } }
                 .overlay { if let p = session.problem { VStack(spacing: 10) { EmptyNote(symbol: "wifi.exclamationmark", title: p.title, text: p.text, action: ("Try again", { session.web.reload() })) }.frame(maxWidth: .infinity, maxHeight: .infinity).background(look.ground) } }
-                .quickLookPreview($session.file)
+                .quickLookPreview(Bindable(session.files).shown, in: session.files.files)
         }
     }
 }

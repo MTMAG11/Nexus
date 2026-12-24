@@ -9,19 +9,18 @@ extension MobileModel {
         let u = try AccountBook.newCopy(named: "Nexus \(today).nexusbackup")
         try Backup.export(store, to: u, password: password, beside: try BackupExtras.gather(store.data, home: home)); return u
     }
-    /// Puts a backup in place of what is here. A copy of what was here is kept first, and grades recorded since are added to, not lost.
+    /// Puts a backup in place of what is here, all of it or none (`FullRestore`). A copy of what was here is kept first, and grades recorded since are added to, not lost.
     func restoreBackup(_ url: URL, password: String?) async throws {
         guard let store, let home, let a = book.current else { throw StoreError("No account is open.") }
-        let file = try Backup.read(url, password: password), whose = file.data.syncLink?.account
-        if let whose, let mine = a.school ?? data.syncLink?.account, whose != mine { throw StoreError("This backup belongs to another Schoology account. Open or add that account first.") }
+        let file = try Backup.read(url, password: password), whose = file.data.syncLink?.account, mine = data.syncLink?.account ?? a.school
+        try file.check(for: mine)
+        if let whose, mine == nil, book.accounts.contains(where: { $0.school == whose }) { throw StoreError("This backup belongs to a Schoology account that is already on this phone. Open that account first.") }
         school.reading = nil; await exchange.stop()
-        guard book.currentID == a.id else { return }
-        let backups = home.appendingPathComponent("Backups")
-        try Backup.export(store, to: backups.appendingPathComponent("with-grades-before-restore.nexusbackup"), beside: try BackupExtras.gather(store.data, home: home))
-        try Backup.restore(url, into: store, password: password, safetyDirectory: backups)
-        try file.beside?.put(home: home, account: whose ?? data.syncLink?.account)
+        guard book.currentID == a.id else { throw StoreError("Another account was opened meanwhile. Nothing was restored.") }
+        defer { reload() }                                          // also when it was undone
+        try FullRestore.run(file, into: store, home: home, account: mine, safety: home.appendingPathComponent("Backups"))
         if whose != nil, a.school == nil { update { $0.school = whose; $0.kind = .school } }
-        reload(); reminders.plan(self); syncSoon()
+        syncSoon()
     }
 }
 

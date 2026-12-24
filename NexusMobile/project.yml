@@ -12,6 +12,7 @@ targets:
     platform: iOS
     sources:
       - App/Sources
+      - Common
       - { path: App/Assets.xcassets }
       - { path: App/Readers, buildPhase: resources }
       # The extension's own files, used as they are: one set of page readers, one set of artwork.
@@ -37,6 +38,7 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: Scan the setup code on your Mac, or the sign-in code your school gave you.
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [com.nexusdesk.mobile.refresh]
         # Only for the invented school on this Mac (debug builds). Everything else must be https.
@@ -51,15 +53,15 @@ targets:
     type: bundle.ui-testing
     platform: iOS
     sources: [UITests]
-    dependencies: [{ target: NexusMobile }]
+    dependencies: [{ target: NexusMobile }, { package: NexusShared, product: NexusCore }]
     settings: { base: { GENERATE_INFOPLIST_FILE: "YES", PRODUCT_BUNDLE_IDENTIFIER: $(NEXUS_ID).mobile.uitests } }
   # Enhanced Schoology, a prototype beside Nexus Mobile: see Enhanced/README.md.
   EnhancedSchoology:
     type: application
     platform: iOS
     deploymentTarget: "18.4"
-    sources: [Enhanced/App, { path: App/Assets.xcassets }]
-    dependencies: [{ target: NexusSafari, embed: true }]
+    sources: [Enhanced/App, Common, { path: App/Assets.xcassets }]
+    dependencies: [{ target: NexusSafari, embed: true }, { package: NexusShared, product: NexusCore }]
     settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(NEXUS_ID).schoology, PRODUCT_NAME: EnhancedSchoology, ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon, ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor } }
     info:
       path: Enhanced/App/Info.plist
@@ -70,7 +72,7 @@ targets:
         UILaunchScreen: { UIColorName: LaunchGround }
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         ITSAppUsesNonExemptEncryption: false
-        NSCameraUsageDescription: Take a picture to hand in with your work.
+        NSCameraUsageDescription: Take a picture to hand in with your work, or scan the sign-in code your school gave you.
         NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
   NexusSafari:
     type: app-extension

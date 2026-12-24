@@ -14,18 +14,23 @@ import NexusCore
 }
 
 extension MobileModel {
-    /// The other devices first, which is quick; then Schoology, if it has been a while. iOS ends this after about half a minute and may cancel it.
-    func refreshInBackground() async {
+    /// The other devices first, which is quick; then what is coming up in Schoology, if it has been a while. iOS allows about half a minute for all
+    /// of it and ends an app that takes longer, so this stops itself before, and at once when iOS says so.
+    func refreshInBackground(within limit: Duration = .seconds(24)) async {
         NexusMobileApp.askForRefresh(); tick()
-        await syncDevices()
-        if !Task.isCancelled, isConnected, school.lastRead.map({ Date().timeIntervalSince($0) > 1800 }) ?? true { await readSchoology() }
-        reminders.plan(self); try? await Task.sleep(for: .seconds(1))
+        let work = Task { await syncDevices(); if !Task.isCancelled, wantsReading { await readSchoology(inBackground: true) } }
+        let clock = Task { try await Task.sleep(for: limit); work.cancel(); await exchange.stop() }
+        await withTaskCancellationHandler { await work.value } onCancel: { work.cancel(); Task { @MainActor in await self.exchange.stop() } }
+        clock.cancel()
+        guard !Task.isCancelled else { return }
+        await reminders.planNow(self)
     }
 }
 
 struct RootView: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.scenePhase) private var phase
+    @State private var showsSetup = false
     @State private var systemIsDark = UITraitCollection.current.userInterfaceStyle == .dark
 
     var body: some View {
@@ -47,14 +52,21 @@ struct RootView: View {
         }
         .environment(\.look, look).fontDesign(look.design).tint(look.accent)
         .background(SystemStyle(isDark: $systemIsDark))
+        .sheet(isPresented: $showsSetup) { SetupScreen().environment(\.look, look).tint(look.accent) }
+        .onChange(of: model.wantsSetup) { _, w in guard w else { return }; model.wantsSetup = false; Task { try? await Task.sleep(for: .milliseconds(model.book.current == nil ? 0 : 700)); showsSetup = true } }      // once the settings are out of the way
         .preferredColorScheme(follows ? nil : look.dark ? .dark : .light)
+        .task {
+            #if DEBUG
+            if Launch.has("signin-report") { await SignInReport.run(model) }
+            #endif
+        }
         .task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(5)); model.tick() } }
         .onChange(of: phase, initial: true) { _, p in
             if p == .background { NexusMobileApp.askForRefresh() }
             guard p == .active else { return }
             model.tick()
             Task {
-                if Launch.now == nil || Launch.value("school") != nil, model.isConnected, model.school.lastRead.map({ model.now.timeIntervalSince($0) > 1800 }) ?? true || Launch.value("school") != nil { await model.readSchoology() }
+                if Launch.now == nil || Launch.value("school") != nil, model.isConnected, model.wantsReading || Launch.value("school") != nil { await model.readSchoology() }
                 await model.syncDevices()
             }
         }
@@ -79,14 +91,14 @@ struct WelcomeScreen: View {
             HStack(spacing: 0) { ForEach(["aurora", "koi-pond", "snow-fox"], id: \.self) { n in CourseArt(course: { var c = Course(name: n, colorHex: "#5550d6"); c.cover = "lib:px-\(n)"; return c }(), mayMove: true).frame(height: 250).clipped() } }.accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 10) {
                 Text("Nexus").font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
-                Text("Your classes, your work and your own plans, in one place. Everything stays on this phone.").foregroundStyle(look.quiet)
+                Text("Your classes, your work and your own plans, in one place.").foregroundStyle(look.quiet)
             }
             .padding(24)
             Spacer()
             VStack(spacing: 10) {
                 Button { signingIn = true } label: { Text("Connect Schoology").frame(maxWidth: .infinity, minHeight: 38).foregroundStyle(look.onAccent) }.buttonStyle(.borderedProminent)
-                Button { model.startLocal() } label: { Text("Start without it").frame(maxWidth: .infinity, minHeight: 38) }.buttonStyle(.bordered).accessibilityIdentifier("start-local")
-                Button("Look around with a sample student") { model.startSample() }.font(.subheadline).frame(minHeight: 44).accessibilityIdentifier("start-sample")
+                Button { model.wantsSetup = true } label: { Text("Set up from your Mac").frame(maxWidth: .infinity, minHeight: 38) }.buttonStyle(.bordered).accessibilityIdentifier("from-mac")
+                HStack { Button("Start without Schoology") { model.startLocal() }.accessibilityIdentifier("start-local"); Spacer(); Button("See a sample") { model.startSample() }.accessibilityIdentifier("start-sample") }.font(.subheadline).frame(minHeight: 44)
             }
             .padding(24)
         }

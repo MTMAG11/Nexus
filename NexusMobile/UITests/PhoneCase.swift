@@ -3,13 +3,14 @@ import XCTest
 /// Invented data only. The day, the hour and the phone's zone are given at launch, so a test means the same on any Mac, on any day.
 class PhoneCase: XCTestCase {
     let app = XCUIApplication()
+    static let lab = "http://127.0.0.1:" + (ProcessInfo.processInfo.environment["LABPORT"] ?? "8765")
     override func setUp() { continueAfterFailure = false; XCUIDevice.shared.orientation = .portrait }
     /// Wednesday, 10:20 in the morning at the school.
     static let wednesday = "2026-12-16T18:20:00Z", saturday = "2026-12-19T18:20:00Z"
 
     func launch(_ sample: String? = "busy", reset: Bool = true, zone: String = "America/Los_Angeles", now: String = PhoneCase.wednesday, args extra: [String] = []) {
         app.terminate()
-        app.launchArguments = (reset ? ["-reset"] : []) + (sample.map { ["-sample", $0] } ?? []) + ["-zone", zone, "-now", now] + extra; app.launch()
+        app.launchArguments = (reset ? ["-reset"] : []) + (sample.map { ["-sample", $0] } ?? []) + ["-zone", zone, "-now", now, "-labport", String(Self.lab.suffix(4))] + extra; app.launch()
     }
     func again(zone: String = "America/Los_Angeles", now: String = PhoneCase.wednesday, _ extra: [String] = []) { launch(nil, reset: false, zone: zone, now: now, args: extra) }
     func shot(_ n: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }

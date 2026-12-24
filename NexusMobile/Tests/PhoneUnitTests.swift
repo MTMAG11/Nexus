@@ -4,8 +4,6 @@ import NexusCore
 
 @MainActor final class PhoneUnitTests: XCTestCase {
     func testOnlySchoologyAddresses() {
-        for bad in ["", "example.com", "http://school.schoology.com", "schoology.com.evil.com", "evilschoology.com", "javascript:alert(1)", "lab.schoology.com"] { XCTAssertNil(SchoolSite(typed: bad), bad) }
-        XCTAssertEqual(SchoolSite(typed: " https://School.schoology.com/home ")?.host, "school.schoology.com"); XCTAssertEqual(SchoolSite(typed: "app.schoology.com")?.origin, "https://app.schoology.com")
         for u in ["http://a.schoology.com/x", "https://schoology.com.evil.com", "https://docs.google.com"] { XCTAssertFalse(SchoolSession.isSchool(URL(string: u)), u) }
         XCTAssertTrue(SchoolSession.isSchool(URL(string: "https://files.schoology.com/a.pdf")))
     }

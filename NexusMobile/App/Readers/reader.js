@@ -15,13 +15,16 @@ if (args.mode === 'who') return JSON.stringify({ user });
 const host = new URL(origin).host;
 const run = await NexusScanner.run({ origin, mode: args.mode, fetchPage, parseHTML, now: () => Date.now(), cache: args.known || {}, limits: { concurrency: 3, gap: 150, deadline: (args.seconds || 120) * 1000 } });
 const out = { user, status: run.status, complete: !!run.complete, more: run.status === 'timeout' };
-if (args.wantsGrades) {
+const wanted = () => args.wantsGrades && !globalThis.nexusNoGrades;      // taken back while this was reading
+if (wanted()) {
   try {
     const page = await fetchPage(origin + '/grades/grades');
+    out.gradesFailed = page.status !== 200;
     const report = NexusReport.parse(parseHTML(page.text));
     const has = (g) => !!g && (!!g.letter || typeof g.percent === 'number');
     const whose = NexusScope.detectUser(parseHTML(page.text));
-    if (report.ok && (!whose || whose === user)) {
+    if (!report.ok) out.gradesFailed = true;
+    if (wanted() && report.ok && (!whose || whose === user)) {
       // The report often numbers a course differently from the course list, so the extension's own matching decides which is which.
       const found = NexusReport.match(report, { courses: run.courses, items: run.items });
       out.grades = {};

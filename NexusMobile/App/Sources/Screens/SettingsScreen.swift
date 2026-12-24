@@ -18,7 +18,7 @@ struct SettingsScreen: View {
                         HStack { VStack(alignment: .leading, spacing: 2) { Text(a.name).font(.headline); Text(status(a)).font(.footnote).foregroundStyle(look.quiet) }; Spacer(); if model.school.isReading { ProgressView() } }.accessibilityElement(children: .combine).accessibilityIdentifier("account")
                         if model.isConnected { Button("Read Schoology now") { Task { await model.readSchoology() } }.disabled(model.school.isReading) }
                         if a.kind != .sample {
-                            if a.webSession == nil { Button(a.school == nil ? "Connect Schoology" : "Sign in again") { signingIn = true }.accessibilityIdentifier("connect") }
+                            if a.webSession == nil { Button(a.school == nil ? "Connect Schoology" : "Sign in again") { signingIn = true }.accessibilityIdentifier("connect"); if a.school == nil { Button("Set up from your Mac") { model.wantsSetup = true } } }
                             else { Toggle("Read my grades", isOn: Binding { a.readsGrades } set: { if $0 { model.setGrades(true) } else { stoppingGrades = true } }).accessibilityIdentifier("read-grades"); Button("Sign out of Schoology") { leaving = true } }
                             NavigationLink("Calendar link") { FeedScreen() }
                         }
@@ -49,10 +49,12 @@ struct SettingsScreen: View {
                 Button("Remove everything", role: .destructive) { if let id = model.book.currentID { dismiss(); Task { await model.remove(id) } } }
             } message: { Text("Its tasks, events, marks, recorded grades and sign-in are deleted from this phone. Export them first if you want to keep them. This cannot be undone.") }
         }
-        .sheet(isPresented: $signingIn) { SignInScreen() }
+        .sheet(isPresented: $signingIn) { SignInScreen(again: model.book.current?.school) }.onChange(of: model.wantsSetup) { _, w in if w { dismiss() } }
     }
     private func status(_ a: PhoneAccount) -> String {
         if let p = model.school.problem { return p.title }
+        if model.school.gradesFailed { return "Read, but the grades did not answer" }
+        if model.school.isUnfinished { return "Partly read. It goes on when you come back" }
         guard model.isConnected else { return "Not connected to Schoology" }
         return model.school.lastRead.map { "Read " + $0.formatted(.relative(presentation: .named)) } ?? "Not read yet"
     }
@@ -131,12 +133,20 @@ struct SyncScreen: View {
                 }
                 Section { Toggle("Share grades with my devices", isOn: $sharesGrades).accessibilityIdentifier("share-grades"); Toggle("Show grades from my devices", isOn: $takesGrades).accessibilityIdentifier("take-grades") } footer: { Text("Turning sharing off asks other devices to erase the grades this phone gave them. What this phone recorded itself always stays.") }
                 Section { if showsCode { Text(model.pairingKey?.text ?? "").font(.system(.body, design: .monospaced)).textSelection(.enabled).privacySensitive().accessibilityIdentifier("pairing-text") } else { Button("Show the pairing code") { showsCode = true }.accessibilityIdentifier("show-code") } } footer: { Text("Enter this on your other device, with the same folder. Anyone with the code and the folder can read what is shared.") }
-                Section { Button("Stop on this phone", role: .destructive) { Task { await model.stopSync() } } }
+                Section { Button("Stop on this phone", role: .destructive) { Task { await model.stopSync() } }.accessibilityIdentifier("stop-sync") }
+            } else if let folder = model.folderToChoose {
+                Section {
+                    Text(folder.isEmpty ? "Choose the folder your Mac uses." : "Choose the folder “\(folder)”, the one your Mac uses.")
+                    Button("Choose the folder") { choose() }.accessibilityIdentifier("choose-folder")
+                    Button("Forget the pairing code", role: .destructive) { Task { await model.stopSync() } }
+                }
+                if let p = model.sync.problem { Section { Text(p).foregroundStyle(look.warning) } }
             } else {
+                Section { Button("Set up from your Mac") { model.wantsSetup = true }.accessibilityIdentifier("from-mac") } footer: { Text("On the Mac: Settings, Other Devices, Set Up an iPhone.") }
                 Section {
                     TextField("Pairing code from the other device", text: $code, axis: .vertical).font(.system(.body, design: .monospaced)).textInputAutocapitalization(.characters).autocorrectionDisabled().accessibilityIdentifier("pairing-code")
                     if badCode { Text("That code has a mistake in it.").font(.footnote).foregroundStyle(look.danger) }
-                    Button("Choose a folder") { badCode = (try? PairingKey.entered(code)) == nil && !code.isEmpty; guard !badCode else { return }; if let u = Launch.value("folder") { start(URL(fileURLWithPath: u, isDirectory: true)) } else { picking = true } }.accessibilityIdentifier("choose-folder")
+                    Button("Choose a folder") { badCode = (try? PairingKey.entered(code)) == nil && !code.isEmpty; guard !badCode else { return }; choose() }.accessibilityIdentifier("choose-folder")
                 } footer: { Text("Pick a folder your devices can all see, such as one in iCloud Drive. Marks, tasks, events, courses’ looks and themes are shared, sealed with a code only your devices have. Leave the code empty on the first device.") }
                 if let p = model.sync.problem { Section { Text(p).foregroundStyle(look.warning) } }
             }
@@ -147,6 +157,7 @@ struct SyncScreen: View {
         .onChange(of: sharesGrades) { _, on in if let h = model.home, DeviceExchange.sharesGrades(home: h) != on { model.shareGrades(on) } }
         .onChange(of: takesGrades) { _, on in if let h = model.home, DeviceExchange.takesGrades(home: h) != on { model.acceptGrades(on) } }
     }
+    private func choose() { if let u = Launch.value("folder") { start(URL(fileURLWithPath: u, isDirectory: true)) } else { picking = true } }
     private func start(_ u: URL) { guard model.startSync(folder: u, code: code) else { badCode = model.sync.problem == nil; return }; code = ""; Task { await model.syncDevices() } }
 }
 

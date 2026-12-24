@@ -28,6 +28,8 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses }
     var tab = AppTab.today
     var courseToOpen: UUID?
     var notice: Notice?
+    /// "Set up from your Mac" is asked for. It is shown above everything else, since the account it makes replaces the screens below.
+    var wantsSetup = false
     /// Another clock than the school's, while travelling.
     var showsLocalTime = false
     var school = SchoolState()
@@ -39,8 +41,8 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses }
         if let z = Launch.value("zone").flatMap(TimeZone.init(identifier:)) { setenv("TZ", z.identifier, 1); tzset(); NSTimeZone.resetSystemTimeZone(); NSTimeZone.default = z }
         AppPaths.productName = "Nexus"; AppPaths.replicaPrefix = "phone"
         reminders.start(); AccountBook.clearCopies()
-        if Launch.has("reset") { eraseEverythingForATest() }
-        do { book = try AccountBook.load(); if let a = book.current { try open(a) } } catch { problem = "\(error.localizedDescription)" }
+        if Launch.has("reset"), Launch.mayErase { eraseEverythingForATest() }
+        do { book = try AccountBook.load(); if let a = book.current { try open(a); agree() } } catch { problem = "\(error.localizedDescription)" }
         if book.current == nil, problem == nil, let s = Launch.value("sample").flatMap(SampleData.Scene.init) { startSample(s); if let t = Launch.value("theme") { change { var l = $0.preferences.look ?? LookState(); l.theme = t; $0.preferences.look = l } } }
     }
 
@@ -134,6 +136,9 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses }
         let home = try AccountBook.openHome(a.id)
         AppPaths.home = home
         let s = try Store(url: home.appendingPathComponent("nexus.sqlite"))
+        try FullRestore.recover(s, home: home)                      // a restore that was broken off is finished or undone before anything is shown
+        if a.id != self.book.currentID || store == nil { reminders.clear() }
+        try? DeviceExchange.settle(s, home: home)                   // if it cannot now, the exchange refuses to send until it can
         store = s; self.home = home; showsLocalTime = false; notice = nil
         school = SchoolState(); school.lastRead = s.data.syncRuns.filter { $0.status != .failed }.map(\.date).max(); sync = SyncState(); sync.load(a)
         reload()
@@ -142,12 +147,18 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses }
     func use(_ id: UUID) {
         if exchange.isBusy { Task { await exchange.stop(); use(id) }; return }
         guard let a = book.accounts.first(where: { $0.id == id }), id != book.currentID else { return }
-        do { try open(a); book.currentID = id; try book.save(); tab = .today; Task { await syncDevices() } } catch { notice = Notice(text: "That account could not be opened. \(error.localizedDescription)"); if let old = book.current { try? open(old) } }
+        do { try open(a); book.currentID = id; try book.save(); agree(); tab = .today; Task { await syncDevices() } } catch { notice = Notice(text: "That account could not be opened. \(error.localizedDescription)"); if let old = book.current { try? open(old) } }
     }
     @discardableResult func add(_ a: PhoneAccount) -> Bool {
         guard !exchange.isBusy else { notice = Notice(text: "Still exchanging with your devices. Try again in a moment."); return false }
         do { try open(a); book.accounts.append(a); book.currentID = a.id; try book.save(); return true } catch { problem = error.localizedDescription; return false }
     }
+    /// Which Schoology account this is, taken from its data when a restore or a sign-in was broken off between the two.
+    private func agree() {
+        guard let i = book.accounts.firstIndex(where: { $0.id == book.currentID }), book.accounts[i].kind != .sample, let link = data.syncLink?.account, book.accounts[i].school == nil, !book.accounts.contains(where: { $0.school == link }) else { return }
+        update { $0.school = link; $0.kind = .school }
+    }
+    func letGo(of session: UUID) { book.letGo(of: session, except: book.currentID) }
     func update(_ body: (inout PhoneAccount) -> Void) {
         guard let i = book.accounts.firstIndex(where: { $0.id == book.currentID }) else { return }
         body(&book.accounts[i]); do { try book.save() } catch { notice = Notice(text: "That could not be saved.") }
@@ -166,11 +177,12 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses }
     func remove(_ id: UUID) async {
         if book.currentID == id { school.reading = nil; await exchange.stop() }
         guard let a = book.accounts.first(where: { $0.id == id }) else { return }
-        if book.currentID == id { store = nil; home = nil; AppPaths.home = nil; data = AppData(); grades = [:]; derive(); reminders.plan(self) }
+        if book.currentID == id { store = nil; home = nil; AppPaths.home = nil; data = AppData(); grades = [:]; derive(); reminders.clear() }
         for n in Secrets.Name.allCases { try? Secrets.write(nil, n, id) }
         SyncState.forget(id)
         if let w = a.webSession { await SchoolSession.forget(w) }
-        AccountBook.clearCopies(); try? FileManager.default.removeItem(at: AccountBook.home(id))
+        AccountBook.clearCopies()
+        do { if FileManager.default.fileExists(atPath: AccountBook.home(id).path) { try FileManager.default.removeItem(at: AccountBook.home(id)) } } catch { notice = Notice(text: "Some of that account’s files could not be deleted. \(error.localizedDescription)") }
         book.accounts.removeAll { $0.id == id }
         if book.currentID == id { book.currentID = nil }
         do { try book.save(); if book.currentID == nil, let next = book.accounts.first { use(next.id) } } catch { problem = error.localizedDescription }

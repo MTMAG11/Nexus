@@ -5,35 +5,34 @@ import NexusCore
 /// A school's address. Tests use an invented school on this Mac ("lab"), only in debug builds.
 struct SchoolSite: Equatable {
     var host: String
+    #if DEBUG
     var isLab: Bool { host == Self.labHost }
+    #else
+    var isLab: Bool { false }
+    #endif
     static let labHost = "lab.schoology.com"
-    static let lab = URL(string: "http://127.0.0.1:8765")!
+    static let lab = URL(string: "http://127.0.0.1:\(Launch.value("labport") ?? ProcessInfo.processInfo.environment["LABPORT"] ?? "8765")")!
     var origin: String { "https://" + host }
     var base: URL { isLab ? Self.lab : URL(string: origin)! }
     init(host: String) { self.host = host }
-    /// What a student types: "school.schoology.com", or a whole address copied from the browser.
-    init?(typed: String) {
-        let t = typed.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        #if DEBUG
-        if t == "lab" { host = Self.labHost; return }
-        #endif
-        guard !t.isEmpty, let u = URL(string: t.contains("://") ? t : "https://" + t), u.scheme == "https", let h = u.host, h.hasSuffix(".schoology.com"), h != Self.labHost, SyncAccount(host: h, userId: "1").isValid else { return nil }
-        host = h
-    }
     /// The address to load for one of the school's own pages.
     func real(_ u: URL) -> URL { isLab && u.host == host ? URL(string: Self.lab.absoluteString + u.path + (u.query.map { "?" + $0 } ?? ""))! : u }
 }
 
 /// One signed-in web session: its own cookies, kept by WebKit on this phone, shared with no other account and never read by Nexus. The student signs
 /// in on the school's own page. The page readers run where the page cannot see them.
-@MainActor final class SchoolSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
+@MainActor final class SchoolSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
     let site: SchoolSite, web: WKWebView
     @Published private(set) var isLoading = false
     @Published private(set) var problem: SchoolProblem?
     @Published private(set) var user: SyncAccount?
     /// Google's own answer to signing in inside an app. It is respected, not worked around.
     @Published private(set) var refusedByGoogle = false
-    @Published var file: URL?
+    let files = Attachments(folder: AccountBook.copies)
+    /// The school is not known until its page is reached: chosen on Schoology's page, or by a printed code.
+    private let hostIsOpen: Bool
+    /// The one that is reading right now, so that taking back "read my grades" reaches it.
+    private(set) static weak var reading: SchoolSession?
     var openOutside: ((URL) -> Void)?
     private var waiting: [CheckedContinuation<Void, Error>] = []
     private static let world = WKContentWorld.world(name: "NexusReaders")
@@ -41,36 +40,70 @@ struct SchoolSite: Equatable {
 
     static func isSchool(_ u: URL?) -> Bool { guard let u, u.scheme == "https", let h = u.host?.lowercased() else { return false }; return h.hasSuffix(".schoology.com") }
 
-    init(site: SchoolSite, session: UUID) {
-        self.site = site
+    init(site: SchoolSite, session: UUID, hostIsOpen: Bool = false) {
+        self.site = site; self.hostIsOpen = hostIsOpen
         let c = WKWebViewConfiguration(); c.websiteDataStore = WKWebsiteDataStore(forIdentifier: session); c.defaultWebpagePreferences.preferredContentMode = .mobile
         c.preferences.inactiveSchedulingPolicy = .none        // the page that reads is never on screen; iOS would slow it to a crawl
         web = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 700), configuration: c)
         super.init()
         web.navigationDelegate = self; web.uiDelegate = self; web.allowsBackForwardNavigationGestures = true
+        files.failed = { [weak self] e in self?.problem = SchoolProblem(e) }
     }
     func open(_ path: String) { problem = nil; web.load(URLRequest(url: site.base.appendingPathComponent(path), timeoutInterval: 30)) }
     func open(_ url: URL) { problem = nil; web.load(URLRequest(url: site.real(url), timeoutInterval: 30)) }
-    /// Loads a page and waits for it.
-    func arrive(_ path: String) async throws { try await withCheckedThrowingContinuation { waiting.append($0); open(path) } }
+    /// Loads a page and waits until it is there. A school that signs in elsewhere may first pass through several pages by itself, each of which
+    /// looks finished for a moment: only a page that stays, or asks for something, means that nobody is signed in.
+    func arrive(_ path: String) async throws {
+        if let stopped { throw stopped }
+        try await withCheckedThrowingContinuation { waiting.append($0); open(path) }
+        let end = Date().addingTimeInterval(25)
+        while !isHome {
+            if let e = stopped ?? problem { throw e }
+            let still = Date().timeIntervalSince(moved)
+            guard Date() < end, isLoading || still < 4 else { throw SchoolProblem.signedOut }
+            if !isLoading, still > 1, await asksForSomething() { throw SchoolProblem.signedOut }
+            try await Task.sleep(for: .milliseconds(200))
+        }
+    }
+    private var moved = Date()
+    private func asksForSomething() async -> Bool { (try? await web.evaluateJavaScript("[...document.querySelectorAll('input')].some((i) => !['hidden','submit','button'].includes(i.type) && i.offsetParent)", in: nil, contentWorld: Self.world)) as? Bool == true }
+    /// The page is being left: nothing goes on behind it.
+    func close() { files.close(); web.stopLoading(); endAll(CancellationError()) }
+    /// Grades are not to be read any more, also not by the reading that is going on.
+    static func refuseGrades() { guard let r = reading else { return }; r.web.evaluateJavaScript("globalThis.nexusNoGrades = true; 0", in: nil, in: world) { _ in } }
     /// Ends whatever is running, so nothing waits for a page that will not answer.
-    func giveUp() { web.stopLoading(); web.load(URLRequest(url: URL(string: "about:blank")!)); finish(SchoolProblem.failed("Schoology took too long to answer.")) }
+    func giveUp() { web.stopLoading(); web.load(URLRequest(url: URL(string: "about:blank")!)); let e = SchoolProblem.failed("Schoology took too long to answer."); stopped = e; endAll(e); finish(e) }
+    private var stopped: SchoolProblem?
     private func finish(_ e: Error?) { let w = waiting; waiting = []; for c in w { if let e { c.resume(throwing: e) } else { c.resume() } } }
 
-    private var isHome: Bool { web.url?.host == site.base.host && web.url?.path.hasPrefix("/login") != true }
+    private var isHome: Bool { guard let u = web.url, u.host == site.base.host || hostIsOpen && Self.isSchool(u) else { return false }; return !["/login", "/register"].contains { u.path.hasPrefix($0) } }
+    /// The school whose page this is.
+    private var here: SchoolSite { if hostIsOpen, Self.isSchool(web.url), let h = web.url?.host { return SchoolSite(host: h) }; return site }
 
     func run(_ mode: String, wantsGrades: Bool, known: [String: [String: Any]] = [:], seconds: Int = 0) async throws -> [String: Any] {
+        if let stopped { throw stopped }
         guard isHome else { throw SchoolProblem.signedOut }
+        if mode != "who" { Self.reading = self }
         for f in Self.readers { _ = try await web.evaluateJavaScript(try Self.script(f) + "\n;0", in: nil, contentWorld: Self.world) }
-        let out = try await web.callAsyncJavaScript(try Self.script("reader"), arguments: ["args": ["origin": site.origin, "local": site.isLab, "mode": mode, "wantsGrades": wantsGrades, "known": known, "seconds": seconds]], in: nil, contentWorld: Self.world)
+        let out = try await answer(try Self.script("reader"), ["args": ["origin": here.origin, "local": here.isLab, "mode": mode, "wantsGrades": wantsGrades, "known": known, "seconds": seconds]])
         guard let t = out as? String, let o = try JSONSerialization.jsonObject(with: Data(t.utf8)) as? [String: Any] else { throw SchoolProblem.failed("The page was not understood.") }
         return o
     }
+    /// WebKit never answers for a script whose page was replaced, so giving up has to answer in its place (found 2026-12-24: the time limit waited too).
+    private var asked: [UUID: CheckedContinuation<Any?, Error>] = [:]      // several at once: who is here, and what there is to read
+    private func answer(_ script: String, _ arguments: [String: Any]) async throws -> Any? {
+        let mine = UUID()
+        return try await withCheckedThrowingContinuation { c in
+            asked[mine] = c
+            web.callAsyncJavaScript(script, arguments: arguments, in: nil, in: Self.world) { r in MainActor.assumeIsolated { self.asked.removeValue(forKey: mine)?.resume(with: r.map { $0 as Any? }) } }
+        }
+    }
+    private func endAll(_ e: Error) { let all = asked.values; asked = [:]; for c in all { c.resume(throwing: e) } }
     private static func script(_ n: String) throws -> String {
         guard let u = Bundle.main.url(forResource: n, withExtension: "js") else { throw StoreError("A part of the app is missing.") }
         return try String(contentsOf: u, encoding: .utf8)
     }
-    private func whoIsHere() async { if isHome, let o = try? await run("who", wantsGrades: false), let id = o["user"] as? String, !id.isEmpty { user = SyncAccount(host: site.host, userId: id) } else { user = nil } }
+    private func whoIsHere() async { if isHome, let o = try? await run("who", wantsGrades: false), let id = o["user"] as? String, !id.isEmpty { user = SyncAccount(host: here.host, userId: id) } else { user = nil } }
 
     /// Removes the cookies and everything else the session kept.
     static func forget(_ id: UUID) async {
@@ -82,7 +115,9 @@ struct SchoolSite: Equatable {
     func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard let u = a.request.url else { return .cancel }
         if u.scheme == "about" || u.scheme == "blob" { return .allow }
-        guard u.scheme == "https" || (site.isLab && u.host == site.base.host) else { return .cancel }
+        // Schoology's own page sends a chosen school to its http address: the same place, but only ever sealed.
+        if u.scheme == "http", !site.isLab, let h = u.host, h.hasSuffix(".schoology.com"), var c = URLComponents(url: u, resolvingAgainstBaseURL: false) { c.scheme = "https"; c.port = nil; if a.targetFrame?.isMainFrame != false, let s = c.url { w.load(URLRequest(url: s)) }; return .cancel }
+        guard u.scheme == "https" || (site.isLab && ["127.0.0.1", "localhost"].contains(u.host)) else { return .cancel }
         // While reading, a link that leaves the school opens in the browser. While signing in, the school's sign-in may live anywhere.
         if let openOutside, a.navigationType == .linkActivated, !Self.isSchool(u), u.host != site.base.host { openOutside(u); return .cancel }
         if site.isLab, u.host == site.host { w.load(URLRequest(url: site.real(u))); return .cancel }
@@ -93,31 +128,25 @@ struct SchoolSite: Equatable {
         return attached || !r.canShowMIMEType ? .download : .allow
     }
     func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures f: WKWindowFeatures) -> WKWebView? { if a.targetFrame == nil { w.load(a.request) }; return nil }
-    func webView(_ w: WKWebView, didStartProvisionalNavigation n: WKNavigation!) { isLoading = true }
+    func webView(_ w: WKWebView, didStartProvisionalNavigation n: WKNavigation!) { isLoading = true; moved = Date() }
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
-        isLoading = false; finish(nil)
+        isLoading = false; moved = Date(); finish(nil)
         if w.url?.host == "accounts.google.com" { Task { refusedByGoogle = (try? await w.evaluateJavaScript("document.documentElement.innerText.includes('disallowed_useragent') || location.pathname.includes('/signin/rejected')", in: nil, contentWorld: Self.world)) as? Bool == true } }
         Task { await whoIsHere() }
     }
     func webView(_ w: WKWebView, didFail n: WKNavigation!, withError e: Error) { fail(e) }
     func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) { fail(e) }
-    func webViewWebContentProcessDidTerminate(_ w: WKWebView) { fail(SchoolProblem.failed("The page stopped. Try again.")) }
+    func webViewWebContentProcessDidTerminate(_ w: WKWebView) { endAll(SchoolProblem.failed("The page stopped. Try again.")); fail(SchoolProblem.failed("The page stopped. Try again.")) }
     private func fail(_ e: Error) {
         isLoading = false
         let n = e as NSError; if n.domain == NSURLErrorDomain && n.code == NSURLErrorCancelled || n.domain == "WebKitErrorDomain" && n.code == 102 { return }   // replaced by another page, or became a download
         problem = SchoolProblem(e); finish(e)
     }
 
-    // MARK: Attachments
-
-    private var saving: URL?
-    func webView(_ w: WKWebView, navigationAction: WKNavigationAction, didBecome d: WKDownload) { d.delegate = self }
-    func webView(_ w: WKWebView, navigationResponse: WKNavigationResponse, didBecome d: WKDownload) { d.delegate = self; isLoading = true }
-    func download(_ d: WKDownload, decideDestinationUsing r: URLResponse, suggestedFilename name: String) async -> URL? {
-        saving = try? AccountBook.newCopy(named: name.isEmpty ? "Attachment" : (name as NSString).lastPathComponent); return saving
-    }
-    func downloadDidFinish(_ d: WKDownload) { isLoading = false; file = saving }
-    func download(_ d: WKDownload, didFailWithError e: Error, resumeData: Data?) { isLoading = false; problem = SchoolProblem(e) }
+    func webView(_ w: WKWebView, navigationAction: WKNavigationAction, didBecome d: WKDownload) { isLoading = false; files.take(d) }
+    func webView(_ w: WKWebView, navigationResponse: WKNavigationResponse, didBecome d: WKDownload) { isLoading = false; files.take(d) }
+    /// Only Schoology's own page may ask for the camera, for its sign-in by printed code. iOS asks the person as well.
+    func webView(_ w: WKWebView, decideMediaCapturePermissionsFor o: WKSecurityOrigin, initiatedBy f: WKFrameInfo, type: WKMediaCaptureType) async -> WKPermissionDecision { type == .camera && o.protocol == "https" && o.host.hasSuffix(".schoology.com") ? .grant : .deny }
 }
 
 /// Reads the school's own pages with the student's own session, in a page that is never shown.
@@ -126,10 +155,16 @@ struct WebSource: SchoolSource {
     /// What is coming up, first: a real school's every folder and page takes minutes, and nobody should look at nothing meanwhile (2026-12-24).
     var soon = false
     var known: @MainActor () -> [String: [String: Any]] = { [:] }
-    private var seconds: Int { soon ? 60 : 150 }
+    /// In the background iOS gives half a minute for everything.
+    var atMost: Int?
+    private var seconds: Int { atMost ?? (soon ? 60 : 150) }
     func read(wantsGrades: Bool) async throws -> SchoolReading {
         let s = SchoolSession(site: site, session: session)
-        return try await withThrowingTaskGroup(of: SchoolReading.self) { g in
+        // Being stopped has to reach the page: a script that is running would otherwise keep everybody waiting.
+        return try await withTaskCancellationHandler { try await all(s, wantsGrades) } onCancel: { Task { @MainActor in s.giveUp() } }
+    }
+    private func all(_ s: SchoolSession, _ wantsGrades: Bool) async throws -> SchoolReading {
+        try await withThrowingTaskGroup(of: SchoolReading.self) { g in
             g.addTask { @MainActor in
                 try await s.arrive("home")
                 let o = try await s.run(soon ? "discover" : "full", wantsGrades: wantsGrades, known: known(), seconds: seconds)
@@ -142,11 +177,11 @@ struct WebSource: SchoolSource {
                 }
                 guard let p = o["payload"], !(p is NSNull) else { throw SchoolProblem.failed("The pages were not understood.") }
                 var r = SchoolReading(account: SyncAccount(host: site.host, userId: id), work: try ExtensionImport.decode(JSONSerialization.data(withJSONObject: p)))
-                r.more = o["more"] as? Bool == true
+                r.more = o["more"] as? Bool == true; r.gradesFailed = o["gradesFailed"] as? Bool == true
                 if let g = o["grades"] { r.grades = try JSONDecoder().decode([String: SchoolReading.ReadGrade].self, from: JSONSerialization.data(withJSONObject: g)) }
                 return r
             }
-            g.addTask { @MainActor in try await Task.sleep(for: .seconds(seconds + 60)); s.giveUp(); throw SchoolProblem.failed("Schoology took too long to answer.") }
+            g.addTask { @MainActor in try await Task.sleep(for: .seconds(seconds + (atMost == nil ? 60 : 4))); s.giveUp(); throw SchoolProblem.failed("Schoology took too long to answer.") }
             defer { g.cancelAll() }
             return try await g.next()!
         }

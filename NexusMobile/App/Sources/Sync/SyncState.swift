@@ -11,7 +11,11 @@ struct SyncState {
     var isOn: Bool { folderName != nil }
 
     private static func bookmarkKey(_ id: UUID) -> String { "syncFolder-\(id.uuidString)" }
-    static func forget(_ id: UUID) { UserDefaults.standard.removeObject(forKey: bookmarkKey(id)); UserDefaults.standard.removeObject(forKey: "syncLast-\(id.uuidString)") }
+    static func forget(_ id: UUID) { UserDefaults.standard.removeObject(forKey: bookmarkKey(id)); UserDefaults.standard.removeObject(forKey: "syncLast-\(id.uuidString)"); UserDefaults.standard.removeObject(forKey: hintKey(id)) }
+    /// What the Mac called the folder, for whoever picks it here.
+    private static func hintKey(_ id: UUID) -> String { "syncHint-\(id.uuidString)" }
+    static func hint(_ id: UUID) -> String? { UserDefaults.standard.string(forKey: hintKey(id)) }
+    static func setHint(_ n: String?, _ id: UUID) { UserDefaults.standard.set(n, forKey: hintKey(id)) }
     mutating func load(_ a: PhoneAccount) {
         last = UserDefaults.standard.object(forKey: "syncLast-\(a.id.uuidString)") as? Date
         folderName = Self.folder(a.id)?.lastPathComponent
@@ -37,7 +41,7 @@ extension MobileModel {
     @discardableResult func startSync(folder: URL, code: String) -> Bool {
         guard let id = book.currentID else { return false }
         do {
-            let key = try PairingKey.entered(code) ?? PairingKey()
+            let key = try PairingKey.entered(code) ?? pairingKey ?? PairingKey()
             try SyncState.remember(folder, id)
             do { try Secrets.write(key.text, .pairing, id) } catch { SyncState.forget(id); throw error }
             sync.folderName = folder.lastPathComponent; sync.problem = nil; return true
@@ -52,6 +56,25 @@ extension MobileModel {
         do { try Secrets.write(nil, .pairing, id) } catch { notice = Notice(text: "The pairing code could not be removed. \(error.localizedDescription)") }
         if book.currentID == id, !sync.isOn { sync = SyncState() }
     }
+
+    // MARK: Set up from the Mac
+
+    /// Reads what the Mac shows. Codes this phone has taken before are refused.
+    func readSetup(_ text: String) throws -> SetupCode { try SetupCode(text: text, used: Set((UserDefaults.standard.stringArray(forKey: "setupsUsed") ?? []).compactMap(UUID.init(uuidString:)))) }
+    /// The student is signed in here as the account the Mac named, and only now does the code count: its key is kept, and the code is used up.
+    /// What is left is the folder. Answers false when this is not that account.
+    func takeSetup(_ c: SetupCode) async -> Bool {
+        guard c.until > Date().addingTimeInterval(-900), let id = book.currentID, data.syncLink?.account == c.account else { return false }       // signing in may have taken a while
+        if let k = c.key, k != pairingKey {
+            await stopSync(); guard book.currentID == id else { return false }
+            do { try Secrets.write(k.text, .pairing, id) } catch { notice = Notice(text: "The pairing code could not be kept. \(error.localizedDescription)"); return false }
+            SyncState.setHint(c.folder, id)
+        }
+        UserDefaults.standard.set(Array(((UserDefaults.standard.stringArray(forKey: "setupsUsed") ?? []) + [c.id.uuidString]).suffix(50)), forKey: "setupsUsed")
+        return true
+    }
+    /// There is a key, and only the folder is missing.
+    var folderToChoose: String? { guard !sync.isOn, pairingKey != nil, let id = book.currentID else { return nil }; return SyncState.hint(id) ?? "" }
 
     func syncDevices() async {
         guard let id = book.currentID, let store, let home, SyncState.folder(id) != nil, data.syncLink != nil else { return }

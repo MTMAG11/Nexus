@@ -10,6 +10,8 @@ struct SchoolReading {
     var grades: [String: ReadGrade] = [:]
     /// Time ran out first: what is here is good, and there is more to read.
     var more = false
+    /// The grades page did not answer or was not understood. The work is good.
+    var gradesFailed = false
     struct ReadGrade: Decodable { var period: String; var letter: String; var pct: Double? }
 }
 
@@ -37,11 +39,17 @@ enum SchoolProblem: Error, Equatable {
 
 /// One way of getting schoolwork. The app does not know which it is using: a signed-in page, the calendar link, or invented data for tests. The
 /// official API would be another, if a school ever grants it.
-@MainActor protocol SchoolSource { func read(wantsGrades: Bool) async throws -> SchoolReading }
+@MainActor protocol SchoolSource {
+    func read(wantsGrades: Bool) async throws -> SchoolReading
+    /// The calendar link and the signed-in pages fail separately, and one that works does not hide that the other did not.
+    var isFeed: Bool { get }
+}
+extension SchoolSource { var isFeed: Bool { false } }
 
 /// The calendar link Schoology gives every student: due dates and titles, no sign-in, no grades.
 struct FeedSource: SchoolSource {
     var address: String, zone: TimeZone, now: Date
+    var isFeed: Bool { true }
     func read(wantsGrades: Bool) async throws -> SchoolReading {
         guard let url = FeedFetcher.normalize(address) else { throw StoreError("That is not a calendar link.") }
         return SchoolReading(feed: try ICalParser.parse(try await FeedFetcher.fetch(url), now: now, localZone: zone))
@@ -69,18 +77,25 @@ struct SchoolState {
     var isReading: Bool { reading != nil }
     var problem: SchoolProblem?
     var lastRead: Date?
+    /// There was more than could be read this time. It goes on the next time the app is opened.
+    var isUnfinished = false
+    var gradesFailed = false
 }
 
 extension MobileModel {
     var isConnected: Bool { book.current.map { $0.webSession != nil || $0.usesFeed || $0.kind == .sample } ?? false }
 
-    private func sources(_ a: PhoneAccount) -> [SchoolSource] {
+    /// Whether opening the app is a reason to read again.
+    var wantsReading: Bool { isConnected && (school.isUnfinished || school.lastRead.map { now.timeIntervalSince($0) > 1800 } ?? true) }
+
+    private func sources(_ a: PhoneAccount, inBackground: Bool) -> [SchoolSource] {
         if a.kind == .sample { return [SampleSource(now: now)] }
         var out: [SchoolSource] = []
         if let w = a.webSession, let s = a.school { 
             let full = WebSource(site: SchoolSite(host: s.host), session: w, known: { [weak self] in self?.known ?? [:] }); var soon = full; soon.soon = true
-            if !data.assignments.contains(where: { $0.sources[SyncSource.browserExtension.rawValue] != nil }) { out.append(soon) }
-            out.append(full)
+            if inBackground { soon.atMost = 14; out.append(soon) }
+            else if !data.assignments.contains(where: { $0.sources[SyncSource.browserExtension.rawValue] != nil }) { out.append(soon) }
+            if !inBackground { out.append(full) }
         }
         if a.usesFeed, let link = Secrets.read(.feed, a.id) { out.append(FeedSource(address: link, zone: schoolZone, now: now)) }
         return out
@@ -93,25 +108,30 @@ extension MobileModel {
         return out
     }
 
-    /// Reads Schoology and files what it says. What is here already stays readable whatever happens.
-    func readSchoology() async {
+    /// Reads Schoology and files what it says. What is here already stays readable whatever happens. In the background it reads what comes up
+    /// first, once, and a failure is left for the next opening to find: nobody is there to sign in.
+    func readSchoology(inBackground: Bool = false) async {
         guard let account = book.current, !school.isReading else { return }
-        let sources = testSources ?? sources(account)
+        let sources = testSources ?? sources(account, inBackground: inBackground)
         guard !sources.isEmpty else { if account.school != nil { school.problem = .signedOut }; return }
         let reading = UUID(); school.reading = reading; defer { if school.reading == reading { school.reading = nil } }
-        var problem: SchoolProblem?
+        var problems: [Bool: SchoolProblem] = [:], more = false, noGrades = false       // by whether it was the calendar link
         for s in sources {
+            if let p = problems[s.isFeed], p == .signedOut || p == .otherAccount || p == .offline { continue }      // the next way in is the same door
             do {
-                for _ in 0..<4 {        // each round keeps what it found, and the next goes on from there
-                    let r = try await s.read(wantsGrades: account.readsGrades)
+                for round in 1...4 {    // each round keeps what it found, and the next goes on from there
+                    // As the student has it now, which may have changed since the last round.
+                    let r = try await s.read(wantsGrades: book.current?.readsGrades == true)
                     guard school.reading == reading, book.currentID == account.id else { return }
-                    try file(r); problem = nil
+                    try file(r); problems[s.isFeed] = nil
                     school.lastRead = now
-                    if !r.more { break }
+                    if !s.isFeed { more = r.more; noGrades = r.gradesFailed && book.current?.readsGrades == true }
+                    if !r.more || inBackground || round == 4 { break }
                 }
-            } catch is CancellationError { return } catch { guard school.reading == reading, book.currentID == account.id else { return }; problem = SchoolProblem(error) }
+            } catch is CancellationError { return } catch { guard !Task.isCancelled, school.reading == reading, book.currentID == account.id else { return }; problems[s.isFeed] = SchoolProblem(error); if !s.isFeed { more = false } }
         }
-        school.problem = problem
+        school.isUnfinished = more; school.gradesFailed = noGrades
+        if !inBackground { school.problem = problems[false] ?? problems[true] }
     }
 
     /// Files a reading by what the account says now, not by what it said when the reading began.
@@ -158,16 +178,25 @@ extension MobileModel {
     /// After signing in: this phone's data, if it had no school yet, becomes that account's; another person's goes in its own place.
     func connect(_ who: SyncAccount, session: UUID, grades: Bool) async {
         await exchange.stop(); school.reading = nil                 // whatever was running belonged to what is being replaced
+        func lost() { Task { await SchoolSession.forget(session) } }
+        /// An older sign-in of this account. Removed last, when nothing can go wrong with the new one any more.
+        var old: UUID?
         if let known = book.accounts.first(where: { $0.school == who && $0.kind != .sample }) {
-            use(known.id); if let old = known.webSession, old != session { await SchoolSession.forget(old) }
+            if known.id != book.currentID { use(known.id) }
+            // Not opened: then nothing may be written, for it would be written into the account that is still open.
+            guard book.currentID == known.id else { lost(); return }
+            if known.webSession != session { old = known.webSession }
         } else if book.current?.kind == .local, book.current?.school == nil {
             change { d in SharedSync.link(who, in: &d, replica: self.store!.replica, now: self.now) }
         } else {
-            guard add(PhoneAccount(kind: .school, name: who.host.replacingOccurrences(of: ".schoology.com", with: ""), school: who)) else { return }
+            guard add(PhoneAccount(kind: .school, name: who.host.replacingOccurrences(of: ".schoology.com", with: ""), school: who)) else { lost(); return }
             change { d in SharedSync.link(who, in: &d, replica: self.store!.replica, now: self.now); if d.preferences.schoolTimeZone == nil { d.preferences.schoolTimeZone = TimeZone.current.identifier } }
         }
+        // Someone else signed in where another account used to: the sign-in is theirs now, and the other account has none.
+        letGo(of: session)
         update { $0.kind = .school; $0.school = who; $0.webSession = session; $0.readsGrades = grades }
         school.problem = nil
+        if let old { await SchoolSession.forget(old) }
         await readSchoology()
     }
     /// Ends the web session. What was read stays until the account is removed.
@@ -180,6 +209,7 @@ extension MobileModel {
     /// Stops or starts reading grades. What was recorded is kept unless the student asks for it to be erased.
     func setGrades(_ on: Bool, erase: Bool = false) {
         update { $0.readsGrades = on }
+        if !on { SchoolSession.refuseGrades() }
         guard erase, let home else { return }
         do {
             try DeviceExchange.shareGrades(false, home: home)

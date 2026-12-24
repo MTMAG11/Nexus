@@ -10,7 +10,7 @@ struct PhoneAccount: Codable, Identifiable, Equatable {
     var name: String
     /// Which Schoology account this is, once a page has said so.
     var school: SyncAccount?
-    /// The signed-in web session. New on every sign-in; removed on sign-out.
+    /// The web session. It stays when a sign-in runs out, so that signing in again finds what the school or Google remembers; removed on sign-out.
     var webSession: UUID?
     var readsGrades = false
     var usesFeed = false
@@ -25,6 +25,8 @@ struct AccountBook: Codable {
     static var root: URL { URL.applicationSupportDirectory.appendingPathComponent("Nexus", isDirectory: true) }
     private static var file: URL { root.appendingPathComponent("accounts.json") }
     static func home(_ id: UUID) -> URL { root.appendingPathComponent("Accounts/\(id.uuidString)", isDirectory: true) }
+
+    mutating func letGo(of session: UUID, except id: UUID?) { for i in accounts.indices where accounts[i].webSession == session && accounts[i].id != id { accounts[i].webSession = nil } }
 
     /// Nil when nothing was saved; throws when something is there and cannot be read, so it is never mistaken for a new phone.
     static func load() throws -> AccountBook {

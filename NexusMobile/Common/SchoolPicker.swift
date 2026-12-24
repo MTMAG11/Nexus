@@ -1,0 +1,82 @@
+import SwiftUI
+import NexusCore
+
+/// Finding one's school by name, city or postal code, with Schoology's own search. The same in Nexus Mobile and Enhanced Schoology.
+/// Goes inside a Form.
+struct SchoolPicker: View {
+    var quiet: Color = .secondary, wrong: Color = .red
+    /// A school at an address of its own cannot be opened. An app that has another way for it says so.
+    var elsewhere = "It uses an address of its own, which Nexus cannot open yet."
+    var choose: (School) -> Void
+
+    private enum State_ { case idle, searching, found([School]), none, silent }
+    @State private var typed = ""
+    @State private var state = State_.idle
+    @State private var used = SchoolList.read(.standard)
+    @State private var address = ""
+    @State private var showsAddress = false
+    @State private var badAddress = false
+    @FocusState private var searching: Bool
+
+    /// Tests ask the invented school on this Mac.
+    static var place: URL {
+        #if DEBUG
+        let a = ProcessInfo.processInfo.arguments; if let i = a.firstIndex(of: "-schoolsearch"), a.indices.contains(i + 1), let u = URL(string: a[i + 1]) { return u }
+        #endif
+        return URL(string: "https://app.schoology.com")!
+    }
+    var body: some View {
+        Section {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(quiet).accessibilityHidden(true)
+                TextField("School name, city or ZIP", text: $typed).textContentType(.organizationName).autocorrectionDisabled().textInputAutocapitalization(.words).submitLabel(.search).focused($searching).accessibilityIdentifier("school-search")
+                if case .searching = state { ProgressView().controlSize(.small) }
+                else if !typed.isEmpty { Button { typed = ""; searching = true } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(quiet).frame(width: 32, height: 32) }.buttonStyle(.plain).accessibilityLabel("Clear") }
+            }
+            if let host = typedHost { row(School(host: host)) }
+            switch state {
+            case .found(let all): ForEach(all) { row($0) }
+            case .none: Text("No school was found. Try fewer words, or the ZIP code.").font(.subheadline).foregroundStyle(quiet).accessibilityIdentifier("no-schools")
+            case .silent: Text("The school search did not answer. You can still choose your school on Schoology’s page.").font(.subheadline).foregroundStyle(quiet).accessibilityIdentifier("search-silent"); theirs
+            case .idle, .searching: EmptyView()
+            }
+        } header: { Text("Find your school") }
+        .task(id: typed) { await search() }
+        .onAppear { if used.isEmpty { searching = true } }
+        if typed.isEmpty, !used.isEmpty {
+            Section("Used before") { ForEach(used) { row($0) }.onDelete { for i in $0 { SchoolList.remove(used[i], .standard) }; used = SchoolList.read(.standard) } }
+        }
+        Section("Not there?") {
+            if case .silent = state {} else { theirs }
+            Button("My school gave me a QR code") { choose(.withCard) }.accessibilityIdentifier("school-card")
+            if showsAddress {
+                TextField("school.schoology.com", text: $address).keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.go).onSubmit(go).accessibilityIdentifier("school-address")
+                if badAddress { Text("That is not a Schoology address. It ends in schoology.com.").font(.footnote).foregroundStyle(wrong) }
+                Button("Continue", action: go).disabled(address.isEmpty).accessibilityIdentifier("continue")
+            } else { Button("I know its Schoology address") { showsAddress = true }.accessibilityIdentifier("type-address") }
+        }
+    }
+    private var theirs: some View { Button("Choose on Schoology’s page") { choose(.onTheirPage) }.accessibilityIdentifier("their-page") }
+    /// Someone who knows the address may well type or paste it where the name goes.
+    private var typedHost: String? { typed.lowercased().contains("schoology.com") ? School.host(typed: typed) : nil }
+    private func row(_ s: School) -> some View {
+        Button { pick(s) } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(s.name).foregroundStyle(s.elsewhere == nil ? AnyShapeStyle(.foreground) : AnyShapeStyle(quiet))
+                if !s.place.isEmpty { Text(s.place).font(.footnote).foregroundStyle(quiet) }
+                if s.elsewhere != nil { Text(elsewhere).font(.footnote).foregroundStyle(quiet) }
+            }.frame(maxWidth: .infinity, minHeight: 36, alignment: .leading).contentShape(Rectangle())
+        }.buttonStyle(.plain).disabled(s.elsewhere != nil).accessibilityIdentifier("school-\(s.name)")
+    }
+    private func pick(_ s: School) { searching = false; choose(s) }
+    private func go() { guard let h = School.host(typed: address) else { badAddress = true; return }; badAddress = false; pick(School(host: h)) }
+    private func search() async {
+        guard typedHost == nil, let words = SchoolSearch.words(typed) else { state = .idle; return }
+        do {
+            try await Task.sleep(for: .milliseconds(500)); state = .searching
+            let all = try await SchoolSearch.find(words, at: Self.place); try Task.checkCancellation()
+            state = all.isEmpty ? .none : .found(all)
+            AccessibilityNotification.Announcement(all.isEmpty ? "No school was found" : "\(all.count) schools").post()
+        } catch { if !Task.isCancelled { state = .silent } }        // typing on ends the search before; that is no failure
+    }
+}
