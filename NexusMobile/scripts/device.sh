@@ -1,5 +1,5 @@
 #!/bin/bash
-# Nexus Mobile and the Schoology prototype on your own iPhone. PREPARED, NEVER RUN ON A PHONE.
+# Nexus Mobile and the Schoology prototype on your own iPhone. First run on a real one 2026-12-24.
 #   scripts/device.sh check       what is ready and what is missing, one line each; changes nothing
 #   scripts/device.sh             build, install and open Nexus Mobile (invented student: "device.sh mobile sample")
 #   scripts/device.sh schoology   the same for Enhanced Schoology, with its Safari extension
@@ -47,5 +47,6 @@ fi
 xcodebuild build -project NexusMobile.xcodeproj -scheme $S -destination "id=$PHONE" -derivedDataPath DD-device -allowProvisioningUpdates "${SIGN[@]}" -quiet > out/device-build.log 2>&1 || { problems out/device-build.log; note FAILED "NexusMobile/out/device-build.log"; exit 1; }
 xcrun devicectl device install app --device "$PHONE" "DD-device/Build/Products/Debug-iphoneos/$S.app" > out/device-install.log 2>&1 || { problems out/device-install.log; note FAILED "installing: NexusMobile/out/device-install.log"; exit 1; }
 [ $S = NexusMobile ] && b=$ID.mobile || b=$ID.schoology; a=(); [ "${2:-}" != sample ] || a=(-reset -sample busy)
-xcrun devicectl device process launch --terminate-existing --device "$PHONE" $b ${a[@]+"${a[@]}"} > out/device-launch.log 2>&1 && note open "$S is open on the phone" \
-  || note waiting "installed, but iOS would not open it. The first time: Settings > General > VPN & Device Management, trust yourself, then open it"
+xcrun devicectl device process launch --terminate-existing --device "$PHONE" -- $b ${a[@]+"${a[@]}"} > out/device-launch.log 2>&1 && note open "$S is open on the phone" \
+  || { grep -qiE "trust|profile has not|security|locked" out/device-launch.log && note waiting "installed, but iOS would not open it. Unlock the phone. The first time: Settings > General > VPN & Device Management, trust yourself, then again" \
+    || { note FAILED "opening: NexusMobile/out/device-launch.log"; problems out/device-launch.log; exit 1; }; }
