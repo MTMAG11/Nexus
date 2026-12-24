@@ -76,3 +76,17 @@ passwords or tokens and needs no Google sign-in or new permission. Only `http`/`
 (`--profile-directory`). Chrome would create a profile for an unknown folder, so only listed, existing folders are passed. The choice is kept in the
 app's preferences on this Mac (not in the database, backups or sync).
 
+
+## The iPhone apps (alpha, 2026-12-24)
+- **Signing in** happens on the school's own page in a web view that says what it is. Neither app reads, copies, exports or prolongs cookies or passwords. Each account has a WebKit store
+  of its own; signing out empties it. Page readers run in a script world the page cannot reach.
+- **School search** asks `app.schoology.com` for what was typed (three letters or more), without cookies and without following redirects. The answer is treated as untrusted: only addresses
+  under `schoology.com` are ever opened, and plain `http` ones are changed to `https`.
+- **The Mac's setup code** holds the school, the account's number and the pairing key; whoever has it and the folder can read what is shared. So it is shown only when asked for, for ten minutes,
+  works once on a phone, is not a link another app could claim, and is marked confidential on the Mac's clipboard and removed when it expires. Nothing is paired before the
+  person has signed in on the phone and is the one the code names. It is not signed: a code made by somebody else could pair a phone with their folder, but only for the account it
+  names and after that account's own sign-in. A photo of the screen within the ten minutes is as good as the code.
+- **Attachments** are kept in a temporary folder of the app, emptied at every start. File names from a server are reduced to a plain name.
+- **Forms** are never sent a second time by the app after a lost connection.
+- **Camera:** for the two kinds of code, and in Enhanced Schoology for pictures to hand in. A page may ask for it only on schoology.com.
+- **Debug builds** take launch options for tests. Those that erase work only in a simulator or in the separate Nexus Test app; release builds have none.

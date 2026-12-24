@@ -35,6 +35,12 @@ import NexusCore
     }
     private static func keep(_ p: Place) throws { try JSONEncoder().encode(p).write(to: placeFile, options: .atomic); FilePermissions.restrict(placeFile) }
 
+    /// iCloud Drive, when it is on. Test data has a folder of its own in its place.
+    static var cloud: URL? {
+        if let h = testHome { return h.appendingPathComponent("Cloud", isDirectory: true) }
+        let u = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs", isDirectory: true); return FileManager.default.fileExists(atPath: u.path) ? u : nil
+    }
+
     init() { if Self.place() != nil { folderName = folder()?.lastPathComponent ?? "Folder not found" } }
 
     var code: String? { try? Self.readCode() }
@@ -100,12 +106,22 @@ extension SettingsView {
         var body: some View {
             if model.data.syncLink == nil {
                 SwiftUI.Section("Other devices") { Hint("Connect Nexus Extension first, under Schoology. Your devices recognise each other by your Schoology account.") }
-            } else if sync.isOn { running } else { setup }
+            } else {
+                SwiftUI.Section("iPhone") {
+                    LabeledContent("Nexus on your iPhone") { Button("Set Up an iPhone…") { settingUp = true } }
+                    if !sync.isOn { Hint("Schoolwork, done marks, tasks, events, how your courses look and themes are shared. Grades only if you say so.") }
+                }
+                .sheet(isPresented: $settingUp) { IPhoneSetup() }
+                if sync.isOn { running } else { setup }
+            }
         }
+        #if DEBUG
+        @State private var settingUp = ProcessInfo.processInfo.environment["NEXUSDESK_SETUPSHEET"] == "1"
+        #else
+        @State private var settingUp = false
+        #endif
         @ViewBuilder private var setup: some View {
-            SwiftUI.Section("Use Nexus on your iPhone too") {
-                Hint("Pick a folder both can see, such as one in iCloud Drive. Schoolwork, done marks, tasks, events, how your courses look and themes are shared, sealed with a code only your devices have.")
-                LabeledContent("First device") { Button("Choose a Folder…") { choose("") } }
+            SwiftUI.Section("Join devices that share already") {
                 TextField("Code from the other device", text: $typed, prompt: Text("Paste or type it")).font(.system(.body, design: .monospaced))
                 LabeledContent("Joining one that has started") { Button("Choose the Same Folder…") { choose(typed) }.disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty) }
                 if let p = problem ?? sync.problem { Label(p, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
@@ -118,10 +134,10 @@ extension SettingsView {
                 if let p = problem ?? sync.problem { Label(p, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.warm) }
                 Button(sync.isRunning ? "Exchanging…" : "Exchange Now") { Task { await sync.exchange(model) } }.disabled(sync.isRunning)
             }
-            SwiftUI.Section("Add a device") {
+            SwiftUI.Section("Add another Mac") {
                 if showsCode { LabeledContent("Pairing code") { Text(sync.code ?? "Not found").font(.system(.body, design: .monospaced)).textSelection(.enabled) } }
                 else { Button("Show the Pairing Code") { showsCode = true } }
-                Hint("On your iPhone: Settings › Other devices. Enter this code and pick the same folder. Anyone with both can read what is shared.")
+                Hint("On the other Mac: Settings, Other Devices. Enter this code and choose the same folder. Anyone with both can read what is shared.")
             }
             SwiftUI.Section("Grades") {
                 Toggle("Share this Mac’s grades with my devices", isOn: $shares)

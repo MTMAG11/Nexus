@@ -12,6 +12,7 @@
 		0423F183B1F1EAA2A7E08FD3 /* nexus-bridge in Embed Dependencies */ = {isa = PBXBuildFile; fileRef = EEDDA942B8A5E8881785DB2F /* nexus-bridge */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		11375B2F71690C9C110EB476 /* NexusCore in Frameworks */ = {isa = PBXBuildFile; productRef = 6328A028732335356D4FF56E /* NexusCore */; };
 		1328DB277CA13805902A1EC9 /* Rows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0634B692F7D2EF181B72D56A /* Rows.swift */; };
+		7C75C4175BCF21408EBB1A34 /* IPhoneSetup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96A99B96A6B7C0313B8F329E /* IPhoneSetup.swift */; };
 		14BA506742C78DFA2002DB0D /* NexusCore in Frameworks */ = {isa = PBXBuildFile; productRef = E5A9E7A8C0CCD52CACAD268F /* NexusCore */; };
 		1F7EF28DFBE0F9CC30100974 /* Keychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCB6D50935D8FF441C1CEE30 /* Keychain.swift */; };
 		23017A55599AC987A6C59319 /* SchoolView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B34B21799020491930F19DD /* SchoolView.swift */; };
@@ -93,6 +94,7 @@
 
 /* Begin PBXFileReference section */
 		0634B692F7D2EF181B72D56A /* Rows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rows.swift; sourceTree = "<group>"; };
+		96A99B96A6B7C0313B8F329E /* IPhoneSetup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPhoneSetup.swift; sourceTree = "<group>"; };
 		068967DAB716E22F834DE37F /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		084936B16F622CDA806B1C67 /* QuickAdd.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickAdd.swift; sourceTree = "<group>"; };
 		1471A34D4CD20C434BFE6EF8 /* ScheduleActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleActions.swift; sourceTree = "<group>"; };
@@ -263,6 +265,7 @@
 				084936B16F622CDA806B1C67 /* QuickAdd.swift */,
 				068967DAB716E22F834DE37F /* RootView.swift */,
 				0634B692F7D2EF181B72D56A /* Rows.swift */,
+				96A99B96A6B7C0313B8F329E /* IPhoneSetup.swift */,
 				AC1C49614D260E0AD834FEC8 /* ScheduleControls.swift */,
 				D1016F9DD35437F4EAE4DC1A /* ScheduleTimeline.swift */,
 				EB3DD422484CF65A18632D2D /* ScheduleView.swift */,
@@ -452,6 +455,7 @@
 				7652FB04D45D3C3083CC876A /* QuickCapturePanel.swift in Sources */,
 				CC21CD134EAD88790F3F9228 /* RootView.swift in Sources */,
 				1328DB277CA13805902A1EC9 /* Rows.swift in Sources */,
+				7C75C4175BCF21408EBB1A34 /* IPhoneSetup.swift in Sources */,
 				8956DC7638655552B04F2FB3 /* ScheduleActions.swift in Sources */,
 				00907B685D0AB535FDBC5A6D /* ScheduleControls.swift in Sources */,
 				4435B8CA838AEB0CBF84696F /* ScheduleTimeline.swift in Sources */,
