@@ -342,7 +342,7 @@ final class SharedSyncTests: XCTestCase {
                 case "delete":
                     if let i = data.events.firstIndex(where: { $0.title == parts[2] && $0.deletedAt == nil }) { data.events[i].deletedAt = Date(); data.events[i].modifiedAt = Date() }
                 case "move":
-                    if let i = data.events.firstIndex(where: { $0.title == parts[2] && $0.deletedAt == nil }) { EventSeries.move(data.events[i].id, occurrence: data.events[i].start, days: Int(parts[3]) ?? 0, minutes: 0, in: &data) }
+                    if let i = data.events.firstIndex(where: { $0.title == parts[2] && $0.deletedAt == nil }) { EventSeries.move(data.events[i].id, occurrence: nil, days: Int(parts[3]) ?? 0, minutes: 0, in: &data) }
                 default: break
                 }
             }

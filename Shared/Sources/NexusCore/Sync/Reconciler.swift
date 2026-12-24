@@ -247,7 +247,7 @@ public struct Reconciler {
         state.title = event.title
         state.details = event.notes.nonEmpty
         state.url = event.url
-        state.due = DueValue(date: event.allDay ? SchoolTime.dayAnchor(event.start, calendar: calendar) : event.start,
+        state.due = DueValue(date: event.allDay ? event.wall.map { DueDate.dateOnly($0.start.day) } ?? SchoolTime.dayAnchor(event.start, calendar: calendar) : event.start,
                              hasTime: !event.allDay)
         state.exact = !event.allDay
         a.sources[SyncSource.ical.rawValue] = state

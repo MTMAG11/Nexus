@@ -33,6 +33,23 @@ struct Migration {
             // 1.4.3 adds saved theme presets (a new kind of record) and optional course look fields. Nothing existing
             // changes. An older app would drop presets and course looks it rewrites, so it must not open the file.
         },
+        Migration { db in
+            // 1.4.4 keeps the written time of events that are not exact moments. An older app would move the moment and leave the
+            // written time behind, so it must not open the file. Records that can't be read are left exactly as they are.
+            func all<T: Decodable>(_ kind: String, _ type: T.Type) throws -> [T] {
+                try db.query("SELECT json FROM records WHERE kind = ?", [kind]).compactMap { try? JSONDecoder().decode(type, from: $0[0]) }
+            }
+            var data = AppData()
+            data.events = try all("event", EventItem.self)
+            data.sharedValues = try all("sharedValue", SharedValue.self)
+            data.syncLink = try all("syncLink", SyncLink.self).first
+            data.preferences = try all("preferences", Preferences.self).first ?? Preferences()
+            let before = data.events
+            DataRepair.toSchema7(&data)
+            for (old, event) in zip(before, data.events) where old != event {
+                try db.query("UPDATE records SET json = ? WHERE kind = 'event' AND id = ?", [try JSONEncoder().encode(event), event.id.uuidString])
+            }
+        },
     ]
 }
 
@@ -44,6 +61,8 @@ public final class Store {
     public private(set) var loadWarnings: [String] = []
     public let url: URL?
     private let db: SQLiteDB
+    /// The clock the moments of written events are worked out on at present.
+    private var clock = Calendar.current.timeZone
     /// Names this installation in the stamps it makes. Kept beside the database, not in it, so a backup restored
     /// on another Mac doesn't carry the name along.
     public private(set) lazy var replica: String = Store.replicaName(beside: url)
@@ -117,6 +136,19 @@ public final class Store {
         data.presets = try loadRecords("themePreset")
         let links: [SyncLink] = try loadRecords("syncLink")
         data.syncLink = links.first
+        DataRepair.toSchema7(&data)          // the bridge may read a file the app has not brought up to date yet
+        readClock()
+    }
+
+    /// Works the moments of written events out again when the clock they are on has changed: the Mac moved to another zone and no school
+    /// zone is set. What was written stays as it is, so nothing needs saving. Returns whether anything may read differently.
+    @discardableResult
+    public func readClock() -> Bool {
+        let zone = EventClock.zone(data)
+        let moved = zone != clock
+        clock = zone
+        EventClock.derive(&data, zone: zone)
+        return moved
     }
 
     private func loadRecords<T: Record>(_ kind: String) throws -> [T] {
@@ -133,8 +165,12 @@ public final class Store {
     /// `stamping` is off only for changes that are not the person's doing now, such as restoring a backup.
     @discardableResult
     public func mutate<T>(stamping: Bool = true, _ body: (inout AppData) throws -> T) throws -> T {
+        if EventClock.zone(data) != clock { readClock() }
         var next = data
         let result = try body(&next)
+        EventClock.settle(before: data, after: &next, zone: clock)
+        let zone = EventClock.zone(next)
+        if zone != clock { EventClock.derive(&next, zone: zone) }
         if stamping, next != data { SharedSync.capture(before: data, after: &next, replica: replica, now: Date()) }
         LookSync.pruneDeletionRecords(&next)
         guard next != data else { return result }
@@ -159,6 +195,7 @@ public final class Store {
             }
         }
         data = next
+        clock = zone
         return result
     }
 

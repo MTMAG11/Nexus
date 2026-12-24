@@ -128,10 +128,10 @@ It shows how many events and schedules would be added each way, changes nothing 
 refused. (`crs:<host>/<course number>` is reserved for course colours and is not sent yet.)
 
 **Events** merge per field (title, start, end, all-day, location, notes, category, repeat rule). Wall-clock times are
-*floating*: a timed event is `YYYY-MM-DDTHH:mm`, an all-day event `YYYY-MM-DD` with an inclusive last day, and each side
-shows them on its own clock, as the school day is. A repeat rule is one value (`frequency`, `interval`, `weekdays`,
+*floating*: a timed event is `YYYY-MM-DDTHH:mm`, an all-day event `YYYY-MM-DD` with an inclusive last day. Both sides keep
+that text as the truth (Desk since V1.4.4, see [calendar.md](calendar.md)), so travelling changes nothing that is sent. A repeat rule is one value (`frequency`, `interval`, `weekdays`,
 `weekStart`, `until`); month and year steps clamp (31 Jan + 1 month = 28 Feb) and count from the first date.
-*Delete this one* is its own register `skip:<occurrence start>`; *delete the event* is the register `deleted`.
+*Delete this one* is its own register `skip:<occurrence start>`, matched by its date; *delete the event* is the register `deleted`.
 A delete beats a concurrent edit (an edit never revives it); restoring needs a later stamp, and the edits made in
 between are kept, so undo returns them. Changing "this and later" ends the old series the day before and starts a new
 event, so no rule needs to describe an exception.

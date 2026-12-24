@@ -39,7 +39,7 @@ struct ScheduleView: View {
                 zoomMenu
                 Menu { DayActions(day: day) } label: { Label("Edit Day", systemImage: "slider.horizontal.3") }
                     .help("Change this date, every date like it, or the whole timetable")
-                Button { model.editor = .newEvent(model.scheduleDate) } label: { Label("New Event", systemImage: "plus") }
+                Button { model.newEvent(on: day) } label: { Label("New Event", systemImage: "plus") }
                     .help("Add an event")
             }
         }
@@ -198,22 +198,6 @@ struct DayActions: View {
     }
 }
 
-/// The filter used by Calendar and Schedule alike.
-struct CategoryFilter: View {
-    @Environment(AppModel.self) private var model
-    var body: some View {
-        Menu {
-            ForEach(CalendarCategory.allCases, id: \.self) { c in
-                Toggle(c.label, isOn: Binding(get: { !model.isHidden(c) }, set: { model.setHidden(c, !$0) }))
-            }
-        } label: {
-            Label("Show", systemImage: model.data.preferences.hiddenCalendarCategories == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
-        }
-        .fixedSize()
-        .help("Choose what appears")
-    }
-}
-
 /// One day: what is on now, then everything in time order.
 struct ScheduleDay: View {
     @Environment(AppModel.self) private var model
@@ -229,7 +213,7 @@ struct ScheduleDay: View {
         let others = model.visibleAgenda(from: start, to: end).filter { $0.category != .school }
         let timed = others.filter { !$0.allDay && !$0.isDeadline }
         let banners = others.filter { $0.allDay || $0.isDeadline }
-        let blocks = hidden.contains(CalendarCategory.school.rawValue) ? [] : resolved.blocks
+        let blocks = hidden.contains(CalendarCategory.school.rawValue) ? [] : resolved.blocks.filter { !model.isHidden(course: $0.schoolClass?.courseID) }
         let rows: [Row] = (blocks.map { Row.block($0) } + timed.map { Row.item($0) }).sorted { $0.start < $1.start }
         let now = model.now
 
@@ -352,7 +336,7 @@ private struct ItemRow: View {
             RoundedRectangle(cornerRadius: 2).fill(Color(hex: item.colorHex)).frame(width: 3)
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.title).font(compact ? .caption.weight(.semibold) : .callout.weight(.medium)).lineLimit(1).strikethrough(item.completed)
-                Text("\(Format.time(item.start))–\(Format.time(item.end)) · \(item.subtitle)").deskFont(.caption).foregroundStyle(.secondary).lineLimit(compact ? 2 : 1)
+                Text("\(model.schoolTime(item.start))–\(model.schoolTime(item.end)) · \(item.subtitle)").deskFont(.caption).foregroundStyle(.secondary).lineLimit(compact ? 2 : 1)
             }
             Spacer(minLength: 0)
         }

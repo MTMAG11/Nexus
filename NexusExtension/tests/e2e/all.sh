@@ -8,7 +8,7 @@ cd "$(dirname "$0")/../.."
 OUT="${1:?screenshot folder}"; BETAS="${2:-}"; mkdir -p "$OUT"
 export NEXUS_TEST_DEADLINE="${NEXUS_TEST_DEADLINE:-600}"
 fail=0
-for t in run first_run grades history links backup calendar_sync desk_sync appearance_sync; do
+for t in run first_run grades history links backup calendar_drag calendar_sync desk_sync appearance_sync; do
   echo "=== $t  $(date +%H:%M:%S)"; start=$SECONDS
   python3 -I tests/e2e/$t.py . "$OUT" 2>&1 | while IFS= read -r line; do echo "  $line"; done
   rc=${PIPESTATUS[0]}; pkill -f "Build/Products/Release/Nexus Desk.app/Contents/MacOS" 2>/dev/null   # a timed-out script cannot quit its test copy

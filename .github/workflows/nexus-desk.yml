@@ -48,6 +48,11 @@ jobs:
       - name: Static checks and Swift tests
         run: ./scripts/test.sh
         working-directory: NexusDesk
+      - name: The shared core on Macs elsewhere
+        run: |
+          swift build --build-tests
+          for z in America/Los_Angeles Asia/Kolkata Pacific/Auckland; do echo "== $z"; TZ=$z swift test --skip-build || exit 1; done
+        working-directory: Shared
       - name: The shared core still compiles for iOS
         run: xcodebuild -scheme NexusShared -destination 'generic/platform=iOS Simulator' -quiet build
         working-directory: Shared

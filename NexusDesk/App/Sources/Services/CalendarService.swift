@@ -53,10 +53,12 @@ final class CalendarService {
         let selected = store.calendars(for: .event).filter { calendarIDs.contains($0.calendarIdentifier) }
         guard !selected.isEmpty else { return [] }
         return store.events(matching: store.predicateForEvents(withStart: from, end: to, calendars: selected)).map { e in
-            ExternalEvent(id: e.eventIdentifier ?? e.calendarItemIdentifier, title: e.title ?? "Untitled", start: e.startDate,
+            var out = ExternalEvent(id: e.eventIdentifier ?? e.calendarItemIdentifier, title: e.title ?? "Untitled", start: e.startDate,
                           end: e.endDate, allDay: e.isAllDay, calendarID: e.calendar.calendarIdentifier,
                           calendarName: e.calendar.title, colorHex: e.calendar.color.map(\.hexString) ?? "#8B8D98",
                           location: e.location ?? "", notes: e.notes ?? "", editable: e.calendar.allowsContentModifications)
+            out.repeats = e.hasRecurrenceRules
+            return out
         }
     }
 
@@ -70,7 +72,7 @@ final class CalendarService {
         }
     }
 
-    func save(_ draft: EventDraft, replacing existing: ExternalEvent?, calendarID: String) throws {
+    func save(_ draft: EventDraft, replacing existing: ExternalEvent?, calendarID: String, future: Bool = false) throws {
         let event: EKEvent
         if let existing {
             guard let found = find(existing) else { throw StoreError("That event changed in Calendar. Reopen it and try again.") }
@@ -88,12 +90,12 @@ final class CalendarService {
         event.endDate = draft.end
         event.location = draft.location.isEmpty ? nil : draft.location
         event.notes = draft.notes.isEmpty ? nil : draft.notes
-        try store.save(event, span: .thisEvent)
+        try store.save(event, span: future ? .futureEvents : .thisEvent)
     }
 
-    func delete(_ existing: ExternalEvent) throws {
+    func delete(_ existing: ExternalEvent, future: Bool = false) throws {
         guard let event = find(existing) else { throw StoreError("That event no longer exists.") }
-        try store.remove(event, span: .thisEvent)
+        try store.remove(event, span: future ? .futureEvents : .thisEvent)
     }
 
     // MARK: Reminders

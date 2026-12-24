@@ -7,7 +7,7 @@ struct EditorSheet: View {
         switch editor {
         case .task(let t, let isNew): TaskEditor(base: t, isNew: isNew)
         case .assignment(let a, let isNew): AssignmentEditor(base: a, isNew: isNew)
-        case .localEvent(let e, let isNew): EventEditor(local: e, isNewLocal: isNew)
+        case .localEvent(let e, let isNew, let at): EventEditor(local: e, isNewLocal: isNew, at: at)
         case .appleEvent(let e): EventEditor(apple: e)
         case .newEvent(let d): EventEditor(start: d)
         case .project(let p, let isNew): ProjectEditor(project: p, isNew: isNew)
@@ -335,24 +335,33 @@ struct EventEditor: View {
     @State private var weekdays: Set<Int>
     @State private var hasUntil: Bool
     @State private var until: Date
-    @State private var scope = EditScope.all
-    @State private var occurrence: Date?
-    enum EditScope: String, CaseIterable { case this = "This event", following = "This and following events", all = "All events" }
+    /// Which repeats the change is for, and the repeat that was opened.
+    @State private var scope: RepeatScope
+    private let occurrence: WallTime?
+    private let shownTimes: (start: Date, end: Date)
     /// Empty string means a Nexus Desk event.
     @State private var calendarID: String
 
-    init(local: EventItem, isNewLocal: Bool) {
+    init(local: EventItem, isNewLocal: Bool, at occurrence: WallTime? = nil) {
         self.local = local
         apple = nil
         isNew = isNewLocal
-        _draft = State(initialValue: EventDraft(title: local.title, start: local.start, end: local.end, allDay: local.allDay,
+        self.occurrence = occurrence
+        // A repeat opens with its own date, not the first one of the series.
+        var shown = local
+        if let occurrence, let w = local.wall {
+            shown.wall = EventWall(start: occurrence, end: occurrence.adding(minutes: w.end.total - w.start.total))
+            EventClock.derive(&shown, zone: Format.school)
+        }
+        shownTimes = (shown.start, shown.end)
+        _scope = State(initialValue: occurrence == nil ? .all : .this)
+        _draft = State(initialValue: EventDraft(title: local.title, start: shown.start, end: shown.end, allDay: local.allDay,
                                                 location: local.location, notes: local.notes))
         _category = State(initialValue: local.category)
         _recurrence = State(initialValue: local.recurrence?.frequency)
         _weekdays = State(initialValue: Set(local.recurrence?.weekdays ?? []))
         _hasUntil = State(initialValue: local.recurrence?.until != nil)
-        _until = State(initialValue: local.recurrence?.until ?? Calendar.current.date(byAdding: .month, value: 3, to: local.start) ?? local.start)
-        _occurrence = State(initialValue: nil)
+        _until = State(initialValue: local.recurrence?.until ?? Calendar.current.date(byAdding: .month, value: 3, to: shown.start) ?? shown.start)
         _calendarID = State(initialValue: "")
     }
     init(apple: ExternalEvent) {
@@ -366,26 +375,32 @@ struct EventEditor: View {
         _weekdays = State(initialValue: [])
         _hasUntil = State(initialValue: false)
         _until = State(initialValue: Date())
-        _occurrence = State(initialValue: nil)
+        occurrence = nil
+        shownTimes = (apple.start, apple.end)
+        _scope = State(initialValue: .this)
         _calendarID = State(initialValue: apple.calendarID)
     }
     init(start: Date) {
         local = nil
         apple = nil
         isNew = true
-        let cal = Calendar.current
-        let rounded = cal.date(bySetting: .minute, value: 0, of: start) ?? start
-        _draft = State(initialValue: EventDraft(start: rounded, end: rounded.addingTimeInterval(3600)))
+        occurrence = nil
+        shownTimes = (start, start)
+        _scope = State(initialValue: .all)
+        _draft = State(initialValue: EventDraft(start: start, end: start.addingTimeInterval(3600)))
         _category = State(initialValue: .personal)
         _recurrence = State(initialValue: nil)
         _weekdays = State(initialValue: [])
         _hasUntil = State(initialValue: false)
-        _until = State(initialValue: cal.date(byAdding: .month, value: 3, to: rounded) ?? rounded)
-        _occurrence = State(initialValue: nil)
+        _until = State(initialValue: Format.schoolCalendar.date(byAdding: .month, value: 3, to: start) ?? start)
         _calendarID = State(initialValue: "")
     }
 
     private var isRepeating: Bool { local?.recurrence != nil && occurrence != nil }
+    /// Your events are written on the school's clock; an Apple Calendar event keeps this Mac's.
+    private var zone: TimeZone { apple == nil ? model.schoolZone : .current }
+    /// Said only when it is not the clock on the wall.
+    private var zoneName: String { apple == nil && model.zoneNote != nil ? " (school time)" : "" }
     private var fromFeed: Bool { local?.source == .ical }
     private var readOnly: Bool { fromFeed || apple?.editable == false }
 
@@ -405,8 +420,15 @@ struct EventEditor: View {
             }
             SwiftUI.Section {
                 TextField("Title", text: $draft.title)
-                Toggle("All day", isOn: $draft.allDay)
-                DatePicker("Starts", selection: Binding(get: { draft.start }, set: { new in
+                Toggle("All day", isOn: Binding(get: { draft.allDay }, set: { on in
+                    // Without a time it is a day; with one again it needs a sensible hour rather than midnight.
+                    if !on, draft.allDay {
+                        let day = LocalDate(draft.start, zone: zone)
+                        draft.start = day.instant(minute: 9 * 60, in: zone); draft.end = day.instant(minute: 10 * 60, in: zone)
+                    }
+                    draft.allDay = on
+                }))
+                DatePicker("Starts" + (draft.allDay ? "" : zoneName), selection: Binding(get: { draft.start }, set: { new in
                     let duration = draft.end.timeIntervalSince(draft.start)
                     draft.start = new
                     draft.end = new.addingTimeInterval(duration)
@@ -426,7 +448,7 @@ struct EventEditor: View {
                 if calendarID.isEmpty {
                     Picker("Category", selection: $category) { ForEach(EventCategory.allCases, id: \.self) { Text($0.label) } }
                     if isRepeating {
-                        Picker("Change", selection: $scope) { ForEach(EditScope.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                        Picker("Change", selection: $scope) { ForEach(RepeatScope.allCases, id: \.self) { Text($0.label).tag($0) } }
                     }
                     if !isRepeating || scope != .this {
                         Picker("Repeats", selection: $recurrence) {
@@ -445,60 +467,64 @@ struct EventEditor: View {
                         }
                     }
                 }
-                if apple != nil { Hint("For a repeating Apple event, changes apply to this occurrence only.") }
+                if apple?.repeats == true {
+                    Picker("Change", selection: $scope) { Text("This event").tag(RepeatScope.this); Text("This and future events").tag(RepeatScope.following) }
+                }
+                if !isNew, local != nil, !writable.isEmpty {
+                    Menu("Copy to Apple Calendar") { ForEach(writable) { c in Button("\(c.title) (\(c.account))") { copy(to: c) } } }.fixedSize()
+                }
             }
             .disabled(readOnly)
         }
-        .onAppear {
-            if local?.recurrence != nil, let start = model.occurrenceStart { occurrence = start; scope = .this }
-            model.occurrenceStart = nil
-        }
+        .environment(\.timeZone, zone)
+    }
+
+    /// The draft as Apple Calendar wants it: an all-day event there is this Mac's days.
+    private var appleDraft: EventDraft {
+        guard draft.allDay, zone != .current else { return draft }
+        var out = draft
+        out.start = LocalDate(draft.start, zone: zone).instant(minute: 0, in: .current); out.end = LocalDate(draft.end, zone: zone).instant(minute: 0, in: .current)
+        return out
+    }
+    private func copy(to calendar: CalendarInfo) {
+        do { try model.calendar.save(appleDraft, replacing: nil, calendarID: calendar.id); model.show("Copied “\(draft.title)” to \(calendar.title)") }
+        catch { model.errorMessage = error.localizedDescription }
     }
 
     private func save() {
         if !calendarID.isEmpty {
-            do { try model.calendar.save(draft, replacing: apple, calendarID: calendarID) }
+            do { try model.calendar.save(appleDraft, replacing: apple, calendarID: calendarID, future: apple?.repeats == true && scope == .following) }
             catch { model.errorMessage = error.localizedDescription }
             return
         }
-        var event = local ?? EventItem(title: "", start: draft.start, end: draft.end)
         var rule = recurrence.map { RecurrenceRule(frequency: $0, interval: local?.recurrence?.interval ?? 1) }
         rule?.weekdays = recurrence == .weekly && !weekdays.isEmpty ? weekdays.sorted() : nil
-        rule?.until = recurrence != nil && hasUntil ? Calendar.current.date(bySettingHour: 23, minute: 59, second: 0, of: until) : nil
-        if let local, let occurrence, local.recurrence != nil, scope != .all {
-            // Editing part of a repeating series: the series itself keeps its other occurrences.
-            let apply: (inout EventItem) -> Void = { e in
-                e.title = draft.title; e.start = draft.start; e.end = draft.end; e.allDay = draft.allDay
-                e.location = draft.location; e.notes = draft.notes; e.category = category
-                e.recurrence = scope == .this ? nil : rule
-            }
-            model.perform("Edit Event") { data in
-                if scope == .this { _ = EventSeries.detach(occurrence, of: local.id, in: &data, edit: apply) }
-                else { _ = EventSeries.splitFuture(from: occurrence, of: local.id, in: &data, edit: apply) }
-            }
-            return
+        rule?.weekStart = local?.recurrence?.weekStart
+        rule?.until = recurrence != nil && hasUntil ? LocalDate(until, zone: zone).instant(minute: 23 * 60 + 59, in: zone) : nil
+        let draft = draft, category = category, opened = shownTimes, wasAllDay = local?.allDay
+        let apply: (inout EventItem) -> Void = { e in
+            e.title = draft.title; e.allDay = draft.allDay
+            // Only times that were changed are written again, so one the clocks skip keeps what was typed.
+            if draft.start != opened.start || draft.allDay != wasAllDay { e.start = draft.start }
+            if draft.end != opened.end || draft.allDay != wasAllDay { e.end = draft.end }
+            e.location = draft.location; e.notes = draft.notes; e.category = category
+            e.recurrence = rule
         }
-        event.title = draft.title
-        event.start = draft.start
-        event.end = draft.end
-        event.allDay = draft.allDay
-        event.location = draft.location
-        event.notes = draft.notes
-        event.category = category
-        event.recurrence = rule
-        model.perform(isNew ? "Add Event" : "Edit Event") { data in
-            if let i = data.events.firstIndex(where: { $0.id == event.id }) { data.events[i] = event } else { data.events.append(event) }
+        if let local, !isNew {
+            model.change(local.id, at: occurrence, title: draft.title, scope: scope, name: "Edit Event", edit: apply)
+        } else {
+            var event = local ?? EventItem(title: "", start: draft.start, end: draft.end)
+            event.start = draft.start; event.end = draft.end
+            apply(&event)
+            model.perform("Add Event", announce: "Added “\(draft.title)”") { $0.events.append(event) }
         }
     }
 
     private func delete() {
         if let apple {
-            do { try model.calendar.delete(apple) } catch { model.errorMessage = error.localizedDescription }
-        } else if let local, let occurrence, local.recurrence != nil, scope != .all {
-            model.perform("Delete Event", announce: scope == .this ? "Removed this occurrence" : "Ended the series") { d in
-                if scope == .this { EventSeries.skip(occurrence, of: local.id, in: &d) }
-                else if let i = d.events.firstIndex(where: { $0.id == local.id }) { d.events[i].recurrence?.until = occurrence.addingTimeInterval(-1) }
-            }
+            do { try model.calendar.delete(apple, future: apple.repeats && scope == .following) } catch { model.errorMessage = error.localizedDescription }
+        } else if let local, EventSeries.isMovable(local) {
+            model.deleteEvent(local.id, at: occurrence, title: local.title, scope: scope)
         } else if let local {
             model.perform("Delete Event", announce: "Deleted “\(local.title)”") { d in
                 if let i = d.events.firstIndex(where: { $0.id == local.id }) { d.events[i].deletedAt = Date() }

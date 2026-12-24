@@ -51,6 +51,21 @@ public enum TaskActions {
         }
     }
 
+    /// Moves a to-do by days and minutes on the school's clock, with the block of time it was given. A date without a time moves by days only.
+    public static func move(_ id: UUID, days: Int, minutes: Int, in data: inout AppData, now: Date = Date()) {
+        guard let i = data.tasks.firstIndex(where: { $0.id == id }), let due = data.tasks[i].dueDate, days != 0 || minutes != 0 else { return }
+        let zone = EventClock.zone(data)
+        func moved(_ d: Date) -> Date { WallTime(d, zone: zone).adding(minutes: days * 1440 + minutes).instant(in: zone) }
+        if data.tasks[i].hasTime {
+            data.tasks[i].dueDate = moved(due)
+            data.tasks[i].blockEnd = data.tasks[i].blockEnd.map(moved)
+        } else {
+            var calendar = Calendar.current; calendar.timeZone = zone
+            data.tasks[i].dueDate = DueDate.dateOnly(DueDate.day(due, hasTime: false, calendar: calendar).adding(days: days))
+        }
+        data.tasks[i].modifiedAt = now
+    }
+
     public static func reschedule(_ id: UUID, to day: Date?, in data: inout AppData, calendar: Calendar = .current) {
         guard let i = data.tasks.firstIndex(where: { $0.id == id }) else { return }
         guard let day else { data.tasks[i].dueDate = nil; data.tasks[i].hasTime = false; return }
@@ -71,45 +86,6 @@ public enum ProjectProgress {
         guard total > 0 else { return nil }
         let done = own.filter(\.isCompleted).count + project.milestones.filter { $0.completedAt != nil }.count
         return Double(done) / Double(total)
-    }
-}
-
-/// Changing part of a repeating event without touching the rest.
-public enum EventSeries {
-    /// Removes one occurrence.
-    public static func skip(_ occurrence: Date, of id: UUID, in data: inout AppData) {
-        guard let i = data.events.firstIndex(where: { $0.id == id }) else { return }
-        data.events[i].skipped = (data.events[i].skipped ?? []) + [occurrence]
-    }
-
-    /// Edits one occurrence: it is removed from the series and becomes an ordinary event.
-    @discardableResult
-    public static func detach(_ occurrence: Date, of id: UUID, in data: inout AppData, edit: (inout EventItem) -> Void) -> UUID? {
-        guard let original = data.events.first(where: { $0.id == id }) else { return nil }
-        skip(occurrence, of: id, in: &data)
-        var copy = original
-        copy.id = UUID(); copy.recurrence = nil; copy.skipped = nil; copy.externalKey = nil; copy.createdAt = Date()
-        let length = original.end.timeIntervalSince(original.start)
-        copy.start = occurrence; copy.end = occurrence.addingTimeInterval(length)
-        edit(&copy)
-        data.events.append(copy)
-        return copy.id
-    }
-
-    /// Edits this occurrence and all later ones: the old series ends the day before and a new one starts here.
-    @discardableResult
-    public static func splitFuture(from occurrence: Date, of id: UUID, in data: inout AppData, calendar: Calendar = .current,
-                                   edit: (inout EventItem) -> Void) -> UUID? {
-        guard let i = data.events.firstIndex(where: { $0.id == id }), data.events[i].recurrence != nil else { return nil }
-        var future = data.events[i]
-        let length = future.end.timeIntervalSince(future.start)
-        data.events[i].recurrence?.until = calendar.date(byAdding: .second, value: -1, to: occurrence)
-        future.id = UUID(); future.externalKey = nil; future.createdAt = Date()
-        future.start = occurrence; future.end = occurrence.addingTimeInterval(length)
-        future.skipped = future.skipped?.filter { $0 >= occurrence }
-        edit(&future)
-        data.events.append(future)
-        return future.id
     }
 }
 

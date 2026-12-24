@@ -30,12 +30,18 @@ public struct RecurrenceRule: Codable, Equatable, Sendable {
     public var interval: Int
     /// For weekly repeats: the weekdays it happens on (1 = Sunday … 7 = Saturday). Nil means the start's weekday.
     public var weekdays: [Int]?
-    /// The last day it can happen. Nil repeats forever.
+    /// The last day it can happen. Nil repeats forever. For an event this is worked out from `EventWall.until`.
     public var until: Date?
+    /// The day weeks begin on (1 = Sunday, 2 = Monday). It decides which weeks "every other week" means, so it belongs to the rule and
+    /// not to the device showing it.
+    public var weekStart: Int?
     public init(frequency: Frequency, interval: Int = 1) {
         self.frequency = frequency
         self.interval = max(1, interval)
     }
+
+    /// The same weekdays a number of days later (Friday and Saturday, one day on, are Saturday and Sunday).
+    static func shifted(_ weekdays: [Int], by days: Int) -> [Int] { weekdays.map { (($0 - 1 + days) % 7 + 7) % 7 + 1 }.sorted() }
 
     public func next(after date: Date, calendar: Calendar = .current) -> Date {
         let n = max(1, interval)
@@ -438,6 +444,9 @@ public enum EventCategory: String, Codable, CaseIterable, Sendable {
 public struct EventItem: Record {
     public var id = UUID()
     public var title: String
+    /// The times as written, for everything that is not an exact moment (see EventClock.swift). `start`, `end`, `skipped` and the
+    /// rule's `until` are worked out from it.
+    public var wall: EventWall?
     public var start: Date
     public var end: Date
     public var allDay = false
@@ -527,6 +536,8 @@ public struct Preferences: Record {
     public var showEstimates: Bool?
     /// Calendar categories you chose to hide (see `CalendarCategory`). Nothing is hidden by default.
     public var hiddenCalendarCategories: [String]?
+    /// Courses you chose to hide from Calendar and Schedule: their classes, assignments and tasks. Theirs elsewhere are unaffected.
+    public var hiddenCalendarCourses: [UUID]?
     /// The active theme, tweaks and accent, shared with the extension while linked (nil: never chosen).
     public var look: LookState?
     /// Dashboard sections in the order you chose, and the ones you hid. Nil means the standard layout.

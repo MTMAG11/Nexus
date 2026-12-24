@@ -74,7 +74,7 @@ struct ScheduleTimeline: View {
             let others = model.visibleAgenda(from: start, to: end).filter { $0.category != .school }
             let timed = others.filter { !$0.allDay && !$0.isDeadline }
             let banners = others.filter { $0.allDay || $0.isDeadline }
-            let blocks = hiddenSchool ? [] : resolved.blocks
+            let blocks = hiddenSchool ? [] : resolved.blocks.filter { !model.isHidden(course: $0.schoolClass?.courseID) }
             let things = (blocks.map(TimelineThing.block) + timed.map(TimelineThing.item)).sorted { ($0.start, $0.id) < ($1.start, $1.id) }
             let placements = DayTimeline.place(things.map { TimelineEntry(id: $0.id, start: $0.start, end: $0.end) }, on: day, zone: zone, minimumMinutes: 20)
             return DayColumn(day: day, resolved: resolved, things: things, banners: banners, placements: placements)

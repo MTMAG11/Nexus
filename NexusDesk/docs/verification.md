@@ -142,7 +142,7 @@ edit wins on both), reconnection, and another account in both directions. Build 
    does not scroll by itself afterwards.
 2. Week view: day columns with rotation labels, weekends dimmed, today highlighted, same colours as the day view.
 3. Set the Mac's time zone different from the school's: the "School time" badge appears, the axis and countdown
-   follow the school's clock, Calendar says it uses the Mac's clock.
+   follow the school's clock, and so does Calendar, which offers local time as well.
 4. Settings › Schoology › Timetable › Academic Periods…: divide the year into two semesters, then one semester
    into quarters; the day's subtitle shows "Semester 1"; edit Semester 2 and change period 4's class: Semester 1
    and the year are unchanged. Turn "Start again at the first day" on and check the rotation day at the boundary.

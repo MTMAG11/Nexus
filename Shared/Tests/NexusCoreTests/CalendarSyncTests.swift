@@ -22,11 +22,11 @@ final class CalendarSyncTests: XCTestCase {
             let name = c["name"] as! String, e = c["event"] as! [String: Any]
             let fields = object(c["fields"]!)
             let id = UUID(uuidString: e["id"] as! String)!
-            let item = try XCTUnwrap(CalendarSync.event(id: id, from: fields, existing: nil, now: Date(timeIntervalSince1970: 1_000_000), calendar: cal), name)
-            XCTAssertEqual(CalendarSync.fields(item, calendar: cal), fields, "\(name): Desk's event reads back as the same values")
+            let item = try XCTUnwrap(CalendarSync.event(id: id, from: fields, existing: nil, now: Date(timeIntervalSince1970: 1_000_000), zone: la), name)
+            XCTAssertEqual(CalendarSync.fields(item, zone: la), fields, "\(name): Desk's event reads back as the same values")
         }
         for c in doc["incomplete"] as! [[String: Any]] {
-            XCTAssertNil(CalendarSync.event(id: UUID(), from: object(c["fields"]!), existing: nil, now: Date(), calendar: cal), c["name"] as! String)
+            XCTAssertNil(CalendarSync.event(id: UUID(), from: object(c["fields"]!), existing: nil, now: Date(), zone: la), c["name"] as! String)
         }
         for w in doc["refused"] as! [[String: Any]] {
             let wire = WireValue(key: w["key"] as! String, field: w["field"] as! String, value: jv(w["value"]!), at: Stamp(ms: 1, by: "ext-1"))

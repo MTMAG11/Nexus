@@ -33,6 +33,7 @@ struct NexusDeskApp: App {
                     .onAppear {
                         model.start()
                         #if DEBUG
+                        CalendarCheck.runIfRequested(model)
                         // Tests send one link through the same path a click takes.
                         if let link = ProcessInfo.processInfo.environment["NEXUSDESK_OPEN_URL"].flatMap(URL.init(string:)) {
                             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { BrowserRouter.open(link) { model.showBrowserSettings() } }
@@ -61,7 +62,7 @@ struct NexusDeskApp: App {
             if let model {
                 CommandGroup(replacing: .newItem) {
                     Button("New Task") { model.newTask() }.keyboardShortcut("n")
-                    Button("New Event") { model.editor = .newEvent(Date()) }.keyboardShortcut("n", modifiers: [.command, .shift])
+                    Button("New Event") { model.newEvent(on: model.calendarToday) }.keyboardShortcut("n", modifiers: [.command, .shift])
                     Button("New Assignment") { model.newAssignment() }.keyboardShortcut("a", modifiers: [.command, .shift])
                     Button("Quick Capture") { model.showQuickCapture() }.keyboardShortcut("k", modifiers: [.command, .shift])
                 }

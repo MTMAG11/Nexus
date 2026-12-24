@@ -177,6 +177,8 @@ screen is worse than the prototype, it is not finished.
   changed. Starters are blank skeletons, never a school's timetable. No timetable is ever required.
 - Quick add is a single line at the bottom with "More options"; drag moves in 15-minute steps; every change offers Undo.
 - Not in the calendar: estimated durations, suggested study time, automatic plans.
+- Since V1.4.4: work due at a time is also marked in the hours, its top edge on the minute; work due at 23:59 is only listed above them. Desk's
+  month leaves classes out of its cells and lists the chosen day beside it. Clicking work shows it with its tick; nothing opens a new screen by itself.
 
 ## Nexus Desk (V1.4.3)
 

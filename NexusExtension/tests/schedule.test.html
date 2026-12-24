@@ -43,12 +43,21 @@ try {
   }
   const weekly = E.sanitize({ id: 'a', title: 'Practice', start: '2027-02-01T16:00', end: '2027-02-01T17:00', recurrence: { frequency: 'weekly', interval: 1 } });
   const starts = (e, a, b) => E.occurrences(e, a, b).map((o) => o.start);
-  const one = E.detach(weekly, '2027-02-08T16:00', (e) => Object.assign(e, { start: '2027-02-08T18:00', end: '2027-02-08T19:00' }));
-  check('moving one repeat leaves the rest of the series', canon(starts(one.series, '2027-02-01', '2027-02-23')) === canon(['2027-02-01T16:00', '2027-02-15T16:00', '2027-02-22T16:00']) && starts(one.one, '2027-02-01', '2027-02-23')[0] === '2027-02-08T18:00');
-  const tail = E.splitFuture(weekly, '2027-02-15T16:00', (e) => Object.assign(e, { title: 'Match' }));
-  check('editing this and later ends the old series the day before', canon(starts(tail.series, '2027-02-01', '2027-03-10')) === canon(['2027-02-01T16:00', '2027-02-08T16:00']) && starts(tail.future, '2027-02-01', '2027-03-10')[0] === '2027-02-15T16:00' && tail.future.title === 'Match' && tail.future.id !== weekly.id);
-  check('deleting one repeat skips it', starts(E.skipOccurrence(weekly, '2027-02-08T16:00', 1), '2027-02-01', '2027-02-16').length === 2);
-  check('deleting a single event removes it', E.occurrences(E.skipOccurrence(E.sanitize({ id: 'b', start: '2027-02-01T10:00', end: '2027-02-01T11:00' }), '2027-02-01T10:00', 5), '2027-01-01', '2027-03-01').length === 0);
+  // What Nexus Desk does with the same edits and drags (EventSeriesTests, CalendarDragTests).
+  const plain = (e) => ({ title: e.title, start: e.start, end: e.end, allDay: e.allDay, recurrence: e.recurrence, skipped: [...e.skipped].sort() });
+  const edits = load('../../Contracts/event-edit-vectors.json').cases;
+  for (const c of edits) {
+    const e = E.sanitize(c.event), was = canon(e);
+    const all = c.delete ? [E.remove(e, c.occurrence, c.scope, 5)] : E.change(e, c.occurrence, c.scope, (x) => E.sanitize({ ...x, ...c.patch, id: x.id })).events;
+    const got = all.filter((x) => !x.deletedAt).map(plain);
+    check('edits: ' + c.name, canon(got) === canon(c.result.map((r) => ({ ...r, skipped: [...r.skipped].sort() }))), { got, want: c.result });
+    check('edits: ' + c.name + ' (stays readable, original untouched, ids distinct)', all.every((x) => canon(E.sanitize(x)) === canon(x)) && canon(e) === was && new Set(all.map((x) => x.id)).size === all.length, all);
+  }
+  const drags = load('../../Contracts/calendar-drag-vectors.json').cases;
+  for (const c of drags) { const r = E.drag(c); check('drag: ' + c.name, canon([r.start, r.end]) === canon(c.result), { got: r, want: c.result }); }
+  check('shared edit and drag cases were loaded', edits.length >= 15 && drags.length >= 20);
+  check('a deleted repeat stays deleted when the other side changes the time of the series', starts(E.sanitize({ ...weekly, start: '2027-02-01T18:00', end: '2027-02-01T19:00', skipped: ['2027-02-08T16:00'] }), '2027-02-01', '2027-02-16').length === 2);
+  check('deleting a single event removes it', E.occurrences(E.remove(E.sanitize({ id: 'b', start: '2027-02-01T10:00', end: '2027-02-01T11:00' }), '2027-02-01T10:00', 'this', 5), '2027-01-01', '2027-03-01').length === 0);
   check('a multi-day event shows on each day it covers', E.on([E.sanitize({ id: 'c', allDay: true, start: '2027-03-01', end: '2027-03-03' })], '2027-03-02').length === 1 && E.on([E.sanitize({ id: 'c', allDay: true, start: '2027-03-01', end: '2027-03-03' })], '2027-03-04').length === 0);
   check('a timed event that runs past midnight shows on the second day', E.on([E.sanitize({ id: 'd', start: '2027-03-01T22:00', end: '2027-03-02T01:00' })], '2027-03-02').length === 1);
   check('an event with a bad date is refused', E.sanitize({ id: 'e', start: '2027-02-30T10:00', end: '2027-02-30T11:00' }) === null && E.sanitize({ id: 'e', start: '2027-02-01T25:00', end: '2027-02-01T26:00' }) === null);

@@ -12,7 +12,13 @@ enum DemoData {
     static func seedIfRequested(_ store: Store) {
         let env = ProcessInfo.processInfo.environment
         guard env["NEXUSDESK_DEMO"] == "1", env["NEXUSDESK_HOME"] != nil, store.data.courses.isEmpty, store.data.tasks.isEmpty else { return }
-        let cal = Calendar.current
+        var cal = Calendar.current
+        // Debug only: NEXUSDESK_SCHOOLZONE=<identifier> sets the school's time zone, to look at a school on a different clock than the Mac.
+        // Set before the events are, as it always is in use: they are written on the clock known at the time.
+        if let zone = env["NEXUSDESK_SCHOOLZONE"].flatMap(TimeZone.init(identifier:)) {
+            cal.timeZone = zone
+            _ = try? store.mutate(stamping: false) { $0.preferences.schoolTimeZone = zone.identifier }
+        }
         func day(_ offset: Int, _ hour: Int = 0, _ minute: Int = 0) -> Date {
             cal.date(byAdding: .minute, value: hour * 60 + minute, to: cal.date(byAdding: .day, value: offset, to: cal.startOfDay(for: Date()))!)!
         }
@@ -21,8 +27,6 @@ enum DemoData {
         _ = try? store.mutate(stamping: false) { d in
             d.preferences.onboardingDone = true
             if d.syncLink == nil { d.syncLink = SyncLink(account: demoAccount, now: Date()) }
-            // Debug only: NEXUSDESK_SCHOOLZONE=<identifier> sets the school's time zone, to look at a school on a different clock than the Mac.
-            if let z = env["NEXUSDESK_SCHOOLZONE"], TimeZone(identifier: z) != nil { d.preferences.schoolTimeZone = z }
             if let id = env["NEXUSDESK_LOOK"] { var l = LookState(); l.theme = id; d.preferences.look = l }
             let names: [(String, String, String)] = [("Biology 2", "#3E8EDE", "7101"), ("English Literature", "#D9547A", "7102"), ("Algebra 2", "#E8912D", "7103"),
                                                      ("World History", "#8A6BD1", "7104"), ("Spanish 3", "#5FA05A", "7105"), ("Studio Art", "#C9A227", "7106")]
@@ -60,7 +64,7 @@ enum DemoData {
             var t1 = TaskItem(title: "Email Ms. Okafor about the lab partner", dueDate: day(0, 15), hasTime: true); t1.priority = .high
             var t2 = TaskItem(title: "Print permission slip", dueDate: day(1)); t2.priority = .medium
             var t3 = TaskItem(title: "Buy a sketchbook"); t3.category = "Errands"
-            var t4 = TaskItem(title: "Practice piano, 30 minutes", dueDate: day(0, 19), hasTime: true)
+            let t4 = TaskItem(title: "Practice piano, 30 minutes", dueDate: day(0, 19), hasTime: true)
             d.tasks = [t1, t2, t3, t4]
             var p = Project(name: "Science fair"); p.deadline = day(21); p.colorHex = names[0].1
             p.milestones = [Milestone(title: "Choose a question"), Milestone(title: "Run the experiment"), Milestone(title: "Build the board")]
@@ -68,7 +72,14 @@ enum DemoData {
             d.projects = [p, q]
             var e1 = EventItem(title: "Robotics club", start: day(0, 16), end: day(0, 17, 30)); e1.category = .activity; e1.location = "Room 204"
             var e2 = EventItem(title: "Dentist", start: day(2, 15), end: day(2, 16)); e2.category = .appointment
-            d.events = [e1, e2]
+            var e3 = EventItem(title: "Orchestra rehearsal", start: day(-6, 17), end: day(-6, 18, 30)); e3.category = .activity
+            e3.recurrence = RecurrenceRule(frequency: .weekly); e3.recurrence?.weekdays = [3, 5]
+            var e4 = EventItem(title: "Family trip", start: day(3), end: day(5), allDay: true); e4.category = .personal
+            var e5 = EventItem(title: "Movie night", start: day(3, 21), end: day(4, 0, 30)); e5.category = .personal
+            var e6 = EventItem(title: "Study group", start: day(0, 16, 30), end: day(0, 18)); e6.category = .school; e6.location = "Library"
+            var t5 = TaskItem(title: "Outline essay", dueDate: day(1, 16), hasTime: true); t5.blockEnd = day(1, 17); t5.courseID = d.courses[1].id
+            d.tasks.append(t5)
+            d.events = [e1, e2, e3, e4, e5, e6]
             var tt = Timetable.starter(.alternatingDays, name: "Fall", start: LocalDate(year: cal.component(.year, from: Date()), month: 1, day: 1), rotationLength: 2, periods: 6)
             tt.classes = d.courses.map { c in var k = SchoolClass(name: c.name, colorHex: c.colorHex); k.courseID = c.id; k.room = "Room \(100 + Int.random(in: 1...40))"; return k }
             tt.periods = tt.classes.enumerated().map { i, k in PeriodDef(label: "\(i + 1)", classID: k.id) }
@@ -157,6 +168,28 @@ enum DemoData {
         lines.append("missing: pastDue \(miss.filter { ($0.dueDate ?? .distantFuture) < now }.count), open \(miss.filter { $0.isOpen }.count), completed \(miss.filter { $0.completedAt != nil }.count), keptOpenFalse \(miss.filter { $0.keptOpen == false }.count)")
         lines.append("timezone \(d.preferences.schoolTimeZone ?? "none")")
         try? lines.joined(separator: "\n").write(toFile: out, atomically: true, encoding: .utf8)
+    }
+
+    /// Debug only: `NEXUSDESK_SHOTS=<folder>` with `NEXUSDESK_SIZES=940x620,1680x1000` has the app draw its own window for each calendar view and
+    /// leave. It needs no permission to see the screen and touches test data only. Materials behind the window are not drawn.
+    @MainActor static func drawIfRequested(_ model: AppModel) {
+        let env = ProcessInfo.processInfo.environment
+        guard model.isTestData, let out = env["NEXUSDESK_SHOTS"] else { return }
+        let sizes = (env["NEXUSDESK_SIZES"] ?? "1200x780").split(separator: ",").compactMap { s -> NSSize? in
+            let n = s.split(separator: "x").compactMap { Double($0) }; return n.count == 2 ? NSSize(width: n[0], height: n[1]) : nil }
+        Task { @MainActor in
+            try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
+            model.section = .calendar
+            for size in sizes { for mode in CalendarMode.allCases {
+                model.calendarMode = mode
+                guard let w = NSApp.windows.first(where: { $0.canBecomeMain && $0.isVisible }) else { continue }
+                w.setContentSize(size); try? await Task.sleep(for: .seconds(1.2))
+                guard let v = w.contentView?.superview ?? w.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { continue }
+                v.cacheDisplay(in: v.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/\(mode.rawValue)-\(Int(size.width)).png"))
+            } }
+            NSApp.terminate(nil)
+        }
     }
 
     static func seedGrades() {

@@ -463,3 +463,34 @@ documents in `docs/planning-1.4.4/` (uncommitted, not approved) and isolated exp
 Owner approved. Merged `feature/v1.4.3.1` as `64d05b9`; its code is identical to `cd9c44e`, which passed the full battery and 22 upgrades (915 checks). Repeated
 on the merge: extension suites, `make check`, Shared 458 with the Mac on Seattle time (the formerly hidden failure, read from the unfiltered log), and upgrades
 from 1.4.3, 1.4.2.5 and 1.0.2 with the packaged file. Package record in `NexusExtension/CHANGELOG.md`. HANDOFF condensed: the 1.4.3 phase notes are in this log.
+
+## 2026-12-23: V1.4.4 calendar (Claude Opus 5.6, Claude Code)
+
+Owner approved the calendar specification and asked for the implementation, unattended, without merging, versioning or packaging.
+- **Reproduced first:** `EventTravelTests` failed 27 checks in 6 tests on the old code. Then fixed: events that moved with the Mac's zone; deleted repeats that
+  came back; shifted times sent to the extension; all-day events losing their last day; "this and following" doubling the split day; "all events"
+  reviving deleted repeats (extension); the editor opening a repeat on the series' first date; busy time counting only the first repeat; the grid an hour off
+  on clock-change days; extension drags at midnight, overnight and the bottom of a day.
+- **How:** an event keeps the time it was written with (`EventItem.wall`); moments are derived. Schema 7, a copy kept first, uncertain times asked about once.
+  One edit rule (`EventSeries`) and one drag rule (`CalendarDrag`) for both products, pinned by new vectors.
+- **Desk's Calendar** rebuilt on it. **Found by a real pointer in Chrome:** a quick pull of an edge, a redraw or Escape spoiled a drag. **Found by drawing a
+  very busy week:** several things due at one minute were unreadable; they now share a mark. The empty agenda sat off-centre.
+- **Convergence:** three devices in three zones agree after partial, shuffled and repeated exchange (12 seeds), reopened in London.
+- **Correction:** `appearance_sync` was reported as passed when only its wrapper had exited 0. Run again alone: 43 checks, 0 failures.
+- **Mobile lab** (outside the repository): see `docs/planning-1.4.4/experiments.md`.
+- **Later the same day:** upgrades from all 27 beta packages to the branch, 27 of 27, 0 failures. **Found by CI only:** Desk did not compile with GitHub's
+  older Xcode ("unable to type-check in reasonable time", `CalendarGrid`, `CalendarMonth`); the first CI run had been cancelled for lack of a Mac runner,
+  so this showed only when it was run again. Split into named parts (1.5 s to under 0.1 s here); Desk tests, 479 shared tests and a release build pass.
+- **The checks left for a hand are now a script** (`calendar-check.sh`): Desk is sent pointer, key, swipe, drop and right-click events in its own window, without being brought to
+  the front. **Found by it and fixed:** in the strip above the hours a day with little on it took a drop only at its top. Early failures were the script's (a window
+  that is not in front swallows clicks; columns lie beside the sidebar), not Desk's.
+
+## 2026-12-24: V1.4.4 finished and merged (Claude Opus 5.6, Claude Code)
+
+Owner decided the version tracks (Desk and Mobile share one from 1.5.0; the extensions keep theirs; Mobile 0.x until finished) and approved merging, packaging and cleaning up
+once the branch's own CI passed and the calendar checks were complete.
+- **Apple Calendar, for real:** Nexus Desk Dev, allowed by the owner, saved, moved, repeated and deleted events in a calendar of its own, removed afterwards. The Mac had no local
+  calendars, so the owner allowed one in iCloud for that minute. The first runs failed twice on "this and following": the check read through a store just opened, which does
+  not know a brand new iCloud calendar for a moment. The app's own store had all five dates throughout. The check now waits; no defect in Desk.
+- **Checkpoint:** everything in HANDOFF, "Tests". `history` and `links` first failed because two scripts wanted the same port at once; run alone, both pass.
+- **CI:** two runs lost a job because GitHub had no free Mac (0 steps ran). The job was run again until it had really run.

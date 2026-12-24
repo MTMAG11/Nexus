@@ -573,6 +573,10 @@
 .nx .tgcol .blockev{position:absolute;display:block;margin:0;padding:3px 6px;overflow:hidden;z-index:2;box-shadow:0 1px 2px rgba(0,0,0,.18);font-size:.78em;width:auto}
 .nx .tgcol .blockev b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nx .tgcol .blockev small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nx .tgcol .dueat{position:absolute;z-index:2;height:22px;box-sizing:border-box;display:flex;gap:5px;align-items:center;padding:0 5px;overflow:hidden;font-size:.74em;text-decoration:none;color:var(--nx-text);background:var(--nx-card,var(--nx-surface));border:1px dashed var(--c);border-top:2px solid var(--c);border-radius:0 0 5px 5px}
+.nx .tgcol .dueat span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;font-weight:600}
+.nx .tgcol .dueat small{flex:none;color:var(--nx-text-muted);font-variant-numeric:tabular-nums}
+.nx .tgcol .dueat.done{opacity:.55;text-decoration:line-through}
 .nx .tgcol .grip{position:absolute;left:0;right:0;bottom:0;height:7px;cursor:ns-resize}
 .nx .tgcol .now{position:absolute;left:0;right:0;height:2px;background:var(--nx-accent);z-index:3;pointer-events:none}
 .nx .tgcol .now::before{content:"";position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--nx-accent)}

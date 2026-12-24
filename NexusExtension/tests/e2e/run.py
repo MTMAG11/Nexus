@@ -10,6 +10,7 @@ VER = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '.
 sys.dont_write_bytecode = True   # Chrome will not load a folder holding __pycache__
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cdp import CDP
+PORT = int(os.environ.get('NEXUS_E2E_PORT', 8443))   # give each script its own to run several at once
 PAGES = {
  '/home': '<div id="header" style="background:#2b5d9b;color:#fff;padding:12px"><b>school</b> <a class="profile" href="/user/{UID}/info" style="color:#fff">Alex Student</a> <a href="/messages" style="color:#fff">Messages</a></div><div id="body" style="padding:20px"><div id="native-feed"><h2>Recent Activity</h2><p>Teacher posted: Quote of the day</p></div></div>',
  '/course/101/materials': '<div id="header" style="background:#2b5d9b;color:#fff;padding:12px"><a class="profile" href="/user/{UID}/info" style="color:#fff">Alex Student</a></div><div id="body" style="padding:20px"><h2>AP Biology: Materials</h2><a href="/assignment/9001">Cell lab</a></div>',
@@ -43,7 +44,7 @@ class H(http.server.BaseHTTPRequestHandler):
 def start_server():
     d = tempfile.mkdtemp()
     subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', d + '/k.pem', '-out', d + '/c.pem', '-days', '2', '-subj', '/CN=test.schoology.com'], check=True, capture_output=True)
-    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 8443), H)
+    srv = http.server.ThreadingHTTPServer(('127.0.0.1', PORT), H)
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); ctx.load_cert_chain(d + '/c.pem', d + '/k.pem')
     srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -51,7 +52,7 @@ def start_server():
 
 start_server()
 EXT = sys.argv[1]; OUT = sys.argv[2]
-BASE = 'https://test.schoology.com:8443'
+BASE = 'https://test.schoology.com:%d' % PORT
 results = []
 def check(name, ok, detail=''):
     results.append((name, bool(ok), detail)); print(('ok   ' if ok else 'FAIL ') + name + ('' if ok else ' -> ' + str(detail)), flush=True)
@@ -180,7 +181,7 @@ try:
     c.ev(ps, "chrome.runtime.sendMessage({type:'nxSettings', patch:{images:{animate:'always'}}}).then(r=>JSON.stringify(r))"); time.sleep(2)
     check('animation “always” plays again', len(set(frames())) >= 2)
     # a linked picture: consent first, no request before it, no referrer, then shown and animating
-    IMG = 'https://images.cdn-nexus-test.com:8443/anim.gif'
+    IMG = 'https://images.cdn-nexus-test.com:%d/anim.gif' % PORT
     wsq("R.querySelector('article.ccard .photobtn').click();return true"); time.sleep(0.8)
     c.ev(s, "(()=>{const R=%s;const i=R.querySelector('[role=dialog] input[type=url]');const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(i,%s);i.dispatchEvent(new Event('input',{bubbles:true}));return true})()" % (WS, json.dumps(IMG)))
     press('Check link', "R.querySelector('[role=dialog]')"); time.sleep(1)
@@ -199,7 +200,7 @@ try:
     c.ev(ps, "chrome.runtime.sendMessage({type:'nxSettings', patch:{images:{remote:true}}}).then(r=>JSON.stringify(r))"); time.sleep(2.5)
     # a link that does not load: the old cover is kept
     wsq("R.querySelector('article.ccard .photobtn').click();return true"); time.sleep(0.8)
-    c.ev(s, "(()=>{const R=%s;const i=R.querySelector('[role=dialog] input[type=url]');const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(i,'https://images.cdn-nexus-test.com:8443/missing.gif');i.dispatchEvent(new Event('input',{bubbles:true}));return true})()" % WS)
+    c.ev(s, "(()=>{const R=%s;const i=R.querySelector('[role=dialog] input[type=url]');const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(i,'https://images.cdn-nexus-test.com:%d/missing.gif');i.dispatchEvent(new Event('input',{bubbles:true}));return true})()" % (WS, PORT))
     press('Check link', "R.querySelector('[role=dialog]')"); time.sleep(2.5)
     txt = wsq("return R.querySelector('[role=dialog]').textContent")
     check('a link that fails says so, offers the file route, and Save keeps the working picture', 'did not load' in txt and 'choose the file' in txt and storage(datakey)['courses']['101']['cover'] == IMG, txt[-300:])

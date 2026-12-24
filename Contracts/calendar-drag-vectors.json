@@ -1,0 +1,327 @@
+{
+ "about": "Dragging on the day and week grid and in the month: where the pointer went down and is now (minutes after midnight, null in the month), and the times that gives. Written by hand; CalendarDrag.swift and events.js must agree.",
+ "cases": [
+  {
+   "name": "grabbed in the middle, it moves by what the pointer moved",
+   "mode": "move",
+   "start": "2027-03-10T10:00",
+   "end": "2027-03-10T12:00",
+   "grabDay": "2027-03-10",
+   "grabMinute": 660,
+   "day": "2027-03-10",
+   "minute": 720,
+   "result": [
+    "2027-03-10T11:00",
+    "2027-03-10T13:00"
+   ]
+  },
+  {
+   "name": "to another day at another time",
+   "mode": "move",
+   "start": "2027-03-10T10:00",
+   "end": "2027-03-10T12:00",
+   "grabDay": "2027-03-10",
+   "grabMinute": 600,
+   "day": "2027-03-08",
+   "minute": 555,
+   "result": [
+    "2027-03-08T09:15",
+    "2027-03-08T11:15"
+   ]
+  },
+  {
+   "name": "steps are fifteen minutes and an odd minute is kept",
+   "mode": "move",
+   "start": "2027-03-10T10:05",
+   "end": "2027-03-10T10:55",
+   "grabDay": "2027-03-10",
+   "grabMinute": 610,
+   "day": "2027-03-10",
+   "minute": 628,
+   "result": [
+    "2027-03-10T10:20",
+    "2027-03-10T11:10"
+   ]
+  },
+  {
+   "name": "less than half a step changes nothing",
+   "mode": "move",
+   "start": "2027-03-10T10:00",
+   "end": "2027-03-10T11:00",
+   "grabDay": "2027-03-10",
+   "grabMinute": 630,
+   "day": "2027-03-10",
+   "minute": 637,
+   "result": [
+    "2027-03-10T10:00",
+    "2027-03-10T11:00"
+   ]
+  },
+  {
+   "name": "half a step backwards rounds the same way on both sides",
+   "mode": "move",
+   "start": "2027-03-10T10:00",
+   "end": "2027-03-10T11:00",
+   "grabDay": "2027-03-10",
+   "grabMinute": 630,
+   "day": "2027-03-10",
+   "minute": 622.5,
+   "result": [
+    "2027-03-10T10:00",
+    "2027-03-10T11:00"
+   ]
+  },
+  {
+   "name": "to the very bottom it stays on that day, over midnight",
+   "mode": "move",
+   "start": "2027-03-10T10:00",
+   "end": "2027-03-10T11:00",
+   "grabDay": "2027-03-10",
+   "grabMinute": 600,
+   "day": "2027-03-10",
+   "minute": 1440,
+   "result": [
+    "2027-03-10T23:45",
+    "2027-03-11T00:45"
+   ]
+  },
+  {
+   "name": "past the top it stops at midnight",
+   "mode": "move",
+   "start": "2027-03-10T01:00",
+   "end": "2027-03-10T02:00",
+   "grabDay": "2027-03-10",
+   "grabMinute": 110,
+   "day": "2027-03-10",
+   "minute": 0,
+   "result": [
+    "2027-03-10T00:00",
+    "2027-03-10T01:00"
+   ]
+  },
+  {
+   "name": "an overnight event grabbed on its second day",
+   "mode": "move",
+   "start": "2027-03-10T22:00",
+   "end": "2027-03-11T02:00",
+   "grabDay": "2027-03-11",
+   "grabMinute": 60,
+   "day": "2027-03-11",
+   "minute": 120,
+   "result": [
+    "2027-03-10T23:00",
+    "2027-03-11T03:00"
+   ]
+  },
+  {
+   "name": "an overnight event moved a day",
+   "mode": "move",
+   "start": "2027-03-10T22:00",
+   "end": "2027-03-11T02:00",
+   "grabDay": "2027-03-10",
+   "grabMinute": 1380,
+   "day": "2027-03-11",
+   "minute": 1380,
+   "result": [
+    "2027-03-11T22:00",
+    "2027-03-12T02:00"
+   ]
+  },
+  {
+   "name": "across the clock change it keeps its time",
+   "mode": "move",
+   "start": "2027-03-13T02:30",
+   "end": "2027-03-13T03:30",
+   "grabDay": "2027-03-13",
+   "grabMinute": 160,
+   "day": "2027-03-14",
+   "minute": 160,
+   "result": [
+    "2027-03-14T02:30",
+    "2027-03-14T03:30"
+   ]
+  },
+  {
+   "name": "an all-day event moves by days, whatever the height",
+   "mode": "move",
+   "start": "2027-03-10",
+   "end": "2027-03-11",
+   "grabDay": "2027-03-10",
+   "grabMinute": 300,
+   "day": "2027-03-12",
+   "minute": 900,
+   "result": [
+    "2027-03-12",
+    "2027-03-13"
+   ]
+  },
+  {
+   "name": "in the month only the day changes",
+   "mode": "move",
+   "start": "2027-03-10T10:00",
+   "end": "2027-03-10T12:00",
+   "grabDay": "2027-03-10",
+   "grabMinute": null,
+   "day": "2027-04-01",
+   "minute": null,
+   "result": [
+    "2027-04-01T10:00",
+    "2027-04-01T12:00"
+   ]
+  },
+  {
+   "name": "a longer end",
+   "mode": "end",
+   "start": "2027-03-10T10:00",
+   "end": "2027-03-10T11:00",
+   "grabDay": "2027-03-10",
+   "grabMinute": 660,
+   "day": "2027-03-10",
+   "minute": 728,
+   "result": [
+    "2027-03-10T10:00",
+    "2027-03-10T12:15"
+   ]
+  },
+  {
+   "name": "the end dragged to midnight",
+   "mode": "end",
+   "start": "2027-03-10T22:00",
+   "end": "2027-03-10T23:00",
+   "grabDay": "2027-03-10",
+   "grabMinute": 1380,
+   "day": "2027-03-10",
+   "minute": 1440,
+   "result": [
+    "2027-03-10T22:00",
+    "2027-03-11T00:00"
+   ]
+  },
+  {
+   "name": "the end of an overnight event, on its second day",
+   "mode": "end",
+   "start": "2027-03-10T22:00",
+   "end": "2027-03-11T01:00",
+   "grabDay": "2027-03-11",
+   "grabMinute": 60,
+   "day": "2027-03-11",
+   "minute": 120,
+   "result": [
+    "2027-03-10T22:00",
+    "2027-03-11T02:00"
+   ]
+  },
+  {
+   "name": "the end cannot pass the start",
+   "mode": "end",
+   "start": "2027-03-10T10:00",
+   "end": "2027-03-10T11:00",
+   "grabDay": "2027-03-10",
+   "grabMinute": 660,
+   "day": "2027-03-10",
+   "minute": 300,
+   "result": [
+    "2027-03-10T10:00",
+    "2027-03-10T10:15"
+   ]
+  },
+  {
+   "name": "an end on the second day can go back to just after midnight, not before",
+   "mode": "end",
+   "start": "2027-03-10T22:00",
+   "end": "2027-03-11T01:00",
+   "grabDay": "2027-03-11",
+   "grabMinute": 60,
+   "day": "2027-03-11",
+   "minute": -40,
+   "result": [
+    "2027-03-10T22:00",
+    "2027-03-11T00:00"
+   ]
+  },
+  {
+   "name": "drawn downwards",
+   "mode": "create",
+   "start": null,
+   "end": null,
+   "grabDay": "2027-03-10",
+   "grabMinute": 607,
+   "day": "2027-03-10",
+   "minute": 691,
+   "result": [
+    "2027-03-10T10:00",
+    "2027-03-10T11:45"
+   ]
+  },
+  {
+   "name": "drawn upwards",
+   "mode": "create",
+   "start": null,
+   "end": null,
+   "grabDay": "2027-03-10",
+   "grabMinute": 691,
+   "day": "2027-03-10",
+   "minute": 607,
+   "result": [
+    "2027-03-10T10:00",
+    "2027-03-10T11:45"
+   ]
+  },
+  {
+   "name": "a press without a drag is an hour",
+   "mode": "create",
+   "start": null,
+   "end": null,
+   "grabDay": "2027-03-10",
+   "grabMinute": 607,
+   "day": "2027-03-10",
+   "minute": null,
+   "result": [
+    "2027-03-10T10:00",
+    "2027-03-10T11:00"
+   ]
+  },
+  {
+   "name": "a press late in the evening runs past midnight",
+   "mode": "create",
+   "start": null,
+   "end": null,
+   "grabDay": "2027-03-10",
+   "grabMinute": 1430,
+   "day": "2027-03-10",
+   "minute": null,
+   "result": [
+    "2027-03-10T23:45",
+    "2027-03-11T00:45"
+   ]
+  },
+  {
+   "name": "drawn to the bottom",
+   "mode": "create",
+   "start": null,
+   "end": null,
+   "grabDay": "2027-03-10",
+   "grabMinute": 1380,
+   "day": "2027-03-10",
+   "minute": 1440,
+   "result": [
+    "2027-03-10T23:00",
+    "2027-03-11T00:00"
+   ]
+  },
+  {
+   "name": "drawn past the bottom",
+   "mode": "create",
+   "start": null,
+   "end": null,
+   "grabDay": "2027-03-10",
+   "grabMinute": 1380,
+   "day": "2027-03-10",
+   "minute": 1500,
+   "result": [
+    "2027-03-10T23:00",
+    "2027-03-11T00:00"
+   ]
+  }
+ ]
+}
