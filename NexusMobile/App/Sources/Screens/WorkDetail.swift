@@ -47,10 +47,10 @@ struct AssignmentScreen: View {
                         Text(dueLine(a, e)).font(.subheadline).foregroundStyle(e.isOverdue ? look.danger : look.quiet)
                     }
                     .padding(.horizontal, 4)
-                    if let s = a.school, s.submission != nil || s.grade != nil {
+                    if let s = a.school, s.submission != nil || s.score != nil {
                         Panel { VStack(alignment: .leading, spacing: 4) {
                             if let sub = s.submission { LabeledContent("On Schoology", value: sub.label) }
-                            if let g = s.grade { LabeledContent("Score", value: g).monospacedDigit() }
+                            if let g = s.score { LabeledContent("Score", value: g).monospacedDigit() }
                             if let at = s.checkedAt { Text("Read \(at.formatted(.relative(presentation: .named)))").font(.footnote).foregroundStyle(look.quiet) }
                         } }
                     }

@@ -207,6 +207,12 @@ public enum SubmissionStatus: String, Codable, Sendable {
     public var handedIn: Bool { self != .missing }
 }
 
+/// A score read by another of the student's devices, and which one.
+public struct SharedScore: Codable, Equatable, Sendable {
+    public var grade: String, at: Date, from: String
+    public init(grade: String, at: Date, from: String) { self.grade = grade; self.at = at; self.from = from }
+}
+
 /// Details only Schoology's own pages carry. A missing value means "not known", never "none".
 public struct SchoologyInfo: Codable, Equatable, Sendable {
     /// "assignment", "assessment" or "discussion", as listed in the course materials.
@@ -217,11 +223,22 @@ public struct SchoologyInfo: Codable, Equatable, Sendable {
     public var folder: [String]?
     public var category: String?
     public var period: String?
+    /// The score this device read from Schoology itself. Another device's never goes here; screens show `score`.
     public var grade: String?
+    /// When this device last read `grade`.
+    public var gradeAt: Date?
+    /// A score another of the student's devices shares: shown, never passed on, gone when that device takes it back.
+    public var shared: SharedScore?
     public var submission: SubmissionStatus?
     /// When the assignment's own page was last read.
     public var checkedAt: Date?
     public init() {}
+
+    /// The score to show: whichever of the student's devices read it last.
+    public var score: String? {
+        guard let shared else { return grade }
+        return grade != nil && (gradeAt ?? .distantPast) >= shared.at ? grade : shared.grade
+    }
 
     mutating func merge(_ new: SchoologyInfo) {
         kind = new.kind ?? kind
@@ -230,7 +247,7 @@ public struct SchoologyInfo: Codable, Equatable, Sendable {
         folder = new.folder ?? folder
         category = new.category ?? category
         period = new.period ?? period
-        grade = new.grade ?? grade
+        if new.grade != nil { grade = new.grade; gradeAt = new.gradeAt }
         submission = new.submission ?? submission
         checkedAt = new.checkedAt ?? checkedAt
     }
@@ -338,7 +355,7 @@ public struct Assignment: Record {
     }
     /// Schoology shows a grade for it, or says it was handed in: it is not late, whether or not you have ticked it yet.
     public var isSettledBySchool: Bool {
-        if let g = school?.grade, !g.trimmingCharacters(in: .whitespaces).isEmpty { return true }
+        if let g = school?.score, !g.trimmingCharacters(in: .whitespaces).isEmpty { return true }
         if let sub = school?.submission, sub.handedIn { return true }
         return false
     }

@@ -299,7 +299,7 @@ struct AssignmentEditor: View {
                     }
                 }
             }
-            if let grade = info.grade { LabeledContent("Grade", value: grade) }
+            if let grade = info.score { LabeledContent("Grade", value: grade) }
             if let checked = info.checkedAt { LabeledContent("Assignment page read", value: Format.stamp(checked)) }
         }
     }

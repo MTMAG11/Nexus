@@ -141,7 +141,9 @@ public enum Backup {
     /// With a password or protection the file is encrypted; with neither it is readable JSON.
     public static func export(_ store: Store, to url: URL, password: String? = nil, protection: BackupProtection? = nil,
                               beside: BackupExtras? = nil, now: Date = Date()) throws {
-        let file = BackupFile(schemaVersion: Store.currentSchemaVersion, createdAt: now, data: store.data, beside: beside)
+        var data = store.data      // another device's scores are not this one's to keep: they come again from the exchange, unless taken back
+        for i in data.assignments.indices where data.assignments[i].school?.shared != nil { data.assignments[i].school?.shared = nil }
+        let file = BackupFile(schemaVersion: Store.currentSchemaVersion, createdAt: now, data: data, beside: beside)
         var bytes = try JSONEncoder().encode(file)
         if let password {
             try checkLength(password)

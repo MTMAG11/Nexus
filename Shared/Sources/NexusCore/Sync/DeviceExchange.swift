@@ -82,8 +82,12 @@ public struct DeviceExchange {
     }
     struct Grades: Codable, Equatable { var shared: Bool; var at: Double; var snapshot: GradeSnapshot? }
     struct Work: Codable { var readAt: Double; var payload: ImportPayload }
+    struct Score: Codable, Equatable { var grade: String; var at: Double }
     struct Envelope: Codable {
         var v = 1; var replica: String; var account: SyncAccount; var values: [WireValue]; var grades: Grades?; var work: Work?
+        /// Scores on single assignments that this device read itself, by Schoology's id, and only while it shares grades. Never inside `work`,
+        /// which any device may pass on.
+        var scores: [String: Score]?
         /// Pictures this device found cut short, for whoever holds them to send again.
         var resend: [String]?
     }
@@ -95,7 +99,9 @@ public struct DeviceExchange {
         var gave: Bool?
         /// The time on the last grades sent, so a withdrawal is always newer than what it withdraws.
         var sent: Double?
-        /// Scores on single assignments that came from another device, by device and Schoology's id: erased when it withdraws them.
+        /// Scores other devices share now, by device and Schoology's id. What the assignments show is worked out from this each time (`showScores`).
+        var given: [String: [String: Score]]?
+        /// First alpha only: scores from other devices that had been written over this one's own.
         var scores: [String: [String: String]]?
         /// Grades from other devices are not wanted here.
         var refuses: Bool?
@@ -153,6 +159,7 @@ public struct DeviceExchange {
         try update(home) { m in
             m.refuses = on ? nil : true
             guard !on else { return }
+            m.given = nil
             for r in givers(home) { m.grades[r] = nil; guard GradeShare.erase(in: given(home, by: r)) else { throw StoreError("Grades from another device could not be erased.") } }
         }
     }
@@ -177,7 +184,11 @@ public struct DeviceExchange {
             if SharedSync.isReplica(from), let s = GradeShare.read(in: Self.own(home)), GradeShare.write(s, to: Self.given(home, by: from)) { GradeShare.erase(in: Self.own(home)) }
             try Self.update(home) { $0.gradesFrom = nil }
         }
-        if try Self.memory(home).refuses == true { for d in (try Self.memory(home).scores ?? [:]).keys { try dropScores(of: d, in: store, home: home) } }
+        if let old = try Self.memory(home).scores {                 // the first alpha could not tell them from this device's own; they come again
+            try store.mutate { d in for m in old.values { for i in d.assignments.indices { if let id = d.assignments[i].schoologyID, let g = m[id], d.assignments[i].school?.grade == g { d.assignments[i].school?.grade = nil } } } }
+            try Self.update(home) { $0.scores = nil }
+        }
+        try showScores(in: store, home: home)
         var report = Report(), asked = Set<String>()
         let before = store.data
         let mine = store.replica + Self.suffix
@@ -202,6 +213,7 @@ public struct DeviceExchange {
             }
         }
         try store.mutate(stamping: false) { TaskSync.project(&$0, keys: nil, now: now) }        // a course that has only now arrived
+        try showScores(in: store, home: home)
         let (taken, broken) = try await pictures(store, home: home, names: Set(names), asked: asked, via: transport)
         report.pictures = taken
         try still()
@@ -219,11 +231,26 @@ public struct DeviceExchange {
         return report
     }
 
-    /// Erases the scores one device gave, where nothing newer has replaced them.
-    @MainActor private func dropScores(of replica: String, in store: Store, home: URL) throws {
-        guard let given = try Self.memory(home).scores?[replica] else { return }
-        try store.mutate { d in for i in d.assignments.indices { if let id = d.assignments[i].schoologyID, let g = given[id], d.assignments[i].school?.grade == g { d.assignments[i].school?.grade = nil } } }
-        try Self.update(home) { $0.scores?[replica] = nil }
+    /// Puts the scores other devices share now onto the assignments, and takes off those they no longer do. This device's own are not touched.
+    @MainActor private func showScores(in store: Store, home: URL) throws {
+        let m = try Self.memory(home), given = m.refuses == true ? [:] : m.given ?? [:]
+        func shared(_ a: Assignment) -> SharedScore? {
+            guard let id = a.schoologyID, let best = given.compactMap({ r, s in s[id].map { (r, $0) } }).max(by: { ($0.1.at, $0.0) < ($1.1.at, $1.0) }) else { return nil }
+            return SharedScore(grade: best.1.grade, at: Date(timeIntervalSince1970: best.1.at / 1000), from: best.0)
+        }
+        let wrong = store.data.assignments.indices.filter { store.data.assignments[$0].school?.shared != shared(store.data.assignments[$0]) }
+        guard !wrong.isEmpty else { return }
+        try store.mutate(stamping: false) { d in for i in wrong { let s = shared(d.assignments[i]); if s != nil, d.assignments[i].school == nil { d.assignments[i].school = SchoologyInfo() }; d.assignments[i].school?.shared = s } }
+    }
+    /// What this device read itself, for the others.
+    private func scores(_ data: AppData) -> [String: Score] {
+        var out: [String: Score] = [:]; let read = Self.lastRead(data)?.date
+        for a in data.assignments where a.deletedAt == nil { if let id = a.schoologyID, let s = a.school, let g = s.grade { out[id] = Score(grade: g, at: ((s.gradeAt ?? read)?.timeIntervalSince1970 ?? 0) * 1000) } }
+        return out
+    }
+    /// Another device's word is not trusted for size or shape.
+    private static func checked(_ s: [String: Score]) -> [String: Score] {
+        Dictionary(uniqueKeysWithValues: s.filter { ExtensionImport.validID($0.key) != nil && !$0.value.grade.isEmpty && $0.value.at.isFinite }.prefix(ExtensionImport.maxItems).map { ($0.key, Score(grade: String($0.value.grade.prefix(60)), at: $0.value.at)) })
     }
 
     /// Files one device's news in one step: nothing here waits.
@@ -232,10 +259,8 @@ public struct DeviceExchange {
         if var w = e.work, w.readAt > (try Self.memory(home).work[e.replica] ?? 0) {
             // Whichever device read Schoology last is right. An older reading never undoes a newer one; it only fills in what a newer but
             // incomplete one did not reach.
-            // A device that does not share grades says nothing about scores; that is not the same as there being none.
-            let had = Dictionary(store.data.assignments.compactMap { a in a.schoologyID.flatMap { id in a.school?.grade.map { (id, $0) } } }, uniquingKeysWith: { a, _ in a })
-            let shares = e.grades?.shared == true, wanted = try shares && Self.memory(home).refuses != true
-            if !wanted { for i in w.payload.assignments.indices { w.payload.assignments[i].grade = w.payload.assignments[i].schoologyId.flatMap { had[$0] } } }
+            // Scores come by themselves, from the device that read them. One in here (the first alpha did that) has no known reader.
+            for i in w.payload.assignments.indices { w.payload.assignments[i].grade = nil }
             let own = Self.lastRead(store.data), at = Date(timeIntervalSince1970: w.readAt / 1000)
             if w.readAt > (own.map { $0.date.timeIntervalSince1970 * 1000 } ?? 0) {
                 try store.mutate { d in ExtensionImport.apply(w.payload, to: &d, now: at) }
@@ -244,11 +269,15 @@ public struct DeviceExchange {
                 rest.assignments.removeAll { $0.schoologyId.map(held.contains) ?? true }; rest.complete = false
                 if !rest.assignments.isEmpty { try store.mutate { d in ExtensionImport.apply(rest, to: &d, now: at) } }
             }
-            let new = !wanted ? [:] : Dictionary(store.data.assignments.compactMap { a in a.schoologyID.flatMap { id in a.school?.grade.flatMap { had[id] == $0 ? nil : (id, $0) } } }, uniquingKeysWith: { a, _ in a })
-            try Self.update(home) { $0.work[e.replica] = w.readAt; if !new.isEmpty { $0.scores = ($0.scores ?? [:]).merging([e.replica: new]) { $0.merging($1) { _, n in n } } } }
+            try Self.update(home) { $0.work[e.replica] = w.readAt }
         }
         try store.mutate { d in SharedSync.receive(SyncBatch(account: account, replica: e.replica, link: false, values: e.values), in: &d, replica: store.replica, now: now) }
         let m = try Self.memory(home)
+        // Before the grade report, which may be missing. A file older than what this device last said about grades is not listened to.
+        if let g = e.grades, g.at >= (m.grades[e.replica] ?? 0) {
+            let now = g.shared && m.refuses != true ? Self.checked(e.scores ?? [:]) : nil
+            if m.given?[e.replica] != now { try Self.update(home) { $0.given = $0.given ?? [:]; $0.given?[e.replica] = now } }
+        }
         if let g = e.grades, g.at > (m.grades[e.replica] ?? 0) {
             let folder = Self.given(home, by: e.replica)
             if g.shared {
@@ -256,7 +285,7 @@ public struct DeviceExchange {
                 guard m.refuses != true, var snap = g.snapshot.flatMap({ try? JSONEncoder().encode($0) }).flatMap(GradeShare.validate) else { return }
                 snap.account = account
                 guard GradeShare.write(snap, to: folder) else { return }
-            } else { guard GradeShare.erase(in: folder) else { return }; try dropScores(of: e.replica, in: store, home: home) }       // asked again next time
+            } else { guard GradeShare.erase(in: folder) else { return }}       // asked again next time
             try Self.update(home) { $0.grades[e.replica] = g.at }
         }
     }
@@ -276,10 +305,10 @@ public struct DeviceExchange {
             grades = Grades(shared: false, at: max(grades?.at ?? 0, (memory.sent ?? 0) + (memory.gave == true ? 1 : 0)), snapshot: nil)
         }
         let work = Self.lastRead(data).map { last in
-            var p = SchoolExport.payload(data, account: account, scores: grades?.shared == true, at: last.date); p.complete = last.complete
+            var p = SchoolExport.payload(data, account: account, at: last.date); p.complete = last.complete
             return Work(readAt: last.date.timeIntervalSince1970 * 1000, payload: p)
         }
-        return Envelope(replica: replica, account: account, values: data.sharedValues.filter { $0.account == account.scope }.map(\.wire), grades: grades, work: work)
+        return Envelope(replica: replica, account: account, values: data.sharedValues.filter { $0.account == account.scope }.map(\.wire), grades: grades, work: work, scores: grades?.shared == true ? scores(data) : nil)
     }
 
     /// A picture's file is named so that only this account's own devices know which picture it is, and two accounts in one folder never share a file.
@@ -311,8 +340,9 @@ public struct DeviceExchange {
 }
 
 /// Schoolwork as this device last read it, written the way the extension writes it, so another device files it by the same rules and nothing is doubled.
+/// Scores are left out: this work may be passed on by devices that did not read them.
 public enum SchoolExport {
-    public static func payload(_ data: AppData, account: SyncAccount, scores: Bool, at: Date) -> ImportPayload {
+    public static func payload(_ data: AppData, account: SyncAccount, at: Date) -> ImportPayload {
         let iso = ISO8601DateFormatter()
         let numbers = Dictionary(data.courses.compactMap { c in c.schoologyIDs?.first.map { (c.id, ($0, c.name)) } }, uniquingKeysWith: { a, _ in a })
         let items: [ImportPayload.Item] = data.assignments.filter { $0.deletedAt == nil && $0.schoologyID != nil && $0.sources[SyncSource.browserExtension.rawValue] != nil }.prefix(ExtensionImport.maxItems).map { a in
@@ -323,7 +353,7 @@ public enum SchoolExport {
             i.due = s.due.map { $0.hasTime ? iso.string(from: $0.date) : DueDate.day($0.date, hasTime: false, calendar: .current).description }
             i.dueText = s.dueText; i.description = s.details; i.url = s.url ?? a.url; i.resources = s.resources; i.overdue = s.outstanding
             i.kind = a.school?.kind; i.host = a.school?.host; i.folder = a.school?.folder; i.category = a.school?.category; i.period = a.school?.period
-            i.grade = scores ? a.school?.grade : nil; i.submission = a.school?.submission?.rawValue
+            i.submission = a.school?.submission?.rawValue
             i.descriptionComplete = s.detailsComplete; i.checkedAt = a.school?.checkedAt.map(iso.string)
             return i
         }

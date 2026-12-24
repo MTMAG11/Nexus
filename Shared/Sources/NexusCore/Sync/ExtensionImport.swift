@@ -243,7 +243,7 @@ public enum ExtensionImport {
         let zone = SchoolTime.zone(data.preferences)
         let courses = resolveCourses(payload, in: &data, now: now)
         let screened = withoutSuspectRemovals(payload.assignments.map { imported($0, zone: zone, courses: courses) }, data: data)
-        let incoming = screened.items
+        let incoming = screened.items.map { a -> ImportedAssignment? in var a = a; if a?.school?.grade != nil { a?.school?.gradeAt = now }; return a }
         reconciler.expect(incoming.compactMap { $0 }, in: data)
         for entry in incoming {
             guard let assignment = entry else { rejected += 1; continue }

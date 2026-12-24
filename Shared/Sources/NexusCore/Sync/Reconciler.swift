@@ -192,6 +192,7 @@ public struct Reconciler {
         copy.lastSyncedAt = nil
         copy.updatedBySyncAt = nil
         copy.school?.checkedAt = nil
+        copy.school?.gradeAt = nil
         copy.modifiedAt = .distantPast
         for key in copy.sources.keys {
             copy.sources[key]?.lastVerified = .distantPast
@@ -204,7 +205,7 @@ public struct Reconciler {
     private func significant(_ a: Assignment, comparedWith old: Assignment) -> Bool {
         // The first time the course pages are read, everything would otherwise count as news.
         if old.school == nil { return a.dueDate != old.dueDate || a.title != old.title }
-        return a.title != old.title || a.dueDate != old.dueDate || a.school?.grade != old.school?.grade
+        return a.title != old.title || a.dueDate != old.dueDate || a.school?.score != old.school?.score
             || a.school?.submission != old.school?.submission || (!old.hasPreviewOnly && a.details != old.details)
             || a.resources != old.resources
     }

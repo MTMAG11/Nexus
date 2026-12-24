@@ -107,8 +107,7 @@ extension MobileModel {
             work.account = r.account
             guard !work.assignments.isEmpty else { throw SchoolProblem.failed("Schoology answered, but no schoolwork was found. What was read before is still here.") }
             if !account.readsGrades {                                   // no new scores; what was kept stays as it is
-                let had = Dictionary(store.data.assignments.compactMap { a in a.schoologyID.flatMap { id in a.school?.grade.map { (id, $0) } } }, uniquingKeysWith: { a, _ in a })
-                for i in work.assignments.indices { work.assignments[i].grade = work.assignments[i].schoologyId.flatMap { had[$0] } }
+                for i in work.assignments.indices { work.assignments[i].grade = nil }
             }
             try store.mutate { d in ExtensionImport.apply(work, to: &d, now: self.now, calendar: self.calendar) }
         }
@@ -170,7 +169,7 @@ extension MobileModel {
             try DeviceExchange.shareGrades(false, home: home)
             guard GradeShare.erase(in: home.appendingPathComponent("Grades")) else { throw StoreError("The file could not be removed.") }
             for i in (try? FileManager.default.contentsOfDirectory(at: home.appendingPathComponent("Grades"), includingPropertiesForKeys: nil)) ?? [] { try FileManager.default.removeItem(at: i) }
-            try store?.mutate { d in for i in d.assignments.indices { d.assignments[i].school?.grade = nil } }
+            try store?.mutate { d in for i in d.assignments.indices { d.assignments[i].school?.grade = nil; d.assignments[i].school?.gradeAt = nil } }
         } catch { notice = Notice(text: "Your grades could not be erased. \(error.localizedDescription)") }
         reload(); syncSoon()
     }

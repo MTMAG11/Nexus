@@ -253,7 +253,7 @@ import XCTest
     func testScoresFollowConsent() async throws {
         let desk = try device(), phone = try device(), t = Memory()
         func scored(_ g: String?) -> ImportPayload { var w = work(); w.assignments[0].grade = g; return w }
-        func score(_ d: Device) -> String? { d.store.data.assignments.first?.school?.grade }
+        func score(_ d: Device) -> String? { d.store.data.assignments.first?.school?.score }
         try desk.store.mutate { d in ExtensionImport.apply(scored("18 / 20"), to: &d, now: Date().addingTimeInterval(-3600)) }
         try phone.store.mutate { d in ExtensionImport.apply(scored(nil), to: &d, now: Date().addingTimeInterval(-60)) }
         try await sync(phone, t); try await sync(desk, t); XCTAssertEqual(score(desk), "18 / 20", "a phone that shares no grades blanks none")
@@ -262,6 +262,62 @@ import XCTest
         try await sync(desk, t); try await sync(phone, t); XCTAssertEqual(score(phone), "19 / 20")
         try DeviceExchange.shareGrades(false, home: desk.home, now: Date().addingTimeInterval(1)); try await sync(desk, t); try await sync(phone, t)
         XCTAssertNil(score(phone), "withdrawn"); XCTAssertEqual(score(desk), "19 / 20")
+    }
+
+    // MARK: Three devices: a score belongs to the device that read it
+
+    private func score(_ d: Device) -> String? { d.store.data.assignments.first?.school?.score }
+    private func read(_ d: Device, _ grade: String?, ago: TimeInterval) throws { var w = work(); w.assignments[0].grade = grade; try d.store.mutate { x in ExtensionImport.apply(w, to: &x, now: Date().addingTimeInterval(-ago)) } }
+    /// A gives a score; B, which shares grades of its own, passes the work on to C. When A takes it back it must be gone everywhere, whichever file C
+    /// reads first and even if B has not been heard from since. Replica names are random, so several rounds try both orders.
+    func testAWithdrawnScoreIsGoneFromAllThree() async throws {
+        for round in 0..<6 {
+            let a = try device(), b = try device(), c = try device(), t = Memory()
+            try read(a, "18 / 20", ago: 3600); try DeviceExchange.shareGrades(true, home: a.home)
+            XCTAssertTrue(GradeShare.write(grades("B", at: Date().timeIntervalSince1970 * 1000), to: b.home.appendingPathComponent("Grades"))); try DeviceExchange.shareGrades(true, home: b.home)
+            try await sync(a, t); try await sync(b, t); if round % 2 == 0 { try await sync(b, t) }; try await sync(c, t); try await sync(c, t)
+            XCTAssertEqual([score(b), score(c)], ["18 / 20", "18 / 20"], "round \(round)")
+            try DeviceExchange.shareGrades(false, home: a.home, now: Date().addingTimeInterval(1)); try await sync(a, t)
+            try await sync(c, t); XCTAssertNil(score(c), "round \(round): C still has it from B, which has not been heard from")
+            try await sync(b, t); try await sync(c, t); try await sync(a, t); try await sync(c, t)
+            XCTAssertNil(score(b), "round \(round)"); XCTAssertNil(score(c), "round \(round)"); XCTAssertEqual(score(a), "18 / 20", "its own reading stays")
+            XCTAssertEqual(seen(c)?.courses["7101"]?.letter, "B", "what B gave itself is B's to give")
+        }
+    }
+    /// B read the same score itself. A's withdrawal takes nothing from B, and C keeps B's.
+    func testASameScoreReadByTwoIsWithdrawnByOne() async throws {
+        for round in 0..<6 {
+            let a = try device(), b = try device(), c = try device(), t = Memory()
+            try read(a, "18 / 20", ago: 3600); try DeviceExchange.shareGrades(true, home: a.home); try await sync(a, t); try await sync(b, t)
+            try read(b, "18 / 20", ago: 60); XCTAssertTrue(GradeShare.write(grades("B", at: Date().timeIntervalSince1970 * 1000), to: b.home.appendingPathComponent("Grades"))); try DeviceExchange.shareGrades(true, home: b.home)
+            try await sync(b, t); try await sync(c, t)
+            try DeviceExchange.shareGrades(false, home: a.home, now: Date().addingTimeInterval(1)); for d in [a, b, c, b, c] { try await sync(d, t) }
+            XCTAssertEqual([score(b), score(c)], ["18 / 20", "18 / 20"], "round \(round)")
+        }
+    }
+    /// Another device's newer score is shown, but this device's own reading is kept beneath it and comes back when the other withdraws.
+    func testOnesOwnScoreComesBack() async throws {
+        let a = try device(), b = try device(), t = Memory(); try read(b, "15 / 20", ago: 3600); try read(a, "18 / 20", ago: 60); try DeviceExchange.shareGrades(true, home: a.home)
+        try await sync(a, t); try await sync(b, t); XCTAssertEqual(score(b), "18 / 20")
+        try DeviceExchange.shareGrades(false, home: a.home, now: Date().addingTimeInterval(1)); try await sync(a, t); try await sync(b, t); XCTAssertEqual(score(b), "15 / 20")
+    }
+
+    /// Refusing takes everyone's scores off at once and accepting brings back what is still shared; an old file cannot bring back what was withdrawn;
+    /// a backup carries only this device's own.
+    func testSharedScoresAreRefusedReplayedAndBackedUp() async throws {
+        let a = try device(), c = try device(), t = Memory(); try read(a, "18 / 20", ago: 60); try DeviceExchange.shareGrades(true, home: a.home)
+        try await sync(a, t); try await sync(c, t); XCTAssertEqual(score(c), "18 / 20"); XCTAssertNil(c.store.data.assignments[0].school?.grade, "never as its own")
+        XCTAssertFalse(try JSONEncoder().encode(DeviceExchange(account: account, key: key).envelope(c.store.data, replica: "phone-1", home: c.home)).range(of: Data("18 ".utf8)) != nil, "nor passed on")
+        let file = c.home.appendingPathComponent("b.json"); try Backup.export(c.store, to: file); XCTAssertNil(try Backup.read(file).data.assignments[0].school?.score)
+        try DeviceExchange.acceptGrades(false, home: c.home); try await sync(c, t); XCTAssertNil(score(c)); try DeviceExchange.acceptGrades(true, home: c.home); try await sync(c, t); XCTAssertEqual(score(c), "18 / 20")
+        let old = t.files; try DeviceExchange.shareGrades(false, home: a.home, now: Date().addingTimeInterval(1)); try await sync(a, t); try await sync(c, t); XCTAssertNil(score(c))
+        let new = t.files; t.files = old; try await sync(c, t); XCTAssertNil(score(c), "an old file came back"); t.files = new; try await sync(c, t); XCTAssertNil(score(c))
+    }
+    /// The first alpha wrote others' scores over a device's own and noted whose they were. Those are taken off once and come again from their reader.
+    func testScoresTheFirstAlphaMixedInAreSettled() async throws {
+        let c = try device(), t = Memory(); try read(c, "18 / 20", ago: 60)
+        try Data(#"{"grades":{"desk-1":5},"work":{"desk-1":5},"scores":{"desk-1":{"81001":"18 / 20"}}}"#.utf8).write(to: c.home.appendingPathComponent("exchange.json"))
+        try await sync(c, t); XCTAssertNil(score(c)); try read(c, "18 / 20", ago: 0); try await sync(c, t); XCTAssertEqual(score(c), "18 / 20", "once only")
     }
 
     /// The extension withdraws grades from Desk. Desk's own answer to its devices is still yes, but they must not keep what is gone.

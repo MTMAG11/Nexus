@@ -110,7 +110,7 @@ extension AssignmentRow {
         if let submission = assignment.school?.submission, !assignment.isCompleted, !assignment.isArchived {
             parts.append(Text(submission.label).foregroundStyle(submission == .submitted ? Color.green : .secondary))
         }
-        if let grade = assignment.school?.grade { parts.append(Text(grade)) }
+        if let grade = assignment.school?.score { parts.append(Text(grade)) }
         if !assignment.conflicts.isEmpty { parts.append(Text("Needs review").foregroundStyle(Theme.warm)) }
         if assignment.isArchived { parts.append(Text("Earlier")) }
         if let updated = assignment.updatedBySyncAt, model.now.timeIntervalSince(updated) < 2 * 86400, !assignment.isArchived {
