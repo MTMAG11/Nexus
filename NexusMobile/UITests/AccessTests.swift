@@ -8,9 +8,11 @@ final class AccessTests: PhoneCase {
             let behind = i.auditType == .contrast && (i.element?.frame.maxY ?? 0) > self.app.frame.height - (where_ == "today" ? 185 : 100)
             found.append("\(behind ? "(behind bars) " : "")\(i.compactDescription) — \(i.element?.identifier ?? "") “\(i.element?.label ?? "")” \(i.element.map { "\($0.frame.integral)" } ?? "")"); return true
         }
-        let a = XCTAttachment(string: found.joined(separator: "\n")); a.name = "audit-\(where_)"; a.lifetime = .keepAlways; add(a)
+        let a = XCTAttachment(string: found.joined(separator: "\n")); a.name = "audit-\(where_)"; a.lifetime = .keepAlways; add(a); if !found.isEmpty { shot("audited-\(where_)") }
         // Apple's own search field, and rows passing behind the bars at the bottom, which the check measures through the glass.
-        let ours = found.filter { !$0.contains("Title or course") && !$0.hasPrefix("(behind bars)") }
+        // The glass button at the top in the dark theme is misread the same way: drawn (238,240,243) on (53,54,57), 10.6 to 1, measured 2026-12-24.
+        let glass = app.launchArguments.contains("nexus-dark") ? "Contrast failed — open-gpa" : "(none)"
+        let ours = found.filter { !$0.contains("Title or course") && !$0.hasPrefix("(behind bars)") && !$0.hasPrefix(glass) }
         XCTAssertTrue(ours.isEmpty, "\(where_): \(ours.count)\n" + ours.joined(separator: "\n"))
     }
     func testAuditLight() throws { try each([]) }

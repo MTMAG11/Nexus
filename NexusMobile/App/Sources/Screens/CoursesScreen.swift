@@ -29,7 +29,7 @@ struct CoursesScreen: View {
             .overlay { if model.courses.isEmpty { EmptyNote(symbol: "books.vertical", title: "No courses yet", text: "They appear once Schoology has been read, or when another of your devices shares them.") } }
             .refreshable { await model.readSchoology() }
             .screen(look).navigationTitle("Courses").navigationBarTitleDisplayMode(.inline).workDestinations()
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { NavigationLink("GPA") { GPAScreen() }.accessibilityIdentifier("open-gpa") } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { NavigationLink("GPA") { GPAScreen() }.foregroundStyle(look.ink).accessibilityIdentifier("open-gpa") } }
             .navigationDestination(for: UUID.self) { CourseScreen(id: $0) }
         }
         .sheet(item: $editing) { CourseEditor(base: $0) }

@@ -21,7 +21,7 @@ html[data-nexus-app][data-nexus-mode] body,html[data-nexus-app][data-nexus-rail]
 .nx .rail .ritem span{position:static;width:auto;height:auto;clip:auto;font-size:10px;white-space:nowrap}
 .nx .lookpop{left:8px!important;right:8px;bottom:calc(64px + env(safe-area-inset-bottom))!important;max-width:none}}`;
   const TOUCH = (inApp ? '.nx .nx-visit{display:none}' : '') + '@media (max-width:760px){.nx input,.nx select,.nx textarea{font-size:16px}.nx .btn,.nx .chip{min-height:40px}}';   // smaller text makes iOS zoom the page
-  const dress = (id, css) => { const s = document.getElementById(id)?.shadowRoot; if (!s || s.__nexusPhone) return; s.__nexusPhone = true; const e = document.createElement('style'); e.textContent = css; s.append(e); };
+  const dress = (id, css) => { const s = document.getElementById(id)?.shadowRoot; if (!s || s.__nexusPhone) return; s.__nexusPhone = true; const e = new CSSStyleSheet(); e.replaceSync(css); s.adoptedStyleSheets = [...s.adoptedStyleSheets, e]; };      // after the extension's own, so these win
   let color = null;
   const fit = () => {
     if (!inApp) dress('nexus-ext-rail', RAIL);

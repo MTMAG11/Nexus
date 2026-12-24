@@ -14,7 +14,7 @@ final class AppTests: XCTestCase {
         app.launchArguments = ["-reset", "-lab"]; app.launch(); signIn()
         XCTAssertFalse(app.staticTexts["extension-problem"].waitForExistence(timeout: 1), app.staticTexts["extension-problem"].label)
         let skip = app.webViews.buttons["Skip"]; XCTAssertTrue(skip.waitForExistence(timeout: 20), "the extension's welcome"); skip.tap(); sleep(1)
-        app.buttons["tab-Today"].tap(); sleep(12); shot("today")
+        app.buttons["tab-Today"].tap(); sleep(12); shot("today"); XCTAssertFalse(app.webViews.staticTexts["This is the Nexus workspace. Your Schoology pages stay Enhanced."].exists, "the app's own bar says where you are")
         app.buttons["tab-Courses"].tap(); says("World History"); shot("courses")
         app.buttons["tab-Calendar"].tap(); sleep(3); shot("calendar")
         app.buttons["tab-Grades"].tap(); sleep(6); shot("grades")
