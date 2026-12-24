@@ -4,26 +4,26 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-23, V1.4.4 (calendar) complete on `feature/v1.4.4` and pushed for review; Nexus Mobile continues on its own branch.
+Last updated: 2026-12-24, V1.4.4 (calendar) merged; Nexus Mobile continues on its own branch.
 
 ## State
 
-- **Released to `main`:** 1.4.3.1 (extension manifest 1.9.9, Desk build 21, sync protocol 3), merged as `64d05b9`, CI green. Local beta only
-  (`beta-builds/Nexus-Extension-1.4.3.1-beta.zip`); nothing tagged, published or distributed.
-- **Outstanding from 1.4.3.1:** the owner's keyboard check: Tab-key navigation in Desk with System Settings > Keyboard > Keyboard navigation on.
-- **Beta archive:** `beta-builds/` holds every package from 1.0.2 to 1.4.3.1 (ignored by Git; details in `NexusExtension/CHANGELOG.md`).
-- **Known limits on `main`:** Desk's events move with the Mac's zone (fixed on this branch: until it is merged, do not edit events in Desk in another
-  zone); an open browser tab is not reused; the extension drops themes beyond 60; Desk cannot choose a background picture itself; a deadline saved
+- **Released to `main`:** 1.4.4 (extension manifest 1.9.10, Desk build 22, sync protocol 3, Desk database version 7). Local beta only
+  (`beta-builds/Nexus-Extension-1.4.4-beta.zip`); nothing tagged, published or distributed.
+- **Versions from here (owner, 2026-12-24):** Desk and Mobile share a native track starting at 1.5.0; the Chrome and Safari extensions keep one of their own;
+  Mobile stays `0.x` until finished. `docs/versioning.md`, "Two tracks", says what to change with the next release.
+- **Outstanding:** the owner's keyboard check: Tab-key navigation in Desk with System Settings > Keyboard > Keyboard navigation on.
+- **Beta archive:** `beta-builds/` holds every package from 1.0.2 to 1.4.4 (ignored by Git; details in `NexusExtension/CHANGELOG.md`).
+- **Known limits on `main`:** an open browser tab is not reused; the extension drops themes beyond 60; Desk cannot choose a background picture itself; a deadline saved
   before 1.4.3.1 as local midnight is read on the Mac's zone.
 - **Stash:** `stash@{0}` (retired `feature/v1.4.2`) is not ours to drop.
 - **The owner's Chrome** loads `NexusExtension/` from the main checkout as the daily extension. Never ask them to Remove it; Reload.
 
 ## Active work
 
-**V1.4.4, calendar:** branch `feature/v1.4.4`, worktree `~/Github/Nexus-1.4.4`. **Waiting for the owner's review. No merge, version bump or package
-without them.** What changed and why: `docs/calendar.md` (what time an event has; drags), the development log, and "Unreleased" in the changelog.
+**V1.4.4, calendar: done and merged.** What changed and why: `docs/calendar.md` (what time an event has; drags), the development log and the changelog.
 - Desk's database becomes version 7 when this build first opens it; a copy is kept beside it (`nexus.pre-migration-v6.sqlite`). An older build cannot open
-  version 7, so try the branch with `make desk-dev`, not on the real data, until it is approved.
+  version 7.
 - `NexusDesk/scripts/calendar-check.sh` works the calendar in Desk's own window with invented data (drags across days, length, Escape, repeats, over midnight, month and
   strip drops, a trackpad swipe, keys, right-click menus; `ZONE=` for a school elsewhere). 26 checks pass here and for Los Angeles; 25 for Auckland, where one does not apply.
 - `NexusDesk/scripts/apple-calendar-check.sh` saves, moves, repeats and deletes in Apple Calendar for real, in a calendar of its own that it removes (13 checks). On a Mac
@@ -34,8 +34,7 @@ without them.** What changed and why: `docs/calendar.md` (what time an event has
   same minute share one mark.
 - Look at the calendar without touching the screen: `NEXUSDESK_SHOTS=<folder> NEXUSDESK_SIZES=940x620,1680x1000` (Debug, test data).
 
-**Nexus Mobile:** branch `feature/mobile-alpha`, started from this one; its own HANDOFF has the state. Lab it grew from:
-`~/NexusExperiments/2026-12-23-mobile-calendar/` (one command: `mobile-sim.sh`), results in `docs/planning-1.4.4/experiments.md`.
+**Nexus Mobile:** branch `feature/mobile-alpha`, worktree `~/Github/Nexus-Mobile`; its own HANDOFF has the state. No merge or release without the owner.
 
 Notes that still matter from 1.4.3 (details in the development log and `docs/audit-1.4.3.md`):
 - `nx:look` holds only sync stamps; the looks themselves are in the backup. A restore does not push looks to Desk until they are changed (intended).
@@ -92,6 +91,8 @@ Not decided by the owner yet except where marked.
 
 ## Tests
 
+- **1.4.4 as released (2026-12-24), 0 failures:** Shared 479, Desk 4, extension pages 1,483 checks, real Chrome and Desk 221 checks in 10 scripts, upgrades from all 27 beta
+  packages, Apple Calendar for real 13; GitHub's Desk, Extension and Repository checks at `e011e7c`.
 - **V1.4.4 (2026-12-23), all with 0 failures:** Shared 479 in India, Los Angeles, Auckland and London, and 478 on an iPhone simulator (1 skipped, needs a signed
   app); Desk 4; extension parser 65, sync 249, schedule 99, cal 41, look 124, core 514, ui 238, page 153; `make check`; packaging. Real Chrome:
   run 61, first_run 21, history 8, links 11, grades 16, backup 5, calendar_sync 19, desk_sync 25, appearance_sync 43, calendar_drag 12. Upgrades to the
@@ -113,6 +114,6 @@ Not decided by the owner yet except where marked.
 
 ## Recommended next steps
 
-1. The owner reviews V1.4.4; then version, full upgrade battery, merge and package.
-2. Continue Nexus Mobile on its branch.
+1. Continue Nexus Mobile on its branch: the real iPhone first.
+2. With the next release, split the version tracks (`docs/versioning.md`).
 3. Keep this file and the development log up to date as you go, not at the end only.
