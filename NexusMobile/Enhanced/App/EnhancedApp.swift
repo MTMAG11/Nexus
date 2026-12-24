@@ -18,6 +18,8 @@ import WebKit
     private(set) var problem: String?
     private(set) var extensionProblem: String?
     var file: URL?
+    /// The screen asked for. Signing in ends on the school's own page, so it is opened once that is over.
+    @ObservationIgnored private var wanted: String?
     @ObservationIgnored private var controller: WKWebExtensionController?
     @ObservationIgnored private var context: WKWebExtensionContext?
     @ObservationIgnored private var watching: [NSKeyValueObservation] = []
@@ -28,6 +30,7 @@ import WebKit
         #if DEBUG
         let a = ProcessInfo.processInfo.arguments
         if a.contains("-reset") { UserDefaults.standard.removeObject(forKey: Self.key) }
+        if a.contains("-original") { Task { try? await Task.sleep(for: .seconds(6)); showOriginal() } }
         if a.contains("-lab") { Task { if a.contains("-reset") { await forget() }; await open(school: URL(string: "http://127.0.0.1:8765")!) }; return }
         #endif
         if let s = UserDefaults.standard.string(forKey: Self.key).flatMap(URL.init) { Task { await open(school: s) } }
@@ -67,12 +70,12 @@ import WebKit
     private func changed(_ p: WKWebExtension.TabChangedProperties) { controller?.didChangeTabProperties(p, for: self) }
     /// A screen of the extension's, by its own address: /home#nexus/<view>.
     func show(_ view: String) {
-        guard let school, let web else { return }; problem = nil
+        guard let school, let web else { return }; problem = nil; wanted = view
         let to = URL(string: school.absoluteString + "/home#nexus/" + view)!
         web.load(URLRequest(url: to))      // on the home page already: only the part after # changes, and nothing is loaded again
     }
     /// The page exactly as the school made it.
-    func showOriginal() { guard let school, let web else { return }; web.load(URLRequest(url: school.appendingPathComponent("home"))) }
+    func showOriginal() { guard let school, let web else { return }; wanted = nil; web.load(URLRequest(url: school.appendingPathComponent("home"))) }
     var view: String? { guard url?.path.hasPrefix("/home") == true, let f = url?.fragment, f.hasPrefix("nexus/") else { return nil }; return String(f.dropFirst(6).prefix { $0 != "?" }) }
     /// Signs out by removing this app's own web data. What the extension recorded stays, filed under the account it belongs to.
     func forget() async { web?.stopLoading(); await WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) }
@@ -95,7 +98,11 @@ import WebKit
     func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures f: WKWindowFeatures) -> WKWebView? {
         if let u = a.request.url { if ours(u) { w.load(a.request) } else if u.scheme == "https" { UIApplication.shared.open(u) } }; return nil
     }
-    func webView(_ w: WKWebView, didFinish n: WKNavigation!) { problem = nil }
+    func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
+        problem = nil
+        guard let v = wanted, let u = w.url, ours(u) || u.host == school?.host, !u.path.hasPrefix("/login") else { return }
+        wanted = nil; if view == nil, u.path.hasPrefix("/home") { show(v); wanted = nil }
+    }
     func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) {
         let n = e as NSError; if n.code == NSURLErrorCancelled || n.domain == "WebKitErrorDomain" && n.code == 102 { return }
         problem = n.code == NSURLErrorNotConnectedToInternet ? "No connection." : e.localizedDescription

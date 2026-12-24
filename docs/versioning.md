@@ -1,7 +1,7 @@
 # Versioning
 
-**One public version for the whole ecosystem**, kept in [`version.json`](../version.json). Nexus Extension and Nexus Desk
-both show it.
+**Up to and including 1.4.4: one public version for the whole ecosystem.** From the next release there are two tracks: see
+"Two tracks" at the end. The version is kept in [`version.json`](../version.json); Nexus Extension and Nexus Desk both show it.
 
 | Public | Meaning | Example |
 |---|---|---|
@@ -36,45 +36,24 @@ Desk's marketing version went from 1.5.0 to 1.4.1 when the numbers were unified.
 dragged into /Applications (the app compares nothing), and CFBundleVersion still rose. It would matter for the Mac App
 Store, which requires a rising marketing version: before the first submission, raise the ecosystem version past 1.5.0.
 
-## Proposed: two tracks (written 2026-12-23, not adopted)
+## Two tracks (decided by the owner, 2026-12-24)
 
-Nothing below is in force. `version.json`, `scripts/version.py`, manifests and build numbers are unchanged until the owner decides.
-
-**Direction from the owner:** the extension keeps its own version history; Nexus Desk and Nexus Mobile share a native-app track that begins with
-Mobile's first finished release.
+1.4.4 is the last release under the single number. It is one release of the extension and Desk by the rules above. After it:
 
 | Track | Products | Public number | What must only ever rise |
 |---|---|---|---|
-| Web | Nexus Extension (and a Safari build of it, if there is one) | continues from 1.4.x | `manifest.json` `version` (next after 1.9.9 is 1.9.10 or 1.10.0) |
-| Native | Nexus Desk and Nexus Mobile | one number for both | `CFBundleVersion`, **one counter for both apps**, continuing from Desk's 21 |
+| Extension | the Chrome extension and its Safari build | their own, shared, continuing from 1.4.4 | `manifest.json` `version` (next after 1.9.10) |
+| Native apps | Nexus Desk and Nexus Mobile | shared, starting at **1.5.0** | `CFBundleVersion`: one counter for both apps, continuing from Desk's 22 |
 
-**Why one build counter.** Two builds made from the same source then carry the same number, a bug report's build names one commit, and neither app
-ever goes backwards. Mobile's alpha is build 1, so joining at 22 or later is a rise for it too. Skipped numbers cost nothing.
+- **Mobile stays `0.x`** until its first finished release, which joins the native track. 1.5.0 is not to be released early.
+- One build counter, so a build number names one commit in either app and neither ever goes backwards. Mobile's alpha is build 1, so joining is a
+  rise. Skipped numbers cost nothing.
+- 1.5.0 is above every Desk marketing version ever used except Desk's own old 1.5.0 (build 12, before the numbers were unified). Say "1.5.0 (build N)"
+  where the two could be confused.
+- Nothing already recorded changes: `history` in `version.json`, tags, manifests, build numbers and beta packages stay as they are.
+- **Compatibility never depends on these numbers.** Backups go by their schema, sharing by the sync protocol and the exchange's own `v`. An extension and
+  an app of any two versions work together while they share a protocol. No code may compare public versions across products.
 
-**What does not depend on any of this.** Upgrades and sharing compare schema numbers, the sync protocol and the exchange envelope's `v`, never a
-public version. Backups are the same: their schema decides. So the split cannot strand anyone's data, and an extension and an app of any two
-versions keep working together while they share a protocol. That must stay true: no code may compare public versions across products.
-
-### The open question: what the first shared native number is
-
-The two instructions of 2026-12-23 name different ones: "V1.5.0 for the mobile release" and "Mobile's first finished 1.0 release".
-
-| First shared number | Mobile | Desk (1.4.3 today) | Consequence |
-|---|---|---|---|
-| **1.5.0 (recommended)** | first public release is called 1.5.0 | rises | Desk never appears to go backwards; the first App Store submission of either is free to use it |
-| 1.0 | reads naturally as a first release | **falls** from 1.4.3 to 1.0 | works for a copy dragged into Applications (only the build number matters there), but people and backups labelled 1.4.3 look newer than 1.0, and "1.4" would mean two different Desks |
-| 1.0 for Mobile only, joining Desk's number later | 1.0, then a jump | rises | two numbers in the meantime, which is what the shared track is meant to end |
-
-Until then Mobile stays `0.x` (now 0.1.0): not finished, not on either track.
-
-### How it would be done, once decided
-
-1. `version.json` becomes `{ "extension": { "public", "manifest" }, "native": { "public", "build" }, "history": […] }`. `history` is kept as it is; the
-   entry for the release that splits the tracks says so.
-2. `scripts/version.py` writes three files instead of two (the manifest, Desk's xcconfig and a new one for Mobile) and refuses a manifest or a build
-   that does not rise, or a native build used twice.
-3. Upgrade tests as for every release: the extension from every beta, Desk from the previous build with a copy of real-shaped data, Mobile from its
-   last alpha.
-4. Tags name the track: `extension-v1.4.5`, `native-v1.5.0`. Old tags stay.
-
-V1.4.4 is unaffected: it is one ecosystem release under today's rules (manifest 1.9.10, Desk build 22), if and when it is approved.
+To be done with the first release after 1.4.4, not before: `version.json` gets `extension: {public, manifest}` and `native: {public, build}` beside the
+untouched `history`; `scripts/version.py` writes the manifest, Desk's settings and a new file for Mobile, and refuses a manifest or build that does not
+rise; the usual upgrade tests; tags that name their track (`extension-v…`, `native-v…`).

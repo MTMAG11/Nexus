@@ -4,13 +4,23 @@
   'use strict';
   if (window.top !== window) return;
   const html = document.documentElement, inApp = html.hasAttribute('data-nexus-app');
+  // Schoology's pages say nothing about phones, so iOS lays them out 980 points wide and shrinks everything, Nexus too. Seen on a real one.
+  const wide = () => {
+    if (!document.head) return;
+    let v = document.querySelector('meta[name=viewport]');
+    if (v && /device-width/.test(v.content)) return;
+    if (!v) { v = document.createElement('meta'); v.name = 'viewport'; document.head.prepend(v); }
+    v.content = 'width=device-width, initial-scale=1, viewport-fit=cover';
+  };
   const page = document.createElement('style');
   page.textContent = `
 @media (max-width:760px){
 html[data-nexus-mode][data-nexus-rail] body{margin-left:0!important}
 html[data-nexus-rail]:not([data-nexus-app]) body{padding-bottom:calc(60px + env(safe-area-inset-bottom))!important}
 html:not([data-nexus-app]) #nexus-ext-rail{top:auto!important;left:0!important;right:0!important;bottom:0!important;width:100%!important}
-html body{-webkit-text-size-adjust:100%}
+html body{-webkit-text-size-adjust:100%;min-width:0!important}
+#body,#wrapper,#container,#main,#main-inner,#content-wrapper,#main-content-wrapper,#center-wrapper,#center-inner,#center-top,#right-column,#right-column-inner,#sidebar-left,#sidebar-left-inner{display:block!important;float:none!important;position:static!important;width:auto!important;min-width:0!important;max-width:100vw!important;margin-left:0!important;margin-right:0!important;box-sizing:border-box}
+#main img,#main video,#main iframe{max-width:100%}
 }
 html[data-nexus-app] #nexus-ext-rail,html[data-nexus-app] #nexus-ext-launcher{display:none!important}
 html[data-nexus-app][data-nexus-mode] body,html[data-nexus-app][data-nexus-rail] body{margin-left:0!important}`;
@@ -24,6 +34,7 @@ html[data-nexus-app][data-nexus-mode] body,html[data-nexus-app][data-nexus-rail]
   const dress = (id, css) => { const s = document.getElementById(id)?.shadowRoot; if (!s || s.__nexusPhone) return; s.__nexusPhone = true; const e = new CSSStyleSheet(); e.replaceSync(css); s.adoptedStyleSheets = [...s.adoptedStyleSheets, e]; };      // after the extension's own, so these win
   let color = null;
   const fit = () => {
+    wide();
     if (!inApp) dress('nexus-ext-rail', RAIL);
     for (const e of html.querySelectorAll(':scope > [id^=nexus-ext-], body > [id^=nexus-ext-], [id^=nexus-ext-workspace]')) if (e.id !== 'nexus-ext-rail') dress(e.id, TOUCH);
     // The browser's own bars, and the app's, take the theme's ground.

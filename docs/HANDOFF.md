@@ -8,40 +8,39 @@ Last updated: 2026-12-24, on `feature/mobile-alpha`: Mobile's missing features, 
 
 ## State
 
-- **Released to `main`:** 1.4.3.1 (extension manifest 1.9.9, Desk build 21, sync protocol 3), merged as `64d05b9`, CI green. Local beta only
-  (`beta-builds/Nexus-Extension-1.4.3.1-beta.zip`); nothing tagged, published or distributed.
-- **Outstanding from 1.4.3.1:** the owner's keyboard check: Tab-key navigation in Desk with System Settings > Keyboard > Keyboard navigation on.
-- **Beta archive:** `beta-builds/` holds every package from 1.0.2 to 1.4.3.1 (ignored by Git; details in `NexusExtension/CHANGELOG.md`).
-- **Known limits on `main`:** Desk's events move with the Mac's zone (fixed on this branch: until it is merged, do not edit events in Desk in another
-  zone); an open browser tab is not reused; the extension drops themes beyond 60; Desk cannot choose a background picture itself; a deadline saved
+- **Released to `main`:** 1.4.4 (extension manifest 1.9.10, Desk build 22, sync protocol 3, Desk database version 7). Local beta only
+  (`beta-builds/Nexus-Extension-1.4.4-beta.zip`); nothing tagged, published or distributed.
+- **Versions from here (owner, 2026-12-24):** Desk and Mobile share a native track starting at 1.5.0; the Chrome and Safari extensions keep one of their own;
+  Mobile stays `0.x` until finished. `docs/versioning.md`, "Two tracks", says what to change with the next release.
+- **Outstanding:** the owner's keyboard check: Tab-key navigation in Desk with System Settings > Keyboard > Keyboard navigation on.
+- **Beta archive:** `beta-builds/` holds every package from 1.0.2 to 1.4.4 (ignored by Git; details in `NexusExtension/CHANGELOG.md`).
+- **Known limits on `main`:** an open browser tab is not reused; the extension drops themes beyond 60; Desk cannot choose a background picture itself; a deadline saved
   before 1.4.3.1 as local midnight is read on the Mac's zone.
 - **Stash:** `stash@{0}` (retired `feature/v1.4.2`) is not ours to drop.
 - **The owner's Chrome** loads `NexusExtension/` from the main checkout as the daily extension. Never ask them to Remove it; Reload.
 
 ## Active work
 
-**V1.4.4, calendar:** branch `feature/v1.4.4`, worktree `~/Github/Nexus-1.4.4`. **Waiting for the owner's review. No merge, version bump or package
-without them.** What changed and why: `docs/calendar.md` (what time an event has; drags), the development log, and "Unreleased" in the changelog.
+**V1.4.4, calendar: done and merged.** What changed and why: `docs/calendar.md` (what time an event has; drags), the development log and the changelog.
 - Desk's database becomes version 7 when this build first opens it; a copy is kept beside it (`nexus.pre-migration-v6.sqlite`). An older build cannot open
-  version 7, so try the branch with `make desk-dev`, not on the real data, until it is approved.
+  version 7.
 - `NexusDesk/scripts/calendar-check.sh` works the calendar in Desk's own window with invented data (drags across days, length, Escape, repeats, over midnight, month and
   strip drops, a trackpad swipe, keys, right-click menus; `ZONE=` for a school elsewhere). 26 checks pass here and for Los Angeles; 25 for Auckland, where one does not apply.
-- Not checked: **saving to Apple Calendar for real** (needs the owner's permission prompt and a calendar to write in; how EventKit reads an all-day event's end was checked
-  without saving), VoiceOver by ear, frame rate.
+- `NexusDesk/scripts/apple-calendar-check.sh` saves, moves, repeats and deletes in Apple Calendar for real, in a calendar of its own that it removes (13 checks). On a Mac
+  with no "On My Mac" calendars it needs `ICLOUD=1` and the person's yes. A store just opened does not know a brand new iCloud calendar for a moment; the app's own does.
+- Not checked: VoiceOver by ear, frame rate.
 - Decisions taken, open to the owner: work due at a time is both listed above the hours and marked at its minute (23:59 only above); Desk's week
   starts as macOS says, the extension keeps its own setting; a single click on empty time adds an event; in the week, three or more things due at the
   same minute share one mark.
 - Look at the calendar without touching the screen: `NEXUSDESK_SHOTS=<folder> NEXUSDESK_SIZES=940x620,1680x1000` (Debug, test data).
 
-**Nexus Mobile, alpha 0.1.0, and Enhanced Schoology, a prototype:** branch `feature/mobile-alpha`, worktree `~/Github/Nexus-Mobile`, on top of `feature/v1.4.4` (merge
-that one first; bring its later changes in with `git merge feature/v1.4.4`). **No merge or release without the owner.** Target: V1.5.0, not to be hurried.
+**Nexus Mobile, alpha 0.1.0, and Enhanced Schoology, a prototype:** branch `feature/mobile-alpha`, worktree `~/Github/Nexus-Mobile`, holding all of `main`. **No merge or release without the owner.** Target: V1.5.0, not to be hurried.
 How Mobile is made, run and installed: `docs/mobile.md`. The extension on iPhone: `docs/mobile-schoology.md`. `make mobile-try` opens both on invented data.
 - **The next step is the owner's iPhone** (planned for 2026-12-24): the table "The first session" in `docs/mobile.md`. `device.sh` builds for a phone but has never installed on one.
 - Works in the simulator, on invented data: the four tabs, accounts, reading, attachments, calendar link, reminders planning, class times, GPA and what if, backups that restore
   grades and pictures, exchange between Chrome's extension, Desk and two phones through a folder; the extension in Safari and inside an app.
 - **Never tried:** a real iPhone, a real school's sign-in, a real Schoology page inside the app or Safari on iPhone, iCloud Drive's own delays, a reminder arriving, background refresh, VoiceOver by ear.
 - **Not built:** iCloud's own database, widgets (deferred by the owner), a link between the extension on a phone and other devices.
-- **Waiting for the owner:** which number Desk and Mobile share. `docs/versioning.md`, "Proposed: two tracks". Nothing about versions has been changed.
 - Core changes Desk also gets from this branch: `DeviceExchange` and the Other Devices settings, shared task values (`tk:`, never sent to the extension), an optional
   `beside` part in backups, an optional `gpa` in preferences. Older builds pass over both.
 - The Xcode project and the Safari build are generated and not committed. There is no CI job for Mobile yet.
@@ -102,6 +101,8 @@ Not decided by the owner yet except where marked.
 
 ## Tests
 
+- **1.4.4 as released (2026-12-24), 0 failures:** Shared 479, Desk 4, extension pages 1,483 checks, real Chrome and Desk 221 checks in 10 scripts, upgrades from all 27 beta
+  packages, Apple Calendar for real 13; GitHub's Desk, Extension and Repository checks at `e011e7c`.
 - **V1.4.4 (2026-12-23), all with 0 failures:** Shared 479 in India, Los Angeles, Auckland and London, and 478 on an iPhone simulator (1 skipped, needs a signed
   app); Desk 4; extension parser 65, sync 249, schedule 99, cal 41, look 124, core 514, ui 238, page 153; `make check`; packaging. Real Chrome:
   run 61, first_run 21, history 8, links 11, grades 16, backup 5, calendar_sync 19, desk_sync 25, appearance_sync 43, calendar_drag 12. Upgrades to the
@@ -127,6 +128,6 @@ Not decided by the owner yet except where marked.
 
 ## Recommended next steps
 
-1. The owner reviews V1.4.4; then version, full upgrade battery, merge and package.
-2. Continue Nexus Mobile on its branch.
+1. Continue Nexus Mobile on its branch: the real iPhone first.
+2. With the next release, split the version tracks (`docs/versioning.md`).
 3. Keep this file and the development log up to date as you go, not at the end only.

@@ -517,3 +517,13 @@ Owner's brief: finish V1.4.4's checks, correct an outside review of `42413f9`, t
 - **Failures on the way that were the tests':** typing before the keyboard was up; Safari keeping a sign-in and an extension's data between runs; the scanner rightly refusing an invented school without https.
   The Mac slept during one run, which made it look hung.
 - **Not shown:** anything on a real phone, a real sign-in, a real Schoology page on a phone, iCloud, a delivered reminder, background refresh.
+
+## 2026-12-24: V1.4.4 finished and merged (Claude Opus 5.6, Claude Code)
+
+Owner decided the version tracks (Desk and Mobile share one from 1.5.0; the extensions keep theirs; Mobile 0.x until finished) and approved merging, packaging and cleaning up
+once the branch's own CI passed and the calendar checks were complete.
+- **Apple Calendar, for real:** Nexus Desk Dev, allowed by the owner, saved, moved, repeated and deleted events in a calendar of its own, removed afterwards. The Mac had no local
+  calendars, so the owner allowed one in iCloud for that minute. The first runs failed twice on "this and following": the check read through a store just opened, which does
+  not know a brand new iCloud calendar for a moment. The app's own store had all five dates throughout. The check now waits; no defect in Desk.
+- **Checkpoint:** everything in HANDOFF, "Tests". `history` and `links` first failed because two scripts wanted the same port at once; run alone, both pass.
+- **CI:** two runs lost a job because GitHub had no free Mac (0 steps ran). The job was run again until it had really run.

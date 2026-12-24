@@ -52,7 +52,7 @@ private struct Schoology: View {
                     }
                     Divider()
                     Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { leaving = true }
-                } label: { label("More", "ellipsis", on: false) }.accessibilityLabel("More")
+                } label: { label("More", "ellipsis", on: false) }.buttonStyle(BarButton()).accessibilityLabel("More")
             }.padding(.top, 4).background(ground)
         }
         .background(ground.ignoresSafeArea()).environment(\.colorScheme, dark == true ? .dark : .light).statusBarHidden(false)
@@ -60,7 +60,10 @@ private struct Schoology: View {
         .alert("Sign out of Schoology?", isPresented: $leaving) { Button("Sign out", role: .destructive) { Task { await browser.leave() } }; Button("Cancel", role: .cancel) {} } message: { Text("Your notes, grade history and look stay on this phone for when you sign in again.") }
         .overlay(alignment: .top) { if let p = browser.extensionProblem { Text("Nexus: " + p).font(.footnote).padding(8).background(.thinMaterial).accessibilityIdentifier("extension-problem") } }
     }
-    private func item(_ n: String, _ i: String, on: Bool, _ act: @escaping () -> Void) -> some View { Button(action: act) { label(n, i, on: on) }.accessibilityIdentifier("tab-\(n)").accessibilityAddTraits(on ? .isSelected : []) }
+    private func item(_ n: String, _ i: String, on: Bool, _ act: @escaping () -> Void) -> some View { Button(action: act) { label(n, i, on: on) }.buttonStyle(BarButton()).accessibilityIdentifier("tab-\(n)").accessibilityAddTraits(on ? .isSelected : []) }
     private func label(_ n: String, _ i: String, on: Bool) -> some View { VStack(spacing: 3) { Image(systemName: i).font(.system(size: 20)).frame(height: 24); Text(n).font(.caption2) }.foregroundStyle(on ? Color.accentColor : Color.secondary).frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle()) }
     private func isDark(_ c: UIColor) -> Bool { var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0; c.getRed(&r, green: &g, blue: &b, alpha: &a); return 0.3 * r + 0.59 * g + 0.11 * b < 0.45 }
 }
+
+/// Drawn here, so that Button Shapes in Settings does not put a blob behind each part of the bar.
+private struct BarButton: ButtonStyle { func makeBody(configuration c: Configuration) -> some View { c.label.opacity(c.isPressed ? 0.5 : 1) } }

@@ -1,6 +1,7 @@
 #if DEBUG
 import AppKit
 import SwiftUI
+import EventKit
 import NexusCore
 
 /// Debug and test data only: `NEXUSDESK_CALCHECK=<file>` has the app work its own calendar with a pointer, keys, a trackpad swipe, drops and
@@ -12,6 +13,13 @@ import NexusCore
     private static func wait(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
 
     static func runIfRequested(_ model: AppModel) {
+        if model.isTestData, let out = ProcessInfo.processInfo.environment["NEXUSDESK_APPLECHECK"] {
+            Task { @MainActor in
+                await apple(model); lines.append("DONE")
+                try? lines.joined(separator: "\n").appending("\n").write(toFile: out, atomically: true, encoding: .utf8); NSApp.terminate(nil)
+            }
+            return
+        }
         guard model.isTestData, let out = ProcessInfo.processInfo.environment["NEXUSDESK_CALCHECK"] else { return }
         Task { @MainActor in
             await run(model)
@@ -251,6 +259,67 @@ import NexusCore
         let on = menu(h.point(dentist.start.day, dentist.start.minute + 20), w), empty = menu(h.point(dentist.start.day, dentist.start.minute + 100), w)
         check("a right-click on an event offers Open, Move, Length and Delete", ["Open", "Move", "Length", "Delete…"].allSatisfy(on.contains), "\(on)")
         check("a right-click on empty time offers New Event", empty.contains("New Event"), "\(empty)")
+    }
+
+    // MARK: Apple Calendar
+
+    /// Saves for real, through the same calls as the event sheet, into a calendar made for this and removed at the end. It is kept on this Mac when
+    /// there is a place for that; otherwise in iCloud, and only when the person said so. The events in other calendars are not read.
+    private static func apple(_ model: AppModel) async {
+        for w in NSApp.windows { w.orderFrontRegardless() }
+        NSApp.activate(ignoringOtherApps: true)
+        await model.enableCalendars()
+        guard model.calendar.calendarAccess else { return check("macOS allows Calendar", false, "status \(EKEventStore.authorizationStatus(for: .event).rawValue)") }
+        check("macOS allows Calendar", true)
+        let ek = model.calendar.store, name = "Nexus test, safe to delete"
+        let online = ProcessInfo.processInfo.environment["NEXUSDESK_APPLECHECK_ICLOUD"] == "1"
+        guard let place = ek.sources.first(where: { $0.sourceType == .local }) ?? (online ? ek.sources.first { $0.sourceType == .calDAV && $0.title == "iCloud" } : nil) else { return check("a place for calendars kept only on this Mac", false, "only \(ek.sources.map { "\($0.sourceType.rawValue)" })") }
+        for left in ek.calendars(for: .event) where left.title == name && left.source == place { try? ek.removeCalendar(left, commit: true) }   // a run that was cut off
+        let made = EKCalendar(for: .event, eventStore: ek); made.title = name; made.source = place; made.cgColor = NSColor.systemTeal.cgColor
+        do { try ek.saveCalendar(made, commit: true) } catch { return check("a test calendar can be made", false, "\(error)") }
+        defer { do { try ek.removeCalendar(made, commit: true); check("the test calendar is removed", ek.calendar(withIdentifier: made.calendarIdentifier) == nil) } catch { check("the test calendar is removed", false, "\(error)") } }
+        let id = made.calendarIdentifier, cal = Calendar.current, day = cal.startOfDay(for: Date()), from = cal.date(byAdding: .day, value: -2, to: day)!, to = cal.date(byAdding: .day, value: 40, to: day)!
+        func at(_ d: Int, _ h: Int) -> Date { cal.date(bySettingHour: h, minute: 30, second: 0, of: cal.date(byAdding: .day, value: d, to: day)!)! }
+        /// Read back through a second store, so it is what Calendar kept and not what this one remembers.
+        func kept(_ t: String) -> [ExternalEvent] { CalendarService().events(from: from, to: to, calendarIDs: [id]).filter { $0.title == t }.sorted { $0.start < $1.start } }
+        /// While iCloud takes in a new calendar, a store just opened does not know it for a moment. The app's own store does throughout.
+        func settle() async { for _ in 0..<40 { if CalendarService().calendars().contains(where: { $0.id == id }) { return }; await wait(0.25) }; check("the calendar is still there after ten seconds", false) }
+        func attempt(_ what: String, _ body: () throws -> Void) { do { try body() } catch { check(what, false, "\(error.localizedDescription)") } }
+        check("Desk lists it, and may write in it", model.calendar.calendars().contains { $0.id == id && $0.writable })
+        model.edit { $0.preferences.selectedCalendarIDs = [id] }
+
+        attempt("save") { try model.calendar.save(EventDraft(title: "Lab", start: at(1, 9), end: at(1, 10), location: "Room 4", notes: "Bring goggles"), replacing: nil, calendarID: id) }
+        let lab = kept("Lab").first
+        check("a new event is kept with its time, place and notes", kept("Lab").count == 1 && lab?.start == at(1, 9) && lab?.end == at(1, 10) && lab?.location == "Room 4" && lab?.notes == "Bring goggles", "\(kept("Lab"))")
+        if let lab { attempt("change") { try model.calendar.save(EventDraft(title: "Lab", start: at(2, 13), end: at(2, 15), location: "", notes: "Bring goggles"), replacing: lab, calendarID: id) } }
+        check("changing it moves it and makes no second one", kept("Lab").map(\.start) == [at(2, 13)] && kept("Lab").first?.end == at(2, 15) && kept("Lab").first?.location == "", "\(kept("Lab"))")
+        await wait(1)
+        check("Desk's calendar shows it there", model.visibleAgenda(from: LocalDate(at(2, 13), zone: model.schoolZone), through: LocalDate(at(2, 13), zone: model.schoolZone)).contains { $0.title == "Lab" })
+
+        attempt("all day") { try model.calendar.save(EventDraft(title: "Trip", start: cal.date(byAdding: .day, value: 3, to: day)!, end: cal.date(byAdding: .day, value: 5, to: day)!, allDay: true), replacing: nil, calendarID: id) }
+        func days(_ e: ExternalEvent?) -> [Int] { e.map { [$0.start, $0.end].map { cal.dateComponents([.day], from: day, to: cal.startOfDay(for: $0)).day ?? -1 } } ?? [] }
+        check("an all-day event keeps its first and last day", days(kept("Trip").first) == [3, 5] && kept("Trip").first?.allDay == true, "\(days(kept("Trip").first))")
+        if let trip = kept("Trip").first { attempt("all day again") { try model.calendar.save(EventDraft(title: "Trip", start: trip.start, end: trip.end, allDay: true), replacing: trip, calendarID: id) } }
+        check("saved again unchanged, it is no longer than before", days(kept("Trip").first) == [3, 5], "\(days(kept("Trip").first))")
+
+        let club = EKEvent(eventStore: ek); club.calendar = made; club.title = "Club"; club.startDate = at(0, 16); club.endDate = at(0, 17)
+        club.addRecurrenceRule(EKRecurrenceRule(recurrenceWith: .weekly, interval: 1, end: EKRecurrenceEnd(occurrenceCount: 5)))
+        attempt("a repeating event") { try ek.save(club, span: .futureEvents) }
+        check("a repeating event has its five dates", kept("Club").count == 5, "\(kept("Club").count)")
+        if kept("Club").count == 5 {
+            attempt("one date") { try model.calendar.save(EventDraft(title: "Club", start: at(7, 18), end: at(7, 19)), replacing: kept("Club")[1], calendarID: id) }
+            await settle()
+            check("changing one date leaves the other four", kept("Club").map(\.start) == [at(0, 16), at(7, 18), at(14, 16), at(21, 16), at(28, 16)], "\(kept("Club").map(\.start))")
+            if let third = kept("Club").first(where: { $0.start == at(14, 16) }) { attempt("following") { try model.calendar.save(EventDraft(title: "Club", start: at(14, 15), end: at(14, 16)), replacing: third, calendarID: id, future: true) } }
+            await settle()
+            check("changing a date and those after it leaves the earlier ones", kept("Club").map(\.start) == [at(0, 16), at(7, 18), at(14, 15), at(21, 15), at(28, 15)], "\(kept("Club").map(\.start))")
+            if let last = kept("Club").last { attempt("delete one") { try model.calendar.delete(last) } }
+            await settle()
+            check("deleting one date takes only that one", kept("Club").map(\.start) == [at(0, 16), at(7, 18), at(14, 15), at(21, 15)], "\(kept("Club").map(\.start))")
+        }
+        if let e = kept("Lab").first { attempt("delete") { try model.calendar.delete(e) } }
+        await settle()
+        check("a deleted event is gone", kept("Lab").isEmpty)
     }
 }
 #endif

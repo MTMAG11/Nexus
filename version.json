@@ -1,10 +1,10 @@
 {
-  "ecosystem": "1.4.3.1",
+  "ecosystem": "1.4.4",
   "extension": {
-    "manifest": "1.9.9"
+    "manifest": "1.9.10"
   },
   "desk": {
-    "build": 21
+    "build": 22
   },
   "history": [
     {
@@ -69,6 +69,13 @@
       "deskMarketing": "1.4.3",
       "deskBuild": 20,
       "note": "Nexus Desk redesign, Nexus connection, shared looks"
+    },
+    {
+      "ecosystem": "1.4.3.1",
+      "extensionManifest": "1.9.9",
+      "deskMarketing": "1.4.3",
+      "deskBuild": 21,
+      "note": "Chrome profile routing, school-clock due dates, help buttons"
     }
   ]
 }
