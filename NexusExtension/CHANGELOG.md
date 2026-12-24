@@ -1,8 +1,8 @@
 # Nexus Extension: version history
 
-Beta packages are built locally, kept on the owner's Desktop and not published.
+Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
-## Unreleased: 1.4.4, calendar (branch `feature/v1.4.4`; no version, manifest or package yet)
+## 1.4.4 (manifest 1.9.10; Desk build 22; sync protocol 3)
 
 - Nexus Desk: an event keeps the time it was written with, wherever the Mac is; deleted repeats stay deleted; what is shared is what was typed.
   All-day events keep their last day, and "this and following" no longer doubles the day it splits on. Older data is read once, with a copy saved first;
