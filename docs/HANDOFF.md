@@ -26,8 +26,9 @@ without them.** What changed and why: `docs/calendar.md` (what time an event has
   version 7, so try the branch with `make desk-dev`, not on the real data, until it is approved.
 - `NexusDesk/scripts/calendar-check.sh` works the calendar in Desk's own window with invented data (drags across days, length, Escape, repeats, over midnight, month and
   strip drops, a trackpad swipe, keys, right-click menus; `ZONE=` for a school elsewhere). 26 checks pass here and for Los Angeles; 25 for Auckland, where one does not apply.
-- Not checked: **saving to Apple Calendar for real** (needs the owner's permission prompt and a calendar to write in; how EventKit reads an all-day event's end was checked
-  without saving), VoiceOver by ear, frame rate.
+- `NexusDesk/scripts/apple-calendar-check.sh` saves, moves, repeats and deletes in Apple Calendar for real, in a calendar of its own that it removes (13 checks). On a Mac
+  with no "On My Mac" calendars it needs `ICLOUD=1` and the person's yes. A store just opened does not know a brand new iCloud calendar for a moment; the app's own does.
+- Not checked: VoiceOver by ear, frame rate.
 - Decisions taken, open to the owner: work due at a time is both listed above the hours and marked at its minute (23:59 only above); Desk's week
   starts as macOS says, the extension keeps its own setting; a single click on empty time adds an event; in the week, three or more things due at the
   same minute share one mark.

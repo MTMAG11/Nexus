@@ -263,8 +263,8 @@ import NexusCore
 
     // MARK: Apple Calendar
 
-    /// Saves for real, through the same calls as the event sheet, into a calendar made for this and removed at the end. It is kept on this Mac, so
-    /// nothing goes to iCloud or a school account; without a place for that it stops. The events in other calendars are not read.
+    /// Saves for real, through the same calls as the event sheet, into a calendar made for this and removed at the end. It is kept on this Mac when
+    /// there is a place for that; otherwise in iCloud, and only when the person said so. The events in other calendars are not read.
     private static func apple(_ model: AppModel) async {
         for w in NSApp.windows { w.orderFrontRegardless() }
         NSApp.activate(ignoringOtherApps: true)
@@ -272,14 +272,18 @@ import NexusCore
         guard model.calendar.calendarAccess else { return check("macOS allows Calendar", false, "status \(EKEventStore.authorizationStatus(for: .event).rawValue)") }
         check("macOS allows Calendar", true)
         let ek = model.calendar.store, name = "Nexus test, safe to delete"
-        guard let place = ek.sources.first(where: { $0.sourceType == .local }) else { return check("a place for calendars kept only on this Mac", false, "only \(ek.sources.map { "\($0.sourceType.rawValue)" })") }
+        let online = ProcessInfo.processInfo.environment["NEXUSDESK_APPLECHECK_ICLOUD"] == "1"
+        guard let place = ek.sources.first(where: { $0.sourceType == .local }) ?? (online ? ek.sources.first { $0.sourceType == .calDAV && $0.title == "iCloud" } : nil) else { return check("a place for calendars kept only on this Mac", false, "only \(ek.sources.map { "\($0.sourceType.rawValue)" })") }
+        for left in ek.calendars(for: .event) where left.title == name && left.source == place { try? ek.removeCalendar(left, commit: true) }   // a run that was cut off
         let made = EKCalendar(for: .event, eventStore: ek); made.title = name; made.source = place; made.cgColor = NSColor.systemTeal.cgColor
         do { try ek.saveCalendar(made, commit: true) } catch { return check("a test calendar can be made", false, "\(error)") }
         defer { do { try ek.removeCalendar(made, commit: true); check("the test calendar is removed", ek.calendar(withIdentifier: made.calendarIdentifier) == nil) } catch { check("the test calendar is removed", false, "\(error)") } }
         let id = made.calendarIdentifier, cal = Calendar.current, day = cal.startOfDay(for: Date()), from = cal.date(byAdding: .day, value: -2, to: day)!, to = cal.date(byAdding: .day, value: 40, to: day)!
         func at(_ d: Int, _ h: Int) -> Date { cal.date(bySettingHour: h, minute: 30, second: 0, of: cal.date(byAdding: .day, value: d, to: day)!)! }
         /// Read back through a second store, so it is what Calendar kept and not what this one remembers.
-        func kept(_ t: String) -> [ExternalEvent] { let c = CalendarService(); return c.events(from: from, to: to, calendarIDs: [id]).filter { $0.title == t }.sorted { $0.start < $1.start } }
+        func kept(_ t: String) -> [ExternalEvent] { CalendarService().events(from: from, to: to, calendarIDs: [id]).filter { $0.title == t }.sorted { $0.start < $1.start } }
+        /// While iCloud takes in a new calendar, a store just opened does not know it for a moment. The app's own store does throughout.
+        func settle() async { for _ in 0..<40 { if CalendarService().calendars().contains(where: { $0.id == id }) { return }; await wait(0.25) }; check("the calendar is still there after ten seconds", false) }
         func attempt(_ what: String, _ body: () throws -> Void) { do { try body() } catch { check(what, false, "\(error.localizedDescription)") } }
         check("Desk lists it, and may write in it", model.calendar.calendars().contains { $0.id == id && $0.writable })
         model.edit { $0.preferences.selectedCalendarIDs = [id] }
@@ -304,13 +308,17 @@ import NexusCore
         check("a repeating event has its five dates", kept("Club").count == 5, "\(kept("Club").count)")
         if kept("Club").count == 5 {
             attempt("one date") { try model.calendar.save(EventDraft(title: "Club", start: at(7, 18), end: at(7, 19)), replacing: kept("Club")[1], calendarID: id) }
+            await settle()
             check("changing one date leaves the other four", kept("Club").map(\.start) == [at(0, 16), at(7, 18), at(14, 16), at(21, 16), at(28, 16)], "\(kept("Club").map(\.start))")
             if let third = kept("Club").first(where: { $0.start == at(14, 16) }) { attempt("following") { try model.calendar.save(EventDraft(title: "Club", start: at(14, 15), end: at(14, 16)), replacing: third, calendarID: id, future: true) } }
+            await settle()
             check("changing a date and those after it leaves the earlier ones", kept("Club").map(\.start) == [at(0, 16), at(7, 18), at(14, 15), at(21, 15), at(28, 15)], "\(kept("Club").map(\.start))")
             if let last = kept("Club").last { attempt("delete one") { try model.calendar.delete(last) } }
+            await settle()
             check("deleting one date takes only that one", kept("Club").map(\.start) == [at(0, 16), at(7, 18), at(14, 15), at(21, 15)], "\(kept("Club").map(\.start))")
         }
         if let e = kept("Lab").first { attempt("delete") { try model.calendar.delete(e) } }
+        await settle()
         check("a deleted event is gone", kept("Lab").isEmpty)
     }
 }
