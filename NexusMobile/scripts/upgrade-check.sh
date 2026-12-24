@@ -1,0 +1,22 @@
+#!/bin/bash
+# Installs an older version in a simulator, fills it, installs this version over it and compares what is stored, value by value. Invented data only.
+#   scripts/upgrade-check.sh <commit> [NexusMobile|EnhancedSchoology] ["iPhone 18 Pro"]       NOBUILD=1 uses the last builds of both
+# The older version is built in a folder of its own under out/, from the repository's history; no branch is made or changed.
+set -uo pipefail
+cd "$(dirname "$0")/.."; export DEVELOPER_DIR="${DEVELOPER_DIR:-$(ls -d /Applications/Xcode*.app/Contents/Developer | tail -1)}" LAB=1
+OLD=$1; S=${2:-NexusMobile}; DEV=${3:-iPhone 18 Pro}; ROOT=$PWD/out/upgrade-$S; TREE=$ROOT/tree; mkdir -p "$ROOT"
+[ "$S" = NexusMobile ] && { APP=com.nexusdesk.mobile; UI=NexusMobileUITests; BEFORE=Before; AFTER=UpgradeTests; IN=UITests; } || { APP=com.nexusdesk.schoology; UI=EnhancedUITests; BEFORE=BeforeSchoology; AFTER=UpgradeSchoologyTests; IN=Enhanced/UITests; }
+say() { echo "$(date +%H:%M:%S)  $*"; }
+build() { (cd "$1" && ./scripts/project.sh && xcodebuild build-for-testing -project NexusMobile.xcodeproj -scheme $S -destination "generic/platform=iOS Simulator" ONLY_ACTIVE_ARCH=YES ARCHS=arm64 -derivedDataPath "$2" -quiet) > "$3" 2>&1 || { grep "error:" "$3" | sort -u | head; say "BUILD FAILED ($3)"; exit 1; }; }
+if [ "${NOBUILD:-0}" != 1 ]; then
+  rm -rf "$TREE"; mkdir -p "$TREE"; git -C .. archive "$OLD" NexusMobile Shared NexusExtension Contracts Nexus.xcworkspace version.json | tar -x -C "$TREE" || exit 2
+  cp scripts/upgrade/$BEFORE.swift "$TREE/NexusMobile/$IN/"; say "building $OLD"; build "$TREE/NexusMobile" "$ROOT/DD" "$ROOT/build-old.log"; say "building this version"; build "$PWD" "$PWD/DD" "$ROOT/build-new.log"
+fi
+U=$(xcrun simctl list devices available -j | python3 -I -c "import json,sys;print(next((d['udid'] for l in json.load(sys.stdin)['devices'].values() for d in l if d['name']==sys.argv[1]),''))" "$DEV"); [ -n "$U" ] || exit 2
+nc -z 127.0.0.1 8765 2>/dev/null && { say "something uses port 8765 already"; exit 2; }
+xcrun simctl list devices booted | grep -q "$U" && MINE=0 || { MINE=1; xcrun simctl boot "$U"; }
+python3 -I "$TREE/NexusMobile/lab/server.py" > "$ROOT/server.log" 2>&1 & SV=$!; trap 'kill $SV; wait $SV 2>/dev/null; [ $MINE = 0 ] || xcrun simctl shutdown "$U"' EXIT; sleep 1      # the older school too: its sign-ins must go on working
+test_() { perl -e 'alarm shift; exec @ARGV' 260 xcodebuild test-without-building -project "$1/NexusMobile.xcodeproj" -scheme $S -destination "id=$U" -derivedDataPath "$2" "-only-testing:$UI/$3" > "$ROOT/$3.log" 2>&1 || { grep "error:" "$ROOT/$3.log" | sort -u | head -5; say "$3 FAILED ($ROOT/$3.log)"; return 1; }; say "$3 passed"; }
+keep() { rm -rf "$ROOT/$1"; mkdir -p "$ROOT/$1"; cp -R "$(xcrun simctl get_app_container "$U" $APP data)/Library" "$ROOT/$1/"; }
+xcrun simctl uninstall "$U" $APP; test_ "$TREE/NexusMobile" "$ROOT/DD" $BEFORE || exit 1; keep old; test_ "$PWD" "$PWD/DD" $AFTER || exit 1; keep new
+python3 -I scripts/upgrade/compare.py "$ROOT/old/Library" "$ROOT/new/Library" $S

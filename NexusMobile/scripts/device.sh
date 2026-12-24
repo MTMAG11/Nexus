@@ -1,19 +1,24 @@
 #!/bin/bash
 # Nexus Mobile and the Schoology prototype on your own iPhone. First run on a real one 2026-12-24.
 #   scripts/device.sh check       what is ready and what is missing, one line each; changes nothing
-#   scripts/device.sh             build, install and open Nexus Mobile (invented student: "device.sh mobile sample")
+#   scripts/device.sh             build, install and open "Nexus Dev", the copy you use. Keeps its data, always
 #   scripts/device.sh schoology   the same for Enhanced Schoology, with its Safari extension
-#   scripts/device.sh test        touch tests on the phone with the invented student. ERASES this test copy's data, so do it before signing in
-#   scripts/device.sh own         looks and a real reminder on the app as it is: resets nothing, removes its own tasks. The person allows notifications
+#   scripts/device.sh own         looks and a real reminder on Nexus Dev as it is: resets nothing, puts back what it changed. The person allows notifications
+#   scripts/device.sh signin      how long the sign-ins in Nexus Dev are meant to last: names and dates of cookies, never their values
+#   scripts/device.sh sample      "Nexus Test", another app beside it, with an invented student
+#   scripts/device.sh test        touch tests in Nexus Test
+#   scripts/device.sh clean       removes Nexus Test and the test runners. Never Nexus Dev
 #   scripts/device.sh build       build for a phone without signing: works without a phone or an account
+# Only Nexus Test is ever started with nothing: this script never passes a reset to another app, and the apps refuse one (Common/TestCopy.swift).
 # NexusMobile/device.local holds two lines and is never committed:
 #   TEAM=XXXXXXXXXX               Xcode > Settings > Accounts, or a target's Signing tab
 #   PHONE=<identifier>            xcrun devicectl list devices
-# The copies are called "Nexus Dev" and have their own identity (made from your team), so a later real Nexus never meets their data.
+# All have their own identity (made from your team), so a later real Nexus never meets their data.
 # Installing again keeps data; deleting the app erases it. With a free Apple Account an app stops opening after 7 days: run this again.
+# A free account also allows three such apps on a phone at once, the test runner included: "clean" makes room.
 set -uo pipefail
 cd "$(dirname "$0")/.."; export DEVELOPER_DIR="${DEVELOPER_DIR:-$(ls -d /Applications/Xcode*.app/Contents/Developer | tail -1)}"; mkdir -p out
-what="${1:-mobile}"; TEAM=""; PHONE=""; [ ! -f device.local ] || . ./device.local
+what="${1:-mobile}"; TEAM=""; PHONE=""; LOCAL="${DEVICE_LOCAL:-./device.local}"; [ ! -f "$LOCAL" ] || . "$LOCAL"
 note() { printf '%-9s %s\n' "$1" "$2"; }
 problems() { grep -E "error:|requires|No Account|not available" "$1" | sed -E "s/${TEAM:-@@}/<team>/g;s/${PHONE:-@@}/<phone>/g" | sort -u | head -8; }
 if [ "$what" = check ]; then
@@ -31,28 +36,40 @@ P
   else note missing "the phone does not answer: unlock it, connect it, tap Trust"; exit 1; fi
   exit 0
 fi
+case "$what" in mobile|schoology|own|signin|sample|test|clean|build) ;; *) sed -n '3,12p' "$0"; exit 2;; esac
 case "$what" in schoology) S=EnhancedSchoology;; *) S=NexusMobile;; esac
-LAB=0 ./scripts/project.sh || exit 2
+[ "$what" = clean ] || [ -n "${DEVICE_LOCAL:-}" ] || LAB=0 ./scripts/project.sh || exit 2
 if [ "$what" = build ]; then
   for S in NexusMobile EnhancedSchoology; do xcodebuild build -project NexusMobile.xcodeproj -scheme $S -destination generic/platform=iOS -derivedDataPath DD-device CODE_SIGNING_ALLOWED=NO -quiet > out/device-$S.log 2>&1 && note built "$S for a phone, unsigned" || { problems out/device-$S.log; note FAILED "$S: NexusMobile/out/device-$S.log"; exit 1; }; done; exit 0
 fi
 [ -n "$TEAM" ] && [ -n "$PHONE" ] || { ./scripts/device.sh check; exit 2; }
 # A bundle identifier must be nobody else's in the world, so it is made from the team.
-ID="dev.nexus.$(echo "$TEAM" | tr 'A-Z' 'a-z')"; SIGN=(DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic "CODE_SIGN_IDENTITY=Apple Development" NEXUS_ID="$ID" "NEXUS_MARK= Dev")
-if [ "$what" = own ]; then
-  perl -e 'alarm shift; exec @ARGV' 900 xcodebuild test -project NexusMobile.xcodeproj -scheme NexusMobile -destination "id=$PHONE" -derivedDataPath DD-device -allowProvisioningUpdates "${SIGN[@]}" "-only-testing:NexusMobileUITests/OwnPhoneTests${2:+/$2}" > out/device-own.log 2>&1
-  rc=$?; grep -E "' (passed|failed) \(|reminder came|airplane mode was" out/device-own.log | sed 's/.*NexusMobileUITests\.//'; [ $rc = 0 ] || grep "error:" out/device-own.log | sed 's/.*error: //' | sort -u | head -6; exit $rc
-fi
-if [ "$what" = test ]; then
-  read -r -p "This erases everything in the Nexus Dev app on the phone. Type yes: " a; [ "$a" = yes ] || exit 1
-  perl -e 'alarm shift; exec @ARGV' 900 xcodebuild test -project NexusMobile.xcodeproj -scheme NexusMobile -destination "id=$PHONE" -derivedDataPath DD-device -allowProvisioningUpdates "${SIGN[@]}" \
-    -only-testing:NexusMobileUITests/TourTests -only-testing:NexusMobileUITests/WorkTests -only-testing:NexusMobileUITests/CalendarTests -only-testing:NexusMobileUITests/AccessTests -only-testing:NexusMobileUITests/MoreTests > out/device-test.log 2>&1
-  rc=$?; xcrun devicectl device process launch --terminate-existing --device "$PHONE" -- "$ID.mobile" -reset > /dev/null 2>&1      # the tests' invented student does not stay
-  note "$([ $rc = 0 ] && echo passed || echo FAILED)" "on the phone: $(grep -c "' passed (" out/device-test.log) passed, $(grep -c "' failed (" out/device-test.log) failed (NexusMobile/out/device-test.log)"; [ $rc = 0 ] || problems out/device-test.log; exit $rc
-fi
-xcodebuild build -project NexusMobile.xcodeproj -scheme $S -destination "id=$PHONE" -derivedDataPath DD-device -allowProvisioningUpdates "${SIGN[@]}" -quiet > out/device-build.log 2>&1 || { problems out/device-build.log; note FAILED "NexusMobile/out/device-build.log"; exit 1; }
-xcrun devicectl device install app --device "$PHONE" "DD-device/Build/Products/Debug-iphoneos/$S.app" > out/device-install.log 2>&1 || { problems out/device-install.log; note FAILED "installing: NexusMobile/out/device-install.log"; exit 1; }
-[ $S = NexusMobile ] && b=$ID.mobile || b=$ID.schoology; a=(); [ "${2:-}" != sample ] || a=(-reset -sample busy)
-xcrun devicectl device process launch --terminate-existing --device "$PHONE" -- $b ${a[@]+"${a[@]}"} > out/device-launch.log 2>&1 && note open "$S is open on the phone" \
+DEV="dev.nexus.$(echo "$TEAM" | tr 'A-Z' 'a-z')"; TEST="$DEV.test"
+case "$what" in sample|test) ID=$TEST; MARK=" Test"; DD=DD-device-test;; *) ID=$DEV; MARK=" Dev"; DD=DD-device;; esac
+SIGN=(DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic "CODE_SIGN_IDENTITY=Apple Development" NEXUS_ID="$ID" "NEXUS_MARK=$MARK")
+full() { ! grep -qiE "maximum number of (installed )?apps|0xe8008021|free development profile" "$1" || note full "three apps of a free account are on the phone already. Make room with: scripts/device.sh clean"; }
+tests() { # label, seconds, tests...
+  local l=$1 t=$2 only=() rc; shift 2; for x in "$@"; do only+=("-only-testing:NexusMobileUITests/$x"); done
+  perl -e 'alarm shift; exec @ARGV' "$t" xcodebuild test -project NexusMobile.xcodeproj -scheme NexusMobile -destination "id=$PHONE" -derivedDataPath $DD -allowProvisioningUpdates "${SIGN[@]}" "${only[@]}" > out/device-$l.log 2>&1 & local p=$!
+  # What is going on, while it goes on.
+  while kill -0 $p 2>/dev/null; do sleep "${TICK:-5}"; local now; now=$(grep -oE "[A-Za-z]+Tests test[A-Za-z]+\]' (started|passed|failed)" out/device-$l.log 2>/dev/null | tail -1); [ -z "$now" ] || [ "$now" = "${last:-}" ] || { last=$now; echo "  $(date +%H:%M:%S) ${now/\]\'/}"; }; done
+  wait $p; rc=$?; [ $rc != 142 ] || note stopped "after ${t}s"
+  note "$([ $rc = 0 ] && echo passed || echo FAILED)" "$(grep -c "' passed (" out/device-$l.log) passed, $(grep -c "' failed (" out/device-$l.log) failed (NexusMobile/out/device-$l.log)"
+  [ $rc = 0 ] || { problems out/device-$l.log; full out/device-$l.log; }; return $rc
+}
+case "$what" in
+clean)
+  for b in "$TEST.mobile" "$TEST.schoology" "$TEST.mobile.uitests.xctrunner" "$DEV.mobile.uitests.xctrunner"; do xcrun devicectl device uninstall app --device "$PHONE" "$b" > /dev/null 2>&1 && note removed "${b/$DEV/…}"; done; exit 0;;
+own)
+  tests own "${LIMIT:-600}" "OwnPhoneTests${2:+/$2}"; rc=$?; grep -oE "reminder came: .*" out/device-own.log | tail -1
+  # A test that was cut off could not tidy up after itself.
+  [ $rc = 0 ] || { echo "putting back what it changed"; tests own-back 240 OwnPhoneTests/testPutBack || note look "Nexus Dev may still hold a task called \"Nexus check\", another theme, or reminders on"; }; exit $rc;;
+test) tests test "${LIMIT:-1500}" TourTests WorkTests CalendarTests AccessTests MoreTests; exit $?;;
+esac
+xcodebuild build -project NexusMobile.xcodeproj -scheme $S -destination "id=$PHONE" -derivedDataPath $DD -allowProvisioningUpdates "${SIGN[@]}" -quiet > out/device-build.log 2>&1 || { problems out/device-build.log; note FAILED "NexusMobile/out/device-build.log"; exit 1; }
+xcrun devicectl device install app --device "$PHONE" "$DD/Build/Products/Debug-iphoneos/$S.app" > out/device-install.log 2>&1 || { problems out/device-install.log; full out/device-install.log; note FAILED "installing: NexusMobile/out/device-install.log"; exit 1; }
+[ $S = NexusMobile ] && b=$ID.mobile || b=$ID.schoology; a=(); [ "$what" != sample ] || a=(-reset -sample busy)
+if [ "$what" = signin ]; then perl -e 'alarm 60; exec @ARGV' xcrun devicectl device process launch --console --terminate-existing --device "$PHONE" -- $b -signin-report 2>&1 | sed -n '/^account/,/^end of sign-in report/p;/^end of sign-in report/q'; exit 0; fi
+xcrun devicectl device process launch --terminate-existing --device "$PHONE" -- $b ${a[@]+"${a[@]}"} > out/device-launch.log 2>&1 && note open "$([ $S = NexusMobile ] && echo "Nexus$MARK" || echo "Nexus for Schoology$MARK") is open on the phone" \
   || { grep -qiE "trust|profile has not|security|locked" out/device-launch.log && note waiting "installed, but iOS would not open it. Unlock the phone. The first time: Settings > General > VPN & Device Management, trust yourself, then again" \
     || { note FAILED "opening: NexusMobile/out/device-launch.log"; problems out/device-launch.log; exit 1; }; }

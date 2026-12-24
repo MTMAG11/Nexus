@@ -19,6 +19,7 @@ help:
 	@echo "make mobile-phone  Nexus Mobile: build and install on your own iPhone (needs NexusMobile/device.local)"
 test: check desk-test ext-test
 mobile-test:
+	cd NexusMobile && python3 -I scripts/test-device.py
 	cd NexusMobile && ./scripts/sim-test.sh
 mobile-run:
 	cd NexusMobile && ./scripts/run.sh

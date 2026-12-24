@@ -20,6 +20,10 @@ Nexus/
     Package.swift           NexusDeskKit: Chrome native messaging transport (NexusNativeMessaging) + nexus-bridge
     Sources/                NexusNativeMessaging (framing, caller check, manifest install), nexus-bridge (main)
   NexusExtension/         the Chrome product: manifest.json, src/, tests/. Loaded unpacked; not an Xcode target.
+  NexusMobile/            the iPhone products (branch feature/mobile-alpha), Xcode project generated from project.yml
+    App/                    Nexus Mobile, on NexusCore
+    Enhanced/               Enhanced Schoology: the extension in an app of ours, and in Safari
+    Common/                 what both apps use: school picker, attachments, the guard against erasing
   docs/                   integration.md, sync.md, import-format.md, calendar.md, versioning.md, development.md ...
   scripts/                repository-wide: check-repo.sh, version.py, xcode-env.sh
 ```

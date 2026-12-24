@@ -33,14 +33,24 @@ One device or a few tests: `NexusMobile/scripts/sim-test.sh only "iPhone 17e" Wo
 
 - Sign-in happens on the school's own page inside the app. Nexus never sees the password, does not read or copy cookies, and does not disguise the app
   as a browser. **If Google or a school refuses sign-in inside apps, the app says so** and offers the calendar link instead.
-- **The sign-in lasts until the app is fully closed** (seen on a real phone): Schoology's own session ends with it. Google remembers the account, so signing in again was
-  a tap there. What was read stays. Copying or keeping cookies to avoid this is not allowed.
+- **Finding the school:** by name, city or ZIP with Schoology's own search (`Shared/…/Sync/School.swift`, `Common/SchoolPicker.swift`, the same in both apps), or on Schoology's page, by the
+  school's QR card, or by address. Schools used before are remembered. A school at an address outside schoology.com is listed and said not to work yet.
+- **How long a sign-in lasts is the school's choice.** Each account has one web store for good, so whatever the school marks as lasting lasts. Schoology's own session appears to end when
+  the app is closed (real phone, 2026-12-24). Then the app asks the school again by itself: a sign-in service that knows the person and asks nothing lets them in; Schoology asks Google to
+  show "choose an account" every time, so there it is one touch, no password. `scripts/device.sh signin` shows the dates of the cookies, not their values. Cookies are not copied or prolonged.
+- `ASWebAuthenticationSession` is no way out: it hands back an address, not a session, and Schoology has no return for other apps. Its official interface needs a key from the school.
 - A first reading comes in steps: what is coming up from the calendars, then every folder in up to four rounds, each saved. One long reading ran out of time on a real school.
 - The grade report numbers most courses differently from the course list; the extension's own matching (`report.js`) decides which is which. `scripts/reader-check.py` tries the reader in seconds.
 - Before anything is saved, the page's own user number must be the account's. A different one changes nothing and is reported.
 - Handing in, discussions, tests and messages open on Schoology's own page. Links to other sites open in the browser.
 - The calendar link (Schoology › Calendar › export) needs no sign-in and gives titles and due dates only. It is kept in the keychain.
 - A failed, expired or offline reading leaves everything read before in place.
+
+## Set up from the Mac
+
+Desk: Settings › Other Devices › **Set Up an iPhone…** chooses where the two meet (a "Nexus" folder in iCloud Drive, or another), then shows a square code for ten minutes. The phone
+scans or pastes it, the student signs in, and only if that is the person the code names are pairing and folder set up. The code holds the school, the account's number and the
+pairing key: no password, no session. It works once per phone, is no link, and expires. `SetupCode.swift`, `IPhoneSetup.swift`, `SetupScreen.swift`.
 
 ## Devices
 
@@ -56,7 +66,7 @@ needs a paid Apple membership and a container in the owner's account.
 
 Every grade the phone reads is added to `Grades/history.jsonl`, which is only ever added to; the short series the screens draw and devices share is separate. A backup
 (Settings › Backups, with or without a password) holds the data, the grades and their history, and the pictures in use. Restoring first keeps a copy of what was there, only
-adds to grade history, and refuses a backup of another Schoology account. Desk opens these backups too, and passes over the parts it does not keep.
+adds to grade history, and refuses a backup of another Schoology account. It happens wholly or not at all, also when the phone dies in the middle. Desk opens these backups too, and passes over the parts it does not keep.
 
 - **Reminders** are planned on the phone by Desk's rules and planned again after every change. Only the open account's.
 - **GPA and what if** run the extension's own `gpa.js`. Level, credits and "counts" are stored; tried letters are not.
@@ -72,23 +82,27 @@ Passwords, trust and Apple's prompts are the owner's. `make mobile-check` says a
 3. In `NexusMobile/device.local` (ignored by Git) write `TEAM=…` (Xcode, Accounts) and `PHONE=…` (`xcrun devicectl list devices`).
 4. `make mobile-phone`. If iOS will not open it the first time: Settings › General › VPN & Device Management › trust yourself.
 
-The copy is called **Nexus Dev** and has its own identity, so a later real Nexus never meets its data. Installing again keeps its data; deleting the app erases it. On a free account it stops
-opening after 7 days until step 4 is done again, and at most three such apps fit on a phone.
+Your copy is called **Nexus Dev**. **Nexus Test** is another app beside it, for invented data and tests; only that one is ever erased. Each has its own identity, so a later real Nexus never
+meets their data. Installing again keeps data; deleting the app erases it. On a free account an app stops opening after 7 days until it is installed again, and three fit on a phone at once, the
+test runner included: `scripts/device.sh clean` removes Nexus Test and the runners.
 
-### The first session, in this order
+### Next session on the phone
 
-Steps 1 to 3 and 5 were done on 2026-12-24, 4 only by a quick look. Open: the attachment, airplane mode, 6, and 7 except the reminder.
+About half an hour. Nothing here switches a setting of the phone, sends anything to Schoology or erases Nexus Dev. The owner does every sign-in, permission and choice of account.
 
 | | Do | Learn |
 |---|---|---|
-| 1 | `scripts/device.sh mobile sample` | It opens; scrolling, keyboard, turning, dark, largest text by hand |
-| 2 | `scripts/device.sh test` (type yes) | The touch tests on real hardware. Erases this copy's data, so before any sign-in |
-| 3 | Connect Schoology, the owner signs in | **The question everything waits on.** If refused: note the exact words, use the calendar link |
-| 4 | Compare courses, dates, grades, one attachment with Schoology | Whether the readers understand the real pages on a phone. Change and hand in nothing. Then airplane mode by hand: the work is still there |
-| 5 | `scripts/device.sh schoology`, then the same extension in Safari | Whether the prototype deserves to go on, and in which form (`docs/mobile-schoology.md`) |
-| 6 | Settings › Other devices: a folder in iCloud Drive, the same in `make desk-dev` | Whether the free folder is good enough, before paying for anything |
-| | `scripts/device.sh own` | On the app as it is, resetting nothing: a theme is kept, a real reminder arrives. The person allows notifications |
-| 7 | Lock the phone, come back in an hour | Reminders, a session that lasts, background refresh |
+| 1 | `scripts/device.sh` and `scripts/device.sh schoology` | The update keeps what the alpha had: same work, marks, look, still signed in or not |
+| 2 | Settings › Read Schoology now. Close the app fully, open it, read again | Whether signing in lasts. If not: `scripts/device.sh signin`, then sign in and count the touches |
+| 3 | Accounts › Add: search for the school | The real search finds it |
+| 4 | An assignment with a file: open it. Open a second meanwhile | Attachments |
+| 5 | Mac: Desk, Settings › Other Devices › Set Up an iPhone. Phone: scan | Camera, folder, first exchange through iCloud Drive. Then tick something on one and look at the other |
+| 6 | Grades sharing on, then off | They go from the other device |
+| 7 | Enhanced Schoology: More › Schoology home, the account menu, Messages, Notifications, an assignment, a discussion. **Change and hand in nothing** | Whether the real header and pages fit, and whether these addresses are right |
+| 8 | `scripts/device.sh own` | Theme kept, a real reminder. Allow notifications when asked |
+| 9 | By hand, if the owner likes: airplane mode, then the app, then off again | What was read is still there; it goes on by itself |
+| 10 | Leave the phone for an hour or a night | Background refresh |
+| | `scripts/device.sh test`, if room for a third app | The touch tests again, after the contrast fix |
 
 ## Tests
 

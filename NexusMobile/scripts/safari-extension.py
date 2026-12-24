@@ -15,12 +15,12 @@ page = re.findall(r'src="([^"]+)"', open(os.path.join(src, 'src', 'offscreen.htm
 m['background'] = {'scripts': ['src/' + f for f in ['shim.js', *imports, *[f for f in page if f not in imports], 'background.js']], 'persistent': False}
 m['content_scripts'][1]['js'].append('src/phone.js')
 if lab:
-    place = 'http://127.0.0.1:8765'
-    m['name'] = 'Nexus Extension (invented school)'; m['host_permissions'].append('http://127.0.0.1/*'); m['content_security_policy']['extension_pages'] += ' ' + place
+    place = "(u.protocol === 'http:' && u.hostname === '127.0.0.1')"      # any port: tests that run side by side each have their own school
+    m['name'] = 'Nexus Extension (invented school)'; m['host_permissions'].append('http://127.0.0.1/*'); m['content_security_policy']['extension_pages'] += ' http://127.0.0.1:*'
     for c in m['content_scripts'] + m['web_accessible_resources']: c['matches'].append('http://127.0.0.1/*')
-    for f, old, new in (('src/scanner.js', "u.origin !== origin || u.protocol !== 'https:'", f"u.origin !== origin || (u.protocol !== 'https:' && u.origin !== '{place}')"),
-                        ('src/background.js', "    return u.protocol === 'https:' && /^(?!www", f"    if (u.origin === '{place}') return u.origin;\n    return u.protocol === 'https:' && /^(?!www"),
-                        ('src/core/util.js', "const u = new URL(url); return u.protocol === 'https:' && /(^|", f"const u = new URL(url); if (u.origin === '{place}') return true; return u.protocol === 'https:' && /(^|")):
+    for f, old, new in (('src/scanner.js', "u.origin !== origin || u.protocol !== 'https:'", f"u.origin !== origin || (u.protocol !== 'https:' && !{place})"),
+                        ('src/background.js', "    return u.protocol === 'https:' && /^(?!www", f"    if {place} return u.origin;\n    return u.protocol === 'https:' && /^(?!www"),
+                        ('src/core/util.js', "const u = new URL(url); return u.protocol === 'https:' && /(^|", f"const u = new URL(url); if {place} return true; return u.protocol === 'https:' && /(^|")):
         p = os.path.join(out, f); s = open(p).read(); assert s.count(old) == 1, f'{f} changed: look at this script'; open(p, 'w').write(s.replace(old, new))
 json.dump(m, open(os.path.join(out, 'manifest.json'), 'w'), indent=2)
 open(os.path.join(out, '.made'), 'w').write('lab' if lab else 'real')

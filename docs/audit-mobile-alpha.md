@@ -1,0 +1,50 @@
+# Audit of Nexus Mobile and Enhanced Schoology, 2026-12-24
+
+What was looked at: everything `feature/mobile-alpha` adds to 1.4.4, with most care for shared code that Desk also gets. Every defect below was confirmed in code or by a failing
+test first, then fixed, with a test unless it says otherwise. **All of it was checked in simulators and on invented data only.** What still needs a real phone: `docs/mobile.md`, "Next session on the phone".
+
+## Data
+
+| Defect | What could happen | Now | Test |
+|---|---|---|---|
+| A restore put the database back first, then grades and pictures | Ended in the middle: a phone half old, half new | All or nothing: a copy, a mark saved with the data, and finished or undone on the next start (`FullRestore`) | `RestoreAndProvenanceTests` |
+| A backup without an account could be restored into a linked one | One person's grades filed under another | The accounts inside are compared; another person's is refused, in Desk too | same |
+| A second safety copy replaced the first | The one good copy lost | Numbered, never replaced | same |
+| Values restored without sync stamps | Not shared until changed again | Enrolled after restoring | same |
+| Alpha files did not say who had read a score | A passed-on grade counted as one's own | Scores of an unknown device are moved aside and never sent; nothing is sent if they cannot be moved. Can stop at any point and go on | same, `DeviceExchangeTests` |
+| Consent for grades was asked once per reading | Taking it back during a long reading had no effect | Asked before every round and told to the running page | `SessionTests` |
+| A reading in part was reported as whole | "Read just now" with courses missing | Says it is not finished, or that grades failed | `SessionTests` |
+| Connecting could write into the account that was open | Two people's work mixed | The signed-in person decides the account | `SchoolTests` |
+| Downloads shared one "current file" | A file shown under another's name, or one account's in another | Each download on its own; leaving ends all | `SessionTests`, `AppTests` |
+| `device.sh mobile sample` started the owner's copy with `-reset` | Everything in it erased | A separate app, Nexus Test. The script cannot pass a reset to another, and the apps refuse one | `test-device.py`, `SessionTests` |
+| Phone tests tidied up only when they passed | A task, a theme or reminders left behind | Put back after a failure too, and by a second run if the first was cut off | `testPutBack` |
+
+## Signing in
+
+| Defect | Now | Test |
+|---|---|---|
+| Every sign-in made a new web store, so the school's sign-in service had forgotten the person each time | One store per account, kept | `SchoolTests.testClosingTheApp` |
+| A page on the way through a sign-in service was taken for "signed out" | Waits until the page rests or asks for something | same |
+| WebKit never answers for a script whose page was replaced, so the time limit waited too | Every question is answered by whoever ends it | `SessionTests.testStoppingReachesThePage` |
+| The used code of a setup could not be written down and ended the app (found while testing, never committed) | Fixed | `testSetUpFromTheMac` |
+| Signing in again renamed the school to its address in "Used before" | The found name stays | `SchoolAndSetupTests` |
+
+## Enhanced Schoology
+
+| Defect | Now |
+|---|---|
+| Schoology's page showed below Nexus: the phone's styles outweighed the extension's own hiding | Hidden stays hidden |
+| One school, one account; signing out was the only way to change | Accounts apart, each with its own session and its own extension data. The first keeps the store it had |
+| A failed download or page replaced the page one was on | A line at the bottom; the page stays |
+| "Try again" always went home | Goes to the page that failed. **A form is never sent again by the app** |
+| Account menu cut off, pages as wide as a desk | Header wraps, menus and dialogs take the phone's width, wide tables scroll on their own |
+
+Tests: `AppTests` (three), `SafariTests`.
+
+## Looked at and left
+
+- Schoology's school search is the one behind its own sign-in page, not a documented interface. It is asked only for what a student types. If it stops, Schoology's page and a typed address remain.
+- "Set up on iPhone" in the Chrome extension: possible (a code may come without a pairing key) but the extension is no party to the device exchange, so it could hand over
+  only the school's name. That saves one search and needs a QR generator there. Not built.
+- `WKWebsiteDataStore` can export and import its data since iOS 17. That is copying session cookies, so it is not used.
+- Schoology's own QR sign-in is opened as Schoology's page. Nothing in it is read by Nexus.

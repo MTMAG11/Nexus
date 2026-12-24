@@ -34,10 +34,19 @@ A link would go through the device exchange (`docs/sync.md`), with the app passi
 The app target `EnhancedSchoology` embeds the extension and loads that same copy into its web view. It never reads a password or cookie and does not pose as another browser.
 `LAB=1` builds allow the invented school at 127.0.0.1 and are called "(invented school)"; phone builds never are.
 
+## The app, since the evening of 2026-12-24
+
+- **School search and several accounts**, shared with Nexus Mobile. Each account has its own web session and its own extension storage. Signing out keeps what was recorded; "Remove from this
+  iPhone" deletes it, after saying so.
+- **Over Nexus, Schoology's header is not shown**: the app's bar leads everywhere, and More › Schoology home, Messages and Notifications open Schoology's pages with their header. There it wraps to the
+  phone's width, and its menus stay on the screen (`Safari/phone.js`).
+- A page of Schoology's gets a title and a way back. Dialogs, forms and wide tables fit; text fields are large enough that iOS does not zoom.
+- No connection, an ended sign-in and a failed file leave the page where it was. A form is never sent twice by the app.
+
 ## Known limits
 
-- Schoology serves these views a page made for a desktop, which the phone shrank until nothing was readable. `phone.js` now sets the width of the phone. Still open: Schoology's own header
-  stays above Nexus, and its account menu is cut off at the right edge. Its other pages have hardly been looked at.
+- Schoology serves these views a page made for a desktop, which the phone shrank until nothing was readable. `phone.js` now sets the width of the phone. The rest was fitted
+  to an invented page made as wide and as unaware of phones as the real one: **the real header, menus and dialogs are still to be looked at.**
 - iOS may stop a background page after some seconds. A long first reading may need several visits; the extension already records an interrupted one and goes on.
 - A site must be allowed once per extension in Safari ("Always Allow").
 - Handing in work, quizzes and discussions are Schoology's own pages in both. Never tried with real work, and not to be.
