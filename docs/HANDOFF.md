@@ -4,7 +4,7 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-24, late evening, on `feature/mobile-alpha`: signing in, finding a school, setup from the Mac, an audit of the branch, Enhanced Schoology. Mobile is not merged.
+Last updated: 2026-12-25, night, on `feature/mobile-alpha`: second session on the owner's iPhone. Mobile is not merged.
 
 ## State
 
@@ -38,16 +38,19 @@ Last updated: 2026-12-24, late evening, on `feature/mobile-alpha`: signing in, f
 How Mobile is made, run and installed: `docs/mobile.md`. The extension on iPhone: `docs/mobile-schoology.md`. `make mobile-try` opens both on invented data.
 - **Seen on the owner's iPhone, 2026-12-24, with the alpha at `02cac20`** (18 Pro Max, iOS 27.3, free Apple Account): both apps install and open; the owner signed in to the real school in both and in
   Safari; real work, courses and grades appear (a quick look, not a comparison line by line); 19 of 21 touch tests; a theme kept; a real reminder on time.
-- **Everything since then was checked in simulators and on invented data only.** The phone was not available. What to do there, in order: `docs/mobile.md`, "Next session on the phone".
+- **Second session on the phone, 2026-12-25** (`scripts/device.sh own <test>`, the owner's real account, looked at only): both apps updated and kept their data; three readings in a row saved and signed
+  in after one touch; the real school search answers; a real PDF opens after one touch; theme kept; a real reminder on time; in Enhanced Schoology the real header, Courses and Groups menus, Messages and
+  Notifications fit and their addresses are right. The previous version had saved nothing after signing in: see "Signing in" in `docs/audit-mobile-alpha.md`.
 - **New since:** school search, several accounts and one school picker for both apps; one web store per account, so a sign-in lasts as long as the school lets it; Desk's "Set Up an iPhone…" with a
   code to scan; restores that happen wholly or not at all; a separate app "Nexus Test" for tests on a phone; Enhanced Schoology with a header and menus that fit, accounts, and honest
   states without a connection. Defects found and fixed: `docs/audit-mobile-alpha.md`.
-- **A Google school asks for one touch after the app was closed.** Schoology's session appears to end with the app and it tells Google to ask "which account?" every time. That is theirs to change; copying cookies is
-  not allowed. Whether another school's sign-in passes by itself is only shown against an invented one.
+- **A Google school asks for one touch after the app was fully closed** (confirmed). Schoology's session is a cookie without a date; `WebStores` holds each account's store while the app runs, so it lasts
+  until then. Never make a `WKWebsiteDataStore(forIdentifier:)` elsewhere: letting go of the last one signs the student out.
 - **Scores belong to the device that read them:** one received from another device is kept apart (`shared`), never exported or passed on as one's own, and goes when that device withdraws. Alpha
   files that did not say so are settled once, on opening (`DeviceExchange.settle`).
-- **Not tried on a real phone:** the list above, iCloud Drive between phone and Mac, an attachment, offline (by hand only: no test touches the phone's connections), background refresh, VoiceOver by ear,
-  Schoology's real header, menus, dialogs, Messages and Notifications addresses in Enhanced Schoology.
+- **Not tried on a real phone:** setup from the Mac and iCloud Drive between phone and Mac (the owner's installed Desk is 1.4.4, which has no such button), grade sharing between them, offline (by hand
+  only), background refresh, VoiceOver by ear, handing in and discussions, adding a second real account.
+- **For the owner to decide:** the extension calls work overdue for 7 days after Schoology marks it missing, then says "You're clear"; Nexus Mobile goes on listing it as overdue.
 - **Not built:** iCloud's own database, widgets (deferred by the owner), a link between the extension on a phone and other devices.
 - Core changes Desk also gets from this branch: `FullRestore` and account checks in backups, `School`, `SetupCode`, `DeviceExchange` and the Other Devices settings, shared task values (`tk:`, never sent to the extension), an optional
   `beside` part in backups, an optional `gpa` in preferences. Older builds pass over both.
@@ -117,8 +120,7 @@ Not decided by the owner yet except where marked.
   branch from 1.4.3.1, 1.4.3, 1.4.2.5 and 1.0.2; a 1.4.3.1 Desk database opened by the new build. Upgrades from all 27 beta packages
   to the branch: 27 of 27, 0 failures. CI's older Xcode could not compile two long expressions in Desk's calendar (local builds could); split, no change in behaviour.
 - **Nexus Mobile, second round (2026-12-24, night), simulators and invented data only, 0 failures on the final code:** Nexus Mobile 41 screen tests on iPhone 18 Pro Max, 17e and 18 Pro, 32 unit
-  tests, the exchange between two phones, the phone session's own tests (3) in a simulator; Enhanced Schoology 3, and the Safari extension's walk through; Shared 522 (in four zones before the last
-  screen changes, which left Shared alone); Desk 4 and builds; `device.sh` with false tools 18; both phone apps built unsigned for a phone. Before the last changes to screens: Desk, extension and
+  tests, the exchange between two phones, the phone session's own tests (3) in a simulator; Enhanced Schoology 3, and the Safari extension's walk through; Shared 522 (523 on 2026-12-25); Desk 4 and builds; `device.sh` with false tools 18; both phone apps built unsigned for a phone. Before the last changes to screens: Desk, extension and
   phone together 14; upgrades of both apps from `02cac20`. Extension (source unchanged): its suite, and with this Desk in real Chrome desk_sync 25, calendar_sync 19, appearance_sync 43. Calendar in
   Desk's window 25 (the event over midnight is tried only when the week shows it).
 - One earlier complete run failed: two devices never came to rest after a school was chosen. It did not come back on demand; the likely cause is fixed (`docs/audit-mobile-alpha.md`) and the same run then passed.
@@ -142,6 +144,6 @@ Not decided by the owner yet except where marked.
 
 ## Recommended next steps
 
-1. Nexus Mobile on its branch: "Next session on the phone" in `docs/mobile.md`, then what it shows.
+1. Nexus Mobile on its branch: steps 5, 6, 9 and 10 of "Next session on the phone" in `docs/mobile.md`.
 2. With the next release, split the version tracks (`docs/versioning.md`).
 3. Keep this file and the development log up to date as you go, not at the end only.

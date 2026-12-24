@@ -554,3 +554,14 @@ Owner's brief: make both phone apps usable every day, fix first run and signing 
   used setup could not be stored and ended the app. A test server was reset by hand while a test used it, and a test script was edited while it ran; both runs were thrown away and repeated. Three simulators
   with builds beside them were too much for the Mac and looked like failures; the limits were raised, not the checks lowered.
 - **Not shown:** anything of this on a real phone, or against a real school's pages.
+
+## 2026-12-25, night: the second session on the real phone (Claude Opus 5.6, Claude Code)
+
+- **The sign-in was still broken, and the cause was ours.** After one touch the app said it was signed in, but the reading that followed was not, and nothing had been saved since the evening before. Schoology's
+  session is a cookie without a date. WebKit keeps it only while something holds the store, and every page made and dropped its own. Yesterday's entry blames Schoology for this; that was mostly wrong. What is
+  left of it: one touch after the app was fully closed. The invented school passed because it signs in by itself.
+- With the store held: three readings in a row on the owner's phone, all saved. Same fix in Enhanced Schoology.
+- Real files had their name twice; tidied where Desk and Mobile both read.
+- The sign-in report listed no cookies because it asked a store no page had used. Fixed.
+- After a failed run Xcode copied the phone's diagnostics to the Mac. Deleted, and turned off in `device.sh`.
+- The owner allowed screenshots and use of both apps for this session. No password was typed, nothing was sent or handed in. Pictures and copies were deleted.

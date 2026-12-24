@@ -1,7 +1,7 @@
 # Audit of Nexus Mobile and Enhanced Schoology, 2026-12-24
 
 What was looked at: everything `feature/mobile-alpha` adds to 1.4.4, with most care for shared code that Desk also gets. Every defect below was confirmed in code or by a failing
-test first, then fixed, with a test unless it says otherwise. **All of it was checked in simulators and on invented data only.** What still needs a real phone: `docs/mobile.md`, "Next session on the phone".
+test first, then fixed, with a test unless it says otherwise. Checked in simulators on invented data, then partly on the owner's phone on 2026-12-25 (`docs/HANDOFF.md`). What still needs a real phone: `docs/mobile.md`, "Next session on the phone".
 
 ## Data
 
@@ -15,6 +15,7 @@ test first, then fixed, with a test unless it says otherwise. **All of it was ch
 | Consent for grades was asked once per reading | Taking it back during a long reading had no effect | Asked before every round and told to the running page | `SessionTests` |
 | A reading in part was reported as whole | "Read just now" with courses missing | Says it is not finished, or that grades failed | `SessionTests` |
 | Connecting could write into the account that was open | Two people's work mixed | The signed-in person decides the account | `SchoolTests` |
+| A real file's name came twice in one, with a second line "VIEW" for the same file | Unreadable list of files | One line, one name, also for what was read before (`ResourceLink.tidy`; Desk too) | `ImportTests`, `OwnPhoneTests.testAttachment` |
 | Downloads shared one "current file" | A file shown under another's name, or one account's in another | Each download on its own; leaving ends all | `SessionTests`, `AppTests` |
 | `device.sh mobile sample` started the owner's copy with `-reset` | Everything in it erased | A separate app, Nexus Test. The script cannot pass a reset to another, and the apps refuse one | `test-device.py`, `SessionTests` |
 | Phone tests tidied up only when they passed | A task, a theme or reminders left behind | Put back after a failure too, and by a second run if the first was cut off | `testPutBack` |
@@ -24,6 +25,7 @@ test first, then fixed, with a test unless it says otherwise. **All of it was ch
 | Defect | Now | Test |
 |---|---|---|
 | Every sign-in made a new web store, so the school's sign-in service had forgotten the person each time | One store per account, kept | `SchoolTests.testClosingTheApp` |
+| **Every page that closed took Schoology's session with it** (found on the real phone, 2026-12-25; the invented school's tests had passed). The reading after signing in was signed out again, and nothing was saved. Same when changing accounts in Enhanced Schoology | Each account's store is held while the app runs (`WebStores`) | `SessionTests.testASessionOutlivesThePageThatMadeIt`, `OwnPhoneTests.testSignInLasts` |
 | A page on the way through a sign-in service was taken for "signed out" | Waits until the page rests or asks for something | same |
 | WebKit never answers for a script whose page was replaced, so the time limit waited too | Every question is answered by whoever ends it | `SessionTests.testStoppingReachesThePage` |
 | The used code of a setup could not be written down and ended the app (found while testing, never committed) | Fixed | `testSetUpFromTheMac` |
