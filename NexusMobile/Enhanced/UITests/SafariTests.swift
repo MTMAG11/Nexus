@@ -34,7 +34,7 @@ final class SafariTests: XCTestCase {
         let all = safari.buttons["View More"].firstMatch.exists ? safari.buttons["View More"].firstMatch : safari.cells["View More"].firstMatch; if all.exists { all.tap(); sleep(1) }      // a larger phone folds the list
         tap(safari, "Add to Home Screen"); sleep(2); shot("add"); tree(safari, "add-tree")
         let add = safari.buttons["Add"].firstMatch; for _ in 0..<10 where !add.isEnabled { sleep(1) }; add.tap(); sleep(3); shot("board"); tree(board, "board-tree")
-        let icon = board.icons.matching(NSPredicate(format: "label CONTAINS[c] 'home' OR label CONTAINS '127.0.0.1' OR label CONTAINS 'School kept'")).firstMatch; XCTAssertTrue(icon.waitForExistence(timeout: 5)); icon.tap(); sleep(5); shot("kept")
+        let icons = board.icons.matching(NSPredicate(format: "label CONTAINS[c] 'home' OR label CONTAINS '127.0.0.1' OR label CONTAINS 'School kept'")); XCTAssertTrue(icons.firstMatch.waitForExistence(timeout: 5)); let icon = icons.element(boundBy: icons.count - 1); icon.tap()      // the newest: an earlier run's icon holds a session that has ended; sleep(5); shot("kept")
         let kept = XCUIApplication(bundleIdentifier: "com.apple.webapp"); tree(kept, "kept-tree")
         // As things are in iOS 27.3. The day this fails, Apple has changed it, and the Home Screen becomes an option.
         XCTAssertTrue(kept.webViews.staticTexts["Home of alice"].waitForExistence(timeout: 5), "the page itself opens there"); XCTAssertFalse(kept.webViews.buttons.matching(NSPredicate(format: "label CONTAINS 'Nexus'")).firstMatch.exists, "extensions do not run on a page kept on the Home Screen")

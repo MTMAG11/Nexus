@@ -52,6 +52,7 @@ private struct Schoology: View {
         .preferredColorScheme(dark.map { $0 ? .dark : .light }).quickLookPreview($f.shown, in: browser.files.files)
         .sheet(isPresented: $showsAccounts) { Accounts() }
         .alert("You already use this account here", isPresented: Binding { b.twin != nil } set: { if !$0 { b.twin = nil } }, presenting: browser.twin) { t in Button("Open it") { Task { await browser.use(t) } } } message: { _ in Text("Your notes and grade history are in it.") }
+        .alert("That is a different account", isPresented: $b.stranger) { Button("Sign in as \(browser.place?.name ?? "before")") { Task { await browser.signOut() } }; Button("Add it as another account") { Task { await browser.addStranger() } } } message: { Text("What Nexus recorded here belongs to the first one.") }
         .overlay(alignment: .top) { if let p = browser.extensionProblem { Text("Nexus: " + p).font(.footnote).padding(8).background(.thinMaterial).accessibilityIdentifier("extension-problem") } }
     }
     private var bar: some View {

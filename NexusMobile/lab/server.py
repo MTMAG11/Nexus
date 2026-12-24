@@ -2,7 +2,7 @@
   /lab/reset                      as at the start: every sign-in ends (cookies stay valid only until then), and the settings below go back
   /lab/set?cookie=session         sign-ins last until the app closes, as Schoology's do (or cookie=lasting, the default here)
   /lab/set?sso=off|silent|ask     the school's own form, or another site that knows the person: at once by redirects, or by asking which account
-  /lab/set?search=off             the school search does not answer
+  /lab/set?search=off             the school search does not answer (or search=slow: takes six seconds for more than three letters)
   /lab/set?down=on                every connection breaks off, as when a phone loses its signal
   /lab/posts                      how many forms have arrived
   /lab/expire?<user>              that person's sign-in ends
@@ -52,8 +52,8 @@ class H(http.server.BaseHTTPRequestHandler):
         if u.path == '/lab/posts': return self.out(200, str(len(posts)))
         if SET['down'] == 'on': return self.connection.close()
         if u.path == '/register/ajax/school':
-            q = urllib.parse.parse_qs(u.query).get('jq', [''])[0].lower(); found = [dict(id=i, title=t, location=p, login_type='schoology', **({'domain': d} if d else {})) for i, t, p, d in SCHOOLS if q in (t + ' ' + p).lower()]
-            return self.out(200, json.dumps(found or [{'title': 'No Schools Found'}])) if SET['search'] == 'on' else self.out(302, '', [('Location', '/login')])
+            q = urllib.parse.parse_qs(u.query).get('jq', [''])[0].lower(); time.sleep(6 if SET['search'] == 'slow' and len(q) > 3 else 0); found = [dict(id=i, title=t, location=p, login_type='schoology', **({'domain': d} if d else {})) for i, t, p, d in SCHOOLS if q in (t + ' ' + p).lower()]
+            return self.out(200, json.dumps(found or [{'title': 'No Schools Found'}])) if SET['search'] != 'off' else self.out(302, '', [('Location', '/login')])
         if u.path == '/idp': return self.other(u)
         if u.path == '/login': return self.out(302, '', [('Location', OTHER + '/idp')]) if SET['sso'] != 'off' else self.out(200, FORM % ('School sign-in (invented)', FIELDS % '/login'))
         who = self.user()

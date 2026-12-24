@@ -26,6 +26,8 @@ import NexusCore
     private(set) var files = Attachments(folder: SchoolBrowser.copies)
     /// This sign-in belongs to an account that is on this phone already.
     var twin: Place?
+    /// Somebody else signed in where this account was. Its records stay its own, so the other person gets an account of their own.
+    var stranger = false
     enum Problem: Equatable { case offline, unsent, page(String), file, google
         var words: String { switch self { case .offline: "No internet connection"; case .unsent: "The connection was lost. Look whether it arrived before you send it again."; case .page(let t): t; case .file: "The file could not be downloaded."; case .google: "Google does not allow signing in inside this app. Nexus works in Safari too." } } }
     enum Where { case workspace, page, signingIn }
@@ -76,6 +78,8 @@ import NexusCore
     }
     /// The same person twice would record everything twice: the older one is used, and the empty newer one goes.
     func use(_ t: Place) async { guard let p = place, p.id != t.id else { return }; shut(); await erase(p); book.remove(p.id); book.open(t.id); await open(t) }
+    /// The stranger's sign-in ends here, and begins again in an account of its own.
+    func addStranger() async { guard let p = place else { return }; let s = p.school; shut(); await forget(p); await add(s) }
     private func store(_ p: Place) -> WKWebsiteDataStore { p.isFirst ? .default() : WKWebsiteDataStore(forIdentifier: p.id) }
     private func forget(_ p: Place) async { await store(p).removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) }
     private func erase(_ p: Place) async {
@@ -85,7 +89,7 @@ import NexusCore
     private func shut() {
         files.close(); web?.stopLoading(); watching = []
         if let controller, let context { try? controller.unload(context) }
-        controller = nil; context = nil; web = nil; url = nil; title = ""; ground = nil; problem = nil; extensionProblem = nil; twin = nil; hasPage = false; canGoBack = false; loading = false; wanted = nil; lost = nil; wasForm = false; hasAsked = false
+        controller = nil; context = nil; web = nil; url = nil; title = ""; ground = nil; problem = nil; extensionProblem = nil; twin = nil; stranger = false; hasPage = false; canGoBack = false; loading = false; wanted = nil; lost = nil; wasForm = false; hasAsked = false
     }
 
     private func nexus(for p: Place) async throws -> (WKWebExtensionController, WKWebExtensionContext) {
@@ -176,9 +180,10 @@ import NexusCore
     private func meet(_ p: Place, _ w: WKWebView) async {
         let ask = "(() => { const u = window.siteNavigationUiProps?.props?.user; const n = u && [u.name, u.nameDisplay, u.name_display, u.displayName].find((x) => typeof x === 'string' && x.trim()); return u && u.uid ? JSON.stringify([String(u.uid), n || '']) : ''; })()"
         guard let t = try? await w.evaluateJavaScript(ask) as? String, let a = try? JSONDecoder().decode([String].self, from: Data(t.utf8)), a.count == 2, a[0].allSatisfy(\.isNumber), !a[0].isEmpty, web === w, place?.id == p.id else { return }
-        let isNew = p.user != a[0], name = a[1].split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(80)
-        book.change(p.id) { q in q.user = a[0]; q.name = name.isEmpty ? (isNew ? nil : q.name) : String(name); if q.school.hostIsOpen, let h = w.url?.host, h != School.common, let own = School.host(typed: h), own == h { q.school = School(id: q.school.id.allSatisfy(\.isNumber) ? q.school.id : h, name: q.school.id.allSatisfy(\.isNumber) ? q.school.name : School(host: h).name, place: q.school.place, host: h, start: "https://\(h)/home") } }
-        if isNew, let q = place { SchoolList.add(q.school, .standard); if p.user == nil { twin = book.twin(of: q) } }
+        if p.user != nil, p.user != a[0] { stranger = true; return }
+        let isNew = p.user == nil, name = a[1].split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(80)
+        book.change(p.id) { q in q.user = a[0]; q.name = name.isEmpty ? q.name : String(name); if q.school.hostIsOpen, let h = w.url?.host, h != School.common, let own = School.host(typed: h), own == h { q.school = School(id: q.school.id.allSatisfy(\.isNumber) ? q.school.id : h, name: q.school.id.allSatisfy(\.isNumber) ? q.school.name : School(host: h).name, place: q.school.place, host: h, start: "https://\(h)/home") } }
+        if isNew, let q = place { SchoolList.add(q.school, .standard); twin = book.twin(of: q) }
     }
     func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) { fail(e) }
     func webView(_ w: WKWebView, didFail n: WKNavigation!, withError e: Error) { fail(e) }

@@ -44,7 +44,7 @@ struct IPhoneSetup: View {
         }
     }
     private func use(_ u: URL, makes: Bool) {
-        do { if makes { try FileManager.default.createDirectory(at: u, withIntermediateDirectories: true) }; try sync.start(u, typed: "", model: model); problem = nil; renew(); Task { await sync.exchange(model) } } catch { problem = error.localizedDescription }
+        do { if makes { try FileManager.default.createDirectory(at: u, withIntermediateDirectories: true) }; try sync.start(u, typed: "", model: model); problem = nil; renew(); Task { await sync.exchange(model); before = sync.report?.devices ?? 0 } } catch { problem = error.localizedDescription }
     }
     private func renew() {
         copied = false

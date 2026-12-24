@@ -20,6 +20,11 @@ final class SchoolTests: PhoneCase {
         app.buttons["Clear"].tap(); look("lab.schoology.com"); see("school-lab").tap(); XCTAssertTrue(app.webViews.textFields.firstMatch.waitForExistence(timeout: 15), "an address where the name goes works too"); app.buttons["Cancel"].tap()
         app.buttons["Connect Schoology"].tap(); XCTAssertFalse(app.staticTexts["Used before"].waitForExistence(timeout: 1), "nobody signed in there"); press("type-address"); let f = see("school-address"); f.tap(); f.typeText("example.com"); press("continue"); text("It ends in schoology.com"); shot("address")
     }
+    /// Choosing while the next search is still going left its wheel turning behind the sign-in page for as long as the app was open (2026-12-24).
+    func testChoosingWhileStillSearching() {
+        lab("/lab/set?search=slow"); begin(); look("ald"); let s = see("school-Alder High School"); app.typeText("e"); usleep(700_000); XCTAssertTrue(s.exists, "what was found stays while the next search goes on"); let start = Date(); s.tap()
+        XCTAssertTrue(app.webViews.textFields.firstMatch.waitForExistence(timeout: 15)); app.buttons["Cancel"].tap(); XCTAssertLessThan(Date().timeIntervalSince(start), 40, "the app comes to rest")
+    }
     func testSignInReadExpireReturn() {
         begin(); choose(); signIn("nobody"); XCTAssertTrue(app.webViews.textFields.firstMatch.waitForExistence(timeout: 8)); XCTAssertFalse(el("read-now").exists, "a refused sign-in is not a sign-in")
         signIn("alice"); see("read-now", 15); shot("signed-in"); press("read-now")

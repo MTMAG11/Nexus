@@ -50,7 +50,7 @@ if [ "${1:-}" = only ]; then shift; d=$1; shift; boot "$d"; run "${LABEL:-only}"
 else
   say "starting simulators"; boot "$A"; boot "$B"; boot "$C"
   # Each device works through its own list, so none waits for another; only the pair test needs two at once.
-  run large "$A" TourTests CalendarTests AppearanceTests SchoolTests/testClosingTheApp SchoolTests/testFindingASchool & p1=$!
+  run large "$A" TourTests CalendarTests AppearanceTests SchoolTests/testClosingTheApp SchoolTests/testFindingASchool SchoolTests/testChoosingWhileStillSearching & p1=$!
   { LABPORT=$((LABPORT+1)); r=0; run small "$B" TourTests AccessTests SchoolTests/testSignInReadExpireReturn SchoolTests/testTwoAccountsStayApart || r=1; run unit "$B" || r=1; exit $r; } & p2=$!
   { LABPORT=$((LABPORT+2)); run usual "$C" WorkTests StateTests MoreTests SchoolTests/testSetUpFromTheMac SchoolTests/testSomeoneElseSignsInAgain; } & p3=$!
   for p in $p1 $p2 $p3; do wait $p || fail=1; done
