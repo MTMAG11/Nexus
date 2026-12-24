@@ -21,16 +21,17 @@ final class SafariTests: XCTestCase {
             let row = settings.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND elementType IN %@", site, [XCUIElement.ElementType.cell.rawValue, XCUIElement.ElementType.button.rawValue])).firstMatch
             if site == "127.0.0.1", row.waitForExistence(timeout: 3) { row.tap(); sleep(1); shot("site"); tree(settings, "site-tree"); let allow = settings.descendants(matching: .any).matching(NSPredicate(format: "label == 'Allow'")).firstMatch; if allow.exists { allow.tap() }; sleep(1) }
         }
-        safari.launch(); safari.open(URL(string: "http://127.0.0.1:8765/home")!)
+        safari.launch(); safari.open(URL(string: "http://127.0.0.1:\(AppTests.port)/home")!)
         signIn(safari); sleep(3); shot("safari-signed-in"); tree(safari, "safari-tree")
         let later = board.buttons["Not Now"].exists ? board.buttons["Not Now"] : safari.buttons["Not Now"]; if later.waitForExistence(timeout: 3) { later.tap() }
         let skip = safari.webViews.buttons["Skip"]; if skip.waitForExistence(timeout: 6) { skip.tap(); sleep(1) }      // Safari remembers an extension's data, and the sign-in, from an earlier run
         let open = safari.webViews.buttons.matching(NSPredicate(format: "label CONTAINS 'Nexus'")).firstMatch; XCTAssertTrue(open.waitForExistence(timeout: 10), "Nexus is on the page in Safari"); open.tap(); safari.webViews.buttons["Open Nexus"].tap(); sleep(10); shot("safari-workspace"); let bar = safari.webViews.links.matching(NSPredicate(format: "label == 'Courses'")).firstMatch; XCTAssertTrue(bar.exists); XCTAssertGreaterThan(bar.frame.minY, safari.frame.height * 0.7, "the bar is at the bottom, \(bar.frame)"); bar.tap(); sleep(3); shot("safari-courses"); XCTAssertTrue(safari.webViews.staticTexts["World History"].firstMatch.exists, "and it works"); tree(safari, "workspace-tree")
-        safari.open(URL(string: "http://127.0.0.1:8765/home")!); XCTAssertTrue(open.waitForExistence(timeout: 10)); sleep(1)
+        safari.open(URL(string: "http://127.0.0.1:\(AppTests.port)/home")!); XCTAssertTrue(open.waitForExistence(timeout: 10)); sleep(1)
         // Kept on the Home Screen, it runs outside Safari: does the extension come along?
         safari.buttons.matching(NSPredicate(format: "label IN {'More', 'Page Menu', 'Share'}")).firstMatch.tap(); sleep(1); shot("menu"); tree(safari, "menu-tree")
         let share = safari.buttons["Share"].firstMatch; if share.exists, share.isHittable { share.tap(); sleep(2) }
         shot("share"); tree(safari, "share-tree")
+        let all = safari.buttons["View More"].firstMatch.exists ? safari.buttons["View More"].firstMatch : safari.cells["View More"].firstMatch; if all.exists { all.tap(); sleep(1) }      // a larger phone folds the list
         tap(safari, "Add to Home Screen"); sleep(2); shot("add"); tree(safari, "add-tree")
         let add = safari.buttons["Add"].firstMatch; for _ in 0..<10 where !add.isEnabled { sleep(1) }; add.tap(); sleep(3); shot("board"); tree(board, "board-tree")
         let icon = board.icons.matching(NSPredicate(format: "label CONTAINS[c] 'home' OR label CONTAINS '127.0.0.1' OR label CONTAINS 'School kept'")).firstMatch; XCTAssertTrue(icon.waitForExistence(timeout: 5)); icon.tap(); sleep(5); shot("kept")
