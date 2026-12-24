@@ -167,6 +167,22 @@ public struct ResourceLink: Codable, Equatable, Hashable, Sendable {
     public var title: String
     public var url: String
     public init(title: String, url: String) { self.title = title; self.url = url }
+
+    /// Schoology's page has a file's name twice in one link, once for screen readers with underscores ("My Notes.pdfMy_Notes.pdf"), and beside the file
+    /// a second link, "VIEW", to its own viewer (seen on a real school, 2026-12-25). One file is one line with one name.
+    public static func tidy(_ links: [ResourceLink]) -> [ResourceLink] {
+        func file(_ u: String) -> String? { u.range(of: #"/attachment/\d+/"#, options: .regularExpression).map { String(u[..<$0.upperBound]) } }
+        func isViewer(_ l: ResourceLink) -> Bool { URL(string: l.url)?.lastPathComponent == "docviewer" }
+        let files = Set(links.filter { !isViewer($0) }.compactMap { file($0.url) })
+        return links.filter { l in !(isViewer(l) && file(l.url).map(files.contains) == true) }.map { ResourceLink(title: String(once($0.title).prefix(200)), url: $0.url) }
+    }
+    private static func once(_ t: String) -> String {
+        guard t.count.isMultiple(of: 2), t.contains(".") else { return t }
+        let half = t.index(t.startIndex, offsetBy: t.count / 2), a = String(t[..<half]), b = String(t[half...])
+        guard a.range(of: #"\.[A-Za-z0-9]{1,5}$"#, options: .regularExpression) != nil else { return t }
+        func plain(_ x: String) -> String { String(x.map { $0.isLetter || $0.isNumber || $0 == "." ? $0 : "_" }) }
+        return plain(a) == plain(b) ? a : t
+    }
 }
 
 public enum SyncSource: String, Codable, CaseIterable, Sendable {

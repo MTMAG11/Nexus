@@ -151,4 +151,12 @@ final class ImportTests: XCTestCase {
         XCTAssertNil(FeedFetcher.normalize("http://insecure.example.com/a.ics"))
         XCTAssertEqual(FeedFetcher.normalize("webcal://a.example.com/x.ics")?.scheme, "https")
     }
+
+    func testAFileIsOneLineWithOneName() {
+        let u = "https://x.schoology.com/attachment/12", l = { ResourceLink(title: $0, url: $1) }
+        XCTAssertEqual(ResourceLink.tidy([l("My Notes (1).pdfMy_Notes__1_.pdf", u + "/source/ab.pdf"), l("VIEW", u + "/docviewer")]), [l("My Notes (1).pdf", u + "/source/ab.pdf")])
+        let kept = [l("VIEW", u + "/docviewer"), l("Notes.pdf", "https://x.schoology.com/attachment/13/source/c.pdf"), l("bookbook", "https://example.com/a"), l("v1.2v1.3", "https://example.com/b")]
+        XCTAssertEqual(ResourceLink.tidy(kept), kept, "a viewer that is the only way to its file, and names that only look alike")
+        XCTAssertEqual(ResourceLink.tidy(ResourceLink.tidy(kept)), kept)
+    }
 }

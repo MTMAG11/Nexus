@@ -185,9 +185,9 @@ public enum ExtensionImport {
             courseName: validID(item.courseId).flatMap { courses[$0] } ?? clip(item.courseName, 200),
             details: clip(item.description, 20_000),
             due: due?.due,
-            resources: (item.resources ?? []).prefix(50).compactMap { link in
-                TextNormalize.webURL(link.url).map { ResourceLink(title: String(link.title.prefix(200)), url: $0) }
-            })
+            resources: ResourceLink.tidy((item.resources ?? []).prefix(50).compactMap { link in
+                TextNormalize.webURL(link.url).map { ResourceLink(title: String(link.title.prefix(400)), url: $0) }
+            }))
         result.exact = due?.exact ?? false
         result.wall = due?.wall
         // An exact time can also carry the written one, which lets changes be compared without a zone.
