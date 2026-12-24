@@ -21,7 +21,7 @@ class H(http.server.BaseHTTPRequestHandler):
         who = self.user()
         if not who: return self.out(302, '', [('Location', '/login')])
         nav = '<script>window.siteNavigationUiProps = {"props":{"user":{"uid":%s}}};</script>' % USERS[who]
-        if u.path in ('/', '/home'): return self.out(200, f'<html><head><title>School kept</title><style>body{{margin:0}}#wrapper{{min-width:980px}}#center-wrapper{{float:left;width:640px}}#right-column{{float:right;width:300px}}</style><meta name="mobile-web-app-capable" content="yes">{nav}</head><body><div id=wrapper><div id=main><div id=main-inner><div id=center-wrapper><h1>Home of {who}</h1><p>As wide as Schoology's own, which says nothing about phones.</p></div></div></div><div id=right-column><h3>Upcoming Events</h3></div></div></body></html>')
+        if u.path in ('/', '/home'): return self.out(200, f'<html><head><title>School kept</title><style>body{{margin:0}}#wrapper{{min-width:980px}}#center-wrapper{{float:left;width:640px}}#right-column{{float:right;width:300px}}</style><meta name="mobile-web-app-capable" content="yes">{nav}</head><body><div id=wrapper><div id=main><div id=main-inner><div id=center-wrapper><h1>Home of {who}</h1><p>As wide as the real one, which says nothing about phones.</p></div></div></div><div id=right-column><h3>Upcoming Events</h3></div></div></body></html>')
         if u.path == '/grades/grades': return self.out(200, nav + D['grades'])
         if u.path.endswith('/info'): u = u._replace(path=u.path[:-5]); key = u.path
         if u.path.startswith('/attachment/'):
