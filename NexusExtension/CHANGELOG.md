@@ -12,6 +12,11 @@ Beta packages are built locally, kept in `beta-builds/` (not in Git) and not pub
 - Extension calendar: drags keep the grabbed place, cross midnight and stop with Escape; pulling an edge quickly or a notice fading no longer loses the drag;
   dragging empty time draws an event; work due at a time is marked at it; "all events" no longer brings deleted repeats back.
 - No change to the extension's stored data, the backup format or the sync protocol. Desk's database becomes version 7.
+- Saving to Apple Calendar was checked for real (13 checks). Not checked: VoiceOver by ear.
+
+Package `~/Github/Nexus/beta-builds/Nexus-Extension-1.4.4-beta.zip`, public version 1.4.4, manifest 1.9.10 (Desk build 22), built from commit `04341aa`, 1058888 bytes,
+SHA-256 `6c7f3a909599c96802aeb77769cf9b264a3335f56e687313a4ac02b1ce5ae57f`. Manifest key kept. The full Chrome battery (221 checks) and upgrades from all 27 earlier betas, 0 failures,
+ran on a package with identical contents; upgrades from 1.4.3.1, 1.4.3 and 1.0.2 were repeated with this file. Not published or distributed.
 
 ## 1.4.3.1 (manifest 1.9.9; Desk build 21; sync protocol 3)
 
