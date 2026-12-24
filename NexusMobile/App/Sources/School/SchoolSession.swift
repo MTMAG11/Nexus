@@ -37,7 +37,7 @@ struct SchoolSite: Equatable {
     var openOutside: ((URL) -> Void)?
     private var waiting: [CheckedContinuation<Void, Error>] = []
     private static let world = WKContentWorld.world(name: "NexusReaders")
-    private static let readers = ["util", "grades", "gpa", "gradebook", "report", "scope", "parser", "scanner", "shared"]
+    private static let readers = ["util", "grades", "gpa", "gradebook", "report", "scope", "assignments", "parser", "scanner", "shared"]
 
     static func isSchool(_ u: URL?) -> Bool { guard let u, u.scheme == "https", let h = u.host?.lowercased() else { return false }; return h.hasSuffix(".schoology.com") }
 

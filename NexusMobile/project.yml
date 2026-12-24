@@ -16,7 +16,7 @@ targets:
       - { path: App/Readers, buildPhase: resources }
       # The extension's own files, used as they are: one set of page readers, one set of artwork.
       - { path: ../NexusExtension/src/media/pixel, group: Shared from the extension, buildPhase: resources, includes: ["*.gif"] }
-      - { path: ../NexusExtension/src/core, group: Shared from the extension, buildPhase: resources, includes: [util.js, grades.js, gpa.js, gradebook.js, report.js, scope.js] }
+      - { path: ../NexusExtension/src/core, group: Shared from the extension, buildPhase: resources, includes: [util.js, grades.js, gpa.js, gradebook.js, report.js, scope.js, assignments.js] }
       - { path: ../NexusExtension/src/parser.js, group: Shared from the extension, buildPhase: resources }
       - { path: ../NexusExtension/src/scanner.js, group: Shared from the extension, buildPhase: resources }
       - { path: ../NexusExtension/src/shared.js, group: Shared from the extension, buildPhase: resources }

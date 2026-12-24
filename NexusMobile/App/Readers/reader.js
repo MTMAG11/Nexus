@@ -14,10 +14,7 @@ if (args.mode === 'who') return JSON.stringify({ user });
 
 const host = new URL(origin).host;
 const run = await NexusScanner.run({ origin, mode: args.mode, fetchPage, parseHTML, now: () => Date.now(), cache: args.known || {}, limits: { concurrency: 3, gap: 150, deadline: (args.seconds || 120) * 1000 } });
-const items = run.items.map((i) => NexusShared.mergeItem(null, i, Date.now()));
-const payload = NexusShared.payload(items, 'mobile', run.complete, (run.warnings || []).slice(0, 5), { host, courses: run.courses });
-
-const out = { user, status: run.status, complete: !!run.complete, more: run.status === 'timeout', payload };
+const out = { user, status: run.status, complete: !!run.complete, more: run.status === 'timeout' };
 if (args.wantsGrades) {
   try {
     const page = await fetchPage(origin + '/grades/grades');
@@ -25,12 +22,22 @@ if (args.wantsGrades) {
     const has = (g) => !!g && (!!g.letter || typeof g.percent === 'number');
     const whose = NexusScope.detectUser(parseHTML(page.text));
     if (report.ok && (!whose || whose === user)) {
+      // The report often numbers a course differently from the course list, so the extension's own matching decides which is which.
+      const found = NexusReport.match(report, { courses: run.courses, items: run.items });
       out.grades = {};
-      for (const c of report.courses) {
-        const p = [...c.periods].reverse().find((x) => has(x.grade)), g = has(c.grade) ? c.grade : p && p.grade, id = c.linkId || c.id;
+      for (const [id, c] of Object.entries(found.matched)) {
+        const p = [...c.periods].reverse().find((x) => has(x.grade)), g = has(c.grade) ? c.grade : p && p.grade;
         if (has(g) && /^\d{4,20}$/.test(id)) out.grades[id] = { period: has(c.grade) ? '' : p.name, letter: g.letter || '', pct: typeof g.percent === 'number' ? g.percent : null };
+      }
+      // Scores of single assignments: work that has one is not late, whatever its empty drop box says.
+      const evidence = NexusAssignments.evidenceOf({ ...found, fetchedAt: Date.now() });
+      for (const i of run.items) {
+        const e = evidence.get(NexusReport.materialKey(i.url));
+        if (!i.grade && e && e.graded && e.text && ['verified', 'incomplete'].includes(NexusAssignments.trust(e, i.courseId))) i.grade = e.text;
       }
     }
   } catch { out.gradesFailed = true; }
 }
+const items = run.items.map((i) => NexusShared.mergeItem(null, i, Date.now()));
+out.payload = NexusShared.payload(items, 'mobile', run.complete, (run.warnings || []).slice(0, 5), { host, courses: run.courses });
 return JSON.stringify(out);
