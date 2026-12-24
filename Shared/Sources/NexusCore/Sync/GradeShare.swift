@@ -172,6 +172,8 @@ public enum GradeShare {
 public struct GradeReading: Codable, Equatable, Hashable, Sendable {
     public var course: String, period: String, letter: String, pct: Double?, at: Double
     public init(course: String, period: String, letter: String, pct: Double?, at: Double) { self.course = course; self.period = period; self.letter = letter; self.pct = pct; self.at = at }
+    /// What a file claims is not trusted for shape or size.
+    var isSound: Bool { course.range(of: "^[0-9]{4,20}$", options: .regularExpression) != nil && period.count <= 60 && letter.count <= 12 && at.isFinite && at >= 0 && at < 4e12 && (pct.map { $0.isFinite && (0...1000).contains($0) } ?? true) }
 }
 /// Every change this device ever read, one line each, only ever added to. `GradeShare` holds a short series for drawing; this is the record.
 public enum GradeHistory {

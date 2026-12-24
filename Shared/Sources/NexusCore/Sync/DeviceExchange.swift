@@ -175,19 +175,33 @@ public struct DeviceExchange {
         return GradeShare.merged(all)
     }
 
+    /// Sorts out what the first alpha mixed up: grades and scores from other devices that stood in the place of this device's own. Done when an
+    /// account is opened, before anything new is read, and again before an exchange. Each step is marked done only after it is, so one that was
+    /// broken off or could not be written is taken up again, and nothing is sent or read as this device's own meanwhile.
+    @MainActor public static func settle(_ store: Store, home: URL) throws {
+        guard let m = try? memory(home) else { return }             // unreadable: `run` says so
+        if let from = m.gradesFrom {
+            if let s = GradeShare.read(in: own(home)) {
+                if SharedSync.isReplica(from) {
+                    guard GradeShare.write(s, to: given(home, by: from)), GradeShare.read(in: given(home, by: from)) != nil, GradeShare.erase(in: own(home)) else { throw StoreError("Grades from another device could not be moved to their own place. Nothing was sent.") }
+                } else {                                            // nobody can say whose: kept, but neither shown nor sent
+                    try FileManager.default.moveItem(at: GradeShare.file(in: own(home)), to: own(home).appendingPathComponent("unknown-device-\(Int(Date().timeIntervalSince1970 * 1000)).json"))
+                }
+            }
+            try update(home) { $0.gradesFrom = nil }
+        }
+        if let old = m.scores {                                     // it could not tell them from this device's own; they come again
+            try store.mutate { d in for m in old.values { for i in d.assignments.indices { if let id = d.assignments[i].schoologyID, let g = m[id], d.assignments[i].school?.grade == g { d.assignments[i].school?.grade = nil; d.assignments[i].school?.gradeAt = nil } } } }
+            try update(home) { $0.scores = nil }
+        }
+    }
+
     /// Reads every other device's file, then writes this one's. `home` is the folder of this account's data.
     @MainActor
     public func run(_ store: Store, via transport: SyncTransport, home: URL, now: Date = Date()) async throws -> Report {
         func still() throws { try Task.checkCancellation(); guard store.data.syncLink?.account == account else { throw StoreError("This account is not the one these changes belong to.") } }
         try still()
-        if let from = try Self.memory(home).gradesFrom {            // the first alpha put them in place of this device's own
-            if SharedSync.isReplica(from), let s = GradeShare.read(in: Self.own(home)), GradeShare.write(s, to: Self.given(home, by: from)) { GradeShare.erase(in: Self.own(home)) }
-            try Self.update(home) { $0.gradesFrom = nil }
-        }
-        if let old = try Self.memory(home).scores {                 // the first alpha could not tell them from this device's own; they come again
-            try store.mutate { d in for m in old.values { for i in d.assignments.indices { if let id = d.assignments[i].schoologyID, let g = m[id], d.assignments[i].school?.grade == g { d.assignments[i].school?.grade = nil } } } }
-            try Self.update(home) { $0.scores = nil }
-        }
+        try Self.settle(store, home: home)
         try showScores(in: store, home: home)
         var report = Report(), asked = Set<String>()
         let before = store.data
@@ -238,14 +252,17 @@ public struct DeviceExchange {
             guard let id = a.schoologyID, let best = given.compactMap({ r, s in s[id].map { (r, $0) } }).max(by: { ($0.1.at, $0.0) < ($1.1.at, $1.0) }) else { return nil }
             return SharedScore(grade: best.1.grade, at: Date(timeIntervalSince1970: best.1.at / 1000), from: best.0)
         }
-        let wrong = store.data.assignments.indices.filter { store.data.assignments[$0].school?.shared != shared(store.data.assignments[$0]) }
+        /// From before scores said when they were read, and the same as one that is shared now: that device's, not this one's.
+        func theirs(_ a: Assignment) -> Bool { guard let id = a.schoologyID, let s = a.school, let g = s.grade, s.gradeAt == nil else { return false }; return given.values.contains { $0[id]?.grade == g } }
+        let wrong = store.data.assignments.indices.filter { store.data.assignments[$0].school?.shared != shared(store.data.assignments[$0]) || theirs(store.data.assignments[$0]) }
         guard !wrong.isEmpty else { return }
-        try store.mutate(stamping: false) { d in for i in wrong { let s = shared(d.assignments[i]); if s != nil, d.assignments[i].school == nil { d.assignments[i].school = SchoologyInfo() }; d.assignments[i].school?.shared = s } }
+        try store.mutate(stamping: false) { d in for i in wrong { let s = shared(d.assignments[i]); if theirs(d.assignments[i]) { d.assignments[i].school?.grade = nil }; if s != nil, d.assignments[i].school == nil { d.assignments[i].school = SchoologyInfo() }; d.assignments[i].school?.shared = s } }
     }
-    /// What this device read itself, for the others.
+    /// What this device read itself, for the others. A score that does not say when it was read is from an earlier version, which could not tell
+    /// whose it was: it waits until Schoology is read here again.
     private func scores(_ data: AppData) -> [String: Score] {
-        var out: [String: Score] = [:]; let read = Self.lastRead(data)?.date
-        for a in data.assignments where a.deletedAt == nil { if let id = a.schoologyID, let s = a.school, let g = s.grade { out[id] = Score(grade: g, at: ((s.gradeAt ?? read)?.timeIntervalSince1970 ?? 0) * 1000) } }
+        var out: [String: Score] = [:]
+        for a in data.assignments where a.deletedAt == nil { if let id = a.schoologyID, let s = a.school, let g = s.grade, let at = s.gradeAt { out[id] = Score(grade: g, at: at.timeIntervalSince1970 * 1000) } }
         return out
     }
     /// Another device's word is not trusted for size or shape.
@@ -261,8 +278,8 @@ public struct DeviceExchange {
             // incomplete one did not reach.
             // Scores come by themselves, from the device that read them. One in here (the first alpha did that) has no known reader.
             for i in w.payload.assignments.indices { w.payload.assignments[i].grade = nil }
-            let own = Self.lastRead(store.data), at = Date(timeIntervalSince1970: w.readAt / 1000)
-            if w.readAt > (own.map { $0.date.timeIntervalSince1970 * 1000 } ?? 0) {
+            let own = Self.lastRead(store.data), at = min(now, Date(timeIntervalSince1970: w.readAt / 1000))       // a clock that is ahead is not the last word
+            if min(w.readAt, now.timeIntervalSince1970 * 1000) > (own.map { $0.date.timeIntervalSince1970 * 1000 } ?? 0) {
                 try store.mutate { d in ExtensionImport.apply(w.payload, to: &d, now: at) }
             } else if own?.complete == false {
                 var rest = w.payload; let held = Set(store.data.assignments.compactMap(\.schoologyID))

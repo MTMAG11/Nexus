@@ -267,6 +267,14 @@ public enum SharedSync {
         merge(&data.sharedValues, enrolment(data, account: account.scope, replica: replica) + CalendarSync.enrolment(data, replica: replica) + LookSync.enrolment(data, replica: replica) + TaskSync.enrolment(data, replica: replica), account: account.scope)
     }
 
+    /// Things the exchange has never heard of, such as those from a backup made before any account was connected, become known to it. What it
+    /// does know keeps its stamps, so nothing old is sent out as new.
+    static func enrolMissing(_ data: inout AppData, account: SyncAccount, replica: String) {
+        let known = Set(data.sharedValues.filter { $0.account == account.scope }.map(\.key))
+        let all = enrolment(data, account: account.scope, replica: replica) + CalendarSync.enrolment(data, replica: replica) + LookSync.enrolment(data, replica: replica) + TaskSync.enrolment(data, replica: replica)
+        merge(&data.sharedValues, all.filter { !known.contains($0.key) }, account: account.scope)
+    }
+
     /// Applies what the extension sent. Returns false when it isn't for this copy of Desk.
     @discardableResult
     public static func receive(_ batch: SyncBatch, in data: inout AppData, replica: String, now: Date) -> Bool {

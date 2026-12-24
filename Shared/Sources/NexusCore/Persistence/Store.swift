@@ -164,7 +164,7 @@ public final class Store {
 
     /// `stamping` is off only for changes that are not the person's doing now, such as restoring a backup.
     @discardableResult
-    public func mutate<T>(stamping: Bool = true, _ body: (inout AppData) throws -> T) throws -> T {
+    public func mutate<T>(stamping: Bool = true, mark: UUID? = nil, _ body: (inout AppData) throws -> T) throws -> T {
         if EventClock.zone(data) != clock { readClock() }
         var next = data
         let result = try body(&next)
@@ -173,8 +173,12 @@ public final class Store {
         if zone != clock { EventClock.derive(&next, zone: zone) }
         if stamping, next != data { SharedSync.capture(before: data, after: &next, replica: replica, now: Date()) }
         LookSync.pruneDeletionRecords(&next)
-        guard next != data else { return result }
+        guard next != data || mark != nil else { return result }
         try db.transaction {
+            if let mark {           // saved with the change or not at all: how a restore that was broken off knows how far it got
+                try db.query("DELETE FROM records WHERE kind = 'restoreMark'", [])
+                try db.query("INSERT INTO records (kind, id, json) VALUES ('restoreMark', ?, '{}')", [mark.uuidString])
+            }
             try write("task", old: data.tasks, new: &next.tasks)
             try write("assignment", old: data.assignments, new: &next.assignments)
             try write("project", old: data.projects, new: &next.projects)
@@ -198,6 +202,8 @@ public final class Store {
         clock = zone
         return result
     }
+
+    func holds(_ mark: UUID) throws -> Bool { try !db.query("SELECT id FROM records WHERE kind = 'restoreMark' AND id = ?", [mark.uuidString]).isEmpty }
 
     private func write<T: Record>(_ kind: String, old: [T], new: inout [T]) throws {
         if old == new { return }

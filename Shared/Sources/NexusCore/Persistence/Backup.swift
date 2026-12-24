@@ -10,6 +10,22 @@ public struct BackupFile: Codable {
     public var data: AppData
     /// What a product keeps beside its database. Older versions pass over it.
     public var beside: BackupExtras?
+
+    /// Everyone this file says it is about: the account it was linked to, whose grades it holds, whose marks.
+    var owners: Set<String> {
+        var out = Set(data.sharedValues.map(\.account)); if let a = data.syncLink?.account { out = [a.scope] }       // a file that says so itself may hold an earlier account's marks
+        if let a = beside?.grades?.account { out.insert(a.scope) }
+        return out
+    }
+    /// The schools its schoolwork came from.
+    private var hosts: Set<String> { Set(data.assignments.compactMap { ($0.school?.host ?? $0.url.flatMap { URL(string: $0)?.host })?.lowercased() }.filter { $0.hasSuffix(".schoology.com") }) }
+    /// Refuses to put one person's things into another's account, whichever part of the file says whose they are.
+    public func check(for account: SyncAccount?) throws {
+        let wrong = StoreError("This backup belongs to another Schoology account. Open or add that account first.")
+        guard let account else { if owners.count > 1, data.syncLink != nil { throw wrong }; return }
+        guard owners.isSubset(of: [account.scope]) else { throw wrong }
+        if data.syncLink == nil, !hosts.subtracting([account.host, "app.schoology.com"]).isEmpty { throw wrong }
+    }
 }
 
 /// Recorded grades and the student's own pictures. On the phone these exist nowhere else, so its backup is not complete without them.
@@ -27,9 +43,10 @@ public struct BackupExtras: Codable, Equatable {
     /// Puts them back beside what is there. Readings are added to, never replaced: a restore cannot shorten a history.
     public func put(home: URL, account: SyncAccount?) throws {
         let folder = home.appendingPathComponent("Grades"), assets = home.appendingPathComponent("Assets")
-        for p in pictures ?? [] where AssetStore.isPicture(p) { _ = AssetStore.store(p, in: assets, owner: account?.scope) }
-        try GradeHistory.add(history ?? [], in: folder)
-        guard let g = grades.flatMap({ try? JSONEncoder().encode($0) }).flatMap(GradeShare.validate), g.account == nil || g.account == account else { return }
+        for p in pictures ?? [] where AssetStore.isPicture(p) { if AssetStore.store(p, in: assets, owner: account?.scope) == .full { throw StoreError("There is no room for the pictures in this backup.") } }
+        try GradeHistory.add((history ?? []).filter(\.isSound), in: folder)
+        guard var g = grades.flatMap({ try? JSONEncoder().encode($0) }).flatMap(GradeShare.validate), g.account == nil || g.account == account else { return }
+        g.account = account
         guard let all = GradeShare.merged([GradeShare.read(in: folder), g].compactMap { $0 }), GradeShare.write(all, to: folder) else { throw StoreError("The recorded grades could not be put back.") }
     }
 }
@@ -290,11 +307,16 @@ public enum Backup {
     @discardableResult
     public static func restore(_ url: URL, into store: Store, password: String? = nil, safetyDirectory: URL,
                                now: Date = Date()) throws -> URL {
-        let file = try read(url, password: password)
-        let safety = safetyDirectory.appendingPathComponent("before-restore-\(stamp(now, "yyyy-MM-dd-HHmmss")).nexusbackup")
+        try restore(try read(url, password: password), into: store, safetyDirectory: safetyDirectory, now: now)
+    }
+    @discardableResult
+    static func restore(_ file: BackupFile, into store: Store, safetyDirectory: URL, beside: BackupExtras? = nil, mark: UUID? = nil, now: Date = Date()) throws -> URL {
+        if let a = file.data.syncLink?.account, let mine = store.data.syncLink?.account, a != mine { throw StoreError("This backup belongs to another Schoology account. Nothing was restored.") }
         try FilePermissions.createPrivateDirectory(safetyDirectory)
+        var safety = safetyDirectory.appendingPathComponent("before-restore-\(stamp(now, "yyyy-MM-dd-HHmmss")).nexusbackup"), n = 2
+        while FileManager.default.fileExists(atPath: safety.path) { safety = safetyDirectory.appendingPathComponent("before-restore-\(stamp(now, "yyyy-MM-dd-HHmmss"))-\(n).nexusbackup"); n += 1 }      // never over an earlier copy
         let protection = store.data.preferences.backupProtection
-        try export(store, to: safety, protection: protection, now: now)
+        try export(store, to: safety, protection: protection, beside: beside, now: now)
         var restored = file.data
         // Sharing carries on as it is: values are merged, newest first, and a restore is never sent out as new changes.
         restored.syncLink = store.data.syncLink ?? restored.syncLink
@@ -304,10 +326,11 @@ public enum Backup {
         }
         restored.sharedValues = values
         SharedSync.project(&restored)
+        if let link = restored.syncLink { SharedSync.enrolMissing(&restored, account: link.account, replica: store.replica) }
         EventClock.derive(&restored, zone: EventClock.zone(restored))        // it may have been made in another zone
         // Restoring older data must not quietly turn backup protection off.
         if let protection { restored.preferences.backupProtection = protection }
-        try store.mutate(stamping: false) { $0 = restored }
+        try store.mutate(stamping: false, mark: mark) { $0 = restored }
         return safety
     }
 
