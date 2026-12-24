@@ -45,6 +45,8 @@ How Mobile is made, run and installed: `docs/mobile.md`. The extension on iPhone
 - Core changes Desk also gets from this branch: `DeviceExchange` and the Other Devices settings, shared task values (`tk:`, never sent to the extension), an optional
   `beside` part in backups, an optional `gpa` in preferences. Older builds pass over both.
 - The Xcode project and the Safari build are generated and not committed. There is no CI job for Mobile yet.
+- **GitHub's Desk check has not passed on this branch yet:** on 2026-12-24 no Mac machine was free and the jobs were cancelled unstarted. Desk's tests pass on the owner's Mac. Run it again
+  (`gh workflow run nexus-desk.yml --ref feature/mobile-alpha`) before any merge: its older Xcode has caught slow expressions before.
 
 Notes that still matter from 1.4.3 (details in the development log and `docs/audit-1.4.3.md`):
 - `nx:look` holds only sync stamps; the looks themselves are in the backup. A restore does not push looks to Desk until they are changed (intended).

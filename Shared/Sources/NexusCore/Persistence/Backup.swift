@@ -21,7 +21,7 @@ public struct BackupExtras: Codable, Equatable {
     /// This device's own readings and the pictures in use. What another device gave is that device's to keep.
     public static func gather(_ data: AppData, home: URL) throws -> BackupExtras {
         let folder = home.appendingPathComponent("Grades"), assets = home.appendingPathComponent("Assets")
-        let used = Set((data.courses.flatMap { [$0.cover, $0.coverArt] } + [data.preferences.look?.backgroundArt]).compactMap { $0 }.filter { $0.hasPrefix("asset:") }.map { String($0.dropFirst(6)) }.filter(AssetStore.isID))
+        let used = data.picturesInUse
         return BackupExtras(grades: GradeShare.read(in: folder), history: try GradeHistory.read(in: folder), pictures: used.sorted().compactMap { AssetStore.read($0, in: assets) })
     }
     /// Puts them back beside what is there. Readings are added to, never replaced: a restore cannot shorten a history.
@@ -336,5 +336,16 @@ public enum Backup {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = format
         return formatter.string(from: date)
+    }
+}
+
+public extension AppData {
+    /// The content ids of the student's own pictures that a course or the look shows now.
+    var picturesInUse: Set<String> {
+        var names: [String?] = [preferences.look?.backgroundArt]
+        for c in courses { names.append(c.cover); names.append(c.coverArt) }
+        var ids = Set<String>()
+        for case let n? in names where n.hasPrefix("asset:") { let id = String(n.dropFirst(6)); if AssetStore.isID(id) { ids.insert(id) } }
+        return ids
     }
 }

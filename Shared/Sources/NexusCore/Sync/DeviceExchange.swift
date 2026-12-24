@@ -290,7 +290,7 @@ public struct DeviceExchange {
     /// Each picture is carried once and checked against its content by whoever takes it. Returns how many came and which were found broken.
     @MainActor private func pictures(_ store: Store, home: URL, names: Set<String>, asked: Set<String>, via transport: SyncTransport) async throws -> (Int, [String]) {
         let folder = home.appendingPathComponent("Assets", isDirectory: true)
-        let wanted = Set((store.data.courses.flatMap { [$0.cover, $0.coverArt] } + [store.data.preferences.look?.backgroundArt]).compactMap { $0 }.filter { $0.hasPrefix("asset:") }.map { String($0.dropFirst(6)) }.filter(AssetStore.isID))
+        let wanted = store.data.picturesInUse
         var taken = 0, broken: [String] = []
         for id in wanted.sorted() {
             let name = pictureName(id)
