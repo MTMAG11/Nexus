@@ -62,6 +62,20 @@ import NexusCore
     }
     private func recorded(_ m: MobileModel) -> GradeSnapshot? { GradeShare.read(in: m.home!.appendingPathComponent("Grades")) }
 
+    /// A big school, read in rounds: time runs out twice, then the signal goes. What each round found is kept.
+    @MainActor private final class BigSchool: SchoolSource {
+        let whole: ImportPayload; var rounds = 0; init(_ p: ImportPayload) { whole = p }
+        func read(wantsGrades: Bool) async throws -> SchoolReading {
+            rounds += 1; if rounds == 3 { throw SchoolProblem.offline }
+            var w = whole; w.complete = false; w.assignments = Array(whole.assignments.prefix(rounds * 2)); var r = SchoolReading(account: SampleData.account, work: w); r.more = true; return r
+        }
+    }
+    func testABigSchoolIsReadInRoundsAndKept() async throws {
+        try await withModel { m in
+            let s = BigSchool(SampleData.payload(now: m.now)); m.testSources = [s]; await m.readSchoology()
+            XCTAssertEqual(s.rounds, 3); XCTAssertEqual(m.data.assignments.filter { $0.schoologyID != nil }.count, 4); XCTAssertEqual(m.school.problem, .offline); XCTAssertNotNil(m.school.lastRead)
+        }
+    }
     func testTurningGradesOffDuringAReadingKeepsThemOut() async throws {
         try await withModel { m in
             let s = SlowSchool(reading(m)); m.testSources = [s]; m.setGrades(false, erase: true); m.setGrades(true)

@@ -44,6 +44,7 @@ struct SchoolSite: Equatable {
     init(site: SchoolSite, session: UUID) {
         self.site = site
         let c = WKWebViewConfiguration(); c.websiteDataStore = WKWebsiteDataStore(forIdentifier: session); c.defaultWebpagePreferences.preferredContentMode = .mobile
+        c.preferences.inactiveSchedulingPolicy = .none        // the page that reads is never on screen; iOS would slow it to a crawl
         web = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 700), configuration: c)
         super.init()
         web.navigationDelegate = self; web.uiDelegate = self; web.allowsBackForwardNavigationGestures = true
@@ -58,10 +59,10 @@ struct SchoolSite: Equatable {
 
     private var isHome: Bool { web.url?.host == site.base.host && web.url?.path.hasPrefix("/login") != true }
 
-    func run(_ mode: String, wantsGrades: Bool) async throws -> [String: Any] {
+    func run(_ mode: String, wantsGrades: Bool, known: [String: [String: Any]] = [:], seconds: Int = 0) async throws -> [String: Any] {
         guard isHome else { throw SchoolProblem.signedOut }
         for f in Self.readers { _ = try await web.evaluateJavaScript(try Self.script(f) + "\n;0", in: nil, contentWorld: Self.world) }
-        let out = try await web.callAsyncJavaScript(try Self.script("reader"), arguments: ["args": ["origin": site.origin, "local": site.isLab, "mode": mode, "wantsGrades": wantsGrades]], in: nil, contentWorld: Self.world)
+        let out = try await web.callAsyncJavaScript(try Self.script("reader"), arguments: ["args": ["origin": site.origin, "local": site.isLab, "mode": mode, "wantsGrades": wantsGrades, "known": known, "seconds": seconds]], in: nil, contentWorld: Self.world)
         guard let t = out as? String, let o = try JSONSerialization.jsonObject(with: Data(t.utf8)) as? [String: Any] else { throw SchoolProblem.failed("The page was not understood.") }
         return o
     }
@@ -122,12 +123,16 @@ struct SchoolSite: Equatable {
 /// Reads the school's own pages with the student's own session, in a page that is never shown.
 struct WebSource: SchoolSource {
     var site: SchoolSite, session: UUID
+    /// What is coming up, first: a real school's every folder and page takes minutes, and nobody should look at nothing meanwhile (2026-12-24).
+    var soon = false
+    var known: @MainActor () -> [String: [String: Any]] = { [:] }
+    private var seconds: Int { soon ? 60 : 150 }
     func read(wantsGrades: Bool) async throws -> SchoolReading {
         let s = SchoolSession(site: site, session: session)
         return try await withThrowingTaskGroup(of: SchoolReading.self) { g in
             g.addTask { @MainActor in
                 try await s.arrive("home")
-                let o = try await s.run("full", wantsGrades: wantsGrades)
+                let o = try await s.run(soon ? "discover" : "full", wantsGrades: wantsGrades, known: known(), seconds: seconds)
                 guard let id = o["user"] as? String, !id.isEmpty else { throw SchoolProblem.signedOut }
                 switch o["status"] as? String {
                 case "login": throw SchoolProblem.signedOut
@@ -137,10 +142,11 @@ struct WebSource: SchoolSource {
                 }
                 guard let p = o["payload"], !(p is NSNull) else { throw SchoolProblem.failed("The pages were not understood.") }
                 var r = SchoolReading(account: SyncAccount(host: site.host, userId: id), work: try ExtensionImport.decode(JSONSerialization.data(withJSONObject: p)))
+                r.more = o["more"] as? Bool == true
                 if let g = o["grades"] { r.grades = try JSONDecoder().decode([String: SchoolReading.ReadGrade].self, from: JSONSerialization.data(withJSONObject: g)) }
                 return r
             }
-            g.addTask { @MainActor in try await Task.sleep(for: .seconds(180)); s.giveUp(); throw SchoolProblem.failed("Schoology took too long to answer.") }
+            g.addTask { @MainActor in try await Task.sleep(for: .seconds(seconds + 60)); s.giveUp(); throw SchoolProblem.failed("Schoology took too long to answer.") }
             defer { g.cancelAll() }
             return try await g.next()!
         }

@@ -8,6 +8,8 @@ struct SchoolReading {
     var work: ImportPayload?
     var feed: ParsedFeed?
     var grades: [String: ReadGrade] = [:]
+    /// Time ran out first: what is here is good, and there is more to read.
+    var more = false
     struct ReadGrade: Decodable { var period: String; var letter: String; var pct: Double? }
 }
 
@@ -75,8 +77,19 @@ extension MobileModel {
     private func sources(_ a: PhoneAccount) -> [SchoolSource] {
         if a.kind == .sample { return [SampleSource(now: now)] }
         var out: [SchoolSource] = []
-        if let w = a.webSession, let s = a.school { out.append(WebSource(site: SchoolSite(host: s.host), session: w)) }
+        if let w = a.webSession, let s = a.school { 
+            let full = WebSource(site: SchoolSite(host: s.host), session: w, known: { [weak self] in self?.known ?? [:] }); var soon = full; soon.soon = true
+            if !data.assignments.contains(where: { $0.sources[SyncSource.browserExtension.rawValue] != nil }) { out.append(soon) }
+            out.append(full)
+        }
         if a.usesFeed, let link = Secrets.read(.feed, a.id) { out.append(FeedSource(address: link, zone: schoolZone, now: now)) }
+        return out
+    }
+
+    /// What was read before and when, for the reader to leave alone while it is fresh.
+    private var known: [String: [String: Any]] {
+        let iso = ISO8601DateFormatter(); var out: [String: [String: Any]] = [:]
+        for a in data.assignments { if let id = a.schoologyID, let at = a.school?.checkedAt { out[id] = ["schoologyId": id, "checkedAt": at.timeIntervalSince1970 * 1000, "due": a.dueDate.map(iso.string) ?? ""] } }
         return out
     }
 
@@ -89,10 +102,13 @@ extension MobileModel {
         var problem: SchoolProblem?
         for s in sources {
             do {
-                let r = try await s.read(wantsGrades: account.readsGrades)
-                guard school.reading == reading, book.currentID == account.id else { return }
-                try file(r)
-                school.lastRead = now
+                for _ in 0..<4 {        // each round keeps what it found, and the next goes on from there
+                    let r = try await s.read(wantsGrades: account.readsGrades)
+                    guard school.reading == reading, book.currentID == account.id else { return }
+                    try file(r); problem = nil
+                    school.lastRead = now
+                    if !r.more { break }
+                }
             } catch is CancellationError { return } catch { guard school.reading == reading, book.currentID == account.id else { return }; problem = SchoolProblem(error) }
         }
         school.problem = problem
@@ -105,7 +121,7 @@ extension MobileModel {
         if r.feed != nil, !account.usesFeed { return }
         if var work = r.work {
             work.account = r.account
-            guard !work.assignments.isEmpty else { throw SchoolProblem.failed("Schoology answered, but no schoolwork was found. What was read before is still here.") }
+            guard !work.assignments.isEmpty || work.complete != true && work.courses?.isEmpty == false else { throw SchoolProblem.failed("Schoology answered, but no schoolwork was found. What was read before is still here.") }
             if !account.readsGrades {                                   // no new scores; what was kept stays as it is
                 for i in work.assignments.indices { work.assignments[i].grade = nil }
             }

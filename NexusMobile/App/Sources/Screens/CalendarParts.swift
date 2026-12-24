@@ -141,7 +141,7 @@ struct HoursView: View {
     @ViewBuilder private func block(_ item: AgendaItem, height: CGFloat, day: LocalDate) -> some View {
         let color = Color(hex: item.colorHex), school = item.category == .school, due = item.isDeadline
         let face = VStack(alignment: .leading, spacing: 0) {
-            Text(item.title).font(school ? .caption2 : .caption.weight(.semibold)).foregroundStyle(school ? look.quiet : look.ink).strikethrough(item.completed).lineLimit(1)
+            Text(item.title).font(school ? .caption2 : .caption.weight(.semibold)).foregroundStyle(look.ink).strikethrough(item.completed).lineLimit(1)
             if height > 40, !school { Text("\(clock.time(item.start))–\(clock.time(item.end))").font(.caption2).foregroundStyle(look.quiet).lineLimit(1) }
         }
         .padding(.leading, 8).padding(.top, height > 20 ? 3 : 0)

@@ -42,7 +42,8 @@ if [ "$what" = test ]; then
   read -r -p "This erases everything in the Nexus Dev app on the phone. Type yes: " a; [ "$a" = yes ] || exit 1
   perl -e 'alarm shift; exec @ARGV' 900 xcodebuild test -project NexusMobile.xcodeproj -scheme NexusMobile -destination "id=$PHONE" -derivedDataPath DD-device -allowProvisioningUpdates "${SIGN[@]}" \
     -only-testing:NexusMobileUITests/TourTests -only-testing:NexusMobileUITests/WorkTests -only-testing:NexusMobileUITests/CalendarTests -only-testing:NexusMobileUITests/AccessTests -only-testing:NexusMobileUITests/MoreTests > out/device-test.log 2>&1
-  rc=$?; note "$([ $rc = 0 ] && echo passed || echo FAILED)" "on the phone: $(grep -c "' passed (" out/device-test.log) passed, $(grep -c "' failed (" out/device-test.log) failed (NexusMobile/out/device-test.log)"; [ $rc = 0 ] || problems out/device-test.log; exit $rc
+  rc=$?; xcrun devicectl device process launch --terminate-existing --device "$PHONE" -- "$ID.mobile" -reset > /dev/null 2>&1      # the tests' invented student does not stay
+  note "$([ $rc = 0 ] && echo passed || echo FAILED)" "on the phone: $(grep -c "' passed (" out/device-test.log) passed, $(grep -c "' failed (" out/device-test.log) failed (NexusMobile/out/device-test.log)"; [ $rc = 0 ] || problems out/device-test.log; exit $rc
 fi
 xcodebuild build -project NexusMobile.xcodeproj -scheme $S -destination "id=$PHONE" -derivedDataPath DD-device -allowProvisioningUpdates "${SIGN[@]}" -quiet > out/device-build.log 2>&1 || { problems out/device-build.log; note FAILED "NexusMobile/out/device-build.log"; exit 1; }
 xcrun devicectl device install app --device "$PHONE" "DD-device/Build/Products/Debug-iphoneos/$S.app" > out/device-install.log 2>&1 || { problems out/device-install.log; note FAILED "installing: NexusMobile/out/device-install.log"; exit 1; }
