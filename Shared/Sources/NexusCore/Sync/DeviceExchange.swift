@@ -96,6 +96,8 @@ public struct DeviceExchange {
         var scores: [String: Score]?
         /// Pictures this device found cut short, for whoever holds them to send again.
         var resend: [String]?
+        /// The school's time zone, and whether it is known or only guessed.
+        var zone: SchoolTime.Known?
     }
     /// What was already taken from each device, so an old file that comes back changes nothing, and what the student agreed to here. It is read
     /// and written in one step each time (`update`), never carried across a wait: an answer given meanwhile must not be written over.
@@ -242,7 +244,7 @@ public struct DeviceExchange {
                 report.devices += 1; report.seen.append(Device(replica: e.replica, name: e.name ?? ""))
             }
         }
-        try store.mutate(stamping: false) { TaskSync.project(&$0, keys: nil, now: now) }        // a course that has only now arrived
+        try store.mutate(stamping: false) { TaskSync.project(&$0, keys: nil, now: now); LookSync.offer(&$0, account: account.scope, replica: store.replica); LookSync.project(&$0, now: now) }        // a course that has only now arrived
         try showScores(in: store, home: home)
         let (taken, broken) = try await pictures(store, home: home, names: Set(names), asked: asked, via: transport)
         report.pictures = taken
@@ -288,6 +290,8 @@ public struct DeviceExchange {
 
     /// Files one device's news in one step: nothing here waits.
     @MainActor private func take(_ e: Envelope, into store: Store, home: URL, now: Date) throws {
+        // The zone before anything written in it.
+        if let z = e.zone { try store.mutate(stamping: false) { SchoolTime.adopt(z, in: &$0, now: now) } }
         // Schoolwork first: marks and looks need the work and the courses to be there.
         if var w = e.work, w.readAt > (try Self.memory(home).work[e.replica] ?? 0) {
             // Whichever device read Schoology last is right. An older reading never undoes a newer one; it only fills in what a newer but
@@ -341,7 +345,7 @@ public struct DeviceExchange {
             var p = SchoolExport.payload(data, account: account, at: last.date); p.complete = last.complete
             return Work(readAt: last.date.timeIntervalSince1970 * 1000, payload: p)
         }
-        return Envelope(replica: replica, name: name.map(Device.tidy), account: account, values: data.sharedValues.filter { $0.account == account.scope }.map(\.wire), grades: grades, work: work, scores: grades?.shared == true ? scores(data) : nil)
+        return Envelope(replica: replica, name: name.map(Device.tidy), account: account, values: data.sharedValues.filter { $0.account == account.scope }.map(\.wire), grades: grades, work: work, scores: grades?.shared == true ? scores(data) : nil, zone: SchoolTime.known(data.preferences))
     }
 
     /// A picture's file is named so that only this account's own devices know which picture it is, and two accounts in one folder never share a file.
@@ -383,7 +387,9 @@ public enum SchoolExport {
             let s = a.sources[SyncSource.browserExtension.rawValue]!, course = a.courseID.flatMap { numbers[$0] }
             var i = ImportPayload.Item(title: s.title ?? a.title)
             i.schoologyId = a.schoologyID; i.courseName = course?.1 ?? s.courseName ?? a.courseName; i.courseId = a.school?.courseID ?? course?.0
-            i.due = s.due.map { $0.hasTime ? iso.string(from: $0.date) : DueDate.day($0.date, hasTime: false, calendar: .current).description }
+            // As it was written, wherever the school is: a moment worked out here would carry this device's idea of the zone to the others.
+            i.due = s.exact != true && s.wall != nil ? s.wall : s.due.map { $0.hasTime ? iso.string(from: $0.date) : DueDate.day($0.date, hasTime: false, calendar: .current).description }
+            i.dueLocal = s.exact == true ? s.wall : nil
             i.dueText = s.dueText; i.description = s.details; i.url = s.url ?? a.url; i.resources = s.resources; i.overdue = s.outstanding
             i.kind = a.school?.kind; i.host = a.school?.host; i.folder = a.school?.folder; i.category = a.school?.category; i.period = a.school?.period
             i.submission = a.school?.submission?.rawValue; i.missing = a.school?.reportedMissing
@@ -391,6 +397,6 @@ public enum SchoolExport {
             return i
         }
         let courses = data.courses.filter { !$0.archived }.flatMap { c in (c.schoologyIDs ?? []).map { ImportPayload.CourseInfo(id: $0, name: c.name, section: nil, complete: c.scanComplete, scannedAt: c.lastScannedAt.map(iso.string), warnings: nil) } }
-        return ImportPayload(format: ImportPayload.formatName, formatVersion: ImportPayload.formatVersion, parserVersion: nil, complete: true, warnings: nil, courses: courses, assignments: items, account: account, schoolTimeZone: data.preferences.schoolTimeZone)
+        return ImportPayload(format: ImportPayload.formatName, formatVersion: ImportPayload.formatVersion, parserVersion: nil, complete: true, warnings: nil, courses: courses, assignments: items, account: account, schoolTimeZone: data.preferences.schoolTimeZoneGuessed == true ? nil : data.preferences.schoolTimeZone)
     }
 }

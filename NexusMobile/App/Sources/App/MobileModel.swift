@@ -51,6 +51,8 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses }
 
     var schoolZone: TimeZone { EventClock.zone(data) }
     var travelling: Bool { schoolZone.secondsFromGMT(for: now) != TimeZone.current.secondsFromGMT(for: now) }
+    /// The school's zone is only this phone's guess, and something here depends on it.
+    var asksForZone: Bool { data.preferences.schoolTimeZoneGuessed == true && (book.current?.webSession != nil || book.current?.usesFeed == true) && data.assignments.contains { $0.hasTime } }
     var clock: CalendarClock { CalendarClock(zone: showsLocalTime && travelling ? .current : schoolZone, now: now) }
     /// Days and deadlines are always the school's.
     var calendar: Calendar { var c = Calendar.current; c.timeZone = schoolZone; return c }
@@ -141,6 +143,8 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses }
         try FullRestore.recover(s, home: home)                      // a restore that was broken off is finished or undone before anything is shown
         if a.id != self.book.currentID || store == nil { reminders.clear() }
         try? DeviceExchange.settle(s, home: home)                   // if it cannot now, the exchange refuses to send until it can
+        // The first alpha took the place where the phone was for the school's and did not say so. A zone that was chosen says when.
+        if a.kind != .sample, s.data.preferences.schoolTimeZone != nil, s.data.preferences.schoolTimeZoneGuessed == nil, s.data.preferences.schoolTimeZoneAt == nil { try? s.mutate(stamping: false) { $0.preferences.schoolTimeZoneGuessed = true } }
         store = s; self.home = home; showsLocalTime = false; notice = nil
         school = SchoolState(); school.lastRead = s.data.syncRuns.filter { $0.status != .failed }.map(\.date).max(); sync = SyncState(); sync.load(a); resumeJoining(a.id)
         reload()
@@ -165,7 +169,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses }
         guard let i = book.accounts.firstIndex(where: { $0.id == book.currentID }) else { return }
         body(&book.accounts[i]); do { try book.save() } catch { notice = Notice(text: "That could not be saved.") }
     }
-    func startLocal() { if add(PhoneAccount(kind: .local, name: "My school")) { change { $0.preferences.schoolTimeZone = TimeZone.current.identifier } } }
+    func startLocal() { if add(PhoneAccount(kind: .local, name: "My school")) { change { SchoolTime.guess(TimeZone.current.identifier, in: &$0) } } }
     func startSample(_ scene: SampleData.Scene = .busy) {
         var a = PhoneAccount(kind: .sample, name: "Sample student"); a.school = SampleData.account; a.readsGrades = true
         guard add(a), let store, let home else { return }

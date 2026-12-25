@@ -27,7 +27,7 @@ struct IPhoneSetup: View {
 
     @ViewBuilder private var place: some View {
         Text("Your Mac and iPhone meet in a folder that only your devices see. What they put there is sealed.").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        if let cloud = DeviceSync.cloud { Button { use(cloud.appendingPathComponent("Nexus", isDirectory: true), makes: true) } label: { Label("Use a “Nexus” Folder in iCloud Drive", systemImage: "icloud").frame(maxWidth: .infinity, minHeight: 28) }.buttonStyle(.borderedProminent) }
+        if let cloud = DeviceSync.cloud { Button { use(cloud.appendingPathComponent(DeviceSync.cloudFolder, isDirectory: true), makes: true) } label: { Label("Use a “\(DeviceSync.cloudFolder)” Folder in iCloud Drive", systemImage: "icloud").frame(maxWidth: .infinity, minHeight: 28) }.buttonStyle(.borderedProminent) }
         else { Text("iCloud Drive is not on for this Mac. Choose a folder your iPhone can open too.").foregroundStyle(.secondary) }
         Button { let p = NSOpenPanel(); p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true; p.prompt = "Use This Folder"; if p.runModal() == .OK, let u = p.url { use(u, makes: false) } } label: { Text("Choose Another Folder…").frame(maxWidth: .infinity, minHeight: 28) }
     }

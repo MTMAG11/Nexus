@@ -78,4 +78,13 @@ import CryptoKit
         // It is found again: one new code, and it is back with everything, its grades too.
         _ = try await fresh.run(lost, via: t, home: lh); let again = try await fresh.run(desk, via: t, home: dh); XCTAssertEqual(again.devices, 1); XCTAssertNotNil(DeviceExchange.grades(home: dh, account: me)); _ = try await fresh.run(lost, via: t, home: lh); XCTAssertTrue(lost.data.tasks.contains { $0.title == "secret" })
     }
+
+    /// A Mac that was never connected to Chrome joins with a code from the phone, unless what it holds is another school's.
+    func testAMacWithoutAnAccountTakesTheCodes() throws {
+        let (s, _) = try device("Mine"); try s.mutate { $0.syncLink = nil; var a = Assignment(title: "Essay"); var i = SchoologyInfo(); i.host = "Demo.schoology.com"; a.school = i; $0.assignments = [a] }
+        try s.mutate { try SharedSync.adopt(self.me, in: &$0, replica: s.replica, now: Date()) }; XCTAssertEqual(s.data.syncLink?.account, me); XCTAssertTrue(s.data.sharedValues.contains { TaskSync.isTask($0.key) }, "what was here is offered to the others")
+        let linked = s.data.syncLink; try s.mutate { try SharedSync.adopt(self.me, in: &$0, replica: s.replica, now: Date()) }; XCTAssertEqual(s.data.syncLink, linked)
+        XCTAssertThrowsError(try s.mutate { try SharedSync.adopt(SyncAccount(host: "demo.schoology.com", userId: "9"), in: &$0, replica: s.replica, now: Date()) }); XCTAssertEqual(s.data.syncLink, linked)
+        try s.mutate { $0.syncLink = nil }; XCTAssertThrowsError(try s.mutate { try SharedSync.adopt(SyncAccount(host: "other.schoology.com", userId: "4242"), in: &$0, replica: s.replica, now: Date()) }); XCTAssertNil(s.data.syncLink)
+    }
 }

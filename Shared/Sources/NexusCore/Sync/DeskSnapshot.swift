@@ -67,7 +67,7 @@ public enum SnapshotImport {
         guard SharedSync.receive(SyncBatch(account: s.account, replica: replica, link: true, values: s.values), in: &work, replica: replica, now: now) else {
             throw StoreError("The snapshot could not be applied.")
         }
-        if work.preferences.schoolTimeZone == nil, let zone = s.schoolTimeZone, TimeZone(identifier: zone) != nil { work.preferences.schoolTimeZone = zone }
+        if let zone = s.schoolTimeZone { SchoolTime.adopt(.init(id: zone), in: &work, now: now) }
         for (id, url) in s.assets {
             guard AssetStore.isID(id), AssetStore.id(of: url) == id, AssetStore.isPicture(url) else { report.picturesRefused += 1; continue }
             plan.pictures.append((id, url))

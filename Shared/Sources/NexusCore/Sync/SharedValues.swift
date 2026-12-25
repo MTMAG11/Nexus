@@ -267,6 +267,14 @@ public enum SharedSync {
         merge(&data.sharedValues, enrolment(data, account: account.scope, replica: replica) + CalendarSync.enrolment(data, replica: replica) + LookSync.enrolment(data, replica: replica) + TaskSync.enrolment(data, replica: replica), account: account.scope)
     }
 
+    /// The account named by a setup code from another of the student's devices, for a device that has none yet. Work read from another school means this
+    /// is somebody else's, or another year's, and nothing is joined.
+    public static func adopt(_ account: SyncAccount, in data: inout AppData, replica: String, now: Date) throws {
+        if let l = data.syncLink { guard l.account == account else { throw StoreError("That code is for another Schoology account.") }; return }
+        guard account.isValid, data.assignments.allSatisfy({ $0.deletedAt != nil || $0.school?.host == nil || $0.school?.host?.lowercased() == account.host }) else { throw StoreError("The schoolwork here is from another school than that code.") }
+        link(account, in: &data, replica: replica, now: now)
+    }
+
     /// Things the exchange has never heard of, such as those from a backup made before any account was connected, become known to it. What it
     /// does know keeps its stamps, so nothing old is sent out as new.
     static func enrolMissing(_ data: inout AppData, account: SyncAccount, replica: String) {

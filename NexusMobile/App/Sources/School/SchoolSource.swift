@@ -190,7 +190,7 @@ extension MobileModel {
             change { d in SharedSync.link(who, in: &d, replica: self.store!.replica, now: self.now) }
         } else {
             guard add(PhoneAccount(kind: .school, name: who.host.replacingOccurrences(of: ".schoology.com", with: ""), school: who)) else { lost(); return }
-            change { d in SharedSync.link(who, in: &d, replica: self.store!.replica, now: self.now); if d.preferences.schoolTimeZone == nil { d.preferences.schoolTimeZone = TimeZone.current.identifier } }
+            change { d in SharedSync.link(who, in: &d, replica: self.store!.replica, now: self.now); SchoolTime.guess(TimeZone.current.identifier, in: &d) }
         }
         // Someone else signed in where another account used to: the sign-in is theirs now, and the other account has none.
         letGo(of: session)

@@ -117,6 +117,19 @@ final class OwnPhoneTests: PhoneCase {
         for n in ["Courses", "Groups"] { let b = web.descendants(matching: .any).matching(NSPredicate(format: "label == %@", n)).firstMatch; if b.exists, b.isHittable { b.tap(); sleep(3); shot("e-menu-\(n)"); b.tap(); sleep(1) } else { say("header has no \(n) to touch") } }
         #endif
     }
+    /// Starts sharing through the folder OWN_FOLDER in iCloud Drive and shows a setup code until the Mac that used it has arrived. The code goes into this
+    /// app's temporary folder, from where scripts/join-mac.sh takes it. What the phone holds is only added to.
+    func testShareWithTheMac() throws {
+        guard let folder = ProcessInfo.processInfo.environment["OWN_FOLDER"] else { throw XCTSkip("OWN_FOLDER says which") }
+        app.terminate(); app.launchArguments = ["-code-file", "code.txt"]; app.launch(); settings(); press("devices")
+        if !el("exchange").waitForExistence(timeout: 4) {
+            press("choose-folder"); sleep(3); shot("picker")
+            func open(_ n: String) -> Bool { let e = app.descendants(matching: .any).matching(NSPredicate(format: "(label == %@ OR label BEGINSWITH %@) AND (elementType == %d OR elementType == %d OR elementType == %d)", n, n + ",", XCUIElement.ElementType.cell.rawValue, XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.staticText.rawValue)).firstMatch; guard e.waitForExistence(timeout: 6) else { return false }; e.tap(); sleep(2); return true }
+            if !app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", folder)).firstMatch.waitForExistence(timeout: 4) { say("browse: \(open("Browse")), again: \(open("Browse")), iCloud Drive: \(open("iCloud Drive"))") }
+            shot("picker-2"); XCTAssertTrue(open(folder), "the folder is there"); shot("picker-3"); let go = app.buttons["Open"].firstMatch; XCTAssertTrue(go.waitForExistence(timeout: 6)); go.tap()
+        }
+        see("exchange", 20); for _ in 0..<5 where !el("add-device").isHittable { app.swipeUp() }; press("add-device"); see("copy-code", 20); say("the code is shown"); see("device-arrived", 280, "the Mac"); say("the Mac has arrived")
+    }
     /// After a run that was cut off before it could tidy up.
     func testPutBack() { putBack(); XCTAssertFalse(mine().firstMatch.exists) }
 

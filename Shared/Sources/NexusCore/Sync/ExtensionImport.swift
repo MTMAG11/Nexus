@@ -242,7 +242,7 @@ public enum ExtensionImport {
             SyncHistory.record(run, in: &data)
             return run
         }
-        if data.preferences.schoolTimeZone == nil, let name = payload.schoolTimeZone, TimeZone(identifier: name) != nil { data.preferences.schoolTimeZone = name }
+        if let name = payload.schoolTimeZone { SchoolTime.adopt(.init(id: name), in: &data, now: now, calendar: calendar) }
         let zone = SchoolTime.zone(data.preferences)
         let courses = resolveCourses(payload, in: &data, now: now)
         let screened = withoutSuspectRemovals(payload.assignments.map { imported($0, zone: zone, courses: courses) }, data: data)

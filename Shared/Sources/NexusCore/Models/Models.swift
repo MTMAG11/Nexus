@@ -565,6 +565,10 @@ public struct Preferences: Record {
     public var icalRefreshMinutes = 30
     /// IANA identifier of the school's time zone, e.g. "America/Los_Angeles".
     public var schoolTimeZone: String?
+    /// The zone is only where this device was, because nothing better was known. Any device that knows better corrects it.
+    public var schoolTimeZoneGuessed: Bool?
+    /// When the zone was chosen, so the last choice made on any of the student's devices counts.
+    public var schoolTimeZoneAt: Date?
     public var selectedCalendarIDs: [String] = []
     public var remindersListIDs: [String] = []
     /// Reminders list that receives tasks created in Nexus Desk; nil = don't export.

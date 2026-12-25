@@ -17,6 +17,7 @@ struct TodayScreen: View {
                         Text(subtitle(groups)).font(.subheadline).foregroundStyle(look.quiet).padding(.horizontal, 4).accessibilityIdentifier("today-facts")
                         ConnectionLine()
                     }
+                    ZoneQuestion()
                     DayLineView()
                     if let v = groups[.starred] { WorkPanel(title: "Priorities", entries: v) }
                     if let v = groups[.overdue] { WorkPanel(title: sections.first { $0.kind == .overdue }?.title ?? "", entries: v, color: look.danger) }

@@ -342,4 +342,59 @@ import XCTest
         XCTAssertFalse(TaskSync.isValid(WireValue(key: "tk:nonsense", field: "title", value: .string("x"), at: Stamp(ms: 1, by: "a"))))
         XCTAssertFalse(TaskSync.isValid(WireValue(key: TaskSync.key(UUID()), field: "due", value: .string("tomorrow"), at: Stamp(ms: 1, by: "a"))))
     }
+
+    /// A phone that signed in abroad took that place for the school's. It must not move the Mac's deadlines, and learns the right zone from it.
+    /// Found 2026-12-25 with a real account: 230 deadlines had moved by 13.5 hours.
+    func testAPhoneAbroadMovesNoDeadline() async throws {
+        let desk = try device(), phone = try device(), t = Memory(), written = work(due: "2026-12-18T23:59")
+        let right = SchoolTime.parse("2026-12-18T23:59", zone: zone)!.due.date
+        try phone.store.mutate { $0.preferences.schoolTimeZone = nil; SchoolTime.guess("Asia/Kolkata", in: &$0) }
+        try desk.store.mutate { d in ExtensionImport.apply(written, to: &d, now: Date().addingTimeInterval(-600)) }
+        try phone.store.mutate { d in ExtensionImport.apply(written, to: &d) }                       // the newer reading is the phone's
+        XCTAssertNotEqual(phone.store.data.assignments[0].dueDate, right)
+        try await sync(phone, t); try await sync(desk, t); try await sync(phone, t); try await sync(desk, t)
+        for d in [desk, phone] {
+            let a = d.store.data.assignments[0], s = a.sources[SyncSource.browserExtension.rawValue]!
+            XCTAssertEqual(a.dueDate, right); XCTAssertTrue(a.hasTime); XCTAssertEqual(s.wall, "2026-12-18T23:59"); XCTAssertNotEqual(s.exact, true); XCTAssertNil(s.dueChangedAt); XCTAssertTrue(a.conflicts.isEmpty)
+            XCTAssertEqual(d.store.data.preferences.schoolTimeZone, "America/Los_Angeles"); XCTAssertNil(d.store.data.preferences.schoolTimeZoneGuessed)
+        }
+        // A later choice, on either, reaches the other; the older one does not come back.
+        try phone.store.mutate { SchoolTime.setZone("America/Denver", in: &$0) }
+        for _ in 0..<2 { try await sync(phone, t); try await sync(desk, t) }
+        for d in [desk, phone] { XCTAssertEqual(d.store.data.preferences.schoolTimeZone, "America/Denver"); XCTAssertEqual(d.store.data.assignments[0].dueDate, right.addingTimeInterval(-3600)) }
+    }
+    func testAGuessedZoneNeverReplacesAnything() {
+        var d = AppData(); SchoolTime.guess("Asia/Kolkata", in: &d); XCTAssertEqual(d.preferences.schoolTimeZoneGuessed, true)
+        SchoolTime.adopt(.init(id: "Europe/Paris", guessed: true), in: &d); XCTAssertEqual(d.preferences.schoolTimeZone, "Asia/Kolkata")
+        SchoolTime.adopt(.init(id: "Nowhere/None"), in: &d); XCTAssertEqual(d.preferences.schoolTimeZone, "Asia/Kolkata")
+        SchoolTime.adopt(.init(id: "America/Chicago"), in: &d); XCTAssertEqual(d.preferences.schoolTimeZone, "America/Chicago"); XCTAssertNil(d.preferences.schoolTimeZoneGuessed)
+        SchoolTime.guess("Asia/Kolkata", in: &d); SchoolTime.adopt(.init(id: "Asia/Kolkata", guessed: true, at: 9e15), in: &d); XCTAssertEqual(d.preferences.schoolTimeZone, "America/Chicago")
+        // The same when a payload comes from a device that only guesses.
+        SchoolTime.guess("Asia/Kolkata", in: &d); d.preferences.schoolTimeZoneGuessed = true; XCTAssertNil(SchoolExport.payload(d, account: account, at: Date()).schoolTimeZone)
+    }
+    /// An exact moment and the time written beside it both survive the way through another device.
+    func testExactAndWrittenDeadlinesTravelAsTheyAre() throws {
+        var w = work(due: "2026-12-19T07:59:00Z"); w.assignments[0].dueLocal = "2026-12-18T23:59"
+        var a = AppData(); a.preferences.schoolTimeZone = zone.identifier; ExtensionImport.apply(w, to: &a)
+        var b = AppData(); b.preferences.schoolTimeZone = zone.identifier; ExtensionImport.apply(SchoolExport.payload(a, account: account, at: Date()), to: &b)
+        let x = a.assignments[0].sources[SyncSource.browserExtension.rawValue]!, y = b.assignments[0].sources[SyncSource.browserExtension.rawValue]!
+        XCTAssertEqual(x.due, y.due); XCTAssertEqual(x.wall, y.wall); XCTAssertEqual(x.exact, y.exact); XCTAssertEqual(y.exact, true)
+    }
+    /// The same course under a longer name on the Mac: both show one colour, and what was chosen on the Mac before they met comes along.
+    func testLooksFromBeforeTheyMetAreOffered() async throws {
+        let desk = try device(), phone = try device(), t = Memory()
+        var long = work(); long.courses![0].name = "Biology 2 : ABCD123-S1-00-1"
+        try desk.store.mutate { d in d.syncLink = nil; ExtensionImport.apply(long, to: &d); d.courses[0].nickname = "Bio"; var l = LookState(); l.theme = "nexus-dark"; d.preferences.look = l }
+        try desk.store.mutate { $0.syncLink = SyncLink(account: self.account, now: Date()) }
+        try phone.store.mutate { d in ExtensionImport.apply(self.work(), to: &d); d.courses[0].colorHex = Palette.colors.first { $0 != desk.store.data.courses[0].colorHex }!; d.courses[0].aliases.append(d.courses[0].name) }
+        for _ in 0..<2 { try await sync(desk, t); try await sync(phone, t) }
+        XCTAssertEqual(phone.store.data.courses[0].colorHex, desk.store.data.courses[0].colorHex); XCTAssertEqual(phone.store.data.courses[0].nickname, "Bio"); XCTAssertEqual(phone.store.data.preferences.look?.theme, "nexus-dark")
+        // The extension's own default beats a made-up colour, and a real choice beats both.
+        let key = LookSync.courseKey(host: account.host, number: "7101")!
+        try desk.store.mutate { d in SharedSync.receive(SyncBatch(account: self.account, replica: "ext", link: false, values: [WireValue(key: key, field: "color", value: .string("#0a0b0c"), at: Stamp(ms: 0, by: "ext"))]), in: &d, replica: desk.store.replica, now: Date()) }
+        XCTAssertEqual(desk.store.data.courses[0].colorHex, "#0A0B0C")
+        try phone.store.mutate { $0.courses[0].nickname = "Life" }
+        for _ in 0..<2 { try await sync(phone, t); try await sync(desk, t) }
+        XCTAssertEqual(desk.store.data.courses[0].nickname, "Life"); XCTAssertEqual(phone.store.data.courses[0].colorHex, "#0A0B0C")
+    }
 }

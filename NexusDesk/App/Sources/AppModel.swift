@@ -194,6 +194,8 @@ final class AppModel {
     private func shownGrades() -> GradeSnapshot? { let link = data.syncLink?.account; return link == nil ? GradeShare.read() : DeviceExchange.grades(home: AppPaths.root, account: link) }
     func refreshGrades() { grades = shownGrades(); gradesRevision += 1 }
     /// Another device's changes are in the store: show them.
+    /// This Mac took the account of the device that showed the setup code.
+    func adopted() { data = store.data }
     func deviceNews(_ r: DeviceExchange.Report) {
         let shown = shownGrades(); if shown != grades { grades = shown; gradesRevision += 1 }
         guard r.changed else { return }

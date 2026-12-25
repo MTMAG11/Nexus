@@ -38,9 +38,13 @@ import NexusCore
     }
     private static func keep(_ p: Place) throws { try JSONEncoder().encode(p).write(to: placeFile, options: .atomic); FilePermissions.restrict(placeFile) }
 
+    /// What the shared folder is called. The development installation has one of its own, so it never meets the released app's.
+    static var cloudFolder: String { isInstalledDev ? "Nexus Dev" : "Nexus" }
+    /// Set by scripts/install-dev.sh: separate data, but the real iCloud Drive, so that it can be tried with a real phone.
+    private static var isInstalledDev: Bool { testHome != nil && ProcessInfo.processInfo.environment["NEXUSDESK_ICLOUD"] == "1" }
     /// iCloud Drive, when it is on. Test data has a folder of its own in its place.
     static var cloud: URL? {
-        if let h = testHome { return h.appendingPathComponent("Cloud", isDirectory: true) }
+        if let h = testHome, !isInstalledDev { return h.appendingPathComponent("Cloud", isDirectory: true) }
         let u = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs", isDirectory: true); return FileManager.default.fileExists(atPath: u.path) ? u : nil
     }
 
@@ -56,10 +60,10 @@ import NexusCore
 
     /// The first device makes the key. With a code from a device that shares already, the key comes from that one, and until then nothing is shared.
     func start(_ url: URL, code: SetupCode? = nil, model: AppModel) throws {
-        guard let account = model.data.syncLink?.account else { throw StoreError("Connect Nexus Extension first. Devices recognise each other by the Schoology account.") }
-        guard code == nil || code?.account == account else { throw StoreError("That code is for another Schoology account.") }
+        guard let account = code?.account ?? model.data.syncLink?.account else { throw StoreError("Connect Nexus Extension first, or use a code from your iPhone. Devices recognise each other by the Schoology account.") }
         let place = Place(bookmark: try url.bookmarkData(), account: account.scope)
         try Backup.safetyCopy(model.store, directory: AppPaths.backups, label: "before-devices")
+        if code != nil { try model.store.mutate { try SharedSync.adopt(account, in: &$0, replica: model.store.replica, now: Date()) }; model.adopted() }
         if let code { let r = JoinRequest(code, me: me(model)); try Self.write(r.text, .join); introductions.ask(r) } else { try Self.write(PairingKey().text, .key) }
         do { try Self.keep(place) } catch { try? Self.write(nil, code == nil ? .key : .join); introductions.clear(); throw error }
         folderName = url.lastPathComponent; problem = nil; report = nil; watch(model)
@@ -158,7 +162,8 @@ extension SettingsView {
 
         var body: some View {
             if model.data.syncLink == nil {
-                SwiftUI.Section("Other devices") { Hint("Connect Nexus Extension first, under Schoology. Your devices recognise each other by your Schoology account.") }
+                SwiftUI.Section("Other devices") { Hint("To set up an iPhone from this Mac, connect Nexus Extension first, under Schoology. If Nexus on your iPhone is signed in already, join it here instead.") }
+                setup
             } else {
                 SwiftUI.Section("iPhone") {
                     LabeledContent("Nexus on your iPhone") { Button("Set Up an iPhone…") { settingUp = true } }
@@ -177,7 +182,7 @@ extension SettingsView {
             SwiftUI.Section("Join devices that share already") {
                 TextField("Setup code", text: $typed, prompt: Text("Paste it from the other device")).font(.system(.body, design: .monospaced))
                 LabeledContent("The folder they use") { Button("Choose the Same Folder…") { join() }.disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty) }
-                Hint("On the other device: Set Up an iPhone or Add a Device, then copy the code.")
+                Hint("On an iPhone: Settings, Other devices, Add a device. On a Mac: Settings, Other Devices, Set Up an iPhone.")
                 if let p = problem ?? sync.problem { Label(p, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
             }
         }
@@ -227,12 +232,12 @@ extension SettingsView {
 }
 
 #if DEBUG
-/// Test data only: `NEXUSDESK_SYNC=<folder>` shares through that folder. A setup code in the file `<folder>-join` is used; otherwise this is the first
+/// Test data only: `NEXUSDESK_SYNC=<folder>` shares through that folder. A setup code in the file `<folder>-join`, or the one `NEXUSDESK_JOIN` names, is used; otherwise this is the first
 /// device, and a new setup code is written to `<folder>-code` at each start, and again whenever that file is taken away.
 @MainActor enum DeviceSyncTest {
     static func startIfRequested(_ model: AppModel) {
         guard model.isTestData, let f = ProcessInfo.processInfo.environment["NEXUSDESK_SYNC"] else { return }
-        let sync = model.devices, join = try? String(contentsOfFile: f + "-join", encoding: .utf8)
+        let sync = model.devices, join = try? String(contentsOfFile: ProcessInfo.processInfo.environment["NEXUSDESK_JOIN"] ?? f + "-join", encoding: .utf8)
         do {
             if !sync.isOn { try sync.start(URL(fileURLWithPath: f, isDirectory: true), code: join.map { try SetupCode(text: $0) }, model: model) }
             if ProcessInfo.processInfo.environment["NEXUSDESK_SYNCGRADES"] == "1" { try DeviceExchange.shareGrades(true, home: AppPaths.root) }

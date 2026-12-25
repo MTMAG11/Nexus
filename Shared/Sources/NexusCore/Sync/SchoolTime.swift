@@ -111,10 +111,32 @@ public enum SchoolTime {
         }
     }
 
+    /// What one device tells another about the school's zone.
+    public struct Known: Codable, Equatable, Sendable {
+        public var id: String, guessed: Bool?, at: Double?
+        public init(id: String, guessed: Bool? = nil, at: Double? = nil) { self.id = id; self.guessed = guessed; self.at = at }
+    }
+    public static func known(_ p: Preferences) -> Known? { p.schoolTimeZone.map { Known(id: $0, guessed: p.schoolTimeZoneGuessed, at: p.schoolTimeZoneAt.map { $0.timeIntervalSince1970 * 1000 }) } }
+    /// Where this device is now, for want of anything better. It never replaces a zone that somebody chose or that Schoology showed.
+    public static func guess(_ identifier: String, in data: inout AppData, calendar: Calendar = .current) {
+        guard data.preferences.schoolTimeZone == nil || data.preferences.schoolTimeZoneGuessed == true, TimeZone(identifier: identifier) != nil else { return }
+        setZone(identifier, in: &data, calendar: calendar); data.preferences.schoolTimeZoneGuessed = true; data.preferences.schoolTimeZoneAt = nil
+    }
+    /// Takes another device's word: a zone where there was none, a known one for a guess, and of two chosen ones the later.
+    public static func adopt(_ k: Known, in data: inout AppData, now: Date = Date(), calendar: Calendar = .current) {
+        let p = data.preferences, at = k.at.map { min($0, now.timeIntervalSince1970 * 1000) } ?? 0
+        guard TimeZone(identifier: k.id) != nil else { return }
+        let better = p.schoolTimeZone == nil || (k.guessed != true && (p.schoolTimeZoneGuessed == true || at > (p.schoolTimeZoneAt.map { $0.timeIntervalSince1970 * 1000 } ?? 0)))
+        guard better else { return }
+        setZone(k.id, in: &data, calendar: calendar); data.preferences.schoolTimeZoneGuessed = k.guessed == true ? true : nil
+        data.preferences.schoolTimeZoneAt = at > 0 ? Date(timeIntervalSince1970: at / 1000) : nil
+    }
+
     /// Changes the school zone and recalculates every deadline that came from a written local time.
     /// This is a correction, not a schedule change, so it raises no conflicts.
-    public static func setZone(_ identifier: String?, in data: inout AppData, calendar: Calendar = .current) {
+    public static func setZone(_ identifier: String?, in data: inout AppData, calendar: Calendar = .current, now: Date = Date()) {
         data.preferences.schoolTimeZone = identifier.flatMap { TimeZone(identifier: $0) == nil ? nil : $0 }
+        data.preferences.schoolTimeZoneGuessed = nil; data.preferences.schoolTimeZoneAt = data.preferences.schoolTimeZone == nil ? nil : now
         let zone = zone(data.preferences)
         for i in data.assignments.indices {
             var assignment = data.assignments[i]

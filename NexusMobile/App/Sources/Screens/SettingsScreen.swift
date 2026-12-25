@@ -97,14 +97,35 @@ private struct FeedScreen: View {
         .formScreen(look).navigationTitle("Calendar link")
     }
 }
+/// Schoology writes "11:59 PM" without saying where. A phone that nobody told takes the place it is in, and asks once: abroad, that is wrong.
+struct ZoneQuestion: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    var body: some View {
+        if model.asksForZone {
+            Panel {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Is your school on \(zoneName(model.schoolZone)) time?").font(.headline).foregroundStyle(look.ink)
+                    HStack(spacing: 20) {
+                        Button("Yes") { model.change { SchoolTime.setZone(model.schoolZone.identifier, in: &$0) } }.fontWeight(.semibold).accessibilityIdentifier("zone-yes")
+                        NavigationLink("Choose another") { ZoneScreen() }.accessibilityIdentifier("zone-other")
+                    }
+                    .foregroundStyle(look.accent).frame(minHeight: 30)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+}
 private struct ZoneScreen: View {
+    @Environment(\.dismiss) private var dismiss
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
     @State private var query = ""
     var body: some View {
         let all = TimeZone.knownTimeZoneIdentifiers.filter { query.isEmpty || $0.replacingOccurrences(of: "_", with: " ").localizedCaseInsensitiveContains(query) }
         List(all, id: \.self) { z in
-            Button { model.change("School time: \(zoneName(TimeZone(identifier: z)!))") { SchoolTime.setZone(z, in: &$0) } } label: { HStack { Text(z.replacingOccurrences(of: "_", with: " ")).foregroundStyle(look.ink); Spacer(); if z == model.data.preferences.schoolTimeZone { Image(systemName: "checkmark") } }.contentShape(Rectangle()) }.listRowBackground(look.panel)
+            Button { model.change("School time: \(zoneName(TimeZone(identifier: z)!))") { SchoolTime.setZone(z, in: &$0) }; dismiss() } label: { HStack { Text(z.replacingOccurrences(of: "_", with: " ")).foregroundStyle(look.ink); Spacer(); if z == model.data.preferences.schoolTimeZone { Image(systemName: "checkmark") } }.contentShape(Rectangle()) }.listRowBackground(look.panel)
         }
         .searchable(text: $query, prompt: "City").screen(look).navigationTitle("School time zone")
     }
@@ -192,7 +213,7 @@ struct AddDeviceScreen: View {
             }.frame(maxWidth: .infinity).padding(24)
         }
         .screen(look).navigationTitle("Add a device").navigationBarTitleDisplayMode(.inline).onAppear { if code == nil { renew() } }.privacySensitive()
-        .onChange(of: code) { _, c in if let c, let f = Launch.value("code-file") { try? c.text.write(toFile: f, atomically: true, encoding: .utf8) } }      // tests only
+        .onChange(of: code) { _, c in if let c, let f = Launch.value("code-file") { try? c.text.write(toFile: f.hasPrefix("/") ? f : NSTemporaryDirectory() + f, atomically: true, encoding: .utf8) } }      // tests only
     }
     private func renew() { copied = false; do { code = try model.newCode(); problem = nil } catch { code = nil; problem = error.localizedDescription } }
 }

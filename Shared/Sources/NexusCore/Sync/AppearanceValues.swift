@@ -260,6 +260,23 @@ public enum LookSync {
         SharedSync.merge(&data.sharedValues, changed, account: account)
     }
 
+    /// How courses and the app look here, for devices that have nothing of their own to say about it. Any real choice, made anywhere, is newer and
+    /// wins; so do the extension's defaults over a colour that Nexus only made up. Said once for each thing.
+    static func offer(_ data: inout AppData, account: String, replica: String) {
+        guard let host = data.syncLink?.account.host else { return }
+        let held = registers(data, account), chosen = Stamp(ms: 1, by: replica), madeUp = Stamp(ms: 0, by: "0000" + replica.dropFirst(4))
+        var out: [WireValue] = []
+        for c in data.courses {
+            guard let n = number(of: c), let key = courseKey(host: host, number: n) else { continue }
+            let defaults = Set(([c.name] + c.aliases).map(Palette.color(for:)))
+            for (f, v) in fields(c).sorted(by: { $0.key < $1.key }) where v != .null && v != .bool(false) && held["\(key)|\(f)"] == nil {
+                out.append(WireValue(key: key, field: f, value: v, at: f == "color" && defaults.contains(c.colorHex) ? madeUp : chosen))
+            }
+        }
+        for (f, v) in fields(data.preferences.look).sorted(by: { $0.key < $1.key }) where v != .null && held["\(lookKey)|\(f)"] == nil { out.append(WireValue(key: lookKey, field: f, value: v, at: chosen)) }
+        SharedSync.merge(&data.sharedValues, out.filter { isValid($0, host: host) }, account: account)
+    }
+
     /// What is already here and may be offered at the first connection: saved presets, at their own times. Course looks and
     /// the active theme are not: the extension holds the student's real choices, and a default must not beat them.
     public static func enrolment(_ data: AppData, replica: String) -> [WireValue] {
