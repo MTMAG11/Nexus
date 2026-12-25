@@ -130,18 +130,29 @@ final class SchoologySyncTests: XCTestCase {
         for c in vec["cases"] as! [[String: Any]] {
             var data = AppData()
             let hours = { (h: Double) in iso.string(from: at.addingTimeInterval(h * 3600)) }
-            let due = hours(c["dueHours"] as! Double)
+            let due = (c["dueHours"] as? Double).map(hours)
             apply(payload([item("9001") {
                 $0.due = due
                 if let s = c["submission"] as? String { $0.submission = s }
                 if let g = c["grade"] as? String { $0.grade = g }
-                if let l = c["listedOverdueHoursAgo"] as? Double, l < 168 { $0.overdue = true }
+                if c["listedOverdueHoursAgo"] != nil { $0.overdue = true }
+                $0.missing = c["reportedMissing"] as? Bool
                 if let k = c["checkedHours"] as? Double { $0.checkedAt = hours(k) }
             }]), to: &data, at: at.addingTimeInterval(-3600 * 24 * 30))
-            if c["completed"] as? Bool == true { data.assignments[0].completedAt = at }
             let name = c["name"] as! String
+            // Read again later by a page that has no Overdue box, and once more: evidence does not wear off.
+            for d in [20.0, 1] { apply(payload([item("9001") { $0.due = due }]), to: &data, at: at.addingTimeInterval(-86400 * d)) }
+            if c["completed"] as? Bool == true { data.assignments[0].completedAt = at }
+            if c["expect"] as? String == "unverified" { XCTAssertTrue(data.assignments[0].isUnverifiedPast, name) }; if c["overdue"] as? Bool == true { XCTAssertFalse(data.assignments[0].isUnverifiedPast, name) }
             XCTAssertEqual(data.assignments[0].isOverdue(now: at, calendar: calendar), c["overdue"] as? Bool, name)
         }
+    }
+
+    /// Listed as overdue, then given a later deadline: what was said about the old one does not count for the new.
+    func testAnOverdueListingEndsWithALaterDeadline() {
+        var data = AppData(); func give(_ due: String, _ overdue: Bool?) { apply(payload([item("8000002") { $0.due = due; $0.overdue = overdue }]), to: &data) }
+        give("2026-12-01", true); give("2026-12-01", nil); XCTAssertEqual(data.assignments[0].source(.browserExtension)?.outstanding, true); XCTAssertTrue(data.assignments[0].isOverdue(now: now, calendar: calendar))
+        give("2026-12-08", nil); XCTAssertNil(data.assignments[0].source(.browserExtension)?.outstanding); XCTAssertFalse(data.assignments[0].isOverdue(now: now, calendar: calendar))
     }
 
     func testTheSchoolTimeZoneFromTheExtensionFillsAnEmptyChoiceOnly() {

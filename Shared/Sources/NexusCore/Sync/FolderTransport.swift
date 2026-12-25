@@ -39,6 +39,14 @@ public struct FolderTransport: SyncTransport {
             if let e = problem ?? failure { throw e }
         }
     }
+    public func remove(_ name: String) async throws {
+        let url = folder.appendingPathComponent(name)
+        try await coordinated { c in
+            var problem: NSError?, failure: Error?
+            c.coordinate(writingItemAt: url, options: .forDeleting, error: &problem) { u in do { try FileManager.default.removeItem(at: u) } catch CocoaError.fileNoSuchFile {} catch { failure = error } }
+            if let e = problem ?? failure { throw e }
+        }
+    }
 }
 /// A coordinator may be told to give up from any thread.
 private struct Held: @unchecked Sendable { let c = NSFileCoordinator() }

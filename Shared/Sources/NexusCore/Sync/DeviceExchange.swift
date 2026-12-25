@@ -7,6 +7,8 @@ public protocol SyncTransport {
     func read(_ name: String) async throws -> Data
     /// Replaces the file whole, or leaves the old one.
     func write(_ name: String, _ data: Data) async throws
+    /// Nothing happens when it is not there.
+    func remove(_ name: String) async throws
 }
 
 /// What two devices of the same person share so they can read each other's files. Shown as text (or a code to scan) on one, entered on the other.
@@ -57,11 +59,14 @@ public struct DeviceExchange {
     public static let maxBytes = 40_000_000
     public var account: SyncAccount
     public var key: PairingKey
-    public init(account: SyncAccount, key: PairingKey) { self.account = account; self.key = key }
+    /// What this device is called on the others.
+    public var name: String?
+    public init(account: SyncAccount, key: PairingKey, name: String? = nil) { self.account = account; self.key = key; self.name = name }
 
     public struct Report: Equatable, Sendable {
-        /// Devices whose changes were read.
+        /// Devices whose changes were read, and which they were.
         public var devices = 0
+        public var seen: [Device] = []
         /// Files for another account or another key: left alone.
         public var foreign = 0
         /// Files that are ours but incomplete or damaged: left alone and read again next time.
@@ -84,7 +89,7 @@ public struct DeviceExchange {
     struct Work: Codable { var readAt: Double; var payload: ImportPayload }
     struct Score: Codable, Equatable { var grade: String; var at: Double }
     struct Envelope: Codable {
-        var v = 1; var replica: String; var account: SyncAccount; var values: [WireValue]; var grades: Grades?; var work: Work?
+        var v = 1; var replica: String; var name: String?; var account: SyncAccount; var values: [WireValue]; var grades: Grades?; var work: Work?
         /// Scores on single assignments that this device read itself, by Schoology's id, and only while it shares grades. Never inside `work`,
         /// which any device may pass on.
         var scores: [String: Score]?
@@ -152,6 +157,16 @@ public struct DeviceExchange {
     /// Everything agreed with and given by other devices, forgotten: another person's account is to be shared from here.
     public static func forget(home: URL) throws {
         for u in [memoryFile(home), home.appendingPathComponent("GradesFrom")] where FileManager.default.fileExists(atPath: u.path) { try FileManager.default.removeItem(at: u) }
+    }
+    /// Shuts out every other device: from here on a new key is used, which each device that is still wanted gets by a new code. What this device had
+    /// written with the old key goes from the folder, and so do the others' files, which nobody could read any more. What the others had shared stays
+    /// here, except their grades: a device that cannot be heard any more could not take those back.
+    @MainActor public static func shutOut(from store: Store, via transport: SyncTransport, home: URL) async throws {
+        try update(home) { m in
+            m.given = nil
+            for r in givers(home) { m.grades[r] = nil; guard GradeShare.erase(in: given(home, by: r)) else { throw StoreError("Grades from another device could not be erased.") } }
+        }
+        for n in try await transport.names() where n.hasSuffix(suffix) || n.hasSuffix(Joining.suffix) { try await transport.remove(n) }
     }
     public static func takesGrades(home: URL) -> Bool { (try? memory(home))?.refuses != true }
     /// Whether other devices' grades are kept here. Refusing erases what they gave; accepting again takes them at the next exchange.
@@ -223,7 +238,7 @@ public struct DeviceExchange {
                 if e.replica == store.replica { continue }
                 try take(e, into: store, home: home, now: now)
                 asked.formUnion(e.resend ?? [])
-                report.devices += 1
+                report.devices += 1; report.seen.append(Device(replica: e.replica, name: e.name ?? ""))
             }
         }
         try store.mutate(stamping: false) { TaskSync.project(&$0, keys: nil, now: now) }        // a course that has only now arrived
@@ -325,7 +340,7 @@ public struct DeviceExchange {
             var p = SchoolExport.payload(data, account: account, at: last.date); p.complete = last.complete
             return Work(readAt: last.date.timeIntervalSince1970 * 1000, payload: p)
         }
-        return Envelope(replica: replica, account: account, values: data.sharedValues.filter { $0.account == account.scope }.map(\.wire), grades: grades, work: work, scores: grades?.shared == true ? scores(data) : nil)
+        return Envelope(replica: replica, name: name.map(Device.tidy), account: account, values: data.sharedValues.filter { $0.account == account.scope }.map(\.wire), grades: grades, work: work, scores: grades?.shared == true ? scores(data) : nil)
     }
 
     /// A picture's file is named so that only this account's own devices know which picture it is, and two accounts in one folder never share a file.
@@ -370,7 +385,7 @@ public enum SchoolExport {
             i.due = s.due.map { $0.hasTime ? iso.string(from: $0.date) : DueDate.day($0.date, hasTime: false, calendar: .current).description }
             i.dueText = s.dueText; i.description = s.details; i.url = s.url ?? a.url; i.resources = s.resources; i.overdue = s.outstanding
             i.kind = a.school?.kind; i.host = a.school?.host; i.folder = a.school?.folder; i.category = a.school?.category; i.period = a.school?.period
-            i.submission = a.school?.submission?.rawValue
+            i.submission = a.school?.submission?.rawValue; i.missing = a.school?.reportedMissing
             i.descriptionComplete = s.detailsComplete; i.checkedAt = a.school?.checkedAt.map(iso.string)
             return i
         }

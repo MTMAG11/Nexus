@@ -16,6 +16,7 @@ const host = new URL(origin).host;
 const run = await NexusScanner.run({ origin, mode: args.mode, fetchPage, parseHTML, now: () => Date.now(), cache: args.known || {}, limits: { concurrency: 3, gap: 150, deadline: (args.seconds || 120) * 1000 } });
 const out = { user, status: run.status, complete: !!run.complete, more: run.status === 'timeout' };
 const wanted = () => args.wantsGrades && !globalThis.nexusNoGrades;      // taken back while this was reading
+let missing = null;
 if (wanted()) {
   try {
     const page = await fetchPage(origin + '/grades/grades');
@@ -36,11 +37,13 @@ if (wanted()) {
       const evidence = NexusAssignments.evidenceOf({ ...found, fetchedAt: Date.now() });
       for (const i of run.items) {
         const e = evidence.get(NexusReport.materialKey(i.url));
-        if (!i.grade && e && e.graded && e.text && ['verified', 'incomplete'].includes(NexusAssignments.trust(e, i.courseId))) i.grade = e.text;
+        if (!i.grade && e && !e.missing && e.graded && e.text && ['verified', 'incomplete'].includes(NexusAssignments.trust(e, i.courseId))) i.grade = e.text;
       }
+      missing = { ...found, fetchedAt: Date.now() };
     }
   } catch { out.gradesFailed = true; }
 }
 const items = run.items.map((i) => NexusShared.mergeItem(null, i, Date.now()));
+if (missing && !globalThis.nexusNoGrades) NexusAssignments.markReported(items, missing);      // what the school itself calls Missing
 out.payload = NexusShared.payload(items, 'mobile', run.complete, (run.warnings || []).slice(0, 5), { host, courses: run.courses });
 return JSON.stringify(out);

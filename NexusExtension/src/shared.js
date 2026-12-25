@@ -55,8 +55,8 @@
     return merged;
   }
 
-  /** Listed under Overdue recently enough to still be believed. */
-  const isOverdue = (i, now) => !!i.overdueAt && (now === undefined ? Date.now() : now) - i.overdueAt < 7 * 86400000;
+  /** Schoology listed it under Overdue. That stands until something says otherwise: a hand-in, a grade or a later deadline. Time alone does not. */
+  const isOverdue = (i) => !!i.overdueAt;
 
   /** The deadline in the school's local time when known. */
   const schoolDue = (i) => i.dueLocal || i.due || '';
@@ -81,6 +81,8 @@
       (i.resources || []).map((r) => `${squash(r.title)}\t${r.url}`).sort(),
       (i.folder || []).map(squash), squash(i.category), squash(i.period), squash(i.grade), i.submission || '',
       i.overdueAt ? 1 : 0, [...(i.absent || [])].sort(),
+      // Only once a report has said it, so everything sent before stays "already sent".
+      ...(i.reportedMissing === undefined ? [] : [i.reportedMissing ? 'missing' : 'not missing']),
     ]);
   }
 
@@ -134,7 +136,7 @@
     description: i.description || undefined, url: i.url, resources: i.resources || [],
     overdue: isOverdue(i) || undefined,
     kind: i.kind, courseId: i.courseId, host: host || undefined, folder: i.folder?.length ? i.folder : undefined,
-    category: i.category, period: i.period, grade: i.grade, submission: i.submission,
+    category: i.category, period: i.period, grade: i.grade, submission: i.submission, missing: i.reportedMissing,
     descriptionComplete: i.descriptionComplete || undefined,
     absent: i.absent?.length ? i.absent : undefined,
     checkedAt: i.checkedAt ? new Date(i.checkedAt).toISOString().replace(/\.\d+Z$/, 'Z') : undefined,
@@ -170,5 +172,5 @@
     return out;
   }
 
-  root.NexusShared = { mergeItem, schoolDue, fingerprint, legacyFingerprint, same, canonical, status, payload, missing, chunks };
+  root.NexusShared = { mergeItem, isOverdue, schoolDue, fingerprint, legacyFingerprint, same, canonical, status, payload, missing, chunks };
 })(globalThis);

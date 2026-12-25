@@ -153,7 +153,8 @@ try {
   check('overdue is remembered when another page says nothing', m(late, { schoologyId: '2', title: 'B' }, 2000).overdueAt, 1000);
   check('and cleared when the item is listed as upcoming', m(late, { schoologyId: '2', title: 'B', overdue: false }, 3000).overdueAt, 0);
   check('a fresh overdue mark reaches the app', NexusShared.payload([m(null, { schoologyId: '2', title: 'B', overdue: true }, Date.now())], '1', true, []).assignments[0].overdue, true);
-  check('an old one is not believed', NexusShared.payload([late], '1', true, []).assignments[0].overdue, undefined);
+  check('and one from long ago still does, since nothing said otherwise', NexusShared.payload([late], '1', true, []).assignments[0].overdue, true);
+  check('but not once the deadline has moved to a later day', NexusShared.payload([m(m(null, { schoologyId: '2', title: 'B', due: '2026-12-10', overdue: true }, 1), { schoologyId: '2', title: 'B', due: '2026-12-20' }, 2)], '1', true, []).assignments[0].overdue, undefined);
   check('becoming overdue is a change worth sending', NexusShared.fingerprint(late) !== NexusShared.fingerprint(m(null, { schoologyId: '2', title: 'B' }, 1)), true);
   check('what could not be read is named', [NexusShared.missing({ schoologyId: '2' }, {}), NexusShared.missing({ schoologyId: '2' }, { 2: 1 }).startsWith('Only the folder'), NexusShared.missing({ schoologyId: '2', due: '2026-12-18' }, {})],
     ['No due date read yet.', true, '']);

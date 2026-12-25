@@ -50,10 +50,14 @@ public enum SchoolSearch {
     }
     /// Without cookies and without following it to a sign-in page: a redirect means it no longer answers strangers.
     public static func find(_ words: String, at base: URL = URL(string: "https://app.schoology.com")!) async throws -> [School] {
-        let s = URLSession(configuration: .ephemeral); defer { s.finishTasksAndInvalidate() }
+        let s = URLSession(configuration: .ephemeral, delegate: StayHere(), delegateQueue: nil); defer { s.finishTasksAndInvalidate() }
         let (d, r) = try await s.data(for: request(words, at: base))
         guard (r as? HTTPURLResponse)?.statusCode == 200, d.count < 2_000_000 else { throw Unavailable() }
         return try read(d)
+    }
+    /// A redirect is the answer, not a place to go on to: what the student typed is sent to Schoology and nowhere else.
+    private final class StayHere: NSObject, URLSessionTaskDelegate {
+        func urlSession(_ s: URLSession, task: URLSessionTask, willPerformHTTPRedirection r: HTTPURLResponse, newRequest: URLRequest) async -> URLRequest? { nil }
     }
     public static func read(_ d: Data) throws -> [School] {
         guard let rows = try? JSONSerialization.jsonObject(with: d) as? [[String: Any]] else { throw Unavailable() }

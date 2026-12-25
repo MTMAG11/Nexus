@@ -259,7 +259,7 @@ public struct Reconciler {
         if a.icalUID == nil { a.icalUID = item.icalUID }
         if item.source == .ical { a.missingFromFeed = false }
 
-        let key = item.source.rawValue
+        let key = item.source.rawValue, dueBefore = a.dueDate
         let previous = a.sources[key]
         var state = previous ?? SourceState(firstSeen: now)
         state.lastVerified = now
@@ -293,7 +293,12 @@ public struct Reconciler {
             state.wall = wall
         }
         state.dueText = item.dueText ?? state.dueText
-        if item.source == .browserExtension { state.outstanding = item.outstanding ? true : nil }
+        // Schoology's Overdue box shows only the latest, and not every reading sees it: not being in it now is no sign that the work was handed in.
+        // Only a deadline that moved to a later day makes it out of date, the same as in the extension (`mergeItem`).
+        if item.source == .browserExtension {
+            let movedLater = dueBefore.flatMap { old in item.due.map { calendar.startOfDay(for: $0.date) > calendar.startOfDay(for: old) } } == true
+            state.outstanding = item.outstanding || previous?.outstanding == true && !movedLater ? true : nil
+        }
         a.sources[key] = state
         applyAbsence(item, to: &a, key: key)
         if let school = item.school {
@@ -360,6 +365,7 @@ public struct Reconciler {
     /// records alike. It never marks anything completed: age says nothing about whether it was done.
     private func classify(_ a: inout Assignment) {
         guard a.completedAt == nil else { return }
+        if a.isReportedMissing, a.keptOpen != false { a.archivedAt = nil; return }
         guard let due = a.dueDate else { return }
         // A deadline that moves back into view makes historical work current again.
         if due >= calendar.date(byAdding: .day, value: -1, to: now)! { a.archivedAt = nil; return }

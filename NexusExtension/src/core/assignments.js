@@ -231,8 +231,8 @@
       const score = G().parseScore(i.grade);
       const submission = i.submission === 'submitted' || i.submission === 'late' ? i.submission : '';
       const deadline = dl.instant === null ? 'none' : dl.instant < now ? 'past' : 'future';
-      // Listed under Schoology's Overdue recently enough to be believed, and not about a deadline since moved later.
-      const officialOverdue = !!(i.overdueAt && (now - i.overdueAt) < 7 * 86400000);
+      // Listed under Schoology's Overdue, and not about a deadline since moved later. It stays so until something says otherwise.
+      const officialOverdue = !!i.overdueAt;
       const completedLocal = !!(d.completed || {})[i.schoologyId];
       const { status, conflict } = officialOfItem(i, e);
       const state = stateOf({ official: status, deadline, completedLocal, officialOverdue, instant: dl.instant, i });
@@ -374,5 +374,21 @@
 
   const counts = (list, now, offset) => Object.fromEntries(Object.entries(VIEWS).map(([k, v]) => [k, list.filter((r) => v.test(r, now, offset)).length]));
 
-  root.NexusAssignments = { PALETTE, defaultColor, dueOf, parseDue, nowKey, todayDate, clockNote, schoolOffset, schoolClock, zoneOffset, deadlineOf, why, lookAlikes, courseView, courseList, rows, evidenceOf, trust, labels, dedupe, isSubmitted, isGraded, isFinished, VIEWS, SORTS, select, agenda, counts };
+  /**
+   * What the grade report says about being Missing, put on the collected items so that Nexus Desk and the phone learn it too. False is only
+   * written over an earlier true: work the report never called Missing has nothing to say. Returns the ids that changed.
+   */
+  function markReported(items, report) {
+    const evidence = evidenceOf(report), changed = [];
+    for (const i of Object.values(items || {})) {
+      const e = evidence.get(keyOfUrl(i.url, i.kind, i.schoologyId));
+      const usable = e && ['verified', 'incomplete'].includes(trust(e, i.courseId));
+      const now = usable ? officialOfItem(i, e).status === 'missing' : null;
+      if (now === null || now === !!i.reportedMissing) continue;
+      i.reportedMissing = now; changed.push(i.schoologyId);
+    }
+    return changed;
+  }
+
+  root.NexusAssignments = { markReported, PALETTE, defaultColor, dueOf, parseDue, nowKey, todayDate, clockNote, schoolOffset, schoolClock, zoneOffset, deadlineOf, why, lookAlikes, courseView, courseList, rows, evidenceOf, trust, labels, dedupe, isSubmitted, isGraded, isFinished, VIEWS, SORTS, select, agenda, counts };
 })(globalThis);

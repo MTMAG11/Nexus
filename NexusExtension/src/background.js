@@ -1,5 +1,5 @@
 // The only writer of the collected list, and the only code that talks to the Mac app.
-importScripts('shared.js', 'core/util.js', 'core/grades.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/media.js', 'core/gradebook.js', 'core/report.js', 'core/whatif.js', 'core/insights.js', 'core/schedule.js', 'core/sync.js', 'core/timetable.js', 'core/events.js', 'core/calsync.js', 'core/looksync.js', 'core/gradeshare.js', 'core/calstore.js', 'core/store.js', 'core/scope.js', 'core/ops.js', 'core/backup.js');
+importScripts('shared.js', 'core/util.js', 'core/grades.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/media.js', 'core/gradebook.js', 'core/report.js', 'core/whatif.js', 'core/insights.js', 'core/schedule.js', 'core/sync.js', 'core/timetable.js', 'core/events.js', 'core/calsync.js', 'core/looksync.js', 'core/gradeshare.js', 'core/calstore.js', 'core/store.js', 'core/scope.js', 'core/assignments.js', 'core/ops.js', 'core/backup.js');
 const HOST = 'com.nexusdesk.bridge';
 let queue = Promise.resolve();
 
@@ -1341,6 +1341,9 @@ async function linkGrades(scope) {
     return changed;
   };
   if (apply(await nx.getData(scope))) await withRoom(() => nx.mutateData(scope, (d) => { apply(d); }));
+  // What the report calls Missing goes onto the collected work, so that Nexus Desk and the phone say the same as this extension.
+  const all = (await state()).items, now = NexusReport.match(report, { courses, items: Object.values(all), links: (await nx.getData(scope)).reportLinks });
+  if (NexusAssignments.markReported(all, { ...now, fetchedAt: report.fetchedAt }).length) await save({ items: all });
 }
 
 async function idHosts() { return ((await chrome.storage.local.get('nx:idHosts'))['nx:idHosts']) || {}; }

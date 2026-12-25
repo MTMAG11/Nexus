@@ -169,17 +169,18 @@ public struct ResourceLink: Codable, Equatable, Hashable, Sendable {
     public init(title: String, url: String) { self.title = title; self.url = url }
 
     /// Schoology's page has a file's name twice in one link, once for screen readers with underscores ("My Notes.pdfMy_Notes.pdf"), and beside the file
-    /// a second link, "VIEW", to its own viewer (seen on a real school, 2026-12-25). One file is one line with one name.
+    /// a second link, "VIEW", to its own viewer (seen on a real school, 2026-12-25). One file is one line with one name. Only Schoology's own attachment
+    /// addresses are touched, and a link goes only when the file it shows is listed itself: nothing else on the web is second-guessed.
     public static func tidy(_ links: [ResourceLink]) -> [ResourceLink] {
-        func file(_ u: String) -> String? { u.range(of: #"/attachment/\d+/"#, options: .regularExpression).map { String(u[..<$0.upperBound]) } }
+        func file(_ u: String) -> String? { TextNormalize.schoologyURL(u) == nil ? nil : u.range(of: #"/attachment/\d+/"#, options: .regularExpression).map { String(u[..<$0.upperBound]) } }
         func isViewer(_ l: ResourceLink) -> Bool { URL(string: l.url)?.lastPathComponent == "docviewer" }
         let files = Set(links.filter { !isViewer($0) }.compactMap { file($0.url) })
-        return links.filter { l in !(isViewer(l) && file(l.url).map(files.contains) == true) }.map { ResourceLink(title: String(once($0.title).prefix(200)), url: $0.url) }
+        return links.filter { l in !(isViewer(l) && file(l.url).map(files.contains) == true) }.map { ResourceLink(title: String((file($0.url) == nil ? $0.title : once($0.title)).prefix(200)), url: $0.url) }
     }
     private static func once(_ t: String) -> String {
         guard t.count.isMultiple(of: 2), t.contains(".") else { return t }
         let half = t.index(t.startIndex, offsetBy: t.count / 2), a = String(t[..<half]), b = String(t[half...])
-        guard a.range(of: #"\.[A-Za-z0-9]{1,5}$"#, options: .regularExpression) != nil else { return t }
+        guard a.range(of: #"\.(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{1,5}$"#, options: .regularExpression) != nil else { return t }
         func plain(_ x: String) -> String { String(x.map { $0.isLetter || $0.isNumber || $0 == "." ? $0 : "_" }) }
         return plain(a) == plain(b) ? a : t
     }
@@ -246,6 +247,8 @@ public struct SchoologyInfo: Codable, Equatable, Sendable {
     /// A score another of the student's devices shares: shown, never passed on, gone when that device takes it back.
     public var shared: SharedScore?
     public var submission: SubmissionStatus?
+    /// Schoology's grade report marks it Missing. False once a later report no longer does; nil when no report was read.
+    public var reportedMissing: Bool?
     /// When the assignment's own page was last read.
     public var checkedAt: Date?
     public init() {}
@@ -265,6 +268,7 @@ public struct SchoologyInfo: Codable, Equatable, Sendable {
         period = new.period ?? period
         if new.grade != nil { grade = new.grade; gradeAt = new.gradeAt }
         submission = new.submission ?? submission
+        reportedMissing = new.reportedMissing ?? reportedMissing
         checkedAt = new.checkedAt ?? checkedAt
     }
 }
@@ -361,24 +365,29 @@ public struct Assignment: Record {
     /// Still something to do: not finished and not merely historical.
     public var isOpen: Bool { completedAt == nil && archivedAt == nil }
     /// Past due and not done, by the rule both products share (`Contracts/status-vectors.json`). Work from Schoology is overdue only
-    /// with evidence: Schoology listed it as overdue, or an empty drop box was seen at or after the deadline. A passed deadline
+    /// with evidence: its grade report says Missing, Schoology listed it as overdue, or an empty drop box was seen at or after the
+    /// deadline. Evidence does not grow old: it stands until something says otherwise (a hand-in, a grade, a later deadline, your tick). A passed deadline
     /// with neither is `isUnverifiedPast`. Handed-in or graded work is not late, but stays open until you tick it: nothing here
     /// marks work done. Your own work and calendar-feed work is overdue when it is past due and open.
     public func isOverdue(now: Date = Date(), calendar: Calendar = .current) -> Bool {
+        if isReportedMissing { return isOpen }
         guard DueDate.isOverdue(dueDate, hasTime: hasTime, completed: !isOpen, now: now, calendar: calendar) else { return false }
         if isSettledBySchool { return false }
         return !isUnverifiedPast
     }
     /// Schoology shows a grade for it, or says it was handed in: it is not late, whether or not you have ticked it yet.
     public var isSettledBySchool: Bool {
+        if isReportedMissing { return false }
         if let g = school?.score, !g.trimmingCharacters(in: .whitespaces).isEmpty { return true }
         if let sub = school?.submission, sub.handedIn { return true }
         return false
     }
+    /// Schoology's own word for it, in the grade report. It counts with any deadline and with none, and more than a zero entered for it.
+    public var isReportedMissing: Bool { school?.reportedMissing == true }
     /// Work from Schoology whose deadline has passed with nothing saying it is late: Schoology did not list it as overdue, and no
     /// empty drop box was seen at or after the deadline. Its state is unknown, so it is not called overdue.
     public var isUnverifiedPast: Bool {
-        guard let ext = source(.browserExtension), school != nil, let due = dueDate else { return false }
+        guard let ext = source(.browserExtension), school != nil, let due = dueDate, !isReportedMissing else { return false }
         if ext.outstanding == true { return false }
         if school?.submission == .missing, let seen = school?.checkedAt, seen >= due { return false }
         return true

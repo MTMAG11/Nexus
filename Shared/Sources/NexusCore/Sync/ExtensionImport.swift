@@ -27,6 +27,8 @@ public struct ImportPayload: Codable {
         public var grade: String?
         /// "missing", "submitted" or "late"; anything else is ignored.
         public var submission: String?
+        /// Whether Schoology's grade report marks it Missing. Left out when no report was read.
+        public var missing: Bool?
         public var descriptionComplete: Bool?
         /// Fields the whole page was read and found empty: "description", "resources". Honoured only together
         /// with `descriptionComplete`, since a listing or a half-read page says nothing about what is missing.
@@ -119,6 +121,7 @@ public enum ExtensionImport {
         info.period = clip(item.period?.nonEmpty, 120)
         info.grade = clip(item.grade?.nonEmpty, 60)
         info.submission = item.submission.flatMap(SubmissionStatus.init(rawValue:))
+        info.reportedMissing = item.missing
         info.checkedAt = date(item.checkedAt)
         // A bare host says nothing about the work itself.
         var bare = SchoologyInfo()

@@ -1106,12 +1106,20 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   const vec = await (await fetch('../../Contracts/status-vectors.json')).json();
   const at = Date.parse(vec.now), HR = 3600000, A = NexusAssignments;
   for (const c of vec.cases) {
-    const item = { schoologyId: '9001', title: 'X', kind: 'assignment', courseId: '7100', courseName: 'Course', due: new Date(at + c.dueHours * HR).toISOString().replace(/\.\d+Z$/, 'Z'), dueExact: true,
+    const item = { schoologyId: '9001', title: 'X', kind: 'assignment', courseId: '7100', courseName: 'Course', due: new Date(at + (c.dueHours || 0) * HR).toISOString().replace(/\.\d+Z$/, 'Z'), dueExact: true,
       dueLocal: '2026-12-15 12:00 PM', seenAt: at - 1000, ...(c.submission ? { submission: c.submission } : {}), ...(c.grade ? { grade: c.grade } : {}),
       ...(c.listedOverdueHoursAgo !== undefined ? { overdueAt: at - c.listedOverdueHoursAgo * HR } : {}), ...(c.checkedHours !== undefined ? { checkedAt: at + c.checkedHours * HR } : {}) };
-    const row = A.rows({ 9001: item }, [{ id: '7100', name: 'Course' }], { completed: c.completed ? { 9001: at } : {} }, at, 'UTC')[0];
+    if (c.dueHours === undefined) for (const k of ['due', 'dueExact', 'dueLocal']) delete item[k];
+    const said = { fetchedAt: at - HR, matched: { 7100: { id: '7100', periods: [{ name: 'S1', items: [{ assignmentId: '9001', title: 'X', score: null, percent: null, letter: '', max: null, exception: '', missing: c.reportedMissing === true }], categories: [] }] } }, unmatched: [] };
+    const row = A.rows({ 9001: item }, [{ id: '7100', name: 'Course' }], { completed: c.completed ? { 9001: at } : {} }, at, 'UTC', c.reportedMissing === undefined ? null : said)[0];
     check('status vector: ' + c.name + ' is ' + c.expect, [row.state, row.pastDue], [c.expect, c.overdue]);
   }
+  // What the report calls Missing travels with the work, is taken back when it no longer does, and changes nothing for work it never named.
+  const S = NexusShared, rep = (missing) => ({ fetchedAt: at, matched: { 7100: { id: '7100', periods: [{ name: 'S1', items: [{ assignmentId: '9001', title: 'X', score: null, percent: null, letter: '', max: null, exception: '', missing }], categories: [] }] } }, unmatched: [] });
+  const list = { 9001: { schoologyId: '9001', title: 'X', courseId: '7100' }, 9002: { schoologyId: '9002', title: 'Y', courseId: '7100' } }, before = [S.fingerprint(list[9001]), S.fingerprint(list[9002])];
+  check('a report that calls nothing Missing leaves the work as it was', [A.markReported(list, rep(false)), S.fingerprint(list[9001]) === before[0]], [[], true]);
+  check('Missing is put on the work and sent', [A.markReported(list, rep(true)), S.payload(Object.values(list), '1', true, []).assignments.map((i) => i.missing), S.fingerprint(list[9001]) === before[0], S.fingerprint(list[9002]) === before[1]], [['9001'], [true, undefined], false, true]);
+  check('and taken back by a later report, in so many words', [A.markReported(list, rep(false)), S.payload(Object.values(list), '1', true, []).assignments[0].missing, A.markReported(list, rep(false))], [['9001'], false, []]);
 }
 document.getElementById('out').textContent = results.join('\n') + `\nRESULT: ${results.length} checks, ${failures} failures`;
 })();

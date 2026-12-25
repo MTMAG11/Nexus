@@ -10,6 +10,7 @@ import XCTest
         func names() async throws -> [String] { if offline { throw Offline() }; return Array(files.keys) }
         func read(_ n: String) async throws -> Data { try await during?("read " + n); if offline { throw Offline() }; return files[n]! }
         func write(_ n: String, _ d: Data) async throws { try await during?("write " + n); if offline { throw Offline() }; files[n] = cut ? Data(d.prefix(d.count / 2)) : d }
+        func remove(_ n: String) async throws { try await during?("remove " + n); if offline { throw Offline() }; files[n] = nil }
     }
     struct Device { let store: Store, home: URL }
     private let account = SyncAccount(host: "demo.schoology.com", userId: "4242"), key = PairingKey()

@@ -155,7 +155,9 @@ final class ImportTests: XCTestCase {
     func testAFileIsOneLineWithOneName() {
         let u = "https://x.schoology.com/attachment/12", l = { ResourceLink(title: $0, url: $1) }
         XCTAssertEqual(ResourceLink.tidy([l("My Notes (1).pdfMy_Notes__1_.pdf", u + "/source/ab.pdf"), l("VIEW", u + "/docviewer")]), [l("My Notes (1).pdf", u + "/source/ab.pdf")])
-        let kept = [l("VIEW", u + "/docviewer"), l("Notes.pdf", "https://x.schoology.com/attachment/13/source/c.pdf"), l("bookbook", "https://example.com/a"), l("v1.2v1.3", "https://example.com/b")]
+        let kept = [l("VIEW", u + "/docviewer"), l("Notes.pdf", "https://x.schoology.com/attachment/13/source/c.pdf"), l("bookbook", "https://example.com/a"), l("v1.2v1.3", "https://example.com/b"),
+                    l("a.pdfa.pdf", "https://example.com/attachment/5/x"), l("The file", "https://example.com/attachment/5/x.pdf"), l("Another viewer", "https://example.com/attachment/5/docviewer"),       // not Schoology's: none of our business
+                    l("Unit 1.5Unit 1.5", "https://x.schoology.com/attachment/14/source/d"), l("Same name.pdf", "https://x.schoology.com/attachment/15/source/e.pdf"), l("Same name.pdf", "https://x.schoology.com/attachment/16/source/f.pdf"), l("Page two", "https://x.schoology.com/attachment/16/source/g.pdf")]
         XCTAssertEqual(ResourceLink.tidy(kept), kept, "a viewer that is the only way to its file, and names that only look alike")
         XCTAssertEqual(ResourceLink.tidy(ResourceLink.tidy(kept)), kept)
     }
