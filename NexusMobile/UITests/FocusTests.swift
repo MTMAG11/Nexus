@@ -24,7 +24,7 @@ final class FocusTests: PhoneCase {
         app.buttons["settings"].exists ? () : app.tabBars.buttons["Today"].tap(); app.buttons["settings"].tap(); see("appearance"); app.open(URL(string: "nexus://focus?minutes=60")!); see("focus-close").tap(); app.open(URL(string: "nexus://assignment/00000000-0000-0000-0000-000000000000")!); XCTAssertTrue(app.tabBars.firstMatch.exists, "what is not here opens nothing")
     }
     func testQuietHoursAreKept() {
-        launch(); see("settings").tap(); app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Reminders'")).firstMatch.tap(); see("remind").switches.firstMatch.tap(); allow()
+        launch(); see("settings").tap(); app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Reminders'")).firstMatch.tap(); see("remind").switches.firstMatch.tap(); for _ in 0..<4 where !el("quiet").exists { allow() }
         find("quiet").switches.firstMatch.tap(); find("quiet-until"); shot("Reminders"); again(); see("settings").tap(); app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Reminders'")).firstMatch.tap(); find("quiet-until")
     }
 }

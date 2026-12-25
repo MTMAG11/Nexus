@@ -657,4 +657,5 @@ The owner was out and the phone out of reach; everything here is simulators, thi
 - **Desk stayed light** on a dark Mac after a light theme had been tried. Now it follows again.
 - **Also fixed on the phone:** an assignment's page opened as the school's page for a desk; the focus bar covered the button below it; Settings offered to read Schoology when signed out; an older backup put back left short descriptions.
 - **iPhone Mirroring** gave taps for most of the night, never scrolling, typing or holding, and in the end no taps either. What needs those is left to the owner in `docs/phone-session.md`.
+- **GitHub's extension run** failed once because its browser quit after some seconds, and the script read the page's own source as "1 failure". It reads only results now, and runs a page that was not finished once more, saying so.
 - **Mistakes on the way.** The browser checks were run at once and met on one port, again; run one after the other they passed. A flag for the open settings outlived a change of account; the combined app's test found it.
