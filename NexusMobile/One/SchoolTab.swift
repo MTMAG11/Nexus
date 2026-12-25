@@ -85,3 +85,22 @@ private struct InSchool: View {
         let t = browser.title.replacingOccurrences(of: #"\s*[|\-–]\s*Schoology\s*$"#, with: "", options: .regularExpression); return t.isEmpty || browser.view != nil ? "Schoology" : t
     }
 }
+
+/// What the Schoology tab has to hear of from the rest of the app. Apart from the root view, whose chain is long enough for the compiler.
+struct SchoolWatch: ViewModifier {
+    @Environment(MobileModel.self) private var model
+    var room: SchoolRoom
+    private var shared: Int {
+        let all = model.data.sharedValues, newest = all.map(\.at.ms).max() ?? 0
+        return all.count + Int(newest % 1_000_000_007)
+    }
+    func body(content: Content) -> some View {
+        content
+            .onAppear { model.gatherExtension = { await room.gather(model) }; model.nudgeExtension = { room.fit(model); room.wake() } }
+            .onChange(of: model.school.isReading) { _, r in if !r { room.nudge() } }
+            .onChange(of: model.book.current?.readsGrades) { _, _ in room.nudge() }
+            .onChange(of: model.tab == .school, initial: true) { _, here in if here { room.fit(model) } }
+            .onChange(of: model.book.current) { _, _ in if room.browser != nil || model.tab == .school { room.fit(model) } }
+            .onChange(of: shared) { _, v in room.tell(v) }
+    }
+}

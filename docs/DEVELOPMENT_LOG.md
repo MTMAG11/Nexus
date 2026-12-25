@@ -618,3 +618,5 @@ The owner chose one app. Joined before anything new was built: one reader, one a
 - **Library:** six pictures looked poor when looked at and were drawn again; sections by style, larger pictures, arrows to the next one. Phone and Desk.
 - **Mistakes on the way.** A setting meant to halve the app for the phone changed nothing and was taken out. Two browser checks run at once met on one port; run again one after the other. A debug picture of Desk's settings had been photographing the menu
   bar icon.
+- **The rare minute of waiting in touch tests is not the app.** It came back on a quiet Mac, about once in twenty openings of the sign-in page. Caught with a debugger while it waited: no layer of any window had an animation, and the app used no processor time.
+  XCTest had missed that an animation was over. Two guesses at a cause in the app (the artwork's film, the loading wheel) were tried or checked and were wrong; nothing was changed for them. Such a run passes, but needs a longer limit.
