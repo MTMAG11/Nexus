@@ -660,3 +660,16 @@ The owner was out and the phone out of reach; everything here is simulators, thi
 - **GitHub's extension run** failed once because its browser quit after some seconds, and the script read the page's own source as "1 failure". It reads only results now, and runs a page that was not finished once more, saying so.
 - **GitHub's Desk run** found that `NexusMobile/Config/Icons.xcconfig` was ignored by Git, so a fresh copy of the repository could not make the phone project. Added, and checked from an exported copy.
 - **Mistakes on the way.** The browser checks were run at once and met on one port, again; run one after the other they passed. A flag for the open settings outlived a change of account; the combined app's test found it.
+
+## 2026-12-26, morning: Mobile 0.6.1, extension 1.4.7, build 36 (Claude Opus 5.6, Claude Code)
+
+Brief: the timer off Today and simpler, a searchable time zone, a visual pass without redesign, what is left of the phone's results.
+
+- **Focus timer.** No button on Today. A small sheet on the phone, a small window on the Mac that fits what it holds: what, the time, five lengths, Start. The moving background is off until chosen under "…"; five more minutes is there too.
+- **School time zone.** The list of some 400 identifiers is gone. One table for all three products (418 places, 131 older names) is made by a script from the system's own zone data; phone, Mac and extension search it with the same answers, checked by one file of examples.
+  City, state, country, PST, CST (Chicago and Shanghai both), GMT+5:30; rows show the time there now, summer time included. The choice is shared (`app:look`, `zone`); a guess never is. An older version leaves the unknown value alone.
+- **One picture moves at a time.** Phone and Mac already did so. In the extension, pictures of a student's own all played at once: they wait for the pointer now, as the built-in ones did. Settings has Always and Never.
+- **Looked at on every main screen, and changed:** the picture on the phone's Today opens its card, with "2 earlier" above it; course icons stand by the name, not on the picture; equal round buttons under an assignment; no bare "Due" in the calendar's list; less empty space under the extension's Day Line; fewer words in the Mac's settings.
+- **The real phone's results** were read again: nothing confirmed was open but six descriptions on assessment pages drawn by a script, which cannot be read from the page.
+- **Two checks that let failures through:** `check-repo.sh` passed over a failing version test, and `tests/e2e/run.py` ended as a success whatever it found. Both fail now.
+- **Too much at once.** Shared tests in four zones, Chrome, a Release build and three simulators together brought the Mac to a load over 200; a page reload, a rail's width and a typed password then failed by time. The browser run was stopped and done again alone.

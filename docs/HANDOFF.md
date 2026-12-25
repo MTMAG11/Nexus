@@ -4,13 +4,13 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-26, after the night on the real phone, on `feature/mobile-alpha`.
+Last updated: 2026-12-26, morning, after 0.6.1 (timer, time zones, polish), on `feature/mobile-alpha`.
 
 ## State
 
 - **Released to `main`:** 1.4.4 (extension manifest 1.9.10, Desk build 22, sync protocol 3, Desk database version 7). Local beta only (`beta-builds/Nexus-Extension-1.4.4-beta.zip`); nothing tagged, published or distributed.
 - **On `feature/mobile-alpha`** (worktree `~/Github/Nexus-Mobile`, holding all of `main`): everything since. **No merge or release without the owner.** Target: native 1.5.0, not to be hurried.
-- **Versions in development:** Mobile 0.6.0 and Desk, both heading for 1.5.0 with one build counter; the extension 1.4.6 (manifest 1.9.11) on its own track. Not releases. Before a build goes on a device: `scripts/version.py build "why"`. `docs/versioning.md`.
+- **Versions in development:** Mobile 0.6.1 and Desk, both heading for 1.5.0 with one build counter (36; **the phone still holds 35**, installing ends its sign-in); the extension 1.4.7 (manifest 1.9.12) on its own track. Not releases. Before a build goes on a device: `scripts/version.py build "why"`. `docs/versioning.md`.
 - **The owner's machines:** Chrome loads `NexusExtension/` of the main checkout every day: never ask to Remove it; Reload. The stable Desk is **1.4.3 (build 20)**; beside it Nexus Desk Dev with data of its own (`NexusDesk-Live`).
   On the phone: Nexus Dev, Enhanced Schoology (both in use, neither to be removed) and Nexus One Dev. Three is all a free Apple account allows. Private copies in `~/NexusBackups`.
 - **Stash:** `stash@{0}` (retired `feature/v1.4.2`) is not ours to drop. `beta-builds/` holds every package from 1.0.2.
@@ -24,6 +24,7 @@ Last updated: 2026-12-26, after the night on the real phone, on `feature/mobile-
 | Focus timer, widgets, Live Activities and Dynamic Island, Shortcuts, links, reminders with buttons; the timer, widgets, links and reminders on the Mac too | `outside-the-app.md` |
 | 48 moving artworks, 32 themes, My Library, in every product; 40 app icons for iPhone and the Mac's Dock | `appearance-library.md` |
 | Breaks, short days, cancelled classes, school calendars | `calendar.md` |
+| The school's time zone: one table for all products made by `scripts/gen-time-zones.py` (never edit its two outputs), searched by `ZoneBook` and `NexusZones` with the same answers (`Contracts/time-zone-vectors.json`); shared as `app:look` `zone` | `sync.md` |
 | Sharing between a person's own devices through a folder; the extension on a phone through the App Group | `sync.md` |
 | Defects found and fixed | `audit-mobile-alpha.md` |
 

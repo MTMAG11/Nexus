@@ -43,7 +43,8 @@ class PhoneCase: XCTestCase {
     }
     /// Scrolls until it can be touched, then touches it.
     func press(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
-        let e = find(id, file: file, line: line); for _ in 0..<6 where !reachable(e) { app.swipeUp(velocity: .slow) }
+        // A row that is only just sliding in has no place to be touched yet.
+        let e = still(find(id, file: file, line: line), file: file, line: line); for _ in 0..<6 where !reachable(e) { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(e.isHittable, "\(id) cannot be reached", file: file, line: line); e.tap()
     }
     /// In Appearance: finds a theme by a word of its name, looks at it large, and puts it on.

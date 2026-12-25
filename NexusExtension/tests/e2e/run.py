@@ -170,9 +170,11 @@ try:
     dcover = storage(datakey)['courses']['101']['cover']
     asset = storage(imgkeys[0]) if imgkeys else ''
     check('the account data holds only a short reference; the picture is its own key, byte for byte', len(imgkeys) == 1 and dcover.startswith('asset:') and asset.startswith('data:image/gif;base64,') and base64.b64decode(asset.split(',')[1]) == ANIM, (imgkeys, dcover[:20]))
-    check('the card now shows the picture as an <img> with no referrer policy leak', wsq("const i=R.querySelector('article.ccard .cover .cimg img');return !!i && i.naturalWidth>0 && i.getAttribute('referrerpolicy')==='no-referrer'"))
+    still = len(set(frames())); check('on the card the picture waits on its first frame', still == 1 and wsq("return !!R.querySelector('article.ccard .cover .cimg canvas')"), still)
+    wsq("const k=R.querySelector('article.ccard .cover .cimg').closest('.ccard');k.dispatchEvent(new PointerEvent('pointerenter'));return true"); time.sleep(0.6)
+    check('pointed at, the card shows the picture as an <img> with no referrer policy leak', wsq("const i=R.querySelector('article.ccard .cover .cimg img');return !!i && i.naturalWidth>0 && i.getAttribute('referrerpolicy')==='no-referrer'"))
     fr = frames(); distinct = len(set(fr))
-    check('the picture is really animating on the card (successive screenshots change)', distinct >= 2, (distinct, wsq("return R.querySelector('article.ccard .cover .cimg').dataset.state"), c.ev(s, "matchMedia('(prefers-reduced-motion: reduce)').matches")))
+    check('pointed at, it is really animating (successive screenshots change)', distinct >= 2, (distinct, wsq("return R.querySelector('article.ccard .cover .cimg').dataset.state"), c.ev(s, "matchMedia('(prefers-reduced-motion: reduce)').matches")))
     c.shot(s, OUT + '/e2e-4b-gif-cover.png')
     # animation preference: Never shows a still picture
     c.ev(ps, "chrome.runtime.sendMessage({type:'nxSettings', patch:{images:{animate:'never'}}}).then(r=>JSON.stringify(r))"); time.sleep(2)
@@ -308,6 +310,9 @@ try:
     check('Refresh against a page with no courses ends cleanly (no hang, no crash)', not (sync and sync.get('running')), (ls, sync))
     # persistence across reload
     c.send('Page.reload', session=s); time.sleep(3)
+    for _ in range(12):      # a busy computer takes its time
+        if 'nexus-ext-workspace' in parts(s): break
+        time.sleep(1)
     check('settings persist across a page reload (Redesigned dashboard returns)', 'nexus-ext-workspace' in parts(s))
     # Desk pages work with the link off
     dtid, d = page('chrome-extension://%s/src/desk.html' % ext)
@@ -326,3 +331,4 @@ finally:
     c.close()
 fails = [r for r in results if not r[1]]
 print('RESULT: %d checks, %d failures' % (len(results), len(fails)))
+sys.exit(1 if fails else 0)

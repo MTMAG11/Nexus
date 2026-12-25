@@ -48,6 +48,12 @@ import NexusCore
         try await lab("/lab/set?sso=ask"); try await lab("/lab/expire?alice"); let t = SchoolSession(site: SchoolSite(host: SchoolSite.labHost), session: id), began = Date()
         do { try await t.arrive("home"); XCTFail("nobody chose") } catch { XCTAssertEqual(error as? SchoolProblem, .signedOut) }; XCTAssertLessThan(Date().timeIntervalSince(began), 12); t.close(); await SchoolSession.forget(id)
     }
+    /// While the school's first page is still coming, its address is already given for the page before it. Nobody is asked who is here until it has come (2026-12-26: now and then "signed out").
+    func testASlowFirstPageIsNotSignedOut() async throws {
+        let (a, id) = try await signedIn(); a.close(); try await lab("/lab/set?sso=silent&home=slow")
+        let known = HTTPCookie(properties: [.name: "IDP", .value: "alice", .domain: "localhost", .path: "/", .expires: Date().addingTimeInterval(86400)])!; await WKWebsiteDataStore(forIdentifier: id).httpCookieStore.setCookie(known)
+        try await lab("/lab/expire?alice"); let s = SchoolSession(site: SchoolSite(host: SchoolSite.labHost), session: id); try await s.arrive("home"); let who = try await s.run("who", wantsGrades: false); XCTAssertEqual(who["user"] as? String, "4242"); s.close(); await SchoolSession.forget(id)
+    }
     func testTheReportSaysNoValues() { let c = HTTPCookie(properties: [.name: "SESS0123456789abcdef01", .value: "secret", .domain: ".app.schoology.com", .path: "/"])!, l = SignInReport.line(c); XCTAssertEqual(l, "Schoology  SESS…  until the app is closed") }
 
     // MARK: Readings

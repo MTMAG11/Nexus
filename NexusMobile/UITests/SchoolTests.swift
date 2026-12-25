@@ -41,7 +41,7 @@ final class SchoolTests: PhoneCase {
     /// insists on a person choosing (as Schoology does with Google) that is one touch, not a password.
     func testClosingTheApp() {
         begin(); choose(); signIn("alice"); see("read-now", 15); press("read-now"); tab("Tasks"); see("row-Map quiz prep", 40); again(schools); readNow(); XCTAssertFalse(el("account").label.contains("Signed out"), "a lasting sign-in lasts"); done()
-        lab("/lab/set?cookie=session&sso=silent"); lab("/lab/expire?alice"); app.buttons["settings"].tap(); app.buttons["Read Schoology now"].tap(); says("account", "Signed out", "nobody is known to the other site yet"); done()
+        lab("/lab/set?cookie=session&sso=silent"); lab("/lab/expire?alice"); readNow(); says("account", "Signed out", "nobody is known to the other site yet"); done()
         app.buttons["Sign in"].firstMatch.tap(); signIn("alice"); XCTAssertTrue(app.staticTexts["Signed out of Schoology"].waitForNonExistence(timeout: 30)); again(schools); readNow(); XCTAssertFalse(el("account").label.contains("Signed out"), "signed in again without anyone: \(el("account").label)"); done()
         lab("/lab/set?sso=ask"); again(schools); readNow(); says("account", "Signed out", "a page that asks which account is not passed by the app itself"); done(); shot("after-closing")
         app.buttons["Sign in"].firstMatch.tap(); let me = app.webViews.links["alice"]; XCTAssertTrue(me.waitForExistence(timeout: 15), "the other site still knows who it was"); XCTAssertFalse(app.webViews.secureTextFields.firstMatch.exists); shot("one-touch"); me.tap()

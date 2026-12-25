@@ -65,8 +65,10 @@ struct SchoolSite: Equatable {
         if let stopped { throw stopped }
         try await withCheckedThrowingContinuation { waiting.append($0); open(path) }
         let end = Date().addingTimeInterval(25)
-        while !isHome {
+        // WebKit gives the next page's address while the one before is still there: after another site's sign-in, asking then found nobody.
+        while isLoading || !isHome {
             if let e = stopped ?? problem { throw e }
+            if isHome, Date() >= end { throw SchoolProblem.failed("Schoology took too long to answer.") }
             let still = Date().timeIntervalSince(moved)
             guard Date() < end, isLoading || still < 4 else { throw SchoolProblem.signedOut }
             if !isLoading, still > 1, await asksForSomething() { throw SchoolProblem.signedOut }
