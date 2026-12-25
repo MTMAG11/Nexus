@@ -31,6 +31,19 @@ final class AppTests: XCTestCase {
         start(["-lab"]); XCTAssertTrue(app.buttons["tab-Today"].waitForExistence(timeout: 15)); app.buttons["tab-Courses"].tap(); says("World History", 20); XCTAssertFalse(app.webViews.buttons["Skip"].exists, "what the extension kept is still there"); shot("again")
     }
 
+    /// Nexus Mobile on the same phone, with the same person (installed beforehand: scripts/sim-test.sh). Two apps, two sign-ins, one set of marks.
+    func testSharesWithNexus() throws {
+        let nexus = XCUIApplication(bundleIdentifier: "com.nexusdesk.mobile"); guard nexus.state != .unknown, ProcessInfo.processInfo.environment["BESIDE"] == "1" else { throw XCTSkip("Nexus is not here") }
+        func it(_ i: String) -> XCUIElement { nexus.descendants(matching: .any).matching(identifier: i).firstMatch }
+        nexus.launchArguments = ["-reset", "-labport", Self.port, "-schoolsearch", "http://127.0.0.1:\(Self.port)"]; nexus.launch(); nexus.buttons["Connect Schoology"].tap(); let f = it("school-search"); XCTAssertTrue(f.waitForExistence(timeout: 8)); if !nexus.keyboards.firstMatch.exists { f.tap() }; f.typeText("alder"); let s = it("school-Alder High School"); XCTAssertTrue(s.waitForExistence(timeout: 8)); s.tap()
+        let u = nexus.webViews.textFields.firstMatch; XCTAssertTrue(u.waitForExistence(timeout: 15)); for _ in 0..<4 where !nexus.keyboards.firstMatch.exists { u.tap(); _ = nexus.keyboards.firstMatch.waitForExistence(timeout: 4) }; u.typeText("alice"); nexus.webViews.buttons["Sign in"].tap()
+        XCTAssertTrue(it("read-now").waitForExistence(timeout: 15)); it("read-now").tap(); nexus.tabBars.buttons["Tasks"].tap(); let row = it("row-Outline"); XCTAssertTrue(it("row-Map quiz prep").waitForExistence(timeout: 40)); XCUIDevice.shared.press(.home); sleep(2)
+        start(["-reset", "-lab"]); signIn(); let mark = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Mark \"Outline\" done")).firstMatch
+        XCTAssertTrue(mark.waitForExistence(timeout: 40)); XCTAssertFalse(app.webViews.buttons["Skip"].exists, "Nexus has welcomed them already"); for _ in 0..<5 where mark.frame.maxY > app.frame.height * 0.7 { app.swipeUp(velocity: .slow) }; sleep(2); mark.tap(); XCTAssertTrue(mark.waitForNonExistence(timeout: 8)); shot("ticked"); sleep(4)
+        nexus.activate(); XCTAssertTrue(row.waitForNonExistence(timeout: 15), "done here, done in Nexus"); nexus.segmentedControls.buttons["Done"].tap(); XCTAssertTrue(it("tick-Outline").waitForExistence(timeout: 8)); it("tick-Outline").tap(); XCTAssertTrue(row.waitForNonExistence(timeout: 8)); XCUIDevice.shared.press(.home); sleep(2)
+        app.terminate(); start(["-lab"]); XCTAssertTrue(mark.waitForExistence(timeout: 40), "taken back in Nexus, open again here"); shot("taken-back")
+    }
+
     /// Schoology's own pages on a phone: the header and its menus fit, nothing slides sideways, forms are readable, and there is a way back.
     func testSchoologysOwnPages() {
         start(["-reset", "-lab"]); signIn(); skip(); XCTAssertFalse(app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == 'Alice Invented'")).firstMatch.exists, "one bar is enough over Nexus"); more("Schoology home")

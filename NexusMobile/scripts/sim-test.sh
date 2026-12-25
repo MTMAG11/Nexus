@@ -30,9 +30,11 @@ run() { # label, device, tests...
   case "$l" in unit) only=("-only-testing:NexusMobileTests");; unit-*) only=(); for t in "$@"; do only+=("-only-testing:NexusMobileTests/$t"); done;; esac
   school "$LABPORT"
   # The prototype starts from nothing: what its extension kept goes with the app.
-  case "$SCHEME" in EnhancedSchoology) xcrun simctl uninstall "$(udid "$d")" com.nexusdesk.schoology;; NexusOne) xcrun simctl uninstall "$(udid "$d")" com.nexusdesk.one;; esac 2>/dev/null
+  case "$SCHEME" in EnhancedSchoology|NexusOne) for i in schoology one mobile; do xcrun simctl uninstall "$(udid "$d")" com.nexusdesk.$i; done;; esac 2>/dev/null      # each brings an extension to Safari, and a test must not meet the other one, nor what Nexus left for it
+  # Nexus Mobile beside it, for the test of both, when it has been built.
+  beside=0; [ "$SCHEME" = EnhancedSchoology ] && case "$*" in *testSharesWithNexus*) ;; *) false;; esac && [ -d DD/Build/Products/Debug-iphonesimulator/NexusMobile.app ] && xcrun simctl install "$(udid "$d")" DD/Build/Products/Debug-iphonesimulator/NexusMobile.app 2>/dev/null && beside=1
   rm -rf "out/$l.xcresult" "out/shots-$l"
-  TEST_RUNNER_LABPORT="$LABPORT" TEST_RUNNER_TOUR_DARK="${DARK:-0}" perl -e 'alarm shift; exec @ARGV' "$LIMIT" xcodebuild test-without-building -project NexusMobile.xcodeproj -scheme "$SCHEME" -destination "platform=iOS Simulator,name=$d" -derivedDataPath DD -resultBundlePath "out/$l.xcresult" "${only[@]}" > "out/$l.log" 2>&1
+  TEST_RUNNER_BESIDE=$beside TEST_RUNNER_LABPORT="$LABPORT" TEST_RUNNER_TOUR_DARK="${DARK:-0}" perl -e 'alarm shift; exec @ARGV' "$LIMIT" xcodebuild test-without-building -project NexusMobile.xcodeproj -scheme "$SCHEME" -destination "platform=iOS Simulator,name=$d" -derivedDataPath DD -resultBundlePath "out/$l.xcresult" "${only[@]}" > "out/$l.log" 2>&1
   rc=$?; [ $rc != 142 ] || say "$l TIMED OUT after ${LIMIT}s"
   say "$l on $d: $([ $rc = 0 ] && echo passed || echo "FAILED ($rc)"), $(grep -c "' passed (" "out/$l.log") passed, $(grep -c "' failed (" "out/$l.log") failed, $(grep -c "' skipped (" "out/$l.log") skipped, $((SECONDS-s))s"
   [ $rc = 0 ] || grep -E "error:" "out/$l.log" | sort -u | head -8

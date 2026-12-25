@@ -28,10 +28,12 @@ targets:
         PRODUCT_NAME: NexusMobile
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    entitlements: { path: App/Nexus.entitlements, properties: { com.apple.security.application-groups: [group.$(NEXUS_ID)] } }
     info:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Nexus$(NEXUS_MARK)
+        NexusGroup: group.$(NEXUS_ID)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: { UIColorName: LaunchGround }
@@ -75,12 +77,14 @@ targets:
       - { path: ../NexusExtension/src/parser.js, group: Shared from the extension, buildPhase: resources }
       - { path: ../NexusExtension/src/scanner.js, group: Shared from the extension, buildPhase: resources }
       - { path: ../NexusExtension/src/shared.js, group: Shared from the extension, buildPhase: resources }
-    dependencies: [{ package: NexusShared, product: NexusCore }]
+    dependencies: [{ target: OneSafari, embed: true }, { package: NexusShared, product: NexusCore }]
     settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(NEXUS_ID).one, PRODUCT_NAME: NexusOne, SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) NEXUS_ONE", ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon, ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor } }
+    entitlements: { path: One/Nexus.entitlements, properties: { com.apple.security.application-groups: [group.$(NEXUS_ID)] } }
     info:
       path: One/Info.plist
       properties:
         CFBundleDisplayName: Nexus One$(NEXUS_MARK)
+        NexusGroup: group.$(NEXUS_ID)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: { UIColorName: LaunchGround }
@@ -105,10 +109,12 @@ targets:
     sources: [Enhanced/App, Common, { path: App/Assets.xcassets }]
     dependencies: [{ target: NexusSafari, embed: true }, { package: NexusShared, product: NexusCore }]
     settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(NEXUS_ID).schoology, PRODUCT_NAME: EnhancedSchoology, ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon, ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor } }
+    entitlements: { path: Enhanced/App/Nexus.entitlements, properties: { com.apple.security.application-groups: [group.$(NEXUS_ID)] } }
     info:
       path: Enhanced/App/Info.plist
       properties:
         CFBundleDisplayName: Nexus for Schoology$(NEXUS_MARK)
+        NexusGroup: group.$(NEXUS_ID)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: { UIColorName: LaunchGround }
@@ -122,14 +128,41 @@ targets:
     deploymentTarget: "18.4"
     sources:
       - Enhanced/Safari/Handler.swift
+      - Common/LabHost.swift
+      - Common/BesideNexus.swift
       - { path: Enhanced/Built/manifest.json, buildPhase: resources }
       - { path: Enhanced/Built/src, type: folder, buildPhase: resources }
       - { path: Enhanced/Built/icons, type: folder, buildPhase: resources }
+    dependencies: [{ package: NexusShared, product: NexusCore }]
     settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(NEXUS_ID).schoology.safari, PRODUCT_NAME: NexusSafari } }
+    entitlements: { path: Enhanced/Safari/Nexus.entitlements, properties: { com.apple.security.application-groups: [group.$(NEXUS_ID)] } }
     info:
       path: Enhanced/Safari/Info.plist
       properties:
         CFBundleDisplayName: Nexus Extension
+        NexusGroup: group.$(NEXUS_ID)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension: { NSExtensionPointIdentifier: com.apple.Safari.web-extension, NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).Handler }
+  OneSafari:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "18.4"
+    sources:
+      - Enhanced/Safari/Handler.swift
+      - Common/LabHost.swift
+      - Common/BesideNexus.swift
+      - { path: Enhanced/Built/manifest.json, buildPhase: resources }
+      - { path: Enhanced/Built/src, type: folder, buildPhase: resources }
+      - { path: Enhanced/Built/icons, type: folder, buildPhase: resources }
+    dependencies: [{ package: NexusShared, product: NexusCore }]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(NEXUS_ID).one.safari, PRODUCT_NAME: OneSafari } }
+    entitlements: { path: One/Safari.entitlements, properties: { com.apple.security.application-groups: [group.$(NEXUS_ID)] } }
+    info:
+      path: One/Safari.plist
+      properties:
+        CFBundleDisplayName: Nexus Extension
+        NexusGroup: group.$(NEXUS_ID)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension: { NSExtensionPointIdentifier: com.apple.Safari.web-extension, NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).Handler }
@@ -142,7 +175,7 @@ targets:
     settings: { base: { GENERATE_INFOPLIST_FILE: "YES", PRODUCT_BUNDLE_IDENTIFIER: $(NEXUS_ID).schoology.uitests } }
 schemes:
   NexusOne:
-    build: { targets: { NexusOne: all, OneUITests: [test] } }
+    build: { targets: { NexusOne: all, OneSafari: all, OneUITests: [test] } }
     run: { config: Debug }
     test: { targets: [OneUITests] }
   EnhancedSchoology:

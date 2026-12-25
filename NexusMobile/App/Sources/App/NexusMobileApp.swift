@@ -18,7 +18,7 @@ extension MobileModel {
     /// of it and ends an app that takes longer, so this stops itself before, and at once when iOS says so.
     func refreshInBackground(within limit: Duration = .seconds(24)) async {
         NexusMobileApp.askForRefresh(); tick()
-        let work = Task { await syncDevices(); if !Task.isCancelled, wantsReading { await readSchoology(inBackground: true) } }
+        let work = Task { await syncDevices(); meetSafari(); if !Task.isCancelled, wantsReading { await readSchoology(inBackground: true) } }
         let clock = Task { try await Task.sleep(for: limit); work.cancel(); await exchange.stop() }
         await withTaskCancellationHandler { await work.value } onCancel: { work.cancel(); Task { @MainActor in await self.exchange.stop() } }
         clock.cancel()
@@ -73,7 +73,7 @@ struct RootView: View {
         #endif
         .task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(5)); model.tick() } }
         .onChange(of: phase, initial: true) { _, p in
-            if p == .background { NexusMobileApp.askForRefresh() }
+            if p == .background { model.meetSafari(); NexusMobileApp.askForRefresh() }
             guard p == .active else { return }
             model.tick()
             Task {

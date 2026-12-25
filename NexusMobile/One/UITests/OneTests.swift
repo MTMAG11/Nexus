@@ -39,4 +39,30 @@ final class OneTests: PhoneCase {
         tab("Today"); app.buttons["settings"].tap(); app.buttons["Accounts on this phone"].tap(); app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'account-' AND NOT (value CONTAINS 'selected')")).firstMatch.tap(); if app.buttons["Done"].waitForExistence(timeout: 2) { app.buttons["Done"].firstMatch.tap() }
         tab("Schoology"); web("World History", 25, "alice is still signed in"); shot("alice")
     }
+
+    /// Safari with the same extension, on the same phone. It cannot reach the app's data; what is done there is there in Nexus when Nexus is opened, and
+    /// the other way with the next page. Signing in there is Safari's own: no session passes between the two.
+    func testSafariHearsAndTells() {
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari"), settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences"), board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        func go(_ t: String) {
+            let e = settings.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType IN %@", t, [XCUIElement.ElementType.cell.rawValue, XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.staticText.rawValue])).firstMatch
+            for _ in 0..<8 where !(e.exists && e.isHittable) { settings.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.7)).press(forDuration: 0.05, thenDragTo: settings.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.25))); sleep(1) }; e.tap()
+        }
+        func page(_ l: String) -> XCUIElement { safari.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == %@", l)).firstMatch }
+        enter(); XCUIDevice.shared.press(.home); sleep(1)
+        settings.terminate(); settings.launch(); go("Apps"); go("Safari"); go("Extensions"); let on = settings.switches["Allow Extension"].firstMatch; for _ in 0..<4 where !on.exists { sleep(1); settings.cells.matching(NSPredicate(format: "label CONTAINS 'Nexus'")).firstMatch.tap(); _ = on.waitForExistence(timeout: 3) }
+        XCTAssertTrue(on.exists, "the extension is offered in Settings"); if on.value as? String == "0" { on.switches.firstMatch.exists ? on.switches.firstMatch.tap() : on.tap() }; sleep(1); settings.swipeUp(); sleep(1)
+        let row = settings.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '127.0.0.1' AND elementType IN %@", [XCUIElement.ElementType.cell.rawValue, XCUIElement.ElementType.button.rawValue])).firstMatch
+        if row.waitForExistence(timeout: 3) { row.tap(); sleep(1); let a = settings.descendants(matching: .any).matching(NSPredicate(format: "label == 'Allow'")).firstMatch; if a.exists { a.tap() }; sleep(1) }
+        safari.launch(); safari.open(URL(string: Self.lab + "/home")!); let u = safari.webViews.textFields["Username"]
+        if u.waitForExistence(timeout: 8) { for _ in 0..<4 where !safari.keyboards.firstMatch.exists { u.tap(); _ = safari.keyboards.firstMatch.waitForExistence(timeout: 4) }; u.typeText("alice"); let p = safari.webViews.secureTextFields["Password"]; p.tap(); sleep(1); p.typeText("invented\n") }
+        for a in [board, safari] { let b = a.buttons["Not Now"]; if b.waitForExistence(timeout: 2) { b.tap() } }
+        sleep(4); safari.open(URL(string: Self.lab + "/home#nexus/home")!); let mark = page("Mark \"Outline\" done")
+        if !mark.waitForExistence(timeout: 12) { let o = safari.webViews.buttons.matching(NSPredicate(format: "label CONTAINS 'Nexus'")).firstMatch; if o.exists { o.tap(); let w = safari.webViews.buttons["Open Nexus"]; if w.waitForExistence(timeout: 3) { w.tap() } } }
+        XCTAssertTrue(mark.waitForExistence(timeout: 30), "missing work, in Safari"); shot("safari"); XCTAssertFalse(safari.webViews.buttons["Skip"].exists, "Nexus has welcomed them already")
+        for _ in 0..<5 where mark.frame.maxY > safari.frame.height * 0.7 { safari.swipeUp(velocity: .slow) }; mark.tap(); XCTAssertTrue(mark.waitForNonExistence(timeout: 8), "ticked in Safari"); sleep(4)      // the bars at the bottom cover what lies under them
+        app.activate(); tab("Tasks"); XCTAssertTrue(el("row-Outline").waitForNonExistence(timeout: 15), "done in Safari, done in Nexus"); shot("after-safari")
+        app.segmentedControls.buttons["Done"].tap(); press("tick-Outline"); gone("row-Outline"); sleep(1); XCUIDevice.shared.press(.home); sleep(1)
+        safari.activate(); safari.open(URL(string: Self.lab + "/home#nexus/home")!); XCTAssertTrue(mark.waitForExistence(timeout: 30), "taken back in Nexus, open again in Safari"); shot("safari-again")
+    }
 }

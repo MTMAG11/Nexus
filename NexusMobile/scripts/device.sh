@@ -47,6 +47,7 @@ fi
 DEV="dev.nexus.$(echo "$TEAM" | tr 'A-Z' 'a-z')"; TEST="$DEV.test"
 case "$what" in sample|test) ID=$TEST; MARK=" Test"; DD=DD-device-test;; *) ID=$DEV; MARK=" Dev"; DD=DD-device;; esac
 SIGN=(DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic "CODE_SIGN_IDENTITY=Apple Development" NEXUS_ID="$ID" "NEXUS_MARK=$MARK")
+[ -n "${GROUPS_ON:-}" ] || SIGN+=("CODE_SIGN_ENTITLEMENTS=")
 full() { ! grep -qiE "maximum number of (installed )?apps|0xe8008021|free development profile" "$1" || note full "three apps of a free account are on the phone already. Make room with: scripts/device.sh clean"; }
 tests() { # label, seconds, tests...
   local l=$1 t=$2 only=() rc; shift 2; for x in "$@"; do only+=("-only-testing:NexusMobileUITests/$x"); done

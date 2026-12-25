@@ -14,6 +14,14 @@ worker = open(os.path.join(src, 'src', 'background.js')).read(); imports = re.fi
 page = re.findall(r'src="([^"]+)"', open(os.path.join(src, 'src', 'offscreen.html')).read())
 m['background'] = {'scripts': ['src/' + f for f in ['shim.js', *imports, *[f for f in page if f not in imports], 'background.js', 'phone-link.js']], 'persistent': False}
 m['content_scripts'][1]['js'].append('src/phone.js')
+# On a phone the other half is called Nexus, not Nexus Desk. The history of versions keeps its words.
+for f in ('ui/views-settings.js', 'ui/views-calendar.js', 'ui/views-schedule.js', 'background.js'):
+    p = os.path.join(out, 'src', f); lines = open(p).read().split('\n')
+    for i, l in enumerate(lines):
+        if not re.match(r"\s*\['1\.", l) and not l.lstrip().startswith(('//', '*', '/*')) and '*/' not in l:
+            for a, b in (('Nexus Desk Mac app', 'Nexus app'), ('Nexus Desk app on this Mac', 'Nexus app on this phone'), ('app on this Mac', 'app on this phone'), ('app on this computer', 'app on this phone'), ('Nexus Desk', 'Nexus')): l = l.replace(a, b)
+            lines[i] = l
+    open(p, 'w').write('\n'.join(lines))
 if lab:
     place = "(u.protocol === 'http:' && u.hostname === '127.0.0.1')"      # any port: tests that run side by side each have their own school
     m['name'] = 'Nexus Extension (invented school)'; m['host_permissions'].append('http://127.0.0.1/*'); m['content_security_policy']['extension_pages'] += ' http://127.0.0.1:*'

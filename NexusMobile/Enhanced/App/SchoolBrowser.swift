@@ -53,6 +53,7 @@ import NexusCore
     func end() { shut() }
 
     override init() {
+        answer = { BesideNexus.answer($0) }
         super.init()
         try? FileManager.default.removeItem(at: Self.copies)        // copies of attachments from last time
         watchTheLine()

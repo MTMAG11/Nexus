@@ -25,6 +25,8 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
     /// Unit tests put their own school or folder here.
     @ObservationIgnored var testSources: [SchoolSource]?
     @ObservationIgnored var transport: SyncTransport?
+    /// Something changed that Safari's copy does not know yet.
+    @ObservationIgnored var safariIsBehind = true
 
     var tab = AppTab.today
     var courseToOpen: UUID?
@@ -59,7 +61,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
     var today: LocalDate { LocalDate(now, zone: schoolZone) }
 
     func tick() {
-        watchJoining()
+        watchJoining(); meetSafari()
         guard Launch.now == nil else { return }
         let d = Date(); guard Int(d.timeIntervalSince1970 / 60) != Int(now.timeIntervalSince1970 / 60) else { return }
         now = d
@@ -75,7 +77,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
         data = store.data
         let g = DeviceExchange.grades(home: home, account: data.syncLink?.account)
         grades = g?.courses ?? [:]; gradesAt = g.map { Date(timeIntervalSince1970: $0.at / 1000) }
-        picturesVersion += 1
+        picturesVersion += 1; safariIsBehind = true
         derive(); reminders.plan(self)
     }
 
@@ -86,7 +88,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
         guard let store else { return false }
         let before = store.data
         do { try store.mutate { body(&$0) } } catch { notice = Notice(text: "That could not be saved. \(error.localizedDescription)"); return false }
-        data = store.data; derive()
+        data = store.data; derive(); safariIsBehind = true
         if let name { let u = UndoChange(before: before, after: store.data); if !u.isEmpty { notice = Notice(text: name, undo: u) } }
         syncSoon(); reminders.plan(self)
         return true
@@ -185,7 +187,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
         guard let a = book.accounts.first(where: { $0.id == id }) else { return }
         if book.currentID == id { store = nil; home = nil; AppPaths.home = nil; data = AppData(); grades = [:]; derive(); reminders.clear() }
         for n in Secrets.Name.allCases { try? Secrets.write(nil, n, id) }
-        SyncState.forget(id)
+        SyncState.forget(id); leaveSafari(a.school)
         if let w = a.webSession { await SchoolSession.forget(w) }
         AccountBook.clearCopies()
         do { if FileManager.default.fileExists(atPath: AccountBook.home(id).path) { try FileManager.default.removeItem(at: AccountBook.home(id)) } } catch { notice = Notice(text: "Some of that account’s files could not be deleted. \(error.localizedDescription)") }
@@ -196,7 +198,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
 
     private func eraseEverythingForATest() {
         #if DEBUG
-        for a in ((try? AccountBook.load())?.accounts ?? []) { for n in Secrets.Name.allCases { try? Secrets.write(nil, n, a.id) }; SyncState.forget(a.id) }
+        for a in ((try? AccountBook.load())?.accounts ?? []) { for n in Secrets.Name.allCases { try? Secrets.write(nil, n, a.id) }; SyncState.forget(a.id); leaveSafari(a.school) }
         try? FileManager.default.removeItem(at: AccountBook.root)
         if let d = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: d) }
         #endif

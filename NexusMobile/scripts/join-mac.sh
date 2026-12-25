@@ -9,7 +9,7 @@ ID="dev.nexus.$(echo "$TEAM" | tr 'A-Z' 'a-z').mobile"; copy() { xcrun devicectl
 copy && cp "$T/code.txt" "$T/old.txt"; rm -f "$T/code.txt"
 TEST_RUNNER_OWN_FOLDER="Nexus Dev" LIMIT=480 ./scripts/device.sh own testShareWithTheMac & p=$!
 while kill -0 $p 2>/dev/null; do sleep 4; copy && ! cmp -s "$T/code.txt" "$T/old.txt" && break; done
-if [ -s "$T/code.txt" ]; then
+if [ -s "$T/code.txt" ] && ! cmp -s "$T/code.txt" "$T/old.txt"; then      # an old code is no code
   echo "  $(date +%H:%M:%S) the Mac has the code"; for x in $(pgrep -x "Nexus Desk Dev"); do kill "$x"; done; sleep 1
   open -n --env NEXUSDESK_HOME="$DATA" --env NEXUSDESK_ICLOUD=1 --env NEXUSDESK_SYNC="$F" --env NEXUSDESK_JOIN="$T/code.txt" "$A"
 fi

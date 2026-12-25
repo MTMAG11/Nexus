@@ -82,14 +82,17 @@ public enum BridgeHost {
 
     public static func handle(_ message: Data, database: URL = AppPaths.database, inbox: URL = AppPaths.inbox,
                               now: Date = Date()) -> Response {
+        handle(message, beside: database, inbox: inbox, now: now) { FileManager.default.fileExists(atPath: database.path) ? try Store.snapshot(of: database) : AppData() }
+    }
+    /// The same from what somebody else has read: on a phone Safari's part of Nexus may not open the app's database (see `ExtensionShelf`).
+    static func handle(_ message: Data, beside database: URL, inbox: URL, now: Date, reading: () throws -> AppData) -> Response {
         do {
             guard message.count <= ExtensionImport.maxBytes,
                   (try? JSONGuard.checkDepth(message, limit: 9)) != nil,
                   let request = try? JSONDecoder().decode(Request.self, from: message) else {
                 throw StoreError("The request could not be understood.")
             }
-            let exists = FileManager.default.fileExists(atPath: database.path)
-            let data = exists ? try Store.snapshot(of: database) : AppData()
+            let data = try reading()
             let last = SyncHistory.lastSuccess(.browserExtension, in: data).map { ISO8601DateFormatter().string(from: $0) }
             switch request.type {
             case "ping":
@@ -133,9 +136,9 @@ public enum BridgeHost {
     /// A request that names an account must name the one Desk is linked to. Anything else is refused and nothing is changed: it
     /// is a stale tab, another account or an old exchange, never a reason to touch what is held.
     private static func refusal(_ request: Request, linked: SyncAccount?) -> Response? {
-        guard let linked else { return Response(ok: false, error: "Link Nexus Desk to the extension first.", code: "not-linked") }
+        guard let linked else { return Response(ok: false, error: "Link \(AppPaths.productName) to the extension first.", code: "not-linked") }
         guard let who = request.account, who.isValid, who == linked else {
-            return Response(ok: false, error: "Nexus Desk is linked to a different Schoology account.", code: "other-account")
+            return Response(ok: false, error: "\(AppPaths.productName) is linked to a different Schoology account.", code: "other-account")
         }
         return nil
     }
@@ -152,7 +155,7 @@ public enum BridgeHost {
             return Response(ok: true)
         case "clear":
             guard let who = request.account, who.isValid else { return Response(ok: false, error: "The request could not be understood.", code: "refused") }
-            if let linked, linked != who { return Response(ok: false, error: "Nexus Desk is linked to a different Schoology account.", code: "other-account") }
+            if let linked, linked != who { return Response(ok: false, error: "\(AppPaths.productName) is linked to a different Schoology account.", code: "other-account") }
             GradeShare.stageClear(account: who, inbox: inbox)
             return Response(ok: true)
         default:
@@ -162,7 +165,7 @@ public enum BridgeHost {
 
     /// Pictures: which are held, one part of one, or a part being sent. Needs protocol 3 and is never part of an older exchange.
     private static func asset(_ request: Request, linked: SyncAccount?, inbox: URL) -> Response {
-        guard (request.protocolNumber ?? 0) >= 3 else { return Response(ok: false, error: "Update Nexus Desk or Nexus Extension so their sync versions match.", code: "version") }
+        guard (request.protocolNumber ?? 0) >= 3 else { return Response(ok: false, error: "Update \(AppPaths.productName) or Nexus Extension so their sync versions match.", code: "version") }
         if let no = refusal(request, linked: linked) { return no }
         switch request.action {
         case "list":
@@ -172,7 +175,7 @@ public enum BridgeHost {
             return Response(ok: true, part: part)
         case "put":
             guard let p = request.asset else { return Response(ok: false, error: "The request could not be understood.") }
-            if AssetStore.usedBytes() >= AssetStore.budgetBytes { return Response(ok: false, error: "Nexus Desk has no room for more pictures.", code: "full") }
+            if AssetStore.usedBytes() >= AssetStore.budgetBytes { return Response(ok: false, error: "\(AppPaths.productName) has no room for more pictures.", code: "full") }
             return AssetStore.receive(p, inbox: inbox, owner: linked?.scope) ? Response(ok: true) : Response(ok: false, error: "That picture could not be accepted.", code: "refused")
         default:
             return Response(ok: false, error: "Unknown request.")
@@ -182,7 +185,7 @@ public enum BridgeHost {
     /// Exchanging values. The database is only read; what arrives is queued for the app like an import.
     private static func sync(_ request: Request, data: AppData, database: URL, inbox: URL, now: Date) throws -> Response {
         guard let number = request.protocolNumber, (1...SharedSync.protocolVersion).contains(number) else {
-            return Response(ok: false, error: "Update Nexus Desk or Nexus Extension so their sync versions match.", code: "version")
+            return Response(ok: false, error: "Update \(AppPaths.productName) or Nexus Extension so their sync versions match.", code: "version")
         }
         guard let account = request.account, account.isValid, let replica = request.replica, SharedSync.isReplica(replica) else {
             throw StoreError("The request could not be understood.")
@@ -197,7 +200,7 @@ public enum BridgeHost {
         }
         let linked = data.syncLink?.account
         if let linked, linked != account {
-            return Response(ok: false, error: "Nexus Desk is linked to a different Schoology account.", code: "other-account")
+            return Response(ok: false, error: "\(AppPaths.productName) is linked to a different Schoology account.", code: "other-account")
         }
         var saved = data.sharedValues.filter { $0.account == account.scope && !TaskSync.isTask($0.key) && (calendar || CalendarSync.kind(of: $0.key) == nil) && (look || LookSync.kind(of: $0.key) == nil) }.map(\.wire)
         if request.preview == true {
@@ -207,7 +210,7 @@ public enum BridgeHost {
             }
         } else {
             guard linked != nil || request.link == true else {
-                return Response(ok: false, error: "Nexus Desk isn't linked to this account. Connect again from the extension.", code: "not-linked")
+                return Response(ok: false, error: "\(AppPaths.productName) isn't linked to this account. Connect again from the extension.", code: "not-linked")
             }
             // Only what the app doesn't have yet is queued, so a quiet round writes nothing.
             let known = Dictionary(saved.map { ($0.slot, $0.at) }, uniquingKeysWith: { a, _ in a })
