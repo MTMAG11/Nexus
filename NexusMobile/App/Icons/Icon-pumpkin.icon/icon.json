@@ -1,0 +1,166 @@
+{
+ "fill-specializations": [
+  {
+   "value": {
+    "linear-gradient": [
+     "srgb:0.41569,0.29412,0.75294,1.00000",
+     "srgb:0.16471,0.09020,0.37647,1.00000"
+    ],
+    "orientation": {
+     "start": {
+      "x": 0.5,
+      "y": 0
+     },
+     "stop": {
+      "x": 0.5,
+      "y": 1
+     }
+    }
+   }
+  },
+  {
+   "appearance": "dark",
+   "value": {
+    "linear-gradient": [
+     "srgb:0.17255,0.11373,0.34510,1.00000",
+     "srgb:0.05098,0.02745,0.12549,1.00000"
+    ],
+    "orientation": {
+     "start": {
+      "x": 0.5,
+      "y": 0
+     },
+     "stop": {
+      "x": 0.5,
+      "y": 1
+     }
+    }
+   }
+  }
+ ],
+ "groups": [
+  {
+   "layers": [
+    {
+     "name": "0-0",
+     "glass": false,
+     "image-name-specializations": [
+      {
+       "value": "0-0.svg"
+      },
+      {
+       "appearance": "tinted",
+       "value": "0-0-mono.svg"
+      }
+     ]
+    }
+   ],
+   "shadow": {
+    "kind": "none",
+    "opacity": 0
+   },
+   "specular": false,
+   "translucency": {
+    "enabled": false,
+    "value": 0.35
+   }
+  },
+  {
+   "layers": [
+    {
+     "name": "1-0",
+     "glass": true,
+     "image-name-specializations": [
+      {
+       "value": "1-0.svg"
+      },
+      {
+       "appearance": "tinted",
+       "value": "1-0-mono.svg"
+      }
+     ]
+    },
+    {
+     "name": "1-1",
+     "glass": true,
+     "image-name-specializations": [
+      {
+       "value": "1-1.svg"
+      },
+      {
+       "appearance": "tinted",
+       "value": "1-1-mono.svg"
+      }
+     ]
+    }
+   ],
+   "shadow": {
+    "kind": "neutral",
+    "opacity": 0.45
+   },
+   "specular": true,
+   "translucency": {
+    "enabled": true,
+    "value": 0.35
+   }
+  },
+  {
+   "layers": [
+    {
+     "name": "2-0",
+     "glass": true,
+     "image-name-specializations": [
+      {
+       "value": "2-0.svg"
+      },
+      {
+       "appearance": "tinted",
+       "value": "2-0-mono.svg"
+      }
+     ]
+    }
+   ],
+   "shadow": {
+    "kind": "neutral",
+    "opacity": 0.45
+   },
+   "specular": true,
+   "translucency": {
+    "enabled": true,
+    "value": 0.35
+   }
+  },
+  {
+   "layers": [
+    {
+     "name": "3-0",
+     "glass": true,
+     "image-name-specializations": [
+      {
+       "value": "3-0.svg"
+      },
+      {
+       "appearance": "tinted",
+       "value": "3-0-mono.svg"
+      }
+     ]
+    }
+   ],
+   "shadow": {
+    "kind": "neutral",
+    "opacity": 0.45
+   },
+   "specular": true,
+   "translucency": {
+    "enabled": true,
+    "value": 0.35
+   }
+  }
+ ],
+ "supported-platforms": {
+  "circles": [
+   "watchOS"
+  ],
+  "squares": "shared"
+ }
+}

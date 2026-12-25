@@ -599,6 +599,10 @@ public struct Preferences: Record {
     public var look: LookState?
     /// Your own pictures, kept until you delete them, whether or not a course shows them.
     public var pictures: [OwnPicture]?
+    /// The icon of Nexus Desk, on this Mac. Nil: the one it comes with.
+    public var deskIcon: DeskIcon?
+    /// The icon goes along when the theme changes.
+    public var deskIconMatches: Bool?
     /// Dashboard sections in the order you chose, and the ones you hid. Nil means the standard layout.
     public var dashboardOrder: [String]?
     public var dashboardHidden: [String]?

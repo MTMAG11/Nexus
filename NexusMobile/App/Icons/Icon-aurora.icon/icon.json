@@ -1,0 +1,141 @@
+{
+ "fill-specializations": [
+  {
+   "value": {
+    "linear-gradient": [
+     "srgb:0.05882,0.56078,0.61176,1.00000",
+     "srgb:0.07843,0.22745,0.47843,1.00000"
+    ],
+    "orientation": {
+     "start": {
+      "x": 0.5,
+      "y": 0
+     },
+     "stop": {
+      "x": 0.5,
+      "y": 1
+     }
+    }
+   }
+  },
+  {
+   "appearance": "dark",
+   "value": {
+    "linear-gradient": [
+     "srgb:0.04314,0.23529,0.29020,1.00000",
+     "srgb:0.02745,0.05882,0.14902,1.00000"
+    ],
+    "orientation": {
+     "start": {
+      "x": 0.5,
+      "y": 0
+     },
+     "stop": {
+      "x": 0.5,
+      "y": 1
+     }
+    }
+   }
+  }
+ ],
+ "groups": [
+  {
+   "layers": [
+    {
+     "name": "0-0",
+     "glass": true,
+     "image-name-specializations": [
+      {
+       "value": "0-0.svg"
+      },
+      {
+       "appearance": "tinted",
+       "value": "0-0-mono.svg"
+      }
+     ]
+    },
+    {
+     "name": "0-1",
+     "glass": true,
+     "image-name-specializations": [
+      {
+       "value": "0-1.svg"
+      },
+      {
+       "appearance": "tinted",
+       "value": "0-1-mono.svg"
+      }
+     ]
+    }
+   ],
+   "shadow": {
+    "kind": "neutral",
+    "opacity": 0.45
+   },
+   "specular": true,
+   "translucency": {
+    "enabled": true,
+    "value": 0.6
+   }
+  },
+  {
+   "layers": [
+    {
+     "name": "1-0",
+     "glass": true,
+     "image-name-specializations": [
+      {
+       "value": "1-0.svg"
+      },
+      {
+       "appearance": "tinted",
+       "value": "1-0-mono.svg"
+      }
+     ]
+    }
+   ],
+   "shadow": {
+    "kind": "neutral",
+    "opacity": 0.45
+   },
+   "specular": true,
+   "translucency": {
+    "enabled": true,
+    "value": 0.6
+   }
+  },
+  {
+   "layers": [
+    {
+     "name": "2-0",
+     "glass": true,
+     "image-name-specializations": [
+      {
+       "value": "2-0.svg"
+      },
+      {
+       "appearance": "tinted",
+       "value": "2-0-mono.svg"
+      }
+     ],
+     "opacity": 0.65
+    }
+   ],
+   "shadow": {
+    "kind": "neutral",
+    "opacity": 0.45
+   },
+   "specular": true,
+   "translucency": {
+    "enabled": true,
+    "value": 0.6
+   }
+  }
+ ],
+ "supported-platforms": {
+  "circles": [
+   "watchOS"
+  ],
+  "squares": "shared"
+ }
+}

@@ -15,7 +15,7 @@ final class AppearanceTests: PhoneCase {
     func testArtworkGoesOnACourseAndBehindThePages() {
         launch(); app.buttons["settings"].tap(); press("appearance"); app.segmentedControls.buttons["Artwork"].tap(); sleep(2); shot("library-artwork"); let f = app.searchFields.firstMatch; focus(f); f.typeText("horizon"); still(el("art-event-horizon")).tap()
         XCTAssertFalse(still(app.buttons["apply"]).isEnabled, "nothing is chosen yet"); let shown = el("stage-art").label; app.buttons["Next picture"].tap(); XCTAssertNotEqual(el("stage-art").label, shown, "the next one, without going back"); app.buttons["Previous picture"].tap(); XCTAssertEqual(el("stage-art").label, shown); press("put-Algebra 2"); press("put-pages"); app.buttons["Star"].tap(); sleep(2); shot("art-stage"); app.buttons["apply"].tap(); gone("stage-art")
-        app.segmentedControls.buttons["My Library"].tap(); see("art-event-horizon", 8, "the star keeps it"); shot("library-mine"); again(); shot("own-back"); tab("Courses"); sleep(1); shot("own-back-courses")
+        app.segmentedControls.buttons["Mine"].tap(); see("art-event-horizon", 8, "the star keeps it"); shot("library-mine"); again(); shot("own-back"); tab("Courses"); sleep(1); shot("own-back-courses")
         press("course-Algebra 2"); app.buttons["course-options"].tap(); app.buttons["Customize"].tap(); press("choose-art"); XCTAssertTrue(see("art-neon-alley").exists); let g = app.searchFields.firstMatch; focus(g); g.typeText("horizon"); XCTAssertTrue(still(el("art-event-horizon")).isSelected, "the course has the picture")
     }
     func testCourseIsMine() {
@@ -35,7 +35,7 @@ final class AppearanceTests: PhoneCase {
     func testTheWholeLibraryScrolls() {
         launch(); app.buttons["settings"].tap(); press("appearance"); app.segmentedControls.buttons["Artwork"].tap(); sleep(1)
         for _ in 0..<7 { app.swipeUp(velocity: .fast) }; for _ in 0..<4 { app.swipeDown(velocity: .fast) }
-        app.segmentedControls.buttons["My Library"].tap(); XCTAssertTrue(app.segmentedControls.buttons["My Library"].isSelected, "the three parts stay in reach"); app.segmentedControls.buttons["Artwork"].tap(); app.swipeUp(); sleep(1); shot("library-deep")
+        app.segmentedControls.buttons["Mine"].tap(); XCTAssertTrue(app.segmentedControls.buttons["Mine"].isSelected, "the three parts stay in reach"); app.segmentedControls.buttons["Artwork"].tap(); app.swipeUp(); sleep(1); shot("library-deep")
     }
     /// A picture from the old scenes, taken when one was chosen before.
     func testAnyPictureCanBeChosen() {
@@ -43,5 +43,19 @@ final class AppearanceTests: PhoneCase {
         for (id, word) in [("snow-fox", "fox"), ("aurora", "aurora"), ("balloons", "balloons")] {
             choose(id, word); XCTAssertTrue(app.buttons["save"].isEnabled); press("choose-art"); let f = app.searchFields.firstMatch; focus(f); f.typeText(word); XCTAssertTrue(still(el("scene-" + id)).isSelected, "\(id) is chosen"); app.navigationBars.buttons.firstMatch.tap(); app.navigationBars.buttons.firstMatch.tapIfThere(); see("nickname")
         }
+    }
+}
+
+/// The icon on the home screen, which iOS changes and says so.
+final class IconTests: PhoneCase {
+    private var word: XCUIElement { XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch }
+    private func agree() { for a in [word, app.alerts.firstMatch] where a.waitForExistence(timeout: 4) { a.buttons.firstMatch.tap(); return } }
+    func testAnIconIsPutOnKeptAndTakenBack() {
+        launch(); app.buttons["settings"].tap(); press("appearance"); app.segmentedControls.buttons["Icons"].tap(); see("icon-nexus"); sleep(2); shot("icons")
+        if app.buttons["icon-reset"].exists { app.buttons["icon-reset"].tap(); agree() }
+        let f = app.searchFields.firstMatch; focus(f); f.typeText("moon"); gone("icon-nexus"); still(el("icon-moon")).tap(); agree(); XCTAssertTrue(el("icon-moon").isSelected); shot("icon-moon")
+        again(); app.buttons["settings"].tap(); press("appearance"); app.segmentedControls.buttons["Icons"].tap(); XCTAssertEqual(see("icon-worn").label, "Moon", "after the app was closed")
+        el("icon-matches").switches.firstMatch.tap(); agree(); XCTAssertNotEqual(see("icon-worn").label, "Moon", "the one that goes with the theme")
+        if app.buttons["icon-reset"].exists { app.buttons["icon-reset"].tap(); agree() }; XCTAssertEqual(see("icon-worn").label, "Nexus"); app.segmentedControls.buttons["Themes"].tap()
     }
 }

@@ -13,11 +13,13 @@ targets:
   NexusMobile:
     type: application
     platform: iOS
+    configFiles: { Debug: Config/Icons.xcconfig, Release: Config/Icons.xcconfig }      # the icons there are to choose from: Artwork/icons.py
     sources:
       - App/Sources
       - Common
       - Glance
       - { path: App/Assets.xcassets }
+      - { path: App/Icons, buildPhase: resources }
       - { path: App/Readers, buildPhase: resources }
       # The extension's own files, used as they are: one set of page readers, one set of artwork.
       - { path: ../NexusExtension/src/media/pixel, group: Shared from the extension, buildPhase: resources, includes: ["*.gif"] }
@@ -30,7 +32,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(NEXUS_ID).mobile
         PRODUCT_NAME: NexusMobile
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_APPICON_NAME: Icon-nexus
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
     entitlements: { path: App/Nexus.entitlements, properties: { com.apple.security.application-groups: [group.$(NEXUS_ID)] } }
     info:
@@ -83,6 +85,7 @@ targets:
   NexusOne:
     type: application
     platform: iOS
+    configFiles: { Debug: Config/Icons.xcconfig, Release: Config/Icons.xcconfig }      # the icons there are to choose from: Artwork/icons.py
     sources:
       - App/Sources
       - Common
@@ -92,6 +95,7 @@ targets:
       - Enhanced/App/SchoolPage.swift
       - Enhanced/App/Places.swift
       - { path: App/Assets.xcassets }
+      - { path: App/Icons, buildPhase: resources }
       - { path: App/Readers, buildPhase: resources }
       - { path: Enhanced/Built, type: folder, buildPhase: resources }      # the extension, run by the app itself
       - { path: ../NexusExtension/src/media/pixel, group: Shared from the extension, buildPhase: resources, includes: ["*.gif"] }
@@ -100,7 +104,7 @@ targets:
       - { path: ../NexusExtension/src/scanner.js, group: Shared from the extension, buildPhase: resources }
       - { path: ../NexusExtension/src/shared.js, group: Shared from the extension, buildPhase: resources }
     dependencies: [{ target: OneSafari, embed: true }, { target: OneWidgets, embed: true }, { package: NexusShared, product: NexusCore }, { package: NexusShared, product: NexusArt }]
-    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(NEXUS_ID).$(NEXUS_ONE_AS), PRODUCT_NAME: NexusOne, SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) NEXUS_ONE", ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon, ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor } }
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(NEXUS_ID).$(NEXUS_ONE_AS), PRODUCT_NAME: NexusOne, SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) NEXUS_ONE", ASSETCATALOG_COMPILER_APPICON_NAME: Icon-nexus, ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor } }
     entitlements: { path: One/Nexus.entitlements, properties: { com.apple.security.application-groups: [group.$(NEXUS_ID)] } }
     info:
       path: One/Info.plist

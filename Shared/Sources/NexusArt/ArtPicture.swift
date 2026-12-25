@@ -12,7 +12,7 @@ public typealias ArtPlatformView = NSView
 
 /// The artwork's files: a film the hardware plays, a still of it, and a wide still for behind the pages.
 public enum ArtFiles {
-    public enum Kind: String, Sendable { case film = ".mp4", still = "-still.avif", wide = "-wide.avif" }
+    public enum Kind: String, Sendable { case film = ".mp4", still = "-still.avif", wide = "-wide.avif", icon = "-icon.avif", darkIcon = "-icon-dark.avif" }
     public static func url(_ name: String, _ kind: Kind) -> URL? {
         guard name.range(of: "^[a-z0-9-]{1,40}$", options: .regularExpression) != nil else { return nil }
         let u = Bundle.module.bundleURL, file = name + kind.rawValue
@@ -38,6 +38,19 @@ public enum ArtFiles {
         }
         if let image { cache.setObject(image, forKey: (name + kind.rawValue) as NSString, cost: image.bytesPerRow * image.height) }
         return image
+    }
+}
+
+/// One of the app's icons, as the home screen shows it.
+public struct IconPicture: View {
+    @Environment(\.colorScheme) private var scheme
+    @State private var image: CGImage?
+    private let id: String
+    public init(_ icon: AppIcon) { id = icon.id }
+    public var body: some View {
+        let kind: ArtFiles.Kind = scheme == .dark ? .darkIcon : .icon
+        ZStack { if let i = ArtStills.ready(id, kind) ?? image { Image(decorative: i, scale: 1).resizable().interpolation(.high) } else { Color.clear } }
+            .aspectRatio(1, contentMode: .fit).task(id: kind.rawValue) { image = await ArtStills.load(id, kind) }
     }
 }
 

@@ -258,6 +258,7 @@ final class AppModel {
         }
         tick()
         reschedule()
+        DockIcon.wear(self)
     }
 
     /// The time the app works from. Debug builds can pin it (`NEXUSDESK_NOW=2026-12-17T10:20:00`, local time) to look at a moment of the day.
@@ -352,6 +353,7 @@ final class AppModel {
         reschedule()
         devices.soon(self)
         leaveGlanceSoon()
+        DockIcon.wear(self)
     }
 
     /// What the student's iPhone reminds them of already.

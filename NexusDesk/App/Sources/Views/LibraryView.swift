@@ -5,7 +5,7 @@ import NexusArt
 
 /// Themes, artwork and the student's own, to look through. A theme is worn by the whole app while it is tried; nothing is saved until Apply.
 struct LibraryView: View {
-    enum Part: String, CaseIterable { case themes = "Themes", artwork = "Artwork", mine = "My Library" }
+    enum Part: String, CaseIterable { case themes = "Themes", artwork = "Artwork", icons = "Icons", mine = "My Library" }
     @Environment(AppModel.self) private var model
     @Environment(\.desk) private var desk
     @AppStorage("libraryPart") private var part = Part.themes
@@ -27,18 +27,19 @@ struct LibraryView: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 12) {
                     Picker("Library", selection: $part) { ForEach(Part.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).labelsHidden().fixedSize()
-                    TextField("Search", text: $query, prompt: Text(part == .artwork ? "Rain, flowers, city…" : "Space, cozy, dark…")).textFieldStyle(.roundedBorder).frame(maxWidth: 260)
+                    TextField("Search", text: $query, prompt: Text(part == .artwork ? "Rain, flowers, city…" : part == .icons ? "Pixel, retro, moon…" : "Space, cozy, dark…")).textFieldStyle(.roundedBorder).frame(maxWidth: 260)
                     Spacer()
                     Button { surprise() } label: { Label("Surprise Me", systemImage: "shuffle") }
                     Button { tuning = true } label: { Label("Fine-tune", systemImage: "slider.horizontal.3") }
                 }
-                if part != .mine { chips }
+                if part == .themes || part == .artwork { chips }
             }
             .padding(.horizontal, 20).padding(.vertical, 14)
             ScrollView {
                 switch part {
                 case .themes: grid(themes) { t in ThemeCell(id: t) }.padding(20)
                 case .artwork: artwork.padding(20)
+                case .icons: IconGallery(query: query).padding(20)
                 case .mine: mine.padding(20)
                 }
             }
@@ -82,7 +83,8 @@ struct LibraryView: View {
             .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
     }
     private func surprise() {
-        if part == .artwork { if let a = ArtLibrary.search(query, collection: group).randomElement() { stage = .init(ref: "lib:" + a.id, title: a.title) } }
+        if part == .icons { if let i = AppIcons.search(query).filter({ $0 != model.deskIcon?.icon }).randomElement() { model.wear(icon: i.id == AppIcons.standard ? nil : DeskIcon(ref: "lib:" + i.id)) } }
+        else if part == .artwork { if let a = ArtLibrary.search(query, collection: group).randomElement() { stage = .init(ref: "lib:" + a.id, title: a.title) } }
         else { let l = part == .mine ? ArtLibrary.themes().map(\.id) : themes; model.tryingTheme = l.filter { $0 != "system" && $0 != model.tryingTheme }.randomElement() }
     }
 

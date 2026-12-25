@@ -188,6 +188,16 @@ enum DemoData {
                 }
                 NSApp.terminate(nil); return
             }
+            if let file = env["NEXUSDESK_ICON"] {                      // the Dock icon: one of the list, a picture of one's own, the theme's, and none; and the gallery
+                func keep(_ n: String, _ rep: NSBitmapImageRep?) { try? rep?.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/\(n).png")) }
+                @MainActor func dock(_ n: String) async { try? await Task.sleep(for: .seconds(1)); keep(n, NSApp.applicationIconImage?.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:))) }
+                await dock("dock-own"); model.wear(icon: DeskIcon(ref: "lib:pixel-cat")); await dock("dock-cat")
+                _ = model.keepPicture(at: URL(fileURLWithPath: file)); if let p = model.data.preferences.pictures?.first { model.wear(icon: DeskIcon(ref: "asset:" + p.id, focus: ArtFocus(x: 30, y: 0, zoom: 1.6))) }; await dock("dock-photo")
+                UserDefaults.standard.set("Icons", forKey: "libraryPart"); UserDefaults.standard.set("Appearance", forKey: "settingsTab"); model.section = .settings; try? await Task.sleep(for: .seconds(3))
+                if let v = NSApp.windows.first(where: { $0.isVisible && $0.title == "Appearance" })?.contentView?.superview, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) { v.cacheDisplay(in: v.bounds, to: rep); keep("gallery", rep) }
+                model.edit { $0.preferences.deskIconMatches = true; var l = $0.preferences.look ?? LookState(); l.theme = "ringed-giant"; $0.preferences.look = l }; await dock("dock-theme")
+                model.wear(icon: nil); await dock("dock-reset"); NSApp.terminate(nil); return
+            }
             if let t = env["NEXUSDESK_MENU"] {                       // text in the menu bar once froze the app: see whether it lives
                 UserDefaults.standard.set(true, forKey: "menuBarEnabled"); model.edit { $0.preferences.menuBarTitle = t }; try? await Task.sleep(for: .seconds(6))
                 FileHandle.standardError.write(Data("alive\n".utf8)); NSApp.terminate(nil); return

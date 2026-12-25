@@ -17,7 +17,7 @@ struct Piece: Identifiable, Hashable {
 
 /// Themes, artwork and the student's own, to look through and put on.
 struct AppearanceScreen: View {
-    enum Part: String, CaseIterable { case themes = "Themes", artwork = "Artwork", mine = "My Library" }
+    enum Part: String, CaseIterable { case themes = "Themes", artwork = "Artwork", icons = "Icons", mine = "Mine" }
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
     @AppStorage("libraryPart") private var kept = Part.themes.rawValue
@@ -32,6 +32,7 @@ struct AppearanceScreen: View {
                 switch part {
                 case .themes: ThemeGrid(query: query) { trying = $0 }
                 case .artwork: ArtGrid(query: query) { stage = $0 }
+                case .icons: IconGrid(query: query)
                 case .mine: MyLibrary(trying: $trying, stage: $stage)
                 }
             }
@@ -42,7 +43,7 @@ struct AppearanceScreen: View {
                 .pickerStyle(.segmented).padding(.horizontal, 16).padding(.bottom, 8).background(look.ground).dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
         .scrollDismissesKeyboard(.immediately)
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: part == .themes ? "Space, cozy, dark…" : "Rain, flowers, city…")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: part == .themes ? "Space, cozy, dark…" : part == .icons ? "Pixel, retro, moon…" : "Rain, flowers, city…")
         .screen(look).navigationTitle("Appearance").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { NavigationLink { FineTuneScreen() } label: { Label("Fine-tune", systemImage: "slider.horizontal.3") }.accessibilityIdentifier("fine-tune") }
@@ -64,6 +65,65 @@ extension MobileModel {
     func themeName(_ id: String) -> String { id == "system" ? "Automatic" : Themes.builtin.first { $0.id == id }?.name ?? data.presets.first { $0.presetID == id }?.name ?? id }
     func star(_ key: String) { change { var l = $0.preferences.look ?? LookState(); l.star(key); $0.preferences.look = l } }
     func isStarred(_ key: String) -> Bool { data.preferences.look?.isStarred(key) == true }
+}
+
+// MARK: Icons
+
+/// The app's icon on the home screen. One touch puts it on; iOS says so itself.
+@MainActor enum HomeIcon {
+    static var now: AppIcon { AppIcons.named(UIApplication.shared.alternateIconName) }
+    static func wear(_ i: AppIcon) async throws { if i != now { try await UIApplication.shared.setAlternateIconName(i.alternate) } }
+}
+private struct IconGrid: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    @Environment(\.colorScheme) private var scheme
+    @AppStorage("iconMatches") private var matches = false
+    @State private var worn = HomeIcon.now
+    @State private var problem: String?
+    var query: String
+    private func wear(_ i: AppIcon) { problem = nil; worn = i; Task { do { try await HomeIcon.wear(i) } catch { problem = "iOS did not change the icon. Try again." }; worn = HomeIcon.now } }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            if query.isEmpty {
+                HStack(spacing: 14) {
+                    IconPicture(worn).frame(width: 74).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(worn.name).font(.headline).foregroundStyle(look.ink).accessibilityIdentifier("icon-worn")
+                        if worn.id != AppIcons.standard { Button("Reset") { matches = false; wear(AppIcons.find(AppIcons.standard)!) }.font(.subheadline.weight(.medium)).frame(minHeight: 32).accessibilityIdentifier("icon-reset") }
+                    }
+                    Spacer(minLength: 8)
+                }
+                .padding(.horizontal, 16)
+                Toggle("Match the theme", isOn: $matches).foregroundStyle(look.ink).padding(.horizontal, 16).accessibilityIdentifier("icon-matches")
+                    .onChange(of: matches) { if matches { wear(AppIcons.matching(model.theme(model.data.preferences.look?.theme ?? "system", dark: scheme == .dark))) } }
+            }
+            if let problem { Text(problem).font(.callout).foregroundStyle(look.warning).padding(.horizontal, 16) }
+            ForEach(AppIcons.shelves, id: \.self) { s in
+                let list = AppIcons.search(query, shelf: s)
+                if !list.isEmpty {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text(s).font(.headline).foregroundStyle(look.ink).accessibilityAddTraits(.isHeader)
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 76, maximum: 110), spacing: 14, alignment: .top)], alignment: .leading, spacing: 14) { ForEach(list) { cell($0) } }
+                    }
+                    .padding(.horizontal, 16)
+                }
+            }
+            if AppIcons.search(query).isEmpty { EmptyNote(symbol: "magnifyingglass", title: "Nothing found", text: "Try another word.") }
+        }
+    }
+    private func cell(_ i: AppIcon) -> some View {
+        let on = i == worn
+        return Button { matches = false; wear(i) } label: {
+            VStack(spacing: 7) {
+                IconPicture(i).padding(4).overlay { if on { RoundedRectangle(cornerRadius: 21, style: .continuous).strokeBorder(look.accent, lineWidth: 3) } }
+                    .overlay(alignment: .bottomTrailing) { if on { Image(systemName: "checkmark.circle.fill").font(.title3).symbolRenderingMode(.palette).foregroundStyle(look.ground, look.accent) } }
+                Text(i.name).font(.caption).foregroundStyle(on ? look.ink : look.quiet).lineLimit(2).multilineTextAlignment(.center)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityElement(children: .ignore).accessibilityLabel(i.name).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton).accessibilityIdentifier("icon-" + i.id)
+    }
 }
 
 struct Chips: View {
@@ -190,7 +250,7 @@ struct ThemeStage: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 10) {
                 HStack { Text(model.themeName(id)).font(.system(.title3, design: t.design).weight(.semibold)).accessibilityIdentifier("stage-name"); Spacer(); if can { Toggle("Course pictures too", isOn: $covers).font(.subheadline).fixedSize().accessibilityIdentifier("dress") } }.frame(minHeight: 34)
-                Button { let old = model.data.preferences.look?.theme; model.change(old == (id == "system" ? nil : id) ? nil : "Wearing \(model.themeName(id))") { $0.wear(id == "system" ? nil : spec, dressing: covers && can) }; dismiss() } label: { Text("Apply").font(.headline).foregroundStyle(t.onAccent).frame(maxWidth: .infinity, minHeight: 50).background(t.accent, in: RoundedRectangle(cornerRadius: max(8, t.corner), style: .continuous)) }
+                Button { let old = model.data.preferences.look?.theme; model.change(old == (id == "system" ? nil : id) ? nil : "Wearing \(model.themeName(id))") { $0.wear(id == "system" ? nil : spec, dressing: covers && can) }; dismiss(); if UserDefaults.standard.bool(forKey: "iconMatches") { Task { try? await Task.sleep(for: .seconds(0.6)); try? await HomeIcon.wear(AppIcons.matching(spec)) } } } label: { Text("Apply").font(.headline).foregroundStyle(t.onAccent).frame(maxWidth: .infinity, minHeight: 50).background(t.accent, in: RoundedRectangle(cornerRadius: max(8, t.corner), style: .continuous)) }
                     .buttonStyle(.plain).accessibilityIdentifier("apply")
             }
             .padding(.horizontal, 18).padding(.top, 12).padding(.bottom, 6).foregroundStyle(t.ink).tint(t.accent).background { t.panel.overlay(alignment: .top) { t.line.frame(height: 1) }.ignoresSafeArea() }
@@ -387,7 +447,7 @@ extension MobileModel {
         do {
             let id = try await Task.detached { try PictureIntake.keep(raw, in: folder, inUse: used) }.value
             guard book.currentID == name else { return nil }; change { $0.keepPicture(OwnPicture(id: id, name: "My picture")) }; return "asset:" + id
-        } catch PictureIntake.Refused.full { notice = Notice(text: "There is no room for more pictures. Remove some from My Library first.") } catch { notice = Notice(text: "That picture could not be read.") }
+        } catch PictureIntake.Refused.full { notice = Notice(text: "There is no room for more pictures. Remove some from Mine first.") } catch { notice = Notice(text: "That picture could not be read.") }
         return nil
     }
 }
