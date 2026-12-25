@@ -3,7 +3,7 @@
 name: Nexus Mobile
 on:
   push:
-    branches: [main, dev, feature/mobile-alpha]     # a workflow that main does not have yet cannot be started by hand
+    branches: [main, feature/mobile-alpha]     # a workflow that main does not have yet cannot be started by hand
     paths:
       - 'NexusMobile/**'
       - 'Shared/**'
@@ -59,3 +59,19 @@ jobs:
         with:
           name: mobile-tests
           path: NexusMobile/mobile.xcresult
+  # Red is a check that failed; grey is a run for which GitHub had no Mac free. See scripts/ci-verdict.sh.
+  result:
+    name: Result
+    needs: mobile
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write      # to end its own run as "cancelled" when nothing was tried
+    steps:
+      - uses: actions/checkout@v5
+      - run: ./scripts/ci-verdict.sh "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANCEL: '1'

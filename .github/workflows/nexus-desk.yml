@@ -5,7 +5,7 @@
 name: Nexus Desk
 on:
   push:
-    branches: [main, dev]
+    branches: [main, feature/mobile-alpha]
     paths:
       - 'NexusDesk/**'
       - 'Shared/**'
@@ -36,32 +36,50 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# A newer push makes the older run pointless, and Macs at GitHub are scarce. On main every commit keeps its own.
+concurrency:
+  group: desk-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: true
 jobs:
-  test:
-    name: Desk checks and tests
+  # One Mac for all of it: two jobs meant waiting for two. Every step runs even when one before it failed, so nothing hides behind the first failure.
+  desk:
+    name: Desk checks, tests and app
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - name: Versions
-        run: sw_vers; swift --version
+        run: sw_vers; swift --version; xcodebuild -version
       - name: Static checks and Swift tests
         run: ./scripts/test.sh
         working-directory: NexusDesk
       - name: The shared core on Macs elsewhere
+        if: ${{ !cancelled() }}
         run: |
           swift build --build-tests
           for z in America/Los_Angeles Asia/Kolkata Pacific/Auckland; do echo "== $z"; TZ=$z swift test --skip-build || exit 1; done
         working-directory: Shared
       - name: The shared core still compiles for iOS
+        if: ${{ !cancelled() }}
         run: xcodebuild -scheme NexusShared-Package -destination 'generic/platform=iOS Simulator' -quiet build
         working-directory: Shared
-  build:
-    name: Build the app
-    runs-on: macos-15
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v5
-      - name: Build
+      - name: Build the app
+        if: ${{ !cancelled() }}
         run: ./scripts/build.sh
         working-directory: NexusDesk
+  # Red is a check that failed; grey is a run for which GitHub had no Mac free. See scripts/ci-verdict.sh.
+  result:
+    name: Result
+    needs: desk
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write      # to end its own run as "cancelled" when nothing was tried
+    steps:
+      - uses: actions/checkout@v5
+      - run: ./scripts/ci-verdict.sh "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANCEL: '1'
