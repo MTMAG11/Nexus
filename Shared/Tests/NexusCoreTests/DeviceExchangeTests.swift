@@ -158,12 +158,14 @@ import XCTest
 
     /// Withdrawing while files are being read, or while this device's own is being written, must hold and must reach the others.
     func testWithdrawingDuringAnExchangeHolds() async throws {
-        for moment in ["read", "write"] {
+        for moment in ["read phone", "read desk", "write"] {
             let desk = try device(), phone = try device(), t = Memory(), now = Date().timeIntervalSince1970 * 1000
             XCTAssertTrue(GradeShare.write(grades("A", at: now), to: desk.home.appendingPathComponent("Grades")))
             try DeviceExchange.shareGrades(true, home: desk.home); try await sync(phone, t); try await sync(desk, t); try await sync(phone, t)
             XCTAssertNotNil(seen(phone), moment)
-            t.during = { if $0.hasPrefix(moment) { t.during = nil; try DeviceExchange.shareGrades(false, home: desk.home, now: Date().addingTimeInterval(1)) } }
+            if moment == "write" { try desk.store.mutate { $0.tasks = [TaskItem(title: "Something to write")] } }
+            let own = DeviceExchange.name(desk.store.replica), awaited = moment == "read phone" ? "read " + DeviceExchange.name(phone.store.replica) : moment == "read desk" ? "read " + own : "write " + own; var came = false; defer { XCTAssertTrue(came, "\(moment) happened") }
+            t.during = { if $0 == awaited { came = true; t.during = nil; try DeviceExchange.shareGrades(false, home: desk.home, now: Date().addingTimeInterval(1)) } }
             try await sync(desk, t)
             XCTAssertFalse(DeviceExchange.sharesGrades(home: desk.home), "\(moment): the answer is not overwritten"); try await sync(phone, t)
             XCTAssertNil(seen(phone), "\(moment): the phone was told")
@@ -239,6 +241,30 @@ import XCTest
         XCTAssertEqual(Set(phone.store.data.assignments.map(\.title)), ["Lab report", "Quiz"])
         XCTAssertEqual(DueDate.day(phone.store.data.assignments.first { $0.title == "Lab report" }!.dueDate!, hasTime: false, calendar: .current).description, "2026-12-21")
         XCTAssertEqual(try DeviceExchange(account: account, key: key).envelope(phone.store.data, replica: "phone-1", home: phone.home).work?.payload.complete, false)
+    }
+    /// In iCloud each writing is an upload: a device with nothing new to say writes nothing, and one whose file was damaged or taken away writes it again.
+    func testWritesOnlyWhatIsNew() async throws {
+        let desk = try device(), phone = try device(), t = Memory(); var written: [String] = []
+        t.during = { if $0.hasPrefix("write ") { written.append(String($0.dropFirst(6))) } }
+        try desk.store.mutate { $0.tasks = [TaskItem(title: "Practice")] }; try await sync(desk, t); try await sync(phone, t); try await sync(desk, t); try await sync(phone, t); written = []
+        for _ in 0..<3 { try await sync(desk, t); try await sync(phone, t) }; XCTAssertEqual(written, [], "nothing changed, so nothing is written")
+        try desk.store.mutate { $0.tasks[0].title = "Practice more" }; try await sync(desk, t); let mine = DeviceExchange.name(desk.store.replica); XCTAssertEqual(written, [mine]); try await sync(phone, t); XCTAssertEqual(phone.store.data.tasks[0].title, "Practice more")
+        try await sync(phone, t); try await sync(desk, t); let whole = t.files[mine]!; t.files[mine] = Data(whole.prefix(whole.count / 2)); try await sync(desk, t)
+        if case .ok = DeviceExchange(account: account, key: key).open(t.files[mine]!, "device") {} else { XCTFail("cut short on its way, and not mended") }
+        t.files[mine] = nil; try await sync(desk, t); XCTAssertNotNil(t.files[mine], "taken away: put back")
+        written = []; try await sync(desk, t, DeviceExchange(account: account, key: PairingKey())); XCTAssertEqual(written, [mine], "a new key: written with it")
+    }
+    func testNewsIsNoticedWithoutReading() async throws {
+        let f = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString); try FileManager.default.createDirectory(at: f, withIntermediateDirectories: true); addTeardownBlock { try? FileManager.default.removeItem(at: f) }
+        let t = FolderTransport(folder: f), w = ExchangeWatch(), now = Date(); func news(_ s: Double) async -> Bool { await w.hasNews(t, mine: "desk.x", anywayAfter: 60, now: now.addingTimeInterval(s)) }
+        var n = await news(0); XCTAssertTrue(n, "nobody has looked yet"); try await t.write("phone.x", Data([1])); await w.begins(t, mine: "desk.x")
+        n = await news(11); XCTAssertFalse(n); try await t.write("desk.x", Data([1])); n = await news(22); XCTAssertFalse(n, "its own file is no news")
+        try await t.write("phone.x", Data([1, 2])); n = await news(25); XCTAssertFalse(n, "looked a moment ago"); n = await news(33); XCTAssertTrue(n, "the other device wrote")
+        await w.begins(t, mine: "desk.x"); n = await news(44); XCTAssertFalse(n); n = await news(75); XCTAssertTrue(n, "and after a while in any case")
+    }
+    func testAChangeThatWaitsIsKnownToBeDue() async throws {
+        let r = ExchangeRunner(); var ran = 0; XCTAssertFalse(r.isDue); r.soon(30) { ran += 100 }; XCTAssertTrue(r.isDue, "it waits a moment, and leaving the app must not lose it")
+        await r.run({ ran += 1; return DeviceExchange.Report() }) { _ in }; XCTAssertEqual(ran, 1); XCTAssertFalse(r.isDue, "said now, so not once more later")
     }
     func testOneExchangeAtATimeAndStoppingWaitsForItsEnd() async throws {
         let r = ExchangeRunner(); var began = 0, ended = 0, heard = 0

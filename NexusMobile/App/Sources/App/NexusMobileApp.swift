@@ -73,7 +73,7 @@ struct RootView: View {
         #endif
         .task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(5)); model.tick() } }
         .onChange(of: phase, initial: true) { _, p in
-            if p == .background { model.meetSafari(); NexusMobileApp.askForRefresh() }
+            if p == .background { model.finishSharing(); model.meetSafari(); NexusMobileApp.askForRefresh() }
             guard p == .active else { return }
             model.tick()
             Task {

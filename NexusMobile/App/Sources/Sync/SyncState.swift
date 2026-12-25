@@ -135,13 +135,26 @@ extension MobileModel {
         sync.problem = why
     }
 
+    /// While the app is open: something the Mac wrote appears by itself, without closing and opening the app.
+    func lookForNews() {
+        guard let id = book.currentID, let store, sync.isOn, !exchange.isDue, pairingKey != nil, UIApplication.shared.applicationState == .active else { return }
+        Task { if (try? await inFolder(id) { await self.watch.hasNews($0, mine: DeviceExchange.name(store.replica), anywayAfter: 60) }) == true, book.currentID == id, !exchange.isDue { await syncDevices() } }
+    }
+    /// A change made just before leaving the app is sent before iOS puts it to sleep.
+    func finishSharing() {
+        guard sync.isOn, exchange.isDue else { return }
+        var pass = UIBackgroundTaskIdentifier.invalid
+        func over() { guard pass != .invalid else { return }; UIApplication.shared.endBackgroundTask(pass); pass = .invalid }
+        pass = UIApplication.shared.beginBackgroundTask { Task { @MainActor in await self.exchange.stop(); over() } }
+        Task { await syncDevices(); over() }
+    }
     func syncDevices() async {
         guard let id = book.currentID, let store, let home, SyncState.folder(id) != nil, data.syncLink != nil else { return }
         guard pairingKey != nil else { if !isJoining { sync.problem = "This phone no longer has the key your devices share. Stop here, then set it up again." }; return }
         sync.isRunning = true
         await exchange.run({
             guard let account = self.data.syncLink?.account, let key = self.pairingKey, SyncState.folder(id) != nil else { throw CancellationError() }
-            return try await self.inFolder(id) { try await DeviceExchange(account: account, key: key, name: self.asDevice.name).run(store, via: $0, home: home) }
+            return try await self.inFolder(id) { await self.watch.begins($0, mine: DeviceExchange.name(store.replica)); return try await DeviceExchange(account: account, key: key, name: self.asDevice.name).run(store, via: $0, home: home) }
         }, done: { result in
             guard self.book.currentID == id else { return }
             switch result {

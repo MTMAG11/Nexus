@@ -8,7 +8,7 @@ final class AppearanceTests: PhoneCase {
     }
     func testCourseIsMine() {
         launch(); tab("Courses"); press("course-Algebra 2"); app.buttons["course-options"].tap(); app.buttons["Customize"].tap(); let f = see("nickname"); f.tap(); f.typeText("Maths")
-        app.keyboards.buttons["Done"].firstMatch.tap(); XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 4), "Done puts the keyboard away")
+        f.typeText("\n"); XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 4), "Done puts the keyboard away")
         press("scene-snow-fox"); XCTAssertTrue(el("scene-snow-fox").isSelected, "the picture is chosen"); app.buttons["save"].tap(); text("Maths")
         again(); tab("Courses"); text("Maths"); shot("own-course"); tab("Tasks"); says("row-Quadratics problem set 4", "Maths", "everywhere it is named")
     }

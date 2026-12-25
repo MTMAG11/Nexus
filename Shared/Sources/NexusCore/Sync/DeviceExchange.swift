@@ -9,7 +9,10 @@ public protocol SyncTransport {
     func write(_ name: String, _ data: Data) async throws
     /// Nothing happens when it is not there.
     func remove(_ name: String) async throws
+    /// Something that differs when another device's file has changed, found without reading one. Nil when this place cannot say: then only an exchange can.
+    func glance(except mine: String) async -> String?
 }
+extension SyncTransport { public func glance(except mine: String) async -> String? { nil } }
 
 /// What two devices of the same person share so they can read each other's files. Shown as text (or a code to scan) on one, entered on the other.
 public struct PairingKey: Equatable, Sendable {
@@ -115,7 +118,12 @@ public struct DeviceExchange {
         var refuses: Bool?
         /// First alpha only: whose grades had been put in place of this device's own.
         var gradesFrom: String?
+        /// What this device wrote last, and the file it became. The same again is not written again: in iCloud each writing is an upload.
+        var said: String?, file: String?
     }
+    private static func digest(_ d: Data) -> String { SHA256.hash(data: d).map { String(format: "%02x", $0) }.joined() }
+    /// This device's own file in the shared folder.
+    public static func name(_ replica: String) -> String { replica + suffix }
 
     enum Opened { case ok(Data), foreign, damaged }
     private func mark(_ purpose: String) -> Data { Data(SHA256.hash(data: key.bytes + Data("|\(account.scope)|\(purpose)".utf8)).prefix(8)) }
@@ -256,7 +264,15 @@ public struct DeviceExchange {
             var e = try envelope(store.data, replica: store.replica, home: home); e.resend = broken.isEmpty ? nil : broken
             if let g = e.grades { try Self.update(home) { $0.sent = max($0.sent ?? 0, g.at); if g.snapshot != nil { $0.gave = true } else if $0.gave == true, !g.shared { $0.gave = false } } }
             let answer = try Self.memory(home).mine
-            try await transport.write(mine, try seal(try JSONEncoder().encode(e), "device"))
+            let coder = JSONEncoder(); coder.outputFormatting = .sortedKeys
+            let plain = try coder.encode(e), said = Self.digest(key.bytes + plain), last = try Self.memory(home)
+            // The file is looked at as well: one that arrived cut short, or was put back from an older copy, is written again.
+            var isThere = last.said == said && last.file != nil && names.contains(mine)
+            if isThere { let lies = try? await transport.read(mine); isThere = lies.map(Self.digest) == last.file }
+            if !isThere {
+                let sealed = try seal(plain, "device"); try await transport.write(mine, sealed)
+                try Self.update(home) { $0.said = said; $0.file = Self.digest(sealed) }
+            }
             if try Self.memory(home).mine == answer { break }
             try still()
         }

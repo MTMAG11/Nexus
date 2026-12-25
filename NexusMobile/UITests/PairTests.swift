@@ -7,6 +7,8 @@ final class PairTests: PhoneCase {
     /// Shows a code and stays until the very phone that used it is connected.
     func testFirst() {
         launch(args: ["-folder", folder, "-code-file", code]); app.buttons["settings"].tap(); press("devices"); press("choose-folder"); says("sync-report", "No other device"); press("add-device"); see("copy-code"); shot("pair-first"); see("device-arrived", 200, "the second phone"); shot("pair-arrived")
+        // This phone stays open and is not asked for anything: what the other one does appears by itself.
+        for _ in 0..<4 where !app.buttons["Done"].exists { app.navigationBars.buttons.firstMatch.tap() }; app.buttons["Done"].tap(); tab("Tasks"); app.buttons["My tasks"].firstMatch.tap(); see("row-Left at once", 200, "it arrives while the app is open")
     }
     func testSecond() throws {
         let end = Date().addingTimeInterval(150); while Date() < end, !FileManager.default.fileExists(atPath: code) { sleep(1) }
@@ -14,7 +16,9 @@ final class PairTests: PhoneCase {
         launch("empty", args: ["-folder", folder]); app.buttons["settings"].tap(); press("devices"); press("from-mac"); let f = see("setup-code"); f.tap(); f.typeText(String(c.dropLast()) + (c.hasSuffix("A") ? "B" : "A")); press("setup-go"); text("incomplete")
         f.tap(); f.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: c.count + 4) + c); press("setup-go"); press("setup-folder"); text("are connected", 60); shot("pair-second"); press("setup-done")
         tab("Tasks"); see("row-Print permission slip"); press("tick-Print permission slip"); gone("row-Print permission slip"); app.buttons["add"].tap(); addTask("From the second phone tomorrow"); addNow(); find("row-From the second phone")
-        tab("Courses"); text("Biology 2"); XCTAssertFalse(el("grade").exists); tab("Today"); exchange()
+        tab("Courses"); text("Biology 2"); XCTAssertFalse(el("grade").exists)
+        // Left the moment it is made: it is sent all the same.
+        tab("Today"); press("add-task"); addTask("Left at once tomorrow"); addNow(); XCUIDevice.shared.press(.home); sleep(6)
     }
     func testFirstAgain() {
         again(["-folder", folder]); exchange(); app.navigationBars.buttons.firstMatch.tap(); app.buttons["Done"].tap(); tab("Tasks"); find("row-From the second phone"); XCTAssertFalse(el("row-Print permission slip").exists, "finished on the other phone"); shot("pair-first-again")

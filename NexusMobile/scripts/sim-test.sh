@@ -38,6 +38,8 @@ run() { # label, device, tests...
   rc=$?; [ $rc != 142 ] || say "$l TIMED OUT after ${LIMIT}s"
   [ $rc != 0 ] || grep -qE "' (passed|skipped) \(" "out/$l.log" || { rc=9; say "$l RAN NOTHING: is the test in the last build?"; }      # xcodebuild calls that a success
   say "$l on $d: $([ $rc = 0 ] && echo passed || echo "FAILED ($rc)"), $(grep -c "' passed (" "out/$l.log") passed, $(grep -c "' failed (" "out/$l.log") failed, $(grep -c "' skipped (" "out/$l.log") skipped, $((SECONDS-s))s"
+  # Rare and unexplained (docs/HANDOFF.md): something in the app goes on moving, and every touch then waits a minute. It passes, but should not pass unseen.
+  w=$(grep -c "animations complete notification not received" "out/$l.log"); [ "$w" -lt 3 ] || { say "$l: the app did not come to rest $w times; log and pictures kept in out/unrest-$l"; rm -rf "out/unrest-$l"; mkdir "out/unrest-$l"; cp "out/$l.log" "out/unrest-$l/"; }
   [ $rc = 0 ] || grep -E "error:" "out/$l.log" | sort -u | head -8
   xcrun xcresulttool export attachments --path "out/$l.xcresult" --output-path "out/shots-$l" > /dev/null 2>&1
   python3 -I - "out/shots-$l" <<'P' 2>/dev/null

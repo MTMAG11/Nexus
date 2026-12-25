@@ -20,6 +20,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
     @ObservationIgnored private(set) var store: Store?
     @ObservationIgnored private(set) var home: URL?
     @ObservationIgnored let exchange = ExchangeRunner()
+    @ObservationIgnored let watch = ExchangeWatch()
     let introductions = Introductions()
     @ObservationIgnored let reminders = Reminders()
     /// Unit tests put their own school or folder here.
@@ -63,7 +64,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
     var today: LocalDate { LocalDate(now, zone: schoolZone) }
 
     func tick() {
-        watchJoining(); meetSafari()
+        watchJoining(); meetSafari(); lookForNews()
         guard Launch.now == nil else { return }
         let d = Date(); guard Int(d.timeIntervalSince1970 / 60) != Int(now.timeIntervalSince1970 / 60) else { return }
         now = d

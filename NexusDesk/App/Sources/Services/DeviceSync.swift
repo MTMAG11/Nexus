@@ -11,6 +11,7 @@ import NexusCore
     private(set) var problem: String?
     let introductions = Introductions()
     @ObservationIgnored private let runner = ExchangeRunner()
+    @ObservationIgnored private let watch = ExchangeWatch()
     @ObservationIgnored private var lastTry = Date.distantPast
     var isOn: Bool { folderName != nil }
     private static var every: Double { testHome != nil && ProcessInfo.processInfo.environment["NEXUSDESK_SYNC"] != nil ? 10 : 120 }
@@ -119,9 +120,13 @@ import NexusCore
         await exchange(model)
     }
 
-    /// Soon after a change, and every two minutes, which is also how often the extension looks in.
+    /// Soon after a change, as soon as another device's file is seen to differ, and every two minutes in any case.
     func soon(_ model: AppModel) { if isOn { runner.soon { await self.exchange(model) } } }
-    func tick(_ model: AppModel) { if isOn, introductions.isExpecting() { watch(model) }; if isOn, !runner.isBusy, Date().timeIntervalSince(lastTry) >= Self.every { Task { await exchange(model) } } }
+    func tick(_ model: AppModel) { if isOn, introductions.isExpecting() { watch(model) }; if isOn, !runner.isDue { look(model) } }
+    private func look(_ model: AppModel) {
+        guard let folder = folder() else { if Date().timeIntervalSince(lastTry) >= Self.every { Task { await exchange(model) } }; return }
+        Task { if await watch.hasNews(FolderTransport(folder: folder), mine: DeviceExchange.name(model.store.replica), anywayAfter: Self.every), !runner.isDue { await exchange(model) } }
+    }
 
     func exchange(_ model: AppModel) async {
         guard let place = Self.place() else { return }
@@ -136,6 +141,7 @@ import NexusCore
         await runner.run({
             guard let key = try Self.key() else { throw StoreError("The key your devices share is no longer in the keychain. Stop here, then set this Mac up again.") }
             guard let folder = self.folder() else { throw StoreError("The folder was not found. Is iCloud Drive on? Changes are kept here and sent when it is back.") }
+            await self.watch.begins(FolderTransport(folder: folder), mine: DeviceExchange.name(store.replica))
             return try await DeviceExchange(account: account, key: key, name: self.me(model).name).run(store, via: FolderTransport(folder: folder), home: home)
         }, done: { result in
             switch result {

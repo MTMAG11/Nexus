@@ -9,10 +9,13 @@ import Foundation
     private var again = false
     private var pending: Task<Void, Never>?
     public init() {}
+    /// Whether something is running or about to.
+    public var isDue: Bool { task != nil || pending != nil }
 
     /// Does `job`, and once more if it was asked for again meanwhile, since that may be about something the first one had already passed.
     /// `done` hears how each ended, except one that was stopped.
     public func run(_ job: @escaping Job, done: @escaping @MainActor (Result<DeviceExchange.Report, Error>) -> Void) async {
+        pending?.cancel(); pending = nil           // this one says what that one would have said
         if let task { if !task.isCancelled { again = true }; return await task.value }
         isBusy = true
         let t = Task { @MainActor in
@@ -36,5 +39,21 @@ import Foundation
     public func stop() async {
         pending?.cancel(); pending = nil
         while let task { task.cancel(); await task.value }
+    }
+}
+
+/// Notices, while an app is open, that another device has left something. A look at names and times is cheap, so it is done often; an exchange follows
+/// only when something is different, or after a while anyway, since a place may not tell.
+@MainActor public final class ExchangeWatch {
+    private var seen: String?, tried = Date.distantPast, looked = Date.distantPast, isLooking = false
+    public init() {}
+    /// Before an exchange begins, not after it: what arrives while it runs is then still news.
+    public func begins(_ place: SyncTransport, mine: String) async { tried = Date(); seen = await place.glance(except: mine) }
+    public func hasNews(_ place: SyncTransport, mine: String, anywayAfter wait: Double, now: Date = Date(), between: Double = 10) async -> Bool {
+        if now.timeIntervalSince(tried) >= wait { return true }
+        guard !isLooking, now.timeIntervalSince(looked) >= between else { return false }
+        isLooking = true; defer { isLooking = false }; looked = now
+        guard let g = await place.glance(except: mine) else { return false }
+        return g != seen
     }
 }

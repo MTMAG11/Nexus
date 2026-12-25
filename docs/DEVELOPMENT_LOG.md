@@ -565,3 +565,18 @@ Owner's brief: make both phone apps usable every day, fix first run and signing 
 - The sign-in report listed no cookies because it asked a store no page had used. Fixed.
 - After a failed run Xcode copied the phone's diagnostics to the Mac. Deleted, and turned off in `device.sh`.
 - The owner allowed screenshots and use of both apps for this session. No password was typed, nothing was sent or handed in. Pictures and copies were deleted.
+
+## 2026-12-25, morning: one student on three devices (Claude Opus 5.6, Claude Code)
+
+Owner's brief: finish the link between Mac and phone and prove it with real data, settle the findings of an independent review, find out whether the two phone apps should be one, let the extension on the phone share, close
+gaps in Mobile. The owner allowed use of the Nexus apps on their phone and a development Desk beside the released one.
+- **Real data showed what invented data had not.** Minutes after the phone and Desk Dev were joined, 230 of 241 deadlines had moved: the phone had been signed in abroad and took that place for the school's zone. The owner's real Desk was not
+  part of it. Times now travel as the school wrote them. Compared one by one afterwards.
+- **The review's findings were right** and are fixed (`docs/audit-mobile-alpha.md`, third round). The setup code no longer holds the key.
+- **One app is possible.** Tried, not argued: `docs/mobile-one-app.md`. Two apps remain until the owner decides.
+- **Safari, Enhanced Schoology and Nexus Mobile** now share one store through the code that answers Chrome on a Mac. Apple's App Group could not be registered from the command line for the real phone, so there it is not tried.
+- **Projects, notes and a search that finds everything** on the phone; both travel to Desk.
+- **Found late, by trying a change in each direction on the real devices:** an open Nexus Mobile never looked for the Mac's changes, a change made just before leaving waited, and every exchange uploaded the whole file again. The simulator tests
+  had opened the app anew each time and so hid the first two.
+- **Mistakes on the way.** Tapping a course picture had done nothing for two days while its test passed, because the test never looked at the picture. A comparison of builds was made while three simulators ran; the Mac was overloaded and two runs
+  had to be repeated. A cable came loose in the middle of a test on the phone; the theme it had changed was put back from the Mac.

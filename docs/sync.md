@@ -245,6 +245,7 @@ The same values travel in each device's sealed file ([mobile.md](mobile.md), "De
 | `pj:<uuid>` | a project: `name`, `details`, `color`, `icon`, `deadline`, `archived`, `notes`, one field per milestone (`m<uuid>`), `deleted` |
 | `nt:<uuid>` | a note: `title`, `body` (at most 100,000 bytes; a longer one stays where it is and is not cut), `project`, `deleted` |
 
+- **A note written on two devices while apart** keeps the later text only, like every other field. A copy of both is not kept yet.
 - **Deadlines** travel as the school wrote them (day and clock time), never as a worked-out moment, with the school's time zone, whether it is known or guessed, and when it was chosen. A guess never beats knowledge.
   Moments made by a phone that took its own place for the school's moved 230 of 241 deadlines on 2026-12-25; that is why.
 - **Course looks from before two devices met** are offered with the time they were made, so the other side's later choice stands.

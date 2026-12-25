@@ -16,6 +16,17 @@ public struct FolderTransport: SyncTransport {
             return real
         }
     }
+    /// Names, sizes and times only.
+    public func glance(except mine: String) async -> String? {
+        let folder = folder
+        return await Task.detached {
+            guard let all = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { return nil }
+            return all.filter { $0 != mine }.sorted().map { n in
+                let a = try? FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent(n).path)
+                return "\(n) \((a?[.size] as? NSNumber)?.int64Value ?? -1) \((a?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)"
+            }.joined(separator: "\n")
+        }.value
+    }
     public func read(_ name: String) async throws -> Data {
         let url = folder.appendingPathComponent(name)
         return try await coordinated { c in

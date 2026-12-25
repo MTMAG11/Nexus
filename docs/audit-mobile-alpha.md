@@ -45,6 +45,28 @@ test first, then fixed, with a test unless it says otherwise. Checked in simulat
 
 Tests: `AppTests` (three), `SafariTests`.
 
+## Third round, 2026-12-25
+
+Findings of an independent review, checked one by one, and what turned up beside them.
+
+| Defect | Now | Test |
+|---|---|---|
+| **Deadlines moved on the other device** (230 of 241, found with real data): a phone that signed in abroad took that place for the school's zone and sent worked-out moments | Times travel as the school wrote them; a guessed zone never beats a known one; the phone asks once when nobody can tell | `DeviceExchangeTests`, real data compared one by one |
+| The setup code held the key all devices share, for good | A secret that works once; the key is handed over sealed, to one asker | `JoiningTests` |
+| Setup said "connected" when *any* device was in the folder | Names the very device that used the code | `PairTests`, `JoiningTests` |
+| Phone tests of the sign-in passed when nothing had been read | A fresh reading with its time is asserted | `testSignInLasts` |
+| School search could be led to another host by a redirect | No redirect is followed | `SchoolAndSetupTests` |
+| Work marked missing in Schoology vanished after seven days in some lists and counted differently in others | One rule everywhere: missing stays until it is dealt with; old work whose state nobody knows is not called missing | `SchoologySyncTests`, extension core tests, `status-vectors.json` |
+| **While Nexus Mobile was open it never looked for the Mac's changes** (found on the real phone; the simulator tests opened the app again and so hid it) | Looks at names and times every ten seconds, exchanges when something differs, and every minute in any case | `testNewsIsNoticedWithoutReading`, `PairTests` |
+| A change made just before leaving the app waited for the next opening | Sent before iOS puts the app to sleep | `testAChangeThatWaitsIsKnownToBeDue`, `PairTests` |
+| Every exchange wrote and uploaded the whole file, changed or not: about 200 KB every two minutes with Desk open | Written only when it says something new, or when the file in the folder is damaged or gone | `testWritesOnlyWhatIsNew` |
+| **Choosing a course picture did nothing** when tapped | The picture has a shape to be touched on | `testAnyPictureCanBeChosen` |
+| Safari, Enhanced Schoology and Nexus Mobile knew nothing of each other | One store, asked by all (`docs/sync.md`) | `ExtensionShelfTests`, `testSharesWithNexus`, `testSafariHearsAndTells` |
+| The test script called a run in which no test ran "passed" | It fails | itself |
+
+Reviewed and left as it is: the attachment lines (a link goes only when it is Schoology's viewer for a file that is itself in the list, and a name is shortened only when it says the same file name twice; other sites' links are never touched), and `WebStores` (one small object per account used since the
+app opened; signing out or deleting an account ends its session and lets go of the store).
+
 ## Looked at and left
 
 - Schoology's school search is the one behind its own sign-in page, not a documented interface. It is asked only for what a student types. If it stops, Schoology's page and a typed address remain.

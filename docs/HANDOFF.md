@@ -4,7 +4,7 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-25, night, on `feature/mobile-alpha`: second session on the owner's iPhone. Mobile is not merged.
+Last updated: 2026-12-25, midday, on `feature/mobile-alpha`: Mac and iPhone joined for real, extension bridge on the phone, one-app proof. Mobile is not merged.
 
 ## State
 
@@ -48,10 +48,16 @@ How Mobile is made, run and installed: `docs/mobile.md`. The extension on iPhone
   until then. Never make a `WKWebsiteDataStore(forIdentifier:)` elsewhere: letting go of the last one signs the student out.
 - **Scores belong to the device that read them:** one received from another device is kept apart (`shared`), never exported or passed on as one's own, and goes when that device withdraws. Alpha
   files that did not say so are settled once, on opening (`DeviceExchange.settle`).
-- **Not tried on a real phone:** setup from the Mac and iCloud Drive between phone and Mac (the owner's installed Desk is 1.4.4, which has no such button), grade sharing between them, offline (by hand
-  only), background refresh, VoiceOver by ear, handing in and discussions, adding a second real account.
-- **For the owner to decide:** the extension calls work overdue for 7 days after Schoology marks it missing, then says "You're clear"; Nexus Mobile goes on listing it as overdue.
-- **Not built:** iCloud's own database, widgets (deferred by the owner), a link between the extension on a phone and other devices.
+- **Joined for real, 2026-12-25:** Nexus Dev on the phone and Nexus Desk Dev on this Mac share through iCloud Drive (folder "Nexus Dev"), joined by a code from the phone (`scripts/join-mac.sh`). `NexusDesk/scripts/install-dev.sh`
+  installs that Desk beside the released one with data of its own (`NexusDesk-Live`, copied once from the real data). Same 241 deadlines on both Desks; 237 of 238 on the phone, the last has its time only in the calendar feed.
+  The stable Desk installed on this Mac is **1.4.3 (build 20)**, not 1.4.4; untouched. Copies: `~/NexusBackups/desk-before-dev-20261225`, `phone-before-joining-20261225`.
+- **One app or two:** `docs/mobile-one-app.md`. Proof of concept `NexusOne` works in simulators; recommendation: one app. **The owner decides.**
+- **The extension on a phone shares with Nexus Mobile** (`docs/sync.md`, "The extension on a phone"). Simulators only: on the real phone it needs the App Group registered once in Xcode (Signing & Capabilities) by the owner,
+  then `GROUPS_ON=1 scripts/device.sh`. Without it the apps are built without that entitlement and everything else works.
+- **Missing work** (owner, 2026-12-25): stays visible until dealt with, in every product; old work of unknown state is not called missing.
+- **Not tried on a real phone:** scanning the code with the camera, grade sharing with the Mac, offline (by hand only), background refresh, VoiceOver by ear, handing in and discussions, a second real account, `NexusOne`.
+- **Known limits:** a note edited on two devices while apart keeps the later text only. Desk's own setup of an iPhone needs the development Desk or the next release.
+- **Not built:** iCloud's own database, widgets (deferred by the owner).
 - Core changes Desk also gets from this branch: `FullRestore` and account checks in backups, `School`, `SetupCode`, `DeviceExchange` and the Other Devices settings, shared task values (`tk:`, never sent to the extension), an optional
   `beside` part in backups, an optional `gpa` in preferences. Older builds pass over both.
 - The Xcode project and the Safari build are generated and not committed. There is no CI job for Mobile yet.
@@ -119,6 +125,7 @@ Not decided by the owner yet except where marked.
   run 61, first_run 21, history 8, links 11, grades 16, backup 5, calendar_sync 19, desk_sync 25, appearance_sync 43, calendar_drag 12. Upgrades to the
   branch from 1.4.3.1, 1.4.3, 1.4.2.5 and 1.0.2; a 1.4.3.1 Desk database opened by the new build. Upgrades from all 27 beta packages
   to the branch: 27 of 27, 0 failures. CI's older Xcode could not compile two long expressions in Desk's calendar (local builds could); split, no change in behaviour.
+@@TESTS@@
 - **Nexus Mobile, second round (2026-12-24, night), simulators and invented data only, 0 failures on the final code:** Nexus Mobile 41 screen tests on iPhone 18 Pro Max, 17e and 18 Pro, 32 unit
   tests, the exchange between two phones, the phone session's own tests (3) in a simulator; Enhanced Schoology 3, and the Safari extension's walk through; Shared 522 (523 on 2026-12-25); Desk 4 and builds; `device.sh` with false tools 18; both phone apps built unsigned for a phone. Before the last changes to screens: Desk, extension and
   phone together 14; upgrades of both apps from `02cac20`. Extension (source unchanged): its suite, and with this Desk in real Chrome desk_sync 25, calendar_sync 19, appearance_sync 43. Calendar in
@@ -144,6 +151,6 @@ Not decided by the owner yet except where marked.
 
 ## Recommended next steps
 
-1. Nexus Mobile on its branch: steps 5, 6, 9 and 10 of "Next session on the phone" in `docs/mobile.md`.
+1. The owner's answer on one app or two; then steps 1 and 2 of `docs/mobile-one-app.md`. The App Group step in Xcode. Steps 6, 9 and 10 of "Next session on the phone" in `docs/mobile.md`.
 2. With the next release, split the version tracks (`docs/versioning.md`).
 3. Keep this file and the development log up to date as you go, not at the end only.

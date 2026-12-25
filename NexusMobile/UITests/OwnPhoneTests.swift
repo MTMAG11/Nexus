@@ -130,6 +130,15 @@ final class OwnPhoneTests: PhoneCase {
         }
         see("exchange", 20); for _ in 0..<5 where !el("add-device").isHittable { app.swipeUp() }; press("add-device"); see("copy-code", 20); say("the code is shown"); see("device-arrived", 280, "the Mac"); say("the Mac has arrived")
     }
+    /// The look goes to the Mac and a change there comes back, over the real folder. Whoever runs it changes the theme on the Mac to THEME while this waits. The one from before is put back.
+    func testLookTravels() throws {
+        guard let theirs = ProcessInfo.processInfo.environment["OWN_THEME"] else { throw XCTSkip("OWN_THEME says which theme the Mac will choose") }
+        settings(); press("appearance"); let was = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'theme-' AND isSelected == true")).firstMatch; XCTAssertTrue(was.waitForExistence(timeout: 6)); let id = was.identifier
+        remember("theme", id); press("theme-paper"); XCTAssertTrue(app.buttons["theme-paper"].isSelected); let start = Date(); say("the phone chose a theme")
+        let came = NSPredicate(format: "identifier == %@ AND isSelected == true", "theme-" + theirs), e = app.buttons.matching(came).firstMatch, end = start.addingTimeInterval(300)
+        while Date() < end, !e.exists { sleep(3) }; XCTAssertTrue(e.exists, "the Mac's theme never came"); say("the Mac's theme came \(Int(Date().timeIntervalSince(start))) s after the phone's")
+        for _ in 0..<6 where !(app.buttons[id].exists && app.buttons[id].isHittable) { app.swipeDown() }; press(id); XCTAssertTrue(app.buttons[id].isSelected, "as it was"); kept.removeObject(forKey: "theme"); sleep(12)
+    }
     /// After a run that was cut off before it could tidy up.
     func testPutBack() { putBack(); XCTAssertFalse(mine().firstMatch.exists) }
 
