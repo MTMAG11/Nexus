@@ -250,7 +250,7 @@ struct AgendaRow: View {
                 Mark(item: item)
                 VStack(alignment: .leading, spacing: 1) { Text(item.title).strikethrough(item.completed).foregroundStyle(item.completed ? look.quiet : look.ink); Text(item.subtitle).font(.footnote).foregroundStyle(look.quiet) }
                 Spacer(minLength: 8)
-                Text(item.allDay ? (item.isDeadline ? "Due" : "All day") : (item.isDeadline ? "Due " : "") + model.clock.time(item.start)).font(.footnote).monospacedDigit().foregroundStyle(look.quiet)
+                Text(item.allDay ? (item.isDeadline ? "" : "All day") : (item.isDeadline ? "Due " : "") + model.clock.time(item.start)).font(.footnote).monospacedDigit().foregroundStyle(look.quiet)
             }
             .frame(minHeight: 44).contentShape(Rectangle())
         }

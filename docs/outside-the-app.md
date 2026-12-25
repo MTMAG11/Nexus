@@ -8,8 +8,10 @@ What Nexus shows while it is not open. One rule for all of it: the app works thi
 (`focus.json` beside the database). What was worked is filed once, as a finished work session with the timer's own id; a break, or less than a minute, is not filed.
 A session travels to the student's other devices (`docs/sync.md`, `ws:`); the running timer does not.
 
-On iPhone and iPad it is a full screen and a bar above the tabs; on the Mac a small window (Shift-Command-F) that can stay on top, a line in the sidebar and whole
+It is opened from work, a link, a Shortcut or Shift-Command-F, not from Today. On iPhone and iPad it is a sheet and, while it runs, a bar above the tabs; on the Mac a small window that can stay on top, a line in the sidebar and whole
 minutes in the menu bar.
+
+A moving background is off until chosen under “…” (`focusMoves`, on each device by itself).
 
 ## Widgets
 

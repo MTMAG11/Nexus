@@ -287,8 +287,9 @@ const stored = data().courses[cid];
 check('Save stores the GIF as a separate asset, byte for byte', [/^asset:[a-f0-9]{24}$/.test(stored.cover), mem['nx:img:' + SCOPE + ':' + stored.cover.slice(6)]], [true, GIF]);
 check('the display adjustments are saved with the course', stored.coverStyle.zoom, 1.5);
 app.go('home'); await wait(200);
-const shown = find('article.ccard[data-course="' + cid + '"] .cover .cimg img');
-check('the course card actually shows the picture, still an animated GIF', [!!shown, shown && shown.src === GIF], [true, true]);
+const gifCard = find('article.ccard[data-course="' + cid + '"]'); check('the GIF is held on its first frame', !!gifCard.querySelector('.cimg canvas'), true);
+gifCard.dispatchEvent(new PointerEvent('pointerenter')); const shown = gifCard.querySelector('.cover .cimg img');
+check('and pointed at, it is the animated GIF itself', [!!shown, shown && shown.src === GIF], [true, true]);
 check('the picture on the card is drawn without a referrer', shown.getAttribute('referrerpolicy'), 'no-referrer');
 // a second card chooses the same picture: it is stored once
 const cid2 = ['10', '20'].find((x) => x !== cid);
@@ -528,8 +529,12 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   // A redraw keeps the picture element it already has.
   mem['nx:data:' + SCOPE] = { ...NexusStore.emptyData(), courses: { 7100: { cover: 'data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==' } } };
   await area.set({ lastScan: 1 }); await wait(500);
+  app.go('courses'); app.go('home');
+  check('a held picture is there at once after a redraw', !!find('.cimg canvas'), true);
+  const calmly = mem['nx:settings']; await area.set({ 'nx:settings': NexusSettings.sanitize({ ...calmly, images: { ...(calmly || {}).images, animate: 'always' } }) }); await wait(400);
   const before = find('img'); await area.set({ lastScan: 2 }); await wait(500);
   check('a redraw keeps the same picture element, so an animation is not restarted', [!!before, find('img') === before], [true, true]);
+  await area.set({ 'nx:settings': calmly }); await wait(400);
 }
 
 // ---- V1.3.2: differing numbers, unresolved entries and the dashboard GPA panel
@@ -554,7 +559,7 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   app.go('home'); await wait(300);
   const panel = () => find('.gpapanel');
   check('the panel shows the same GPA as the GPA screen, and says what is missing', [panel()?.querySelector('.big').textContent === onScreen, onScreen !== '—', /8 of 10 courses counted/.test(panel()?.textContent), /Incomplete/.test(panel()?.textContent), /1 grade report entry is not linked/.test(panel()?.textContent), /Weighted/.test(panel()?.textContent)], [true, true, true, true, true, false]);
-  check('the course picture is still there', !!find('.cover img'), true);
+  check('the course picture is still there', !!find('.cover .cimg canvas'), true);
   app.go('grades'); await wait(150);
   const pick = find('select[aria-label^="Course for Advisory"]'); pick.value = '5100000096';
   click(all('[data-nx-unlinked] button')[0]); await wait(600);
@@ -634,7 +639,11 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   await NexusStore.create(area).setCover(SCOPE, '1', { kind: 'library', id: 'swell-ink' }); await wait(500);
   app.go('home'); await wait(300);
   const img = () => find('.ccard .cimg img');
-  check('a library cover is drawn from the extension itself, and stored only as its id', [mem['nx:data:' + SCOPE].courses['1'].cover, img().getAttribute('src').startsWith('data:image/svg+xml,'), img().getAttribute('src').includes('animate')], ['lib:swell-ink', true, true]);
+  check('a library cover is drawn from the extension itself, and stored only as its id', [mem['nx:data:' + SCOPE].courses['1'].cover, img().getAttribute('src').startsWith('data:image/svg+xml,'), img().getAttribute('src').includes('animate')], ['lib:swell-ink', true, false]);
+  const point = (type) => img().closest('.ccard').dispatchEvent(new PointerEvent(type));
+  point('pointerenter'); const plays = img().getAttribute('src').includes('animate'); point('pointerleave');
+  check('it moves only while it is pointed at', [plays, img().getAttribute('src').includes('animate')], [true, false]);
+  check('no icon sits on the picture', !!find('.ccard .cimg') && !find('.ccard .cimg').closest('.cover').querySelector('.glyph'), true);
   mem['nx:settings'] = NexusSettings.sanitize({ ...mem['nx:settings'], images: { animate: 'never' } }); await area.set({ 'nx:settings': mem['nx:settings'] }); await wait(600);
   check('with animation off the same cover is still', img().getAttribute('src').includes('animate'), false);
   find('.photobtn[aria-label="Edit cover for English"]').click(); await wait(200); click(buttonByText('Choose from the library')); await wait(200);

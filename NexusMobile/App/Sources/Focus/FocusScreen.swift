@@ -2,7 +2,7 @@ import SwiftUI
 import NexusCore
 import NexusArt
 
-/// One thing, one length of time, and something good to look at.
+/// One thing and one length of time. A moving scene behind it is there for whoever turns it on.
 struct FocusScreen: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
@@ -10,23 +10,26 @@ struct FocusScreen: View {
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.verticalSizeClass) private var height
     @AppStorage("focusMinutes") private var minutes = 25
+    @AppStorage("focusMoves") private var moves = false
     @AppStorage("focusScene") private var scene = "rainy-sill"
     @State private var target: FocusTimer.Target?
     private static let scenes = ["rainy-sill", "hearth", "northern-lake", "lily-pond", "cloud-sea", "event-horizon", "moon-village", "hanami", "neon-alley", "zen-garden", "snow-globe", "open-sea"]
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { at in
-            let t = model.focus, wide = height == .compact
+            let t = model.focus, wide = height == .compact, big = type.isAccessibilitySize
             let stack = wide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
             stack {
-                picture.frame(maxWidth: .infinity, maxHeight: type.isAccessibilitySize ? 150 : .infinity).ignoresSafeArea(edges: wide ? [.top, .leading, .bottom] : .top)
-                ScrollView { VStack(spacing: 18) { if let t { running(t, at.date) } else { choosing } }.padding(24).frame(maxWidth: 520).frame(maxWidth: .infinity) }.scrollBounceBehavior(.basedOnSize).fixedSize(horizontal: false, vertical: !type.isAccessibilitySize && !wide)
+                if moves { picture.frame(maxWidth: .infinity, maxHeight: big ? 150 : .infinity).ignoresSafeArea() }
+                ScrollView { VStack(spacing: 20) { if let t { running(t, at.date) } else { choosing } }.padding(24).padding(.top, moves ? 0 : 44).frame(maxWidth: 440).frame(maxWidth: .infinity) }
+                    .scrollBounceBehavior(.basedOnSize).fixedSize(horizontal: false, vertical: moves && !big && !wide)
             }
-            .background(look.ground.ignoresSafeArea())
         }
+        .background(look.ground.ignoresSafeArea())
         .foregroundStyle(look.ink).fontDesign(look.design).tint(look.accent)
-        .overlay(alignment: .topLeading) { round("chevron.down", "Close") { dismiss() }.accessibilityIdentifier("focus-close").padding(16) }
-        .overlay(alignment: .topTrailing) { round("photo.on.rectangle.angled", "Another scene") { withAnimation(.easeInOut(duration: 0.6)) { let i = Self.scenes.firstIndex(of: scene) ?? 0; scene = Self.scenes[(i + 1) % Self.scenes.count] } }.padding(16) }
+        .overlay(alignment: .topLeading) { Button { dismiss() } label: { round("xmark") }.buttonStyle(.plain).accessibilityLabel("Close").accessibilityIdentifier("focus-close").padding(14) }
+        .overlay(alignment: .topTrailing) { options.padding(14) }
+        .presentationDetents(moves || type.isAccessibilitySize ? [.large] : [.height(400)]).presentationBackground(look.ground)
         .onAppear { target = model.focusWish?.target; if let m = model.focusWish?.minutes { minutes = m }; model.settleFocus() }
         .sensoryFeedback(.impact, trigger: model.focus?.phase).sensoryFeedback(.impact, trigger: model.focus?.isPaused)
     }
@@ -35,8 +38,21 @@ struct FocusScreen: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
             .overlay(alignment: .bottom) { LinearGradient(colors: [look.ground.opacity(0), look.ground], startPoint: .top, endPoint: .bottom).frame(height: 90) }
     }
-    private func round(_ symbol: String, _ label: String, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) { Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(.white).frame(width: 44, height: 44).background(.black.opacity(0.42), in: Circle()) }.buttonStyle(.plain).accessibilityLabel(label)
+    private var options: some View {
+        Menu {
+            if let t = model.focus, !t.isOver(Date()) { Button("Add 5 Minutes", systemImage: "plus") { model.addToFocus(5) } }
+            Toggle("Moving Background", systemImage: "photo", isOn: $moves)
+            if moves { Picker("Scene", systemImage: "photo.on.rectangle.angled", selection: $scene) { ForEach(Self.scenes, id: \.self) { s in Text(ArtLibrary.find("art-" + s)?.title ?? s).tag(s) } }.pickerStyle(.menu) }
+        } label: { round("ellipsis") }
+            .buttonStyle(.plain).accessibilityLabel("Timer options").accessibilityIdentifier("focus-options")
+    }
+    private func round(_ symbol: String) -> some View {
+        Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(moves ? .white : look.ink).frame(width: 44, height: 44)
+            .background(moves ? AnyShapeStyle(.black.opacity(0.42)) : AnyShapeStyle(look.panel), in: Circle()).contentShape(Circle())
+    }
+    /// The same clock before, during and after, so nothing jumps when it starts.
+    private func clock(_ s: String) -> some View {
+        Text(s).font(.system(size: 76, weight: .light, design: look.design)).monospacedDigit().minimumScaleFactor(0.5).lineLimit(1).contentTransition(.numericText(countsDown: true))
     }
 
     // MARK: Before
@@ -44,50 +60,43 @@ struct FocusScreen: View {
     @ViewBuilder private var choosing: some View {
         let e = target.flatMap { t in model.work.first { $0.id == Self.ref(t) } }, soon = model.work.filter { !$0.isDone && !$0.isSettled }.sorted { ($0.due ?? .distantFuture) < ($1.due ?? .distantFuture) }.prefix(8)
         Menu {
-            Button("Anything") { target = nil }
+            Button("No Task") { target = nil }
             ForEach(Array(soon)) { w in Button { target = Self.target(w.id) } label: { Text(w.title); if !w.courseName.isEmpty { Text(w.courseName) } } }
         } label: {
-            VStack(spacing: 3) {
-                HStack(spacing: 6) { Text(e?.title ?? "Anything").font(.title3.weight(look.heading)).lineLimit(2).multilineTextAlignment(.center); Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundStyle(look.quiet) }
-                if let c = model.course(e?.courseID) { Text(c.nickname ?? c.name).font(.subheadline).foregroundStyle(look.quiet) }
-            }
-            .frame(minHeight: 44).contentShape(Rectangle())
+            HStack(spacing: 6) { Text(e?.title ?? "Focus").font(.headline).lineLimit(2).multilineTextAlignment(.center); Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(look.quiet) }
+                .frame(minHeight: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain).accessibilityLabel("Focus on \(e?.title ?? "anything")").accessibilityIdentifier("focus-target")
-        HStack(spacing: 8) {
+        clock("\(minutes):00").accessibilityHidden(true)
+        HStack(spacing: 4) {
             ForEach(FocusTimer.lengths, id: \.self) { m in
-                Button { minutes = m } label: { Text("\(m)").font(.title3.weight(.semibold)).monospacedDigit().minimumScaleFactor(0.6).lineLimit(1).frame(maxWidth: .infinity, minHeight: 54).foregroundStyle(minutes == m ? look.onAccent : look.ink).background(minutes == m ? look.accent : look.panel, in: RoundedRectangle(cornerRadius: look.corner == 0 ? 0 : 14, style: .continuous)) }
+                Button { withAnimation(.snappy(duration: 0.18)) { minutes = m } } label: { Text("\(m)").font(.subheadline.weight(.semibold)).monospacedDigit().minimumScaleFactor(0.6).lineLimit(1).frame(maxWidth: .infinity, minHeight: 44).foregroundStyle(minutes == m ? look.ink : look.quiet).background { if minutes == m { Capsule().fill(look.panel) } }.contentShape(Rectangle()) }
                     .buttonStyle(.plain).accessibilityLabel("\(m) minutes").accessibilityAddTraits(minutes == m ? .isSelected : []).accessibilityIdentifier("focus-\(m)")
             }
         }
-        Button { model.startFocus(target, minutes: minutes) } label: { Text("Start \(minutes) minutes").frame(maxWidth: .infinity, minHeight: 40).foregroundStyle(look.onAccent) }.buttonStyle(.borderedProminent).accessibilityIdentifier("focus-start")
-        if model.workedToday > 0 { Text("\(Workload.hours(model.workedToday)) today").font(.subheadline).foregroundStyle(look.quiet) }
+        Button { model.startFocus(target, minutes: minutes) } label: { wideLabel("Start") }.buttonStyle(.borderedProminent).accessibilityLabel("Start \(minutes) minutes").accessibilityIdentifier("focus-start")
     }
+    private func wideLabel(_ s: String) -> some View { Text(s).fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 36).foregroundStyle(look.onAccent) }
 
     // MARK: While it runs, and after
 
     @ViewBuilder private func running(_ t: FocusTimer, _ now: Date) -> some View {
-        let over = t.isOver(now), left = Int(t.left(now).rounded(.up))
-        VStack(spacing: 3) {
-            Text(t.phase == .rest ? "Break" : t.title.isEmpty ? "Focus" : t.title).font(.title3.weight(look.heading)).lineLimit(2).multilineTextAlignment(.center)
-            if t.phase == .work, !t.course.isEmpty { Text(t.course).font(.subheadline).foregroundStyle(look.quiet) }
-        }
+        let over = t.isOver(now), left = Self.clock(Int(t.left(now).rounded(.up)))
+        Text(t.phase == .rest ? "Break" : t.title.isEmpty ? "Focus" : t.title).font(.headline).lineLimit(2).multilineTextAlignment(.center).frame(minHeight: 44)
         if over {
             Text(t.phase == .rest ? "Break over" : "Time is up").font(.system(.largeTitle, weight: .bold)).accessibilityIdentifier("focus-over")
-            Button { t.phase == .rest ? model.againFocus() : model.restFocus() } label: { Text(t.phase == .rest ? "Focus again" : "Break, \(t.restMinutes) minutes").frame(maxWidth: .infinity, minHeight: 40).foregroundStyle(look.onAccent) }.buttonStyle(.borderedProminent)
+            Button { t.phase == .rest ? model.againFocus() : model.restFocus() } label: { wideLabel(t.phase == .rest ? "Focus again" : "Break, \(t.restMinutes) minutes") }.buttonStyle(.borderedProminent)
             HStack(spacing: 10) {
                 if t.phase == .work, let e = entry(t), !e.isDone { Button { model.setDone(e.id, true); model.stopFocus() } label: { Label("Mark done", systemImage: "checkmark").frame(maxWidth: .infinity, minHeight: 34) } }
                 Button { model.stopFocus() } label: { Text("Finish").frame(maxWidth: .infinity, minHeight: 34) }.accessibilityIdentifier("focus-finish")
             }
             .buttonStyle(.bordered)
         } else {
-            Text(Self.clock(left)).font(.system(size: 76, weight: .semibold, design: look.design)).monospacedDigit().minimumScaleFactor(0.5).lineLimit(1).contentTransition(.numericText(countsDown: true)).opacity(t.isPaused ? 0.5 : 1)
-                .accessibilityLabel("\(Self.clock(left)) left\(t.isPaused ? ", paused" : "")").accessibilityIdentifier("focus-left")
-            Capsule().fill(look.line).frame(height: 5).overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(t.colorHex.isEmpty ? look.accent : look.course(t.colorHex)).frame(width: max(5, g.size.width * t.elapsed(now) / max(1, t.length))) } }.accessibilityHidden(true)
+            clock(left).opacity(t.isPaused ? 0.5 : 1).accessibilityLabel("\(left) left\(t.isPaused ? ", paused" : "")").accessibilityIdentifier("focus-left")
+            Capsule().fill(look.line).frame(height: 4).overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(t.colorHex.isEmpty ? look.accent : look.course(t.colorHex)).frame(width: max(4, g.size.width * t.elapsed(now) / max(1, t.length))) } }.padding(.vertical, 20).accessibilityHidden(true)
             HStack(spacing: 10) {
-                Button { t.isPaused ? model.resumeFocus() : model.pauseFocus() } label: { Label(t.isPaused ? "Resume" : "Pause", systemImage: t.isPaused ? "play.fill" : "pause.fill").frame(maxWidth: .infinity, minHeight: 40) }.buttonStyle(.bordered).accessibilityIdentifier("focus-pause")
-                Button { model.addToFocus(5) } label: { Text("+5").monospacedDigit().frame(minWidth: 40, minHeight: 40) }.buttonStyle(.bordered).accessibilityLabel("Add 5 minutes")
-                Button { model.stopFocus() } label: { Label("Stop", systemImage: "stop.fill").frame(maxWidth: .infinity, minHeight: 40) }.buttonStyle(.bordered).accessibilityIdentifier("focus-stop")
+                Button { t.isPaused ? model.resumeFocus() : model.pauseFocus() } label: { wideLabel(t.isPaused ? "Resume" : "Pause") }.buttonStyle(.borderedProminent).accessibilityIdentifier("focus-pause")
+                Button { model.stopFocus() } label: { Text("Stop").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 36) }.buttonStyle(.bordered).accessibilityIdentifier("focus-stop")
             }
         }
     }

@@ -2,11 +2,12 @@ import SwiftUI
 import NexusArt
 import NexusCore
 
-/// One thing, one length of time, and something good to look at: a small window that can stay over the others.
+/// One thing and one length of time: a small window that can stay over the others. A moving scene is there for whoever turns it on.
 struct FocusView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.desk) private var desk
     @AppStorage("focusMinutes") private var minutes = 25
+    @AppStorage("focusMoves") private var moves = false
     @AppStorage("focusScene") private var scene = "rainy-sill"
     @AppStorage("focusOnTop") private var onTop = false
     @State private var target: FocusTimer.Target?
@@ -14,62 +15,60 @@ struct FocusView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ZStack { if let a = ArtLibrary.find("art-" + scene) { ArtPicture(a, plays: model.focus?.isPaused != true && AppActivity.shared.active).id(scene).transition(.opacity) } }
-                .frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
-                .overlay(alignment: .bottom) { LinearGradient(colors: [desk.bg.opacity(0), desk.bg], startPoint: .top, endPoint: .bottom).frame(height: 60) }
-                .overlay(alignment: .topTrailing) {
-                    HStack(spacing: 8) {
-                        round(onTop ? "pin.fill" : "pin", onTop ? "Stop keeping on top" : "Keep on top") { onTop.toggle() }
-                        round("photo.on.rectangle.angled", "Another scene") { withAnimation(.easeInOut(duration: 0.6)) { scene = Self.scenes[((Self.scenes.firstIndex(of: scene) ?? 0) + 1) % Self.scenes.count] } }
-                    }
-                    .padding(12)
-                }
+            if moves {
+                ZStack { if let a = ArtLibrary.find("art-" + scene) { ArtPicture(a, plays: model.focus?.isPaused != true && AppActivity.shared.active).id(scene).transition(.opacity) } }
+                    .frame(maxWidth: .infinity, minHeight: 200, maxHeight: .infinity).clipped()
+                    .overlay(alignment: .bottom) { LinearGradient(colors: [desk.bg.opacity(0), desk.bg], startPoint: .top, endPoint: .bottom).frame(height: 60) }
+            }
             TimelineView(.periodic(from: .now, by: 1)) { at in
                 VStack(spacing: 14) { if let t = model.focus { running(t, at.date) } else { choosing } }
-                    .padding(.horizontal, 22).padding(.top, 8).padding(.bottom, 22)
+                    .padding(.horizontal, 22).padding(.top, moves ? 8 : 44).padding(.bottom, 22).frame(maxWidth: 380).frame(maxHeight: moves ? nil : .infinity)
                     .onChange(of: model.focus?.isOver(at.date) == true) { _, over in if over { model.settleFocus() } }
             }
         }
+        .overlay(alignment: .topTrailing) { options.padding(10) }
         .background(desk.bg).foregroundStyle(desk.text)
         .ignoresSafeArea()
-        .frame(minWidth: 320, idealWidth: 360, minHeight: 440, idealHeight: 520)
+        .frame(width: 330, height: moves ? 500 : 310)
         .background(WindowLevel(floats: onTop))
         .onAppear { wish(); model.settleFocus() }.onChange(of: model.focusRequests) { wish() }
     }
     private func wish() { target = model.focusWish?.target; if let m = model.focusWish?.minutes { minutes = m } }
-    private func round(_ symbol: String, _ label: String, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) { Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white).frame(width: 28, height: 28).background(.black.opacity(0.42), in: Circle()) }.buttonStyle(.plain).help(label).accessibilityLabel(label)
+    private var options: some View {
+        Menu {
+            if let t = model.focus, !t.isOver(Date()) { Button("Add 5 Minutes") { model.addToFocus(5) }; Divider() }
+            Toggle("Keep on Top", isOn: $onTop)
+            Toggle("Moving Background", isOn: $moves)
+            if moves { Picker("Scene", selection: $scene) { ForEach(Self.scenes, id: \.self) { s in Text(ArtLibrary.find("art-" + s)?.title ?? s).tag(s) } } }
+        } label: {
+            Image(systemName: "ellipsis").font(.system(size: 12, weight: .semibold)).foregroundStyle(moves ? .white : desk.muted).frame(width: 28, height: 28).background(moves ? AnyShapeStyle(.black.opacity(0.42)) : AnyShapeStyle(desk.surface2), in: Circle()).contentShape(Circle())
+        }
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help("Timer options").accessibilityLabel("Timer options")
     }
-    private func filled(_ on: Bool) -> some ShapeStyle { on ? AnyShapeStyle(desk.accent) : AnyShapeStyle(desk.surface2) }
-    private var onAccent: Color { Color.isLight(hex: desk.spec.color("accent")) ? .black : .white }
 
     @ViewBuilder private var choosing: some View {
         let work = WorkList.items(model.data, now: model.now, calendar: model.schoolCalendar), e = target.flatMap { t in work.first { Self.target($0.id) == t } }
         let soon = work.filter { !$0.isDone && !$0.isSettled }.sorted { ($0.due ?? .distantFuture) < ($1.due ?? .distantFuture) }.prefix(10)
         Menu {
-            Button("Anything") { target = nil }; Divider()
+            Button("No Task") { target = nil }; Divider()
             ForEach(Array(soon)) { w in Button(w.courseName.isEmpty ? w.title : "\(w.title) · \(w.courseName)") { target = Self.target(w.id) } }
-        } label: { Text(e?.title ?? "Anything").font(desk.font(15, .semibold, heading: true)).lineLimit(1) }
-            .menuStyle(.borderlessButton).fixedSize(horizontal: false, vertical: true).frame(maxWidth: 260).accessibilityLabel("Focus on \(e?.title ?? "anything")")
-        HStack(spacing: 6) {
+        } label: { Text(e?.title ?? "Focus").font(desk.font(15, .semibold, heading: true)).lineLimit(1) }
+            .menuStyle(.borderlessButton).fixedSize(horizontal: false, vertical: true).frame(maxWidth: 240).accessibilityLabel("Focus on \(e?.title ?? "anything")")
+        Text("\(minutes):00").font(desk.figure(54)).contentTransition(.numericText()).accessibilityHidden(true)
+        HStack(spacing: 2) {
             ForEach(FocusTimer.lengths, id: \.self) { m in
-                Button { minutes = m } label: { Text("\(m)").font(desk.font(14, .semibold)).monospacedDigit().foregroundStyle(minutes == m ? onAccent : desk.text).frame(maxWidth: .infinity, minHeight: 38).background(filled(minutes == m), in: RoundedRectangle(cornerRadius: min(12, desk.radius), style: .continuous)).contentShape(Rectangle()) }
+                Button { withAnimation(.snappy(duration: 0.18)) { minutes = m } } label: { Text("\(m)").font(desk.font(13, .semibold)).monospacedDigit().foregroundStyle(minutes == m ? desk.text : desk.muted).frame(maxWidth: .infinity, minHeight: 28).background { if minutes == m { Capsule().fill(desk.surface2) } }.contentShape(Rectangle()) }
                     .buttonStyle(.plain).accessibilityLabel("\(m) minutes").accessibilityAddTraits(minutes == m ? .isSelected : [])
             }
         }
-        Button { model.startFocus(target, minutes: minutes) } label: { Text("Start \(minutes) minutes").frame(maxWidth: .infinity, minHeight: 28) }.buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction)
-        let today = FocusTimer.worked(on: model.now, in: model.data, calendar: .current)
-        if today > 0 { Text("\(Workload.hours(today)) today").font(desk.font(12)).foregroundStyle(desk.muted) }
+        Button { model.startFocus(target, minutes: minutes) } label: { Text("Start").frame(maxWidth: .infinity, minHeight: 26) }.buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction).accessibilityLabel("Start \(minutes) minutes")
     }
 
     @ViewBuilder private func running(_ t: FocusTimer, _ now: Date) -> some View {
-        VStack(spacing: 2) {
-            Text(t.phase == .rest ? "Break" : t.title.isEmpty ? "Focus" : t.title).font(desk.font(15, .semibold, heading: true)).lineLimit(2).multilineTextAlignment(.center)
-            if t.phase == .work, !t.course.isEmpty { Text(t.course).font(desk.font(12)).foregroundStyle(desk.muted) }
-        }
+        Text(t.phase == .rest ? "Break" : t.title.isEmpty ? "Focus" : t.title).font(desk.font(15, .semibold, heading: true)).lineLimit(2).multilineTextAlignment(.center)
         if t.isOver(now) {
             Text(t.phase == .rest ? "Break over" : "Time is up").font(desk.font(28, .bold, heading: true))
-            Button { t.phase == .rest ? model.againFocus() : model.restFocus() } label: { Text(t.phase == .rest ? "Focus again" : "Break, \(t.restMinutes) minutes").frame(maxWidth: .infinity, minHeight: 28) }.buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction)
+            Button { t.phase == .rest ? model.againFocus() : model.restFocus() } label: { Text(t.phase == .rest ? "Focus again" : "Break, \(t.restMinutes) minutes").frame(maxWidth: .infinity, minHeight: 26) }.buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction)
             HStack(spacing: 8) {
                 if t.phase == .work, let w = t.target, !model.isDone(w) { Button { model.markDone(w); model.stopFocus() } label: { Label("Mark Done", systemImage: "checkmark").frame(maxWidth: .infinity) } }
                 Button { model.stopFocus() } label: { Text("Finish").frame(maxWidth: .infinity) }
@@ -78,11 +77,10 @@ struct FocusView: View {
         } else {
             let left = FocusTimer.clock(t.left(now))
             Text(left).font(desk.figure(54)).minimumScaleFactor(0.5).lineLimit(1).contentTransition(.numericText(countsDown: true)).opacity(t.isPaused ? 0.5 : 1).accessibilityLabel("\(left) left\(t.isPaused ? ", paused" : "")")
-            Capsule().fill(desk.border).frame(height: 4).overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(t.colorHex.isEmpty ? desk.accent : Color(hex: t.colorHex)).frame(width: max(4, g.size.width * t.elapsed(now) / max(1, t.length))) } }.accessibilityHidden(true)
+            Capsule().fill(desk.border).frame(height: 4).overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(t.colorHex.isEmpty ? desk.accent : Color(hex: t.colorHex)).frame(width: max(4, g.size.width * t.elapsed(now) / max(1, t.length))) } }.padding(.vertical, 12).accessibilityHidden(true)
             HStack(spacing: 8) {
-                Button { model.pauseFocus() } label: { Label(t.isPaused ? "Resume" : "Pause", systemImage: t.isPaused ? "play.fill" : "pause.fill").frame(maxWidth: .infinity) }.keyboardShortcut(.space, modifiers: [])
-                Button("+5") { model.addToFocus(5) }.accessibilityLabel("Add 5 minutes")
-                Button { model.stopFocus() } label: { Label("Stop", systemImage: "stop.fill").frame(maxWidth: .infinity) }
+                Button { model.pauseFocus() } label: { Text(t.isPaused ? "Resume" : "Pause").frame(maxWidth: .infinity, minHeight: 26) }.buttonStyle(.borderedProminent).keyboardShortcut(.space, modifiers: [])
+                Button { model.stopFocus() } label: { Text("Stop").frame(maxWidth: .infinity, minHeight: 26) }
             }
             .controlSize(.large)
         }

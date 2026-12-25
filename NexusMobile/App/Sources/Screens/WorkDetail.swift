@@ -79,7 +79,7 @@ struct AssignmentScreen: View {
             }
             .safeAreaInset(edge: .bottom) {
                 HStack(spacing: 10) {
-                    if let u = a.url { Button { open(u, title: a.title) } label: { ViewThatFits { Label("Schoology", systemImage: "arrow.up.right").lineLimit(1); Image(systemName: "arrow.up.right") }.frame(maxWidth: .infinity, minHeight: 34) }.buttonStyle(.bordered).accessibilityLabel("Open in Schoology").accessibilityIdentifier("open-school") }
+                    if let u = a.url { Button { open(u, title: a.title) } label: { Image(systemName: "arrow.up.right").frame(minWidth: 34, minHeight: 34) }.buttonStyle(.bordered).accessibilityLabel("Open in Schoology").accessibilityIdentifier("open-school") }
                     if !e.isDone { FocusButton(target: .assignment(id)) }
                     DoneButton(done: e.isDone) { withAnimation(.snappy) { model.setDone(e.id, !e.isDone) } }.layoutPriority(1)
                 }

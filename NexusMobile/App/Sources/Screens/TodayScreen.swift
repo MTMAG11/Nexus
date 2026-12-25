@@ -27,8 +27,7 @@ struct TodayScreen: View {
             .refreshable { await model.readSchoology() }
             .screen(look).workDestinations()
             .navigationTitle(model.clock.text(model.today, .dateTime.weekday(.wide)))
-            .toolbar { ToolbarItem(placement: .topBarLeading) { Button { model.focusOn(nil) } label: { Image(systemName: "timer") }.accessibilityLabel("Focus timer").accessibilityIdentifier("focus") }
-                ToolbarItem(placement: .topBarTrailing) { Button { model.showsSettings = true } label: { Image(systemName: "person.crop.circle") }.accessibilityLabel("Account and settings").accessibilityIdentifier("settings") } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { model.showsSettings = true } label: { Image(systemName: "person.crop.circle") }.accessibilityLabel("Account and settings").accessibilityIdentifier("settings") } }
             .safeAreaInset(edge: .bottom) { AddBar { adding = true } }
         }
         .sheet(isPresented: Bindable(model).showsSettings) { SettingsScreen() }
@@ -89,29 +88,32 @@ struct DayLineView: View {
     }
     var body: some View {
         let all = stops, earlier = all.filter { $0.end <= model.now }, ahead = all.filter { $0.end > model.now }, firstNext = ahead.first { $0.start > model.now }
-        let shown = showsEarlier ? all : ahead
+        let shown = showsEarlier ? all : ahead, leads = allDay.isEmpty && model.day.day.state != .closed && shown.first.map { $0.start <= model.now && $0.end > model.now && !$0.quiet } == true
         if !all.isEmpty || model.day.day.state != .none || !allDay.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+            // Above the card, so that the class you are in opens it, picture first.
+            if !earlier.isEmpty {
+                Button { withAnimation(.snappy(duration: 0.24)) { showsEarlier.toggle() } } label: {
+                    HStack(spacing: 6) { Image(systemName: "chevron.down").rotationEffect(.degrees(showsEarlier ? 180 : 0)).font(.caption2.weight(.semibold)); Text(showsEarlier ? "Hide earlier" : "\(earlier.count) earlier") ; Spacer() }
+                        .font(.footnote).foregroundStyle(look.quiet).padding(.horizontal, 4).frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).accessibilityIdentifier("earlier")
+            }
             Panel(padding: 0) {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(allDay) { i in HStack(spacing: 8) { Circle().fill(Color(hex: i.colorHex)).frame(width: 8, height: 8); Text(i.title); Spacer(); Text("All day").foregroundStyle(look.quiet) }.font(.subheadline).padding(.horizontal, 14).padding(.top, 12).accessibilityElement(children: .combine) }
                     if model.day.day.state == .closed { line("No school today", model.day.day.exceptionName ?? nextSchool) }
                     else if ahead.isEmpty, !all.isEmpty { line("Nothing more today", nextSchool) }
                     else if all.isEmpty, let nextSchool { line("No classes today", nextSchool) }
-                    if !earlier.isEmpty {
-                        Button { withAnimation(.snappy(duration: 0.24)) { showsEarlier.toggle() } } label: {
-                            HStack(spacing: 6) { Image(systemName: "chevron.down").rotationEffect(.degrees(showsEarlier ? 180 : 0)).font(.caption2.weight(.semibold)); Text(showsEarlier ? "Hide earlier" : "\(earlier.count) earlier") ; Spacer() }
-                                .font(.footnote).foregroundStyle(look.quiet).padding(.horizontal, 14).frame(minHeight: 44).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain).accessibilityIdentifier("earlier")
-                    }
                     ForEach(shown) { s in
                         if s.start <= model.now, s.end > model.now, !s.quiet { NowStop(title: s.title, place: s.place, color: s.color, course: model.course(s.course), start: s.start, end: s.end).contextMenu { cancel(s) } }
                         else { row(s, past: s.end <= model.now, next: s.id == firstNext?.id) }
                     }
                 }
-                .padding(.vertical, 6)
+                .padding(.top, leads ? 0 : 6).padding(.bottom, 6)
             }
             .accessibilityElement(children: .contain).accessibilityIdentifier("day-line")
+            }
         }
     }
     @ViewBuilder private func cancel(_ s: Stop) -> some View {
@@ -164,7 +166,7 @@ private struct NowStop: View {
             }
             .background(look.course(color).opacity(0.10)).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).padding(.vertical, 4)
+        .buttonStyle(.plain).padding(.bottom, 4)
         .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton).accessibilityLabel("Now: \(title), \(place), \(left) minutes left").accessibilityIdentifier("now")
     }
 }

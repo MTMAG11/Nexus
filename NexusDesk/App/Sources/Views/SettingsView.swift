@@ -141,12 +141,8 @@ struct SettingsView: View {
             }
         }
         SwiftUI.Section("School time zone") {
-            Picker("Class times and deadlines follow", selection: Binding(get: { model.data.preferences.schoolTimeZone ?? "" },
-                                                                 set: { model.setSchoolTimeZone($0.isEmpty ? nil : $0) })) {
-                Text("Not set").tag("")
-                ForEach(TimeZone.knownTimeZoneIdentifiers, id: \.self) { Text($0.replacingOccurrences(of: "_", with: " ")).tag($0) }
-            }
-            Hint("The clock your school runs on, not where you are. Class times in Schedule and deadlines from Schoology use it, so they stay right when you travel. Until it is set, deadlines the extension reads as text keep only their day.")
+            ZonePicker(title: "Class times and deadlines follow", chosen: model.data.preferences.schoolTimeZone) { model.setSchoolTimeZone($0) }
+            if model.data.preferences.schoolTimeZone == nil { Hint("Until it is set, some deadlines keep only their day.") }
         }
         SwiftUI.Section("Calendar feed (iCal)") {
             if model.hasFeedURL {

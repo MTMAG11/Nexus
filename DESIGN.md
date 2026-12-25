@@ -144,7 +144,11 @@ navigation treatment, spacing and composition; it never changes what data is sho
   student allows pictures from the internet, without a referrer. Only the address is kept.
 - Add only work that is original, public domain or clearly licensed for this use. Never scrape; never infer permission.
   A new media host, key, account or payment needs the owner's decision first.
-- Lazy, still previews. Never turn a student's animated GIF into a still except for reduced motion or their setting.
+- Lazy, still previews. **One picture moves at a time** (owner, 2026-12-26: less animation): on a page of cards a picture is still until pointed at, a
+  student's own GIF too; on the page or class it leads, it plays. "Always" in Settings moves them all. The file itself is never changed.
+- Nothing sits on a picture that could sit beside it: a course's icon stands by its name. A picture opens its card, with nothing above it.
+- The focus timer is not on Today. It is reached from work, a link, a Shortcut or the menu, and its moving background is off until chosen.
+- A long list of choices is searched, not scrolled (time zones: a few likely ones, then city, state, country, abbreviation or offset).
 - Text never sits on a busy picture without a solid ground.
 
 ## 11. Accessibility

@@ -20,7 +20,7 @@ case('a build nobody listed', lambda v: v['native'].update(build=99), fails('not
 case('Mobile past the shared number', lambda v: (v['native'].update(mobile='1.6.0'), v['milestones']['mobile'].append({'version': '1.6.0'})), fails('past the native target'), *S)
 case('a native release under two numbers', lambda v: v['native'].update(stage='release'), fails('one number'), *S)
 case('a stale file', lambda v: v['extension'].update(manifest='1.9.99'), fails('out of date'))
-case('four parts are a public update', lambda v: (v['native'].update(target='1.5.0.1'), v['extension'].update(public='1.4.6.1'), v['milestones']['extension'].append({'version': '1.4.6.1'})),
+case('four parts are a public update', lambda v: (v['native'].update(target='1.5.0.1'), v['extension'].update(public=v['extension']['public'] + '.1'), v['milestones']['extension'].append({'version': v['extension']['public']})),
      lambda r, t: r.returncode == 0 and 'MARKETING_VERSION = 1.5.0\n' in open(t + '/NexusDesk/Config/Version.xcconfig').read(), *S)
 n = json.load(open(root + '/version.json'))['native']['build'] + 1
 case('the next build reaches both apps', lambda v: None, lambda r, t: r.returncode == 0 and all('CURRENT_PROJECT_VERSION = %d\n' % n in open(t + '/' + f).read() for f in FILES[2:]), ('build', 'a test'))

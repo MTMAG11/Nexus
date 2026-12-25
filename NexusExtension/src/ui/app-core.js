@@ -229,7 +229,7 @@
       root.NexusStyles.themeElement(host, theme);
       // The covers a tried-on theme would bring are shown too; nothing is saved until Apply.
       const covers = unsaved && ctx.ui.studio.covers ? root.NexusViewsLibrary.dress(ctx, theme) : {}, plain = ctx.courseViews;
-      if (Object.keys(covers).length) ctx.courseViews = plain.map((v) => (covers[v.id] ? { ...v, cover: root.NexusMedia.url(covers[v.id], root.NexusViewsCover.animationOn(ctx.settings, doc.defaultView)), coverKind: 'library' } : v));
+      if (Object.keys(covers).length) ctx.courseViews = plain.map((v) => (covers[v.id] ? { ...v, cover: root.NexusMedia.url(covers[v.id], root.NexusViewsCover.animationOn(ctx.settings, doc.defaultView)), coverRef: 'lib:' + covers[v.id], coverKind: 'library' } : v));
       const features = ctx.settings.features;
       const nav = visibleNav(features, ctx.settings);
       if (!nav.some(([id]) => id === state.view)) state.view = 'home';   // a view whose feature was turned off falls back to the dashboard

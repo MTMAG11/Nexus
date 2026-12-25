@@ -264,9 +264,7 @@ struct TimetableSetupSheet: View {
             }
             if model.data.preferences.schoolTimeZone == nil {
                 EditorSection(title: "Time zone", help: "Class times are in your school's time zone, so they stay right when you travel.") {
-                    Picker("Your school's time zone", selection: $zoneID) {
-                        ForEach(TimeZone.knownTimeZoneIdentifiers.sorted(), id: \.self) { Text($0.replacingOccurrences(of: "_", with: " ")).tag($0) }
-                    }
+                    ZonePicker(title: "Your school’s time zone", chosen: zoneID) { zoneID = $0 }
                 }
             }
         }

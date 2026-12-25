@@ -78,6 +78,7 @@
 		C96DABC3D07FCF9C8FF2B4B3 /* FocusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10B2E0A9FE9D7543FAA144F3 /* FocusView.swift */; };
 		F3E5D3F4B082D0D6AC42B744 /* DockIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5CD7A49546964C1535F0C7 /* DockIcon.swift */; };
 		17CF9FF004E5E3CAC63A8E9E /* IconGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72492F268034A3D12F6E05F4 /* IconGallery.swift */; };
+		C4E9F39D25CABB02A463990D /* ZonePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EA62D104345D2ECCDFEBF12 /* ZonePicker.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -195,6 +196,7 @@
 		10B2E0A9FE9D7543FAA144F3 /* FocusView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusView.swift; sourceTree = "<group>"; };
 		7E5CD7A49546964C1535F0C7 /* DockIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DockIcon.swift; sourceTree = "<group>"; };
 		72492F268034A3D12F6E05F4 /* IconGallery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IconGallery.swift; sourceTree = "<group>"; };
+		6EA62D104345D2ECCDFEBF12 /* ZonePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZonePicker.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -291,6 +293,7 @@
 		C49919BCB3EC4F95F5170381 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				6EA62D104345D2ECCDFEBF12 /* ZonePicker.swift */,
 				72492F268034A3D12F6E05F4 /* IconGallery.swift */,
 				10B2E0A9FE9D7543FAA144F3 /* FocusView.swift */,
 				3026E8ED606B8D5D96DC0D34 /* LibraryView.swift */,
@@ -550,6 +553,7 @@
 				C96DABC3D07FCF9C8FF2B4B3 /* FocusView.swift in Sources */,
 				F3E5D3F4B082D0D6AC42B744 /* DockIcon.swift in Sources */,
 				17CF9FF004E5E3CAC63A8E9E /* IconGallery.swift in Sources */,
+				C4E9F39D25CABB02A463990D /* ZonePicker.swift in Sources */,
 				340B0017472377F60183496E /* NexusDeskApp.swift in Sources */,
 				EFC9476AB7E2666D5B2F292A /* NotificationService.swift in Sources */,
 				A730C0F40FFAC0D227A06F8D /* OnboardingView.swift in Sources */,

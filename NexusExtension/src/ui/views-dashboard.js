@@ -138,8 +138,9 @@
     const open = ctx.ui.cardMenu === c.id;
     const mats = courseUrl(ctx, c.id, 'materials');
     const grade = ctx.settings.features.grades && !ctx.restricted ? root.NexusViewsGrades.brief(ctx, c.id) : null;
-    const art = artFor(ctx, c);
+    const art = artFor(ctx, c), pictured = !!(c.cover || art);      // the icon never sits on a picture
     const play = (on) => {
+      const own = card.querySelector('.cimg'); if (own && own.__play) own.__play(on);
       if (!art || !root.NexusViewsCover.animationOn(ctx.settings, ctx.doc.defaultView)) return;
       const cover = card.querySelector('.cover');
       if (cover) cover.style.backgroundImage = `url("${root.NexusMedia.url(art, on)}")`;
@@ -163,13 +164,13 @@
         },
       } },
       h('div', { class: 'cover' + (c.cover ? ' img' : artFor(ctx, c) ? ' art' : ''), style: coverStyle(ctx, c), title: root.NexusViewsCover.note(c) || null },
-        root.NexusViewsCover.art(ctx, c),
+        root.NexusViewsCover.art(ctx, c, { card: true }),
         c.pinned ? h('span', { class: 'pinned' }, 'Pinned') : null,
         h('button', { type: 'button', class: 'menubtn photobtn', title: 'Edit the cover picture', 'aria-label': 'Edit cover for ' + c.name, on: { click: () => editCover(ctx, c) } }, ico('camera', 18)),
         h('button', { type: 'button', class: 'menubtn', 'aria-label': 'Customize ' + c.name, 'aria-expanded': String(open), on: { click: () => { ctx.ui.cardMenu = open ? null : c.id; ctx.act.rerender(); } } }, ico('more', 18)),
-        c.icon ? h('span', { class: 'glyph', 'aria-hidden': 'true' }, c.icon) : null),
+        c.icon && !pictured ? h('span', { class: 'glyph', 'aria-hidden': 'true' }, c.icon) : null),
       h('div', { class: 'cbody' },
-        h('div', { class: 'ctitle' }, h('h3', {}, mats ? h('a', { href: mats }, c.name) : c.name),
+        h('div', { class: 'ctitle' }, h('h3', {}, c.icon && pictured ? h('span', { class: 'cicon', 'aria-hidden': 'true' }, c.icon) : null, mats ? h('a', { href: mats }, c.name) : c.name),
           grade && grade.text !== '—' ? h('a', { class: 'gradepill' + (grade.derived ? ' derived' : ''), href: hrefFor(ctx, 'grades', { courseId: c.id }), title: grade.title || 'Grade' }, grade.text) : null),
         c.nickname ? h('p', { class: 'small muted' }, 'Schoology: ' + c.original) : (c.section && ctx.settings.dashboard.showCodes ? h('p', { class: 'small muted' }, c.section) : null),
         manage ? h('p', { class: 'next small muted' }, nd.next ? `${nd.next.title} · ${dueLabel(nd.next.due)}` : 'Nothing due') : cardTasks(ctx, k, c),

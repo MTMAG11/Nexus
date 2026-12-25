@@ -53,7 +53,7 @@ struct NexusDeskApp: App {
         Window("Focus", id: "focus") {
             if let model { FocusView().deskThemed().environment(model) }
         }
-        .defaultSize(width: 360, height: 520).windowStyle(.hiddenTitleBar).handlesExternalEvents(matching: [])
+        .windowResizability(.contentSize).windowStyle(.hiddenTitleBar).handlesExternalEvents(matching: [])
         Settings {
             if let model { SettingsView().deskThemed().environment(model).browserRouting(model) }
         }

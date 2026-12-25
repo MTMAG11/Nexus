@@ -39,7 +39,7 @@ struct GradeMark: View {
     var size: CGFloat = 15
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
-            if !grade.letter.isEmpty { Text(grade.letter).font(.system(size: size, weight: .semibold, design: .rounded)) }
+            if !grade.letter.isEmpty { Text(grade.letter).font(.system(size: size, weight: .semibold, design: .rounded)).foregroundStyle(desk.text) }
             if let p = grade.pct { Text(String(format: "%.0f%%", p)).font(.system(size: size * 0.78, weight: .medium)).monospacedDigit().foregroundStyle(desk.muted) }
         }
         .accessibilityElement(children: .ignore)

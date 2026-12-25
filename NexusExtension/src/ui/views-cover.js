@@ -7,7 +7,12 @@
   const COLORS = ['#4338ca', '#2563eb', '#0e7490', '#15803d', '#a16207', '#c2410c', '#b91c1c', '#be185d', '#7e22ce', '#475569'];
   const LOAD_MS = 12000;
 
-  /** Should covers move? 'system' follows the operating system's reduced-motion setting. */
+  /** First frames already painted, so that a redraw shows a held picture at once instead of loading it again. */
+  const frames = new Map();
+  const copyOf = (doc, cv) => { const n = doc.createElement('canvas'); n.width = cv.width; n.height = cv.height; n.getContext('2d').drawImage(cv, 0, 0); return n; };
+  /** On cards a picture waits for the pointer, unless it was asked to move always: a page of pictures all moving at once is hard to read. */
+  const waits = (settings) => !settings || !settings.images || settings.images.animate !== 'always';
+  /** May covers move? 'system' follows the operating system's reduced-motion setting. */
   function animationOn(settings, win) {
     const mode = settings && settings.images ? settings.images.animate : 'system';
     if (mode === 'always') return true;
@@ -23,8 +28,11 @@
    */
   function art(ctx, c, opts = {}) {
     const doc = ctx.doc, U = root.NexusUtil;
-    const src = opts.src !== undefined ? opts.src : c.cover;
-    if (!src) return [];
+    const given = opts.src !== undefined ? opts.src : c.cover;
+    if (!given) return [];
+    // A card's picture is still until pointed at (opts.card). One of our own has a still version; any other is held on its first frame.
+    const lib = opts.card && /^lib:/.test(c.coverRef || '') ? c.coverRef.slice(4) : '', holds = !!opts.card && waits(ctx.settings) && animationOn(ctx.settings, doc.defaultView);
+    const src = holds && lib ? root.NexusMedia.url(lib, false) : given;
     const st = I().sanitizeStyle(opts.style || c.coverStyle);
     const wrap = doc.createElement('div'); wrap.className = 'cimg'; wrap.setAttribute('aria-hidden', 'true');
     const place = (el) => {
@@ -37,22 +45,22 @@
     if (/^lib:art-/.test(c.coverRef || '') && (root.NexusMedia.art((c.coverRef || '').slice(4)) || {}).pixel) img.dataset.px = '';
     img.setAttribute('referrerpolicy', 'no-referrer');      // an image host is never told which page asked for it
     place(img);
-    let settled = false;
+    let settled = false, held = null, on = false;
+    if (holds) wrap.__play = (yes) => { on = yes; if (lib) { const u = yes ? given : src; if (img.getAttribute('src') !== u) img.src = u; } else if (held) root.NexusUtil.setChildren(wrap, yes ? img : held); };
     const failed = () => { if (settled) return; settled = true; wrap.classList.add('failed'); img.removeAttribute('src'); wrap.dataset.state = 'failed'; if (opts.onFail) opts.onFail(); };
     img.addEventListener('error', failed);
     img.addEventListener('load', () => {
       settled = true; wrap.dataset.state = 'loaded';
-      if (!animationOn(ctx.settings, doc.defaultView) && mayMove(src) && img.naturalWidth) {
+      if ((holds && !lib || !animationOn(ctx.settings, doc.defaultView)) && mayMove(src) && img.naturalWidth && !held) {
         try {
           const cv = doc.createElement('canvas'); const s = Math.min(1, 640 / Math.max(img.naturalWidth, img.naturalHeight));
           cv.width = Math.max(1, Math.round(img.naturalWidth * s)); cv.height = Math.max(1, Math.round(img.naturalHeight * s));
           cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);     // drawing is allowed for any picture; reading it back is not, and is never done
-          place(cv); root.NexusUtil.setChildren(wrap, cv); wrap.dataset.state = 'still';
+          place(cv); held = cv; if (holds) { frames.set(src, cv); if (frames.size > 40) frames.delete(frames.keys().next().value); } if (!on) root.NexusUtil.setChildren(wrap, cv); wrap.dataset.state = 'still';
         } catch (_) { /* keep the moving picture */ }
       }
     });
-    img.src = src;
-    wrap.append(img);
+    if (holds && !lib && frames.has(src)) { held = copyOf(doc, frames.get(src)); place(held); wrap.append(held); wrap.dataset.state = 'still'; img.src = src; } else { img.src = src; wrap.append(img); }
     const shade = doc.createElement('div'); shade.className = 'cshade'; shade.setAttribute('aria-hidden', 'true');
     shade.style.background = 'rgba(0,0,0,' + st.overlay + ')';
     void U;

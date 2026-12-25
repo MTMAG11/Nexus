@@ -315,6 +315,8 @@
 .nx .now .left span{color:var(--nx-text-muted);font-size:.86em}
 .nx .upnext{margin:0;font-size:.86em;color:var(--nx-text-muted)}
 .nx .dayline{position:relative;height:calc(var(--nx-blk) + 64px);margin-bottom:0}
+.nx .dayline:not(:has(.duemark)){height:calc(var(--nx-blk) + 44px)}
+.nx .cicon{margin-right:6px}
 .nx .dayline .blk{position:absolute;overflow:hidden;border-radius:var(--r);background:color-mix(in srgb,var(--c) 12%,var(--nx-surface));box-shadow:inset 0 3px 0 var(--c);padding:10px 9px 8px;color:var(--nx-text);text-decoration:none;display:flex;flex-direction:column;gap:1px;container-type:inline-size}
 .nx .dayline .blk>b,.nx .dayline .blk>small{position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
 .nx .dayline .blk>b{font-size:.88em;font-weight:600;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.25}

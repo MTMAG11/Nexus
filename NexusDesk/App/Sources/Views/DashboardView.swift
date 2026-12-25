@@ -231,7 +231,7 @@ struct DashboardView: View {
             }
             if let zone = model.suggestedTimeZone {
                 notice("Schoology’s times match \(TimeZone(identifier: zone)?.localizedName(for: .generic, locale: .current) ?? zone). Use that as your school’s time zone?",
-                       "globe", "Use \(zone.replacingOccurrences(of: "_", with: " "))") { model.setSchoolTimeZone(zone) }
+                       "globe", "Use \(ZoneBook.find(zone)?.city ?? zone)") { model.setSchoolTimeZone(zone) }
             } else if warnings.needsTimeZone > 0 {
                 notice("Set your school’s time zone to get the time of \(warnings.needsTimeZone) deadline\(warnings.needsTimeZone == 1 ? "" : "s").",
                        "globe", "Set Time Zone") { model.section = .settings }

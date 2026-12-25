@@ -2,7 +2,15 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
-## 1.4.6, in development (manifest 1.9.11), not released: on `feature/mobile-alpha`
+## 1.4.7, in development (manifest 1.9.12), not released: on `feature/mobile-alpha`
+
+- The school's time zone is found by city, state, country, abbreviation (PST, CST) or offset (GMT+5:30), with the time it is there now; summer time is followed. The choice is shared with Nexus Desk and the phone; a guess is not.
+  Nothing new is stored in the extension's own choices.
+- Course pictures of your own move when pointed at, as the built-in ones did; Settings, Appearance: When pointed at, Always, Never. Saved choices stay as they are, but "Follow my system" is now "When pointed at".
+- A course's icon stands beside its name instead of on its picture. Less empty space below the Day Line.
+- Nexus Desk: the same search for time zones; the focus timer is a small quiet window, its moving background a choice; fewer words in Settings.
+
+## 1.4.6 (manifest 1.9.11), a development milestone, not released
 
 Includes what was named 1.4.5 afterwards (`docs/versioning.md`). Lines that begin with Nexus Desk belong to its 1.5.0, also in development.
 

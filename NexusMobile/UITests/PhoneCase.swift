@@ -20,6 +20,7 @@ class PhoneCase: XCTestCase {
     }
     func gone(_ id: String, _ why: String = "", file: StaticString = #filePath, line: UInt = #line) { XCTAssertTrue(el(id).waitForNonExistence(timeout: 6), "\(id) is still there. \(why)", file: file, line: line) }
     func text(_ part: String, _ seconds: TimeInterval = 8, file: StaticString = #filePath, line: UInt = #line) { XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch.waitForExistence(timeout: seconds), "nothing says “\(part)”", file: file, line: line) }
+    func expect(_ why: String, file: StaticString = #filePath, line: UInt = #line, _ ok: () -> Bool) { let end = Date() + 6; while !ok(), Date() < end { usleep(200_000) }; XCTAssertTrue(ok(), why, file: file, line: line) }
     func says(_ id: String, _ part: String, _ why: String = "", file: StaticString = #filePath, line: UInt = #line) {
         let e = see(id, file: file, line: line), p = NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", part, part)
         XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: p, evaluatedWith: e)], timeout: 6), .completed, "\(id) says “\(e.label)” / “\(e.value ?? "")”, expected “\(part)”. \(why)", file: file, line: line)

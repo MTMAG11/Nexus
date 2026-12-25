@@ -1,13 +1,13 @@
 {
   "extension": {
-    "public": "1.4.6",
-    "manifest": "1.9.11",
+    "public": "1.4.7",
+    "manifest": "1.9.12",
     "stage": "development"
   },
   "native": {
     "target": "1.5.0",
-    "mobile": "0.6.0",
-    "build": 35,
+    "mobile": "0.6.1",
+    "build": 36,
     "stage": "development"
   },
   "milestones": {
@@ -50,7 +50,13 @@
       {
         "version": "0.6.0",
         "date": "2026-12-25",
-        "note": "one app instead of two; the real-device session; app icons"
+        "note": "one app instead of two; the real-device session; app icons",
+        "commit": "938b9af"
+      },
+      {
+        "version": "0.6.1",
+        "date": "2026-12-26",
+        "note": "a quiet focus timer away from Today, a searchable school time zone, visual polish"
       }
     ],
     "extension": [
@@ -65,7 +71,14 @@
         "version": "1.4.6",
         "date": "2026-12-25",
         "manifest": "1.9.11",
-        "note": "readable fields in every theme, bookmark the page one is on, search ready to type in"
+        "note": "readable fields in every theme, bookmark the page one is on, search ready to type in",
+        "commit": "938b9af"
+      },
+      {
+        "version": "1.4.7",
+        "date": "2026-12-26",
+        "manifest": "1.9.12",
+        "note": "a searchable school time zone that is shared, pictures that move when pointed at"
       }
     ]
   },
@@ -134,6 +147,11 @@
       "build": 35,
       "date": "2026-12-26",
       "note": "a page asked for elsewhere in the app opens at the address the student is signed in at"
+    },
+    {
+      "build": 36,
+      "date": "2026-12-26",
+      "note": "0.6.1: a quiet focus timer away from Today, a searchable school time zone, visual polish"
     }
   ],
   "history": [

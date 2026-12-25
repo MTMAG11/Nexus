@@ -33,7 +33,7 @@ struct SettingsScreen: View {
                     NavigationLink("Class times") { ClassTimesScreen() }.accessibilityIdentifier("class-times")
                     NavigationLink("Breaks and days off") { SchoolDaysScreen() }.accessibilityIdentifier("breaks")
                     NavigationLink { SyncScreen() } label: { LabeledContent("Other devices", value: model.sync.isOn ? "On" : "Off") }.accessibilityIdentifier("devices")
-                    NavigationLink { ZoneScreen() } label: { LabeledContent("School time zone", value: zoneName(model.schoolZone)) }
+                    NavigationLink { ZoneScreen() } label: { LabeledContent("School time zone", value: ZoneBook.find(model.schoolZone.identifier)?.short(model.now) ?? model.schoolZone.identifier) }
                 }
                 Section("Privacy and data") {
                     NavigationLink("Backups") { BackupScreen() }.accessibilityIdentifier("backups")
@@ -62,7 +62,7 @@ struct SettingsScreen: View {
         return model.school.lastRead.map { "Read " + $0.formatted(.relative(presentation: .named)) } ?? "Not read yet"
     }
 }
-private func zoneName(_ z: TimeZone) -> String { z.identifier.split(separator: "/").last.map { $0.replacingOccurrences(of: "_", with: " ") } ?? z.identifier }
+private func zoneName(_ z: TimeZone) -> String { ZoneBook.find(z.identifier)?.city ?? z.identifier }
 
 private struct AccountsScreen: View {
     @Environment(MobileModel.self) private var model
@@ -120,17 +120,31 @@ struct ZoneQuestion: View {
         }
     }
 }
-private struct ZoneScreen: View {
+/// The clock the school runs on. A short list first; the rest is found by typing.
+struct ZoneScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
     @State private var query = ""
     var body: some View {
-        let all = TimeZone.knownTimeZoneIdentifiers.filter { query.isEmpty || $0.replacingOccurrences(of: "_", with: " ").localizedCaseInsensitiveContains(query) }
-        List(all, id: \.self) { z in
-            Button { model.change("School time: \(zoneName(TimeZone(identifier: z)!))") { SchoolTime.setZone(z, in: &$0) }; dismiss() } label: { HStack { Text(z.replacingOccurrences(of: "_", with: " ")).foregroundStyle(look.ink); Spacer(); if z == model.data.preferences.schoolTimeZone { Image(systemName: "checkmark") } }.contentShape(Rectangle()) }.listRowBackground(look.panel)
+        let chosen = model.data.preferences.schoolTimeZone, empty = query.trimmingCharacters(in: .whitespaces).isEmpty
+        let found = empty ? ZoneBook.suggested([chosen] + SchoolTime.suggestedZones(for: model.data).prefix(1).map { $0 } + [TimeZone.current.identifier]) : ZoneBook.search(query, now: model.now)
+        List(found) { p in
+            let mine = p.id == ZoneBook.find(chosen)?.id
+            Button { model.change("School time: \(p.short(model.now))") { SchoolTime.setZone(p.id, in: &$0) }; dismiss() } label: {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) { Text(p.city).foregroundStyle(look.ink); Text(p.detail(model.now)).font(.footnote).foregroundStyle(look.quiet).lineLimit(1).minimumScaleFactor(0.85) }
+                    Spacer(minLength: 4)
+                    VStack(alignment: .trailing, spacing: 2) { Text(CalendarClock(zone: p.zone, now: model.now).time(model.now)).foregroundStyle(look.ink); Text(p.offsetText(model.now)).font(.footnote).foregroundStyle(look.quiet) }.monospacedDigit().lineLimit(1).fixedSize()
+                    if mine { Image(systemName: "checkmark").foregroundStyle(look.accent).fontWeight(.semibold).accessibilityHidden(true) }
+                }
+                .frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).listRowBackground(look.panel).accessibilityElement(children: .combine).accessibilityAddTraits(mine ? [.isButton, .isSelected] : .isButton).accessibilityIdentifier("zone-\(p.id)")
         }
-        .searchable(text: $query, prompt: "City").screen(look).navigationTitle("School time zone")
+        .overlay { if found.isEmpty { EmptyNote(symbol: "globe", title: "Nothing found", text: "Try a city, a state or GMT+5:30.") } }
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "City, state, PST or GMT+5:30").autocorrectionDisabled().textInputAutocapitalization(.never)
+        .screen(look).navigationTitle("School time zone").navigationBarTitleDisplayMode(.inline)
     }
 }
 

@@ -85,6 +85,7 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
+    ['1.4.7', ['Find your school’s time zone by city, state, PST or GMT+5:30. Pictures on course cards move when you point at them; Settings, Appearance has Always and Never.']],
     ['1.4.6', ['An appearance library: 32 themes and 48 moving artworks, your own pictures beside them, and stars for the ones you like. Breaks, short days and cancelled classes, also from your school’s calendar. Bookmark the page you are on, and search that is ready to type in. Fields and buttons are easy to read in every theme.']],
     ['1.4.4', ['The calendar holds on to what you drag: across midnight, with a quick pull, and Escape puts it back. Drag over empty time to add an event, and see work marked at the minute it is due. Nexus Desk has a new calendar with day, week, month and list, and its events keep their time wherever you are.']],
     ['1.4.3.1', ['The “?” marks now open their explanation when pressed. Nexus Desk can open links in the Chrome profile you choose, keeps a date-only deadline on the same date in every time zone, and has a clearer sidebar and better contrast.']],
@@ -255,7 +256,7 @@
     return h('div', { class: 'card stack' }, h('h2', {}, 'Course pictures', k.help('Covers belong to your account on this device and are never part of a shared theme. Browsers pause or slow GIFs in background tabs.')),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.images.remote, on: { change: (e) => set({ remote: e.target.checked }) } }),
         h('span', {}, h('b', {}, 'Allow pictures from the internet'), h('br'), h('span', { class: 'small muted' }, 'Needed for linked covers. Your browser contacts the hosting site directly, which can see your internet address; no Schoology information or referrer is sent. Off: linked covers show your course colour while keeping the link.'))),
-      h('div', {}, h('div', { class: 'small muted' }, 'Animated covers'), seg('animate', [['system', 'Follow my system'], ['always', 'Always'], ['never', 'Never (still picture)']])),
+      h('div', {}, h('div', { class: 'small muted' }, 'Animated covers'), seg('animate', [['system', 'When pointed at'], ['always', 'Always'], ['never', 'Never']])),
       h('div', {}, h('div', { class: 'small muted' }, 'Show cover pictures'), seg('covers', [['everywhere', 'Dashboard and course pages'], ['dashboard', 'Dashboard only']])),
       h('div', { class: 'row between' }, h('span', { class: 'small muted' }, 'Storage used: ', usage), btn('Remove unused pictures', async () => { const r = await ctx.act.sweepImages(); ctx.act.toast(r && r.ok ? (r.removed ? r.removed + ' unused picture' + (r.removed === 1 ? '' : 's') + ' removed.' : 'Nothing unused to remove.') : 'Could not check.'); }, { kind: 'quiet' })));
   }
