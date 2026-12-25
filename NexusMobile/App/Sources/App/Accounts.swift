@@ -55,7 +55,7 @@ struct AccountBook: Codable {
 
 /// What must not be in a file: the calendar address and the key other devices read with. This phone only; never in a backup of another.
 enum Secrets {
-    enum Name: String, CaseIterable { case feed, pairing }
+    enum Name: String, CaseIterable { case feed, pairing, join }
     private static func store(_ n: Name, _ id: UUID) -> SecretStore { SecretStore(service: "com.nexusdesk.mobile", account: "\(n.rawValue)-\(id.uuidString)", label: "Nexus") }
     static func read(_ n: Name, _ id: UUID) -> String? { (try? store(n, id).read()) ?? nil }
     static func write(_ v: String?, _ n: Name, _ id: UUID) throws { try store(n, id).write(v) }

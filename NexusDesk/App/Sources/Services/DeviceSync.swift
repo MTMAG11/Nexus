@@ -9,6 +9,7 @@ import NexusCore
     private(set) var last = UserDefaults.standard.object(forKey: "devicesLast") as? Date
     private(set) var report: DeviceExchange.Report?
     private(set) var problem: String?
+    let introductions = Introductions()
     @ObservationIgnored private let runner = ExchangeRunner()
     @ObservationIgnored private var lastTry = Date.distantPast
     var isOn: Bool { folderName != nil }
@@ -16,11 +17,13 @@ import NexusCore
 
     // Test data keeps its own things beside itself, away from the real ones and from the keychain.
     private static var testHome: URL? { ProcessInfo.processInfo.environment["NEXUSDESK_HOME"] == nil ? nil : AppPaths.root }
-    private static let secret = CachedSecret(SecretStore(service: "com.nexusdesk.app", account: "device-pairing", label: "Nexus Desk pairing code"))
-    private static func readCode() throws -> String? { if let h = testHome { return try? String(contentsOf: h.appendingPathComponent("test-pairing"), encoding: .utf8) }; return try secret.read() }
-    private static func writeCode(_ v: String?) throws {
-        guard let h = testHome else { return try secret.write(v) }
-        let f = h.appendingPathComponent("test-pairing"); if let v { try Data(v.utf8).write(to: f, options: .atomic); FilePermissions.restrict(f) } else if FileManager.default.fileExists(atPath: f.path) { try FileManager.default.removeItem(at: f) }
+    private enum Name: String { case key = "device-pairing", join = "device-join" }
+    private static let secrets: [Name: CachedSecret] = [.key: CachedSecret(SecretStore(service: "com.nexusdesk.app", account: Name.key.rawValue, label: "Nexus Desk pairing code")), .join: CachedSecret(SecretStore(service: "com.nexusdesk.app", account: Name.join.rawValue, label: "Nexus Desk joining"))]
+    private static func file(_ n: Name, _ h: URL) -> URL { h.appendingPathComponent(n == .key ? "test-pairing" : "test-join") }
+    private static func read(_ n: Name) throws -> String? { if let h = testHome { return try? String(contentsOf: file(n, h), encoding: .utf8) }; return try secrets[n]!.read() }
+    private static func write(_ v: String?, _ n: Name) throws {
+        guard let h = testHome else { return try secrets[n]!.write(v) }
+        let f = file(n, h); if let v { try Data(v.utf8).write(to: f, options: .atomic); FilePermissions.restrict(f) } else if FileManager.default.fileExists(atPath: f.path) { try FileManager.default.removeItem(at: f) }
     }
     /// Which folder, and for which account: another person's account never inherits them.
     private struct Place: Codable { var bookmark: Data; var account: String }
@@ -41,31 +44,80 @@ import NexusCore
         let u = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs", isDirectory: true); return FileManager.default.fileExists(atPath: u.path) ? u : nil
     }
 
-    init() { if Self.place() != nil { folderName = folder()?.lastPathComponent ?? "Folder not found" } }
+    init() {
+        guard Self.place() != nil else { return }
+        folderName = folder()?.lastPathComponent ?? "Folder not found"
+        introductions.ask((try? Self.read(.join)).flatMap { $0 }.flatMap(JoinRequest.init(text:)))
+    }
 
-    var code: String? { try? Self.readCode() }
+    private static func key() throws -> PairingKey? { try read(.key).flatMap(PairingKey.init(text:)) }
+    private static let name = Host.current().localizedName ?? "Mac"
+    private func me(_ model: AppModel) -> Device { Device(replica: model.store.replica, name: Self.name) }
 
-    /// `typed` is empty on the first device, which makes a code. A mistyped one is refused. Returns false when nothing was started.
-    func start(_ url: URL, typed: String, model: AppModel) throws {
+    /// The first device makes the key. With a code from a device that shares already, the key comes from that one, and until then nothing is shared.
+    func start(_ url: URL, code: SetupCode? = nil, model: AppModel) throws {
         guard let account = model.data.syncLink?.account else { throw StoreError("Connect Nexus Extension first. Devices recognise each other by the Schoology account.") }
-        let key = try PairingKey.entered(typed) ?? PairingKey(), place = Place(bookmark: try url.bookmarkData(), account: account.scope)
+        guard code == nil || code?.account == account else { throw StoreError("That code is for another Schoology account.") }
+        let place = Place(bookmark: try url.bookmarkData(), account: account.scope)
         try Backup.safetyCopy(model.store, directory: AppPaths.backups, label: "before-devices")
-        try Self.writeCode(key.text)
-        do { try Self.keep(place) } catch { try? Self.writeCode(nil); throw error }
-        folderName = url.lastPathComponent; problem = nil; report = nil
+        if let code { let r = JoinRequest(code, me: me(model)); try Self.write(r.text, .join); introductions.ask(r) } else { try Self.write(PairingKey().text, .key) }
+        do { try Self.keep(place) } catch { try? Self.write(nil, code == nil ? .key : .join); introductions.clear(); throw error }
+        folderName = url.lastPathComponent; problem = nil; report = nil; watch(model)
     }
     /// Stops on this Mac only, and returns when an exchange that was running has really ended.
     func stop() async throws {
-        folderName = nil
+        folderName = nil; introductions.clear()
         if FileManager.default.fileExists(atPath: Self.placeFile.path) { try FileManager.default.removeItem(at: Self.placeFile) }
         await runner.stop()
-        try Self.writeCode(nil)
+        try Self.write(nil, .key); try Self.write(nil, .join)
         report = nil; problem = nil; last = nil; UserDefaults.standard.removeObject(forKey: "devicesLast")
+    }
+
+    // MARK: Devices that join, and leave
+
+    /// A code for one more device. This Mac answers for half an hour, as long as Nexus Desk stays open, whether or not the code is still on the screen.
+    func newCode(_ model: AppModel) throws -> SetupCode {
+        guard let a = model.data.syncLink?.account, try Self.key() != nil else { throw StoreError("The key your devices share is no longer in the keychain. Stop sharing on this Mac, then start again.") }
+        let c = SetupCode(account: a, school: a.host.replacingOccurrences(of: ".schoology.com", with: ""), folder: folderName)
+        introductions.show(c); watch(model); return c
+    }
+    /// The device that used this code: it has the key, and what it wrote has been read.
+    func arrived(_ c: SetupCode) -> Device? { introductions.joined(c).flatMap { d in report?.seen.first { $0.replica == d.replica } } }
+    /// Looks every few seconds while a device is being added.
+    private func watch(_ model: AppModel) { introductions.watch { [weak self, weak model] in guard let self, let model else { return false }; return await self.look(model) } }
+    private func look(_ model: AppModel) async -> Bool {
+        guard isOn, let place = Self.place(), let account = model.data.syncLink?.account, place.account == account.scope else { return false }
+        guard introductions.isExpecting() else { if introductions.unseen(report?.seen ?? []) { await exchange(model); return true }; return false }
+        do {
+            guard let folder = folder() else { throw StoreError("The folder was not found. Is iCloud Drive on?") }
+            switch try await introductions.round(with: Self.key(), as: me(model), via: FolderTransport(folder: folder)) {
+            case .nothing: break
+            case .gave: await exchange(model)
+            case .key(let k, _): try Self.write(k.text, .key); try Self.write(nil, .join); report = nil; problem = nil; await exchange(model)
+            case .taken: try leftOut(Introductions.takenText)
+            case .over: try leftOut(Introductions.overText)
+            }
+        } catch { problem = (error as? StoreError)?.localizedDescription ?? "The folder could not be reached. It is tried again." }
+        return isOn && (introductions.isExpecting() || introductions.unseen(report?.seen ?? []))
+    }
+    /// The code led nowhere. A Mac that shared before goes on as it was; a new one is back at the start.
+    private func leftOut(_ why: String) throws {
+        try Self.write(nil, .join)
+        if try Self.key() == nil { try? FileManager.default.removeItem(at: Self.placeFile); folderName = nil }
+        problem = why
+    }
+    /// Shuts every other device out: this Mac takes a new key, and each device that is still wanted gets it with a new code.
+    func removeOthers(_ model: AppModel) async throws {
+        guard let folder = folder() else { throw StoreError("The folder was not found, so nothing was changed.") }
+        introductions.clear(); await runner.stop()
+        do { try await DeviceExchange.shutOut(from: model.store, via: FolderTransport(folder: folder), home: AppPaths.root) } catch { throw StoreError("The folder could not be cleared, so the other devices still share. Try again. \(error.localizedDescription)") }
+        try Self.write(PairingKey().text, .key); report = nil; problem = nil; model.refreshGrades()
+        await exchange(model)
     }
 
     /// Soon after a change, and every two minutes, which is also how often the extension looks in.
     func soon(_ model: AppModel) { if isOn { runner.soon { await self.exchange(model) } } }
-    func tick(_ model: AppModel) { if isOn, !runner.isBusy, Date().timeIntervalSince(lastTry) >= Self.every { Task { await exchange(model) } } }
+    func tick(_ model: AppModel) { if isOn, introductions.isExpecting() { watch(model) }; if isOn, !runner.isBusy, Date().timeIntervalSince(lastTry) >= Self.every { Task { await exchange(model) } } }
 
     func exchange(_ model: AppModel) async {
         guard let place = Self.place() else { return }
@@ -74,12 +126,13 @@ import NexusCore
             do { try await stop(); try DeviceExchange.forget(home: AppPaths.root); model.refreshGrades() } catch { problem = error.localizedDescription }
             return
         }
+        if introductions.request != nil, (try? Self.key()) == nil { return }          // not one of them yet
         lastTry = Date(); isRunning = true
         let home = AppPaths.root, store = model.store
         await runner.run({
-            guard let text = try Self.readCode(), let key = PairingKey(text: text) else { throw StoreError("The pairing code is no longer in the keychain. Stop here, then join again with the code from another device.") }
+            guard let key = try Self.key() else { throw StoreError("The key your devices share is no longer in the keychain. Stop here, then set this Mac up again.") }
             guard let folder = self.folder() else { throw StoreError("The folder was not found. Is iCloud Drive on? Changes are kept here and sent when it is back.") }
-            return try await DeviceExchange(account: account, key: key).run(store, via: FolderTransport(folder: folder), home: home)
+            return try await DeviceExchange(account: account, key: key, name: self.me(model).name).run(store, via: FolderTransport(folder: folder), home: home)
         }, done: { result in
             switch result {
             case .success(let r):
@@ -97,7 +150,7 @@ extension SettingsView {
         @Environment(AppModel.self) private var model
         @State private var typed = ""
         @State private var problem: String?
-        @State private var showsCode = false
+        @State private var removing = false
         @State private var stopping = false
         @State private var shares = DeviceExchange.sharesGrades(home: AppPaths.root)
         @State private var takes = DeviceExchange.takesGrades(home: AppPaths.root)
@@ -122,22 +175,25 @@ extension SettingsView {
         #endif
         @ViewBuilder private var setup: some View {
             SwiftUI.Section("Join devices that share already") {
-                TextField("Code from the other device", text: $typed, prompt: Text("Paste or type it")).font(.system(.body, design: .monospaced))
-                LabeledContent("Joining one that has started") { Button("Choose the Same Folder…") { choose(typed) }.disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty) }
+                TextField("Setup code", text: $typed, prompt: Text("Paste it from the other device")).font(.system(.body, design: .monospaced))
+                LabeledContent("The folder they use") { Button("Choose the Same Folder…") { join() }.disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty) }
+                Hint("On the other device: Set Up an iPhone or Add a Device, then copy the code.")
                 if let p = problem ?? sync.problem { Label(p, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
             }
         }
         @ViewBuilder private var running: some View {
             SwiftUI.Section("Other devices") {
                 LabeledContent("Folder", value: sync.folderName ?? "")
-                if let r = sync.report { LabeledContent("Last exchange", value: Format.stamp(sync.last)); Text(r.text).foregroundStyle(.secondary) } else if sync.last != nil { LabeledContent("Last exchange", value: Format.stamp(sync.last)) }
+                if sync.introductions.request != nil { LabeledContent("Joining") { HStack(spacing: 6) { ProgressView().controlSize(.small); Text("Waiting for the other device…") } }; Hint("Keep Nexus open there. iCloud can take a few minutes.") }
+                ForEach(sync.report?.seen ?? [], id: \.replica) { d in LabeledContent(d.name.isEmpty ? "Another device" : d.name) { Text("Shares with this Mac") } }
+                if sync.last != nil { LabeledContent("Last exchange", value: Format.stamp(sync.last)) }
+                if let r = sync.report, r.devices == 0 || r.foreign + r.damaged + r.newer > 0 { Text(r.text).foregroundStyle(.secondary) }
                 if let p = problem ?? sync.problem { Label(p, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.warm) }
                 Button(sync.isRunning ? "Exchanging…" : "Exchange Now") { Task { await sync.exchange(model) } }.disabled(sync.isRunning)
-            }
-            SwiftUI.Section("Add another Mac") {
-                if showsCode { LabeledContent("Pairing code") { Text(sync.code ?? "Not found").font(.system(.body, design: .monospaced)).textSelection(.enabled) } }
-                else { Button("Show the Pairing Code") { showsCode = true } }
-                Hint("On the other Mac: Settings, Other Devices. Enter this code and choose the same folder. Anyone with both can read what is shared.")
+                Button("Remove Other Devices…", role: .destructive) { removing = true }
+                    .confirmationDialog("Remove every other device?", isPresented: $removing) {
+                        Button("Remove", role: .destructive) { Task { do { try await sync.removeOthers(model); problem = nil } catch { problem = error.localizedDescription } } }
+                    } message: { Text("For a lost device, or a code someone else saw. The others stop getting changes until you set them up again with a new code. What they already have stays on them.") }
             }
             SwiftUI.Section("Grades") {
                 Toggle("Share this Mac’s grades with my devices", isOn: $shares)
@@ -149,7 +205,7 @@ extension SettingsView {
             SwiftUI.Section {
                 Button("Stop on This Mac…", role: .destructive) { stopping = true }
                     .confirmationDialog("Stop sharing with your other devices?", isPresented: $stopping) {
-                        Button("Stop", role: .destructive) { Task { do { try await sync.stop(); showsCode = false; problem = nil } catch { problem = error.localizedDescription } } }
+                        Button("Stop", role: .destructive) { Task { do { try await sync.stop(); problem = nil } catch { problem = error.localizedDescription } } }
                     } message: { Text("Everything here stays. What this Mac put in the folder stays there, sealed, until you delete it.") }
             }
         }
@@ -158,27 +214,31 @@ extension SettingsView {
             shares = DeviceExchange.sharesGrades(home: AppPaths.root); takes = DeviceExchange.takesGrades(home: AppPaths.root)
             model.refreshGrades(); Task { await sync.exchange(model) }
         }
-        private func choose(_ code: String) {
+        private func join() {
             problem = nil
-            do { _ = try PairingKey.entered(code) } catch { problem = "That code has a mistake in it."; return }
-            let panel = NSOpenPanel(); panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.canCreateDirectories = true; panel.prompt = "Use This Folder"
-            guard panel.runModal() == .OK, let url = panel.url else { return }
-            do { try sync.start(url, typed: code, model: model); typed = ""; Task { await sync.exchange(model) } } catch { problem = error.localizedDescription }
+            do {
+                let code = try SetupCode(text: typed)
+                let panel = NSOpenPanel(); panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.canCreateDirectories = false; panel.prompt = "Use This Folder"; panel.message = code.folder.map { "Choose the folder “\($0)”." } ?? ""
+                guard panel.runModal() == .OK, let url = panel.url else { return }
+                try sync.start(url, code: code, model: model); typed = ""
+            } catch { problem = (error as? SetupCode.Problem)?.text ?? error.localizedDescription }
         }
     }
 }
 
 #if DEBUG
-/// Test data only: `NEXUSDESK_SYNC=<folder>` starts sharing through that folder, with the code in the file `<folder>-code`, or a new one written there.
+/// Test data only: `NEXUSDESK_SYNC=<folder>` shares through that folder. A setup code in the file `<folder>-join` is used; otherwise this is the first
+/// device, and a new setup code is written to `<folder>-code` at each start, and again whenever that file is taken away.
 @MainActor enum DeviceSyncTest {
     static func startIfRequested(_ model: AppModel) {
-        guard model.isTestData, let f = ProcessInfo.processInfo.environment["NEXUSDESK_SYNC"], !model.devices.isOn else { return }
-        let file = f + "-code", typed = (try? String(contentsOfFile: file, encoding: .utf8)) ?? ""
+        guard model.isTestData, let f = ProcessInfo.processInfo.environment["NEXUSDESK_SYNC"] else { return }
+        let sync = model.devices, join = try? String(contentsOfFile: f + "-join", encoding: .utf8)
         do {
-            try model.devices.start(URL(fileURLWithPath: f, isDirectory: true), typed: typed, model: model)
-            if typed.isEmpty { try model.devices.code?.write(toFile: file, atomically: true, encoding: .utf8) }
+            if !sync.isOn { try sync.start(URL(fileURLWithPath: f, isDirectory: true), code: join.map { try SetupCode(text: $0) }, model: model) }
             if ProcessInfo.processInfo.environment["NEXUSDESK_SYNCGRADES"] == "1" { try DeviceExchange.shareGrades(true, home: AppPaths.root) }
-        } catch { NSLog("device sync test: %@", "\(error)") }
+        } catch { NSLog("device sync test: %@", "\(error)"); return }
+        guard join == nil else { return }
+        Task { while !Task.isCancelled { if !FileManager.default.fileExists(atPath: f + "-code") { try? sync.newCode(model).text.write(toFile: f + "-code", atomically: true, encoding: .utf8) }; try? await Task.sleep(for: .seconds(2)) } }
     }
 }
 #endif

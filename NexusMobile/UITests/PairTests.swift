@@ -4,14 +4,15 @@ import XCTest
 final class PairTests: PhoneCase {
     private let folder = "/tmp/nexus-mobile-pair", code = "/tmp/nexus-mobile-pair-code.txt"
     private func exchange() { app.buttons["settings"].tap(); press("devices"); press("exchange"); see("sync-report") }
+    /// Shows a code and stays until the very phone that used it is connected.
     func testFirst() {
-        launch(args: ["-folder", folder]); app.buttons["settings"].tap(); press("devices"); press("choose-folder"); says("sync-report", "No other device"); press("show-code"); let t = see("pairing-text").label
-        XCTAssertNoThrow(try t.write(toFile: code, atomically: true, encoding: .utf8)); shot("pair-first")
+        launch(args: ["-folder", folder, "-code-file", code]); app.buttons["settings"].tap(); press("devices"); press("choose-folder"); says("sync-report", "No other device"); press("add-device"); see("copy-code"); shot("pair-first"); see("device-arrived", 200, "the second phone"); shot("pair-arrived")
     }
     func testSecond() throws {
-        let key = try String(contentsOfFile: code, encoding: .utf8)
-        launch("empty", args: ["-folder", folder]); app.buttons["settings"].tap(); press("devices"); let f = see("pairing-code"); f.tap(); f.typeText(String(key.dropLast()) + (key.hasSuffix("A") ? "B" : "A")); press("choose-folder"); text("has a mistake")
-        f.tap(); f.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: key.count + 4) + key); press("choose-folder"); says("sync-report", "Read 1 other device"); shot("pair-second"); app.navigationBars.buttons.firstMatch.tap(); app.buttons["Done"].tap()
+        let end = Date().addingTimeInterval(150); while Date() < end, !FileManager.default.fileExists(atPath: code) { sleep(1) }
+        let c = try String(contentsOfFile: code, encoding: .utf8)
+        launch("empty", args: ["-folder", folder]); app.buttons["settings"].tap(); press("devices"); press("from-mac"); let f = see("setup-code"); f.tap(); f.typeText(String(c.dropLast()) + (c.hasSuffix("A") ? "B" : "A")); press("setup-go"); text("incomplete")
+        f.tap(); f.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: c.count + 4) + c); press("setup-go"); press("setup-folder"); text("are connected", 60); shot("pair-second"); press("setup-done")
         tab("Tasks"); see("row-Print permission slip"); press("tick-Print permission slip"); gone("row-Print permission slip"); app.buttons["add"].tap(); addTask("From the second phone tomorrow"); addNow(); find("row-From the second phone")
         tab("Courses"); text("Biology 2"); XCTAssertFalse(el("grade").exists); tab("Today"); exchange()
     }
@@ -26,7 +27,7 @@ final class TrioTests: PhoneCase {
     private func open(_ fresh: Bool) { launch(fresh ? "empty" : nil, reset: fresh, now: now, args: ["-folder", folder]); app.buttons["settings"].tap(); press("devices") }
     private func leave() { app.navigationBars.buttons.firstMatch.tap(); app.buttons["Done"].tap() }
     func testJoin() throws {
-        open(true); let f = see("pairing-code"); f.tap(); f.typeText(try String(contentsOfFile: folder + "-code", encoding: .utf8)); press("choose-folder"); says("sync-report", "Read 1 other device"); leave()
+        open(true); press("from-mac"); let f = see("setup-code"); f.tap(); f.typeText(try String(contentsOfFile: folder + "-code", encoding: .utf8)); press("setup-go"); press("setup-folder"); text("are connected", 60); shot("three-joined"); press("setup-done")
         tab("Tasks"); see("row-Essay draft"); XCTAssertFalse(el("row-Cell lab").exists, "ticked in Chrome"); press("tick-Essay draft"); gone("row-Essay draft")
         app.buttons["add"].tap(); addTask("Made on the phone tomorrow"); addNow(); find("row-Made on the phone")
         tab("Courses"); text("Bio"); text("A-"); shot("three-courses"); tab("Today"); app.buttons["settings"].tap(); press("devices"); press("exchange"); sleep(3); says("sync-report", "Read 1 other device")

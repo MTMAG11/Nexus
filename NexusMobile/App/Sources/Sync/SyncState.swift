@@ -8,7 +8,11 @@ struct SyncState {
     var last: Date?
     var report: DeviceExchange.Report?
     var problem: String?
+    /// The device this phone was set up from, once it has handed over the key.
+    var partner: Device?
     var isOn: Bool { folderName != nil }
+    /// Something it wrote has been read.
+    var foundPartner: Bool { partner.map { p in report?.seen.contains { $0.replica == p.replica } == true } ?? false }
 
     private static func bookmarkKey(_ id: UUID) -> String { "syncFolder-\(id.uuidString)" }
     static func forget(_ id: UUID) { UserDefaults.standard.removeObject(forKey: bookmarkKey(id)); UserDefaults.standard.removeObject(forKey: "syncLast-\(id.uuidString)"); UserDefaults.standard.removeObject(forKey: hintKey(id)) }
@@ -37,23 +41,26 @@ extension MobileModel {
     /// Changes go out a moment after the last one, not once per tap. One made during an exchange starts another.
     func syncSoon() { guard sync.isOn else { return }; exchange.soon { await self.syncDevices() } }
 
-    /// `code` is what the student typed: nothing on the first device, which makes a new one. A mistyped code is refused, never replaced by a new one.
-    @discardableResult func startSync(folder: URL, code: String) -> Bool {
+    var isJoining: Bool { introductions.request != nil }
+    private var asDevice: Device { Device(replica: store?.replica ?? "", name: UIDevice.current.name) }
+
+    /// The first device makes the key. A phone that is waiting for an answer to a setup code gets the key from the device that showed it, and shares
+    /// nothing until then.
+    @discardableResult func startSync(folder: URL) -> Bool {
         guard let id = book.currentID else { return false }
         do {
-            let key = try PairingKey.entered(code) ?? pairingKey ?? PairingKey()
             try SyncState.remember(folder, id)
-            do { try Secrets.write(key.text, .pairing, id) } catch { SyncState.forget(id); throw error }
-            sync.folderName = folder.lastPathComponent; sync.problem = nil; return true
-        } catch is PairingKey.Mistyped { return false } catch { sync.problem = "The folder could not be kept. \(error.localizedDescription)"; return false }
+            if !isJoining, pairingKey == nil { do { try Secrets.write(PairingKey().text, .pairing, id) } catch { SyncState.forget(id); throw error } }
+            sync.folderName = folder.lastPathComponent; sync.problem = nil; watchJoining(); return true
+        } catch { sync.problem = "The folder could not be kept. \(error.localizedDescription)"; return false }
     }
     /// Stops here only, at once, and returns when an exchange that was running has really ended. What this phone put in the folder stays sealed
     /// there, for the student to delete.
     func stopSync() async {
         guard let id = book.currentID else { return }
-        SyncState.forget(id); sync.folderName = nil
+        SyncState.forget(id); sync.folderName = nil; introductions.clear()
         await exchange.stop()
-        do { try Secrets.write(nil, .pairing, id) } catch { notice = Notice(text: "The pairing code could not be removed. \(error.localizedDescription)") }
+        do { try Secrets.write(nil, .pairing, id); try Secrets.write(nil, .join, id) } catch { notice = Notice(text: "The pairing code could not be removed. \(error.localizedDescription)") }
         if book.currentID == id, !sync.isOn { sync = SyncState() }
     }
 
@@ -61,30 +68,80 @@ extension MobileModel {
 
     /// Reads what the Mac shows. Codes this phone has taken before are refused.
     func readSetup(_ text: String) throws -> SetupCode { try SetupCode(text: text, used: Set((UserDefaults.standard.stringArray(forKey: "setupsUsed") ?? []).compactMap(UUID.init(uuidString:)))) }
-    /// The student is signed in here as the account the Mac named, and only now does the code count: its key is kept, and the code is used up.
-    /// What is left is the folder. Answers false when this is not that account.
-    func takeSetup(_ c: SetupCode) async -> Bool {
-        guard c.until > Date().addingTimeInterval(-900), let id = book.currentID, data.syncLink?.account == c.account else { return false }       // signing in may have taken a while
-        if let k = c.key, k != pairingKey {
-            await stopSync(); guard book.currentID == id else { return false }
-            do { try Secrets.write(k.text, .pairing, id) } catch { notice = Notice(text: "The pairing code could not be kept. \(error.localizedDescription)"); return false }
-            SyncState.setHint(c.folder, id)
-        }
+    /// The student is signed in here as the account the Mac named, and only now does the code count: it is used up, and the Mac is asked for the key.
+    /// What this phone shared with before goes on until the answer is there. Answers false when this is not that account.
+    func takeSetup(_ c: SetupCode) -> Bool {
+        guard let id = book.currentID, let store, data.syncLink?.account == c.account else { return false }
+        let ask = JoinRequest(c, me: asDevice); guard !ask.isOver(), store.replica != "" else { return false }       // signing in may have taken a while
+        do { try Secrets.write(ask.text, .join, id) } catch { notice = Notice(text: "The code could not be kept. \(error.localizedDescription)"); return false }
+        SyncState.setHint(c.folder, id); sync.partner = nil; sync.problem = nil; introductions.ask(ask)
         UserDefaults.standard.set(Array(((UserDefaults.standard.stringArray(forKey: "setupsUsed") ?? []) + [c.id.uuidString]).suffix(50)), forKey: "setupsUsed")
-        return true
+        watchJoining(); return true
     }
-    /// There is a key, and only the folder is missing.
-    var folderToChoose: String? { guard !sync.isOn, pairingKey != nil, let id = book.currentID else { return nil }; return SyncState.hint(id) ?? "" }
+    /// The folder this phone uses is the one the code names, so there is nothing to choose.
+    func hasFolder(for c: SetupCode) -> Bool { sync.isOn && (c.folder == nil || c.folder == sync.folderName) }
+    /// Only the folder is missing.
+    var folderToChoose: String? { guard !sync.isOn, pairingKey != nil || isJoining, let id = book.currentID else { return nil }; return SyncState.hint(id) ?? "" }
+
+    // MARK: Adding and removing devices
+
+    func newCode() throws -> SetupCode {
+        guard let a = data.syncLink?.account, pairingKey != nil else { throw StoreError("This phone no longer has the key your devices share. Stop here, then set it up again.") }
+        let c = SetupCode(account: a, school: a.host.replacingOccurrences(of: ".schoology.com", with: ""), folder: sync.folderName)
+        introductions.show(c); watchJoining(); return c
+    }
+    func arrived(_ c: SetupCode) -> Device? { introductions.joined(c).flatMap { d in sync.report?.seen.first { $0.replica == d.replica } } }
+    func removeOtherDevices() async {
+        guard let id = book.currentID, let store, let home else { return }
+        introductions.clear(); await exchange.stop()
+        do {
+            try await inFolder(id) { try await DeviceExchange.shutOut(from: store, via: $0, home: home) }
+            try Secrets.write(PairingKey().text, .pairing, id); sync.report = nil; sync.problem = nil; reload()
+        } catch { sync.problem = "The folder could not be cleared, so the other devices still share. Try again."; return }
+        await syncDevices()
+    }
+    /// The folder outside this app, open for as long as `work` takes.
+    private func inFolder<T>(_ id: UUID, _ work: @MainActor (SyncTransport) async throws -> T) async throws -> T {
+        guard let folder = SyncState.folder(id) else { throw StoreError("The folder was not found. Choose it again.") }
+        let open = folder.startAccessingSecurityScopedResource(); defer { if open { folder.stopAccessingSecurityScopedResource() } }
+        return try await work(transport ?? FolderTransport(folder: folder))
+    }
+    /// Takes up a question that was still open when the app was closed.
+    func resumeJoining(_ id: UUID) { introductions.clear(); introductions.ask(Secrets.read(.join, id).flatMap(JoinRequest.init(text:))); watchJoining() }
+    func watchJoining() { if sync.isOn, introductions.isExpecting() { introductions.watch { [weak self] in await self?.lookForDevices() ?? false } } }
+    private func lookForDevices() async -> Bool {
+        guard let id = book.currentID, sync.isOn, data.syncLink != nil else { return false }
+        if introductions.isExpecting() {
+            do {
+                let news = try await inFolder(id) { try await introductions.round(with: pairingKey, as: asDevice, via: $0) }
+                // The key belongs to the account that asked, whichever is open by now.
+                if case .key(let k, _) = news { try Secrets.write(k.text, .pairing, id); try Secrets.write(nil, .join, id) }
+                guard book.currentID == id else { return false }
+                switch news {
+                case .nothing: sync.problem = nil
+                case .gave: await syncDevices()
+                case .key(_, let from): sync.partner = from; sync.report = nil; sync.problem = nil; await syncDevices()
+                case .taken: leftOut(id, Introductions.takenText)
+                case .over: leftOut(id, Introductions.overText)
+                }
+            } catch { if book.currentID == id { sync.problem = (error as? StoreError)?.localizedDescription ?? "The folder could not be reached. It is tried again." } }
+        } else { await syncDevices() }
+        return sync.isOn && (introductions.isExpecting() || introductions.unseen(sync.report?.seen ?? []) || sync.partner != nil && !sync.foundPartner && sync.problem == nil)
+    }
+    /// The code led nowhere. A phone that shared before goes on as it was; a new one is back at the start.
+    private func leftOut(_ id: UUID, _ why: String) {
+        try? Secrets.write(nil, .join, id)
+        if pairingKey == nil { SyncState.forget(id); sync.folderName = nil }
+        sync.problem = why
+    }
 
     func syncDevices() async {
         guard let id = book.currentID, let store, let home, SyncState.folder(id) != nil, data.syncLink != nil else { return }
-        guard pairingKey != nil else { sync.problem = "This phone no longer has the pairing code. Stop here, then join again with the code from another device."; return }
+        guard pairingKey != nil else { if !isJoining { sync.problem = "This phone no longer has the key your devices share. Stop here, then set it up again." }; return }
         sync.isRunning = true
         await exchange.run({
-            guard let account = self.data.syncLink?.account, let key = self.pairingKey, let folder = SyncState.folder(id) else { throw CancellationError() }
-            let open = folder.startAccessingSecurityScopedResource()
-            defer { if open { folder.stopAccessingSecurityScopedResource() } }
-            return try await DeviceExchange(account: account, key: key).run(store, via: self.transport ?? FolderTransport(folder: folder), home: home)
+            guard let account = self.data.syncLink?.account, let key = self.pairingKey, SyncState.folder(id) != nil else { throw CancellationError() }
+            return try await self.inFolder(id) { try await DeviceExchange(account: account, key: key, name: self.asDevice.name).run(store, via: $0, home: home) }
         }, done: { result in
             guard self.book.currentID == id else { return }
             switch result {

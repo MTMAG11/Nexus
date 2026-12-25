@@ -62,13 +62,13 @@ struct SetupScreen: View {
         }.padding(24)
     }
     private var doneStep: some View {
-        let found = (model.sync.report?.devices ?? 0) > 0
+        let found = model.sync.foundPartner, waits = model.isJoining || model.sync.partner != nil && !found
         return VStack(alignment: .leading, spacing: 14) {
             Spacer()
-            if model.sync.isRunning { ProgressView().controlSize(.large) } else { Image(systemName: found ? "checkmark.circle" : "macbook.and.iphone").font(.system(size: 44)).foregroundStyle(found ? look.positive : look.accent).accessibilityHidden(true) }
-            Text(model.sync.isRunning ? "Looking for your Mac…" : found ? "Your Mac and this phone are connected" : model.sync.isOn ? "Nothing from your Mac yet" : "This phone is ready").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader).accessibilityIdentifier("setup-result")
+            if waits { ProgressView().controlSize(.large) } else { Image(systemName: found ? "checkmark.circle" : "macbook.and.iphone").font(.system(size: 44)).foregroundStyle(found ? look.positive : look.accent).accessibilityHidden(true) }
+            Text(found ? "Your Mac and this phone are connected" : model.isJoining ? "Waiting for your Mac…" : waits ? "Getting your things from the Mac…" : "This phone is not connected").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader).accessibilityIdentifier("setup-result")
             if let p = model.sync.problem { Text(p).foregroundStyle(look.warning) }
-            else if !model.sync.isRunning, model.sync.isOn, !found { Text("iCloud can take a few minutes. If it stays like this, check in Settings, Other devices, that the folder is the one your Mac uses.").foregroundStyle(look.quiet) }
+            else if waits { Text("Keep Nexus Desk open on the Mac. iCloud can take a few minutes, and you can go on meanwhile.").foregroundStyle(look.quiet) }
             Spacer()
             Button { dismiss() } label: { Text("Done").frame(maxWidth: .infinity, minHeight: 38).foregroundStyle(look.onAccent) }.buttonStyle(.borderedProminent).accessibilityIdentifier("setup-done")
         }.padding(24)
@@ -78,18 +78,18 @@ struct SetupScreen: View {
         do {
             let c = try model.readSetup(text); problem = nil
             // Signed in here as that account already: nothing to sign in to.
-            if let a = model.book.accounts.first(where: { $0.school == c.account && $0.kind != .sample }), a.webSession != nil {
+            if let a = model.book.accounts.first(where: { $0.school == c.account && ($0.kind != .sample || Launch.value("folder") != nil) }), a.webSession != nil || a.kind == .sample {
                 Task { if a.id != model.book.currentID { await model.exchange.stop(); model.use(a.id) }; await joined(c) }
             } else { step = .signIn(c) }
         } catch { let p = (error as? SetupCode.Problem)?.text ?? "That code could not be read."; if p != problem { problem = p; AccessibilityNotification.Announcement(p).post() } }
     }
     private func joined(_ c: SetupCode) async {
-        guard await model.takeSetup(c) else { step = .code; problem = "This phone could not be set up as the account on your Mac. Show a new code and try again."; return }
-        if model.sync.isOn || c.key == nil { step = .done; await model.syncDevices() } else { step = .folder(c.folder ?? "") }
+        guard model.takeSetup(c) else { step = .code; problem = "This phone could not be set up as the account on your Mac. Show a new code and try again."; return }
+        if model.hasFolder(for: c) { step = .done } else { step = .folder(c.folder ?? "") }
     }
     private func join(_ u: URL) {
-        guard model.startSync(folder: u, code: "") else { problem = model.sync.problem ?? "That folder could not be used."; return }
-        problem = nil; step = .done; Task { await model.syncDevices() }
+        guard model.startSync(folder: u) else { problem = model.sync.problem ?? "That folder could not be used."; return }
+        problem = nil; step = .done
     }
 }
 

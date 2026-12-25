@@ -78,7 +78,8 @@ public struct DeviceExchange {
         /// How it went, in the words both products use.
         public var text: String {
             var out = [devices == 0 ? "No other device has written here yet." : "Read \(devices) other \(devices == 1 ? "device" : "devices")."]
-            if foreign > 0 { out.append("\(foreign) \(foreign == 1 ? "file belongs" : "files belong") to another account or code and \(foreign == 1 ? "was" : "were") left alone.") }
+            if devices == 0, foreign > 0 { out = ["The devices in this folder use another code. If this one was removed, or they were set up apart, set it up again with a new code."] }
+            else if foreign > 0 { out.append("\(foreign) \(foreign == 1 ? "file belongs" : "files belong") to another account or code and \(foreign == 1 ? "was" : "were") left alone.") }
             if damaged > 0 { out.append("\(damaged) not complete yet; read again next time.") }
             if newer > 0 { out.append("Another device has a newer Nexus. Update this one.") }
             return out.joined(separator: " ")

@@ -85,6 +85,7 @@ import NexusCore
     private func erase(_ p: Place) async {
         await forget(p)
         if let (k, x) = try? await nexus(for: p) { if let r = await k.dataRecord(ofTypes: WKWebExtensionController.allExtensionDataTypes, for: x) { await k.removeData(ofTypes: WKWebExtensionController.allExtensionDataTypes, from: [r]) }; try? k.unload(x) }
+        if !p.isFirst { await WebStores.remove(p.id) }          // the emptied store goes too, instead of being held until the app closes
     }
     private func shut() {
         files.close(); web?.stopLoading(); watching = []

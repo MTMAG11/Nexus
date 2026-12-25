@@ -8,4 +8,5 @@ struct CloudTransport: SyncTransport {
     func names() async throws -> [String] { throw StoreError("iCloud is not set up in this version.") }
     func read(_ name: String) async throws -> Data { throw StoreError("iCloud is not set up in this version.") }
     func write(_ name: String, _ data: Data) async throws { throw StoreError("iCloud is not set up in this version.") }
+    func remove(_ name: String) async throws { throw StoreError("iCloud is not set up in this version.") }
 }

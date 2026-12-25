@@ -107,8 +107,7 @@ struct SchoolSite: Equatable {
 
     /// Removes the cookies and everything else the session kept.
     static func forget(_ id: UUID) async {
-        WebStores.letGo(id)
-        for _ in 0..<20 { do { try await WKWebsiteDataStore.remove(forIdentifier: id); return } catch { try? await Task.sleep(for: .milliseconds(200)) } }   // a page may still be closing
+        await WebStores.remove(id)
     }
 
     // MARK: What pages may do

@@ -63,11 +63,11 @@ final class SchoolTests: PhoneCase {
     /// The Mac's code, pasted, as a phone without a camera does it. The wrong person, a cancelled try, the right one, the folder, and the same code again.
     func testSetUpFromTheMac() throws {
         let folder = NSTemporaryDirectory() + "setup-\(UUID())"; try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
-        let code = SetupCode(account: SyncAccount(host: "lab.schoology.com", userId: "4242"), school: "Alder High School", key: PairingKey(), folder: "Nexus")
+        let code = SetupCode(account: SyncAccount(host: "lab.schoology.com", userId: "4242"), school: "Alder High School", folder: "Nexus")
         launch(nil, args: schools + ["-folder", folder]); press("from-mac"); shot("setup-start"); let f = see("setup-code")
         func give(_ t: String) { f.tap(); if let v = f.value as? String, !v.hasPrefix("Or paste") { f.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: v.count)) }; f.typeText(t); press("setup-go") }
         give("https://example.com"); text("isn’t a Nexus setup code"); give(code.text); signIn("bob"); text("Your Mac uses another Schoology account", 15); XCTAssertFalse(el("add-person").exists); shot("setup-wrong-person"); press("other-person"); XCTAssertTrue(app.webViews.textFields.firstMatch.waitForExistence(timeout: 15), "nothing of bob is left"); app.buttons["Cancel"].tap(); see("start-local")
-        press("from-mac"); give(code.text); signIn("alice"); press("read-now"); text("Choose the folder “Nexus”", 20); shot("setup-folder"); press("setup-folder"); says("setup-result", "Nothing from your Mac yet"); shot("setup-done"); press("setup-done"); tab("Tasks"); see("row-Map quiz prep", 40)
+        press("from-mac"); give(code.text); signIn("alice"); press("read-now"); text("Choose the folder “Nexus”", 20); shot("setup-folder"); press("setup-folder"); says("setup-result", "Waiting for your Mac"); shot("setup-done"); press("setup-done"); tab("Tasks"); see("row-Map quiz prep", 40)
         tab("Today"); app.buttons["settings"].tap(); says("devices", "On")
         // The same code again, from the sync screen of a copy that has it already.
         press("devices"); find("stop-sync"); press("stop-sync"); press("from-mac"); give(code.text); text("was used already"); shot("setup-replayed")

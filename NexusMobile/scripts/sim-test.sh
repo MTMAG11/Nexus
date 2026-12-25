@@ -55,6 +55,7 @@ else
   { LABPORT=$((LABPORT+2)); run usual "$C" WorkTests StateTests MoreTests SchoolTests/testSetUpFromTheMac SchoolTests/testSomeoneElseSignsInAgain; } & p3=$!
   for p in $p1 $p2 $p3; do wait $p || fail=1; done
   rm -rf /tmp/nexus-mobile-pair /tmp/nexus-mobile-pair-code.txt; mkdir -p /tmp/nexus-mobile-pair      # this test's own folder, invented data only
-  run pair-1 "$A" PairTests/testFirst && run pair-2 "$B" PairTests/testSecond && run pair-3 "$A" PairTests/testFirstAgain || fail=1
+  # The phone that shows the code has to be open to answer it, so these two run at once.
+  run pair-1 "$A" PairTests/testFirst & p1=$!; run pair-2 "$B" PairTests/testSecond || fail=1; wait $p1 && run pair-3 "$A" PairTests/testFirstAgain || fail=1
 fi
 say "$([ $fail = 0 ] && echo "ALL PASSED" || echo "SOMETHING FAILED: see NexusMobile/out/")"; exit $fail

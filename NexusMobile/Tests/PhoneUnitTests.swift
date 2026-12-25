@@ -112,16 +112,10 @@ import NexusCore
     private func folder() throws -> URL { let u = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true); try FileManager.default.createDirectory(at: u, withIntermediateDirectories: true); return u }
     private func link(_ m: MobileModel) { m.change { d in SharedSync.link(SampleData.account, in: &d, replica: m.store!.replica, now: m.now) } }
 
-    func testAWrongCodeStartsNothing() async throws {
-        try await withModel { m in
-            let f = try folder(); XCTAssertFalse(m.startSync(folder: f, code: "ABCD-EFGH")); XCTAssertFalse(m.sync.isOn); XCTAssertNil(m.pairingKey)
-            let k = PairingKey(); XCTAssertTrue(m.startSync(folder: f, code: k.text.lowercased())); XCTAssertEqual(m.pairingKey, k); await m.stopSync(); XCTAssertNil(m.pairingKey); XCTAssertFalse(m.sync.isOn)
-        }
-    }
     /// Stopping waits for the exchange to end, and it writes nothing after that. Until then the account stays open.
     func testStoppingAnExchangeReallyEndsIt() async throws {
         try await withModel { m in
-            link(m); let t = SlowFolder(); m.transport = t; XCTAssertTrue(m.startSync(folder: try folder(), code: ""))
+            link(m); let t = SlowFolder(); m.transport = t; XCTAssertTrue(m.startSync(folder: try folder()))
             let run = Task { await m.syncDevices() }; while t.wait == nil { await Task.yield() }
             var over = false; let stop = Task { await m.stopSync(); over = true }; for _ in 0..<50 { await Task.yield() }
             XCTAssertFalse(over); XCTAssertTrue(m.exchange.isBusy); XCTAssertFalse(m.add(PhoneAccount(kind: .local, name: "x")), "not while it may still write")
@@ -132,7 +126,7 @@ import NexusCore
     func testSwitchingAccountsEndsTheExchangeFirst() async throws {
         try await withModel { m in
             let first = m.book.currentID!; m.startSample(.empty); let second = m.book.currentID!; link(m)
-            let t = SlowFolder(); m.transport = t; XCTAssertTrue(m.startSync(folder: try folder(), code: "")); let run = Task { await m.syncDevices() }; while t.wait == nil { await Task.yield() }
+            let t = SlowFolder(); m.transport = t; XCTAssertTrue(m.startSync(folder: try folder())); let run = Task { await m.syncDevices() }; while t.wait == nil { await Task.yield() }
             m.use(first); for _ in 0..<50 { await Task.yield() }; XCTAssertEqual(m.book.currentID, second); XCTAssertEqual(AppPaths.home?.lastPathComponent, second.uuidString)
             await t.reply(); await run.value; for _ in 0..<500 where m.book.currentID != first { try await Task.sleep(for: .milliseconds(10)) }
             XCTAssertEqual(m.book.currentID, first); XCTAssertEqual(AppPaths.home?.lastPathComponent, first.uuidString); XCTAssertTrue(t.written.isEmpty)

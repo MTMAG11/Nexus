@@ -20,6 +20,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses }
     @ObservationIgnored private(set) var store: Store?
     @ObservationIgnored private(set) var home: URL?
     @ObservationIgnored let exchange = ExchangeRunner()
+    let introductions = Introductions()
     @ObservationIgnored let reminders = Reminders()
     /// Unit tests put their own school or folder here.
     @ObservationIgnored var testSources: [SchoolSource]?
@@ -56,6 +57,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses }
     var today: LocalDate { LocalDate(now, zone: schoolZone) }
 
     func tick() {
+        watchJoining()
         guard Launch.now == nil else { return }
         let d = Date(); guard Int(d.timeIntervalSince1970 / 60) != Int(now.timeIntervalSince1970 / 60) else { return }
         now = d
@@ -140,7 +142,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses }
         if a.id != self.book.currentID || store == nil { reminders.clear() }
         try? DeviceExchange.settle(s, home: home)                   // if it cannot now, the exchange refuses to send until it can
         store = s; self.home = home; showsLocalTime = false; notice = nil
-        school = SchoolState(); school.lastRead = s.data.syncRuns.filter { $0.status != .failed }.map(\.date).max(); sync = SyncState(); sync.load(a)
+        school = SchoolState(); school.lastRead = s.data.syncRuns.filter { $0.status != .failed }.map(\.date).max(); sync = SyncState(); sync.load(a); resumeJoining(a.id)
         reload()
     }
     /// An exchange belongs to the account it began with, so that account stays open until it has really ended. Switching ends it first.

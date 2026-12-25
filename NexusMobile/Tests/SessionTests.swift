@@ -127,11 +127,31 @@ import NexusCore
     /// The Mac's code counts only for the account it names, keeps its key, and only once.
     func testTheMacsCode() async throws {
         try await withModel { m in
-            m.testSources = [Rounds()]; let alice = SyncAccount(host: "demo.schoology.com", userId: "4242"), k = PairingKey(), c = SetupCode(account: alice, school: "Demo", key: k, folder: "Nexus")
-            let no = await m.takeSetup(c); XCTAssertFalse(no, "the sample student is somebody else"); XCTAssertNil(m.pairingKey); XCTAssertNoThrow(try m.readSetup(c.text), "not used up by that")
-            await m.connect(alice, session: UUID(), grades: false); let yes = await m.takeSetup(c); XCTAssertTrue(yes); XCTAssertEqual(m.pairingKey, k); XCTAssertEqual(m.folderToChoose, "Nexus"); XCTAssertFalse(m.sync.isOn)
+            m.testSources = [Rounds()]; let alice = SyncAccount(host: "demo.schoology.com", userId: "4242"), k = PairingKey(), c = SetupCode(account: alice, school: "Demo", folder: "Nexus")
+            let no = m.takeSetup(c); XCTAssertFalse(no, "the sample student is somebody else"); XCTAssertNil(m.pairingKey); XCTAssertNoThrow(try m.readSetup(c.text), "not used up by that")
+            await m.connect(alice, session: UUID(), grades: false); let yes = m.takeSetup(c); XCTAssertTrue(yes); XCTAssertNil(m.pairingKey, "only asked for"); XCTAssertTrue(m.isJoining); XCTAssertEqual(m.folderToChoose, "Nexus"); XCTAssertFalse(m.sync.isOn)
             XCTAssertThrowsError(try m.readSetup(c.text)) { XCTAssertEqual($0 as? SetupCode.Problem, .used) }
-            let f = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true); try FileManager.default.createDirectory(at: f, withIntermediateDirectories: true); XCTAssertTrue(m.startSync(folder: f, code: "")); XCTAssertEqual(m.pairingKey, k, "the Mac's key, not a new one"); XCTAssertNil(m.folderToChoose); await m.stopSync(); XCTAssertNil(m.folderToChoose)
+            let f = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true); try FileManager.default.createDirectory(at: f, withIntermediateDirectories: true); XCTAssertTrue(m.startSync(folder: f)); XCTAssertNil(m.pairingKey, "no key of its own"); XCTAssertNil(m.folderToChoose)
+            await until(5, "asked") { ((try? FileManager.default.contentsOfDirectory(atPath: f.path)) ?? []).count == 1 }; await m.syncDevices(); XCTAssertFalse(try FileManager.default.contentsOfDirectory(atPath: f.path).contains { $0.hasSuffix(".nexus-sync") }, "shares nothing yet")
+            // The app is closed and opened before the Mac answers.
+            let id = m.book.currentID!; m.startSample(.empty); let other = m.book.currentID!; XCTAssertNotEqual(id, other); XCTAssertFalse(m.isJoining); m.use(id); await until(5, "back") { m.book.currentID == id }; XCTAssertTrue(m.isJoining)
+            var offers = [JoinOffer(c)]; let mac = Device(replica: "desk-test1", name: "Mac"), given = try await Joining.answer(&offers, with: k, as: mac, via: FolderTransport(folder: f)); XCTAssertEqual(given.map(\.name), [UIDevice.current.name])
+            await until(12, "the key") { m.pairingKey == k }; XCTAssertFalse(m.isJoining); XCTAssertEqual(m.sync.partner, mac); XCTAssertFalse(m.sync.foundPartner, "it has the key, and nothing of the Mac's was read yet")
+            await m.stopSync(); XCTAssertNil(m.folderToChoose); XCTAssertNil(m.pairingKey)
+        }
+    }
+    /// The Mac gave the key to somebody else, or never answered. A new phone is back at the start; one that shared before goes on with its own key.
+    func testACodeThatLeadsNowhere() async throws {
+        try await withModel { m in
+            m.testSources = [Rounds()]; let alice = SyncAccount(host: "demo.schoology.com", userId: "4242"); await m.connect(alice, session: UUID(), grades: false)
+            func folder() throws -> URL { let f = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true); try FileManager.default.createDirectory(at: f, withIntermediateDirectories: true); return f }
+            func takeAway(_ c: SetupCode, _ f: URL) async throws { let t = FolderTransport(folder: f); try await Joining.ask(JoinRequest(c, me: Device(replica: "phone-other", name: "Other")), via: t); var o = [JoinOffer(c)]; _ = try await Joining.answer(&o, with: PairingKey(), as: Device(replica: "desk-test1", name: "Mac"), via: t) }
+            let f = try folder(), c = SetupCode(account: alice, school: "Demo", folder: nil); try await takeAway(c, f); XCTAssertTrue(m.takeSetup(c)); XCTAssertTrue(m.startSync(folder: f))
+            await until(8, "told") { m.sync.problem == Introductions.takenText }; XCTAssertFalse(m.sync.isOn); XCTAssertNil(m.pairingKey); XCTAssertNil(m.folderToChoose)
+            let g = try folder(); XCTAssertTrue(m.startSync(folder: g)); let own = try XCTUnwrap(m.pairingKey), again = SetupCode(account: alice, school: "Demo", folder: g.lastPathComponent); try await takeAway(again, g); XCTAssertTrue(m.hasFolder(for: again)); XCTAssertTrue(m.takeSetup(again))
+            await until(8, "told") { m.sync.problem == Introductions.takenText }; XCTAssertTrue(m.sync.isOn); XCTAssertEqual(m.pairingKey, own)
+            // Removing the others: a new key, and an empty folder but for this phone's own file.
+            await m.removeOtherDevices(); XCTAssertNotEqual(m.pairingKey, own); XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: g.path).filter { $0.hasPrefix("a-") || $0.hasPrefix("j-") }, []); await m.stopSync()
         }
     }
     func testOnlyATestCopyMayErase() { for id in ["dev.nexus.abc.mobile", "com.nexusdesk.mobile", "dev.nexus.test.abc.mobile", nil] { XCTAssertFalse(TestCopy.isOne(id), id ?? "none") }; XCTAssertTrue(TestCopy.isOne("dev.nexus.abc.test.mobile")) }
@@ -160,5 +180,23 @@ import NexusCore
         s!.close(); s = nil; try await Task.sleep(for: .seconds(5))
         let next = await open(), after = await cookies(next).map(\.name)
         XCTAssertEqual(after, ["SESSinvented"], "the next page is signed in too")
+    }
+
+    /// Two people on one phone, then one signs out: only that one's session goes, the store is not kept in memory, and signing in again starts from nothing.
+    func testSessionsStayApartAndEnd() async throws {
+        let a = UUID(), b = UUID(), before = WebStores.count
+        func cookie(_ v: String) -> HTTPCookie { HTTPCookie(properties: [.name: "SESSinvented", .value: v, .domain: "example.schoology.com", .path: "/"])! }
+        func values(_ id: UUID) async -> [String] { await WebStores.open(id).httpCookieStore.allCookies().map(\.value) }
+        for (id, v) in [(a, "alice"), (b, "bob")] { await WebStores.open(id).httpCookieStore.setCookie(cookie(v)) }
+        XCTAssertTrue(WebStores.open(a) === WebStores.open(a)); XCTAssertEqual(WebStores.count, before + 2, "one for each account, however often it is opened")
+        let one = await values(a), two = await values(b); XCTAssertEqual(one, ["alice"]); XCTAssertEqual(two, ["bob"])
+        await SchoolSession.forget(a); XCTAssertEqual(WebStores.count, before + 1); let left = await WKWebsiteDataStore.allDataStoreIdentifiers; XCTAssertFalse(left.contains(a)); XCTAssertTrue(left.contains(b))
+        let gone = await values(a), kept = await values(b); XCTAssertEqual(gone, []); XCTAssertEqual(kept, ["bob"]); await SchoolSession.forget(a); await SchoolSession.forget(b); XCTAssertEqual(WebStores.count, before)
+    }
+    /// Signing out while a page of the account is still open must not leave its cookies behind.
+    func testSigningOutWithAPageStillOpen() async throws {
+        let id = UUID(), page = SchoolSession(site: SchoolSite(host: "example.schoology.com"), session: id); page.web.loadHTMLString("<p>x", baseURL: nil); try await Task.sleep(for: .seconds(1))
+        await WebStores.open(id).httpCookieStore.setCookie(HTTPCookie(properties: [.name: "SESSinvented", .value: "1", .domain: "example.schoology.com", .path: "/"])!)
+        await SchoolSession.forget(id); let left = await WKWebsiteDataStore(forIdentifier: id).httpCookieStore.allCookies(); XCTAssertEqual(left, []); page.close()
     }
 }

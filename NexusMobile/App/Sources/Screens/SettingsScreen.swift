@@ -114,9 +114,7 @@ struct SyncScreen: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
     @State private var picking = false
-    @State private var code = ""
-    @State private var badCode = false
-    @State private var showsCode = false
+    @State private var removing = false
     @State private var sharesGrades = false
     @State private var takesGrades = true
     var body: some View {
@@ -127,27 +125,29 @@ struct SyncScreen: View {
                 Section {
                     LabeledContent("Folder", value: model.sync.folderName ?? "")
                     if let at = model.sync.last { LabeledContent("Last exchange", value: at.formatted(.relative(presentation: .named))) }
+                    if model.isJoining { HStack { ProgressView(); Text("Waiting for the other device…") }.accessibilityElement(children: .combine) }
+                    ForEach(model.sync.report?.seen ?? [], id: \.replica) { d in Label(d.name.isEmpty ? "Another device" : d.name, systemImage: d.replica.hasPrefix("desk") ? "macbook" : "iphone") }
                     if let r = model.sync.report { Text(r.text).font(.footnote).foregroundStyle(look.quiet).accessibilityIdentifier("sync-report") }
                     if let p = model.sync.problem { Text(p).font(.footnote).foregroundStyle(look.warning) }
                     Button(model.sync.isRunning ? "Exchanging…" : "Exchange now") { Task { await model.syncDevices() } }.disabled(model.sync.isRunning).accessibilityIdentifier("exchange")
                 }
                 Section { Toggle("Share grades with my devices", isOn: $sharesGrades).accessibilityIdentifier("share-grades"); Toggle("Show grades from my devices", isOn: $takesGrades).accessibilityIdentifier("take-grades") } footer: { Text("Turning sharing off asks other devices to erase the grades this phone gave them. What this phone recorded itself always stays.") }
-                Section { if showsCode { Text(model.pairingKey?.text ?? "").font(.system(.body, design: .monospaced)).textSelection(.enabled).privacySensitive().accessibilityIdentifier("pairing-text") } else { Button("Show the pairing code") { showsCode = true }.accessibilityIdentifier("show-code") } } footer: { Text("Enter this on your other device, with the same folder. Anyone with the code and the folder can read what is shared.") }
-                Section { Button("Stop on this phone", role: .destructive) { Task { await model.stopSync() } }.accessibilityIdentifier("stop-sync") }
+                if model.pairingKey != nil { Section { NavigationLink("Add a device") { AddDeviceScreen() }.accessibilityIdentifier("add-device") } }
+                Section {
+                    Button("Remove other devices", role: .destructive) { removing = true }.accessibilityIdentifier("remove-devices")
+                        .confirmationDialog("Remove every other device?", isPresented: $removing, titleVisibility: .visible) { Button("Remove", role: .destructive) { Task { await model.removeOtherDevices() } } } message: { Text("They stop getting changes until you set them up again with a new code. What they already have stays on them.") }
+                    Button("Stop on this phone", role: .destructive) { Task { await model.stopSync() } }.accessibilityIdentifier("stop-sync")
+                } footer: { Text("Remove the others when a device is lost, or when someone else saw a code.") }
             } else if let folder = model.folderToChoose {
                 Section {
                     Text(folder.isEmpty ? "Choose the folder your Mac uses." : "Choose the folder “\(folder)”, the one your Mac uses.")
                     Button("Choose the folder") { choose() }.accessibilityIdentifier("choose-folder")
-                    Button("Forget the pairing code", role: .destructive) { Task { await model.stopSync() } }
+                    Button("Cancel setting up", role: .destructive) { Task { await model.stopSync() } }
                 }
                 if let p = model.sync.problem { Section { Text(p).foregroundStyle(look.warning) } }
             } else {
-                Section { Button("Set up from your Mac") { model.wantsSetup = true }.accessibilityIdentifier("from-mac") } footer: { Text("On the Mac: Settings, Other Devices, Set Up an iPhone.") }
-                Section {
-                    TextField("Pairing code from the other device", text: $code, axis: .vertical).font(.system(.body, design: .monospaced)).textInputAutocapitalization(.characters).autocorrectionDisabled().accessibilityIdentifier("pairing-code")
-                    if badCode { Text("That code has a mistake in it.").font(.footnote).foregroundStyle(look.danger) }
-                    Button("Choose a folder") { badCode = (try? PairingKey.entered(code)) == nil && !code.isEmpty; guard !badCode else { return }; choose() }.accessibilityIdentifier("choose-folder")
-                } footer: { Text("Pick a folder your devices can all see, such as one in iCloud Drive. Marks, tasks, events, courses’ looks and themes are shared, sealed with a code only your devices have. Leave the code empty on the first device.") }
+                Section { Button("Set up from your Mac") { model.wantsSetup = true }.accessibilityIdentifier("from-mac") } footer: { Text("On the Mac: Settings, Other Devices, Set Up an iPhone. A code from another phone works here too.") }
+                Section { Button("Start with this phone") { choose() }.accessibilityIdentifier("choose-folder") } footer: { Text("Pick a folder your devices can all see, such as one in iCloud Drive. Marks, tasks, events, courses’ looks and themes are shared, sealed with a key only your devices have.") }
                 if let p = model.sync.problem { Section { Text(p).foregroundStyle(look.warning) } }
             }
         }
@@ -158,7 +158,43 @@ struct SyncScreen: View {
         .onChange(of: takesGrades) { _, on in if let h = model.home, DeviceExchange.takesGrades(home: h) != on { model.acceptGrades(on) } }
     }
     private func choose() { if let u = Launch.value("folder") { start(URL(fileURLWithPath: u, isDirectory: true)) } else { picking = true } }
-    private func start(_ u: URL) { guard model.startSync(folder: u, code: code) else { badCode = model.sync.problem == nil; return }; code = ""; Task { await model.syncDevices() } }
+    private func start(_ u: URL) { if model.startSync(folder: u) { Task { await model.syncDevices() } } }
+}
+
+/// A code for one more device, shown for ten minutes. The key is not in it: this phone hands it to the first device that uses the code.
+struct AddDeviceScreen: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    @State private var code: SetupCode?
+    @State private var problem: String?
+    @State private var copied = false
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                if let c = code, let d = model.arrived(c) {
+                    Image(systemName: "checkmark.circle").font(.system(size: 44)).foregroundStyle(look.positive).accessibilityHidden(true)
+                    Text("\(d.name.isEmpty ? "The device" : d.name) is connected").font(.title3.weight(.semibold)).accessibilityIdentifier("device-arrived")
+                } else if let c = code, model.introductions.joined(c) != nil { ProgressView().controlSize(.large); Text("The code was used. Waiting for what it sends…").foregroundStyle(look.quiet) }
+                else if let c = code {
+                    TimelineView(.periodic(from: .now, by: 1)) { t in
+                        let left = Int(max(0, c.until.timeIntervalSince(t.date)))
+                        VStack(spacing: 14) {
+                            if left > 0, let i = c.square {
+                                Image(decorative: i, scale: 1).interpolation(.none).resizable().scaledToFit().frame(maxWidth: 260).padding(12).background(.white, in: RoundedRectangle(cornerRadius: 12)).accessibilityElement().accessibilityLabel("Setup code. Copy the code gives it as text.")
+                                Text("Good for \(left / 60):\(String(format: "%02d", left % 60)). Don’t share it.").font(.callout).monospacedDigit().foregroundStyle(look.quiet)
+                                Button(copied ? "Copied" : "Copy the code") { UIPasteboard.general.setItems([[UIPasteboard.typeAutomatic: c.text]], options: [.expirationDate: c.until]); copied = true }.frame(minHeight: 44).accessibilityIdentifier("copy-code")
+                            } else { Text("This code has expired."); Button("Show a new one") { renew() }.frame(minHeight: 44) }
+                        }
+                    }
+                    Text("On the other device, open Nexus and choose “Set up from your Mac”. On a Mac: Settings, Other Devices. Keep Nexus open here.").font(.footnote).foregroundStyle(look.quiet)
+                }
+                if let p = problem ?? model.sync.problem { Text(p).foregroundStyle(look.warning) }
+            }.frame(maxWidth: .infinity).padding(24)
+        }
+        .screen(look).navigationTitle("Add a device").navigationBarTitleDisplayMode(.inline).onAppear { if code == nil { renew() } }.privacySensitive()
+        .onChange(of: code) { _, c in if let c, let f = Launch.value("code-file") { try? c.text.write(toFile: f, atomically: true, encoding: .utf8) } }      // tests only
+    }
+    private func renew() { copied = false; do { code = try model.newCode(); problem = nil } catch { code = nil; problem = error.localizedDescription } }
 }
 
 /// The same themes as Nexus Extension and Nexus Desk, applied when touched, with the way back beside them.
