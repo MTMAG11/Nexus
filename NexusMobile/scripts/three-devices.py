@@ -86,6 +86,20 @@ try:
     check('withdrawn in Chrome, grades leave Desk', until(lambda: not os.path.exists(home + '/Grades/grades.json') and records('course')[0].get('nickname') == 'Biology again'), records('course'))
     time.sleep(14)
     check('and leave the phone; the new course name arrives', phone('testAfterWithdrawal'))
+
+    # Pictures, the theme, the calendar, and a mark taken back, all while the phone is closed. Then the phone changes the same things.
+    at = lambda h: time.strftime('%Y-%m-%dT%H:%M', time.localtime(time.time() + h * 3600))
+    def events(): return sorted(e['title'] for e in records('event') if not e.get('deletedAt'))
+    def chrome_events(): return sorted(e['title'] for e in (get('nx:cal:' + scope) or {}).get('events', {}).values() if not e.get('deletedAt'))
+    settings({'themeId': 'paper'}); r = ask({'type': 'nxCover', 'id': '7101', 'change': {'kind': 'library', 'id': 'px-snow-fox'}}); check('a picture is chosen in Chrome', r.get('ok'), r)
+    ask({'type': 'nxOp', 'name': 'toggleComplete', 'args': {'id': '9002', 'done': False}}); ask({'type': 'nxDeskSync', 'action': 'calendarOn'})
+    r = ask({'type': 'nxCal', 'op': 'saveEvent', 'args': {'event': {'title': 'Swim practice', 'start': at(1), 'end': at(2), 'allDay': False, 'category': 'activity'}}}); check('an event is made in Chrome', r.get('ok'), r); sync(); sync()
+    check('picture, event and the mark taken back reach Desk', until(lambda: done() == ['Cell lab'] and events() == ['Swim practice'] and records('course')[0].get('cover') == 'lib:px-snow-fox'), (done(), events(), records('course')[0].get('cover')))
+    time.sleep(14); check('and the phone, which changes them all', phone('testLater'))
+    check('its changes reach Desk', until(lambda: events() == ['Study group', 'Swim practice'] and records('course')[0].get('nickname') == 'Life' and records('course')[0].get('cover') == 'lib:px-aurora'), (events(), records('course')[0]))
+    sync(); sync(); d = get('nx:data:' + scope); look = d['courses'].get('7101', {})
+    check('and Chrome', look.get('nickname') == 'Life' and look.get('cover') == 'lib:px-aurora' and chrome_events() == ['Study group', 'Swim practice'], (look, chrome_events()))
+    check('and the theme', (get('nx:settings') or {}).get('themeId') == 'nexus-dark', (get('nx:settings') or {}).get('themeId')); check('the mark stays taken back', sorted(d.get('completed', {})) == ['9001'], d.get('completed'))
     kept = get('nx:data:' + scope).get('gradeHistory', []); check('Chrome keeps its own recorded history', len(kept) == 2, kept)
     check('nothing was doubled', len(records('assignment')) == 3 and len(records('course')) == 1, (len(records('assignment')), len(records('course'))))
 finally:

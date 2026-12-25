@@ -234,6 +234,30 @@ window) and only agree on these. Contract: `Contracts/look-sync-vectors.json`, r
 
 The transport, the paging, the link and the status do not change. A field must be small; pictures use the asset request above.
 
+## Between a person's own devices
+
+The same values travel in each device's sealed file ([mobile.md](mobile.md), "Devices"). Some kinds are only for these files: the extension is never sent them and may not send them
+(`SharedSync.isBetweenDevices`).
+
+| Key | Fields |
+|---|---|
+| `tk:<uuid>` | a task: its fields, `steps`, `project`, `deleted` |
+| `pj:<uuid>` | a project: `name`, `details`, `color`, `icon`, `deadline`, `archived`, `notes`, one field per milestone (`m<uuid>`), `deleted` |
+| `nt:<uuid>` | a note: `title`, `body` (at most 100,000 bytes; a longer one stays where it is and is not cut), `project`, `deleted` |
+
+- **Deadlines** travel as the school wrote them (day and clock time), never as a worked-out moment, with the school's time zone, whether it is known or guessed, and when it was chosen. A guess never beats knowledge.
+  Moments made by a phone that took its own place for the school's moved 230 of 241 deadlines on 2026-12-25; that is why.
+- **Course looks from before two devices met** are offered with the time they were made, so the other side's later choice stands.
+
+## The extension on a phone
+
+There is no Mac and no native host on a phone, so Nexus Mobile takes Desk's place, with Desk's code (`BridgeHost`) and the same requests. It is the only place the data is kept; no second engine and no second truth.
+- **Inside one of our apps** the request is answered in the app (`ExtensionHub`, used by the proof of concept in [mobile-one-app.md](mobile-one-app.md)).
+- **In Safari, and in Enhanced Schoology,** the extension runs without Nexus Mobile. It reads a copy the app leaves for it and queues what it says (`ExtensionShelf`). Nexus Mobile files the queue when it is next opened or
+  left, so a mark made in Safari reaches the Mac after that, not before. Losing the copy loses nothing: the extension says everything again.
+- `phone-link.js` turns the link on by itself, only for the same Schoology account; turning it off in the extension is remembered.
+- It needs an App Group. On a real phone that is one step in Xcode (Signing & Capabilities), done once per Apple account; without it everything else works and nothing is shared with Safari.
+
 ## Limits
 
 50,000 values; 1,500 per message; each message under the bridge's 5 MB, each reply under Chrome's 1 MB.

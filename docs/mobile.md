@@ -49,14 +49,15 @@ One device or a few tests: `NexusMobile/scripts/sim-test.sh only "iPhone 17e" Wo
 ## Set up from the Mac
 
 Desk: Settings › Other Devices › **Set Up an iPhone…** chooses where the two meet (a "Nexus" folder in iCloud Drive, or another), then shows a square code for ten minutes. The phone
-scans or pastes it, the student signs in, and only if that is the person the code names are pairing and folder set up. The code holds the school, the account's number and the
-pairing key: no password, no session. It works once per phone, is no link, and expires. `SetupCode.swift`, `IPhoneSetup.swift`, `SetupScreen.swift`.
+scans or pastes it and the student signs in, only once and not at all if that account is on the phone already. If that is the person the code names, the phone answers in the folder, Desk
+hands over the key sealed for that phone, and both say so by name. The code holds the school, the account's number and a secret that works once: **no key, no password, no session**. A phone can
+show such a code to a Mac too. `SetupCode.swift`, `Joining.swift`, `IPhoneSetup.swift`, `SetupScreen.swift`; how safe it is: `NexusDesk/docs/security.md`.
 
 ## Devices
 
 Each device writes only its own sealed file (AES-GCM; the key is the pairing code, the account is bound into it) and reads the others'. So files can arrive
 late, twice, out of order or half-written: a half-written one is left for next time. Shared: marks, priorities, notes, tasks, events and skipped repeats, timetable,
-course looks, pictures, themes, presets, and Schoology's readings (an older one never undoes a newer). Grades only with consent; withdrawing asks the others to
+course looks, pictures, themes, presets, projects, notes, and Schoology's readings (an older one never undoes a newer). Grades only with consent; withdrawing asks the others to
 erase them. For each field the newer edit wins. The bridge between the extension and Desk is unchanged, and tasks never go to the extension.
 
 Desk takes part: Settings › Other Devices, the same code and the same folder. A grade history from another device is kept beside your own, never over it. iCloud
@@ -70,6 +71,8 @@ adds to grade history, and refuses a backup of another Schoology account. It hap
 
 - **Reminders** are planned on the phone by Desk's rules and planned again after every change. Only the open account's.
 - **GPA and what if** run the extension's own `gpa.js`. Level, credits and "counts" are stored; tried letters are not.
+- **Projects and notes** (Tasks, the folder at the top) are Desk's own: tasks, milestones, notes, progress. A change made on both while apart is settled part by part.
+- **Search** (Tasks) also finds events, projects, notes and work whose description says it. An event opens its day.
 - **Class times** make and edit the same timetables as Desk.
 - **Background refresh** is asked for at most hourly. iOS decides whether it ever happens; it has not been seen to.
 

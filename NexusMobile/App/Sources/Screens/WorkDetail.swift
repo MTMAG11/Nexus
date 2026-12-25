@@ -7,6 +7,7 @@ extension View {
         navigationDestination(for: WorkEntry.Ref.self) { ref in
             switch ref { case .assignment(let id): AssignmentScreen(id: id); case .task(let id): TaskScreen(id: id) }
         }
+        .navigationDestination(for: PlanPlace.self) { PlanDestination(place: $0) }
     }
 }
 
@@ -15,6 +16,7 @@ struct DuePicker: View {
     @Environment(MobileModel.self) private var model
     var due: Date?
     var hasTime: Bool
+    var mayHaveTime = true
     var write: (Date?, Bool) -> Void
     var body: some View {
         let cal = model.calendar, zone = model.schoolZone
@@ -22,7 +24,7 @@ struct DuePicker: View {
         if let due {
             let day = DueDate.day(due, hasTime: hasTime, calendar: cal), minute = hasTime ? WallTime(due, zone: zone).minute : 720
             DatePicker("Day", selection: Binding { day.instant(minute: 720, in: .gmt) } set: { let d = LocalDate($0, zone: .gmt); write(hasTime ? d.instant(minute: minute, in: zone) : DueDate.dateOnly(d), hasTime) }, displayedComponents: .date).environment(\.timeZone, .gmt).accessibilityIdentifier("due-day")
-            Toggle("Time", isOn: Binding { hasTime } set: { write(DueDate.setting(hasTime: $0, on: due, hadTime: hasTime, school: cal), $0) })
+            if mayHaveTime { Toggle("Time", isOn: Binding { hasTime } set: { write(DueDate.setting(hasTime: $0, on: due, hadTime: hasTime, school: cal), $0) }) }
             if hasTime { DatePicker(model.travelling ? "At (school time)" : "At", selection: Binding { day.instant(minute: minute, in: .gmt) } set: { write(day.instant(minute: WallTime($0, zone: .gmt).minute, in: zone), true) }, displayedComponents: .hourAndMinute).environment(\.timeZone, .gmt) }
         }
     }
@@ -173,6 +175,8 @@ struct TaskScreen: View {
                 Section {
                     Picker("Priority", selection: t.priority) { ForEach(Priority.allCases, id: \.self) { Text($0.label).tag($0) } }
                     Picker("Course", selection: t.courseID) { Text("None").tag(UUID?.none); ForEach(model.courses) { Text($0.nickname ?? $0.name).tag(UUID?.some($0.id)) } }
+                    let projects = model.data.projects.filter { !$0.archived || $0.id == t.wrappedValue.projectID }
+                    if !projects.isEmpty { Picker("Project", selection: t.projectID) { Text("None").tag(UUID?.none); ForEach(projects) { Text($0.name).tag(UUID?.some($0.id)) } } }
                 }
                 Section { Button("Delete task", role: .destructive) { model.deleteTask(id); dismiss() } }
             }

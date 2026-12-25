@@ -36,4 +36,16 @@ final class TrioTests: PhoneCase {
         open(false); press("exchange"); sleep(3); says("sync-report", "Read 1 other device"); leave(); tab("Courses"); text("Biology again"); XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'A-'")).firstMatch.exists, "the grade was withdrawn in Chrome")
         tab("Tasks"); XCTAssertFalse(el("row-Cell lab").exists); XCTAssertFalse(el("row-Essay draft").exists); find("row-Made on the phone"); shot("three-after")
     }
+    /// Pictures, the theme, the calendar and a mark taken back in Chrome while the phone was closed; then the same things changed here.
+    func testLater() {
+        open(false); press("exchange"); sleep(3); says("sync-report", "Read 1 other device"); leave(); tab("Tasks"); find("row-Essay draft"); app.buttons["Close"].firstMatch.tapIfThere()
+        tab("Calendar"); app.segmentedControls.buttons["List"].tap(); let swim = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Swim practice'")).firstMatch; XCTAssertTrue(swim.waitForExistence(timeout: 6), "an event made in Chrome"); shot("three-calendar")
+        tab("Today"); app.buttons["settings"].tap(); press("appearance"); let paper = el("theme-paper"); for _ in 0..<6 where !paper.isHittable { app.swipeUp() }; XCTAssertTrue(paper.isSelected, "the theme chosen in Chrome"); shot("three-theme"); let dark = el("theme-nexus-dark"); for _ in 0..<6 where !dark.isHittable { app.swipeDown() }; dark.tap(); leave()
+        tab("Courses"); press("course-AP Biology"); app.buttons["course-options"].tap(); app.buttons["Customize"].tap(); see("nickname")
+        // The pictures first: once the keyboard is up it lies over them.
+        for _ in 0..<10 where !(el("scene-snow-fox").exists && el("scene-snow-fox").isHittable) { app.swipeUp(velocity: .slow) }; XCTAssertTrue(el("scene-snow-fox").isSelected, "the picture chosen in Chrome"); for _ in 0..<10 where !(el("scene-aurora").exists && el("scene-aurora").isHittable) { app.swipeUp(velocity: .slow) }; still(el("scene-aurora")).tap(); XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'scene-aurora' AND isSelected == true")).firstMatch.waitForExistence(timeout: 5), "chosen")
+        let f = el("nickname"); for _ in 0..<10 where !(f.exists && f.isHittable) { app.swipeDown(velocity: .slow) }; f.tap(); f.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 20) + "Life"); app.buttons["save"].tap(); shot("three-course")
+        tab("Calendar"); app.buttons["new-event"].tap(); let t = see("event-title"); t.tap(); t.typeText("Study group"); app.buttons["save-event"].tap()
+        tab("Today"); app.buttons["settings"].tap(); press("devices"); press("exchange"); sleep(5); says("sync-report", "Read 1 other device")
+    }
 }

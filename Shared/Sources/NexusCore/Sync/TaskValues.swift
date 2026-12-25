@@ -4,12 +4,12 @@ import CryptoKit
 /// How your own tasks travel between your devices, as small stamped values like events do: key `tk:<id>`, one value per field, the newer one
 /// kept. Only between devices that run NexusCore: the extension has no tasks, so `BridgeHost` never sends or takes them.
 ///
-///   title notes due end priority category rule minutes star course done deleted
+///   title notes due end priority category rule minutes star course project done deleted
 ///
 /// A day is written as a day ("2026-12-17") and a time as a moment, so a date never shifts with the zone. Tasks mirrored from Apple Reminders
-/// are left out: Reminders already carries them. Links to a project or an assignment stay on the device that made them.
+/// are left out: Reminders already carries them. A link to an assignment stays on the device that made it.
 public enum TaskSync {
-    static let fieldNames: Set<String> = ["title", "notes", "due", "end", "priority", "category", "rule", "minutes", "star", "course", "done", "deleted"]
+    static let fieldNames: Set<String> = ["title", "notes", "due", "end", "priority", "category", "rule", "minutes", "star", "course", "project", "done", "deleted"]
     public static func isTask(_ key: String) -> Bool { key.hasPrefix("tk:") }
     public static func key(_ id: UUID) -> String { "tk:" + id.uuidString.lowercased() }
     static func id(of key: String) -> UUID? { UUID(uuidString: String(key.dropFirst(3))) }
@@ -28,13 +28,14 @@ public enum TaskSync {
         case ("notes", .string(let s)): return s.utf8.count <= 20_000
         case ("category", .string(let s)): return s.utf8.count <= 400
         case ("course", .string(let s)): return s.count <= 20 && s.allSatisfy { $0.isASCII && $0.isNumber }
+        case ("project", .string(let s)): return UUID(uuidString: s) != nil
         case ("due", .string(let s)), ("star", .string(let s)): return LocalDate(s) != nil
         case ("due", .number(let n)), ("end", .number(let n)), ("done", .number(let n)): return n.isFinite && abs(n) < 4e12
         case ("priority", .number(let n)): return Priority(rawValue: Int(max(-1, min(9, n)))) != nil
         case ("minutes", .number(let n)): return n >= 0 && n <= 10_000
         case ("rule", .object): return ((try? JSONEncoder().encode(v.value).count) ?? .max) <= 2_000
         case ("deleted", .bool): return true
-        case ("due", .null), ("end", .null), ("minutes", .null), ("star", .null), ("course", .null), ("done", .null), ("rule", .null): return true
+        case ("due", .null), ("end", .null), ("minutes", .null), ("star", .null), ("course", .null), ("project", .null), ("done", .null), ("rule", .null): return true
         default: return false
         }
     }
@@ -46,7 +47,7 @@ public enum TaskSync {
                 "due": t.dueDate.map { t.hasTime ? CalendarSync.ms($0) : day($0) } ?? .null, "end": t.blockEnd.map(CalendarSync.ms) ?? .null,
                 "minutes": t.estimatedMinutes.map { .number(Double($0)) } ?? .null, "star": t.priorityDay.map(day) ?? .null,
                 "course": t.courseID.flatMap { id in data.courses.first { $0.id == id }?.schoologyIDs?.first }.map { .string($0) } ?? .null,
-                "rule": t.recurrence.flatMap(CalendarSync.json) ?? .null, "done": t.completedAt.map(CalendarSync.ms) ?? .null, "deleted": .bool(t.deletedAt != nil)]
+                "project": t.projectID.map { .string($0.uuidString.lowercased()) } ?? .null, "rule": t.recurrence.flatMap(CalendarSync.json) ?? .null, "done": t.completedAt.map(CalendarSync.ms) ?? .null, "deleted": .bool(t.deletedAt != nil)]
     }
 
     /// A task from its values, keeping what is only this device's from `existing`.
@@ -71,6 +72,8 @@ public enum TaskSync {
             if existing?.priorityDay.map({ LocalDate($0, zone: Calendar.current.timeZone) }) != d { t.priorityDay = d.instant(minute: 12 * 60, in: Calendar.current.timeZone) }
         } else { t.priorityDay = nil }
         if case .string(let number)? = v["course"] { t.courseID = data.courses.first { $0.schoologyIDs?.contains(number) == true }?.id ?? t.courseID } else if v["course"] != nil { t.courseID = nil }
+        // The project may arrive later, or have been deleted on the other side since: then the task has none.
+        if case .string(let s)? = v["project"], let p = UUID(uuidString: s) { t.projectID = data.projects.contains { $0.id == p } ? p : existing?.projectID } else if v["project"] != nil { t.projectID = nil }
         t.recurrence = v["rule"].flatMap { $0 == .null ? nil : CalendarSync.decode(RecurrenceRule.self, $0) }
         t.completedAt = CalendarSync.date(ms: v["done"])
         if t.recurrence != nil { t.spawnedID = t.isCompleted ? nextID(id) : nil }

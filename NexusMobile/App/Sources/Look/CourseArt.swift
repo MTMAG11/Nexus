@@ -89,7 +89,8 @@ struct CourseArt: View {
         ZStack {
             if let (art, pixels) = picture(move) { ArtView(art: art, pixels: pixels) } else { Drawn(course: course) }
         }
-        .accessibilityHidden(true)
+        // The picture itself takes no touches, so the button around it needs a shape to be touched on. Without one, tapping a picture did nothing.
+        .contentShape(Rectangle()).accessibilityHidden(true)
     }
     private func picture(_ move: Bool) -> (ArtCache.Art, Bool)? {
         for c in [course.cover, course.coverArt].compactMap({ $0 }) {

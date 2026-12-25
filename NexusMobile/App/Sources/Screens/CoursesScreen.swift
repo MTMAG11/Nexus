@@ -224,7 +224,7 @@ struct CourseEditor: View {
                 }
                 Section {
                     PhotosPicker("Choose a photo", selection: $photo, matching: .images)
-                    if c.cover != nil { Button("Use the usual picture") { c.cover = nil; c.coverArt = nil } }
+                    Button("Use the usual picture") { c.cover = nil; c.coverArt = nil }.disabled(c.cover == nil)
                     if refused { Text("That picture could not be used. Try a smaller one.").font(.footnote).foregroundStyle(look.danger) }
                 }
                 ForEach(Scenes.groups, id: \.0) { group in
@@ -239,7 +239,7 @@ struct CourseEditor: View {
                     }
                 }
             }
-            .formScreen(look).navigationTitle("Customize").navigationBarTitleDisplayMode(.inline)
+            .submitLabel(.done).formScreen(look).navigationTitle("Customize").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { model.change("Saved") { d in guard let i = d.courses.firstIndex(where: { $0.id == base.id }) else { return }; d.courses[i].nickname = c.nickname; d.courses[i].icon = c.icon; d.courses[i].colorHex = c.colorHex; d.courses[i].cover = c.cover; d.courses[i].coverArt = c.coverArt }; dismiss() }.disabled(c == base).accessibilityIdentifier("save") }

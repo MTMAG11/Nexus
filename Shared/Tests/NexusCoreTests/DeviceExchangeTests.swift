@@ -397,4 +397,41 @@ import XCTest
         for _ in 0..<2 { try await sync(phone, t); try await sync(desk, t) }
         XCTAssertEqual(desk.store.data.courses[0].nickname, "Life"); XCTAssertEqual(phone.store.data.courses[0].colorHex, "#0A0B0C")
     }
+
+    // MARK: Projects and notes
+
+    func testProjectsAndNotesTravel() async throws {
+        let folder = Memory(), a = try device(), b = try device()
+        var p = Project(name: "Robotics"); p.milestones = [Milestone(title: "Frame", dueDate: DueDate.dateOnly(LocalDate("2026-12-20")!)), Milestone(title: "Code")]; p.deadline = DueDate.dateOnly(LocalDate("2027-01-10")!); p.notes = "Ask for the drill"
+        var t = TaskItem(title: "Buy screws"); t.projectID = p.id; var n = Note(title: "Parts"); n.body = "M4"; n.projectID = p.id
+        try a.store.mutate { $0.projects = [p]; $0.tasks = [t]; $0.notes = [n] }
+        try await sync(a, folder); try await sync(b, folder); try await sync(a, folder)
+        let q = try XCTUnwrap(b.store.data.projects.first); XCTAssertEqual([q.name, q.notes], ["Robotics", "Ask for the drill"]); XCTAssertEqual(q.milestones.map(\.title).sorted(), ["Code", "Frame"]); XCTAssertEqual(q.deadline, p.deadline)
+        XCTAssertEqual(b.store.data.tasks.first?.projectID, p.id); XCTAssertEqual(b.store.data.notes.first?.body, "M4"); XCTAssertEqual(b.store.data.notes.first?.projectID, p.id)
+        // Both change it while apart: a tick here, another milestone and a new name there. Nothing is lost, and nothing doubles.
+        try a.store.mutate { let i = $0.projects[0].milestones.firstIndex { $0.title == "Frame" }!; $0.projects[0].milestones[i].completedAt = Date() }
+        try b.store.mutate { $0.projects[0].milestones.append(Milestone(title: "Paint")); $0.projects[0].name = "Robot club"; $0.projects[0].milestones.removeAll { $0.title == "Code" } }
+        for _ in 0..<2 { try await sync(b, folder); try await sync(a, folder) }; try await sync(b, folder)
+        for d in [a, b] { let x = d.store.data.projects[0]; XCTAssertEqual(d.store.data.projects.count, 1); XCTAssertEqual(x.name, "Robot club"); XCTAssertEqual(x.milestones.map(\.title).sorted(), ["Frame", "Paint"]); XCTAssertNotNil(x.milestones.first { $0.title == "Frame" }?.completedAt) }
+        // Deleted here: gone there, with its tasks and notes kept, and it does not come back.
+        try a.store.mutate { d in d.projects = []; for i in d.tasks.indices { d.tasks[i].projectID = nil }; for i in d.notes.indices { d.notes[i].projectID = nil } }
+        for _ in 0..<2 { try await sync(a, folder); try await sync(b, folder) }
+        for d in [a, b] { XCTAssertTrue(d.store.data.projects.isEmpty); XCTAssertEqual(d.store.data.tasks.map(\.title), ["Buy screws"]); XCTAssertNil(d.store.data.tasks[0].projectID); XCTAssertEqual(d.store.data.notes.count, 1); XCTAssertNil(d.store.data.notes[0].projectID) }
+        try b.store.mutate { $0.notes = [] }; try await sync(b, folder); try await sync(a, folder); XCTAssertTrue(a.store.data.notes.isEmpty)
+    }
+    /// Projects made before they could travel, on a device that has been sharing for a while.
+    func testOlderProjectsAreOffered() async throws {
+        let folder = Memory(), a = try device(), b = try device(), p = Project(name: "Garden"); var t = TaskItem(title: "Seeds"); t.projectID = p.id
+        try a.store.mutate { $0.tasks = [t]; $0.projects = [p] }; try a.store.mutate(stamping: false) { d in d.sharedValues.removeAll { $0.key.hasPrefix("pj:") || $0.field == "project" } }
+        try await sync(a, folder); try await sync(b, folder); XCTAssertEqual(b.store.data.projects.map(\.name), ["Garden"]); XCTAssertEqual(b.store.data.tasks.first?.projectID, p.id)
+        let was = a.store.data.sharedValues; try await sync(a, folder); XCTAssertEqual(a.store.data.sharedValues, was, "offered once")
+    }
+    func testTheExtensionNeitherSeesNorSendsProjects() throws {
+        let d = try device(); try d.store.mutate { $0.projects = [Project(name: "Secret plan")]; $0.notes = [Note(title: "Diary")]; $0.tasks = [TaskItem(title: "Mine")] }
+        XCTAssertEqual(Set(d.store.data.sharedValues.map { String($0.key.prefix(3)) }).intersection(["pj:", "nt:", "tk:"]).count, 3)
+        func ask(_ values: [[String: Any]]) throws -> String { let m: [String: Any] = ["type": "sync", "protocol": 3, "calendar": true, "account": ["host": account.host, "userId": account.userId], "replica": "ext-1", "values": values]
+            return String(decoding: try JSONEncoder().encode(BridgeHost.handle(JSONSerialization.data(withJSONObject: m), database: d.home.appendingPathComponent("nexus.sqlite"), inbox: d.home.appendingPathComponent("Inbox"))), as: UTF8.self) }
+        let r = try ask([]); XCTAssertTrue(r.contains("\"ok\":true")); for w in ["Secret plan", "Diary", "Mine"] { XCTAssertFalse(r.contains(w)) }
+        XCTAssertTrue(try ask([["key": "pj:" + UUID().uuidString.lowercased(), "field": "name", "value": "Planted", "at": [1, 0, "ext-1"]]]).contains("\"ok\":false"))
+    }
 }

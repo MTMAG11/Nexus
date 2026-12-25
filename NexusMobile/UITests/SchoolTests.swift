@@ -73,4 +73,3 @@ final class SchoolTests: PhoneCase {
         press("devices"); find("stop-sync"); press("stop-sync"); press("from-mac"); give(code.text); text("was used already"); shot("setup-replayed")
     }
 }
-private extension XCUIElement { func tapIfThere() { if waitForExistence(timeout: 2) { tap() } } }

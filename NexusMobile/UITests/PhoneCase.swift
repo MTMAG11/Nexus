@@ -53,3 +53,4 @@ class PhoneCase: XCTestCase {
     }
     private func reachable(_ e: XCUIElement) -> Bool { e.isHittable && e.frame.maxY < app.frame.height - 100 }
 }
+extension XCUIElement { func tapIfThere() { if waitForExistence(timeout: 2) { tap() } } }

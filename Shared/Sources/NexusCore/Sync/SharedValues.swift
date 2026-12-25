@@ -112,6 +112,8 @@ public enum SharedSync {
     /// A stamp further ahead than this is refused: it would win over everything done for a long time.
     public static let maxFuture: Int64 = 86_400_000
     static let valueBytes = 20_000
+    /// Tasks, projects and notes go between the student's own devices only. A browser extension is never sent them and may not send them.
+    static func isBetweenDevices(_ key: String) -> Bool { TaskSync.isTask(key) || ProjectSync.isOurs(key) }
 
     public static func milliseconds(_ date: Date) -> Int64 { Int64((date.timeIntervalSince1970 * 1000).rounded()) }
 
@@ -125,6 +127,7 @@ public enum SharedSync {
         if CalendarSync.kind(of: v.key) != nil { return CalendarSync.isValid(v) }
         if LookSync.kind(of: v.key) != nil { return LookSync.isValid(v, host: host) }
         if TaskSync.isTask(v.key) { return TaskSync.isValid(v) }
+        if ProjectSync.isOurs(v.key) { return ProjectSync.isValid(v) }
         guard v.key.hasPrefix("sgy:\(host)/"), v.key.utf8.count <= 260,
               v.field.range(of: "^[a-zA-Z]{1,40}$", options: .regularExpression) != nil else { return false }
         if v.field == done, case .bool = v.value { return true }
@@ -219,6 +222,7 @@ public enum SharedSync {
         CalendarSync.capture(before: before, after: &data, account: account, replica: replica, now: now, newest: &newest)
         LookSync.capture(before: before, after: &data, account: account, replica: replica, now: now, newest: &newest)
         TaskSync.capture(before: before, after: &data, account: account, replica: replica, now: now, newest: &newest)
+        ProjectSync.capture(before: before, after: &data, account: account, replica: replica, now: now, newest: &newest)
         LookSync.project(&data, now: now)
         guard before.assignments != data.assignments else { return }
         var was: [UUID: Assignment] = [:]
@@ -264,7 +268,7 @@ public enum SharedSync {
 
     public static func link(_ account: SyncAccount, in data: inout AppData, replica: String, now: Date) {
         data.syncLink = SyncLink(account: account, now: now)
-        merge(&data.sharedValues, enrolment(data, account: account.scope, replica: replica) + CalendarSync.enrolment(data, replica: replica) + LookSync.enrolment(data, replica: replica) + TaskSync.enrolment(data, replica: replica), account: account.scope)
+        merge(&data.sharedValues, enrolment(data, account: account.scope, replica: replica) + CalendarSync.enrolment(data, replica: replica) + LookSync.enrolment(data, replica: replica) + TaskSync.enrolment(data, replica: replica) + ProjectSync.enrolment(data, replica: replica), account: account.scope)
     }
 
     /// The account named by a setup code from another of the student's devices, for a device that has none yet. Work read from another school means this
@@ -279,7 +283,7 @@ public enum SharedSync {
     /// does know keeps its stamps, so nothing old is sent out as new.
     static func enrolMissing(_ data: inout AppData, account: SyncAccount, replica: String) {
         let known = Set(data.sharedValues.filter { $0.account == account.scope }.map(\.key))
-        let all = enrolment(data, account: account.scope, replica: replica) + CalendarSync.enrolment(data, replica: replica) + LookSync.enrolment(data, replica: replica) + TaskSync.enrolment(data, replica: replica)
+        let all = enrolment(data, account: account.scope, replica: replica) + CalendarSync.enrolment(data, replica: replica) + LookSync.enrolment(data, replica: replica) + TaskSync.enrolment(data, replica: replica) + ProjectSync.enrolment(data, replica: replica)
         merge(&data.sharedValues, all.filter { !known.contains($0.key) }, account: account.scope)
     }
 
@@ -298,6 +302,8 @@ public enum SharedSync {
         let calendarKeys = Set(good.filter { CalendarSync.kind(of: $0.key) != nil }.map(\.key))
         if !calendarKeys.isEmpty { CalendarSync.project(&data, keys: calendarKeys, now: now) }
         LookSync.project(&data, now: now)
+        let projectKeys = Set(good.map(\.key).filter(ProjectSync.isOurs))
+        if !projectKeys.isEmpty { ProjectSync.project(&data, keys: projectKeys, now: now) }
         let taskKeys = Set(good.map(\.key).filter(TaskSync.isTask))
         if !taskKeys.isEmpty { TaskSync.project(&data, keys: taskKeys, now: now) }
         data.syncLink?.lastExchange = now

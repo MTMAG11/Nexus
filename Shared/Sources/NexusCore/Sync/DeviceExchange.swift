@@ -244,7 +244,7 @@ public struct DeviceExchange {
                 report.devices += 1; report.seen.append(Device(replica: e.replica, name: e.name ?? ""))
             }
         }
-        try store.mutate(stamping: false) { TaskSync.project(&$0, keys: nil, now: now); LookSync.offer(&$0, account: account.scope, replica: store.replica); LookSync.project(&$0, now: now) }        // a course that has only now arrived
+        try store.mutate(stamping: false) { ProjectSync.project(&$0, keys: nil, now: now); TaskSync.project(&$0, keys: nil, now: now); ProjectSync.offer(&$0, account: account.scope, replica: store.replica); LookSync.offer(&$0, account: account.scope, replica: store.replica); LookSync.project(&$0, now: now) }        // a course that has only now arrived
         try showScores(in: store, home: home)
         let (taken, broken) = try await pictures(store, home: home, names: Set(names), asked: asked, via: transport)
         report.pictures = taken

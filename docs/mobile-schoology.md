@@ -21,8 +21,8 @@ school, unless they say "real phone"** (the owner's iPhone and school, 2026-12-2
    the same extension. If sign-in is refused there, it has no way in, and should be dropped, not forced.
 3. **Not the Home Screen**, as long as Apple keeps extensions out of it. A plain bookmark to Safari does work.
 
-The extension's data in Safari, in the app and in Chrome are three separate stores. Nothing links them yet: Chrome's link to Desk uses a Mac-only channel. Its backup file can carry data across by hand.
-A link would go through the device exchange (`docs/sync.md`), with the app passing messages; not built.
+The extension keeps a store of its own in Safari, in the app and in Chrome. Since 2026-12-25 Safari's and the app's meet Nexus Mobile on the same phone (`docs/sync.md`, "The extension on a phone"), and through it
+Desk and Chrome. Whether the two phone apps should become one: [mobile-one-app.md](mobile-one-app.md).
 
 ## How it is made
 
@@ -46,7 +46,7 @@ The app target `EnhancedSchoology` embeds the extension and loads that same copy
 ## Known limits
 
 - Schoology serves these views a page made for a desktop, which the phone shrank until nothing was readable. `phone.js` now sets the width of the phone. The rest was fitted
-  to an invented page made as wide and as unaware of phones as the real one: **the real header, menus and dialogs are still to be looked at.**
+  to an invented page made as wide and as unaware of phones as the real one. The real header and menus were looked at on 2026-12-25 and fit; the real dialogs were not.
 - iOS may stop a background page after some seconds. A long first reading may need several visits; the extension already records an interrupted one and goes on.
 - A site must be allowed once per extension in Safari ("Always Allow").
 - Handing in work, quizzes and discussions are Schoology's own pages in both. Never tried with real work, and not to be.

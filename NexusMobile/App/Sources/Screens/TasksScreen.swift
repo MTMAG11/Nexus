@@ -28,12 +28,13 @@ struct TasksScreen: View {
                     }
                     .textCase(nil).listRowBackground(look.panel).listRowInsets(EdgeInsets()).listRowSeparatorTint(look.line)
                 }
+                if !query.isEmpty { AlsoFound(query: query, shown: Set(groups.flatMap { $0.items.map(\.id) })) }
             }
             .listStyle(.insetGrouped).screen(look).workDestinations()
-            .overlay { if groups.isEmpty { empty } }
+            .overlay { if groups.isEmpty, query.isEmpty || AlsoFound.results(query, model, []).isEmpty { empty } }
             .animation(.snappy(duration: 0.24), value: groups.map { $0.items.map(\.id) })
             .refreshable { await model.readSchoology() }
-            .searchable(text: $query, prompt: "Title or course")
+            .searchable(text: $query, prompt: "Search everything")
             .navigationTitle("Tasks").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -42,6 +43,7 @@ struct TasksScreen: View {
                     } label: { Image(systemName: course == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") }
                         .accessibilityLabel(course == nil ? "Filter by course" : "Showing \(model.course(course)?.name ?? "one course")")
                 }
+                ToolbarItem(placement: .topBarLeading) { NavigationLink(value: PlanPlace.all) { Image(systemName: "folder") }.accessibilityLabel("Projects and notes").accessibilityIdentifier("projects") }
                 ToolbarItem(placement: .topBarTrailing) { Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("Add a task").accessibilityIdentifier("add") }
             }
             .safeAreaInset(edge: .top) {
@@ -77,6 +79,7 @@ struct AddTaskSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
     @State var course: UUID?
+    var project: UUID?
     @FocusState private var typing: Bool
     /// One height, so nothing jumps when the keyboard comes up under it.
     @ScaledMetric(relativeTo: .title3) private var height: CGFloat = 220
@@ -111,6 +114,7 @@ struct AddTaskSheet: View {
         withAnimation(.snappy) { _ = model.change("Added") { d in
             guard let id = QuickCaptureParser.add(self.text, to: &d, now: self.model.now, calendar: self.model.calendar) else { return }
             if let c = self.course, let i = d.tasks.firstIndex(where: { $0.id == id }) { d.tasks[i].courseID = c }
+            if let p = self.project, let i = d.tasks.firstIndex(where: { $0.id == id }) { d.tasks[i].projectID = p }
         } }
         dismiss()
     }

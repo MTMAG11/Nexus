@@ -1,0 +1,137 @@
+import Foundation
+
+/// Projects and notes between your devices, as small stamped values like tasks: `pj:<id>` and `nt:<id>`, one value per field, the newer one kept.
+/// Only between devices that run NexusCore; the extension knows neither, and `BridgeHost` never sends or takes them.
+///
+///   pj:  name details icon color deadline notes archived deleted, and one `m<id>` for each milestone ({title, due, done}, or null once it is gone)
+///   nt:  title body project deleted
+///
+/// A milestone is a value of its own, so ticking one here and adding another there loses neither. A project that is deleted leaves its tasks and
+/// notes, as it does on one device.
+public enum ProjectSync {
+    private static let projectFields: Set<String> = ["name", "details", "icon", "color", "deadline", "notes", "archived", "deleted"], noteFields: Set<String> = ["title", "body", "project", "deleted"]
+    static let mostNote = 100_000
+    public static func isOurs(_ key: String) -> Bool { key.hasPrefix("pj:") || key.hasPrefix("nt:") }
+    static func id(of key: String) -> UUID? { UUID(uuidString: String(key.dropFirst(3))) }
+    static func key(_ p: Project) -> String { "pj:" + p.id.uuidString.lowercased() }
+    static func key(_ n: Note) -> String { "nt:" + n.id.uuidString.lowercased() }
+    private static func milestone(_ field: String) -> UUID? { field.hasPrefix("m") ? UUID(uuidString: String(field.dropFirst())) : nil }
+
+    public static func isValid(_ v: WireValue) -> Bool {
+        guard isOurs(v.key), id(of: v.key) != nil else { return false }
+        if v.key.hasPrefix("nt:") {
+            switch (v.field, v.value) {
+            case ("title", .string(let s)): return s.utf8.count <= 4_000
+            case ("body", .string(let s)): return s.utf8.count <= mostNote
+            case ("project", .string(let s)): return UUID(uuidString: s) != nil
+            case ("project", .null), ("deleted", .bool): return true
+            default: return false
+            }
+        }
+        if milestone(v.field) != nil {
+            if v.value == .null { return true }
+            guard case .object(let o) = v.value, case .string(let t)? = o["title"], t.utf8.count <= 4_000, o.count <= 3 else { return false }
+            if let d = o["due"] { guard case .string(let s) = d, LocalDate(s) != nil else { return false } }
+            if let d = o["done"] { guard case .number(let n) = d, n.isFinite, abs(n) < 4e12 else { return false } }
+            return true
+        }
+        switch (v.field, v.value) {
+        case ("name", .string(let s)): return !s.isEmpty && s.utf8.count <= 4_000
+        case ("details", .string(let s)): return s.utf8.count <= 20_000
+        case ("notes", .string(let s)): return s.utf8.count <= mostNote
+        case ("icon", .string(let s)): return s.range(of: "^[a-z0-9.]{1,60}$", options: .regularExpression) != nil
+        case ("color", .string(let s)): return s.range(of: "^#[0-9A-Fa-f]{6}$", options: .regularExpression) != nil
+        case ("deadline", .string(let s)): return LocalDate(s) != nil
+        case ("deadline", .null), ("archived", .bool), ("deleted", .bool): return true
+        default: return false
+        }
+    }
+
+    private static func day(_ d: Date) -> JSONValue { .string(LocalDate(d, zone: SchoolTime.isDayAnchor(d) ? TimeZone(identifier: "UTC")! : Calendar.current.timeZone).description) }
+    /// The same day keeps the spelling it has here, so nothing appears to have changed.
+    private static func date(_ v: JSONValue?, was: Date?) -> Date? {
+        guard case .string(let s)? = v, let d = LocalDate(s) else { return nil }
+        if let was, day(was) == .string(d.description) { return was }; return DueDate.dateOnly(d)
+    }
+    static func fields(_ p: Project) -> [String: JSONValue] {
+        var f: [String: JSONValue] = ["name": .string(p.name), "details": .string(p.details), "icon": .string(p.icon), "color": .string(p.colorHex), "deadline": p.deadline.map(day) ?? .null, "notes": .string(p.notes), "archived": .bool(p.archived), "deleted": .bool(false)]
+        for m in p.milestones { var o: [String: JSONValue] = ["title": .string(m.title)]; if let d = m.dueDate { o["due"] = day(d) }; if let d = m.completedAt { o["done"] = CalendarSync.ms(d) }; f["m" + m.id.uuidString.lowercased()] = .object(o) }
+        return f
+    }
+    static func fields(_ n: Note) -> [String: JSONValue] { ["title": .string(n.title), "body": .string(n.body), "project": n.projectID.map { .string($0.uuidString.lowercased()) } ?? .null, "deleted": .bool(false)] }
+
+    private static func project(id: UUID, from v: [String: JSONValue], existing: Project?, now: Date) -> Project? {
+        guard case .string(let name)? = v["name"] else { return nil }
+        var p = existing ?? { var n = Project(name: name); n.createdAt = now; n.modifiedAt = now; return n }(); p.id = id; p.name = name
+        if case .string(let s)? = v["details"] { p.details = s }
+        if case .string(let s)? = v["icon"] { p.icon = s }
+        if case .string(let s)? = v["color"] { p.colorHex = s }
+        if case .string(let s)? = v["notes"] { p.notes = s }
+        if case .bool(let b)? = v["archived"] { p.archived = b }
+        if v["deadline"] != nil { p.deadline = date(v["deadline"], was: existing?.deadline) }
+        for (f, value) in v.sorted(by: { $0.key < $1.key }) {
+            guard let mid = milestone(f) else { continue }
+            guard case .object(let o) = value, case .string(let title)? = o["title"] else { p.milestones.removeAll { $0.id == mid }; continue }
+            let i = p.milestones.firstIndex { $0.id == mid }; var m = i.map { p.milestones[$0] } ?? Milestone(title: title); m.id = mid; m.title = title; m.dueDate = date(o["due"], was: m.dueDate); m.completedAt = CalendarSync.date(ms: o["done"])
+            if let i { p.milestones[i] = m } else { p.milestones.append(m) }
+        }
+        return p
+    }
+    private static func registers(_ data: AppData, _ account: String) -> [SharedValue] { data.sharedValues.filter { $0.account == account && isOurs($0.key) } }
+
+    public static func project(_ data: inout AppData, keys: Set<String>?, now: Date) {
+        guard let account = data.syncLink?.account.scope else { return }
+        var things: [String: [String: JSONValue]] = [:]
+        for v in registers(data, account) where keys?.contains(v.key) != false { things[v.key, default: [:]][v.field] = v.value }
+        for (key, v) in things.sorted(by: { $0.key < $1.key }).reversed() {                 // projects before the notes that name them
+            guard let id = id(of: key) else { continue }
+            let gone = v["deleted"] == .bool(true)
+            if key.hasPrefix("pj:") {
+                let i = data.projects.firstIndex { $0.id == id }
+                if gone { if i != nil { data.projects.removeAll { $0.id == id }; for t in data.tasks.indices where data.tasks[t].projectID == id { data.tasks[t].projectID = nil }; for n in data.notes.indices where data.notes[n].projectID == id { data.notes[n].projectID = nil } }; continue }
+                guard let next = project(id: id, from: v, existing: i.map { data.projects[$0] }, now: now) else { continue }
+                if let i { if data.projects[i] != next { data.projects[i] = next; data.projects[i].modifiedAt = now } } else { data.projects.append(next) }
+            } else {
+                let i = data.notes.firstIndex { $0.id == id }
+                if gone { data.notes.removeAll { $0.id == id }; continue }
+                guard case .string(let title)? = v["title"] else { continue }
+                var n = i.map { data.notes[$0] } ?? { var n = Note(title: title); n.createdAt = now; n.modifiedAt = now; return n }(); n.id = id; n.title = title
+                if case .string(let s)? = v["body"] { n.body = s }
+                if case .string(let s)? = v["project"] { n.projectID = UUID(uuidString: s) } else if v["project"] != nil { n.projectID = nil }
+                if let i { if data.notes[i] != n { data.notes[i] = n; data.notes[i].modifiedAt = now } } else { data.notes.append(n) }
+            }
+        }
+    }
+
+    public static func capture(before: AppData, after data: inout AppData, account: String, replica: String, now: Date, newest: inout Stamp?) {
+        guard before.projects != data.projects || before.notes != data.notes else { return }
+        func all(_ d: AppData) -> [String: [String: JSONValue]] { Dictionary(d.projects.map { (key($0), fields($0)) } + d.notes.map { (key($0), fields($0)) }, uniquingKeysWith: { a, _ in a }) }
+        let held = Dictionary(registers(data, account).map { ($0.wire.slot, $0.value) }, uniquingKeysWith: { a, _ in a }), was = all(before), new = all(data)
+        var changed: [WireValue] = []
+        for k in Set(was.keys).union(new.keys).sorted() where was[k] != new[k] {
+            var b = new[k] ?? ["deleted": .bool(true)]
+            if new[k] != nil { for f in (was[k] ?? [:]).keys where b[f] == nil { b[f] = .null } }                         // a milestone that was taken away
+            for (f, value) in b.sorted(by: { $0.key < $1.key }) {
+                if let a = was[k], a[f] == value { continue }
+                if was[k] == nil, value == .null { continue }
+                if held["\(k)|\(f)"] == value { continue }
+                let v = WireValue(key: k, field: f, value: value, at: SharedSync.nextStamp(after: newest, by: replica, now: now)); guard isValid(v) else { continue }       // too long to travel stays here
+                newest = max(newest ?? v.at, v.at); changed.append(v)
+            }
+        }
+        SharedSync.merge(&data.sharedValues, changed, account: account)
+    }
+
+    /// What was made before projects travelled, or before the devices met. What is known already keeps its stamps.
+    static func offer(_ data: inout AppData, account: String, replica: String) {
+        guard !data.projects.isEmpty || !data.notes.isEmpty else { return }
+        let held = data.sharedValues.filter { $0.account == account }, known = Set(held.map(\.key)), slots = Set(held.map(\.wire.slot))
+        let links = TaskSync.enrolment(data, replica: replica).filter { $0.field == "project" && known.contains($0.key) && !slots.contains($0.slot) }
+        SharedSync.merge(&data.sharedValues, enrolment(data, replica: replica).filter { !known.contains($0.key) } + links, account: account)
+    }
+
+    public static func enrolment(_ data: AppData, replica: String) -> [WireValue] {
+        func out(_ k: String, _ f: [String: JSONValue], _ at: Date) -> [WireValue] { f.sorted { $0.key < $1.key }.filter { $0.value != .null }.map { WireValue(key: k, field: $0.key, value: $0.value, at: Stamp(ms: SharedSync.milliseconds(at), by: replica)) }.filter(isValid) }
+        return data.projects.flatMap { out(key($0), fields($0), $0.modifiedAt) } + data.notes.flatMap { out(key($0), fields($0), $0.modifiedAt) }
+    }
+}

@@ -82,10 +82,14 @@ app's preferences on this Mac (not in the database, backups or sync).
   of its own; signing out empties it. Page readers run in a script world the page cannot reach.
 - **School search** asks `app.schoology.com` for what was typed (three letters or more), without cookies and without following redirects. The answer is treated as untrusted: only addresses
   under `schoology.com` are ever opened, and plain `http` ones are changed to `https`.
-- **The Mac's setup code** holds the school, the account's number and the pairing key; whoever has it and the folder can read what is shared. So it is shown only when asked for, for ten minutes,
-  works once on a phone, is not a link another app could claim, and is marked confidential on the Mac's clipboard and removed when it expires. Nothing is paired before the
-  person has signed in on the phone and is the one the code names. It is not signed: a code made by somebody else could pair a phone with their folder, but only for the account it
-  names and after that account's own sign-in. A photo of the screen within the ten minutes is as good as the code.
+- **The Mac's setup code** holds the school, the account's number and a secret that works once. **The key the devices share is not in it.** The phone answers in the shared folder, sealed with that secret; the device
+  that shows the code hands over the key, sealed for that phone alone, to one asker, and only while it still remembers the code: 30 minutes, since signing in and iCloud take time, and less when Desk
+  is closed. A picture of an older code opens nothing. A picture taken in that time, by somebody who can also write in the shared folder, could still be used first; then the student's own phone is refused and Desk names the device that joined.
+  Nothing is joined before the person has signed in on the phone and is the one the code names. The code is not a link another app could claim, is marked confidential on the clipboard and removed when it expires.
+- **Removing the other devices** shuts out all of them at once: the shared files go, this device takes a new key, and each device still wanted joins again with a new code. What a removed device has
+  already copied stays on it. It says that it may have been removed, and does not go on in silence.
+- **The extension on a phone** reaches Nexus through a folder only our own apps may open (an App Group). It holds a copy of what the extension may ask about: marks, looks, titles. Never grades, notes, tasks,
+  projects, keys or anything of a session. Every request names its account, and one for another account gets nothing.
 - **Attachments** are kept in a temporary folder of the app, emptied at every start. File names from a server are reduced to a plain name.
 - **Forms** are never sent a second time by the app after a lost connection.
 - **Camera:** for the two kinds of code, and in Enhanced Schoology for pictures to hand in. A page may ask for it only on schoology.com.

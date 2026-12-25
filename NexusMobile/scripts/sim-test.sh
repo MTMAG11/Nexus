@@ -36,6 +36,7 @@ run() { # label, device, tests...
   rm -rf "out/$l.xcresult" "out/shots-$l"
   TEST_RUNNER_BESIDE=$beside TEST_RUNNER_LABPORT="$LABPORT" TEST_RUNNER_TOUR_DARK="${DARK:-0}" perl -e 'alarm shift; exec @ARGV' "$LIMIT" xcodebuild test-without-building -project NexusMobile.xcodeproj -scheme "$SCHEME" -destination "platform=iOS Simulator,name=$d" -derivedDataPath DD -resultBundlePath "out/$l.xcresult" "${only[@]}" > "out/$l.log" 2>&1
   rc=$?; [ $rc != 142 ] || say "$l TIMED OUT after ${LIMIT}s"
+  [ $rc != 0 ] || grep -qE "' (passed|skipped) \(" "out/$l.log" || { rc=9; say "$l RAN NOTHING: is the test in the last build?"; }      # xcodebuild calls that a success
   say "$l on $d: $([ $rc = 0 ] && echo passed || echo "FAILED ($rc)"), $(grep -c "' passed (" "out/$l.log") passed, $(grep -c "' failed (" "out/$l.log") failed, $(grep -c "' skipped (" "out/$l.log") skipped, $((SECONDS-s))s"
   [ $rc = 0 ] || grep -E "error:" "out/$l.log" | sort -u | head -8
   xcrun xcresulttool export attachments --path "out/$l.xcresult" --output-path "out/shots-$l" > /dev/null 2>&1
@@ -54,7 +55,7 @@ else
   # Each device works through its own list, so none waits for another; only the pair test needs two at once.
   run large "$A" TourTests CalendarTests AppearanceTests SchoolTests/testClosingTheApp SchoolTests/testFindingASchool SchoolTests/testChoosingWhileStillSearching & p1=$!
   { LABPORT=$((LABPORT+1)); r=0; run small "$B" TourTests AccessTests SchoolTests/testSignInReadExpireReturn SchoolTests/testTwoAccountsStayApart || r=1; run unit "$B" || r=1; exit $r; } & p2=$!
-  { LABPORT=$((LABPORT+2)); run usual "$C" WorkTests StateTests MoreTests SchoolTests/testSetUpFromTheMac SchoolTests/testSomeoneElseSignsInAgain; } & p3=$!
+  { LABPORT=$((LABPORT+2)); run usual "$C" WorkTests ProjectTests StateTests MoreTests SchoolTests/testSetUpFromTheMac SchoolTests/testSomeoneElseSignsInAgain; } & p3=$!
   for p in $p1 $p2 $p3; do wait $p || fail=1; done
   rm -rf /tmp/nexus-mobile-pair /tmp/nexus-mobile-pair-code.txt; mkdir -p /tmp/nexus-mobile-pair      # this test's own folder, invented data only
   # The phone that shows the code has to be open to answer it, so these two run at once.

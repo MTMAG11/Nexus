@@ -44,6 +44,7 @@ struct CalendarScreen: View {
                 .safeAreaInset(edge: .top, spacing: 0) {
                     Picker("View", selection: $mode) { ForEach(Mode.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).padding(.horizontal, 16).padding(.vertical, 6).background(look.ground).dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 }
+                .onChange(of: model.showDay, initial: true) { if let d = model.showDay { day = d; mode = .day; path = NavigationPath(); model.showDay = nil } }
                 .onChange(of: mode) { UserDefaults.standard.set(mode.rawValue, forKey: "calendarMode") }
             }
         }

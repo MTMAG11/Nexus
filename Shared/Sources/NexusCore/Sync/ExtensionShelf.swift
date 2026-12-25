@@ -19,7 +19,7 @@ public struct ExtensionShelf {
         var v = 1; var link: SyncLink; var values: [SharedValue]; var courses: [Course]; var assignments: [Assignment]; var zone: String?; var lastRun: Date?
         init?(_ d: AppData) {
             guard let l = d.syncLink else { return nil }
-            link = l; values = d.sharedValues.filter { $0.account == l.account.scope }; courses = d.courses; zone = d.preferences.schoolTimeZone
+            link = l; values = d.sharedValues.filter { $0.account == l.account.scope && !SharedSync.isBetweenDevices($0.key) }; courses = d.courses; zone = d.preferences.schoolTimeZone
             assignments = d.assignments.map { var a = $0; a.notes = ""; a.school?.grade = nil; a.school?.shared = nil; return a }           // a student's notes and grades are none of Safari's business
             lastRun = SyncHistory.lastSuccess(.browserExtension, in: d)
         }

@@ -29,6 +29,8 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
     @ObservationIgnored var safariIsBehind = true
 
     var tab = AppTab.today
+    /// A day the calendar is asked to open on, from a search.
+    var showDay: LocalDate?
     var courseToOpen: UUID?
     var notice: Notice?
     /// "Set up from your Mac" is asked for. It is shown above everything else, since the account it makes replaces the screens below.
