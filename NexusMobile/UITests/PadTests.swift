@@ -6,7 +6,7 @@ final class PadTests: PhoneCase {
     func testWorkOpensBesideTheList() {
         launch(); shot("iPad, today"); app.buttons["Tasks"].firstMatch.tap(); see("row-Chapter 12 reading questions").tap(); see("done"); XCTAssertTrue(el("row-Practice piano, 30 minutes").isHittable, "the list is still there"); shot("iPad, tasks")
         see("row-Practice piano, 30 minutes").tap(); see("task-title"); see("done").tap(); XCTAssertTrue(el("task-title").exists)
-        app.buttons["Calendar"].firstMatch.tap(); shot("iPad, calendar"); app.buttons["Courses"].firstMatch.tap(); shot("iPad, courses")
+        app.buttons["Calendar"].firstMatch.tap(); XCTAssertTrue(app.segmentedControls.buttons["Week"].exists, "a week says it is one"); let sunday = see("top-Problem set 3").frame, wednesday = see("top-Chapter 12 reading questions").frame; XCTAssertGreaterThan(wednesday.minX, sunday.maxX, "each day carries its own work"); shot("iPad, calendar"); app.buttons["Courses"].firstMatch.tap(); shot("iPad, courses")
         XCUIDevice.shared.orientation = .landscapeLeft; app.typeKey("1", modifierFlags: .command); see("day-line"); shot("iPad, today, wide"); app.typeKey("n", modifierFlags: .command); see("new-task"); app.buttons["Cancel"].tap()
         app.typeKey("f", modifierFlags: [.command, .shift]); see("focus-start"); shot("iPad, focus")
     }

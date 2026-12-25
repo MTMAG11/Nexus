@@ -262,6 +262,11 @@
 .nx .topline{display:flex;justify-content:flex-end;align-items:center;gap:6px 14px;flex-wrap:wrap;margin:0 0 calc(4px*var(--s));min-height:30px}
 .nx .topline:first-child{margin-top:calc(-14px*var(--s))}
 .nx .topline .status{gap:4px 10px;justify-content:flex-end}
+@media (max-width:760px){.nx .topline,.nx .topline .status{justify-content:flex-start}}
+.nx .nx-visit{margin-bottom:18px}
+/* On a phone a row of choices is one row that slides, not a stack that pushes the page down. */
+@media (max-width:760px){.nx.nx :is(.tabs,.views,.ltabs,.lchips,.cheader .links){flex-wrap:nowrap;overflow:auto hidden;scrollbar-width:none;overscroll-behavior-x:contain}
+.nx.nx :is(.tabs,.views,.ltabs,.lchips,.cheader .links)>*{flex:none;white-space:nowrap;margin-bottom:0}}
 .nx .kicker{font-size:.86em;color:var(--nx-text-muted);margin:0 0 2px}
 .nx .pagehead{display:flex;justify-content:space-between;align-items:flex-end;gap:12px 24px;flex-wrap:wrap;margin-bottom:calc(20px*var(--s))}
 .nx .pagehead h1{font-size:1.85em}
@@ -596,7 +601,7 @@
 .nx .quick input{background:var(--nx-surface2);border:1px solid var(--nx-border);border-radius:var(--r);padding:9px 10px;color:var(--nx-text);width:100%}
 .nx .caltoast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:2147482500;background:var(--nx-text);color:var(--nx-bg);padding:8px 14px;border-radius:99px;box-shadow:0 8px 24px rgba(0,0,0,.3);font-size:.9em;display:flex;gap:6px;align-items:center}
 .nx .caltoast .btn{color:inherit;background:none;border:0;text-decoration:underline;padding:0 4px;font-weight:650}
-@media (max-width:760px){.nx .calmonth .cell{min-height:70px}.nx .calmonth .ev span{display:none}.nx .calmonth .ev{height:7px;padding:0;margin-top:3px}.nx .calmonth .due span{display:none}.nx .grid2{grid-template-columns:1fr}.nx .tghead,.nx .tgscroll{grid-template-columns:40px repeat(var(--days),minmax(0,1fr))}}
+@media (max-width:760px){.nx .calmonth .cell{min-height:70px}.nx .calmonth .ev :is(span,small),.nx .calmonth .rot,.nx .calmonth .schoolnote{display:none}.nx .calmonth .ev{height:7px;padding:0;margin-top:3px}.nx .calmonth .due span{display:none}.nx .grid2{grid-template-columns:1fr}.nx .tghead,.nx .tgscroll{grid-template-columns:40px repeat(var(--days),minmax(0,1fr))}}
 .nx .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .nx .schedpane input[type=text],.nx .schedpane input[type=date],.nx .schedpane input[type=time],.nx .schedpane input[type=number],.nx .schedpane select,.nx .schedpane textarea{background:var(--nx-surface2);border:1px solid var(--nx-border);border-radius:var(--r);padding:6px 8px;min-width:0;color:var(--nx-text);width:100%}
 .nx .schedpane .row input,.nx .schedpane .row select{width:auto}

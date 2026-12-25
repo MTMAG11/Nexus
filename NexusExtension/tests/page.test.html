@@ -102,7 +102,7 @@ for (const mode of ['classic', 'enhanced']) {
   await wait(150);
   check(`${mode}: the appearance panel opens without leaving the page`, [!!sroot('nexus-ext-launcher').querySelector('.lookpop'), ours()], [true, ['nexus-ext-launcher']]);
   globalThis.__nexusTestPath = '/home'; await fresh(); globalThis.__nexusController.openNexus('home'); await wait(900);
-  check(`${mode}: the workspace says the look has not changed`, [new RegExp('pages stay ' + (mode === 'classic' ? 'Classic' : 'Enhanced')).test(shadowText('nexus-ext-workspace')), NexusSettings.sanitize(mem['nx:settings']).mode], [true, mode]);
+  check(`${mode}: visiting the workspace changes no look, and the way back is there`, [!!byText(sroot('nexus-ext-workspace'), 'Back to Schoology'), NexusSettings.sanitize(mem['nx:settings']).mode], [true, mode]);
   byText(sroot('nexus-ext-workspace'), 'Back to Schoology').click(); await wait(700);
   check(`${mode}: Back to Schoology restores the page as that look shows it`, [ours(), hiddenCount(), location.hash], [['nexus-ext-launcher'], 0, '']);
 }
@@ -284,7 +284,7 @@ const input = pal.shadowRoot.querySelector('input'); input.value = 'lab'; input.
 check('the palette finds collected work without any network request', pal.shadowRoot.textContent.includes('Lab report'), true);
 input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(100);
 check('Escape closes it', !!document.getElementById('nexus-ext-palette'), false);
-{ // Redesigned has no Nexus button, so the page itself has to offer the bookmark
+{ // the course page itself offers the bookmark, without opening the Nexus menu
   settings({ mode: 'redesigned', themeId: 'nexus-light' }); await fresh();
   const mark = document.getElementById('nexus-ext-chrome').shadowRoot.querySelector('button.bookmark'), before = sent.length;
   mark.click(); await wait(50);

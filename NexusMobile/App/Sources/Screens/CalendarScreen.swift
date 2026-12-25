@@ -12,6 +12,7 @@ struct CalendarScreen: View {
     @State private var asking: Question?
     @State private var afterSheet: (() -> Void)?
     @State private var path = NavigationPath()
+    @Environment(\.verticalSizeClass) private var tall
     struct Question { var title: String; var run: (RepeatScope) -> Void }
 
     private var weekStart: Int { Calendar.current.firstWeekday == 2 ? 2 : 1 }
@@ -43,7 +44,7 @@ struct CalendarScreen: View {
                 .navigationTitle(model.clock.text(shown, mode == .month ? .dateTime.month(.wide).year() : .dateTime.month(.wide).day())).navigationBarTitleDisplayMode(.inline)
                 .toolbar { bar }
                 .safeAreaInset(edge: .top, spacing: 0) {
-                    Picker("View", selection: $mode) { ForEach(Mode.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).padding(.horizontal, 16).padding(.vertical, 6).background(look.ground).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                    Picker("View", selection: $mode) { ForEach(Mode.allCases, id: \.self) { Text($0 == .day && wide ? "Week" : $0.rawValue).tag($0) } }.pickerStyle(.segmented).padding(.horizontal, 16).padding(.vertical, 6).background(look.ground).dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 }
                 .onChange(of: model.showDay, initial: true) { if let d = model.showDay { day = d; mode = .day; path = NavigationPath(); model.showDay = nil } }
                 .onChange(of: mode) { UserDefaults.standard.set(mode.rawValue, forKey: "calendarMode") }
@@ -88,10 +89,12 @@ struct CalendarScreen: View {
     private func dayView(wide: Bool) -> some View {
         let days = wide ? CalendarDays.week(shown, weekStart: weekStart) : [shown], all = items(days), top = all.filter { $0.allDay || $0.isDeadline }
         let week = CalendarDays.week(shown, weekStart: weekStart), marks = model.clock.byDay(items(week).filter { !isClass($0) }, within: week)
+        // With room for it, each day of the week carries its own deadlines above its own hours, so the dots have nothing to add.
+        let columns = wide && tall != .compact
         return VStack(spacing: 0) {
-            WeekStrip(day: picked, clock: model.clock, weekStart: weekStart) { d in (marks[d] ?? []).map(\.colorHex) }.padding(.horizontal, 8)
+            WeekStrip(day: picked, clock: model.clock, weekStart: weekStart) { d in columns ? [] : (marks[d] ?? []).map(\.colorHex) }.padding(.leading, wide ? HoursView.gutter : 8).padding(.trailing, wide ? 0 : 8)
             if !wide, let name = SchoolDays.closed([shown], in: model.data, zone: model.schoolZone)[shown], !top.contains(where: { $0.title == name }) { Label("No school · " + name, systemImage: "moon.zzz").font(.footnote.weight(.medium)).foregroundStyle(look.quiet).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 7).accessibilityIdentifier("closed-day") }
-            if !top.isEmpty { AboveHours(items: top, open: open, saysDay: wide) }
+            if columns { AboveWeek(days: days, items: model.clock.byDay(top, within: days), off: SchoolDays.closed(days, in: model.data, zone: model.schoolZone), open: open) } else if !top.isEmpty { AboveHours(items: top, open: open, saysDay: wide) }
             Rectangle().fill(look.line).frame(height: 0.5)
             HoursView(days: days, items: all, clock: model.clock, movable: movable, walls: walls, open: open, place: place) { a, b in draft = EventDraft(start: a, end: b) }.id(days).background(look.panel)
         }
@@ -197,6 +200,38 @@ private struct AboveHours: View {
             if items.count > few { Button { withAnimation(.snappy) { all.toggle() } } label: { Text(all ? "Show less" : few == 0 ? "\(items.count) due or all day" : "\(items.count - few) more").font(.footnote.weight(.medium)).foregroundStyle(look.accent).frame(minWidth: 120, minHeight: 36).contentShape(Rectangle()) }.buttonStyle(.plain) }
         }
         .padding(.horizontal, 12).padding(.vertical, 6)
+    }
+}
+/// The same for a week with room: what each day holds, over that day's hours.
+private struct AboveWeek: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    var days: [LocalDate], items: [LocalDate: [AgendaItem]], off: [LocalDate: String], open: (AgendaItem) -> Void
+    @State private var all = false
+    private let few = 4
+    var body: some View {
+        let hidden = days.map { max(0, (items[$0]?.count ?? 0) - few) }.max() ?? 0
+        VStack(spacing: 2) {
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(days, id: \.self) { d in
+                    let mine = items[d] ?? []
+                    VStack(spacing: 2) {
+                        if let name = off[d], !mine.contains(where: { $0.title == name }) { Text(name).font(.caption2.weight(.medium)).foregroundStyle(look.quiet).lineLimit(1).frame(maxWidth: .infinity, minHeight: 22, alignment: .leading).padding(.horizontal, 6) }
+                        ForEach(all ? mine : Array(mine.prefix(few))) { chip($0) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .top).padding(.horizontal, 2)
+                }
+            }
+            if hidden > 0 { Button { withAnimation(.snappy) { all.toggle() } } label: { Text(all ? "Show less" : "Show all").font(.footnote.weight(.medium)).foregroundStyle(look.accent).frame(minWidth: 120, minHeight: 32).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityIdentifier("week-all") }
+        }
+        .padding(.leading, HoursView.gutter).padding(.vertical, 4).dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+    private func chip(_ i: AgendaItem) -> some View {
+        Button { open(i) } label: {
+            HStack(spacing: 5) { Mark(item: i).scaleEffect(0.8); Text(i.title).lineLimit(1).strikethrough(i.completed).foregroundStyle(i.completed ? look.quiet : look.ink); Spacer(minLength: 0) }
+                .font(.caption).padding(.horizontal, 5).frame(maxWidth: .infinity, minHeight: 28).background(Color(hex: i.colorHex).opacity(0.12), in: RoundedRectangle(cornerRadius: min(6, look.corner))).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityLabel(i.title + ", " + (i.allDay ? (i.isDeadline ? "due" : "all day") : model.clock.time(i.start))).accessibilityIdentifier("top-\(i.title)").carried(i)
     }
 }
 /// Hollow for a deadline, filled for something that takes time.

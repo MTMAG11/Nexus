@@ -13,6 +13,7 @@ final class OneTests: PhoneCase {
     func testOneSignInAndOneSetOfMarks() {
         enter(); tab("Schoology"); XCTAssertFalse(app.webViews.textFields["Username"].waitForExistence(timeout: 4), "nobody is asked to sign in again")
         web("World History", 25); XCTAssertFalse(el("extension-problem").exists, el("extension-problem").label); XCTAssertFalse(app.webViews.buttons["Skip"].exists, "no second welcome"); shot("school")
+        XCTAssertFalse(app.webViews.staticTexts["To do"].exists, "the day is said in Today, not again here"); more("Assignments"); let late = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Missing or overdue'")).firstMatch; XCTAssertTrue(late.waitForExistence(timeout: 10)); late.tap()
         let mark = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Mark \"Outline\" done")).firstMatch; XCTAssertTrue(mark.waitForExistence(timeout: 20), "missing work the extension found"); sleep(3)
         // Done in Nexus: the extension hears of it. Taken back: again.
         tab("Tasks"); for _ in 0..<5 where !el("tick-Outline").isHittable { app.swipeUp() }; press("tick-Outline"); gone("row-Outline"); tab("Schoology"); XCTAssertTrue(mark.waitForNonExistence(timeout: 15), "done in Nexus, done in Schoology"); shot("done-in-nexus")

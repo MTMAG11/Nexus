@@ -51,6 +51,7 @@ struct SchoolTab: View {
 }
 
 private struct InSchool: View {
+    @Environment(MobileModel.self) private var model
     @Environment(SchoolBrowser.self) private var browser
     @Environment(\.look) private var look
     var body: some View {
@@ -63,10 +64,12 @@ private struct InSchool: View {
                 Menu {
                     Button("Courses", systemImage: "books.vertical") { browser.show("courses") }
                     Button("Assignments", systemImage: "checklist") { browser.show("assignments") }
+                    if model.book.current?.readsGrades == true { Button("Grades", systemImage: "chart.bar") { browser.show("grades") } }
                     Button("Messages", systemImage: "envelope") { browser.original("messages") }
                     Button("Notifications", systemImage: "bell") { browser.original("home/notifications") }
                     Button("Schoology home", systemImage: "house") { browser.original() }
                     Section {
+                        Button("Search", systemImage: "magnifyingglass") { browser.show("search") }
                         Button("Bookmarks", systemImage: "bookmark") { browser.show("library") }
                         Button("Extension settings", systemImage: "gearshape") { browser.show("settings") }
                         Button("Reload", systemImage: "arrow.clockwise") { browser.again() }

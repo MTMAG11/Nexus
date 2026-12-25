@@ -209,6 +209,11 @@
 
     function draw() {
       keepImages(render);
+      // A row of choices that slides keeps the chosen one in sight.
+      for (const row of host.querySelectorAll('.tabs,.views,.ltabs,.lchips')) {
+        const on = row.scrollWidth > row.clientWidth + 1 && row.querySelector('[aria-selected=true],[aria-pressed=true]');
+        if (on) row.scrollLeft = on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+      }
     }
 
     function render() {
@@ -240,12 +245,8 @@
       ctx.courseViews = plain;
       const coverModal = root.NexusViewsCover.editor(ctx, k) || root.NexusViewsLibrary.stage(ctx, k);
       const bar = ctx.restricted ? null : root.NexusViewsLibrary.previewBar(ctx, k);
-      // Opening the workspace in Classic or Enhanced is a visit, not a change of look, and says so.
-      if (ctx.settings.mode !== 'redesigned' && !ctx.restricted) {
-        const name = ctx.settings.mode === 'classic' ? 'Classic' : 'Enhanced';
-        body = [h('div', { class: 'row between small muted nx-visit', role: 'note' }, h('span', {}, `This is the Nexus workspace. Your Schoology pages stay ${name}.`),
-          options.leave ? k.btn('Back to Schoology', () => options.leave(), { kind: 'quiet' }) : null), body];
-      }
+      // Opening the workspace in Classic or Enhanced is a visit, and there is always a way back.
+      if (ctx.settings.mode !== 'redesigned' && !ctx.restricted && options.leave) body = [h('div', { class: 'nx-visit' }, h('button', { type: 'button', class: 'btn quiet flush', on: { click: () => options.leave() } }, 'Back to Schoology')), body];
       if (ctx.legacy && !ctx.restricted && (state.view === 'home' || state.view === 'settings')) body = [legacyNotice(k), body];
       if (options.chrome === 'flow') {
         U.setChildren(host, bgLayer, h('main', { class: 'page', id: 'nx-main', tabindex: '-1' }, body), look, coverModal, bar);

@@ -82,7 +82,9 @@ struct HoursView: View {
     var open: (AgendaItem) -> Void, place: (AgendaItem, WallTime, WallTime) -> Void, create: (WallTime, WallTime) -> Void
     @ScaledMetric(relativeTo: .caption) private var hour: CGFloat = 56
     @State private var lifted: (id: String, start: WallTime, end: WallTime)?
-    private let gutter: CGFloat = 52
+    /// The room the hours' names take, which the week's days above keep too.
+    static let gutter: CGFloat = 52
+    private var gutter: CGFloat { Self.gutter }
     /// The hour before the first thing of the day, not midnight.
     private var openAt: Int { let first = items.filter { !$0.allDay && days.contains(LocalDate($0.start, zone: clock.zone)) }.map { WallTime($0.start, zone: clock.zone).minute / 60 }.min() ?? 8; return max(0, min(first, 16) - 1) }
 

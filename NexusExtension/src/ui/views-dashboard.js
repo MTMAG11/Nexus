@@ -24,7 +24,7 @@
       if (st.kind === 'stalled') parts.push(btn('Try again', () => ctx.act.retryRefresh(), { kind: 'quiet', title: 'Stops this attempt and starts a new one' }));
       parts.push(btn('Cancel', () => ctx.act.cancelRefresh(), { kind: 'quiet' }));
     } else {
-      parts.push(h('span', { class: 'small muted' }, st.kind === 'indexing' ? `${st.text} · ready to use` : `${st.text}${ctx.rows.length ? ` · ${ctx.rows.length} assignments saved` : ''}`));
+      parts.push(h('span', { class: 'small muted' }, st.kind === 'indexing' ? `${st.text} · ready to use` : st.text));
       if (st.stale) parts.push(badge('may be out of date', 'warn'));
       if (st.kind === 'login') { parts.push(badge('sign in to Schoology', 'warn')); if (ctx.origin) parts.push(k.link('Open Schoology to sign in', ctx.origin + '/home', { same: false })); }
       if (!opts.compact) {

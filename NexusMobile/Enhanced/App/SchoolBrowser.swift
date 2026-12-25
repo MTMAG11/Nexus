@@ -138,11 +138,13 @@ import NexusCore
                     w.observe(\.isLoading) { [weak self] v, _ in Task { @MainActor in self?.loading = v.isLoading; self?.changed(.loading) } }, w.observe(\.canGoBack) { [weak self] v, _ in Task { @MainActor in self?.canGoBack = v.canGoBack } }]
         web = w; controller?.didOpenWindow(self); controller?.didFocusWindow(self); controller?.didOpenTab(self); controller?.didActivateTab(self, previousActiveTab: nil)
         // Nobody has signed in here yet: begin where that school signs in. The common address alone would ask for the school again.
-        if p.user == nil, p.school.hostIsOpen, !p.school.start.isEmpty, let u = URL(string: p.school.start) { wanted = "home"; hasAsked = true; w.load(URLRequest(url: u)) } else { show("home") }
+        if p.user == nil, p.school.hostIsOpen, !p.school.start.isEmpty, let u = URL(string: p.school.start) { wanted = first; hasAsked = true; w.load(URLRequest(url: u)) } else { show(first) }
     }
     private func changed(_ p: WKWebExtension.TabChangedProperties) { controller?.didChangeTabProperties(p, for: self) }
 
     // MARK: Going somewhere
+    /// Inside Nexus the day has its own tab, so this one opens on the courses instead of saying the same again.
+    private var first: String { session == nil ? "home" : "courses" }
     /// A screen of the extension's, by its own address: /home#nexus/<view>.
     func show(_ view: String) {
         guard let place, let web else { return }; problem = nil; wanted = view
@@ -150,7 +152,7 @@ import NexusCore
     }
     /// One of Schoology's pages exactly as the school made it.
     func original(_ path: String = "home") { guard let place, let web else { return }; wanted = nil; problem = nil; web.load(URLRequest(url: place.base.appendingPathComponent(path))) }
-    func again() { guard let web else { return }; problem = nil; if let r = lost { lost = nil; web.load(r) } else if web.url == nil { show("home") } else if wasForm, let u = web.url { web.load(URLRequest(url: u)) } else { web.reload() } }
+    func again() { guard let web else { return }; problem = nil; if let r = lost { lost = nil; web.load(r) } else if web.url == nil { show(first) } else if wasForm, let u = web.url { web.load(URLRequest(url: u)) } else { web.reload() } }
     func dismissProblem() { problem = nil }
     var view: String? { guard url?.path.hasPrefix("/home") == true, let f = url?.fragment, f.hasPrefix("nexus/") else { return nil }; return String(f.dropFirst(6).prefix { $0 != "?" }) }
     var at: Where { if view != nil { return .workspace }; guard let url, isHere(url) else { return .signingIn }; return .page }

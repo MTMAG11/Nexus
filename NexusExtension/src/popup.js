@@ -46,7 +46,7 @@
             h('i', { style: { background: t.colors.accent } }))))),
         h('div', { class: 'row' }, running ? btn('Cancel', () => send({ type: 'cancelSync' })) : btn('Refresh', async () => { const r = await send({ type: 'startSync', mode: 'quick' }); if (!r || !r.ok) alert((r && r.error) || 'Could not start.'); }, { kind: 'primary', disabled: !raw.origin }),
           btn('Open Nexus', () => open('app/app.html'))),
-        h('p', { class: 'small muted', role: 'status' }, running ? NexusUI.progressText(raw.sync.progress) : raw.lastSync ? `${count} assignments · refreshed ${NexusKit.ago(raw.lastSync.at)}${Date.now() - raw.lastSync.at > 86400000 ? ' (may be out of date)' : ''}` : `${count} assignments collected so far`),
+        h('p', { class: 'small muted', role: 'status' }, running ? NexusUI.progressText(raw.sync.progress) : raw.lastSync ? `${count} assignment${count === 1 ? '' : 's'} · refreshed ${NexusKit.ago(raw.lastSync.at)}${Date.now() - raw.lastSync.at > 86400000 ? ' (may be out of date)' : ''}` : `${count} assignments collected so far`),
         raw.needsLogin ? h('p', { class: 'notice small' }, 'Sign in to Schoology, then refresh.') : null,
         h('div', { class: 'links' }, btn('Assignments', () => open('app/app.html#assignments')), btn('Grades', () => open('app/app.html#grades')), btn('Search', () => open('app/app.html#search')), btn('Settings', () => open('app/app.html#settings'))),
         tab && !original ? btn('Show original Schoology on this tab', async () => { await tabState('original'); draw(); }) : null,
