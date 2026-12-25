@@ -2,6 +2,14 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## Not released: on `feature/mobile-alpha`
+
+- Extension: an appearance library (Themes, Artwork, My Library) with 48 drawn, moving artworks and 32 themes; breaks, short days, cancelled classes and school calendars.
+  One new, empty field in the stored choices (starred themes); nothing else in stored data changes. Upgrades from 1.4.4, 1.4.3, 1.3.8 and 1.3.6: 0 failures.
+- Nexus Desk, fixed: any choice under "Text beside the icon" froze the app at full load.
+- Nexus Desk: the same library; focus timer; widgets; `nexus://` links; quiet hours, a second warning, buttons on alerts, no repeat of what the iPhone already says;
+  quick add understands repeats ("every monday") and courses ("@bio").
+
 ## 1.4.4 (manifest 1.9.10; Desk build 22; sync protocol 3)
 
 - Nexus Desk: an event keeps the time it was written with, wherever the Mac is; deleted repeats stay deleted; what is shared is what was typed.

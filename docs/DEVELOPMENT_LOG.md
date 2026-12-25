@@ -597,3 +597,8 @@ gaps in Mobile. The owner allowed use of the Nexus apps on their phone and a dev
 - **Found on the way:** choosing any text for the menu bar has frozen Desk since that option exists. A TimelineView in a menu bar label sizes itself for ever. Met because the new timer did the same; tried
   on the old option and found the same there. Fixed, with a run that shows whether the app lives (`NEXUSDESK_MENU=deadline`).
 - The combined app stopped compiling over two types with one name, seen only because it was built before the commit.
+- **Tests of the day:** full phone suite: 88 passed and 2 failed of 90. One failure (a sign-in while other builds overloaded the Mac) passed when run again alone. The other was a test that pressed "the first button of the bar", which is now
+  the timer; it names its button now. Alone and again: work, focus, accessibility, iPad. Combined app 4 of 4; three devices 22 of 22; Chrome with Desk 87 of 87; shared core 580.
+- **Not explained:** once, the combined app kept XCTest waiting for an animation to end during sign-in. Three later runs, one with a sampler waiting for it, were quiet. Seen only while the Mac was overloaded.
+- **GitHub had been red for this branch** (a repository check and a line an older Swift could not read) while everything passed here. Both fixed.
+- The class countdown was watched on the Lock Screen: it goes on to the next class by itself, once.

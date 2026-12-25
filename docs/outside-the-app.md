@@ -27,6 +27,7 @@ It is redrawn only when a class begins or ends, something becomes late, or a day
 
 The focus timer, with pause, stop and break; and, when switched on under Reminders, the class you are in and the next one. The seconds count by themselves: the app
 speaks up only when a phase changes. No push server, so classes appear when the app was opened that day or woken by iOS.
+When a class ends the activity goes on to the next one by itself, up to about half a minute late; iOS allows one such step, and the one after waits until the app is woken.
 
 ## Links
 

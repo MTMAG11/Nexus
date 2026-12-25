@@ -68,6 +68,10 @@ extension MobileModel {
     func showClasses() async {
         typealias S = ClassAttributes.ContentState
         func stop(_ b: ResolvedBlock) -> S.Stop { S.Stop(title: course(b.schoolClass?.courseID)?.nickname ?? b.title, room: b.room, colorHex: b.colorHex, start: b.start, end: b.end) }
+        if let left = Launch.value("liveclass").flatMap(Double.init) {      // an invented class with so many minutes left, for looking at it (debug builds)
+            let end = Date().addingTimeInterval(left * 60)
+            return await Live.show(S(now: .init(title: "Biology 2", room: "Lab 4", colorHex: "#2f8fe0", start: end.addingTimeInterval(-50 * 60), end: end), next: .init(title: "English Literature", room: "112", colorHex: "#d94f7a", start: end.addingTimeInterval(300), end: end.addingTimeInterval(3300))))
+        }
         let s = DaySnapshot.make(data, now: Date(), calendar: calendar), next = s.nextIsToday ? s.next : nil
         let wanted = UserDefaults.standard.bool(forKey: Live.classesKey) && Launch.now == nil && (s.current != nil || next.map { $0.start.timeIntervalSinceNow < 45 * 60 } == true || (next != nil && s.day.blocks.contains { $0.end < Date() }))
         await Live.show(wanted ? S(now: s.current.map(stop), next: next.map(stop)) : nil)
