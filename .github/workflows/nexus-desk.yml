@@ -54,7 +54,7 @@ jobs:
           for z in America/Los_Angeles Asia/Kolkata Pacific/Auckland; do echo "== $z"; TZ=$z swift test --skip-build || exit 1; done
         working-directory: Shared
       - name: The shared core still compiles for iOS
-        run: xcodebuild -scheme NexusShared -destination 'generic/platform=iOS Simulator' -quiet build
+        run: xcodebuild -scheme NexusShared-Package -destination 'generic/platform=iOS Simulator' -quiet build
         working-directory: Shared
   build:
     name: Build the app
