@@ -218,6 +218,15 @@ enum DemoData {
                 }
                 NSApp.terminate(nil); return
             }
+            if env["NEXUSDESK_SHOTALL"] != nil {                       // every screen once, at each size
+                for size in sizes { for sec in Section.allCases where sec != .settings {
+                    model.section = sec
+                    guard let w = NSApp.windows.first(where: { $0.canBecomeMain && $0.isVisible }) else { continue }
+                    w.setContentSize(size); try? await Task.sleep(for: .seconds(1.5))
+                    if let v = w.contentView?.superview, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) { v.cacheDisplay(in: v.bounds, to: rep); try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/\(sec.rawValue)-\(Int(size.width)).png")) }
+                } }
+                NSApp.terminate(nil); return
+            }
             model.section = .calendar
             for size in sizes { for mode in CalendarMode.allCases {
                 model.calendarMode = mode

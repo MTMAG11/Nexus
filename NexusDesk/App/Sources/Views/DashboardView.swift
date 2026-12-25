@@ -62,7 +62,7 @@ struct DashboardView: View {
                     ForEach(overdueWork.prefix(5)) { AssignmentRow(assignment: $0) }
                     ForEach(overdueTasks.prefix(5)) { TaskRow(task: $0) }
                     HStack(spacing: 16) {
-                        if !overdueWork.isEmpty {
+                        if overdueWork.count > 5 {
                             Button("Review all \(overdueWork.count) overdue") { model.section = .inbox }
                         }
                         if overdueTasks.count > 5 { Button("Show all tasks") { model.section = .tasks } }
@@ -142,7 +142,7 @@ struct DashboardView: View {
                 inlineCapture
             }
             .modifier(WindowPanel(on: desk.style.panel == .window))
-            notices(now: now)
+            if hasNotices(now: now) { notices(now: now) }
             ForEach(shown) { sectionView($0, cards) }
             if shown.isEmpty {
                 if DashboardLayout.visible(model.data.preferences, hasContent: { _ in true }).isEmpty {
@@ -217,6 +217,11 @@ struct DashboardView: View {
         }
     }
 
+    /// An empty stack would still take a gap of its own.
+    private func hasNotices(now: Date) -> Bool {
+        let w = Attention.warnings(model.data, feedConnected: model.hasFeedURL, now: now)
+        return w.feed != nil || model.suggestedTimeZone != nil || w.needsTimeZone > 0 || w.needsReview > 0
+    }
     /// Anything the app needs said: only when there is something.
     @ViewBuilder private func notices(now: Date) -> some View {
         let warnings = Attention.warnings(model.data, feedConnected: model.hasFeedURL, now: now)

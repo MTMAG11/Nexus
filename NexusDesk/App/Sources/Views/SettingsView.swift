@@ -64,7 +64,7 @@ struct SettingsView: View {
     @ViewBuilder private var planning: some View {
         SwiftUI.Section("When you can work") {
             let availability = model.availability
-            if availability.isDefault { Hint("These are starting suggestions, not something Nexus Desk knows about you. Change them to match your week.") }
+            if availability.isDefault { Hint("A starting point. Change it to match your week.") }
             ForEach([2, 3, 4, 5, 6, 7, 1], id: \.self) { weekday in
                 let window = availability.days[weekday]?.first
                 HStack {
@@ -331,24 +331,21 @@ struct SettingsView: View {
         // The one place that says how data is handled; the rest of Desk stays quiet about it.
         SwiftUI.Section("Your data and privacy") {
             Hint("Everything is stored on this Mac, in Desk's own data folder. FileVault protects it; Desk does not encrypt the database itself.")
-            Hint("Nothing leaves this Mac. Nexus Extension and Desk talk only to each other, through a connection only this extension can use.")
-            Hint("Grades arrive only if you turn sharing on in the extension. They are read only here, one way, kept out of backups, and erased when sharing is turned off.")
+            Hint("It leaves this Mac only when you set up another device, locked with your setup code. The extension talks to Desk alone.")
+            Hint("Grades arrive only if you turn sharing on in the extension. They are read only here, kept out of backups, and erased when sharing is turned off.")
             Hint("A backup is made each day and before a restore. Restoring saves a copy of your current data first and replaces it only once the backup has been read in full.")
-            Hint("Desk never changes anything in Schoology or Chrome.")
         }
-        SwiftUI.Section("Try with your real school data") {
-            if model.isTestData {
+        if model.isTestData {
+            SwiftUI.Section("Try with your real school data") {
                 Button("Import Snapshot…") { model.chooseSnapshot() }
                 Hint("In the extension: Settings › Nexus Desk › More › Save snapshot file.")
-            } else {
             }
         }
-        SwiftUI.Section("Grades") {
-            if let g = model.grades {
+        if let g = model.grades {
+            SwiftUI.Section("Grades") {
                 LabeledContent("Shown here", value: "\(g.courses.count) course\(g.courses.count == 1 ? "" : "s")")
                 LabeledContent("Last received", value: Date(timeIntervalSince1970: g.at / 1000).formatted(.relative(presentation: .named)))
                 Button("Erase Grades from Nexus Desk", role: .destructive) { model.eraseGrades() }
-            } else {
             }
         }
         SwiftUI.Section("Backup") {

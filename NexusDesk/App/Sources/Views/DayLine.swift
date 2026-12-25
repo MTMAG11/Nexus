@@ -206,7 +206,7 @@ struct DayStrip: View {
                                 Text(label).deskFont(size: 12.5, weight: .semibold).lineLimit(1).minimumScaleFactor(0.75)
                                 if width >= 70 { Text(time).deskFont(size: 11, weight: .medium).monospacedDigit().opacity(0.75) }
                                 Spacer(minLength: 0)
-                                if width >= 90, let p = block.periodName { Text(p).deskFont(size: 10, weight: .medium).opacity(0.6).lineLimit(1) }
+                                if live, width >= 90, let p = block.periodName { Text(p).deskFont(size: 10, weight: .medium).opacity(0.6).lineLimit(1) }
                             }
                             .foregroundStyle(hasArt(live: live, past: past) ? Color.white : ink)
                             .shadow(color: hasArt(live: live, past: past) ? .black.opacity(0.45) : .clear, radius: 2, y: 1)
@@ -367,7 +367,9 @@ struct TodayHero: View {
             .sorted { $0.dueDate! < $1.dueDate! }
         guard let first = mine.first else { return nil }
         let week = mine.filter { DueDate.start($0.dueDate!, hasTime: $0.hasTime, calendar: cal) < (cal.date(byAdding: .day, value: 8, to: cal.startOfDay(for: model.now)) ?? model.now) }.count
-        return "\(first.title), due \(Format.due(first.dueDate!, hasTime: first.hasTime))" + (week > 1 ? " · \(week - 1) more this week" : "")
+        var when = Format.due(first.dueDate!, hasTime: first.hasTime)
+        for w in ["Today", "Tomorrow"] where when.hasPrefix(w) { when = w.lowercased() + when.dropFirst(w.count) }
+        return "\(first.title), due \(when)" + (week > 1 ? " · \(week - 1) more this week" : "")
     }
 }
 
