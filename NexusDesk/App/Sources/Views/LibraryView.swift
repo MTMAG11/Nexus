@@ -210,11 +210,17 @@ private struct ArtStage: View {
     @State private var from: ArtFocus?
     @State private var on: Set<UUID> = []
     @State private var pages = false
+    /// In steps with their types said: an older Swift cannot choose between Double and CGFloat in one long line.
+    private func drag(_ by: CGSize, in size: CGSize) {
+        let f = from ?? focus; if from == nil { from = f }
+        let dx = Double(by.width / size.width), dy = Double(by.height / size.height)
+        focus = ArtFocus(x: f.x - dx * 130 / f.zoom, y: f.y - dy * 130 / f.zoom, zoom: f.zoom)
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             GeometryReader { g in
                 CoverView(course: piece.course(focus)).contentShape(Rectangle())
-                    .gesture(DragGesture(minimumDistance: 2).onChanged { v in let f = from ?? focus; if from == nil { from = f }; focus = ArtFocus(x: f.x - v.translation.width / g.size.width * 130 / f.zoom, y: f.y - v.translation.height / g.size.height * 130 / f.zoom, zoom: f.zoom) }.onEnded { _ in from = nil })
+                    .gesture(DragGesture(minimumDistance: 2).onChanged { v in drag(v.translation, in: g.size) }.onEnded { _ in from = nil })
             }
             .aspectRatio(2.5, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)).help("Drag to move it").accessibilityElement(children: .ignore).accessibilityLabel(piece.title)
             HStack { Text(piece.title).font(desk.font(17, .semibold)); Spacer(); Text("Zoom").foregroundStyle(desk.muted); Slider(value: $focus.zoom, in: 1...3).frame(width: 160).accessibilityLabel("Zoom") }

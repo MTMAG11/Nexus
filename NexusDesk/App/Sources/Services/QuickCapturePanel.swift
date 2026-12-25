@@ -89,7 +89,7 @@ struct QuickCaptureView: View {
                     .onExitCommand(perform: onDone)
             }
             CapturePreview(text: text)
-            Text("↩ save  ·  esc close  ·  !high  #project  at 5pm").font(.caption).foregroundStyle(.tertiary)
+            Text("↩ save  ·  esc close  ·  !high  #project  @course  every monday  at 5pm").font(.caption).foregroundStyle(.tertiary)
         }
         .padding(18)
         .frame(width: 560, height: 130, alignment: .topLeading)

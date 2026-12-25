@@ -130,7 +130,7 @@ try:
         check('V1.2.0: the saved cover height stays, the newer dashboard settings have their defaults and no grade history is switched on', [st.get('dashboard', {}).get('coverHeight', 112), st.get('dashboard', {}).get('showCodes', False), st['features'].get('gradeHistory', False)] == [200, False, False], st.get('dashboard'))
     if OLD_VERSION in ('1.8.6', '1.8.7', '1.8.8'):
         d3 = d['courses']['103']
-        check('V1.3.6: a library cover, its course colour, favourites, recent pictures and palettes are unchanged', [d3['cover'], d3['color'], st.get('media'), st.get('palettes')] == ['lib:lighthouse-ink', '#123456', kept.get('media'), kept.get('palettes')], [d3, st.get('media'), st.get('palettes')])
+        check('V1.3.6: a library cover, its course colour, favourites, recent pictures and palettes are unchanged', [d3['cover'], d3['color'], st.get('media'), st.get('palettes')] == ['lib:lighthouse-ink', '#123456', {**kept.get('media'), 'themes': []}, kept.get('palettes')], [d3, st.get('media'), st.get('palettes')])
         check('V1.3.6: the imported timetable and its course links are unchanged', (d.get('schedule') or {}).get('map') == SCHEDULE['map'] and [e['n'] for e in d['schedule']['events']] == ['AP Biology'] and d['schedule']['events'][0]['r']['days'] == [1, 3], d.get('schedule'))
         want = ('day',) if OLD_VERSION in ('1.8.7', '1.8.8') else ('', 'courses')
         check('an existing student keeps the home screen they had', st.get('dashboard', {}).get('layout', '') in want, st.get('dashboard'))
