@@ -10,7 +10,7 @@ import NexusArt
 /// Pictures decoded once. Cleared when new ones arrive.
 @MainActor
 enum CoverCache {
-    private static let cache = NSCache<NSString, NSImage>()
+    private static let cache: NSCache<NSString, NSImage> = { let c = NSCache<NSString, NSImage>(); c.countLimit = 60; return c }()
     /// A small pixel scene packaged with the app, the same file the extension has.
     static func scene(_ name: String) -> NSImage? {
         if let hit = cache.object(forKey: ("px-" + name) as NSString) { return hit }

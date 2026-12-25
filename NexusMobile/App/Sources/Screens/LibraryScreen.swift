@@ -29,7 +29,6 @@ struct AppearanceScreen: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
-                Picker("Library", selection: Binding { part } set: { kept = $0.rawValue }) { ForEach(Part.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).padding(.horizontal, 16)
                 switch part {
                 case .themes: ThemeGrid(query: query) { trying = $0 }
                 case .artwork: ArtGrid(query: query) { stage = $0 }
@@ -37,6 +36,10 @@ struct AppearanceScreen: View {
                 }
             }
             .padding(.vertical, 10)
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            Picker("Library", selection: Binding { part } set: { kept = $0.rawValue }) { ForEach(Part.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                .pickerStyle(.segmented).padding(.horizontal, 16).padding(.bottom, 8).background(look.ground).dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
         .scrollDismissesKeyboard(.immediately)
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: part == .themes ? "Space, cozy, dark…" : "Rain, flowers, city…")

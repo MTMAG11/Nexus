@@ -31,6 +31,12 @@ final class AppearanceTests: PhoneCase {
         launch(); tab("Courses"); see("course-Studio Art").press(forDuration: 1); app.buttons["Hide"].tap(); gone("course-Studio Art"); text("1 hidden"); see("course-Spanish 3").press(forDuration: 1); app.buttons["Pin first"].tap(); again(); tab("Courses"); see("course-Spanish 3"); XCTAssertFalse(el("course-Studio Art").exists)
         XCTAssertLessThan(el("course-Spanish 3").frame.minY, el("course-Algebra 2").frame.minY, "pinned comes first")
     }
+    /// Down through the artwork and part of the way back; its parts must still be in reach. (All the way back would pull the sheet closed.)
+    func testTheWholeLibraryScrolls() {
+        launch(); app.buttons["settings"].tap(); press("appearance"); app.segmentedControls.buttons["Artwork"].tap(); sleep(1)
+        for _ in 0..<7 { app.swipeUp(velocity: .fast) }; for _ in 0..<4 { app.swipeDown(velocity: .fast) }
+        app.segmentedControls.buttons["My Library"].tap(); XCTAssertTrue(app.segmentedControls.buttons["My Library"].isSelected, "the three parts stay in reach"); app.segmentedControls.buttons["Artwork"].tap(); app.swipeUp(); sleep(1); shot("library-deep")
+    }
     /// A picture from the old scenes, taken when one was chosen before.
     func testAnyPictureCanBeChosen() {
         launch(); tab("Courses"); press("course-Algebra 2"); app.buttons["course-options"].tap(); app.buttons["Customize"].tap(); see("nickname")
