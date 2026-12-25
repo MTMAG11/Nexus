@@ -60,7 +60,7 @@ public final class Store {
     /// Records that could not be decoded. They are left untouched on disk.
     public private(set) var loadWarnings: [String] = []
     public let url: URL?
-    private let db: SQLiteDB
+    let db: SQLiteDB
     /// The clock the moments of written events are worked out on at present.
     private var clock = Calendar.current.timeZone
     /// Names this installation in the stamps it makes. Kept beside the database, not in it, so a backup restored

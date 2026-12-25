@@ -149,6 +149,7 @@ extension MobileModel {
         guard let store, let home, let account = book.current else { return }
         if let who = r.account, who != account.school { throw SchoolProblem.otherAccount }
         if r.feed != nil, !account.usesFeed { return }
+        defer { reload(); syncSoon() }                              // also when only a part of it could be saved
         if var work = r.work {
             work.account = r.account
             guard !work.assignments.isEmpty || work.complete != true && work.courses?.isEmpty == false else { throw SchoolProblem.failed("Schoology answered, but no schoolwork was found. What was read before is still here.") }
@@ -162,7 +163,6 @@ extension MobileModel {
         #if NEXUS_ONE
         if let w = r.whole { try Reading(home).add(w, at: (now.timeIntervalSince1970 * 1000).rounded(), grades: account.readsGrades) }
         #endif
-        reload(); syncSoon()
     }
 
     /// Adds this reading to what was recorded before. A course that is not in it keeps what it had.

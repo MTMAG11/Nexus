@@ -192,12 +192,12 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
         AppPaths.home = home
         let s = try Store(url: home.appendingPathComponent("nexus.sqlite"))
         try FullRestore.recover(s, home: home)                      // a restore that was broken off is finished or undone before anything is shown
-        if a.id != self.book.currentID || store == nil { reminders.clear() }
+        // Not merely because the app was started: what was asked for again in an hour, and a running timer's end, were set by the last one.
+        let another = a.id != book.currentID; if another { reminders.clear() }
         try? DeviceExchange.settle(s, home: home)                   // if it cannot now, the exchange refuses to send until it can
         // The first alpha took the place where the phone was for the school's and did not say so. A zone that was chosen says when.
         if a.kind != .sample, s.data.preferences.schoolTimeZone != nil, s.data.preferences.schoolTimeZoneGuessed == nil, s.data.preferences.schoolTimeZoneAt == nil { try? s.mutate(stamping: false) { $0.preferences.schoolTimeZoneGuessed = true } }
-        if focus != nil, a.id != book.currentID { let old = focus; focus = nil; FocusAlert.set(nil); if old != nil { Task { await Live.show(nil as FocusTimer?) } } }
-        store = s; self.home = home; focus = FocusTimer.load(home); showsLocalTime = false; notice = nil
+        store = s; self.home = home; let timer = focus; focus = FocusTimer.load(home); if another, timer != nil || focus != nil { FocusAlert.set(focus); let t = focus; Task { await Live.show(t) } }; showsLocalTime = false; notice = nil
         school = SchoolState(); school.lastRead = s.data.syncRuns.filter { $0.status != .failed }.map(\.date).max(); sync = SyncState(); sync.load(a); resumeJoining(a.id)
         reload()
     }
@@ -205,11 +205,24 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
     func use(_ id: UUID) {
         if exchange.isBusy { Task { await exchange.stop(); use(id) }; return }
         guard let a = book.accounts.first(where: { $0.id == id }), id != book.currentID else { return }
-        do { try open(a); book.currentID = id; try book.save(); agree(); tab = .today; Task { await syncDevices() } } catch { notice = Notice(text: "That account could not be opened. \(error.localizedDescription)"); if let old = book.current { try? open(old) } }
+        let old = book.current
+        do { try open(a); book.currentID = id; try book.save(); agree(); tab = .today; Task { await syncDevices() } } catch { goBack(to: old); notice = Notice(text: "That account could not be opened. \(error.localizedDescription)") }
     }
     @discardableResult func add(_ a: PhoneAccount) -> Bool {
         guard !exchange.isBusy else { notice = Notice(text: "Still exchanging with your devices. Try again in a moment."); return false }
-        do { try open(a); book.accounts.append(a); book.currentID = a.id; try book.save(); return true } catch { problem = error.localizedDescription; return false }
+        let old = book.current
+        do { try open(a); book.accounts.append(a); book.currentID = a.id; try book.save(); return true } catch {
+            // Nothing was in it yet. What was open before is as good as it was, so a full phone is no reason to lock everything away.
+            book.accounts.removeAll { $0.id == a.id }; goBack(to: old); try? FileManager.default.removeItem(at: AccountBook.home(a.id))
+            if old == nil { problem = error.localizedDescription } else { notice = Notice(text: "The account could not be added. \(error.localizedDescription)") }
+            return false
+        }
+    }
+    /// The account that was open stays the one that is, on the screen and in the book.
+    private func goBack(to old: PhoneAccount?) {
+        store = nil; home = nil; AppPaths.home = nil
+        if let old { do { try open(old) } catch { problem = error.localizedDescription } }
+        book.currentID = old?.id
     }
     /// Which Schoology account this is, taken from its data when a restore or a sign-in was broken off between the two.
     private func agree() {

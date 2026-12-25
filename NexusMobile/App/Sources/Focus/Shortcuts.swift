@@ -5,6 +5,7 @@ import NexusCore
 // What shows schoolwork asks for an unlocked phone.
 
 private struct NotReady: Error, CustomLocalizedStringResourceConvertible { var localizedStringResource: LocalizedStringResource = "Open Nexus and set it up first." }
+private struct NotSaved: Error, CustomLocalizedStringResourceConvertible { var localizedStringResource: LocalizedStringResource = "That could not be saved. This phone may be full." }
 @MainActor private func open() throws -> MobileModel { guard let m = Commands.model, m.book.current != nil else { throw NotReady() }; m.tick(); return m }
 
 struct AddTaskIntent: AppIntent {
@@ -13,7 +14,8 @@ struct AddTaskIntent: AppIntent {
     static var parameterSummary: some ParameterSummary { Summary("Add \(\.$text) to Nexus") }
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
         let m = try open(), read = QuickCaptureParser.parse(text, now: Date(), calendar: m.calendar); guard !read.title.isEmpty else { throw $text.needsValueError("What do you need to do?") }
-        m.change { _ = QuickCaptureParser.add(text, to: &$0, now: Date(), calendar: m.calendar) }; await m.reminders.planNow(m); m.leaveGlance()
+        guard m.change(nil, { _ = QuickCaptureParser.add(text, to: &$0, now: Date(), calendar: m.calendar) }) else { throw NotSaved() }
+        await m.reminders.planNow(m); m.leaveGlance()
         let when = read.due.map { ", " + m.clock.text(DueDate.day($0, hasTime: read.hasTime, calendar: m.calendar), .dateTime.weekday(.wide).month().day()) + (read.hasTime ? " at " + m.clock.time($0) : "") } ?? ""
         return .result(dialog: "Added: \(read.title)\(when)")
     }

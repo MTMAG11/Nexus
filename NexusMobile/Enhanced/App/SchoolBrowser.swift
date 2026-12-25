@@ -105,7 +105,7 @@ import NexusCore
     private func shut() {
         files.close(); web?.stopLoading(); watching = []
         if let controller, let context { try? controller.unload(context) }
-        ports = []; controller = nil; context = nil; web = nil; url = nil; title = ""; ground = nil; problem = nil; extensionProblem = nil; twin = nil; stranger = false; hasPage = false; canGoBack = false; loading = false; wanted = nil; lost = nil; wasForm = false; hasAsked = false
+        ports = []; controller = nil; context = nil; web = nil; url = nil; title = ""; ground = nil; problem = nil; extensionProblem = nil; twin = nil; stranger = false; hasPage = false; canGoBack = false; loading = false; wanted = nil; lastView = nil; lost = nil; wasForm = false; hasAsked = false
     }
 
     private func nexus(for p: Place) async throws -> (WKWebExtensionController, WKWebExtensionContext) {
@@ -133,7 +133,7 @@ import NexusCore
         #if DEBUG
         w.isInspectable = true
         #endif
-        watching = [w.observe(\.url) { [weak self] v, _ in Task { @MainActor in self?.url = v.url; self?.changed(.URL) } }, w.observe(\.themeColor) { [weak self] v, _ in Task { @MainActor in self?.ground = v.themeColor } },
+        watching = [w.observe(\.url) { [weak self] v, _ in Task { @MainActor in self?.url = v.url; self?.noteView(); self?.changed(.URL) } }, w.observe(\.themeColor) { [weak self] v, _ in Task { @MainActor in self?.ground = v.themeColor } },
                     w.observe(\.title) { [weak self] v, _ in Task { @MainActor in self?.title = v.title ?? "" } },
                     w.observe(\.isLoading) { [weak self] v, _ in Task { @MainActor in self?.loading = v.isLoading; self?.changed(.loading) } }, w.observe(\.canGoBack) { [weak self] v, _ in Task { @MainActor in self?.canGoBack = v.canGoBack } }]
         web = w; controller?.didOpenWindow(self); controller?.didFocusWindow(self); controller?.didOpenTab(self); controller?.didActivateTab(self, previousActiveTab: nil)
@@ -188,12 +188,15 @@ import NexusCore
         guard isHere(u) else {
             // Signed out at the common address, which asks for the school first: it is known, so begin at its own form.
             if !hasAsked, p.school.hostIsOpen, u.path.hasPrefix("/login"), URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems?.contains(where: { $0.name == "school" }) != true, let s = URL(string: p.school.start), !p.school.start.isEmpty { hasAsked = true; w.load(URLRequest(url: s)) }
+            if wanted == nil { wanted = lastView }       // signed out on a screen of the extension's: that is where signing in again leads
             return
         }
         hasAsked = false; Task { await meet(p, w) }
         guard let v = wanted else { return }
         wanted = nil; if view(of: u) == nil { show(v); wanted = nil }
     }
+    private var lastView: String?
+    private func noteView() { if isHere(url) { lastView = view } }
     private func view(of u: URL) -> String? { u.path.hasPrefix("/home") && u.fragment?.hasPrefix("nexus/") == true ? u.fragment : nil }
     /// Who is signed in, from what Schoology's page says of itself, and the school's own address when it was not known.
     private func meet(_ p: Place, _ w: WKWebView) async {

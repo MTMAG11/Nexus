@@ -84,7 +84,7 @@ private struct InSchool: View {
         .overlay(alignment: .top) { if let p = browser.extensionProblem { Text("Nexus: " + p).font(.footnote).padding(8).background(.thinMaterial).accessibilityIdentifier("extension-problem") } }
     }
     private var name: String {
-        if browser.at == .signingIn { return "Sign in" }
+        if browser.at == .signingIn, browser.hasPage { return "Sign in" }
         let t = browser.title.replacingOccurrences(of: #"\s*[|\-–]\s*Schoology\s*$"#, with: "", options: .regularExpression); return t.isEmpty || browser.view != nil ? "Schoology" : t
     }
 }

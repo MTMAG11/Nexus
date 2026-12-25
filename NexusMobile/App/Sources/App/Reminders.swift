@@ -50,11 +50,16 @@ import NexusCore
                 if Task.isCancelled { return }
             }
     }
-    nonisolated func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions { [.banner, .sound] }
+    // iOS wants to be told on the main thread that an answer was dealt with. The `async` forms of these tell it on another one, and the app was ended for it
+    // each time an alert was answered while the app was closed (found 2026-12-25).
+    nonisolated func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification, withCompletionHandler show: @escaping (UNNotificationPresentationOptions) -> Void) { show([.banner, .sound]) }
     /// Touched, or answered where it stands.
-    nonisolated func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async {
+    nonisolated func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse, withCompletionHandler over: @escaping () -> Void) {
+        nonisolated(unsafe) let r = r, over = over; Task { @MainActor in await self.dealWith(r); over() }
+    }
+    private func dealWith(_ r: UNNotificationResponse) async {
         let content = r.notification.request.content, link = (content.userInfo["link"] as? String).flatMap(URL.init(string:)).flatMap(DeepLink.init)
-        if r.actionIdentifier == "later" { try? await c.add(UNNotificationRequest(identifier: NotificationPlanner.later(r.notification.request.identifier), content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3600, repeats: false))); return }
+        if r.actionIdentifier == "later" { try? await center.add(UNNotificationRequest(identifier: NotificationPlanner.later(r.notification.request.identifier), content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3600, repeats: false))); return }
         guard let link else { return }
         await answered(link, done: r.actionIdentifier == "done")
     }

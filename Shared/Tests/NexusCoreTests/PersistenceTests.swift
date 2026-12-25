@@ -38,6 +38,17 @@ final class PersistenceTests: XCTestCase {
         XCTAssertEqual(try Store(url: dbURL).data.tasks.count, 1)
     }
 
+    /// The disk is full, or something else holds the file: the change fails whole, in memory too, and the next one works.
+    func testAFullDiskChangesNothing() throws {
+        let u = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".sqlite"); defer { try? FileManager.default.removeItem(at: u) }
+        let store = try Store(url: u); try store.mutate { $0.tasks = [TaskItem(title: "first")] }; let was = store.data
+        let pages = Int(String(decoding: try store.db.query("PRAGMA page_count")[0][0], as: UTF8.self))!
+        try store.db.execute("PRAGMA max_page_count = \(pages + 2)")
+        XCTAssertThrowsError(try store.mutate { d in d.tasks[0].title = "changed"; for i in 0..<500 { d.tasks.append(TaskItem(title: "\(i) " + String(repeating: "x", count: 400))) } })
+        XCTAssertEqual(store.data, was); XCTAssertEqual(try Store.snapshot(of: u).tasks, was.tasks)
+        try store.db.execute("PRAGMA max_page_count = 100000"); try store.mutate { $0.tasks[0].title = "after" }; XCTAssertEqual(try Store.snapshot(of: u).tasks.map(\.title), ["after"])
+    }
+
     func testUnreadableRecordIsKeptAndReported() throws {
         do { try populate(try Store(url: dbURL)) }
         let db = try SQLiteDB(path: dbURL.path)
