@@ -82,6 +82,8 @@
       { skin: 'blueprint', radius: 0, cardRadius: 0, font: 'grotesk', headingFont: 'geometric', headingWeight: 500, tracking: 0.02, texture: 'grid' }),
     make('brutalist', 'Brutalist', 'light', { accent: '#c22500', bg: '#e9e6df', surface: '#ffffff', surface2: '#f2ef3a', text: '#0a0a0a', textMuted: '#38383a', border: '#0a0a0a', sidebar: '#0a0a0a', sidebarText: '#ffffff' },
       { skin: 'brutalist', radius: 0, cardRadius: 0, borderWidth: 3, shadow: 3, font: 'grotesk', headingFont: 'grotesk', headingWeight: 800, tracking: -0.01 }),
+    // Made with the artwork (Artwork/presets.py): each one stands on its own picture.
+    ...(root.NexusArtThemes || []).map(([id, name, base, colors, { background, ...more }]) => make(id, name, base, colors, { ...more, background: { ...noBackground(), ...background } })),
   ];
 
   /** Coordinated colour sets that can be put on any theme. Course colours are never part of one. */

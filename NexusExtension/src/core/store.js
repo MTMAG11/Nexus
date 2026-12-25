@@ -9,7 +9,7 @@
   const K = { schema: 'nx:schema', settings: 'nx:settings', scope: 'nx:scope', bg: 'nx:bg', look: 'nx:look', replica: 'nx:replica', data: (scope) => 'nx:data:' + scope, asset: (scope, id) => 'nx:img:' + scope + ':' + id, assetPrefix: (scope) => 'nx:img:' + scope + ':', grades: (scope) => 'nx:grades:' + scope };
   const LIMITS = { noteChars: 5000, notes: 1500, bookmarks: 600, history: 600, recent: 30, searches: 10, sims: 30 };
 
-  const emptyData = () => ({ v: 1, notes: {}, bookmarks: [], completed: {}, courses: {}, art: {}, sims: {}, official: {}, gradeConfig: {}, gpaCourses: [], officialGrades: {}, reportLinks: {}, schedule: null, shared: { linked: false, confirmed: false, values: {} }, gradeHistory: [], gradeChanges: [], setAside: [], gpaConfig: null, history: [], recent: [], searches: [], seenGrades: {} });
+  const emptyData = () => ({ v: 1, notes: {}, bookmarks: [], completed: {}, courses: {}, art: {}, pictures: [], sims: {}, official: {}, gradeConfig: {}, gpaCourses: [], officialGrades: {}, reportLinks: {}, schedule: null, shared: { linked: false, confirmed: false, values: {} }, gradeHistory: [], gradeChanges: [], setAside: [], gpaConfig: null, history: [], recent: [], searches: [], seenGrades: {} });
 
 
   const ID_RE = /^[\w-]{1,40}$/;
@@ -40,6 +40,7 @@
    * A cover is one of: '' (none), 'asset:<id>' (a picture kept on this device), an https address (only used when the
    * student allowed pictures from the internet), or a data URL left by version 1.0.2 (moved into an asset on upgrade).
    */
+  const PICTURES = 40;
   function sanitizeCover(v) {
     const I = root.NexusImages;
     if (typeof v !== 'string' || !v) return '';
@@ -73,6 +74,7 @@
     }
     // the pixel-art scene each course was given when it had no picture of yours, so it stays the same one
     if (U.isObject(s.art)) for (const [id, name] of Object.entries(s.art).slice(0, 500)) if (/^[\w-]{1,40}$/.test(id) && typeof name === 'string' && /^[a-z0-9-]{1,40}$/.test(name)) d.art[id] = name;
+    if (Array.isArray(s.pictures)) d.pictures = s.pictures.filter((p) => U.isObject(p) && /^[a-f0-9]{24}$/.test(String(p.id))).slice(0, PICTURES).map((p) => ({ id: p.id, name: str(p.name, 60), at: U.num(p.at, 0) }));
     if (U.isObject(s.sims)) for (const [id, list] of Object.entries(s.sims)) if (/^[\w-]{1,40}$/.test(id) && Array.isArray(list)) d.sims[id] = list.filter(U.isObject).slice(0, LIMITS.sims).map(sanitizeScenario);
     if (U.isObject(s.official)) for (const [id, v] of Object.entries(s.official)) if (/^[\w-]{1,40}$/.test(id) && U.num(v) !== null) d.official[id] = v;
     if (U.isObject(s.gradeConfig)) for (const [id, c] of Object.entries(s.gradeConfig)) if (/^[\w-]{1,40}$/.test(id) && U.isObject(c)) d.gradeConfig[id] = sanitizeGradeConfig(c);
@@ -172,7 +174,9 @@
       if (change.kind === 'clear') cover = '';
       else if (change.kind === 'keep') cover = before;
       else if (change.kind === 'library') { if (!/^[a-z0-9-]{1,60}$/.test(String(change.id))) throw new Error('That picture is not in the library.'); cover = 'lib:' + change.id; }
-      else if (change.kind === 'url') { if (!I.validStoredUrl(change.url)) throw new Error('That is not a usable picture address.'); cover = change.url; }
+      else if (change.kind === 'picture') {      // one that is already kept here
+        const id = String(change.id); if (!/^[a-f0-9]{24}$/.test(id) || typeof (await area.get(K.asset(scope, id)))[K.asset(scope, id)] !== 'string') throw new Error('That picture is no longer here.'); cover = 'asset:' + id;
+      } else if (change.kind === 'url') { if (!I.validStoredUrl(change.url)) throw new Error('That is not a usable picture address.'); cover = change.url; }
       else if (change.kind === 'data') {
         const ok = I.checkDataUrl(change.dataUrl);
         if (!ok.ok) throw new Error(ok.error);
@@ -180,7 +184,7 @@
         newKey = K.asset(scope, id);
         const keys = Object.keys(await area.get(null)).filter((k) => k.startsWith(K.assetPrefix(scope)));
         if (!keys.includes(newKey)) {
-          const others = new Set(Object.entries(d.courses).filter(([k]) => k !== courseId).map(([, c]) => c.cover));
+          const others = new Set([...Object.entries(d.courses).filter(([k]) => k !== courseId).map(([, c]) => c.cover), ...d.pictures.map((p) => 'asset:' + p.id)]);
           const stored = keys.length ? await area.get(keys) : {};
           let used = 0;
           for (const k of keys) if (others.has('asset:' + k.slice(K.assetPrefix(scope).length))) used += (stored[k] || '').length;
@@ -228,11 +232,27 @@
       try { await area.set({ [key]: dataUrl }); } catch (_) { return 'full'; }
       return 'stored';
     });
+    /** Your own pictures. Adding checks the picture and the room for it; removing one a course shows takes it off the list only. */
+    const addPicture = (scope, dataUrl, name) => locked(async () => {
+      const I = root.NexusImages, ok = I.checkDataUrl(dataUrl); if (!ok.ok) throw new Error(ok.error);
+      const id = await I.assetId(dataUrl), key = K.asset(scope, id), d = sanitizeData(await get(K.data(scope)));
+      if (d.pictures.some((p) => p.id === id)) return id;
+      if (d.pictures.length >= PICTURES) throw new Error('You already keep ' + PICTURES + ' pictures. Delete one first.');
+      const keys = Object.keys(await area.get(null)).filter((k) => k.startsWith(K.assetPrefix(scope))), stored = keys.length ? await area.get(keys) : {};
+      if (!stored[key]) {
+        const left = area.getBytesInUse ? (area.QUOTA_BYTES || 10_485_760) - 2_000_000 - (await area.getBytesInUse(null)) + (await area.getBytesInUse(['items'])) : Infinity;
+        if (keys.reduce((n, k) => n + (stored[k] || '').length, 0) + dataUrl.length > I.LIMITS.assetBudgetChars || dataUrl.length > left) throw new Error('There is no room left for another picture. Delete one you no longer use, then try again.');
+      }
+      d.pictures.unshift({ id, name: str(name, 60).replace(/\.[a-z0-9]{2,5}$/i, ''), at: Date.now() });
+      await area.set({ [key]: dataUrl, [K.data(scope)]: d });
+      return id;
+    });
+    const removePicture = (scope, id) => locked(async () => { const d = sanitizeData(await get(K.data(scope))); d.pictures = d.pictures.filter((p) => p.id !== id); await area.set({ [K.data(scope)]: d }); await sweepAssets(scope, d); return id; });
     /** Deletes this account's pictures that no course refers to. Returns how many were removed. */
     async function sweepAssets(scope, d) {
       const prefix = K.assetPrefix(scope);
       const keys = Object.keys(await area.get(null)).filter((k) => k.startsWith(prefix));
-      const wanted = new Set(Object.values(d.courses).flatMap((c) => [c.cover, c.coverArt]));
+      const wanted = new Set([...Object.values(d.courses).flatMap((c) => [c.cover, c.coverArt]), ...d.pictures.map((p) => 'asset:' + p.id)]);
       // the copy of the page background kept for Nexus Desk belongs to no course
       const facts = (await area.get('nx:deskFacts'))['nx:deskFacts'];
       if (facts && facts.scope === scope && /^[a-f0-9]{24}$/.test(facts.bgArt || '')) wanted.add('asset:' + facts.bgArt);
@@ -363,7 +383,7 @@
     const getBackground = () => get(K.bg);
     const setBackground = (dataUrl) => locked(() => (dataUrl ? area.set({ [K.bg]: dataUrl }) : area.remove(K.bg)));
 
-    return { replica, init, restore, legacy, getAssets, setCover, putAsset, sweep, assetUsage, getSettings, setSettings, getLook, absorbLook, enrolLook, getData, mutateData, clearData, getScope, setScope, getBackground, setBackground };
+    return { replica, init, restore, legacy, getAssets, setCover, addPicture, removePicture, putAsset, sweep, assetUsage, getSettings, setSettings, getLook, absorbLook, enrolLook, getData, mutateData, clearData, getScope, setScope, getBackground, setBackground };
   }
 
   root.NexusStore = { SCHEMA, KEYS: K, LIMITS, emptyData, sanitizeData, create };

@@ -21,7 +21,7 @@
     "service_worker": "src/background.js"
   },
   "web_accessible_resources": [
-    { "resources": ["src/media/pixel/*"], "matches": ["https://*.schoology.com/*"] }
+    { "resources": ["src/media/pixel/*", "src/media/art/*"], "matches": ["https://*.schoology.com/*"] }
   ],
   "content_scripts": [
     {
@@ -45,9 +45,11 @@
         "src/core/util.js",
         "src/core/grades.js",
         "src/core/gpa.js",
+        "src/core/art-themes.js",
         "src/core/themes.js",
         "src/core/settings.js",
         "src/core/images.js",
+        "src/core/art-list.js",
         "src/core/media.js",
         "src/core/gradebook.js",
         "src/core/report.js",
@@ -78,6 +80,7 @@
         "src/ui/views-tools.js",
         "src/ui/views-grades.js",
         "src/ui/views-settings.js",
+        "src/ui/views-library.js",
         "src/ui/views-studio.js",
         "src/ui/app-core.js",
         "src/page/recolor.js",

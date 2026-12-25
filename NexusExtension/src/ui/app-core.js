@@ -65,6 +65,14 @@
         }
         return send({ type: 'nxSnapshot', grades, scope: ctx.scope, facts: { officials: F.officials(ctx), defaults: F.defaults(ctx), timeZone: F.timeZone(ctx), renders } });
       },
+      picture: (change) => send({ type: 'nxPicture', ...change, userId: options.userId ? options.userId() : undefined }),
+      /** Your own pictures: the ones you added, and any other a course shows. */
+      async pictures() {
+        const ctx = state.ctx; if (!ctx || ctx.restricted || !ctx.scope) return [];
+        const kept = ctx.data.pictures, ids = [...new Set([...kept.map((p) => p.id), ...ctx.courseViews.map((v) => v.coverRef || '').filter((r) => /^asset:/.test(r)).map((r) => r.slice(6))])];
+        const key = (id) => root.NexusStore.KEYS.asset(ctx.scope, id), got = ids.length ? await area.get(ids.map(key)) : {};
+        return ids.filter((id) => typeof got[key(id)] === 'string').map((id) => { const p = kept.find((x) => x.id === id); return { id, url: got[key(id)], name: p ? p.name : '', kept: !!p }; });
+      },
       sweepImages: () => send({ type: 'nxSweepImages', userId: options.userId ? options.userId() : undefined }),
       setBackground: (dataUrl) => send({ type: 'nxBackground', dataUrl }),
       go(view, params, replace, silent) {
@@ -131,7 +139,7 @@
       const key = ctx.scope + '|' + kind + '|' + media + '|' + (url ? url.length + url.slice(-24) : '');
       if (state.bgSent === key) return;
       state.bgSent = key;
-      if (kind === 'library' && media && !/^px-/.test(media) && root.NexusCoverArt) url = (await root.NexusCoverArt.render('lib:' + media, { remote: false })) || '';
+      if (kind === 'library' && media && !/^px-/.test(media) && root.NexusCoverArt) url = (await root.NexusCoverArt.render('lib:' + media, { remote: false, wide: true })) || '';
       send({ type: 'nxBackgroundArt', scope: ctx.scope, kind, media, url }).catch(() => {});
     }
 
@@ -206,12 +214,15 @@
       // The GPA calculator lives inside Grades now. An old address or saved view still lands there.
       if (state.view === 'gpa') { state.view = 'grades'; state.params = { ...(state.params || {}), tab: 'gpa' }; }
       const k = root.NexusKit.make(doc); const { h } = k;
-      // Only the appearance screen shows what has not been applied yet; leaving it drops the preview.
+      // A theme being tried on is shown on every page, with a bar to keep it or leave it.
       const studying = state.view === 'settings' && ((state.params || {}).tab || 'appearance') === 'appearance';      // Settings opens here
-      if (!studying) ctx.ui.studio = null;
-      const unsaved = studying ? root.NexusViewsStudio.preview(ctx) : null;
+      if (!studying && !(ctx.ui.studio && ctx.ui.studio.away)) ctx.ui.studio = null;
+      const unsaved = root.NexusViewsStudio.preview(ctx);
       const theme = unsaved ? root.NexusThemes.resolve(unsaved.settings, ctx.prefersDark, unsaved.draft) : root.NexusThemes.resolve(ctx.settings, ctx.prefersDark);
       root.NexusStyles.themeElement(host, theme);
+      // The covers a tried-on theme would bring are shown too; nothing is saved until Apply.
+      const covers = unsaved && ctx.ui.studio.covers ? root.NexusViewsLibrary.dress(ctx, theme) : {}, plain = ctx.courseViews;
+      if (Object.keys(covers).length) ctx.courseViews = plain.map((v) => (covers[v.id] ? { ...v, cover: root.NexusMedia.url(covers[v.id], root.NexusViewsCover.animationOn(ctx.settings, doc.defaultView)), coverKind: 'library' } : v));
       const features = ctx.settings.features;
       const nav = visibleNav(features, ctx.settings);
       if (!nav.some(([id]) => id === state.view)) state.view = 'home';   // a view whose feature was turned off falls back to the dashboard
@@ -223,8 +234,10 @@
       const bgLayer = backgroundLayer(ctx, theme, h);
       const layout = ctx.settings.nav.layout;
       const look = ctx.ui.lookOpen ? h('div', { class: 'lookpop', style: options.chrome === 'flow' ? { top: '64px', right: '20px' } : { left: layout === 'compact' ? '68px' : layout === 'hidden' ? '12px' : '232px', bottom: '16px' } },
-        root.NexusViewsSettings.lookPanel(ctx, k, { close: k.btn(k.ico('close', 16), () => { ctx.ui.lookOpen = false; draw(); }, { kind: 'quiet', aria: 'Close appearance' }), link: k.btn('All appearance settings', () => { ctx.ui.lookOpen = false; act.go('settings', { tab: 'appearance' }); }, { kind: 'quiet' }) })) : null;
-      const coverModal = root.NexusViewsCover.editor(ctx, k);
+        root.NexusViewsSettings.lookPanel(ctx, k, { close: k.btn(k.ico('close', 16), () => { ctx.ui.lookOpen = false; draw(); }, { kind: 'quiet', aria: 'Close appearance' }), link: k.btn('Browse the library', () => { ctx.ui.lookOpen = false; act.go('settings', { tab: 'appearance' }); }, { kind: 'quiet' }) })) : null;
+      ctx.courseViews = plain;
+      const coverModal = root.NexusViewsCover.editor(ctx, k) || root.NexusViewsLibrary.stage(ctx, k);
+      const bar = ctx.restricted ? null : root.NexusViewsLibrary.previewBar(ctx, k);
       // Opening the workspace in Classic or Enhanced is a visit, not a change of look, and says so.
       if (ctx.settings.mode !== 'redesigned' && !ctx.restricted) {
         const name = ctx.settings.mode === 'classic' ? 'Classic' : 'Enhanced';
@@ -233,7 +246,7 @@
       }
       if (ctx.legacy && !ctx.restricted && (state.view === 'home' || state.view === 'settings')) body = [legacyNotice(k), body];
       if (options.chrome === 'flow') {
-        U.setChildren(host, bgLayer, h('main', { class: 'page', id: 'nx-main', tabindex: '-1' }, body), look, coverModal);
+        U.setChildren(host, bgLayer, h('main', { class: 'page', id: 'nx-main', tabindex: '-1' }, body), look, coverModal, bar);
       } else {
         const pinned = ctx.courseViews.filter((x) => x.pinned && !x.hidden);
         U.setChildren(host, bgLayer,
@@ -246,11 +259,12 @@
               h('div', { class: 'foot' }, h('button', { type: 'button', class: 'navbtn', 'aria-expanded': String(!!ctx.ui.lookOpen), on: { click: () => { ctx.ui.lookOpen = !ctx.ui.lookOpen; draw(); } } }, k.ico('palette', 16), h('span', {}, 'Appearance'))),
               options.sideExtra ? options.sideExtra(ctx) : null),
             h('main', { class: 'main', id: 'nx-main' }, body)),
-          look, coverModal,
+          look, coverModal, bar,
           options.onboarding !== false && !ctx.settings.onboarded ? root.NexusViewsSettings.onboarding(ctx) : null);
       }
       if (coverModal) { const dlg = coverModal.querySelector('[role=dialog]'); if (dlg && !host.contains(host.getRootNode().activeElement || null)) dlg.focus({ preventScroll: true }); }
       if (options.scroller) options.scroller.scrollTop = scrollTop;
+      if (options.onTry) options.onTry(unsaved ? theme : null, ctx);
       if (options.afterDraw) options.afterDraw(ctx);
     }
 
@@ -277,14 +291,15 @@
       else if (b.kind === 'gradient') style['background-image'] = `linear-gradient(${b.angle}deg, ${b.color}, ${b.color2})`;
       else if (b.kind === 'library') {
         const moving = b.animate && root.NexusViewsCover.animationOn(ctx.settings, doc.defaultView);
-        const src = b.media && root.NexusMedia.url(b.media, moving);
+        const src = b.media && root.NexusMedia.wide(b.media, moving);
         if (!src) return null;
         style['background-image'] = `url("${src}")`;
       } else {
         if (!ctx.background || !/^data:image\/(png|jpeg|webp);base64,/.test(ctx.background)) return null;
         style['background-image'] = `url("${ctx.background}")`;
       }
-      return h('div', { class: 'bglayer', 'aria-hidden': 'true', style });
+      const px = b.kind === 'library' && (root.NexusMedia.art(b.media) || {}).pixel;
+      return h('div', { class: 'bgwrap', 'aria-hidden': 'true' }, h('div', { class: 'bglayer', style, ...(px ? { 'data-px': '' } : {}) }));
     }
 
     /** Notes and settings from before accounts had to be confirmed. They are only moved if you say they are yours. */

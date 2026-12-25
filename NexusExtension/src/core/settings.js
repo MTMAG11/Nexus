@@ -24,7 +24,7 @@
     themeTweaks: {},          // what you changed on a theme, kept per theme so switching loses nothing
     palettes: [],             // your own colour sets
     courseColors: { recent: [] },   // colours chosen with the custom picker, newest first (#rrggbb)
-    media: { favorites: [], recent: [] },   // covers from the built-in library
+    media: { favorites: [], recent: [], themes: [] },   // covers from the built-in library
     features: { navigation: true, courseAppearance: true, assignments: true, search: true, bookmarks: true, notes: true, grades: true,
       gradeHistory: false, notifications: false, desk: false },
     deskShare: { grades: false },     // what is shown to Nexus Desk beyond done marks and looks. Off until the student turns it on.
@@ -69,8 +69,8 @@
     if (Array.isArray(s.palettes) && T) out.palettes = s.palettes.filter((p) => U.isObject(p) && /^[a-z0-9-_]{1,40}$/i.test(String(p.id))).slice(0, 30)
       .map((p) => ({ id: String(p.id), name: String(p.name || 'Palette').replace(/[\u0000-\u001f<>]/g, '').slice(0, 40) || 'Palette', colors: T.tweaks({ colors: p.colors }).colors || {} }));
     if (U.isObject(s.courseColors) && Array.isArray(s.courseColors.recent)) out.courseColors.recent = [...new Set(s.courseColors.recent.map((c) => (T && T.normaliseColor ? T.normaliseColor(c) : null)).filter(Boolean))].slice(0, 8);
-    if (U.isObject(s.media)) for (const k of ['favorites', 'recent']) if (Array.isArray(s.media[k]))
-      out.media[k] = [...new Set(s.media[k].filter((x) => typeof x === 'string' && /^[a-z0-9-]{1,60}$/.test(x)))].slice(0, k === 'recent' ? 24 : 150);
+    if (U.isObject(s.media)) for (const k of ['favorites', 'recent', 'themes']) if (Array.isArray(s.media[k]))
+      out.media[k] = [...new Set(s.media[k].filter((x) => typeof x === 'string' && /^[a-z0-9-_]{1,60}$/i.test(x)))].slice(0, k === 'recent' ? 24 : 150);
     if (U.isObject(s.features)) for (const f of FEATURES) if (typeof s.features[f] === 'boolean') out.features[f] = s.features[f];
     if (U.isObject(s.deskShare) && typeof s.deskShare.grades === 'boolean') out.deskShare.grades = s.deskShare.grades;
     if (U.isObject(s.dashboard)) {

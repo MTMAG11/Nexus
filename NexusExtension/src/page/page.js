@@ -117,7 +117,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
     let last = '';
     const part = {
       update(c, s) {
-        const theme = T.resolve(s, c.prefersDark);
+        const theme = ctl.trying || T.resolve(s, c.prefersDark);
         const dark = theme.base === 'dark';
         const sig = JSON.stringify([theme, s.mode, s.page]);
         if (sig === last) return;
@@ -215,7 +215,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
       U.setChildren(inner,
         look ? h('div', { class: 'lookpop', style: { position: 'static', 'margin-bottom': '8px', 'max-height': '70vh', overflow: 'auto' } }, NexusViewsSettings.lookPanel(lookCtx(), k, {
           close: btn(ico('close', 16), () => { look = false; draw(); }, { kind: 'quiet', aria: 'Close appearance' }),
-          link: btn('All appearance settings', () => { look = false; openNexus('settings', { tab: 'appearance' }); }, { kind: 'quiet' }) })) : null,
+          link: btn('Browse the library', () => { look = false; openNexus('settings', { tab: 'appearance' }); }, { kind: 'quiet' }) })) : null,
         open ? h('div', { class: 'card stack', style: { width: '280px', 'margin-bottom': '8px', 'box-shadow': '0 8px 28px rgba(0,0,0,.3)', 'max-height': '70vh', overflow: 'auto' }, role: 'dialog', 'aria-label': 'Nexus' },
           h('div', { class: 'row between' }, h('b', {}, 'Nexus'), btn('Close', () => { open = false; draw(); }, { kind: 'quiet' })),
           h('div', { class: 'stack' },
@@ -271,6 +271,8 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
       identity, userId: () => identity().userId, scroller: document.scrollingElement || document.documentElement,
       leave: () => { clearRoute(); reconcile(); if (pageKind() === 'home' && ctl.settings.mode === 'redesigned') showOriginal(true); },
       onRoute: (view, params, replace) => { writeRoute(view, params, replace); const rail = ctl.parts.get('rail'); if (rail) rail.draw(); },
+      // A theme being tried on in the workspace is worn by the whole page, so what is seen is what Apply keeps.
+      onTry: (theme, ctx) => { if (!theme && !ctl.trying) return; ctl.trying = theme; const page = ctl.parts.get('theme'), rail = ctl.parts.get('rail'); if (page) page.update(ctx, ctl.settings); if (rail) rail.draw(); },
       refreshButton: (ctx, k) => k.btn('Refresh', () => send({ type: 'nxRefresh' })),
       afterDraw: () => { if (!drawn && !dead) { drawn = true; hideNative(host); host.setAttribute('role', 'region'); host.setAttribute('aria-label', 'Nexus'); } },
     });
@@ -312,7 +314,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
     const current = () => { const r = route(); if (r) return r.view; return pageKind() === 'home' ? 'home' : null; };
     const plain = (e) => !(e.ctrlKey || e.metaKey || e.shiftKey || e.button);
     const draw = () => {
-      NexusStyles.themeElement(inner, T.resolve(ctx.settings, ctx.prefersDark));
+      NexusStyles.themeElement(inner, ctl.trying || T.resolve(ctx.settings, ctx.prefersDark));
       place();
       if (layoutOf() === 'hidden' && !menu) {
         U.setChildren(inner, h('button', { type: 'button', class: 'btn menutoggle floating', 'aria-label': 'Nexus menu', 'aria-expanded': 'false', on: { click: () => { menu = true; draw(); } } }, '☰ Nexus'));
@@ -333,7 +335,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
           h('button', { type: 'button', class: 'ritem', title: 'See Schoology exactly as your school made it, on this tab', on: { click: () => showOriginal(true) } }, ico('eye', 22), h('span', {}, 'Original'))),
         open ? h('div', { class: 'lookpop', style: { left: layoutOf() === 'compact' ? '60px' : '92px', bottom: '12px' } }, NexusViewsSettings.lookPanel(lctx, k, {
           close: btn(ico('close', 16), () => { open = false; draw(); }, { kind: 'quiet', aria: 'Close appearance' }),
-          link: btn('All appearance settings', () => { open = false; openNexus('settings', { tab: 'appearance' }); draw(); }, { kind: 'quiet' }) })) : null);
+          link: btn('Browse the library', () => { open = false; openNexus('settings', { tab: 'appearance' }); draw(); }, { kind: 'quiet' }) })) : null);
     };
     life.listen(document, 'mousedown', (e) => { if ((open || menu) && !e.composedPath().includes(host)) { open = false; menu = false; draw(); } }, true);
     life.listen(window, 'keydown', (e) => { if ((open || menu) && e.key === 'Escape') { open = false; menu = false; draw(); } }, true);

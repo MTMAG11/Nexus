@@ -62,8 +62,20 @@
     ctx.ui.studioUndo = { themeId: ctx.settings.themeId, themeTweaks: ctx.settings.themeTweaks, overrides: ctx.settings.overrides };
     const tweaks = { ...ctx.settings.themeTweaks };
     if (st.tweaks) { const kept = T().tweaks(st.tweaks); if (Object.keys(kept).length) tweaks[id] = kept; else delete tweaks[id]; }
+    const covers = st.covers ? root.NexusViewsLibrary.dress(ctx, current(ctx)) : {};
     ctx.ui.studio = null;
     await ctx.act.settings({ themeId: st.themeId, themeTweaks: tweaks });
+    for (const [course, art] of Object.entries(covers)) await ctx.act.cover(course, { kind: 'library', id: art });
+    ctx.ui.studioUndo.covers = Object.keys(covers);
+  }
+  /** Tries a theme on. Nothing is saved. */
+  const choose = (ctx, id) => { const was = ctx.ui.studio; ctx.ui.studio = { themeId: id, tweaks: null, base: ctx.settings.themeId, covers: !!(was && was.covers) }; ctx.act.rerender(); };
+  const chosen = (ctx) => (preview(ctx) ? ctx.ui.studio.themeId : ctx.settings.themeId);
+  async function undo(ctx) {
+    const u = ctx.ui.studioUndo; if (!u) return; ctx.ui.studioUndo = null; ctx.ui.studio = null;
+    const { covers = [], ...look } = u;
+    for (const id of covers) await ctx.act.cover(id, { kind: 'clear' });
+    await ctx.act.settings(look);
   }
   const cancel = (ctx) => { ctx.ui.studio = null; ctx.act.rerender(); };
 
@@ -94,8 +106,10 @@
     const all = T().allThemes(s.customThemes);
     const entry = ([id, theme, name]) => tile(ctx, k, theme, name, selectedId === id, () => choose(id), CHARACTER[id] || 'Your own theme.');
     const of = (t) => [t.id, T().resolve({ ...s, themeId: t.id }, ctx.prefersDark), t.name];
-    const first = [['system', system, 'Match my system'], ...FEATURED.map((id) => all.find((t) => t.id === id)).filter(Boolean).map(of), ...all.filter((t) => !t.builtin).map(of)];
-    const rest = all.filter((t) => t.builtin && !FEATURED.includes(t.id)).map(of);
+    // The quick list: the plain ones, yours, the ones you starred and the one in use. Everything else is in the library.
+    const near = [...new Set([...FEATURED, ...all.filter((t) => !t.builtin).map((t) => t.id), ...(s.media.themes || []), selectedId])];
+    const first = [['system', system, 'Match my system'], ...near.map((id) => all.find((t) => t.id === id)).filter(Boolean).map(of)];
+    const rest = all.filter((t) => t.builtin && !near.includes(t.id) && !root.NexusViewsLibrary.artOf(t)).map(of);
     const inRest = rest.some(([id]) => id === selectedId);
     return h('div', { class: 'gallery' }, h('div', { class: 'themelist' }, first.map(entry)),
       h('details', { class: 'morethemes', open: inRest || (ctx.ui && ctx.ui.moreThemes) ? true : null, on: { toggle: (e) => { if (ctx.ui) ctx.ui.moreThemes = e.target.open; } } },
@@ -193,7 +207,7 @@
     if (kind === 'gradient') body.push(h('div', { class: 'row' }, color('color', 'From'), color('color2', 'To')), range('angle', 'Direction', 0, 360, 5, (v) => v + '°'));
     if (kind === 'picture') body.push(h('div', { class: 'row' }, file, ctx.background ? btn('Remove picture', async () => { await ctx.act.setBackground(''); pick('none'); }, { kind: 'quiet' }) : h('span', { class: 'small muted' }, 'No picture chosen yet.')));
     if (kind === 'library') body.push(h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: b.animate, on: { change: (e) => change(ctx, e.target, 'background.animate', e.target.checked, true) } }), h('span', {}, 'Let it move (not when animation is off or your system asks for less motion)')),
-      library(ctx, k, { key: 'bgLib', selected: b.media, onPick: (id) => change(ctx, ctx.doc.body || ctx.doc.documentElement, 'background.media', id, true) }));
+      root.NexusViewsLibrary.library(ctx, k, { key: 'bgLib', selected: b.media, onPick: (id) => change(ctx, ctx.doc.body || ctx.doc.documentElement, 'background.media', id, true) }));
     if (kind !== 'none') body.push(range('opacity', 'Strength', 0, 1, 0.05, percent), range('blur', 'Blur', 0, 24, 1, px));
     if (kind === 'picture' || kind === 'library') body.push(h('div', { class: 'row' }, select(ctx, k, 'Fit', 'background.fit', b.fit, [['cover', 'Fill'], ['contain', 'Whole picture']]), select(ctx, k, 'Position', 'background.position', b.position, ['center', 'top', 'bottom', 'left', 'right'].map((p) => [p, p[0].toUpperCase() + p.slice(1)]))));
     return section(ctx, k, 'background', 'Background', body, ['background']);
@@ -252,104 +266,13 @@
     const dirty = !!preview(ctx);
     const warnings = T().warnings(theme);
     const changed = (s.themeTweaks || {})[targetId(ctx)] || Object.keys(s.overrides || {}).length;
-    return h('div', { class: 'card stack studio' }, h('h2', {}, 'Appearance Studio'),
-      h('div', { class: 'studiogrid' }, gallery(ctx, k, st.themeId, (id) => { ctx.ui.studio = { themeId: id, tweaks: null, base: s.themeId }; ctx.act.rerender(); }), sample(ctx, k, theme)),
-      h('div', { class: 'applybar row between', role: 'region', 'aria-label': 'Apply changes' },
-        h('span', { role: 'status' }, dirty ? 'Previewing ' + theme.name + ', not applied yet' : theme.name + ' is in use'),
-        h('span', { class: 'row' }, dirty ? btn('Cancel', () => cancel(ctx)) : null, dirty ? btn('Apply', () => apply(ctx), { kind: 'primary' }) : null,
-          !dirty && ctx.ui.studioUndo ? btn('Undo last apply', () => { const u = ctx.ui.studioUndo; ctx.ui.studioUndo = null; ctx.ui.studio = null; ctx.act.settings(u); }) : null)),
+    return h('div', { class: 'stack studio' },
+      h('div', { class: 'studiogrid' }, h('div', { class: 'stack' }, colors(ctx, k, theme), ['type', 'layout', 'shape', 'surface'].map((id) => numberSection(ctx, k, theme, id)), background(ctx, k, theme), mine(ctx, k, theme)), sample(ctx, k, theme)),
       warnings.length ? h('ul', { class: 'small', role: 'status' }, warnings.map((w) => h('li', { class: 'badge warn' }, w))) : null,
-      h('h3', {}, 'Customise'),
-      colors(ctx, k, theme), ['type', 'layout', 'shape', 'surface'].map((id) => numberSection(ctx, k, theme, id)), background(ctx, k, theme), mine(ctx, k, theme),
       h('div', { class: 'row' },
         changed || dirty ? btn('Restore this theme’s defaults', () => { if (!ctx.act.confirm('Undo every change you made to ' + theme.name + '? Saved themes, palettes and course colours are kept.')) return; const tweaks = { ...s.themeTweaks }; delete tweaks[targetId(ctx)]; ctx.ui.studio = null; ctx.act.settings({ themeTweaks: tweaks, overrides: {} }); }) : null,
         btn('Go back to the standard look', () => { if (!ctx.act.confirm('Switch to the standard Nexus look, following your system’s light or dark setting? Your saved themes, changes and data are kept.')) return; ctx.ui.studio = null; const tweaks = { ...s.themeTweaks }; delete tweaks['nexus-light']; delete tweaks['nexus-dark']; ctx.act.settings({ themeId: 'system', overrides: {}, themeTweaks: tweaks }); }, { kind: 'quiet' })));
   }
-
-  // ---------- cover library
-  const PAGE = 24;
-  /** A searchable grid of the built-in pictures. Still until pointed at; only the page you are on is drawn. */
-  function library(ctx, k, spec) {
-    const { h, btn } = k; const s = ctx.settings;
-    const ui = ctx.ui[spec.key] = ctx.ui[spec.key] || { source: 'pixel', category: '', query: '', way: '', page: 0 };
-    const grid = h('div', { class: 'medgrid', role: 'group', 'aria-label': 'Pictures' });
-    const count = h('span', { class: 'small muted', role: 'status' });
-    const pager = h('div', { class: 'row' });
-    const may = root.NexusViewsCover.animationOn(s, ctx.doc.defaultView);
-    const media = () => ctx.settings.media;
-    const star = async (id) => { const has = media().favorites.includes(id); const favorites = has ? media().favorites.filter((x) => x !== id) : [id, ...media().favorites]; ctx.settings.media = { ...media(), favorites }; draw(); await ctx.act.settings({ media: { favorites } }); };
-    const kept = () => ui.category === 'favorites' || ui.category === 'recent';
-    const matches = (e, words) => words.every((w) => `${e.title} ${e.category} ${e.tags || ''} ${e.credit || ''}`.toLowerCase().includes(w));
-    const words = () => ui.query.toLowerCase().split(/\s+/).filter(Boolean);
-
-    function found() {
-      if (kept()) return M().find({ ids: ui.category === 'favorites' ? media().favorites : media().recent, query: ui.query });
-      if (ui.source === 'pattern') {
-        const all = M().find({ category: ui.category, query: ui.query });
-        // one tile per design; its colour versions are chosen with "Colour"
-        const ways = Object.entries(M().COLORWAYS);
-        const asked = ways.find(([, w]) => words().includes(w.name.toLowerCase()));
-        const way = asked ? asked[0] : ui.way || ways[0][0];
-        return all.filter((e) => e.colorway === way);
-      }
-      const list = ui.source === 'online' ? M().ONLINE.filter((e) => !spec.still || !e.animated) : M().PIXEL;
-      return list.filter((e) => (!ui.category || e.category === ui.category) && matches(e, words()));
-    }
-
-    function tile(e) {
-      const online = !!e.url;
-      const img = h('img', { alt: '', loading: 'lazy', decoding: 'async', width: 200, height: 80, referrerpolicy: 'no-referrer' });
-      img.src = online ? e.thumb : M().url(e.id, false);     // the extension's own addresses, which the element helper would refuse
-      const moveTo = (on) => {
-        if (!e.animated || !may) return;
-        if (online && e.kb > 2500) return;            // a large file is not fetched just for being pointed at
-        img.src = online ? (on ? e.url : e.thumb) : M().url(e.id, on);
-      };
-      const fav = !online && media().favorites.includes(e.id);
-      return h('div', { class: 'medcell' },
-        h('button', { type: 'button', class: 'medpick', 'aria-pressed': String(spec.selected === (online ? e.url : e.id)), 'aria-label': e.title + (e.animated ? ', animated' : ''), title: e.title,
-          on: { click: () => (online ? spec.onRemote(e) : spec.onPick(e.id)), pointerenter: () => moveTo(true), pointerleave: () => moveTo(false), focus: () => moveTo(true), blur: () => moveTo(false) } },
-          img, h('span', { class: 'medname' }, e.title), online ? h('span', { class: 'medcredit' }, `${e.credit} · ${e.license}`) : null, e.animated ? h('span', { class: 'medtag' }, 'GIF') : null),
-        online ? h('a', { class: 'small medcredit', href: e.page, target: '_blank', rel: 'noopener noreferrer' }, 'About this file')
-          : h('button', { type: 'button', class: 'medstar', 'aria-pressed': String(fav), 'aria-label': (fav ? 'Remove from favourites: ' : 'Add to favourites: ') + e.title, on: { click: () => star(e.id) } }, fav ? '★' : '☆'));
-    }
-
-    function draw() {
-      if (ui.source === 'online' && !kept() && !s.images.remote) {
-        count.textContent = '';
-        U.setChildren(grid, h('div', { class: 'notice' }, h('p', {}, h('b', {}, 'These pictures are on Wikimedia Commons.')),
-          btn('Allow pictures from the internet', async () => { ctx.settings.images.remote = true; draw(); await ctx.act.settings({ images: { remote: true } }); })));
-        U.setChildren(pager);
-        return;
-      }
-      const all = found();
-      const pages = Math.max(1, Math.ceil(all.length / PAGE));
-      ui.page = Math.min(ui.page, pages - 1);
-      count.textContent = `${all.length} picture${all.length === 1 ? '' : 's'}`;
-      U.setChildren(grid, all.slice(ui.page * PAGE, (ui.page + 1) * PAGE).map(tile),
-        all.length ? null : h('p', { class: 'muted small' }, ui.category === 'favorites' ? 'No favourites yet. Press the star on a picture.' : ui.category === 'recent' ? 'Nothing used yet.' : 'No picture matches. Try fewer words.'));
-      U.setChildren(pager, pages > 1 ? [btn('Previous', () => { ui.page--; draw(); }, { disabled: ui.page === 0 }), h('span', { class: 'small muted' }, `Page ${ui.page + 1} of ${pages}`), btn('Next', () => { ui.page++; draw(); }, { disabled: ui.page >= pages - 1 })] : null);
-    }
-    const set = (key, value) => { ui[key] = value; ui.page = 0; draw(); };
-    const root_ = h('div', { class: 'stack library' });
-    function frame() {
-      const list = ui.source === 'online' ? M().ONLINE : ui.source === 'pattern' ? M().CATALOG : M().PIXEL;
-      const sources = [['pixel', `Pixel art GIFs · ${M().PIXEL.length}`], ['pattern', `Patterns · ${M().designs}`], ...(spec.onRemote ? [['online', `Public domain, online · ${M().ONLINE.length}`]] : [])];
-      U.setChildren(root_,
-        h('div', { class: 'sources', role: 'group', 'aria-label': 'Collection' }, sources.map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(ui.source === v), on: { click: () => { ui.source = v; ui.category = ''; ui.page = 0; frame(); } } }, t))),
-        h('div', { class: 'row' },
-          h('input', { type: 'search', value: ui.query, placeholder: 'Search pictures', 'aria-label': 'Search pictures', on: { input: (e) => set('query', e.target.value) } }),
-          h('select', { 'aria-label': 'Picture category', on: { change: (e) => set('category', e.target.value) } }, [['', 'All categories'], ['favorites', 'Favourites'], ['recent', 'Recently used'], ...[...new Set(list.map((e) => e.category))].sort().map((c) => [c, c])].map(([v, t]) => h('option', { value: v, selected: v === ui.category }, t))),
-          ui.source === 'pattern' ? h('select', { 'aria-label': 'Colour', on: { change: (e) => set('way', e.target.value) } }, Object.entries(M().COLORWAYS).map(([v, w]) => h('option', { value: v, selected: v === ui.way }, w.name))) : null, count),
-        grid, pager,
-        h('p', { class: 'small muted' }, ui.source === 'online' ? 'Public domain or CC0, from Wikimedia Commons. Only the address is saved; the picture is loaded from there.'
-          : ui.source === 'pattern' ? M().SOURCE + ' Choosing one contacts no website.' : 'Original pixel art made for Nexus Extension, stored on this device. Choosing one contacts no website.'));
-      draw();
-    }
-    frame();
-    return root_;
-  }
-  const used = (ctx, id) => ctx.act.settings({ media: { recent: [id, ...ctx.settings.media.recent.filter((x) => x !== id)].slice(0, 24) } });
 
   root.NexusStudioStyles = `
 .nx .lookpanel .themelist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
@@ -374,15 +297,7 @@
 .nx .palchip{display:inline-flex;align-items:center}
 .nx .adv>.stack{margin-top:10px}
 .nx .coveredit>.stack:last-child{position:sticky;top:0;align-self:start}
-.nx .medgrid{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
-.nx .medcell{position:relative}
-.nx .medpick{display:block;width:100%;padding:0;border:2px solid transparent;border-radius:var(--r);overflow:hidden;background:var(--nx-surface2);cursor:pointer;text-align:left}
-.nx .medpick[aria-pressed=true]{border-color:var(--nx-accent)}
-.nx .medpick img{display:block;width:100%;height:auto;aspect-ratio:5/2;object-fit:cover}
-.nx .medname{display:block;font-size:.76em;padding:2px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nx .medtag{position:absolute;left:6px;top:6px;font-size:.68em;background:rgba(0,0,0,.65);color:#fff;padding:0 5px;border-radius:3px}
-.nx .medstar{position:absolute;right:5px;top:5px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;cursor:pointer;line-height:1}
 `;
 
-  root.NexusViewsStudio = { studio, library, preview, gallery, tile, used };
+  root.NexusViewsStudio = { studio, preview, gallery, tile, current, change, apply, cancel, choose, chosen, undo };
 })(globalThis);

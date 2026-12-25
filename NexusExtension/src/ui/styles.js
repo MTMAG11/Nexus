@@ -6,7 +6,7 @@
   const CSS = `
 :host,.nx{all:initial}
 .nx,.nx *{box-sizing:border-box}
-.nx{display:block;font-family:var(--nx-font);font-weight:var(--nx-body-weight,400);letter-spacing:var(--nx-tracking,0);font-size:calc(14px*var(--nx-font-scale,1));line-height:1.45;color:var(--nx-text);background:var(--nx-bg);--s:var(--nx-space,1)}
+.nx{display:block;font-family:var(--nx-font);font-weight:var(--nx-body-weight,400);letter-spacing:var(--nx-tracking,0);font-size:calc(14px*var(--nx-font-scale,1));line-height:1.45;color:var(--nx-text);background:var(--nx-bg);--s:var(--nx-space,1);position:relative}
 .nx h1,.nx h2,.nx h3,.nx p,.nx ul,.nx ol,.nx dl,.nx dd{margin:0;padding:0}
 .nx ul,.nx ol{list-style:none}
 .nx h1,.nx h2,.nx h3{font-family:var(--nx-head-font,var(--nx-font))}
@@ -257,7 +257,7 @@
 .nx[data-nx-texture=stripes] .shell{background-image:repeating-linear-gradient(135deg,color-mix(in srgb,var(--nx-text) 6%,transparent) 0 2px,transparent 2px 10px)}
 .nx[data-nx-motion=reduced] *{transition:none!important;animation:none!important}
 .nx .bglayer{position:fixed;inset:0;pointer-events:none;background-size:var(--nx-bg-fit,cover);background-position:var(--nx-bg-pos,center);opacity:var(--nx-bg-opacity);filter:blur(var(--nx-bg-blur))}
-.nx .bglayer+*{position:relative}
+.nx .bgwrap{position:absolute;inset:0;clip-path:inset(0);pointer-events:none}.nx .bgwrap+*{position:relative}
 /* ---------- Home. Panels are surfaces: things sit on something, and colour still means a course. */
 .nx .topline{display:flex;justify-content:flex-end;align-items:center;gap:6px 14px;flex-wrap:wrap;margin:0 0 calc(4px*var(--s));min-height:30px}
 .nx .topline:first-child{margin-top:calc(-14px*var(--s))}
@@ -636,7 +636,7 @@
 @media (forced-colors:active){.nx .cal .ev{border:1px solid CanvasText}.nx .cal .due i{border-color:CanvasText}}
 `;
 
-  const ALL = () => CSS + ((root.NexusSkins && root.NexusSkins.CSS) || '') + ((root.NexusStudioStyles) || '');
+  const ALL = () => CSS + ((root.NexusSkins && root.NexusSkins.CSS) || '') + ((root.NexusStudioStyles) || '') + ((root.NexusLibraryStyles) || '');
 
   /** Adds the stylesheet to a document or shadow root once. */
   function install(target) {

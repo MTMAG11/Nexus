@@ -30,6 +30,7 @@
         const id = c.cover.slice(6), value = all[store().KEYS.asset(s, id)];
         if (typeof value === 'string') images[id] = value;
       }
+      for (const { id } of data.pictures) { const value = all[store().KEYS.asset(s, id)]; if (typeof value === 'string') images[id] = value; }
       const current = s === scope;
       const kept = root.NexusReport ? (root.NexusReport.restore(all[store().KEYS.grades(s)]) || { earlier: [] }).earlier : [];
       return { scope: s, current, data, images,
@@ -158,6 +159,7 @@
     out.gpaCourses = listBy(mine.gpaCourses, theirs.gpaCourses, prefer, (c) => c.courseId || c.id);
     out.history = byTime(union(mine.history, theirs.history, (e) => JSON.stringify(e)));
     out.recent = listBy(mine.recent, theirs.recent, 'here', (r) => r.url);
+    out.pictures = union(mine.pictures, theirs.pictures, (p) => p.id);
     out.searches = [...new Set([...mine.searches, ...theirs.searches])];
     out.schedule = prefer === 'file' ? theirs.schedule || mine.schedule : mine.schedule || theirs.schedule;
     out.gpaConfig = prefer === 'file' ? theirs.gpaConfig || mine.gpaConfig : mine.gpaConfig || theirs.gpaConfig;
@@ -202,7 +204,7 @@
     next.customThemes = union(theirs.customThemes, mine.customThemes, (t) => t.id);
     next.themeTweaks = { ...mine.themeTweaks, ...theirs.themeTweaks };
     next.palettes = union(theirs.palettes, mine.palettes, (p) => p.id);
-    next.media = { favorites: [...new Set([...theirs.media.favorites, ...mine.media.favorites])], recent: [...new Set([...theirs.media.recent, ...mine.media.recent])] };
+    next.media = { favorites: [...new Set([...theirs.media.favorites, ...mine.media.favorites])], recent: [...new Set([...theirs.media.recent, ...mine.media.recent])], themes: [...new Set([...theirs.media.themes, ...mine.media.themes])] };
     return S().sanitize(next);
   }
 
@@ -226,11 +228,12 @@
         const have = root.NexusReport.restore(all[K.grades(a.scope)]) || { fetchedAt: 0, courses: [], earlier: [] };
         writes[K.grades(a.scope)] = { fetchedAt: have.fetchedAt, courses: have.courses, earlier: root.NexusReport.mergeEarlier(have.earlier, a.reportEarlier) };
       }
-      // Only pictures a course ends up using.
+      // Pictures a course ends up using, and the ones you added yourself.
       for (const c of Object.values(got.data.courses)) {
         const id = c.cover.startsWith('asset:') ? c.cover.slice(6) : '';
         if (id && a.images[id] && !all[K.asset(a.scope, id)]) writes[K.asset(a.scope, id)] = a.images[id];
       }
+      for (const { id } of got.data.pictures) if (a.images[id] && !all[K.asset(a.scope, id)]) writes[K.asset(a.scope, id)] = a.images[id];
       if (a.scope === currentScope && a.excludedCourses.length && Array.isArray(all.courses)) writes.courses = all.courses.map((c) => (a.excludedCourses.includes(String(c.id)) ? { ...c, excluded: true } : c));
     }
     if (settings) {

@@ -137,8 +137,12 @@
     ['stargazer', 'Stargazer', 'Treats and tunes'],
   ].map(([name, title, category]) => ({ id: 'px-' + name, name, title, category, tags: 'pixel gif animated', animated: true }));
   const PIXEL_ID = new Map(PIXEL.map((e) => [e.id, e]));
+  /** The artwork made for Nexus (Artwork/, listed in art-list.js): a moving picture, a still of it and a wide still for behind the pages. */
+  const ART = ((root.NexusArtList || {}).art || []).map((e) => ({ ...e, animated: true }));
+  const ART_ID = new Map(ART.map((e) => [e.id, e]));
   /** Where the packaged files are: inside the extension, or beside the test pages. */
   const pixelBase = () => (root.chrome && root.chrome.runtime && root.chrome.runtime.getURL ? root.chrome.runtime.getURL('src/media/pixel/') : '../src/media/pixel/');
+  const artBase = () => pixelBase().replace(/pixel\/$/, 'art/');
 
   // Public-domain and CC0 works on Wikimedia Commons, licence checked item by item. Nothing here is fetched unless the
   // student allows pictures from the internet, and choosing one keeps only its address.
@@ -187,6 +191,8 @@
   }
   /** The picture as an address an <img> can show. Made once and kept. */
   function url(id, animate) {
+    const art = ART_ID.get(id);
+    if (art) return artBase() + art.name + (animate ? '.avif' : '-still.avif');
     const px = PIXEL_ID.get(id);
     if (px) return pixelBase() + px.name + (animate ? '.gif' : '.png');
     const key = id + (animate ? '+' : '');
@@ -201,11 +207,14 @@
   /** Entries matching a category ('' = all, or 'favorites' / 'recent' with `ids`) and every word of the search. */
   function find({ category = '', query = '', motion = '', ids } = {}) {
     const words = String(query).toLowerCase().split(/\s+/).filter(Boolean);
-    const from = ids ? ids.map((id) => BY_ID.get(id) || PIXEL_ID.get(id)).filter(Boolean) : CATALOG;
+    const from = ids ? ids.map(entry).filter(Boolean) : CATALOG;
     return from.filter((e) => (!category || e.category === category) && (!motion || e.animated === (motion === 'animated'))
       && words.every((w) => `${e.title} ${e.category} ${e.tags}`.toLowerCase().includes(w)));
   }
-  const isId = (id) => BY_ID.has(id) || PIXEL_ID.has(id);
+  const isId = (id) => ART_ID.has(id) || BY_ID.has(id) || PIXEL_ID.has(id);
+  const entry = (id) => ART_ID.get(id) || PIXEL_ID.get(id) || BY_ID.get(id) || null;
+  /** The picture as it stands behind the pages: a still made for a whole window where there is one. */
+  const wide = (id, animate) => (ART_ID.has(id) && !animate ? artBase() + ART_ID.get(id).name + '-wide.avif' : url(id, animate));
 
-  root.NexusMedia = { PIXEL, ONLINE, CATALOG, CATEGORIES, COLORWAYS, SOURCE, designs: DESIGNS.length, svg, url, find, isId };
+  root.NexusMedia = { ART, entry, wide, art: (id) => ART_ID.get(id) || null, PIXEL, ONLINE, CATALOG, CATEGORIES, COLORWAYS, SOURCE, designs: DESIGNS.length, svg, url, find, isId };
 })(globalThis);

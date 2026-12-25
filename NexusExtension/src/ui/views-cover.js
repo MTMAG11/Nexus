@@ -34,6 +34,7 @@
     };
     const img = doc.createElement('img');
     img.alt = ''; img.decoding = 'async'; img.draggable = false;
+    if (/^lib:art-/.test(c.coverRef || '') && (root.NexusMedia.art((c.coverRef || '').slice(4)) || {}).pixel) img.dataset.px = '';
     img.setAttribute('referrerpolicy', 'no-referrer');      // an image host is never told which page asked for it
     place(img);
     let settled = false;
@@ -119,7 +120,7 @@
     if (s.kind === 'data') change.dataUrl = s.dataUrl; if (s.kind === 'url') change.url = s.url;
     const r = await ctx.act.cover(c.id, change);
     if (!r || !r.ok) { d.applying = false; d.error = (r && r.error) || 'Nexus could not save that.'; d.help = 'Your previous picture is unchanged.'; ctx.act.rerender(); return; }
-    if (s.kind === 'library') root.NexusViewsStudio.used(ctx, s.id);
+    if (s.kind === 'library') root.NexusViewsLibrary.used(ctx, s.id);
     ctx.ui.coverEdit = null; ctx.act.rerender(); ctx.act.toast('Course cover saved.');
   }
 
@@ -171,7 +172,7 @@
           h('div', { class: 'stack' },
             h('h3', {}, 'Picture'),
             btn(d.browse ? 'Hide the library' : 'Choose from the library', () => { d.browse = !d.browse; ctx.act.rerender(); }, { kind: d.browse ? '' : 'primary' }),
-            d.browse ? root.NexusViewsStudio.library(ctx, k, { key: 'coverLib', selected: s.kind === 'library' ? s.id : s.kind === 'url' ? s.url : (c.coverRef || '').replace(/^lib:/, ''), onRemote: (item) => { d.urlInput = item.url; checkLink(ctx); }, onPick: (id) => { d.token++; d.busy = false; d.source = { kind: 'library', id }; d.error = ''; d.help = ''; d.status = 'Chosen. Press Save to use it.'; ctx.act.rerender(); } }) : null,
+            d.browse ? root.NexusViewsLibrary.library(ctx, k, { key: 'coverLib', selected: s.kind === 'library' ? s.id : s.kind === 'url' ? s.url : (c.coverRef || '').replace(/^lib:/, ''), onRemote: (item) => { d.urlInput = item.url; checkLink(ctx); }, onPick: (id) => { d.token++; d.busy = false; d.source = { kind: 'library', id }; d.error = ''; d.help = ''; d.status = 'Chosen. Press Save to use it.'; ctx.act.rerender(); } }) : null,
             h('p', { class: 'small muted' }, 'Or use your own:'), fileInput, zone, urlRow, consent,
             h('p', { class: 'small', role: 'status' }, d.status || ''),
             d.error ? h('div', { class: 'errorbox', role: 'alert' }, h('p', {}, d.error), d.help ? h('p', { class: 'small' }, d.help) : null) : null,

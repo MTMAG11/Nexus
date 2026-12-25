@@ -5,9 +5,9 @@
 <script src="../src/core/util.js"></script>
 <script src="../src/core/grades.js"></script>
 <script src="../src/core/gpa.js"></script>
-<script src="../src/core/themes.js"></script>
+<script src="../src/core/art-themes.js"></script><script src="../src/core/themes.js"></script>
 <script src="../src/core/settings.js"></script>
-<script src="../src/core/images.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/looksync.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script><script src="../src/core/ops.js"></script>
+<script src="../src/core/images.js"></script><script src="../src/core/art-list.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/looksync.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script><script src="../src/core/ops.js"></script>
 <script src="../src/core/backup.js"></script>
 <script src="../src/core/scope.js"></script>
 <script src="../src/shared.js"></script>
@@ -913,7 +913,9 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
 {
   const M = NexusMedia, T = NexusThemes, S = NexusSettings;
   const base = (extra) => S.sanitize(extra || {});
-  check('every preset keeps a skin from the fixed list, and the six earlier ids are still there', [T.BUILTIN.every((t) => T.SKINS.includes(t.skin)), ['nexus-light', 'nexus-dark', 'midnight', 'rose', 'forest', 'ocean'].every((id) => T.builtin(id)), T.builtin('nexus-light').skin, T.BUILTIN.length], [true, true, 'classic', 16]);
+  check('every preset keeps a skin from the fixed list, and the six earlier ids are still there', [T.BUILTIN.every((t) => T.SKINS.includes(t.skin)), ['nexus-light', 'nexus-dark', 'midnight', 'rose', 'forest', 'ocean'].every((id) => T.builtin(id)), T.builtin('nexus-light').skin, T.BUILTIN.length], [true, true, 'classic', 16 + NexusArtThemes.length]);
+  check('every theme made with artwork is valid, readable and has a picture of its own', NexusArtThemes.map(([id]) => T.builtin(id)).filter((t) => !T.validate({ ...t, builtin: undefined }).ok || T.warnings(t).length || !NexusMedia.art(t.background.media)).map((t) => t.id), []);
+  check('no two artwork themes share a picture, a ground or a set of colours', [new Set(NexusArtThemes.map(([, , , c]) => c.bg)).size, new Set(NexusArtThemes.map(([, , , , m]) => m.background.media)).size], [NexusArtThemes.length, NexusArtThemes.length]);
   check('presets differ in more than colour', new Set(T.BUILTIN.map((t) => [t.skin, t.font, t.headingFont, t.radius, t.cardRadius, t.borderWidth, t.shadow, t.density].join())).size >= 11, true);
   const unreadable = T.BUILTIN.filter((t) => T.warnings(t).length).map((t) => t.id);
   check('every preset passes its own readability checks', unreadable, []);
@@ -940,7 +942,7 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   const file = (patch) => T.importTheme(JSON.stringify({ format: 'nexus-theme', version: 2, name: 'x', base: 'light', ...patch })).ok;
   check('theme files with unknown skins, textures, fonts or out-of-range numbers are refused', [file({}), file({ skin: 'x' }), file({ texture: 'url(x)' }), file({ headingFont: 'https://x' }), file({ surfaceAlpha: 0 }), file({ navWidth: 5000 }), file({ colors: { navActive: 'expression(1)' } })], [true, false, false, false, false, false, false]);
   const prefs = base({ palettes: [{ id: 'p1', name: '<b>Mine</b>', colors: { accent: '#123456', bg: 'nope' } }], media: { favorites: ['ridges-ember', 'ridges-ember', '../x'], recent: ['swell-ink'] }, graph: { course: 'all', range: 'custom', from: '2026-01-05', to: 'x', axis: 'letter', hidden: ['7', '<'] } });
-  check('palettes, favourites and graph choices are validated', [prefs.palettes, prefs.media, prefs.graph], [[{ id: 'p1', name: 'bMine/b', colors: { accent: '#123456' } }], { favorites: ['ridges-ember'], recent: ['swell-ink'] }, { course: 'all', range: 'custom', from: '2026-01-05', to: '', axis: 'letter', hidden: ['7'] }]);
+  check('palettes, favourites and graph choices are validated', [prefs.palettes, prefs.media, prefs.graph], [[{ id: 'p1', name: 'bMine/b', colors: { accent: '#123456' } }], { favorites: ['ridges-ember'], recent: ['swell-ink'], themes: [] }, { course: 'all', range: 'custom', from: '2026-01-05', to: '', axis: 'letter', hidden: ['7'] }]);
   const kept = NexusBackup.combineSettings(base({ themeTweaks: { paper: { radius: 1 }, retro: { radius: 2 } }, palettes: [{ id: 'a', name: 'A', colors: {} }], media: { favorites: ['swell-ink'], recent: [] } }), base({ themeTweaks: { paper: { radius: 7 } }, palettes: [{ id: 'b', name: 'B', colors: {} }], media: { favorites: ['rain-ink'], recent: [] } }));
   check('restoring combines theme changes, palettes and favourites', [kept.themeTweaks.paper.radius, kept.themeTweaks.retro.radius, kept.palettes.map((p) => p.id).sort(), kept.media.favorites.sort()], [7, 2, ['a', 'b'], ['rain-ink', 'swell-ink']]);
   const earlier = NexusBackup.combineSettings(prefs, S.sanitize({ themeId: 'rose' }));
@@ -1051,6 +1053,10 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
     const pl = NexusBackup.plan({}, rd.backup, { prefer: 'here', settings: false, currentScope: SC, room: 1e9 }).writes;
     check('restoring puts each calendar under its own key', [Object.keys(pl[KEY].events), Object.keys(pl['nx:cal'].events).length, pl[KEY].shared.on], [[E1], 2, false]);
     const old = JSON.parse(JSON.stringify(m)); delete old.accounts[0].calendar;
+    const dot = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', dotId = await NexusImages.assetId(dot);
+    const mineP = NexusBackup.build({ [NexusStore.KEYS.data(SC)]: { ...NexusStore.emptyData(), pictures: [{ id: dotId, name: 'Beach', at: 5 }] }, [NexusStore.KEYS.asset(SC, dotId)]: dot, 'nx:settings': NexusSettings.sanitize({ media: { themes: ['hanami'] } }) }, { scope: SC, everyAccount: false, product: 'x', manifest: 'y', now: 1 });
+    const rdP = await NexusBackup.read(JSON.stringify(mineP)), wP = NexusBackup.plan({}, rdP.backup, { prefer: 'here', settings: true, currentScope: SC, room: 1e9 }).writes;
+    check('your own pictures and starred themes come back from a backup into a clean profile', [wP[NexusStore.KEYS.data(SC)].pictures, wP[NexusStore.KEYS.asset(SC, dotId)] === dot, wP['nx:settings'].media.themes], [[{ id: dotId, name: 'Beach', at: 5 }], true, ['hanami']]);
     const rd2 = await NexusBackup.read(JSON.stringify(old));
     check('a backup from before has no account calendar and so restores none into an account', [rd2.ok, KEY in NexusBackup.plan({}, rd2.backup, { prefer: 'here', settings: false, currentScope: SC, room: 1e9 }).writes], [true, false]);
   }

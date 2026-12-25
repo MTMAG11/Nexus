@@ -472,7 +472,7 @@
   function settings(ctx, params) {
     const k = make(ctx.doc); const { h, tabs } = k;
     const tab = (params && params.tab) || 'appearance';
-    const panes = { workspace, schedule: (c, kk) => root.NexusViewsSchedule.pane(c, kk), general, appearance: (c, kk) => kk.h('div', { class: 'stack' }, homeCard(c, kk), root.NexusViewsStudio.studio(c, kk), navCard(c, kk), cards(c, kk), pictures(c, kk), scheduleCard(c, kk)), data, desk: (c, kk) => desk(c, kk), about };
+    const panes = { workspace, schedule: (c, kk) => root.NexusViewsSchedule.pane(c, kk), general, appearance: (c, kk) => kk.h('div', { class: 'stack' }, root.NexusViewsLibrary.page(c, kk), kk.h('details', { class: 'card advanced', open: c.ui.advanced ? true : null, on: { toggle: (e) => { if (e.target.classList.contains('advanced')) c.ui.advanced = e.target.open; } } }, kk.h('summary', {}, kk.h('h2', {}, 'Fine-tune')), kk.h('div', { class: 'stack' }, root.NexusViewsStudio.studio(c, kk), homeCard(c, kk), navCard(c, kk), cards(c, kk), pictures(c, kk), scheduleCard(c, kk)))), data, desk: (c, kk) => desk(c, kk), about };
     return h('div', { class: 'stack settings' }, h('div', { class: 'head' }, h('h1', {}, 'Settings')),
       tabs([['appearance', 'Appearance'], ['workspace', 'Workspace'], ['schedule', 'School schedule'], ['general', 'General'], ['data', 'Data and privacy'], ['desk', 'Nexus Desk'], ['about', 'About']], tab, (t) => ctx.act.go('settings', { tab: t }), 'Settings sections'),
       h('div', {}, panes[tab](ctx, k)),
@@ -597,8 +597,8 @@
       more ? more.link : null);
   }
 
-  const themeTile = (ctx, k, theme, selected, choose) => root.NexusViewsStudio.tile(ctx, k, theme, theme.name, selected, choose);
 
+  const FIRST_LOOKS = ['system', 'neon-alley', 'hanami', 'event-horizon', 'side-scroller', 'rainy-sill', 'cut-paper', 'northern-lake', 'mixtape', 'nexus-light', 'nexus-dark', 'paper', 'terminal', 'zen-garden', 'midnight'];
   const STEPS = 6;
   /**
    * First-run tour. It works in every mode and is its own piece of state: where you are is saved in the settings
@@ -617,8 +617,8 @@
       () => [h('h2', {}, 'How much should Schoology change?'), h('div', { class: 'stack' }, S.MODES.map((m) => h('label', { class: 'card flat row', style: { cursor: 'pointer' } },
         h('input', { type: 'radio', name: 'nx-mode', checked: ctx.settings.mode === m, on: { change: () => ctx.act.settings({ mode: m }) } }), h('div', {}, h('b', {}, MODE_INFO[m][0]), h('div', { class: 'small muted' }, MODE_INFO[m][1])))))],
       () => [h('h2', {}, 'Pick a look'), 
-        h('div', { class: 'cgrid', style: { 'grid-template-columns': 'repeat(auto-fill,minmax(118px,1fr))' } }, [['system', null], ...T.BUILTIN.map((t) => [t.id, t])].map(([id, t]) => themeTile(ctx, k, t || T.resolve({ ...ctx.settings, themeId: 'system' }, ctx.prefersDark), ctx.settings.themeId === id, () => ctx.act.settings({ themeId: id })))
-          .map((tile, i) => { if (i === 0) tile.querySelector('.tname').textContent = 'Match my system'; return tile; }))],
+        h('div', { class: 'lgrid', style: { 'grid-template-columns': 'repeat(auto-fill,minmax(150px,1fr))', 'max-height': '52vh', overflow: 'auto', padding: '6px' } }, FIRST_LOOKS.map((id) => T.builtin(id) || { id: 'system', name: 'Match my system', system: true })
+          .map((t) => root.NexusViewsLibrary.themeTile(ctx, k, t, { plain: true, selected: ctx.settings.themeId, choose: (id) => ctx.act.settings({ themeId: id }) })))],
       () => [h('h2', {}, 'Optional features'), 
         h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: f.search, on: { change: (e) => ctx.act.settings({ features: { search: e.target.checked } }) } }), h('span', {}, h('b', {}, 'Search'), h('div', { class: 'small muted' }, 'Ctrl+K or ⌘K on Schoology pages.'))),
         h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: f.notes, on: { change: (e) => ctx.act.settings({ features: { notes: e.target.checked } }) } }), h('span', {}, h('b', {}, 'Private notes and bookmarks'), h('div', { class: 'small muted' }, 'Stored only on this device.'))),
