@@ -36,14 +36,19 @@ import NexusCore
     func planNow(_ m: MobileModel) async { guard Launch.now == nil else { return }; pending?.cancel(); let t = Task { await fill(m) }; pending = t; await t.value }
     /// Another account is opened, or this one is removed: what it already showed goes as well as what it planned.
     func clear() { pending?.cancel(); center.removeAllPendingNotificationRequests(); center.removeAllDeliveredNotifications() }
+    /// Whose reminder it is. One that says nothing is from before they did, and was planned for the account that is open.
+    static let owner = "account"
+    private func isMine(_ c: UNNotificationContent, _ m: MobileModel) -> Bool { (c.userInfo[Self.owner] as? String).map { $0 == m.book.currentID?.uuidString } ?? true }
     private func fill(_ m: MobileModel) async {
+            let whose = m.book.currentID?.uuidString
             // What is planned is planned anew. What was asked for again stays while its work does, and what is done need not be read about on the lock screen.
-            func isOver(_ r: UNNotificationRequest) -> Bool { !NotificationPlanner.isWanted((r.content.userInfo["link"] as? String).flatMap(URL.init(string:)).flatMap(DeepLink.init), in: m.data) }
+            func isOver(_ r: UNNotificationRequest) -> Bool { !isMine(r.content, m) || !NotificationPlanner.isWanted((r.content.userInfo["link"] as? String).flatMap(URL.init(string:)).flatMap(DeepLink.init), in: m.data) }
             center.removePendingNotificationRequests(withIdentifiers: await center.pendingNotificationRequests().filter { $0.identifier != FocusAlert.id && (!$0.identifier.hasPrefix("later-") || isOver($0)) }.map(\.identifier))
-            center.removeDeliveredNotifications(withIdentifiers: await center.deliveredNotifications().map(\.request).filter { $0.content.categoryIdentifier == "work" && isOver($0) }.map(\.identifier))
-            guard await allowed() == true, !Task.isCancelled else { return }
+            center.removeDeliveredNotifications(withIdentifiers: await center.deliveredNotifications().map(\.request).filter { !isMine($0.content, m) || $0.content.categoryIdentifier == "work" && isOver($0) }.map(\.identifier))
+            guard await allowed() == true, !Task.isCancelled, whose == m.book.currentID?.uuidString else { return }
             for n in NotificationPlanner.plan(m.data, now: Date(), calendar: m.calendar) {
                 let c = UNMutableNotificationContent(); c.title = n.title; c.body = n.body; c.sound = n.silent ? nil : .default; c.interruptionLevel = n.silent ? .passive : .active; c.threadIdentifier = n.kind.rawValue
+                c.userInfo[Self.owner] = whose
                 if let l = n.link { c.userInfo["link"] = l.url.absoluteString; switch l { case .assignment, .task: c.categoryIdentifier = "work"; default: c.categoryIdentifier = "other" } }
                 // An exact moment, so travelling between planning and alerting does not shift it.
                 try? await center.add(UNNotificationRequest(identifier: n.id, content: c, trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(1, n.date.timeIntervalSinceNow), repeats: false)))
@@ -58,10 +63,15 @@ import NexusCore
         nonisolated(unsafe) let r = r, over = over; Task { @MainActor in await self.dealWith(r); over() }
     }
     private func dealWith(_ r: UNNotificationResponse) async {
-        let content = r.notification.request.content, link = (content.userInfo["link"] as? String).flatMap(URL.init(string:)).flatMap(DeepLink.init)
-        if r.actionIdentifier == "later" { try? await center.add(UNNotificationRequest(identifier: NotificationPlanner.later(r.notification.request.identifier), content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3600, repeats: false))); return }
+        await answered(r.actionIdentifier, r.notification.request)
+    }
+    /// One that was left over from another account does nothing: not its hour later, not its tick, not its page.
+    func answered(_ action: String, _ r: UNNotificationRequest) async {
+        guard let model, isMine(r.content, model) else { return }
+        let content = r.content, link = (content.userInfo["link"] as? String).flatMap(URL.init(string:)).flatMap(DeepLink.init)
+        if action == "later" { try? await center.add(UNNotificationRequest(identifier: NotificationPlanner.later(r.identifier), content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3600, repeats: false))); return }
         guard let link else { return }
-        await answered(link, done: r.actionIdentifier == "done")
+        await answered(link, done: action == "done")
     }
     private func answered(_ l: DeepLink, done: Bool) async {
         guard let model else { return }; guard done else { model.open(l); return }

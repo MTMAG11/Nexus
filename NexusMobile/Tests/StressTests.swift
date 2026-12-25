@@ -41,9 +41,20 @@ import NexusCore
             let first = again.book.currentID!; again.undo(); try await later(DeepLink.assignment(open.id).url, id); again.startSample(.empty); again.change { $0.preferences.notificationsEnabled = true }; await again.reminders.planNow(again); now = await waiting()
             XCTAssertTrue(now.isEmpty, "\(now)"); XCTAssertNil(again.focus)
             // A button of the first account's that was touched too late says nothing here.
+            // So does a reminder of the first account's that is answered too late, or one that iOS still had.
+            let left = UNMutableNotificationContent(); left.title = "x"; left.categoryIdentifier = "work"; left.userInfo = ["link": DeepLink.assignment(open.id).url.absoluteString, Reminders.owner: first.uuidString]
+            await again.reminders.answered("later", UNNotificationRequest(identifier: "due", content: left, trigger: nil)); now = await waiting(); XCTAssertTrue(now.isEmpty, "not an hour later either: \(now)")
+            let calendar = left.mutableCopy() as! UNMutableNotificationContent; calendar.userInfo["link"] = DeepLink.today.url.absoluteString; calendar.categoryIdentifier = "other"
+            try await center.add(UNNotificationRequest(identifier: "later-class", content: calendar, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3600, repeats: false))); await again.reminders.planNow(again); now = await waiting(); XCTAssertTrue(now.isEmpty, "\(now)")
+            await again.reminders.answered("done", UNNotificationRequest(identifier: "due", content: left, trigger: nil))
             await again.obey(.done("assignment/\(open.id)")); again.use(first); XCTAssertEqual(again.entry(.assignment(open.id))?.isDone, false)
             now = await waiting(); XCTAssertTrue(now.contains(FocusAlert.id), "back in the account whose timer runs"); XCTAssertNotNil(again.focus); again.stopFocus()
+            await again.reminders.answered("later", UNNotificationRequest(identifier: "due", content: left, trigger: nil)); now = await waiting(); XCTAssertTrue(now.contains("later-due"), "in its own account it does: \(now)"); center.removeAllPendingNotificationRequests()
         }
+    }
+    /// What says or changes something of the student's asks for an unlocked phone.
+    func testNothingIsToldByALockedPhone() {
+        XCTAssertEqual(NextClassIntent.authenticationPolicy, .requiresAuthentication); XCTAssertEqual(WhatsDueIntent.authenticationPolicy, .requiresAuthentication); XCTAssertEqual(TickWork.authenticationPolicy, .requiresAuthentication)
     }
     /// No room for a new account: what was open stays open, and nothing of the new one is left lying.
     func testNoRoomForAnotherAccount() async throws {

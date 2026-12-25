@@ -55,7 +55,7 @@ struct FocusNext: LiveActivityIntent {
 }
 /// A tick on a widget. A Live Activity's kind of intent, because that kind runs in the app: only the app may change the student's data.
 struct TickWork: LiveActivityIntent {
-    static var title: LocalizedStringResource = "Mark done"; static var isDiscoverable = false
+    static var title: LocalizedStringResource = "Mark done"; static var isDiscoverable = false; static var authenticationPolicy = IntentAuthenticationPolicy.requiresAuthentication
     @Parameter(title: "Work") var work: String
     init() {}; init(work: String) { self.work = work }
     func perform() async throws -> some IntentResult { await Commands.run?(.done(work)); return .result() }

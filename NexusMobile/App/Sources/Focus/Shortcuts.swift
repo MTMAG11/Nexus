@@ -30,7 +30,7 @@ struct WhatsDueIntent: AppIntent {
     }
 }
 struct NextClassIntent: AppIntent {
-    static var title: LocalizedStringResource = "Next Class"; static var description = IntentDescription("Says which class you are in, and what comes next and where.")
+    static var title: LocalizedStringResource = "Next Class"; static var description = IntentDescription("Says which class you are in, and what comes next and where."); static var authenticationPolicy = IntentAuthenticationPolicy.requiresAuthentication
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
         let m = try open(), g = Glance.make(m.data, now: Date(), calendar: m.calendar), s = g.moment(Date())
         func at(_ x: Glance.Stop) -> String { m.clock.time(x.start) + (x.room.isEmpty ? "" : " in \(x.room)") }
