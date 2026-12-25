@@ -35,6 +35,7 @@ struct TasksScreen: View {
             .animation(.snappy(duration: 0.24), value: groups.map { $0.items.map(\.id) })
             .refreshable { await model.readSchoology() }
             .searchable(text: $query, prompt: "Search everything")
+            .onChange(of: model.query, initial: true) { _, q in if !q.isEmpty { query = q; model.query = "" } }
             .navigationTitle("Tasks").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -77,7 +78,7 @@ struct AddTaskSheet: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
     @Environment(\.dismiss) private var dismiss
-    @State private var text = ""
+    @State var text = ""
     @State var course: UUID?
     var project: UUID?
     @FocusState private var typing: Bool

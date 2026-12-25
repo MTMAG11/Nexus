@@ -93,7 +93,7 @@ final class LogicTests: XCTestCase {
     func testNotificationPlan() {
         var data = AppData()
         data.assignments = [Assignment(title: "Essay", dueDate: T.day(18, 23), hasTime: true)]
-        data.tasks = (0..<100).map { TaskItem(title: "t\($0)", dueDate: T.day(20)) }
+        data.tasks = (0..<100).map { TaskItem(title: "t\($0)", dueDate: T.day(18, 23).addingTimeInterval(Double($0) * 3600), hasTime: true) }      // all at different times: together they would be one
         XCTAssertTrue(NotificationPlanner.plan(data, now: T.day(15), calendar: T.calendar).isEmpty, "Off until enabled")
         data.preferences.notificationsEnabled = true
         var plan = NotificationPlanner.plan(data, now: T.day(15), calendar: T.calendar)

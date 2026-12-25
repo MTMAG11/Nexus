@@ -3,7 +3,9 @@ import BackgroundTasks
 import NexusCore
 
 @main struct NexusMobileApp: App {
-    @State private var model = MobileModel()
+    @State private var model: MobileModel
+    /// Before any screen: iOS also starts the app without one, for a button on the Lock Screen.
+    init() { let m = MobileModel(); _model = State(initialValue: m); Commands.model = m; Commands.run = { await m.obey($0) } }
     var body: some Scene {
         WindowGroup { RootView().environment(model) }
             .backgroundTask(.appRefresh(Self.refresh)) { await model.refreshInBackground() }
@@ -44,22 +46,25 @@ struct RootView: View {
             else if let s = Launch.value("show") { NavigationStack { if s == "appearance" { AppearanceScreen() } } }
             else {
                 TabView(selection: Bindable(model).tab) {
-                    TodayScreen().tabItem { Label("Today", systemImage: "sun.max") }.tag(AppTab.today)
-                    TasksScreen().tabItem { Label("Tasks", systemImage: "checklist") }.tag(AppTab.tasks)
-                    CalendarScreen().tabItem { Label("Calendar", systemImage: "calendar") }.tag(AppTab.calendar)
-                    CoursesScreen().tabItem { Label("Courses", systemImage: "books.vertical") }.tag(AppTab.courses)
+                    TodayScreen().safeAreaInset(edge: .bottom, spacing: 0) { FocusBar() }.tabItem { Label("Today", systemImage: "sun.max") }.tag(AppTab.today)
+                    TasksScreen().safeAreaInset(edge: .bottom, spacing: 0) { FocusBar() }.tabItem { Label("Tasks", systemImage: "checklist") }.tag(AppTab.tasks)
+                    CalendarScreen().safeAreaInset(edge: .bottom, spacing: 0) { FocusBar() }.tabItem { Label("Calendar", systemImage: "calendar") }.tag(AppTab.calendar)
+                    CoursesScreen().safeAreaInset(edge: .bottom, spacing: 0) { FocusBar() }.tabItem { Label("Courses", systemImage: "books.vertical") }.tag(AppTab.courses)
                     #if NEXUS_ONE
                     SchoolTab(room: room).tabItem { Label("Schoology", systemImage: "graduationcap") }.tag(AppTab.school)
                     #endif
                 }
                 .id(model.book.currentID)
-                .overlay(alignment: .bottom) { if let n = model.notice { NoticeBar(notice: n).padding(.bottom, 62).transition(.move(edge: .bottom).combined(with: .opacity)) } }
+                .overlay(alignment: .bottom) { if let n = model.notice { NoticeBar(notice: n).padding(.bottom, model.focus == nil ? 62 : 118).transition(.move(edge: .bottom).combined(with: .opacity)) } }
                 .animation(.snappy(duration: 0.22), value: model.notice?.id)
             }
         }
         .environment(\.look, look).fontDesign(look.design).tint(look.accent)
         .background(SystemStyle(isDark: $systemIsDark))
         .sheet(isPresented: $showsSetup) { SetupScreen().environment(\.look, look).tint(look.accent) }
+        .sheet(item: Binding { model.visit == .focus ? nil : model.visit } set: { if $0 == nil, model.visit != .focus { model.visit = nil } }) { VisitSheet(visit: $0).environment(\.look, look).fontDesign(look.design).tint(look.accent) }
+        .fullScreenCover(isPresented: Binding { model.visit == .focus } set: { if !$0, model.visit == .focus { model.visit = nil } }) { FocusScreen().environment(\.look, look) }
+        .onOpenURL { if let l = DeepLink($0) { model.open(l) } }
         .onChange(of: model.wantsSetup) { _, w in guard w else { return }; model.wantsSetup = false; Task { try? await Task.sleep(for: .milliseconds(model.book.current == nil ? 0 : 700)); showsSetup = true } }      // once the settings are out of the way
         .preferredColorScheme(follows ? nil : look.dark ? .dark : .light)
         .task {
@@ -74,12 +79,29 @@ struct RootView: View {
         #endif
         .task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(5)); model.tick() } }
         .onChange(of: phase, initial: true) { _, p in
-            if p == .background { model.finishSharing(); model.meetSafari(); NexusMobileApp.askForRefresh() }
+            if p == .background { model.finishSharing(); model.meetSafari(); model.leaveGlance(); NexusMobileApp.askForRefresh() }
             guard p == .active else { return }
-            model.tick()
+            model.tick(); model.settleFocus()
+            Task { await Live.show(model.focus); await model.showClasses() }
             Task {
                 if Launch.now == nil || Launch.value("school") != nil, model.isConnected, model.wantsReading || Launch.value("school") != nil { await model.readSchoology() }
                 await model.syncDevices()
+            }
+        }
+    }
+}
+
+/// A place opened from outside, with a way back to where the student was.
+private struct VisitSheet: View {
+    @Environment(\.look) private var look
+    @Environment(\.dismiss) private var dismiss
+    var visit: Visit
+    var body: some View {
+        if case .add(let t) = visit { AddTaskSheet(text: t) }
+        else {
+            NavigationStack {
+                Group { switch visit { case .work(.assignment(let id)): AssignmentScreen(id: id); case .work(.task(let id)): TaskScreen(id: id); case .appearance: AppearanceScreen(); default: RemindersScreen() } }
+                    .workDestinations().toolbar { ToolbarItem(placement: .topBarLeading) { Button("Close") { dismiss() } } }
             }
         }
     }

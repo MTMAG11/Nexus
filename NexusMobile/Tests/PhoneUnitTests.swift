@@ -68,6 +68,16 @@ import NexusCore
             var w = whole; w.complete = false; w.assignments = Array(whole.assignments.prefix(rounds * 2)); var r = SchoolReading(account: SampleData.account, work: w); r.more = true; return r
         }
     }
+    /// Buttons on the Lock Screen and widgets reach the app through this.
+    func testWhatIsAskedFromOutsideIsDoneOnce() async throws {
+        try await withModel { m in
+            m.startSample(.busy); let e = try XCTUnwrap(m.work.first { if case .assignment = $0.id { return !$0.isDone }; return false }); guard case .assignment(let id) = e.id else { return }
+            await m.obey(.done("assignment/\(id)")); XCTAssertEqual(m.entry(e.id)?.isDone, true); await m.obey(.done("nothing/at-all")); await m.obey(.done("assignment/\(UUID())"))
+            m.setFocus(FocusTimer.on(.assignment(id), in: m.data, minutes: 25, now: Date().addingTimeInterval(-3600))); let before = m.data.workSessions.count
+            m.settleFocus(); m.settleFocus(); await m.obey(.rest); XCTAssertEqual(m.data.workSessions.count, before + 1); XCTAssertEqual(m.data.workSessions.last?.actualMinutes, 25, "not the hour it lay there")
+            XCTAssertEqual(m.focus?.phase, .rest); XCTAssertEqual(FocusTimer.load(m.home!), m.focus); await m.obey(.stop); XCTAssertNil(m.focus); XCTAssertNil(FocusTimer.load(m.home!)); XCTAssertEqual(m.data.workSessions.count, before + 1)
+        }
+    }
     func testABigSchoolIsReadInRoundsAndKept() async throws {
         try await withModel { m in
             let s = BigSchool(SampleData.payload(now: m.now)); m.testSources = [s]; await m.readSchoology()

@@ -19,18 +19,18 @@ import XCTest
     private let today = LocalDate(year: 2026, month: 12, day: 16)
 
     override func tearDown() { AppPaths.home = nil; for h in homes { try? FileManager.default.removeItem(at: h) }; homes = [] }
-    private func device(_ account: SyncAccount? = nil) throws -> Device {
+    func device(_ account: SyncAccount? = nil) throws -> Device {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("exchange-\(UUID().uuidString)"); homes.append(home)
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         let s = try Store(url: home.appendingPathComponent("nexus.sqlite"))
         try s.mutate { $0.preferences.schoolTimeZone = "America/Los_Angeles"; $0.syncLink = SyncLink(account: account ?? self.account, now: Date()) }
         return Device(store: s, home: home)
     }
-    @discardableResult private func sync(_ d: Device, _ t: Memory, _ x: DeviceExchange? = nil) async throws -> DeviceExchange.Report {
+    @discardableResult func sync(_ d: Device, _ t: Memory, _ x: DeviceExchange? = nil) async throws -> DeviceExchange.Report {
         AppPaths.home = d.home; defer { AppPaths.home = nil }
         return try await (x ?? DeviceExchange(account: account, key: key)).run(d.store, via: t, home: d.home)
     }
-    private func work(_ title: String = "Lab report", due: String = "2026-12-18") -> ImportPayload {
+    func work(_ title: String = "Lab report", due: String = "2026-12-18") -> ImportPayload {
         var i = ImportPayload.Item(title: title); i.schoologyId = "81001"; i.courseId = "7101"; i.host = account.host; i.due = due; i.grade = "18/20"; i.url = "https://demo.schoology.com/assignment/81001"
         return ImportPayload(format: ImportPayload.formatName, formatVersion: 1, courses: [.init(id: "7101", name: "Biology 2")], assignments: [i], account: account)
     }

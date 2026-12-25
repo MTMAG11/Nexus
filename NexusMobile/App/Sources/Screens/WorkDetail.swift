@@ -80,6 +80,7 @@ struct AssignmentScreen: View {
             .safeAreaInset(edge: .bottom) {
                 HStack(spacing: 10) {
                     if let u = a.url { Button { open(u, title: a.title) } label: { Label("Schoology", systemImage: "arrow.up.right").lineLimit(1).frame(maxWidth: .infinity, minHeight: 34) }.buttonStyle(.bordered).accessibilityLabel("Open in Schoology").accessibilityIdentifier("open-school") }
+                    if !e.isDone { FocusButton(target: .assignment(id)) }
                     DoneButton(done: e.isDone) { withAnimation(.snappy) { model.setDone(e.id, !e.isDone) } }
                 }
                 .padding(.horizontal, 16).padding(.vertical, 8).background(look.ground)
@@ -119,6 +120,14 @@ struct ResourceRow: View {
             .padding(.horizontal, 14).frame(minHeight: 50).contentShape(Rectangle())
         }
         .buttonStyle(.plain).accessibilityHint(file ? "Opens in Schoology" : "Opens in your browser")
+    }
+}
+struct FocusButton: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    var target: FocusTimer.Target
+    var body: some View {
+        Button { let sheet = model.visit != nil; model.visit = nil; Task { if sheet { try? await Task.sleep(for: .milliseconds(600)) }; model.focusOn(target) } } label: { Image(systemName: "timer").frame(minWidth: 34, minHeight: 34) }.buttonStyle(.bordered).accessibilityLabel("Focus on this").accessibilityIdentifier("focus-on")
     }
 }
 struct DoneButton: View {
@@ -187,7 +196,7 @@ struct TaskScreen: View {
                     ToolbarItem(placement: .confirmationAction) { Button("Save") { model.change("Saved") { TaskActions.saveEdit(d, base: base, in: &$0) }; draft = nil }.disabled(d.title.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityIdentifier("save") }
                 }
             }
-            .safeAreaInset(edge: .bottom) { if draft == nil || draft == base { DoneButton(done: e.isDone) { withAnimation(.snappy) { model.setDone(.task(id), !e.isDone) } }.padding(.horizontal, 16).padding(.vertical, 8).background(look.ground) } }
+            .safeAreaInset(edge: .bottom) { if draft == nil || draft == base { HStack(spacing: 10) { if !e.isDone { FocusButton(target: .task(id)) }; DoneButton(done: e.isDone) { withAnimation(.snappy) { model.setDone(.task(id), !e.isDone) } } }.padding(.horizontal, 16).padding(.vertical, 8).background(look.ground) } }
         } else { EmptyNote(symbol: "trash", title: "Deleted", text: "This task is gone.").screen(look) }
     }
 }

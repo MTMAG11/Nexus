@@ -78,6 +78,7 @@ struct WorkMenu: View {
     var body: some View {
         Button(entry.isDone ? "Mark not done" : "Mark done", systemImage: entry.isDone ? "arrow.uturn.backward" : "checkmark") { model.setDone(entry.id, !entry.isDone) }
         if !entry.isDone { Button(entry.isStarred ? "Remove from priorities" : "Make a priority today", systemImage: entry.isStarred ? "star.slash" : "star") { withAnimation { model.setStar(entry.id, !entry.isStarred) } } }
+        if !entry.isDone { Button("Focus on this", systemImage: "timer") { model.focusOn(FocusScreen.target(entry.id)) } }
         if case .task(let id) = entry.id {
             if !entry.isDone {
                 Button("Move to tomorrow", systemImage: "arrow.right") { model.move(id, to: model.today.adding(days: 1)) }

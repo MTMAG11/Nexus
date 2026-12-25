@@ -23,6 +23,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
     @ObservationIgnored let watch = ExchangeWatch()
     let introductions = Introductions()
     @ObservationIgnored let reminders = Reminders()
+    @ObservationIgnored private var glancing: Task<Void, Never>?
     /// Unit tests put their own school or folder here.
     @ObservationIgnored var testSources: [SchoolSource]?
     @ObservationIgnored var transport: SyncTransport?
@@ -33,6 +34,11 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
     /// A day the calendar is asked to open on, from a search.
     var showDay: LocalDate?
     var courseToOpen: UUID?
+    /// Shown above everything: from a link, a widget or a button.
+    var visit: Visit?
+    var query = ""
+    var focus: FocusTimer?
+    var focusWish: FocusWish?
     var notice: Notice?
     /// "Set up from your Mac" is asked for. It is shown above everything else, since the account it makes replaces the screens below.
     var wantsSetup = false
@@ -46,7 +52,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
     init() {
         if let z = Launch.value("zone").flatMap(TimeZone.init(identifier:)) { setenv("TZ", z.identifier, 1); tzset(); NSTimeZone.resetSystemTimeZone(); NSTimeZone.default = z }
         AppPaths.productName = "Nexus"; AppPaths.replicaPrefix = "phone"
-        reminders.start(); AccountBook.clearCopies()
+        reminders.start(self); AccountBook.clearCopies()
         if Launch.has("reset"), Launch.mayErase { eraseEverythingForATest() }
         do { book = try AccountBook.load(); if let a = book.current { try open(a); agree() } } catch { problem = "\(error.localizedDescription)" }
         if book.current == nil, problem == nil, let s = Launch.value("sample").flatMap(SampleData.Scene.init) { startSample(s); if let t = Launch.value("theme") { change { var l = $0.preferences.look ?? LookState(); l.theme = t; $0.preferences.look = l } } }
@@ -67,7 +73,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
         watchJoining(); meetSafari(); lookForNews()
         guard Launch.now == nil else { return }
         let d = Date(); guard Int(d.timeIntervalSince1970 / 60) != Int(now.timeIntervalSince1970 / 60) else { return }
-        now = d
+        now = d; settleFocus(); Task { await showClasses() }
         if store?.readClock() == true { data = store!.data }
         derive()
     }
@@ -81,7 +87,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
         let g = DeviceExchange.grades(home: home, account: data.syncLink?.account)
         grades = g?.courses ?? [:]; gradesAt = g.map { Date(timeIntervalSince1970: $0.at / 1000) }
         picturesVersion += 1; safariIsBehind = true
-        derive(); reminders.plan(self)
+        derive(); reminders.plan(self); leaveGlance()
     }
 
     // MARK: Changes
@@ -93,9 +99,11 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
         do { try store.mutate { body(&$0) } } catch { notice = Notice(text: "That could not be saved. \(error.localizedDescription)"); return false }
         data = store.data; derive(); safariIsBehind = true
         if let name { let u = UndoChange(before: before, after: store.data); if !u.isEmpty { notice = Notice(text: name, undo: u) } }
-        syncSoon(); reminders.plan(self)
+        syncSoon(); reminders.plan(self); glanceSoon()
         return true
     }
+    /// A row of ticks leaves widgets one new picture, not ten.
+    private func glanceSoon() { glancing?.cancel(); glancing = Task { try? await Task.sleep(for: .milliseconds(600)); if !Task.isCancelled { leaveGlance(); await showClasses() } } }
     func undo() {
         guard let u = notice?.undo else { return }
         notice = nil
@@ -150,7 +158,8 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
         try? DeviceExchange.settle(s, home: home)                   // if it cannot now, the exchange refuses to send until it can
         // The first alpha took the place where the phone was for the school's and did not say so. A zone that was chosen says when.
         if a.kind != .sample, s.data.preferences.schoolTimeZone != nil, s.data.preferences.schoolTimeZoneGuessed == nil, s.data.preferences.schoolTimeZoneAt == nil { try? s.mutate(stamping: false) { $0.preferences.schoolTimeZoneGuessed = true } }
-        store = s; self.home = home; showsLocalTime = false; notice = nil
+        if focus != nil, a.id != book.currentID { let old = focus; focus = nil; FocusAlert.set(nil); if old != nil { Task { await Live.show(nil as FocusTimer?) } } }
+        store = s; self.home = home; focus = FocusTimer.load(home); showsLocalTime = false; notice = nil
         school = SchoolState(); school.lastRead = s.data.syncRuns.filter { $0.status != .failed }.map(\.date).max(); sync = SyncState(); sync.load(a); resumeJoining(a.id)
         reload()
     }
@@ -188,7 +197,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
     func remove(_ id: UUID) async {
         if book.currentID == id { school.reading = nil; await exchange.stop() }
         guard let a = book.accounts.first(where: { $0.id == id }) else { return }
-        if book.currentID == id { store = nil; home = nil; AppPaths.home = nil; data = AppData(); grades = [:]; derive(); reminders.clear() }
+        if book.currentID == id { store = nil; home = nil; AppPaths.home = nil; data = AppData(); grades = [:]; focus = nil; FocusAlert.set(nil); derive(); reminders.clear(); leaveGlance(); await Live.show(nil as FocusTimer?); await showClasses() }
         for n in Secrets.Name.allCases { try? Secrets.write(nil, n, id) }
         SyncState.forget(id); leaveSafari(a.school)
         if let w = a.webSession { await SchoolSession.forget(w) }

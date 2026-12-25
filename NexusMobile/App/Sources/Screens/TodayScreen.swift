@@ -35,7 +35,8 @@ struct TodayScreen: View {
             .refreshable { await model.readSchoology() }
             .screen(look).workDestinations()
             .navigationTitle(model.clock.text(model.today, .dateTime.weekday(.wide)))
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showsSettings = true } label: { Image(systemName: "person.crop.circle") }.accessibilityLabel("Account and settings").accessibilityIdentifier("settings") } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { Button { model.focusOn(nil) } label: { Image(systemName: "timer") }.accessibilityLabel("Focus timer").accessibilityIdentifier("focus") }
+                ToolbarItem(placement: .topBarTrailing) { Button { showsSettings = true } label: { Image(systemName: "person.crop.circle") }.accessibilityLabel("Account and settings").accessibilityIdentifier("settings") } }
             .safeAreaInset(edge: .bottom) { AddBar { adding = true } }
         }
         .sheet(isPresented: $showsSettings) { SettingsScreen() }

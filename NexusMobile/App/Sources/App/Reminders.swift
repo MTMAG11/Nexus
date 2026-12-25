@@ -7,7 +7,19 @@ import NexusCore
 @MainActor final class Reminders: NSObject, UNUserNotificationCenterDelegate {
     private let center = UNUserNotificationCenter.current()
     private var pending: Task<Void, Never>?
-    func start() { center.delegate = self }
+    private weak var model: MobileModel?
+    func start(_ m: MobileModel) {
+        model = m; center.delegate = self
+        let done = UNNotificationAction(identifier: "done", title: "Mark done", options: [.authenticationRequired]), later = UNNotificationAction(identifier: "later", title: "In an hour")
+        center.setNotificationCategories([UNNotificationCategory(identifier: "work", actions: [done, later], intentIdentifiers: []), UNNotificationCategory(identifier: "other", actions: [later], intentIdentifiers: [])])
+    }
+    /// Which this device gives, for the student's other devices.
+    var kinds: Set<PlannedNotification.Kind> {
+        get async {
+            guard let p = model?.data.preferences, p.notificationsEnabled, await allowed() == true else { return [] }
+            return Set([p.notifyAssignments ? .work : nil, p.notifyTasks ? .tasks : nil, p.notifyEvents ? .events : nil, p.notifyClasses == true ? .classes : nil, p.notifyMilestones ? .projects : nil].compactMap { $0 })
+        }
+    }
     /// Nil until the student has been asked.
     func allowed() async -> Bool? { switch await center.notificationSettings().authorizationStatus { case .notDetermined: nil; case .denied: false; default: true } }
     func ask() async -> Bool { (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false }
@@ -25,16 +37,29 @@ import NexusCore
     /// Another account is opened, or this one is removed: what it already showed goes as well as what it planned.
     func clear() { pending?.cancel(); center.removeAllPendingNotificationRequests(); center.removeAllDeliveredNotifications() }
     private func fill(_ m: MobileModel) async {
-            center.removeAllPendingNotificationRequests()
+            center.removePendingNotificationRequests(withIdentifiers: await center.pendingNotificationRequests().map(\.identifier).filter { $0 != FocusAlert.id && !$0.hasPrefix("later-") })
             guard await allowed() == true, !Task.isCancelled else { return }
             for n in NotificationPlanner.plan(m.data, now: Date(), calendar: m.calendar) {
-                let c = UNMutableNotificationContent(); c.title = n.title; c.body = n.body; c.sound = .default
+                let c = UNMutableNotificationContent(); c.title = n.title; c.body = n.body; c.sound = n.silent ? nil : .default; c.interruptionLevel = n.silent ? .passive : .active; c.threadIdentifier = n.kind.rawValue
+                if let l = n.link { c.userInfo["link"] = l.url.absoluteString; switch l { case .assignment, .task: c.categoryIdentifier = "work"; default: c.categoryIdentifier = "other" } }
                 // An exact moment, so travelling between planning and alerting does not shift it.
                 try? await center.add(UNNotificationRequest(identifier: n.id, content: c, trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(1, n.date.timeIntervalSinceNow), repeats: false)))
                 if Task.isCancelled { return }
             }
     }
     nonisolated func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions { [.banner, .sound] }
+    /// Touched, or answered where it stands.
+    nonisolated func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async {
+        let content = r.notification.request.content, link = (content.userInfo["link"] as? String).flatMap(URL.init(string:)).flatMap(DeepLink.init)
+        if r.actionIdentifier == "later" { try? await c.add(UNNotificationRequest(identifier: "later-" + r.notification.request.identifier, content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3600, repeats: false))); return }
+        guard let link else { return }
+        await answered(link, done: r.actionIdentifier == "done")
+    }
+    private func answered(_ l: DeepLink, done: Bool) async {
+        guard let model else { return }; guard done else { model.open(l); return }
+        switch l { case .assignment(let id): model.setDone(.assignment(id), true); case .task(let id): model.setDone(.task(id), true); default: return }
+        model.leaveGlance(); await planNow(model)
+    }
 }
 
 struct RemindersScreen: View {
@@ -42,6 +67,10 @@ struct RemindersScreen: View {
     @Environment(\.look) private var look
     @Environment(\.openURL) private var openURL
     @State private var refused = false
+    @AppStorage(Live.classesKey) private var classes = false
+    private func minute(_ p: WritableKeyPath<Preferences, Int?>) -> Binding<Date> {
+        Binding { Calendar.current.startOfDay(for: Date()).addingTimeInterval(Double(model.data.preferences[keyPath: p] ?? 0) * 60) } set: { d in let c = Calendar.current.dateComponents([.hour, .minute], from: d); model.change { $0.preferences[keyPath: p] = c.hour! * 60 + c.minute! } }
+    }
     private func pref<V>(_ p: WritableKeyPath<Preferences, V>) -> Binding<V> { Binding { model.data.preferences[keyPath: p] } set: { v in model.change { $0.preferences[keyPath: p] = v } } }
     var body: some View {
         let on = model.data.preferences.notificationsEnabled
@@ -57,10 +86,16 @@ struct RemindersScreen: View {
                 }
                 Section("When") {
                     Picker("Before schoolwork is due", selection: pref(\.leadHours)) { Text("2 hours").tag(2); Text("Half a day").tag(12); Text("1 day").tag(24); Text("2 days").tag(48) }
+                    Picker("And again", selection: pref(\.secondLeadHours)) { Text("No").tag(Int?.none); Text("1 hour").tag(Int?.some(1)); Text("3 hours").tag(Int?.some(3)); Text("1 day").tag(Int?.some(24)); Text("3 days").tag(Int?.some(72)) }
                     Picker("Before an event", selection: pref(\.eventLeadMinutes)) { ForEach([0, 5, 10, 15, 30, 60], id: \.self) { Text($0 == 0 ? "At the time" : "\($0) minutes").tag($0) } }
                     Picker("Work due that day", selection: pref(\.morningHour)) { ForEach(6..<21, id: \.self) { h in Text(Calendar.current.date(bySettingHour: h, minute: 0, second: 0, of: Date())!.formatted(date: .omitted, time: .shortened)).tag(h) } }
                 }
+                Section {
+                    Toggle("Quiet hours", isOn: Binding { model.data.preferences.quietFrom != nil } set: { v in model.change { $0.preferences.quietFrom = v ? 22 * 60 : nil; $0.preferences.quietUntil = v ? 7 * 60 : nil } }).accessibilityIdentifier("quiet")
+                    if model.data.preferences.quietFrom != nil { DatePicker("From", selection: minute(\.quietFrom), displayedComponents: .hourAndMinute); DatePicker("Until", selection: minute(\.quietUntil), displayedComponents: .hourAndMinute).accessibilityIdentifier("quiet-until") }
+                } footer: { if model.data.preferences.quietFrom != nil { Text("Deadline reminders wait. Classes, events and timed tasks come without a sound.") } }
             }
+            Section("Lock Screen") { Toggle("Count down classes", isOn: $classes).onChange(of: classes) { Task { await model.showClasses() } } }
         }
         .formScreen(look).navigationTitle("Reminders")
         .task { if on, await model.reminders.allowed() == false { refused = true } }

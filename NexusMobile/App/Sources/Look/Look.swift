@@ -2,12 +2,6 @@ import SwiftUI
 import NexusCore
 import NexusArt
 
-extension Color {
-    init(hex: String) {
-        let v = UInt64(hex.drop { $0 == "#" }.prefix(6), radix: 16) ?? 0x808080
-        self.init(.sRGB, red: Double(v >> 16 & 255) / 255, green: Double(v >> 8 & 255) / 255, blue: Double(v & 255) / 255)
-    }
-}
 extension UIColor {
     var hex: String {
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0; getRed(&r, green: &g, blue: &b, alpha: &a)

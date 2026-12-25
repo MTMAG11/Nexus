@@ -152,6 +152,7 @@ extension MobileModel {
         guard let id = book.currentID, let store, let home, SyncState.folder(id) != nil, data.syncLink != nil else { return }
         guard pairingKey != nil else { if !isJoining { sync.problem = "This phone no longer has the key your devices share. Stop here, then set it up again." }; return }
         sync.isRunning = true
+        let kinds = await reminders.kinds; if book.currentID == id { try? store.mutate(stamping: false) { DeviceSync.announce(kinds, in: &$0, replica: store.replica, now: Date()) } }
         await exchange.run({
             guard let account = self.data.syncLink?.account, let key = self.pairingKey, SyncState.folder(id) != nil else { throw CancellationError() }
             return try await self.inFolder(id) { await self.watch.begins($0, mine: DeviceExchange.name(store.replica)); return try await DeviceExchange(account: account, key: key, name: self.asDevice.name).run(store, via: $0, home: home) }

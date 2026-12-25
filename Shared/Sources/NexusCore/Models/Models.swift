@@ -606,6 +606,13 @@ public struct Preferences: Record {
     /// Tell me when a class is about to start. Off unless chosen.
     public var notifyClasses: Bool?
     public var classLeadMinutes: Int?
+    /// A second warning before a deadline, in hours. Nil: one is enough.
+    public var secondLeadHours: Int?
+    /// Minutes after midnight between which reminders wait, on the clock where the student is. Both or neither.
+    public var quietFrom: Int?
+    public var quietUntil: Int?
+    /// Give reminders here as well when an iPhone gives them already. Only asked on a Mac.
+    public var remindsBesidePhone: Bool?
     /// What the menu bar item shows beside its icon: "none", "class", "deadline", "rotation".
     public var menuBarTitle: String?
     /// The school-day label (Day 2) is shown beside dates.
