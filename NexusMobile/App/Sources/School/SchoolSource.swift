@@ -125,7 +125,9 @@ extension MobileModel {
         for a in data.assignments { if let id = a.schoologyID, let at = a.school?.checkedAt {
             #if NEXUS_ONE
             guard let by = whole[id] else { continue }
-            out[id] = ["readBy": by, "cut": ["…", "..."].contains { a.details.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix($0) }]
+            // An older backup put back holds less than has been read since: that page is read again, as if it had not been.
+            let cut = ["…", "..."].contains { a.details.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix($0) }, older = a.details.count + 20 < by.description
+            out[id] = ["readBy": older ? 0 : by.by, "cut": cut || older]
             #endif
             out[id, default: [:]].merge(["schoologyId": id, "checkedAt": at.timeIntervalSince1970 * 1000, "due": a.dueDate.map(iso.string) ?? ""]) { $1 }
         } }

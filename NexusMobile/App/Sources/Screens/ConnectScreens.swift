@@ -18,7 +18,7 @@ struct ConnectionLine: View {
                     Text(p.text).foregroundStyle(look.quiet)
                 }
             }
-            else if model.school.isUnfinished { Text("Not everything has been read yet. It goes on when you come back.").foregroundStyle(look.quiet) }
+            else if model.school.isUnfinished, model.isConnected { Text("Not everything has been read yet. It goes on when you come back.").foregroundStyle(look.quiet) }
         }
         .font(.footnote).padding(.horizontal, 4).sheet(isPresented: $signingIn) { SignInScreen(again: model.book.current?.school) }.accessibilityIdentifier("connection")
     }

@@ -16,6 +16,10 @@ Includes what was named 1.4.5 afterwards (`docs/versioning.md`). Lines that begi
 - Nexus Desk, fixed: a snoozed alert is neither lost nor doubled; a device whose clock was once ahead is heard again.
 - Extension: bookmark the page you are on in Redesigned; search is ready to type in; a preview shows the real scene. Fixed: fields, lists, ticks and pressed buttons that could hardly be read in the retro, glass, terminal and blueprint themes;
   course covers in the midnight ones show their course's colour.
+- Extension, fixed: at schools whose pages keep the description where Nexus did not look, a full sync took it for missing and kept only the first words the list shows. It is found by those words now, a page without it proves nothing, and what
+  was cut short is read once more. Adds a small number to each saved assignment (`readBy`); nothing else in stored data changes.
+- Extension: asked by Schoology to slow down, everything waits together, once, instead of each request giving up.
+- Nexus Desk: the Dock icon, 40 to choose from or a picture of your own; it can go along with the theme.
 - Nexus Desk: a quieter picture behind the calendar and Today, where small text stands on it; Today's day strip no longer cuts off its words.
 
 ## 1.4.4 (manifest 1.9.10; Desk build 22; sync protocol 3)

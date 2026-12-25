@@ -39,7 +39,19 @@ import NexusCore
     /// Whose reminder it is. One that says nothing is from before they did, and was planned for the account that is open.
     static let owner = "account"
     private func isMine(_ c: UNNotificationContent, _ m: MobileModel) -> Bool { (c.userInfo[Self.owner] as? String).map { $0 == m.book.currentID?.uuidString } ?? true }
+    #if DEBUG
+    /// For a developer's own phone: what iOS showed and what waits, by kind and time. Never a title.
+    private func note() async {
+        func kind(_ r: UNNotificationRequest) -> String { r.identifier == FocusAlert.id ? "focus" : String(r.identifier.prefix { $0 != "-" }) }
+        let shown = await center.deliveredNotifications().map { "shown \(kind($0.request)) \($0.date)" }
+        let waits = await center.pendingNotificationRequests().map { "waits \(kind($0)) \(($0.trigger as? UNTimeIntervalNotificationTrigger)?.nextTriggerDate()?.description ?? "?")" }
+        try? (["at \(Date())"] + shown + waits).joined(separator: "\n").write(to: AccountBook.root.appendingPathComponent("reminders-shown.txt"), atomically: true, encoding: .utf8)
+    }
+    #endif
     private func fill(_ m: MobileModel) async {
+            #if DEBUG
+            await note()
+            #endif
             let whose = m.book.currentID?.uuidString
             // What is planned is planned anew. What was asked for again stays while its work does, and what is done need not be read about on the lock screen.
             func isOver(_ r: UNNotificationRequest) -> Bool { !isMine(r.content, m) || !NotificationPlanner.isWanted((r.content.userInfo["link"] as? String).flatMap(URL.init(string:)).flatMap(DeepLink.init), in: m.data) }

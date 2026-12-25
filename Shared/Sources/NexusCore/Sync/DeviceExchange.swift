@@ -286,18 +286,17 @@ public struct DeviceExchange {
         return report
     }
 
-    /// Puts the scores other devices share now onto the assignments, and takes off those they no longer do. This device's own are not touched.
+    /// Puts the scores other devices share now onto the assignments, and takes off those they no longer do. This device's own are not touched,
+    /// also not one from an earlier version that did not say when it was read, however equal it is to a shared one: every released Nexus Desk has those.
     @MainActor private func showScores(in store: Store, home: URL) throws {
         let m = try Self.memory(home), given = m.refuses == true ? [:] : m.given ?? [:]
         func shared(_ a: Assignment) -> SharedScore? {
             guard let id = a.schoologyID, let best = given.compactMap({ r, s in s[id].map { (r, $0) } }).max(by: { ($0.1.at, $0.0) < ($1.1.at, $1.0) }) else { return nil }
             return SharedScore(grade: best.1.grade, at: Date(timeIntervalSince1970: best.1.at / 1000), from: best.0)
         }
-        /// From before scores said when they were read, and the same as one that is shared now: that device's, not this one's.
-        func theirs(_ a: Assignment) -> Bool { guard let id = a.schoologyID, let s = a.school, let g = s.grade, s.gradeAt == nil else { return false }; return given.values.contains { $0[id]?.grade == g } }
-        let wrong = store.data.assignments.indices.filter { store.data.assignments[$0].school?.shared != shared(store.data.assignments[$0]) || theirs(store.data.assignments[$0]) }
+        let wrong = store.data.assignments.indices.filter { store.data.assignments[$0].school?.shared != shared(store.data.assignments[$0]) }
         guard !wrong.isEmpty else { return }
-        try store.mutate(stamping: false) { d in for i in wrong { let s = shared(d.assignments[i]); if theirs(d.assignments[i]) { d.assignments[i].school?.grade = nil }; if s != nil, d.assignments[i].school == nil { d.assignments[i].school = SchoologyInfo() }; d.assignments[i].school?.shared = s } }
+        try store.mutate(stamping: false) { d in for i in wrong { let s = shared(d.assignments[i]); if s != nil, d.assignments[i].school == nil { d.assignments[i].school = SchoologyInfo() }; d.assignments[i].school?.shared = s } }
     }
     /// What this device read itself, for the others. A score that does not say when it was read is from an earlier version, which could not tell
     /// whose it was: it waits until Schoology is read here again.

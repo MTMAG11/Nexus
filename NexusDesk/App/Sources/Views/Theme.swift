@@ -209,11 +209,15 @@ extension AppModel {
 
 extension View {
     /// A row that opens something: a click, and for keyboard and VoiceOver users a focusable button that Return or Space presses.
-    func rowAction(_ action: @escaping () -> Void) -> some View {
-        onTapGesture(perform: action)
+    /// A row with buttons of its own gives its `name`: it is then a group, or its action would take the place of theirs, and "Complete" would open the editor.
+    @ViewBuilder func rowAction(_ name: String? = nil, _ action: @escaping () -> Void) -> some View {
+        let row = onTapGesture(perform: action)
             .focusable(interactions: .activate)
             .onKeyPress(keys: [.return, .space]) { _ in action(); return .handled }
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction(.default, action)
+        if let name {
+            row.accessibilityElement(children: .contain).accessibilityLabel(name).accessibilityAddTraits(.isButton).accessibilityAction(.default, action)
+        } else {
+            row.accessibilityAddTraits(.isButton).accessibilityAction(.default, action)
+        }
     }
 }

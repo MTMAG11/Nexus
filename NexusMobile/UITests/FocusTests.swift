@@ -12,7 +12,8 @@ final class FocusTests: PhoneCase {
         XCTAssertTrue(see("focus-target").label.contains("Chapter 12"), "for the work it was opened from"); see("focus-45").tap(); shot("Focus, choosing"); see("focus-start").tap(); allow()
         XCTAssertTrue(see("focus-left").label.hasPrefix("44:") || see("focus-left").label.hasPrefix("45:")); shot("Focus, running")
         see("focus-pause").tap(); says("focus-left", "paused"); let held = see("focus-left").label; sleep(2); XCTAssertEqual(see("focus-left").label, held)
-        see("focus-close").tap(); see("focus-bar"); app.navigationBars.buttons.firstMatch.tap(); tab("Calendar"); see("focus-bar"); shot("Focus, elsewhere in the app")
+        see("focus-close").tap(); let bar = see("focus-bar"); let done = see("done"); XCTAssertTrue(done.isHittable && done.frame.maxY <= bar.frame.minY, "the timer hides none of the work's own buttons"); shot("Focus, beside the work's buttons")
+        app.navigationBars.buttons.firstMatch.tap(); let add = see("add-task"); XCTAssertTrue(add.isHittable && add.frame.maxY <= bar.frame.minY, "nor adding a task"); shot("Focus, on Today"); tab("Calendar"); see("focus-bar"); shot("Focus, elsewhere in the app")
         again(); see("focus-bar").tap(); says("focus-left", "paused", "it is still there after the app was closed"); see("focus-stop").tap(); see("focus-start"); see("focus-close").tap(); gone("focus-bar")
     }
     func testPlacesOpenedFromOutside() {

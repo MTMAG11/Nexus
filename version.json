@@ -7,7 +7,7 @@
   "native": {
     "target": "1.5.0",
     "mobile": "0.6.0",
-    "build": 29,
+    "build": 34,
     "stage": "development"
   },
   "milestones": {
@@ -104,6 +104,31 @@
       "build": 29,
       "date": "2026-12-26",
       "note": "whole descriptions from pages that keep them elsewhere; links open above the settings"
+    },
+    {
+      "build": 30,
+      "date": "2026-12-26",
+      "note": "Schoology pages open in the tab that fits them, their content before the course menu; Sign in again in Settings"
+    },
+    {
+      "build": 31,
+      "date": "2026-12-26",
+      "note": "an account that is not signed in no longer says it will go on reading"
+    },
+    {
+      "build": 32,
+      "date": "2026-12-26",
+      "note": "the first description with text, not the first element; the timer hides no buttons; an older backup put back is read up to date"
+    },
+    {
+      "build": 33,
+      "date": "2026-12-26",
+      "note": "a Mac's own scores from an earlier version outlive a shared grade taken back; Desk follows the Mac again after a light theme"
+    },
+    {
+      "build": 34,
+      "date": "2026-12-26",
+      "note": "the phone watches the shared folder while it is open; Complete works with VoiceOver on the Mac"
     }
   ],
   "history": [

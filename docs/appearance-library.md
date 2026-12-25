@@ -24,6 +24,22 @@ and AVIF stills (9.2 MB): the frames of one AVIF loop held in memory would be ab
 with the app in front, and never with Reduce Motion or Low Power Mode. Stills are decoded one at a time on a queue of their own: decoding a grid
 of them in Swift tasks used every thread the decoder itself waits for, and the pictures never came (`ArtFilesTests`).
 
+## App icons
+40 icons on ten shelves, all drawn in code (`Artwork/icons.py`), no letters or pictures from elsewhere. `Shared/Sources/NexusCore/Theme/AppIcons.swift` is what the apps know of them.
+
+| Command | Makes |
+|---|---|
+| `python3 -I Artwork/icons.py` | the layered `.icon` documents of Icon Composer in `NexusMobile/App/Icons`, the list in Swift, the build setting that names the alternates |
+| `python3 -I Artwork/icons.py pictures [ids]` | their pictures for the galleries, light and dark |
+| `python3 -I Artwork/icons.py sheet DIR [ids]` | each in the six looks iOS gives them (Default, Dark, Clear and Tinted, light and dark), to look at |
+
+- **iPhone:** native alternate icons, layers with Liquid Glass, own artwork for dark and for one colour. iOS shows its own notice at each change; that cannot be turned off without private interfaces.
+- **No icons from outside the app:** iOS takes only icons that are inside the signed app (`setAlternateIconName` takes the name of one). There is no supported way to register a downloaded one or a photo, so own pictures are for the Mac only.
+- **Size:** Xcode stores flattened copies of every icon beside its layers, about 2 MB each on a phone whatever is drawn. A test holds the number at 40.
+- **Mac:** the Dock and the app switcher show the chosen icon while Desk is open (`NSApplication.applicationIconImage`), or a picture of one's own, moved and enlarged in a square. The picture is in Desk's data and its backups.
+  Nothing is written into the app, whose signature covers its icon, so a closed Desk shows its own. The way around that is a Dock plug-in, code of ours that runs inside the Dock: not built.
+- **Match the theme** picks the icon that goes with a theme; every built-in theme has one (tested).
+
 ## What syncs
 Theme, tweaks, covers with their crop, and stars (`app:look|starred`). Own pictures sync when a course shows them. Trying a theme on saves nothing.
 

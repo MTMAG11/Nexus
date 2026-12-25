@@ -44,7 +44,7 @@ private struct CalendarItemActions: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .rowAction(activate)
+            .rowAction { activate() }
             .onKeyPress(keys: [.upArrow, .downArrow, .leftArrow, .rightArrow]) { press in
                 guard press.modifiers.contains(.option), model.isMovable(item) else { return .ignored }
                 switch press.key {

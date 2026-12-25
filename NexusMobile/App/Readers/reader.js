@@ -6,7 +6,7 @@ const origin = args.origin;
 const parseHTML = (t) => new DOMParser().parseFromString(t, 'text/html');
 const fetchPage = async (url) => {
   const r = await fetch(args.local ? url.replace(origin, '') : url, { credentials: 'same-origin', signal: AbortSignal.timeout(20000) });
-  const body = await r.text(); if (args.shapes && shapes.length < 3 && /\/assignment\/\d+/.test(url)) shapes.push(shape(body));
+  const body = await r.text(); if (args.shapes && shapes.length < 6 && /\/assignment\/\d+/.test(url) && ![...parseHTML(body).querySelectorAll('.info-container .info-text, .info-container .info-body')].some((e) => e.textContent.trim())) shapes.push(shape(body));
   return { status: r.status, url: args.local ? r.url.replace(location.origin, origin) : r.url, text: body };
 };
 // For a developer's own build: how an assignment's page is built, its elements and how much text each holds. Never the text.

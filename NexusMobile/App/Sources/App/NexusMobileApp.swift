@@ -50,13 +50,13 @@ struct RootView: View {
         Group {
             if let p = model.problem { ProblemScreen(text: p) }
             else if model.book.current == nil { WelcomeScreen() }
-            else if let s = Launch.value("show") { NavigationStack { if s == "appearance" { AppearanceScreen() } } }
+            else if let s = Launch.value("show") { NavigationStack { if s == "appearance" { AppearanceScreen() } else if s == "backups" { BackupScreen() } } }
             else {
                 TabView(selection: Bindable(model).tab) {
-                    TodayScreen().safeAreaInset(edge: .bottom, spacing: 0) { FocusBar() }.tabItem { Label("Today", systemImage: "sun.max") }.tag(AppTab.today)
-                    TasksScreen().safeAreaInset(edge: .bottom, spacing: 0) { FocusBar() }.tabItem { Label("Tasks", systemImage: "checklist") }.tag(AppTab.tasks)
-                    CalendarScreen().safeAreaInset(edge: .bottom, spacing: 0) { FocusBar() }.tabItem { Label("Calendar", systemImage: "calendar") }.tag(AppTab.calendar)
-                    CoursesScreen().safeAreaInset(edge: .bottom, spacing: 0) { FocusBar() }.tabItem { Label("Courses", systemImage: "books.vertical") }.tag(AppTab.courses)
+                    WithFocus { TodayScreen() }.tabItem { Label("Today", systemImage: "sun.max") }.tag(AppTab.today)
+                    WithFocus { TasksScreen() }.tabItem { Label("Tasks", systemImage: "checklist") }.tag(AppTab.tasks)
+                    WithFocus { CalendarScreen() }.tabItem { Label("Calendar", systemImage: "calendar") }.tag(AppTab.calendar)
+                    WithFocus { CoursesScreen() }.tabItem { Label("Courses", systemImage: "books.vertical") }.tag(AppTab.courses)
                     #if NEXUS_ONE
                     SchoolTab(room: room).tabItem { Label("Schoology", systemImage: "graduationcap") }.tag(AppTab.school)
                     #endif
@@ -84,7 +84,7 @@ struct RootView: View {
         #endif
         .task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(5)); model.tick() } }
         .onChange(of: phase, initial: true) { _, p in
-            if p == .background { model.finishSharing(); model.meetSafari(); model.leaveGlance(); NexusMobileApp.askForRefresh() }
+            if p == .background { model.watchFolder(nil); model.finishSharing(); model.meetSafari(); model.leaveGlance(); NexusMobileApp.askForRefresh() }
             guard p == .active else { return }
             model.tick(); model.settleFocus()
             Task { await Live.show(model.focus); await model.showClasses() }
@@ -94,6 +94,12 @@ struct RootView: View {
             }
         }
     }
+}
+
+/// The timer that runs, under a screen and in nobody's way: laid over it, it hid the screen's own buttons (seen on a real phone, 2026-12-26).
+private struct WithFocus<S: View>: View {
+    @ViewBuilder var screen: S
+    var body: some View { VStack(spacing: 0) { screen; FocusBar() } }
 }
 
 /// A place opened from outside, with a way back to where the student was.

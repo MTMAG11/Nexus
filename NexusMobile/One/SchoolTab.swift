@@ -99,7 +99,8 @@ struct SchoolWatch: ViewModifier {
     }
     func body(content: Content) -> some View {
         content
-            .onAppear { model.gatherExtension = { await room.gather(model) }; model.nudgeExtension = { room.fit(model); room.wake() } }
+            .onAppear { model.gatherExtension = { await room.gather(model) }; model.nudgeExtension = { room.fit(model); room.wake() }
+                model.visitSchool = { u in room.fit(model); guard let b = room.browser else { return false }; b.visit(u); model.visit = nil; model.tab = .school; return true } }
             .onChange(of: model.school.isReading) { _, r in if !r { room.nudge() } }
             .onChange(of: model.book.current?.readsGrades) { _, _ in room.nudge() }
             .onChange(of: model.tab == .school, initial: true) { _, here in if here { room.fit(model) } }

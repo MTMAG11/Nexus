@@ -266,7 +266,7 @@ import XCTest
         let t = FolderTransport(folder: f), w = ExchangeWatch(), now = Date(); func news(_ s: Double) async -> Bool { await w.hasNews(t, mine: "desk.x", anywayAfter: 60, now: now.addingTimeInterval(s)) }
         var n = await news(0); XCTAssertTrue(n, "nobody has looked yet"); try await t.write("phone.x", Data([1])); await w.begins(t, mine: "desk.x")
         n = await news(11); XCTAssertFalse(n); try await t.write("desk.x", Data([1])); n = await news(22); XCTAssertFalse(n, "its own file is no news")
-        try await t.write("phone.x", Data([1, 2])); n = await news(25); XCTAssertFalse(n, "looked a moment ago"); n = await news(33); XCTAssertTrue(n, "the other device wrote")
+        try await t.write("phone.x", Data([1, 2])); n = await news(25); XCTAssertFalse(n, "looked a moment ago"); w.stirred(); n = await news(25); XCTAssertTrue(n, "unless the folder itself said so"); n = await news(36); XCTAssertTrue(n, "the other device wrote")
         await w.begins(t, mine: "desk.x"); n = await news(44); XCTAssertFalse(n); n = await news(75); XCTAssertTrue(n, "and after a while in any case")
     }
     func testAChangeThatWaitsIsKnownToBeDue() async throws {

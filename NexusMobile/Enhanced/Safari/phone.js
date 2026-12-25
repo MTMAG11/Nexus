@@ -20,6 +20,9 @@ html[data-nexus-rail]:not([data-nexus-app]) body{padding-bottom:calc(60px + env(
 html:not([data-nexus-app]) #nexus-ext-rail{top:auto!important;left:0!important;right:0!important;bottom:0!important;width:100%!important}
 html body{-webkit-text-size-adjust:100%;min-width:0!important}
 :is(#body,#wrapper,#container,#main,#main-inner,#content-wrapper,#main-content-wrapper,#center-wrapper,#center-inner,#center-top,#right-column,#right-column-inner,#sidebar-left,#sidebar-left-inner):not([data-nx-hidden]){display:block!important;float:none!important;position:static!important;width:auto!important;min-width:0!important;max-width:100vw!important;margin-left:0!important;margin-right:0!important;box-sizing:border-box}
+/* What was opened comes first; the course's own menu, a screen high, after it. */
+#container:not([data-nx-hidden]):has(>#sidebar-left){display:flex!important;flex-direction:column!important}
+#container>#sidebar-left{order:1}
 #main,#right-column:not(#main *){padding-left:10px!important;padding-right:10px!important}
 #main img,#main video,#main iframe{max-width:100%}
 #header,#header header,#header nav{width:100%!important;min-width:0!important;max-width:100vw!important;box-sizing:border-box}

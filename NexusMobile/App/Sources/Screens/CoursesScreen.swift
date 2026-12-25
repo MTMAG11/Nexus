@@ -105,7 +105,7 @@ struct CourseScreen: View {
             .screen(look).navigationTitle("").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Menu {
                 Button("Customize", systemImage: "paintbrush") { editing = true }
-                if let u = link(c) { Button("Open in Schoology", systemImage: "arrow.up.right") { page = SchoolLink(url: u, title: c.name) } }
+                if let u = link(c) { Button("Open in Schoology", systemImage: "arrow.up.right") { page = model.schoolLink(u, title: c.name) } }
             } label: { Image(systemName: "ellipsis.circle") }.accessibilityLabel("Course options").accessibilityIdentifier("course-options") } }
             .sheet(isPresented: $editing) { CourseEditor(base: c) }
             .sheet(item: $page) { SchoolPage(link: $0) }
@@ -192,7 +192,7 @@ private struct Materials: View {
                             if open.contains(f) {
                                 ForEach(folders[f]!) { a in
                                     NavigationLink(value: WorkEntry.Ref.assignment(a.id)) { HStack(spacing: 12) { Image(systemName: a.isAssessment ? "checklist" : "doc.text").foregroundStyle(look.quiet).frame(width: 22); Text(a.title).lineLimit(2); Spacer() }.padding(.leading, 30).padding(.trailing, 14).frame(minHeight: 44).contentShape(Rectangle()) }.buttonStyle(.plain)
-                                    ForEach(a.resources, id: \.self) { r in ResourceRow(link: r) { if let u = URL(string: r.url) { if SchoolSession.isSchool(u) { page = SchoolLink(url: u, title: r.title) } else { openURL(u) } } }.padding(.leading, 44) }
+                                    ForEach(a.resources, id: \.self) { r in ResourceRow(link: r) { if let u = URL(string: r.url) { if SchoolSession.isSchool(u) { page = model.schoolLink(u, title: r.title) } else { openURL(u) } } }.padding(.leading, 44) }
                                 }
                             }
                         }

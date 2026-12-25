@@ -246,7 +246,8 @@
         if (label && !dueText) dueText = text(label);
       });
     }
-    const description = readableText(doc.querySelector(SELECTORS.newDescription) || doc.querySelector(SELECTORS.classicDescription));
+    // Here too an empty one can come first (found at a real school, 2026-12-26: most of its assignments seemed to have no description).
+    const description = [SELECTORS.newDescription, SELECTORS.classicDescription].flatMap((s) => [...doc.querySelectorAll(s)]).map(readableText).find(Boolean) || '';
     if (!title) {
       result.warnings.push('The assignment title was not found.');
       return;

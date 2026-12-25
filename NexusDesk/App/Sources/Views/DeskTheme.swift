@@ -66,20 +66,31 @@ extension AppModel {
         let spec = Themes.resolve(look: look, presets: data.presets, systemIsDark: systemIsDark)
         return DeskTheme(spec, following: look?.theme == nil || look?.theme == "system")
     }
-    /// A scheme to force, or nil to follow the Mac.
-    func forcedScheme(_ theme: DeskTheme) -> ColorScheme? {
+    /// The scheme of every window. Never nil: after a light theme SwiftUI keeps the content light when it is told nil, also on a dark Mac.
+    func forcedScheme(_ theme: DeskTheme) -> ColorScheme {
         let t = tryingTheme ?? data.preferences.look?.theme
-        return t == nil || t == "system" ? nil : (theme.isDark ? .dark : .light)
+        return t == nil || t == "system" ? (MacLook.shared.isDark ? .dark : .light) : (theme.isDark ? .dark : .light)
     }
+}
+
+/// Whether the Mac itself is dark now, whatever theme a window wears.
+@MainActor @Observable final class MacLook {
+    static let shared = MacLook()
+    private(set) var isDark = false
+    @ObservationIgnored private var watch: NSKeyValueObservation?
+    private init() {
+        look()
+        watch = NSApplication.shared.observe(\.effectiveAppearance) { _, _ in Task { @MainActor in MacLook.shared.look() } }
+    }
+    private func look() { let d = NSApplication.shared.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua; if d != isDark { isDark = d } }
 }
 
 /// Puts the theme on a whole window: scheme, tint, type design, the environment the components read, and the window ground.
 struct DeskThemed: ViewModifier {
     @Environment(AppModel.self) private var model
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func body(content: Content) -> some View {
-        let desk = model.deskTheme(systemIsDark: scheme == .dark)
+        let desk = model.deskTheme(systemIsDark: MacLook.shared.isDark)
         content
             .environment(\.desk, desk)
             .tint(desk.accent)

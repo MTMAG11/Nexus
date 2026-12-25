@@ -161,7 +161,7 @@ private struct ThemeCell: View {
     var id: String
     @State private var hover = false
     var body: some View {
-        let spec = Themes.resolve(look: { var l = model.data.preferences.look ?? LookState(); l.theme = id; if model.tryingTheme != id { l.accent = nil }; return l }(), presets: model.data.presets, systemIsDark: scheme == .dark)
+        let spec = Themes.resolve(look: { var l = model.data.preferences.look ?? LookState(); l.theme = id; if model.tryingTheme != id { l.accent = nil }; return l }(), presets: model.data.presets, systemIsDark: MacLook.shared.isDark)
         let t = DeskTheme(spec, following: id == "system"), worn = (model.data.preferences.look?.theme ?? "system") == id, chosen = model.tryingTheme.map { $0 == id } ?? worn
         VStack(alignment: .leading, spacing: 6) {
             Button { model.tryingTheme = worn ? nil : id } label: {

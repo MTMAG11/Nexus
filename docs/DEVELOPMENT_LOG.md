@@ -638,3 +638,16 @@ The owner was out and the phone out of reach; everything here is simulators, thi
 - **Tests of the late evening:** shared core 592 in each of four time zones; phone suite 98 touch and unit tests and 3 for a pair of phones, of which 1 failed at first (a task dragged to another day, on an overloaded Mac): repeated alone six times, five passed and one ran out of time before
   its end, the drop itself did not fail again; combined app 10 of 11, the eleventh ("told not to notify") passed earlier the same evening and was not repeated. Two of them failed at first: one waited six seconds for a sign-out on a busy Mac and passed when repeated; one left the
   app before its first reading was over, and now waits for it. Three devices 22 of 22; real Chrome 10 of 10 scripts; upgrades from 1.4.4 and 1.3.8; Desk's own checks and a Release build.
+
+## 2026-12-25 to 26, night: versions put right, the real phone, app icons (Claude Opus 5.6, Claude Code)
+
+- **Versions.** Two tracks: the extension on its own (1.4.6), Mac and phone together towards 1.5.0 with one build counter. Milestones were named afterwards from the commits and say so; none was a release (`docs/versioning.md`).
+- **The real phone, build 24 to 29.** App Group registered and signed. The first reading at the real school showed one course of seven: winter break had left six without work. It shows all after one page now.
+  A reading ended by an update waited half an hour before it went on, and a faster pace made Schoology ask for a pause that was shown as a failure: both fixed. In the end 249 of 249 assignments, compared by value with the older app.
+- **Descriptions.** The phone's own record said "incomplete": 81 descriptions had seemingly been removed at once, and the rule against believing that had held. Behind it, at that school hardly any assignment page's description was recognised, in Chrome either, and only the first words were kept.
+  Fixed on invented pages; **not yet confirmed at the real school**.
+- **Account and lock screen.** A reminder answered after another account was opened could still be put off for an hour in the wrong account, and the class countdown stayed until the app was next opened: fixed. Next Class told the schedule on a locked phone, and a widget's tick worked there: both ask for the phone to be unlocked.
+- **Icons.** 44 drawn, 40 kept, all looked at in six looks. The first build was 219 MB larger; Apple's flattened copies cannot be left out, so four were dropped and the rest made as small as they get.
+- **The drag that failed now and then** was the test's: it took hold while the screen was still moving. 36 drags of 36 worked with three simulators running, before the test was changed.
+- **iPhone Mirroring** worked for about two minutes: sign-in and one icon were done through it. Then it closed, and afterwards took no more touches in the background; the owner did not answer the request for the whole screen, so the rest of `docs/phone-session.md` is still to do.
+- **Mistakes on the way.** The browser checks were run at once and met on one port, again; run one after the other they passed. A flag for the open settings outlived a change of account; the combined app's test found it.

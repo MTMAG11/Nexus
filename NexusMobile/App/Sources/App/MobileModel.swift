@@ -21,6 +21,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
     @ObservationIgnored private(set) var home: URL?
     @ObservationIgnored let exchange = ExchangeRunner()
     @ObservationIgnored let watch = ExchangeWatch()
+    @ObservationIgnored var folderWatch: FolderWatch?
     let introductions = Introductions()
     @ObservationIgnored let reminders = Reminders()
     @ObservationIgnored private var glancing: Task<Void, Never>?
@@ -47,6 +48,14 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
     /// Has the extension inside this app hand over what it keeps, or take what waits for it. Nothing where there is none.
     @ObservationIgnored var gatherExtension: () async -> Void = {}
     @ObservationIgnored var nudgeExtension: () -> Void = {}
+    /// Shows a page in the Schoology tab, where the extension makes it fit a phone. False where there is no such tab or nobody is signed in.
+    @ObservationIgnored var visitSchool: (URL) -> Bool = { _ in false }
+    /// Nil: it is on screen already. Files stay on top of what was being read, so that closing them leads back to it.
+    func schoolLink(_ u: URL, title: String) -> SchoolLink? {
+        let isFile = u.path.contains("/attachment") || !u.pathExtension.isEmpty
+        if !isFile, visitSchool(u) { return nil }
+        return SchoolLink(url: u, title: title)
+    }
     var wantsSetup = false
     /// Another clock than the school's, while travelling.
     var showsLocalTime = false

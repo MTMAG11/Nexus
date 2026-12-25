@@ -241,7 +241,7 @@ struct SessionRow: View {
             Spacer()
         }
         .hoverRow()
-        .rowAction { model.editor = .session(session, isNew: false) }
+        .rowAction(name) { model.editor = .session(session, isNew: false) }
         .contextMenu {
             Button("Edit…") { model.editor = .session(session, isNew: false) }
             Menu("Move to") {

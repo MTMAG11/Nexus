@@ -10,7 +10,7 @@ import NexusArt
     private static var watch: NSKeyValueObservation?
     private struct Key: Equatable { var icon: DeskIcon?, dark: Bool }
     /// The Mac's own setting. A theme changes the windows and not the app, so this is not the look of any one window.
-    static var dark: Bool { NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua }
+    static var dark: Bool { MacLook.shared.isDark }
 
     static func wear(_ model: AppModel) {
         if watch == nil { watch = NSApp.observe(\.effectiveAppearance) { [weak model] _, _ in Task { @MainActor in if let model { wear(model) } } } }

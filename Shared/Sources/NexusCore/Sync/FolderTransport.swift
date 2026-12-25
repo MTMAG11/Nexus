@@ -8,7 +8,17 @@ public struct FolderTransport: SyncTransport {
 
     public func names() async throws -> [String] {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        return try FileManager.default.contentsOfDirectory(atPath: folder.path).map { name in
+        // Asked for through a coordinator, so that iCloud Drive looks at the folder itself and not only at what is here of it.
+        let folder = folder
+        let all = try await coordinated { c in
+            var problem: NSError?, result: Result<[String], Error> = .failure(StoreError("The folder could not be read."))
+            c.coordinate(readingItemAt: folder, options: .withoutChanges, error: &problem) { u in result = Result { try FileManager.default.contentsOfDirectory(atPath: u.path) } }
+            if let problem { throw problem }
+            return try result.get()
+        }
+        return all.map { name in
+            // Here, but another device has written it again since.
+            if name.hasSuffix(DeviceExchange.suffix), let s = try? folder.appendingPathComponent(name).resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]).ubiquitousItemDownloadingStatus, s != .current { try? FileManager.default.startDownloadingUbiquitousItem(at: folder.appendingPathComponent(name)) }
             // iCloud Drive's placeholder for a file that is not here yet: ".name.icloud"
             guard name.hasPrefix("."), name.hasSuffix(".icloud") else { return name }
             let real = String(name.dropFirst().dropLast(7))

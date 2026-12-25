@@ -82,6 +82,12 @@ final class OneTests: PhoneCase {
     }
 
     /// A course's name and the theme, in both directions; and all of it is still there after the app was closed.
+    /// An assignment's own page opens in the tab that makes it fit a phone, not as the school's page for a desk.
+    func testPagesOpenWhereTheyFit() {
+        enter(); press("row-Map quiz prep"); press("open-school"); XCTAssertTrue(app.tabBars.buttons["Schoology"].wait(for: \.isSelected, toEqual: true, timeout: 5)); web("Study the map", 25); XCTAssertFalse(app.buttons["Close"].exists)
+        let says = app.webViews.staticTexts["Study the map."].firstMatch, menu = app.webViews.links["Course menu 0"].firstMatch; XCTAssertTrue(says.isHittable, "the work itself, without scrolling"); XCTAssertGreaterThan(menu.frame.minY, says.frame.maxY, "the course's menu comes after it"); shot("page-in-tab")
+        tab("Tasks"); XCTAssertTrue(app.buttons["edit"].waitForExistence(timeout: 5), "back leads to the assignment")
+    }
     func testLooksFollowInBothDirections() {
         enter(); tab("Schoology"); web("World History", 25); sleep(2)
         tab("Courses"); press("course-Biology"); app.buttons["course-options"].tap(); app.buttons["Customize"].tap(); let f = see("nickname"); focus(f); f.typeText("Life"); app.buttons["save"].tap(); tab("Schoology"); web("Life", 20, "a name given in Nexus"); shot("named")

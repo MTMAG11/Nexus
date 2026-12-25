@@ -36,7 +36,7 @@ struct TaskRow: View {
             if isPriority { Image(systemName: "star.fill").foregroundStyle(Theme.warm).help("Priority for today") }
         }
         .hoverRow()
-        .rowAction { model.editor = .task(task, isNew: false) }
+        .rowAction(task.title) { model.editor = .task(task, isNew: false) }
         .contextMenu {
             if !task.isCompleted { Button("Focus on This") { model.focusOn(.task(task.id)) } }
             Button(isPriority ? "Remove from Today's Priorities" : "Make a Priority for Today") {
@@ -135,7 +135,7 @@ private struct OpenOnClick: ViewModifier {
     func body(content: Content) -> some View {
         if enabled {
             content
-                .rowAction { model.editor = .assignment(assignment, isNew: false) }
+                .rowAction(assignment.title) { model.editor = .assignment(assignment, isNew: false) }
                 .contextMenu { AssignmentMenu(ids: [assignment.id]) }
         } else {
             content

@@ -58,7 +58,7 @@ extension MobileModel {
     /// there, for the student to delete.
     func stopSync() async {
         guard let id = book.currentID else { return }
-        SyncState.forget(id); sync.folderName = nil; introductions.clear()
+        SyncState.forget(id); sync.folderName = nil; introductions.clear(); watchFolder(nil)
         await exchange.stop()
         do { try Secrets.write(nil, .pairing, id); try Secrets.write(nil, .join, id) } catch { notice = Notice(text: "The pairing code could not be removed. \(error.localizedDescription)") }
         if book.currentID == id, !sync.isOn { sync = SyncState() }
@@ -138,7 +138,13 @@ extension MobileModel {
     /// While the app is open: something the Mac wrote appears by itself, without closing and opening the app.
     func lookForNews() {
         guard let id = book.currentID, let store, sync.isOn, !exchange.isDue, pairingKey != nil, UIApplication.shared.applicationState == .active else { return }
+        watchFolder(SyncState.folder(id))
         Task { if (try? await inFolder(id) { await self.watch.hasNews($0, mine: DeviceExchange.name(store.replica), anywayAfter: 60) }) == true, book.currentID == id, !exchange.isDue { await syncDevices() } }
+    }
+    /// Watched only while the app is open; nil ends it.
+    func watchFolder(_ folder: URL?) {
+        guard transport == nil, folderWatch?.folder != folder else { return }
+        folderWatch?.end(); folderWatch = folder.map { FolderWatch($0) { Task { @MainActor [weak self] in self?.watch.stirred() } } }
     }
     /// A change made just before leaving the app is sent before iOS puts it to sleep.
     func finishSharing() {

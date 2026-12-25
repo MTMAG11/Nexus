@@ -138,7 +138,7 @@ import NexusCore
                     w.observe(\.isLoading) { [weak self] v, _ in Task { @MainActor in self?.loading = v.isLoading; self?.changed(.loading) } }, w.observe(\.canGoBack) { [weak self] v, _ in Task { @MainActor in self?.canGoBack = v.canGoBack } }]
         web = w; controller?.didOpenWindow(self); controller?.didFocusWindow(self); controller?.didOpenTab(self); controller?.didActivateTab(self, previousActiveTab: nil)
         // Nobody has signed in here yet: begin where that school signs in. The common address alone would ask for the school again.
-        if p.user == nil, p.school.hostIsOpen, !p.school.start.isEmpty, let u = URL(string: p.school.start) { wanted = first; hasAsked = true; w.load(URLRequest(url: u)) } else { show(first) }
+        if p.user == nil, p.school.hostIsOpen, !p.school.start.isEmpty, let u = URL(string: p.school.start) { wanted = first; hasAsked = true; w.load(URLRequest(url: u)) } else if let u = next { next = nil; visit(u) } else { show(first) }
     }
     private func changed(_ p: WKWebExtension.TabChangedProperties) { controller?.didChangeTabProperties(p, for: self) }
 
@@ -150,6 +150,9 @@ import NexusCore
         guard let place, let web else { return }; problem = nil; wanted = view
         web.load(URLRequest(url: URL(string: place.base.absoluteString + "/home#nexus/" + view)!))      // on the home page already: only the part after # changes, and nothing is loaded again
     }
+    /// The page of one assignment or course, asked for elsewhere in the app. Before there is a page, it is the first one.
+    func visit(_ u: URL) { guard let web else { next = u; return }; wanted = nil; problem = nil; web.load(URLRequest(url: u)) }
+    @ObservationIgnored private var next: URL?
     /// One of Schoology's pages exactly as the school made it.
     func original(_ path: String = "home") { guard let place, let web else { return }; wanted = nil; problem = nil; web.load(URLRequest(url: place.base.appendingPathComponent(path))) }
     func again() { guard let web else { return }; problem = nil; if let r = lost { lost = nil; web.load(r) } else if web.url == nil { show(first) } else if wasForm, let u = web.url { web.load(URLRequest(url: u)) } else { web.reload() } }

@@ -67,7 +67,7 @@ struct BackupScreen: View {
                 if let file { ShareLink("Save “\(file.lastPathComponent)”", item: file) }
             } footer: { Text(locks ? "At least \(Backup.minimumPasswordLength) characters. A forgotten password cannot be recovered." : "Your work, marks, recorded grades and pictures. Without a password, anyone who has the file can read it.") }
             Section {
-                Button("Restore from a backup") { if let p = Launch.value("restore") { choose(URL(fileURLWithPath: p)) } else { picking = true } }.accessibilityIdentifier("restore")
+                Button("Restore from a backup") { if let p = Launch.value("restore") { choose(URL(fileURLWithPath: NSString(string: p).expandingTildeInPath)) } else { picking = true } }.accessibilityIdentifier("restore")
                 if done { Text("Restored.") }
             } footer: { Text("Replaces what is in this account. A copy of it is kept on the phone first, and recorded grades are only added to. Backups from Nexus Desk work too.") }
             if let problem { Section { Text(problem).foregroundStyle(look.danger) } }

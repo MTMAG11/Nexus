@@ -85,16 +85,17 @@ import XCTest
         let (h, s) = try alpha(#"{"grades":{},"work":{},"gradesFrom":"../x"}"#); XCTAssertTrue(GradeShare.write(snap("A", at: 9, me), to: grades(h))); try DeviceExchange.settle(s, home: h)
         XCTAssertNil(GradeShare.read(in: grades(h))); XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: grades(h).path).contains { $0.hasPrefix("unknown-device-") })
     }
-    /// A score from before scores said when they were read may be anyone's: shown, never sent as one's own, and given back to whoever does share it.
-    func testAScoreOfUnknownOriginIsNotSent() async throws {
+    /// A score from before scores said when they were read is kept as this device's, whatever another one shares and
+    /// takes back (a Mac lost 37 of its own that way). It is not sent until Schoology is read here again.
+    func testAScoreFromAnEarlierVersionIsKeptButNotSent() async throws {
         func scored(_ s: Store, at: Date?) throws { var i = ImportPayload.Item(title: "Lab"); i.schoologyId = "81001"; i.courseId = "7101"; i.host = me.host; i.grade = "18/20"; try s.mutate { d in ExtensionImport.apply(ImportPayload(format: ImportPayload.formatName, formatVersion: 1, courses: [.init(id: "7101", name: "Biology")], assignments: [i], account: self.me), to: &d); d.assignments[0].school?.gradeAt = at } }
         let hb = try home(), b = try store(hb, me, task: "b"), x = DeviceExchange(account: me, key: PairingKey()), t = DeviceExchangeTests.Memory()
         try scored(b, at: nil); XCTAssertTrue(GradeShare.write(snap("B", at: 9, me), to: grades(hb))); try DeviceExchange.shareGrades(true, home: hb)
         XCTAssertEqual(try x.envelope(b.data, replica: b.replica, home: hb).scores, [:]); XCTAssertEqual(b.data.assignments[0].school?.score, "18/20")
         let ha = try home(), a = try store(ha, me, task: "a"); try scored(a, at: Date()); try DeviceExchange.shareGrades(true, home: ha); try await x.run(a, via: t, home: ha); try await x.run(b, via: t, home: hb)
-        XCTAssertNil(b.data.assignments[0].school?.grade, "it was A's"); XCTAssertEqual(b.data.assignments[0].school?.score, "18/20")
-        try DeviceExchange.shareGrades(false, home: ha, now: Date().addingTimeInterval(1)); try await x.run(a, via: t, home: ha); try await x.run(b, via: t, home: hb); XCTAssertNil(b.data.assignments[0].school?.score, "gone with A's answer")
-        try scored(b, at: nil); var i = ImportPayload.Item(title: "Lab"); i.schoologyId = "81001"; i.courseId = "7101"; i.host = me.host; i.grade = "18/20"
+        XCTAssertEqual(b.data.assignments[0].school?.grade, "18/20", "still its own"); XCTAssertNotNil(b.data.assignments[0].school?.shared, "and A's beside it")
+        try DeviceExchange.shareGrades(false, home: ha, now: Date().addingTimeInterval(1)); try await x.run(a, via: t, home: ha); try await x.run(b, via: t, home: hb); XCTAssertNil(b.data.assignments[0].school?.shared, "A's is gone"); XCTAssertEqual(b.data.assignments[0].school?.score, "18/20", "its own is not")
+        var i = ImportPayload.Item(title: "Lab"); i.schoologyId = "81001"; i.courseId = "7101"; i.host = me.host; i.grade = "18/20"
         try b.mutate { ExtensionImport.apply(ImportPayload(format: ImportPayload.formatName, formatVersion: 1, assignments: [i], account: self.me), to: &$0) }; XCTAssertNotNil(b.data.assignments[0].school?.gradeAt, "read here again, it is this device's")
     }
     /// A device whose clock is a year ahead cannot make its reading the last word.

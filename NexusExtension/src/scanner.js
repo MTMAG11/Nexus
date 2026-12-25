@@ -77,9 +77,9 @@
     return (level === 'cold' && mode === 'full' ? FULL_COLD_HOURS : MAX_AGE_HOURS[level]) * HOUR;
   }
 
-  /** Goes up when pages are read better than before, so that what was read worse is read once more. 2: descriptions kept elsewhere on the page. */
-  const READER = 2;
-  const readPoorly = (cached) => (cached.readBy || 1) < READER && !!(cached.cut || /(\u2026|\.{3})\s*$/.test(cached.description || '') || (cached.absent || []).includes('description'));
+  /** Goes up when pages are read better than before, so that what was read worse is read once more. 2: descriptions kept elsewhere on the page. 3: an empty one before the real one. */
+  const READER = 3;
+  const readPoorly = (cached) => (cached.readBy ?? 1) < READER && !!(cached.cut || /(\u2026|\.{3})\s*$/.test(cached.description || '') || (cached.absent || []).includes('description'));
 
   /** Does this assignment's own page need reading? */
   function needsDetail(item, cached, mode, now, wanted) {

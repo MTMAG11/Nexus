@@ -4,7 +4,7 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-25, late evening, on `feature/mobile-alpha`.
+Last updated: 2026-12-26, during the real-device session, on `feature/mobile-alpha`.
 
 ## State
 
@@ -22,7 +22,7 @@ Last updated: 2026-12-25, late evening, on `feature/mobile-alpha`.
 | **Nexus One**, the one iPhone app (owner, 2026-12-25): native screens and the redesigned Schoology together, one sign-in, one reader, one answer about grades. Replaces Nexus Mobile and Enhanced Schoology when the owner says so | `mobile-one-app.md` |
 | How the phone app is made, run, installed | `mobile.md`; the extension on iPhone: `mobile-schoology.md` |
 | Focus timer, widgets, Live Activities and Dynamic Island, Shortcuts, links, reminders with buttons; the timer, widgets, links and reminders on the Mac too | `outside-the-app.md` |
-| 48 moving artworks, 32 themes, My Library, in every product | `appearance-library.md` |
+| 48 moving artworks, 32 themes, My Library, in every product; 40 app icons for iPhone and the Mac's Dock | `appearance-library.md` |
 | Breaks, short days, cancelled classes, school calendars | `calendar.md` |
 | Sharing between a person's own devices through a folder; the extension on a phone through the App Group | `sync.md` |
 | Defects found and fixed | `audit-mobile-alpha.md` |
@@ -30,7 +30,9 @@ Last updated: 2026-12-25, late evening, on `feature/mobile-alpha`.
 ## Seen on real devices, and not
 
 - **Seen** (18 Pro Max, iOS 27.3, 2026-12-24 and 25, in the two older apps): sign-in, real work, courses, grades, school search, a real PDF, theme kept, a real reminder, Schoology's own header, Messages and Notifications; joining the Mac through iCloud Drive; a change on the phone reaching the Mac within a minute.
-- **Not seen:** Nexus One beyond installing and opening; anything that needs the App Group (widgets, Safari sharing with the app); Dynamic Island, Shortcuts; answering a reminder; the Mac's changes reaching an open phone; the camera; grade
+- **Nexus One, seen 2026-12-25 and 26:** installed and signed with the App Group; sign-in to the real school (one touch, no password); 7 courses and 249 assignments, compared with Nexus Dev by value: no difference but the owner's own marks, which are not moved yet;
+  a reading broken off goes on; an app icon changed and shown by iOS. The phone holds build 29.
+- **Not seen:** whether build 29 reads whole descriptions at the owner's school (`page-shapes.txt`, below); widgets, Safari sharing with the app; Dynamic Island, Shortcuts; answering a reminder; the Mac's changes reaching an open phone; the camera; grade
   sharing; offline; background refresh; VoiceOver by ear; Desk's widgets in the widget gallery. **All of it is in one list: `phone-session.md`.**
 - **Never tried, on purpose:** handing in work, posting.
 - A Google school asks for one touch after the app was fully closed. Schoology's session is a cookie without a date; `WebStores` holds each account's store while the app runs. Never make a `WKWebsiteDataStore(forIdentifier:)` elsewhere: letting go of
@@ -42,6 +44,9 @@ Last updated: 2026-12-25, late evening, on `feature/mobile-alpha`.
 - Scores belong to the device that read them: one received from another is kept apart (`shared`), never exported or passed on, and goes when that device withdraws.
 - Missing work stays visible until dealt with, in every product; old work of unknown state is not called missing.
 - Overdue is `Assignment.isOverdue`; `WorkCounts` the one definition of the counts; `DueDate` of a deadline's day.
+- A reminder carries the account it is for (`Reminders.owner`); one of another account's does nothing. What tells or changes something of the student's asks for an unlocked phone (`authenticationPolicy`).
+- Never claim something is gone from a page because it was not found there: at the owner's school every assignment page seemed to have no description. `NexusParser.describedBy` looks for the beginning the list shows. When pages are read better, raise `READER` in `scanner.js`.
+- A developer's build writes `Library/Application Support/Nexus/page-shapes.txt` after a reading: how three assignment pages are built, elements and lengths only, no text.
 - Answers to a notification finish on the main thread (`Reminders.swift`): the `async` forms ended the app when it had been closed.
 - `nx:look` holds only sync stamps; the looks are in the backup. A restore does not push looks until they are changed (intended).
 - History was rewritten once (messages only) on 2026-12-18: `history-rewrite-2026-12-18.md`. Never again without the owner.
@@ -75,6 +80,10 @@ Last updated: 2026-12-25, late evening, on `feature/mobile-alpha`.
 - Real Chrome plus a real Schoology account can only be exercised by the owner.
 - iPhone: a note edited on two devices while apart keeps the later text only. Sharing goes through a folder; iCloud's own database is not built (it needs a paid Apple membership).
 - In released builds only, fixed on the branch: Desk's Settings > General > "Text beside the icon" freezes Desk. Leave it at none until a Desk with the fix is installed.
+- iPhone icons cost about 2 MB each whatever is drawn (Apple stores flattened copies beside the layers): 40 make the app some 90 MB larger. The Mac shows a chosen icon only while Desk is open.
+- A free Apple account's signature lasts seven days: what was installed on 2026-12-25 stops opening on 2027-01-01 until it is installed again. The data stays.
+- The phone accepts three apps of such an account, so there is no room for a test runner; touches go through iPhone Mirroring or the owner.
+- Switching accounts drops what was snoozed in the first; its planned reminders come back with it.
 - An open browser tab is not reused; the extension drops themes beyond 60 and takes moving pictures up to 2 MB (its storage is 10 MB); a deadline saved before 1.4.3.1 as local midnight is read on the Mac's zone.
 
 ## Waiting for the owner

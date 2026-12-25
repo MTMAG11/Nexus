@@ -47,6 +47,8 @@ import Foundation
 @MainActor public final class ExchangeWatch {
     private var seen: String?, tried = Date.distantPast, looked = Date.distantPast, isLooking = false
     public init() {}
+    /// The place itself said that something moved: the next look need not wait its turn.
+    public func stirred() { looked = .distantPast }
     /// Before an exchange begins, not after it: what arrives while it runs is then still news.
     public func begins(_ place: SyncTransport, mine: String) async { tried = Date(); seen = await place.glance(except: mine) }
     public func hasNews(_ place: SyncTransport, mine: String, anywayAfter wait: Double, now: Date = Date(), between: Double = 10) async -> Bool {

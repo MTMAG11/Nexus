@@ -89,6 +89,16 @@ With **Nexus Desk Dev**, not the released Desk.
 
 Overnight, plugged in: does the app read Schoology by itself? iOS decides when; it has never been seen to. In the morning, Settings says when it last read.
 
+## 10. App icons (5 min)
+
+| | Do | Right when |
+|---|---|---|
+| 10.1 | Settings › Appearance › Icons: one from each of three shelves | iOS says it changed; the home screen shows it (seen with Aurora, 2026-12-26) |
+| 10.2 | Hold the home screen › Edit › Customize: Default, Dark, Clear, Tinted | It stays readable in each |
+| 10.3 | "Match the theme" on, then another theme | The icon goes along |
+| 10.4 | Restart the phone | The icon stays |
+| 10.5 | Reset | The Nexus icon is back |
+
 ## Afterwards
 
 - What failed goes into `docs/audit-mobile-alpha.md`; pictures and logs from the phone are not kept or committed.

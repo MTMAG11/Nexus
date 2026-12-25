@@ -103,7 +103,7 @@ struct AssignmentScreen: View {
     /// Schoology's own pages open inside Nexus, signed in; everything else goes to the browser.
     private func open(_ url: String, title: String) {
         guard let u = URL(string: url) else { return }
-        if SchoolSession.isSchool(u) { page = SchoolLink(url: u, title: title) } else { openURL(u) }
+        if SchoolSession.isSchool(u) { page = model.schoolLink(u, title: title) } else { openURL(u) }
     }
 }
 struct ResourceRow: View {

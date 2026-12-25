@@ -10,13 +10,15 @@ struct SettingsScreen: View {
     @State private var removing = false
     @State private var leaving = false
     @State private var stoppingGrades = false
+    /// Signed in once, and the school has ended it: reading would only fail again.
+    private func isOut(_ a: PhoneAccount) -> Bool { a.webSession != nil && model.school.problem == .signedOut }
     var body: some View {
         NavigationStack {
             Form {
                 if let a = model.book.current {
                     Section("Account") {
                         HStack { VStack(alignment: .leading, spacing: 2) { Text(a.name).font(.headline); Text(status(a)).font(.footnote).foregroundStyle(look.quiet) }; Spacer(); if model.school.isReading { ProgressView() } }.accessibilityElement(children: .combine).accessibilityIdentifier("account")
-                        if model.isConnected { Button("Read Schoology now") { Task { await model.readSchoology() } }.disabled(model.school.isReading) }
+                        if isOut(a) { Button("Sign in again") { signingIn = true }.accessibilityIdentifier("sign-in-again") } else if model.isConnected { Button("Read Schoology now") { Task { await model.readSchoology() } }.disabled(model.school.isReading) }
                         if a.kind != .sample {
                             if a.webSession == nil { Button(a.school == nil ? "Connect Schoology" : "Sign in again") { signingIn = true }.accessibilityIdentifier("connect"); if a.school == nil { Button("Set up from your Mac") { model.wantsSetup = true } } }
                             else { Toggle("Read my grades", isOn: Binding { a.readsGrades } set: { if $0 { model.setGrades(true) } else { stoppingGrades = true } }).accessibilityIdentifier("read-grades"); Button("Sign out of Schoology") { leaving = true } }
@@ -54,9 +56,9 @@ struct SettingsScreen: View {
     }
     private func status(_ a: PhoneAccount) -> String {
         if let p = model.school.problem { return p.title }
+        guard model.isConnected else { return "Not connected to Schoology" }
         if model.school.gradesFailed { return "Read, but the grades did not answer" }
         if model.school.isUnfinished { return "Partly read. It goes on when you come back" }
-        guard model.isConnected else { return "Not connected to Schoology" }
         return model.school.lastRead.map { "Read " + $0.formatted(.relative(presentation: .named)) } ?? "Not read yet"
     }
 }

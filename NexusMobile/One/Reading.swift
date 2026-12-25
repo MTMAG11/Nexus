@@ -13,7 +13,7 @@ struct Reading {
     private func items(_ k: [String: Any]) -> [String: [String: Any]] { k["items"] as? [String: [String: Any]] ?? [:] }
     var ids: Set<String> { Set(items(kept).keys) }
     /// How well each page was read: scanner.js, READER.
-    var readBy: [String: Int] { items(kept).mapValues { ($0["item"] as? [String: Any])?["readBy"] as? Int ?? 1 } }
+    var readBy: [String: (by: Int, description: Int)] { items(kept).mapValues { let i = $0["item"] as? [String: Any]; return (i?["readBy"] as? Int ?? 1, (i?["description"] as? String ?? "").count) } }
 
     /// Adds one reading. A long one comes in several rounds, and a short one says nothing of the rest, so what was there before stays.
     func add(_ whole: [String: Any], at: Double, grades: Bool) throws {
