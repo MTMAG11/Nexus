@@ -5,7 +5,7 @@
 #   scripts/sim-test.sh only "<device>" <Class[/test]>...     some tests on one device
 #   scripts/sim-test.sh only "<device>" with LABEL=unit      the unit tests
 #   SCHEME=EnhancedSchoology LAB=1 with "only": the Schoology prototype's tests
-#   NOBUILD=1 to use the last build, LABEL=name for a second one at the same time, DARK=1 for the tour in the dark theme
+#   NOBUILD=1 to use the last build, LABEL=name for a second one at the same time, THEME=<id> for the tour in another theme
 set -uo pipefail
 cd "$(dirname "$0")/.."
 export DEVELOPER_DIR="${DEVELOPER_DIR:-$(ls -d /Applications/Xcode*.app/Contents/Developer | tail -1)}"
@@ -36,7 +36,7 @@ run() { # label, device, tests...
   # Nexus Mobile beside it, for the test of both, when it has been built.
   beside=0; [ "$SCHEME" = EnhancedSchoology ] && case "$*" in *testSharesWithNexus*) ;; *) false;; esac && [ -d DD/Build/Products/Debug-iphonesimulator/NexusMobile.app ] && xcrun simctl install "$(udid "$d")" DD/Build/Products/Debug-iphonesimulator/NexusMobile.app 2>/dev/null && beside=1
   rm -rf "out/$l.xcresult" "out/shots-$l"
-  TEST_RUNNER_BESIDE=$beside TEST_RUNNER_LABPORT="$LABPORT" TEST_RUNNER_TOUR_DARK="${DARK:-0}" perl -e 'alarm shift; exec @ARGV' "$LIMIT" xcodebuild test-without-building -project NexusMobile.xcodeproj -scheme "$SCHEME" -destination "platform=iOS Simulator,name=$d" -derivedDataPath DD -resultBundlePath "out/$l.xcresult" "${only[@]}" > "out/$l.log" 2>&1
+  TEST_RUNNER_BESIDE=$beside TEST_RUNNER_LABPORT="$LABPORT" TEST_RUNNER_TOUR_THEME="${THEME:-}" perl -e 'alarm shift; exec @ARGV' "$LIMIT" xcodebuild test-without-building -project NexusMobile.xcodeproj -scheme "$SCHEME" -destination "platform=iOS Simulator,name=$d" -derivedDataPath DD -resultBundlePath "out/$l.xcresult" "${only[@]}" > "out/$l.log" 2>&1
   rc=$?; [ $rc != 142 ] || say "$l TIMED OUT after ${LIMIT}s"
   [ $rc != 0 ] || grep -qE "' (passed|skipped) \(" "out/$l.log" || { rc=9; say "$l RAN NOTHING: is the test in the last build?"; }      # xcodebuild calls that a success
   say "$l on $d: $([ $rc = 0 ] && echo passed || echo "FAILED ($rc)"), $(grep -c "' passed (" "out/$l.log") passed, $(grep -c "' failed (" "out/$l.log") failed, $(grep -c "' skipped (" "out/$l.log") skipped, $((SECONDS-s))s"

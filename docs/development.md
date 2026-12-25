@@ -45,7 +45,11 @@ Xcode in /Applications if `xcode-select` points elsewhere. Nothing depends on wh
 |---|---|---|
 | `nexus-desk.yml` | `NexusDesk/**`, `Shared/**`, `Contracts/**`, `version.json`, the sync fixture and manifest, the written protocol, `scripts/**`, itself change | Swift tests, the shared core compiled for iOS, app build |
 | `nexus-extension.yml` | `NexusExtension/**`, `Shared/Sources/NexusCore/Sync/**`, the protocol, `scripts/**`, itself change | static checks, test pages, package |
+| `nexus-mobile.yml` | `NexusMobile/**`, `Shared/**`, `Contracts/**`, the extension's source or itself change | all phone apps compiled, and the unit tests in a simulator |
 | `repository.yml` | every push and pull request | `scripts/check-repo.sh` |
+
+On `main` and `feature/mobile-alpha`. Each ends in a **Result** job (`scripts/ci-verdict.sh`): red means the code failed, grey means GitHub had
+no Mac free and nothing was tried. Run a grey one again; it says nothing about the code.
 
 All can be started by hand (**Actions › Run workflow**). Nothing publishes anything. The product workflows are
 path-filtered, so they are not suitable as *required* status checks; if branch protection is ever added, require

@@ -726,6 +726,24 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   delete mem['nx:grades:' + SCOPE];
 }
 
+// ---- every theme that comes with Nexus: what is typed, chosen and ticked can be read and seen, whatever its style draws (2026-12-25: white lists in
+// Dungeon with pale words in them, and Above the Clouds, a light theme, with the dark fields and white circles of the glass style)
+{
+  const T = NexusThemes, cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); cv.canvas.width = cv.canvas.height = 1;
+  const lay = (under, over) => { cv.fillStyle = under; cv.fillRect(0, 0, 1, 1); cv.fillStyle = over; cv.fillRect(0, 0, 1, 1); return '#' + [...cv.getImageData(0, 0, 1, 1).data].slice(0, 3).map((n) => n.toString(16).padStart(2, '0')).join(''); };
+  const box = document.createElement('div'); box.innerHTML = '<div class="card"><input type="search" value="a"><select><option>a</option></select><button class="btn">a</button><button class="chip">a</button><button class="chip" aria-pressed="true">a</button><input type="checkbox" class="tick"></div>';
+  (find('.nx') || document.body).getRootNode() === document ? document.body.append(box) : find('.nx').getRootNode().append(box); box.className = 'nx'; const bad = [];
+  for (const id of new Set([...T.BUILTIN.map((t) => t.id), ...NexusArtThemes.map((t) => t[0])])) {
+    const t = T.resolve ? T.resolve({ themeId: id }) : T.BUILTIN.find((x) => x.id === id); NexusStyles.themeElement(box, t); box.style.transition = 'none';
+    for (const e of box.querySelectorAll('input,select,button')) {
+      e.style.transition = 'none'; const c = getComputedStyle(e), on = lay(t.colors.surface, c.backgroundColor);
+      if (e.classList.contains('tick')) { if (parseFloat(c.borderTopWidth) > 0 && Math.max(T.contrast(lay(on, c.borderTopColor), t.colors.surface), T.contrast(on, t.colors.surface)) < 1.7) bad.push([id, 'tick', c.borderTopColor, on]); }
+      else if (c.backgroundImage === 'none' && T.contrast(lay(on, c.color), on) < 4.5) bad.push([id, e.tagName, c.color, on]);
+    }
+  }
+  box.remove(); check('in every theme, fields, lists, buttons and ticks can be read', bad, []);
+}
+
 // ---- empty state (a brand-new install)
 Object.keys(mem).forEach((k) => delete mem[k]); await store.init(); mem['nx:settings'] = NexusSettings.sanitize({ onboarded: true }); mem['nx:schema'] = 2;
 await wait(450);

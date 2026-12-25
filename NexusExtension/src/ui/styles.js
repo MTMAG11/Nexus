@@ -666,6 +666,7 @@
     el.style.setProperty('--nx-on-accent', root.NexusThemes.contrast('#ffffff', theme.colors.accent) >= 4.5 ? '#ffffff' : '#000000');
     el.style.colorScheme = theme.base;
     el.setAttribute('data-nx-skin', theme.skin || 'classic');
+    el.setAttribute('data-nx-base', theme.base);
     el.setAttribute('data-nx-texture', theme.texture || 'none');
     el.toggleAttribute('data-nx-blur', theme.blur > 0 && theme.surfaceAlpha < 1);
     if (theme.motion === 'reduced') el.setAttribute('data-nx-motion', 'reduced'); else el.removeAttribute('data-nx-motion');

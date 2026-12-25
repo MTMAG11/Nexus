@@ -2,7 +2,7 @@ import XCTest
 
 /// Opens every screen and keeps a picture of it, for looking at. Fails only if a screen cannot be reached.
 final class TourTests: PhoneCase {
-    private var look: [String] { ProcessInfo.processInfo.environment["TOUR_DARK"] == "1" ? ["-theme", "nexus-dark"] : [] }
+    private var look: [String] { ProcessInfo.processInfo.environment["TOUR_THEME"].flatMap { $0.isEmpty ? nil : ["-theme", $0] } ?? [] }
 
     func testTourToday() {
         launch(args: look); see("day-line"); shot("01-today"); app.swipeUp(); shot("02-today-lower")

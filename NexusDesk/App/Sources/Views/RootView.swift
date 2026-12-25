@@ -12,6 +12,16 @@ struct RootView: View {
 
     private static let groups: [[Section]] = [[.dashboard, .schedule, .calendar], [.tasks, .school, .projects], [.inbox]]
 
+    /// Small text straight on the page needs a quieter picture than pages whose text is on cards do.
+    private var veil: Double {
+        switch model.section {
+        case .calendar, .schedule: 0.62
+        case .dashboard: desk.style.panel == .window ? 0 : 0.5
+        case .tasks, .inbox: desk.style.panel == .window || desk.style.panel == .card ? 0 : 0.5
+        default: 0
+        }
+    }
+
     var body: some View {
         @Bindable var model = model
         NavigationSplitView {
@@ -31,7 +41,7 @@ struct RootView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(DeskBackdrop())
+            .background(DeskBackdrop(veil: veil))
             .navigationTitle(model.section.rawValue)
             .toolbar { toolbarContent }
             .modifier(HideTitle())

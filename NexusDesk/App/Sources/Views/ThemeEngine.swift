@@ -150,6 +150,7 @@ struct SeededRandom {
 /// What is behind every page: the theme's ground, its texture, and the picture, gradient or colour it asks for. The picture is
 /// the checked copy the extension shared (`LookState.backgroundArt`); with none, a picture or library background is simply absent.
 struct DeskBackdrop: View {
+    var veil = 0.0
     @Environment(\.desk) private var desk
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -162,7 +163,7 @@ struct DeskBackdrop: View {
                 art(b)
                 // Whatever the picture is, the page stays readable: the page's own colour sits over it.
                 // A theme made with artwork already says how much of it may show.
-                if (b.kind == "picture" || b.kind == "library"), desk.spec.art == nil { desk.bg.opacity(0.4) }
+                if (b.kind == "picture" || b.kind == "library"), veil > 0 || desk.spec.art == nil { desk.bg.opacity(max(veil, desk.spec.art == nil ? 0.4 : 0)) }
             }
             TextureView(kind: desk.style.texture, dark: desk.isDark)
         }

@@ -79,9 +79,9 @@ struct AssignmentScreen: View {
             }
             .safeAreaInset(edge: .bottom) {
                 HStack(spacing: 10) {
-                    if let u = a.url { Button { open(u, title: a.title) } label: { Label("Schoology", systemImage: "arrow.up.right").lineLimit(1).frame(maxWidth: .infinity, minHeight: 34) }.buttonStyle(.bordered).accessibilityLabel("Open in Schoology").accessibilityIdentifier("open-school") }
+                    if let u = a.url { Button { open(u, title: a.title) } label: { ViewThatFits { Label("Schoology", systemImage: "arrow.up.right").lineLimit(1); Image(systemName: "arrow.up.right") }.frame(maxWidth: .infinity, minHeight: 34) }.buttonStyle(.bordered).accessibilityLabel("Open in Schoology").accessibilityIdentifier("open-school") }
                     if !e.isDone { FocusButton(target: .assignment(id)) }
-                    DoneButton(done: e.isDone) { withAnimation(.snappy) { model.setDone(e.id, !e.isDone) } }
+                    DoneButton(done: e.isDone) { withAnimation(.snappy) { model.setDone(e.id, !e.isDone) } }.layoutPriority(1)
                 }
                 .padding(.horizontal, 16).padding(.vertical, 8).background(look.ground)
             }
@@ -134,7 +134,7 @@ struct DoneButton: View {
     @Environment(\.look) private var look
     var done: Bool, action: () -> Void
     var body: some View {
-        Button(action: action) { Label(done ? "Done" : "Mark done", systemImage: done ? "checkmark.circle.fill" : "circle").frame(maxWidth: .infinity, minHeight: 34).foregroundStyle(done ? look.ink : look.onAccent) }
+        Button(action: action) { Label(done ? "Done" : "Mark done", systemImage: done ? "checkmark.circle.fill" : "circle").lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 34).foregroundStyle(done ? look.ink : look.onAccent) }
             .buttonStyle(.borderedProminent).tint(done ? look.raised : look.accent).accessibilityIdentifier("done").sensoryFeedback(.success, trigger: done) { !$0 && $1 }
     }
 }

@@ -24,8 +24,9 @@
 & .card>h2:first-child{margin:calc(-16px*var(--s)) calc(-16px*var(--s)) 10px;padding:3px 10px;border-bottom:2px solid var(--nx-border);background:repeating-linear-gradient(0deg,var(--nx-surface2) 0 2px,var(--nx-surface) 2px 4px);font-size:.95em}
 & .btn,& .chip{box-shadow:inset 1px 1px 0 #fff,inset -1px -1px 0 rgba(0,0,0,.4);background:var(--nx-surface2);border-color:var(--nx-border)}
 & .btn:active:not(:disabled){box-shadow:inset -1px -1px 0 #fff,inset 1px 1px 0 rgba(0,0,0,.4)}
-& .btn.quiet{box-shadow:none;background:none;text-decoration:underline}& .btn.primary{background:var(--nx-accent)}
+& .btn.quiet{box-shadow:none;background:none;text-decoration:underline}& .btn.primary,& .chip[aria-pressed=true]{background:var(--nx-accent)}
 & input,& select,& textarea{box-shadow:inset 2px 2px 0 rgba(0,0,0,.2);background:#fffdf6}
+&[data-nx-base=dark] :is(input,select,textarea){background-color:var(--nx-bg)}&[data-nx-base=dark] :is(.btn,.chip):not(:active){box-shadow:inset 1px 1px 0 rgba(255,255,255,.28),inset -1px -1px 0 rgba(0,0,0,.5)}&[data-nx-base=dark] :is(.card,.ccard,.modal){box-shadow:3px 3px 0 rgba(0,0,0,.4)}
 & .tabs{border-bottom:2px solid var(--nx-border);gap:2px}& .tabs button{border:2px solid var(--nx-border);border-bottom:0;background:var(--nx-surface2);margin-bottom:0}
 & .tabs button[aria-selected=true]{background:var(--nx-surface);box-shadow:0 2px 0 var(--nx-surface)}
 & .cactions{border-top:2px solid var(--nx-border)}`),
@@ -44,7 +45,7 @@
 & .sechead h2{background:var(--nx-surface);padding:0 8px;font-size:.95em}& .sechead .btn{background:var(--nx-surface);text-decoration:underline}
 & .dayline .blk,& .weekline .wk{border-radius:0;box-shadow:inset 0 0 0 2px var(--nx-border),inset 0 9px 0 var(--c);padding-top:13px}
 & .dayline .blk.plain{border:2px solid var(--nx-border);box-shadow:none}& .dayline .nowmark span{border-radius:0}
-& .tick{border-radius:0;border:2px solid var(--nx-border);background:#fffdf6}
+& .tick{border-radius:0;border:2px solid var(--nx-border);background:#fffdf6}&[data-nx-base=dark] .tick:not(:checked){background:var(--nx-bg)}
 & .settings .card,& .overview .card{background:var(--nx-surface);border:2px solid var(--nx-border);padding:16px}& .now .lead{border-left-width:10px}`),
     cover('retro', 'background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.22) 0 2px,transparent 2px 6px)!important;border-bottom:2px solid var(--nx-border)'),
 
@@ -61,7 +62,7 @@
 & .side a:hover,& .side .navbtn:hover{background:color-mix(in srgb,var(--nx-accent) 18%,transparent)}
 & .side a[aria-current=page]{background:var(--nx-accent);color:var(--nx-on-accent)}& .side a[aria-current=page]::before{content:"> "}
 & .rail .ritem{border-radius:0}& .rail .ritem[aria-current=page]{background:var(--nx-accent);color:var(--nx-on-accent)}
-& .card,& .ccard,& .modal,& .panel{border:1px solid var(--nx-border);box-shadow:none;background:transparent}
+& .card,& .ccard,& .modal,& .panel{border:1px solid var(--nx-border);box-shadow:none;background:color-mix(in srgb,var(--nx-bg) 86%,transparent)}
 & .card>h2:first-child{margin:calc(-16px*var(--s)) calc(-16px*var(--s)) 10px;padding:2px 1ch;border-bottom:1px solid var(--nx-border);background:var(--nx-surface2);font-size:.9em;font-weight:600;letter-spacing:.04em}
 & .card>h2:first-child::before{content:"\\250C\\2500 ";color:var(--nx-accent)}
 & .btn,& .chip{background:transparent;border:0;padding:0 1ch;color:var(--nx-text);box-shadow:none;min-height:0}
@@ -122,7 +123,7 @@
 & .dayline .blk,& .weekline .wk{background:none;box-shadow:inset 0 0 0 1px var(--nx-border),inset 0 2px 0 var(--c);border-radius:6px}
 & .dayline .blk.cur{box-shadow:inset 0 0 0 1px var(--c)}& .dayline .blk.plain{border-color:var(--nx-border)}
 & .graderail .v{font-weight:400}& .sechead h2{font-weight:500;color:var(--nx-text-muted)}`),
-    cover('midnight', 'background-color:#000!important;background-image:linear-gradient(180deg,transparent 55%,color-mix(in srgb,var(--nx-course,var(--nx-accent)) 55%,#000))!important;box-shadow:inset 0 -2px 0 var(--nx-course,var(--nx-accent))'),
+    cover('midnight', 'background-color:var(--nx-bg)!important;background-image:linear-gradient(180deg,transparent 30%,color-mix(in srgb,var(--nx-course,var(--nx-accent)) 60%,var(--nx-bg)))!important;box-shadow:inset 0 -2px 0 var(--nx-course,var(--nx-accent))'),
 
     // ---- Pastel: soft shapes, no outlines
     S('pastel', `& .side a,& .side .navbtn,& .btn,& .chip{border-radius:999px}& .card{border:0;background:var(--nx-card)}
@@ -144,10 +145,10 @@
     cover('y2k', 'background-image:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.12) 48%,rgba(0,0,0,.08) 52%,rgba(255,255,255,.2)),repeating-linear-gradient(90deg,rgba(255,255,255,.14) 0 1px,transparent 1px 5px)!important;text-shadow:0 1px 2px rgba(0,0,0,.45)'),
 
     // ---- Glass: translucent panels over a soft field
-    S('glass', `& .card,& .ccard{border-color:rgba(255,255,255,.17)}& .ccard{background:var(--nx-card)}
+    S('glass', `& .card,& .ccard{border-color:color-mix(in srgb,var(--nx-text) 17%,transparent)}& .ccard{background:var(--nx-card)}
 & .side{background:color-mix(in srgb,var(--nx-sidebar) 68%,transparent);border-right:1px solid rgba(255,255,255,.12)}
-& .btn:not(.primary){background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.18)}& .btn.quiet{background:none;border-color:transparent}
-& input,& select,& textarea{background:rgba(10,16,30,.45);border-color:rgba(255,255,255,.2)}& .tick:not(:checked){background:transparent;border-color:rgba(255,255,255,.55)}& select option{background:#25304a}
+& .btn:not(.primary){background:color-mix(in srgb,var(--nx-text) 7%,transparent);border-color:color-mix(in srgb,var(--nx-text) 18%,transparent)}& .btn.quiet{background:none;border-color:transparent}
+& input,& select,& textarea{background-color:color-mix(in srgb,var(--nx-bg) 55%,transparent);border-color:color-mix(in srgb,var(--nx-text) 24%,transparent)}& .tick:not(:checked){background:transparent;border-color:color-mix(in srgb,var(--nx-text) 55%,transparent)}& select option{background:var(--nx-surface)}
 & .modal,& .lookpop,& .palette .box{background:var(--nx-surface)}
 @supports not (backdrop-filter:blur(1px)){& .card,& .ccard,& .side{background:var(--nx-surface)}}
 @media (prefers-reduced-transparency:reduce){& .card,& .ccard,& .side{background:var(--nx-surface);backdrop-filter:none}}`),
@@ -159,7 +160,7 @@
 & .card>h2:first-child{border-bottom:1px solid var(--nx-border);padding-bottom:6px}
 & .side{border-right:1px solid var(--nx-border)}& .side a,& .side .navbtn{border-radius:0}
 & .side a[aria-current=page]{background:none;outline:1px solid var(--nx-accent);outline-offset:-3px;color:var(--nx-accent)}
-& .btn,& .chip{background:transparent;border-color:var(--nx-border)}& .btn.primary{background:var(--nx-accent)}& .btn.quiet{border-color:transparent}
+& .btn,& .chip{background:transparent;border-color:var(--nx-border)}& .btn.primary,& .chip[aria-pressed=true]{background:var(--nx-accent)}& .btn.quiet{border-color:transparent}
 & .list>li{border-top-style:dotted}& .ccard{border-color:var(--nx-border)}`),
     cover('blueprint', 'background-image:linear-gradient(rgba(255,255,255,.22) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.22) 1px,transparent 1px)!important;background-size:16px 16px!important;border-bottom:1px solid var(--nx-border)'),
 
