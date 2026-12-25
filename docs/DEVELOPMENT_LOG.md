@@ -620,3 +620,7 @@ The owner chose one app. Joined before anything new was built: one reader, one a
   bar icon.
 - **The rare minute of waiting in touch tests is not the app.** It came back on a quiet Mac, about once in twenty openings of the sign-in page. Caught with a debugger while it waited: no layer of any window had an animation, and the app used no processor time.
   XCTest had missed that an animation was over. Two guesses at a cause in the app (the artwork's film, the loading wheel) were tried or checked and were wrong; nothing was changed for them. Such a run passes, but needs a longer limit.
+- **Tests of the night:** shared core 591 in each of four time zones; phone suite 91, of which 2 failed at first and passed when run again (one read a field while it was still being typed into, now waits; the other was an error from inside Apple's
+  frameworks, not seen again in three rounds); combined app 6 of 6; upgrade of Nexus Mobile to the combined app, no value lost; Enhanced Schoology 5 of 5; iPad 1 of 1; three devices 22 of 22; real Chrome 10 of 10 scripts, upgrades from 1.3.6, 1.3.8, 1.4.3, 1.4.3.1 and 1.4.4;
+  Desk's own checks. The browser check for looks and presets once ran out of its time and was run again whole: 43 of 43.
+- GitHub's first Mobile run found what this Mac could not: the root view of the combined app was too long an expression for Xcode 26. Split.
