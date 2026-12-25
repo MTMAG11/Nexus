@@ -31,11 +31,16 @@ struct Tick: View {
     }
 }
 
+/// On a wide screen a row opens its work beside the list instead of over it.
+private struct BesideKey: EnvironmentKey { static let defaultValue: ((WorkEntry.Ref) -> Void)? = nil }
+extension EnvironmentValues { var openBeside: ((WorkEntry.Ref) -> Void)? { get { self[BesideKey.self] } set { self[BesideKey.self] = newValue } } }
+
 /// One thing to do: tick, what, which course, when.
 struct WorkRow: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
     @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.openBeside) private var beside
     var entry: WorkEntry
     var showsCourse = true
     /// False under a heading that already names the day.
@@ -47,28 +52,29 @@ struct WorkRow: View {
         HStack(alignment: .center, spacing: 2) {
             Tick(done: entry.isDone, color: color) { withAnimation(.snappy(duration: 0.24)) { model.setDone(entry.id, !entry.isDone) } }
                 .accessibilityLabel(entry.isDone ? "Mark not done: \(entry.title)" : "Mark done: \(entry.title)").accessibilityIdentifier("tick-\(entry.title)")
-            NavigationLink(value: entry.id) {
-                let words = VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.title).strikethrough(entry.isDone).foregroundStyle(entry.isDone ? look.quiet : look.ink).lineLimit(type.isAccessibilitySize ? 4 : 2).multilineTextAlignment(.leading)
-                    HStack(spacing: 5) {
-                        if entry.isStarred { Image(systemName: "star.fill").foregroundStyle(look.warning).accessibilityLabel("Priority today") }
-                        if entry.isMissing { Text("Missing").fontWeight(.semibold).foregroundStyle(look.danger) }
-                        if entry.isAssessment { Text("Test").fontWeight(.semibold) }
-                        if showsCourse, let course { Circle().fill(color).frame(width: 7, height: 7).accessibilityHidden(true); Text(course.nickname ?? course.name).lineLimit(1) }
-                        else if case .task = entry.id, showsCourse { Text("My task") }
-                        if entry.priority == .high { Text("High").foregroundStyle(look.danger) }
-                    }
-                    .font(.footnote).foregroundStyle(look.quiet)
-                }
-                let when = Text(due).font(.footnote).monospacedDigit().foregroundStyle(entry.isOverdue ? look.danger : look.quiet)
-                if type.isAccessibilitySize { VStack(alignment: .leading, spacing: 4) { words; if !due.isEmpty { when } }.frame(maxWidth: .infinity, alignment: .leading) }
-                else { HStack(alignment: .center) { words; Spacer(minLength: 8); when.lineLimit(1).layoutPriority(1) } }
-            }
+            Group { if let beside { Button { beside(entry.id) } label: { label(course, color, due) } } else { NavigationLink(value: entry.id) { label(course, color, due) } } }
             .buttonStyle(.plain).accessibilityIdentifier("row-\(entry.title)")
         }
         .padding(.vertical, 5).padding(.trailing, 14).padding(.leading, 4)
         .contentShape(Rectangle())
         .contextMenu { WorkMenu(entry: entry) }
+    }
+    @ViewBuilder private func label(_ course: Course?, _ color: Color, _ due: String) -> some View {
+        let words = VStack(alignment: .leading, spacing: 2) {
+            Text(entry.title).strikethrough(entry.isDone).foregroundStyle(entry.isDone ? look.quiet : look.ink).lineLimit(type.isAccessibilitySize ? 4 : 2).multilineTextAlignment(.leading)
+            HStack(spacing: 5) {
+                if entry.isStarred { Image(systemName: "star.fill").foregroundStyle(look.warning).accessibilityLabel("Priority today") }
+                if entry.isMissing { Text("Missing").fontWeight(.semibold).foregroundStyle(look.danger) }
+                if entry.isAssessment { Text("Test").fontWeight(.semibold) }
+                if showsCourse, let course { Circle().fill(color).frame(width: 7, height: 7).accessibilityHidden(true); Text(course.nickname ?? course.name).lineLimit(1) }
+                else if case .task = entry.id, showsCourse { Text("My task") }
+                if entry.priority == .high { Text("High").foregroundStyle(look.danger) }
+            }
+            .font(.footnote).foregroundStyle(look.quiet)
+        }
+        let when = Text(due).font(.footnote).monospacedDigit().foregroundStyle(entry.isOverdue ? look.danger : look.quiet)
+        if type.isAccessibilitySize { VStack(alignment: .leading, spacing: 4) { words; if !due.isEmpty { when } }.frame(maxWidth: .infinity, alignment: .leading) }
+        else { HStack(alignment: .center) { words; Spacer(minLength: 8); when.lineLimit(1).layoutPriority(1) } }
     }
 }
 

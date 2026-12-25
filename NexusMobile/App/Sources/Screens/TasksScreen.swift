@@ -1,8 +1,26 @@
 import SwiftUI
 import NexusCore
 
-/// Everything to do, Schoology's and yours, in one list.
+/// Everything to do, Schoology's and yours, in one list. On an iPad what is touched opens beside it.
 struct TasksScreen: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    @Environment(\.horizontalSizeClass) private var width
+    @State private var shown: WorkEntry.Ref?
+    var body: some View {
+        if width == .regular {
+            HStack(spacing: 0) {
+                TaskList().environment(\.openBeside) { shown = $0 }.frame(minWidth: 340, maxWidth: 430)
+                Divider().ignoresSafeArea()
+                NavigationStack {
+                    Group { switch shown { case .assignment(let id)?: AssignmentScreen(id: id); case .task(let id)?: TaskScreen(id: id); case nil: EmptyNote(symbol: "checklist", title: "", text: "Choose something on the left.").frame(maxWidth: .infinity, maxHeight: .infinity).screen(look) } }.workDestinations()
+                }
+                .id(shown)
+            }
+        } else { TaskList() }
+    }
+}
+private struct TaskList: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
     @State private var filter = WorkListFilter.all

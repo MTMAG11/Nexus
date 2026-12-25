@@ -4,6 +4,7 @@ import NexusCore
 struct TodayScreen: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
+    @Environment(\.horizontalSizeClass) private var width
     @State private var showsSettings = false
     @State private var adding = false
 
@@ -18,19 +19,11 @@ struct TodayScreen: View {
                         ConnectionLine()
                     }
                     ZoneQuestion()
-                    DayLineView()
-                    if let v = groups[.starred] { WorkPanel(title: "Priorities", entries: v) }
-                    if let v = groups[.overdue] { WorkPanel(title: sections.first { $0.kind == .overdue }?.title ?? "", entries: v, color: look.danger) }
-                    if let v = groups[.today] { WorkPanel(title: "Due today", entries: v) }
-                    if let v = groups[.tomorrow] { WorkPanel(title: "Tomorrow", entries: v, saysDay: false) }
-                    if model.work.isEmpty {
-                        Panel { EmptyNote(symbol: "tray", title: "Nothing here yet", text: "Add a task below, or connect Schoology in Settings to see your schoolwork.", action: ("Open Settings", { showsSettings = true })) }
-                    } else if groups[.starred] == nil, groups[.overdue] == nil, groups[.today] == nil, groups[.tomorrow] == nil {
-                        Panel { EmptyNote(symbol: "checkmark", title: "Nothing due today or tomorrow", text: soon.isEmpty ? "No open work ahead either." : "What comes next is below.") }
-                    }
-                    if !soon.isEmpty { WorkPanel(title: "Coming up", entries: Array(soon.prefix(3))) }
+                    if width == .regular {
+                        HStack(alignment: .top, spacing: 22) { DayLineView().frame(maxWidth: 400); VStack(alignment: .leading, spacing: 22) { lists(sections, groups, soon) }.frame(maxWidth: .infinity) }
+                    } else { DayLineView(); lists(sections, groups, soon) }
                 }
-                .padding(.horizontal, 16).padding(.bottom, 12)
+                .padding(.horizontal, 16).padding(.bottom, 12).frame(maxWidth: 1100).frame(maxWidth: .infinity)
             }
             .refreshable { await model.readSchoology() }
             .screen(look).workDestinations()
@@ -41,6 +34,18 @@ struct TodayScreen: View {
         }
         .sheet(isPresented: $showsSettings) { SettingsScreen() }
         .sheet(isPresented: $adding) { AddTaskSheet() }
+    }
+    @ViewBuilder private func lists(_ sections: [WorkSection], _ groups: [WorkSection.Kind: [WorkEntry]], _ soon: [WorkEntry]) -> some View {
+        if let v = groups[.starred] { WorkPanel(title: "Priorities", entries: v) }
+        if let v = groups[.overdue] { WorkPanel(title: sections.first { $0.kind == .overdue }?.title ?? "", entries: v, color: look.danger) }
+        if let v = groups[.today] { WorkPanel(title: "Due today", entries: v) }
+        if let v = groups[.tomorrow] { WorkPanel(title: "Tomorrow", entries: v, saysDay: false) }
+        if model.work.isEmpty {
+            Panel { EmptyNote(symbol: "tray", title: "Nothing here yet", text: "Add a task below, or connect Schoology in Settings to see your schoolwork.", action: ("Open Settings", { showsSettings = true })) }
+        } else if groups[.starred] == nil, groups[.overdue] == nil, groups[.today] == nil, groups[.tomorrow] == nil {
+            Panel { EmptyNote(symbol: "checkmark", title: "Nothing due today or tomorrow", text: soon.isEmpty ? "No open work ahead either." : "What comes next is below.") }
+        }
+        if !soon.isEmpty { WorkPanel(title: "Coming up", entries: Array(soon.prefix(3))) }
     }
     private func subtitle(_ g: [WorkSection.Kind: [WorkEntry]]) -> String {
         let due = (g[.today] ?? []).count + (g[.starred] ?? []).filter { $0.day == model.today }.count

@@ -1,0 +1,13 @@
+import XCTest
+
+/// What an iPad's width is used for. Skipped on a phone.
+final class PadTests: PhoneCase {
+    override func setUpWithError() throws { try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .pad, "for an iPad") }
+    func testWorkOpensBesideTheList() {
+        launch(); shot("iPad, today"); app.buttons["Tasks"].firstMatch.tap(); see("row-Chapter 12 reading questions").tap(); see("done"); XCTAssertTrue(el("row-Practice piano, 30 minutes").isHittable, "the list is still there"); shot("iPad, tasks")
+        see("row-Practice piano, 30 minutes").tap(); see("task-title"); see("done").tap(); XCTAssertTrue(el("task-title").exists)
+        app.buttons["Calendar"].firstMatch.tap(); shot("iPad, calendar"); app.buttons["Courses"].firstMatch.tap(); shot("iPad, courses")
+        XCUIDevice.shared.orientation = .landscapeLeft; app.typeKey("1", modifierFlags: .command); see("day-line"); shot("iPad, today, wide"); app.typeKey("n", modifierFlags: .command); see("new-task"); app.buttons["Cancel"].tap()
+        app.typeKey("f", modifierFlags: [.command, .shift]); see("focus-start"); shot("iPad, focus")
+    }
+}

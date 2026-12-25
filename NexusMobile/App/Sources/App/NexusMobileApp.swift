@@ -8,6 +8,13 @@ import NexusCore
     init() { let m = MobileModel(); _model = State(initialValue: m); Commands.model = m; Commands.run = { await m.obey($0) } }
     var body: some Scene {
         WindowGroup { RootView().environment(model) }
+            .commands {
+                CommandGroup(replacing: .newItem) { Button("New Task") { model.open(.add(nil)) }.keyboardShortcut("n") }
+                CommandMenu("Go") {
+                    Button("Today") { model.open(.today) }.keyboardShortcut("1"); Button("Tasks") { model.open(.tasks) }.keyboardShortcut("2"); Button("Calendar") { model.open(.calendar(nil)) }.keyboardShortcut("3"); Button("Courses") { model.open(.courses) }.keyboardShortcut("4")
+                    Divider(); Button("Focus Timer") { model.focusOn(nil) }.keyboardShortcut("f", modifiers: [.command, .shift]); Button("Appearance") { model.open(.appearance) }.keyboardShortcut("t", modifiers: [.command, .shift])
+                }
+            }
             .backgroundTask(.appRefresh(Self.refresh)) { await model.refreshInBackground() }
     }
     static let refresh = "com.nexusdesk.mobile.refresh"
