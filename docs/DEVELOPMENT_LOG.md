@@ -588,3 +588,12 @@ gaps in Mobile. The owner allowed use of the Nexus apps on their phone and a dev
 - **Found by the phone's first test:** a grid of thumbnails decoded in Swift tasks used every thread the picture decoder waits for, and nothing arrived again. One queue now, with a test that asks for all of them at once.
 - Moving pictures went on playing behind the sign-in sheet; they stop now.
 - **Mistakes on the way.** The combined app was tested with an extension built for the real Schoology and failed everywhere; the script refuses that now. `device.sh check` said the phone answered from remembered details; it asks the phone now.
+
+## 2026-12-25, evening: outside the app, and everyday work (Claude Opus 5.6, Claude Code)
+
+- Focus timer, widgets, Live Activities, Shortcuts, links, quiet hours and alert buttons on iPhone and iPad; the timer, widgets, links and the same reminders on the Mac. `docs/outside-the-app.md`.
+- iPad: the day beside the work, work beside its list, keyboard shortcuts.
+- Quick add understands repeats and courses. Several pieces of work at once on the phone, taken back with one Undo.
+- **Found on the way:** choosing any text for the menu bar has frozen Desk since that option exists. A TimelineView in a menu bar label sizes itself for ever. Met because the new timer did the same; tried
+  on the old option and found the same there. Fixed, with a run that shows whether the app lives (`NEXUSDESK_MENU=deadline`).
+- The combined app stopped compiling over two types with one name, seen only because it was built before the commit.

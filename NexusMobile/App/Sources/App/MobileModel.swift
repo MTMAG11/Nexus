@@ -131,10 +131,43 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
     }
     func deleteTask(_ id: UUID) { change("Deleted") { d in if let i = d.tasks.firstIndex(where: { $0.id == id }) { d.tasks[i].deletedAt = self.now } } }
     /// A task is moved to a day, keeping its time when it has one.
-    func move(_ id: UUID, to day: LocalDate) {
-        guard let t = data.tasks.first(where: { $0.id == id }) else { return }
-        if t.dueDate == nil { change("Moved") { d in if let i = d.tasks.firstIndex(where: { $0.id == id }) { d.tasks[i].dueDate = DueDate.dateOnly(day); d.tasks[i].hasTime = false } } }
-        else { let from = DueDate.day(t.dueDate!, hasTime: t.hasTime, calendar: calendar); change("Moved") { TaskActions.move(id, days: from.days(until: day), minutes: 0, in: &$0, now: self.now) } }
+    func move(_ id: UUID, to day: LocalDate) { move([.task(id)], to: day) }
+
+    // MARK: Several at once, taken back at once
+
+    private func several(_ n: Int, _ word: String) -> String { n == 1 ? word : "\(word) \(n)" }
+    /// Only tasks move: a teacher's date is the teacher's.
+    func move(_ refs: Set<WorkEntry.Ref>, to day: LocalDate) {
+        let ids = refs.compactMap { if case .task(let id) = $0 { return id }; return nil }; guard !ids.isEmpty else { return }
+        change(several(ids.count, "Moved")) { d in
+            for id in ids {
+                guard let i = d.tasks.firstIndex(where: { $0.id == id }) else { continue }; let t = d.tasks[i]
+                if let due = t.dueDate { let from = DueDate.day(due, hasTime: t.hasTime, calendar: self.calendar); TaskActions.move(id, days: from.days(until: day), minutes: 0, in: &d, now: self.now) }
+                else { d.tasks[i].dueDate = DueDate.dateOnly(day); d.tasks[i].hasTime = false }
+            }
+        }
+    }
+    func setDone(_ refs: Set<WorkEntry.Ref>, _ done: Bool) {
+        let all = refs.compactMap(entry).filter { $0.isDone != done }; guard !all.isEmpty else { return }
+        change(several(all.count, done ? "Done:" : "Not done:")) { d in
+            for e in all { switch e.id {
+            case .task(let id): TaskActions.setCompleted(done, task: id, in: &d, now: self.now, calendar: self.calendar)
+            case .assignment(let id): AssignmentActions.apply(done ? .complete : .reopen, to: [id], in: &d, now: self.now)
+            } }
+        }
+    }
+    func setStar(_ refs: Set<WorkEntry.Ref>, _ on: Bool) {
+        let day = on ? today.instant(minute: 720, in: schoolZone) : nil
+        change(on ? several(refs.count, "Priorities:") : "Priorities changed") { d in
+            for r in refs { switch r {
+            case .task(let id): if let i = d.tasks.firstIndex(where: { $0.id == id }) { d.tasks[i].priorityDay = day }
+            case .assignment(let id): if let i = d.assignments.firstIndex(where: { $0.id == id }) { d.assignments[i].priorityDay = day }
+            } }
+        }
+    }
+    func delete(_ refs: Set<WorkEntry.Ref>) {
+        let ids = Set(refs.compactMap { if case .task(let id) = $0 { return id }; return nil }); guard !ids.isEmpty else { return }
+        change(several(ids.count, "Deleted")) { d in for i in d.tasks.indices where ids.contains(d.tasks[i].id) { d.tasks[i].deletedAt = self.now } }
     }
 
     func course(_ id: UUID?) -> Course? { id.flatMap { i in data.courses.first { $0.id == i } } }

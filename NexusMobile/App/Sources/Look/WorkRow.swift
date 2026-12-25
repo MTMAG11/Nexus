@@ -33,6 +33,9 @@ struct Tick: View {
 
 /// On a wide screen a row opens its work beside the list instead of over it.
 private struct BesideKey: EnvironmentKey { static let defaultValue: ((WorkEntry.Ref) -> Void)? = nil }
+/// While several are being chosen, a touch anywhere on a row chooses it.
+private struct ChosenKey: EnvironmentKey { static let defaultValue: Binding<Set<WorkEntry.Ref>>? = nil }
+extension EnvironmentValues { var chosenWork: Binding<Set<WorkEntry.Ref>>? { get { self[ChosenKey.self] } set { self[ChosenKey.self] = newValue } } }
 extension EnvironmentValues { var openBeside: ((WorkEntry.Ref) -> Void)? { get { self[BesideKey.self] } set { self[BesideKey.self] = newValue } } }
 
 /// One thing to do: tick, what, which course, when.
@@ -41,6 +44,7 @@ struct WorkRow: View {
     @Environment(\.look) private var look
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.openBeside) private var beside
+    @Environment(\.chosenWork) private var chosen
     var entry: WorkEntry
     var showsCourse = true
     /// False under a heading that already names the day.
@@ -49,6 +53,14 @@ struct WorkRow: View {
     var body: some View {
         let course = model.course(entry.courseID), color = course.map { look.course($0.colorHex) } ?? look.quiet
         let due = Due.text(entry, today: model.today, clock: model.clock, saysDay: saysDay)
+        if let chosen {
+            let on = chosen.wrappedValue.contains(entry.id)
+            Button { if on { chosen.wrappedValue.remove(entry.id) } else { chosen.wrappedValue.insert(entry.id) } } label: {
+                HStack(spacing: 2) { Image(systemName: on ? "checkmark.square.fill" : "square").font(.title3).foregroundStyle(on ? look.accent : look.quiet).frame(width: 44, height: 44); label(course, color, due) }
+                    .padding(.vertical, 5).padding(.trailing, 14).padding(.leading, 4).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("choose-\(entry.title)")
+        } else {
         HStack(alignment: .center, spacing: 2) {
             Tick(done: entry.isDone, color: color) { withAnimation(.snappy(duration: 0.24)) { model.setDone(entry.id, !entry.isDone) } }
                 .accessibilityLabel(entry.isDone ? "Mark not done: \(entry.title)" : "Mark done: \(entry.title)").accessibilityIdentifier("tick-\(entry.title)")
@@ -58,6 +70,7 @@ struct WorkRow: View {
         .padding(.vertical, 5).padding(.trailing, 14).padding(.leading, 4)
         .contentShape(Rectangle())
         .contextMenu { WorkMenu(entry: entry) }
+        }
     }
     @ViewBuilder private func label(_ course: Course?, _ color: Color, _ due: String) -> some View {
         let words = VStack(alignment: .leading, spacing: 2) {
@@ -78,6 +91,14 @@ struct WorkRow: View {
     }
 }
 
+/// The next seven days by name: what a student moves something to.
+struct MoveDays: View {
+    @Environment(MobileModel.self) private var model
+    var to: (LocalDate) -> Void
+    var body: some View {
+        ForEach(0..<8, id: \.self) { n in let d = model.today.adding(days: n); Button(n == 0 ? "Today" : n == 1 ? "Tomorrow" : n == 7 ? "Next week" : model.clock.text(d, .dateTime.weekday(.wide))) { to(d) } }
+    }
+}
 struct WorkMenu: View {
     @Environment(MobileModel.self) private var model
     var entry: WorkEntry
@@ -87,8 +108,7 @@ struct WorkMenu: View {
         if !entry.isDone { Button("Focus on this", systemImage: "timer") { model.focusOn(FocusScreen.target(entry.id)) } }
         if case .task(let id) = entry.id {
             if !entry.isDone {
-                Button("Move to tomorrow", systemImage: "arrow.right") { model.move(id, to: model.today.adding(days: 1)) }
-                Button("Move to next week", systemImage: "calendar") { model.move(id, to: model.today.adding(days: 7)) }
+                Menu("Move to", systemImage: "calendar") { MoveDays { model.move(id, to: $0) } }
             }
             Button("Delete", systemImage: "trash", role: .destructive) { withAnimation { model.deleteTask(id) } }
         }

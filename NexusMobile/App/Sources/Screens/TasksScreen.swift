@@ -28,6 +28,8 @@ private struct TaskList: View {
     @State private var query = ""
     @State private var adding = false
     @State private var open: Set<WorkSection.Kind> = []
+    /// Nil unless several are being chosen.
+    @State private var chosen: Set<WorkEntry.Ref>?
     /// Long tails start closed; nothing is hidden without its count.
     private static let tails: Set<WorkSection.Kind> = [.settled, .past]
 
@@ -54,16 +56,24 @@ private struct TaskList: View {
             .refreshable { await model.readSchoology() }
             .searchable(text: $query, prompt: "Search everything")
             .onChange(of: model.query, initial: true) { _, q in if !q.isEmpty { query = q; model.query = "" } }
-            .navigationTitle("Tasks").navigationBarTitleDisplayMode(.inline)
+            .environment(\.chosenWork, chosen == nil ? nil : Binding { chosen ?? [] } set: { chosen = $0 })
+            .navigationTitle(chosen.map { $0.isEmpty ? "Choose" : "\($0.count) chosen" } ?? "Tasks").navigationBarTitleDisplayMode(.inline)
+            .safeAreaInset(edge: .bottom) { if let c = chosen { actions(c) } }
             .toolbar {
+                if chosen != nil {
+                    ToolbarItem(placement: .topBarLeading) { let all = Set(groups.filter { !Self.tails.contains($0.kind) || open.contains($0.kind) }.flatMap { $0.items.map(\.id) }); Button(chosen == all ? "None" : "All") { chosen = chosen == all ? [] : all } }
+                    ToolbarItem(placement: .confirmationAction) { Button("Finish") { withAnimation { chosen = nil } }.accessibilityIdentifier("choose-end") }
+                } else {
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
+                        Button("Choose several", systemImage: "checkmark.square") { withAnimation { chosen = [] } }
                         Picker("Course", selection: $course) { Text("All courses").tag(UUID?.none); ForEach(model.courses) { Text($0.nickname ?? $0.name).tag(UUID?.some($0.id)) } }
                     } label: { Image(systemName: course == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") }
                         .accessibilityLabel(course == nil ? "Filter by course" : "Showing \(model.course(course)?.name ?? "one course")")
                 }
                 ToolbarItem(placement: .topBarLeading) { NavigationLink(value: PlanPlace.all) { Image(systemName: "folder") }.accessibilityLabel("Projects and notes").accessibilityIdentifier("projects") }
                 ToolbarItem(placement: .topBarTrailing) { Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("Add a task").accessibilityIdentifier("add") }
+                }
             }
             .safeAreaInset(edge: .top) {
                 Picker("Show", selection: $filter) { ForEach(WorkListFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).padding(.horizontal, 16).padding(.bottom, 8).background(look.ground).dynamicTypeSize(...DynamicTypeSize.accessibility1)
@@ -71,7 +81,22 @@ private struct TaskList: View {
         }
         .sheet(isPresented: $adding) { AddTaskSheet(course: course) }
     }
-    private func row(_ e: WorkEntry, saysDay: Bool) -> some View {
+    private func actions(_ c: Set<WorkEntry.Ref>) -> some View {
+        let all = c.compactMap(model.entry), tasks = c.contains { if case .task = $0 { return true }; return false }, undo = !all.isEmpty && all.allSatisfy(\.isDone), starred = !all.isEmpty && all.allSatisfy(\.isStarred)
+        func act(_ body: () -> Void) { withAnimation(.snappy) { body(); chosen = nil } }
+        return HStack(spacing: 0) {
+            Button { act { model.setDone(c, !undo) } } label: { icon(undo ? "Not done" : "Done", undo ? "arrow.uturn.backward" : "checkmark") }.accessibilityIdentifier("several-done")
+            Button { act { model.setStar(c, !starred) } } label: { icon(starred ? "Unstar" : "Priority", starred ? "star.slash" : "star") }
+            Menu { MoveDays { d in act { model.move(c, to: d) } } } label: { icon("Move", "calendar") }.disabled(!tasks).accessibilityIdentifier("several-move")
+            Button { act { model.delete(c) } } label: { icon("Delete", "trash") }.disabled(!tasks)
+        }
+        .disabled(c.isEmpty).buttonStyle(.plain).foregroundStyle(look.accent).background(look.raised, in: Capsule()).overlay { Capsule().strokeBorder(look.line) }.padding(.horizontal, 16).padding(.bottom, 8)
+    }
+    private func icon(_ t: String, _ s: String) -> some View { VStack(spacing: 2) { Image(systemName: s).font(.body.weight(.medium)); Text(t).font(.caption2) }.frame(maxWidth: .infinity, minHeight: 52).contentShape(Rectangle()) }
+    @ViewBuilder private func row(_ e: WorkEntry, saysDay: Bool) -> some View {
+        if chosen != nil { WorkRow(entry: e, saysDay: saysDay) } else { plain(e, saysDay: saysDay) }
+    }
+    private func plain(_ e: WorkEntry, saysDay: Bool) -> some View {
         WorkRow(entry: e, saysDay: saysDay)
             .swipeActions(edge: .leading, allowsFullSwipe: true) { Button(e.isDone ? "Not done" : "Done", systemImage: e.isDone ? "arrow.uturn.backward" : "checkmark") { model.setDone(e.id, !e.isDone) }.tint(look.positive) }
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -98,24 +123,27 @@ struct AddTaskSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State var text = ""
     @State var course: UUID?
+    /// Chosen by hand, so what is typed no longer decides it.
+    @State private var chose = false
     var project: UUID?
     @FocusState private var typing: Bool
     /// One height, so nothing jumps when the keyboard comes up under it.
     @ScaledMetric(relativeTo: .title3) private var height: CGFloat = 220
 
     var body: some View {
-        let read = QuickCaptureParser.parse(text, now: model.now, calendar: model.calendar)
+        let read = QuickCaptureParser.parse(text, now: model.now, calendar: model.calendar), about = chose || course != nil ? course : QuickCaptureParser.course(of: read, in: model.data)?.id
         NavigationStack {
             VStack(alignment: .leading, spacing: 14) {
                 TextField("Print poem friday 4pm !high", text: $text, axis: .vertical).font(.title3).focused($typing).submitLabel(.done).lineLimit(1...3).accessibilityLabel("New task").accessibilityIdentifier("new-task")
                     .onChange(of: text) { if text.contains("\n") { text = text.replacingOccurrences(of: "\n", with: ""); add() } }
-                HStack(spacing: 8) {
+                ScrollView(.horizontal) { HStack(spacing: 8) {
                     if let due = read.due { chip("calendar", model.clock.text(DueDate.day(due, hasTime: read.hasTime, calendar: model.calendar), .dateTime.weekday(.abbreviated).month().day()) + (read.hasTime ? ", " + model.clock.time(due) : "")) }
+                    if let r = read.repeats { chip("repeat", r.words) }
                     if read.priority != .none { chip("flag", read.priority.label) }
-                    Menu { Picker("Course", selection: $course) { Text("No course").tag(UUID?.none); ForEach(model.courses) { Text($0.nickname ?? $0.name).tag(UUID?.some($0.id)) } } } label: { chip("book.closed", model.course(course).map { $0.nickname ?? $0.name } ?? "Course") }.accessibilityLabel("Course")
+                    Menu { Picker("Course", selection: Binding { about } set: { course = $0; chose = true }) { Text("No course").tag(UUID?.none); ForEach(model.courses) { Text($0.nickname ?? $0.name).tag(UUID?.some($0.id)) } } } label: { chip("book.closed", model.course(about).map { $0.nickname ?? $0.name } ?? "Course") }.accessibilityLabel("Course")
                 }
-                .accessibilityIdentifier("understood")
-                if text.isEmpty { Text("A day, a time and !high are understood as you type.").font(.footnote).foregroundStyle(look.quiet) }
+                }.scrollIndicators(.hidden).scrollClipDisabled().accessibilityIdentifier("understood")
+                if text.isEmpty { Text("A day, a time, “every Monday”, a course and !high are understood.").font(.footnote).foregroundStyle(look.quiet) }
                 Spacer()
             }
             .padding(18).frame(maxWidth: .infinity, alignment: .leading).background(look.ground.ignoresSafeArea()).foregroundStyle(look.ink)
@@ -132,7 +160,7 @@ struct AddTaskSheet: View {
         guard !QuickCaptureParser.parse(text, now: model.now, calendar: model.calendar).title.isEmpty else { return }
         withAnimation(.snappy) { _ = model.change("Added") { d in
             guard let id = QuickCaptureParser.add(self.text, to: &d, now: self.model.now, calendar: self.model.calendar) else { return }
-            if let c = self.course, let i = d.tasks.firstIndex(where: { $0.id == id }) { d.tasks[i].courseID = c }
+            if self.chose || self.course != nil, let i = d.tasks.firstIndex(where: { $0.id == id }) { d.tasks[i].courseID = self.course }
             if let p = self.project, let i = d.tasks.firstIndex(where: { $0.id == id }) { d.tasks[i].projectID = p }
         } }
         dismiss()

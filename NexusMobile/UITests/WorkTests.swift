@@ -31,7 +31,17 @@ final class WorkTests: PhoneCase {
         again(); tab("Tasks"); app.segmentedControls.buttons["My tasks"].tap(); see("row-Print permission slip"); gone("row-Reflection journal"); app.segmentedControls.buttons["Schoolwork"].tap(); see("row-Reflection journal"); gone("row-Print permission slip")
     }
     func testPriorityAndDelete() {
-        launch(); tab("Tasks"); let r = see("row-Print permission slip"); r.press(forDuration: 1); app.buttons["Make a priority today"].tap(); XCTAssertTrue(app.staticTexts["Priorities"].waitForExistence(timeout: 6)); shot("priority")
+        launch(); tab("Tasks"); let r = see("row-Print permission slip"); r.press(forDuration: 1); app.buttons["Make a priority today"].tap(); app.swipeDown(); XCTAssertTrue(app.staticTexts["Priorities"].waitForExistence(timeout: 6)); shot("priority")
         el("row-Print permission slip").press(forDuration: 1); app.buttons["Delete"].tap(); gone("row-Print permission slip"); press("undo"); see("row-Print permission slip")
+    }
+    func testSeveralAtOnceAndBack() {
+        launch(); tab("Tasks"); app.buttons["Filter by course"].tap(); app.buttons["Choose several"].tap()
+        see("choose-Email Ms. Okafor about the lab partner").tap(); see("choose-Practice piano, 30 minutes").tap(); see("choose-Chapter 12 reading questions").tap(); XCTAssertTrue(app.navigationBars["3 chosen"].exists); shot("Several chosen")
+        see("several-move").tap(); app.buttons["Tomorrow"].tap(); see("undo"); text("Moved 2"); see("row-Chapter 12 reading questions"); shot("Several moved"); see("undo").tap(); see("tick-Practice piano, 30 minutes")
+        app.buttons["Filter by course"].tap(); app.buttons["Choose several"].tap(); see("choose-Practice piano, 30 minutes").tap(); see("choose-Chapter 12 reading questions").tap(); see("several-done").tap(); gone("row-Chapter 12 reading questions"); see("undo").tap(); see("row-Chapter 12 reading questions")
+    }
+    func testALineKnowsRepeatsAndCourses() {
+        launch(); see("add-task").tap(); addTask("Bio flashcards every monday at 5pm"); text("Every week"); XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Biology'")).firstMatch.exists); shot("A line understood"); addNow()
+        tab("Tasks"); find("row-Bio flashcards").tap(); text("Weekly"); text("Biology 2")
     }
 }

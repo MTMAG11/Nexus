@@ -103,6 +103,7 @@ struct QuickCaptureView: View {
 }
 
 struct CapturePreview: View {
+    @Environment(AppModel.self) private var model
     var text: String
     var body: some View {
         let parsed = QuickCaptureParser.parse(text)
@@ -110,6 +111,8 @@ struct CapturePreview: View {
             if !text.isEmpty {
                 Text(parsed.title).lineLimit(1)
                 if let due = parsed.due { Chip(Format.due(due, hasTime: parsed.hasTime), color: Theme.accent) }
+                if let r = parsed.repeats { Chip(r.words, color: Theme.accent) }
+                if let c = QuickCaptureParser.course(of: parsed, in: model.data) { Chip(c.nickname ?? c.name, color: Color(hex: c.colorHex)) }
                 if parsed.priority != .none { Chip(parsed.priority.label, color: Theme.priority(parsed.priority)) }
                 if let p = parsed.projectName { Chip(p, color: .secondary) }
             }

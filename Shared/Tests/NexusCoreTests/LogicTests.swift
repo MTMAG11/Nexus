@@ -16,6 +16,20 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(capture("Ship it next wed").due, T.allDay(23))
     }
 
+    func testQuickCaptureRepeats() {
+        func c(_ s: String) -> (String, Date?, RecurrenceRule.Frequency?, Int?) { let r = capture(s); return (r.title, r.due, r.repeats?.frequency, r.repeats?.interval) }
+        XCTAssertTrue(c("Practice piano every day at 7pm") == ("Practice piano", T.day(15, 19), .daily, 1)); XCTAssertTrue(c("Vitamins every day at 8am") == ("Vitamins", T.day(16, 8), .daily, 1), "eight is over for today")
+        XCTAssertTrue(c("Trash every thursday") == ("Trash", T.allDay(17), .weekly, 1)); XCTAssertTrue(c("Club every tuesday") == ("Club", T.allDay(15), .weekly, 1), "today is one"); XCTAssertTrue(c("Club every tuesday at 9am") == ("Club", T.day(22, 9), .weekly, 1))
+        XCTAssertTrue(c("Vocab every weekday") == ("Vocab", T.allDay(15), .weekdays, 1)); XCTAssertTrue(c("Water plants every 3 days") == ("Water plants", T.allDay(15), .daily, 3)); XCTAssertTrue(c("Laundry every other week friday") == ("Laundry", T.allDay(18), .weekly, 2))
+        XCTAssertTrue(c("Review notes weekly") == ("Review notes", T.allDay(15), .weekly, 1)); XCTAssertNil(capture("Daily journal friday").repeats, "a journal's name"); XCTAssertNil(capture("Run every monday and friday").repeats); XCTAssertNil(capture("Read everyday use").repeats)
+    }
+    func testQuickCaptureKnowsCourses() {
+        var d = AppData(); d.courses = ["Biology 2", "World History", "US History", "English Literature", "Studio Art"].map { Course(name: $0, colorHex: "#888888") }
+        func c(_ s: String) -> String? { QuickCaptureParser.course(of: capture(s), in: d)?.name }
+        XCTAssertEqual(c("bio lab friday"), "Biology 2"); XCTAssertEqual(c("Finish English essay"), "English Literature"); XCTAssertEqual(c("art project"), "Studio Art"); XCTAssertNil(c("history reading"), "two have it"); XCTAssertEqual(c("reading @world"), "World History"); XCTAssertEqual(c("poster @wor"), "World History")
+        XCTAssertNil(c("Call mom")); XCTAssertNil(c("read world news")); XCTAssertNil(c("page 2")); XCTAssertEqual(capture("Poster @bio friday").title, "Poster")
+        let id = QuickCaptureParser.add("bio reading every monday", to: &d, now: T.day(15, 12), calendar: T.calendar), t = d.tasks.first { $0.id == id }!; XCTAssertEqual(t.courseID, d.courses[0].id); XCTAssertEqual(t.recurrence?.frequency, .weekly); XCTAssertEqual(t.dueDate, T.allDay(21))
+    }
     func testQuickCaptureLeavesOrdinaryWordsAlone() {
         XCTAssertNil(capture("I sat in the sun and may march").due)
         XCTAssertNil(capture("Read chapters 3-4").due)

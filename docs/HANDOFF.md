@@ -4,7 +4,7 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-25, afternoon, on `feature/mobile-alpha`: breaks and exceptions, and the appearance library in every product (`docs/appearance-library.md`). Next: focus timer, Live Activities, widgets, App Intents, notifications, iPad. Mobile is not merged.
+Last updated: 2026-12-25, evening, on `feature/mobile-alpha`: breaks and exceptions, the appearance library in every product (`docs/appearance-library.md`), and what Nexus shows outside the app: focus timer, widgets on phone and Mac, Live Activities, Shortcuts, links, reminders (`docs/outside-the-app.md`). Mobile is not merged.
 
 ## State
 
@@ -17,6 +17,8 @@ Last updated: 2026-12-25, afternoon, on `feature/mobile-alpha`: breaks and excep
 - **Known limits on `main`:** an open browser tab is not reused; the extension drops themes beyond 60; Desk cannot choose a background picture itself; a deadline saved
   before 1.4.3.1 as local midnight is read on the Mac's zone.
 - **Stash:** `stash@{0}` (retired `feature/v1.4.2`) is not ours to drop.
+- **A bug in every Desk so far, fixed on this branch only:** Settings > General > "Text beside the icon" freezes Desk at full load. Leave it at none until a Desk with the fix is installed.
+- **Desk's widgets** have been seen by macOS (registered, started) and their permissions tried; nobody has looked at them in the widget gallery yet.
 - **The owner's Chrome** loads `NexusExtension/` from the main checkout as the daily extension. Never ask them to Remove it; Reload.
 
 ## Active work

@@ -250,6 +250,13 @@ The same values travel in each device's sealed file ([mobile.md](mobile.md), "De
   Moments made by a phone that took its own place for the school's moved 230 of 241 deadlines on 2026-12-25; that is why.
 - **Course looks from before two devices met** are offered with the time they were made, so the other side's later choice stands.
 
+Two more kinds travel only here, never to the extension (`DeviceValues.swift`):
+
+| key | field | value |
+|---|---|---|
+| `ws:<id>` | `session` | a planned or finished stretch of work: start, end, title, notes, `work` (schoolwork by its Schoology key, a task by id), done, minutes; null once deleted |
+| `al:<device>` | `kinds` | which reminders that device gives, so another need not give them too. Said again daily, believed for three days |
+
 ## The extension on a phone
 
 There is no Mac and no native host on a phone, so Nexus Mobile takes Desk's place, with Desk's code (`BridgeHost`) and the same requests. It is the only place the data is kept; no second engine and no second truth.

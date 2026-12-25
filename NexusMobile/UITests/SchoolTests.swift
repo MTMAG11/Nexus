@@ -51,7 +51,9 @@ final class SchoolTests: PhoneCase {
     func testSomeoneElseSignsInAgain() {
         begin(); choose(); signIn("alice"); press("read-now"); tab("Tasks"); see("row-Map quiz prep", 40); press("tick-Map quiz prep"); gone("row-Map quiz prep"); lab("/lab/expire?alice"); readNow(); done()
         app.buttons["Sign in"].firstMatch.tap(); signIn("bob"); text("That is a different account", 15); shot("someone-else"); press("add-person"); tab("Tasks"); see("row-Map quiz prep", 40, "bob's own, not ticked"); tab("Courses"); text("Art History")
-        tab("Today"); app.buttons["settings"].tap(); app.buttons["Accounts on this phone"].tap(); app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'account-'")).element(boundBy: 0).tap(); app.navigationBars.buttons.firstMatch.tap(); says("account", "Not connected", "the sign-in went with bob"); done(); tab("Courses"); text("World History")
+        tab("Today"); app.buttons["settings"].tap(); app.buttons["Accounts on this phone"].tap(); app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'account-'")).element(boundBy: 0).tap()
+        // Another account is another Today: Settings closes with the one it belonged to.
+        see("today-facts"); app.buttons["settings"].tap(); says("account", "Not connected", "the sign-in went with bob"); done(); tab("Courses"); text("World History")
     }
     func testTwoAccountsStayApart() {
         begin(); choose(); signIn("alice"); press("read-now"); tab("Tasks"); see("row-Map quiz prep", 40); press("tick-Map quiz prep"); gone("row-Map quiz prep")

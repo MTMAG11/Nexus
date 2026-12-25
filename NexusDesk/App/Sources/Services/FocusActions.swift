@@ -52,7 +52,7 @@ extension AppModel {
         case .assignment(let id): if let a = data.assignments.first(where: { $0.id == id && $0.deletedAt == nil }) { editor = .assignment(a, isNew: false) }
         case .task(let id): if let t = data.tasks.first(where: { $0.id == id && $0.deletedAt == nil }) { editor = .task(t, isNew: false) }
         case .focus(let t, let m): focusOn(t, minutes: m)
-        case .add(let text): var t = TaskItem(title: text ?? ""); if let text { let q = QuickCaptureParser.parse(text, now: now); t.title = q.title; t.dueDate = q.due; t.hasTime = q.hasTime; t.priority = q.priority }; editor = .task(t, isNew: true)
+        case .add(let text): var t = TaskItem(title: text ?? ""); if let text { let q = QuickCaptureParser.parse(text, now: now); t.title = q.title; t.dueDate = q.due; t.hasTime = q.hasTime; t.priority = q.priority; t.recurrence = q.repeats; t.courseID = QuickCaptureParser.course(of: q, in: data)?.id }; editor = .task(t, isNew: true)
         case .search(let t): searchFor = t ?? ""; showSearch = true
         case .appearance: settings(.appearance)
         case .reminders: settings(.notifications)
