@@ -12,6 +12,8 @@ struct Reading {
     private static func isEmpty(_ v: Any) -> Bool { v is NSNull || (v as? String)?.isEmpty == true || (v as? [Any])?.isEmpty == true }
     private func items(_ k: [String: Any]) -> [String: [String: Any]] { k["items"] as? [String: [String: Any]] ?? [:] }
     var ids: Set<String> { Set(items(kept).keys) }
+    /// How well each page was read: scanner.js, READER.
+    var readBy: [String: Int] { items(kept).mapValues { ($0["item"] as? [String: Any])?["readBy"] as? Int ?? 1 } }
 
     /// Adds one reading. A long one comes in several rounds, and a short one says nothing of the rest, so what was there before stays.
     func add(_ whole: [String: Any], at: Double, grades: Bool) throws {

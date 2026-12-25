@@ -5,7 +5,6 @@ struct TodayScreen: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
     @Environment(\.horizontalSizeClass) private var width
-    @State private var showsSettings = false
     @State private var adding = false
 
     var body: some View {
@@ -29,10 +28,10 @@ struct TodayScreen: View {
             .screen(look).workDestinations()
             .navigationTitle(model.clock.text(model.today, .dateTime.weekday(.wide)))
             .toolbar { ToolbarItem(placement: .topBarLeading) { Button { model.focusOn(nil) } label: { Image(systemName: "timer") }.accessibilityLabel("Focus timer").accessibilityIdentifier("focus") }
-                ToolbarItem(placement: .topBarTrailing) { Button { showsSettings = true } label: { Image(systemName: "person.crop.circle") }.accessibilityLabel("Account and settings").accessibilityIdentifier("settings") } }
+                ToolbarItem(placement: .topBarTrailing) { Button { model.showsSettings = true } label: { Image(systemName: "person.crop.circle") }.accessibilityLabel("Account and settings").accessibilityIdentifier("settings") } }
             .safeAreaInset(edge: .bottom) { AddBar { adding = true } }
         }
-        .sheet(isPresented: $showsSettings) { SettingsScreen() }
+        .sheet(isPresented: Bindable(model).showsSettings) { SettingsScreen() }
         .sheet(isPresented: $adding) { AddTaskSheet() }
     }
     @ViewBuilder private func lists(_ sections: [WorkSection], _ groups: [WorkSection.Kind: [WorkEntry]], _ soon: [WorkEntry]) -> some View {
@@ -41,7 +40,7 @@ struct TodayScreen: View {
         if let v = groups[.today] { WorkPanel(title: "Due today", entries: v) }
         if let v = groups[.tomorrow] { WorkPanel(title: "Tomorrow", entries: v, saysDay: false) }
         if model.work.isEmpty {
-            Panel { EmptyNote(symbol: "tray", title: "Nothing here yet", text: "Add a task below, or connect Schoology in Settings to see your schoolwork.", action: ("Open Settings", { showsSettings = true })) }
+            Panel { EmptyNote(symbol: "tray", title: "Nothing here yet", text: "Add a task below, or connect Schoology in Settings to see your schoolwork.", action: ("Open Settings", { model.showsSettings = true })) }
         } else if groups[.starred] == nil, groups[.overdue] == nil, groups[.today] == nil, groups[.tomorrow] == nil {
             Panel { EmptyNote(symbol: "checkmark", title: "Nothing due today or tomorrow", text: soon.isEmpty ? "No open work ahead either." : "What comes next is below.") }
         }

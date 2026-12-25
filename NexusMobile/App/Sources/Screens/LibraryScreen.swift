@@ -82,7 +82,8 @@ private struct IconGrid: View {
     @State private var worn = HomeIcon.now
     @State private var problem: String?
     var query: String
-    private func wear(_ i: AppIcon) { problem = nil; worn = i; Task { do { try await HomeIcon.wear(i) } catch { problem = "iOS did not change the icon. Try again." }; worn = HomeIcon.now } }
+    /// What counts is the icon that is there: iOS reports a failure when its own notice is left standing, though it did change it.
+    private func wear(_ i: AppIcon) { problem = nil; worn = i; Task { try? await HomeIcon.wear(i); worn = HomeIcon.now; if worn != i { problem = "iOS did not change the icon. Try again." } } }
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             if query.isEmpty {

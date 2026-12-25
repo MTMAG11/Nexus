@@ -88,13 +88,21 @@ struct SchoolSite: Equatable {
     /// The school whose page this is.
     private var here: SchoolSite { if hostIsOpen, Self.isSchool(web.url), let h = web.url?.host { return SchoolSite(host: h) }; return site }
 
+    #if DEBUG
+    private static let keepsShapes = true
+    #else
+    private static let keepsShapes = false
+    #endif
     func run(_ mode: String, wantsGrades: Bool, known: [String: [String: Any]] = [:], seconds: Int = 0, whole: Bool = false, report: Any? = nil) async throws -> [String: Any] {
         if let stopped { throw stopped }
         guard isHome else { throw SchoolProblem.signedOut }
         if mode != "who" { Self.reading = self }
         for f in Self.readers { _ = try await web.evaluateJavaScript(try Self.script(f) + "\n;0", in: nil, contentWorld: Self.world) }
-        let out = try await answer(try Self.script("reader"), ["args": ["origin": here.origin, "local": here.isLab, "mode": mode, "wantsGrades": wantsGrades, "known": known, "seconds": seconds, "whole": whole, "parts": part != nil, "report": report ?? NSNull()]])
+        let out = try await answer(try Self.script("reader"), ["args": ["origin": here.origin, "local": here.isLab, "mode": mode, "wantsGrades": wantsGrades, "known": known, "seconds": seconds, "whole": whole, "parts": part != nil, "shapes": Self.keepsShapes, "report": report ?? NSNull()]])
         guard let t = out as? String, let o = try JSONSerialization.jsonObject(with: Data(t.utf8)) as? [String: Any] else { throw SchoolProblem.failed("The page was not understood.") }
+        #if DEBUG
+        if let s = o["shapes"] as? [String], !s.isEmpty { try? s.joined(separator: "\n\n").write(to: AccountBook.root.appendingPathComponent("page-shapes.txt"), atomically: true, encoding: .utf8) }
+        #endif
         return o
     }
     /// WebKit never answers for a script whose page was replaced, so giving up has to answer in its place (found 2026-12-24: the time limit waited too).

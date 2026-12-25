@@ -20,7 +20,12 @@
         && merged.description.startsWith(item.description.slice(0, 40));
       if (!shorter) merged.description = item.description;
     }
-    if (item.descriptionComplete) {
+    // Only the beginning is known, from a list. A page that seems to have no description may just keep it elsewhere: the beginning stays.
+    const unproven = !!merged.description && !merged.descriptionComplete && !item.description && (item.absent || []).includes('description');
+    if (item.descriptionComplete && unproven) {
+      merged.absent = item.absent.filter((a) => a !== 'description');
+      if (merged.absent.includes('resources')) merged.resources = [];
+    } else if (item.descriptionComplete) {
       merged.descriptionComplete = true;
       // A whole page that shows no description, or no attachments, is evidence they are gone.
       // A listing or a page that could not be read says nothing either way.

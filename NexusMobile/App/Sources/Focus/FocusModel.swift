@@ -81,6 +81,8 @@ extension MobileModel {
 
     func open(_ link: DeepLink) {
         guard book.current != nil else { return }
+        // Two sheets cannot be up at once: the settings make way first.
+        if showsSettings { showsSettings = false; Task { try? await Task.sleep(for: .seconds(0.7)); open(link) }; return }
         switch link {
         case .today: tab = .today
         case .tasks: tab = .tasks

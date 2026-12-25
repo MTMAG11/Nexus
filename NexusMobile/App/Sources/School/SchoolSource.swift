@@ -120,13 +120,14 @@ extension MobileModel {
     private var known: [String: [String: Any]] {
         let iso = ISO8601DateFormatter(); var out: [String: [String: Any]] = [:]
         #if NEXUS_ONE
-        let whole = home.map { Reading($0).ids } ?? []             // moved here from elsewhere: the extension has never seen it, so it is read once more
+        let whole = home.map { Reading($0).readBy } ?? [:]             // moved here from elsewhere: the extension has never seen it, so it is read once more
         #endif
         for a in data.assignments { if let id = a.schoologyID, let at = a.school?.checkedAt {
             #if NEXUS_ONE
-            guard whole.contains(id) else { continue }
+            guard let by = whole[id] else { continue }
+            out[id] = ["readBy": by, "cut": ["…", "..."].contains { a.details.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix($0) }]
             #endif
-            out[id] = ["schoologyId": id, "checkedAt": at.timeIntervalSince1970 * 1000, "due": a.dueDate.map(iso.string) ?? ""]
+            out[id, default: [:]].merge(["schoologyId": id, "checkedAt": at.timeIntervalSince1970 * 1000, "due": a.dueDate.map(iso.string) ?? ""]) { $1 }
         } }
         return out
     }

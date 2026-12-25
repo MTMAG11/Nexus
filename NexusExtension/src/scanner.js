@@ -77,6 +77,10 @@
     return (level === 'cold' && mode === 'full' ? FULL_COLD_HOURS : MAX_AGE_HOURS[level]) * HOUR;
   }
 
+  /** Goes up when pages are read better than before, so that what was read worse is read once more. 2: descriptions kept elsewhere on the page. */
+  const READER = 2;
+  const readPoorly = (cached) => (cached.readBy || 1) < READER && !!(cached.cut || /(\u2026|\.{3})\s*$/.test(cached.description || '') || (cached.absent || []).includes('description'));
+
   /** Does this assignment's own page need reading? */
   function needsDetail(item, cached, mode, now, wanted) {
     if (item.kind === 'discussion') return false;
@@ -92,6 +96,7 @@
       const level = tier(dueTime(item.due ? item : cached || {}), now);
       return mode !== 'quick' || level !== 'cold' || !cached;
     }
+    if (mode === 'full' && readPoorly(cached)) return true;
     if (cached.rowPrint && rowPrint(item) !== cached.rowPrint && item.fromFolder) return true;
     return now - cached.checkedAt >= maxAge(item, cached, mode, now);
   }
@@ -303,15 +308,21 @@
         currentName = item.courseName;
         const page = await get(item.url, null);
         if (!page) { item.unreadable = true; stats.detailsFailed++; return; }
-        const parsed = P().parse(parseHTML(page.text), page.url);
+        const doc = parseHTML(page.text), parsed = P().parse(doc, page.url);
         if (parsed.pageType === 'login') throw new Stop((stop = 'login'));
         const detail = parsed.items[0];
-        if (!detail || (!detail.due && !detail.descriptionComplete && !detail.category)) {
+        // The list has just shown how the description begins. A page that seems to have none keeps it where Nexus did not look, and proves nothing.
+        if (detail && !detail.description && item.fromFolder && item.description) {
+          const whole = P().describedBy(doc, item.description);
+          if (whole) { detail.description = whole; detail.descriptionComplete = true; } else delete detail.descriptionComplete;
+          detail.absent = whole ? (detail.absent || []).filter((a) => a !== 'description') : [];
+        }
+        if (!detail || (!detail.due && !detail.descriptionComplete && !detail.category && !detail.submission)) {
           // Schoology's newer assignment pages are drawn by scripts. What the folder listed is kept, and
           // opening the page yourself lets the extension read the rest.
           item.unreadable = true;
           item.scriptDrawn = true;
-          item.checkedAt = now();
+          item.checkedAt = now(); item.readBy = READER;
           stats.limited++;
           return;
         }
@@ -325,7 +336,7 @@
           item[key] = value;
         }
         if (detail.descriptionComplete) { item.description = detail.description || ''; delete item.truncated; }
-        item.checkedAt = now();
+        item.checkedAt = now(); item.readBy = READER;
         item.scriptDrawn = false;
         stats.details++;
         if (stats.details % (mode === 'discover' ? 5 : 20) === 0) options.onItems?.([...items.values()].filter((i) => i.checkedAt));

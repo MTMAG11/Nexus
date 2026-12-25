@@ -6,8 +6,12 @@ const origin = args.origin;
 const parseHTML = (t) => new DOMParser().parseFromString(t, 'text/html');
 const fetchPage = async (url) => {
   const r = await fetch(args.local ? url.replace(origin, '') : url, { credentials: 'same-origin', signal: AbortSignal.timeout(20000) });
-  return { status: r.status, url: args.local ? r.url.replace(location.origin, origin) : r.url, text: await r.text() };
+  const body = await r.text(); if (args.shapes && shapes.length < 3 && /\/assignment\/\d+/.test(url)) shapes.push(shape(body));
+  return { status: r.status, url: args.local ? r.url.replace(location.origin, origin) : r.url, text: body };
 };
+// For a developer's own build: how an assignment's page is built, its elements and how much text each holds. Never the text.
+const shapes = [];
+const shape = (t) => { const out = [], walk = (el, n) => { if (out.length > 500 || n > 24 || /^(SCRIPT|STYLE|svg|HEAD)$/i.test(el.tagName)) return; const size = el.textContent.trim().length; if (!size) return; out.push(' '.repeat(n) + el.tagName.toLowerCase() + (el.id ? '#' + el.id.replace(/\d+/g, '0') : '') + [...el.classList].map((c) => '.' + c).join('') + ' ' + size); for (const c of el.children) walk(c, n + 1); }; walk(parseHTML(t).body, 0); return out.join('\n'); };
 const user = NexusScope.detectUser(document);
 if (!user) return JSON.stringify({ user: '' });
 if (args.mode === 'who') return JSON.stringify({ user });
@@ -26,7 +30,7 @@ const tell = (list) => { try { webkit.messageHandlers.part.postMessage(JSON.stri
 const parts = !args.parts ? {} : { onCourses: (c) => { listed = c.map((x) => ({ ...x, complete: false })); tell([]); }, onItems: (l) => { if (l.length) tell(l); } };
 const run = await NexusScanner.run({ origin, mode: args.mode, fetchPage, parseHTML, now: () => Date.now(), cache: args.known || {}, ...parts,
   limits: { concurrency: 3, gap: 150, deadline: (args.seconds || 120) * 1000 } });
-const out = { user, status: run.status, complete: !!run.complete, more: ['timeout', 'rate-limited'].includes(run.status), slow: run.status === 'rate-limited' };
+const out = { shapes: args.shapes ? shapes : undefined, user, status: run.status, complete: !!run.complete, more: ['timeout', 'rate-limited'].includes(run.status), slow: run.status === 'rate-limited' };
 // Before anything below adds to it. Without the student's word no score leaves this page.
 const whole = args.whole ? JSON.parse(JSON.stringify(run)) : null; let whatItSaid = null;
 const wanted = () => args.wantsGrades && !globalThis.nexusNoGrades;      // taken back while this was reading

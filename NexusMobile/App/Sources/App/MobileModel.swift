@@ -36,6 +36,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
     var courseToOpen: UUID?
     /// Shown above everything: from a link, a widget or a button.
     var visit: Visit?
+    var showsSettings = false
     var query = ""
     var focus: FocusTimer?
     var focusWish: FocusWish?
@@ -193,7 +194,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
         let s = try Store(url: home.appendingPathComponent("nexus.sqlite"))
         try FullRestore.recover(s, home: home)                      // a restore that was broken off is finished or undone before anything is shown
         // Not merely because the app was started: what was asked for again in an hour, and a running timer's end, were set by the last one.
-        let another = a.id != book.currentID; if another { reminders.clear() }
+        let another = a.id != book.currentID; if another { reminders.clear(); showsSettings = false }
         try? DeviceExchange.settle(s, home: home)                   // if it cannot now, the exchange refuses to send until it can
         // The first alpha took the place where the phone was for the school's and did not say so. A zone that was chosen says when.
         if a.kind != .sample, s.data.preferences.schoolTimeZone != nil, s.data.preferences.schoolTimeZoneGuessed == nil, s.data.preferences.schoolTimeZoneAt == nil { try? s.mutate(stamping: false) { $0.preferences.schoolTimeZoneGuessed = true } }

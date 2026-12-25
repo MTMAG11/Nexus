@@ -203,6 +203,21 @@ try {
   check('a whole page with no description or attachments says they are absent', [emptied.descriptionComplete, emptied.absent], [true, ['description', 'resources']]);
   const kept = NexusShared.mergeItem(cache['8000002'], emptied, 5);
   check('and that removes them', [kept.description, kept.resources.length], ['', 0]);
+  {
+    // A school whose pages keep the description somewhere Nexus does not know (found 2026-12-26). The list shows how it begins.
+    const elsewhere = F.pages['/assignment/8000002'].replace(/<div class="info-body">(.*?)<\/div>/s, '').replace('<form>', '<div class="x1"><div class="x2"><p>Read pages 1 to 20.</p><p>Answer the questions.</p></div><div class="comments"><textarea></textarea>Read pages 1 to 20? Yes.</div></div><form>');
+    const nowhere = F.pages['/assignment/8000002'].replace(/<div class="info-body">(.*?)<\/div>/s, '');
+    check('a description kept elsewhere on the page is found by its beginning, whole and with nothing else', P.describedBy(html(elsewhere), 'Read pages 1 to…'), 'Read pages 1 to 20.\nAnswer the questions.');
+    check('one that is not there, or a beginning too short to tell, finds nothing', [P.describedBy(html(nowhere), 'Read pages 1 to…'), P.describedBy(html(elsewhere), 'Read…')], ['', '']);
+    const from = async (text) => (await scan({}, { '/assignment/8000002': () => ({ status: 200, url: origin + '/assignment/8000002/info', text }) })).items.find((i) => i.schoologyId === '8000002');
+    const a = await from(elsewhere), b = await from(nowhere);
+    check('a sync takes it from there', [a.description, a.descriptionComplete, (a.absent || []).includes('description')], ['Read pages 1 to 20.\nAnswer the questions.', true, false]);
+    check('a page without it never says the description is gone: what the list shows stays', [b.description, !!b.descriptionComplete, b.absent || []], ['Read pages 1 to…', false, []]);
+    const had = { 8000002: { schoologyId: '8000002', checkedAt: Date.parse('2026-12-15T11:00:00Z'), due: '2026-12-18T12:00', description: 'Read pages 1 to…' } }, read = async (known) => { const asked = []; await NexusScanner.run({ origin, mode: 'full', parseHTML: html, cache: { 8000002: known }, sleep: async () => {}, now: () => Date.parse('2026-12-15T12:00:00Z'), fetchPage: async (u) => { asked.push(new URL(u).pathname); return fetcher()(u); } }); return asked.includes('/assignment/8000002'); };
+    check('what an older reader left cut short is read once more, and only once', [await read(had[8000002]), await read({ ...had[8000002], readBy: 2 }), await read({ ...had[8000002], description: 'Read pages 1 to 20.' }), await read({ ...had[8000002], description: '', cut: true })], [true, false, false, true]);
+    const stays = NexusShared.mergeItem({ schoologyId: '8000002', title: 't', description: 'Read pages 1 to…' }, { ...emptied }, 5);
+    check('nor does opening such a page wipe it', [stays.description, !!stays.descriptionComplete, stays.absent], ['Read pages 1 to…', false, ['resources']]);
+  }
   const listing = { schoologyId: '8000002', title: 'Read the chapter', fromFolder: true, truncated: true };
   const untouched = NexusShared.mergeItem(cache['8000002'], listing, 6);
   check('a listing says nothing about them', [untouched.description, untouched.resources.length], [cache['8000002'].description, 1]);

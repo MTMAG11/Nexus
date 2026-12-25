@@ -126,6 +126,30 @@
     return lines.filter(Boolean).join('\n').slice(0, 20000);
   }
 
+  const squash = (s) => String(s || '').replace(/\s+/g, '');
+  /** What a description never holds: the page's own fields, files, hand-ins and comments. */
+  const NOT_DESCRIBING = () => [...SELECTORS.classicDue, SELECTORS.category, SELECTORS.period, SELECTORS.grade, SELECTORS.revisions, SELECTORS.submitLink, SELECTORS.attachments, 'form', 'textarea', 'h1'].join(', ');
+  /**
+   * The whole description of an assignment whose page keeps it somewhere Nexus does not know, found by the beginning of it that the course's own
+   * list shows. '' when the page does not have it. Found at a real school on 2026-12-26: every page there seemed to have none.
+   */
+  function describedBy(doc, preview) {
+    const start = squash(String(preview || '').trim().replace(/(\u2026|\.{3})$/, ''));
+    if (start.length < 12) return '';
+    const body = doc.body?.cloneNode(true);
+    if (!body) return '';
+    body.querySelectorAll('script, style, noscript, template').forEach((n) => n.remove());
+    const has = (el) => !!el && squash(el.textContent).includes(start);
+    const root = [body.querySelector('#main-inner, #content-wrapper, #center-wrapper, main'), body].find(has);
+    if (!root) return '';
+    let el = root;
+    for (let next = el; next; ) { el = next; next = [...el.children].find(has); }
+    if (!squash(el.textContent).startsWith(start)) return '';
+    // The first paragraph alone is not all of it: outwards, for as long as nothing else of the page comes in.
+    while (el.parentElement && el.parentElement !== root && squash(el.parentElement.textContent).startsWith(start) && !el.parentElement.querySelector(NOT_DESCRIBING())) el = el.parentElement;
+    return readableText(el);
+  }
+
   function parseSidebar(doc, base, result) {
     const origin = new URL(base).origin;
     doc.querySelectorAll(SELECTORS.sidebarBox).forEach((box) => {
@@ -417,5 +441,5 @@
     return result;
   }
 
-  root.NexusParser = { VERSION, SELECTORS, parse, parseCourses, parseFolder, parseCalendar, parseDateText, localFromParts, assignmentId, cleanLink };
+  root.NexusParser = { VERSION, SELECTORS, describedBy, parse, parseCourses, parseFolder, parseCalendar, parseDateText, localFromParts, assignmentId, cleanLink };
 })(globalThis);

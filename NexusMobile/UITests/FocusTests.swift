@@ -19,7 +19,8 @@ final class FocusTests: PhoneCase {
         launch(); app.open(URL(string: "nexus://focus?minutes=60")!); XCTAssertTrue(see("focus-start").label.contains("60")); see("focus-close").tap()
         app.open(URL(string: "nexus://add?text=Call%20Sam%20friday")!); says("new-task", "Call Sam friday", "filled in, not added"); app.buttons["Cancel"].tap(); gone("new-task")
         app.open(URL(string: "nexus://calendar/2026-12-24")!); text("December"); app.open(URL(string: "nexus://search?text=reading")!); see("row-Chapter 12 reading questions")
-        app.open(URL(string: "nexus://assignment/00000000-0000-0000-0000-000000000000")!); XCTAssertTrue(app.tabBars.firstMatch.exists, "what is not here opens nothing")
+        app.tabBars.buttons["Today"].tap(); app.buttons["settings"].tap(); see("appearance"); app.open(URL(string: "nexus://calendar/2026-12-24")!); gone("appearance", "a link is not opened behind the settings"); text("December")
+        app.buttons["settings"].exists ? () : app.tabBars.buttons["Today"].tap(); app.buttons["settings"].tap(); see("appearance"); app.open(URL(string: "nexus://focus?minutes=60")!); see("focus-close").tap(); app.open(URL(string: "nexus://assignment/00000000-0000-0000-0000-000000000000")!); XCTAssertTrue(app.tabBars.firstMatch.exists, "what is not here opens nothing")
     }
     func testQuietHoursAreKept() {
         launch(); see("settings").tap(); app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Reminders'")).firstMatch.tap(); see("remind").switches.firstMatch.tap(); allow()
