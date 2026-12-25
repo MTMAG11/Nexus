@@ -67,7 +67,7 @@ private struct AccountsScreen: View {
     @State private var signingIn = false
     var body: some View {
         Form {
-            Section { ForEach(model.book.accounts) { a in Button { model.use(a.id) } label: { HStack { Text(a.name).foregroundStyle(look.ink); Spacer(); if a.id == model.book.currentID { Image(systemName: "checkmark").accessibilityLabel("In use") } }.contentShape(Rectangle()) }.accessibilityIdentifier("account-\(a.name)") } } footer: { Text("Each account has its own data and sign-in. Nothing is shared between them.") }
+            Section { ForEach(model.book.accounts) { a in Button { model.use(a.id) } label: { HStack { Text(a.name).foregroundStyle(look.ink); Spacer(); if a.id == model.book.currentID { Image(systemName: "checkmark").accessibilityLabel("In use") } }.contentShape(Rectangle()) }.accessibilityIdentifier("account-\(a.name)") } }
             Section { Button("Add a Schoology account") { signingIn = true }; if !model.book.accounts.contains(where: { $0.kind == .sample }) { Button("Add the sample student") { model.startSample() } } }
         }
         .formScreen(look).navigationTitle("Accounts").sheet(isPresented: $signingIn) { SignInScreen() }
@@ -92,7 +92,7 @@ private struct FeedScreen: View {
                         do { try Secrets.write(link.trimmingCharacters(in: .whitespacesAndNewlines), .feed, id); model.update { $0.usesFeed = true }; link = ""; Task { await model.readSchoology() } } catch { bad = true }
                     }.disabled(link.isEmpty)
                 }
-            } footer: { Text("In Schoology on a computer: Calendar, then the export icon. The link gives titles and due dates, not grades or files. Anyone who has it can see your calendar, so it is kept in this phone’s keychain.") }
+            } footer: { Text("In Schoology on a computer: Calendar, then the export icon. It gives titles and due dates only.") }
         }
         .formScreen(look).navigationTitle("Calendar link")
     }
@@ -152,13 +152,13 @@ struct SyncScreen: View {
                     if let p = model.sync.problem { Text(p).font(.footnote).foregroundStyle(look.warning) }
                     Button(model.sync.isRunning ? "Exchanging…" : "Exchange now") { Task { await model.syncDevices() } }.disabled(model.sync.isRunning).accessibilityIdentifier("exchange")
                 }
-                Section { Toggle("Share grades with my devices", isOn: $sharesGrades).accessibilityIdentifier("share-grades"); Toggle("Show grades from my devices", isOn: $takesGrades).accessibilityIdentifier("take-grades") } footer: { Text("Turning sharing off asks other devices to erase the grades this phone gave them. What this phone recorded itself always stays.") }
+                Section { Toggle("Share grades with my devices", isOn: $sharesGrades).accessibilityIdentifier("share-grades"); Toggle("Show grades from my devices", isOn: $takesGrades).accessibilityIdentifier("take-grades") } footer: { Text("Turning sharing off erases them from your other devices.") }
                 if model.pairingKey != nil { Section { NavigationLink("Add a device") { AddDeviceScreen() }.accessibilityIdentifier("add-device") } }
                 Section {
                     Button("Remove other devices", role: .destructive) { removing = true }.accessibilityIdentifier("remove-devices")
                         .confirmationDialog("Remove every other device?", isPresented: $removing, titleVisibility: .visible) { Button("Remove", role: .destructive) { Task { await model.removeOtherDevices() } } } message: { Text("They stop getting changes until you set them up again with a new code. What they already have stays on them.") }
                     Button("Stop on this phone", role: .destructive) { Task { await model.stopSync() } }.accessibilityIdentifier("stop-sync")
-                } footer: { Text("Remove the others when a device is lost, or when someone else saw a code.") }
+                }
             } else if let folder = model.folderToChoose {
                 Section {
                     Text(folder.isEmpty ? "Choose the folder your Mac uses." : "Choose the folder “\(folder)”, the one your Mac uses.")
@@ -168,7 +168,7 @@ struct SyncScreen: View {
                 if let p = model.sync.problem { Section { Text(p).foregroundStyle(look.warning) } }
             } else {
                 Section { Button("Set up from your Mac") { model.wantsSetup = true }.accessibilityIdentifier("from-mac") } footer: { Text("On the Mac: Settings, Other Devices, Set Up an iPhone. A code from another phone works here too.") }
-                Section { Button("Start with this phone") { choose() }.accessibilityIdentifier("choose-folder") } footer: { Text("Pick a folder your devices can all see, such as one in iCloud Drive. Marks, tasks, events, courses’ looks and themes are shared, sealed with a key only your devices have.") }
+                Section { Button("Start with this phone") { choose() }.accessibilityIdentifier("choose-folder") } footer: { Text("Pick a folder your devices can all see, such as one in iCloud Drive. Only they can read what is in it.") }
                 if let p = model.sync.problem { Section { Text(p).foregroundStyle(look.warning) } }
             }
         }
@@ -245,7 +245,6 @@ struct AppearanceScreen: View {
                 VStack(alignment: .leading, spacing: 8) {
                     SectionTitle(text: "Course pictures").padding(.horizontal, 4)
                     Panel { VStack(spacing: 10) { Toggle("Move while you look at one course", isOn: $moving); Picker("Without a picture of your own", selection: $coverStyle) { Text("Pixel scenes").tag("scenes"); Text("Color lines").tag("lines") } } }
-                    Text("Text size follows iPhone Settings. Pictures stay still with Reduce Motion or Low Power Mode.").font(.footnote).foregroundStyle(look.quiet).padding(.horizontal, 4)
                 }
             }
             .padding(16)

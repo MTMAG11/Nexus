@@ -54,7 +54,7 @@ private struct NewTimes: View {
                 DatePicker("The first starts", selection: minutes($first), displayedComponents: .hourAndMinute)
                 Stepper("\(length) minutes each", value: $length, in: 15...180, step: 5); Stepper("\(gap) minutes between", value: $gap, in: 0...60)
             }
-            Section { Button("Continue") { make() }.accessibilityIdentifier("make-times") } footer: { Text("Next, pick which class is when. If your Mac has your timetable already, share it from there instead: Settings, Other devices.") }
+            Section { Button("Continue") { make() }.accessibilityIdentifier("make-times") } footer: { Text("Is your timetable on your Mac already? It comes with Other Devices, in Settings.") }
         }
         .formScreen(look).navigationTitle("Class times")
     }
