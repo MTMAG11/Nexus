@@ -7,7 +7,7 @@ final class CalendarTests: PhoneCase {
     /// A task of one's own is carried to another day; Undo brings it back.
     func testATaskIsCarriedToAnotherDay() {
         launch(); press("add-task"); addTask("Carry me today"); addNow(); tab("Calendar"); app.segmentedControls.buttons["Day"].tap(); let task = see("top-Carry me"), days = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'day-' AND selected == false"))
-        let to = days.element(boundBy: 2); task.press(forDuration: 0.8, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.6); gone("top-Carry me"); to.tap(); see("top-Carry me"); shot("carried")
+        let to = days.element(boundBy: 2); still(task).press(forDuration: 1.2, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 1); gone("top-Carry me"); to.tap(); see("top-Carry me"); shot("carried")
     }
     func testNewEventSurvivesTravel() {
         launch(); tab("Calendar"); app.buttons["new-event"].tap(); let f = see("event-title"); f.tap(); f.typeText("Study group"); app.buttons["save-event"].tap(); says("item-Study group", "11:00")
