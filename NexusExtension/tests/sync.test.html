@@ -246,11 +246,13 @@ try {
   const busy = await scan({}, { '/course/7100/materials': { status: 429 } });
   check('persistent throttling stops the sync', busy.status, 'rate-limited');
   // Several pages on their way when the school says "slow down" are one request to wait, and nothing more is asked for meanwhile.
+  {
   let refused = 0, pausing = false, during = 0;
   const waited = await NexusScanner.run({ origin, mode: 'full', parseHTML: html, now: () => Date.parse('2026-12-15T12:00:00Z'), limits: { concurrency: 5 },
     sleep: async (ms) => { if (ms < 5000) return; pausing = true; await new Promise((r) => setTimeout(r, 30)); pausing = false; },
     fetchPage: async (u) => { if (pausing) during++; await new Promise((r) => setTimeout(r, 2)); if (/7100|7200|materials|calendar/.test(u) && refused < 5) { refused++; return { status: 429 }; } return fetcher()(u); } });
   check('a pause asked for by several pages at once is waited for once, and the reading goes on', [refused > 1, waited.status !== 'rate-limited', waited.items.length, during], [true, true, first.items.length, 0]);
+  }
   let stop = false;
   const cancelled = await scan({ isCancelled: () => stop, onProgress: (p) => { if (p.folders >= 1) stop = true; } });
   check('a sync can be cancelled', [cancelled.status, cancelled.complete], ['cancelled', false]);
