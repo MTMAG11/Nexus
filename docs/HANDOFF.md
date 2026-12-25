@@ -55,6 +55,8 @@ How Mobile is made, run and installed: `docs/mobile.md`. The extension on iPhone
 - **The extension on a phone shares with Nexus Mobile** (`docs/sync.md`, "The extension on a phone"). Simulators only: on the real phone it needs the App Group registered once in Xcode (Signing & Capabilities) by the owner,
   then `GROUPS_ON=1 scripts/device.sh`. Without it the apps are built without that entitlement and everything else works.
 - **Missing work** (owner, 2026-12-25): stays visible until dealt with, in every product; old work of unknown state is not called missing.
+- **Only half shown on real devices:** a change on the phone reached Desk Dev within about a minute, twice. The other direction, with the phone open the whole time, was fixed after the first try and then cut short by a loose cable:
+  `TEST_RUNNER_OWN_THEME=<theme> scripts/device.sh own testLookTravels`, and choose that theme in Nexus Desk Dev while it waits.
 - **Not tried on a real phone:** scanning the code with the camera, grade sharing with the Mac, offline (by hand only), background refresh, VoiceOver by ear, handing in and discussions, a second real account, `NexusOne`.
 - **Known limits:** a note edited on two devices while apart keeps the later text only. Desk's own setup of an iPhone needs the development Desk or the next release.
 - **Not built:** iCloud's own database, widgets (deferred by the owner).
@@ -125,7 +127,12 @@ Not decided by the owner yet except where marked.
   run 61, first_run 21, history 8, links 11, grades 16, backup 5, calendar_sync 19, desk_sync 25, appearance_sync 43, calendar_drag 12. Upgrades to the
   branch from 1.4.3.1, 1.4.3, 1.4.2.5 and 1.0.2; a 1.4.3.1 Desk database opened by the new build. Upgrades from all 27 beta packages
   to the branch: 27 of 27, 0 failures. CI's older Xcode could not compile two long expressions in Desk's calendar (local builds could); split, no change in behaviour.
-@@TESTS@@
+- **Nexus Mobile, third round (2026-12-25), on `4783bd4`, invented data:** Shared 548 in four zones; Desk 4 and a Release build; extension 1,497 checks; real Chrome run 61, first_run 21, grades 16, history 8, links 11, backup 5,
+  calendar_drag 12, and with Desk desk_sync 25, calendar_sync 19, appearance_sync 43; extension upgrades from 1.4.4, 1.4.3.1, 1.4.3, 1.4.2.5 and 1.0.2; Nexus Mobile's screen tests on three simulators, 35 unit tests, two phones and one
+  folder; Chrome, Desk and phone together 22; Enhanced Schoology 4 and Safari; `NexusOne` 4; upgrades of both phone apps from `02cac20`. Not in one uninterrupted run: one group was cut off by its time limit and two of Enhanced's
+  tests failed while three simulators ran web extensions; run again alone, all passed. Idle, Nexus Mobile holds 29 MB and uses no measurable processor time (simulator, debug build).
+- **Seen twice, unexplained:** after a school was chosen in `testFindingASchool`, something in the app went on moving and every touch waited a minute (2026-12-24 and 2026-12-25). Eight runs in a row did not show it again. The fix of 2026-12-24
+  was not the whole cause. `sim-test.sh` now reports it and keeps the log in `out/unrest-…`.
 - **Nexus Mobile, second round (2026-12-24, night), simulators and invented data only, 0 failures on the final code:** Nexus Mobile 41 screen tests on iPhone 18 Pro Max, 17e and 18 Pro, 32 unit
   tests, the exchange between two phones, the phone session's own tests (3) in a simulator; Enhanced Schoology 3, and the Safari extension's walk through; Shared 522 (523 on 2026-12-25); Desk 4 and builds; `device.sh` with false tools 18; both phone apps built unsigned for a phone. Before the last changes to screens: Desk, extension and
   phone together 14; upgrades of both apps from `02cac20`. Extension (source unchanged): its suite, and with this Desk in real Chrome desk_sync 25, calendar_sync 19, appearance_sync 43. Calendar in

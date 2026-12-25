@@ -18,5 +18,6 @@ xcrun simctl list devices booted | grep -q "$U" && MINE=0 || { MINE=1; xcrun sim
 python3 -I "$TREE/NexusMobile/lab/server.py" > "$ROOT/server.log" 2>&1 & SV=$!; trap 'kill $SV; wait $SV 2>/dev/null; [ $MINE = 0 ] || xcrun simctl shutdown "$U"' EXIT; sleep 1      # the older school too: its sign-ins must go on working
 test_() { perl -e 'alarm shift; exec @ARGV' 260 xcodebuild test-without-building -project "$1/NexusMobile.xcodeproj" -scheme $S -destination "id=$U" -derivedDataPath "$2" "-only-testing:$UI/$3" > "$ROOT/$3.log" 2>&1 || { grep "error:" "$ROOT/$3.log" | sort -u | head -5; say "$3 FAILED ($ROOT/$3.log)"; return 1; }; say "$3 passed"; }
 keep() { rm -rf "$ROOT/$1"; mkdir -p "$ROOT/$1"; cp -R "$(xcrun simctl get_app_container "$U" $APP data)/Library" "$ROOT/$1/"; }
-xcrun simctl uninstall "$U" $APP; test_ "$TREE/NexusMobile" "$ROOT/DD" $BEFORE || exit 1; keep old; test_ "$PWD" "$PWD/DD" $AFTER || exit 1; keep new
+for i in mobile one schoology; do xcrun simctl uninstall "$U" com.nexusdesk.$i 2>/dev/null; done      # nobody beside it: Nexus and the extension would link to each other, which is a change of its own
+test_ "$TREE/NexusMobile" "$ROOT/DD" $BEFORE || exit 1; keep old; test_ "$PWD" "$PWD/DD" $AFTER || exit 1; keep new
 python3 -I scripts/upgrade/compare.py "$ROOT/old/Library" "$ROOT/new/Library" $S
