@@ -4,7 +4,7 @@
 // Contracts/look-sync-vectors.json is run by both. See docs/sync.md ("Looks and presets").
 //
 //   course  key crs:<school>/<course number>   fields: color nickname icon pinned hidden order cover coverStyle coverHeight coverArt
-//   look    key app:look                       fields: theme accent density fontScale, and tweaks:<theme id>
+//   look    key app:look                       fields: theme accent density fontScale starred zone, and tweaks:<theme id>
 //   preset  key pre:<theme id>                 fields: name theme deleted
 //
 // Merge rules (every field keeps the value with the newer stamp):
@@ -17,7 +17,7 @@
   const U = root.NexusUtil, T = root.NexusThemes, C = root.NexusCalSync, S = root.NexusSync;
 
   const COURSE_FIELDS = ['color', 'nickname', 'icon', 'pinned', 'hidden', 'order', 'cover', 'coverStyle', 'coverHeight', 'coverArt'];
-  const LOOK_SCALARS = ['theme', 'accent', 'density', 'fontScale', 'backgroundArt', 'starred'];
+  const LOOK_SCALARS = ['theme', 'accent', 'density', 'fontScale', 'backgroundArt', 'starred', 'zone'];
   const ID = /^[a-zA-Z0-9_-]{1,40}$/;
   const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
   const orNull = (v) => (v === '' || v === undefined ? null : v);
@@ -89,6 +89,7 @@
     const o = s.overrides || {}, f = {
       theme: s.themeId || null, accent: orNull(o.accent), density: orNull(o.density), fontScale: o.fontScale === undefined ? null : o.fontScale,
       starred: starredOf(s.media),
+      zone: (s.sync && s.sync.timeZone) || null,
     };
     for (const [id, tw] of Object.entries(s.themeTweaks || {})) f['tweaks:' + id] = clone(tw);
     return f;
@@ -142,6 +143,8 @@
     if (typeof look.theme === 'string') out.themeId = look.theme;
     out.overrides = out.overrides || {};
     for (const [f, k] of [['accent', 'accent'], ['density', 'density'], ['fontScale', 'fontScale']]) if (f in look) { if (look[f] === null) delete out.overrides[k]; else out.overrides[k] = look[f]; }
+    // Null means "work it out here", which is each product's own business: it clears nothing on the other side.
+    if (typeof look.zone === 'string') out.sync = { ...(out.sync || {}), timeZone: look.zone };
     if ('starred' in look) { const l = look.starred || []; out.media = { ...(out.media || {}), favorites: l.filter((x) => !x.startsWith('theme:')), themes: l.filter((x) => x.startsWith('theme:')).map((x) => x.slice(6)) }; }
     out.themeTweaks = out.themeTweaks || {};
     for (const [f, v] of Object.entries(look)) if (f.startsWith('tweaks:')) { const id = f.slice(7); if (v === null) delete out.themeTweaks[id]; else out.themeTweaks[id] = v; }
@@ -226,6 +229,7 @@
       if (w.field === 'density') return v === null || ['compact', 'comfortable', 'spacious'].includes(v);
       if (w.field === 'fontScale') return v === null || (typeof v === 'number' && v >= 0.8 && v <= 1.5);
       if (w.field === 'starred') return v === null || (Array.isArray(v) && v.length <= 200 && v.every((x) => typeof x === 'string' && /^(theme:)?[a-zA-Z0-9_-]{1,60}$/.test(x)));
+      if (w.field === 'zone') return v === null || (typeof v === 'string' && v.length <= 64 && /^[A-Za-z_]+(\/[A-Za-z0-9_+-]+){1,2}$/.test(v));
       if (w.field === 'backgroundArt') return v === null || (typeof v === 'string' && /^asset:[a-f0-9]{24}$/.test(v));
       return /^tweaks:[a-zA-Z0-9_-]{1,40}$/.test(w.field) && (v === null || (U.isObject(v) && small(v, 8000)));
     }

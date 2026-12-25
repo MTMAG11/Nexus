@@ -18,7 +18,7 @@ window.chrome = { storage: { local: area, onChanged: { addListener: (f) => liste
 </script>
 <script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/art-themes.js"></script><script src="../src/core/themes.js"></script>
 <script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/art-list.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/looksync.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script>
-<script src="../src/core/backup.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/search.js"></script>
+<script src="../src/core/backup.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/zone-table.js"></script><script src="../src/core/zones.js"></script><script src="../src/core/search.js"></script>
 <script src="fixtures/grade-report.js"></script>
 <script src="../src/ui/styles.js"></script><script src="../src/ui/skins.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-calendar.js"></script><script src="../src/ui/views-schedule.js"></script><script src="../src/ui/colorpicker.js"></script><script src="../src/ui/views-cover.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/views-today.js"></script><script src="../src/ui/views-tools.js"></script>
 <script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/views-library.js"></script><script src="../src/ui/views-studio.js"></script><script src="../src/ui/app-core.js"></script>
@@ -701,6 +701,21 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   }
   await send({ type: 'nxSettings', patch: { sync: { timeZone: '' } } });
   Date.now = realNow;
+}
+
+// ---- finding the school's time zone
+{
+  app.go('settings', { tab: 'general' }); await wait(200);
+  const zp = () => find('.zpick'), rows = () => all('.zlist .zrow'), type = async (t) => { const i = zp().querySelector('input'); i.value = t; i.dispatchEvent(new Event('input')); await wait(30); };
+  check('time zone: closed, it says what is followed', /Worked out from Schoology/.test(zp().querySelector('summary').textContent), true);
+  zp().open = true; await wait(80);
+  check('time zone: open, a short list instead of every zone', [rows().length > 5, rows().length < 20, /Work it out/.test(rows()[0].textContent)], [true, true, true]);
+  await type('pst'); check('time zone: PST is Los Angeles', /Los Angeles/.test(rows()[0].textContent), true);
+  await type('gmt+5:30'); check('time zone: an offset finds its places', /Kolkata/.test(rows()[0].textContent), true);
+  await type('zzzz'); check('time zone: nothing found says so', [rows().length, /Nothing found/.test(find('.zlist').textContent)], [0, true]);
+  await type('chicago'); zp().querySelector('input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(200);
+  check('time zone: Enter takes the first', [mem['nx:settings'].sync.timeZone, /Chicago, C[SD]T/.test(zp().querySelector('summary').textContent)], ['America/Chicago', true]);
+  await send({ type: 'nxSettings', patch: { sync: { timeZone: '' } } }); await wait(100);
 }
 
 // ---- percentage and letter on the dashboard cards and Grades panel

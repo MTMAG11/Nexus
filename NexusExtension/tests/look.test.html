@@ -213,6 +213,21 @@
       const out = L.projectSettings(NexusSettings.sanitize(undefined), { ['pre:t_bad|name']: { v: 'x', at: [1, 0, 'x'] }, ['pre:t_bad|theme']: { v: { colors: { bg: 'nope' } }, at: [1, 0, 'x'] } });
       return out.customThemes.length === 0;
     })());
+    // the school's time zone, when one was chosen, is the same on every device
+    {
+      const Zk = L.LOOK_KEY + '|zone';
+      await d2.store.setSettings((s) => ({ ...s, features: { ...s.features, desk: true }, sync: { ...s.sync, timeZone: 'America/Chicago' } }));
+      const told = (await d2.store.getLook()).values[Zk];
+      check('time zone: a choice is told to the other side', told && told.v === 'America/Chicago', told);
+      await d2.store.absorbLook([{ key: L.LOOK_KEY, field: 'zone', value: 'America/New_York', at: [told.at[0] + 5, 0, 'desk-1'] }]);
+      check('time zone: a later one from there is taken', (await d2.store.getSettings()).sync.timeZone === 'America/New_York');
+      await d2.store.absorbLook([{ key: L.LOOK_KEY, field: 'zone', value: 'America/Denver', at: [told.at[0] + 1, 0, 'desk-1'] }]);
+      check('time zone: an earlier one is not', (await d2.store.getSettings()).sync.timeZone === 'America/New_York');
+      await d2.store.absorbLook([{ key: L.LOOK_KEY, field: 'zone', value: null, at: [told.at[0] + 9, 0, 'desk-1'] }]);
+      check('time zone: none chosen there clears nothing here', (await d2.store.getSettings()).sync.timeZone === 'America/New_York');
+      check('time zone: one chosen before connecting is told at the first connection', L.enrolment({ courses: {} }, await d2.store.getSettings(), HOST, 'x', 1).some((w) => w.field === 'zone' && w.value === 'America/New_York'));
+      check('time zone: none chosen is not told', !L.enrolment({ courses: {} }, NexusSettings.sanitize(undefined), HOST, 'x', 1).some((w) => w.field === 'zone'));
+    }
     // backup of the settings is unchanged by the stamps, and a restored backup is not undone by older stamps
     const before = (await d2.store.getSettings()).themeId;
     await d2.store.setSettings({ themeId: 'midnight' }, { quiet: true });

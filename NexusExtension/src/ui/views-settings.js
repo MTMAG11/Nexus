@@ -217,9 +217,34 @@
         h('span', {}, h('b', {}, 'Look for courses and recent work when Schoology opens'), h('br'), h('span', { class: 'small muted' }, 'Reads your course list and upcoming work using your signed-in session, once for the browser every few hours.'))),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.sync.index, on: { change: (e) => set({ index: e.target.checked }) } }),
         h('span', {}, h('b', {}, 'Slowly read older materials in the background'), h('br'), h('span', { class: 'small muted' }, 'Makes search cover older folders with pauses between requests.'))),
-      h('label', { class: 'field' }, h('span', {}, 'School time zone'), h('select', { 'aria-label': 'School time zone', on: { change: (e) => set({ timeZone: e.target.value }) } },
-        h('option', { value: '' }, 'Work it out from Schoology'), (Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : []).map((z) => h('option', { value: z, selected: s.sync.timeZone === z }, z))),
-        h('span', { class: 'small muted' }, 'Set only if due times look shifted while travelling.')));
+      zonePicker(ctx, k));
+  }
+
+  /** The school's clock: what it follows now, and a search for another by city, state, country, abbreviation or offset. */
+  function zonePicker(ctx, k) {
+    const { h } = k, Z = root.NexusZones, now = ctx.now || Date.now(), chosen = ctx.settings.sync.timeZone, mine = Z.find(chosen);
+    let here = ''; try { here = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (_) { /* a browser that does not say */ }
+    const pick = (id) => { input.blur(); return ctx.act.settings({ sync: { timeZone: id } }); };      // the page never redraws under a field somebody is in
+    const clock = (id) => { try { return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: id }).format(now); } catch (_) { return ''; } };
+    const row = (id, name, detail, right) => h('button', { type: 'button', class: 'zrow', 'aria-pressed': String((mine ? mine.id : '') === id), on: { click: () => pick(id) } },
+      h('span', {}, h('b', {}, name), detail ? h('span', { class: 'small muted' }, detail) : null), right ? h('span', { class: 'small muted zright' }, ...right.map((x) => h('span', {}, x))) : null);
+    const place = (p) => row(p.id, p.city, Z.detail(p, now), [clock(p.id), Z.offsetText(p, now)]);
+    const list = h('div', { class: 'zlist' }), input = h('input', { type: 'search', placeholder: 'City, state, PST or GMT+5:30', 'aria-label': 'Find a time zone', autocomplete: 'off', spellcheck: 'false' });
+    const fill = () => {
+      const q = input.value.trim(), found = q ? Z.search(q, now).slice(0, 60) : Z.suggested([chosen, here]);
+      NexusUtil.setChildren(list, ...(q ? [] : [row('', 'Work it out from Schoology', '')]), ...found.map(place), ...(q && !found.length ? [h('p', { class: 'small muted' }, 'Nothing found.')] : []));
+    };
+    input.addEventListener('input', fill);
+    input.addEventListener('keydown', (e) => {
+      const first = list.querySelector('.zrow'); if (!first) return;
+      if (e.key === 'Enter' && input.value.trim()) { e.preventDefault(); first.click(); } else if (e.key === 'ArrowDown') { e.preventDefault(); first.focus(); }
+    });
+    list.addEventListener('keydown', (e) => {
+      const at = e.target.closest('.zrow'); if (!at || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+      e.preventDefault(); if (e.key === 'ArrowDown') (at.nextElementSibling || at).focus(); else (at.previousElementSibling || input).focus();
+    });
+    return h('details', { class: 'zpick', on: { toggle: (e) => { if (e.target.open && !list.firstChild) { fill(); input.focus(); } } } },
+      h('summary', {}, h('span', {}, 'School time zone'), h('span', { class: 'muted' }, mine ? Z.short(mine, now) : 'Worked out from Schoology')), input, list);
   }
 
   function pictures(ctx, k) {

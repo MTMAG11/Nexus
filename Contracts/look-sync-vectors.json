@@ -311,6 +311,21 @@
    "key": "app:look",
    "field": "starred",
    "value": null
+  },
+  {
+   "key": "app:look",
+   "field": "zone",
+   "value": "America/Los_Angeles"
+  },
+  {
+   "key": "app:look",
+   "field": "zone",
+   "value": "Etc/GMT+8"
+  },
+  {
+   "key": "app:look",
+   "field": "zone",
+   "value": null
   }
  ],
  "refused": [
@@ -427,6 +442,21 @@
    "value": [
     7
    ]
+  },
+  {
+   "key": "app:look",
+   "field": "zone",
+   "value": "PST"
+  },
+  {
+   "key": "app:look",
+   "field": "zone",
+   "value": 7
+  },
+  {
+   "key": "app:look",
+   "field": "zone",
+   "value": "../../etc/passwd"
   }
  ],
  "assets": [

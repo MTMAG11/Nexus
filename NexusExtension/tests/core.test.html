@@ -11,7 +11,7 @@
 <script src="../src/core/backup.js"></script>
 <script src="../src/core/scope.js"></script>
 <script src="../src/shared.js"></script>
-<script src="../src/core/assignments.js"></script>
+<script src="../src/core/assignments.js"></script><script src="../src/core/zone-table.js"></script><script src="../src/core/zones.js"></script>
 <script src="../src/core/search.js"></script>
 <script src="fixtures/grade-report.js"></script>
 <script>
@@ -1134,6 +1134,16 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
     check('a reader that remembers nothing says false aloud', fresh[0].reportedMissing, false);
   }
   check('and taken back by a later report, in so many words', [A.markReported(list, rep(false)), S.payload(Object.values(list), '1', true, []).assignments[0].missing, A.markReported(list, rep(false))], [['9001'], false, []]);
+}
+{
+  const vec = await (await fetch('../../Contracts/time-zone-vectors.json')).json(), Z = NexusZones;
+  for (const v of vec.search) {
+    const got = Z.search(v.q, Date.parse(v.now)).map((p) => p.id);
+    check('time zones: "' + v.q + '" in ' + v.now.slice(0, 7), [v.first.length ? got.slice(0, v.first.length) : got, (v.has || []).filter((x) => !got.includes(x)), (v.not || []).filter((x) => got.includes(x))], [v.first, [], []]);
+  }
+  for (const v of vec.shown) { const p = Z.find(v.id), n = Date.parse(v.now); check('time zones: ' + v.id + ' is shown in ' + v.now.slice(0, 7), [p.city, Z.detail(p, n), Z.offsetText(p, n), Z.short(p, n)], [v.city, v.detail, v.offset, v.short]); }
+  check('time zones: every place is one this browser knows, or left out', Z.all().filter((p) => NexusAssignments.zoneOffset(p.id, 0) === null).map((p) => p.id), []);
+  check('time zones: what is not a time zone is nothing', [Z.find('Mars/Base'), Z.find('')], [null, null]);
 }
 document.getElementById('out').textContent = results.join('\n') + `\nRESULT: ${results.length} checks, ${failures} failures`;
 })();

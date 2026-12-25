@@ -65,6 +65,8 @@
         "src/core/store.js",
         "src/core/scope.js",
         "src/core/assignments.js",
+        "src/core/zone-table.js",
+        "src/core/zones.js",
         "src/core/search.js",
         "src/ui/styles.js",
         "src/ui/skins.js",

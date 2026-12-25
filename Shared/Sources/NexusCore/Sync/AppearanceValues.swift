@@ -5,7 +5,7 @@ import Foundation
 // See docs/sync.md ("Looks and presets").
 //
 //   course  key crs:<school>/<course number>  color nickname icon pinned hidden order cover coverStyle coverHeight
-//   look    key app:look                      theme accent density fontScale starred, and tweaks:<theme id>
+//   look    key app:look                      theme accent density fontScale starred zone, and tweaks:<theme id>
 //   preset  key pre:<theme id>                name theme deleted
 //
 // Unset things are null, so clearing a nickname or a cover is a value like any other. A preset is never hard-deleted.
@@ -72,6 +72,8 @@ public enum LookSync {
             case "starred":
                 if case .array(let a) = v { return a.count <= 200 && a.allSatisfy { if case .string(let s) = $0 { return s.range(of: "^(theme:)?[a-zA-Z0-9_-]{1,60}$", options: .regularExpression) != nil }; return false } }
                 return v == .null
+            // The school's time zone, when somebody chose one. Null (work it out) is each product's own business and clears nothing elsewhere.
+            case "zone": if case .string(let s) = v { return s.count <= 64 && s.range(of: "^[A-Za-z_]+(/[A-Za-z0-9_+-]+){1,2}$", options: .regularExpression) != nil }; return v == .null
             case "backgroundArt": if case .string(let s) = v { return s.range(of: "^asset:[a-f0-9]{24}$", options: .regularExpression) != nil }; return v == .null
             default:
                 guard w.field.range(of: "^tweaks:[a-zA-Z0-9_-]{1,40}$", options: .regularExpression) != nil else { return false }
@@ -174,6 +176,7 @@ public enum LookSync {
             case .look?:
                 var l = data.preferences.look ?? LookState(); apply(v, to: &l)
                 if l != data.preferences.look { data.preferences.look = l }
+                if case .string(let z)? = v["zone"], let at = registers(data, link.account.scope)["\(lookKey)|zone"]?.at { SchoolTime.adopt(.init(id: z, at: Double(at.ms)), in: &data, now: now) }
             case .preset?:
                 let id = String(key.dropFirst(4))
                 let gone: Bool = { if case .bool(true)? = v["deleted"] { return true }; return false }()
@@ -222,9 +225,24 @@ public enum LookSync {
         data.presets.removeAll { $0.deletedAt != nil && gone.contains($0.presetID) }
     }
 
+    /// A school time zone somebody chose is told to the other side, with the time it was chosen. A guess, or what Schoology's times showed, is not a choice.
+    /// Undoing a choice is one too, or the undone one would come straight back.
+    static func shareZone(before: Preferences, _ data: inout AppData, account: String, replica: String, now: Date, newest: inout Stamp?) {
+        let p = data.preferences, had = data.sharedValues.first { $0.account == account && $0.key == lookKey && $0.field == "zone" }
+        func put(_ v: JSONValue, _ at: Stamp) { newest = max(newest ?? at, at); SharedSync.merge(&data.sharedValues, [WireValue(key: lookKey, field: "zone", value: v, at: at)], account: account) }
+        if before.schoolTimeZone != p.schoolTimeZone, p.schoolTimeZoneAt != nil || before.schoolTimeZoneAt != nil {
+            let at = SharedSync.nextStamp(after: newest, by: replica, now: now)
+            if p.schoolTimeZone != nil { data.preferences.schoolTimeZoneAt = Date(timeIntervalSince1970: Double(at.ms) / 1000) }
+            put(p.schoolTimeZone.map { .string($0) } ?? .null, at)
+        } else if let id = p.schoolTimeZone, p.schoolTimeZoneGuessed != true, let chosen = p.schoolTimeZoneAt, had?.value != .string(id), had.map({ $0.at.ms < SharedSync.milliseconds(chosen) }) ?? true {
+            put(.string(id), Stamp(ms: SharedSync.milliseconds(chosen), by: replica))
+        }
+    }
+
     /// Stamps what changed in courses' looks, the active look and presets between two states.
     public static func capture(before: AppData, after data: inout AppData, account: String, replica: String, now: Date, newest: inout Stamp?) {
         guard let host = data.syncLink?.account.host else { return }
+        shareZone(before: before.preferences, &data, account: account, replica: replica, now: now, newest: &newest)
         let changedCourses = before.courses != data.courses, changedLook = before.preferences.look != data.preferences.look, changedPresets = before.presets != data.presets
         guard changedCourses || changedLook || changedPresets else { return }
         let values = registers(data, account)
