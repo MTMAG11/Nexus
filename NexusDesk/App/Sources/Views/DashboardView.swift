@@ -31,8 +31,8 @@ struct DashboardView: View {
         let priorityWork = model.data.assignments.filter { a in a.deletedAt == nil && a.priorityDay.map { Calendar.current.isDate($0, inSameDayAs: macToday) } == true }
         // Each item is listed once: priorities lead, tomorrow belongs to the rail, and the rest are not repeated.
         let priorityIDs = Set(priorityTasks.map(\.id) + priorityWork.map(\.id))
-        let overdueTasks = tasks.filter { $0.isOverdue(now: now, calendar: cal) && !priorityIDs.contains($0.id) }.sorted { $0.dueDate! < $1.dueDate! }
-        let overdueWork = work.filter { $0.isOverdue(now: now, calendar: cal) && !priorityIDs.contains($0.id) }.sorted { $0.dueDate! < $1.dueDate! }
+        let overdueTasks = tasks.filter { $0.isOverdue(now: now, calendar: cal) && !priorityIDs.contains($0.id) }.sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }       // Missing work may have no date
+        let overdueWork = work.filter { $0.isOverdue(now: now, calendar: cal) && !priorityIDs.contains($0.id) }.sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }       // Missing work may have no date
         let dueTodayRest = tasks.filter { t in t.dueDate.map { Format.dueDate($0, hasTime: t.hasTime) == model.schoolToday } == true && !t.isOverdue(now: now, calendar: cal) && !priorityIDs.contains(t.id) }
         let dueTodayWork = work.filter { a in a.dueDate.map { Format.dueDate($0, hasTime: a.hasTime) == model.schoolToday } == true && !a.isOverdue(now: now, calendar: cal) && !priorityIDs.contains(a.id) }
             .sorted { $0.dueDate! < $1.dueDate! }
@@ -58,7 +58,7 @@ struct DashboardView: View {
             switch section {
             case .overdue:
                 guard !overdueTasks.isEmpty || !overdueWork.isEmpty else { return nil }
-                return AnyView(FeedSection(title: "Overdue", count: overdueTasks.count + overdueWork.count, tint: .red) {
+                return AnyView(FeedSection(title: Assignment.lateTitle(missing: overdueWork.filter(\.isReportedMissing).count, overdue: overdueTasks.count + overdueWork.filter { !$0.isReportedMissing }.count), count: overdueTasks.count + overdueWork.count, tint: .red) {
                     ForEach(overdueWork.prefix(5)) { AssignmentRow(assignment: $0) }
                     ForEach(overdueTasks.prefix(5)) { TaskRow(task: $0) }
                     HStack(spacing: 16) {

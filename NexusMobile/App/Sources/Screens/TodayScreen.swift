@@ -8,7 +8,7 @@ struct TodayScreen: View {
     @State private var adding = false
 
     var body: some View {
-        let groups = Dictionary(uniqueKeysWithValues: WorkList.groups(model.work, now: model.now, calendar: model.calendar).map { ($0.kind, $0.items) })
+        let sections = WorkList.groups(model.work, now: model.now, calendar: model.calendar), groups = Dictionary(uniqueKeysWithValues: sections.map { ($0.kind, $0.items) })
         let soon = (groups[.week] ?? []) + (groups[.later] ?? [])
         NavigationStack {
             ScrollView {
@@ -19,7 +19,7 @@ struct TodayScreen: View {
                     }
                     DayLineView()
                     if let v = groups[.starred] { WorkPanel(title: "Priorities", entries: v) }
-                    if let v = groups[.overdue] { WorkPanel(title: "Overdue", entries: v, color: look.danger) }
+                    if let v = groups[.overdue] { WorkPanel(title: sections.first { $0.kind == .overdue }?.title ?? "", entries: v, color: look.danger) }
                     if let v = groups[.today] { WorkPanel(title: "Due today", entries: v) }
                     if let v = groups[.tomorrow] { WorkPanel(title: "Tomorrow", entries: v, saysDay: false) }
                     if model.work.isEmpty {

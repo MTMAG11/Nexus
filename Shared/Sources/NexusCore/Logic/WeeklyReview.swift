@@ -108,7 +108,7 @@ public struct MenuBarState: Equatable {
         }
         var state = MenuBarState(snapshot: DaySnapshot.make(data, now: now, calendar: calendar), lastSync: sync)
         state.nextDeadline = due.first { $0.1 > now }.map { ($0.0.title, $0.0.due ?? $0.1, $0.0.hasTime) }
-        state.overdue = due.filter { $0.1 <= now }.count
+        state.overdue = items.filter(\.isOverdue).count
         state.dueToday = due.filter { $0.1 > now && calendar.isDate($0.1.addingTimeInterval(-1), inSameDayAs: now) }.count
         state.currentSession = sessions.first { $0.start <= now && $0.end > now }
         state.nextSession = sessions.first { $0.start > now }

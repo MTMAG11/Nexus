@@ -148,6 +148,22 @@ final class SchoologySyncTests: XCTestCase {
         }
     }
 
+    /// Every list and count that a student sees says the same about work past its deadline: missing, overdue, handed in, or not known.
+    func testEveryListAgreesAboutLateWork() {
+        var data = AppData()
+        apply(payload([item("9101", "Reported") { $0.due = nil; $0.missing = true }, item("9102", "Listed") { $0.due = "2026-12-05"; $0.overdue = true }, item("9103", "Silent") { $0.due = "2026-12-05" },
+                       item("9104", "Turned in") { $0.due = "2026-12-05"; $0.submission = "submitted" }, item("9105", "Ahead")]), to: &data, at: at("2026-12-03"))
+        for d in ["2026-12-15", "2027-02-15"] {
+            let when = at(d), groups = AssignmentGroup.make(data.assignments, filter: .open, now: when, calendar: calendar), list = WorkList.groups(WorkList.items(data, now: when, calendar: calendar), now: when, calendar: calendar)
+            func desk(_ k: AssignmentGroup.Kind) -> [String] { groups.first { $0.kind == k }?.items.map(\.title).sorted() ?? [] }; func phone(_ k: WorkSection.Kind) -> [String] { list.first { $0.kind == k }?.items.map(\.title).sorted() ?? [] }
+            XCTAssertEqual(desk(.overdue), ["Listed", "Reported"], d); XCTAssertEqual(phone(.overdue), ["Listed", "Reported"], d)
+            XCTAssertTrue(desk(.unknown).contains("Silent")); XCTAssertEqual(desk(.unknown), phone(.past), d); XCTAssertEqual(desk(.settled), ["Turned in"]); XCTAssertEqual(phone(.settled), ["Turned in"]); XCTAssertEqual(desk(.today), [])
+            XCTAssertEqual(groups.first { $0.kind == .overdue }?.title, "Missing or overdue"); XCTAssertEqual(list.first { $0.kind == .overdue }?.title, "Missing or overdue")
+            XCTAssertEqual(MenuBarState.make(data, now: when, calendar: calendar).overdue, 2, d); XCTAssertEqual(AssignmentFilter.allCases.filter { f in data.assignments.contains { $0.title == "Reported" && f.includes($0, now: when, calendar: calendar) } }, [.open, .overdue])
+        }
+    }
+    private func at(_ day: String) -> Date { ISO8601DateFormatter().date(from: day + "T12:00:00Z")! }
+
     /// Listed as overdue, then given a later deadline: what was said about the old one does not count for the new.
     func testAnOverdueListingEndsWithALaterDeadline() {
         var data = AppData(); func give(_ due: String, _ overdue: Bool?) { apply(payload([item("8000002") { $0.due = due; $0.overdue = overdue }]), to: &data) }

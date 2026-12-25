@@ -376,15 +376,26 @@
 
   /**
    * What the grade report says about being Missing, put on the collected items so that Nexus Desk and the phone learn it too. False is only
-   * written over an earlier true: work the report never called Missing has nothing to say. Returns the ids that changed.
+   * written over an earlier true: work the report never called Missing has nothing to say. A reader that remembers nothing between readings
+   * (the phone's) sets `always`, so that false is said whenever the report lists the work. With `origin` and `courses` (id to name), work that only
+   * the report knows, and calls Missing, is added: the same rows `rows` lists. Returns the ids that changed.
    */
-  function markReported(items, report) {
-    const evidence = evidenceOf(report), changed = [];
+  function markReported(items, report, { always = false, origin = '', courses = null } = {}) {
+    const evidence = evidenceOf(report), changed = [], have = new Set();
+    for (const i of Object.values(items || {})) { have.add(keyOfUrl(i.url, i.kind, i.schoologyId)); have.add(String(i.schoologyId)); }
+    if (origin && courses) for (const [key, e] of evidence) {
+      const id = key.slice(2);
+      if (!e.missing || !e.courseId || !courses.has(e.courseId) || have.has(key) || have.has(id) || !/^\d{4,20}$/.test(id)) continue;
+      const talk = key[0] === 'd', item = { schoologyId: id, title: e.title || 'Untitled', courseId: e.courseId, courseName: courses.get(e.courseId) || '', kind: talk ? 'discussion' : 'assignment',
+        url: origin + (talk ? `/course/${e.courseId}/materials/discussion/view/${id}` : '/assignment/' + id), reportedMissing: true };
+      if (Array.isArray(items)) items.push(item); else items[id] = item;
+      changed.push(id);
+    }
     for (const i of Object.values(items || {})) {
       const e = evidence.get(keyOfUrl(i.url, i.kind, i.schoologyId));
       const usable = e && ['verified', 'incomplete'].includes(trust(e, i.courseId));
       const now = usable ? officialOfItem(i, e).status === 'missing' : null;
-      if (now === null || now === !!i.reportedMissing) continue;
+      if (now === null || (always ? now === i.reportedMissing : now === !!i.reportedMissing)) continue;
       i.reportedMissing = now; changed.push(i.schoologyId);
     }
     return changed;

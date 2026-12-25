@@ -392,6 +392,17 @@ public struct Assignment: Record {
         if school?.submission == .missing, let seen = school?.checkedAt, seen >= due { return false }
         return true
     }
+    /// Where it stands, in one word that every list and count uses. `unknown`: the deadline has passed and nothing says whether it was handed in.
+    public enum Standing: Equatable, Sendable { case done, settled, missing, overdue, unknown, open }
+    public func standing(now: Date, calendar: Calendar) -> Standing {
+        if !isOpen { return .done }
+        if isReportedMissing { return .missing }
+        if isSettledBySchool { return .settled }
+        if isOverdue(now: now, calendar: calendar) { return .overdue }
+        return DueDate.isOverdue(dueDate, hasTime: hasTime, completed: false, now: now, calendar: calendar) ? .unknown : .open
+    }
+    /// The heading over late work, the same in every product: Schoology's "Missing" is stronger than a deadline that has passed.
+    public static func lateTitle(missing: Int, overdue: Int) -> String { missing == 0 ? "Overdue" : overdue == 0 ? "Missing" : "Missing or overdue" }
     /// Handed in according to Schoology but not yet marked done here.
     public var awaitingYourTick: Bool { isOpen && school?.submission?.handedIn == true }
     public var isAssessment: Bool {

@@ -30,6 +30,8 @@ public struct WorkItem: Identifiable, Equatable, Sendable {
     /// Minutes in sessions that are still ahead.
     public var scheduledMinutes: Int
     public var priorityDay: Date?
+    /// Late with evidence, by the rule every product shares. A deadline that passed without a word is not that.
+    public var isOverdue = false
 
     /// Estimate less what is worked; nil while there is no estimate.
     public var remainingMinutes: Int? { estimate.minutes.map { max(0, $0 - workedMinutes) } }
@@ -72,13 +74,13 @@ public enum Workload {
             let s = sums { $0.assignmentID == a.id }
             result.append(WorkItem(id: a.id, kind: .assignment, title: a.title, courseID: a.courseID, due: a.dueDate, hasTime: a.hasTime,
                                    priority: a.priority, isAssessment: a.isAssessment, estimate: EffortEstimator.estimate(for: a, in: data),
-                                   workedMinutes: s.worked, scheduledMinutes: s.ahead, priorityDay: a.priorityDay))
+                                   workedMinutes: s.worked, scheduledMinutes: s.ahead, priorityDay: a.priorityDay, isOverdue: a.isOverdue(now: now, calendar: calendar)))
         }
         for t in data.tasks where t.deletedAt == nil && !t.isCompleted {
             let s = sums { $0.taskID == t.id }
             result.append(WorkItem(id: t.id, kind: .task, title: t.title, courseID: t.courseID, due: t.dueDate, hasTime: t.hasTime,
                                    priority: t.priority, isAssessment: false, estimate: EffortEstimator.estimate(for: t, in: data),
-                                   workedMinutes: s.worked, scheduledMinutes: s.ahead, priorityDay: t.priorityDay))
+                                   workedMinutes: s.worked, scheduledMinutes: s.ahead, priorityDay: t.priorityDay, isOverdue: t.isOverdue(now: now, calendar: calendar)))
         }
         return result.sorted {
             let a = deadline($0.due, hasTime: $0.hasTime, calendar: calendar) ?? .distantFuture
@@ -233,7 +235,7 @@ public enum Workload {
         }
 
         // Late work competing with what is coming.
-        let overdue = dated.filter { $0.1 <= now }
+        let overdue = dated.filter { $0.1 <= now && $0.0.isOverdue }
         let upcoming = dated.filter { $0.1 > now && $0.1 <= now.addingTimeInterval(3 * 86400) }
         if !overdue.isEmpty, !upcoming.isEmpty {
             result.append(Warning(kind: .overdueCompeting, message: "\(overdue.count) overdue (about \(hours(overdue.compactMap { $0.0.remainingMinutes }.reduce(0, +)))) and \(upcoming.count) due in the next three days are competing for the same time.", itemIDs: (overdue + upcoming).map { $0.0.id }))

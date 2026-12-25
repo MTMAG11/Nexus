@@ -32,6 +32,7 @@ Used by the extension's export file and the native messaging bridge.
       "period": "S1",
       "grade": "18/20",
       "submission": "submitted",
+      "missing": false,
       "descriptionComplete": true,
       "absent": ["resources"],
       "checkedAt": "2026-12-15T12:00:00Z"
@@ -50,6 +51,9 @@ displayed. `overdue` (optional) is true when Schoology lists it under Overdue. `
 
 Everything added in 1.2 is optional, so older export files still import. `kind` is `assignment`, `assessment`
 or `discussion`; `submission` is `submitted`, `late` or `missing` and is left out when unknown.
+`missing` is true when Schoology's grade report marks the work Missing and false once a later report no longer does; it is left out when no
+report says anything. An `overdue` once given stands until a hand-in, a grade or a deadline on a later day: leaving it out later takes nothing
+back. What each product then calls missing, overdue, handed in or not known is fixed by `Contracts/status-vectors.json`.
 `descriptionComplete` marks a whole description, which a shorter preview never replaces. `courses` records
 which courses were scanned and how completely. A missing value never erases one already stored.
 

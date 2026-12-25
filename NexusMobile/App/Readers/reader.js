@@ -44,6 +44,6 @@ if (wanted()) {
   } catch { out.gradesFailed = true; }
 }
 const items = run.items.map((i) => NexusShared.mergeItem(null, i, Date.now()));
-if (missing && !globalThis.nexusNoGrades) NexusAssignments.markReported(items, missing);      // what the school itself calls Missing
+if (missing && !globalThis.nexusNoGrades) NexusAssignments.markReported(items, missing, { always: true, origin, courses: new Map((run.courses || []).map((c) => [String(c.id), c.name])) });      // what the school itself calls Missing
 out.payload = NexusShared.payload(items, 'mobile', run.complete, (run.warnings || []).slice(0, 5), { host, courses: run.courses });
 return JSON.stringify(out);

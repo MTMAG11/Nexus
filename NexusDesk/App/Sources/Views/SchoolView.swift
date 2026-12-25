@@ -79,7 +79,7 @@ struct SchoolView: View {
                             ForEach(group.items) { AssignmentRow(assignment: $0, selectable: true).tag($0.id) }
                         } header: {
                             HStack(spacing: 6) {
-                                Text(group.kind.rawValue).deskFont(.subheadline, weight: .semibold)
+                                Text(group.title).deskFont(.subheadline, weight: .semibold)
                                     .foregroundStyle(group.kind == .overdue ? Color.red : .primary)
                                 Text("\(group.items.count)").foregroundStyle(.secondary).monospacedDigit()
                             }

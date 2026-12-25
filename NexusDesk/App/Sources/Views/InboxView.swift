@@ -53,7 +53,7 @@ struct InboxView: View {
                         DeskEmpty(icon: "checkmark.circle", title: "Nothing needs you", detail: "Nothing is late and everything you captured has a place.")
                     }
                     if !late.isEmpty || !lateTasks.isEmpty {
-                        Card(title: "Overdue", count: late.count + lateTasks.count) {
+                        Card(title: Assignment.lateTitle(missing: late.filter(\.isReportedMissing).count, overdue: lateTasks.count + late.filter { !$0.isReportedMissing }.count), count: late.count + lateTasks.count) {
                             ForEach(late) { AssignmentRow(assignment: $0) }
                             ForEach(lateTasks) { TaskRow(task: $0) }
                         }

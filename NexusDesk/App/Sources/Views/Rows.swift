@@ -107,7 +107,10 @@ extension AssignmentRow {
             parts.append(dot + Text(" " + model.courseLabel(course)))
         }
         if assignment.isAssessment { parts.append(Text(assignment.school?.category ?? "Assessment").foregroundStyle(Theme.warm)) }
-        if let submission = assignment.school?.submission, !assignment.isCompleted, !assignment.isArchived {
+        let standing = assignment.standing(now: model.now, calendar: model.schoolCalendar)
+        if standing == .missing { parts.append(Text("Missing").foregroundStyle(Color.red)) }
+        else if standing == .unknown, assignment.school?.submission == nil { parts.append(Text("Status not known")) }
+        else if let submission = assignment.school?.submission, !assignment.isCompleted, !assignment.isArchived {
             parts.append(Text(submission.label).foregroundStyle(submission == .submitted ? Color.green : .secondary))
         }
         if let grade = assignment.school?.score { parts.append(Text(grade)) }

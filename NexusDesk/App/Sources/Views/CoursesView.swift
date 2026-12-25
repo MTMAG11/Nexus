@@ -10,7 +10,7 @@ struct CourseFacts {
         let mine = model.data.assignments.filter { $0.deletedAt == nil && $0.courseID == course.id && $0.isOpen }
         open = mine.count
         overdue = mine.filter { $0.isOverdue(now: model.now, calendar: model.schoolCalendar) }.count
-        next = mine.filter { $0.dueDate != nil && !$0.isOverdue(now: model.now, calendar: model.schoolCalendar) }.min { $0.dueDate! < $1.dueDate! }
+        next = mine.filter { $0.dueDate != nil && $0.standing(now: model.now, calendar: model.schoolCalendar) == .open }.min { $0.dueDate! < $1.dueDate! }
     }
     var line: String {
         var parts: [String] = []

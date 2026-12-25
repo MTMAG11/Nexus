@@ -52,6 +52,7 @@ struct WorkRow: View {
                     Text(entry.title).strikethrough(entry.isDone).foregroundStyle(entry.isDone ? look.quiet : look.ink).lineLimit(type.isAccessibilitySize ? 4 : 2).multilineTextAlignment(.leading)
                     HStack(spacing: 5) {
                         if entry.isStarred { Image(systemName: "star.fill").foregroundStyle(look.warning).accessibilityLabel("Priority today") }
+                        if entry.isMissing { Text("Missing").fontWeight(.semibold).foregroundStyle(look.danger) }
                         if entry.isAssessment { Text("Test").fontWeight(.semibold) }
                         if showsCourse, let course { Circle().fill(color).frame(width: 7, height: 7).accessibilityHidden(true); Text(course.nickname ?? course.name).lineLimit(1) }
                         else if case .task = entry.id, showsCourse { Text("My task") }

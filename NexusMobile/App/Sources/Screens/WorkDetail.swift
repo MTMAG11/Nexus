@@ -47,8 +47,10 @@ struct AssignmentScreen: View {
                         Text(dueLine(a, e)).font(.subheadline).foregroundStyle(e.isOverdue ? look.danger : look.quiet)
                     }
                     .padding(.horizontal, 4)
-                    if let s = a.school, s.submission != nil || s.score != nil {
+                    let standing = a.standing(now: model.now, calendar: model.calendar)
+                    if let s = a.school, s.submission != nil || s.score != nil || [.missing, .unknown].contains(standing) {
                         Panel { VStack(alignment: .leading, spacing: 4) {
+                            if standing == .missing { LabeledContent("Grade report", value: "Missing") } else if standing == .unknown, s.submission == nil { Text("The due date has passed. Nexus has not seen whether it was handed in.").font(.subheadline) }
                             if let sub = s.submission { LabeledContent("On Schoology", value: sub.label) }
                             if let g = s.score { LabeledContent("Score", value: g).monospacedDigit() }
                             if let at = s.checkedAt { Text("Read \(at.formatted(.relative(presentation: .named)))").font(.footnote).foregroundStyle(look.quiet) }
@@ -85,9 +87,9 @@ struct AssignmentScreen: View {
         } else { EmptyNote(symbol: "questionmark", title: "This is no longer here", text: "It was removed on another screen or device.").screen(look) }
     }
     private func dueLine(_ a: Assignment, _ e: WorkEntry) -> String {
-        guard let day = e.day else { return "No due date" }
+        guard let day = e.day else { return e.isMissing ? "No due date · missing" : "No due date" }
         let t = "Due " + model.clock.text(day, .dateTime.weekday(.wide).month(.wide).day()) + (a.hasTime ? " at " + model.clock.time(a.dueDate!) : "")
-        return e.isOverdue ? t + " · overdue" : e.isDone ? t + " · done" : t
+        return e.isMissing ? t + " · missing" : e.isOverdue ? t + " · overdue" : e.isDone ? t + " · done" : t
     }
     private func linked(_ s: String) -> AttributedString {
         var out = AttributedString(s)

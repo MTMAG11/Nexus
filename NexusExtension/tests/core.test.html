@@ -1119,6 +1119,14 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   const list = { 9001: { schoologyId: '9001', title: 'X', courseId: '7100' }, 9002: { schoologyId: '9002', title: 'Y', courseId: '7100' } }, before = [S.fingerprint(list[9001]), S.fingerprint(list[9002])];
   check('a report that calls nothing Missing leaves the work as it was', [A.markReported(list, rep(false)), S.fingerprint(list[9001]) === before[0]], [[], true]);
   check('Missing is put on the work and sent', [A.markReported(list, rep(true)), S.payload(Object.values(list), '1', true, []).assignments.map((i) => i.missing), S.fingerprint(list[9001]) === before[0], S.fingerprint(list[9002]) === before[1]], [['9001'], [true, undefined], false, true]);
+  {
+    const only = {}, named = new Map([['7100', 'Course']]), opts = { origin: 'https://demo.schoology.com', courses: named };
+    check('Missing work that only the report knows is added once, with its own address', [A.markReported(only, rep(true), opts), A.markReported(only, rep(true), opts), only[9001].url, only[9001].courseName, S.payload(Object.values(only), '1', true, []).assignments[0].missing], [['9001'], [], 'https://demo.schoology.com/assignment/9001', 'Course', true]);
+    check('not for a course that is not here, and not when it is not Missing', [A.markReported({}, rep(true), { origin: 'https://demo.schoology.com', courses: new Map() }), A.markReported({}, rep(false), opts)], [[], []]);
+    check('it is one row, before and after', [A.rows({}, [{ id: '7100', name: 'Course' }], {}, at, 'UTC', rep(true)).length, A.rows(only, [{ id: '7100', name: 'Course' }], {}, at, 'UTC', rep(true)).length], [1, 1]);
+    const fresh = [{ schoologyId: '9001', title: 'X', courseId: '7100' }]; A.markReported(fresh, rep(false), { always: true });
+    check('a reader that remembers nothing says false aloud', fresh[0].reportedMissing, false);
+  }
   check('and taken back by a later report, in so many words', [A.markReported(list, rep(false)), S.payload(Object.values(list), '1', true, []).assignments[0].missing, A.markReported(list, rep(false))], [['9001'], false, []]);
 }
 document.getElementById('out').textContent = results.join('\n') + `\nRESULT: ${results.length} checks, ${failures} failures`;

@@ -23,8 +23,8 @@ struct TasksScreen: View {
                         if !closed { ForEach(g.items) { row($0, saysDay: g.kind != .tomorrow) } }
                     } header: {
                         if Self.tails.contains(g.kind), query.isEmpty {
-                            Button { withAnimation { if closed { open.insert(g.kind) } else { open.remove(g.kind) } } } label: { HStack { SectionTitle(text: g.kind.rawValue, count: g.items.count); Image(systemName: "chevron.down").rotationEffect(.degrees(closed ? 0 : 180)).font(.caption.weight(.semibold)) }.frame(minHeight: 44) }.foregroundStyle(look.quiet)
-                        } else { SectionTitle(text: g.kind == .settled ? "Handed in" : g.kind.rawValue, count: g.items.count, color: g.kind == .overdue ? look.danger : nil) }
+                            Button { withAnimation { if closed { open.insert(g.kind) } else { open.remove(g.kind) } } } label: { HStack { SectionTitle(text: g.title, count: g.items.count); Image(systemName: "chevron.down").rotationEffect(.degrees(closed ? 0 : 180)).font(.caption.weight(.semibold)) }.frame(minHeight: 44) }.foregroundStyle(look.quiet)
+                        } else { SectionTitle(text: g.title, count: g.items.count, color: g.kind == .overdue ? look.danger : nil) }
                     }
                     .textCase(nil).listRowBackground(look.panel).listRowInsets(EdgeInsets()).listRowSeparatorTint(look.line)
                 }

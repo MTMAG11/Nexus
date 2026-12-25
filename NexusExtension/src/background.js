@@ -1342,8 +1342,8 @@ async function linkGrades(scope) {
   };
   if (apply(await nx.getData(scope))) await withRoom(() => nx.mutateData(scope, (d) => { apply(d); }));
   // What the report calls Missing goes onto the collected work, so that Nexus Desk and the phone say the same as this extension.
-  const all = (await state()).items, now = NexusReport.match(report, { courses, items: Object.values(all), links: (await nx.getData(scope)).reportLinks });
-  if (NexusAssignments.markReported(all, { ...now, fetchedAt: report.fetchedAt }).length) await save({ items: all });
+  const { items: all, origin } = await state(), now = NexusReport.match(report, { courses, items: Object.values(all), links: (await nx.getData(scope)).reportLinks });
+  if (NexusAssignments.markReported(all, { ...now, fetchedAt: report.fetchedAt }, { origin, courses: new Map((courses || []).map((c) => [String(c.id), c.name])) }).length) await save({ items: all });
 }
 
 async function idHosts() { return ((await chrome.storage.local.get('nx:idHosts'))['nx:idHosts']) || {}; }
