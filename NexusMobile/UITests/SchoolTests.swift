@@ -10,7 +10,7 @@ final class SchoolTests: PhoneCase {
     private func look(_ words: String) { let f = see("school-search"); if !app.keyboards.firstMatch.exists { f.tap() }; f.typeText(words) }
     private func choose(_ words: String = "alder", _ school: String = "Alder High School") { look(words); see("school-" + school).tap() }
     private func signIn(_ who: String) { let u = app.webViews.textFields.firstMatch; XCTAssertTrue(u.waitForExistence(timeout: 15), "the school's own page"); focus(u); u.typeText(who); XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: NSPredicate(format: "value == %@", who), evaluatedWith: u)], timeout: 8), .completed, "typed: \(u.value ?? "")"); app.webViews.buttons["Sign in"].tap() }
-    private func readNow() { tab("Today"); app.buttons["settings"].tap(); app.buttons["Read Schoology now"].tap(); let b = app.buttons["Read Schoology now"], out = el("sign-in-again"), end = Date() + 40; while !(out.exists || b.exists && b.isEnabled), Date() < end { usleep(300_000) }; XCTAssertTrue(out.exists || b.exists && b.isEnabled, "the reading is over") }
+    private func readNow() { tab("Today"); app.buttons["settings"].tap(); app.buttons["Read Schoology now"].tap(); let ready = app.buttons.matching(NSPredicate(format: "label == 'Read Schoology now' AND enabled == YES")).firstMatch, out = el("sign-in-again"), end = Date() + 40; while !(out.exists || ready.exists), Date() < end { usleep(300_000) }; XCTAssertTrue(out.exists || ready.exists, "the reading is over") }
     private func done() { app.buttons["Done"].tap() }
 
     func testFindingASchool() {
