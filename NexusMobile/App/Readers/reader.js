@@ -1,6 +1,6 @@
 // Runs inside Nexus's private script world on the signed-in school page, after the extension's own readers. It only asks the school for pages the
 // student can already open, with the session the student signed in with, and returns what was read. Nothing is written to Schoology.
-//   arguments: origin (the school's address), local (true only for the invented school used by tests), mode, wantsGrades,
+//   arguments: parts (say what is found while reading: a first reading), origin (the school's address), local (true only for the invented school used by tests), mode, wantsGrades,
 //   whole (also returns what was read as the extension itself keeps it: docs/mobile-one-app.md), known (what was read before and when, so it is not asked for again), seconds (after which it returns what it has)
 const origin = args.origin;
 const parseHTML = (t) => new DOMParser().parseFromString(t, 'text/html');
@@ -13,7 +13,19 @@ if (!user) return JSON.stringify({ user: '' });
 if (args.mode === 'who') return JSON.stringify({ user });
 
 const host = new URL(origin).host;
-const run = await NexusScanner.run({ origin, mode: args.mode, fetchPage, parseHTML, now: () => Date.now(), cache: args.known || {}, limits: { concurrency: 3, gap: 150, deadline: (args.seconds || 120) * 1000 } });
+// The first reading says what it finds as it finds it: the courses after one page, the work after the folders, what each page adds after that.
+let listed = [];
+const payload = (list, complete, courses) => {
+  const o = NexusShared.payload(list, 'mobile', complete, [], { host, courses });
+  // On a phone every course is shown, also the ones with no work (2026-12-25: a winter break left one course of seven).
+  const has = new Set((o.courses || []).map((c) => c.id));
+  o.courses = [...(o.courses || []), ...(courses || []).filter((c) => !has.has(c.id)).map((c) => ({ id: c.id, name: c.name, section: c.section || undefined, complete: !!c.complete }))];
+  return o;
+};
+const tell = (list) => { try { webkit.messageHandlers.part.postMessage(JSON.stringify({ user, payload: payload(list.map((i) => NexusShared.mergeItem(null, i, Date.now())), false, listed) })); } catch { /* the whole reading still comes at the end */ } };
+const parts = !args.parts ? {} : { onCourses: (c) => { listed = c.map((x) => ({ ...x, complete: false })); tell([]); }, onItems: (l) => { if (l.length) tell(l); } };
+const run = await NexusScanner.run({ origin, mode: args.mode, fetchPage, parseHTML, now: () => Date.now(), cache: args.known || {}, ...parts,
+  limits: { concurrency: args.parts ? 5 : 3, gap: args.parts ? 80 : 150, deadline: (args.seconds || 120) * 1000 } });
 const out = { user, status: run.status, complete: !!run.complete, more: run.status === 'timeout' };
 // Before anything below adds to it. Without the student's word no score leaves this page.
 const whole = args.whole ? JSON.parse(JSON.stringify(run)) : null; let whatItSaid = null;
@@ -50,7 +62,7 @@ if (wanted()) {
 }
 const items = run.items.map((i) => NexusShared.mergeItem(null, i, Date.now()));
 if (missing && !globalThis.nexusNoGrades) NexusAssignments.markReported(items, missing, { always: true, origin, courses: new Map((run.courses || []).map((c) => [String(c.id), c.name])) });      // what the school itself calls Missing
-out.payload = NexusShared.payload(items, 'mobile', run.complete, (run.warnings || []).slice(0, 5), { host, courses: run.courses });
+out.payload = payload(items, run.complete, run.courses);
 if (whole) {
   if (!wanted()) { for (const i of whole.items) delete i.grade; whatItSaid = null; }
   delete whole.frontier; out.whole = { run: whole, report: whatItSaid };

@@ -14,6 +14,8 @@ struct SchoolReading {
     var gradesFailed = false
     /// The same reading as the extension itself keeps one, when the extension is part of this app.
     var whole: [String: Any]?
+    /// Only some of what there is, on purpose: what comes up, or what a reading has found so far. Finding no work in it is no fault.
+    var isPart = false
     struct ReadGrade: Decodable { var period: String; var letter: String; var pct: Double? }
 }
 
@@ -94,7 +96,10 @@ extension MobileModel {
         if a.kind == .sample { return [SampleSource(now: now)] }
         var out: [SchoolSource] = []
         if let w = a.webSession, let s = a.school { 
-            let full = WebSource(site: SchoolSite(host: s.host), session: w, known: { [weak self] in self?.known ?? [:] }); var soon = full; soon.soon = true       // both share one grade report
+            var full = WebSource(site: SchoolSite(host: s.host), session: w, known: { [weak self] in self?.known ?? [:] })
+            // A first reading takes minutes: what it finds is shown as it finds it (2026-12-25).
+            if !inBackground, known.count < 10 { full.part = { [weak self] r in guard let self, self.school.isReading, self.book.currentID == a.id else { return }; try? self.file(r, isGoingOn: true) } }
+            var soon = full; soon.soon = true       // both share one grade report
             if inBackground { soon.atMost = 14; out.append(soon) }
             else if !data.assignments.contains(where: { $0.sources[SyncSource.browserExtension.rawValue] != nil }) { out.append(soon) }
             if !inBackground { out.append(full) }
@@ -145,18 +150,21 @@ extension MobileModel {
     }
 
     /// Files a reading by what the account says now, not by what it said when the reading began.
-    private func file(_ r: SchoolReading) throws {
+    private func file(_ r: SchoolReading, isGoingOn: Bool = false) throws {
         guard let store, let home, let account = book.current else { return }
         if let who = r.account, who != account.school { throw SchoolProblem.otherAccount }
         if r.feed != nil, !account.usesFeed { return }
         defer { reload(); syncSoon() }                              // also when only a part of it could be saved
         if var work = r.work {
             work.account = r.account
-            guard !work.assignments.isEmpty || work.complete != true && work.courses?.isEmpty == false else { throw SchoolProblem.failed("Schoology answered, but no schoolwork was found. What was read before is still here.") }
+            guard !work.assignments.isEmpty || (r.isPart || work.complete != true) && work.courses?.isEmpty == false else { throw SchoolProblem.failed("Schoology answered, but no schoolwork was found. What was read before is still here.") }
             if !account.readsGrades {                                   // no new scores; what was kept stays as it is
                 for i in work.assignments.indices { work.assignments[i].grade = nil }
             }
-            try store.mutate { d in ExtensionImport.apply(work, to: &d, now: self.now, calendar: self.calendar) }
+            try store.mutate { d in
+                let runs = d.syncRuns; ExtensionImport.apply(work, to: &d, now: self.now, calendar: self.calendar)
+                if isGoingOn { d.syncRuns = runs }              // one reading, one line in the record
+            }
         }
         if let feed = r.feed { try store.mutate { d in FeedImporter.apply(feed, to: &d, now: self.now, calendar: self.calendar) } }
         if account.readsGrades, !r.grades.isEmpty, let who = r.account { try keep(r.grades, account: who, in: home) }

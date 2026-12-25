@@ -67,6 +67,21 @@ import NexusCore
     }
     private func recorded(_ m: MobileModel) -> GradeSnapshot? { GradeShare.read(in: m.home!.appendingPathComponent("Grades")) }
 
+    /// A first reading of a real school takes minutes. Every course is there after one page, also those with nothing due, and the work before its details (2026-12-25: one course of seven was shown on a winter break).
+    func testAFirstReadingIsShownAsItGoes() async throws {
+        let (s, id) = try await signedIn(); s.close(); var parts: [SchoolReading] = []
+        var web = WebSource(site: SchoolSite(host: SchoolSite.labHost), session: id); web.part = { parts.append($0) }
+        let whole = try await web.read(wantsGrades: false), all = Set((whole.work?.courses ?? []).map(\.id)); XCTAssertFalse(all.isEmpty)
+        XCTAssertTrue(parts.first?.work?.assignments.isEmpty == true, "the courses first"); XCTAssertEqual(Set((parts.first?.work?.courses ?? []).map(\.id)), all); XCTAssertEqual(parts.first?.account?.userId, "4242")
+        let last = try XCTUnwrap(parts.last?.work); XCTAssertEqual(Set(last.assignments.map(\.schoologyId)), Set(whole.work!.assignments.map(\.schoologyId))); XCTAssertTrue(parts.allSatisfy { $0.isPart && $0.work?.complete == false })
+        parts = []; web.soon = true; let soon = try await web.read(wantsGrades: false); XCTAssertEqual(Set((soon.work?.courses ?? []).map(\.id)), all, "nothing due hides no course"); XCTAssertTrue(soon.isPart); await SchoolSession.forget(id)
+        try await withModel { m in
+            var w = SampleData.payload(now: Date()); w.assignments = []; let n = w.courses?.count ?? 0; XCTAssertGreaterThan(n, 1)
+            @MainActor final class One: SchoolSource { let r: SchoolReading; init(_ r: SchoolReading) { self.r = r }; func read(wantsGrades: Bool) async throws -> SchoolReading { r } }
+            w.complete = true; var r = SchoolReading(account: SampleData.account, work: w); r.isPart = true; m.testSources = [One(r)]; await m.readSchoology()
+            XCTAssertNil(m.school.problem); XCTAssertEqual(m.data.courses.count, n); r.isPart = false; m.testSources = [One(r)]; await m.readSchoology(); XCTAssertNotNil(m.school.problem, "a whole reading without any work is a fault")
+        }
+    }
     /// Consent is asked of the student's present answer at every round, not of the one the reading began with.
     func testConsentTakenBackBetweenRounds() async throws {
         try await withModel { m in

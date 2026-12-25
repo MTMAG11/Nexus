@@ -34,6 +34,12 @@ struct SchoolSite: Equatable {
     /// The one that is reading right now, so that taking back "read my grades" reaches it.
     private(set) static weak var reading: SchoolSession?
     var openOutside: ((URL) -> Void)?
+    /// What a first reading has found so far.
+    var part: ((String) -> Void)?
+    private final class Parts: NSObject, WKScriptMessageHandler {
+        weak var owner: SchoolSession?
+        func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) { if let t = m.body as? String { owner?.part?(t) } }
+    }
     private var waiting: [CheckedContinuation<Void, Error>] = []
     private static let world = WKContentWorld.world(name: "NexusReaders")
     private static let readers = ["util", "grades", "gpa", "gradebook", "report", "scope", "assignments", "parser", "scanner", "shared"]
@@ -44,8 +50,10 @@ struct SchoolSite: Equatable {
         self.site = site; self.hostIsOpen = hostIsOpen
         let c = WKWebViewConfiguration(); c.websiteDataStore = WebStores.open(session); c.defaultWebpagePreferences.preferredContentMode = .mobile
         c.preferences.inactiveSchedulingPolicy = .none        // the page that reads is never on screen; iOS would slow it to a crawl
+        let parts = Parts(); c.userContentController.add(parts, contentWorld: Self.world, name: "part")
         web = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 700), configuration: c)
         super.init()
+        parts.owner = self
         web.navigationDelegate = self; web.uiDelegate = self; web.allowsBackForwardNavigationGestures = true
         files.failed = { [weak self] e in self?.problem = SchoolProblem(e) }
     }
@@ -85,7 +93,7 @@ struct SchoolSite: Equatable {
         guard isHome else { throw SchoolProblem.signedOut }
         if mode != "who" { Self.reading = self }
         for f in Self.readers { _ = try await web.evaluateJavaScript(try Self.script(f) + "\n;0", in: nil, contentWorld: Self.world) }
-        let out = try await answer(try Self.script("reader"), ["args": ["origin": here.origin, "local": here.isLab, "mode": mode, "wantsGrades": wantsGrades, "known": known, "seconds": seconds, "whole": whole, "report": report ?? NSNull()]])
+        let out = try await answer(try Self.script("reader"), ["args": ["origin": here.origin, "local": here.isLab, "mode": mode, "wantsGrades": wantsGrades, "known": known, "seconds": seconds, "whole": whole, "parts": part != nil, "report": report ?? NSNull()]])
         guard let t = out as? String, let o = try JSONSerialization.jsonObject(with: Data(t.utf8)) as? [String: Any] else { throw SchoolProblem.failed("The page was not understood.") }
         return o
     }
@@ -160,6 +168,8 @@ struct WebSource: SchoolSource {
     /// The grade report, once per reading however many rounds it takes.
     @MainActor final class Said { var report: Any? }
     var said = Said()
+    /// Told what was found while a first reading is still going on.
+    var part: (@MainActor (SchoolReading) -> Void)?
     /// With the extension inside this app, what is read here is read for both.
     #if NEXUS_ONE
     static let handsOver = true
@@ -175,6 +185,10 @@ struct WebSource: SchoolSource {
     private func all(_ s: SchoolSession, _ wantsGrades: Bool) async throws -> SchoolReading {
         try await withThrowingTaskGroup(of: SchoolReading.self) { g in
             g.addTask { @MainActor in
+                if let part { s.part = { t in
+                    guard let o = try? JSONSerialization.jsonObject(with: Data(t.utf8)) as? [String: Any], let id = o["user"] as? String, let p = o["payload"], let d = try? JSONSerialization.data(withJSONObject: p), let w = try? ExtensionImport.decode(d) else { return }
+                    var r = SchoolReading(account: SyncAccount(host: site.host, userId: id), work: w); r.isPart = true; part(r)
+                } }
                 try await s.arrive("home")
                 let o = try await s.run(soon ? "discover" : "full", wantsGrades: wantsGrades, known: known(), seconds: seconds, whole: Self.handsOver, report: wantsGrades ? said.report : nil)
                 if let r = o["report"] { said.report = r }
@@ -189,6 +203,7 @@ struct WebSource: SchoolSource {
                 var r = SchoolReading(account: SyncAccount(host: site.host, userId: id), work: try ExtensionImport.decode(JSONSerialization.data(withJSONObject: p)))
                 r.more = o["more"] as? Bool == true; r.gradesFailed = o["gradesFailed"] as? Bool == true
                 r.whole = o["whole"] as? [String: Any]
+                r.isPart = soon
                 if let g = o["grades"] { r.grades = try JSONDecoder().decode([String: SchoolReading.ReadGrade].self, from: JSONSerialization.data(withJSONObject: g)) }
                 return r
             }

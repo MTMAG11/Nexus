@@ -7,7 +7,7 @@
   "native": {
     "target": "1.5.0",
     "mobile": "0.6.0",
-    "build": 24,
+    "build": 25,
     "stage": "development"
   },
   "milestones": {
@@ -79,6 +79,11 @@
       "build": 24,
       "date": "2026-12-25",
       "note": "real-device session: the combined app on the iPhone"
+    },
+    {
+      "build": 25,
+      "date": "2026-12-25",
+      "note": "a first reading shows every course at once and work as it is found"
     }
   ],
   "history": [
