@@ -7,6 +7,7 @@ import Foundation
 ///   -school <answer>  how the invented Schoology answers: ok, offline, expired, slow
 ///   -restore <path>   a backup that needs no picking
 ///   -folder <path>    a sync folder that needs no picking        -theme <id>
+///   -show appearance  that screen alone, for pictures and measurements
 ///   -schoolsearch <URL>    where the school search asks               -signin-report   see SignInReport
 enum Launch {
     static func value(_ name: String) -> String? {

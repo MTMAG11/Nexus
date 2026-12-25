@@ -34,12 +34,8 @@ struct AppearanceSettings: View {
         let presets = model.data.presets.filter { $0.deletedAt == nil }
         let chosen = look.theme ?? "system"
         Group {
-            SwiftUI.Section("Theme") {
+            SwiftUI.Section("My themes") {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 132, maximum: 160), spacing: 12)], spacing: 12) {
-                    ThemeTile(name: "Match the Mac", spec: nil, selected: chosen == "system") { edit { $0.theme = nil } }
-                    ForEach(Themes.builtin) { t in
-                        ThemeTile(name: t.name, spec: t, selected: chosen == t.id) { edit { $0.theme = t.id } }
-                    }
                     ForEach(presets) { p in
                         let spec = Themes.resolve(look: { var l = LookState(); l.theme = p.presetID; return l }(), presets: [p], systemIsDark: false)
                         ThemeTile(name: p.name, spec: spec, selected: chosen == p.presetID) { edit { $0.theme = p.presetID } }
@@ -58,7 +54,7 @@ struct AppearanceSettings: View {
                     Button("Import Theme…") { model.importPreset() }
                     Spacer()
                 }
-                if presets.isEmpty { Hint("Your own themes appear here. Right-click one to rename, duplicate, export or delete it.") }
+                if presets.isEmpty { Hint("Right-click a theme to rename, duplicate, export or delete it.") }
                 if LookSync.presetsWaiting(model.data) > 0 {
                     Hint("\(LookSync.presetsWaiting(model.data)) saved theme\(LookSync.presetsWaiting(model.data) == 1 ? " is" : "s are") waiting in Chrome: Nexus Desk keeps at most \(ThemeTokens.presetLimit). Delete one here to make room.")
                 }

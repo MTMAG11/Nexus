@@ -25,7 +25,7 @@ final class OneTests: PhoneCase {
     func testLooksFollowInBothDirections() {
         enter(); tab("Schoology"); web("World History", 25); sleep(2)
         tab("Courses"); press("course-Biology"); app.buttons["course-options"].tap(); app.buttons["Customize"].tap(); let f = see("nickname"); focus(f); f.typeText("Life"); app.buttons["save"].tap(); tab("Schoology"); web("Life", 20, "a name given in Nexus"); shot("named")
-        tab("Today"); app.buttons["settings"].tap(); press("appearance"); let dark = el("theme-nexus-dark"); for _ in 0..<6 where !dark.isHittable { app.swipeUp() }; dark.tap(); app.navigationBars.buttons.firstMatch.tap(); app.buttons["Done"].tap()
+        tab("Today"); app.buttons["settings"].tap(); press("appearance"); wear("nexus-dark"); app.buttons["Close"].firstMatch.tapIfThere(); app.navigationBars.buttons.firstMatch.tap(); app.buttons["Done"].tap()
         tab("Schoology"); sleep(5); shot("dark"); again(schools); tab("Schoology"); web("Life", 25, "kept"); XCTAssertFalse(app.webViews.textFields["Username"].exists); shot("again")
     }
     /// Another person on the same phone: their own sign-in, their own Schoology, their own marks. Signing out of one leaves the other alone.

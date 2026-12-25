@@ -223,37 +223,22 @@ struct CourseEditor: View {
                     ColorPicker("Color", selection: Binding { Color(hex: c.colorHex) } set: { c.colorHex = UIColor($0).hex }, supportsOpacity: false)
                 }
                 Section {
-                    PhotosPicker("Choose a photo", selection: $photo, matching: .images)
-                    Button("Use the usual picture") { c.cover = nil; c.coverArt = nil }.disabled(c.cover == nil)
+                    NavigationLink("Choose a picture") { ArtPicker(chosen: c.cover) { c.cover = $0; c.coverArt = nil; c.coverStyle = nil } }.accessibilityIdentifier("choose-art")
+                    PhotosPicker("Use a photo", selection: $photo, matching: .images)
+                    Button("Use the usual picture") { c.cover = nil; c.coverArt = nil; c.coverStyle = nil }.disabled(c.cover == nil)
                     if refused { Text("That picture could not be used. Try a smaller one.").font(.footnote).foregroundStyle(look.danger) }
-                }
-                ForEach(Scenes.groups, id: \.0) { group in
-                    Section(group.0) {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 10)], spacing: 10) {
-                            ForEach(group.1, id: \.0) { id, name in
-                                let chosen = c.cover == "lib:px-\(id)"
-                                Button { c.cover = "lib:px-\(id)"; c.coverArt = nil } label: { CourseArt(course: { var x = c; x.cover = "lib:px-\(id)"; x.coverArt = nil; return x }()).frame(height: 44).clipShape(RoundedRectangle(cornerRadius: 6)).overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(chosen ? look.accent : .clear, lineWidth: 3) } }
-                                    .buttonStyle(.plain).accessibilityElement(children: .ignore).accessibilityLabel(name).accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton).accessibilityIdentifier("scene-\(id)")
-                            }
-                        }
-                    }
                 }
             }
             .submitLabel(.done).formScreen(look).navigationTitle("Customize").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { model.change("Saved") { d in guard let i = d.courses.firstIndex(where: { $0.id == base.id }) else { return }; d.courses[i].nickname = c.nickname; d.courses[i].icon = c.icon; d.courses[i].colorHex = c.colorHex; d.courses[i].cover = c.cover; d.courses[i].coverArt = c.coverArt }; dismiss() }.disabled(c == base).accessibilityIdentifier("save") }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { model.change("Saved") { d in guard let i = d.courses.firstIndex(where: { $0.id == base.id }) else { return }; d.courses[i].nickname = c.nickname; d.courses[i].icon = c.icon; d.courses[i].colorHex = c.colorHex; d.courses[i].cover = c.cover; d.courses[i].coverArt = c.coverArt; d.courses[i].coverStyle = c.coverStyle }; dismiss() }.disabled(c == base).accessibilityIdentifier("save") }
             }
             .onChange(of: photo) { Task { await take() } }
         }
     }
     private func take() async {
-        refused = false
-        guard let photo, let raw = try? await photo.loadTransferable(type: Data.self), let image = UIImage(data: raw) else { return }
-        let scale = min(1, 1200 / max(image.size.width, image.size.height)), size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-        let format = UIGraphicsImageRendererFormat(); format.scale = 1
-        guard let jpeg = UIGraphicsImageRenderer(size: size, format: format).image(actions: { _ in image.draw(in: CGRect(origin: .zero, size: size)) }).jpegData(compressionQuality: 0.8) else { refused = true; return }
-        let url = "data:image/jpeg;base64," + jpeg.base64EncodedString(), result = AssetStore.store(url)
-        if result == .stored || result == .already { c.cover = "asset:" + AssetStore.id(of: url); c.coverArt = nil } else { refused = true }
+        refused = false; guard let photo else { return }
+        if let ref = await model.keep(photo) { c.cover = ref; c.coverArt = nil; c.coverStyle = nil } else { refused = true }
     }
 }

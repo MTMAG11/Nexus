@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import NexusCore
+import NexusArt
 
 // Course pictures: stills and animated GIFs kept in the asset store, shown filling their frame. A course with no picture Desk
 // can show (none chosen, one from the extension's built-in library, or one linked from the internet) gets a drawn cover in its
@@ -10,6 +11,12 @@ import NexusCore
 @MainActor
 enum CoverCache {
     private static let cache = NSCache<NSString, NSImage>()
+    /// A small pixel scene packaged with the app, the same file the extension has.
+    static func scene(_ name: String) -> NSImage? {
+        if let hit = cache.object(forKey: ("px-" + name) as NSString) { return hit }
+        guard let url = Bundle.main.url(forResource: name, withExtension: "gif", subdirectory: "pixel"), let image = NSImage(contentsOf: url) else { return nil }
+        cache.setObject(image, forKey: ("px-" + name) as NSString); return image
+    }
     static func image(_ id: String) -> NSImage? {
         if let hit = cache.object(forKey: id as NSString) { return hit }
         guard let url = AssetStore.read(id), let comma = url.firstIndex(of: ","),
@@ -55,12 +62,13 @@ struct CoverView: View {
     var body: some View {
         let _ = model.assetsRevision
         GeometryReader { geo in
-            if let image = course.coverAssetIDs.lazy.compactMap({ CoverCache.image($0) }).first {
-                let iw = max(1, image.size.width), ih = max(1, image.size.height)
-                let scale = max(geo.size.width / iw, geo.size.height / ih)
+            let focus = ArtFocus(course.coverStyle), cover = course.cover ?? ""
+            if let art = ArtLibrary.find(cover) {
+                ArtPicture(art, plays: !still && AppActivity.shared.active, focus: focus)
+            } else if let image = (cover.hasPrefix("lib:px-") ? CoverCache.scene(String(cover.dropFirst(7))) : nil) ?? course.coverAssetIDs.lazy.compactMap({ CoverCache.image($0) }).first {
+                let r = focus.frame(picture: image.size, in: geo.size)
                 FilledImage(image: image, animate: !still && AppActivity.shared.active)
-                    .frame(width: iw * scale, height: ih * scale)
-                    .position(x: geo.size.width / 2, y: geo.size.height / 2)
+                    .frame(width: r.width, height: r.height).position(x: r.midX, y: r.midY)
             } else {
                 DrawnCover(course: course)
             }

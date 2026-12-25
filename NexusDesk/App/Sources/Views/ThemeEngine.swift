@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import NexusCore
+import NexusArt
 
 // The native appearance engine: everything a theme says beyond colour. `ThemeStyle` (shared, tested) decides what each skin
 // means; this file draws it: typefaces, textures, the page background, and the type scale used by every screen.
@@ -160,7 +161,8 @@ struct DeskBackdrop: View {
             if b.enabled {
                 art(b)
                 // Whatever the picture is, the page stays readable: the page's own colour sits over it.
-                if b.kind == "picture" || b.kind == "library" { desk.bg.opacity(0.4) }
+                // A theme made with artwork already says how much of it may show.
+                if (b.kind == "picture" || b.kind == "library"), desk.spec.art == nil { desk.bg.opacity(0.4) }
             }
             TextureView(kind: desk.style.texture, dark: desk.isDark)
         }
@@ -177,7 +179,9 @@ struct DeskBackdrop: View {
                            startPoint: UnitPoint(x: 0.5 - dx / 2, y: 0.5 - dy / 2), endPoint: UnitPoint(x: 0.5 + dx / 2, y: 0.5 + dy / 2))
                 .opacity(b.opacity).blur(radius: b.blur)
         default:
-            if let id = model.data.preferences.look?.backgroundArt.flatMap({ $0.hasPrefix("asset:") ? String($0.dropFirst(6)) : nil }), AssetStore.isID(id),
+            if let a = desk.spec.art {
+                ArtPicture(a, wide: !b.animate, plays: b.animate && AppActivity.shared.active).opacity(b.opacity).blur(radius: b.blur)
+            } else if let id = model.data.preferences.look?.backgroundArt.flatMap({ $0.hasPrefix("asset:") ? String($0.dropFirst(6)) : nil }), AssetStore.isID(id),
                let image = CoverCache.image(id) {
                 BackgroundPicture(image: image, fit: b.fit, position: b.position, animate: b.animate && !reduceMotion && AppActivity.shared.active)
                     .opacity(b.opacity).blur(radius: b.blur)

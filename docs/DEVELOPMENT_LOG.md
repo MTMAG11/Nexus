@@ -580,3 +580,11 @@ gaps in Mobile. The owner allowed use of the Nexus apps on their phone and a dev
   had opened the app anew each time and so hid the first two.
 - **Mistakes on the way.** Tapping a course picture had done nothing for two days while its test passed, because the test never looked at the picture. A comparison of builds was made while three simulators ran; the Mac was overloaded and two runs
   had to be repeated. A cable came loose in the middle of a test on the phone; the theme it had changed was put back from the Mac.
+
+## 2026-12-25, midday: school breaks, and the appearance library in every product (Claude Opus 5.6, Claude Code)
+
+- Breaks, short days, cancelled classes and school calendars on phone, Mac and extension; the extension's grades kept apart from the app's.
+- 48 drawn, moving artworks and 32 themes; Themes, Artwork and My Library in the extension, on the phone and on the Mac. `docs/appearance-library.md` says how they are made and why there is no GIF search.
+- **Found by the phone's first test:** a grid of thumbnails decoded in Swift tasks used every thread the picture decoder waits for, and nothing arrived again. One queue now, with a test that asks for all of them at once.
+- Moving pictures went on playing behind the sign-in sheet; they stop now.
+- **Mistakes on the way.** The combined app was tested with an extension built for the real Schoology and failed everywhere; the script refuses that now. `device.sh check` said the phone answered from remembered details; it asks the phone now.

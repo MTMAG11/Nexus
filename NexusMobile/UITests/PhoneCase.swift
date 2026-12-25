@@ -45,6 +45,13 @@ class PhoneCase: XCTestCase {
         let e = find(id, file: file, line: line); for _ in 0..<6 where !reachable(e) { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(e.isHittable, "\(id) cannot be reached", file: file, line: line); e.tap()
     }
+    /// In Appearance: finds a theme by a word of its name, looks at it large, and puts it on.
+    func wear(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
+        let part = app.segmentedControls.buttons["Themes"]; if part.waitForExistence(timeout: 6) { part.tap() }
+        let f = app.searchFields.firstMatch, word = id.replacingOccurrences(of: "-", with: " "); focus(f, file: file, line: line); if app.buttons["Clear text"].exists { app.buttons["Clear text"].tap() }; f.typeText(word)
+        still(el("theme-" + id), file: file, line: line).tap(); still(app.buttons["apply"], file: file, line: line).tap(); gone("stage-name", file: file, line: line)
+        let e = el("theme-" + id), p = NSPredicate(format: "isSelected == true"); XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: p, evaluatedWith: e)], timeout: 6), .completed, "\(id) is worn", file: file, line: line)
+    }
     /// Lists make their rows as they come into view, so look by scrolling.
     @discardableResult func find(_ id: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let e = el(id); if e.waitForExistence(timeout: 5) { return e }

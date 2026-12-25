@@ -18,12 +18,14 @@
   // ---------- preview state
   const clean = (ctx) => ({ themeId: ctx.settings.themeId, tweaks: null, base: ctx.settings.themeId });
   const state = (ctx) => (ctx.ui.studio = ctx.ui.studio || clean(ctx));
+  /** A theme made with artwork brings its own accent, so one chosen for every theme before gives way to it. */
+  const overridesFor = (ctx, id) => { const o = { ...ctx.settings.overrides }, t = T().builtin(id); if (id !== ctx.settings.themeId && t && root.NexusViewsLibrary.artOf(t)) delete o.accent; return o; };
   /** What is shown while you have not applied yet: { settings, draft }, or null. */
   function preview(ctx) {
     const st = ctx.ui.studio;
     // Nothing to preview when the theme was applied or changed somewhere else since this screen was opened.
     if (!st || (!st.tweaks && (st.themeId === ctx.settings.themeId || st.base !== ctx.settings.themeId))) return null;
-    return { settings: { ...ctx.settings, themeId: st.themeId }, draft: st.tweaks || undefined };
+    return { settings: { ...ctx.settings, themeId: st.themeId, overrides: overridesFor(ctx, st.themeId) }, draft: st.tweaks || undefined };
   }
   /** The theme as it would look now, preview included. */
   function current(ctx) {
@@ -62,9 +64,9 @@
     ctx.ui.studioUndo = { themeId: ctx.settings.themeId, themeTweaks: ctx.settings.themeTweaks, overrides: ctx.settings.overrides };
     const tweaks = { ...ctx.settings.themeTweaks };
     if (st.tweaks) { const kept = T().tweaks(st.tweaks); if (Object.keys(kept).length) tweaks[id] = kept; else delete tweaks[id]; }
-    const covers = st.covers ? root.NexusViewsLibrary.dress(ctx, current(ctx)) : {};
+    const overrides = overridesFor(ctx, st.themeId), covers = st.covers ? root.NexusViewsLibrary.dress(ctx, current(ctx)) : {};
     ctx.ui.studio = null;
-    await ctx.act.settings({ themeId: st.themeId, themeTweaks: tweaks });
+    await ctx.act.settings({ themeId: st.themeId, themeTweaks: tweaks, overrides });
     for (const [course, art] of Object.entries(covers)) await ctx.act.cover(course, { kind: 'library', id: art });
     ctx.ui.studioUndo.covers = Object.keys(covers);
   }

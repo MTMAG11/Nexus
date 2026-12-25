@@ -8,7 +8,7 @@
    "ext": {
     "color": "#AA5500",
     "nickname": "Bio",
-    "icon": "\ud83e\uddec",
+    "icon": "🧬",
     "pinned": true,
     "hidden": false,
     "order": 2,
@@ -26,7 +26,7 @@
    "desk": {
     "colorHex": "#AA5500",
     "nickname": "Bio",
-    "icon": "\ud83e\uddec",
+    "icon": "🧬",
     "pinned": true,
     "hidden": null,
     "order": 2,
@@ -44,7 +44,7 @@
    "fields": {
     "color": "#aa5500",
     "nickname": "Bio",
-    "icon": "\ud83e\uddec",
+    "icon": "🧬",
     "pinned": true,
     "hidden": false,
     "order": 2,
@@ -163,7 +163,7 @@
    "ext": {
     "color": "#AA5500",
     "nickname": "Bio",
-    "icon": "\ud83e\uddec",
+    "icon": "🧬",
     "pinned": true,
     "hidden": false,
     "order": 2,
@@ -183,7 +183,7 @@
    "desk": {
     "colorHex": "#AA5500",
     "nickname": "Bio",
-    "icon": "\ud83e\uddec",
+    "icon": "🧬",
     "pinned": true,
     "hidden": null,
     "order": 2,
@@ -202,7 +202,7 @@
    "fields": {
     "color": "#aa5500",
     "nickname": "Bio",
-    "icon": "\ud83e\uddec",
+    "icon": "🧬",
     "pinned": true,
     "hidden": false,
     "order": 2,
@@ -297,6 +297,19 @@
   {
    "key": "app:look",
    "field": "backgroundArt",
+   "value": null
+  },
+  {
+   "key": "app:look",
+   "field": "starred",
+   "value": [
+    "art-hanami",
+    "theme:neon-alley"
+   ]
+  },
+  {
+   "key": "app:look",
+   "field": "starred",
    "value": null
   }
  ],
@@ -395,6 +408,25 @@
    "key": "app:look",
    "field": "backgroundArt",
    "value": 7
+  },
+  {
+   "key": "app:look",
+   "field": "starred",
+   "value": "art-hanami"
+  },
+  {
+   "key": "app:look",
+   "field": "starred",
+   "value": [
+    "../../x"
+   ]
+  },
+  {
+   "key": "app:look",
+   "field": "starred",
+   "value": [
+    7
+   ]
   }
  ],
  "assets": [

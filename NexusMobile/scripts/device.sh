@@ -26,14 +26,15 @@ if [ "$what" = check ]; then
   command -v xcodegen > /dev/null && note ready XcodeGen || note missing "XcodeGen: brew install xcodegen"
   [ -n "$TEAM" ] && note ready "team" || note missing "TEAM in NexusMobile/device.local: Xcode > Settings > Accounts, + , your Apple Account (free is enough)"
   if [ -z "$PHONE" ]; then note missing "PHONE in NexusMobile/device.local: connect the iPhone, tap Trust, then: xcrun devicectl list devices"; exit 1; fi
-  if xcrun devicectl device info details --device "$PHONE" --json-output out/phone.json > /dev/null 2>&1; then python3 -I - <<'P'
+  # Its details are remembered from the last visit, so only a live question shows that it is really there.
+  if xcrun devicectl device info lockState --device "$PHONE" --timeout 20 2>/dev/null | grep -q passcodeRequired && xcrun devicectl device info details --device "$PHONE" --json-output out/phone.json > /dev/null 2>&1; then python3 -I - <<'P'
 import json
 d=json.load(open('out/phone.json'))['result']; v=d.get('deviceProperties',{}); ok=lambda b,t,f: print(('ready     ' if b else 'missing   ')+(t if b else f))
 ok(True,'the phone answers, iOS '+str(v.get('osVersionNumber')),''); ok(v.get('developerModeStatus')=='enabled','Developer Mode','Developer Mode: Settings > Privacy & Security > Developer Mode, then restart')
 n=[int(x) for x in str(v.get('osVersionNumber','0')).split('.')[:2]]+[0]; ok(n[:2]>=[18,4],'new enough for the Schoology prototype','iOS 18.4 for the Schoology prototype (Nexus Mobile needs only 17)')
 P
     rm -f out/phone.json
-  else note missing "the phone does not answer: unlock it, connect it, tap Trust"; exit 1; fi
+  else note missing "the phone does not answer: unlock it, on the same Wi-Fi as this Mac or by cable, and tap Trust"; exit 1; fi
   exit 0
 fi
 case "$what" in mobile|schoology|own|signin|sample|test|clean|build) ;; *) sed -n '3,12p' "$0"; exit 2;; esac

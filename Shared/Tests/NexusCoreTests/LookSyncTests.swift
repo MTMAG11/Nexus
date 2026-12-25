@@ -306,7 +306,7 @@ final class ThemeSpecTests: XCTestCase {
         let file = try String(contentsOf: url, encoding: .utf8)
         XCTAssertEqual(file.trimmingCharacters(in: .whitespacesAndNewlines), BuiltinThemeData.json.trimmingCharacters(in: .whitespacesAndNewlines), "run scripts/gen-builtin-themes.py")
         let ids = Themes.builtin.map(\.id)
-        XCTAssertEqual(ids.count, 16)
+        XCTAssertEqual(ids.count, 48); XCTAssertEqual(Set(ids).count, 48)
         XCTAssertTrue(ids.contains("terminal") && ids.contains("paper") && ids.contains("nexus-dark"))
         for t in Themes.builtin {
             for k in ["accent", "bg", "surface", "text", "border", "sidebar"] { XCTAssertTrue(t.color(k).hasPrefix("#"), "\(t.id) \(k)") }

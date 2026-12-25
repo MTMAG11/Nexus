@@ -67,6 +67,9 @@
 		9079D25E783CB2774721E276 /* CalendarCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A4AA215E13C969B38595F1 /* CalendarCheck.swift */; };
 		843314B3E5AFC0F48C05C3C8 /* DeviceSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = C95B2961EDD18CAD0ADD60DC /* DeviceSync.swift */; };
 		8599A29D933C02D58A48CBDC /* SchoolDaysSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBA8474CAEBD0FC1267BD844 /* SchoolDaysSheet.swift */; };
+		A7A7000000000000000000A1 /* NexusArt in Frameworks */ = {isa = PBXBuildFile; productRef = A7A7000000000000000000A2 /* NexusArt */; };
+		A7A7000000000000000000A4 /* pixel in Resources */ = {isa = PBXBuildFile; fileRef = A7A7000000000000000000A3 /* pixel */; };
+		AA2460F6BFA3BB134EFBADC0 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3026E8ED606B8D5D96DC0D34 /* LibraryView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -155,6 +158,8 @@
 		F1A4AA215E13C969B38595F1 /* CalendarCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarCheck.swift; sourceTree = "<group>"; };
 		C95B2961EDD18CAD0ADD60DC /* DeviceSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceSync.swift; sourceTree = "<group>"; };
 		CBA8474CAEBD0FC1267BD844 /* SchoolDaysSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchoolDaysSheet.swift; sourceTree = "<group>"; };
+		A7A7000000000000000000A3 /* pixel */ = {isa = PBXFileReference; lastKnownFileType = folder; name = pixel; path = ../NexusExtension/src/media/pixel; sourceTree = SOURCE_ROOT; };
+		3026E8ED606B8D5D96DC0D34 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -172,6 +177,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				11375B2F71690C9C110EB476 /* NexusCore in Frameworks */,
+				A7A7000000000000000000A1 /* NexusArt in Frameworks */,
 				E5A5C82E676C8D50A05CF22C /* NexusNativeMessaging in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -219,6 +225,7 @@
 			isa = PBXGroup;
 			children = (
 				CA620C8DE4F3682E72272705 /* AppIcon.icns */,
+				A7A7000000000000000000A3 /* pixel */,
 			);
 			name = Resources;
 			path = App/Resources;
@@ -239,6 +246,7 @@
 		C49919BCB3EC4F95F5170381 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				3026E8ED606B8D5D96DC0D34 /* LibraryView.swift */,
 				CBA8474CAEBD0FC1267BD844 /* SchoolDaysSheet.swift */,
 				FECB61D90563B52F124D5D61 /* CalendarItems.swift */,
 				40A6B11F9A43AC47BCF8CD66 /* CalendarMonth.swift */,
@@ -333,6 +341,7 @@
 			name = NexusDesk;
 			packageProductDependencies = (
 				6328A028732335356D4FF56E /* NexusCore */,
+				A7A7000000000000000000A2 /* NexusArt */,
 				B8926563020A8AA8443D175F /* NexusNativeMessaging */,
 			);
 			productName = NexusDesk;
@@ -408,6 +417,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B5F30CD7A7F26DB13B5D40FD /* AppIcon.icns in Resources */,
+				A7A7000000000000000000A4 /* pixel in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -449,6 +459,7 @@
 				9079D25E783CB2774721E276 /* CalendarCheck.swift in Sources */,
 				843314B3E5AFC0F48C05C3C8 /* DeviceSync.swift in Sources */,
 				8599A29D933C02D58A48CBDC /* SchoolDaysSheet.swift in Sources */,
+				AA2460F6BFA3BB134EFBADC0 /* LibraryView.swift in Sources */,
 				340B0017472377F60183496E /* NexusDeskApp.swift in Sources */,
 				EFC9476AB7E2666D5B2F292A /* NotificationService.swift in Sources */,
 				A730C0F40FFAC0D227A06F8D /* OnboardingView.swift in Sources */,
@@ -729,6 +740,10 @@
 		E5A9E7A8C0CCD52CACAD268F /* NexusCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = NexusCore;
+		};
+		A7A7000000000000000000A2 /* NexusArt */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = NexusArt;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

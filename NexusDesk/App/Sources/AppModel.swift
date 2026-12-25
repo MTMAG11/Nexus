@@ -329,6 +329,9 @@ final class AppModel {
     }
 
     /// Changes the app makes by itself (syncing, imports) go through here and are not undoable.
+    /// A theme worn by every window while it is being looked at. Nothing is saved until it is applied.
+    var tryingTheme: String?
+
     func edit(_ change: (inout AppData) -> Void) {
         do { try save(change) }
         catch { errorMessage = "Your change could not be saved: \(error.localizedDescription)" }

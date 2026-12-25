@@ -180,7 +180,9 @@ enum DemoData {
         Task { @MainActor in
             try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
             if let tab = env["NEXUSDESK_SETTINGSTAB"] {              // one Settings page instead, by its name
-                UserDefaults.standard.set(tab, forKey: "settingsTab"); model.section = .settings; try? await Task.sleep(for: .seconds(2.5))
+                UserDefaults.standard.set(tab, forKey: "settingsTab"); model.section = .settings; try? await Task.sleep(for: .seconds(2.5)); NSApp.activate()
+                FileHandle.standardError.write(Data(("windows: " + NSApp.windows.map { "\($0.title) \($0.isVisible) \(Int($0.frame.width))" }.joined(separator: "; ") + "\n").utf8))
+                if let t = env["NEXUSDESK_TRY"] { model.tryingTheme = t }; try? await Task.sleep(for: .seconds(1.5))
                 if let w = NSApp.windows.last(where: { $0.isVisible && $0.title != "Nexus Desk" }), let v = w.contentView?.superview, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
                     v.cacheDisplay(in: v.bounds, to: rep); try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/settings.png"))
                 }
@@ -190,6 +192,16 @@ enum DemoData {
                 model.section = .schedule; try? await Task.sleep(for: .seconds(1)); model.timetableSheet = .days(nil); try? await Task.sleep(for: .seconds(2))
                 if let w = NSApp.windows.first(where: { $0.attachedSheet != nil })?.attachedSheet, let v = w.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
                     v.cacheDisplay(in: v.bounds, to: rep); try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/days.png"))
+                }
+                NSApp.terminate(nil); return
+            }
+            if let t = env["NEXUSDESK_TRY"] {                          // Today and Courses in a theme, as if it had been applied from the library
+                model.tryingTheme = t; model.applyTrying(covers: true)
+                for sec in [Section.dashboard, .school] {
+                    model.section = sec; try? await Task.sleep(for: .seconds(2))
+                    if let w = NSApp.windows.first(where: { $0.canBecomeMain && $0.isVisible }), let v = w.contentView?.superview, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
+                        v.cacheDisplay(in: v.bounds, to: rep); try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/\(t)-\(sec.rawValue).png"))
+                    }
                 }
                 NSApp.terminate(nil); return
             }

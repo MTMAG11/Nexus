@@ -16,8 +16,8 @@ final class OwnPhoneTests: PhoneCase {
 
     func testLook() {
         settings(); press("appearance"); let was = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'theme-' AND isSelected == true")).firstMatch; XCTAssertTrue(was.waitForExistence(timeout: 6)); let id = was.identifier
-        remember("theme", id); press("theme-paper"); XCTAssertTrue(app.buttons["theme-paper"].isSelected); app.terminate(); app.launch(); settings(); press("appearance"); XCTAssertTrue(see("theme-paper").isSelected, "kept after closing the app")
-        press(id); XCTAssertTrue(app.buttons[id].isSelected, "as it was"); kept.removeObject(forKey: "theme")
+        remember("theme", id); wear("paper"); app.terminate(); app.launch(); settings(); press("appearance"); XCTAssertTrue(see("theme-paper").isSelected, "kept after closing the app")
+        wear(String(id.dropFirst(6))); kept.removeObject(forKey: "theme")
     }
     func testReminder() {
         settings(); press("reminders"); let on = app.switches.firstMatch; XCTAssertTrue(on.waitForExistence(timeout: 6)); let was = on.value as? String
@@ -134,10 +134,10 @@ final class OwnPhoneTests: PhoneCase {
     func testLookTravels() throws {
         guard let theirs = ProcessInfo.processInfo.environment["OWN_THEME"] else { throw XCTSkip("OWN_THEME says which theme the Mac will choose") }
         settings(); press("appearance"); let was = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'theme-' AND isSelected == true")).firstMatch; XCTAssertTrue(was.waitForExistence(timeout: 6)); let id = was.identifier
-        remember("theme", id); press("theme-paper"); XCTAssertTrue(app.buttons["theme-paper"].isSelected); let start = Date(); say("the phone chose a theme")
+        remember("theme", id); wear("paper"); let start = Date(); say("the phone chose a theme")
         let came = NSPredicate(format: "identifier == %@ AND isSelected == true", "theme-" + theirs), e = app.buttons.matching(came).firstMatch, end = start.addingTimeInterval(300)
         while Date() < end, !e.exists { sleep(3) }; XCTAssertTrue(e.exists, "the Mac's theme never came"); say("the Mac's theme came \(Int(Date().timeIntervalSince(start))) s after the phone's")
-        for _ in 0..<6 where !(app.buttons[id].exists && app.buttons[id].isHittable) { app.swipeDown() }; press(id); XCTAssertTrue(app.buttons[id].isSelected, "as it was"); kept.removeObject(forKey: "theme"); sleep(12)
+        wear(String(id.dropFirst(6))); kept.removeObject(forKey: "theme"); sleep(12)
     }
     /// After a run that was cut off before it could tidy up.
     func testPutBack() { putBack(); XCTAssertFalse(mine().firstMatch.exists) }
@@ -150,7 +150,7 @@ final class OwnPhoneTests: PhoneCase {
         continueAfterFailure = true; app.terminate(); app.launch()
         if app.tabBars.buttons["Tasks"].waitForExistence(timeout: 10) { app.tabBars.buttons["Tasks"].tap() }
         for _ in 0..<6 { let r = mine().firstMatch; guard r.waitForExistence(timeout: 3) else { break }; r.press(forDuration: 1); let d = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Delete'")).firstMatch; if d.waitForExistence(timeout: 3) { d.tap() }; sleep(2) }
-        if let id = kept.string(forKey: "theme") { settings(); press("appearance"); press(id); if app.buttons[id].isSelected { kept.removeObject(forKey: "theme") }; app.terminate(); app.launch() }
+        if let id = kept.string(forKey: "theme") { settings(); press("appearance"); wear(String(id.dropFirst(6))); kept.removeObject(forKey: "theme"); app.terminate(); app.launch() }
         if kept.string(forKey: "reminders") != nil { settings(); press("reminders"); let s = app.switches.firstMatch; if s.waitForExistence(timeout: 6) { if s.value as? String == "1" { flip(s); sleep(1) }; if s.value as? String != "1" { kept.removeObject(forKey: "reminders") } } }
     }
 }

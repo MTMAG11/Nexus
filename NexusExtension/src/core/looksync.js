@@ -17,7 +17,7 @@
   const U = root.NexusUtil, T = root.NexusThemes, C = root.NexusCalSync, S = root.NexusSync;
 
   const COURSE_FIELDS = ['color', 'nickname', 'icon', 'pinned', 'hidden', 'order', 'cover', 'coverStyle', 'coverHeight', 'coverArt'];
-  const LOOK_SCALARS = ['theme', 'accent', 'density', 'fontScale', 'backgroundArt'];
+  const LOOK_SCALARS = ['theme', 'accent', 'density', 'fontScale', 'backgroundArt', 'starred'];
   const ID = /^[a-zA-Z0-9_-]{1,40}$/;
   const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
   const orNull = (v) => (v === '' || v === undefined ? null : v);
@@ -83,9 +83,12 @@
   }
 
   // ---------- the active look and saved presets (settings)
+  /** Starred artwork by its library id, and starred themes as theme:<id>. Null when nothing is starred. */
+  const starredOf = (m) => { const l = [...((m && m.favorites) || []), ...((m && m.themes) || []).map((id) => 'theme:' + id)].slice(0, 200); return l.length ? l : null; };
   function lookFields(s) {
     const o = s.overrides || {}, f = {
       theme: s.themeId || null, accent: orNull(o.accent), density: orNull(o.density), fontScale: o.fontScale === undefined ? null : o.fontScale,
+      starred: starredOf(s.media),
     };
     for (const [id, tw] of Object.entries(s.themeTweaks || {})) f['tweaks:' + id] = clone(tw);
     return f;
@@ -139,6 +142,7 @@
     if (typeof look.theme === 'string') out.themeId = look.theme;
     out.overrides = out.overrides || {};
     for (const [f, k] of [['accent', 'accent'], ['density', 'density'], ['fontScale', 'fontScale']]) if (f in look) { if (look[f] === null) delete out.overrides[k]; else out.overrides[k] = look[f]; }
+    if ('starred' in look) { const l = look.starred || []; out.media = { ...(out.media || {}), favorites: l.filter((x) => !x.startsWith('theme:')), themes: l.filter((x) => x.startsWith('theme:')).map((x) => x.slice(6)) }; }
     out.themeTweaks = out.themeTweaks || {};
     for (const [f, v] of Object.entries(look)) if (f.startsWith('tweaks:')) { const id = f.slice(7); if (v === null) delete out.themeTweaks[id]; else out.themeTweaks[id] = v; }
     const list = (out.customThemes || []).slice();
@@ -220,6 +224,7 @@
       if (w.field === 'accent') return v === null || HEX.test(v);
       if (w.field === 'density') return v === null || ['compact', 'comfortable', 'spacious'].includes(v);
       if (w.field === 'fontScale') return v === null || (typeof v === 'number' && v >= 0.8 && v <= 1.5);
+      if (w.field === 'starred') return v === null || (Array.isArray(v) && v.length <= 200 && v.every((x) => typeof x === 'string' && /^(theme:)?[a-zA-Z0-9_-]{1,60}$/.test(x)));
       if (w.field === 'backgroundArt') return v === null || (typeof v === 'string' && /^asset:[a-f0-9]{24}$/.test(v));
       return /^tweaks:[a-zA-Z0-9_-]{1,40}$/.test(w.field) && (v === null || (U.isObject(v) && small(v, 8000)));
     }

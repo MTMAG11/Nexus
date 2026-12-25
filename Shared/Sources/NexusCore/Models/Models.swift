@@ -597,6 +597,8 @@ public struct Preferences: Record {
     public var hiddenCalendarCourses: [UUID]?
     /// The active theme, tweaks and accent, shared with the extension while linked (nil: never chosen).
     public var look: LookState?
+    /// Your own pictures, kept until you delete them, whether or not a course shows them.
+    public var pictures: [OwnPicture]?
     /// Dashboard sections in the order you chose, and the ones you hid. Nil means the standard layout.
     public var dashboardOrder: [String]?
     public var dashboardHidden: [String]?
@@ -643,7 +645,15 @@ public struct LookState: Codable, Equatable, Sendable {
     public var tweaks: [String: JSONValue] = [:]
     /// A checked copy (`asset:<id>`) of the picture behind the pages, shared by the extension, so Desk can draw it.
     public var backgroundArt: String?
+    /// Artwork you starred, by its library id, and themes as `theme:<id>`. The same list on every device.
+    public var starred: [String]?
     public init() {}
+}
+
+/// A picture the person added, by the content id it is stored under.
+public struct OwnPicture: Codable, Equatable, Hashable, Sendable, Identifiable {
+    public var id: String, name: String, at: Date
+    public init(id: String, name: String, at: Date = Date()) { self.id = id; self.name = name; self.at = at }
 }
 
 /// A named theme the person saved. The theme itself is the shared theme format (`nexus-theme`) kept as it arrived, so a

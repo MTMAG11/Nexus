@@ -12,6 +12,8 @@ export DEVELOPER_DIR="${DEVELOPER_DIR:-$(ls -d /Applications/Xcode*.app/Contents
 A="${LARGE:-iPhone 18 Pro Max}"; B="${SMALL:-iPhone 17e}"; C="${USUAL:-iPhone 18 Pro}"; LIMIT="${LIMIT:-900}"; export SCHEME="${SCHEME:-NexusMobile}"
 case "$SCHEME" in NexusMobile) UI=NexusMobileUITests;; NexusOne) UI=OneUITests; export LAB=1;; *) UI=EnhancedUITests;; esac
 mkdir -p out; fail=0; say() { echo "$(date +%H:%M:%S)  $*"; }
+# The extension inside these apps knows the invented school only when it was made for it. Without this every test of it fails and seems a real fault.
+case "${SCHEME:-}" in NexusOne|EnhancedSchoology) if [ "${NOBUILD:-0}" = 1 ] && [ "$(cat Enhanced/Built/.made 2>/dev/null)" != lab ]; then echo "The last build was made for the real Schoology. Build again with LAB=1."; exit 2; fi;; esac
 [ "${NOBUILD:-0}" = 1 ] || ./scripts/project.sh || exit 2      # the last build needs no new project, and runs side by side would write it at once
 if [ "${NOBUILD:-0}" != 1 ]; then
   say "building"; xcodebuild build-for-testing -project NexusMobile.xcodeproj -scheme "$SCHEME" -destination "generic/platform=iOS Simulator" ONLY_ACTIVE_ARCH=YES ARCHS=arm64 -derivedDataPath DD -quiet > out/build.log 2>&1 \

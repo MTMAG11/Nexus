@@ -3,9 +3,10 @@
 
   python3 -I Artwork/pack.py [scene ids...]      writes NexusExtension/src/media/art/<id>.avif (moving), <id>-still.avif, <id>-wide.avif (behind pages)
   python3 -I Artwork/pack.py --list              only the generated lists
+  python3 -I Artwork/pack.py --native [ids...]   only the apps' copies in Shared/Sources/NexusArt/Art, from what is already packed: films the hardware plays, and the stills
 
 The loop has no seam: the step from the last picture to the first may not be larger than the largest step inside it."""
-import glob, json, os, subprocess, sys, tempfile
+import glob, json, os, shutil, subprocess, sys, tempfile
 from PIL import Image, ImageChops, ImageStat
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); OUT = os.path.join(ROOT, 'NexusExtension/src/media/art')
 C = json.load(open(os.path.join(HERE, 'catalog.json'), encoding='utf-8')); FRAMES, MS = 60, 67
@@ -19,8 +20,16 @@ def lists():
         ', '.join('(%s, %s)' % (q(a), q(b)) for a, b in C['collections']), ',\n'.join('        ArtItem(name: %s, title: %s, collection: %s, tags: %s)' % (q(r['name']), q(r['title']), q(r['collection']), q(r['tags'])) for r in rows))
     open(os.path.join(ROOT, 'Shared/Sources/NexusCore/Theme/ArtLibrary.swift'), 'w', encoding='utf-8').write(sw)
 def step(a, b): return sum(ImageStat.Stat(ImageChops.difference(a, b)).mean)
+def native(want):
+    to = os.path.join(ROOT, 'Shared/Sources/NexusArt/Art'); os.makedirs(to, exist_ok=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        tool = os.path.join(tmp, 'film'); subprocess.run(['xcrun', 'swiftc', '-O', os.path.join(HERE, 'film.swift'), '-o', tool], check=True, stderr=subprocess.DEVNULL); subprocess.run([tool, OUT, to, *want], check=True)
+    for i, *_ in C['art']:
+        for s in ('-still.avif', '-wide.avif'):
+            if not want or i in want: shutil.copyfile(os.path.join(OUT, i + s), os.path.join(to, i + s))
 def main():
     lists()
+    if '--native' in sys.argv: return native([a for a in sys.argv[1:] if a != '--native'])
     if '--list' in sys.argv: return
     want = sys.argv[1:]; os.makedirs(OUT, exist_ok=True); bad = 0
     with tempfile.TemporaryDirectory() as tmp:
@@ -35,5 +44,6 @@ def main():
             fr[0].save(p + '.avif', save_all=True, append_images=fr[1:], duration=MS, loop=0, **kw); fr[0].save(p + '-still.avif', **dict(kw, quality=88 if px else 55))
             wide = draw(320, 200, 1, 1)[0] if px else draw(1600, 1000, 1, 3)[0]; wide.save(p + '-wide.avif', **dict(kw, quality=88 if px else 48))
             print(f"{i:16} {'ok  ' if ok else 'SEAM'} step {inside:5.2f} seam {seam:5.2f}  {' '.join(str(os.path.getsize(p + s) // 1024) + ' KB' for s in ('.avif', '-still.avif', '-wide.avif'))}", flush=True)
+    native(want)
     sys.exit(1 if bad else 0)
 main()

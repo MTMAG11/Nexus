@@ -41,6 +41,7 @@ struct RootView: View {
         Group {
             if let p = model.problem { ProblemScreen(text: p) }
             else if model.book.current == nil { WelcomeScreen() }
+            else if let s = Launch.value("show") { NavigationStack { if s == "appearance" { AppearanceScreen() } } }
             else {
                 TabView(selection: Bindable(model).tab) {
                     TodayScreen().tabItem { Label("Today", systemImage: "sun.max") }.tag(AppTab.today)
@@ -99,7 +100,7 @@ struct WelcomeScreen: View {
     @State private var signingIn = false
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 0) { ForEach(["aurora", "koi-pond", "snow-fox"], id: \.self) { n in CourseArt(course: { var c = Course(name: n, colorHex: "#5550d6"); c.cover = "lib:px-\(n)"; return c }(), mayMove: true).frame(height: 250).clipped() } }.accessibilityHidden(true)
+            HStack(spacing: 0) { ForEach(["event-horizon", "hanami", "neon-alley"], id: \.self) { n in CourseArt(course: { var c = Course(name: n, colorHex: "#5550d6"); c.cover = "lib:art-\(n)"; return c }(), mayMove: !signingIn && !model.wantsSetup).frame(height: 250).clipped() } }.accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 10) {
                 Text("Nexus").font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
                 Text("Your classes, your work and your own plans, in one place.").foregroundStyle(look.quiet)
@@ -113,7 +114,7 @@ struct WelcomeScreen: View {
             }
             .padding(24)
         }
-        .foregroundStyle(look.ink).background(look.ground.ignoresSafeArea()).sheet(isPresented: $signingIn) { SignInScreen() }
+        .foregroundStyle(look.ink).background(Ground(look: look)).sheet(isPresented: $signingIn) { SignInScreen() }
     }
 }
 /// Data is there and cannot be opened. Say so, and touch nothing.

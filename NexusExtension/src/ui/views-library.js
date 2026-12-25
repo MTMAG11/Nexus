@@ -153,7 +153,7 @@
       }
       if (d.pages) {
         const now = T().resolve(ctx.settings, ctx.prefersDark), tweaks = { ...ctx.settings.themeTweaks }, had = tweaks[now.id] || {};
-        const b = { ...(had.background || {}), enabled: true, kind: d.id ? 'library' : 'picture', opacity: now.background.enabled ? now.background.opacity : 0.4, ...(d.id ? { media: d.id } : {}) };
+        const b = { ...(had.background || {}), enabled: true, kind: d.id ? 'library' : 'picture', opacity: now.background.enabled ? now.background.opacity : now.base === 'dark' ? 0.25 : 0.16, ...(d.id ? { media: d.id } : {}) };
         if (!d.id) { const r = await ctx.act.setBackground(d.src); if (!r || !r.ok) { d.busy = false; ctx.act.toast((r && r.error) || 'The picture was not saved.'); ctx.act.rerender(); return; } }
         await ctx.act.settings({ themeTweaks: { ...tweaks, [now.id]: { ...had, background: b } } });
       }

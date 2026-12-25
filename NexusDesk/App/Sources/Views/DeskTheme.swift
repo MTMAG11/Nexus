@@ -61,13 +61,14 @@ extension EnvironmentValues {
 extension AppModel {
     /// The theme to draw. Nothing chosen (or "system") follows the Mac's light or dark setting.
     func deskTheme(systemIsDark: Bool) -> DeskTheme {
-        let look = data.preferences.look
+        var look = data.preferences.look
+        if let t = tryingTheme { look = look ?? LookState(); look?.theme = t; look?.accent = nil }
         let spec = Themes.resolve(look: look, presets: data.presets, systemIsDark: systemIsDark)
         return DeskTheme(spec, following: look?.theme == nil || look?.theme == "system")
     }
     /// A scheme to force, or nil to follow the Mac.
     func forcedScheme(_ theme: DeskTheme) -> ColorScheme? {
-        let t = data.preferences.look?.theme
+        let t = tryingTheme ?? data.preferences.look?.theme
         return t == nil || t == "system" ? nil : (theme.isDark ? .dark : .light)
     }
 }

@@ -369,6 +369,7 @@ public extension AppData {
     var picturesInUse: Set<String> {
         var names: [String?] = [preferences.look?.backgroundArt]
         for c in courses { names.append(c.cover); names.append(c.coverArt) }
+        for p in preferences.pictures ?? [] { names.append("asset:" + p.id) }
         var ids = Set<String>()
         for case let n? in names where n.hasPrefix("asset:") { let id = String(n.dropFirst(6)); if AssetStore.isID(id) { ids.insert(id) } }
         return ids

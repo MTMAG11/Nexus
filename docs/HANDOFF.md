@@ -4,7 +4,7 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-25, midday, on `feature/mobile-alpha`: Mac and iPhone joined for real, extension bridge on the phone, one-app proof. Mobile is not merged.
+Last updated: 2026-12-25, afternoon, on `feature/mobile-alpha`: breaks and exceptions, and the appearance library in every product (`docs/appearance-library.md`). Next: focus timer, Live Activities, widgets, App Intents, notifications, iPad. Mobile is not merged.
 
 ## State
 

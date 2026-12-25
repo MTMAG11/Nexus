@@ -1,5 +1,6 @@
 import SwiftUI
 import NexusCore
+import NexusArt
 
 extension Color {
     init(hex: String) {
@@ -24,11 +25,14 @@ struct Look: Equatable {
     var corner: CGFloat, border: CGFloat, hardShadow: CGFloat
     var design: Font.Design?
     var heading: Font.Weight
+    /// What the theme puts behind the pages, and the student's own picture for it.
+    var back: ThemeSpec.Background?, backPicture: String?
 
-    init(_ t: ThemeSpec) {
+    init(_ t: ThemeSpec, art: String? = nil) {
         let s = ThemeStyle(t), bg = t.color("bg"), top = t.color("surface")
         func ink(_ k: String, _ ratio: Double) -> Color { Color(hex: ThemeInk.readable(t.color(k), on: [bg, top], ratio: ratio)) }
         id = t.id; name = t.name; dark = t.base == .dark
+        back = t.background.enabled ? t.background : nil; backPicture = art.flatMap { $0.hasPrefix("asset:") ? String($0.dropFirst(6)) : nil }
         ground = Color(hex: bg); panel = Color(hex: top); raised = Color(hex: t.color("surface2")); line = Color(hex: t.color("border"))
         self.ink = ink("text", 7); quiet = ink("textMuted", 4.5)
         // The accent is also small text ("Undo", "Today"), so it must read as text does.
@@ -40,10 +44,29 @@ struct Look: Equatable {
         switch t.font { case "rounded": design = .rounded; case "serif", "editorial": design = .serif; case "mono", "typewriter": design = .monospaced; default: design = nil }
         heading = t.headingWeight >= 700 ? .bold : t.headingWeight >= 550 ? .semibold : .medium
     }
-    static func make(_ data: AppData, systemIsDark: Bool) -> Look { Look(Themes.resolve(look: data.preferences.look, presets: data.presets, systemIsDark: systemIsDark)) }
+    static func make(_ data: AppData, systemIsDark: Bool) -> Look { Look(Themes.resolve(look: data.preferences.look, presets: data.presets, systemIsDark: systemIsDark), art: data.preferences.look?.backgroundArt) }
     func pick(_ hex: String) -> Color { Color(hex: hex) }
     /// A course's colour, moved only as far as small text or a thin line needs to be seen on this theme.
     func course(_ hex: String) -> Color { Color(hex: ThemeInk.readable(hex, on: [groundHex], ratio: 2.2)) }
+}
+
+/// The theme's ground, and what it puts behind the pages. Always a still: the pages are for reading.
+struct Ground: View {
+    var look: Look
+    var body: some View {
+        // The picture is laid over the ground instead of beside it, so that its size never reaches the page.
+        look.ground.overlay { if let b = look.back { art(b).opacity(b.opacity).blur(radius: b.blur) } }.clipped().ignoresSafeArea().accessibilityHidden(true)
+    }
+    @ViewBuilder private func art(_ b: ThemeSpec.Background) -> some View {
+        switch b.kind {
+        case "color": Color(hex: b.color)
+        case "gradient": LinearGradient(colors: [Color(hex: b.color), Color(hex: b.color2)], startPoint: .top, endPoint: .bottom)
+        default:
+            if b.kind == "library", let a = ArtLibrary.find(b.media) { ArtPicture(a, wide: true) }
+            else if b.kind == "library", b.media.hasPrefix("px-"), let a = ArtCache.scene(String(b.media.dropFirst(3)), moving: false) { Image(decorative: a.frames[0], scale: 1).resizable().interpolation(.none).scaledToFill() }
+            else if let id = look.backPicture, let a = ArtCache.asset(id, moving: false) { Image(decorative: a.frames[0], scale: 1).resizable().scaledToFill() }
+        }
+    }
 }
 
 private struct LookKey: EnvironmentKey { static let defaultValue = Look(Themes.builtin[0]) }
@@ -100,6 +123,6 @@ extension View {
     func formScreen(_ look: Look) -> some View { buttonStyle(FormAction()).screen(look) }
     /// A screen on the theme's ground, with bars that match.
     func screen(_ look: Look) -> some View {
-        scrollContentBackground(.hidden).background(look.ground.ignoresSafeArea()).foregroundStyle(look.ink).toolbarBackground(look.ground, for: .navigationBar)
+        scrollContentBackground(.hidden).background(Ground(look: look)).foregroundStyle(look.ink).toolbarBackground(look.ground, for: .navigationBar)
     }
 }

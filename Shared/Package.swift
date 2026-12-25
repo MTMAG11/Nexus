@@ -9,12 +9,16 @@ let package = Package(
     platforms: [.macOS(.v14), .iOS(.v17)],
     products: [
         .library(name: "NexusCore", targets: ["NexusCore"]),
+        .library(name: "NexusArt", targets: ["NexusArt"]),
     ],
     targets: [
         .target(
             name: "NexusCore",
             resources: [.copy("Resources/ical.min.js"), .copy("Resources/ical.js-LICENSE.txt")]
         ),
+        // The moving artwork, and the one view that plays it on both the iPhone and the Mac. Made by Artwork/pack.py.
+        .target(name: "NexusArt", dependencies: ["NexusCore"], resources: [.copy("Art")]),
         .testTarget(name: "NexusCoreTests", dependencies: ["NexusCore"]),
+        .testTarget(name: "NexusArtTests", dependencies: ["NexusArt"]),
     ]
 )

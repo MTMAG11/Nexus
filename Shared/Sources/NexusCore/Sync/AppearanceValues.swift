@@ -5,7 +5,7 @@ import Foundation
 // See docs/sync.md ("Looks and presets").
 //
 //   course  key crs:<school>/<course number>  color nickname icon pinned hidden order cover coverStyle coverHeight
-//   look    key app:look                      theme accent density fontScale, and tweaks:<theme id>
+//   look    key app:look                      theme accent density fontScale starred, and tweaks:<theme id>
 //   preset  key pre:<theme id>                name theme deleted
 //
 // Unset things are null, so clearing a nickname or a cover is a value like any other. A preset is never hard-deleted.
@@ -69,6 +69,9 @@ public enum LookSync {
             case "accent": if case .string(let s) = v { return isHex(s) }; return v == .null
             case "density": if case .string(let s) = v { return ["compact", "comfortable", "spacious"].contains(s) }; return v == .null
             case "fontScale": if case .number(let n) = v { return (0.8...1.5).contains(n) }; return v == .null
+            case "starred":
+                if case .array(let a) = v { return a.count <= 200 && a.allSatisfy { if case .string(let s) = $0 { return s.range(of: "^(theme:)?[a-zA-Z0-9_-]{1,60}$", options: .regularExpression) != nil }; return false } }
+                return v == .null
             case "backgroundArt": if case .string(let s) = v { return s.range(of: "^asset:[a-f0-9]{24}$", options: .regularExpression) != nil }; return v == .null
             default:
                 guard w.field.range(of: "^tweaks:[a-zA-Z0-9_-]{1,40}$", options: .regularExpression) != nil else { return false }
@@ -127,6 +130,7 @@ public enum LookSync {
         f["accent"] = l.accent.map { .string($0.lowercased()) } ?? .null
         f["density"] = l.density.map { .string($0) } ?? .null
         f["fontScale"] = l.fontScale.map { .number($0) } ?? .null
+        f["starred"] = l.starred.flatMap { $0.isEmpty ? nil : .array($0.prefix(200).map { .string($0) }) } ?? .null
         for (id, t) in l.tweaks { f["tweaks:" + id] = t }
         return f
     }
@@ -136,6 +140,7 @@ public enum LookSync {
         if let x = v["density"] { if case .string(let s) = x { l.density = s } else { l.density = nil } }
         if let x = v["fontScale"] { if case .number(let n) = x { l.fontScale = n } else { l.fontScale = nil } }
         if let x = v["backgroundArt"] { if case .string(let s) = x { l.backgroundArt = s } else { l.backgroundArt = nil } }
+        if let x = v["starred"] { if case .array(let a) = x { l.starred = a.compactMap { if case .string(let s) = $0 { return s }; return nil } } else { l.starred = nil } }
         for (f, x) in v where f.hasPrefix("tweaks:") {
             let id = String(f.dropFirst(7))
             if case .object = x { l.tweaks[id] = x } else { l.tweaks[id] = nil }

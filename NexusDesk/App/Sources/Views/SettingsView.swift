@@ -25,10 +25,10 @@ struct SettingsView: View {
     var body: some View {
         TabView(selection: $tab) {
             ForEach(Tab.allCases, id: \.self) { t in
-                Form {
+                if t == .appearance { LibraryView().tabItem { Label(t.rawValue, systemImage: t.icon) }.tag(t) } else { Form {
                     switch t {
                     case .general: general
-                    case .appearance: AppearanceSettings()
+                    case .appearance: EmptyView()
                     case .browser: BrowserSettings()
                     case .planning: planning
                     case .schoology: schoology
@@ -40,10 +40,11 @@ struct SettingsView: View {
                 }
                 .formStyle(.grouped)
                 .tabItem { Label(t.rawValue, systemImage: t.icon) }
-                .tag(t)
+                .tag(t) }
             }
         }
-        .frame(width: 760, height: 600)
+        .frame(width: 860, height: 660)
+        .onDisappear { model.tryingTheme = nil }
         .alert("Restore this backup?", isPresented: Binding(get: { restoreURL != nil }, set: { if !$0 { restoreURL = nil } })) {
             if let url = restoreURL, Backup.isEncrypted(url) { SecureField("Backup password", text: $restorePassword) }
             Button("Replace Current Data", role: .destructive) {

@@ -1,5 +1,7 @@
 # Theme packs: architecture assessment (not in 1.4.3)
 
+The curated first-party set of step 4 is built in: see [appearance-library.md](appearance-library.md). Files to share and downloads remain as described here.
+
 Status: assessment only. 1.4.3 ships tokens-only presets (colours, type, shape) synced by `pre:<id>` values. This records what it would take
 for presets to become complete visual experiences, and what to decide first. Written by Claude Sonnet 5.5, 2026-12-18.
 

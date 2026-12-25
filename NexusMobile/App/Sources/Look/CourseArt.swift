@@ -1,6 +1,7 @@
 import SwiftUI
 import ImageIO
 import NexusCore
+import NexusArt
 
 /// The artwork packaged with the extension: the same original pixel scenes, by the same names.
 enum Scenes {
@@ -14,7 +15,8 @@ enum Scenes {
         ("Water", [("dusk-waves", "Waves at dusk"), ("aquarium", "Aquarium"), ("sailboat", "Sailboat"), ("jellyfish", "Jellyfish"), ("palm-beach", "Palm beach"), ("koi-pond", "Koi pond"), ("rain-glass", "Rain on glass")]),
         ("Retro and tunes", [("crt-terminal", "Green screen"), ("oscilloscope", "Oscilloscope"), ("cassette", "Cassette"), ("synth-grid", "Synth horizon"), ("boot-screen", "Desktop startup"), ("record-player", "Record player"), ("lava-lamp", "Lava lamps"), ("clockwork", "Clockwork"), ("ramen", "Ramen")])]
     /// The order the extension gives scenes to courses without a picture.
-    static let defaults = ["aurora", "koi-pond", "sunset-bridge", "snow-fox", "study-desk", "ringed-planet", "cherry-blossom", "whale", "lake-mirror", "school-bus", "autumn-path", "balloons", "ramen", "campfire", "globe-desk", "jellyfish", "rooftops", "windmill"]
+    static let defaults = ["art-hanami", "art-event-horizon", "art-rainy-sill", "art-neon-alley", "art-northern-lake", "art-mixtape", "art-sky-islands", "art-understory", "art-cut-paper", "art-hearth", "art-ringed-giant", "art-vector-hills", "art-cloud-sea", "art-meadow",
+                           "aurora", "koi-pond", "sunset-bridge", "snow-fox", "study-desk", "ringed-planet", "cherry-blossom", "whale", "lake-mirror", "school-bus", "autumn-path", "balloons", "ramen", "campfire", "globe-desk", "jellyfish", "rooftops", "windmill"]
 
     /// The scene of a course with no picture of its own. Remembered, so it does not change when other courses come and go.
     static func plan(_ courses: [Course], saved: [String: String]) -> [String: String] {
@@ -63,9 +65,14 @@ enum Scenes {
 
 /// A picture that fills its space. Core Animation plays the frames, so a moving cover costs no work in the app itself.
 private struct ArtView: UIViewRepresentable {
-    var art: ArtCache.Art, pixels: Bool
-    func makeUIView(context: Context) -> UIView { let v = UIView(); v.clipsToBounds = true; v.isUserInteractionEnabled = false; v.layer.contentsGravity = .resizeAspectFill; return v }
-    func updateUIView(_ v: UIView, context: Context) {
+    var art: ArtCache.Art, pixels: Bool, focus = ArtFocus()
+    final class Box: UIView {
+        let picture = CALayer(); var size = CGSize.zero, focus = ArtFocus()
+        override func layoutSubviews() { super.layoutSubviews(); CATransaction.begin(); CATransaction.setDisableActions(true); picture.frame = focus.frame(picture: size, in: bounds.size); CATransaction.commit() }
+    }
+    func makeUIView(context: Context) -> Box { let v = Box(); v.clipsToBounds = true; v.isUserInteractionEnabled = false; v.layer.addSublayer(v.picture); return v }
+    func updateUIView(_ box: Box, context: Context) {
+        box.size = CGSize(width: art.frames[0].width, height: art.frames[0].height); box.focus = focus; box.setNeedsLayout(); let v = (layer: box.picture, 0)
         v.layer.contents = art.frames[0]; v.layer.magnificationFilter = pixels ? .nearest : .linear; v.layer.removeAnimation(forKey: "art")
         guard art.frames.count > 1 else { return }
         let a = CAKeyframeAnimation(keyPath: "contents"); a.values = art.frames; a.duration = art.seconds; a.calculationMode = .discrete; a.repeatCount = .infinity; a.isRemovedOnCompletion = false
@@ -87,10 +94,15 @@ struct CourseArt: View {
         let _ = model.picturesVersion
         let move = mayMove && moving && !reduceMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled
         ZStack {
-            if let (art, pixels) = picture(move) { ArtView(art: art, pixels: pixels) } else { Drawn(course: course) }
+            if let item { ArtPicture(item, plays: move, focus: focus) } else if let (art, pixels) = picture(move) { ArtView(art: art, pixels: pixels, focus: focus) } else { Drawn(course: course) }
         }
         // The picture itself takes no touches, so the button around it needs a shape to be touched on. Without one, tapping a picture did nothing.
         .contentShape(Rectangle()).accessibilityHidden(true)
+    }
+    private var focus: ArtFocus { ArtFocus(course.coverStyle) }
+    private var item: ArtItem? {
+        if let c = course.cover { return ArtLibrary.find(c) }
+        return style == "scenes" ? model.scene(for: course).flatMap { ArtLibrary.find($0) } : nil
     }
     private func picture(_ move: Bool) -> (ArtCache.Art, Bool)? {
         for c in [course.cover, course.coverArt].compactMap({ $0 }) {

@@ -166,7 +166,7 @@ window) and only agree on these. Contract: `Contracts/look-sync-vectors.json`, r
 | Key | Fields |
 |---|---|
 | `crs:<school host>/<course number>` | `color`, `nickname`, `icon`, `pinned`, `hidden`, `order`, `cover`, `coverStyle`, `coverHeight` |
-| `app:look` | `theme`, `accent`, `density`, `fontScale`, `backgroundArt`, `tweaks:<theme id>` |
+| `app:look` | `theme`, `accent`, `density`, `fontScale`, `backgroundArt`, `starred` (artwork ids, and themes as `theme:<id>`; at most 200), `tweaks:<theme id>` |
 | `pre:<theme id>` | `name`, `theme` (the shared `nexus-theme` object), `deleted` |
 
 - Unset is `null`, so clearing a nickname or a cover travels like any change. A preset is never hard-deleted: `deleted: true`.
