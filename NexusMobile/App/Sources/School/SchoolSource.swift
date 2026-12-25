@@ -10,6 +10,8 @@ struct SchoolReading {
     var grades: [String: ReadGrade] = [:]
     /// Time ran out first: what is here is good, and there is more to read.
     var more = false
+    /// The school asked for a pause. It is given one, and the rest is read another time.
+    var wait = false
     /// The grades page did not answer or was not understood. The work is good.
     var gradesFailed = false
     /// The same reading as the extension itself keeps one, when the extension is part of this app.
@@ -83,6 +85,12 @@ struct SchoolState {
     var lastRead: Date?
     /// There was more than could be read this time. It goes on the next time the app is opened.
     var isUnfinished = false
+    /// Not before then: the school asked for a pause.
+    var waitUntil: Date?
+    /// Kept beside the data, so that a reading ended by iOS, a restart or an update also goes on (2026-12-25: it waited half an hour).
+    private static func mark(_ home: URL) -> URL { home.appendingPathComponent("reading-going-on") }
+    static func wasBrokenOff(_ home: URL) -> Bool { FileManager.default.fileExists(atPath: mark(home).path) }
+    static func note(_ home: URL, goingOn: Bool) { if goingOn { try? Data().write(to: mark(home)) } else { try? FileManager.default.removeItem(at: mark(home)) } }
     var gradesFailed = false
 }
 
@@ -90,7 +98,7 @@ extension MobileModel {
     var isConnected: Bool { book.current.map { $0.webSession != nil || $0.usesFeed || $0.kind == .sample } ?? false }
 
     /// Whether opening the app is a reason to read again.
-    var wantsReading: Bool { isConnected && (school.isUnfinished || school.lastRead.map { now.timeIntervalSince($0) > 1800 } ?? true) }
+    var wantsReading: Bool { isConnected && (school.isUnfinished ? school.waitUntil.map { now >= $0 } ?? true : school.lastRead.map { now.timeIntervalSince($0) > 1800 } ?? true) }
 
     private func sources(_ a: PhoneAccount, inBackground: Bool) -> [SchoolSource] {
         if a.kind == .sample { return [SampleSource(now: now)] }
@@ -130,6 +138,7 @@ extension MobileModel {
         let sources = testSources ?? sources(account, inBackground: inBackground)
         guard !sources.isEmpty else { if account.school != nil { school.problem = .signedOut }; return }
         let reading = UUID(); school.reading = reading; defer { if school.reading == reading { school.reading = nil } }
+        let place = home; if !inBackground, let place { SchoolState.note(place, goingOn: true) }
         var problems: [Bool: SchoolProblem] = [:], more = false, noGrades = false       // by whether it was the calendar link
         for s in sources {
             if let p = problems[s.isFeed], p == .signedOut || p == .otherAccount || p == .offline { continue }      // the next way in is the same door
@@ -141,11 +150,12 @@ extension MobileModel {
                     try file(r); problems[s.isFeed] = nil
                     school.lastRead = now
                     if !s.isFeed { more = r.more; noGrades = r.gradesFailed && book.current?.readsGrades == true }
-                    if !r.more || inBackground || round == 4 { break }
+                    if r.wait { school.waitUntil = now.addingTimeInterval(600) }; if !r.more || r.wait || inBackground || round == 4 { break }
                 }
             } catch is CancellationError { return } catch { guard !Task.isCancelled, school.reading == reading, book.currentID == account.id else { return }; problems[s.isFeed] = SchoolProblem(error); if !s.isFeed { more = false } }
         }
-        school.isUnfinished = more; school.gradesFailed = noGrades
+        if !inBackground, !more, problems.isEmpty, let place { SchoolState.note(place, goingOn: false) }
+        school.isUnfinished = more || inBackground && place.map(SchoolState.wasBrokenOff) == true; school.gradesFailed = noGrades
         if !inBackground { school.problem = problems[false] ?? problems[true] }
     }
 

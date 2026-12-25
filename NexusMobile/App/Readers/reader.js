@@ -25,8 +25,8 @@ const payload = (list, complete, courses) => {
 const tell = (list) => { try { webkit.messageHandlers.part.postMessage(JSON.stringify({ user, payload: payload(list.map((i) => NexusShared.mergeItem(null, i, Date.now())), false, listed) })); } catch { /* the whole reading still comes at the end */ } };
 const parts = !args.parts ? {} : { onCourses: (c) => { listed = c.map((x) => ({ ...x, complete: false })); tell([]); }, onItems: (l) => { if (l.length) tell(l); } };
 const run = await NexusScanner.run({ origin, mode: args.mode, fetchPage, parseHTML, now: () => Date.now(), cache: args.known || {}, ...parts,
-  limits: { concurrency: args.parts ? 5 : 3, gap: args.parts ? 80 : 150, deadline: (args.seconds || 120) * 1000 } });
-const out = { user, status: run.status, complete: !!run.complete, more: run.status === 'timeout' };
+  limits: { concurrency: 3, gap: 150, deadline: (args.seconds || 120) * 1000 } });
+const out = { user, status: run.status, complete: !!run.complete, more: ['timeout', 'rate-limited'].includes(run.status), slow: run.status === 'rate-limited' };
 // Before anything below adds to it. Without the student's word no score leaves this page.
 const whole = args.whole ? JSON.parse(JSON.stringify(run)) : null; let whatItSaid = null;
 const wanted = () => args.wantsGrades && !globalThis.nexusNoGrades;      // taken back while this was reading

@@ -114,7 +114,7 @@
     let listed = [];
     let listedFromPage = false;
     let stop = null;
-    let throttled = 0;
+    let throttled = 0, pause = null;      // asked to slow down: everybody waits, and pages that were already on their way count as one
     let phase = 'courses';
     let currentName = '';
 
@@ -146,6 +146,7 @@
       if (!allowed(url, origin)) { skip(url, 'An address outside your Schoology was ignored.', course); return null; }
       for (let attempt = 0; ; attempt++) {
         check();
+        while (pause) { await pause; check(); }
         let reply;
         try {
           stats.requests++;
@@ -156,8 +157,11 @@
           reply = { status: 0 };
         }
         if (reply.status === 429) {
-          if (++throttled >= 4) throw new Stop((stop = 'rate-limited'));
-          await sleep(Math.min(60, reply.retryAfter || 10) * 1000);
+          if (!pause) {
+            if (++throttled >= 4) throw new Stop((stop = 'rate-limited'));
+            pause = sleep(Math.min(60, reply.retryAfter || 10) * 1000).then(() => { pause = null; });
+          }
+          await pause;
           continue;
         }
         if ((reply.status === 0 || reply.status >= 500) && attempt < limits.retries) { await sleep(1000 * 3 ** attempt); continue; }

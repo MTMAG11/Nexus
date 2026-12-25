@@ -195,13 +195,12 @@ struct WebSource: SchoolSource {
                 guard let id = o["user"] as? String, !id.isEmpty else { throw SchoolProblem.signedOut }
                 switch o["status"] as? String {
                 case "login": throw SchoolProblem.signedOut
-                case "rate-limited": throw SchoolProblem.failed("Schoology asked to wait a while. What was read before is still here.")
                 case "no-courses": throw SchoolProblem.failed("No courses were found on this account.")
                 default: break
                 }
                 guard let p = o["payload"], !(p is NSNull) else { throw SchoolProblem.failed("The pages were not understood.") }
                 var r = SchoolReading(account: SyncAccount(host: site.host, userId: id), work: try ExtensionImport.decode(JSONSerialization.data(withJSONObject: p)))
-                r.more = o["more"] as? Bool == true; r.gradesFailed = o["gradesFailed"] as? Bool == true
+                r.more = o["more"] as? Bool == true; r.wait = o["slow"] as? Bool == true; r.gradesFailed = o["gradesFailed"] as? Bool == true
                 r.whole = o["whole"] as? [String: Any]
                 r.isPart = soon
                 if let g = o["grades"] { r.grades = try JSONDecoder().decode([String: SchoolReading.ReadGrade].self, from: JSONSerialization.data(withJSONObject: g)) }

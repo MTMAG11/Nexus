@@ -87,7 +87,15 @@ import NexusCore
         try await withModel { m in
             let s = Rounds(more: true); s.each = { if $0 == 2 { m.setGrades(false, erase: true) } }; m.testSources = [s]; await m.readSchoology()
             XCTAssertEqual(s.asked, [true, true, false, false]); XCTAssertNil(recorded(m)); XCTAssertTrue(m.data.assignments.allSatisfy { $0.school?.grade == nil })
-            XCTAssertTrue(m.school.isUnfinished, "four rounds were not enough, and it says so"); XCTAssertTrue(m.wantsReading, "and goes on next time"); s.more = false; await m.readSchoology(); XCTAssertFalse(m.school.isUnfinished)
+            XCTAssertTrue(m.school.isUnfinished, "four rounds were not enough, and it says so"); XCTAssertTrue(m.wantsReading, "and goes on next time"); XCTAssertTrue(SchoolState.wasBrokenOff(m.home!), "also when the app is closed meanwhile"); s.more = false; await m.readSchoology(); XCTAssertFalse(m.school.isUnfinished); XCTAssertFalse(SchoolState.wasBrokenOff(m.home!))
+        }
+    }
+    /// A school that asks for a pause gets one: what was found stays, nothing is called a failure, and it goes on later (2026-12-25, the real one did).
+    func testAPauseTheSchoolAsksForIsNoFailure() async throws {
+        try await withModel { m in
+            @MainActor final class Busy: SchoolSource { var asked = 0; func read(wantsGrades: Bool) async throws -> SchoolReading { asked += 1; var r = SchoolReading(account: SampleData.account, work: SampleData.payload(now: Date())); r.more = asked == 1; r.wait = asked == 1; return r } }
+            let s = Busy(); m.testSources = [s]; await m.readSchoology(); XCTAssertEqual(s.asked, 1, "not asked again at once"); XCTAssertNil(m.school.problem); XCTAssertTrue(m.school.isUnfinished); XCTAssertFalse(m.data.assignments.isEmpty)
+            XCTAssertFalse(m.wantsReading); m.school.waitUntil = Date().addingTimeInterval(-1); XCTAssertTrue(m.wantsReading); await m.readSchoology(); XCTAssertFalse(m.school.isUnfinished)
         }
     }
     /// The calendar link working does not hide that the signed-in pages did not.
