@@ -130,7 +130,7 @@ struct AcademicPeriodsSheet: View {
                     HStack {
                         TextField("Name", text: $name, prompt: Text("Semester 1")).scheduleField()
                         TextField("Kind", text: $kind).scheduleField().frame(width: 130)
-                        Menu { ForEach(Self.kinds, id: \.self) { k in Button(k) { kind = k } } } label: { Image(systemName: "chevron.down.circle") }.menuStyle(.borderlessButton).fixedSize()
+                        Menu { ForEach(Self.kinds, id: \.self) { k in Button(k) { kind = k } } } label: { Image(systemName: "chevron.down.circle") }.menuStyle(.borderlessButton).fixedSize().help("Usual kinds").accessibilityLabel("Usual kinds")
                     }
                     HStack {
                         DatePicker("From", selection: $from, displayedComponents: .date)

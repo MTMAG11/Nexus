@@ -109,7 +109,7 @@ final class OneTests: PhoneCase {
             for _ in 0..<8 where !(e.exists && e.isHittable) { settings.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.7)).press(forDuration: 0.05, thenDragTo: settings.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.25))); sleep(1) }; e.tap()
         }
         func page(_ l: String) -> XCUIElement { safari.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == %@", l)).firstMatch }
-        enter(); XCUIDevice.shared.press(.home); sleep(1)
+        enter(); find("row-Outline"); sleep(3); XCUIDevice.shared.press(.home); sleep(1)       // the whole reading, not only its first step: what is missing comes last
         settings.terminate(); settings.launch(); go("Apps"); go("Safari"); go("Extensions"); let on = settings.switches["Allow Extension"].firstMatch; for _ in 0..<4 where !on.exists { sleep(1); settings.cells.matching(NSPredicate(format: "label CONTAINS 'Nexus'")).firstMatch.tap(); _ = on.waitForExistence(timeout: 3) }
         XCTAssertTrue(on.exists, "the extension is offered in Settings"); if on.value as? String == "0" { on.switches.firstMatch.exists ? on.switches.firstMatch.tap() : on.tap() }; sleep(1); settings.swipeUp(); sleep(1)
         let row = settings.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '127.0.0.1' AND elementType IN %@", [XCUIElement.ElementType.cell.rawValue, XCUIElement.ElementType.button.rawValue])).firstMatch

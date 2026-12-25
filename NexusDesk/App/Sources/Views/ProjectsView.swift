@@ -191,7 +191,7 @@ struct ProjectDetailView: View {
                 Button("Remove Date") { setDate(m, nil) }
                 Button("Delete Milestone", role: .destructive) { change { $0.milestones.removeAll { $0.id == m.id } } }
             } label: { Image(systemName: "ellipsis") }
-            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help("Milestone options").accessibilityLabel("Options for \(m.title)")
         }
         .hoverRow()
     }

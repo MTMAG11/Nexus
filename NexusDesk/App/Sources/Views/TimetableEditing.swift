@@ -36,7 +36,7 @@ struct PeriodsEditor: View {
                     Menu {
                         Button("Add a name for this period…") { periods[i].name = periods[i].name ?? periods[i].displayName }
                         Button("Remove the custom name") { periods[i].name = nil }.disabled(periods[i].name == nil)
-                    } label: { Image(systemName: "ellipsis.circle") }.menuStyle(.borderlessButton).fixedSize().frame(width: 22)
+                    } label: { Image(systemName: "ellipsis.circle") }.menuStyle(.borderlessButton).fixedSize().frame(width: 22).help("Period name").accessibilityLabel("Name of period \(p.label)")
                 }
                 if let name = p.name {
                     HStack { Text("Shown as").foregroundStyle(.secondary).frame(width: 110, alignment: .leading); TextField("Name", text: Binding(get: { name }, set: { periods[i].name = $0 })).scheduleField() }
