@@ -12,6 +12,9 @@ Beta packages are built locally, kept in `beta-builds/` (not in Git) and not pub
 - Extension, fixed: connecting to Nexus Desk for the first time could replace the theme chosen there with the extension's untouched default.
 - Six artworks drawn again. Nexus Desk's library: larger pictures in sections by style, arrows to the next one. Large moving pictures are made smaller instead of refused.
 - Nexus Desk, fixed: a snoozed alert is neither lost nor doubled; a device whose clock was once ahead is heard again.
+- Extension: bookmark the page you are on in Redesigned; search is ready to type in; a preview shows the real scene. Fixed: fields, lists, ticks and pressed buttons that could hardly be read in the retro, glass, terminal and blueprint themes;
+  course covers in the midnight ones show their course's colour.
+- Nexus Desk: a quieter picture behind the calendar and Today, where small text stands on it; Today's day strip no longer cuts off its words.
 
 ## 1.4.4 (manifest 1.9.10; Desk build 22; sync protocol 3)
 

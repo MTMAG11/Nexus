@@ -4,6 +4,7 @@
 #   scripts/device.sh             build, install and open "Nexus Dev", the copy you use. Keeps its data, always
 #   scripts/device.sh schoology   the same for Enhanced Schoology, with its Safari extension
 #   scripts/device.sh one         "Nexus One Dev", both in one app (docs/mobile-one-app.md), beside the two and with data of its own. Replaces neither
+#   scripts/device.sh groups      opens Xcode with your phone's identity filled in, to register the App Group once (docs/phone-session.md). Installs nothing
 #   scripts/device.sh own         looks and a real reminder on Nexus Dev as it is: resets nothing, puts back what it changed. The person allows notifications
 #   scripts/device.sh signin      how long the sign-ins in Nexus Dev are meant to last: names and dates of cookies, never their values
 #   scripts/device.sh sample      "Nexus Test", another app beside it, with an invented student
@@ -38,11 +39,19 @@ P
   else note missing "the phone does not answer: unlock it, on the same Wi-Fi as this Mac or by cable, and tap Trust"; exit 1; fi
   exit 0
 fi
-case "$what" in mobile|schoology|one|own|signin|sample|test|clean|build) ;; *) sed -n '3,12p' "$0"; exit 2;; esac
+case "$what" in mobile|schoology|one|groups|own|signin|sample|test|clean|build) ;; *) sed -n '3,13p' "$0"; exit 2;; esac
 case "$what" in schoology) S=EnhancedSchoology;; one) S=NexusOne;; *) S=NexusMobile;; esac
 [ "$what" = clean ] || [ -n "${DEVICE_LOCAL:-}" ] || LAB=0 ./scripts/project.sh || exit 2
 if [ "$what" = build ]; then
   for S in NexusMobile EnhancedSchoology NexusOne; do xcodebuild build -project NexusMobile.xcodeproj -scheme $S -destination generic/platform=iOS -derivedDataPath DD-device CODE_SIGNING_ALLOWED=NO -quiet > out/device-$S.log 2>&1 && note built "$S for a phone, unsigned" || { problems out/device-$S.log; note FAILED "$S: NexusMobile/out/device-$S.log"; exit 1; }; done; exit 0
+fi
+if [ "$what" = groups ]; then
+  # The ordinary project carries no team, so Xcode would register a group nobody uses. This one is the same project under the phone's identity; Git ignores it.
+  [ -n "$TEAM" ] || { note missing "TEAM in NexusMobile/device.local"; exit 2; }
+  id="dev.nexus.$(echo "$TEAM" | tr 'A-Z' 'a-z')"
+  sed -e 's/^name: NexusMobile$/name: NexusPhone/' -e "s/NEXUS_ID: com.nexusdesk, NEXUS_MARK: \"\"/NEXUS_ID: $id, NEXUS_MARK: \" Dev\", DEVELOPMENT_TEAM: $TEAM/" project.yml > phone.local.yml
+  grep -q "NEXUS_ID: $id" phone.local.yml && xcodegen -q --spec phone.local.yml || { note FAILED "making the project"; exit 1; }
+  [ -n "${ONLY_BUILD:-}" ] || open -a "${DEVELOPER_DIR%/Contents/Developer}" NexusPhone.xcodeproj; note open "NexusPhone in Xcode: docs/phone-session.md, step 1"; exit 0
 fi
 [ -n "$TEAM" ] && [ -n "$PHONE" ] || { ./scripts/device.sh check; exit 2; }
 # A bundle identifier must be nobody else's in the world, so it is made from the team.

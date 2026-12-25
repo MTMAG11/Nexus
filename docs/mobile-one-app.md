@@ -17,7 +17,7 @@ Nexus Mobile with a fifth tab, Schoology, in which the redesigned Schoology runs
 
 ## What the tests showed
 
-All in simulators with an invented school. **It has not run on the real iPhone**: there it would be a new app, with a sign-in and a place on a free Apple account of its own.
+All in simulators with an invented school. On the owner's iPhone it is installed as "Nexus One Dev" and has opened; nothing more has been tried there yet (`phone-session.md`).
 
 | Question | Answer | Test |
 |---|---|---|
@@ -67,4 +67,4 @@ of its own on the phone ("Nexus One Dev") and touches neither of the others.
 
 1. **Memory** with a web page and its extension beside the native screens: to be measured on a real phone.
 2. **App Store review** of an app with a web extension inside is unknown.
-3. **On the owner's phone** none of this has been tried yet.
+3. **On the owner's phone** it still has to be used: `phone-session.md`.

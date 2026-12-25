@@ -1,7 +1,7 @@
 # Nexus Mobile
 
 A native iPhone app (SwiftUI, iOS 18.4 and later) on the same core as Nexus Desk. **Alpha, on `feature/mobile-alpha`; first run on
-the owner's iPhone with real Schoology on 2026-12-24, never yet with iCloud.** Planning that led here: `docs/planning-1.4.4/`. Design rules: `DESIGN.md`, "Nexus Mobile".
+the owner's iPhone with real Schoology on 2026-12-24, and joined to a Mac through iCloud Drive on 2026-12-25.** It is becoming one app with the redesigned Schoology: `mobile-one-app.md`. Planning that led here: `docs/planning-1.4.4/`. Design rules: `DESIGN.md`, "Nexus Mobile".
 
 ## Run it
 
@@ -89,23 +89,7 @@ Your copy is called **Nexus Dev**. **Nexus Test** is another app beside it, for 
 meets their data. Installing again keeps data; deleting the app erases it. On a free account an app stops opening after 7 days until it is installed again, and three fit on a phone at once, the
 test runner included: `scripts/device.sh clean` removes Nexus Test and the runners.
 
-### Next session on the phone
-
-About half an hour. Nothing here switches a setting of the phone, sends anything to Schoology or erases Nexus Dev. The owner does every sign-in, permission and choice of account.
-
-| | Do | Learn |
-|---|---|---|
-| 1 | `scripts/device.sh` and `scripts/device.sh schoology` | The update keeps what the alpha had: same work, marks, look, still signed in or not |
-| 2 | Settings › Read Schoology now. Close the app fully, open it, read again | Whether signing in lasts. If not: `scripts/device.sh signin`, then sign in and count the touches |
-| 3 | Accounts › Add: search for the school | The real search finds it |
-| 4 | An assignment with a file: open it. Open a second meanwhile | Attachments |
-| 5 | Mac: Desk, Settings › Other Devices › Set Up an iPhone. Phone: scan | Camera, folder, first exchange through iCloud Drive. Then tick something on one and look at the other |
-| 6 | Grades sharing on, then off | They go from the other device |
-| 7 | Enhanced Schoology: More › Schoology home, the account menu, Messages, Notifications, an assignment, a discussion. **Change and hand in nothing** | Whether the real header and pages fit, and whether these addresses are right |
-| 8 | `scripts/device.sh own` | Theme kept, a real reminder. Allow notifications when asked |
-| 9 | By hand, if the owner likes: airplane mode, then the app, then off again | What was read is still there; it goes on by itself |
-| 10 | Leave the phone for an hour or a night | Background refresh |
-| | `scripts/device.sh test`, if room for a third app | The touch tests again, after the contrast fix |
+The next session on the phone, in order: [phone-session.md](phone-session.md).
 
 ## Tests
 

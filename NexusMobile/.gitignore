@@ -10,3 +10,5 @@ One/Info.plist
 One/Safari.plist
 *.entitlements
 Config/
+NexusPhone.xcodeproj/
+phone.local.yml

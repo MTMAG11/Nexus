@@ -1,7 +1,7 @@
 # Audit of Nexus Mobile and Enhanced Schoology, 2026-12-24
 
 What was looked at: everything `feature/mobile-alpha` adds to 1.4.4, with most care for shared code that Desk also gets. Every defect below was confirmed in code or by a failing
-test first, then fixed, with a test unless it says otherwise. Checked in simulators on invented data, then partly on the owner's phone on 2026-12-25 (`docs/HANDOFF.md`). What still needs a real phone: `docs/mobile.md`, "Next session on the phone".
+test first, then fixed, with a test unless it says otherwise. Checked in simulators on invented data, then partly on the owner's phone on 2026-12-25 (`docs/HANDOFF.md`). What still needs a real phone: `docs/phone-session.md`.
 
 ## Data
 
@@ -37,7 +37,7 @@ test first, then fixed, with a test unless it says otherwise. Checked in simulat
 |---|---|
 | Schoology's page showed below Nexus: the phone's styles outweighed the extension's own hiding | Hidden stays hidden |
 | One school, one account; signing out was the only way to change | Accounts apart, each with its own session and its own extension data. The first keeps the store it had |
-| School search: results vanished with every further letter, and a search cancelled by leaving the page left its wheel turning behind the next one. The likely cause of two test runs in which the app never came to rest (seen twice on 2026-12-24, never on demand, so the link is not proven) | Results stay until newer ones; the wheel stops however a search ends; a test chooses a school while the next search is going |
+| School search: results vanished with every further letter, and a search cancelled by leaving the page left its wheel turning behind the next one. (Test runs that waited a minute were once blamed on this; it was XCTest, see the development log of 2026-12-25) | Results stay until newer ones; the wheel stops however a search ends; a test chooses a school while the next search is going |
 | Somebody else signing in where an account was took over its name (found in review, never released) | Asked: sign in as the first one, or add another account |
 | A failed download or page replaced the page one was on | A line at the bottom; the page stays |
 | "Try again" always went home | Goes to the page that failed. **A form is never sent again by the app** |
@@ -66,6 +66,23 @@ Findings of an independent review, checked one by one, and what turned up beside
 
 Reviewed and left as it is: the attachment lines (a link goes only when it is Schoology's viewer for a file that is itself in the list, and a name is shortened only when it says the same file name twice; other sites' links are never touched), and `WebStores` (one small object per account used since the
 app opened; signing out or deleting an account ends its session and lets go of the store).
+
+## 2026-12-25, late: trouble on purpose, and looking at every theme
+
+| Defect | What could happen | Now | Test |
+|---|---|---|---|
+| **Answering a reminder while the app was closed ended it** | "Mark done" from the lock screen: a crash | Answers finish on the main thread | `testAnsweredWhileClosed` |
+| Starting the app took away reminders put off for an hour, and the end of a running timer | Neither came | Only a change of account clears them | `testWhatWasAskedForLaterOutlivesTheApp` |
+| No room left while adding or changing an account | Locked out of the work already there | Goes back to the account that was open, and says so | `testNoRoomForAnotherAccount` |
+| A reading that could only partly be saved | What was saved did not show | It shows | `StressTests` |
+| Shortcut "Add a Task" said "Added" when it was not | A task lost | Says that it could not be saved | none |
+| Signing in again in the Schoology tab went back to its first page | Lost one's place | Returns to the page one was on | `testSignedOutInTheMiddle` |
+| Dark retro, glass on light, terminal and blueprint themes: fields, lists or pressed buttons in the wrong colours | Text that could hardly be read, in the browser | Derived from the theme's own colours | `ui.test.html`, every built-in theme |
+| Desk's calendar and Today set small text straight on the picture | Hard to read with a busy one | A quieter picture on those pages | looked at |
+| Themes, Artwork and My Library scrolled away with the pictures | All the way up to change | They stay | `testTheWholeLibraryScrolls` |
+
+Measured with invented data, debug builds: a year of work (1,500 assignments, 500 tasks) opens in 0.1 s and a mark takes 0.02 s; the phone app holds 38 to 51 MB and at most 125 MB in the artwork; put aside it does nothing. Desk 75 to 92 MB and
+no measurable processor time; the extension's pages about 3 MB of script memory and none.
 
 ## Looked at and left
 

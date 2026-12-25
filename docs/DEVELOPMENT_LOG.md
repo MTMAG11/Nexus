@@ -624,3 +624,14 @@ The owner chose one app. Joined before anything new was built: one reader, one a
   frameworks, not seen again in three rounds); combined app 6 of 6; upgrade of Nexus Mobile to the combined app, no value lost; Enhanced Schoology 5 of 5; iPad 1 of 1; three devices 22 of 22; real Chrome 10 of 10 scripts, upgrades from 1.3.6, 1.3.8, 1.4.3, 1.4.3.1 and 1.4.4;
   Desk's own checks. The browser check for looks and presets once ran out of its time and was run again whole: 43 of 43.
 - GitHub's first Mobile run found what this Mac could not: the root view of the combined app was too long an expression for Xcode 26. Split.
+
+## 2026-12-25, late evening: trouble on purpose, and every theme looked at (Claude Opus 5.6, Claude Code)
+
+The owner was out and the phone out of reach; everything here is simulators, this Mac and invented data.
+- **GitHub:** Desk uses one Mac instead of two, the Mobile branch is checked, and a last job says whether the code failed (red) or no Mac was free (grey). Most of the "failures" the owner had asked about were the second.
+- **Students' walk through all products:** fixes to small screens, repeated words, empty headings, search and bookmarks; no redesign.
+- **A crash, found by answering a reminder with the app closed.** Everything else found under stress is in the table of `docs/audit-mobile-alpha.md`: ended in the middle, no signal, signed out in the middle, no permission, a full phone.
+- **All 48 artworks and 32 themes looked at**, on the pages they are used on. Only Moon Village was drawn again. Several dark or glassy themes had fields that could hardly be read in the browser; a test now reads them in every theme.
+- **For the phone:** `docs/phone-session.md` is the one list of what is left to try, and `scripts/device.sh groups` opens Xcode with the right identity: the ordinary project would have registered a group nobody uses.
+- `HANDOFF.md` was rewritten: what belongs to history was taken out, and statements that had become wrong (widgets not built, one app undecided).
+- **Mistakes on the way.** Two new tests were wrong before the app was: one pulled the sheet closed by scrolling, one expected a permission question that iOS asks only once.

@@ -3,14 +3,15 @@
 The agreed order of work. Nothing here is started until the owner says so; details live in each release's plan and the changelogs.
 
 ## V1.4.4 (done, 2026-12-24)
-- Calendar overhaul. Widgets are deferred until they can be designed for the Mac and iPhone together.
+- Calendar overhaul.
 
-## Native 1.5.0
-- Nexus Mobile's first finished release, with Desk on the same number. Not to be hurried; Mobile stays 0.x until then.
+## Native 1.5.0 (built on `feature/mobile-alpha`, not merged)
+- Nexus on iPhone and iPad, one app, with Desk on the same number: widgets, focus timer, Live Activities, Shortcuts, the appearance library, school breaks. Left: the session on the owner's phone (`phone-session.md`), then the owner's word.
 
 ## Next extension release
+- The appearance library and school breaks (built, same branch).
 - Historical grade reconstruction, letter-grade insights and multi-year GPA. Recorded grade history is never replaced by reconstructed values.
 
-## Later
-- Widgets for the Mac and iPhone.
+## Later, each only when the owner asks
+- iCloud's own database instead of a shared folder (needs a paid Apple membership).
 - Website.
