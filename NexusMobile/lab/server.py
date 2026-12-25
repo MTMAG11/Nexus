@@ -51,6 +51,9 @@ class H(http.server.BaseHTTPRequestHandler):
         if u.path == '/lab/set': SET.update({k: v[0] for k, v in urllib.parse.parse_qs(u.query).items() if k in START}); return self.out(200, json.dumps(SET))
         if u.path == '/lab/posts': return self.out(200, str(len(posts)))
         if SET['down'] == 'on': return self.connection.close()
+        if u.path == '/lab/school.ics':
+            days = [('Teacher Work Day', '20270118', '20270119'), ('Spring Break', '20270322', '20270327'), ('Early Release 12:30pm', '20270210', '20270211'), ('Winter Concert', '20270120', '20270121'), ('Presidents\' Day', '20270215', '20270216')]
+            return self.out(200, 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Alder//EN\r\n' + ''.join(f'BEGIN:VEVENT\r\nUID:{a}@alder\r\nSUMMARY:{t}\r\nDTSTART;VALUE=DATE:{a}\r\nDTEND;VALUE=DATE:{z}\r\nEND:VEVENT\r\n' for t, a, z in days) + 'END:VCALENDAR')
         if u.path == '/register/ajax/school':
             q = urllib.parse.parse_qs(u.query).get('jq', [''])[0].lower(); time.sleep(6 if SET['search'] == 'slow' and len(q) > 3 else 0); found = [dict(id=i, title=t, location=p, login_type='schoology', **({'domain': d} if d else {})) for i, t, p, d in SCHOOLS if q in (t + ' ' + p).lower()]
             return self.out(200, json.dumps(found or [{'title': 'No Schools Found'}])) if SET['search'] != 'off' else self.out(302, '', [('Location', '/login')])

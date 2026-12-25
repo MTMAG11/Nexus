@@ -198,6 +198,8 @@
     return h('div', { class: 'card stack' }, h('h2', {}, 'Days off and special days', k.help('Holidays, snow days, early dismissals and days that follow another schedule, for one day or several.')),
       exceptions.length ? h('ul', { class: 'offlist' }, list) : h('p', { class: 'muted small' }, 'None yet.'),
       h('div', { class: 'stack addoff' },
+        f.kind === 'closed' ? h('div', { class: 'row', role: 'group', 'aria-label': 'Breaks' }, T.usualBreaks(k.today ? k.today() : T.iso(Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000))).filter((b) => !exceptions.some((e) => low(e.name) === low(b.name) && e.end >= b.start && e.start <= b.end))
+          .map((b) => k.chip(b.name, f.name === b.name && f.start === b.start, () => { f.name = b.name; f.start = b.start; f.end = b.end; ctx.act.redraw(); }))) : null,
         h('div', { class: 'row', role: 'group', 'aria-label': 'Kind' }, [['closed', 'No school'], ['special', 'Different schedule'], ...(rotation.length > 1 ? [['positionOverride', 'Counts as another day']] : [])].map(([id, n]) => k.chip(n, f.kind === id, () => { f.kind = id; ctx.act.redraw(); }))),
         h('div', { class: 'grid2' }, field('Name', h('input', { type: 'text', value: f.name, maxlength: 60, placeholder: f.kind === 'closed' ? 'Winter break' : f.kind === 'special' ? 'Early dismissal' : 'Make-up day', on: { input: (e) => { f.name = e.target.value; } } })),
           h('div', { class: 'grid2' }, field('From', date('start', 'First day')), field('To', date('end', 'Last day')))),

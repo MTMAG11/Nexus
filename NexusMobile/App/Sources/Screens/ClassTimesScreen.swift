@@ -16,21 +16,16 @@ private func span(_ b: TimetableBlock) -> String { func t(_ m: Int) -> String { 
 struct ClassTimesScreen: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
-    @State private var closing = false
     var body: some View {
         if let t = model.timetable {
             Form {
                 Section("Days") { ForEach(t.templates) { d in NavigationLink { DayTimes(table: t.id, day: d.id) } label: { LabeledContent(d.name, value: "\(d.blocks.filter { $0.kind == .classPeriod }.count) classes") }.accessibilityIdentifier("day-times-\(d.name)") } }
                 Section("Classes") { ForEach(t.classes) { c in NavigationLink { ClassEditor(table: t.id, base: c) } label: { HStack { Circle().fill(look.course(c.colorHex)).frame(width: 9, height: 9); Text(c.name); Spacer(); Text(c.room).foregroundStyle(look.quiet) } } } }
-                Section("Days off and special days") {
-                    ForEach(t.exceptions.filter { $0.end >= model.today }.sorted { $0.start < $1.start }) { e in LabeledContent(e.name.isEmpty ? "No school" : e.name, value: e.start == e.end ? word(e.start) : "\(word(e.start)) to \(word(e.end))").swipeActions { Button("Delete", role: .destructive) { var x = t; x.exceptions.removeAll { $0.id == e.id }; model.save(x, "Deleted") } } }
-                    Button("Add days with no school") { closing = true }.accessibilityIdentifier("no-school")
-                }
+                Section { NavigationLink("Days off and special days") { SchoolDaysScreen() }.accessibilityIdentifier("days-off") }
             }
-            .formScreen(look).navigationTitle("Class times").sheet(isPresented: $closing) { NoSchool(table: t) }
+            .formScreen(look).navigationTitle("Class times")
         } else { NewTimes() }
     }
-    private func word(_ d: LocalDate) -> String { model.clock.text(d, .dateTime.weekday(.abbreviated).month(.abbreviated).day()) }
 }
 
 /// Enough to begin: how days repeat, how many classes, when they start. Everything can be corrected afterwards.
@@ -106,24 +101,5 @@ private struct ClassEditor: View {
         }
         .formScreen(look).navigationTitle(base.name)
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Save") { if var t = model.timetable, t.id == table, let i = t.classes.firstIndex(where: { $0.id == base.id }) { t.classes[i] = base; model.save(t, "Saved") }; dismiss() }.disabled(base.name.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityIdentifier("save-class") } }
-    }
-}
-private struct NoSchool: View {
-    @Environment(MobileModel.self) private var model
-    @Environment(\.look) private var look
-    @Environment(\.dismiss) private var dismiss
-    var table: Timetable
-    @State private var name = ""
-    @State private var from = Date()
-    @State private var to = Date()
-    var body: some View {
-        // The pickers work on the school's days.
-        let first = LocalDate(from, zone: model.schoolZone), last = max(first, LocalDate(to, zone: model.schoolZone))
-        NavigationStack {
-            Form { TextField("Name, such as Winter break", text: $name).accessibilityIdentifier("closed-name"); DatePicker("First day", selection: $from, displayedComponents: .date); DatePicker("Last day", selection: $to, in: from..., displayedComponents: .date) }
-                .environment(\.timeZone, model.schoolZone).formScreen(look).navigationTitle("No school").navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button("Add") { var t = table; t.exceptions.append(ScheduleException(start: first, end: last, name: name.isEmpty ? "No school" : name, kind: .closed, rotation: t.defaultClosure)); model.save(t, "Added"); dismiss() }.accessibilityIdentifier("add-closed") } }
-                .onAppear { from = model.now; to = model.now }.onChange(of: from) { if to < from { to = from } }
-        }
     }
 }

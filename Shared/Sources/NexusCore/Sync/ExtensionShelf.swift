@@ -51,7 +51,7 @@ public struct ExtensionShelf {
         guard FileManager.default.fileExists(atPath: inbox.path) else { return false }
         let before = store.data
         Inbox.process(inbox) { p in var run: SyncRun?; try store.mutate { run = ExtensionImport.apply(p, to: &$0) }; guard let run else { throw StoreError("The import was not applied.") }; return run }
-        let gave = GradeShare.drain(inbox: inbox, linked: store.data.syncLink?.account, into: home.appendingPathComponent("Grades", isDirectory: true)), filed = AssetStore.drain(inbox: inbox, into: home.appendingPathComponent("Assets", isDirectory: true))
+        let gave = GradeShare.drain(inbox: inbox, linked: store.data.syncLink?.account, into: DeviceExchange.byExtension(home)), filed = AssetStore.drain(inbox: inbox, into: home.appendingPathComponent("Assets", isDirectory: true))
         SyncQueue.process(inbox) { b in try store.mutate(stamping: false) { _ = SharedSync.receive(b, in: &$0, replica: store.replica, now: Date()) } }
         return store.data != before || gave || filed.stored > 0
     }

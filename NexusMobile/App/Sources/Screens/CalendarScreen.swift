@@ -8,6 +8,7 @@ struct CalendarScreen: View {
     @State private var day: LocalDate?
     @State private var mode = Mode(rawValue: UserDefaults.standard.string(forKey: "calendarMode") ?? "") ?? .day
     @State private var draft: EventDraft?
+    @State private var off: SchoolDayDraft?
     @State private var asking: Question?
     @State private var afterSheet: (() -> Void)?
     @State private var path = NavigationPath()
@@ -48,6 +49,7 @@ struct CalendarScreen: View {
                 .onChange(of: mode) { UserDefaults.standard.set(mode.rawValue, forKey: "calendarMode") }
             }
         }
+        .sheet(item: $off) { SchoolDayEditor(draft: $0) }
         .sheet(item: $draft, onDismiss: { let next = afterSheet; afterSheet = nil; next?() }) { d in
             EventEditor(draft: d) { e in afterSheet = { save(e) } } delete: { e in afterSheet = { delete(e) } }
         }
@@ -73,7 +75,10 @@ struct CalendarScreen: View {
                 .buttonStyle(.plain).foregroundStyle(look.accent).dynamicTypeSize(...DynamicTypeSize.xxLarge)
             }
         }
-        ToolbarItem(placement: .topBarTrailing) { Button { draft = EventDraft(on: shown, clock: model.clock) } label: { Image(systemName: "plus") }.accessibilityLabel("New event").accessibilityIdentifier("new-event") }
+        ToolbarItem(placement: .topBarTrailing) {
+            Menu { Button("New event", systemImage: "calendar.badge.plus") { draft = EventDraft(on: shown, clock: model.clock) }; Button("Break or day off", systemImage: "moon.zzz") { off = SchoolDayDraft(on: shown) } } label: { Image(systemName: "plus") } primaryAction: { draft = EventDraft(on: shown, clock: model.clock) }
+                .accessibilityLabel("New event").accessibilityIdentifier("new-event")
+        }
     }
 
     private func month(_ by: Int) { withAnimation(.snappy(duration: 0.18)) { day = LocalDate(year: shown.year, month: shown.month, day: 1).adding(months: by) } }
@@ -85,6 +90,7 @@ struct CalendarScreen: View {
         let week = CalendarDays.week(shown, weekStart: weekStart), marks = model.clock.byDay(items(week).filter { !isClass($0) }, within: week)
         return VStack(spacing: 0) {
             WeekStrip(day: picked, clock: model.clock, weekStart: weekStart) { d in (marks[d] ?? []).map(\.colorHex) }.padding(.horizontal, 8)
+            if !wide, let name = SchoolDays.closed([shown], in: model.data, zone: model.schoolZone)[shown], !top.contains(where: { $0.title == name }) { Label("No school · " + name, systemImage: "moon.zzz").font(.footnote.weight(.medium)).foregroundStyle(look.quiet).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 7).accessibilityIdentifier("closed-day") }
             if !top.isEmpty { AboveHours(items: top, open: open, saysDay: wide) }
             Rectangle().fill(look.line).frame(height: 0.5)
             HoursView(days: days, items: all, clock: model.clock, movable: movable, walls: walls, open: open, place: place) { a, b in draft = EventDraft(start: a, end: b) }.id(days).background(look.panel)
@@ -225,16 +231,17 @@ private struct MonthView: View {
     var weekStart: Int, items: ([LocalDate]) -> [AgendaItem], open: (AgendaItem) -> Void, add: () -> Void
     var body: some View {
         let days = CalendarDays.month(day, weekStart: weekStart), all = items(days).filter { if case .classBlock = $0.kind { return false }; return true }
-        let by = model.clock.byDay(all, within: days), mine = by[day] ?? []
+        let by = model.clock.byDay(all, within: days), mine = by[day] ?? [], off = SchoolDays.closed(days, in: model.data, zone: model.schoolZone)
         ScrollView {
             VStack(spacing: 14) {
                 VStack(spacing: 2) {
                     HStack(spacing: 0) { ForEach(days.prefix(7), id: \.self) { Text(model.clock.text($0, .dateTime.weekday(.narrow))).font(.caption2).foregroundStyle(look.quiet).frame(maxWidth: .infinity) } }.accessibilityHidden(true)
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 2) { ForEach(days, id: \.self) { cell($0, by[$0] ?? []) } }
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 2) { ForEach(days, id: \.self) { cell($0, by[$0] ?? [], off: off[$0]) } }
                 }
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 VStack(alignment: .leading, spacing: 8) {
                     SectionTitle(text: day == model.clock.today ? "Today" : model.clock.text(day, .dateTime.weekday(.wide).month().day())).padding(.horizontal, 4)
+                    if let name = off[day] { Label(name, systemImage: "moon.zzz").font(.subheadline).foregroundStyle(look.quiet).padding(.horizontal, 4).accessibilityIdentifier("closed-day") }
                     Panel(padding: 0) {
                         if mine.isEmpty { Button(action: add) { HStack { Text("Nothing this day").foregroundStyle(look.quiet); Spacer(); Text("Add an event") }.font(.subheadline).padding(.horizontal, 14).frame(minHeight: 48) } }
                         else { VStack(spacing: 0) { ForEach(mine) { i in AgendaRow(item: i, open: open).padding(.horizontal, 14).padding(.vertical, 3); if i.id != mine.last?.id { Rectangle().fill(look.line).frame(height: 0.5).padding(.leading, 36) } } }.padding(.vertical, 3) }
@@ -249,7 +256,7 @@ private struct MonthView: View {
             })
         }
     }
-    private func cell(_ d: LocalDate, _ on: [AgendaItem]) -> some View {
+    private func cell(_ d: LocalDate, _ on: [AgendaItem], off: String?) -> some View {
         let chosen = d == day, today = d == model.clock.today, inside = d.month == day.month
         return Button { withAnimation(.snappy(duration: 0.12)) { day = d } } label: {
             VStack(spacing: 3) {
@@ -257,9 +264,9 @@ private struct MonthView: View {
                     .frame(width: 32, height: 32).background(chosen ? look.accent : .clear, in: Circle())
                 HStack(spacing: 2) { ForEach(Array(on.prefix(3).enumerated()), id: \.offset) { Mark(item: $0.element).scaleEffect(0.6).frame(width: 6, height: 6) } }.frame(height: 7).opacity(inside ? 1 : 0.5)
             }
-            .frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
+            .frame(maxWidth: .infinity, minHeight: 48).background { if off != nil { look.accent.opacity(inside ? 0.13 : 0.06) } }.contentShape(Rectangle())
         }
-        .buttonStyle(.plain).accessibilityLabel(model.clock.text(d, .dateTime.weekday(.wide).month(.wide).day()) + (on.isEmpty ? "" : ", \(on.count) \(on.count == 1 ? "item" : "items")")).accessibilityAddTraits(chosen ? .isSelected : []).accessibilityIdentifier("month-\(d)")
+        .buttonStyle(.plain).accessibilityLabel(model.clock.text(d, .dateTime.weekday(.wide).month(.wide).day()) + (off.map { ", " + $0 } ?? "") + (on.isEmpty ? "" : ", \(on.count) \(on.count == 1 ? "item" : "items")")).accessibilityAddTraits(chosen ? .isSelected : []).accessibilityIdentifier("month-\(d)")
     }
 }
 

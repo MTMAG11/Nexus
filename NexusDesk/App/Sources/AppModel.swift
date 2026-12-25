@@ -39,13 +39,14 @@ enum ScheduleMode: String, CaseIterable { case day = "Day", week = "Week" }
 
 /// The timetable dialogs, each about one day.
 enum TimetableSheet: Identifiable {
-    case setup, academic, edit(UUID), removeDay(LocalDate), special(LocalDate), correct(LocalDate), newTerm(UUID)
+    case setup, academic, days(SchoolDayDraft?), edit(UUID), removeDay(LocalDate), special(LocalDate), correct(LocalDate), newTerm(UUID)
     /// A schedule (timetable, schedule), optionally from a date so a change can be limited to it.
     case editDay(UUID, UUID, LocalDate?)
     var id: String {
         switch self {
         case .setup: return "setup"
         case .academic: return "academic"
+        case .days: return "days"
         case .edit(let id): return "edit\(id)"
         case .removeDay(let d): return "remove\(d)"
         case .special(let d): return "special\(d)"

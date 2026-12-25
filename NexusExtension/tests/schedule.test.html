@@ -86,6 +86,10 @@ try {
     const t2 = TT.starter({ kind: 'fixedDaily', name: 'Y', start: '2027-03-01', end: '2027-04-30', periods: 1, firstStart: 540, periodMinutes: 50 });
     const winter = TT.dayPlan([t2], ms('2027-03-12T17:10'), la), summer = TT.dayPlan([t2], ms('2027-03-15T16:10'), la);
     eq('a period is 9:00 on the school clock on both sides of the clock change', [winter.state.kind, winter.state.current[0].start === ms('2027-03-12T17:00'), summer.state.kind, summer.state.current[0].start === ms('2027-03-15T16:00')], ['class', true, 'class', true]);
+    eq('the usual breaks, the next of each, on the same dates as the apps', [TT.usualBreaks('2026-12-25').map((b) => b.name), TT.usualBreaks('2026-12-25')[0].start, TT.usualBreaks('2026-12-25')[0].end, TT.usualBreaks('2026-12-25')[3].start], [['Winter break', 'Spring break', 'Summer break', 'Thanksgiving break'], '2026-12-21', '2027-01-01', '2027-11-24']);
+    // Two weeks of break and more: the next class is still found.
+    { const l = TT.starter({ kind: 'fixedDaily', name: 'L', start: '2026-09-01', end: '2027-06-11', periods: 2 }); l.exceptions = [{ id: 'w', start: '2026-12-14', end: '2027-01-29', name: 'Long break', kind: 'closed', rotation: 'pause', createdAt: 0 }];
+      eq('after a long break the next school day is still found', TT.dayPlan([l], ms('2026-12-16T10:00'), utc).next.inDays, 47); }
     eq('a date that does not exist is not a date', [TT.parse('2026-13-40'), TT.parse('2027-02-29'), TT.parse('2028-02-29') !== null], [null, null, true]);
   }
 } catch (e) { failures++; lines.push('ERROR ' + (e.stack || e)); }

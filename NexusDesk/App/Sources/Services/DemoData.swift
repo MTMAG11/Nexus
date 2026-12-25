@@ -186,6 +186,13 @@ enum DemoData {
                 }
                 NSApp.terminate(nil); return
             }
+            if env["NEXUSDESK_SHEET"] == "days" {                     // the window for breaks and days off instead
+                model.section = .schedule; try? await Task.sleep(for: .seconds(1)); model.timetableSheet = .days(nil); try? await Task.sleep(for: .seconds(2))
+                if let w = NSApp.windows.first(where: { $0.attachedSheet != nil })?.attachedSheet, let v = w.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
+                    v.cacheDisplay(in: v.bounds, to: rep); try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/days.png"))
+                }
+                NSApp.terminate(nil); return
+            }
             model.section = .calendar
             for size in sizes { for mode in CalendarMode.allCases {
                 model.calendarMode = mode

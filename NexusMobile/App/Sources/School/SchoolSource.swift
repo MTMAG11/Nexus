@@ -213,7 +213,7 @@ extension MobileModel {
         guard erase, let home else { return }
         do {
             try DeviceExchange.shareGrades(false, home: home)
-            guard GradeShare.erase(in: home.appendingPathComponent("Grades")) else { throw StoreError("The file could not be removed.") }
+            guard GradeShare.erase(in: home.appendingPathComponent("Grades")), DeviceExchange.eraseExtensionGrades(home: home) else { throw StoreError("The file could not be removed.") }
             for i in (try? FileManager.default.contentsOfDirectory(at: home.appendingPathComponent("Grades"), includingPropertiesForKeys: nil)) ?? [] { try FileManager.default.removeItem(at: i) }
             try store?.mutate { d in for i in d.assignments.indices { d.assignments[i].school?.grade = nil; d.assignments[i].school?.gradeAt = nil } }
         } catch { notice = Notice(text: "Your grades could not be erased. \(error.localizedDescription)") }

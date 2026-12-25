@@ -68,11 +68,11 @@ struct DayLineView: View {
     @Environment(\.look) private var look
     @Environment(\.dynamicTypeSize) private var type
     @State private var showsEarlier = false
-    private struct Stop: Identifiable { var id: String; var start: Date; var end: Date; var title: String; var place: String; var color: String; var course: UUID?; var quiet: Bool; var isEvent = false }
+    private struct Stop: Identifiable { var id: String; var start: Date; var end: Date; var title: String; var place: String; var color: String; var course: UUID?; var quiet: Bool; var isEvent = false; var block: UUID? = nil }
 
     private var stops: [Stop] {
         let blocks = model.day.day.blocks.filter { $0.block.kind != .passing }.map { b in
-            Stop(id: b.id, start: b.start, end: b.end, title: model.course(b.schoolClass?.courseID)?.nickname ?? b.title, place: b.room, color: b.colorHex, course: b.schoolClass?.courseID, quiet: !b.isClass) }
+            Stop(id: b.id, start: b.start, end: b.end, title: model.course(b.schoolClass?.courseID)?.nickname ?? b.title, place: b.room, color: b.colorHex, course: b.schoolClass?.courseID, quiet: !b.isClass, block: b.block.id) }
         let from = model.today.instant(minute: 0, in: model.schoolZone), to = model.today.adding(days: 1).instant(minute: 0, in: model.schoolZone)
         let own = Agenda.items(model.data, from: from, to: to, calendar: model.calendar).filter { i in if case .classBlock = i.kind { return false }; return !i.allDay && !i.isDeadline }
             .map { Stop(id: $0.id, start: $0.start, end: $0.end, title: $0.title, place: $0.subtitle, color: $0.colorHex, course: nil, quiet: false, isEvent: true) }
@@ -100,7 +100,7 @@ struct DayLineView: View {
                         .buttonStyle(.plain).accessibilityIdentifier("earlier")
                     }
                     ForEach(shown) { s in
-                        if s.start <= model.now, s.end > model.now, !s.quiet { NowStop(title: s.title, place: s.place, color: s.color, course: model.course(s.course), start: s.start, end: s.end) }
+                        if s.start <= model.now, s.end > model.now, !s.quiet { NowStop(title: s.title, place: s.place, color: s.color, course: model.course(s.course), start: s.start, end: s.end).contextMenu { cancel(s) } }
                         else { row(s, past: s.end <= model.now, next: s.id == firstNext?.id) }
                     }
                 }
@@ -109,9 +109,12 @@ struct DayLineView: View {
             .accessibilityElement(children: .contain).accessibilityIdentifier("day-line")
         }
     }
+    @ViewBuilder private func cancel(_ s: Stop) -> some View {
+        if let b = s.block { Button("Cancelled today", systemImage: "xmark.circle") { let d = model.today, z = model.schoolZone; model.change("Cancelled: \(s.title)") { SchoolDays.cancel([b], on: d, in: &$0, zone: z) } } }
+    }
     private var nextSchool: String? {
         guard let n = model.day.next, !model.day.nextIsToday else { return nil }
-        return "Next: \(n.title), \(n.date == model.today.adding(days: 1) ? "tomorrow" : model.clock.text(n.date, .dateTime.weekday(.wide))) at \(model.clock.time(n.start))"
+        return "Next: \(n.title), \(n.date == model.today.adding(days: 1) ? "tomorrow" : model.clock.text(n.date, model.today.days(until: n.date) < 7 ? .dateTime.weekday(.wide) : .dateTime.weekday(.abbreviated).month(.abbreviated).day())) at \(model.clock.time(n.start))"
     }
     private func line(_ title: String, _ text: String?) -> some View {
         VStack(alignment: .leading, spacing: 2) { Text(title).font(.headline); if let text { Text(text).font(.subheadline).foregroundStyle(look.quiet) } }.padding(14).accessibilityElement(children: .combine)
@@ -133,7 +136,8 @@ struct DayLineView: View {
             }
             .padding(.trailing, 14).padding(.leading, 6).frame(minHeight: s.quiet ? 34 : 48).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).allowsHitTesting(s.course != nil || s.isEvent).accessibilityElement(children: .combine)
+        .buttonStyle(.plain).accessibilityElement(children: .combine)
+        .contextMenu { if !past { cancel(s) } }
     }
 }
 

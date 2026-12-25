@@ -60,6 +60,8 @@ public enum BridgeHost {
         public var part: AssetStore.Part?
         /// On a phone, whose work Nexus has open (`host|user`), so the extension beside it can connect by itself.
         public var hub: String?
+        /// Inside the app itself there is one answer to "may grades be read", and it is the app's.
+        public var hubGrades: Bool?
     }
     static let pageSize = 1500
     /// A page is also limited by size, with room left for the rest of the reply under `maxReplyBytes`: a few large values (presets,

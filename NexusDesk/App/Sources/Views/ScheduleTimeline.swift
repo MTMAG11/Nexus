@@ -342,7 +342,7 @@ private struct TimelineEntryView: View {
         .rowAction { open() }
         .contextMenu {
             switch thing {
-            case .block(let b): DayActions(day: b.date)
+            case .block(let b): DayActions(day: b.date, block: b)
             case .item(let i): Button("Open") { model.open(i) }
             }
         }

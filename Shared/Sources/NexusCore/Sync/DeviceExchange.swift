@@ -195,9 +195,16 @@ public struct DeviceExchange {
     private static func own(_ home: URL) -> URL { home.appendingPathComponent("Grades", isDirectory: true) }
     private static func givers(_ home: URL) -> [String] { ((try? FileManager.default.contentsOfDirectory(atPath: home.appendingPathComponent("GradesFrom").path)) ?? []).filter(SharedSync.isReplica).sorted() }
 
+    /// Grades the extension on this phone gives. Apart from what Nexus read itself: the extension takes its own back when the student says so there, and
+    /// that must not reach what is recorded here.
+    static func byExtension(_ home: URL) -> URL { home.appendingPathComponent("GradesFrom/extension", isDirectory: true) }
+    /// What this device can speak for: its own readings and those of the extension beside it.
+    private static func here(_ home: URL, _ account: SyncAccount?) -> GradeSnapshot? { GradeShare.merged([own(home), byExtension(home)].compactMap { GradeShare.read(in: $0) }.filter { $0.account == nil || $0.account == account }) }
+    @discardableResult public static func eraseExtensionGrades(home: URL) -> Bool { GradeShare.erase(in: byExtension(home)) }
+
     /// The grades to show: for each course the newest reading, with every reading any of the devices recorded. `mine` false leaves this device's own out.
     public static func grades(home: URL, account: SyncAccount?, mine: Bool = true) -> GradeSnapshot? {
-        let all = ((mine ? [own(home)] : []) + givers(home).map { given(home, by: $0) }).compactMap { GradeShare.read(in: $0) }.filter { $0.account == nil || $0.account == account }
+        let all = ((mine ? [own(home), byExtension(home)] : []) + givers(home).map { given(home, by: $0) }).compactMap { GradeShare.read(in: $0) }.filter { $0.account == nil || $0.account == account }
         return GradeShare.merged(all)
     }
 
@@ -350,10 +357,10 @@ public struct DeviceExchange {
     func envelope(_ data: AppData, replica: String, home: URL) throws -> Envelope {
         let memory = try Self.memory(home); var grades = memory.mine
         // Only grades this device read itself are passed on; what another device gave is that device's to share.
-        if grades?.shared == true, let held = GradeShare.read(in: Self.own(home)), held.account == nil || held.account == account {
+        if grades?.shared == true, let held = Self.here(home, account) {
             let at = max(grades?.at ?? 0, held.at)
             grades?.snapshot = held; grades?.at = max(at, (memory.sent ?? 0) + (memory.gave == true ? 0 : 1))
-        } else if grades?.shared == true, memory.gave != nil, !FileManager.default.fileExists(atPath: GradeShare.file(in: Self.own(home)).path) {
+        } else if grades?.shared == true, memory.gave != nil, ![Self.own(home), Self.byExtension(home)].contains(where: { FileManager.default.fileExists(atPath: GradeShare.file(in: $0).path) }) {
             // Erased or withdrawn here (the extension can do that): the others erase theirs, and get them again if they come back.
             grades = Grades(shared: false, at: max(grades?.at ?? 0, (memory.sent ?? 0) + (memory.gave == true ? 1 : 0)), snapshot: nil)
         }

@@ -194,7 +194,7 @@
     else state = { kind: t.periods.length ? 'after' : 'none', current: [], next: null };
     if (state.kind === 'none' && t.r.state === 'closed') state.reason = t.r.exceptionName || 'No school today';
     let after = null;
-    if (state.kind === 'after' || state.kind === 'none') for (let i = 1; i <= 42 && !after; i++) { const n = of(today + i); if (n.periods.length) after = { inDays: i, wall: (today + i) * DAY, periods: n.periods }; }
+    if (state.kind === 'after' || state.kind === 'none') for (let i = 1; i <= 110 && !after; i++) { const n = of(today + i); if (n.periods.length) after = { inDays: i, wall: (today + i) * DAY, periods: n.periods }; }
     return { state, today: t.periods, next: after, source: 'schedule' };
   }
 
@@ -221,5 +221,14 @@
     return t;
   }
 
-  root.NexusTimetable = { parse, iso, weekdayOf, active, resolved, resolve, day, effective, rotationPosition, withException, closing, special, removingException, problems, uuid, starter, STARTERS, dayPlan };
+  // The breaks most schools have, on their likely dates, the next of each (as SchoolDays.usual in the apps). A start to correct, not a claim.
+  function usualBreaks(today) {
+    const now = parse(today), y0 = +String(today).slice(0, 4), at = (y, m, d) => Date.UTC(y, m - 1, d) / DAY, on = (wd, n) => n + (wd - weekdayOf(n) + 7) % 7, seen = new Set();
+    return [y0 - 1, y0, y0 + 1].flatMap((y) => {
+      const thu = on(5, at(y, 11, 22)), win = on(2, at(y, 12, 19)), spr = on(2, at(y, 3, 22));
+      return [['Thanksgiving break', thu - 1, thu + 1], ['Winter break', win, win + 11], ['Spring break', spr, spr + 4], ['Summer break', on(2, at(y, 6, 8)), on(6, at(y, 8, 14))]];
+    }).filter((b) => b[2] >= now).sort((a, b) => a[1] - b[1]).filter((b) => !seen.has(b[0]) && seen.add(b[0])).map(([name, s, e]) => ({ name, start: iso(s), end: iso(e) }));
+  }
+
+  root.NexusTimetable = { usualBreaks, parse, iso, weekdayOf, active, resolved, resolve, day, effective, rotationPosition, withException, closing, special, removingException, problems, uuid, starter, STARTERS, dayPlan };
 })(globalThis);

@@ -56,4 +56,17 @@ import XCTest
         XCTAssertTrue(shelf.take(into: s, home: h)); XCTAssertEqual(Set(s.data.assignments.map(\.title)), ["Lab report", "Essay"])
         let receipts = try ask(shelf, ["type": "status", "account": who(me), "batches": [r["batch"] as! String]])["receipts"] as? [String: Any]; XCTAssertEqual(receipts?.count, 1)
     }
+    /// The extension replaces and withdraws only what it gave. What the app recorded itself is the student's history.
+    func testTheExtensionsGradesNeverTouchTheAppsOwn() throws {
+        let shelf = ExtensionShelf(root: root.appendingPathComponent("group")), (s, h) = try app(me), own = h.appendingPathComponent("Grades"); try shelf.put(s.data, pictures: h)
+        let t = Double(now) - 9_000_000
+        XCTAssertTrue(GradeShare.write(GradeSnapshot(v: 1, at: t, courses: ["7101": CourseGrade(period: "Q1", letter: "B", pct: 85, at: t, src: "schoology", series: [[t - 5000, 80], [t, 85]], changes: []), "7102": CourseGrade(period: "Q1", letter: "A", pct: 95, at: t, src: "schoology", series: [[t, 95]], changes: [])], account: me), to: own))
+        let mine = try Data(contentsOf: GradeShare.file(in: own))
+        func put(_ at: Double, _ pct: Double) throws { let c: [String: Any] = ["period": "Q1", "letter": "A", "pct": pct, "at": at, "src": "schoology", "series": [[at, pct]], "changes": []]; XCTAssertEqual(try ask(shelf, ["type": "grades", "protocol": 3, "action": "put", "account": who(me), "grades": ["v": 1, "at": at, "courses": ["7101": c]]])["ok"] as? Bool, true) }
+        try put(t + 1000, 91); XCTAssertTrue(shelf.take(into: s, home: h))
+        let both = try XCTUnwrap(DeviceExchange.grades(home: h, account: me)); XCTAssertEqual(both.courses["7101"]?.pct, 91); XCTAssertEqual(both.courses["7101"]?.series.count, 3, "one line, made of both"); XCTAssertEqual(both.courses["7102"]?.pct, 95, "a course the extension does not know")
+        XCTAssertEqual(try Data(contentsOf: GradeShare.file(in: own)), mine)
+        XCTAssertEqual(try ask(shelf, ["type": "grades", "protocol": 3, "action": "clear", "account": who(me)])["ok"] as? Bool, true); XCTAssertTrue(shelf.take(into: s, home: h))
+        XCTAssertEqual(try Data(contentsOf: GradeShare.file(in: own)), mine, "withdrawn in Safari, still recorded here"); XCTAssertEqual(DeviceExchange.grades(home: h, account: me)?.courses["7101"]?.pct, 85)
+    }
 }

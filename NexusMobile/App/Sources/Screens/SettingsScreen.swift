@@ -29,6 +29,7 @@ struct SettingsScreen: View {
                     NavigationLink { AppearanceScreen() } label: { LabeledContent("Appearance", value: (model.data.preferences.look?.theme ?? "system") == "system" ? "Automatic" : look.name) }.accessibilityIdentifier("appearance")
                     NavigationLink { RemindersScreen() } label: { LabeledContent("Reminders", value: model.data.preferences.notificationsEnabled ? "On" : "Off") }.accessibilityIdentifier("reminders")
                     NavigationLink("Class times") { ClassTimesScreen() }.accessibilityIdentifier("class-times")
+                    NavigationLink("Breaks and days off") { SchoolDaysScreen() }.accessibilityIdentifier("breaks")
                     NavigationLink { SyncScreen() } label: { LabeledContent("Other devices", value: model.sync.isOn ? "On" : "Off") }.accessibilityIdentifier("devices")
                     NavigationLink { ZoneScreen() } label: { LabeledContent("School time zone", value: zoneName(model.schoolZone)) }
                 }

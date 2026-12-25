@@ -610,8 +610,15 @@ public struct Preferences: Record {
     public var showRotationDay: Bool?
     /// How each course counts toward a GPA, by the course's id. Set on the phone.
     public var gpa: [String: GPACourse]?
+    /// The school's own calendar, when days were taken from one.
+    public var schoolCalendar: SchoolCalendarLink?
     public var modifiedAt = Date()
     public init() {}
+}
+/// Where the school publishes its calendar and which days came from it, so reading it again replaces those and nothing else.
+public struct SchoolCalendarLink: Codable, Equatable, Sendable {
+    public var url: String?, made: [UUID], at: Date
+    public init(url: String?, made: [UUID], at: Date) { self.url = url; self.made = made; self.at = at }
 }
 /// Which kind of course it is ("regular", "honors", "ap"), its credits, and whether it counts. The sums are the extension's own (gpa.js).
 public struct GPACourse: Codable, Equatable, Sendable {

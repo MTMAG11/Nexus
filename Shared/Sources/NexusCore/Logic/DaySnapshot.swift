@@ -24,7 +24,8 @@ public struct DaySnapshot: Equatable {
         snapshot.next = shown.first { $0.start > now }
         if snapshot.next == nil {
             snapshot.nextIsToday = false
-            for offset in 1...14 {
+            // Far enough to see over a winter break, and over a summer when the next year is there already.
+            for offset in 1...110 {
                 let later = TimetableEngine.day(today.adding(days: offset), in: data.timetables, zone: zone)
                 if let first = later.blocks.first(where: { $0.block.kind != .passing }) { snapshot.next = first; break }
             }

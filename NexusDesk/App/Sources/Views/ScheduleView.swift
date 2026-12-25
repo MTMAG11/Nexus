@@ -37,6 +37,7 @@ struct ScheduleView: View {
                 DatePicker("Go to", selection: $model.scheduleDate, displayedComponents: .date).labelsHidden().help("Go to a date")
                 CategoryFilter()
                 zoomMenu
+                Button { model.timetableSheet = .days(nil) } label: { Label("Breaks and Days Off", systemImage: "moon.zzz") }.help("Breaks, holidays, short days and your school's calendar")
                 Menu { DayActions(day: day) } label: { Label("Edit Day", systemImage: "slider.horizontal.3") }
                     .help("Change this date, every date like it, or the whole timetable")
                 Button { model.newEvent(on: day) } label: { Label("New Event", systemImage: "plus") }
@@ -144,6 +145,8 @@ struct ScheduleView: View {
 struct DayActions: View {
     @Environment(AppModel.self) private var model
     var day: LocalDate
+    /// The class it was opened on, which can be cancelled.
+    var block: ResolvedBlock?
     /// Closes the window this is shown in before opening a dialog.
     var dismissFirst: (() -> Void)?
 
@@ -155,6 +158,7 @@ struct DayActions: View {
     var body: some View {
         let resolved = model.resolved(day)
         if let t = model.timetable(on: day) {
+            if let block, block.isClass { Button("Cancel \(block.title) on This Day") { dismissFirst?(); model.cancelClass(block) } }
             SwiftUI.Section("Only \(model.date(day).formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))") {
                 if resolved.state == .school {
                     if resolved.templateID != nil { Button("Edit This Day's Schedule…") { dismissFirst?(); DispatchQueue.main.async { model.editDay(day, recurring: false) } } }
@@ -182,12 +186,14 @@ struct DayActions: View {
             SwiftUI.Section("Whole timetable") {
                 Button("Periods and Classes…") { open(.edit(t.id)) }
                 Button("Edit \(t.name)…") { open(.edit(t.id)) }
+                Button("Breaks and Days Off…") { open(.days(nil)) }
                 Button("Academic Periods…") { open(.academic) }
                 Button("Copy into a New Period…") { open(.newTerm(t.id)) }
                 Button("Add Another Timetable…") { open(.setup) }
             }
         } else {
             Button("Set Up Timetable…") { open(.setup) }
+            Button("Breaks and Days Off…") { open(.days(nil)) }
         }
     }
 
@@ -315,7 +321,7 @@ struct BlockRow: View {
         .background(live ? Color(hex: block.colorHex).opacity(0.14) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
         .contentShape(Rectangle())
         .rowAction { model.editor = .classBlock(block) }
-        .contextMenu { DayActions(day: block.date) }
+        .contextMenu { DayActions(day: block.date, block: block) }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(block.title), \(model.schoolTime(block.start)) to \(model.schoolTime(block.end))" + (live ? ", now" : ""))
     }

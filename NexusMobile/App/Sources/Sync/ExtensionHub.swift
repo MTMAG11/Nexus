@@ -14,8 +14,12 @@ extension MobileModel {
         guard book.currentID == account, let home, let store, let raw = try? JSONSerialization.data(withJSONObject: message) else { return none }
         let inbox = home.appendingPathComponent("Inbox", isDirectory: true)
         var r = BridgeHost.handle(lab.seen(raw), database: home.appendingPathComponent("nexus.sqlite"), inbox: inbox)
-        if message["type"] as? String == "ping" { r.hub = store.data.syncLink?.account.scope }      // whoever is signed in there is the account that is open here
-        if ExtensionShelf.file(from: inbox, into: store, home: home) { reload(); syncSoon() }
+        if message["type"] as? String == "ping" { r.hub = store.data.syncLink?.account.scope; r.hubGrades = book.current?.readsGrades == true }      // whoever is signed in there is the account that is open here
+        if ExtensionShelf.file(from: inbox, into: store, home: home) {
+            reload(); syncSoon()
+            // What the extension has just read need not be asked of the school again.
+            if message["type"] as? String == "import", (message["payload"] as? [String: Any])?["complete"] as? Bool == true { school.lastRead = now }
+        }
         guard let out = try? JSONEncoder().encode(r), let o = try? JSONSerialization.jsonObject(with: lab.said(out)) as? [String: Any] else { return none }
         return o
     }

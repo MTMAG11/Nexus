@@ -19,7 +19,7 @@
   // Inside Nexus itself the app says when something changed there. Safari has no such line: there it is asked for with every page and every two minutes.
   const listen = () => {
     if (port || typeof chrome.runtime.connectNative !== 'function') return;
-    try { port = chrome.runtime.connectNative(HOST); port.onMessage.addListener(() => shareSoon(0)); port.onDisconnect.addListener(() => { void chrome.runtime.lastError; port = null; }); } catch (_) { port = null; }
+    try { port = chrome.runtime.connectNative(HOST); port.onMessage.addListener(() => { shareSoon(0); soon(); }); port.onDisconnect.addListener(() => { void chrome.runtime.lastError; port = null; }); } catch (_) { port = null; }
   };
   const meet = async () => {
     if (busy) return; busy = true;
@@ -29,6 +29,8 @@
       const hello = await nativeCall({ type: 'ping' }); if (!hello.ok || hello.hub !== scope || (await refused()).includes(scope)) return;
       const s = await nx.getSettings();
       if (!s.features.desk) await nx.setSettings((x) => NexusSettings.merge(x, { features: { desk: true }, ...(x.onboarded ? {} : { onboarded: true, seenVersion: chrome.runtime.getManifest().version_name || '' }) }));      // Nexus has welcomed them already
+      // Inside Nexus itself the student has answered about grades already; what they say there holds here.
+      if (typeof hello.hubGrades === 'boolean' && s.deskShare.grades !== hello.hubGrades) await settings.call(handlers, { patch: { deskShare: { grades: hello.hubGrades } } });
       listen();
       if ((await nx.getData(scope)).shared.linked) return shareSoon(0);
       const r = await sync.call(handlers, { action: 'link' }); if (!r || !r.ok) return;

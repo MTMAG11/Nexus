@@ -32,9 +32,9 @@ extension AppModel {
         return note.differs ? note : nil
     }
 
-    /// The first entry of the next school day after `day`, within two weeks.
+    /// The first entry of the next school day after `day`, over a break or a summer too.
     func firstBlock(after day: LocalDate) -> ResolvedBlock? {
-        for offset in 1...14 {
+        for offset in 1...110 {
             if let b = resolved(day.adding(days: offset)).blocks.first(where: { $0.block.kind != .passing }) { return b }
         }
         return nil
@@ -91,6 +91,8 @@ extension AppModel {
             }
         }
     }
+
+    func cancelClass(_ b: ResolvedBlock) { perform("Cancel Class", announce: "\(b.title) is cancelled on \(date(b.date).formatted(.dateTime.month(.abbreviated).day()))") { SchoolDays.cancel([b.block.id], on: b.date, in: &$0, zone: self.schoolZone) } }
 
     func archiveTimetable(_ id: UUID, _ archived: Bool) {
         perform(archived ? "Archive Timetable" : "Restore Timetable") { d in

@@ -85,6 +85,7 @@ struct RootView: View {
                 case .correct(let d): CorrectRotationSheet(day: d)
                 case .newTerm(let id): NewTermSheet(from: id)
                 case .academic: AcademicPeriodsSheet()
+                case .days(let d): SchoolDaysSheet(draft: d ?? SchoolDayDraft(on: model.schoolToday))
                 case .editDay(let t, let s, let d): DayEditorSheet(timetableID: t, templateID: s, date: d)
                 }
             }.environment(model)
