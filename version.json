@@ -7,7 +7,7 @@
   "native": {
     "target": "1.5.0",
     "mobile": "0.6.0",
-    "build": 23,
+    "build": 24,
     "stage": "development"
   },
   "milestones": {
@@ -74,6 +74,11 @@
       "build": 23,
       "date": "2026-12-25",
       "note": "first counted development build: Desk 1.5.0 and Mobile 0.6.0"
+    },
+    {
+      "build": 24,
+      "date": "2026-12-25",
+      "note": "real-device session: the combined app on the iPhone"
     }
   ],
   "history": [
