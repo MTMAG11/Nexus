@@ -55,6 +55,48 @@ targets:
     sources: [UITests]
     dependencies: [{ target: NexusMobile }, { package: NexusShared, product: NexusCore }]
     settings: { base: { GENERATE_INFOPLIST_FILE: "YES", PRODUCT_BUNDLE_IDENTIFIER: $(NEXUS_ID).mobile.uitests } }
+  # Both in one app, a proof of concept with an identity and data of its own: docs/mobile-one-app.md. The same sources as Nexus Mobile, and One/.
+  NexusOne:
+    type: application
+    platform: iOS
+    deploymentTarget: "18.4"
+    sources:
+      - App/Sources
+      - Common
+      - { path: One, excludes: [UITests] }
+      - Enhanced/App/SchoolBrowser.swift
+      - Enhanced/App/SchoolPage.swift
+      - Enhanced/App/Places.swift
+      - { path: App/Assets.xcassets }
+      - { path: App/Readers, buildPhase: resources }
+      - { path: Enhanced/Built, type: folder, buildPhase: resources }      # the extension, run by the app itself
+      - { path: ../NexusExtension/src/media/pixel, group: Shared from the extension, buildPhase: resources, includes: ["*.gif"] }
+      - { path: ../NexusExtension/src/core, group: Shared from the extension, buildPhase: resources, includes: [util.js, grades.js, gpa.js, gradebook.js, report.js, scope.js, assignments.js] }
+      - { path: ../NexusExtension/src/parser.js, group: Shared from the extension, buildPhase: resources }
+      - { path: ../NexusExtension/src/scanner.js, group: Shared from the extension, buildPhase: resources }
+      - { path: ../NexusExtension/src/shared.js, group: Shared from the extension, buildPhase: resources }
+    dependencies: [{ package: NexusShared, product: NexusCore }]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(NEXUS_ID).one, PRODUCT_NAME: NexusOne, SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) NEXUS_ONE", ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon, ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor } }
+    info:
+      path: One/Info.plist
+      properties:
+        CFBundleDisplayName: Nexus One$(NEXUS_MARK)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: { UIColorName: LaunchGround }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: Scan a setup or sign-in code, or take a picture to hand in with your work.
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [com.nexusdesk.mobile.refresh]
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
+  OneUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "18.4"
+    sources: [One/UITests, UITests/PhoneCase.swift]
+    dependencies: [{ target: NexusOne }, { package: NexusShared, product: NexusCore }]
+    settings: { base: { GENERATE_INFOPLIST_FILE: "YES", PRODUCT_BUNDLE_IDENTIFIER: $(NEXUS_ID).one.uitests } }
   # Enhanced Schoology, a prototype beside Nexus Mobile: see Enhanced/README.md.
   EnhancedSchoology:
     type: application
@@ -99,6 +141,10 @@ targets:
     dependencies: [{ target: EnhancedSchoology }]
     settings: { base: { GENERATE_INFOPLIST_FILE: "YES", PRODUCT_BUNDLE_IDENTIFIER: $(NEXUS_ID).schoology.uitests } }
 schemes:
+  NexusOne:
+    build: { targets: { NexusOne: all, OneUITests: [test] } }
+    run: { config: Debug }
+    test: { targets: [OneUITests] }
   EnhancedSchoology:
     build: { targets: { EnhancedSchoology: all, NexusSafari: all, EnhancedUITests: [test] } }
     run: { config: Debug }

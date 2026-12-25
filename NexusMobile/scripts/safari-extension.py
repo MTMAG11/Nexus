@@ -5,14 +5,14 @@ import json, os, re, shutil
 here = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); src = os.path.join(here, '..', 'NexusExtension'); out = os.path.join(here, 'Enhanced', 'Built'); lab = os.environ.get('LAB') == '1'
 shutil.rmtree(out, ignore_errors=True); os.makedirs(out)
 for d in ('src', 'icons'): shutil.copytree(os.path.join(src, d), os.path.join(out, d))
-for f in ('shim.js', 'phone.js'): shutil.copy(os.path.join(here, 'Enhanced', 'Safari', f), os.path.join(out, 'src', f))
+for f in ('shim.js', 'phone.js', 'phone-link.js'): shutil.copy(os.path.join(here, 'Enhanced', 'Safari', f), os.path.join(out, 'src', f))
 os.remove(os.path.join(out, 'src', 'offscreen.html'))
 m = json.load(open(os.path.join(src, 'manifest.json')))
-for k in ('key', 'minimum_chrome_version', 'optional_permissions'): m.pop(k)          # no link to Desk and no notices from Safari on a phone
-m['permissions'] = [p for p in m['permissions'] if p != 'offscreen']
+for k in ('key', 'minimum_chrome_version', 'optional_permissions'): m.pop(k)          # no notices from Safari on a phone
+m['permissions'] = [p for p in m['permissions'] if p != 'offscreen'] + ['nativeMessaging']      # to Nexus on the same phone
 worker = open(os.path.join(src, 'src', 'background.js')).read(); imports = re.findall(r"'([^']+)'", re.search(r'^importScripts\((.*)\);$', worker, re.M).group(1))
 page = re.findall(r'src="([^"]+)"', open(os.path.join(src, 'src', 'offscreen.html')).read())
-m['background'] = {'scripts': ['src/' + f for f in ['shim.js', *imports, *[f for f in page if f not in imports], 'background.js']], 'persistent': False}
+m['background'] = {'scripts': ['src/' + f for f in ['shim.js', *imports, *[f for f in page if f not in imports], 'background.js', 'phone-link.js']], 'persistent': False}
 m['content_scripts'][1]['js'].append('src/phone.js')
 if lab:
     place = "(u.protocol === 'http:' && u.hostname === '127.0.0.1')"      # any port: tests that run side by side each have their own school
@@ -20,7 +20,8 @@ if lab:
     for c in m['content_scripts'] + m['web_accessible_resources']: c['matches'].append('http://127.0.0.1/*')
     for f, old, new in (('src/scanner.js', "u.origin !== origin || u.protocol !== 'https:'", f"u.origin !== origin || (u.protocol !== 'https:' && !{place})"),
                         ('src/background.js', "    return u.protocol === 'https:' && /^(?!www", f"    if {place} return u.origin;\n    return u.protocol === 'https:' && /^(?!www"),
-                        ('src/core/util.js', "const u = new URL(url); return u.protocol === 'https:' && /(^|", f"const u = new URL(url); if {place} return true; return u.protocol === 'https:' && /(^|")):
+                        ('src/core/util.js', "const u = new URL(url); return u.protocol === 'https:' && /(^|", f"const u = new URL(url); if {place} return true; return u.protocol === 'https:' && /(^|"),
+                        ('src/core/sync.js', r'(sgy:[\w.-]+\/[\w/.-]{1,240}|crs:[\w.-]+', r'(sgy:[\w.:-]+\/[\w/.-]{1,240}|crs:[\w.:-]+')):      # its address has a port
         p = os.path.join(out, f); s = open(p).read(); assert s.count(old) == 1, f'{f} changed: look at this script'; open(p, 'w').write(s.replace(old, new))
 json.dump(m, open(os.path.join(out, 'manifest.json'), 'w'), indent=2)
 open(os.path.join(out, '.made'), 'w').write('lab' if lab else 'real')

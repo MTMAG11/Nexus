@@ -10,7 +10,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 export DEVELOPER_DIR="${DEVELOPER_DIR:-$(ls -d /Applications/Xcode*.app/Contents/Developer | tail -1)}"
 A="${LARGE:-iPhone 18 Pro Max}"; B="${SMALL:-iPhone 17e}"; C="${USUAL:-iPhone 18 Pro}"; LIMIT="${LIMIT:-900}"; export SCHEME="${SCHEME:-NexusMobile}"
-[ "$SCHEME" = NexusMobile ] && UI=NexusMobileUITests || UI=EnhancedUITests
+case "$SCHEME" in NexusMobile) UI=NexusMobileUITests;; NexusOne) UI=OneUITests; export LAB=1;; *) UI=EnhancedUITests;; esac
 mkdir -p out; fail=0; say() { echo "$(date +%H:%M:%S)  $*"; }
 [ "${NOBUILD:-0}" = 1 ] || ./scripts/project.sh || exit 2      # the last build needs no new project, and runs side by side would write it at once
 if [ "${NOBUILD:-0}" != 1 ]; then
@@ -30,7 +30,7 @@ run() { # label, device, tests...
   case "$l" in unit) only=("-only-testing:NexusMobileTests");; unit-*) only=(); for t in "$@"; do only+=("-only-testing:NexusMobileTests/$t"); done;; esac
   school "$LABPORT"
   # The prototype starts from nothing: what its extension kept goes with the app.
-  [ "$SCHEME" != EnhancedSchoology ] || xcrun simctl uninstall "$(udid "$d")" com.nexusdesk.schoology 2>/dev/null
+  case "$SCHEME" in EnhancedSchoology) xcrun simctl uninstall "$(udid "$d")" com.nexusdesk.schoology;; NexusOne) xcrun simctl uninstall "$(udid "$d")" com.nexusdesk.one;; esac 2>/dev/null
   rm -rf "out/$l.xcresult" "out/shots-$l"
   TEST_RUNNER_LABPORT="$LABPORT" TEST_RUNNER_TOUR_DARK="${DARK:-0}" perl -e 'alarm shift; exec @ARGV' "$LIMIT" xcodebuild test-without-building -project NexusMobile.xcodeproj -scheme "$SCHEME" -destination "platform=iOS Simulator,name=$d" -derivedDataPath DD -resultBundlePath "out/$l.xcresult" "${only[@]}" > "out/$l.log" 2>&1
   rc=$?; [ $rc != 142 ] || say "$l TIMED OUT after ${LIMIT}s"

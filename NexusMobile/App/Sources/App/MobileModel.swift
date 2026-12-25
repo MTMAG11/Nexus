@@ -2,7 +2,7 @@ import SwiftUI
 import Observation
 import NexusCore
 
-enum AppTab: String, CaseIterable { case today, tasks, calendar, courses }
+enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school }
 
 /// What the screens show and what they may ask for. Rules live in NexusCore; this only holds the state and passes requests on.
 @MainActor @Observable final class MobileModel {

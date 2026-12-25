@@ -31,6 +31,9 @@ struct RootView: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.scenePhase) private var phase
     @State private var showsSetup = false
+    #if NEXUS_ONE
+    @State private var room = SchoolRoom()
+    #endif
     @State private var systemIsDark = UITraitCollection.current.userInterfaceStyle == .dark
 
     var body: some View {
@@ -44,6 +47,9 @@ struct RootView: View {
                     TasksScreen().tabItem { Label("Tasks", systemImage: "checklist") }.tag(AppTab.tasks)
                     CalendarScreen().tabItem { Label("Calendar", systemImage: "calendar") }.tag(AppTab.calendar)
                     CoursesScreen().tabItem { Label("Courses", systemImage: "books.vertical") }.tag(AppTab.courses)
+                    #if NEXUS_ONE
+                    SchoolTab(room: room).tabItem { Label("Schoology", systemImage: "graduationcap") }.tag(AppTab.school)
+                    #endif
                 }
                 .id(model.book.currentID)
                 .overlay(alignment: .bottom) { if let n = model.notice { NoticeBar(notice: n).padding(.bottom, 62).transition(.move(edge: .bottom).combined(with: .opacity)) } }
@@ -60,6 +66,11 @@ struct RootView: View {
             if Launch.has("signin-report") { await SignInReport.run(model) }
             #endif
         }
+        #if NEXUS_ONE
+        .onChange(of: model.tab == .school, initial: true) { _, here in if here { room.fit(model) } }
+        .onChange(of: model.book.current) { _, _ in if room.browser != nil || model.tab == .school { room.fit(model) } }
+        .onChange(of: model.data.sharedValues.count + (model.data.sharedValues.map(\.at.ms).max().map { Int($0 % 1_000_000_007) } ?? 0)) { _, v in room.tell(v) }
+        #endif
         .task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(5)); model.tick() } }
         .onChange(of: phase, initial: true) { _, p in
             if p == .background { NexusMobileApp.askForRefresh() }
