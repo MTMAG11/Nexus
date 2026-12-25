@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 # --store: the upload for the Chrome Web Store. It leaves out the `key` field (the store assigns its own ID).
 STORE=0; [ "${1:-}" = "--store" ] && STORE=1
 python3 -I ../scripts/version.py check
-VERSION="$(python3 -I ../scripts/version.py get ecosystem)"
+VERSION="$(python3 -I ../scripts/version.py get extension)"
 SUFFIX=""; if [ $STORE = 1 ]; then SUFFIX="-store"; fi
 OUT="build/nexus-extension-$VERSION$SUFFIX.zip"
 mkdir -p build

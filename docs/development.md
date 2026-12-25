@@ -60,7 +60,7 @@ path-filtered, so they are not suitable as *required* status checks; if branch p
 `main` is the primary development branch. Completed, tested versions are committed and pushed to it. Use a temporary
 feature branch only for a particularly risky or substantial change, preferably in its own worktree
 (`git worktree add ../Nexus-feature -b feature/name main`), and merge it back once tested. Never force-push or rewrite
-history. The version is `version.json` (see versioning.md); bump it only for a new release.
+history. The versions are in `version.json` (see versioning.md).
 
 The older `dev` branch is kept for reference and takes no new work.
 
@@ -100,5 +100,5 @@ tags, GitHub releases, Web Store publishing and Mac distribution each need the o
 
 ## Versions and releases
 
-One public version covers both products ([versioning.md](versioning.md)). Moving files is not a release. Never create a tag, GitHub release,
+The extension and the native apps have a version each ([versioning.md](versioning.md)). Moving files is not a release. Never create a tag, GitHub release,
 Chrome Web Store upload or App Store upload without the owner's explicit say-so.

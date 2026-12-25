@@ -9,6 +9,7 @@ Enhanced/Safari/Info.plist
 One/Info.plist
 One/Safari.plist
 *.entitlements
-Config/
+Config/*
+!Config/Version.xcconfig
 NexusPhone.xcodeproj/
 phone.local.yml

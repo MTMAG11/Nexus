@@ -1,73 +1,98 @@
 #!/usr/bin/env python3
-"""The one place Nexus's public version lives: version.json at the repository root.
+"""The one place Nexus's versions live: version.json at the repository root. Two tracks (docs/versioning.md):
 
-  version.py show     print what every platform will be given
-  version.py sync     write the derived files (extension manifest, Desk Config/Version.xcconfig)
-  version.py check    fail if a derived file is out of date or a number breaks its platform's rules
-  version.py get NAME ecosystem | manifest | marketing | build | zip   (for scripts)
+  extension  the Chrome extension and its Safari build
+  native     Nexus Desk (Mac) and Nexus Mobile (iPhone, iPad). Both head for `target`; Mobile counts 0.x until it gets there
 
-Public version: 1.x (milestone), 1.x.x (feature or architecture), 1.x.x.x (fix to the previous release).
-Platforms do not all accept that shape, so each gets its own number, derived or recorded here:
-  Chrome manifest "version"  1-4 integers, each 0-65535. Recorded in version.json and must rise with every release.
-  Apple CFBundleShortVersionString  at most 3 integers, so the first three public components. A fourth component
-                                     (1.4.1.1) is carried by the build number instead.
-  Apple CFBundleVersion  one integer, recorded, must rise with every release and is never reset.
-Sync protocols and database schemas have their own numbers in code; nothing here gates them.
+  version.py show           what every platform is given
+  version.py sync           write the derived files (manifest, Desk's and Mobile's Version.xcconfig)
+  version.py check          fail if a derived file is stale, a number breaks its platform's rules or goes backwards
+  version.py build "note"   the next native build number, for a build that is tried on a device or handed to somebody; writes the files
+  version.py get NAME       extension | manifest | desk | mobile | marketing | build | zip   (for scripts)
+
+Public numbers have two to four parts: 1.x, 1.x.x (feature), 1.x.x.x (small public update). Not every platform takes four:
+  Chrome manifest "version"         1-4 integers up to 65535. Recorded, and must rise with every release.
+  Apple CFBundleShortVersionString  at most three, so the first three; the build number carries the fourth (1.5.0.1 is 1.5.0, a higher build).
+  Apple CFBundleVersion             one integer for Desk and Mobile together, never reset.
+`milestones` and `builds` are development; `history` is what was completed under a release number. Nothing else in the code compares these numbers.
 """
-import json, os, re, sys
+import datetime, json, os, re, sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-V = json.load(open(os.path.join(ROOT, 'version.json')))
-MANIFEST = os.path.join(ROOT, 'NexusExtension', 'manifest.json')
-XCCONFIG = os.path.join(ROOT, 'NexusDesk', 'Config', 'Version.xcconfig')
-PUBLIC = re.compile(r'^1(\.\d+){1,3}$')
+ROOT = os.environ.get('NEXUS_VERSION_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))     # the variable is for the test
+at = lambda *p: os.path.join(ROOT, *p)
+V = json.load(open(at('version.json')))
+MANIFEST = at('NexusExtension', 'manifest.json')
+CONFIGS = {'desk': at('NexusDesk', 'Config', 'Version.xcconfig'), 'mobile': at('NexusMobile', 'Config', 'Version.xcconfig')}
+PUBLIC = re.compile(r'^\d+(\.\d+){1,3}$')
 
 def tup(s): return tuple(int(x) for x in s.split('.'))
-def marketing(): return '.'.join(V['ecosystem'].split('.')[:3])
-def xcconfig_text():
+def apple(s): return '.'.join((s.split('.') + ['0'])[:3])
+def shown(app): return V['native']['target'] if app == 'desk' else V['native']['mobile']
+def config(app):
     return ('// Generated from version.json by scripts/version.py. Do not edit; run: scripts/version.py sync\n'
-            'MARKETING_VERSION = %s\nCURRENT_PROJECT_VERSION = %d\n' % (marketing(), V['desk']['build']))
+            'MARKETING_VERSION = %s\nCURRENT_PROJECT_VERSION = %d\n' % (apple(shown(app)), V['native']['build']))
 
 def manifest_text(t):
     t = re.sub(r'("version"\s*:\s*")[^"]*(")', lambda m: m.group(1) + V['extension']['manifest'] + m.group(2), t, count=1)
-    return re.sub(r'("version_name"\s*:\s*")[^"]*(")', lambda m: m.group(1) + V['ecosystem'] + m.group(2), t, count=1)
+    return re.sub(r'("version_name"\s*:\s*")[^"]*(")', lambda m: m.group(1) + V['extension']['public'] + m.group(2), t, count=1)
 
 def problems():
-    p = []
-    eco, man, build = V['ecosystem'], V['extension']['manifest'], V['desk']['build']
-    if not PUBLIC.match(eco): p.append('ecosystem version %r is not 1.x, 1.x.x or 1.x.x.x' % eco)
+    p = []; e, n, last = V['extension'], V['native'], V['history'][-1]
+    for name, s in (('extension', e['public']), ('native target', n['target']), ('mobile', n['mobile'])):
+        if not PUBLIC.match(s): p.append('%s version %r is not x.x, x.x.x or x.x.x.x' % (name, s))
+    if p: return p
+    for t in (e, n):
+        if t['stage'] not in ('development', 'release'): p.append('stage is development or release, not %r' % t['stage'])
+    man, build = e['manifest'], n['build']
     if not re.fullmatch(r'\d+(\.\d+){0,3}', man) or any(int(x) > 65535 for x in man.split('.')): p.append('manifest version %r is not valid for Chrome' % man)
-    if not isinstance(build, int) or build < 1: p.append('desk build must be a positive integer')
-    last = V['history'][-1] if V['history'] else None
-    if last:
-        if PUBLIC.match(eco) and tup(eco) < tup(last['ecosystem']): p.append('ecosystem version went backwards')
-        if tup(man) <= tup(last['extensionManifest']): p.append('manifest version %s must be above the last release (%s) or Chrome will not upgrade' % (man, last['extensionManifest']))
-        if build <= last['deskBuild']: p.append('desk build %d must be above the last release (%d); build numbers are never reset' % (build, last['deskBuild']))
+    elif tup(man) <= tup(last['extensionManifest']): p.append('manifest version %s must be above the last release (%s) or Chrome will not upgrade' % (man, last['extensionManifest']))
+    if tup(e['public']) <= tup(last['ecosystem']): p.append('extension version %s must be above the last release (%s)' % (e['public'], last['ecosystem']))
+    if tup(n['mobile']) > tup(n['target']): p.append('mobile %s is past the native target %s' % (n['mobile'], n['target']))
+    if n['stage'] == 'release' and n['mobile'] != n['target']: p.append('a native release has one number: mobile is %s, the target %s' % (n['mobile'], n['target']))
+    if not isinstance(build, int) or build <= last['deskBuild']: p.append('build %r must be above the last release (%d); build numbers are never reset' % (build, last['deskBuild']))
+    b = [x['build'] for x in V['builds']]
+    if b != sorted(set(b)): p.append('builds must rise')
+    if not b or b[-1] != build: p.append('build %s is not the last one listed under builds' % build)
+    for track, now in (('mobile', n['mobile']), ('extension', e['public'])):
+        m = [x['version'] for x in V['milestones'][track]]
+        if [tup(x) for x in m] != sorted({tup(x) for x in m}): p.append('%s milestones must rise' % track)
+        if not m or m[-1] != now: p.append('%s %s is not the last milestone listed' % (track, now))
     try:
         m = json.load(open(MANIFEST))
-        if m.get('version') != man or m.get('version_name') != eco: p.append('NexusExtension/manifest.json is out of date: run scripts/version.py sync')
-    except Exception as e: p.append('manifest unreadable: %s' % e)
-    if not os.path.exists(XCCONFIG) or open(XCCONFIG).read() != xcconfig_text(): p.append('NexusDesk/Config/Version.xcconfig is out of date: run scripts/version.py sync')
+        if m.get('version') != man or m.get('version_name') != e['public']: p.append('NexusExtension/manifest.json is out of date: run scripts/version.py sync')
+    except Exception as x: p.append('manifest unreadable: %s' % x)
+    for app, f in CONFIGS.items():
+        if not os.path.exists(f) or open(f).read() != config(app): p.append('%s is out of date: run scripts/version.py sync' % os.path.relpath(f, ROOT))
     return p
+
+def sync():
+    for app, f in CONFIGS.items():
+        os.makedirs(os.path.dirname(f), exist_ok=True)
+        if not os.path.exists(f) or open(f).read() != config(app): open(f, 'w').write(config(app))
+    t = open(MANIFEST).read(); n = manifest_text(t)
+    if n != t: open(MANIFEST, 'w').write(n)
 
 cmd = sys.argv[1] if len(sys.argv) > 1 else 'show'
 if cmd == 'show':
-    print('Public version      %s' % V['ecosystem'])
-    print('Chrome manifest     version %s, version_name %s' % (V['extension']['manifest'], V['ecosystem']))
-    print('Nexus Desk          %s (build %d)' % (marketing(), V['desk']['build']))
+    e, n = V['extension'], V['native']
+    print('Nexus Extension     %s (%s), manifest %s' % (e['public'], e['stage'], e['manifest']))
+    print('Nexus Desk          %s (build %d, %s)' % (n['target'], n['build'], n['stage']))
+    print('Nexus Mobile        %s (build %d, %s), heading for %s' % (n['mobile'], n['build'], n['stage'], n['target']))
+    print('Last completed      %s: manifest %s, Desk %s (build %d)' % tuple(V['history'][-1][k] for k in ('ecosystem', 'extensionManifest', 'deskMarketing', 'deskBuild')))
 elif cmd == 'get':
-    print({'ecosystem': V['ecosystem'], 'manifest': V['extension']['manifest'], 'marketing': marketing(), 'build': V['desk']['build'],
-           'zip': 'Nexus-Extension-%s-beta.zip' % V['ecosystem']}[sys.argv[2]])
+    print({'extension': V['extension']['public'], 'manifest': V['extension']['manifest'], 'desk': V['native']['target'], 'mobile': V['native']['mobile'], 'marketing': apple(V['native']['target']),
+           'build': V['native']['build'], 'zip': 'Nexus-Extension-%s-beta.zip' % V['extension']['public']}[sys.argv[2]])
 elif cmd == 'sync':
-    os.makedirs(os.path.dirname(XCCONFIG), exist_ok=True)
-    open(XCCONFIG, 'w').write(xcconfig_text())
-    t = open(MANIFEST).read(); n = manifest_text(t)
-    if n != t: open(MANIFEST, 'w').write(n)
-    print('Synced version.json to the manifest and Version.xcconfig.')
+    sync(); print('Synced version.json to the manifest and both Version.xcconfig files.')
+elif cmd == 'build':
+    note = ' '.join(sys.argv[2:]).strip()
+    if not note: sys.exit('say what the build is for: version.py build "note"')
+    V['native']['build'] += 1; V['builds'].append({'build': V['native']['build'], 'date': datetime.date.today().isoformat(), 'note': note})
+    open(at('version.json'), 'w').write(json.dumps(V, indent=2, ensure_ascii=False) + '\n'); sync(); print('build %d' % V['native']['build'])
 elif cmd == 'check':
     p = problems()
     for x in p: print('FAIL: ' + x)
-    if not p: print('Version checks passed (%s).' % V['ecosystem'])
+    if not p: print('Version checks passed (extension %s, Desk %s, Mobile %s, build %d).' % (V['extension']['public'], V['native']['target'], V['native']['mobile'], V['native']['build']))
     sys.exit(1 if p else 0)
 else:
     sys.exit(__doc__)

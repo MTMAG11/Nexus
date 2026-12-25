@@ -42,7 +42,7 @@ How to build and run each product, and what CI does: [docs/development.md](docs/
 
 ## Versioning and beta packages
 
-One public version for both products in `version.json`: [docs/versioning.md](docs/versioning.md). Manifest and build numbers
+Two tracks, the extension and the native apps, in `version.json`; development milestones and builds are listed apart from releases: [docs/versioning.md](docs/versioning.md). Manifest and build numbers
 only ever rise. Never bump a version, tag, release or publish without the owner's explicit authorization; a task that is only
 documentation or maintenance is not a release.
 

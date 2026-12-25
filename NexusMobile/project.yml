@@ -3,10 +3,12 @@ name: NexusMobile
 options: { bundleIdPrefix: com.nexusdesk, deploymentTarget: { iOS: "18.4" }, createIntermediateGroups: true }
 packages:
   NexusShared: { path: ../Shared }
+# The version comes from version.json: scripts/version.py sync.
+configFiles: { Debug: Config/Version.xcconfig, Release: Config/Version.xcconfig }
 settings:
   # NEXUS_ONE_AS=mobile makes the combined app an update of Nexus Mobile, in place: how the switch is meant to happen (scripts/upgrade-check.sh tries it).
   # NEXUS_ID and NEXUS_MARK give a separate identity to a copy on a real phone: scripts/device.sh sets them.
-  base: { NEXUS_ID: com.nexusdesk, NEXUS_MARK: "", NEXUS_ONE_AS: one, SWIFT_VERSION: "5.0", MARKETING_VERSION: "0.1.0", CURRENT_PROJECT_VERSION: "1", CODE_SIGN_STYLE: Automatic, TARGETED_DEVICE_FAMILY: "1,2", ENABLE_USER_SCRIPT_SANDBOXING: "YES" }
+  base: { NEXUS_ID: com.nexusdesk, NEXUS_MARK: "", NEXUS_ONE_AS: one, SWIFT_VERSION: "5.0", CODE_SIGN_STYLE: Automatic, TARGETED_DEVICE_FAMILY: "1,2", ENABLE_USER_SCRIPT_SANDBOXING: "YES" }
 targets:
   NexusMobile:
     type: application

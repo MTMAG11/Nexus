@@ -1,11 +1,81 @@
 {
-  "ecosystem": "1.4.4",
   "extension": {
-    "manifest": "1.9.10"
+    "public": "1.4.6",
+    "manifest": "1.9.11",
+    "stage": "development"
   },
-  "desk": {
-    "build": 22
+  "native": {
+    "target": "1.5.0",
+    "mobile": "0.6.0",
+    "build": 23,
+    "stage": "development"
   },
+  "milestones": {
+    "_": "Development, not releases: nothing here was published. Those marked reconstructed were named on 2026-12-25 from the commits; at the time the apps called themselves 0.1.0 (build 1) and the extension 1.4.4.",
+    "mobile": [
+      {
+        "version": "0.1.0",
+        "date": "2026-12-23",
+        "commit": "c7d737a",
+        "note": "first native app: Today, Tasks, Calendar, Courses, sign-in, exchange between devices"
+      },
+      {
+        "version": "0.2.0",
+        "date": "2026-12-24",
+        "commit": "886dbca",
+        "reconstructed": true,
+        "note": "reminders, class times, GPA, backups; the redesigned Schoology in Safari and in an app of its own"
+      },
+      {
+        "version": "0.3.0",
+        "date": "2026-12-25",
+        "commit": "4e17b8a",
+        "reconstructed": true,
+        "note": "first real iPhone and real school; several accounts, school search, setup from the Mac"
+      },
+      {
+        "version": "0.4.0",
+        "date": "2026-12-25",
+        "commit": "ce47d7b",
+        "reconstructed": true,
+        "note": "one student on three devices: joining, projects and notes, the school's time everywhere"
+      },
+      {
+        "version": "0.5.0",
+        "date": "2026-12-25",
+        "commit": "dacf090",
+        "reconstructed": true,
+        "note": "breaks, appearance library, focus timer, widgets, Live Activities, Shortcuts, iPad"
+      },
+      {
+        "version": "0.6.0",
+        "date": "2026-12-25",
+        "note": "one app instead of two; the real-device session; app icons"
+      }
+    ],
+    "extension": [
+      {
+        "version": "1.4.5",
+        "date": "2026-12-25",
+        "commit": "0f7a730",
+        "reconstructed": true,
+        "note": "breaks and school calendars, appearance library, sharing with the apps on an iPhone"
+      },
+      {
+        "version": "1.4.6",
+        "date": "2026-12-25",
+        "manifest": "1.9.11",
+        "note": "readable fields in every theme, bookmark the page one is on, search ready to type in"
+      }
+    ]
+  },
+  "builds": [
+    {
+      "build": 23,
+      "date": "2026-12-25",
+      "note": "first counted development build: Desk 1.5.0 and Mobile 0.6.0"
+    }
+  ],
   "history": [
     {
       "ecosystem": "1.4.0",
@@ -76,6 +146,13 @@
       "deskMarketing": "1.4.3",
       "deskBuild": 21,
       "note": "Chrome profile routing, school-clock due dates, help buttons"
+    },
+    {
+      "ecosystem": "1.4.4",
+      "extensionManifest": "1.9.10",
+      "deskMarketing": "1.4.4",
+      "deskBuild": 22,
+      "note": "calendar; last version under one number"
     }
   ]
 }

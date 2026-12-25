@@ -35,11 +35,11 @@ NexusMobile/      iPhone app: project.yml (the Xcode project is generated), App/
 Contracts/        Test vectors both languages must answer identically
 docs/             architecture.md, versioning.md, integration.md, sync.md, development.md ...
 Nexus.xcworkspace Open in Xcode
-version.json      The one public version
+version.json      The versions: one for the extension, one for the apps
 ```
 
 Future products get their own top-level folder (`Website/`) when work on them starts.
-Both products share one public version, `version.json` (see [docs/versioning.md](docs/versioning.md)).
+The extension and the apps each have a version of their own, both in `version.json` (see [docs/versioning.md](docs/versioning.md)).
 
 ## Get started
 

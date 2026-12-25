@@ -2,7 +2,9 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
-## Not released: on `feature/mobile-alpha`
+## 1.4.6, in development (manifest 1.9.11), not released: on `feature/mobile-alpha`
+
+Includes what was named 1.4.5 afterwards (`docs/versioning.md`). Lines that begin with Nexus Desk belong to its 1.5.0, also in development.
 
 - Extension: an appearance library (Themes, Artwork, My Library) with 48 drawn, moving artworks and 32 themes; breaks, short days, cancelled classes and school calendars.
   One new, empty field in the stored choices (starred themes); nothing else in stored data changes. Upgrades from 1.4.4, 1.4.3, 1.3.8 and 1.3.6: 0 failures.

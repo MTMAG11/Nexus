@@ -85,6 +85,7 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
+    ['1.4.6', ['An appearance library: 32 themes and 48 moving artworks, your own pictures beside them, and stars for the ones you like. Breaks, short days and cancelled classes, also from your school’s calendar. Bookmark the page you are on, and search that is ready to type in. Fields and buttons are easy to read in every theme.']],
     ['1.4.4', ['The calendar holds on to what you drag: across midnight, with a quick pull, and Escape puts it back. Drag over empty time to add an event, and see work marked at the minute it is due. Nexus Desk has a new calendar with day, week, month and list, and its events keep their time wherever you are.']],
     ['1.4.3.1', ['The “?” marks now open their explanation when pressed. Nexus Desk can open links in the Chrome profile you choose, keeps a date-only deadline on the same date in every time zone, and has a clearer sidebar and better contrast.']],
     ['1.4.3', ['Connecting to Nexus Desk is now one button, and looks, themes, course pictures and (only if you choose) grades follow you between the extension and the Desk app. Desk has a new Today with your school day, course pictures and a calmer layout; most explanatory captions are gone from both apps.']],
