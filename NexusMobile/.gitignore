@@ -10,6 +10,7 @@ One/Info.plist
 One/Safari.plist
 *.entitlements
 Config/*
+!Config/Icons.xcconfig
 !Config/Version.xcconfig
 NexusPhone.xcodeproj/
 phone.local.yml

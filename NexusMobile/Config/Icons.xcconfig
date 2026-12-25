@@ -1,0 +1,4 @@
+// Written by Artwork/icons.py. Do not edit.
+ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = Icon-midnight Icon-daylight Icon-sunrise Icon-aurora Icon-pencil Icon-cap Icon-backpack Icon-flask Icon-ink Icon-paper Icon-outline Icon-rainbow Icon-jelly Icon-confetti Icon-floppy Icon-cassette Icon-terminal Icon-sunset Icon-handheld Icon-pixel-cat Icon-pixel-sword Icon-pixel-potion Icon-pixel-mushroom Icon-neon Icon-circuit Icon-skyline Icon-monstera Icon-blossom Icon-sunflower Icon-cactus Icon-saturn Icon-moon Icon-rocket Icon-eclipse Icon-maple Icon-snowflake Icon-tulip Icon-sun Icon-pumpkin
+// Every layered icon brings flattened copies of itself, over two megabytes on a phone whatever is drawn. This makes them as small as they get.
+ASSETCATALOG_COMPILER_OPTIMIZATION = space
