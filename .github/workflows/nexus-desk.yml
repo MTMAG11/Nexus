@@ -9,6 +9,8 @@ on:
     paths:
       - 'NexusDesk/**'
       - 'Shared/**'
+      - 'NexusMobile/App/Icons/**'      # Shared's tests compare them with the list
+      - 'NexusMobile/Config/Icons.xcconfig'
       - 'Nexus.xcworkspace/**'
       - 'NexusExtension/tests/fixtures/**'
       - 'NexusExtension/manifest.json'
@@ -23,6 +25,8 @@ on:
     paths:
       - 'NexusDesk/**'
       - 'Shared/**'
+      - 'NexusMobile/App/Icons/**'      # Shared's tests compare them with the list
+      - 'NexusMobile/Config/Icons.xcconfig'
       - 'Nexus.xcworkspace/**'
       - 'NexusExtension/tests/fixtures/**'
       - 'NexusExtension/manifest.json'
