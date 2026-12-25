@@ -194,6 +194,7 @@ struct AssignmentMenu: View {
         if let one = chosen.first {
             if chosen.count == 1 {
                 Button("Open") { model.editor = .assignment(one, isNew: false) }
+                if !one.isCompleted { Button("Focus on This") { model.focusOn(.assignment(one.id)) } }
                 Divider()
             }
             if chosen.contains(where: { !$0.isCompleted }) { Button("Mark Done") { model.bulk(.complete, ids) } }

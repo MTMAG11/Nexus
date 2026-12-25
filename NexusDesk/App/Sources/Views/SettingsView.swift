@@ -287,6 +287,9 @@ struct SettingsView: View {
         }
     }
 
+    private func minute(_ p: WritableKeyPath<Preferences, Int?>) -> Binding<Date> {
+        Binding { Calendar.current.startOfDay(for: Date()).addingTimeInterval(Double(model.data.preferences[keyPath: p] ?? 0) * 60) } set: { d in let c = Calendar.current.dateComponents([.hour, .minute], from: d); model.edit { $0.preferences[keyPath: p] = c.hour! * 60 + c.minute! } }
+    }
     @ViewBuilder private var notifications: some View {
         SwiftUI.Section {
             Toggle("Notifications", isOn: Binding(get: { model.data.preferences.notificationsEnabled }, set: { on in
@@ -297,6 +300,7 @@ struct SettingsView: View {
             Toggle("Assignment deadlines", isOn: pref(\.notifyAssignments))
             Toggle("Tasks", isOn: pref(\.notifyTasks))
             Toggle("Events", isOn: pref(\.notifyEvents))
+            Toggle("Classes about to start", isOn: Binding { model.data.preferences.notifyClasses == true } set: { v in model.edit { $0.preferences.notifyClasses = v } })
             Toggle("Project milestones and deadlines", isOn: pref(\.notifyMilestones))
         }
         .disabled(!model.data.preferences.notificationsEnabled)
@@ -304,11 +308,20 @@ struct SettingsView: View {
             Picker("Deadline warning", selection: pref(\.leadHours)) {
                 Text("3 hours before").tag(3); Text("1 day before").tag(24); Text("2 days before").tag(48); Text("3 days before").tag(72)
             }
+            Picker("And again", selection: pref(\.secondLeadHours)) { Text("No").tag(Int?.none); Text("1 hour before").tag(Int?.some(1)); Text("3 hours before").tag(Int?.some(3)); Text("1 day before").tag(Int?.some(24)); Text("3 days before").tag(Int?.some(72)) }
             Picker("Event reminder", selection: pref(\.eventLeadMinutes)) {
                 Text("At start").tag(0); Text("5 minutes before").tag(5); Text("15 minutes before").tag(15); Text("1 hour before").tag(60)
             }
             Picker("Morning summary time", selection: pref(\.morningHour)) {
                 ForEach(5..<12, id: \.self) { Text("\($0):00").tag($0) }
+            }
+            Toggle("Quiet hours", isOn: Binding { model.data.preferences.quietFrom != nil } set: { v in model.edit { $0.preferences.quietFrom = v ? 22 * 60 : nil; $0.preferences.quietUntil = v ? 7 * 60 : nil } })
+            if model.data.preferences.quietFrom != nil {
+                DatePicker("From", selection: minute(\.quietFrom), displayedComponents: .hourAndMinute); DatePicker("Until", selection: minute(\.quietUntil), displayedComponents: .hourAndMinute)
+                Hint("Deadline reminders wait. Classes, events and timed tasks come without a sound.")
+            }
+            if !model.remindedByPhone.isEmpty {
+                Toggle("Also remind me here of what my iPhone does", isOn: Binding { model.data.preferences.remindsBesidePhone == true } set: { v in model.edit { $0.preferences.remindsBesidePhone = v } })
             }
         }
         .disabled(!model.data.preferences.notificationsEnabled)

@@ -55,15 +55,15 @@ struct ShowClassesIntent: LiveActivityIntent {
     static var parameterSummary: some ParameterSummary { Summary("Show classes on the Lock Screen: \(\.$on)") }
     @MainActor func perform() async throws -> some IntentResult { _ = try open(); await Commands.run?(.classes(on)); return .result() }
 }
-enum Place: String, AppEnum {
+enum AppPlace: String, AppEnum {
     case today, tasks, calendar, courses, focus, appearance
-    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Place"
-    static var caseDisplayRepresentations: [Place: DisplayRepresentation] = [.today: "Today", .tasks: "Tasks", .calendar: "Calendar", .courses: "Courses", .focus: "Focus", .appearance: "Appearance"]
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "AppPlace"
+    static var caseDisplayRepresentations: [AppPlace: DisplayRepresentation] = [.today: "Today", .tasks: "Tasks", .calendar: "Calendar", .courses: "Courses", .focus: "Focus", .appearance: "Appearance"]
     var link: DeepLink { switch self { case .today: .today; case .tasks: .tasks; case .calendar: .calendar(nil); case .courses: .courses; case .focus: .focus(nil, minutes: nil); case .appearance: .appearance } }
 }
 struct OpenPlaceIntent: AppIntent {
     static var title: LocalizedStringResource = "Open Nexus"; static var openAppWhenRun = true
-    @Parameter(title: "Place", default: .today) var place: Place
+    @Parameter(title: "AppPlace", default: .today) var place: AppPlace
     static var parameterSummary: some ParameterSummary { Summary("Open \(\.$place)") }
     @MainActor func perform() async throws -> some IntentResult { try open().open(place.link); return .result() }
 }

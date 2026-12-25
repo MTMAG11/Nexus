@@ -63,7 +63,7 @@ struct SearchView: View {
             }
         }
         .frame(width: 620, height: 440)
-        .onAppear { focused = true }
+        .onAppear { focused = true; query = model.searchFor; model.searchFor = "" }
         .onChange(of: query) { selection = 0 }
     }
 

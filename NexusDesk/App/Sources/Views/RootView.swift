@@ -6,6 +6,7 @@ struct RootView: View {
     @Environment(\.desk) private var desk
     @Environment(\.undoManager) private var undoManager
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.openWindow) private var openWindow
     @State private var courseName = ""
     @AppStorage("sidebarCompact") private var compactSidebar = false
 
@@ -61,6 +62,8 @@ struct RootView: View {
             }
         }
         .onChange(of: model.settingsRequests) { openSettings() }
+        .onChange(of: model.focusRequests) { openWindow(id: "focus") }
+        .onOpenURL { u in if let l = DeepLink(u) { model.open(l) } }
         .onAppear { model.undoManager = undoManager }
         .onChange(of: undoManager) { model.undoManager = undoManager }
         .alert("New course", isPresented: Binding(get: { model.newCourseFor != nil }, set: { if !$0 { model.newCourseFor = nil } })) {

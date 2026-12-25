@@ -105,6 +105,21 @@ public struct Glance: Codable, Equatable, Sendable {
         return Array(Set(all.filter { $0 > now && $0 <= last })).sorted().prefix(limit).map { $0 }
     }
 
+    // MARK: Ticks left by a Mac's widget
+
+    // On a Mac a widget runs by itself, outside the app and unable to open its data. It leaves a note; the app reads it when it next looks.
+    private static func notes(_ folder: URL) -> [URL] { ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "tick" }.sorted { $0.path < $1.path } }
+    private static func reference(_ s: String) -> String? {
+        let p = s.split(separator: "/", omittingEmptySubsequences: false); guard p.count == 2, p[0] == "assignment" || p[0] == "task", let id = UUID(uuidString: String(p[1])) else { return nil }; return "\(p[0])/\(id)" }
+    public static func leaveTick(_ work: String, _ folder: URL) throws {
+        guard let r = reference(work) else { return }
+        try Data(r.utf8).write(to: folder.appendingPathComponent(r.replacingOccurrences(of: "/", with: "-") + ".tick"), options: .atomic)
+    }
+    public static func ticks(_ folder: URL) -> Set<String> { Set(notes(folder).prefix(200).compactMap { u in (try? Data(contentsOf: u)).flatMap { $0.count < 80 ? String(data: $0, encoding: .utf8) : nil }.flatMap(reference) }) }
+    /// What was ticked, once.
+    public static func takeTicks(_ folder: URL) -> Set<String> { let t = ticks(folder); notes(folder).forEach { try? FileManager.default.removeItem(at: $0) }; return t }
+    public func without(_ ticked: Set<String>) -> Glance { guard !ticked.isEmpty else { return self }; var g = self; g.due.removeAll { ticked.contains($0.id) }; return g }
+
     // MARK: Where it lies
 
     public static func folder(group: String?) -> URL? { group.flatMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) }?.appendingPathComponent("Glance", isDirectory: true) }

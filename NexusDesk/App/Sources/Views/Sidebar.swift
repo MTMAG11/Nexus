@@ -153,6 +153,7 @@ struct SidebarView: View {
         let layout = compact ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 2))
         let quiet = desk.sidebarQuiet
         return VStack(alignment: compact ? .center : .leading, spacing: 6) {
+            if model.focus != nil { FocusLine(compact: compact).padding(.horizontal, compact ? 0 : 6).frame(height: 26) }
             if model.isTestData { Chip(compact ? "Test" : "Test data", color: Theme.warm) }
             layout {
                 Button { openSettings() } label: {

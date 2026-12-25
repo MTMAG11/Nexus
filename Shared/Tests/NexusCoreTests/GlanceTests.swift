@@ -68,4 +68,15 @@ final class GlanceTests: XCTestCase {
         for bad in ["https://today", "nexus://assignment/x", "nexus://delete/\(i)", "nexus://done/\(i)"] { XCTAssertNil(DeepLink(URL(string: bad)!), bad) }
         XCTAssertEqual(DeepLink(URL(string: "nexus://focus?minutes=99999")!), .focus(nil, minutes: nil))
     }
+    /// A Mac's widget cannot open the data: it leaves a note, which counts once, and only when it names work.
+    func testATickOnAMacsWidgetIsTakenOnce() throws {
+        let f = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true); try FileManager.default.createDirectory(at: f, withIntermediateDirectories: true); defer { try? FileManager.default.removeItem(at: f) }
+        let a = "assignment/\(UUID())", t = "task/\(UUID())"
+        try Glance.leaveTick(a, f); try Glance.leaveTick(a, f); try Glance.leaveTick(t, f); try Glance.leaveTick("../../x", f); try Glance.leaveTick("course/\(UUID())", f)
+        try Data(repeating: 65, count: 5000).write(to: f.appendingPathComponent("big.tick")); try Data("assignment/../../etc".utf8).write(to: f.appendingPathComponent("odd.tick"))
+        XCTAssertEqual(Glance.ticks(f), [a, t])
+        var g = Glance(zone: "GMT", until: .distantFuture); g.due = [a, "assignment/\(UUID())"].map { Glance.Due(id: $0, title: "", course: "", colorHex: "", due: nil, day: nil, hasTime: false, isTest: false, isStarred: false, isMissing: false, late: nil) }
+        XCTAssertEqual(g.without(Glance.ticks(f)).due.count, 1, "gone from the widget before the app has filed it")
+        XCTAssertEqual(Glance.takeTicks(f), [a, t]); XCTAssertEqual(Glance.takeTicks(f), []); XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: f.path), [])
+    }
 }

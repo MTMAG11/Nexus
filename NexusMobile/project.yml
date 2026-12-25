@@ -53,7 +53,7 @@ targets:
     type: app-extension
     platform: iOS
     deploymentTarget: "17.0"
-    sources: [Widgets, Glance]
+    sources: [Widgets, Glance, ../Shared/Widgets]
     dependencies: [{ package: NexusShared, product: NexusCore }]
     settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(NEXUS_ID).mobile.widgets, PRODUCT_NAME: NexusWidgets, SKIP_INSTALL: "YES" } }
     entitlements: { path: Config/NexusWidgets.entitlements, properties: { com.apple.security.application-groups: [group.$(NEXUS_ID)] } }
@@ -194,7 +194,7 @@ targets:
     type: app-extension
     platform: iOS
     deploymentTarget: "18.4"
-    sources: [Widgets, Glance]
+    sources: [Widgets, Glance, ../Shared/Widgets]
     dependencies: [{ package: NexusShared, product: NexusCore }]
     settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(NEXUS_ID).one.widgets, PRODUCT_NAME: OneWidgets, SKIP_INSTALL: "YES" } }
     entitlements: { path: Config/OneWidgets.entitlements, properties: { com.apple.security.application-groups: [group.$(NEXUS_ID)] } }

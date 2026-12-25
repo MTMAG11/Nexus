@@ -114,6 +114,13 @@ final class AppModel {
         section = .settings
     }
     var editor: Editor?
+    /// The timer that is running, this Mac's own. What was worked goes to the other devices.
+    var focus: FocusTimer? = FocusTimer.load(AppPaths.root)
+    var focusWish: FocusWish?
+    var focusRequests = 0
+    var focusMinutesLeft: Int?
+    var searchFor = ""
+    @ObservationIgnored var glanceSoon: Task<Void, Never>?
     var showSearch = false
     var errorMessage: String?
     /// Set when pictures from the extension could not be kept for lack of room; nothing was removed to make room.
@@ -215,7 +222,7 @@ final class AppModel {
 
     func start() {
         guard timer == nil else { return }
-        notifications.start()
+        notifications.start(self)
         hotKey = HotKey { [weak self] in
             MainActor.assumeIsolated { self?.showQuickCapture() }
         }
@@ -245,6 +252,7 @@ final class AppModel {
         do { try Backup.autoBackup(store, directory: AppPaths.backups) }
         catch { errorMessage = "Automatic backup failed: \(error.localizedDescription)" }
         refreshBridgeManifest()
+        settleFocus(); notifications.focus(focus); leaveGlanceSoon()
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
@@ -282,10 +290,11 @@ final class AppModel {
             now = current
             if newDay {
                 try? Backup.autoBackup(store, directory: AppPaths.backups)
-                reschedule()
+                reschedule(); leaveGlanceSoon()
             }
         }
         processInbox()
+        takeTicks(); countFocus()
         if hasFeedURL && current.timeIntervalSince(lastFeedAttempt) >= Double(max(5, data.preferences.icalRefreshMinutes) * 60) {
             Task { await syncFeed() }
         }
@@ -342,13 +351,16 @@ final class AppModel {
         data = store.data
         reschedule()
         devices.soon(self)
+        leaveGlanceSoon()
     }
 
+    /// What the student's iPhone reminds them of already.
+    var remindedByPhone: Set<PlannedNotification.Kind> { NexusCore.DeviceSync.given(byPhoneIn: data, now: Date()) }
     func refreshNotifications() { reschedule() }
 
     private func reschedule() {
         guard data.preferences.notificationsEnabled else { notifications.schedule([]); return }
-        notifications.schedule(NotificationPlanner.plan(data, external: []))
+        notifications.schedule(NotificationPlanner.plan(data, external: [], without: data.preferences.remindsBesidePhone == true ? [] : remindedByPhone))
     }
 
     func externalEvents(from: Date, to: Date) -> [ExternalEvent] {

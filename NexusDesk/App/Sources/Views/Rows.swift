@@ -38,6 +38,7 @@ struct TaskRow: View {
         .hoverRow()
         .rowAction { model.editor = .task(task, isNew: false) }
         .contextMenu {
+            if !task.isCompleted { Button("Focus on This") { model.focusOn(.task(task.id)) } }
             Button(isPriority ? "Remove from Today's Priorities" : "Make a Priority for Today") {
                 model.perform("Change Priority") { d in if let i = d.tasks.firstIndex(where: { $0.id == task.id }) { d.tasks[i].priorityDay = isPriority ? nil : today } }
             }

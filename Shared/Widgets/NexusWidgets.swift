@@ -1,24 +1,35 @@
 import WidgetKit
 import SwiftUI
+#if os(iOS)
 import ActivityKit
+typealias Picture = UIImage
+#else
+typealias Picture = NSImage
+#endif
 import AppIntents
 import NexusCore
 
 @main struct NexusWidgets: WidgetBundle {
     var body: some Widget {
         NowWidget(); DueWidget(); DayWidget(); WeekWidget()
+        #if os(iOS)
         FocusActivity(); ClassActivity()
+        #endif
     }
 }
 
 // MARK: What they draw from
 
-struct GlanceEntry: WidgetKit.TimelineEntry { var date: Date, glance: Glance?, back: UIImage? = nil }
+struct GlanceEntry: WidgetKit.TimelineEntry { var date: Date, glance: Glance?, back: Picture? = nil }
 struct GlanceProvider: TimelineProvider {
+    #if os(iOS)
     static var folder: URL? { Glance.folder(group: Bundle.main.object(forInfoDictionaryKey: "NexusGroup") as? String) }
-    private func load() -> (Glance?, UIImage?) {
-        guard let f = Self.folder, let g = Glance.read(f) else { return (nil, nil) }
-        return (g, g.look?.art == nil ? nil : UIImage(contentsOfFile: f.appendingPathComponent("back.jpg").path))
+    #else
+    static var folder: URL? { Glance.macFolder }
+    #endif
+    private func load() -> (Glance?, Picture?) {
+        guard let f = Self.folder, let g = Glance.read(f)?.without(Glance.ticks(f)) else { return (nil, nil) }
+        return (g, g.look?.art == nil ? nil : Picture(contentsOfFile: f.appendingPathComponent("back.jpg").path))
     }
     func placeholder(in: Context) -> GlanceEntry { GlanceEntry(date: Date(), glance: .example()) }
     func getSnapshot(in c: Context, completion: @escaping (GlanceEntry) -> Void) { let (g, b) = load(); completion(GlanceEntry(date: Date(), glance: g ?? (c.isPreview ? .example() : nil), back: b)) }
@@ -38,13 +49,36 @@ extension Glance {
     }
 }
 
+/// A Mac has no Lock Screen widgets.
+private func sizes(_ s: [WidgetFamily], onLockScreen n: Int) -> [WidgetFamily] {
+    #if os(iOS)
+    s + [.accessoryRectangular, .accessoryInline, .accessoryCircular].prefix(n)
+    #else
+    s
+    #endif
+}
+private extension Color {
+    #if os(iOS)
+    static let plainGround = Color(uiColor: .systemBackground)
+    #else
+    static let plainGround = Color(nsColor: .windowBackgroundColor)
+    #endif
+}
+private extension Image {
+    #if os(iOS)
+    init(picture: Picture) { self.init(uiImage: picture) }
+    #else
+    init(picture: Picture) { self.init(nsImage: picture) }
+    #endif
+}
+
 /// The theme on a widget. When iOS tints widgets, or puts them on the Lock Screen, its colours give way.
 struct Wear {
-    var ground: Color, ink: Color, quiet: Color, accent: Color, danger: Color, line: Color, design: Font.Design?, art: UIImage?, artOpacity: Double
+    var ground: Color, ink: Color, quiet: Color, accent: Color, danger: Color, line: Color, design: Font.Design?, art: Picture?, artOpacity: Double
     init(_ e: GlanceEntry, _ mode: WidgetRenderingMode) {
         if let l = e.glance?.look, !l.follows, mode == .fullColor {
             ground = Color(hex: l.ground); ink = Color(hex: l.ink); quiet = Color(hex: l.quiet); accent = Color(hex: l.accent); danger = Color(hex: l.danger); art = e.back; artOpacity = min(l.artOpacity, 0.42)
-        } else { ground = Color(uiColor: .systemBackground); ink = .primary; quiet = .secondary; accent = .accentColor; danger = .red; art = nil; artOpacity = 0 }
+        } else { ground = Color.plainGround; ink = .primary; quiet = .secondary; accent = .accentColor; danger = .red; art = nil; artOpacity = 0 }
         line = quiet.opacity(0.35)
         switch e.glance?.look?.font { case "rounded": design = .rounded; case "serif", "editorial": design = .serif; case "mono", "typewriter": design = .monospaced; default: design = nil }
     }
@@ -55,7 +89,7 @@ private struct Dress: ViewModifier {
     func body(content: Content) -> some View {
         let w = Wear(entry, mode)
         content.fontDesign(w.design).foregroundStyle(w.ink)
-            .containerBackground(for: .widget) { w.ground.overlay { if let a = w.art { Image(uiImage: a).resizable().scaledToFill().opacity(w.artOpacity) } } }
+            .containerBackground(for: .widget) { w.ground.overlay { if let a = w.art { Image(picture: a).resizable().scaledToFill().opacity(w.artOpacity) } } }
     }
 }
 extension View { func dress(_ e: GlanceEntry) -> some View { modifier(Dress(entry: e)) } }
@@ -76,7 +110,7 @@ struct NowWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "now", provider: GlanceProvider()) { NowView(entry: $0) }
             .configurationDisplayName("Class").description("The class you are in, or the next one.")
-            .supportedFamilies([.systemSmall, .accessoryRectangular, .accessoryInline, .accessoryCircular])
+            .supportedFamilies(sizes([.systemSmall], onLockScreen: 3))
     }
 }
 private struct NowView: View {
@@ -135,7 +169,7 @@ struct DueWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "due", provider: GlanceProvider()) { DueView(entry: $0) }
             .configurationDisplayName("Due").description("What is due, soonest first. Tick it here.")
-            .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])
+            .supportedFamilies(sizes([.systemSmall, .systemMedium, .systemLarge], onLockScreen: 1))
     }
 }
 /// Ticked at once, before the app has answered.

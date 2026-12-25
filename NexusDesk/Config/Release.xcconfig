@@ -2,3 +2,5 @@
 #include "Shared.xcconfig"
 PRODUCT_BUNDLE_IDENTIFIER = com.nexusdesk.app
 APP_DISPLAY_NAME = Nexus Desk
+// The folder in Application Support this build keeps its data in; the widgets may read only its Glance folder.
+DESK_DATA_FOLDER = NexusDesk

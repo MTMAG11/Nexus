@@ -188,6 +188,19 @@ enum DemoData {
                 }
                 NSApp.terminate(nil); return
             }
+            if let t = env["NEXUSDESK_MENU"] {                       // text in the menu bar once froze the app: see whether it lives
+                UserDefaults.standard.set(true, forKey: "menuBarEnabled"); model.edit { $0.preferences.menuBarTitle = t }; try? await Task.sleep(for: .seconds(6))
+                FileHandle.standardError.write(Data("alive\n".utf8)); NSApp.terminate(nil); return
+            }
+            if env["NEXUSDESK_FOCUS"] != nil {                       // the timer's window: choosing, running, paused, over
+                func keep(_ n: String, _ w: NSWindow?) { if let v = w?.contentView?.superview, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) { v.cacheDisplay(in: v.bounds, to: rep); try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/\(n).png")) } }
+                func small() -> NSWindow? { NSApp.windows.first { $0.isVisible && $0.title == "Focus" } }
+                let a = model.data.assignments.first { !$0.isCompleted }; model.open(.focus(a.map { .assignment($0.id) }, minutes: 45)); try? await Task.sleep(for: .seconds(2)); keep("focus-1", small())
+                model.focus = .on(a.map { .assignment($0.id) }, in: model.data, minutes: 45, now: Date().addingTimeInterval(-754)); try? await Task.sleep(for: .seconds(1.5)); keep("focus-2", small()); keep("focus-main", NSApp.windows.first { $0.canBecomeMain && $0.isVisible && $0.title != "Focus" })
+                let before = model.data.workSessions.count; model.focus?.start = Date().addingTimeInterval(-3000); try? await Task.sleep(for: .seconds(2)); keep("focus-3", small())
+                FileHandle.standardError.write(Data("filed: \(model.data.workSessions.count - before) of \(model.data.workSessions.last?.actualMinutes ?? 0) min\n".utf8)); model.stopFocus()
+                NSApp.terminate(nil); return
+            }
             if env["NEXUSDESK_SHEET"] == "days" {                     // the window for breaks and days off instead
                 model.section = .schedule; try? await Task.sleep(for: .seconds(1)); model.timetableSheet = .days(nil); try? await Task.sleep(for: .seconds(2))
                 if let w = NSApp.windows.first(where: { $0.attachedSheet != nil })?.attachedSheet, let v = w.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {

@@ -9,6 +9,7 @@ struct MenuBarContent: View {
     var body: some View {
         let state = MenuBarState.make(model.data, now: Date(), calendar: Calendar.current)
         VStack(alignment: .leading, spacing: 10) {
+            if model.focus != nil { FocusLine(); Divider() }
             if let label = state.snapshot.rotationLabel, state.snapshot.day.state == .school {
                 Text(label).deskFont(.caption).foregroundStyle(.secondary)
             }
@@ -63,6 +64,7 @@ struct MenuBarContent: View {
                 Button("Open") { activate(.dashboard) }
                 Button("Schedule") { activate(.schedule) }
                 Button("New Task") { model.showQuickCapture() }
+                Button("Focus") { openWindow(id: "focus"); NSApp.activate(ignoringOtherApps: true) }
             }
             HStack {
                 Button("Sync Schoology") { Task { await model.syncFeed() } }.disabled(!model.hasFeedURL)
@@ -86,18 +88,14 @@ struct MenuBarContent: View {
 }
 
 
-/// The text beside the menu bar icon. It re-reads once a minute, only while the item is on screen.
+/// The text beside the menu bar icon. It follows the app's own minute (`now`): a TimelineView in a menu bar label sizes itself for ever and
+/// freezes the app, which choosing any text here used to do.
 struct MenuBarLabel: View {
     @Environment(AppModel.self) private var model
     var body: some View {
-        let choice = model.data.preferences.menuBarTitle
-        if choice == nil {
-            Image(systemName: "checklist")
-        } else {
-            TimelineView(.periodic(from: .now, by: 60)) { context in
-                let state = MenuBarState.make(model.data, now: context.date, calendar: .current)
-                if let text = state.title(choice) { Label(text, systemImage: "checklist") } else { Image(systemName: "checklist") }
-            }
-        }
+        // Whole minutes of a focus timer: seconds counting there are no help to anyone trying to focus.
+        if let m = model.focusMinutesLeft { Label("\(m) min", systemImage: "timer").labelStyle(.titleAndIcon) }
+        else if let c = model.data.preferences.menuBarTitle, let text = MenuBarState.make(model.data, now: model.now, calendar: .current).title(c) { Label(text, systemImage: "checklist").labelStyle(.titleAndIcon) }
+        else { Image(systemName: "checklist") }
     }
 }

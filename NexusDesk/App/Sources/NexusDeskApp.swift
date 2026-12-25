@@ -49,6 +49,11 @@ struct NexusDeskApp: App {
             }
         }
         .defaultSize(width: 1200, height: 780)
+        .handlesExternalEvents(matching: ["*"])
+        Window("Focus", id: "focus") {
+            if let model { FocusView().deskThemed().environment(model) }
+        }
+        .defaultSize(width: 360, height: 520).windowStyle(.hiddenTitleBar).handlesExternalEvents(matching: [])
         Settings {
             if let model { SettingsView().deskThemed().environment(model).browserRouting(model) }
         }
@@ -74,6 +79,7 @@ struct NexusDeskApp: App {
                             .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
                     }
                     Divider()
+                    FocusCommand(model: model)
                     Button("Sync Schoology Now") { Task { await model.syncFeed() } }.keyboardShortcut("r").disabled(!model.hasFeedURL)
                 }
             }

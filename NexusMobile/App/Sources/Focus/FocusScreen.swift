@@ -94,7 +94,7 @@ struct FocusScreen: View {
     private func entry(_ t: FocusTimer) -> WorkEntry? { t.target.flatMap { model.entry(Self.ref($0)) } }
     static func ref(_ t: FocusTimer.Target) -> WorkEntry.Ref { switch t { case .assignment(let i): .assignment(i); case .task(let i): .task(i) } }
     static func target(_ r: WorkEntry.Ref) -> FocusTimer.Target { switch r { case .assignment(let i): .assignment(i); case .task(let i): .task(i) } }
-    static func clock(_ s: Int) -> String { let s = max(0, s); return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60) }
+    static func clock(_ s: Int) -> String { FocusTimer.clock(Double(s)) }
 }
 
 /// The timer while you are elsewhere in the app.
