@@ -19,6 +19,8 @@ Includes what was named 1.4.5 afterwards (`docs/versioning.md`). Lines that begi
 - Extension, fixed: at schools whose pages keep the description where Nexus did not look, a full sync took it for missing and kept only the first words the list shows. It is found by those words now, a page without it proves nothing, and what
   was cut short is read once more. Adds a small number to each saved assignment (`readBy`); nothing else in stored data changes.
 - Extension: asked by Schoology to slow down, everything waits together, once, instead of each request giving up.
+- Extension, fixed: a description was also missed when an empty element of the same kind stood before it on the page.
+- Nexus Desk, fixed: taking back grades shared from another device no longer empties equal scores the Mac had read itself in an earlier version; after a light theme it follows a dark Mac again; with VoiceOver, "Complete" completes.
 - Nexus Desk: the Dock icon, 40 to choose from or a picture of your own; it can go along with the theme.
 - Nexus Desk: a quieter picture behind the calendar and Today, where small text stands on it; Today's day strip no longer cuts off its words.
 

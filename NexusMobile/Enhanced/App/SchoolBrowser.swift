@@ -151,7 +151,12 @@ import NexusCore
         web.load(URLRequest(url: URL(string: place.base.absoluteString + "/home#nexus/" + view)!))      // on the home page already: only the part after # changes, and nothing is loaded again
     }
     /// The page of one assignment or course, asked for elsewhere in the app. Before there is a page, it is the first one.
-    func visit(_ u: URL) { guard let web else { next = u; return }; wanted = nil; problem = nil; web.load(URLRequest(url: u)) }
+    /// Always at the address the student is signed in at: the same page elsewhere would ask who they are.
+    func visit(_ page: URL) {
+        var u = page
+        if let base = place?.base, page.host != base.host, isSchoology(page), var c = URLComponents(url: page, resolvingAgainstBaseURL: false) { c.scheme = base.scheme; c.host = base.host; c.port = base.port; u = c.url ?? page }
+        guard let web else { next = u; return }; wanted = nil; problem = nil; web.load(URLRequest(url: u))
+    }
     @ObservationIgnored private var next: URL?
     /// One of Schoology's pages exactly as the school made it.
     func original(_ path: String = "home") { guard let place, let web else { return }; wanted = nil; problem = nil; web.load(URLRequest(url: place.base.appendingPathComponent(path))) }

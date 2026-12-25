@@ -7,7 +7,7 @@
   "native": {
     "target": "1.5.0",
     "mobile": "0.6.0",
-    "build": 34,
+    "build": 35,
     "stage": "development"
   },
   "milestones": {
@@ -129,6 +129,11 @@
       "build": 34,
       "date": "2026-12-26",
       "note": "the phone watches the shared folder while it is open; Complete works with VoiceOver on the Mac"
+    },
+    {
+      "build": 35,
+      "date": "2026-12-26",
+      "note": "a page asked for elsewhere in the app opens at the address the student is signed in at"
     }
   ],
   "history": [

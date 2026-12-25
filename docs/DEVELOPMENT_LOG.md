@@ -550,7 +550,7 @@ Owner's brief: make both phone apps usable every day, fix first run and signing 
   Theirs: Schoology's session appears to be one that ends with the browser, and it asks Google to show the choice of account every time. The first is fixed; the second is one touch and stays.
 - **School search:** Schoology's own sign-in page has one that answers without an account. Used for what a student types, nothing else. There is no official directory.
 - **Audit:** `docs/audit-mobile-alpha.md`. The worst: a restore that could end half done, a backup that could go into another person's account, and a script that could erase the owner's copy.
-- **Mistakes on the way.** The first fix for a time limit that did not work let one question to a page cancel another, so nothing was read after signing in; the tests found it. The code of a
+- **Mistakes on the way.** 51 pictures of a browser test were committed for a minute, not pushed, and taken out. The first fix for a time limit that did not work let one question to a page cancel another, so nothing was read after signing in; the tests found it. The code of a
   used setup could not be stored and ended the app. A test server was reset by hand while a test used it, and a test script was edited while it ran; both runs were thrown away and repeated. Three simulators
   with builds beside them were too much for the Mac and looked like failures; the limits were raised, not the checks lowered.
 - **Not shown:** anything of this on a real phone, or against a real school's pages.
@@ -642,12 +642,19 @@ The owner was out and the phone out of reach; everything here is simulators, thi
 ## 2026-12-25 to 26, night: versions put right, the real phone, app icons (Claude Opus 5.6, Claude Code)
 
 - **Versions.** Two tracks: the extension on its own (1.4.6), Mac and phone together towards 1.5.0 with one build counter. Milestones were named afterwards from the commits and say so; none was a release (`docs/versioning.md`).
-- **The real phone, build 24 to 29.** App Group registered and signed. The first reading at the real school showed one course of seven: winter break had left six without work. It shows all after one page now.
+- **The real phone, build 24 to 35.** App Group registered and signed. The first reading at the real school showed one course of seven: winter break had left six without work. It shows all after one page now.
   A reading ended by an update waited half an hour before it went on, and a faster pace made Schoology ask for a pause that was shown as a failure: both fixed. In the end 249 of 249 assignments, compared by value with the older app.
 - **Descriptions.** The phone's own record said "incomplete": 81 descriptions had seemingly been removed at once, and the rule against believing that had held. Behind it, at that school hardly any assignment page's description was recognised, in Chrome either, and only the first words were kept.
-  Fixed on invented pages; **not yet confirmed at the real school**.
+  The first repair (build 29) helped with some; the phone then showed the cause: an empty element of the same class stands before the real one. With builds 30 to 32: 208 whole, 38 with nothing on the page either, 6 that cannot be opened from their folder. No description became shorter.
 - **Account and lock screen.** A reminder answered after another account was opened could still be put off for an hour in the wrong account, and the class countdown stayed until the app was next opened: fixed. Next Class told the schedule on a locked phone, and a widget's tick worked there: both ask for the phone to be unlocked.
 - **Icons.** 44 drawn, 40 kept, all looked at in six looks. The first build was 219 MB larger; Apple's flattened copies cannot be left out, so four were dropped and the rest made as small as they get.
 - **The drag that failed now and then** was the test's: it took hold while the screen was still moving. 36 drags of 36 worked with three simulators running, before the test was changed.
-- **iPhone Mirroring** worked for about two minutes: sign-in and one icon were done through it. Then it closed, and afterwards took no more touches in the background; the owner did not answer the request for the whole screen, so the rest of `docs/phone-session.md` is still to do.
+- **The move, for real.** The backups of both older apps went into Nexus One, each twice: all shared values, tasks, the timetable, assignments and grade readings equal by value, none lost, none doubled. A page of the second app could not be scrolled from here, so its file was made by the extension's own code from a copy of its storage.
+- **Phone and Mac, both ways** (builds 32 to 35, with Nexus Desk Dev over iCloud Drive). Joined in seconds; add, tick, delete, theme, grades on and off. Three defects no simulator had shown:
+  - the Mac's changes did not reach an open phone in five minutes; with the folder watched, 13 seconds;
+  - withdrawing the phone's grades emptied 37 of the Mac's **own** scores, those from a version that did not note when they were read. They were on the test copy only, and in its backups. Every released Desk has such scores;
+  - pressing "Complete" on a Desk row with VoiceOver opened the editor instead (since V1.4.3.1).
+- **Desk stayed light** on a dark Mac after a light theme had been tried. Now it follows again.
+- **Also fixed on the phone:** an assignment's page opened as the school's page for a desk; the focus bar covered the button below it; Settings offered to read Schoology when signed out; an older backup put back left short descriptions.
+- **iPhone Mirroring** gave taps for most of the night, never scrolling, typing or holding, and in the end no taps either. What needs those is left to the owner in `docs/phone-session.md`.
 - **Mistakes on the way.** The browser checks were run at once and met on one port, again; run one after the other they passed. A flag for the open settings outlived a change of account; the combined app's test found it.

@@ -1,6 +1,6 @@
 # One session on the real iPhone
 
-Everything that only the owner's phone can answer, in one order. About an hour; stop after any part and go on another day. Tick as you go.
+Everything that only the owner's phone can answer, in one order. About an hour; stop after any part and go on another day. Tick as you go. ✓ = seen on 2026-12-25 or 26 (build 35); it need not be done again.
 
 **Bring:** the iPhone with a cable, this Mac, ten minutes near the Mac for part 1. **Nothing here** hands in work, sends a message, removes either older app or changes their data.
 The agent runs the commands. The owner does every password, permission, Apple prompt and switch in iOS Settings.
@@ -11,27 +11,27 @@ The agent runs the commands. The owner does every password, permission, Apple pr
 
 | | Do | Right when |
 |---|---|---|
-| 1.1 | Cable in, phone unlocked. `scripts/device.sh check` | Every line says ready |
-| 1.2 | `scripts/device.sh groups` opens Xcode. Target **NexusOne** › Signing & Capabilities › App Groups: press ↻, tick the one group listed. The same for **OneSafari** and **OneWidgets** | No red line under Signing. If Apple refuses, go on without: only 5, 6 and 7 need it |
-| 1.3 | `GROUPS_ON=1 scripts/device.sh one` | Nexus One Dev opens on the phone, updated, with anything it already held |
+| ✓ 1.1 | Cable in, phone unlocked. `scripts/device.sh check` | Every line says ready |
+| ✓ 1.2 | `scripts/device.sh groups` opens Xcode. Target **NexusOne** › Signing & Capabilities › App Groups: press ↻, tick the one group listed. The same for **OneSafari** and **OneWidgets** | No red line under Signing. If Apple refuses, go on without: only 5, 6 and 7 need it |
+| ✓ 1.3 | `GROUPS_ON=1 scripts/device.sh one` | Nexus One Dev opens on the phone, updated, with anything it already held |
 | 1.4 | In both older apps: Settings › Backups › make a file each, saved to Files | Two files in Files |
 
 ## 2. Sign in (5 min)
 
 | | Do | Right when |
 |---|---|---|
-| 2.1 | Nexus One: Connect Schoology, find the school, sign in | Work, courses and calendar appear |
-| 2.2 | Answer the question about grades | Yes: grades appear. It is asked once, not again in the Schoology tab |
-| 2.3 | Open the **Schoology** tab | No second sign-in; the redesigned page fits |
-| 2.4 | Swipe the app closed, open it, Settings › Read Schoology now | Reads with one touch at most (a Google school) |
+| ✓ 2.1 | Nexus One: Connect Schoology, find the school, sign in | Work, courses and calendar appear |
+| ✓ 2.2 | Answer the question about grades | Yes: grades appear. It is asked once, not again in the Schoology tab |
+| ✓ 2.3 | Open the **Schoology** tab | No second sign-in; the redesigned page fits |
+| ✓ 2.4 | Swipe the app closed, open it, Settings › Read Schoology now | Reads with one touch at most (a Google school) |
 
 ## 3. Bring the old data over (10 min)
 
 | | Do | Right when |
 |---|---|---|
-| 3.1 | Settings › Backups › Restore from a backup: Nexus Dev's file. It replaces what the new app holds, keeps a copy of that first, and only adds to grade history | Marks, own tasks, notes, looks and grade history are there; compare five things with Nexus Dev |
-| 3.2 | The same with Enhanced Schoology's file, "Add" | Its bookmarks, notes and grade history are in the Schoology tab |
-| 3.3 | Restore the same file again | Nothing is doubled |
+| ✓ 3.1 | Settings › Backups › Restore from a backup: Nexus Dev's file. It replaces what the new app holds, keeps a copy of that first, and only adds to grade history | Marks, own tasks, notes, looks and grade history are there; compare five things with Nexus Dev |
+| ✓ 3.2 | The same with Enhanced Schoology's file, "Add" | Its bookmarks, notes and grade history are in the Schoology tab |
+| ✓ 3.3 | Restore the same file again | Nothing is doubled |
 
 This is a copy. The final move is an update in place that copies nothing (`NEXUS_ONE_AS=mobile`), on another day, when the owner says so.
 
@@ -66,7 +66,7 @@ The agent notes the app's memory with the Schoology tab open (Xcode › Debug �
 
 | | Do | Right when |
 |---|---|---|
-| 7.1 | Start a focus timer, leave the app | The island counts; it can be stopped from there |
+| ✓ 7.1 | Start a focus timer, leave the app | The island counts (✓); it can be stopped from there |
 | 7.2 | On a school day: classes in the island, Settings › Reminders | The current class and when it ends |
 | 7.3 | Settings › Reminders on, allow. A task due in a few minutes | The reminder comes once, on time |
 | 7.4 | **Swipe the app closed first**, then hold the next reminder and touch **Mark done** | Done, and the app has not crashed. (It did until 2026-12-25) |
@@ -79,10 +79,10 @@ With **Nexus Desk Dev**, not the released Desk.
 
 | | Do | Right when |
 |---|---|---|
-| 8.1 | Desk Dev › Settings › Other Devices › Set Up an iPhone. Phone: scan with the camera | Joined |
-| 8.2 | Phone: mark a task, change the theme. Watch the Mac | There within a minute or so |
-| 8.3 | Mac: mark another, change the theme back. **Phone open the whole time** | There within a minute or so. (This direction has never been seen to the end) |
-| 8.4 | Grade sharing on, look, then off | Grades come, and go again from the other device |
+| 8.1 | Desk Dev › Settings › Other Devices › Set Up an iPhone. Phone: scan with the camera | Joined (✓ with the code copied; the camera not) |
+| ✓ 8.2 | Phone: mark a task, change the theme. Watch the Mac | There within a minute or so |
+| ✓ 8.3 | Mac: mark another, change the theme back. **Phone open the whole time** | There within half a minute |
+| ✓ 8.4 | Grade sharing on, look, then off | Grades come, and go again from the other device |
 | 8.5 | Edit the same task's title on one and its date on the other, one of them closed | Both changes survive |
 
 ## 9. Leave it
@@ -93,7 +93,7 @@ Overnight, plugged in: does the app read Schoology by itself? iOS decides when; 
 
 | | Do | Right when |
 |---|---|---|
-| 10.1 | Settings › Appearance › Icons: one from each of three shelves | iOS says it changed; the home screen shows it (seen with Aurora, 2026-12-26) |
+| ✓ 10.1 | Settings › Appearance › Icons: one from each of three shelves | iOS says it changed; the home screen shows it (seen with Aurora, 2026-12-26) |
 | 10.2 | Hold the home screen › Edit › Customize: Default, Dark, Clear, Tinted | It stays readable in each |
 | 10.3 | "Match the theme" on, then another theme | The icon goes along |
 | 10.4 | Restart the phone | The icon stays |

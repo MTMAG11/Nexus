@@ -4,7 +4,7 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-26, during the real-device session, on `feature/mobile-alpha`.
+Last updated: 2026-12-26, after the night on the real phone, on `feature/mobile-alpha`.
 
 ## State
 
@@ -30,10 +30,11 @@ Last updated: 2026-12-26, during the real-device session, on `feature/mobile-alp
 ## Seen on real devices, and not
 
 - **Seen** (18 Pro Max, iOS 27.3, 2026-12-24 and 25, in the two older apps): sign-in, real work, courses, grades, school search, a real PDF, theme kept, a real reminder, Schoology's own header, Messages and Notifications; joining the Mac through iCloud Drive; a change on the phone reaching the Mac within a minute.
-- **Nexus One, seen 2026-12-25 and 26:** installed and signed with the App Group; sign-in to the real school (one touch, no password); 7 courses and 249 assignments, compared with Nexus Dev by value: no difference but the owner's own marks, which are not moved yet;
-  a reading broken off goes on; an app icon changed and shown by iOS. The phone holds build 29.
-- **Not seen:** whether build 29 reads whole descriptions at the owner's school (`page-shapes.txt`, below); widgets, Safari sharing with the app; Dynamic Island, Shortcuts; answering a reminder; the Mac's changes reaching an open phone; the camera; grade
-  sharing; offline; background refresh; VoiceOver by ear; Desk's widgets in the widget gallery. **All of it is in one list: `phone-session.md`.**
+- **Nexus One, seen 2026-12-25 and 26, build 35:** App Group signed; sign-in in one touch, no password; every course and assignment, whole descriptions, a PDF; an assignment's page in the Schoology tab with the work first; a reading broken off goes on;
+  the move from both older apps by their backups, compared by value, twice, nothing lost or doubled; the focus timer in the Dynamic Island and its end told to the second with the app closed; an app icon; little work for the processor (under 2 %) beside moving artwork.
+  With the Mac, through iCloud Drive: joining by code, tasks added, ticked and deleted, themes, grades shared and withdrawn, each way; the Mac's changes reach a phone that lies open in about 15 seconds.
+- **Not seen, and needs the owner's hand:** the extension in Safari, widgets, Siri and Shortcuts, snoozing or answering a reminder, a second real account, the camera, icons in Dark, Clear and Tinted and after a restart, offline, background refresh, VoiceOver by ear;
+  Desk's widgets in the widget gallery. **All of it is in one list: `phone-session.md`**, with what is done ticked.
 - **Never tried, on purpose:** handing in work, posting.
 - A Google school asks for one touch after the app was fully closed. Schoology's session is a cookie without a date; `WebStores` holds each account's store while the app runs. Never make a `WKWebsiteDataStore(forIdentifier:)` elsewhere: letting go of
   the last one signs the student out.
@@ -45,8 +46,12 @@ Last updated: 2026-12-26, during the real-device session, on `feature/mobile-alp
 - Missing work stays visible until dealt with, in every product; old work of unknown state is not called missing.
 - Overdue is `Assignment.isOverdue`; `WorkCounts` the one definition of the counts; `DueDate` of a deadline's day.
 - A reminder carries the account it is for (`Reminders.owner`); one of another account's does nothing. What tells or changes something of the student's asks for an unlocked phone (`authenticationPolicy`).
-- Never claim something is gone from a page because it was not found there: at the owner's school every assignment page seemed to have no description. `NexusParser.describedBy` looks for the beginning the list shows. When pages are read better, raise `READER` in `scanner.js`.
-- A developer's build writes `Library/Application Support/Nexus/page-shapes.txt` after a reading: how three assignment pages are built, elements and lengths only, no text.
+- Never claim something is gone from a page because it was not found there. At the owner's school an empty element of the same class stands before the one with the description, so the parser takes the first with **text**. When pages are read better, raise `READER` in `scanner.js`: everything is read once more.
+- A score without a time is from an earlier version and the device's own, however equal it is to one that is shared. (For two days it was taken for the other device's, and withdrawing emptied it.)
+- iOS brings another device's file promptly only to an app that watches the folder (`FolderWatch`, a file presenter, while the app is open). Looking at names and times is not enough: minutes went by.
+- Desk names a scheme for every window, also when it follows the Mac (`MacLook`). SwiftUI does not let go of a forced one.
+- A Desk row that has buttons of its own gives `rowAction` its name, or VoiceOver's press on "Complete" opens the editor.
+- A developer's build writes `Library/Application Support/Nexus/page-shapes.txt` after a reading: how up to six pages without a found description are built, elements and lengths only, no text. `reminders-shown.txt` beside it: kinds and times of reminders.
 - Answers to a notification finish on the main thread (`Reminders.swift`): the `async` forms ended the app when it had been closed.
 - `nx:look` holds only sync stamps; the looks are in the backup. A restore does not push looks until they are changed (intended).
 - History was rewritten once (messages only) on 2026-12-18: `history-rewrite-2026-12-18.md`. Never again without the owner.

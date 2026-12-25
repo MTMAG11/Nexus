@@ -144,7 +144,7 @@ extension MobileModel {
     /// Watched only while the app is open; nil ends it.
     func watchFolder(_ folder: URL?) {
         guard transport == nil, folderWatch?.folder != folder else { return }
-        folderWatch?.end(); folderWatch = folder.map { FolderWatch($0) { Task { @MainActor [weak self] in self?.watch.stirred() } } }
+        folderWatch?.end(); let news = watch; folderWatch = folder.map { FolderWatch($0) { Task { @MainActor in news.stirred() } } }
     }
     /// A change made just before leaving the app is sent before iOS puts it to sleep.
     func finishSharing() {
