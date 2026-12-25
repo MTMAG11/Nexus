@@ -61,7 +61,7 @@
 .nx .btn.quiet.flush:hover:not(:disabled){background:none;text-decoration:underline}
 .nx .btn.link{border:0;background:none;padding:0;color:var(--nx-link,var(--nx-accent));text-decoration:underline;text-underline-offset:2px}
 .nx .btn:disabled{opacity:.5;cursor:default}
-.nx input[type=text],.nx input[type=search],.nx input[type=number],.nx input[type=date],.nx select,.nx textarea{padding:calc(6px*var(--s)*var(--nx-control,1)) 10px;border:1px solid var(--nx-border);border-radius:calc(var(--r) + 2px);background:var(--nx-surface);min-width:0}
+.nx input[type=text],.nx input[type=url],.nx input[type=search],.nx input[type=number],.nx input[type=date],.nx select,.nx textarea{padding:calc(6px*var(--s)*var(--nx-control,1)) 10px;border:1px solid var(--nx-border);border-radius:calc(var(--r) + 2px);background:var(--nx-surface);min-width:0}
 .nx input[type=file]{font-size:.9em;color:var(--nx-text-muted);max-width:100%}
 .nx input[type=file]::file-selector-button{font:inherit;color:var(--nx-text);background:var(--nx-surface);border:var(--nx-border-w,1px) solid var(--nx-border);border-radius:var(--r);padding:calc(5px*var(--s)) 11px;margin-right:10px;cursor:pointer}
 .nx input[type=file]::file-selector-button:hover{background:var(--nx-surface2)}
@@ -118,7 +118,7 @@
 .nx .lookpanel .tile .tname{font-size:.82em;padding:6px 8px}
 .nx .list a{text-decoration:none}.nx .list a:hover{text-decoration:underline}
 .nx .lookpop{position:fixed;z-index:2147483300;width:min(340px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;background:var(--nx-surface);color:var(--nx-text);border:1px solid var(--nx-border);border-radius:calc(var(--rl) + 4px);padding:16px;box-shadow:0 18px 50px rgba(0,0,0,.32)}
-.nx .themedots{display:flex;gap:8px;flex-wrap:wrap}
+.nx .themedots{display:flex;gap:8px;flex-wrap:wrap;padding-top:6px}
 .nx .themedot{width:26px;height:26px;border-radius:50%;border:2px solid var(--nx-border);cursor:pointer;padding:0;position:relative;overflow:hidden}
 .nx .themedot[aria-pressed=true]{outline:2px solid var(--nx-accent);outline-offset:2px}
 .nx .themedot i{position:absolute;inset:0;clip-path:polygon(100% 0,100% 100%,0 100%)}
@@ -402,7 +402,7 @@
 .nx .views button:hover{color:var(--nx-text)}
 .nx .views button[aria-pressed=true]{color:var(--nx-text);border-bottom-color:var(--nx-text);font-weight:600}
 .nx .views .n{font-weight:400;color:var(--nx-text-muted);font-variant-numeric:tabular-nums;font-size:.9em}
-.nx .views select.moreviews{border:0;background:transparent;margin-left:auto;width:auto;flex:none;color:var(--nx-text-muted);padding:4px}
+.nx .views select.moreviews{border:0;background:transparent;width:auto;field-sizing:content;flex:none;color:var(--nx-text-muted);padding:4px}
 .nx .views select.moreviews.on{color:var(--nx-text);font-weight:600}
 .nx .filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
 .nx .filters input{flex:1 1 200px;max-width:320px}

@@ -279,10 +279,18 @@ mem['nx:idHosts'] = {}; settings({ mode: 'enhanced', themeId: 'nexus-light' }); 
 window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })); await wait(400);
 const pal = document.getElementById('nexus-ext-palette');
 check('Ctrl+K opens the search palette', !!pal, true);
+check('the empty palette offers what can be done here, the page\'s bookmark first', pal.shadowRoot.querySelector('li b').textContent, 'Bookmark this page');
 const input = pal.shadowRoot.querySelector('input'); input.value = 'lab'; input.dispatchEvent(new Event('input', { bubbles: true })); await wait(100);
 check('the palette finds collected work without any network request', pal.shadowRoot.textContent.includes('Lab report'), true);
 input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(100);
 check('Escape closes it', !!document.getElementById('nexus-ext-palette'), false);
+{ // Redesigned has no Nexus button, so the page itself has to offer the bookmark
+  settings({ mode: 'redesigned', themeId: 'nexus-light' }); await fresh();
+  const mark = document.getElementById('nexus-ext-chrome').shadowRoot.querySelector('button.bookmark'), before = sent.length;
+  mark.click(); await wait(50);
+  const m = sent.slice(before).find((x) => x.type === 'nxOp');
+  check('Redesigned: a course page can be bookmarked where it is', [mark.getAttribute('aria-pressed'), m && m.name, m && m.args.url === location.href.split('#')[0], m && m.args.courseId], ['false', 'addBookmark', true, '20']);
+}
 
 // ---- 12. Safe mode and master switch: nothing at all, and the redesign does not return
 settings({ mode: 'redesigned', safeMode: true }); await apply();

@@ -221,5 +221,5 @@
         side.length ? h('div', { class: 'stack dashside' }, side) : null));
   }
 
-  root.NexusViewsDashboard = { artPlan, dashboard, status, courseCard, courseGrid, hiddenList, hrefFor, courseUrl, COVER_COLORS };
+  root.NexusViewsDashboard = { artPlan, artFor, dashboard, status, courseCard, courseGrid, hiddenList, hrefFor, courseUrl, COVER_COLORS };
 })(globalThis);

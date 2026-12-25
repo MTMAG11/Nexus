@@ -137,6 +137,7 @@ box.checked = true; change(box); await wait(300);
 const data = () => NexusStore.sanitizeData(mem['nx:data:' + SCOPE]);
 check('ticking an assignment is saved locally', Object.keys(data().completed).length, 1);
 check('and it did not change what Schoology showed', JSON.stringify(mem.items), itemsBefore);
+check('a day named by the heading is not repeated on its rows', all('.ledger .grp').filter((g) => { const d = g.querySelector('h3'); return d && [...g.querySelectorAll('.meta span')].some((s) => s.textContent === d.textContent); }).length, 0);
 app.go('assignments', { view: 'completed' }); await wait(60);
 check('it appears under "Marked done by me" and not as submitted', [all('ul.list > li').length, text().includes('Submitted (Schoology)')], [1, false]);
 app.go('assignments', { view: 'submitted' }); await wait(60);
@@ -342,6 +343,9 @@ const q = find('input[type=search]'); q.value = 'lab'; q.dispatchEvent(new Event
 check('search finds a collected assignment', text().includes('Lab report'), true);
 q.value = 'zzzz'; q.dispatchEvent(new Event('input', { bubbles: true })); await wait(250);
 check('and says plainly when nothing is found', /Nothing found/.test(text()), true);
+app.go('home'); await wait(60); app.go('search'); await wait(60);
+check('Search is ready to type in as it opens', !!find('.searchfield') && find('.searchfield') === find('.searchfield').getRootNode().activeElement, true);
+find('.searchfield').blur();
 check('search says how much it covers', /Searching 6 assignments from all 2 courses/.test(text()), true);
 
 // ---- notes and bookmarks

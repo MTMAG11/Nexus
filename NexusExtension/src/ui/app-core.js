@@ -77,9 +77,11 @@
       setBackground: (dataUrl) => send({ type: 'nxBackground', dataUrl }),
       go(view, params, replace, silent) {
         if (state.ctx && view !== state.view) state.ctx.ui.cardMenu = null;      // an open card menu does not follow you
+        const arriving = view !== state.view;
         state.view = view; state.params = params || {};
         if (options.onRoute && !silent) options.onRoute(view, state.params, !!replace);
         draw();
+        if (arriving && view === 'search') { const i = host.querySelector('.searchfield'); if (i) i.focus({ preventScroll: true }); }   // ready to type
       },
       rerender: () => draw(),
       /** Ask for Schoology's grade report. The background decides whether one is actually needed. */
@@ -322,7 +324,7 @@
     }
 
     // Storage changes redraw, but never while someone is typing: their text must not be wiped.
-    const typing = () => { const a = (host.getRootNode && host.getRootNode().activeElement) || doc.activeElement; return a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /text|search|number/.test(a.type))) && host.contains(a); };
+    const typing = () => { const a = (host.getRootNode && host.getRootNode().activeElement) || doc.activeElement; return a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /^(text|url|search|number|date|time)$/.test(a.type))) && host.contains(a); };
     let timer = 0, burst = 0, burstLight = true;
     const LIGHT = new Set(['sync', 'nx:index', 'indexRun', 'autoAt']);     // changes that only move the progress line
     const onChange = (changes, areaName) => {

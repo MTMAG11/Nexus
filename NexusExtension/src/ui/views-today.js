@@ -114,8 +114,9 @@
 
   function workRow(ctx, k, r, full, group) {
     const { h } = k;
-    // Under a "Today" or "Tomorrow" heading the day is already said; only a time is left to add.
-    const when = group && (group === 'Today' || group === 'Tomorrow') ? whenText(ctx, r).replace(new RegExp('^' + group + ',? ?'), '') : whenText(ctx, r);
+    // Under a heading that names the day, the day is already said; only a time is left to add.
+    const said = whenText(ctx, r);
+    const when = group && (said === group || said.startsWith(group + ', ')) ? said.slice(group.length + 2) : said;
     return h('li', { class: 'wrow', style: { '--c': r.courseColor } },
       h('input', { type: 'checkbox', class: 'tick', checked: r.completedLocal, 'aria-label': `Mark "${r.title}" done`, title: 'Your own mark. This does not submit anything to Schoology.', on: { change: (e) => toggle(ctx, r, e.target.checked) } }),
       h('div', { class: 'what' },

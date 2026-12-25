@@ -135,7 +135,9 @@
     const hasPicture = !!src;
     const preview = h('div', { class: 'cpreview' });
     const drawPreview = () => {
-      const cover = h('div', { class: 'cover' + (hasPicture ? ' img' : ''), style: { 'background-color': d.color || c.color } },
+      // Without a picture of its own the course wears its scene, and that is what the preview has to show.
+      const scene = hasPicture ? '' : root.NexusViewsDashboard.artFor(ctx, { ...c, cover: '' });
+      const cover = h('div', { class: 'cover' + (hasPicture ? ' img' : scene ? ' art' : ''), style: { 'background-color': d.color || c.color, ...(scene ? { 'background-image': `url("${root.NexusMedia.url(scene, false)}")` } : {}) } },
         art(ctx, c, { src, style: d.style }), c.icon ? h('span', { class: 'glyph', 'aria-hidden': 'true' }, c.icon) : null);
       root.NexusUtil.setChildren(preview, h('article', { class: 'ccard', 'aria-label': 'Preview of ' + c.name }, cover, h('div', { class: 'cbody' }, h('h3', {}, c.name), h('p', { class: 'small muted' }, 'Live preview'))));
     };

@@ -25,12 +25,12 @@
     const index = searchIndex(ctx);
     const cov = Q.coverage(ctx.courseViews.map((c) => ({ id: c.id })), ctx.rows, ctx.lastSync && ctx.lastSync.at, ctx.index);
     const out = h('div', { class: 'stack' });
-    const input = h('input', { type: 'search', value: p.q, placeholder: 'Search your courses, assignments, files, bookmarks and notes', 'aria-label': 'Search', style: { width: '100%' } });
+    const input = h('input', { type: 'search', class: 'searchfield', value: p.q, placeholder: 'Search your courses, assignments, files, bookmarks and notes', 'aria-label': 'Search', style: { width: '100%' } });
     const draw = () => {
       const { terms, results } = Q.query(index, input.value, { types: p.types, courseId: p.courseId, limit: 80 });
       U.setChildren(out, !terms.length
         ? h('div', {}, ctx.data.searches.length ? h('div', { class: 'stack' }, h('h3', {}, 'Recent searches'), h('div', { class: 'chips' }, ctx.data.searches.map((s) => chip(s, false, () => { input.value = s; draw(); }))),
-            h('button', { class: 'btn quiet', type: 'button', on: { click: () => ctx.act.op('clearSearches', {}) } }, 'Clear recent searches')) : empty('Type to search.'))
+            h('button', { class: 'btn quiet', type: 'button', on: { click: () => ctx.act.op('clearSearches', {}) } }, 'Clear recent searches')) : null)
         : results.length ? h('ul', { class: 'list card' }, results.map((r) => resultLine(ctx, k, r, terms))) : empty('Nothing found. Search only covers what has already been collected: ' + cov.text + (cov.indexing ? ' ' + cov.indexing : '')));
     };
     let timer; input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(draw, 120); });
@@ -38,7 +38,7 @@
     draw();
     return h('div', { class: 'stack' }, h('div', { class: 'head' }, h('h1', {}, 'Search'), p.courseId ? h('p', { class: 'small muted' }, 'Only in this course. ', h('a', { href: '#search', on: { click: (e) => { e.preventDefault(); ctx.act.go('search', { q: input.value }); } } }, 'Search everything')) : null), input,
       h('div', { class: 'chips', role: 'group', 'aria-label': 'Limit to' }, Object.entries(TYPES).map(([t, label]) => chip(label, p.types.includes(t), () => ctx.act.go('search', { q: input.value, types: p.types.includes(t) ? p.types.filter((x) => x !== t) : [...p.types, t] })))),
-      h('p', { class: `notice ${cov.complete ? 'info' : ''} small`, role: 'status' }, cov.text + (cov.indexing ? ' ' + cov.indexing : '')), out);
+      h('p', { class: cov.complete && !cov.indexing ? 'small muted' : 'notice info small', role: 'status' }, cov.text + (cov.indexing ? ' ' + cov.indexing : '')), out);
   }
 
   function library(ctx, params) {
@@ -57,7 +57,7 @@
         }), msg),
         ctx.data.bookmarks.length ? h('ul', { class: 'list card' }, ctx.data.bookmarks.map((b) => h('li', {}, h('div', { class: 'grow' }, h('div', { class: 'title' }, link(b.title, b.url)), h('div', { class: 'small muted' }, b.url)),
           h('input', { type: 'text', value: b.label, placeholder: 'Label', size: 10, maxlength: 40, 'aria-label': 'Label for ' + b.title, on: { change: (e) => ctx.act.op('setBookmarkLabel', { id: b.id, label: e.target.value }) } }),
-          btn('Remove', () => ctx.act.op('removeBookmark', { id: b.id }), { kind: 'quiet' })))) : empty('No bookmarks yet.'));
+          btn('Remove', () => ctx.act.op('removeBookmark', { id: b.id }), { kind: 'quiet' })))) : empty('No bookmarks yet. On any Schoology page, press Bookmark, or Ctrl/⌘ K.'));
     } else {
       const entries = Object.entries(ctx.data.notes).sort((a, b) => b[1].at - a[1].at);
       body = entries.length ? h('ul', { class: 'list card' }, entries.map(([key, n]) => {

@@ -198,20 +198,26 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
     return h('div', { class: 'stack' }, area, btn('Save note', () => send({ type: 'nxOp', name: 'setNote', args: { key: row.key, text: area.value } })));
   }
 
+  /** The bookmark of the page you are on, if there is one; and the one press that adds or removes it. */
+  const bookmarkHere = (ctx) => { const url = location.href.split('#')[0]; return ctx.data.bookmarks.find((b) => b.url === url); };
+  function toggleBookmark(ctx) {
+    const url = location.href.split('#')[0], saved = bookmarkHere(ctx);
+    return send({ type: 'nxOp', ...(saved ? { name: 'removeBookmark', args: { id: saved.id } } : { name: 'addBookmark', args: { title: document.title.slice(0, 200) || url, url, courseId: courseId() || '' } }) });
+  }
+
   function launcherPart(ctx0) {
     const { host, shadow, inner } = fixedHost('nexus-ext-launcher', 'position:fixed;right:16px;bottom:16px;z-index:2147483000;');
     let ctx = ctx0, open = false, look = false;
     const k = NexusKit.make(document); const { h, btn, chip, ico } = k;
     const appearance = () => { look = !look; open = false; draw(); };
     const lookCtx = () => Object.assign({}, ctx, { doc: document, act: { settings: (patch) => send({ type: 'nxSettings', patch }) } });
-    const url = location.href.split('#')[0];
     const draw = () => {
       NexusStyles.themeElement(inner, T.resolve(ctx.settings, ctx.prefersDark));
       const f = ctx.settings.features;
       const pinned = ctx.courseViews.filter((c) => c.pinned && !c.hidden).slice(0, 6);
       const aid = assignmentId();
       const row = aid ? ctx.rows.find((r) => r.id === aid) : null;
-      const bookmarked = ctx.data.bookmarks.some((b) => b.url === url);
+      const bookmarked = !!bookmarkHere(ctx);
       U.setChildren(inner,
         look ? h('div', { class: 'lookpop', style: { position: 'static', 'margin-bottom': '8px', 'max-height': '70vh', overflow: 'auto' } }, NexusViewsSettings.lookPanel(lookCtx(), k, {
           close: btn(ico('close', 16), () => { look = false; draw(); }, { kind: 'quiet', aria: 'Close appearance' }),
@@ -221,7 +227,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
           h('div', { class: 'stack' },
             btn('Open Nexus', () => { open = false; draw(); openNexus('home'); }, { kind: 'primary' }),
             f.search ? btn('Search  (Ctrl/⌘ K)', () => { open = false; draw(); openPalette(); }) : null,
-            f.bookmarks ? btn(bookmarked ? 'Bookmarked ✓ (remove)' : 'Bookmark this page', () => { const b = ctx.data.bookmarks.find((x) => x.url === url); if (b) send({ type: 'nxOp', name: 'removeBookmark', args: { id: b.id } }); else send({ type: 'nxOp', name: 'addBookmark', args: { title: document.title.slice(0, 200) || url, url, courseId: courseId() || '' } }); }) : null,
+            f.bookmarks ? btn(bookmarked ? 'Bookmarked ✓ (remove)' : 'Bookmark this page', () => toggleBookmark(ctx)) : null,
             row && f.assignments ? btn(row.completedLocal ? 'Marked done ✓ (undo)' : 'Mark done', () => send({ type: 'nxOp', name: 'toggleComplete', args: { id: row.id, done: !row.completedLocal } }), { title: 'This does not submit anything to Schoology.' }) : null,
             row && f.notes ? noteBox(k, ctx, row) : null,
             btn('Appearance', appearance),
@@ -361,6 +367,8 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
     const k = NexusKit.make(document); const { h, btn, badge, ico } = k;
     let ctx = ctx0, notesOpen = false;
     const dueText = (r) => (r.due ? NexusKit.dueLabel(r.due) : 'No due date');
+    const bookmarkButton = () => { if (!ctx.settings.features.bookmarks) return null; const on = !!bookmarkHere(ctx);
+      return h('button', { type: 'button', class: 'btn quiet bookmark', 'aria-pressed': String(on), title: on ? 'Remove this bookmark' : 'Bookmark this page', on: { click: () => toggleBookmark(ctx) } }, ico('bookmark', 16), on ? 'Bookmarked' : 'Bookmark'); };
 
     const courseHeader = () => {
       const id = courseId(); const c = ctx.courseViews.find((x) => x.id === id);
@@ -380,7 +388,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
             h('a', { href: base + '/materials' }, ico('materials', 16), 'Materials'),
             h('a', { href: dash + NexusKit.formatHash('assignments', { courseId: id, view: 'all' }) }, ico('assignments', 16), 'Assignments'),
             ctx.settings.features.grades ? h('a', { href: dash + NexusKit.formatHash('grades', { courseId: id }) }, ico('grades', 16), 'Grades') : null,
-            ctx.settings.features.search ? h('form', { role: 'search', on: { submit: (e) => { e.preventDefault(); const q = e.target.elements.q.value.trim(); if (q) openNexus('search', { q, courseId: id }); } } }, h('input', { type: 'search', name: 'q', placeholder: 'Search this course', 'aria-label': 'Search this course' })) : null),
+            ctx.settings.features.search ? h('form', { role: 'search', on: { submit: (e) => { e.preventDefault(); const q = e.target.elements.q.value.trim(); if (q) openNexus('search', { q, courseId: id }); } } }, h('input', { type: 'search', name: 'q', placeholder: 'Search this course', 'aria-label': 'Search this course' })) : null, bookmarkButton()),
           next.length || past ? h('div', { class: 'row', style: { padding: '10px 16px', 'border-top': '1px solid var(--nx-border)' } },
             past ? badge(`${past} past due`, 'bad') : null,
             next.map((r) => h('span', { class: 'small' }, (r.url ? h('a', { href: r.url }, r.title) : r.title), h('span', { class: 'muted' }, ' · ' + dueText(r))))) : null));
@@ -398,7 +406,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
         h('div', { class: 'stack', style: { 'padding-top': '8px' } }, noteBox(k, ctx, r)));
       return h('section', { class: 'page', 'aria-label': 'Assignment summary', style: { 'padding-bottom': '0' } }, h('div', { class: 'card stack' },
         h('div', { class: 'row between' }, h('div', {}, h('div', { class: 'small muted row' }, k.dot(r.courseColor), r.courseName), h('h2', {}, r.title)),
-          h('div', { class: 'row' }, NexusAssignments.labels(r).map(([t, kind]) => badge(t, kind)))),
+          h('div', { class: 'row' }, NexusAssignments.labels(r).map(([t, kind]) => badge(t, kind)), bookmarkButton())),
         h('p', { class: 'small' }, dueText(r), ' \u00b7 ', h('span', { class: 'muted' }, NexusAssignments.why(r))),
         f.assignments ? h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: r.completedLocal, on: { change: (e) => send({ type: 'nxOp', name: 'toggleComplete', args: { id: r.id, done: e.target.checked } }) } }), 'Mark done (does not submit anything)') : null,
         f.notes ? notes : null));
@@ -439,7 +447,8 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
     NexusStyles.themeElement(inner, T.resolve(ctx.settings, ctx.prefersDark));
     const { h } = NexusKit.make(document);
     const index = NexusViewsTools.searchIndex(ctx);
-    const commands = [['Open Nexus', () => openNexus('home')], ['Open Nexus settings', () => send({ type: 'openPage', path: 'app/app.html#settings' })],
+    const here = ctx.settings.features.bookmarks && !ctx.restricted ? [[bookmarkHere(ctx) ? 'Remove the bookmark of this page' : 'Bookmark this page', () => toggleBookmark(ctx)]] : [];
+    const commands = [...here, ['Open Nexus', () => openNexus('home')], ['Open Nexus settings', () => send({ type: 'openPage', path: 'app/app.html#settings' })],
       ...S.MODES.map((m) => ['Look: ' + NexusViewsSettings.MODE_INFO[m][0], () => send({ type: 'nxSettings', patch: { mode: m } })]), ['Show original Schoology (this tab)', () => showOriginal(true)]];
     let results = [], at = 0;
     const list = h('ul', { role: 'listbox', 'aria-label': 'Results' });
@@ -450,9 +459,9 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
     const draw = () => {
       const q = input.value;
       const found = NexusSearch.query(index, q, { limit: 8 }).results;
-      const cmds = commands.filter(([name]) => q && name.toLowerCase().includes(q.trim().toLowerCase())).map(([title, run]) => ({ title, extra: 'Command', run }));
+      const cmds = commands.filter(([name]) => name.toLowerCase().includes(q.trim().toLowerCase())).map(([title, run]) => ({ title, extra: 'Command', run }));
       results = [...cmds, ...found]; at = Math.min(at, Math.max(0, results.length - 1));
-      U.setChildren(list, results.length ? results.map((r, i) => h('li', { role: 'option', 'aria-selected': String(i === at), on: { click: () => choose(r) } }, h('b', {}, r.title), h('span', { class: 'small muted' }, r.extra || ''), h('span', { class: 'badge' }, NexusViewsTools.TYPES[r.type] || r.extra))) : [h('li', { class: 'muted' }, q ? 'Nothing found in what has been collected.' : 'Start typing.')]);
+      U.setChildren(list, results.length ? results.map((r, i) => h('li', { role: 'option', 'aria-selected': String(i === at), on: { click: () => choose(r) } }, h('b', {}, r.title), h('span', { class: 'small muted' }, r.extra || ''), h('span', { class: 'badge' }, NexusViewsTools.TYPES[r.type] || r.extra))) : [h('li', { class: 'muted' }, 'Nothing found in what has been collected.')]);
     };
     input.addEventListener('input', () => { at = 0; draw(); });
     input.addEventListener('keydown', (e) => {
