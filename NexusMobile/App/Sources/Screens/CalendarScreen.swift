@@ -192,7 +192,7 @@ private struct AboveHours: View {
                     }
                     .font(.footnote).padding(.horizontal, 10).frame(minHeight: 32).background(Color(hex: i.colorHex).opacity(0.12), in: RoundedRectangle(cornerRadius: min(7, look.corner))).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).dynamicTypeSize(...DynamicTypeSize.accessibility2).accessibilityElement(children: .combine).accessibilityIdentifier("top-\(i.title)")
+                .buttonStyle(.plain).dynamicTypeSize(...DynamicTypeSize.accessibility2).accessibilityElement(children: .combine).accessibilityIdentifier("top-\(i.title)").carried(i)
             }
             if items.count > few { Button { withAnimation(.snappy) { all.toggle() } } label: { Text(all ? "Show less" : few == 0 ? "\(items.count) due or all day" : "\(items.count - few) more").font(.footnote.weight(.medium)).foregroundStyle(look.accent).frame(minWidth: 120, minHeight: 36).contentShape(Rectangle()) }.buttonStyle(.plain) }
         }
@@ -219,7 +219,7 @@ struct AgendaRow: View {
             }
             .frame(minHeight: 44).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityIdentifier("agenda-\(item.title)")
+        .buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityIdentifier("agenda-\(item.title)").carried(item)
     }
 }
 
@@ -266,7 +266,7 @@ private struct MonthView: View {
             }
             .frame(maxWidth: .infinity, minHeight: 48).background { if off != nil { look.accent.opacity(inside ? 0.13 : 0.06) } }.contentShape(Rectangle())
         }
-        .buttonStyle(.plain).accessibilityLabel(model.clock.text(d, .dateTime.weekday(.wide).month(.wide).day()) + (off.map { ", " + $0 } ?? "") + (on.isEmpty ? "" : ", \(on.count) \(on.count == 1 ? "item" : "items")")).accessibilityAddTraits(chosen ? .isSelected : []).accessibilityIdentifier("month-\(d)")
+        .buttonStyle(.plain).accessibilityLabel(model.clock.text(d, .dateTime.weekday(.wide).month(.wide).day()) + (off.map { ", " + $0 } ?? "") + (on.isEmpty ? "" : ", \(on.count) \(on.count == 1 ? "item" : "items")")).accessibilityAddTraits(chosen ? .isSelected : []).accessibilityIdentifier("month-\(d)").takesTasks(on: d, round: 8)
     }
 }
 

@@ -1285,11 +1285,12 @@ function refreshGrades({ force = false, maxAge = 30 * 60000 } = {}) {
   return run;
 }
 
-async function commitGrades(reply, { scope, gen, key }) {
+/** `at`: when the report was read, for one that was read before it came here. */
+async function commitGrades(reply, { scope, gen, key, at }) {
   // Signed out or switched while it was on its way: the answer is thrown away.
   if ((await currentScope()) !== scope || (await generation()) !== gen) return { ok: false, why: 'account' };
   if (reply.ok && reply.userId && reply.userId !== scope.split('|')[1]) return { ok: false, why: 'account' };
-  const now = Date.now();
+  const now = at || Date.now();
   if (!reply.ok) {
     // The last good report stays; only the note about this attempt changes.
     await chrome.storage.local.set({ 'nx:gradesState': { scope, at: now, running: false, ok: false, why: reply.why || 'failed' } });

@@ -232,15 +232,15 @@ struct ArtCell: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
     @AppStorage("movingCovers") private var moving = true
-    var piece: Piece, chosen = false, tap: () -> Void
+    var piece: Piece, chosen = false, height: CGFloat = 96, tap: () -> Void
     var body: some View {
         let key = String(piece.ref.dropFirst(4)), star = piece.item != nil && model.isStarred(key)
         Button(action: tap) {
             VStack(alignment: .leading, spacing: 5) {
-                CourseArt(course: { var c = Course(name: piece.title, colorHex: "#888888"); c.cover = piece.ref; return c }(), mayMove: piece.item != nil).frame(height: 96).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                CourseArt(course: { var c = Course(name: piece.title, colorHex: "#888888"); c.cover = piece.ref; return c }(), mayMove: piece.item != nil).frame(height: height).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(chosen ? look.accent : .clear, lineWidth: 3) }
                     .overlay(alignment: .topTrailing) { if star { Image(systemName: "star.fill").font(.caption).foregroundStyle(.white).padding(6).background(.black.opacity(0.5), in: Circle()).padding(7) } }
-                Text(piece.title).font(.footnote.weight(.medium)).foregroundStyle(look.ink).lineLimit(1)
+                Text(piece.title).font(height > 100 ? .subheadline.weight(.semibold) : .footnote.weight(.medium)).foregroundStyle(look.ink).lineLimit(1)
             }
             .contentShape(Rectangle())
         }
@@ -261,8 +261,25 @@ struct ArtGrid: View {
             Button { if let p = list.randomElement() { open(p) } } label: { Image(systemName: "shuffle").frame(width: 44, height: 44) }.disabled(list.isEmpty).accessibilityLabel("Surprise me").accessibilityIdentifier("shuffle").padding(.trailing, 6)
         }
         if list.isEmpty { EmptyNote(symbol: "magnifyingglass", title: "Nothing found", text: "Try another word.") }
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 154), spacing: 12)], spacing: 14) { ForEach(list) { p in ArtCell(piece: p, chosen: p.ref == chosen) { open(p) } } }.padding(.horizontal, 16)
+        if group == nil, query.isEmpty {
+            // Style after style, to wander through.
+            ForEach(ArtLibrary.collections, id: \.id) { c in Text(c.name).font(.title3.weight(.semibold)).padding(.horizontal, 16).padding(.top, 10).accessibilityAddTraits(.isHeader); wall(list.filter { $0.group == c.id }) }
+            Text("Small scenes").font(.title3.weight(.semibold)).padding(.horizontal, 16).padding(.top, 10).accessibilityAddTraits(.isHeader); small(list.filter { $0.group == "scenes" })
+        } else if group == "scenes" || !query.isEmpty { small(list) } else { wall(list) }
     }
+    /// One large, two beside each other, and again.
+    private func wall(_ list: [Piece]) -> some View {
+        let rows = stride(from: 0, to: list.count, by: 3).map { Array(list[$0..<min($0 + 3, list.count)]) }
+        return ForEach(rows, id: \.first) { r in
+            VStack(spacing: 12) {
+                cell(r[0], 168)
+                if r.count > 1 { HStack(spacing: 12) { ForEach(r.dropFirst()) { cell($0, 96) } } }
+            }
+            .padding(.horizontal, 16)
+        }
+    }
+    private func small(_ list: [Piece]) -> some View { LazyVGrid(columns: [GridItem(.adaptive(minimum: 154), spacing: 12)], spacing: 14) { ForEach(list) { cell($0, 96) } }.padding(.horizontal, 16) }
+    private func cell(_ p: Piece, _ h: CGFloat) -> some View { ArtCell(piece: p, chosen: p.ref == chosen, height: h) { open(p) } }
 }
 
 /// One picture, large: move it, enlarge it, and say where it goes.
@@ -271,7 +288,8 @@ struct ArtStage: View {
     @Environment(\.look) private var look
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
-    var piece: Piece
+    @State private var piece: Piece
+    init(piece: Piece) { _piece = State(initialValue: piece) }
     @State private var focus = ArtFocus()
     @State private var from: ArtFocus?
     @State private var on: Set<UUID> = []
@@ -286,6 +304,7 @@ struct ArtStage: View {
                             .simultaneousGesture(MagnifyGesture().onChanged { v in let f = from ?? focus; if from == nil { from = f }; focus = ArtFocus(x: f.x, y: f.y, zoom: f.zoom * v.magnification) }.onEnded { _ in from = nil })
                     }
                     .aspectRatio(2.5, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous)).accessibilityElement(children: .ignore).accessibilityLabel(piece.title).accessibilityIdentifier("stage-art")
+                    .overlay { HStack { OverPicture(symbol: "chevron.left", label: "Previous picture") { step(-1) }; Spacer(); OverPicture(symbol: "chevron.right", label: "Next picture") { step(1) }.accessibilityIdentifier("next-art") }.padding(.horizontal, 6) }
                     HStack(spacing: 12) { Image(systemName: "minus.magnifyingglass").foregroundStyle(look.quiet).accessibilityHidden(true); Slider(value: Binding { focus.zoom } set: { focus.zoom = $0 }, in: 1...3).accessibilityLabel("Zoom"); Image(systemName: "plus.magnifyingglass").foregroundStyle(look.quiet).accessibilityHidden(true) }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
                         ForEach(model.courses) { c in choice(c.nickname ?? c.name, on.contains(c.id), look.course(c.colorHex), "put-" + c.name) { if on.remove(c.id) == nil { on.insert(c.id) } } }
@@ -306,6 +325,11 @@ struct ArtStage: View {
         }
         .tint(look.accent)
     }
+    /// The one beside it, without going back to the wall. Where it goes stays chosen.
+    private func step(_ n: Int) {
+        let all = piece.group == "mine" ? (model.data.preferences.pictures ?? []).map(Piece.own) : Piece.library; guard let i = all.firstIndex(where: { $0.ref == piece.ref }), !all.isEmpty else { return }
+        withAnimation(.easeInOut(duration: 0.2)) { piece = all[(i + n + all.count) % all.count]; focus = ArtFocus() }
+    }
     private var shown: Course { var c = Course(name: piece.title, colorHex: "#888888"); c.cover = piece.ref; c.coverStyle = focus.style(); return c }
     private func choice(_ name: String, _ chosen: Bool, _ color: Color, _ id: String, _ tap: @escaping () -> Void) -> some View {
         Button(action: tap) {
@@ -324,7 +348,6 @@ private struct MyLibrary: View {
     @Binding var trying: AppearanceScreen.Trying?
     @Binding var stage: Piece?
     @State private var photos: [PhotosPickerItem] = []
-    @State private var refused = false
     @State private var removing: OwnPicture?
     private let columns = [GridItem(.adaptive(minimum: 154), spacing: 12)]
     var body: some View {
@@ -341,13 +364,12 @@ private struct MyLibrary: View {
                     .buttonStyle(.plain).foregroundStyle(look.accent).frame(maxHeight: .infinity, alignment: .top).accessibilityIdentifier("add-pictures")
                     ForEach(model.data.preferences.pictures ?? []) { p in ArtCell(piece: .own(p)) { stage = .own(p) }.contextMenu { Button("Remove", systemImage: "trash", role: .destructive) { removing = p } } }
                 }
-                if refused { Text("That picture could not be used. Try a smaller one.").font(.footnote).foregroundStyle(look.danger) }
             }
             if !themes.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "My themes"); LazyVGrid(columns: columns, spacing: 16) { ForEach(themes, id: \.self) { id in ThemeCell(id: id) { trying = .init(list: themes, first: id) } } } } }
             if !art.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "Starred artwork"); LazyVGrid(columns: columns, spacing: 14) { ForEach(art) { p in ArtCell(piece: p) { stage = p } } } } }
         }
         .padding(.horizontal, 16)
-        .onChange(of: photos) { let list = photos; guard !list.isEmpty else { return }; photos = []; Task { refused = false; for p in list { if await model.keep(p) == nil { refused = true } } } }
+        .onChange(of: photos) { let list = photos; guard !list.isEmpty else { return }; photos = []; Task { for p in list { _ = await model.keep(p) } } }
         .confirmationDialog("Remove this picture?", isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, titleVisibility: .visible, presenting: removing) { p in
             Button("Remove", role: .destructive) { model.change("Picture removed") { $0.preferences.pictures?.removeAll { $0.id == p.id } } }
         } message: { _ in Text("Courses that show it keep it.") }
@@ -355,19 +377,15 @@ private struct MyLibrary: View {
 }
 
 extension MobileModel {
-    /// Takes a photo into the library, made smaller and without what the camera noted about it. A moving GIF is kept as it is when it is small enough.
+    /// Takes a photo into the library, made smaller and without what the camera noted about it. A moving GIF goes on moving.
     func keep(_ item: PhotosPickerItem) async -> String? {
         guard let raw = try? await item.loadTransferable(type: Data.self) else { return nil }
-        var url: String?
-        if raw.starts(with: Array("GIF8".utf8)), raw.count < 2_000_000 { url = "data:image/gif;base64," + raw.base64EncodedString() }
-        else if let image = UIImage(data: raw) {
-            let scale = min(1, 1600 / max(image.size.width, image.size.height)), size = CGSize(width: image.size.width * scale, height: image.size.height * scale), format = UIGraphicsImageRendererFormat(); format.scale = 1
-            url = UIGraphicsImageRenderer(size: size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }.jpegData(compressionQuality: 0.8).map { "data:image/jpeg;base64," + $0.base64EncodedString() }
-        }
-        guard let url else { return nil }; let result = AssetStore.store(url)
-        guard result == .stored || result == .already else { return nil }
-        let id = AssetStore.id(of: url); change { $0.keepPicture(OwnPicture(id: id, name: "My picture")) }
-        return "asset:" + id
+        let used = data.picturesInUse, name = book.currentID, folder = AssetStore.assetsFolder       // of the account that chose it, whichever is open when it is done
+        do {
+            let id = try await Task.detached { try PictureIntake.keep(raw, in: folder, inUse: used) }.value
+            guard book.currentID == name else { return nil }; change { $0.keepPicture(OwnPicture(id: id, name: "My picture")) }; return "asset:" + id
+        } catch PictureIntake.Refused.full { notice = Notice(text: "There is no room for more pictures. Remove some from My Library first.") } catch { notice = Notice(text: "That picture could not be read.") }
+        return nil
     }
 }
 

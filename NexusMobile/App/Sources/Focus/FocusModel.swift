@@ -47,7 +47,7 @@ extension MobileModel {
 
     // MARK: Widgets
 
-    private static let glance = Glance.folder(group: Bundle.main.object(forInfoDictionaryKey: "NexusGroup") as? String)
+    private static let glance = Glance.folder(group: Bundle.main.object(forInfoDictionaryKey: "NexusGroup") as? String, part: Bundle.main.object(forInfoDictionaryKey: "NexusPart") as? String)
     /// Leaves what widgets show, and has them drawn again only when it says something new. iOS counts how often that is asked.
     func leaveGlance() {
         guard Launch.now == nil, let folder = Self.glance else { return }

@@ -157,6 +157,11 @@
     await d1.store.enrolLook(HOST, 1000);
     let look = (await d1.store.getLook()).values;
     check('the first connection stamps the look the student already chose', look['app:look|theme'].v === 'midnight' && look['app:look|theme'].at[0] === 1000, look);
+    const fresh = await device('ext-new');      // nobody chose anything here yet
+    await fresh.store.setSettings((s) => ({ ...s, features: { ...s.features, desk: true } })); await fresh.store.enrolLook(HOST, 9000);
+    check('the theme everybody starts with is not sent as a choice', !('app:look|theme' in (await fresh.store.getLook()).values), (await fresh.store.getLook()).values);
+    await fresh.store.absorbLook(S.outgoing(await d1.store.getLook()));
+    check('and the one chosen earlier on the other side is taken', (await fresh.store.getSettings()).themeId === 'midnight');
     await d1.store.setSettings((s) => ({ ...s, themeId: 'paper', overrides: { accent: '#AA5500' } }));
     look = (await d1.store.getLook()).values;
     check('switching theme and accent stamps both', look['app:look|theme'].v === 'paper' && look['app:look|accent'].v === '#aa5500', look);

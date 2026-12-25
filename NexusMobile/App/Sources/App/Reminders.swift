@@ -37,7 +37,10 @@ import NexusCore
     /// Another account is opened, or this one is removed: what it already showed goes as well as what it planned.
     func clear() { pending?.cancel(); center.removeAllPendingNotificationRequests(); center.removeAllDeliveredNotifications() }
     private func fill(_ m: MobileModel) async {
-            center.removePendingNotificationRequests(withIdentifiers: await center.pendingNotificationRequests().map(\.identifier).filter { $0 != FocusAlert.id && !$0.hasPrefix("later-") })
+            // What is planned is planned anew. What was asked for again stays while its work does, and what is done need not be read about on the lock screen.
+            func isOver(_ r: UNNotificationRequest) -> Bool { !NotificationPlanner.isWanted((r.content.userInfo["link"] as? String).flatMap(URL.init(string:)).flatMap(DeepLink.init), in: m.data) }
+            center.removePendingNotificationRequests(withIdentifiers: await center.pendingNotificationRequests().filter { $0.identifier != FocusAlert.id && (!$0.identifier.hasPrefix("later-") || isOver($0)) }.map(\.identifier))
+            center.removeDeliveredNotifications(withIdentifiers: await center.deliveredNotifications().map(\.request).filter { $0.content.categoryIdentifier == "work" && isOver($0) }.map(\.identifier))
             guard await allowed() == true, !Task.isCancelled else { return }
             for n in NotificationPlanner.plan(m.data, now: Date(), calendar: m.calendar) {
                 let c = UNMutableNotificationContent(); c.title = n.title; c.body = n.body; c.sound = n.silent ? nil : .default; c.interruptionLevel = n.silent ? .passive : .active; c.threadIdentifier = n.kind.rawValue
@@ -51,7 +54,7 @@ import NexusCore
     /// Touched, or answered where it stands.
     nonisolated func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async {
         let content = r.notification.request.content, link = (content.userInfo["link"] as? String).flatMap(URL.init(string:)).flatMap(DeepLink.init)
-        if r.actionIdentifier == "later" { try? await c.add(UNNotificationRequest(identifier: "later-" + r.notification.request.identifier, content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3600, repeats: false))); return }
+        if r.actionIdentifier == "later" { try? await c.add(UNNotificationRequest(identifier: NotificationPlanner.later(r.notification.request.identifier), content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3600, repeats: false))); return }
         guard let link else { return }
         await answered(link, done: r.actionIdentifier == "done")
     }

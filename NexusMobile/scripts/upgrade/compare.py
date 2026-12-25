@@ -16,7 +16,7 @@ if scheme == 'NexusMobile':
         (ta, ra), (tb, rb) = rows(old), rows(new); name = db.split('/')[-2][:8]
         check(f'{name}: no table is gone', set(ta) <= set(tb), set(ta) - set(tb)); gone = [k for k in ra if k not in rb]; check(f'{name}: all {len(ra)} records are there', not gone, gone)
         # Reading Schoology again after the update stamps what it read; what a person made or did must be identical.
-        TIMES = {'updatedAt', 'modifiedAt', 'lastSeen', 'lastSync', 'fetchedAt', 'seenAt', 'readAt', 'dueText'}        # dueText: Schoology's own words, which differ between its pages
+        TIMES = {'checkedAt', 'updatedAt', 'modifiedAt', 'lastSeen', 'lastSync', 'fetchedAt', 'seenAt', 'readAt', 'dueText'}        # dueText: Schoology's own words, which differ between its pages
         changed = [f'{k[0]} {x}' for k in ra if k in rb for x in lost(ra[k], rb[k]) if x.split(':')[0].split('.')[-1] not in TIMES]; check(f'{name}: and none has another value', not changed, changed)
     for f in [os.path.relpath(p, old) for p in glob.glob(f'{old}/{root}**/*', recursive=True) if os.path.isfile(p) and 'sqlite' not in p]:
         n = f.split('/')[-1]; there = os.path.exists(f'{new}/{f}'); check(f'file kept: {n}', there)

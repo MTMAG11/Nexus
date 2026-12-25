@@ -14,7 +14,7 @@ final class AppearanceTests: PhoneCase {
     }
     func testArtworkGoesOnACourseAndBehindThePages() {
         launch(); app.buttons["settings"].tap(); press("appearance"); app.segmentedControls.buttons["Artwork"].tap(); sleep(2); shot("library-artwork"); let f = app.searchFields.firstMatch; focus(f); f.typeText("horizon"); still(el("art-event-horizon")).tap()
-        XCTAssertFalse(still(app.buttons["apply"]).isEnabled, "nothing is chosen yet"); press("put-Algebra 2"); press("put-pages"); app.buttons["Star"].tap(); sleep(2); shot("art-stage"); app.buttons["apply"].tap(); gone("stage-art")
+        XCTAssertFalse(still(app.buttons["apply"]).isEnabled, "nothing is chosen yet"); let shown = el("stage-art").label; app.buttons["Next picture"].tap(); XCTAssertNotEqual(el("stage-art").label, shown, "the next one, without going back"); app.buttons["Previous picture"].tap(); XCTAssertEqual(el("stage-art").label, shown); press("put-Algebra 2"); press("put-pages"); app.buttons["Star"].tap(); sleep(2); shot("art-stage"); app.buttons["apply"].tap(); gone("stage-art")
         app.segmentedControls.buttons["My Library"].tap(); see("art-event-horizon", 8, "the star keeps it"); shot("library-mine"); again(); shot("own-back"); tab("Courses"); sleep(1); shot("own-back-courses")
         press("course-Algebra 2"); app.buttons["course-options"].tap(); app.buttons["Customize"].tap(); press("choose-art"); XCTAssertTrue(see("art-neon-alley").exists); let g = app.searchFields.firstMatch; focus(g); g.typeText("horizon"); XCTAssertTrue(still(el("art-event-horizon")).isSelected, "the course has the picture")
     }

@@ -4,12 +4,13 @@
   /lab/set?sso=off|silent|ask     the school's own form, or another site that knows the person: at once by redirects, or by asking which account
   /lab/set?search=off             the school search does not answer (or search=slow: takes six seconds for more than three letters)
   /lab/set?down=on                every connection breaks off, as when a phone loses its signal
+  /lab/asked                      how often each page was asked for since the start
   /lab/posts                      how many forms have arrived
   /lab/expire?<user>              that person's sign-in ends
 """
 import json, http.server, urllib.parse, os, sys, time
 D = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pages.json')))
-USERS = {'alice': '4242', 'bob': '5353'}; posts = []; live = {}       # every sign-in has its own token, so an old cookie is never taken for a new one
+USERS = {'alice': '4242', 'bob': '5353'}; posts = []; asked = {}; live = {}       # every sign-in has its own token, so an old cookie is never taken for a new one
 START = {'cookie': 'lasting', 'sso': 'off', 'search': 'on', 'down': 'off'}; SET = dict(START)
 SCHOOLS = [('1001', 'Alder High School', 'Alder, OR 97000', 'lab.schoology.com'), ('1002', 'Alder Middle School', 'Alder, OR 97000', ''), ('1003', 'Alderwood Academy', 'Alderwood, WA 98000', 'lms.alderwood.edu'), ('1004', 'Birch Elementary', 'Birch, OH 43000', 'birch.schoology.com')]
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8765      # one each for tests that run at the same time
@@ -47,8 +48,10 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         u = urllib.parse.urlparse(self.path); key = u.path + ('?' + u.query if u.query and u.path.endswith('materials') else '')
         if u.path == '/lab/expire': [live.pop(t) for t in [t for t, w in live.items() if w == u.query]]; return self.out(200, 'expired')
-        if u.path == '/lab/reset': live.clear(); posts.clear(); SET.update(START); return self.out(200, 'ok')
+        if u.path == '/lab/reset': live.clear(); posts.clear(); asked.clear(); SET.update(START); return self.out(200, 'ok')
         if u.path == '/lab/set': SET.update({k: v[0] for k, v in urllib.parse.parse_qs(u.query).items() if k in START}); return self.out(200, json.dumps(SET))
+        if u.path == '/lab/asked': return self.out(200, json.dumps(asked))
+        asked[key] = asked.get(key, 0) + 1
         if u.path == '/lab/posts': return self.out(200, str(len(posts)))
         if SET['down'] == 'on': return self.connection.close()
         if u.path == '/lab/school.ics':

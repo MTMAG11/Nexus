@@ -22,6 +22,16 @@ import NexusCore
     }
     func close() { browser?.end(); browser = nil; open = nil }
     /// The student changed something in Nexus: the extension hears of it at once.
+    /// The app has read, or its answer about grades is another one.
+    func nudge() { browser?.tell() }
+    func wake() { browser?.wake(); browser?.tell() }
+    /// What the extension keeps, fresh, for a backup. It is woken for that; when it does not answer, what it gave last is used.
+    func gather(_ m: MobileModel) async {
+        guard m.book.current?.webSession != nil else { return }
+        fit(m); m.wantsExtensionBackup = true; browser?.wake()
+        for n in 0..<48 where m.wantsExtensionBackup { if n % 8 == 0 { wake() }; try? await Task.sleep(for: .milliseconds(250)) }
+        m.wantsExtensionBackup = false
+    }
     func tell(_ version: Int) { guard version != told else { return }; told = version; browser?.tell() }
 }
 

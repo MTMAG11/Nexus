@@ -23,6 +23,19 @@ final class ReminderTests: XCTestCase {
         var t = TaskItem(title: "Bins"); t.dueDate = at("2026-10-06", 1380); t.hasTime = true; d.tasks = [t]; let bins = plan(d, at("2026-10-05", 600)).first { $0.kind == .tasks }; XCTAssertEqual(bins?.date, t.dueDate); XCTAssertEqual(bins?.silent, true)
         d.preferences.quietUntil = d.preferences.quietFrom; XCTAssertEqual(plan(d, at("2026-10-05", 600)).filter(\.silent).count, 0, "from ten to ten is no quiet time")
     }
+    /// Two pieces of work may have the same name; one piece with two warnings in the same minute is one.
+    func testTwoOfTheSameNameAreTwo() {
+        var d = data([("Homework", at("2026-10-07", 1439), true), ("Homework", at("2026-10-07", 1439), true)]); XCTAssertEqual(plan(d, at("2026-10-05", 600)).map(\.title), ["2 due soon"])
+        d = data([("Essay", at("2026-10-07", 390), true)]); d.preferences.quietFrom = 22 * 60; d.preferences.quietUntil = 7 * 60; d.preferences.leadHours = 2; d.preferences.secondLeadHours = 1; XCTAssertEqual(plan(d, at("2026-10-05", 600)).map(\.title), ["Assignment due soon"])
+    }
+    /// "In an hour" ends with the work it was about, and with reminders being switched off.
+    func testAskedForAgainOnlyWhileItIsToBeDone() {
+        var d = data([("Essay", at("2026-10-07", 1439), true)]); let t = TaskItem(title: "Mine"); d.tasks = [t]; let a = DeepLink.assignment(d.assignments[0].id), b = DeepLink.task(t.id)
+        XCTAssertTrue(NotificationPlanner.isWanted(a, in: d)); XCTAssertTrue(NotificationPlanner.isWanted(b, in: d)); XCTAssertTrue(NotificationPlanner.isWanted(.today, in: d)); XCTAssertTrue(NotificationPlanner.isWanted(nil, in: d))
+        d.tasks[0].completedAt = Date(); d.assignments[0].deletedAt = Date(); XCTAssertFalse(NotificationPlanner.isWanted(a, in: d)); XCTAssertFalse(NotificationPlanner.isWanted(b, in: d))
+        XCTAssertFalse(NotificationPlanner.isWanted(.assignment(UUID()), in: d), "another account's, or gone"); d.preferences.notificationsEnabled = false; XCTAssertFalse(NotificationPlanner.isWanted(.today, in: d))
+        XCTAssertEqual(NotificationPlanner.later(NotificationPlanner.later("x")), "later-x")
+    }
     func testASecondWarning() {
         var d = data([("Essay", at("2026-10-07", 1439), true)]); d.preferences.secondLeadHours = 2
         XCTAssertEqual(plan(d, at("2026-10-05", 600)).map(\.date), [at("2026-10-06", 1439), at("2026-10-07", 1319)]); d.preferences.secondLeadHours = 24; XCTAssertEqual(plan(d, at("2026-10-05", 600)).count, 1)

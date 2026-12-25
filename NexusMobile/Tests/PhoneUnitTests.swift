@@ -153,7 +153,7 @@ import NexusCore
             m.change { d in d.courses[0].cover = "asset:" + AssetStore.id(of: p); d.preferences.gpa = [d.courses[0].id.uuidString: GPACourse(level: "ap", credits: 2)]; d.preferences.leadHours = 48 }
             let was = m.data, grades = recorded(m), history = try GradeHistory.read(in: m.home!.appendingPathComponent("Grades")); XCTAssertFalse(history.isEmpty)
             for lock in [nil, "a long password"] {
-                let f = try m.exportBackup(password: lock); m.startSample(.empty); XCTAssertTrue(m.data.assignments.isEmpty)
+                let f = try await m.exportBackup(password: lock); m.startSample(.empty); XCTAssertTrue(m.data.assignments.isEmpty)
                 if lock != nil { do { try await m.restoreBackup(f, password: "the wrong one"); XCTFail() } catch { XCTAssertTrue(m.data.assignments.isEmpty) } }
                 try await m.restoreBackup(f, password: lock)
                 XCTAssertEqual(m.data.courses, was.courses); XCTAssertEqual(m.data.assignments, was.assignments); XCTAssertEqual(m.data.tasks, was.tasks); XCTAssertEqual(m.data.events, was.events); XCTAssertEqual(m.data.timetables, was.timetables)

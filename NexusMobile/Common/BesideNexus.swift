@@ -11,7 +11,7 @@ enum BesideNexus {
         one.lock(); defer { one.unlock() }
         var lab = LabHost(); AppPaths.productName = "Nexus"
         guard let asked, JSONSerialization.isValidJSONObject(asked), let raw = try? JSONSerialization.data(withJSONObject: asked),
-              let shelf = ExtensionShelf(group: Bundle.main.object(forInfoDictionaryKey: "NexusGroup") as? String),
+              let shelf = ExtensionShelf(group: Bundle.main.object(forInfoDictionaryKey: "NexusGroup") as? String, part: Bundle.main.object(forInfoDictionaryKey: "NexusPart") as? String),
               let out = try? JSONEncoder().encode(shelf.answer(lab.seen(raw))), let o = try? JSONSerialization.jsonObject(with: lab.said(out)) as? [String: Any] else { return nobody }
         return o
     }

@@ -602,3 +602,19 @@ gaps in Mobile. The owner allowed use of the Nexus apps on their phone and a dev
 - **Not explained:** once, the combined app kept XCTest waiting for an animation to end during sign-in. Three later runs, one with a sampler waiting for it, were quiet. Seen only while the Mac was overloaded.
 - **GitHub had been red for this branch** (a repository check and a line an older Swift could not read) while everything passed here. Both fixed.
 - The class countdown was watched on the Lock Screen: it goes on to the next class by itself, once.
+
+## 2026-12-25, night: one app instead of two (Claude Opus 5.6, Claude Code)
+
+The owner chose one app. Joined before anything new was built: one reader, one answer about grades, one record of them; and moving over from both apps. `docs/mobile-one-app.md`.
+- **The school is asked once.** The app hands what it read to the extension inside it. Counted at the invented school, not assumed.
+- **A copy of the owner's real phone data** was opened by the combined app in a simulator and compared value by value: nothing lost. The copy in the simulator was removed after.
+- **Found by the upgrade check:** an extension that joins Nexus for the first time sent "system", the theme everybody starts with, as if it had been chosen, stamped now, and so replaced the theme chosen in Nexus. It concerned
+  every product, also Chrome with Desk. It is no longer sent; a theme somebody chose still is.
+- **Found by the audit of the last days' work:** a device whose clock had once been ahead was not heard again until that time came; snoozed alerts came back or were doubled; the app and the older apps shared one folder for widgets; widget
+  contents were readable on a locked phone; large moving pictures were refused rather than made smaller; a picture being saved could go to the account chosen meanwhile. All fixed, with tests. Nothing found wrong in school breaks.
+- **An extension asked often enough never answered:** each request put its work off again. Only seen because the combined app asks often.
+- iOS 18.4 for every target; three iPads that have iOS 17 or 18.0 as their last cannot run it (`docs/mobile.md`).
+- **Everyday use:** quick add, search, swipes, several at once, undo, notes and timer were there already on the phone. Missing was dragging: own tasks can be dropped on a day of the week strip or the month. School's deadlines stay where the school put them.
+- **Library:** six pictures looked poor when looked at and were drawn again; sections by style, larger pictures, arrows to the next one. Phone and Desk.
+- **Mistakes on the way.** A setting meant to halve the app for the phone changed nothing and was taken out. Two browser checks run at once met on one port; run again one after the other. A debug picture of Desk's settings had been photographing the menu
+  bar icon.

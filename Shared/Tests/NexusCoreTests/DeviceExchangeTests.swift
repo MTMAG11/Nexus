@@ -39,6 +39,13 @@ import XCTest
     private func seen(_ d: Device) -> GradeSnapshot? { DeviceExchange.grades(home: d.home, account: account) }
     private func held(_ d: Device) -> GradeSnapshot? { GradeShare.read(in: d.home.appendingPathComponent("Grades")) }
 
+    /// A desk whose clock ran a day ahead sends its reading, and is put right: what it reads next arrives now, not tomorrow.
+    func testAClockThatWasAheadIsHeardAgain() async throws {
+        let desk = try device(), phone = try device(), t = Memory(), now = Date()
+        try desk.store.mutate { ExtensionImport.apply(self.work(), to: &$0, now: now.addingTimeInterval(86_400)) }; try await sync(desk, t); try await sync(phone, t); XCTAssertEqual(phone.store.data.assignments.map(\.title), ["Lab report"])
+        try desk.store.mutate { d in d.syncRuns.removeAll(); ExtensionImport.apply(self.work("Lab report, part two"), to: &d, now: now.addingTimeInterval(60)) }; try await sync(desk, t)
+        try await sync(phone, t); XCTAssertEqual(phone.store.data.assignments.map(\.title), ["Lab report, part two"]); let r = try await sync(phone, t); XCTAssertFalse(r.changed, "and once")
+    }
     func testEverythingArrivesOnceAndRepeatingChangesNothing() async throws {
         let desk = try device(), phone = try device(), t = Memory()
         try desk.store.mutate { d in ExtensionImport.apply(self.work(), to: &d) }

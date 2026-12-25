@@ -38,7 +38,7 @@ struct LibraryView: View {
             ScrollView {
                 switch part {
                 case .themes: grid(themes) { t in ThemeCell(id: t) }.padding(20)
-                case .artwork: grid(ArtLibrary.search(query, collection: group)) { a in ArtCell(piece: .init(ref: "lib:" + a.id, title: a.title)) { stage = $0 } }.padding(20)
+                case .artwork: artwork.padding(20)
                 case .mine: mine.padding(20)
                 }
             }
@@ -59,6 +59,13 @@ struct LibraryView: View {
     private func grid<T: Hashable, V: View>(_ list: [T], @ViewBuilder _ cell: @escaping (T) -> V) -> some View {
         Group { if list.isEmpty { Text("Nothing found. Try another word.").foregroundStyle(desk.muted).frame(maxWidth: .infinity, minHeight: 200) } else { LazyVGrid(columns: columns, spacing: 18) { ForEach(list, id: \.self) { cell($0) } } } }
     }
+    /// Style after style, to wander through; one style or what was searched for as one wall.
+    @ViewBuilder private var artwork: some View {
+        if group == nil, query.isEmpty {
+            LazyVStack(alignment: .leading, spacing: 26) { ForEach(ArtLibrary.collections, id: \.id) { c in block(c.name) { wall(ArtLibrary.search("", collection: c.id)) } } }
+        } else { let list = ArtLibrary.search(query, collection: group); if list.isEmpty { grid(list) { _ in EmptyView() } } else { wall(list) } }
+    }
+    private func wall(_ list: [ArtItem]) -> some View { LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 16)], spacing: 18) { ForEach(list) { a in ArtCell(piece: .init(ref: "lib:" + a.id, title: a.title), height: 140) { stage = $0 } } } }
     private var chips: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 7) {
@@ -128,13 +135,8 @@ extension AppModel {
     func keepPicture(at url: URL) -> Bool {
         let open = url.startAccessingSecurityScopedResource(); defer { if open { url.stopAccessingSecurityScopedResource() } }
         guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size < 60_000_000, let raw = try? Data(contentsOf: url) else { return false }
-        var text: String?
-        if raw.starts(with: Array("GIF8".utf8)), raw.count < 2_000_000 { text = "data:image/gif;base64," + raw.base64EncodedString() }
-        else if let s = CGImageSourceCreateWithData(raw as CFData, nil), let i = CGImageSourceCreateThumbnailAtIndex(s, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 1600] as CFDictionary) {
-            text = NSBitmapImageRep(cgImage: i).representation(using: .jpeg, properties: [.compressionFactor: 0.8]).map { "data:image/jpeg;base64," + $0.base64EncodedString() }
-        }
-        guard let text else { return false }; let r = AssetStore.store(text); guard r == .stored || r == .already else { return false }
-        edit { $0.keepPicture(OwnPicture(id: AssetStore.id(of: text), name: String(url.deletingPathExtension().lastPathComponent.prefix(60)))) }
+        guard let id = try? PictureIntake.keep(raw, inUse: data.picturesInUse) else { return false }
+        edit { $0.keepPicture(OwnPicture(id: id, name: String(url.deletingPathExtension().lastPathComponent.prefix(60)))) }
         return true
     }
 }
@@ -186,11 +188,11 @@ private struct ThemeCell: View {
 
 private struct ArtCell: View {
     @Environment(\.desk) private var desk
-    var piece: LibraryView.Piece, open: (LibraryView.Piece) -> Void
+    var piece: LibraryView.Piece, height: CGFloat = 100, open: (LibraryView.Piece) -> Void
     @State private var hover = false
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Button { open(piece) } label: { CoverView(course: piece.course(), still: !hover).frame(height: 100).clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous)).overlay { RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(hover ? desk.accent : .clear, lineWidth: 2) }.contentShape(Rectangle()) }
+            Button { open(piece) } label: { CoverView(course: piece.course(), still: !hover).frame(height: height).clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous)).overlay { RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(hover ? desk.accent : .clear, lineWidth: 2) }.contentShape(Rectangle()) }
                 .buttonStyle(.plain).accessibilityLabel(piece.title).overlay(alignment: .topTrailing) { if let a = piece.item { StarButton(key: a.id, shown: hover) } }
             Text(piece.title).font(.system(size: 12.5, weight: .medium)).lineLimit(1).accessibilityHidden(true)
         }
@@ -205,7 +207,8 @@ private struct ArtStage: View {
     @Environment(\.desk) private var desk
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
-    var piece: LibraryView.Piece
+    @State private var piece: LibraryView.Piece
+    init(piece: LibraryView.Piece) { _piece = State(initialValue: piece) }
     @State private var focus = ArtFocus()
     @State private var from: ArtFocus?
     @State private var on: Set<UUID> = []
@@ -223,7 +226,10 @@ private struct ArtStage: View {
                     .gesture(DragGesture(minimumDistance: 2).onChanged { v in drag(v.translation, in: g.size) }.onEnded { _ in from = nil })
             }
             .aspectRatio(2.5, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)).help("Drag to move it").accessibilityElement(children: .ignore).accessibilityLabel(piece.title)
-            HStack { Text(piece.title).font(desk.font(17, .semibold)); Spacer(); Text("Zoom").foregroundStyle(desk.muted); Slider(value: $focus.zoom, in: 1...3).frame(width: 160).accessibilityLabel("Zoom") }
+            HStack {
+                Button { step(-1) } label: { Image(systemName: "chevron.left") }.keyboardShortcut(.leftArrow, modifiers: []).help("Previous picture").accessibilityLabel("Previous picture")
+                Button { step(1) } label: { Image(systemName: "chevron.right") }.keyboardShortcut(.rightArrow, modifiers: []).help("Next picture").accessibilityLabel("Next picture")
+                Text(piece.title).font(desk.font(17, .semibold)); Spacer(); Text("Zoom").foregroundStyle(desk.muted); Slider(value: $focus.zoom, in: 1...3).frame(width: 160).accessibilityLabel("Zoom") }
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 8)], spacing: 8) {
                     ForEach(model.data.courses.filter { !$0.archived && $0.hidden != true }) { c in choice(model.courseLabel(c), on.contains(c.id), Color(hex: c.colorHex)) { if on.remove(c.id) == nil { on.insert(c.id) } } }
@@ -234,6 +240,13 @@ private struct ArtStage: View {
             HStack { Spacer(); Button("Close") { dismiss() }.keyboardShortcut(.cancelAction); Button("Apply") { model.edit { $0.place(piece.ref, on: on, focus: focus, behindPages: pages, systemIsDark: scheme == .dark) }; dismiss() }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).disabled(on.isEmpty && !pages) }
         }
         .padding(20).frame(width: 620).background(desk.bg).foregroundStyle(desk.text)
+    }
+    /// The one beside it, without going back. Where it goes stays chosen.
+    private func step(_ n: Int) {
+        let own: [LibraryView.Piece] = (model.data.preferences.pictures ?? []).map { LibraryView.Piece(ref: "asset:" + $0.id, title: $0.name) }
+        let all: [LibraryView.Piece] = piece.item == nil ? own : ArtLibrary.all.map { LibraryView.Piece(ref: "lib:" + $0.id, title: $0.title) }
+        guard let i = all.firstIndex(where: { $0.ref == piece.ref }) else { return }
+        piece = all[(i + n + all.count) % all.count]; focus = ArtFocus()
     }
     private func choice(_ name: String, _ chosen: Bool, _ color: Color, _ tap: @escaping () -> Void) -> some View {
         Button(action: tap) { HStack(spacing: 7) { Image(systemName: chosen ? "checkmark.circle.fill" : "circle").foregroundStyle(color); Text(name).lineLimit(1); Spacer(minLength: 0) }.padding(.horizontal, 10).padding(.vertical, 8).background(desk.surface, in: RoundedRectangle(cornerRadius: 8)).overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(chosen ? color : desk.border, lineWidth: chosen ? 2 : 1) }.contentShape(Rectangle()) }

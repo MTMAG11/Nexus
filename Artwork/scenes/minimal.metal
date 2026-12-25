@@ -9,9 +9,14 @@ SCENE(still_life) {
 
 /// Layers of cut paper, each throwing a shadow on the next.
 SCENE(cut_paper) {
-  uint cols[8] = { 0xfdf3e3, 0xf9d9b0, 0xf4a97c, 0xe8735f, 0xb94a62, 0x6f3a63, 0x3a2c55, 0x1c1a38 }; float3 c = lin(cols[0]) * (1.0 + 0.10 * sin(TAU * t)); float2 q = p - float2(0.45, 0);
-  for (int l = 0; l < 7; l++) { float w = TAU * t + l * 0.7; float2 k = q + 0.035 * float2(cos(w), sin(w)) * (l + 1) / 7; float an = atan2(k.y, k.x * 0.62); float r = length(float2(k.x * 0.62, k.y)); float R = 0.24 + (6 - l) * 0.0 + l * 0.165 ; float2 cc = float2(cos(an), sin(an)); R += 0.17 * (vn(cc * 1.7 + l * 5.1) - 0.5) + 0.06 * (vn(cc * 4.2 + l * 9.3) - 0.5) ; float d = R - r; float2 k2 = k + float2(0.028, -0.045); float an2 = atan2(k2.y, k2.x * 0.62); float2 c2 = float2(cos(an2), sin(an2)); float R2 = 0.24 + l * 0.165 + 0.17 * (vn(c2 * 1.7 + l * 5.1) - 0.5) + 0.06 * (vn(c2 * 4.2 + l * 9.3) - 0.5); float sd = R2 - length(float2(k2.x * 0.62, k2.y));
-    (void)sd; float m = fill(d, 0.004); float3 pc = lin(cols[l + 1]) * (0.965 + 0.07 * vn(p * 90 + l * 3)); pc += 0.05 * fill(abs(d) - 0.004, 0.004); c *= 1 - 0.50 * ss(-0.075, 0.02, -(R2 - length(float2(k2.x * 0.62, k2.y)))) * (1 - m); c = mix(c, pc, m); }
+  float w = TAU * t; float3 c = lin(0xfde6c8) * (0.97 + 0.05 * vn(p * 90)); float2 su = p - float2(0.55, 0.30);
+  uint sun[3] = { 0xfbd3a0, 0xf8b67c, 0xf5895c }; for (int i = 0; i < 3; i++) { float R = 0.62 - i * 0.17; c *= 1 - 0.34 * ss(R + 0.05, R - 0.02, length(su - float2(0.02, -0.035))) * ss(R - 0.004, R + 0.004, length(su)); c = mix(c, lin(sun[i]) * (0.965 + 0.07 * vn(p * 90 + i)), fill(length(su) - R)); }
+  uint cols[6] = { 0xf0a093, 0xdc6f7d, 0xb04f7a, 0x7c3f78, 0x4d2f66, 0x2a2048 };
+  for (int l = 0; l < 6; l++) { float z = l / 5.0, sh = l * 2.37;
+    for (int k = 0; k < 2; k++) if ((l == 1 && k == 0) || (l == 2 && k == 1)) { float2 q = p - float2((k ? -1.25 : -0.35) + 0.07 * sin(w + k * 2), k ? 0.42 : 0.66); float R = k ? 1.0 : 0.75; q /= R; for (int e = 0; e < 2; e++) { float2 g = e ? q : q - float2(0.02, -0.04); float d = max(min(min(length(g - float2(-0.17, 0.02)) - 0.10, length(g - float2(0.0, 0.07)) - 0.15), min(length(g - float2(0.18, 0.02)) - 0.11, rbox(g - float2(0, -0.03), float2(0.33, 0.055), 0.05))), -(g.y + 0.08)); if (e) c = mix(c, lin(0xfffaf2) * (0.965 + 0.06 * vn(p * 90)), fill(d, 0.005)); else c *= 1 - 0.32 * ss(0.05, -0.02, d); } }
+    float m = 0; for (int e = 0; e < 2; e++) { float2 q = e ? p : p - float2(0.022, 0.05); float x = q.x + 0.05 * sin(w + l * 1.1) * (0.3 + z); float h = mix(0.16, -0.80, z) + mix(0.17, 0.11, z) * sin(x * mix(1.5, 2.3, z) + sh * 3) + 0.06 * sin(x * mix(3.4, 4.6, z) + sh * 7); float d = q.y - h;
+      if (l >= 3) { float n = mix(2.1, 3.6, 1 - z) , i = floor(x * n + sh), f = (fract(x * n + sh) - 0.5) / n; float r = h11(i + sh); if (r > 0.42) { float xb = (i + 0.5 - sh) / n; float hb = mix(0.16, -0.80, z) + mix(0.17, 0.11, z) * sin(xb * mix(1.5, 2.3, z) + sh * 3) + 0.06 * sin(xb * mix(3.4, 4.6, z) + sh * 7); float H = 0.20 + 0.16 * r, y = (q.y - hb + 0.02) / H; float tr = 1e3; for (int s = 0; s < 3; s++) { float y0 = 0.15 + s * 0.25; tr = min(tr, max(abs(f) - H * 0.30 * (1 - s * 0.22) * (y0 + 0.38 - y) / 0.38, (y0 - y) * H)); } tr = min(tr, max(abs(f) - 0.012, abs(q.y - hb) - H * 0.2)); d = min(d, tr * 0.8); } }
+      if (e) { m = fill(d); c = mix(c, lin(cols[l]) * (0.955 + 0.09 * vn(p * 90 + l * 3)) + 0.05 * fill(abs(d + 0.005) - 0.004), m); } else c *= 1 - 0.42 * ss(0.05, -0.03, d); } }
   return c;
 }
 

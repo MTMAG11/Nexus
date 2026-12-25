@@ -183,7 +183,7 @@ enum DemoData {
                 UserDefaults.standard.set(tab, forKey: "settingsTab"); model.section = .settings; try? await Task.sleep(for: .seconds(2.5)); NSApp.activate()
                 FileHandle.standardError.write(Data(("windows: " + NSApp.windows.map { "\($0.title) \($0.isVisible) \(Int($0.frame.width))" }.joined(separator: "; ") + "\n").utf8))
                 if let t = env["NEXUSDESK_TRY"] { model.tryingTheme = t }; try? await Task.sleep(for: .seconds(1.5))
-                if let w = NSApp.windows.last(where: { $0.isVisible && $0.title != "Nexus Desk" }), let v = w.contentView?.superview, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
+                if let w = NSApp.windows.first(where: { $0.isVisible && $0.title == tab }), let v = w.contentView?.superview, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
                     v.cacheDisplay(in: v.bounds, to: rep); try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/settings.png"))
                 }
                 NSApp.terminate(nil); return

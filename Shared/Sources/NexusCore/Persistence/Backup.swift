@@ -15,6 +15,7 @@ public struct BackupFile: Codable {
     var owners: Set<String> {
         var out = Set(data.sharedValues.map(\.account)); if let a = data.syncLink?.account { out = [a.scope] }       // a file that says so itself may hold an earlier account's marks
         if let a = beside?.grades?.account { out.insert(a.scope) }
+        for t in beside?.extensions ?? [] { out.formUnion(ExtensionKeeping.owners(of: t) ?? []) }
         return out
     }
     /// The schools its schoolwork came from.
@@ -33,18 +34,22 @@ public struct BackupExtras: Codable, Equatable {
     public var grades: GradeSnapshot?
     public var history: [GradeReading]?
     public var pictures: [String]?
+    /// What the extension inside the app keeps, as its own backup files. Older versions pass over it.
+    public var extensions: [String]?
 
     /// This device's own readings and the pictures in use. What another device gave is that device's to keep.
     public static func gather(_ data: AppData, home: URL) throws -> BackupExtras {
         let folder = home.appendingPathComponent("Grades"), assets = home.appendingPathComponent("Assets")
         let used = data.picturesInUse
-        return BackupExtras(grades: GradeShare.read(in: folder), history: try GradeHistory.read(in: folder), pictures: used.sorted().compactMap { AssetStore.read($0, in: assets) })
+        return BackupExtras(grades: GradeShare.read(in: folder), history: try GradeHistory.read(in: folder), pictures: used.sorted().compactMap { AssetStore.read($0, in: assets) },
+                            extensions: { $0.isEmpty ? nil : $0 }(ExtensionKeeping(home).all))
     }
     /// Puts them back beside what is there. Readings are added to, never replaced: a restore cannot shorten a history.
     public func put(home: URL, account: SyncAccount?) throws {
         let folder = home.appendingPathComponent("Grades"), assets = home.appendingPathComponent("Assets")
         for p in pictures ?? [] where AssetStore.isPicture(p) { if AssetStore.store(p, in: assets, owner: account?.scope) == .full { throw StoreError("There is no room for the pictures in this backup.") } }
         try GradeHistory.add((history ?? []).filter(\.isSound), in: folder)
+        if let account { for t in extensions ?? [] { try ExtensionKeeping(home).put(t, prefer: "file", for: account) } }
         guard var g = grades.flatMap({ try? JSONEncoder().encode($0) }).flatMap(GradeShare.validate), g.account == nil || g.account == account else { return }
         g.account = account
         guard let all = GradeShare.merged([GradeShare.read(in: folder), g].compactMap { $0 }), GradeShare.write(all, to: folder) else { throw StoreError("The recorded grades could not be put back.") }

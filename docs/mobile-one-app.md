@@ -1,7 +1,7 @@
 # One Nexus app on iPhone, or two?
 
-Written 2026-12-25 from a working proof of concept: the target `NexusOne` on `feature/mobile-alpha`. **Recommendation: one app.** Whether to do it is the owner's decision; until then
-Nexus Mobile, Enhanced Schoology and the Safari extension all stay as they are.
+**Decided by the owner on 2026-12-25: one app.** It is the target `NexusOne` on `feature/mobile-alpha`. The Safari extension stays, usable by itself. Nexus Mobile and Enhanced Schoology stay installed and are
+still built until the owner has moved over; nothing here removes either.
 
 ## What was built
 
@@ -35,19 +35,36 @@ All in simulators with an invented school. **It has not run on the real iPhone**
 | Student | Two icons, two sign-ins, two sets of settings; each asks again after being closed | One of each |
 | Data | Meet through a shared folder, when the native app next runs | Meet in memory, at once |
 | Free Apple account (three apps on a phone) | Two places | One |
-| iOS | Nexus Mobile 17.0; Enhanced Schoology 18.4 | 17.0; the Schoology tab from 18.4, plain Schoology pages before that |
+| iOS | 18.4 (Nexus Mobile asked for 17.0 until 25 December) | 18.4: what running the extension inside an app needs. Every iPhone that has iOS 17 can have it; of the iPads, the sixth generation, the 10.5-inch Pro and the second 12.9-inch Pro cannot |
 | If the extension's page breaks | Only that app is hurt | Only that tab: web content runs in a process of its own |
 | Work | Two of everything around the pages: accounts, first run, settings, tests | Once |
 
-## What has to be settled before it replaces the two
+## How it is joined
 
-1. **One reader.** Both the native reader and the extension read Schoology, so the school is asked twice. The extension should be told what the app has read already, or the other way round.
-2. **One consent for grades.** The extension keeps a grade history of its own. In one app it should follow the app's choice, and the two histories should be shown as one without rewriting either.
-3. **Moving over.** Enhanced Schoology's stored data, above all its grade history, must be carried across (its backup already holds it) before that app is retired.
-4. **Memory.** A web page and its extension beside the native screens: to be measured on a real phone.
-5. **App Store review** of an app with a web extension inside is unknown.
+**One reader.** The app reads Schoology; the extension inside it does not. The app's reader already runs the extension's own scanner, so what it finds is handed over whole (`One/Reading.swift`, `reading.json` in the
+account's folder) and the extension files it with its own code, at the time it was really read. A refresh asked for in the extension becomes a reading by the app. In Safari and Chrome the extension reads for itself, as before.
+`testReadsOnce` counts the requests at the invented school: opening the Schoology tab, coming back and restarting ask for nothing again. At the first sign-in only, the list of courses and the calendars are asked for twice (a quick
+look, then everything).
 
-## Order, if the owner agrees
+**One consent for grades.** The app's answer is the extension's. "No" sends no scores across at all; "stop, and erase" erases in both.
 
-Settle 1 and 2 behind the existing target; try it on the owner's phone; carry over the data; then `NexusOne` becomes Nexus Mobile and Enhanced Schoology stops being built. The Safari extension stays, for
-students who prefer Safari and for schools that refuse sign-in inside apps.
+**One history.** Readings are added to both sides at their own time, never replaced or made up. What the extension held before stays its own and stays there.
+
+**Two places in the shared folder.** With Nexus Mobile and the combined app both installed, each has its own folder for widgets and Safari (`NexusPart` in the Info.plist).
+
+## Moving over
+
+| From | How | Carries | Does not |
+|---|---|---|---|
+| Nexus Mobile | **The combined app installed as its update** (built with `NEXUS_ONE_AS=mobile`): same identity, same data, nothing copied | Everything, sign-ins included | |
+| Nexus Mobile | Its backup file, restored in the combined app | Work, marks, notes, courses, looks, pictures, recorded grades, focus sessions | Sign-ins, the code shared with other devices, a private calendar link. The question about grades is asked again |
+| Enhanced Schoology | The extension's own backup file, under Settings > Backups > Restore: "Add what this file holds?" | Every value the extension backs up, added beside what is there; once, however often it is done | The sign-in |
+
+`scripts/upgrade-check.sh <commit> NexusOne` fills an older Nexus Mobile in a simulator, installs the combined app over it and compares what is stored, value by value. Until the owner says so the combined app keeps an identity
+of its own on the phone ("Nexus One Dev") and touches neither of the others.
+
+## Still open
+
+1. **Memory** with a web page and its extension beside the native screens: to be measured on a real phone.
+2. **App Store review** of an app with a web extension inside is unknown.
+3. **On the owner's phone** none of this has been tried yet.

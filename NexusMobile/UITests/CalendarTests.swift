@@ -4,6 +4,11 @@ final class CalendarTests: PhoneCase {
     /// A finger from right to left at this height.
     private func drag(on y: CGFloat) { let o = app.coordinate(withNormalizedOffset: .zero), w = app.frame.width; o.withOffset(CGVector(dx: w * 0.8, dy: y)).press(forDuration: 0.05, thenDragTo: o.withOffset(CGVector(dx: w * 0.2, dy: y))) }
     /// Made in California, read in Auckland: the hour written does not move.
+    /// A task of one's own is carried to another day; Undo brings it back.
+    func testATaskIsCarriedToAnotherDay() {
+        launch(); press("add-task"); addTask("Carry me today"); addNow(); tab("Calendar"); app.segmentedControls.buttons["Day"].tap(); let task = see("top-Carry me"), days = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'day-' AND selected == false"))
+        let to = days.element(boundBy: 2); task.press(forDuration: 0.8, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.6); gone("top-Carry me"); to.tap(); see("top-Carry me"); shot("carried")
+    }
     func testNewEventSurvivesTravel() {
         launch(); tab("Calendar"); app.buttons["new-event"].tap(); let f = see("event-title"); f.tap(); f.typeText("Study group"); app.buttons["save-event"].tap(); says("item-Study group", "11:00")
         again(zone: "Pacific/Auckland"); says("today-facts", "school time"); tab("Calendar"); says("item-Study group", "11:00", "after flying"); shot("travelling")

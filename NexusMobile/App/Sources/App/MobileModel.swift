@@ -41,6 +41,11 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
     var focusWish: FocusWish?
     var notice: Notice?
     /// "Set up from your Mac" is asked for. It is shown above everything else, since the account it makes replaces the screens below.
+    /// Set while a backup waits for what the extension inside this app keeps.
+    @ObservationIgnored var wantsExtensionBackup = false
+    /// Has the extension inside this app hand over what it keeps, or take what waits for it. Nothing where there is none.
+    @ObservationIgnored var gatherExtension: () async -> Void = {}
+    @ObservationIgnored var nudgeExtension: () -> Void = {}
     var wantsSetup = false
     /// Another clock than the school's, while travelling.
     var showsLocalTime = false

@@ -23,7 +23,7 @@ import NexusCore
 struct GlanceEntry: WidgetKit.TimelineEntry { var date: Date, glance: Glance?, back: Picture? = nil }
 struct GlanceProvider: TimelineProvider {
     #if os(iOS)
-    static var folder: URL? { Glance.folder(group: Bundle.main.object(forInfoDictionaryKey: "NexusGroup") as? String) }
+    static var folder: URL? { Glance.folder(group: Bundle.main.object(forInfoDictionaryKey: "NexusGroup") as? String, part: Bundle.main.object(forInfoDictionaryKey: "NexusPart") as? String) }
     #else
     static var folder: URL? { Glance.macFolder }
     #endif
@@ -119,7 +119,7 @@ private struct NowView: View {
     var entry: GlanceEntry
     var body: some View {
         Group {
-            if let g = entry.glance { let m = g.moment(entry.date); if m.isKnown { content(g, m) } else { OpenNexus() } } else { OpenNexus() }
+            if let g = entry.glance { let m = g.moment(entry.date); if m.isKnown { content(g, m).privacySensitive() } else { OpenNexus() } } else { OpenNexus() }
         }
         .dress(entry).widgetURL(DeepLink.today.url)
     }
@@ -203,7 +203,7 @@ private struct DueView: View {
     @Environment(\.widgetRenderingMode) private var mode
     var entry: GlanceEntry
     var body: some View {
-        Group { if let g = entry.glance { let m = g.moment(entry.date); if m.isKnown { content(g, m) } else { OpenNexus() } } else { OpenNexus() } }.dress(entry).widgetURL(DeepLink.tasks.url)
+        Group { if let g = entry.glance { let m = g.moment(entry.date); if m.isKnown { content(g, m).privacySensitive() } else { OpenNexus() } } else { OpenNexus() } }.dress(entry).widgetURL(DeepLink.tasks.url)
     }
     @ViewBuilder private func content(_ g: Glance, _ m: Glance.Moment) -> some View {
         let w = Wear(entry, mode), late = Set(m.late.map(\.id)), all = m.late + m.due
@@ -244,7 +244,7 @@ private struct DayView: View {
     @Environment(\.widgetRenderingMode) private var mode
     var entry: GlanceEntry
     var body: some View {
-        Group { if let g = entry.glance { let m = g.moment(entry.date); if m.isKnown { content(g, m) } else { OpenNexus() } } else { OpenNexus() } }.dress(entry).widgetURL(DeepLink.today.url)
+        Group { if let g = entry.glance { let m = g.moment(entry.date); if m.isKnown { content(g, m).privacySensitive() } else { OpenNexus() } } else { OpenNexus() } }.dress(entry).widgetURL(DeepLink.today.url)
     }
     @ViewBuilder private func content(_ g: Glance, _ m: Glance.Moment) -> some View {
         let w = Wear(entry, mode), big = family == .systemLarge, stops = m.ahead.prefix(big ? 6 : 4), late = Set(m.late.map(\.id))

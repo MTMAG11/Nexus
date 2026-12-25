@@ -21,11 +21,13 @@ import NexusCore
 
     func isDenied() async -> Bool { await center.notificationSettings().authorizationStatus == .denied }
 
-    /// Replaces what was planned. The timer's own alert, and what was asked for again in an hour, stay.
-    func schedule(_ plan: [PlannedNotification]) {
+    /// Replaces what was planned. The timer's own alert stays, and what was asked for again in an hour while its work is still to be done.
+    func schedule(_ plan: [PlannedNotification], in d: AppData) {
         planning?.cancel()
         planning = Task {
-            let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0 != Self.focusID && !$0.hasPrefix("later-") }
+            func isOver(_ r: UNNotificationRequest) -> Bool { !NotificationPlanner.isWanted((r.content.userInfo["link"] as? String).flatMap { URL(string: $0) }.flatMap { DeepLink($0) }, in: d) }
+            let old = await center.pendingNotificationRequests().filter { $0.identifier != Self.focusID && (!$0.identifier.hasPrefix("later-") || isOver($0)) }.map(\.identifier)
+            center.removeDeliveredNotifications(withIdentifiers: await center.deliveredNotifications().map(\.request).filter { $0.content.categoryIdentifier == "work" && isOver($0) }.map(\.identifier))
             if Task.isCancelled { return }
             center.removePendingNotificationRequests(withIdentifiers: old)
             for item in plan {
@@ -56,7 +58,7 @@ import NexusCore
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async {
         let content = r.notification.request.content, id = r.notification.request.identifier
         if r.actionIdentifier == "later" {
-            try? await center.add(UNNotificationRequest(identifier: id.hasPrefix("later-") ? id : "later-" + id, content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3600, repeats: false))); return
+            try? await center.add(UNNotificationRequest(identifier: NotificationPlanner.later(id), content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3600, repeats: false))); return
         }
         guard r.actionIdentifier == "done" || r.actionIdentifier == UNNotificationDefaultActionIdentifier, let url = (content.userInfo["link"] as? String).flatMap({ URL(string: $0) }), let link = DeepLink(url) else { return }
         await answered(link, url, done: r.actionIdentifier == "done")

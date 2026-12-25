@@ -50,6 +50,10 @@ import NexusCore
     }
     /// Something changed in Nexus: the extension asks for it now instead of at its next round.
     func tell() { ports.removeAll { $0.isDisconnected }; for p in ports { p.sendMessage(["changed": true]) { _ in } } }
+    /// Somebody is listening.
+    var tells: Bool { ports.contains { !$0.isDisconnected } }
+    /// Its background page sleeps when nothing happens.
+    func wake() { context?.loadBackgroundContent { _ in } }
     func end() { shut() }
 
     override init() {

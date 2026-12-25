@@ -3,6 +3,7 @@
 #   scripts/device.sh check       what is ready and what is missing, one line each; changes nothing
 #   scripts/device.sh             build, install and open "Nexus Dev", the copy you use. Keeps its data, always
 #   scripts/device.sh schoology   the same for Enhanced Schoology, with its Safari extension
+#   scripts/device.sh one         "Nexus One Dev", both in one app (docs/mobile-one-app.md), beside the two and with data of its own. Replaces neither
 #   scripts/device.sh own         looks and a real reminder on Nexus Dev as it is: resets nothing, puts back what it changed. The person allows notifications
 #   scripts/device.sh signin      how long the sign-ins in Nexus Dev are meant to last: names and dates of cookies, never their values
 #   scripts/device.sh sample      "Nexus Test", another app beside it, with an invented student
@@ -31,17 +32,17 @@ if [ "$what" = check ]; then
 import json
 d=json.load(open('out/phone.json'))['result']; v=d.get('deviceProperties',{}); ok=lambda b,t,f: print(('ready     ' if b else 'missing   ')+(t if b else f))
 ok(True,'the phone answers, iOS '+str(v.get('osVersionNumber')),''); ok(v.get('developerModeStatus')=='enabled','Developer Mode','Developer Mode: Settings > Privacy & Security > Developer Mode, then restart')
-n=[int(x) for x in str(v.get('osVersionNumber','0')).split('.')[:2]]+[0]; ok(n[:2]>=[18,4],'new enough for the Schoology prototype','iOS 18.4 for the Schoology prototype (Nexus Mobile needs only 17)')
+n=[int(x) for x in str(v.get('osVersionNumber','0')).split('.')[:2]]+[0]; ok(n[:2]>=[18,4],'iOS is new enough','iOS 18.4 or later')
 P
     rm -f out/phone.json
   else note missing "the phone does not answer: unlock it, on the same Wi-Fi as this Mac or by cable, and tap Trust"; exit 1; fi
   exit 0
 fi
-case "$what" in mobile|schoology|own|signin|sample|test|clean|build) ;; *) sed -n '3,12p' "$0"; exit 2;; esac
-case "$what" in schoology) S=EnhancedSchoology;; *) S=NexusMobile;; esac
+case "$what" in mobile|schoology|one|own|signin|sample|test|clean|build) ;; *) sed -n '3,12p' "$0"; exit 2;; esac
+case "$what" in schoology) S=EnhancedSchoology;; one) S=NexusOne;; *) S=NexusMobile;; esac
 [ "$what" = clean ] || [ -n "${DEVICE_LOCAL:-}" ] || LAB=0 ./scripts/project.sh || exit 2
 if [ "$what" = build ]; then
-  for S in NexusMobile EnhancedSchoology; do xcodebuild build -project NexusMobile.xcodeproj -scheme $S -destination generic/platform=iOS -derivedDataPath DD-device CODE_SIGNING_ALLOWED=NO -quiet > out/device-$S.log 2>&1 && note built "$S for a phone, unsigned" || { problems out/device-$S.log; note FAILED "$S: NexusMobile/out/device-$S.log"; exit 1; }; done; exit 0
+  for S in NexusMobile EnhancedSchoology NexusOne; do xcodebuild build -project NexusMobile.xcodeproj -scheme $S -destination generic/platform=iOS -derivedDataPath DD-device CODE_SIGNING_ALLOWED=NO -quiet > out/device-$S.log 2>&1 && note built "$S for a phone, unsigned" || { problems out/device-$S.log; note FAILED "$S: NexusMobile/out/device-$S.log"; exit 1; }; done; exit 0
 fi
 [ -n "$TEAM" ] && [ -n "$PHONE" ] || { ./scripts/device.sh check; exit 2; }
 # A bundle identifier must be nobody else's in the world, so it is made from the team.
@@ -70,10 +71,11 @@ own)
   [ $rc = 0 ] || { echo "putting back what it changed"; tests own-back 240 OwnPhoneTests/testPutBack || note look "Nexus Dev may still hold a task called \"Nexus check\", another theme, or reminders on"; }; exit $rc;;
 test) tests test "${LIMIT:-1500}" TourTests WorkTests CalendarTests AccessTests MoreTests; exit $?;;
 esac
-xcodebuild build -project NexusMobile.xcodeproj -scheme $S -destination "id=$PHONE" -derivedDataPath $DD -allowProvisioningUpdates "${SIGN[@]}" -quiet > out/device-build.log 2>&1 || { problems out/device-build.log; note FAILED "NexusMobile/out/device-build.log"; exit 1; }
+xcodebuild build -project NexusMobile.xcodeproj -scheme $S -destination "${DEST:-id=$PHONE}" -derivedDataPath $DD -allowProvisioningUpdates "${SIGN[@]}" -quiet > out/device-build.log 2>&1 || { problems out/device-build.log; note FAILED "NexusMobile/out/device-build.log"; exit 1; }
+[ -z "${ONLY_BUILD:-}" ] || { note built "$S, signed for this phone"; exit 0; }
 xcrun devicectl device install app --device "$PHONE" "$DD/Build/Products/Debug-iphoneos/$S.app" > out/device-install.log 2>&1 || { problems out/device-install.log; full out/device-install.log; note FAILED "installing: NexusMobile/out/device-install.log"; exit 1; }
-[ $S = NexusMobile ] && b=$ID.mobile || b=$ID.schoology; a=(); [ "$what" != sample ] || a=(-reset -sample busy)
+case $S in NexusMobile) b=$ID.mobile; n="Nexus$MARK";; NexusOne) b=$ID.one; n="Nexus One$MARK";; *) b=$ID.schoology; n="Nexus for Schoology$MARK";; esac; a=(); [ "$what" != sample ] || a=(-reset -sample busy)
 if [ "$what" = signin ]; then perl -e 'alarm 60; exec @ARGV' xcrun devicectl device process launch --console --terminate-existing --device "$PHONE" -- $b -signin-report 2>&1 | sed -n '/^account/,/^end of sign-in report/p;/^end of sign-in report/q'; exit 0; fi
-xcrun devicectl device process launch --terminate-existing --device "$PHONE" -- $b ${a[@]+"${a[@]}"} > out/device-launch.log 2>&1 && note open "$([ $S = NexusMobile ] && echo "Nexus$MARK" || echo "Nexus for Schoology$MARK") is open on the phone" \
+xcrun devicectl device process launch --terminate-existing --device "$PHONE" -- $b ${a[@]+"${a[@]}"} > out/device-launch.log 2>&1 && note open "$n is open on the phone" \
   || { grep -qiE "trust|profile has not|security|locked" out/device-launch.log && note waiting "installed, but iOS would not open it. Unlock the phone. The first time: Settings > General > VPN & Device Management, trust yourself, then again" \
     || { note FAILED "opening: NexusMobile/out/device-launch.log"; problems out/device-launch.log; exit 1; }; }

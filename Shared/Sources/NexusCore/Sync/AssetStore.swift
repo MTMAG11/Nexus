@@ -115,6 +115,15 @@ public enum AssetStore {
     public static func usedBytes(in folder: URL = assetsFolder) -> Int {
         ids(in: folder).reduce(0) { $0 + ((try? FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent($1 + ".txt").path)[.size] as? Int) ?? 0) }
     }
+    /// Only when a new picture would not fit: those that nothing shows any more go, longest unused first, until there is room. What is in use, and what came
+    /// in the last day (its course may not have arrived yet), stays; so does whatever an account sent, for it may show it still. Nothing goes when it would not be enough.
+    public static func makeRoom(for bytes: Int, in folder: URL = assetsFolder, keeping inUse: Set<String>, now: Date = Date()) -> Bool {
+        let all = ids(in: folder).filter { !inUse.contains($0) && access(of: $0, in: folder) == .shared }.compactMap { id -> (id: String, size: Int, at: Date)? in
+            let f = folder.appendingPathComponent(id + ".txt"); guard let a = try? FileManager.default.attributesOfItem(atPath: f.path), let n = a[.size] as? Int, let t = a[.modificationDate] as? Date, now.timeIntervalSince(t) > 86_400 else { return nil }; return (id, n, t) }.sorted { ($0.at, $0.id) < ($1.at, $1.id) }
+        var need = usedBytes(in: folder) + bytes - budgetBytes; guard need > 0 else { return true }; guard all.reduce(0, { $0 + $1.size }) >= need else { return false }
+        for p in all where need > 0 { if (try? FileManager.default.removeItem(at: folder.appendingPathComponent(p.id + ".txt"))) != nil { removeRecord(p.id, in: folder); need -= p.size } }
+        return need <= 0
+    }
     public enum Outcome: Equatable { case stored, already, refused, full }
     /// Keeps a picture under its own name once its content is checked. Never replaces or removes another. `owner` nil means the
     /// picture was chosen in Desk and is shared on purpose; with an owner it is filed for that account. A picture is never kept

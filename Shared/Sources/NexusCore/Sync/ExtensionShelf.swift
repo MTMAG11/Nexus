@@ -11,9 +11,9 @@ public struct ExtensionShelf {
     let root: URL
     public init(root: URL) { self.root = root }
     /// The folder both parts of the app may use. Nil when this copy of the app was not given one.
-    public init?(group: String?) {
+    public init?(group: String?, part: String? = nil) {
         guard let group, let u = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) else { return nil }
-        root = u.appendingPathComponent("Extension", isDirectory: true)
+        root = u.appendingPathComponent("Extension" + (part ?? ""), isDirectory: true)
     }
     private struct Copy: Codable, Equatable {
         var v = 1; var link: SyncLink; var values: [SharedValue]; var courses: [Course]; var assignments: [Assignment]; var zone: String?; var lastRun: Date?
@@ -42,15 +42,16 @@ public struct ExtensionShelf {
         for id in held.subtracting(used) { try? FileManager.default.removeItem(at: there.appendingPathComponent(id + ".txt")); AssetStore.removeRecord(id, in: there) }
     }
     /// Files what the extension has said since. Something that cannot be filed keeps its place in the queue. True when anything came.
-    @MainActor @discardableResult public func take(into store: Store, home: URL) -> Bool {
+    @MainActor @discardableResult public func take(into store: Store, home: URL, grades: Bool = true) -> Bool {
         guard let account = store.data.syncLink?.account else { return false }
-        return Self.file(from: inbox(account), into: store, home: home)
+        return Self.file(from: inbox(account), into: store, home: home, grades: grades)
     }
     /// The same for a queue that lies elsewhere: the extension that runs inside the app itself has the app's own.
-    @MainActor @discardableResult public static func file(from inbox: URL, into store: Store, home: URL) -> Bool {
+    @MainActor @discardableResult public static func file(from inbox: URL, into store: Store, home: URL, grades: Bool = true) -> Bool {
         guard FileManager.default.fileExists(atPath: inbox.path) else { return false }
         let before = store.data
-        Inbox.process(inbox) { p in var run: SyncRun?; try store.mutate { run = ExtensionImport.apply(p, to: &$0) }; guard let run else { throw StoreError("The import was not applied.") }; return run }
+        Inbox.process(inbox) { q in var p = q; if !grades { for i in p.assignments.indices { p.assignments[i].grade = nil } }      // the student's answer in the app holds for what the extension saw as well
+            var run: SyncRun?; try store.mutate { run = ExtensionImport.apply(p, to: &$0) }; guard let run else { throw StoreError("The import was not applied.") }; return run }
         let gave = GradeShare.drain(inbox: inbox, linked: store.data.syncLink?.account, into: DeviceExchange.byExtension(home)), filed = AssetStore.drain(inbox: inbox, into: home.appendingPathComponent("Assets", isDirectory: true))
         SyncQueue.process(inbox) { b in try store.mutate(stamping: false) { _ = SharedSync.receive(b, in: &$0, replica: store.replica, now: Date()) } }
         return store.data != before || gave || filed.stored > 0

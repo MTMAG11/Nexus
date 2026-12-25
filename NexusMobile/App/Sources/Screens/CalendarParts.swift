@@ -23,6 +23,25 @@ struct CalendarClock: Equatable {
 }
 
 /// Seven days to pick from, with a dot for each day that has something; swipe for another week.
+/// A task of the student's own is picked up and put on another day. Deadlines of the school stay where the school put them.
+private struct TakesTasks: ViewModifier {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    @State private var over = false
+    var day: LocalDate, round: CGFloat
+    func body(content: Content) -> some View {
+        content.background { if over { RoundedRectangle(cornerRadius: round, style: .continuous).fill(look.accent.opacity(0.25)) } }
+            .dropDestination(for: String.self) { words, _ in
+                let ids = words.compactMap { $0.hasPrefix("nexus-task:") ? UUID(uuidString: String($0.dropFirst(11))) : nil }; guard !ids.isEmpty else { return false }
+                withAnimation(.snappy) { model.move(Set(ids.map(WorkEntry.Ref.task)), to: day) }; return true
+            } isTargeted: { over = $0 }
+    }
+}
+extension View {
+    func takesTasks(on day: LocalDate, round: CGFloat) -> some View { modifier(TakesTasks(day: day, round: round)) }
+    @ViewBuilder func carried(_ i: AgendaItem) -> some View { if case .task(let id) = i.kind, !i.completed { draggable("nexus-task:\(id)") } else { self } }
+}
+
 struct WeekStrip: View {
     @Environment(\.look) private var look
     @Binding var day: LocalDate
@@ -44,7 +63,7 @@ struct WeekStrip: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(clock.text(d, .dateTime.weekday(.wide).month(.wide).day())).accessibilityAddTraits(chosen ? .isSelected : [])
-                .accessibilityIdentifier("day-\(d)")
+                .accessibilityIdentifier("day-\(d)").takesTasks(on: d, round: 10)
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)

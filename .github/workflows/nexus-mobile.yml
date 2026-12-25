@@ -1,0 +1,59 @@
+# Nexus Mobile (iPhone and iPad), the combined app and Enhanced Schoology: all three compile, and the phone's own tests run in a simulator.
+# No Schoology account and no signing. The tests that touch the screen take over twenty minutes and stay on a developer's Mac: NexusMobile/scripts/sim-test.sh.
+name: Nexus Mobile
+on:
+  push:
+    branches: [main, dev, feature/mobile-alpha]     # a workflow that main does not have yet cannot be started by hand
+    paths:
+      - 'NexusMobile/**'
+      - 'Shared/**'
+      - 'NexusExtension/src/**'
+      - 'NexusExtension/manifest.json'
+      - 'Contracts/**'
+      - 'version.json'
+      - '.github/workflows/nexus-mobile.yml'
+  pull_request:
+    paths:
+      - 'NexusMobile/**'
+      - 'Shared/**'
+      - 'NexusExtension/src/**'
+      - 'NexusExtension/manifest.json'
+      - 'Contracts/**'
+      - 'version.json'
+      - '.github/workflows/nexus-mobile.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mobile:
+    name: Build and unit tests
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      LAB: '1'
+    steps:
+      - uses: actions/checkout@v5
+      - name: Versions
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          xcodebuild -version; xcrun simctl list runtimes | grep iOS
+      - name: XcodeGen
+        run: brew install xcodegen
+      - name: Build all three
+        working-directory: NexusMobile
+        run: |
+          ./scripts/project.sh
+          for s in NexusMobile NexusOne EnhancedSchoology; do echo "== $s"; xcodebuild build-for-testing -project NexusMobile.xcodeproj -scheme $s -destination 'generic/platform=iOS Simulator' ONLY_ACTIVE_ARCH=YES ARCHS=arm64 -derivedDataPath DD -quiet || exit 1; done
+      - name: The phone's own tests
+        working-directory: NexusMobile
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -I -c "import json,sys; print(next(d['udid'] for r,l in sorted(json.load(sys.stdin)['devices'].items(), reverse=True) if 'iOS' in r for d in l if d['name'].startswith('iPhone')))")
+          xcodebuild test-without-building -project NexusMobile.xcodeproj -scheme NexusMobile -destination "id=$id" -derivedDataPath DD -only-testing:NexusMobileTests -resultBundlePath mobile.xcresult
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: mobile-tests
+          path: NexusMobile/mobile.xcresult

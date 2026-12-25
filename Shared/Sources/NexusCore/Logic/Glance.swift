@@ -122,7 +122,8 @@ public struct Glance: Codable, Equatable, Sendable {
 
     // MARK: Where it lies
 
-    public static func folder(group: String?) -> URL? { group.flatMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) }?.appendingPathComponent("Glance", isDirectory: true) }
+    /// `part`: two apps of one family on a phone share a group, and each has its own place in it.
+    public static func folder(group: String?, part: String? = nil) -> URL? { group.flatMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) }?.appendingPathComponent("Glance" + (part ?? ""), isDirectory: true) }
     public static func read(_ folder: URL) -> Glance? { (try? Data(contentsOf: folder.appendingPathComponent("glance.json"))).flatMap { try? JSONDecoder().decode(Glance.self, from: $0) } }
     /// True when it says something new: only then are widgets asked to draw again.
     @discardableResult public func write(_ folder: URL) -> Bool {

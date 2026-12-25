@@ -4,12 +4,14 @@ static float leaf(float2 q, float l, float w, thread float &v) { float u = q.x /
 
 /// A thicket of leaves with the sun behind some of them.
 SCENE(understory) {
-  float3 c = mix(lin(0x0c2b22), lin(0xb9d98a), exp(-dot(p - float2(0.9, 0.7), p - float2(0.9, 0.7)) * 0.75)) * 0.8;
-  for (int l = 0; l < 5; l++) { float z = l / 4.0; for (int i = 0; i < 9; i++) { float h = h11(l * 31.0 + i * 7.3), k = h11(l * 11.0 + i * 3.1 + 5); float2 base = float2((i + h - 0.3) / 8.0 * 2 * (a + 0.6) - a - 0.6, (k > 0.5 ? 1.35 : -1.35) * mix(0.85, 1.1, h)); float dir = k > 0.5 ? -1 : 1; float an = dir * (PI / 2) + (h - 0.5) * 1.9 + 0.035 * sin(TAU * (t + h)) * (1 + z);
-      float2 q = rot(p - base, -an); q.y += q.x * q.x * 0.16 * (k - 0.5); float v, len = mix(1.0, 1.75, k) * mix(0.85, 1.1, z); float d = leaf(q, len, len * mix(0.13, 0.24, h), v); float soft = l == 4 ? 0.03 : mix(0.018, 0.004, z); float m = fill(d, soft); if (m <= 0) continue;
-      float side = q.y > 0 ? 1.0 : 0.62; float3 g = ramp4(h * 0.5 + 0.25 + 0.25 * side, 0x0a2e22, 0x1f6b3f, 0x5da24a, 0xb9d66a); float back = exp(-dot(p - float2(0.9, 0.7), p - float2(0.9, 0.7)) * 1.1); g = mix(g * mix(0.8, 0.75, z), lin(0xe6f28c) * side, back * (0.75 - z * 0.45)); g = mix(g, g * 1.7 + 0.01, v * 0.55); g *= 0.72 + 0.4 * fbm(q * 5 + i, 3); if (l == 4) g *= 0.10; 
-      c = mix(c * (1 - 0.35 * fill(d - 0.05, 0.09)), g, m); } }
-  float2 s = rot(p - float2(1.4, 1.2), 0.72); c += lin(0xfff2b0) * pow(vn(float2(s.y * 5, 1)), 3) * ss(-3.2, 0.2, s.x) * 0.30; for (int i = 0; i < 18; i++) { float h = h11(i + 2.0); float2 k = float2(h11(i + 5.0) * 2 * a - a + 0.08 * sin(TAU * (t + h)), h * 1.6 - 0.8 + 0.06 * cos(TAU * (t + h * 3))); c += lin(0xfff4c0) * 0.00006 / (dot(p - k, p - k) + 0.00006) * (0.5 + 0.5 * sin(TAU * (t * 2 + h))); }
+  float w = TAU * t; float2 L = float2(0.35, 0.55); float gl = exp(-dot((p - L) * float2(0.65, 0.9), (p - L) * float2(0.65, 0.9)) * 1.5); float3 c = mix(lin(0x0d3a34), lin(0xf2f4bd), gl);
+  for (int l = 0; l < 4; l++) { float z = l / 3.0; int n = l == 3 ? 10 : 12; for (int i = 0; i < n; i++) { float h = h11(l * 31.0 + i * 7.3 + 1), k = h11(l * 11.0 + i * 3.1 + 5); bool top = (i & 1) == 1; float u = (i + 0.2 + 0.6 * h) / n * 2 - 1; float x0 = u * (a + 0.35); float2 base = float2(x0, top ? 1.18 : -1.18); float an = top ? -PI / 2 + u * 0.75 + (h - 0.5) * 0.9 : PI / 2 - u * 0.55 + (h - 0.5) * 1.0; an += 0.03 * sin(w + h * TAU) * (1 + z);
+      float len = mix(1.25, 1.15, z) * (0.75 + 0.5 * k) * (0.66 + 0.5 * ss(0.1, 1.0, abs(u))); float2 q = rot(p - base, -an); float s = clamp(q.x / len, 0.0, 1.0); q.y += q.x * q.x * 0.30 * (k - 0.5) / len; float soft = mix(0.014, 0.004, z), d, v = 0; bool frond = (i + l) % 3 != 0;
+      if (frond) { float env = len * 0.36 * pow(max(sin(PI * pow(clamp(s, 0.001, 1.0), 0.62)), 0.0), 0.7); float ay = abs(q.y); float m = 13; float r = (q.x - ay * 0.85) / len * m; float fr = abs(fract(r) - 0.5); float wd = 0.40 * (1 - 0.72 * ay / max(env, 1e-3)); d = max((fr - wd) * len / m * 0.75, ay - env); d = max(d, max(-q.x, q.x - len * 0.98)); d = min(d, max(ay - 0.008 * (1.3 - s), max(-q.x, q.x - len))); v = ss(0.10, 0.0, fr) * 0.8; }
+      else d = leaf(q, len * 0.95, len * 0.21, v);
+      float side = q.y > 0 ? 1.0 : 0.70; float3 g = mix(lin(0x8fc27a), lin(0x0b2a20), pow(z, 0.75)); g = mix(g, mix(lin(0x2f8f55), lin(0xa8cf4c), k), (1 - z) * 0.35 + 0.18 * h * z); float pl = exp(-dot(p - L, p - L) * 1.3); g *= side * (0.85 + 0.5 * v); g += lin(0xe6f07a) * pl * mix(0.50, 0.14, z) * side; if (l == 3) g *= 0.42; float m = fill(d, soft); c = mix(c * (1 - 0.18 * fill(d - 0.02, 0.05) * z), g, m); } 
+    c = mix(c, lin(0xd9ecb0), gl * 0.20 * (1 - z)); }
+  float2 s = rot(p - float2(0.9, 1.3), 0.95); c += lin(0xfff6c0) * pow(vn(float2(s.y * 4.5, 1)), 3) * ss(-2.6, 0.0, s.x) * (0.20 + 0.05 * sin(w)); for (int i = 0; i < 16; i++) { float h = h11(i + 2.0); float2 k = float2(h11(i + 5.0) * 2 * a - a + 0.08 * sin(TAU * (t + h)), h * 1.6 - 0.8 + 0.06 * cos(TAU * (t + h * 3))); c += lin(0xfff4c0) * 0.00006 / (dot(p - k, p - k) + 0.00006) * (0.5 + 0.5 * sin(TAU * (t * 2 + h))); }
   return c;
 }
 

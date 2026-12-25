@@ -161,9 +161,9 @@ import NexusCore
     /// A backup of an account that is on the phone already does not make a second copy of it. One made without an account joins the open one.
     func testRestoringIntoTheRightAccount() async throws {
         try await withModel { m in
-            m.testSources = [Rounds()]; let alice = SyncAccount(host: "demo.schoology.com", userId: "4242"); await m.connect(alice, session: UUID(), grades: true); let a = m.book.currentID!, made = try m.exportBackup(password: nil), mine = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).nexusbackup"); try FileManager.default.copyItem(at: made, to: mine)       // copies go with an account that is removed
+            m.testSources = [Rounds()]; let alice = SyncAccount(host: "demo.schoology.com", userId: "4242"); await m.connect(alice, session: UUID(), grades: true); let a = m.book.currentID!, made = try await m.exportBackup(password: nil), mine = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).nexusbackup"); try FileManager.default.copyItem(at: made, to: mine)       // copies go with an account that is removed
             XCTAssertTrue(m.add(PhoneAccount(kind: .local, name: "My school"))); do { try await m.restoreBackup(mine, password: nil); XCTFail("two of one account") } catch {}; XCTAssertNil(m.book.current?.school); XCTAssertNil(m.data.syncLink)
-            m.change { $0.tasks = [TaskItem(title: "From before")] }; let nobody = try m.exportBackup(password: nil), local = m.book.currentID!; m.use(a); await until(5, "open") { m.book.currentID == a }; try await m.restoreBackup(nobody, password: nil)
+            m.change { $0.tasks = [TaskItem(title: "From before")] }; let nobody = try await m.exportBackup(password: nil), local = m.book.currentID!; m.use(a); await until(5, "open") { m.book.currentID == a }; try await m.restoreBackup(nobody, password: nil)
             XCTAssertEqual(m.data.syncLink?.account, alice); XCTAssertEqual(m.book.current?.school, alice); XCTAssertTrue(m.data.tasks.contains { $0.title == "From before" })
             await m.remove(a); m.use(local); try await m.restoreBackup(mine, password: nil); XCTAssertEqual(m.book.current?.school, alice); XCTAssertEqual(m.book.current?.kind, .school); XCTAssertEqual(m.data.syncLink?.account, alice)
         }

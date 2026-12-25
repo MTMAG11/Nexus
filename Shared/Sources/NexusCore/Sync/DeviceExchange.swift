@@ -316,7 +316,9 @@ public struct DeviceExchange {
         // The zone before anything written in it.
         if let z = e.zone { try store.mutate(stamping: false) { SchoolTime.adopt(z, in: &$0, now: now) } }
         // Schoolwork first: marks and looks need the work and the courses to be there.
-        if var w = e.work, w.readAt > (try Self.memory(home).work[e.replica] ?? 0) {
+        // A clock that was ahead and has been put right is listened to again at once, not when its old time comes round.
+        let taken = try Self.memory(home).work[e.replica] ?? 0
+        if var w = e.work, w.readAt > taken || taken > now.timeIntervalSince1970 * 1000 && w.readAt != taken {
             // Whichever device read Schoology last is right. An older reading never undoes a newer one; it only fills in what a newer but
             // incomplete one did not reach.
             // Scores come by themselves, from the device that read them. One in here (the first alpha did that) has no known reader.
@@ -390,7 +392,8 @@ public struct DeviceExchange {
                 try Task.checkCancellation()
                 guard let raw, raw.count <= Self.maxBytes else { continue }
                 if case .ok(let plain) = open(raw, name), let text = String(data: plain, encoding: .utf8), AssetStore.id(of: text) == id {
-                    if AssetStore.store(text, in: folder, owner: account.scope) == .stored { taken += 1 }
+                    var kept = AssetStore.store(text, in: folder, owner: account.scope); if kept == .full, AssetStore.makeRoom(for: text.utf8.count, in: folder, keeping: wanted) { kept = AssetStore.store(text, in: folder, owner: account.scope) }
+                    if kept == .stored { taken += 1 }
                 } else { broken.append(id) }
             }
             try Task.checkCancellation()

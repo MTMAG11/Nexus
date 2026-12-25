@@ -80,6 +80,9 @@ struct RootView: View {
             #endif
         }
         #if NEXUS_ONE
+        .onAppear { model.gatherExtension = { await room.gather(model) }; model.nudgeExtension = { room.fit(model); room.wake() } }
+        .onChange(of: model.school.isReading) { _, r in if !r { room.nudge() } }
+        .onChange(of: model.book.current?.readsGrades) { _, _ in room.nudge() }
         .onChange(of: model.tab == .school, initial: true) { _, here in if here { room.fit(model) } }
         .onChange(of: model.book.current) { _, _ in if room.browser != nil || model.tab == .school { room.fit(model) } }
         .onChange(of: model.data.sharedValues.count + (model.data.sharedValues.map(\.at.ms).max().map { Int($0 % 1_000_000_007) } ?? 0)) { _, v in room.tell(v) }

@@ -4,7 +4,7 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-25, evening, on `feature/mobile-alpha`: breaks and exceptions, the appearance library in every product (`docs/appearance-library.md`), and what Nexus shows outside the app: focus timer, widgets on phone and Mac, Live Activities, Shortcuts, links, reminders (`docs/outside-the-app.md`). Mobile is not merged.
+Last updated: 2026-12-25, night, on `feature/mobile-alpha`: the two iPhone apps joined into one (`NexusOne`, `docs/mobile-one-app.md`), one reader and one answer about grades, moving over tested, iOS 18.4 for everything, a check on GitHub for Mobile. Mobile is not merged.
 
 ## State
 
@@ -53,18 +53,22 @@ How Mobile is made, run and installed: `docs/mobile.md`. The extension on iPhone
 - **Joined for real, 2026-12-25:** Nexus Dev on the phone and Nexus Desk Dev on this Mac share through iCloud Drive (folder "Nexus Dev"), joined by a code from the phone (`scripts/join-mac.sh`). `NexusDesk/scripts/install-dev.sh`
   installs that Desk beside the released one with data of its own (`NexusDesk-Live`, copied once from the real data). Same 241 deadlines on both Desks; 237 of 238 on the phone, the last has its time only in the calendar feed.
   The stable Desk installed on this Mac is **1.4.3 (build 20)**, not 1.4.4; untouched. Copies: `~/NexusBackups/desk-before-dev-20261225`, `phone-before-joining-20261225`.
-- **One app or two:** `docs/mobile-one-app.md`. Proof of concept `NexusOne` works in simulators; recommendation: one app. **The owner decides.**
+- **One app, decided by the owner on 2026-12-25:** `NexusOne` replaces Nexus Mobile and Enhanced Schoology; the Safari extension stays on its own. `docs/mobile-one-app.md` says how it is joined and how data moves over. Until the owner
+  says so it has an identity of its own ("Nexus One Dev") and **neither of the two installed apps nor their data is removed**. Private copies of both: `~/NexusBackups/phone-before-one-app-20261225-1636`.
+  Moving over was checked in simulators with invented data, and with the copy of the owner's Nexus Mobile data opened by the combined app: 418 records and 12 grade readings, no value changed. On the phone it is installed and was started once;
+  **nothing in it has been tried there**: sign-in, widgets, Live Activities, Shortcuts, offline, sharing with the Mac.
+- **The phone answers for about a minute at a time over Wi-Fi**, while it is unlocked. Installing takes half of that. For longer work: a cable, or the owner beside it. A free account holds three apps, so touch tests of the combined app need one place freed.
 - **The extension on a phone shares with Nexus Mobile** (`docs/sync.md`, "The extension on a phone"). Simulators only: on the real phone it needs the App Group registered once in Xcode (Signing & Capabilities) by the owner,
   then `GROUPS_ON=1 scripts/device.sh`. Without it the apps are built without that entitlement and everything else works.
 - **Missing work** (owner, 2026-12-25): stays visible until dealt with, in every product; old work of unknown state is not called missing.
 - **Only half shown on real devices:** a change on the phone reached Desk Dev within about a minute, twice. The other direction, with the phone open the whole time, was fixed after the first try and then cut short by a loose cable:
   `TEST_RUNNER_OWN_THEME=<theme> scripts/device.sh own testLookTravels`, and choose that theme in Nexus Desk Dev while it waits.
-- **Not tried on a real phone:** scanning the code with the camera, grade sharing with the Mac, offline (by hand only), background refresh, VoiceOver by ear, handing in and discussions, a second real account, `NexusOne`.
+- **Not tried on a real phone:** scanning the code with the camera, grade sharing with the Mac, offline (by hand only), background refresh, VoiceOver by ear, handing in and discussions, a second real account.
 - **Known limits:** a note edited on two devices while apart keeps the later text only. Desk's own setup of an iPhone needs the development Desk or the next release.
 - **Not built:** iCloud's own database, widgets (deferred by the owner).
 - Core changes Desk also gets from this branch: `FullRestore` and account checks in backups, `School`, `SetupCode`, `DeviceExchange` and the Other Devices settings, shared task values (`tk:`, never sent to the extension), an optional
   `beside` part in backups, an optional `gpa` in preferences. Older builds pass over both.
-- The Xcode project and the Safari build are generated and not committed. There is no CI job for Mobile yet.
+- The Xcode project and the Safari build are generated and not committed. GitHub builds the three apps and runs the phone's unit tests (`.github/workflows/nexus-mobile.yml`); touch tests run on this Mac only.
 - GitHub's Desk and Extension checks pass on this branch (2026-12-24). Mac machines there are scarce: a cancelled run with no steps means none was free, not a failure.
 
 Notes that still matter from 1.4.3 (details in the development log and `docs/audit-1.4.3.md`):

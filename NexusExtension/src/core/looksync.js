@@ -164,7 +164,8 @@
     const out = [], put = (key, f) => { for (const [field, value] of Object.entries(f)) if (value !== null && value !== false) out.push({ key, field, value, at: [at, 0, replica] }); };
     for (const [id, c] of Object.entries(data.courses || {})) { const key = courseKey(host, id); if (key) put(key, courseFields(c)); }
     if (settings) {
-      put(LOOK_KEY, lookFields(settings));
+      // The theme everybody starts with was not chosen by anybody: it must not take the place of one chosen on the other side.
+      put(LOOK_KEY, { ...lookFields(settings), theme: settings.themeId === 'system' ? null : settings.themeId || null });
       for (const t of settings.customThemes || []) { const key = presetKey(t.id); if (key) put(key, presetFields(t)); }
     }
     return out;

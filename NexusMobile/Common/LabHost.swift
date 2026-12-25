@@ -14,5 +14,5 @@ struct LabHost {
         return d
         #endif
     }
-    func said(_ d: Data) -> Data { address.map { Self.swap(d, Self.name, $0) } ?? d }
+    func said(_ d: Data) -> Data { address.map { Self.swap(Self.swap(d, "https:\\/\\/" + Self.name, "http:\\/\\/" + $0), Self.name, $0) } ?? d }
 }

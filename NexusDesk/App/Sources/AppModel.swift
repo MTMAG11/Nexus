@@ -359,8 +359,8 @@ final class AppModel {
     func refreshNotifications() { reschedule() }
 
     private func reschedule() {
-        guard data.preferences.notificationsEnabled else { notifications.schedule([]); return }
-        notifications.schedule(NotificationPlanner.plan(data, external: [], without: data.preferences.remindsBesidePhone == true ? [] : remindedByPhone))
+        guard data.preferences.notificationsEnabled else { notifications.schedule([], in: data); return }
+        notifications.schedule(NotificationPlanner.plan(data, external: [], without: data.preferences.remindsBesidePhone == true ? [] : remindedByPhone), in: data)
     }
 
     func externalEvents(from: Date, to: Date) -> [ExternalEvent] {

@@ -12,6 +12,8 @@ struct SchoolReading {
     var more = false
     /// The grades page did not answer or was not understood. The work is good.
     var gradesFailed = false
+    /// The same reading as the extension itself keeps one, when the extension is part of this app.
+    var whole: [String: Any]?
     struct ReadGrade: Decodable { var period: String; var letter: String; var pct: Double? }
 }
 
@@ -92,7 +94,7 @@ extension MobileModel {
         if a.kind == .sample { return [SampleSource(now: now)] }
         var out: [SchoolSource] = []
         if let w = a.webSession, let s = a.school { 
-            let full = WebSource(site: SchoolSite(host: s.host), session: w, known: { [weak self] in self?.known ?? [:] }); var soon = full; soon.soon = true
+            let full = WebSource(site: SchoolSite(host: s.host), session: w, known: { [weak self] in self?.known ?? [:] }); var soon = full; soon.soon = true       // both share one grade report
             if inBackground { soon.atMost = 14; out.append(soon) }
             else if !data.assignments.contains(where: { $0.sources[SyncSource.browserExtension.rawValue] != nil }) { out.append(soon) }
             if !inBackground { out.append(full) }
@@ -104,7 +106,15 @@ extension MobileModel {
     /// What was read before and when, for the reader to leave alone while it is fresh.
     private var known: [String: [String: Any]] {
         let iso = ISO8601DateFormatter(); var out: [String: [String: Any]] = [:]
-        for a in data.assignments { if let id = a.schoologyID, let at = a.school?.checkedAt { out[id] = ["schoologyId": id, "checkedAt": at.timeIntervalSince1970 * 1000, "due": a.dueDate.map(iso.string) ?? ""] } }
+        #if NEXUS_ONE
+        let whole = home.map { Reading($0).ids } ?? []             // moved here from elsewhere: the extension has never seen it, so it is read once more
+        #endif
+        for a in data.assignments { if let id = a.schoologyID, let at = a.school?.checkedAt {
+            #if NEXUS_ONE
+            guard whole.contains(id) else { continue }
+            #endif
+            out[id] = ["schoologyId": id, "checkedAt": at.timeIntervalSince1970 * 1000, "due": a.dueDate.map(iso.string) ?? ""]
+        } }
         return out
     }
 
@@ -149,6 +159,9 @@ extension MobileModel {
         }
         if let feed = r.feed { try store.mutate { d in FeedImporter.apply(feed, to: &d, now: self.now, calendar: self.calendar) } }
         if account.readsGrades, !r.grades.isEmpty, let who = r.account { try keep(r.grades, account: who, in: home) }
+        #if NEXUS_ONE
+        if let w = r.whole { try Reading(home).add(w, at: (now.timeIntervalSince1970 * 1000).rounded(), grades: account.readsGrades) }
+        #endif
         reload(); syncSoon()
     }
 
@@ -208,13 +221,16 @@ extension MobileModel {
     }
     /// Stops or starts reading grades. What was recorded is kept unless the student asks for it to be erased.
     func setGrades(_ on: Bool, erase: Bool = false) {
-        update { $0.readsGrades = on }
+        update { $0.readsGrades = on; if erase { $0.gradesErased = (now.timeIntervalSince1970 * 1000).rounded() } }
         if !on { SchoolSession.refuseGrades() }
         guard erase, let home else { return }
         do {
             try DeviceExchange.shareGrades(false, home: home)
             guard GradeShare.erase(in: home.appendingPathComponent("Grades")), DeviceExchange.eraseExtensionGrades(home: home) else { throw StoreError("The file could not be removed.") }
             for i in (try? FileManager.default.contentsOfDirectory(at: home.appendingPathComponent("Grades"), includingPropertiesForKeys: nil)) ?? [] { try FileManager.default.removeItem(at: i) }
+            #if NEXUS_ONE
+            try Reading(home).forgetGrades()
+            #endif
             try store?.mutate { d in for i in d.assignments.indices { d.assignments[i].school?.grade = nil; d.assignments[i].school?.gradeAt = nil } }
         } catch { notice = Notice(text: "Your grades could not be erased. \(error.localizedDescription)") }
         reload(); syncSoon()

@@ -21,6 +21,65 @@ final class OneTests: PhoneCase {
         mark.tap(); XCTAssertTrue(mark.waitForNonExistence(timeout: 8)); tab("Tasks"); XCTAssertTrue(el("row-Outline").waitForNonExistence(timeout: 20), "done in Schoology, done in Nexus"); shot("done-in-school")
     }
 
+    private func asked() -> [String: Int] {
+        var out: [String: Int] = [:]; let e = expectation(description: "asked"); URLSession.shared.dataTask(with: URL(string: Self.lab + "/lab/asked")!) { d, _, _ in out = d.flatMap { try? JSONDecoder().decode([String: Int].self, from: $0) } ?? [:]; e.fulfill() }.resume(); wait(for: [e], timeout: 10)
+        return out.filter { !["/home", "/favicon.ico", "/login"].contains($0.key) }
+    }
+    private func backup(_ to: String) -> [String: Any] {
+        tab("Today"); app.buttons["settings"].tap(); find("backups"); press("backups"); let f = "/tmp/" + to; press("export"); XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Save “'")).firstMatch.waitForExistence(timeout: 25), "a backup")
+        app.navigationBars.buttons.firstMatch.tap(); app.buttons["Done"].firstMatch.tapIfThere()
+        return (try? Data(contentsOf: URL(fileURLWithPath: f))).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+    }
+    /// Which course, which period, which moment.
+    private func at(_ r: [String: Any], _ course: String, _ period: String) -> String { let c = r[course] as? String ?? "?", p = r[period] as? String ?? "?", t = r["at"] as? Double ?? -1; return c + "|" + p + "|" + String(t) }
+    private func inside(_ b: [String: Any]) -> [String: Any] {
+        guard let t = ((b["beside"] as? [String: Any])?["extensions"] as? [String])?.first, let o = try? JSONSerialization.jsonObject(with: Data(t.utf8)) as? [String: Any] else { XCTFail("nothing of the extension's in it"); return [:] }
+        return ((o["accounts"] as? [[String: Any]])?.first?["data"] as? [String: Any] ?? [:]).merging(["settings": o["settings"] as Any]) { a, _ in a }
+    }
+
+    /// The school is asked once for every page. What the app read is what the extension shows, grades with their times too, and a refresh in either is one.
+    func testReadsOnce() {
+        let args = schools + ["-exportto", "/tmp/nexus-one-a.json", "-hublog", "/tmp/nexus-hub-a.log"]; enter(); sleep(3); let first = asked(); XCTAssertEqual(first["/grades/grades"], 1, "\(first)")
+        tab("Schoology"); web("World History", 25); sleep(8); XCTAssertEqual(asked(), first, "opening Schoology asks for nothing that was read already"); shot("one-reader")
+        again(args); tab("Schoology"); web("World History", 25); sleep(6); XCTAssertEqual(asked(), first, "nor does coming back")
+        let b = backup("nexus-one-a.json"), x = inside(b), mine = (b["beside"] as? [String: Any])?["history"] as? [[String: Any]] ?? [], its = x["gradeHistory"] as? [[String: Any]] ?? []
+        XCTAssertFalse(mine.isEmpty, "the app recorded grades"); XCTAssertEqual(((x["settings"] as? [String: Any])?["features"] as? [String: Any])?["gradeHistory"] as? Bool, true, "one answer about grades")
+        for r in mine { XCTAssertEqual(its.filter { at($0, "c", "p") == at(r, "course", "period") }.count, 1, "\(r) is there once, at its own time") }
+        XCTAssertEqual(Set(its.compactMap { $0["at"] as? Double }).count, Set(mine.compactMap { $0["at"] as? Double }).count, "and no other moment is made up")
+        // The word is taken back in the app: the extension stops as well.
+        app.buttons["settings"].tap(); press("account"); let t = app.switches["read-grades"].firstMatch; XCTAssertTrue(t.waitForExistence(timeout: 5)); (t.switches.firstMatch.exists ? t.switches.firstMatch : t).tap(); app.buttons["Stop, and erase recorded grades"].firstMatch.tapIfThere(); shot("no-grades")
+        app.navigationBars.buttons.firstMatch.tap(); app.buttons["Done"].firstMatch.tapIfThere(); tab("Schoology"); sleep(5); let c = inside(backup("nexus-one-a.json")); XCTAssertEqual(((c["settings"] as? [String: Any])?["features"] as? [String: Any])?["gradeHistory"] as? Bool, false)
+        XCTAssertEqual((c["gradeHistory"] as? [Any])?.count, 0, "erased in the app is erased here too")
+    }
+
+    /// What Enhanced Schoology saved is brought in: every value of it, beside what is here already, once however often it is done.
+    func testBringsInWhatEnhancedSaved() throws {
+        let day = 1_760_000_000_000.0, letters = ["A", "A-", "B+", "B"]
+        let readings: [[String: Any]] = (0..<40).map { (i: Int) -> [String: Any] in
+            let period: String = i % 2 == 0 ? "" : "Quarter 1", pct: Double = 80.25 + Double(i / 2), at: Double = day + Double(i) * 86_400_000, src: String = i % 7 == 0 ? "entered" : "schoology"
+            return ["c": "7100", "p": period, "l": letters[i / 2 % 4], "pct": pct, "at": at, "src": src]
+        }
+        let note: [String: Any] = ["text": "Ask about the river unit", "at": day], mark: [String: Any] = ["url": "/course/7100/materials", "title": "World History", "kind": "course", "at": day]
+        func file(_ who: String) -> String {
+            let f = "/tmp/nexus-enhanced-\(who).json", o: [String: Any] = ["format": "nexus-extension-backup", "formatVersion": 1, "schema": 1, "product": "1.4.4", "createdAt": "2026-12-01T00:00:00Z", "calendar": NSNull(), "idHosts": ["127.0.0.1:8765": true], "settings": ["features": ["gradeHistory": true, "grades": true]],
+                "accounts": [["scope": "127.0.0.1:8765|" + who, "current": true, "data": ["v": 1, "notes": ["c:7100": note], "bookmarks": [mark], "gradeHistory": readings], "images": [:] as [String: Any], "reportEarlier": [] as [Any], "excludedCourses": [] as [Any]]]]
+            try! JSONSerialization.data(withJSONObject: o).write(to: URL(fileURLWithPath: f)); return f
+        }
+        enter(); tab("Schoology"); web("World History", 25); sleep(3)
+        func bring(_ f: String) { again(schools + ["-restore", f, "-exportto", "/tmp/nexus-one-b.json", "-hublog", "/tmp/nexus-hub-b.log"]); app.buttons["settings"].tap(); find("backups"); press("backups"); press("restore") }
+        // Somebody else's is refused, and nothing changes.
+        bring(file("5353")); app.alerts.buttons["Add"].tap(); text("belongs to another Schoology account")
+        for n in 1...2 {
+            bring(file("4242")); XCTAssertTrue(app.alerts.buttons["Add"].waitForExistence(timeout: 5)); shot("bring-\(n)"); app.alerts.buttons["Add"].tap(); text("Restored."); app.navigationBars.buttons.firstMatch.tap(); app.buttons["Done"].firstMatch.tapIfThere(); sleep(8)
+            let b = backup("nexus-one-b.json"), x = inside(b), its = x["gradeHistory"] as? [[String: Any]] ?? [], record = (b["beside"] as? [String: Any])?["history"] as? [[String: Any]] ?? []
+            for r in readings {
+                let same = its.filter { at($0, "c", "p") == at(r, "c", "p") }; XCTAssertEqual(same.count, 1, "\(r)"); XCTAssertEqual(same.first?["pct"] as? Double, r["pct"] as? Double); XCTAssertEqual(same.first?["l"] as? String, r["l"] as? String); XCTAssertEqual(same.first?["src"] as? String, r["src"] as? String)
+                XCTAssertEqual(record.filter { at($0, "course", "period") == at(r, "c", "p") && $0["pct"] as? Double == r["pct"] as? Double }.count, r["src"] as? String == "schoology" ? 1 : 0, "the app's own record, round \(n): \(r)")
+            }
+            XCTAssertTrue("\(x["notes"] ?? "")".contains("Ask about the river unit"), "\(x["notes"] ?? "none")"); XCTAssertEqual((x["bookmarks"] as? [[String: Any]])?.filter { $0["title"] as? String == "World History" }.count, 1); XCTAssertEqual(its.count, Set(its.map { at($0, "c", "p") }).count, "nothing twice")
+        }
+    }
+
     /// A course's name and the theme, in both directions; and all of it is still there after the app was closed.
     func testLooksFollowInBothDirections() {
         enter(); tab("Schoology"); web("World History", 25); sleep(2)

@@ -9,6 +9,9 @@ Beta packages are built locally, kept in `beta-builds/` (not in Git) and not pub
 - Nexus Desk, fixed: any choice under "Text beside the icon" froze the app at full load.
 - Nexus Desk: the same library; focus timer; widgets; `nexus://` links; quiet hours, a second warning, buttons on alerts, no repeat of what the iPhone already says;
   quick add understands repeats ("every monday") and courses ("@bio").
+- Extension, fixed: connecting to Nexus Desk for the first time could replace the theme chosen there with the extension's untouched default.
+- Six artworks drawn again. Nexus Desk's library: larger pictures in sections by style, arrows to the next one. Large moving pictures are made smaller instead of refused.
+- Nexus Desk, fixed: a snoozed alert is neither lost nor doubled; a device whose clock was once ahead is heard again.
 
 ## 1.4.4 (manifest 1.9.10; Desk build 22; sync protocol 3)
 

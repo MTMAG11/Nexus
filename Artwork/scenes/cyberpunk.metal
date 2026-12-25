@@ -8,15 +8,15 @@ static float3 street(float3 o, float3 d, float t, thread float &z) {
   if (tw > 60 || abs(d.x) < 1e-4) { z = 60; return mix(lin(0x1c0c3a), lin(0xe0408f), ss(0.42, -0.02, d.y)) * 0.42; }
   float b = floor(x.z / 3.1), bz = fract(x.z / 3.1), hb = 2.2 + 5.5 * h11(b * 2.3 + side * 9); float fog = exp(-tw * 0.05); float3 haze = mix(lin(0x1c0c3a), lin(0xe0408f), ss(0.42, -0.02, d.y)) * 0.42;
   if (x.y > hb) return haze;
-  float2 w = float2(x.z * 6.2, x.y * 4.4), wi = floor(w), wf = fract(w); float on = step(0.70, h21(wi + side * 31)), pane = ss(0.12, 0.17, wf.x) * ss(0.88, 0.83, wf.x) * ss(0.2, 0.25, wf.y) * ss(0.85, 0.8, wf.y);
+  float2 w = float2(x.z * 3.1, x.y * 2.6), wi = floor(w), wf = fract(w); float on = step(0.80, h21(wi + side * 31)) * step(1.0, wi.y), pane = ss(0.12, 0.17, wf.x) * ss(0.88, 0.83, wf.x) * ss(0.2, 0.25, wf.y) * ss(0.85, 0.8, wf.y);
   float3 wc = mix(lin(0x2fd8ff), lin(0xffa04a), step(0.45, h21(wi + 4))); if (h21(wi + 8) > 0.82) wc = lin(0xff3fa8); float fl = h21(wi + 2) > 0.93 ? 0.5 + 0.5 * step(0.3, fract(t * 6 + h21(wi))) : 1;
-  c = lin(0x141028) * (0.35 + 0.4 * fbm(x.zy * 2, 4)) + wc * pane * on * fl * (0.55 + 0.6 * h21(wi + 5)) + lin(0x1f1a40) * pane * (1 - on) * 0.5; c *= 0.7 + 0.3 * ss(0.02, 0.05, bz);
-  for (int k = 0; k < 2; k++) { float s = h11(b * 5.1 + side * 3 + k * 7.7); float zc = 0.15 + s * 0.5, yb = 0.75 + 1.5 * h11(s * 91); float2 q = float2((bz - zc) / 0.17, (x.y - yb) / 1.25); float3 sc = pal(s * 3.1, 0.55, 0.5, 1, float3(0.0, 0.35, 0.62)); sc = mix(sc, lin(0xff2f7d), step(0.6, h11(s * 17)));
-    float pulse = 0.82 + 0.18 * sin(TAU * (t * (1 + floor(s * 3)) + s)); float g = signs(q, 4, floor(s * 50)); c += sc * g * 3.2 * pulse; float fr = box(q - 0.5, float2(0.56, 0.54)); c += sc * (exp(-abs(fr) * 26) * 1.6 + exp(-max(fr, 0.0) * 3.2) * 0.32) * pulse; }
+  c = lin(0x141028) * (0.35 + 0.4 * fbm(x.zy * 2, 4)) + wc * pane * on * fl * (0.16 + 0.34 * h21(wi + 5)) * (0.55 + 0.45 * step(0.06, abs(wf.x - 0.5))) + lin(0x1f1a40) * pane * (1 - on) * 0.5; c *= 0.7 + 0.3 * ss(0.02, 0.05, bz);
+  { float s = h11(b * 5.1 + side * 3); float zc = 0.20 + s * 0.25, yb = 0.80 + 0.7 * h11(s * 91); float2 q = float2((bz - zc) / 0.26, (x.y - yb) / 1.7); float3 sc = pal(s * 3.1, 0.55, 0.5, 1, float3(0.0, 0.35, 0.62)); sc = mix(sc, lin(0xff2f7d), step(0.6, h11(s * 17)));
+    float pulse = 0.82 + 0.18 * sin(TAU * (t * (1 + floor(s * 3)) + s)); float g = signs(q, 3, floor(s * 50)); c += sc * g * 3.2 * pulse; float fr = box(q - 0.5, float2(0.56, 0.54)); c += sc * (exp(-abs(fr) * 26) * 1.6 + exp(-max(fr, 0.0) * 3.2) * 0.32) * pulse; }
   return mix(haze, c, fog);
 }
 SCENE(neon_alley) {
-  float3 o = float3(0.12, 0.92, 0), d = normalize(float3(p.x * 0.72, p.y * 0.72 + 0.06, 1)); o.z = 1.9; float z; float3 c;
+  float3 o = float3(0.12, 0.92, 0), d = normalize(float3(p.x * 0.80, p.y * 0.80 + 0.10, 1)); o.z = 1.9; float z; float3 c;
   if (d.y < 0) { float g = -o.y / d.y; float3 x = o + d * g; if (abs(x.x) > 1.55) c = street(o, d, t, z); else {
       float pud = ss(0.42, 0.62, fbm(x.xz * float2(1.5, 0.9), 4)); float rip = 0; for (int k = 0; k < 3; k++) { float2 q = x.xz * (3.2 + k) + k * 9.1, i = floor(q); float ph = fract(t * (2 + k) + h21(i)); float l = length(fract(q) - 0.5 - (h22(i) - 0.5) * 0.4); rip += sin((l - ph * 0.5) * 46) * exp(-abs(l - ph * 0.5) * 22) * (1 - ph); }
       float2 nn = (float2(vn(x.xz * 7), vn(x.xz * 7 + 9)) - 0.5) * mix(0.10, 0.012, pud) + rip * 0.012 * pud; float3 r = normalize(float3(d.x + nn.x, -d.y, d.z + nn.y)); float3 k = 0; for (int j = 0; j < 5; j++) { float3 rr = r; rr.y *= 1 + (j - 2) * 0.10 * (1.2 - pud); k += street(float3(x.x, 0, x.z), normalize(rr), t, z); } k /= 5;

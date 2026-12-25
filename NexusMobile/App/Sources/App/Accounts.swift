@@ -14,6 +14,8 @@ struct PhoneAccount: Codable, Identifiable, Equatable {
     var webSession: UUID?
     var readsGrades = false
     var usesFeed = false
+    /// When the student last had the recorded grades erased. The extension inside this app keeps some too, and erases them when it next runs.
+    var gradesErased: Double?
 }
 
 /// The accounts on this phone, and where each keeps its things.

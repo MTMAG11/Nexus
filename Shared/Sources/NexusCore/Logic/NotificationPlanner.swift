@@ -100,6 +100,18 @@ public enum NotificationPlanner {
         return Array(together(quiet(result, prefs, now: now, here: here)).sorted { ($0.date, $0.id) < ($1.date, $1.id) }.prefix(limit))
     }
 
+    /// What was asked for again in an hour, or already shown, is of use only while its work is still to be done and reminders are on.
+    public static func isWanted(_ link: DeepLink?, in d: AppData) -> Bool {
+        guard d.preferences.notificationsEnabled else { return false }
+        switch link {
+        case .assignment(let id): return d.assignments.contains { $0.id == id && $0.deletedAt == nil && $0.isOpen }
+        case .task(let id): return d.tasks.contains { $0.id == id && $0.deletedAt == nil && !$0.isCompleted }
+        default: return true
+        }
+    }
+    /// The name of an alert asked for again. Asked twice it is still one.
+    public static func later(_ id: String) -> String { id.hasPrefix("later-") ? id : "later-" + id }
+
     /// In quiet hours a deadline's warning waits for the morning, or comes the evening before when morning is too late. What belongs to a moment, a class
     /// or an event, comes when it must, without a sound.
     static func quiet(_ all: [PlannedNotification], _ p: Preferences, now: Date, here: Calendar) -> [PlannedNotification] {
@@ -122,7 +134,7 @@ public enum NotificationPlanner {
         for n in all { if let w = n.words { groups["\(Int(n.date.timeIntervalSince1970 / 60))|\(w)|\(n.silent)", default: []].append(n) } else { out.append(n) } }
         for g in groups.values {
             // The same work twice in one minute, when quiet hours put two warnings together.
-            var seen = Set<String>(); let g = g.sorted { $0.id < $1.id }.filter { seen.insert($0.name).inserted }; var n = g[0]
+            var seen = Set<String>(); let g = g.sorted { $0.id < $1.id }.filter { seen.insert($0.link.map(\.url.absoluteString) ?? $0.name).inserted }; var n = g[0]
             if g.count > 1 { n.id = "together-\(n.id)"; n.title = "\(g.count) \(n.words!)"; n.body = g.prefix(4).map(\.name).joined(separator: ", ") + (g.count > 4 ? " and \(g.count - 4) more" : ""); n.link = .tasks }
             out.append(n)
         }
