@@ -9,7 +9,7 @@ final class SchoolTests: PhoneCase {
     private func begin() { launch(nil, args: schools); app.buttons["Connect Schoology"].tap() }
     private func look(_ words: String) { let f = see("school-search"); if !app.keyboards.firstMatch.exists { f.tap() }; f.typeText(words) }
     private func choose(_ words: String = "alder", _ school: String = "Alder High School") { look(words); see("school-" + school).tap() }
-    private func signIn(_ who: String) { let u = app.webViews.textFields.firstMatch; XCTAssertTrue(u.waitForExistence(timeout: 15), "the school's own page"); focus(u); u.typeText(who); XCTAssertEqual(u.value as? String, who); app.webViews.buttons["Sign in"].tap() }
+    private func signIn(_ who: String) { let u = app.webViews.textFields.firstMatch; XCTAssertTrue(u.waitForExistence(timeout: 15), "the school's own page"); focus(u); u.typeText(who); XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: NSPredicate(format: "value == %@", who), evaluatedWith: u)], timeout: 8), .completed, "typed: \(u.value ?? "")"); app.webViews.buttons["Sign in"].tap() }
     private func readNow() { tab("Today"); app.buttons["settings"].tap(); app.buttons["Read Schoology now"].tap(); XCTAssertTrue(app.buttons["Read Schoology now"].wait(for: \.isEnabled, toEqual: true, timeout: 40)) }
     private func done() { app.buttons["Done"].tap() }
 
