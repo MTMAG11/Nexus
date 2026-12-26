@@ -18,12 +18,13 @@ struct ZonePicker: View {
         }
     }
 }
-private struct ZoneList: View {
+struct ZoneList: View {
     @Environment(AppModel.self) private var model
-    var chosen: String?, choose: (String) -> Void
-    @State private var query = ""
+    private let chosen: String?, choose: (String) -> Void
+    @State private var query: String
     @State private var at: String?
     @FocusState private var typing: Bool
+    init(chosen: String?, query: String = "", choose: @escaping (String) -> Void) { self.chosen = chosen; self.choose = choose; _query = State(initialValue: query) }
     var body: some View {
         let empty = query.trimmingCharacters(in: .whitespaces).isEmpty, mine = ZoneBook.find(chosen)?.id
         let found = empty ? ZoneBook.suggested([chosen, SchoolTime.suggestedZones(for: model.data).first, TimeZone.current.identifier]) : Array(ZoneBook.search(query, now: model.now).prefix(80))

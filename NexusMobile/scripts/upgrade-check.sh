@@ -13,7 +13,8 @@ say() { echo "$(date +%H:%M:%S)  $*"; }
 build() { (cd "$1" && ./scripts/project.sh && xcodebuild build-for-testing -project NexusMobile.xcodeproj -scheme $4 ${5:-} -destination "generic/platform=iOS Simulator" ONLY_ACTIVE_ARCH=YES ARCHS=arm64 -derivedDataPath "$2" -quiet) > "$3" 2>&1 || { grep "error:" "$3" | sort -u | head; say "BUILD FAILED ($3)"; exit 1; }; }
 if [ "${NOBUILD:-0}" != 1 ]; then
   rm -rf "$TREE"; mkdir -p "$TREE"; git -C .. archive "$OLD" NexusMobile Shared NexusExtension Contracts Nexus.xcworkspace version.json | tar -x -C "$TREE" || exit 2
-  cp scripts/upgrade/$BEFORE.swift "$TREE/NexusMobile/$IN/"; say "building $OLD"; build "$TREE/NexusMobile" "$ROOT/DD" "$ROOT/build-old.log" $OLDS; say "building this version"; build "$PWD" "$NEWDD" "$ROOT/build-new.log" $S ${AS[@]+"${AS[@]}"}
+  # The older app is as it was; only the hands that fill it are today's, which wait for a row to stand still.
+  cp scripts/upgrade/$BEFORE.swift "$TREE/NexusMobile/$IN/"; [ "$IN" != UITests ] || cp UITests/PhoneCase.swift "$TREE/NexusMobile/UITests/"; say "building $OLD"; build "$TREE/NexusMobile" "$ROOT/DD" "$ROOT/build-old.log" $OLDS; say "building this version"; build "$PWD" "$NEWDD" "$ROOT/build-new.log" $S ${AS[@]+"${AS[@]}"}
 fi
 U=$(xcrun simctl list devices available -j | python3 -I -c "import json,sys;print(next((d['udid'] for l in json.load(sys.stdin)['devices'].values() for d in l if d['name']==sys.argv[1]),''))" "$DEV"); [ -n "$U" ] || exit 2
 nc -z 127.0.0.1 8765 2>/dev/null && { say "something uses port 8765 already"; exit 2; }

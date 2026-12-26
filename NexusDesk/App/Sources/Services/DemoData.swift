@@ -2,6 +2,7 @@
 import Foundation
 import NexusCore
 import AppKit
+import SwiftUI
 import ImageIO
 import UniformTypeIdentifiers
 
@@ -209,6 +210,13 @@ enum DemoData {
                 model.focus = .on(a.map { .assignment($0.id) }, in: model.data, minutes: 45, now: Date().addingTimeInterval(-754)); try? await Task.sleep(for: .seconds(1.5)); keep("focus-2", small()); keep("focus-main", NSApp.windows.first { $0.canBecomeMain && $0.isVisible && $0.title != "Focus" })
                 let before = model.data.workSessions.count; model.focus?.start = Date().addingTimeInterval(-3000); try? await Task.sleep(for: .seconds(2)); keep("focus-3", small())
                 FileHandle.standardError.write(Data("filed: \(model.data.workSessions.count - before) of \(model.data.workSessions.last?.actualMinutes ?? 0) min\n".utf8)); model.stopFocus()
+                NSApp.terminate(nil); return
+            }
+            if let words = env["NEXUSDESK_ZONES"] {                  // the list of time zones: the short one, then what a search finds
+                for (n, q) in ["", words].enumerated() {
+                    let w = NSWindow(contentViewController: NSHostingController(rootView: ZoneList(chosen: "America/Los_Angeles", query: q) { _ in }.environment(model))); w.makeKeyAndOrderFront(nil); try? await Task.sleep(for: .seconds(1.5))
+                    if let v = w.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) { v.cacheDisplay(in: v.bounds, to: rep); try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/zones-\(n).png")) }
+                }
                 NSApp.terminate(nil); return
             }
             if env["NEXUSDESK_SHEET"] == "days" {                     // the window for breaks and days off instead

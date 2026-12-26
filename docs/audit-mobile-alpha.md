@@ -84,6 +84,13 @@ app opened; signing out or deleting an account ends its session and lets go of t
 Measured with invented data, debug builds: a year of work (1,500 assignments, 500 tasks) opens in 0.1 s and a mark takes 0.02 s; the phone app holds 38 to 51 MB and at most 125 MB in the artwork; put aside it does nothing. Desk 75 to 92 MB and
 no measurable processor time; the extension's pages about 3 MB of script memory and none.
 
+## 2026-12-26, morning
+
+| Defect | What could happen | Now | Test |
+|---|---|---|---|
+| The page before was asked who is signed in, when the next one was slow | "Signed out" after a sign-in that passes through another site, on a slow connection | Waits until the page has come | `testASlowFirstPageIsNotSignedOut` |
+| Signing out was said only when the session had been erased | Seconds of "Not connected"; the next account opened was called signed out | Said at once, of the right account | `testTwoPeopleAndSigningOut` |
+
 ## Looked at and left
 
 - Schoology's school search is the one behind its own sign-in page, not a documented interface. It is asked only for what a student types. If it stops, Schoology's page and a typed address remain.

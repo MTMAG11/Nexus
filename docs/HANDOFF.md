@@ -46,6 +46,7 @@ Last updated: 2026-12-26, morning, after 0.6.1 (timer, time zones, polish), on `
 - Scores belong to the device that read them: one received from another is kept apart (`shared`), never exported or passed on, and goes when that device withdraws.
 - Missing work stays visible until dealt with, in every product; old work of unknown state is not called missing.
 - Overdue is `Assignment.isOverdue`; `WorkCounts` the one definition of the counts; `DueDate` of a deadline's day.
+- `WKWebView.url` is already the next page's while the one before still stands. Never ask a page anything while `isLoading`.
 - A reminder carries the account it is for (`Reminders.owner`); one of another account's does nothing. What tells or changes something of the student's asks for an unlocked phone (`authenticationPolicy`).
 - Never claim something is gone from a page because it was not found there. At the owner's school an empty element of the same class stands before the one with the description, so the parser takes the first with **text**. When pages are read better, raise `READER` in `scanner.js`: everything is read once more.
 - A score without a time is from an earlier version and the device's own, however equal it is to one that is shared. (For two days it was taken for the other device's, and withdrawing emptied it.)
@@ -62,6 +63,7 @@ Last updated: 2026-12-26, morning, after 0.6.1 (timer, time zones, polish), on `
 - Which suites, and how: `development.md` (Mac and extension), `mobile.md` (phone). Invented data everywhere; the invented school is `NexusMobile/lab`. Counts of past runs are in the development log.
 - Before any version ships: every `tests/e2e/*.py` in real Chrome, `update.py` from every earlier package, Shared in four time zones, Desk's tests and a Release build, the phone suite, Nexus One's tests, three devices together, both upgrade checks.
 - GitHub has few Macs to give. A grey run there means none was free, not a failure; the Result job says which. Touch tests run on this Mac only.
+- Not more than two simulators beside each other, and Chrome alone: with three, builds and Chrome at once this Mac reached a load of 230 and tests failed by time.
 - Touch tests sometimes wait a minute for nothing. That is XCTest missing the end of an animation, not the app (caught with a debugger); the run passes with a longer limit.
 - Test data for Desk: `NEXUSDESK_DEMO=1`, `NEXUSDESK_HOME`, `NEXUSDESK_LOOK`, `NEXUSDESK_NOW`, pictures with `NEXUSDESK_SHOTS`. New Swift files there: `NexusDesk/scripts/add-source.py`.
 
