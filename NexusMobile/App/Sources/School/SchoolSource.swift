@@ -237,8 +237,8 @@ extension MobileModel {
     func signOut() async {
         guard let w = book.current?.webSession else { return }
         school.reading = nil; update { $0.webSession = nil }
+        school.problem = .signedOut      // said at once: erasing takes WebKit a while, and by then another account may be open
         await SchoolSession.forget(w)
-        school.problem = .signedOut
     }
     /// Stops or starts reading grades. What was recorded is kept unless the student asks for it to be erased.
     func setGrades(_ on: Bool, erase: Bool = false) {

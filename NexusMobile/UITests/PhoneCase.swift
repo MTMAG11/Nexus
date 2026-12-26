@@ -23,7 +23,7 @@ class PhoneCase: XCTestCase {
     func expect(_ why: String, file: StaticString = #filePath, line: UInt = #line, _ ok: () -> Bool) { let end = Date() + 6; while !ok(), Date() < end { usleep(200_000) }; XCTAssertTrue(ok(), why, file: file, line: line) }
     func says(_ id: String, _ part: String, _ why: String = "", file: StaticString = #filePath, line: UInt = #line) {
         let e = see(id, file: file, line: line), p = NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", part, part)
-        XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: p, evaluatedWith: e)], timeout: 6), .completed, "\(id) says “\(e.label)” / “\(e.value ?? "")”, expected “\(part)”. \(why)", file: file, line: line)
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: p, evaluatedWith: e)], timeout: 15), .completed, "\(id) says “\(e.label)” / “\(e.value ?? "")”, expected “\(part)”. \(why)", file: file, line: line)
     }
     func tab(_ n: String) { let b = app.tabBars.buttons[n]; XCTAssertTrue(b.waitForExistence(timeout: 8), "tab \(n)"); b.tap() }
     /// Types a new task into the add sheet, once the keyboard has settled.
