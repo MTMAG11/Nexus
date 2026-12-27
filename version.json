@@ -6,8 +6,8 @@
   },
   "native": {
     "target": "1.5.0",
-    "mobile": "0.6.1",
-    "build": 36,
+    "mobile": "0.6.2",
+    "build": 37,
     "stage": "development"
   },
   "milestones": {
@@ -56,7 +56,13 @@
       {
         "version": "0.6.1",
         "date": "2026-12-26",
-        "note": "a quiet focus timer away from Today, a searchable school time zone, visual polish"
+        "note": "a quiet focus timer away from Today, a searchable school time zone, visual polish",
+        "commit": "11119de"
+      },
+      {
+        "version": "0.6.2",
+        "date": "2026-12-27",
+        "note": "reliability: rows answer to a touch anywhere, Schoology's own header no longer takes a third of the phone, the rest of Schoology in the menu"
       }
     ],
     "extension": [
@@ -152,6 +158,11 @@
       "build": 36,
       "date": "2026-12-26",
       "note": "0.6.1: a quiet focus timer away from Today, a searchable school time zone, visual polish"
+    },
+    {
+      "build": 37,
+      "date": "2026-12-27",
+      "note": "0.6.2: rows answer to a touch anywhere, Schoology's header away inside the app, the rest of Schoology in the menu"
     }
   ],
   "history": [

@@ -678,3 +678,15 @@ Brief: the timer off Today and simpler, a searchable time zone, a visual pass wi
 - **Too much at once.** Shared tests in four zones, Chrome, a Release build and three simulators together brought the Mac to a load over 200; a page reload, a rail's width and a typed password then failed by time. The browser run was stopped and done again alone.
 - **Checked:** shared core 598 in each of four time zones; extension pages, real Chrome 62 and every other browser check, upgrades from 1.4.4, 1.4.3.1, 1.4.2 (30 each) and 1.3.8 (38), all without failure; Desk's tests and a Release build; the phone's suite, whose failures under load were
   each run again alone after the repairs; 47 unit tests; the combined app's twelve; phone, Mac and Chrome together 22; both upgrades from build 35, value by value. Not on the real phone: it keeps build 35, because installing ends its sign-in and the owner was asleep.
+
+## 2026-12-27: Mobile 0.6.2, build 37 (Claude Opus 5.6, Claude Code)
+
+Brief: reliability first (0.6.2), then the complete Schoology (0.7.0), then the folders.
+
+- **On the owner's phone** (build 36, installed over 35 after a copy of the app's data): 453 records before and after, equal but for one sync time and the mark that a time zone was guessed; the 19 grade readings kept; signed in again with one touch, no password; seven courses with grades.
+  A reminder came once and to the second with the app in the background. Links from outside fill in a new task, "today 11:24pm" read in the school's time. The first two tries at the reminder proved nothing: finishing the task removes its reminder before the app has noted it. The third left the task open.
+- **Found on the phone, fixed:** the empty space between a title and its date did nothing when touched, in every list since the first version. Tests had touched the middle of rows whose words happened to reach it. Schoology's own header took a third of the screen inside the app: it is away, its places are in the app's menu
+  (groups, resources, calendar, recent activity, profile), and "Schoology's own menu" brings it back. A field in Shortcuts was called "AppPlace".
+- **A page survey for developers** (`nexus://shapes`, debug builds): the structure of the school's pages, never their words, kept in the app's own folder. Its results stay out of the repository.
+- **Checked:** the six task tests, the course tests and five of the combined app's, on two simulators and with the first of the 0.7.0 work already in the tree; the files of 0.6.2 alone were built, not tested apart. The whole suite and the upgrade checks run with 0.7.0. Build 37 has not been on the phone yet.
+  Still open there: `docs/phone-session.md`.

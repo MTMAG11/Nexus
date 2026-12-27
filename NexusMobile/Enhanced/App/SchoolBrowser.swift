@@ -127,7 +127,7 @@ import NexusCore
         let c = WKWebViewConfiguration(); c.websiteDataStore = store(p)
         do { let (k, x) = try await nexus(for: p); guard place?.id == p.id, web == nil else { try? k.unload(x); return }; controller = k; context = x; c.webExtensionController = k }
         catch { extensionProblem = error.localizedDescription }       // Schoology still opens, as the school made it
-        c.userContentController.addUserScript(WKUserScript(source: "document.documentElement.setAttribute('data-nexus-app','')", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        c.userContentController.addUserScript(WKUserScript(source: "document.documentElement.setAttribute('data-nexus-app','\(session == nil ? "" : "one")')", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let w = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 700), configuration: c); w.navigationDelegate = self; w.uiDelegate = self; w.allowsBackForwardNavigationGestures = true
         w.isOpaque = false; w.backgroundColor = .clear; w.scrollView.keyboardDismissMode = .interactive
         #if DEBUG
@@ -188,7 +188,10 @@ import NexusCore
     func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures f: WKWindowFeatures) -> WKWebView? {
         if let u = a.request.url { if isSchoology(u) || !isHere(w.url) { w.load(a.request) } else if u.scheme == "https" { UIApplication.shared.open(u) } }; return nil
     }
-    func webView(_ w: WKWebView, didCommit n: WKNavigation!) { hasPage = true; problem = nil }
+    func webView(_ w: WKWebView, didCommit n: WKNavigation!) { hasPage = true; problem = nil; if showsMenu { menu() } }
+    /// Schoology's own header over its pages, for whoever looks for something only it has.
+    var showsMenu = false { didSet { menu() } }
+    private func menu() { web?.evaluateJavaScript("document.documentElement.toggleAttribute('data-nexus-menu', \(showsMenu)); 0", in: nil, in: .defaultClient) { _ in } }
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
         lost = nil
         if w.url?.host == "accounts.google.com" { Task { if (try? await w.evaluateJavaScript("document.documentElement.innerText.includes('disallowed_useragent') || location.pathname.includes('/signin/rejected')", in: nil, contentWorld: .defaultClient)) as? Bool == true { problem = .google } } }

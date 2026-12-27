@@ -1,0 +1,64 @@
+#if DEBUG
+import WebKit
+import NexusCore
+
+/// For a developer's own phone: how the school builds its pages, so the readers can be written for what is there and not for what one remembers.
+/// `nexus://shapes` asks for pages the student can open, one at a time, and writes elements, classes, kinds of address and lengths of text. The words
+/// themselves are kept only from menus, table heads and labels. Nothing is opened that starts, sends, joins, signs out or marks anything as read.
+@MainActor enum PageShapes {
+    static var tab: (() -> WKWebView?)?
+    private static var going = false
+    static func survey(_ m: MobileModel) async {
+        guard !going, let a = m.book.current, let w = a.webSession, let s = a.school else { return }
+        going = true; defer { going = false }
+        let out = AccountBook.root.appendingPathComponent("page-survey.txt"), session = SchoolSession(site: SchoolSite(host: s.host), session: w)
+        func write(_ t: String) { try? t.write(to: out, atomically: true, encoding: .utf8) }
+        write("reading")
+        var said = ""
+        if let t = tab?(), let r = try? await t.evaluateJavaScript(Self.scrolls, in: nil, contentWorld: .defaultClient) as? String { said += "TAB " + r + "\n\n" }
+        do {
+            try await session.arrive("home")
+            let courses = m.data.courses.flatMap { $0.schoologyIDs ?? [] }, r = try await session.web.callAsyncJavaScript(Self.script, arguments: ["courses": courses, "user": s.userId], in: nil, contentWorld: .defaultClient)
+            said += r as? String ?? "nothing"
+        } catch { said += "failed: \(error)" }
+        write(said); session.close()
+    }
+    private static let scrolls = """
+    (() => { const s = (e) => { const c = getComputedStyle(e); return e.tagName + '#' + e.id + ' ' + e.scrollHeight + '/' + e.clientHeight + ' overflow ' + c.overflowX + ' ' + c.overflowY + ' position ' + c.position + ' height ' + c.height + ' touch ' + c.touchAction; };
+      return innerWidth + 'x' + innerHeight + ' ' + [document.documentElement, document.body, ...document.querySelectorAll('#body,#wrapper,#container,#main,#main-inner,#center-wrapper,#center-inner,#right-column,#sidebar-left,#course-profile-materials,#folder-contents-table')].map(s).join('\\n'); })()
+    """
+    private static let script = """
+    const parse = (t) => new DOMParser().parseFromString(t, 'text/html'), path = (u) => { try { const x = new URL(u, location.href); return (x.origin === location.origin ? '' : x.host) + x.pathname.replace(/\\d+/g, '0') + (x.search ? '?' + [...x.searchParams.keys()].join('&') : ''); } catch { return 'bad'; } };
+    const words = (e) => /^(TH|LABEL|LEGEND)$/.test(e.tagName) || !!e.closest('#sidebar-left, #header nav, .tabs, thead');
+    const shape = (root) => { const out = [], walk = (el, n) => {
+      if (out.length > 420 || n > 26 || /^(SCRIPT|STYLE|SVG|HEAD|NOSCRIPT)$/i.test(el.tagName)) return;
+      const size = el.textContent.replace(/\\s+/g, ' ').trim(), kin = [...el.parentElement?.children || []], same = kin.filter((k) => k.tagName === el.tagName && k.className === el.className).indexOf(el); if (same > 3) return;
+      const data = [...el.attributes].filter((x) => /^data-|^role$|^aria-(label|expanded)$|^type$/.test(x.name)).map((x) => x.name + (x.value.length < 24 && !/\\d{3}/.test(x.value) && x.name !== 'aria-label' ? '=' + x.value : '')).slice(0, 6).join(' ');
+      out.push(' '.repeat(n) + el.tagName.toLowerCase() + (el.id ? '#' + el.id.replace(/\\d+/g, '0') : '') + [...el.classList].map((c) => '.' + c.replace(/\\d{3,}/g, '0')).join('') + (data ? ' [' + data + ']' : '') + (el.getAttribute('href') ? ' ->' + path(el.getAttribute('href')) : '') + (el.getAttribute('src') ? ' src' : '') + ' ' + size.length + (words(el) && !el.children.length && size.length < 40 ? ' "' + size.replace(/\\d/g, '0') + '"' : ''));
+      for (const c of el.children) walk(c, n + 1); }; if (root) walk(root, 0); return out.join('\\n'); };
+    const never = /logout|login|launch|submit|delete|remove|leave|join|start|attempt|preview|edit|create|notifications|\\/messages\\/new|download|\\/assessments?\\/|external|popup\\/add|like/i;
+    const get = async (p) => { await new Promise((r) => setTimeout(r, 250)); const r = await fetch(p, { credentials: 'same-origin', signal: AbortSignal.timeout(20000) }); return { status: r.status, url: r.url, type: r.headers.get('content-type') || '', text: await r.text() }; };
+    const out = [], seen = new Set(), found = new Map();
+    const look = async (p, part) => {
+      const key = path(p); if (seen.has(p) || never.test(new URL(p, location.href).pathname) || out.length > 60) return null; seen.add(p);
+      try { const g = await get(p); let d = null, extra = '';
+        if (/json/.test(g.type)) { let j = JSON.parse(g.text); extra = ' json ' + Object.keys(j).join(','); d = parse(typeof j.output === 'string' ? j.output : ''); } else d = parse(g.text);
+        out.push('=== ' + key + ' ' + g.status + ' ' + path(g.url) + ' ' + g.type + extra + ' ' + g.text.length + '\\n' + shape(part ? d.querySelector(part) || d.body : d.querySelector('#main-content-wrapper, #main, #content-wrapper') || d.body)); return d;
+      } catch (e) { out.push('=== ' + key + ' ' + e); return null; } };
+    out.push('=== header here\\n' + shape(document.querySelector('#header')));
+    for (const [n, id] of courses.entries()) {
+      const d = await look('/course/' + id + '/materials'); if (!d) continue;
+      out.push('--- side\\n' + shape(d.querySelector('#sidebar-left')));
+      if (n > 1) continue;
+      for (const a of d.querySelectorAll('#sidebar-left a[href^="/course/"]')) await look(a.getAttribute('href'));
+    }
+    for (const id of courses.slice(0, 3)) { const d = parse((await get('/course/' + id + '/materials')).text), folders = [...d.querySelectorAll('.material-row-folder .folder-title a[href], .folder-title a[href]')].slice(0, 3);
+      for (const f of folders) { const x = parse((await get(f.getAttribute('href'))).text); const rows = [...x.querySelectorAll('#folder-contents-table > tbody > tr')];
+        for (const r of rows) { const kind = r.className.replace(/\\d+/g, '0').replace(/\\b(odd|even|first|last)\\b/g, '').trim(); if (found.has(kind)) continue; found.set(kind, 1); out.push('--- row ' + kind + '\\n' + shape(r));
+          const a = r.querySelector('.item-title a[href], .document-body-title a[href], .folder-title a[href]'); if (a && !a.getAttribute('href').startsWith('http')) await look(a.getAttribute('href')); }
+        for (const e of x.querySelectorAll('.folder-expander, [href*="/materials?f="]')) { out.push('--- nested\\n' + shape(e.closest('tr') || e)); break; } } }
+    for (const p of ['/courses', '/groups', '/messages', '/calendar', '/resources', '/grades/grades', '/user/' + user, '/user/' + user + '/info', '/home/recent-activity', '/home']) await look(p);
+    return out.join('\\n\\n');
+    """
+}
+#endif

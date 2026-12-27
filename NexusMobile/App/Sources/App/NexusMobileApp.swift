@@ -71,7 +71,12 @@ struct RootView: View {
         .sheet(isPresented: $showsSetup) { SetupScreen().environment(\.look, look).tint(look.accent) }
         .sheet(item: Binding { model.visit == .focus ? nil : model.visit } set: { if $0 == nil, model.visit != .focus { model.visit = nil } }) { VisitSheet(visit: $0).environment(\.look, look).fontDesign(look.design).tint(look.accent) }
         .sheet(isPresented: Binding { model.visit == .focus } set: { if !$0, model.visit == .focus { model.visit = nil } }) { FocusScreen().environment(\.look, look) }
-        .onOpenURL { if let l = DeepLink($0) { model.open(l) } }
+        .onOpenURL { u in
+            #if DEBUG
+            if u.absoluteString == "nexus://shapes" { Task { await PageShapes.survey(model) }; return }
+            #endif
+            if let l = DeepLink(u) { model.open(l) }
+        }
         .onChange(of: model.wantsSetup) { _, w in guard w else { return }; model.wantsSetup = false; Task { try? await Task.sleep(for: .milliseconds(model.book.current == nil ? 0 : 700)); showsSetup = true } }      // once the settings are out of the way
         .preferredColorScheme(follows ? nil : look.dark ? .dark : .light)
         .task {

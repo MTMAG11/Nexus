@@ -64,7 +64,7 @@ struct WorkRow: View {
         HStack(alignment: .center, spacing: 2) {
             Tick(done: entry.isDone, color: color) { withAnimation(.snappy(duration: 0.24)) { model.setDone(entry.id, !entry.isDone) } }
                 .accessibilityLabel(entry.isDone ? "Mark not done: \(entry.title)" : "Mark done: \(entry.title)").accessibilityIdentifier("tick-\(entry.title)")
-            Group { if let beside { Button { beside(entry.id) } label: { label(course, color, due) } } else { NavigationLink(value: entry.id) { label(course, color, due) } } }
+            Group { if let beside { Button { beside(entry.id) } label: { label(course, color, due).contentShape(Rectangle()) } } else { NavigationLink(value: entry.id) { label(course, color, due).contentShape(Rectangle()) } } }      // the space between the words is part of the row
             .buttonStyle(.plain).accessibilityIdentifier("row-\(entry.title)")
         }
         .padding(.vertical, 5).padding(.trailing, 14).padding(.leading, 4)

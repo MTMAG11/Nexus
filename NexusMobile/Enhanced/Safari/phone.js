@@ -35,6 +35,8 @@ html body{-webkit-text-size-adjust:100%;min-width:0!important}
 body input:not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button]),body textarea,body select{font-size:16px!important}
 }
 html[data-nexus-app][data-nexus-open] #header{display:none!important}
+/* In the one app Schoology's menus are in the app's own; its header takes a third of a phone's height. A touch in that menu brings it back. */
+@media (max-width:760px){html[data-nexus-app=one]:not([data-nexus-menu]) #header:not(:has(input[type=password])){display:none!important}}
 html[data-nexus-app] #nexus-ext-rail,html[data-nexus-app] #nexus-ext-launcher{display:none!important}
 html[data-nexus-app][data-nexus-mode] body,html[data-nexus-app][data-nexus-rail] body{margin-left:0!important}`;
   html.append(page);

@@ -1,6 +1,6 @@
 # One session on the real iPhone
 
-Everything that only the owner's phone can answer, in one order. About an hour; stop after any part and go on another day. Tick as you go. ✓ = seen on 2026-12-25 or 26 (build 35); it need not be done again.
+Everything that only the owner's phone can answer, in one order. About an hour; stop after any part and go on another day. Tick as you go. ✓ = seen on 2026-12-25, 26 (build 35) or 27 (build 36); it need not be done again.
 
 **Bring:** the iPhone with a cable, this Mac, ten minutes near the Mac for part 1. **Nothing here** hands in work, sends a message, removes either older app or changes their data.
 The agent runs the commands. The owner does every password, permission, Apple prompt and switch in iOS Settings.
@@ -68,7 +68,7 @@ The agent notes the app's memory with the Schoology tab open (Xcode › Debug �
 |---|---|---|
 | ✓ 7.1 | Start a focus timer, leave the app | The island counts (✓); it can be stopped from there |
 | 7.2 | On a school day: classes in the island, Settings › Reminders | The current class and when it ends |
-| 7.3 | Settings › Reminders on, allow. A task due in a few minutes | The reminder comes once, on time |
+| ✓ 7.3 | Settings › Reminders on, allow. A task due in a few minutes | The reminder comes once, on time (✓ to the second, 2026-12-27, app in the background) |
 | 7.4 | **Swipe the app closed first**, then hold the next reminder and touch **Mark done** | Done, and the app has not crashed. (It did until 2026-12-25) |
 | 7.5 | The same with "In an hour", then open and close the app | It still comes in an hour |
 | 7.6 | Shortcuts app › Nexus One: What's Due, Next Class, Add a Task, Focus. Say one to Siri | Each answers |

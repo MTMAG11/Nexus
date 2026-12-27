@@ -67,10 +67,18 @@ private struct InSchool: View {
                     if model.book.current?.readsGrades == true { Button("Grades", systemImage: "chart.bar") { browser.show("grades") } }
                     Button("Messages", systemImage: "envelope") { browser.original("messages") }
                     Button("Notifications", systemImage: "bell") { browser.original("home/notifications") }
-                    Button("Schoology home", systemImage: "house") { browser.original() }
+                    Button("Groups", systemImage: "person.3") { browser.original("groups") }
+                    Menu("More", systemImage: "square.grid.2x2") {
+                        Button("Recent activity", systemImage: "clock") { browser.original("home/recent-activity") }
+                        Button("Schoology calendar", systemImage: "calendar") { browser.original("calendar") }
+                        Button("Resources", systemImage: "tray.full") { browser.original("resources") }
+                        if let u = model.book.current?.school?.userId { Button("My profile", systemImage: "person.crop.circle") { browser.original("user/\(u)") } }
+                        Button("Schoology home", systemImage: "house") { browser.original() }
+                    }.accessibilityIdentifier("school-rest")
                     Section {
                         Button("Search", systemImage: "magnifyingglass") { browser.show("search") }
                         Button("Bookmarks", systemImage: "bookmark") { browser.show("library") }
+                        if browser.view == nil { Toggle("Schoology’s own menu", systemImage: "menubar.rectangle", isOn: $b.showsMenu) }
                         Button("Extension settings", systemImage: "gearshape") { browser.show("settings") }
                         Button("Reload", systemImage: "arrow.clockwise") { browser.again() }
                     }
@@ -99,7 +107,11 @@ struct SchoolWatch: ViewModifier {
     }
     func body(content: Content) -> some View {
         content
-            .onAppear { model.gatherExtension = { await room.gather(model) }; model.nudgeExtension = { room.fit(model); room.wake() }
+            .onAppear {
+                #if DEBUG
+                PageShapes.tab = { room.browser?.web }
+                #endif
+                model.gatherExtension = { await room.gather(model) }; model.nudgeExtension = { room.fit(model); room.wake() }
                 model.visitSchool = { u in room.fit(model); guard let b = room.browser else { return false }; b.visit(u); model.visit = nil; model.tab = .school; return true } }
             .onChange(of: model.school.isReading) { _, r in if !r { room.nudge() } }
             .onChange(of: model.book.current?.readsGrades) { _, _ in room.nudge() }

@@ -5,7 +5,7 @@ Two tracks since 1.4.4 (owner, 2026-12-24). Everything is kept in [`version.json
 | Track | Products | Now | Next release |
 |---|---|---|---|
 | **Extension** | Nexus Extension for Chrome, and its Safari build | 1.4.7, in development | its own number, when the owner says so |
-| **Native** | Nexus Desk (Mac), Nexus Mobile (iPhone, iPad) | Desk 1.5.0 and Mobile 0.6.1, in development, one build counter | **1.5.0**, one number for both |
+| **Native** | Nexus Desk (Mac), Nexus Mobile (iPhone, iPad) | Desk 1.5.0 and Mobile 0.6.2, in development, one build counter | **1.5.0**, one number for both |
 
 **A development version is not a release.** `stage` says which it is, `milestones` and `builds` list what was made on the way, and `history` only what was completed under a release number. The last of those is 1.4.4.
 Nothing has ever been published in a store.
@@ -56,7 +56,8 @@ of work held. **No package, tag or release of these existed**, and no commit was
 | 0.4.0 | `ce47d7b` | 25 Dec | One student on three devices: joining, projects and notes, the school's time everywhere |
 | 0.5.0 | `dacf090` | 25 Dec | Breaks, appearance library, focus timer, widgets, Live Activities, Shortcuts, iPad |
 | 0.6.0 | `938b9af` | 26 Dec | One app instead of two; the real-device session; app icons |
-| **0.6.1** | now | | A quiet focus timer away from Today, a searchable school time zone, visual polish |
+| 0.6.1 | `11119de` | 26 Dec | A quiet focus timer away from Today, a searchable school time zone, visual polish |
+| **0.6.2** | now | | Reliability: findings of the real phone, rows that answer anywhere, Schoology's header out of the way |
 
 | Extension | Last commit | Held |
 |---|---|---|
