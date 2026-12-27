@@ -27,6 +27,8 @@ struct CourseScreen: View {
     @State private var isPast = false
     /// How much lies above the page: the clock and the buttons.
     @State private var above: CGFloat = 0
+    /// iOS draws the bar solid then, and would hide the upper half of the picture (found on a phone, 2026-12-28).
+    @Environment(\.accessibilityReduceTransparency) private var solid
     @State private var front = PageOnScreen<MaterialPage>()
     var id: UUID
 
@@ -51,7 +53,7 @@ struct CourseScreen: View {
                     } header: { bar(Array(all.prefix(2)) + pinned, more) }
                 }
             }
-            .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top } action: { _, now in above = now }
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top } action: { _, now in above = solid ? 0 : now }
             .toolbarBackgroundVisibility(isPast ? .automatic : .hidden, for: .navigationBar)
             .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 140 } action: { _, now in withAnimation(.easeOut(duration: 0.15)) { isPast = now } }
             .screen(look).navigationTitle(c.nickname ?? c.name).navigationBarTitleDisplayMode(.inline)
@@ -93,7 +95,7 @@ struct CourseScreen: View {
     private func header(_ c: Course) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             // Up behind the buttons, where there was only an empty strip, so more of the picture shows.
-            CourseArt(course: c, mayMove: true).frame(height: 96 + above).clipped()
+            CourseArt(course: c, mayMove: true).frame(height: solid ? 124 : 96 + above).clipped()
                 .overlay(alignment: .top) { LinearGradient(colors: [look.ground.opacity(0.85), look.ground.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: above * 0.8) }
                 .padding(.top, -above)
             Rectangle().fill(look.course(c.colorHex)).frame(height: 3)
