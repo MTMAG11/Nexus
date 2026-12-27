@@ -24,7 +24,7 @@ struct TodayScreen: View {
                 }
                 .padding(.horizontal, 16).padding(.bottom, 12).frame(maxWidth: 1100).frame(maxWidth: .infinity)
             }
-            .refreshable { await model.readSchoology() }
+            .refreshable { await Task { await model.readSchoology() }.value }      // its own: leaving the page does not stop it
             .screen(look).workDestinations()
             .navigationTitle(model.clock.text(model.today, .dateTime.weekday(.wide))).toolbarTitleDisplayMode(.inlineLarge)       // beside the buttons, not a row below them
             .toolbar { ToolbarItemGroup(placement: .topBarTrailing) { InboxButton(); Button { model.openSettings() } label: { Image(systemName: "person.crop.circle") }.accessibilityLabel("Account and settings").accessibilityIdentifier("settings") } }

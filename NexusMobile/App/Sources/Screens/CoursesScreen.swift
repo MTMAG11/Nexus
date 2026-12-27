@@ -32,7 +32,7 @@ struct CoursesScreen: View {
                 if !hidden.isEmpty { Menu("\(hidden.count) hidden") { ForEach(hidden) { c in Button("Show \(c.nickname ?? c.name)") { withAnimation { edit(c) { $0.hidden = nil } } } } }.font(.footnote).frame(minHeight: 44) }
             }
             .overlay { if model.courses.isEmpty { EmptyNote(symbol: "books.vertical", title: "No courses yet", text: "They appear once Schoology has been read, or when another of your devices shares them.") } }
-            .refreshable { await model.readSchoology() }
+            .refreshable { await Task { await model.readSchoology() }.value }      // its own: leaving the page does not stop it
             .screen(look).navigationTitle("Courses").navigationBarTitleDisplayMode(.inline).workDestinations()
             .toolbar { ToolbarItem(placement: .topBarTrailing) { NavigationLink("GPA") { GPAScreen() }.foregroundStyle(look.ink).accessibilityIdentifier("open-gpa") } }
             // One course is not another: without an identity of its own, a course opened over a course kept the first one's folders (2026-12-27).

@@ -68,4 +68,14 @@ final class RelativeDateTimeFormatter {
 }
 /// An enumeration in Glibc, a number everywhere else.
 let SOCK_STREAM: Int32 = 1
+/// Finds addresses in text: enough of Apple's detector for a Schoology link.
+final class NSDataDetector {
+    struct Match { var url: URL? }
+    init(types: UInt64) throws {}
+    func matches(in s: String, range: NSRange) -> [Match] {
+        guard let r = try? NSRegularExpression(pattern: "https?://[^\\s<>\"]+") else { return [] }
+        return r.matches(in: s, range: range).compactMap { Range($0.range, in: s).map { Match(url: URL(string: s[$0].trimmingCharacters(in: CharacterSet(charactersIn: ".,;)")))) } }
+    }
+}
+extension NSTextCheckingResult.CheckingType { static let link = NSTextCheckingResult.CheckingType(rawValue: 1 << 5) }
 #endif

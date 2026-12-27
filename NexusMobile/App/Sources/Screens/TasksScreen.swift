@@ -53,7 +53,7 @@ private struct TaskList: View {
             .listStyle(.insetGrouped).screen(look).workDestinations()
             .overlay { if groups.isEmpty, query.isEmpty || AlsoFound.results(query, model, []).isEmpty { empty } }
             .animation(.snappy(duration: 0.24), value: groups.map { $0.items.map(\.id) })
-            .refreshable { await model.readSchoology() }
+            .refreshable { await Task { await model.readSchoology() }.value }      // its own: leaving the page does not stop it
             .searchable(text: $query, prompt: "Search everything")
             .onChange(of: model.query, initial: true) { _, q in if !q.isEmpty { query = q; model.query = "" } }
             .environment(\.chosenWork, chosen == nil ? nil : Binding { chosen ?? [] } set: { chosen = $0 })
