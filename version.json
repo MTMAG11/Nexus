@@ -7,7 +7,7 @@
   "native": {
     "target": "1.5.0",
     "mobile": "0.8.1",
-    "build": 55,
+    "build": 56,
     "stage": "development"
   },
   "milestones": {
@@ -345,6 +345,11 @@
       "build": 55,
       "date": "2026-12-28",
       "note": "Search for files, links and folders from Courses and Tasks"
+    },
+    {
+      "build": 56,
+      "date": "2026-12-28",
+      "note": "Asks whether school is out for a usual break; a word's start counts first in a search"
     }
   ],
   "history": [
