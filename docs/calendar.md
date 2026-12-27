@@ -68,3 +68,9 @@ and the imported file only when no schedule covers the day.
 Desk's calendar is on the school's clock. When the Mac is on another, a "School time / Local time" choice appears. The extension shows written times.
 Time zones: the schedule and events are wall-clock. The Day Line converts a class to an instant with the school's own
 clock (the offset read from Schoology), so it is right when the computer is in another zone.
+
+## A break nobody has entered
+
+A timetable knows no holidays, so Nexus went on announcing classes all through a winter break. From three days before a usual break (`SchoolDays.usual`) Today asks once, on the phone and on the Mac: "Is school out for winter break?"
+Yes opens the form for days off with the usual dates filled in; the student sets the real ones. No is kept (`Preferences.breaksRefused`) and that break is not asked about again. It is not asked when days off are entered, when the timetable
+has no classes then, or when Schoology has work due in it. Nothing is ever assumed.

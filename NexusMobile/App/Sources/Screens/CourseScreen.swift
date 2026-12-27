@@ -270,7 +270,7 @@ struct CourseMaterials: View {
         } else if i.kind == "discussion" {
             NavigationLink(value: DiscussionPlace(url: i.url, title: i.title)) { label(i, nil) }.buttonStyle(.plain).accessibilityIdentifier("material-\(i.title)")
         } else {
-            Button { go(i) } label: { label(i, nil) }.buttonStyle(.plain).disabled(finding != nil).accessibilityIdentifier("material-\(i.title)")
+            Button { go(i) } label: { label(i, nil) }.buttonStyle(.plain).accessibilityIdentifier("material-\(i.title)")
             ForEach(i.files ?? [], id: \.self) { f in ResourceRow(link: ResourceLink(title: f.title, url: f.url)) { if let u = URL(string: f.url) { open(u, f.title) } }.padding(.leading, 36) }
         }
     }
@@ -299,7 +299,7 @@ struct CourseMaterials: View {
     static let colors = ["red": "#e5646e", "orange": "#ec9040", "yellow": "#e8bf3f", "green": "#6bbf59", "blue": "#5b8def", "purple": "#a678de", "pink": "#e77fb3", "black": "#6b7280", "gray": "#8a8f98", "grey": "#8a8f98", "brown": "#a1785a", "turquoise": "#3fb8af"]
     /// A link kept in the materials leads to its place at once; everything else to its page.
     private func go(_ i: MaterialItem) {
-        finding = i.id
+        guard finding == nil else { return }; finding = i.id      // the others stay readable meanwhile
         Task { let u = await model.pages.address(of: i); finding = nil; if let u { open(u, i.title) } }
     }
     /// What the work itself says of its folders, until the pages have been read here: another device's reading, or the calendar link.

@@ -5,7 +5,8 @@ One library in all products: **Themes**, **Artwork**, **My Library**. Settings t
 ## What is in it
 - 48 moving artworks in 8 collections (Cyberpunk, Pixel Worlds, Cosmic, Botanical, Retro Computing, Cozy, Atmospheric, Minimal Studio), and 32 themes
   made with them, four to a collection, beside the 16 plain ones. The 55 older pixel scenes and the drawn patterns keep their ids and stay available.
-- Your own pictures (extension: at most 40; the apps: the 64 MB picture store), starred artwork and themes, saved themes.
+- Your own pictures (extension: at most 40; the apps: the 64 MB picture store), starred artwork and themes (Favorites, the first filter, once there is one), saved themes.
+- A course nobody chose a picture for gets the same one in Courses, on Today, on Desk and in the redesigned Schoology. One somebody chose always wins and is shared.
 
 ## Where the artwork comes from
 Every piece is original: a Metal shader in `Artwork/scenes/`, written for Nexus with AI assistance (see the README's disclosure) and rendered by

@@ -49,6 +49,29 @@ struct SchoolDaysScreen: View {
     private func remove(_ d: SpecialDays) { model.change("Deleted: \(d.name)") { SchoolDays.remove(d.exceptions, in: &$0) } }
 }
 
+/// Asked on Today when a usual break has come and nobody has told Nexus: otherwise it goes on announcing classes.
+struct BreakQuestion: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    @State private var draft: SchoolDayDraft?
+    var body: some View {
+        if let u = SchoolDays.question(model.data, today: model.today, zone: model.schoolZone) {
+            Panel {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Is school out for \(u.name.lowercased())?").font(.headline).foregroundStyle(look.ink)
+                    HStack(spacing: 20) {
+                        Button("Yes") { draft = SchoolDayDraft(name: u.name, from: u.start, to: u.end) }.fontWeight(.semibold).accessibilityIdentifier("break-yes")
+                        Button("No") { withAnimation { _ = model.change { SchoolDays.refuse(u, in: &$0) } } }.accessibilityIdentifier("break-no")
+                    }
+                    .foregroundStyle(look.accent).frame(minHeight: 30)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .sheet(item: $draft) { SchoolDayEditor(draft: $0) }
+        }
+    }
+}
+
 struct SchoolDayEditor: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look

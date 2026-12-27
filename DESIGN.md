@@ -246,7 +246,7 @@ None of those are built yet.
 ## Nexus Mobile (alpha)
 - **Four tabs: Today, Tasks, Calendar, Courses.** Settings is a button on Today. Not a smaller Desk: one column, one job per tab, the thumb's reach first.
 - **The Day Line stands up.** Today runs top to bottom in course colours, opened at now: the class you are in shows its picture and the one large number, minutes
-  left. What is over folds into one line. When travelling, times are the school's and the screen says so.
+  left. What is over folds into one line. A class with work due today says so beside its room. The day's name stands beside the buttons, not in a row below them. When travelling, times are the school's and the screen says so.
 - **A row is the same everywhere:** tick, title, course, when. Touch opens it, holding it offers the rest, and every change that hides something offers Undo.
 - **A heading that names the day is not repeated in its rows.** Gray means no course; a task never borrows a course's colour.
 - **Pictures move only where one leads the screen**, and never with Reduce Motion or in Low Power Mode.
@@ -255,5 +255,7 @@ None of those are built yet.
 - **Enhanced Schoology** is the extension's design with a bar at the bottom. It adds no look of its own.
 - **A course is a place, not a summary (0.7.0).** Picture, name and grade, then a bar that stays: Materials, Grades, what the student pinned, More. Materials keeps the school's folders, order and folder colours; what is due next stands above it, three rows at most.
   Grades has the figure, the categories with every score, the teacher's words under the score they belong to, what-if and history in one page. What Nexus does not draw opens as Schoology's page inside the app, never outside it.
+- **The course's picture reaches up behind the buttons** and fades there; with Reduce Transparency iOS draws a solid bar, and the picture starts below it.
+- **Search where one looks:** Courses finds files, links and folders, Tasks finds everything. Each says where it lies; the start of a word counts before its middle.
 - **Say what is missing.** A row Nexus cannot read is counted and leads to the page; a text the list cut says so until the whole is there; a page from earlier says from when.
 - **Problems are one line on Today**, with what is still true and the one thing to do. What was read before is always there.

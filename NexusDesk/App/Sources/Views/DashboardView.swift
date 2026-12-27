@@ -221,7 +221,7 @@ struct DashboardView: View {
     /// An empty stack would still take a gap of its own.
     private func hasNotices(now: Date) -> Bool {
         let w = Attention.warnings(model.data, feedConnected: model.hasFeedURL, now: now)
-        return w.feed != nil || model.suggestedTimeZone != nil || w.needsTimeZone > 0 || w.needsReview > 0
+        return SchoolDays.question(model.data, today: model.schoolToday, zone: model.schoolZone) != nil || w.feed != nil || model.suggestedTimeZone != nil || w.needsTimeZone > 0 || w.needsReview > 0
     }
     /// Anything the app needs said: only when there is something.
     @ViewBuilder private func notices(now: Date) -> some View {
@@ -236,6 +236,15 @@ struct DashboardView: View {
             } else if warnings.needsTimeZone > 0 {
                 notice("Set your school’s time zone to get the time of \(warnings.needsTimeZone) deadline\(warnings.needsTimeZone == 1 ? "" : "s").",
                        "globe", "Set Time Zone") { model.section = .settings }
+            }
+            if let u = SchoolDays.question(model.data, today: model.schoolToday, zone: model.schoolZone) {
+                HStack(spacing: 10) {
+                    Image(systemName: "moon.zzz").foregroundStyle(desk.accent)
+                    Text("Is school out for \(u.name.lowercased())?"); Spacer()
+                    Button("No") { model.edit { SchoolDays.refuse(u, in: &$0) } }
+                    Button("Yes…") { model.timetableSheet = .days(SchoolDayDraft(name: u.name, from: u.start, to: u.end)) }
+                }
+                .padding(12).background(desk.accent.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
             }
             if warnings.needsReview > 0 {
                 notice("\(warnings.needsReview) assignment\(warnings.needsReview == 1 ? " has" : "s have") conflicting information.",

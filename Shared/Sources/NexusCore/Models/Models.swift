@@ -594,6 +594,8 @@ public struct Preferences: Record {
     public var schoolTimeZoneGuessed: Bool?
     /// How the student arranged the sections of a course, the same in every course. Materials and Grades always come first.
     public var courseSections: CourseSections?
+    /// Breaks the student was asked about and said no to, such as "Winter break 2026". Nil until then.
+    public var breaksRefused: [String]?
     /// When the zone was chosen, so the last choice made on any of the student's devices counts.
     public var schoolTimeZoneAt: Date?
     public var selectedCalendarIDs: [String] = []

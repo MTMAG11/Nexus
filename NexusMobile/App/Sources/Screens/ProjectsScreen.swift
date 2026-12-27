@@ -193,7 +193,7 @@ struct MaterialsFound: View {
                     Group {
                         if f.item.kind == "folder" { NavigationLink(value: folder) { line(f) } }
                         else if f.item.kind == "discussion" { NavigationLink(value: DiscussionPlace(url: f.item.url, title: f.item.title)) { line(f) } }
-                        else { Button { finding = f.id; Task { let u = await model.pages.address(of: f.item); finding = nil; if let u { open(u, f.item.title) } } } label: { line(f) }.buttonStyle(.plain).disabled(finding != nil) }
+                        else { Button { guard finding == nil else { return }; finding = f.id; Task { let u = await model.pages.address(of: f.item); finding = nil; if let u { open(u, f.item.title) } } } label: { line(f) }.buttonStyle(.plain) }
                     }
                     .accessibilityIdentifier("found-material-\(f.item.title)")
                     .swipeActions(edge: .trailing) { if f.place.folder != nil { NavigationLink(value: f.place) { Label("Folder", systemImage: "folder") }.tint(look.accent) } }

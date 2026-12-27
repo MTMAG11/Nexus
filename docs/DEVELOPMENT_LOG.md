@@ -804,3 +804,18 @@ The remaining checks on the real iPhone, done by the agent through Device Hub, w
 - **Two smaller ones in Safari:** Nexus's popup was narrower than the phone; the envelope and the bell in Schoology's header were dark on dark, in Chrome as well. Those icons only point at a drawing kept elsewhere in the page, so a first attempt changed only some of them. `nexus://shapes/tab` now also says how the header's icons are drawn.
 - **Checked:** the extension's eight check pages (four new checks for looks, four for icons); 604 tests of the shared core, 56 unit tests, 7 of appearance, 5 of the combined app in the simulator; Desk's tests and build; upgrades to 1.4.11 from 1.3.0, 1.4.3.1 and 1.4.4, every grade reading the same.
 - **Not seen:** a discussion (none in the folder looked at), widgets, a reminder's buttons, icon styles, Siri: they need a finger that holds, or a voice.
+
+## 2026-12-28, night: Mobile 0.8.0 and 0.8.1, builds 49 to 56, and extension 1.4.12 to 1.4.12.1 (Claude Opus 5.6, Claude Code)
+
+Prompt: a whole night of autonomous work: real device, Schoology's features, an audit of reliability, appearance, an ordinary school day, Windows and Android, tidiness.
+
+- **Reliability, by reading the source again.** The suspicion was right: a reading in Safari that was only quiet could be written off as dead, and its late answer then counted for the next one. Every reading has a name now, and an answer counts only for its own. A lost answer about who is signed in is asked for again.
+  A backup put back never answers for the student whether grades may go to the Mac.
+- **Inbox, discussions, feedback** (0.8.0): notifications, messages and updates in one place; the teacher's comment, the rubric and what was handed in with the work; new grades on Today.
+- **Found on the real phone, fixed:** a lab graded in October stood under Overdue on the Mac, because it was handed in on paper and the grade report's "graded" never left the extension (1.4.12.1); a "Time is up" three days old in Notification Center; the course's picture hidden by the bar with Reduce Transparency, which the simulator had not shown.
+- **An ordinary day:** Today's name beside the buttons gives a row back; each class says what is due for it; reading goes on when the page that started it is left; **files, links and folders of all courses are found by searching** (they were only in their folders); short classes on the Mac keep their names, and Coming up leaves out ordinary lessons.
+- **Winter break was full of classes:** "Next: History, tomorrow at 8:10" on 27 December, because nobody had opened the page for days off. Today asks now (`calendar.md`). Found by looking at the owner's own Today.
+- **Same pictures everywhere**, on Desk too; courses wear them in its sidebar; Favorites in both libraries.
+- **Windows and Android:** measured, not guessed. The shared core without Apple's frameworks: 549 tests pass on Linux, and it compiles for Android. `windows-and-android.md`.
+- **A mistake of mine:** one commit was pushed though the repository check had failed (a test of the version script). Fixed in the next; check and push are one command since.
+- **Checked:** see the end of this entry.

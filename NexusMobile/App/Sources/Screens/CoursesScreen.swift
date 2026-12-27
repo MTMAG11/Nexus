@@ -65,7 +65,7 @@ private struct CourseCard: View {
                         Spacer(minLength: 2)
                         if let g = model.grade(course) { Text(g.letter.isEmpty ? g.pct.map { String(format: "%.0f%%", $0) } ?? "" : g.letter).font(.subheadline.weight(.semibold)).monospacedDigit() }
                     }
-                    Text(next.map { [$0.title, Due.text($0, today: model.today, clock: model.clock).lowercasedFirst].filter { !$0.isEmpty }.joined(separator: ", ") } ?? "Nothing due").font(.footnote).foregroundStyle(look.quiet).lineLimit(2, reservesSpace: isBusy).multilineTextAlignment(.leading)
+                    if isBusy { Text(next.map { [$0.title, Due.text($0, today: model.today, clock: model.clock).lowercasedFirst].filter { !$0.isEmpty }.joined(separator: ", ") } ?? "Nothing due").font(.footnote).foregroundStyle(look.quiet).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading) }
                 }
                 .padding(.horizontal, 12).padding(.vertical, 10)
             }

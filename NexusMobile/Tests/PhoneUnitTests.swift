@@ -45,6 +45,7 @@ import NexusCore
         var c = Course(name: "World History", colorHex: "#8866cc"); c.schoologyIDs = ["100"]
         let all = MaterialFound.all(shelf, [c, Course(name: "Without pages", colorHex: "#8866cc")])
         XCTAssertEqual(Set(all.map(\.item.title)), ["Unit 1", "Syllabus.pdf", "Maps", "Never opened", "River atlas", "Back to the top"])
+        let atlas = all.first { $0.item.id == "5" }; XCTAssertEqual(atlas?.begins(with: ["atl", "RIV"]), true); XCTAssertEqual(atlas?.begins(with: ["las"]), false)
         XCTAssertEqual(all.first { $0.item.id == "5" }?.place.path, ["Unit 1", "Maps"]); XCTAssertEqual(Set(all.map(\.id)).count, all.count)
     }
     func testDueWords() {

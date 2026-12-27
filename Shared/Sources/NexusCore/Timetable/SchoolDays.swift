@@ -169,6 +169,18 @@ public enum SchoolDays {
         var seen = Set<String>()
         return (make(today.year - 1) + make(today.year) + make(today.year + 1)).filter { $0.end >= today }.sorted { $0.start < $1.start }.filter { seen.insert($0.name).inserted }
     }
+    /// A usual break that has come, or begins within three days, while the timetable still has classes in it and no schoolwork is due: worth asking about, never assumed.
+    public static func question(_ d: AppData, today: LocalDate, zone: TimeZone) -> Usual? {
+        guard let u = usual(from: today).first, today.adding(days: 3) >= u.start, d.preferences.breaksRefused?.contains(key(u)) != true else { return nil }
+        let from = max(today, u.start), days = (0...from.days(until: u.end)).map { from.adding(days: $0) }
+        guard !ahead(d, from: today, zone: zone).contains(where: { $0.kind == .closed && $0.start <= u.end && $0.end >= from }) else { return nil }
+        guard days.contains(where: { TimetableEngine.day($0, in: d.timetables, zone: zone).blocks.contains(where: \.isClass) }) else { return nil }
+        var c = Calendar(identifier: .gregorian); c.timeZone = zone
+        let works = d.assignments.contains { a in a.deletedAt == nil && a.schoologyID != nil && a.dueDate.map { let n = DueDate.day($0, hasTime: a.hasTime, calendar: c); return n >= from && n <= u.end } == true }
+        return works ? nil : u
+    }
+    public static func refuse(_ u: Usual, in d: inout AppData) { d.preferences.breaksRefused = Array(((d.preferences.breaksRefused ?? []).filter { $0 != key(u) } + [key(u)]).suffix(12)) }
+    private static func key(_ u: Usual) -> String { "\(u.name) \(u.start.year)" }
 }
 
 // MARK: From a school's own calendar

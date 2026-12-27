@@ -64,7 +64,9 @@ of work held. **No package, tag or release of these existed**, and no commit was
 | 0.7.3 | `6fd2035` | 27 Dec | Schoology's course pages fit a phone; links and pictures inside posts are no longer lost |
 | 0.7.4 | `6bd036a` | 27 Dec | Schoology's notifications are sentences on a phone; a course's notification settings can be seen; writing tools readable on dark |
 | 0.7.5 | `b475b25` | 27 Dec | A course nobody chose a picture for has the same one in Nexus, in the Schoology tab and in the browser |
-| **0.7.6** | now | | Past work nobody knows the state of is no longer called late; a Schoology page left open follows a change of look; Automatic reaches Schoology |
+| 0.7.6 | `983e573` | 27 Dec | Past work nobody knows the state of is no longer called late; a Schoology page left open follows a change of look; Automatic reaches Schoology |
+| 0.8.0 | `22486cc` | 28 Dec | What people wrote: inbox with notifications, messages and updates; discussions; feedback, rubrics and comments with the work |
+| **0.8.1** | now | | Files, links and folders of every course are found by searching; each class says what is due for it; graded work is not late |
 
 | Extension | Last commit | Held |
 |---|---|---|
@@ -74,7 +76,9 @@ of work held. **No package, tag or release of these existed**, and no commit was
 | 1.4.8 | `bec8d37` | Dark themes reach group posts, messages and the bands above lists (1.9.13) |
 | 1.4.9 | `6bd036a` | A finger on a picture no longer starts it, which could swallow the press (1.9.14) |
 | 1.4.10 | `b475b25` | Default pictures, colours and time zone reach the app from Schoology's page too; reading begins at once after signing in (1.9.15) |
-| **1.4.11** | now | Small dark icons, such as the envelope and the bell in Schoology's header, are readable in dark themes; Automatic chosen in Nexus takes the old theme off (1.9.16) |
+| 1.4.11 | `983e573` | Small dark icons, such as the envelope and the bell in Schoology's header, are readable in dark themes; Automatic chosen in Nexus takes the old theme off (1.9.16) |
+| 1.4.12 | `2071879` | Every reading knows its own name; a backup never answers whether grades may leave (1.9.17) |
+| **1.4.12.1** | now | Work the grade report has settled is not overdue in Nexus and Desk (1.9.18) |
 
 Desk had no milestones of its own: its work since 1.4.4 (exchange with a phone, the library, breaks, timer, widgets) is 1.5.0 in development, counted by builds from 23 on.
 

@@ -18,6 +18,7 @@ struct TodayScreen: View {
                         ConnectionLine()
                     }
                     ZoneQuestion()
+                    if !model.asksForZone { BreakQuestion() }
                     if width == .regular {
                         HStack(alignment: .top, spacing: 22) { DayLineView().frame(maxWidth: 400); VStack(alignment: .leading, spacing: 22) { lists(sections, groups, soon) }.frame(maxWidth: .infinity) }
                     } else { DayLineView(); lists(sections, groups, soon) }

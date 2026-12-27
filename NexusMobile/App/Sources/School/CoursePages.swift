@@ -83,6 +83,11 @@ struct PageShelf {
 struct MaterialFound: Identifiable {
     var item: MaterialItem, course: Course, place: FolderPlace
     var id: String { place.school + "/" + (place.folder ?? "") + "/" + item.id }
+    /// Every word asked for begins a word of the title.
+    func begins(with words: [String]) -> Bool {
+        let parts = item.title.split { !$0.isLetter && !$0.isNumber }.map(String.init)
+        return words.allSatisfy { w in parts.contains { $0.range(of: w, options: [.anchored, .caseInsensitive, .diacriticInsensitive]) != nil } }
+    }
     static func all(_ shelf: PageShelf, _ courses: [Course]) -> [MaterialFound] {
         courses.flatMap { c -> [MaterialFound] in
             guard let school = c.sections.first else { return [] }
@@ -122,7 +127,9 @@ struct MaterialFound: Identifiable {
         let words = query.split(separator: " ").map(String.init); guard words.joined().count > 1 else { return [] }
         if index?.home != home || Date().timeIntervalSince(index?.at ?? .distantPast) > 60 { index = (home, Date(), MaterialFound.all(PageShelf(home), m.courses)) }
         let known = Set(m.data.assignments.filter { $0.deletedAt == nil }.compactMap(\.schoologyID))       // work is found as work
-        return index!.all.filter { f in f.item.work.map { !known.contains($0) } != false && words.allSatisfy { w in ([f.item.title] + (f.item.files ?? []).map(\.title)).contains { $0.localizedStandardContains(w) } } }
+        let hits = index!.all.filter { f in f.item.work.map { !known.contains($0) } != false && words.allSatisfy { w in ([f.item.title] + (f.item.files ?? []).map(\.title)).contains { $0.localizedStandardContains(w) } } }
+        // "lab" means the labs before every syllabus.
+        let front = Set(hits.filter { $0.begins(with: words) }.map(\.id)); return hits.filter { front.contains($0.id) } + hits.filter { !front.contains($0.id) }
     }
     func close() { arriving?.task.cancel(); arriving = nil; desk?.page.close(); desk = nil }
 

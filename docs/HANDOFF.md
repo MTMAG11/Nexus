@@ -4,13 +4,13 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-28, after 0.7.6 (what the long session on the real phone showed), on `feature/mobile-alpha`.
+Last updated: 2026-12-28, after the night that made 0.8.1, on `feature/mobile-alpha`.
 
 ## State
 
 - **Released to `main`:** 1.4.4 (extension manifest 1.9.10, Desk build 22, sync protocol 3, Desk database version 7). Local beta only (`beta-builds/Nexus-Extension-1.4.4-beta.zip`); nothing tagged, published or distributed.
 - **On `feature/mobile-alpha`** (worktree `~/Github/Nexus-Mobile`, holding all of `main`): everything since. **No merge or release without the owner.** Target: native 1.5.0, not to be hurried.
-- **Versions in development:** Mobile 0.7.6 and Desk, both heading for 1.5.0 with one build counter (47, on the phone since 2026-12-28; installing ends its sign-in, one touch on the Google account brings it back); the extension 1.4.11 (manifest 1.9.16) on its own track. Not releases. Before a build goes on a device: `scripts/version.py build "why"`. `docs/versioning.md`.
+- **Versions in development:** Mobile 0.8.1 and Desk, both heading for 1.5.0 with one build counter (`version.json`; installing on the phone ends its sign-in, one touch on the Google account brings it back); the extension 1.4.12.1 (manifest 1.9.18) on its own track. Not releases. Before a build goes on a device: `scripts/version.py build "why"`. `docs/versioning.md`.
 - **The owner's machines:** Chrome loads `NexusExtension/` of the main checkout every day: never ask to Remove it; Reload. The stable Desk is **1.4.3 (build 20)**; beside it Nexus Desk Dev with data of its own (`NexusDesk-Live`).
   On the phone: Nexus Dev, Enhanced Schoology (both in use, neither to be removed) and Nexus One Dev. Three is all a free Apple account allows. Private copies in `~/NexusBackups`.
 - **Stash:** `stash@{0}` (retired `feature/v1.4.2`) is not ours to drop. `beta-builds/` holds every package from 1.0.2.
@@ -29,6 +29,7 @@ Last updated: 2026-12-28, after 0.7.6 (what the long session on the real phone s
 | The course page (0.7.0): materials, grades, updates, members, the school's own sections; how its pages are read and kept | `schoology-coverage.md`, `DESIGN.md` |
 | What a student needs of Schoology: native, inside Nexus, or not here | `schoology-coverage.md` |
 | Which folders on this Mac are what, and what may be tidied | `workspace.md` |
+| Windows and Android: what was tried, what it would take, in which order | `windows-and-android.md`, `experiments/portable-core` |
 | Defects found and fixed | `audit-mobile-alpha.md` |
 
 ## Seen on real devices, and not
@@ -38,8 +39,10 @@ Last updated: 2026-12-28, after 0.7.6 (what the long session on the real phone s
   the move from both older apps by their backups, compared by value, twice, nothing lost or doubled; the focus timer in the Dynamic Island and its end told to the second with the app closed; an app icon; little work for the processor (under 2 %) beside moving artwork.
   With the Mac, through iCloud Drive: joining by code, tasks added, ticked and deleted, themes, grades shared and withdrawn, each way; the Mac's changes reach a phone that lies open in about 15 seconds.
 - **Nexus One, seen 2026-12-27 and 28, builds 45 to 47:** course pictures the same everywhere; marks from Nexus to Schoology's page and back; Safari on the real Schoology with several tabs, both ways; themes, also with a page left open; two Shortcuts.
-- **Not seen, and needs the owner's hand:** a discussion, widgets, Siri, snoozing or answering a reminder, a second real account, the camera, icons in Dark, Clear and Tinted and after a restart, offline, background refresh, VoiceOver by ear;
-  Desk's widgets in the widget gallery. **All of it is in one list: `phone-session.md`**, with what is done ticked.
+- **Nexus One, seen 2026-12-28, builds 49 to 55** (touches through Device Hub, on the real school): sign-in in one touch; tasks added, filtered, deleted; the focus timer with the Dynamic Island, paused and stopped; a real reminder, "Mark done" with Undo and "In an hour" from its buttons;
+  tasks and settings after restarts and reinstalling; nested folders, scores, a teacher's comment, what was handed in, attachments; grades by category; Inbox, Updates, classmates' comments, Groups, Resources; a file found by searching and opened; a task from the phone on the Mac in about 75 seconds and its tick written back; graded work no longer overdue on the Mac.
+- **Not seen:** a real discussion page (none met), a rubric's levels, a class countdown as a Live Activity (school is out), widgets on the Home Screen (it is the owner's), Siri by voice, a second real account, the camera, app icons on the Home Screen in Dark, Clear and Tinted (all 40 rendered with Apple's own tool, readable), offline on the phone (only in the simulator), background refresh, VoiceOver by ear, setting up from a Mac from nothing.
+  **All of it is in one list: `phone-session.md`**, with what is done ticked.
 - **Never tried, on purpose:** handing in work, posting.
 - A Google school asks for one touch after the app was fully closed. Schoology's session is a cookie without a date; `WebStores` holds each account's store while the app runs. Never make a `WKWebsiteDataStore(forIdentifier:)` elsewhere: letting go of
   the last one signs the student out.
@@ -63,6 +66,8 @@ Last updated: 2026-12-28, after 0.7.6 (what the long session on the real phone s
 - Answers to a notification finish on the main thread (`Reminders.swift`): the `async` forms ended the app when it had been closed.
 - `nx:look` holds only sync stamps; the looks are in the backup. A restore does not push looks until they are changed (intended).
 - History was rewritten once (messages only) on 2026-12-18: `history-rewrite-2026-12-18.md`. Never again without the owner.
+
+- Device Hub: letters arrive one at a time as key presses, not as typed text; a switch wants a slow slide, a page a drag. Do not open Notification Center or the app switcher: they show other apps' private things.
 
 ## Checking
 

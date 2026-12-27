@@ -15,6 +15,19 @@ final class SchoolDaysTests: XCTestCase {
     }
     private func on(_ s: String, _ d: AppData) -> ResolvedDay { TimetableEngine.day(day(s), in: d.timetables, zone: la) }
 
+    /// Classes went on being announced all through the winter break of somebody who never opened the page for days off (2026-12-28).
+    func testAUsualBreakIsAskedAboutAndNeverAssumed() {
+        var d = year(); func asked(_ s: String, _ d: AppData) -> String? { SchoolDays.question(d, today: day(s), zone: la)?.name }
+        XCTAssertNil(asked("2026-12-17", d), "too early"); XCTAssertEqual(asked("2026-12-18", d), "Winter break"); XCTAssertEqual(asked("2026-12-27", d), "Winter break"); XCTAssertNil(asked("2027-01-02", d), "over")
+        XCTAssertNil(asked("2026-12-27", AppData()), "no classes, no question")
+        var due = Assignment(title: "Essay"); due.schoologyID = "7"; due.dueDate = at("2026-12-29", 1439); due.hasTime = true
+        var works = d; works.assignments = [due]; XCTAssertNil(asked("2026-12-27", works), "school goes on where work is due"); works.assignments[0].dueDate = at("2026-12-22", 1439); XCTAssertEqual(asked("2026-12-27", works), "Winter break")
+        var closed = d; SchoolDays.close("Holidays", from: day("2026-12-24"), to: day("2027-01-08"), in: &closed, zone: la); XCTAssertNil(asked("2026-12-27", closed))
+        SchoolDays.refuse(SchoolDays.question(d, today: day("2026-12-27"), zone: la)!, in: &d); XCTAssertNil(asked("2026-12-28", d)); XCTAssertEqual(asked("2027-12-26", d), nil, "the timetable has ended by then")
+        let back = try! JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(d.preferences)); XCTAssertEqual(back.breaksRefused, ["Winter break 2026"])
+        XCTAssertEqual(asked("2027-03-20", d), "Spring break", "another one is another question")
+    }
+
     func testOneBreakReachesBothSemestersAndTheRotationWaits() {
         var d = year(); let before = on("2026-12-18", d).label, next = on("2026-12-21", d).label; XCTAssertNotEqual(before, next)
         var due = Assignment(title: "Essay"); due.dueDate = at("2026-12-28", 1439); due.hasTime = true; d.assignments = [due]
