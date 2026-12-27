@@ -45,6 +45,8 @@ final class CourseTests: PhoneCase {
         app.segmentedControls.buttons["Notifications"].tap(); app.buttons.matching(NSPredicate(format: "label CONTAINS 'Introduce yourself has'")).firstMatch.tap(); text("We get there in Unit 6"); text("Teacher"); see("reply"); shot("discussion"); back()
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'commented on Lab'")).firstMatch.tap(); text("Good start. Say how"); shot("feedback"); press("rubric-0"); text("Every step, with amounts"); shot("rubric"); app.swipeUp(); text("Do we count the control tube?"); shot("comments"); back(); back()
         tab("Courses"); press("course-Biology 2"); press("material-Introduce yourself"); text("I want to see an enzyme"); back(); back(); find("open-groups")
+        // A score that came in yesterday is on Today and leads to the grades, also of a course that is open at something else.
+        press("course-Algebra 2"); see("section-materials"); tab("Today"); el("inbox").waitForExistence(timeout: 1) ? () : back(); press("new-grade"); see("grade"); XCTAssertTrue(el("section-grades").isSelected); shot("new-grade")
     }
     /// The same through the page readers, from the invented school.
     func testReadingWhatPeopleWrote() {

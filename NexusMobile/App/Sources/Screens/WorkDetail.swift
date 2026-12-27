@@ -53,12 +53,13 @@ struct AssignmentScreen: View {
                         Text(dueLine(a, e)).font(.subheadline).foregroundStyle(e.isOverdue ? look.danger : look.quiet)
                     }
                     .padding(.horizontal, 4)
-                    let standing = a.standing(now: model.now, calendar: model.calendar)
+                    let standing = standing(a)
                     if let s = a.school, s.submission != nil || s.score != nil || [.missing, .unknown].contains(standing) {
                         Panel { VStack(alignment: .leading, spacing: 4) {
                             if standing == .missing { LabeledContent("Grade report", value: "Missing") } else if standing == .unknown, s.submission == nil { Text("The due date has passed. Nexus has not seen whether it was handed in.").font(.subheadline) }
                             if let sub = s.submission { LabeledContent("On Schoology", value: sub.label) }
                             if let g = s.score { LabeledContent("Score", value: g).monospacedDigit() }
+                            if let said = comment(a) { Text(said).font(.subheadline).foregroundStyle(look.quiet).textSelection(.enabled).padding(.leading, 10).overlay(alignment: .leading) { Rectangle().fill(look.course(course?.colorHex ?? "")).frame(width: 2) }.padding(.vertical, 4).accessibilityLabel("Teacher’s comment: \(said)").accessibilityIdentifier("grade-comment") }
                             if let at = s.checkedAt { Text("Read \(at.formatted(.relative(presentation: .named)))").font(.footnote).foregroundStyle(look.quiet) }
                         } }
                     }
@@ -102,7 +103,7 @@ struct AssignmentScreen: View {
                 HStack(spacing: 10) {
                     if let u = a.url { Button { open(u, title: a.title) } label: { Image(systemName: "arrow.up.right").frame(minWidth: 34, minHeight: 34) }.buttonStyle(.bordered).accessibilityLabel("Open in Schoology").accessibilityIdentifier("open-school") }
                     if !e.isDone { FocusButton(target: .assignment(id)) }
-                    DoneButton(done: e.isDone) { withAnimation(.snappy) { model.setDone(e.id, !e.isDone) } }.layoutPriority(1)
+                    DoneButton(done: e.isDone, isAsked: standing(a) != .settled) { withAnimation(.snappy) { model.setDone(e.id, !e.isDone) } }.layoutPriority(1)
                 }
                 .padding(.horizontal, 16).padding(.vertical, 8).background(look.ground)
             }
@@ -114,6 +115,12 @@ struct AssignmentScreen: View {
             }
             .sheet(item: $page) { SchoolPage(link: $0) }
         } else { EmptyNote(symbol: "questionmark", title: "This is no longer here", text: "It was removed on another screen or device.").screen(look) }
+    }
+    private func standing(_ a: Assignment) -> Assignment.Standing { a.standing(now: model.now, calendar: model.calendar) }
+    /// What the teacher wrote beside the score, from the grade report as it was last read.
+    private func comment(_ a: Assignment) -> String? {
+        guard model.book.current?.readsGrades != false, let n = a.schoologyID, !n.isEmpty, let c = model.course(a.courseID)?.sections.first, let r = model.pages.shelf?.read(PageShelf.grades(c), GradePage.self)?.page.course else { return nil }
+        let items = r.periods.flatMap { $0.items + $0.categories.flatMap(\.items) }; return items.first { $0.assignmentId == n }?.comment.flatMap { $0.isEmpty ? nil : $0 }
     }
     private func isTalk(_ a: Assignment) -> Bool { a.url?.contains("/discussion/") == true }
     private func dueLine(_ a: Assignment, _ e: WorkEntry) -> String {
@@ -154,10 +161,11 @@ struct FocusButton: View {
 }
 struct DoneButton: View {
     @Environment(\.look) private var look
-    var done: Bool, action: () -> Void
+    /// `isAsked`: false for work the school has settled already. Ticking it is possible, not the point of the screen.
+    var done: Bool, isAsked = true, action: () -> Void
     var body: some View {
-        Button(action: action) { Label(done ? "Done" : "Mark done", systemImage: done ? "checkmark.circle.fill" : "circle").lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 34).foregroundStyle(done ? look.ink : look.onAccent) }
-            .buttonStyle(.borderedProminent).tint(done ? look.raised : look.accent).accessibilityIdentifier("done").sensoryFeedback(.success, trigger: done) { !$0 && $1 }
+        Button(action: action) { Label(done ? "Done" : "Mark done", systemImage: done ? "checkmark.circle.fill" : "circle").lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 34).foregroundStyle(done || !isAsked ? look.ink : look.onAccent) }
+            .buttonStyle(.borderedProminent).tint(done || !isAsked ? look.raised : look.accent).accessibilityIdentifier("done").sensoryFeedback(.success, trigger: done) { !$0 && $1 }
     }
 }
 

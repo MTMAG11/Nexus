@@ -10,6 +10,8 @@ git ls-files | grep -iE '\.(sqlite|sqlite-wal|sqlite-shm|db|nexusbackup|pem|key|
 # A real Schoology calendar address contains a long token; test addresses don't.
 git grep -nIE '(webcal|https?)://[A-Za-z0-9.-]*schoology\.com/calendar/feed/[A-Za-z0-9_-]{10,}' -- . && fail "a calendar feed address is committed"
 git grep -nIE -- '-----BEGIN [A-Z ]*PRIVATE KEY-----|ghp_[A-Za-z0-9]{30,}' -- . ':!scripts/check-repo.sh' && fail "a credential is committed"
+# A school's own class codes say who goes there. Invented ones use the numbers 100 and 101.
+git grep -hoIE '[A-Z]{4}[0-9]{3}-S[0-9]-[A-Z]{2}' -- . | grep -vE '^[A-Z]{4}10[01]-' && fail "a real class code is committed"
 # One repository only: no product folder may carry its own .git.
 git ls-files --stage | grep -E '^160000' && fail "a nested repository or submodule is tracked"
 for d in NexusDesk NexusExtension NexusMobile; do [ -e "$d/.git" ] && fail "$d has its own .git"; done

@@ -13,9 +13,10 @@ struct CoursesScreen: View {
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
+                let isBusy = model.courses.contains { next($0) != nil }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: type.isAccessibilitySize ? 300 : 158), spacing: 14, alignment: .top)], spacing: 14) {
                     ForEach(model.courses) { c in
-                        NavigationLink(value: c.id) { CourseCard(course: c, next: next(c)) }.buttonStyle(.plain).accessibilityIdentifier("course-\(c.name)")
+                        NavigationLink(value: c.id) { CourseCard(course: c, next: next(c), isBusy: isBusy) }.buttonStyle(.plain).accessibilityIdentifier("course-\(c.name)")
                             .contextMenu {
                                 Button("Customize", systemImage: "paintbrush") { editing = c }
                                 Button(c.pinned == true ? "Unpin" : "Pin first", systemImage: c.pinned == true ? "pin.slash" : "pin") { withAnimation { edit(c) { $0.pinned = c.pinned == true ? nil : true } } }
@@ -47,7 +48,8 @@ struct CoursesScreen: View {
 private struct CourseCard: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
-    var course: Course, next: WorkEntry?
+    /// `isBusy`: some course has work to show, so all keep room for two lines of it.
+    var course: Course, next: WorkEntry?, isBusy = true
     var body: some View {
         Panel(padding: 0) {
             VStack(alignment: .leading, spacing: 0) {
@@ -59,7 +61,7 @@ private struct CourseCard: View {
                         Spacer(minLength: 2)
                         if let g = model.grade(course) { Text(g.letter.isEmpty ? g.pct.map { String(format: "%.0f%%", $0) } ?? "" : g.letter).font(.subheadline.weight(.semibold)).monospacedDigit() }
                     }
-                    Text(next.map { [$0.title, Due.text($0, today: model.today, clock: model.clock).lowercasedFirst].filter { !$0.isEmpty }.joined(separator: ", ") } ?? "Nothing due").font(.footnote).foregroundStyle(look.quiet).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
+                    Text(next.map { [$0.title, Due.text($0, today: model.today, clock: model.clock).lowercasedFirst].filter { !$0.isEmpty }.joined(separator: ", ") } ?? "Nothing due").font(.footnote).foregroundStyle(look.quiet).lineLimit(2, reservesSpace: isBusy).multilineTextAlignment(.leading)
                 }
                 .padding(.horizontal, 12).padding(.vertical, 10)
             }

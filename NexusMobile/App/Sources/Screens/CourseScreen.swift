@@ -61,6 +61,7 @@ struct CourseScreen: View {
                     ForEach(Array(c.sections.dropFirst()), id: \.self) { s in if let host = model.data.syncLink?.account.host, let u = URL(string: "https://\(host)/course/\(s)/materials") { Button("Earlier Section", systemImage: "clock.arrow.circlepath") { visit(u, c.name) } } }
                 } label: { Image(systemName: "ellipsis.circle") }.accessibilityLabel("Course options").accessibilityIdentifier("course-options") }
             }
+            .onChange(of: model.gradesToOpen, initial: true) { if model.gradesToOpen == id { shown = "grades"; model.gradesToOpen = nil } }
             .sheet(isPresented: $editing) { CourseEditor(base: c) }
             .sheet(isPresented: $arranging) { ArrangeSections(all: Array(all.dropFirst(2))) }
             .sheet(item: $page) { SchoolPage(link: $0) }

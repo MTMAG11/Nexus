@@ -44,6 +44,15 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
     /// A day the calendar is asked to open on, from a search.
     var showDay: LocalDate?
     var courseToOpen: UUID?
+    /// The course that is to show its grades, not its materials. Only that course takes it, also when it is open already.
+    var gradesToOpen: UUID?
+    func openGrades(_ c: UUID) { gradesToOpen = c; courseToOpen = c; tab = .courses }
+    /// Scores that came in the last three days, newest first. The first reading of a course finds none: it has nothing to compare with.
+    var newGrades: [(course: Course, change: CourseGrade.Change)] {
+        guard book.current?.kind != .school || book.current?.readsGrades != false else { return [] }
+        let from = now.timeIntervalSince1970 * 1000 - 3 * 86_400_000
+        return courses.flatMap { c in (grade(c)?.changes ?? []).filter { $0.at > from && $0.at <= now.timeIntervalSince1970 * 1000 }.map { (c, $0) } }.sorted { $0.1.at > $1.1.at }
+    }
     /// Shown above everything: from a link, a widget or a button.
     var visit: Visit?
     var showsSettings = false

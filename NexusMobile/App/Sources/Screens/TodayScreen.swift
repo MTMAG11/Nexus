@@ -44,10 +44,35 @@ struct TodayScreen: View {
             Panel { EmptyNote(symbol: "checkmark", title: soon.isEmpty ? "No open work" : "Nothing due today or tomorrow", text: "") }
         }
         if !soon.isEmpty { WorkPanel(title: "Coming up", entries: Array(soon.prefix(3))) }
+        let new = model.newGrades; if !new.isEmpty { NewGrades(all: new) }
     }
     private func subtitle(_ g: [WorkSection.Kind: [WorkEntry]]) -> String {
         let due = (g[.today] ?? []).count + (g[.starred] ?? []).filter { $0.day == model.today }.count
         return [model.clock.text(model.today, .dateTime.month(.wide).day()), model.day.day.label, due > 0 ? "\(due) due today" : nil, model.travelling && !model.showsLocalTime ? "school time" : nil].compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+/// Scores that have just come in, each leading to its course's grades.
+private struct NewGrades: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    var all: [(course: Course, change: CourseGrade.Change)]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionTitle(text: "New grades", count: all.count).padding(.horizontal, 4)
+            Panel(padding: 0) { VStack(spacing: 0) { ForEach(Array(all.prefix(4).enumerated()), id: \.offset) { i, g in
+                Button { model.openGrades(g.course.id) } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 1) { Text(g.change.n).lineLimit(2).multilineTextAlignment(.leading); HStack(spacing: 6) { Circle().fill(look.course(g.course.colorHex)).frame(width: 8, height: 8); Text(g.course.nickname ?? g.course.name).lineLimit(1) }.font(.footnote).foregroundStyle(look.quiet) }
+                        Spacer(minLength: 6)
+                        Text(g.change.from.isEmpty ? g.change.to : "\(g.change.from) → \(g.change.to)").font(.subheadline.weight(.semibold)).monospacedDigit()
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 9).frame(minHeight: 48).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityIdentifier("new-grade")
+                if i < min(4, all.count) - 1 { Rectangle().fill(look.line).frame(height: 0.5).padding(.leading, 14) }
+            } } }
+        }
     }
 }
 
@@ -89,7 +114,8 @@ struct DayLineView: View {
     var body: some View {
         let all = stops, earlier = all.filter { $0.end <= model.now }, ahead = all.filter { $0.end > model.now }, firstNext = ahead.first { $0.start > model.now }
         let shown = showsEarlier ? all : ahead, leads = allDay.isEmpty && model.day.day.state != .closed && shown.first.map { $0.start <= model.now && $0.end > model.now && !$0.quiet } == true
-        if !all.isEmpty || model.day.day.state != .none || !allDay.isEmpty {
+        // A weekend has no classes to show, and the question of a Sunday evening is when Monday begins.
+        if !all.isEmpty || model.day.day.state != .none || !allDay.isEmpty || nextSchool != nil {
             VStack(alignment: .leading, spacing: 0) {
             // Above the card, so that the class you are in opens it, picture first.
             if !earlier.isEmpty {

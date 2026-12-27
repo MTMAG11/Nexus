@@ -55,6 +55,7 @@ check('feedback on work handed in, without Schoology\'s own notes', [(i['who'], 
 a = one('assignment', '/assignment/8000002', course.assigned(pages['/assignment/8000002']))
 check('a rubric\'s levels', [(c['title'], len(c['levels'])) for c in a['criteria']] == [('Evidence', 3), ('Writing', 2)] and a['criteria'][0]['levels'][1] == {'title': '6', 'about': 'One source'}, a['criteria'])
 check('comments under an assignment, and no score with them', a['talk'][0]['text'] == 'Is page 20 included?' and a['comments'] == 1 and '18' not in json.dumps(a['talk']) and 'private comment' not in json.dumps(a), a)
+check('a piece handed in is named with its words apart', one('assignment', '/assignment/8000009', '<div class="info-container"></div><div id="dropbox-revisions"><ul><li><a class="dropbox-view-link" href="/x?revision=2"><span>Assignment submitted</span><span>1 item · <b>On time</b></span></a></li></ul></div>')['mine'][0]['title'] == '1 item · On time')
 check('an assignment without them has none', one('assignment', '/assignment/8000001', pages['/assignment/8000001'])['criteria'] == [])
 n = one('notifications', '/home/notifications', course.NOTIF)
 check('a notification: what, when and where to', n['items'] and n['items'][0]['url'].endswith('/assignment/8000001') and n['items'][0]['when'].startswith('Dec 14') and 'Dec 14' not in n['items'][0]['text'] and n['items'][0]['day'].startswith('Monday'), n['items'][:1])

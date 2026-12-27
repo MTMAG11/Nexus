@@ -7,7 +7,7 @@
   "native": {
     "target": "1.5.0",
     "mobile": "0.8.0",
-    "build": 49,
+    "build": 50,
     "stage": "development"
   },
   "milestones": {
@@ -304,6 +304,11 @@
       "build": 49,
       "date": "2026-12-28",
       "note": "0.8.0: inbox, discussions, feedback, rubrics"
+    },
+    {
+      "build": 50,
+      "date": "2026-12-28",
+      "note": "0.8.0: whole posts and their comments, grade comments with the work, new grades on Today"
     }
   ],
   "history": [

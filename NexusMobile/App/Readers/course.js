@@ -143,7 +143,7 @@
   function assignment(doc, pageUrl, preview) {
     const box = [...doc.querySelectorAll('.info-container .info-body, .info-body.s-rte, .assignment-description, .info-container .info-text')].find((e) => prose(e)), whole = prose(box, 40000) || P.describedBy(doc, preview || '');
     const hand = doc.querySelector('a.dropbox-submit[href], .submit-assignment a[href]'), out = { found: !!doc.querySelector('.info-container, .assignment-details, #dropbox-revisions') || !!whole, text: whole, pictures: pictures(box), links: inline(box, pageUrl), submit: hand ? at(hand.getAttribute('href'), pageUrl)?.href || '' : '', mine: [] };
-    doc.querySelectorAll('#dropbox-revisions a.dropbox-view-link[href]').forEach((a) => { const title = words(a, 160), u = at(a.getAttribute('href'), pageUrl); if (u && title) out.mine.push({ title, url: u.href }); });
+    doc.querySelectorAll('#dropbox-revisions a.dropbox-view-link[href]').forEach((a) => { const c = a.cloneNode(true); c.querySelectorAll('*').forEach((n) => n.append(' ')); const title = words(c, 160).replace(/^Assignment submitted\s+(?=\S)/i, ''), u = at(a.getAttribute('href'), pageUrl); if (u && title) out.mine.push({ title, url: u.href }); });
     out.talk = talk(doc.querySelector('.comment-contents-container'), pageUrl); out.comments = out.talk.length; out.criteria = rubric(doc);
     out.rubric = !!doc.querySelector('.s-grades-rubric-grading-launch-btn, .rubric-grade-value, .grading-rubric, a[href*="rubric"]') || !!out.criteria.length;
     return out;
