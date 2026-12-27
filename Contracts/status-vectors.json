@@ -20,6 +20,8 @@
     {"name": "past, the grade report says Missing with a zero", "dueHours": -400, "reportedMissing": true, "grade": "0/10", "expect": "missing", "overdue": true},
     {"name": "no due date, the grade report says Missing", "reportedMissing": true, "expect": "missing", "overdue": true},
     {"name": "past, an earlier report said Missing and the latest does not", "dueHours": -400, "reportedMissing": false, "expect": "unverified", "overdue": false},
+    {"name": "past, empty drop box seen after the deadline, graded in the grade report", "dueHours": -400, "submission": "missing", "checkedHours": -10, "reportedGraded": true, "expect": "finished", "overdue": false},
+    {"name": "past, listed overdue, graded in the grade report", "dueHours": -400, "listedOverdueHoursAgo": 5, "reportedGraded": true, "expect": "finished", "overdue": false},
     {"name": "past, listed overdue 60 days ago, handed in since", "dueHours": -1500, "listedOverdueHoursAgo": 1440, "submission": "late", "expect": "finished", "overdue": false}
   ]
 }

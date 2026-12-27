@@ -54,10 +54,10 @@ struct AssignmentScreen: View {
                     }
                     .padding(.horizontal, 4)
                     let standing = standing(a)
-                    if let s = a.school, s.submission != nil || s.score != nil || [.missing, .unknown].contains(standing) {
+                    if let s = a.school, s.handInWords != nil || s.score != nil || [.missing, .unknown].contains(standing) {
                         Panel { VStack(alignment: .leading, spacing: 4) {
                             if standing == .missing { LabeledContent("Grade report", value: "Missing") } else if standing == .unknown, s.submission == nil { Text("The due date has passed. Nexus has not seen whether it was handed in.").font(.subheadline) }
-                            if let sub = s.submission { LabeledContent("On Schoology", value: sub.label) }
+                            if let words = s.handInWords { LabeledContent("On Schoology", value: words) }
                             if let g = s.score { LabeledContent("Score", value: g).monospacedDigit() }
                             if let said = comment(a) { Text(said).font(.subheadline).foregroundStyle(look.quiet).textSelection(.enabled).padding(.leading, 10).overlay(alignment: .leading) { Rectangle().fill(look.course(course?.colorHex ?? "")).frame(width: 2) }.padding(.vertical, 4).accessibilityLabel("Teacher’s comment: \(said)").accessibilityIdentifier("grade-comment") }
                             if let at = s.checkedAt { Text("Read \(at.formatted(.relative(presentation: .named)))").font(.footnote).foregroundStyle(look.quiet) }

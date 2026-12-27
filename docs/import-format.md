@@ -51,6 +51,9 @@ displayed. `overdue` (optional) is true when Schoology lists it under Overdue. `
 
 Everything added in 1.2 is optional, so older export files still import. `kind` is `assignment`, `assessment`
 or `discussion`; `submission` is `submitted`, `late` or `missing` and is left out when unknown.
+`settled` is true when the grade report has the work graded, excused or waiting for a grade: the fact alone, never the score. It is not late then. Left out by
+older extensions and when no report says anything.
+
 `missing` is true when Schoology's grade report marks the work Missing and false once a later report no longer does; it is left out when no
 report says anything. An `overdue` once given stands until a hand-in, a grade or a deadline on a later day: leaving it out later takes nothing
 back. What each product then calls missing, overdue, handed in or not known is fixed by `Contracts/status-vectors.json`.

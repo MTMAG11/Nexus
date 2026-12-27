@@ -88,6 +88,7 @@
       i.overdueAt ? 1 : 0, [...(i.absent || [])].sort(),
       // Only once a report has said it, so everything sent before stays "already sent".
       ...(i.reportedMissing === undefined ? [] : [i.reportedMissing ? 'missing' : 'not missing']),
+      ...(i.reportedSettled === undefined ? [] : [i.reportedSettled ? 'settled' : 'not settled']),
     ]);
   }
 
@@ -141,7 +142,7 @@
     description: i.description || undefined, url: i.url, resources: i.resources || [],
     overdue: isOverdue(i) || undefined,
     kind: i.kind, courseId: i.courseId, host: host || undefined, folder: i.folder?.length ? i.folder : undefined,
-    category: i.category, period: i.period, grade: i.grade, submission: i.submission, missing: i.reportedMissing,
+    category: i.category, period: i.period, grade: i.grade, submission: i.submission, missing: i.reportedMissing, settled: i.reportedSettled,
     descriptionComplete: i.descriptionComplete || undefined,
     absent: i.absent?.length ? i.absent : undefined,
     checkedAt: i.checkedAt ? new Date(i.checkedAt).toISOString().replace(/\.\d+Z$/, 'Z') : undefined,

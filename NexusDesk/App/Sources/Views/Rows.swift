@@ -111,8 +111,8 @@ extension AssignmentRow {
         let standing = assignment.standing(now: model.now, calendar: model.schoolCalendar)
         if standing == .missing { parts.append(Text("Missing").foregroundStyle(Color.red)) }
         else if standing == .unknown, assignment.school?.submission == nil { parts.append(Text("Status not known")) }
-        else if let submission = assignment.school?.submission, !assignment.isCompleted, !assignment.isArchived {
-            parts.append(Text(submission.label).foregroundStyle(submission == .submitted ? Color.green : .secondary))
+        else if let words = assignment.school?.handInWords, !assignment.isCompleted, !assignment.isArchived {
+            parts.append(Text(words).foregroundStyle(assignment.school?.submission == .submitted ? Color.green : .secondary))
         }
         if let grade = assignment.school?.score { parts.append(Text(grade)) }
         if !assignment.conflicts.isEmpty { parts.append(Text("Needs review").foregroundStyle(Theme.warm)) }

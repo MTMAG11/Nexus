@@ -249,6 +249,8 @@ public struct SchoologyInfo: Codable, Equatable, Sendable {
     public var submission: SubmissionStatus?
     /// Schoology's grade report marks it Missing. False once a later report no longer does; nil when no report was read.
     public var reportedMissing: Bool?
+    /// The grade report has it graded, excused or waiting for a grade. The fact alone, never the score.
+    public var reportedSettled: Bool?
     /// When the assignment's own page was last read.
     public var checkedAt: Date?
     public init() {}
@@ -257,6 +259,12 @@ public struct SchoologyInfo: Codable, Equatable, Sendable {
     public var score: String? {
         guard let shared else { return grade }
         return grade != nil && (gradeAt ?? .distantPast) >= shared.at ? grade : shared.grade
+    }
+
+    /// Beside work: what is known of the hand-in. An empty drop box says nothing once the work has a grade: it was handed in on paper, or in class.
+    public var handInWords: String? {
+        guard submission?.handedIn != true, !(score ?? "").isEmpty || reportedSettled == true else { return submission?.label }
+        return (score ?? "").isEmpty ? "In the grade report" : nil
     }
 
     mutating func merge(_ new: SchoologyInfo) {
@@ -269,6 +277,7 @@ public struct SchoologyInfo: Codable, Equatable, Sendable {
         if new.grade != nil { grade = new.grade; gradeAt = new.gradeAt }
         submission = new.submission ?? submission
         reportedMissing = new.reportedMissing ?? reportedMissing
+        reportedSettled = new.reportedSettled ?? reportedSettled
         checkedAt = new.checkedAt ?? checkedAt
     }
 }
@@ -380,7 +389,7 @@ public struct Assignment: Record {
         if isReportedMissing { return false }
         if let g = school?.score, !g.trimmingCharacters(in: .whitespaces).isEmpty { return true }
         if let sub = school?.submission, sub.handedIn { return true }
-        return false
+        return school?.reportedSettled == true
     }
     /// Schoology's own word for it, in the grade report. It counts with any deadline and with none, and more than a zero entered for it.
     public var isReportedMissing: Bool { school?.reportedMissing == true }

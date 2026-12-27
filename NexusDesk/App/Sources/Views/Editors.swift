@@ -291,11 +291,11 @@ struct AssignmentEditor: View {
             if let folder = info.folder, !folder.isEmpty { LabeledContent("Folder", value: folder.joined(separator: " › ")) }
             if let category = info.category { LabeledContent("Category", value: category) }
             if let period = info.period { LabeledContent("Grading period", value: period) }
-            if let submission = info.submission {
+            if let words = info.handInWords {
                 LabeledContent("Submission") {
                     HStack {
-                        Text(submission.label).foregroundStyle(submission == .submitted ? Color.secondary : Theme.warm)
-                        if submission.handedIn && !draft.isCompleted { Button("Mark Done") { draft.completedAt = Date(); draft.completionOrigin = .you } }
+                        Text(words).foregroundStyle([.missing, .late].contains(info.submission) && info.reportedSettled != true ? Theme.warm : Color.secondary)
+                        if info.submission?.handedIn == true && !draft.isCompleted { Button("Mark Done") { draft.completedAt = Date(); draft.completionOrigin = .you } }
                     }
                 }
             }

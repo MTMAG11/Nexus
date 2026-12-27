@@ -72,8 +72,8 @@ struct CourseGrades: View {
                     // Dropped scores and the teacher's own factors are not in the report. The extension says the same, by the same half point.
                     else if let b = would?.before, let pct, abs(b - pct) > 0.5 { Text("Schoology says \(shown(pct)) now, by a rule it does not show. Take this as a guide.").font(.footnote).foregroundStyle(look.quiet).accessibilityIdentifier("a-guide") }
                 }
-                else if let g, g.series.count > 1 { Steps(series: g.series, color: look.course(course.colorHex)).frame(height: 44).accessibilityElement().accessibilityLabel("Recorded grade, \(shown(g.series.first?.last)) to \(shown(g.series.last?.last))") }
-                if !trying, let g { Text([g.period, g.src == "schoology" ? "" : "Entered by you", g.readingDate.map { "read " + $0.formatted(.relative(presentation: .named)) } ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).font(.footnote).foregroundStyle(look.quiet) }
+                else if let g, Set(g.series.map(\.last)).count > 1 { Steps(series: g.series, color: look.course(course.colorHex)).frame(height: 44).accessibilityElement().accessibilityLabel("Recorded grade, \(shown(g.series.first?.last)) to \(shown(g.series.last?.last))") }
+                if !trying, let g { Text([g.period, g.src == "schoology" ? "" : "Entered by you", g.readingDate.map { "read " + $0.formatted(.relative(presentation: .named)) } ?? ""].filter { !$0.isEmpty }.joined(separator: " · ").capitalizedStart).font(.footnote).foregroundStyle(look.quiet) }
             }
         }
     }
@@ -297,4 +297,9 @@ struct CourseMembers: View {
         }
     }
     private func next(_ u: String) async { adding = true; defer { adding = false }; if let more = try? await model.pages.ask("members", u, MemberPage.self) { live.add { p in let had = Set(p.items.map(\.id)); p.items += more.items.filter { !had.contains($0.id) }; p.more = more.more; p.unread += more.unread } } }
+}
+
+private extension String {
+    /// "read 2 days ago" begins a line as "Read 2 days ago".
+    var capitalizedStart: String { prefix(1).uppercased() + dropFirst() }
 }

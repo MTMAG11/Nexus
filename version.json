@@ -1,13 +1,13 @@
 {
   "extension": {
-    "public": "1.4.12",
-    "manifest": "1.9.17",
+    "public": "1.4.12.1",
+    "manifest": "1.9.18",
     "stage": "development"
   },
   "native": {
     "target": "1.5.0",
     "mobile": "0.8.0",
-    "build": 52,
+    "build": 53,
     "stage": "development"
   },
   "milestones": {
@@ -166,6 +166,12 @@
         "date": "2026-12-28",
         "manifest": "1.9.17",
         "note": "a reading knows its own name: a quiet one is not written off, a late answer never counts for the next one or for another account; a backup never answers whether grades may go to Desk"
+      },
+      {
+        "version": "1.4.12.1",
+        "date": "2026-12-28",
+        "manifest": "1.9.18",
+        "note": "Nexus Desk and the phone learn that the grade report has work graded, excused or waiting for a grade (never the score), so graded work is not called overdue there"
       }
     ]
   },
@@ -319,6 +325,11 @@
       "build": 52,
       "date": "2026-12-28",
       "note": "An old time-is-up alert goes away by itself"
+    },
+    {
+      "build": 53,
+      "date": "2026-12-28",
+      "note": "Work the grade report has settled is not overdue; the course picture behind the buttons"
     }
   ],
   "history": [

@@ -1117,8 +1117,8 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
       dueLocal: '2026-12-15 12:00 PM', seenAt: at - 1000, ...(c.submission ? { submission: c.submission } : {}), ...(c.grade ? { grade: c.grade } : {}),
       ...(c.listedOverdueHoursAgo !== undefined ? { overdueAt: at - c.listedOverdueHoursAgo * HR } : {}), ...(c.checkedHours !== undefined ? { checkedAt: at + c.checkedHours * HR } : {}) };
     if (c.dueHours === undefined) for (const k of ['due', 'dueExact', 'dueLocal']) delete item[k];
-    const said = { fetchedAt: at - HR, matched: { 7100: { id: '7100', periods: [{ name: 'S1', items: [{ assignmentId: '9001', title: 'X', score: null, percent: null, letter: '', max: null, exception: '', missing: c.reportedMissing === true }], categories: [] }] } }, unmatched: [] };
-    const row = A.rows({ 9001: item }, [{ id: '7100', name: 'Course' }], { completed: c.completed ? { 9001: at } : {} }, at, 'UTC', c.reportedMissing === undefined ? null : said)[0];
+    const said = { fetchedAt: at - HR, matched: { 7100: { id: '7100', periods: [{ name: 'S1', items: [{ assignmentId: '9001', title: 'X', score: c.reportedGraded ? 9 : null, percent: null, letter: '', max: c.reportedGraded ? 10 : null, exception: '', missing: c.reportedMissing === true }], categories: [] }] } }, unmatched: [] };
+    const row = A.rows({ 9001: item }, [{ id: '7100', name: 'Course' }], { completed: c.completed ? { 9001: at } : {} }, at, 'UTC', c.reportedMissing === undefined && !c.reportedGraded ? null : said)[0];
     check('status vector: ' + c.name + ' is ' + c.expect, [row.state, row.pastDue], [c.expect, c.overdue]);
   }
   // What the report calls Missing travels with the work, is taken back when it no longer does, and changes nothing for work it never named.
@@ -1135,6 +1135,14 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
     check('a reader that remembers nothing says false aloud', fresh[0].reportedMissing, false);
   }
   check('and taken back by a later report, in so many words', [A.markReported(list, rep(false)), S.payload(Object.values(list), '1', true, []).assignments[0].missing, A.markReported(list, rep(false))], [['9001'], false, []]);
+  {
+    // Work graded on paper: its page only shows an empty drop box, and Nexus Desk called it overdue for months (found 2026-12-28).
+    const graded = rep(false), it = { 9001: { schoologyId: '9001', title: 'X', courseId: '7100', submission: 'missing' } }; Object.assign(graded.matched[7100].periods[0].items[0], { score: 9.75, max: 10 });
+    const was = S.fingerprint(it[9001]), ids = A.markReported(it, graded), sent = S.payload(Object.values(it), '1', true, []).assignments[0];
+    check('that the report has a grade is sent, once', [ids, sent.settled, A.markReported(it, graded), S.fingerprint(it[9001]) === was], [['9001'], true, [], false]);
+    check('and never the grade itself', [sent.grade, JSON.stringify(sent).includes('9.75')], [undefined, false]);
+    check('a grade taken back is no longer settled', [A.markReported(it, rep(false)), S.payload(Object.values(it), '1', true, []).assignments[0].settled], [['9001'], false]);
+  }
 }
 {
   const vec = await (await fetch('../../Contracts/time-zone-vectors.json')).json(), Z = NexusZones;

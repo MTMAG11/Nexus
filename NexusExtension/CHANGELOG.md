@@ -2,6 +2,16 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## 1.4.12.1, in development (manifest 1.9.18), not released: on `feature/mobile-alpha`
+
+- Work handed in on paper has an empty drop box on its own page for ever. When the grade report has it graded, excused or waiting for a grade, that fact now goes to Nexus Desk and the phone with the work, and it is not called
+  overdue there any more. Only the fact: the score still travels only when the student shares grades. Found on a real account, where a lab graded in October still stood under Overdue on the Mac.
+
+## 1.4.12, in development (manifest 1.9.17), not released: on `feature/mobile-alpha`
+
+- Every reading has a name of its own. A reading that is only quiet for a while is not written off, and a late answer never counts for the next reading or for another account.
+- A backup never answers for the student whether grades may go to Nexus Desk, and grades that were withdrawn stay withdrawn after one is put back.
+
 ## 1.4.11, in development (manifest 1.9.16), not released: on `feature/mobile-alpha`
 
 - Schoology draws the envelope and the bell in its header in dark grey, which a dark theme left on dark. The dark lines of small icons are drawn in light now; their colours, masks and larger drawings stay as they are. Nothing stored changes.

@@ -375,8 +375,9 @@
   const counts = (list, now, offset) => Object.fromEntries(Object.entries(VIEWS).map(([k, v]) => [k, list.filter((r) => v.test(r, now, offset)).length]));
 
   /**
-   * What the grade report says about being Missing, put on the collected items so that Nexus Desk and the phone learn it too. False is only
-   * written over an earlier true: work the report never called Missing has nothing to say. A reader that remembers nothing between readings
+   * What the grade report says about being Missing, and whether it is settled there (graded, excused or waiting for a grade), put on the collected
+   * items so that Nexus Desk and the phone learn it too. Never the score: that is the student's to share. False is only
+   * written over an earlier true: work the report never called so has nothing to say. A reader that remembers nothing between readings
    * (the phone's) sets `always`, so that false is said whenever the report lists the work. With `origin` and `courses` (id to name), work that only
    * the report knows, and calls Missing, is added: the same rows `rows` lists. Returns the ids that changed.
    */
@@ -394,9 +395,12 @@
     for (const i of Object.values(items || {})) {
       const e = evidence.get(keyOfUrl(i.url, i.kind, i.schoologyId));
       const usable = e && ['verified', 'incomplete'].includes(trust(e, i.courseId));
-      const now = usable ? officialOfItem(i, e).status === 'missing' : null;
-      if (now === null || (always ? now === i.reportedMissing : now === !!i.reportedMissing)) continue;
-      i.reportedMissing = now; changed.push(i.schoologyId);
+      if (!usable) continue;
+      const { status } = officialOfItem(i, e), says = { reportedMissing: status === 'missing', reportedSettled: ['graded', 'exempt', 'pending'].includes(status) };
+      const news = Object.keys(says).filter((k) => (always ? says[k] !== i[k] : says[k] !== !!i[k]));
+      if (!news.length) continue;
+      for (const k of news) i[k] = says[k];
+      changed.push(i.schoologyId);
     }
     return changed;
   }

@@ -417,7 +417,7 @@ public enum SchoolExport {
             i.dueLocal = s.exact == true ? s.wall : nil
             i.dueText = s.dueText; i.description = s.details; i.url = s.url ?? a.url; i.resources = s.resources; i.overdue = s.outstanding
             i.kind = a.school?.kind; i.host = a.school?.host; i.folder = a.school?.folder; i.category = a.school?.category; i.period = a.school?.period
-            i.submission = a.school?.submission?.rawValue; i.missing = a.school?.reportedMissing
+            i.submission = a.school?.submission?.rawValue; i.missing = a.school?.reportedMissing; i.settled = a.school?.reportedSettled
             i.descriptionComplete = s.detailsComplete; i.checkedAt = a.school?.checkedAt.map(iso.string)
             return i
         }

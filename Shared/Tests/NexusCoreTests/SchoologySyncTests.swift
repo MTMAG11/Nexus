@@ -136,7 +136,7 @@ final class SchoologySyncTests: XCTestCase {
                 if let s = c["submission"] as? String { $0.submission = s }
                 if let g = c["grade"] as? String { $0.grade = g }
                 if c["listedOverdueHoursAgo"] != nil { $0.overdue = true }
-                $0.missing = c["reportedMissing"] as? Bool
+                $0.missing = c["reportedMissing"] as? Bool; $0.settled = c["reportedGraded"] as? Bool
                 if let k = c["checkedHours"] as? Double { $0.checkedAt = hours(k) }
             }]), to: &data, at: at.addingTimeInterval(-3600 * 24 * 30))
             let name = c["name"] as! String
