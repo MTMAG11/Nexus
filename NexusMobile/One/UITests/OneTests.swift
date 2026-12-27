@@ -6,7 +6,7 @@ final class OneTests: PhoneCase {
     override func setUp() { super.setUp(); lab("/lab/reset") }
     private let schools = ["-schoolsearch", PhoneCase.lab]
     private func signIn(_ who: String) { let u = app.webViews.textFields.firstMatch; XCTAssertTrue(u.waitForExistence(timeout: 15), "the school's own page"); focus(u); u.typeText(who); app.webViews.buttons["Sign in"].tap() }
-    private func enter(_ who: String = "alice") { launch(nil, args: schools); app.buttons["Connect Schoology"].tap(); let f = see("school-search"); if !app.keyboards.firstMatch.exists { f.tap() }; f.typeText("alder"); see("school-Alder High School").tap(); signIn(who); see("read-now", 15); press("read-now"); tab("Tasks"); see("row-Map quiz prep", 40) }
+    private func enter(_ who: String = "alice") { chooseSchool(); signIn(who); see("read-now", 15); press("read-now"); tab("Tasks"); see("row-Map quiz prep", 40) }
     private func web(_ t: String, _ s: TimeInterval = 20, _ why: String = "", file: StaticString = #filePath, line: UInt = #line) { XCTAssertTrue(app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", t)).firstMatch.waitForExistence(timeout: s), "“\(t)” is not on the page. \(why)", file: file, line: line) }
     private func more(_ n: String) { press("school-more"); let b = app.buttons[n]; XCTAssertTrue(b.waitForExistence(timeout: 5), n); b.tap() }
 
@@ -83,6 +83,12 @@ final class OneTests: PhoneCase {
 
     /// A course's name and the theme, in both directions; and all of it is still there after the app was closed.
     /// An assignment's own page opens in the tab that makes it fit a phone, not as the school's page for a desk.
+    /// From the course to the school's own pages in the tab beside it, without Schoology's wide header, which comes back when asked for.
+    func testCourseLeadsToSchoology() {
+        enter(); tab("Courses"); press("course-World History"); see("folder-Unit 2: Rivers"); press("material-How to cite sources"); web("A page"); XCTAssertTrue(app.tabBars.buttons["Schoology"].isSelected); XCTAssertFalse(app.webViews.links["Notifications"].exists, "its header is away"); shot("page-in-school")
+        press("school-more"); app.buttons["Schoology’s own menu"].tap(); XCTAssertTrue(app.webViews.links["Notifications"].waitForExistence(timeout: 5), "and back when asked for"); more("Groups"); web("Groups"); shot("groups")
+        tab("Courses"); press("section-grades"); text("Strong thesis", 15); app.buttons["section-more"].tap(); app.buttons["Drawing Board"].tap(); web("Drawing Board")
+    }
     func testPagesOpenWhereTheyFit() {
         enter(); press("row-Map quiz prep"); press("open-school"); XCTAssertTrue(app.tabBars.buttons["Schoology"].wait(for: \.isSelected, toEqual: true, timeout: 5)); web("Study the map", 25); XCTAssertFalse(app.buttons["Close"].exists)
         let says = app.webViews.staticTexts["Study the map."].firstMatch, menu = app.webViews.links["Course menu 0"].firstMatch; XCTAssertTrue(says.isHittable, "the work itself, without scrolling"); XCTAssertGreaterThan(menu.frame.minY, says.frame.maxY, "the course's menu comes after it"); shot("page-in-tab")

@@ -430,6 +430,8 @@ public struct Course: Record {
     public var archived = false
     /// The Schoology section ids this course has been seen under.
     public var schoologyIDs: [String]?
+    /// The same, newest first. A class that goes on under a new number in the second semester is the later section now; Schoology's numbers only rise.
+    public var sections: [String] { (schoologyIDs ?? []).sorted { $0.count != $1.count ? $0.count > $1.count : $0 > $1 } }
     public var lastScannedAt: Date?
     public var scanComplete: Bool?
     public var scanWarnings: [String]?
@@ -558,6 +560,20 @@ public struct BackupProtection: Codable, Equatable, Sendable {
     public var lockedPrivateKey: Data
 }
 
+public struct CourseSections: Codable, Hashable, Sendable {
+    /// Shown beside Materials and Grades, in this order.
+    public var pinned: [String] = []
+    /// The order of what is under More. A section not named here follows as the school has it.
+    public var order: [String] = []
+    public init(pinned: [String] = [], order: [String] = []) { self.pinned = pinned; self.order = order }
+    public func isPinned(_ k: String) -> Bool { pinned.contains(k) }
+    public mutating func pin(_ k: String, _ on: Bool) { pinned.removeAll { $0 == k }; if on { pinned.append(k) } }
+    /// Sorted for the menu; stable for the ones nobody moved.
+    public func sorted(_ keys: [String]) -> [String] { let at = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a }); return keys.enumerated().sorted { (at[$0.element] ?? order.count, $0.offset) < (at[$1.element] ?? order.count, $1.offset) }.map(\.element) }
+    /// Put in this order by hand. Sections of other courses keep their place in what is remembered.
+    public mutating func arrange(_ keys: [String]) { pinned = keys.filter(pinned.contains) + pinned.filter { !keys.contains($0) }; order = keys + order.filter { !keys.contains($0) } }
+}
+
 public struct Preferences: Record {
     public static let fixedID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
     public var id = Preferences.fixedID
@@ -567,6 +583,8 @@ public struct Preferences: Record {
     public var schoolTimeZone: String?
     /// The zone is only where this device was, because nothing better was known. Any device that knows better corrects it.
     public var schoolTimeZoneGuessed: Bool?
+    /// How the student arranged the sections of a course, the same in every course. Materials and Grades always come first.
+    public var courseSections: CourseSections?
     /// When the zone was chosen, so the last choice made on any of the student's devices counts.
     public var schoolTimeZoneAt: Date?
     public var selectedCalendarIDs: [String] = []

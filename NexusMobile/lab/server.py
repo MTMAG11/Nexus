@@ -9,6 +9,8 @@
   /lab/expire?<user>              that person's sign-in ends
 """
 import json, http.server, urllib.parse, os, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.dont_write_bytecode = True
+import course
 D = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pages.json')))
 USERS = {'alice': '4242', 'bob': '5353'}; posts = []; asked = {}; live = {}       # every sign-in has its own token, so an old cookie is never taken for a new one
 START = {'cookie': 'lasting', 'sso': 'off', 'search': 'on', 'down': 'off', 'home': 'quick'}; SET = dict(START)
@@ -77,7 +79,8 @@ class H(http.server.BaseHTTPRequestHandler):
             slow = '/5502/' in u.path; name = 'Rubric' if slow else 'Map handout'; time.sleep(4 if slow else 0)
             b = b'%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF'
             self.send_response(200); self.send_header('Content-Type', 'application/pdf'); self.send_header('Content-Disposition', f'attachment; filename="{name}.pdf"'); self.send_header('Content-Length', str(len(b))); self.end_headers(); return self.wfile.write(b)
-        page = D['pages'].get(key)
+        q = urllib.parse.parse_qs(u.query); page = course.answer(u.path, q, D) or D['pages'].get(key)
+        if page and u.path == '/course/7100/materials': page = course.materials(page, q.get('f', [None])[0])
         # As at a real school: a course's own menu stands before the page in the document, and beside it on a wide screen.
         if page and u.path.startswith('/assignment/'): page = page.replace('<div id="main-inner">', '<div id="container"><div id="sidebar-left" style="float:left;width:220px">' + ''.join(f'<p><a href="/home">Course menu {i}</a></p>' for i in range(14)) + '</div><div id="main-inner">')
         if page: page = page.replace('<p>Study the map.</p>', '<p>Study the map.</p><div class="attachments"><a href="/attachment/5501/source/map.pdf">Map handout.pdf</a> <a href="/attachment/5502/source/rubric.pdf">Rubric.pdf</a></div>')

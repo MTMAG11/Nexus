@@ -39,7 +39,7 @@ def records(kind):
     finally: db.close()
 def done(): return sorted(a['title'] for a in records('assignment') if a.get('completedAt') is not None)
 def phone(test):
-    env = dict(os.environ, LABEL='three-' + test, NOBUILD='1', LIMIT='240')
+    env = dict(os.environ, LABEL='three-' + test, NOBUILD='1', LIMIT='480')     # room for XCTest's minute of waiting
     r = subprocess.run([REPO + '/NexusMobile/scripts/sim-test.sh', 'only', PHONE, 'TrioTests/' + test], env=env, capture_output=True, text=True); print(r.stdout[-900:]); return r.returncode == 0
 
 desk = None

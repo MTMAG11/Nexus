@@ -31,9 +31,9 @@ final class AccessTests: PhoneCase {
     func testAuditDark() throws { try each(["-theme", "nexus-dark"]) }
     private func each(_ args: [String]) throws {
         continueAfterFailure = true
-        launch(args: args); see("day-line"); try audit("today"); tab("Tasks"); see("row-Reflection journal"); try audit("tasks"); tab("Calendar"); see("item-Robotics club"); try audit("day"); app.segmentedControls.buttons["Month"].tap(); see("month-2026-12-16"); try audit("month"); tab("Courses"); see("course-Biology 2"); try audit("courses"); press("course-Biology 2"); see("grade"); try audit("course")
+        launch(args: args); see("day-line"); try audit("today"); tab("Tasks"); see("row-Reflection journal"); try audit("tasks"); tab("Calendar"); see("item-Robotics club"); try audit("day"); app.segmentedControls.buttons["Month"].tap(); see("month-2026-12-16"); try audit("month"); tab("Courses"); see("course-Biology 2"); try audit("courses"); press("course-Biology 2"); see("folder-Unit 5"); try audit("course"); press("section-grades"); see("grade"); try audit("grades")
     }
     func testLargestText() {
-        launch(args: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]); see("today-facts"); shot("big-1-today"); app.swipeUp(); shot("big-2-today"); tab("Tasks"); shot("big-3-tasks"); tab("Calendar"); shot("big-4-calendar"); tab("Courses"); shot("big-5-courses"); press("course-Biology 2"); shot("big-6-course")
+        launch(args: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]); see("today-facts"); shot("big-1-today"); app.swipeUp(); shot("big-2-today"); tab("Tasks"); shot("big-3-tasks"); tab("Calendar"); shot("big-4-calendar"); tab("Courses"); shot("big-5-courses"); press("course-Biology 2"); shot("big-6-course"); find("section-grades"); press("section-grades"); shot("big-7-grades"); app.swipeUp(); shot("big-8-grades")
     }
 }

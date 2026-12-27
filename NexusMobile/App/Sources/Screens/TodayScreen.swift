@@ -27,10 +27,10 @@ struct TodayScreen: View {
             .refreshable { await model.readSchoology() }
             .screen(look).workDestinations()
             .navigationTitle(model.clock.text(model.today, .dateTime.weekday(.wide)))
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { model.showsSettings = true } label: { Image(systemName: "person.crop.circle") }.accessibilityLabel("Account and settings").accessibilityIdentifier("settings") } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { model.openSettings() } label: { Image(systemName: "person.crop.circle") }.accessibilityLabel("Account and settings").accessibilityIdentifier("settings") } }
             .safeAreaInset(edge: .bottom) { AddBar { adding = true } }
         }
-        .sheet(isPresented: Bindable(model).showsSettings) { SettingsScreen() }
+        .sheet(isPresented: Bindable(model).showsSettings) { SettingsScreen().onAppear { model.settingsAreUp = true }.onDisappear { model.settingsAreUp = false } }
         .sheet(isPresented: $adding) { AddTaskSheet() }
     }
     @ViewBuilder private func lists(_ sections: [WorkSection], _ groups: [WorkSection.Kind: [WorkEntry]], _ soon: [WorkEntry]) -> some View {
@@ -39,7 +39,7 @@ struct TodayScreen: View {
         if let v = groups[.today] { WorkPanel(title: "Due today", entries: v) }
         if let v = groups[.tomorrow] { WorkPanel(title: "Tomorrow", entries: v, saysDay: false) }
         if model.work.isEmpty {
-            Panel { EmptyNote(symbol: "tray", title: "Nothing here yet", text: "Add a task below, or connect Schoology in Settings to see your schoolwork.", action: ("Open Settings", { model.showsSettings = true })) }
+            Panel { EmptyNote(symbol: "tray", title: "Nothing here yet", text: "Add a task below, or connect Schoology in Settings to see your schoolwork.", action: ("Open Settings", { model.openSettings() })) }
         } else if groups[.starred] == nil, groups[.overdue] == nil, groups[.today] == nil, groups[.tomorrow] == nil {
             Panel { EmptyNote(symbol: "checkmark", title: "Nothing due today or tomorrow", text: soon.isEmpty ? "No open work ahead either." : "What comes next is below.") }
         }

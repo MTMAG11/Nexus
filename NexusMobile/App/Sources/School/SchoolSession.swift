@@ -42,7 +42,7 @@ struct SchoolSite: Equatable {
     }
     private var waiting: [CheckedContinuation<Void, Error>] = []
     private static let world = WKContentWorld.world(name: "NexusReaders")
-    private static let readers = ["util", "grades", "gpa", "gradebook", "report", "scope", "assignments", "parser", "scanner", "shared"]
+    private static let readers = ["util", "grades", "gpa", "gradebook", "report", "scope", "assignments", "parser", "scanner", "shared", "course"]
 
     static func isSchool(_ u: URL?) -> Bool { guard let u, u.scheme == "https", let h = u.host?.lowercased() else { return false }; return h.hasSuffix(".schoology.com") }
 
@@ -107,6 +107,14 @@ struct SchoolSite: Equatable {
         #endif
         return o
     }
+    private var hasReaders = false
+    /// One page the student looks at now (page.js).
+    func page(_ kind: String, _ url: String, _ preview: String = "") async throws -> String {
+        guard isHome else { throw SchoolProblem.signedOut }
+        if !hasReaders { for f in Self.readers { _ = try await web.evaluateJavaScript(try Self.script(f) + "\n;0", in: nil, contentWorld: Self.world) }; hasReaders = true }
+        guard let t = try await answer(try Self.script("page"), ["args": ["origin": here.origin, "local": here.isLab, "kind": kind, "url": url, "preview": preview]]) as? String else { throw SchoolProblem.failed("The page was not understood.") }
+        return t
+    }
     /// WebKit never answers for a script whose page was replaced, so giving up has to answer in its place (found 2026-12-24: the time limit waited too).
     private var asked: [UUID: CheckedContinuation<Any?, Error>] = [:]      // several at once: who is here, and what there is to read
     private func answer(_ script: String, _ arguments: [String: Any]) async throws -> Any? {
@@ -146,7 +154,7 @@ struct SchoolSite: Equatable {
         return attached || !r.canShowMIMEType ? .download : .allow
     }
     func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures f: WKWindowFeatures) -> WKWebView? { if a.targetFrame == nil { w.load(a.request) }; return nil }
-    func webView(_ w: WKWebView, didStartProvisionalNavigation n: WKNavigation!) { isLoading = true; moved = Date() }
+    func webView(_ w: WKWebView, didStartProvisionalNavigation n: WKNavigation!) { isLoading = true; hasReaders = false; moved = Date() }
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
         isLoading = false; moved = Date(); finish(nil)
         if w.url?.host == "accounts.google.com" { Task { refusedByGoogle = (try? await w.evaluateJavaScript("document.documentElement.innerText.includes('disallowed_useragent') || location.pathname.includes('/signin/rejected')", in: nil, contentWorld: Self.world)) as? Bool == true } }
@@ -211,7 +219,7 @@ struct WebSource: SchoolSource {
                 guard let p = o["payload"], !(p is NSNull) else { throw SchoolProblem.failed("The pages were not understood.") }
                 var r = SchoolReading(account: SyncAccount(host: site.host, userId: id), work: try ExtensionImport.decode(JSONSerialization.data(withJSONObject: p)))
                 r.more = o["more"] as? Bool == true; r.wait = o["slow"] as? Bool == true; r.gradesFailed = o["gradesFailed"] as? Bool == true
-                r.whole = o["whole"] as? [String: Any]
+                r.whole = o["whole"] as? [String: Any]; r.seen = o["seen"] as? [String: Any]
                 r.isPart = soon
                 if let g = o["grades"] { r.grades = try JSONDecoder().decode([String: SchoolReading.ReadGrade].self, from: JSONSerialization.data(withJSONObject: g)) }
                 return r

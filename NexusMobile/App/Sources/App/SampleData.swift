@@ -86,4 +86,25 @@ enum SampleData {
             "7101": course("A-", 91.4, 87.5, [("graded", "Lab: enzymes", "", "18 / 20", 7), ("graded", "Unit 4 test", "", "92 / 100", 3)]), "7102": course("B+", 88.2, 90.5, [("graded", "Gatsby essay outline", "", "42 / 50", 2)]),
             "7103": course("B", 84.9, 79, [("graded", "Problem set 3", "", "19 / 20", 6), ("rescored", "Quiz 5", "14 / 20", "17 / 20", 1)]), "7104": course("A", 94, 92.8, []), "7105": course("A-", 90.1, 90.1, [])], account: account)
     }
+
+    /// The course pages of the sample student, as a signed-in phone would have kept them.
+    static func pages(in home: URL, now: Date) {
+        let shelf = PageShelf(home), base = "https://\(account.host)"
+        func item(_ id: String, _ kind: String, _ title: String, _ path: String, folder: String? = nil, color: String? = nil, about: String? = nil, note: String? = nil, work: String? = nil, files: [MaterialItem.PageFile]? = nil) -> MaterialItem { MaterialItem(id: id, kind: kind, title: title, url: base + path, folder: folder, color: color, about: about, note: note, work: work, files: files) }
+        for c in courses {
+            let id = c.2; func at(_ p: String) -> String { "\(base)/course/\(id)/\(p)" }
+            var page = MaterialPage(found: true)
+            page.sections = [.init(key: "materials", title: "Materials", url: at("materials")), .init(key: "updates", title: "Updates", url: at("updates"), count: 2), .init(key: "student_grades", title: "Grades", url: at("student_grades")), .init(key: "student_mastery", title: "Mastery", url: at("student_mastery")), .init(key: "members", title: "Members", url: at("members")), .init(key: "app:Desmos", title: "Desmos", url: base + "/apps/1/run/course/\(id)", tool: true)]
+            page.items = [item("f1", "folder", "Unit 5", "/course/\(id)/materials?f=1", folder: "1", color: "green"), item("f2", "folder", "Unit 4", "/course/\(id)/materials?f=2", folder: "2", color: "blue"), item("f3", "folder", "Extra practice", "/course/\(id)/materials?f=3", folder: "3", color: "orange"),
+                item("s", "file", "Syllabus.pdf", "/attachment/900/source/syllabus.pdf"), item("p", "page", "How this class works", "/page/901", about: "Late work, retakes and where to find help"), item("l", "link", "Interactive cell model", "/course/\(id)/materials/link/view/902"), item("d", "discussion", "Introduce yourself", "/course/\(id)/materials/discussion/view/903")]
+            shelf.keep(page, PageShelf.materials(id, nil), at: now)
+            for f in ["1", "2", "3"] { shelf.keep(MaterialPage(found: true, items: [item("g\(f)", "folder", "Labs", "/course/\(id)/materials?f=4", folder: "4", color: "purple"), item("n\(f)", "file", "Notes, week \(f).pdf", "/attachment/91\(f)/source/notes.pdf"), item("q\(f)", "page", "Key vocabulary", "/page/92\(f)")]), PageShelf.materials(id, f), at: now) }
+            shelf.keep(MaterialPage(found: true, items: [item("h", "file", "Lab safety.pdf", "/attachment/950/source/safety.pdf")]), PageShelf.materials(id, "4"), at: now)
+            shelf.keep(FeedPage(found: true, items: [.init(id: "u1", who: "Ms. Okafor", text: "Lab groups are posted. Bring closed shoes on Thursday.", at: now.timeIntervalSince1970 - 90_000), .init(id: "u2", who: "Ms. Okafor", text: "Slides from today are in Unit 5.", at: now.timeIntervalSince1970 - 260_000, comments: 3)]), "updates-\(id)", at: now)
+        }
+        func work(_ id: String, _ title: String, _ s: Double?, _ m: Double, _ due: String, _ comment: String? = nil, missing: Bool? = nil) -> CourseReport.Item { .init(id: id, title: title, score: s, max: m, missing: missing, graded: s != nil, comment: comment, due: due) }
+        let tests = CourseReport.Category(id: "t", name: "Tests", weight: 60, grade: .init(percent: 90.5), items: [work("1", "Unit 4 test", 92, 100, "Dec 4", "Clear diagrams. Label every axis next time."), work("2", "Unit 3 test", 89, 100, "Nov 6")])
+        let labs = CourseReport.Category(id: "l", name: "Labs", weight: 40, grade: .init(percent: 92.75), items: [work("3", "Lab: enzymes", 18, 20, "Nov 30"), work("4", "Lab: osmosis", 19.1, 20, "Nov 13"), work("5", "Cell respiration lab report", nil, 20, "Dec 16")])
+        shelf.keep(GradePage(found: true, course: CourseReport(id: "7101", title: "Biology 2", grade: .init(percent: 91.4, letter: "A-"), periods: [.init(id: "p1", name: "Semester 1", weight: nil, grade: .init(percent: 91.4, letter: "A-"), categories: [tests, labs], items: [])]), left: 0), PageShelf.grades("7101"), at: now)
+    }
 }

@@ -16,7 +16,7 @@ final class PairTests: PhoneCase {
         launch("empty", args: ["-folder", folder]); app.buttons["settings"].tap(); press("devices"); press("from-mac"); let f = see("setup-code"); focus(f); f.typeText(String(c.dropLast()) + (c.hasSuffix("A") ? "B" : "A")); press("setup-go"); text("incomplete"); focus(f)
         f.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: c.count + 4) + c); press("setup-go"); press("setup-folder"); text("are connected", 60); shot("pair-second"); press("setup-done")
         tab("Tasks"); see("row-Print permission slip"); press("tick-Print permission slip"); gone("row-Print permission slip"); app.buttons["add"].tap(); addTask("From the second phone tomorrow"); addNow(); find("row-From the second phone")
-        tab("Courses"); text("Biology 2"); XCTAssertFalse(el("grade").exists)
+        tab("Courses"); text("Biology 2"); press("course-Biology 2"); press("section-grades"); XCTAssertFalse(el("grade").exists); app.navigationBars.buttons.element(boundBy: 0).tap()
         // Left the moment it is made: it is sent all the same.
         tab("Today"); press("add-task"); addTask("Left at once tomorrow"); addNow(); XCUIDevice.shared.press(.home); sleep(6)
     }

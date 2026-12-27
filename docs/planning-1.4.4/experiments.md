@@ -1,6 +1,6 @@
 # Experiments, 2026-12-22
 
-All with invented data, outside the repository: `~/NexusExperiments/2026-12-22-mobile-groundwork/` (about 0.7 GB, mostly build output, safe to delete).
+All with invented data, outside the repository: `~/NexusArchive/experiments/2026-12-22-mobile-groundwork/` (moved there on 2026-12-27 without its build output).
 Built from a copy of `feature/v1.4.3.1` at `cd9c44e`. No production file changed.
 
 | # | Question | Result |
@@ -28,7 +28,7 @@ Core 458 and Desk 4 pass; extension suites pass; Release build and `make check` 
 
 # Experiments, 2026-12-23
 
-`~/NexusExperiments/2026-12-23-mobile-calendar/`, invented data only, built on `feature/v1.4.4`. One command, `./mobile-sim.sh`, builds, runs three simulators at
+`~/NexusArchive/experiments/2026-12-23-mobile-calendar/`, invented data only, built on `feature/v1.4.4`. One command, `./mobile-sim.sh`, builds, runs three simulators at
 once, then two phones in turn, then the core's own tests on iOS (about 4 minutes; keep the Mac's lid open).
 
 | Question | Result |

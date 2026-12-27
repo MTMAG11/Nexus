@@ -16,6 +16,8 @@ struct SchoolReading {
     var gradesFailed = false
     /// The same reading as the extension itself keeps one, when the extension is part of this app.
     var whole: [String: Any]?
+    /// The courses' own pages, met while reading.
+    var seen: [String: Any]?
     /// Only some of what there is, on purpose: what comes up, or what a reading has found so far. Finding no work in it is no fault.
     var isPart = false
     struct ReadGrade: Decodable { var period: String; var letter: String; var pct: Double? }
@@ -181,6 +183,7 @@ extension MobileModel {
         }
         if let feed = r.feed { try store.mutate { d in FeedImporter.apply(feed, to: &d, now: self.now, calendar: self.calendar) } }
         if account.readsGrades, !r.grades.isEmpty, let who = r.account { try keep(r.grades, account: who, in: home) }
+        if let s = r.seen, r.account != nil { CoursePages.file(s, in: home, grades: account.readsGrades, at: now); pagesVersion += 1 }
         #if NEXUS_ONE
         if let w = r.whole { try Reading(home).add(w, at: (now.timeIntervalSince1970 * 1000).rounded(), grades: account.readsGrades) }
         #endif
@@ -236,14 +239,14 @@ extension MobileModel {
     /// Ends the web session. What was read stays until the account is removed.
     func signOut() async {
         guard let w = book.current?.webSession else { return }
-        school.reading = nil; update { $0.webSession = nil }
+        pages.close(); school.reading = nil; update { $0.webSession = nil }
         school.problem = .signedOut      // said at once: erasing takes WebKit a while, and by then another account may be open
         await SchoolSession.forget(w)
     }
     /// Stops or starts reading grades. What was recorded is kept unless the student asks for it to be erased.
     func setGrades(_ on: Bool, erase: Bool = false) {
         update { $0.readsGrades = on; if erase { $0.gradesErased = (now.timeIntervalSince1970 * 1000).rounded() } }
-        if !on { SchoolSession.refuseGrades() }
+        if !on { SchoolSession.refuseGrades(); pages.shelf?.forgetGrades(); pagesVersion += 1 }
         guard erase, let home else { return }
         do {
             try DeviceExchange.shareGrades(false, home: home)

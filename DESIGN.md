@@ -252,4 +252,7 @@ None of those are built yet.
 - **The largest text size changes the layout, not just the type:** times go above titles, columns become rows. Lists of due work shrink to one line when the phone is on its side.
 - **A tried grade is never mistaken for a real one:** the figure says "What if", tried letters take the warning colour, and one touch goes back.
 - **Enhanced Schoology** is the extension's design with a bar at the bottom. It adds no look of its own.
+- **A course is a place, not a summary (0.7.0).** Picture, name and grade, then a bar that stays: Materials, Grades, what the student pinned, More. Materials keeps the school's folders, order and folder colours; what is due next stands above it, three rows at most.
+  Grades has the figure, the categories with every score, the teacher's words under the score they belong to, what-if and history in one page. What Nexus does not draw opens as Schoology's page inside the app, never outside it.
+- **Say what is missing.** A row Nexus cannot read is counted and leads to the page; a text the list cut says so until the whole is there; a page from earlier says from when.
 - **Problems are one line on Today**, with what is still true and the one thing to do. What was read before is always there.

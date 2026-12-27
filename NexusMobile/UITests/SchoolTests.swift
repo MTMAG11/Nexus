@@ -61,6 +61,14 @@ final class SchoolTests: PhoneCase {
         if app.buttons["Done"].waitForExistence(timeout: 3) { app.buttons["Done"].tap() }
         tab("Tasks"); see("row-Map quiz prep", 40, "the first account's mark is not this one's"); let s = app.searchFields.firstMatch; s.tap(); s.typeText("the"); gone("row-Read the chapter"); s.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "statue"); see("row-Sketch a statue"); app.buttons["Close"].firstMatch.tapIfThere(); tab("Courses"); text("Art History"); shot("second-account")
         again(); text("Wednesday"); tab("Courses"); text("Art History")
+        // Changing accounts closes the settings. Asked for again while they were still closing, they opened, shut by themselves, and no touch opened them until the app was started anew.
+        tab("Today"); let open = app.buttons["settings"]
+        for n in 0..<8 {
+            open.tap(); see("account"); app.buttons["Accounts on this phone"].tap(); let to = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'account-'")).element(boundBy: n % 2); XCTAssertTrue(to.waitForExistence(timeout: 5)); to.tap()
+            open.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); if !app.buttons["Accounts on this phone"].waitForExistence(timeout: 3) { open.tap() }       // on the sheet that was leaving
+            sleep(1); XCTAssertTrue(app.buttons["Accounts on this phone"].waitForExistence(timeout: 5), "the settings open and stay, change \(n)")
+            app.buttons["Done"].firstMatch.tap(); gone("account")
+        }
     }
     /// The Mac's code, pasted, as a phone without a camera does it. The wrong person, a cancelled try, the right one, the folder, and the same code again.
     func testSetUpFromTheMac() throws {

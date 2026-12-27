@@ -7,11 +7,18 @@ const parseHTML = (t) => new DOMParser().parseFromString(t, 'text/html');
 const fetchPage = async (url) => {
   const r = await fetch(args.local ? url.replace(origin, '') : url, { credentials: 'same-origin', signal: AbortSignal.timeout(20000) });
   const body = await r.text(); if (args.shapes && shapes.length < 6 && /\/assignment\/\d+/.test(url) && ![...parseHTML(body).querySelectorAll('.info-container .info-text, .info-container .info-body')].some((e) => e.textContent.trim())) shapes.push(shape(body));
+  meet(r.status, url, body);
   return { status: r.status, url: args.local ? r.url.replace(location.origin, origin) : r.url, text: body };
 };
 // For a developer's own build: how an assignment's page is built, its elements and how much text each holds. Never the text.
 const shapes = [];
 const shape = (t) => { const out = [], walk = (el, n) => { if (out.length > 500 || n > 24 || /^(SCRIPT|STYLE|svg|HEAD)$/i.test(el.tagName)) return; const size = el.textContent.trim().length; if (!size) return; out.push(' '.repeat(n) + el.tagName.toLowerCase() + (el.id ? '#' + el.id.replace(/\d+/g, '0') : '') + [...el.classList].map((c) => '.' + c).join('') + ' ' + size); for (const c of el.children) walk(c, n + 1); }; walk(parseHTML(t).body, 0); return out.join('\n'); };
+// Every folder is asked for anyway: what the courses hold is kept as Schoology arranges it (course.js).
+const seen = { materials: {}, reports: {} };
+const meet = (status, url, body) => { try {
+  const u = new URL(url), id = /^\/course\/(\d+)\/materials$/.exec(u.pathname)?.[1], more = [...u.searchParams.keys()].filter((k) => k !== 'f'); if (status !== 200 || !id || more.length) return;
+  const d = parseHTML(body), p = NexusCourse.materials(d, url), f = u.searchParams.get('f'); if (!p.found) return; if (!f) p.sections = NexusCourse.sections(d, url); seen.materials[id + (f ? '-' + f : '')] = p;
+} catch { /* the reading itself goes on */ } };
 const user = NexusScope.detectUser(document);
 if (!user) return JSON.stringify({ user: '' });
 if (args.mode === 'who') return JSON.stringify({ user });
@@ -35,20 +42,23 @@ const out = { shapes: args.shapes ? shapes : undefined, user, status: run.status
 const whole = args.whole ? JSON.parse(JSON.stringify(run)) : null; let whatItSaid = null;
 const wanted = () => args.wantsGrades && !globalThis.nexusNoGrades;      // taken back while this was reading
 let missing = null;
+// The extension's own keeping holds numbers only: what a teacher wrote stays with this app.
+const plain = (r) => { const o = JSON.parse(JSON.stringify(r)); for (const c of o.courses) for (const p of c.periods) for (const i of [...p.items, ...p.categories.flatMap((x) => x.items)]) for (const k of ['comment', 'due', 'handedIn']) delete i[k]; return o; };
 if (wanted()) {
   try {
     // Read a moment ago, in an earlier round of the same reading: the school is not asked for it again.
     const page = args.report ? null : await fetchPage(origin + '/grades/grades');
     out.gradesFailed = !!page && page.status !== 200;
-    const report = args.report || NexusReport.parse(parseHTML(page.text));
+    const report = args.report || NexusCourse.report(parseHTML(page.text));
     const has = (g) => !!g && (!!g.letter || typeof g.percent === 'number');
     const whose = page ? NexusScope.detectUser(parseHTML(page.text)) : user;
     if (!report.ok) out.gradesFailed = true;
     if (wanted() && report.ok && (!whose || whose === user)) {
       out.report = report;
-      if (whole) whatItSaid = { courses: report.courses, counts: report.counts, dropped: report.dropped, droppedBy: report.droppedBy };
+      if (whole) whatItSaid = plain({ courses: report.courses, counts: report.counts, dropped: report.dropped, droppedBy: report.droppedBy });
       // The report often numbers a course differently from the course list, so the extension's own matching decides which is which.
       const found = NexusReport.match(report, { courses: run.courses, items: run.items });
+      for (const [id, c] of Object.entries(found.matched)) seen.reports[id] = { found: true, course: c };
       out.grades = {};
       for (const [id, c] of Object.entries(found.matched)) {
         const p = [...c.periods].reverse().find((x) => has(x.grade)), g = has(c.grade) ? c.grade : p && p.grade;
@@ -67,6 +77,8 @@ if (wanted()) {
 const items = run.items.map((i) => NexusShared.mergeItem(null, i, Date.now()));
 if (missing && !globalThis.nexusNoGrades) NexusAssignments.markReported(items, missing, { always: true, origin, courses: new Map((run.courses || []).map((c) => [String(c.id), c.name])) });      // what the school itself calls Missing
 out.payload = payload(items, run.complete, run.courses);
+if (!wanted()) seen.reports = {};
+out.seen = seen;
 if (whole) {
   if (!wanted()) { for (const i of whole.items) delete i.grade; whatItSaid = null; }
   delete whole.frontier; out.whole = { run: whole, report: whatItSaid };

@@ -8,7 +8,7 @@ final class TroubleTests: PhoneCase {
     override func tearDown() { lab("/lab/reset"); super.tearDown() }
     private let schools = ["-schoolsearch", PhoneCase.lab]
     private func enter() {
-        launch(nil, args: schools); app.buttons["Connect Schoology"].tap(); let f = see("school-search"); if !app.keyboards.firstMatch.exists { f.tap() }; f.typeText("alder"); see("school-Alder High School").tap()
+        chooseSchool()
         let u = app.webViews.textFields.firstMatch; XCTAssertTrue(u.waitForExistence(timeout: 15)); focus(u); u.typeText("alice"); app.webViews.buttons["Sign in"].tap(); see("read-now", 15); press("read-now")
     }
     private func web(_ t: String, _ s: TimeInterval = 25, _ why: String = "", file: StaticString = #filePath, line: UInt = #line) { XCTAssertTrue(app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", t)).firstMatch.waitForExistence(timeout: s), "“\(t)” is not on the page. \(why)", file: file, line: line) }

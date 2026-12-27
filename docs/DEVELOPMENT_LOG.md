@@ -690,3 +690,22 @@ Brief: reliability first (0.6.2), then the complete Schoology (0.7.0), then the 
 - **A page survey for developers** (`nexus://shapes`, debug builds): the structure of the school's pages, never their words, kept in the app's own folder. Its results stay out of the repository.
 - **Checked:** the six task tests, the course tests and five of the combined app's, on two simulators and with the first of the 0.7.0 work already in the tree; the files of 0.6.2 alone were built, not tested apart. The whole suite and the upgrade checks run with 0.7.0. Build 37 has not been on the phone yet.
   Still open there: `docs/phone-session.md`.
+
+## 2026-12-27, afternoon: Mobile 0.7.0, build 38 (Claude Opus 5.6, Claude Code)
+
+Brief: a course page that is a workspace, and everything a student needs so that the official app can go.
+
+- **Looked first at what there is.** 40 pages of one real school were looked at for their structure, never their words; the result, feature by feature, is `schoology-coverage.md`: native, inside Nexus, or not here.
+- **The course page is new.** Materials and Grades, what is pinned, and More; the bar stays while the page moves. Materials: every folder level, in the school's order and colours, files, links, pages, tools, tests, discussions, with score and state of work. Grades: periods, categories with weights, every score, teacher's comment,
+  what-if with the extension's own engine, history. Updates and members are native; whatever else the school's course menu holds opens inside Nexus. Sections are pinned and ordered once for all courses.
+- **Nothing incomplete in silence.** Unknown rows are counted and lead to the page; a text cut by Schoology's lists is read whole from the assignment's own page, or says that there is more.
+- **Handing in** has a row with a name on the assignment. It was an icon that looked like Share.
+- **Second semester.** A class that goes on under a new number was one course with two numbers, and the first in the order of letters won: the page, and since 1.4 the grade on Desk too, would have been last semester's. The newest leads now, the earlier one is in the menu. Found by reading, before any student met it.
+- **Folders:** `workspace.md` is the rule; what moved is listed there. `make tidy`.
+- **Settings that shut by themselves.** The upgrade check failed once: right after a change of account the settings opened, closed again, and their button did nothing from then on. Its video shows it. iOS drops a sheet asked for while the last one is still leaving, and the flag stayed on.
+  The button now waits until the old sheet is gone and asks anew. **Seen once, never made to happen on purpose:** eight changes of account in a row pass with the old code as well as the new. They are a test now.
+- **The minute in which nothing happens, again.** Counted over all logs kept: until today 13 waits, always after a menu or the keyboard had left, and two starts of the app that waited at *every* touch, from choosing the school on. Two simulators did so at different times, so it is not the Mac's load.
+  72 openings of that page, half of them with the keyboard left to itself, gave no wait, so neither way is shown to be better and the app was not changed. The tests throw such a start away, once, and the log says so.
+- **Mistakes on the way.** Updates and members first never loaded: the work was hung on a view with nothing in it, which SwiftUI does not run. A test for the settings first "proved" the fault by choosing the account that was open already.
+- **Checked:** shared core 607 in each of four time zones; the phone's suites (24, 15 and 7 touch tests, 49 unit tests), those touched by later changes run again; the combined app's 13; two phones joining; phone, Mac and Chrome together 22 of 22 (a first run failed three by its own time limit, now as long as the others'); the upgrade from build 36, 17 of 17 by value, grade history included; Desk's tests; accessibility audits light and dark, largest text.
+  Two runs ended by time in the waits described above; what was cut off passed in a second run. **Not on the real phone yet:** the course page has seen real pages only as structure, and nothing was ever handed in.

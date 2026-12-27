@@ -18,6 +18,21 @@ import NexusCore
         try store.mutate { d in ExtensionImport.apply(SampleData.payload(now: now), to: &d, now: now) }
         XCTAssertEqual(store.data.assignments.map(\.id), first.assignments.map(\.id)); XCTAssertEqual(store.data.courses.count, 6); XCTAssertEqual(store.data.tasks, first.tasks)
     }
+    /// The extension's own arithmetic, asked from Swift.
+    func testWhatIf() throws {
+        func item(_ id: String, _ s: Double?, _ m: Double) -> CourseReport.Item { .init(id: id, title: id, score: s, max: m, graded: s != nil) }
+        let tests = CourseReport.Category(id: "t", name: "Tests", weight: 60, grade: .init(percent: 90.5), items: [item("1", 92, 100), item("2", 89, 100)]), labs = CourseReport.Category(id: "l", name: "Labs", weight: 40, grade: .init(percent: 92.75), items: [item("3", 18, 20), item("4", 19.1, 20), item("5", nil, 20)])
+        var course = CourseReport(id: "1", grade: .init(percent: 91.4), periods: [.init(id: "p", name: "S1", grade: .init(percent: 91.4), categories: [tests, labs], items: [])])
+        let same = try XCTUnwrap(WhatIf.work(course, [:])); XCTAssertEqual(same.percent ?? 0, 91.4, accuracy: 0.01)
+        let low = try XCTUnwrap(WhatIf.work(course, ["g5": .init(score: 10, max: 20)])); XCTAssertEqual(low.percent ?? 0, 85.7, accuracy: 0.01); XCTAssertEqual(low.before ?? 0, 91.4, accuracy: 0.01)
+        // Two periods without weights: no made-up course grade. The newer one with work answers for itself.
+        course.periods.append(.init(id: "q", name: "S2", grade: .init(), categories: [], items: [item("6", 5, 10)])); XCTAssertEqual(WhatIf.work(course, [:])?.percent ?? 0, 50, accuracy: 0.01)
+    }
+    func testPagesOfGradesGoWithTheAnswer() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString), shelf = PageShelf(home); defer { try? FileManager.default.removeItem(at: home) }
+        shelf.keep(GradePage(found: true), PageShelf.grades("7"), at: Date()); shelf.keep(MaterialPage(found: true), PageShelf.materials("7", "../9"), at: Date())
+        shelf.forgetGrades(); XCTAssertNil(shelf.read(PageShelf.grades("7"), GradePage.self)); XCTAssertNotNil(shelf.read(PageShelf.materials("7", "../9"), MaterialPage.self)); XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: home.path), ["Pages"], "a name cannot lead out of its folder")
+    }
     func testDueWords() {
         let now = ISO8601DateFormatter().date(from: "2026-12-16T18:20:00Z")!, clock = CalendarClock(zone: SampleData.zone, now: now), today = clock.today
         func e(_ days: Int, _ minute: Int?) -> WorkEntry { var t = TaskItem(title: "x", dueDate: minute.map { today.adding(days: days).instant(minute: $0, in: SampleData.zone) } ?? DueDate.dateOnly(today.adding(days: days)), hasTime: minute != nil); t.createdAt = now; var d = AppData(); d.preferences.schoolTimeZone = SampleData.zone.identifier; d.tasks = [t]; var c = Calendar.current; c.timeZone = SampleData.zone; return WorkList.items(d, now: now, calendar: c)[0] }

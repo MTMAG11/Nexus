@@ -36,6 +36,7 @@ struct AssignmentScreen: View {
     @Environment(\.openURL) private var openURL
     @State private var editing = false
     @State private var page: SchoolLink?
+    @State private var live = PageOnScreen<WorkPage>()
     var id: UUID
 
     var body: some View {
@@ -58,13 +59,25 @@ struct AssignmentScreen: View {
                             if let at = s.checkedAt { Text("Read \(at.formatted(.relative(presentation: .named)))").font(.footnote).foregroundStyle(look.quiet) }
                         } }
                     }
-                    if !a.details.isEmpty { Panel { Text(linked(a.details)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) } }
+                    // Schoology's lists show only the beginning of a long text. The page itself has the rest; until it is here, it says so.
+                    let isCut = a.details.hasSuffix("…") || a.details.hasSuffix("..."), whole = live.page?.text ?? "", words = (isCut || a.details.isEmpty) && whole.count >= a.details.count ? whole : a.details
+                    if !words.isEmpty { Panel { VStack(alignment: .leading, spacing: 10) {
+                        Text(linked(words)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                        if words == a.details, isCut, whole != a.details { if live.isLoading { ProgressView() } else if let u = a.url { Button("Read all on Schoology") { open(u, title: a.title) }.font(.subheadline).foregroundStyle(look.accent).buttonStyle(.plain).frame(minHeight: 32).accessibilityIdentifier("read-all") } }
+                        else if let n = live.page?.pictures, n > 0, let u = a.url { Button(n == 1 ? "1 picture on Schoology" : "\(n) pictures on Schoology") { open(u, title: a.title) }.font(.subheadline).foregroundStyle(look.accent).buttonStyle(.plain).frame(minHeight: 32) }
+                    } } }
                     let files = ResourceLink.tidy(a.resources)      // work read before 2026-12-25 still has the double names
                     if !files.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
                             SectionTitle(text: "Attachments and links", count: files.count).padding(.horizontal, 4)
                             Panel(padding: 0) { VStack(spacing: 0) { ForEach(files, id: \.self) { r in ResourceRow(link: r) { open(r.url, title: r.title) } } } }
                         }
+                    }
+                    if let p = live.page, !p.mine.isEmpty || !p.submit.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) { SectionTitle(text: p.mine.isEmpty ? "Hand in" : "Handed in", count: p.mine.isEmpty ? nil : p.mine.count).padding(.horizontal, 4); Panel(padding: 0) { VStack(spacing: 0) {
+                            ForEach(p.mine, id: \.self) { f in ResourceRow(link: ResourceLink(title: f.title, url: f.url)) { open(f.url, title: a.title) } }
+                            if !p.submit.isEmpty { Button { open(p.submit, title: a.title) } label: { Label(p.mine.isEmpty ? "Add your work" : "Hand in again", systemImage: "tray.and.arrow.up").foregroundStyle(look.accent).padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityIdentifier("hand-in") }
+                        } } }
                     }
                     if !a.notes.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "My notes").padding(.horizontal, 4); Panel { Text(a.notes).textSelection(.enabled) } } }
                 }
@@ -86,6 +99,7 @@ struct AssignmentScreen: View {
                 .padding(.horizontal, 16).padding(.vertical, 8).background(look.ground)
             }
             .sheet(isPresented: $editing) { AssignmentEditor(base: a) }
+            .task(id: id) { if let n = a.schoologyID, let u = a.url, SchoolSession.isSchool(URL(string: u)) { await live.show("work-\(n)", "assignment", u, model.pages, preview: a.details) { $0.found } } }
             .sheet(item: $page) { SchoolPage(link: $0) }
         } else { EmptyNote(symbol: "questionmark", title: "This is no longer here", text: "It was removed on another screen or device.").screen(look) }
     }

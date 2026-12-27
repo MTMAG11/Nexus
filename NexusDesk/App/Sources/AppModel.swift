@@ -187,7 +187,7 @@ final class AppModel {
     func grade(for course: Course) -> CourseGrade? {
         // Only grades that belong to the account Desk is linked to are shown; otherwise they are kept, hidden, not erased.
         guard let g = grades, let owner = g.account, owner == data.syncLink?.account else { return nil }
-        for id in course.schoologyIDs ?? [] { if let x = g.courses[id] { return x } }
+        for id in course.sections { if let x = g.courses[id] { return x } }
         return nil
     }
 

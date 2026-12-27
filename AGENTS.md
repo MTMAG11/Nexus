@@ -16,7 +16,7 @@ what to build; this file says how. Where a technical document already holds the 
 
 Update [docs/HANDOFF.md](docs/HANDOFF.md) (current state, active work, next steps) and append an entry to
 [docs/DEVELOPMENT_LOG.md](docs/DEVELOPMENT_LOG.md). Both are part of finishing: unfinished work is recorded as unfinished.
-Details of the format are at the top of each file. Never write credentials, tokens, feed URLs, private student data or anything
+Details of the format are at the top of each file. Leave the Mac as tidy as you found it: [docs/workspace.md](docs/workspace.md) says where things go and what may be removed. Never write credentials, tokens, feed URLs, private student data or anything
 from a real Schoology account into them, or anywhere in the repository (the repository is public).
 
 ## What this repository is

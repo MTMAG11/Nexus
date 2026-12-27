@@ -23,6 +23,9 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
     @ObservationIgnored let watch = ExchangeWatch()
     @ObservationIgnored var folderWatch: FolderWatch?
     let introductions = Introductions()
+    @ObservationIgnored private(set) lazy var pages = CoursePages(self)
+    /// A reading left newer pages of the courses.
+    var pagesVersion = 0
     @ObservationIgnored let reminders = Reminders()
     @ObservationIgnored private var glancing: Task<Void, Never>?
     /// Unit tests put their own school or folder here.
@@ -38,6 +41,12 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
     /// Shown above everything: from a link, a widget or a button.
     var visit: Visit?
     var showsSettings = false
+    /// Whether they are on the screen, also while they are closing.
+    @ObservationIgnored var settingsAreUp = false
+    /// iOS drops a sheet asked for while the last one is still closing, and the flag stays on: asked again, nothing changes, and they never open. So wait until it is gone, and ask anew.
+    func openSettings() {
+        Task { for _ in 0..<30 where settingsAreUp { try? await Task.sleep(for: .milliseconds(50)) }; if showsSettings { showsSettings = false; try? await Task.sleep(for: .milliseconds(50)) }; showsSettings = true }
+    }
     var query = ""
     var focus: FocusTimer?
     var focusWish: FocusWish?
@@ -193,7 +202,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
             return a.name.localizedStandardCompare(b.name) == .orderedAscending
         }
     }
-    func grade(_ c: Course) -> CourseGrade? { (c.schoologyIDs ?? []).lazy.compactMap { self.grades[$0] }.first }
+    func grade(_ c: Course) -> CourseGrade? { c.sections.lazy.compactMap { self.grades[$0] }.first }
 
     // MARK: Accounts
 
@@ -250,6 +259,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
         guard add(a), let store, let home else { return }
         do {
             try SampleData.fill(store, scene: scene, now: now)
+            if scene != .empty { SampleData.pages(in: home, now: now) }
             if scene != .empty, let bytes = try? JSONEncoder().encode(SampleData.grades(now: now)) { GradeShare.stage(bytes, account: SampleData.account, inbox: home.appendingPathComponent("Inbox")); GradeShare.drain(inbox: home.appendingPathComponent("Inbox"), linked: SampleData.account, into: home.appendingPathComponent("Grades")) }
             school.lastRead = now; reload()
         } catch { problem = error.localizedDescription }

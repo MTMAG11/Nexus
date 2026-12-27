@@ -6,8 +6,8 @@
   },
   "native": {
     "target": "1.5.0",
-    "mobile": "0.6.2",
-    "build": 37,
+    "mobile": "0.7.0",
+    "build": 38,
     "stage": "development"
   },
   "milestones": {
@@ -62,7 +62,13 @@
       {
         "version": "0.6.2",
         "date": "2026-12-27",
-        "note": "reliability: rows answer to a touch anywhere, Schoology's own header no longer takes a third of the phone, the rest of Schoology in the menu"
+        "note": "reliability: rows answer to a touch anywhere, Schoology's own header no longer takes a third of the phone, the rest of Schoology in the menu",
+        "commit": "59c9d76"
+      },
+      {
+        "version": "0.7.0",
+        "date": "2026-12-27",
+        "note": "the course as a workspace: materials with every folder, detailed grades with comments and what-if, updates, members, the school's own sections and tools, whole assignment texts, handing in"
       }
     ],
     "extension": [
@@ -163,6 +169,11 @@
       "build": 37,
       "date": "2026-12-27",
       "note": "0.6.2: rows answer to a touch anywhere, Schoology's header away inside the app, the rest of Schoology in the menu"
+    },
+    {
+      "build": 38,
+      "date": "2026-12-27",
+      "note": "0.7.0: the course as a workspace"
     }
   ],
   "history": [

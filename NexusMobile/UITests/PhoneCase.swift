@@ -25,6 +25,16 @@ class PhoneCase: XCTestCase {
         let e = see(id, file: file, line: line), p = NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", part, part)
         XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: p, evaluatedWith: e)], timeout: 15), .completed, "\(id) says “\(e.label)” / “\(e.value ?? "")”, expected “\(part)”. \(why)", file: file, line: line)
     }
+    /// From a new app to the invented school's own sign-in page. Now and then XCTest misses the end of the animation here, and then waits a minute at every touch until the app is
+    /// opened anew, though the app is at rest (development log, 2026-12-25 and 27). That start is thrown away, once, and the log says so. Nothing has been checked yet.
+    func chooseSchool() {
+        for attempt in 0..<2 {
+            launch(nil, args: ["-schoolsearch", Self.lab]); app.buttons["Connect Schoology"].tap(); let f = see("school-search"); if !app.keyboards.firstMatch.exists { f.tap() }; f.typeText("alder")
+            let s = see("school-Alder High School"), from = Date(); s.tap()
+            if Date().timeIntervalSince(from) < 40 { return }
+            print("XCTest missed the end of an animation; attempt \(attempt + 1)")
+        }
+    }
     func tab(_ n: String) { let b = app.tabBars.buttons[n]; XCTAssertTrue(b.waitForExistence(timeout: 8), "tab \(n)"); b.tap() }
     /// Types a new task into the add sheet, once the keyboard has settled.
     func addTask(_ t: String) { let f = see("new-task"); _ = app.keyboards.firstMatch.waitForExistence(timeout: 4); f.typeText(t) }

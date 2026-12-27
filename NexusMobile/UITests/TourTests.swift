@@ -22,7 +22,7 @@ final class TourTests: PhoneCase {
         app.buttons["new-event"].tap(); see("event-title"); shot("23-new-event")
     }
     func testTourCourses() {
-        launch(args: look); tab("Courses"); see("course-Biology 2"); shot("30-courses"); press("course-Biology 2"); see("grade"); shot("31-course"); app.swipeUp(); shot("32-course-lower")
+        launch(args: look); tab("Courses"); see("course-Biology 2"); shot("30-courses"); press("course-Biology 2"); see("folder-Unit 5"); shot("31-course"); press("section-grades"); see("grade"); shot("32-course-grades")
         app.buttons["course-options"].tap(); app.buttons["Customize"].tap(); see("nickname"); shot("33-customize")
     }
     func testTourSettings() {
