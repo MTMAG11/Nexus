@@ -43,3 +43,20 @@ New work: experiments go to `~/NexusArchive/experiments/<date>-<name>` from the 
 | `~/NexusExperiments` | `~/NexusArchive/experiments`, same checksums; 1.1 GB of build output is in the Trash |
 | `~/NexusPrototype` | `~/NexusArchive/prototype-1.4.3-20261219`, same checksums |
 | Xcode's cache for the removed `Nexus-143` worktree | Trash |
+
+## Looked through again on 2026-12-28
+
+The four places hold: nothing new has grown beside them, and nothing was moved or deleted. One worktree beside `main`, one stash (`stash@{0}`, kept), no leftover branches.
+
+| | Size | Suggestion |
+|---|---|---|
+| `NexusMobile/DD`, `DD-device`, `NexusDesk/build`, `Shared/.build` | 4.7 GB | Free whenever space is short: all of it can be built again |
+| `NexusMobile/out` | 0.9 GB before `make tidy` | `make tidy` after a milestone |
+| Xcode's `Nexus-fdzb…`, `NexusPhone-…` | 370 MB | Xcode's own working copies, made again when it opens the projects |
+| Xcode's `Nexus-fsao…`, `NexusDesk-…`, `NexusMobile-…`, `NexusSafariProbe-…` | under 1 MB | Empty shells: may go to the Trash |
+| `~/NexusLiveTest` | 223 MB | The Chrome profile may hold a sign-in. Once Desk 1.5.0 is out: the owner decides |
+| `~/NexusBackups` | 69 MB | `after`, `before` and their files say neither what nor when. Rename after looking at them together with the owner |
+| `~/Github/Nexus-history-backup-2026-12-18` | 12 MB | Belongs in `~/NexusArchive` once `main`'s documents are changed to say so |
+| `~/nxnative` | 2.1 GB | Not Nexus, in spite of its name |
+
+After the merge of `feature/mobile-alpha`: `device.local` and `phone.local.yml` move to `main`'s folder first, then `git worktree remove`.
