@@ -25,6 +25,18 @@
     return out;
   }
 
+  /** Links inside the text itself. Text keeps their words and loses where they lead. */
+  function inline(el, base) {
+    const seen = new Set(), out = [];
+    for (const a of el ? el.querySelectorAll('a[href]') : []) {
+      if (a.closest('.attachments, [class*="attachments-"], form')) continue;
+      const url = P.cleanLink(a.getAttribute('href'), base); if (!url || seen.has(url) || /^\/user\/\d+/.test(new URL(url).pathname) || /^#/.test(a.getAttribute('href'))) continue;
+      seen.add(url); out.push({ title: words(a, 200) || new URL(url).host, url });
+    }
+    return out;
+  }
+  const pictures = (el) => (el ? [...el.querySelectorAll('img[src]')].filter((i) => !i.closest('.attachments, a[href*="/user/"]') && !/emoji|emotic|spacer/i.test(i.className + i.getAttribute('src'))).length : 0);
+
   const KINDS = [[/\btype-assignment\b/, 'assignment'], [/\btype-(common-)?(assessment|quiz)\w*|\btype-course-assessment\b|\btype-assessment-v2\b/, 'assessment'], [/\btype-discussion\b/, 'discussion'],
     [/\btype-page\b/, 'page'], [/\btype-(media-)?album\b/, 'album'], [/\btype-(scorm|package|web)\w*/, 'package'], [/\btype-(external-tool|lti)\w*/, 'tool']];
   const ICONS = [[/external-?tool|lti/, 'tool'], [/link-icon/, 'link'], [/page-icon/, 'page'], [/album/, 'album'], [/discussion/, 'discussion'], [/assessment|quiz/, 'assessment'], [/assignment/, 'assignment']];
@@ -97,12 +109,12 @@
     for (const li of doc.querySelectorAll('li')) {
       const item = li.querySelector(':scope .edge-item') || (li.id.startsWith('edge-') ? li : null); if (!item || li.parentElement.closest('li')) continue;
       const line = li.querySelector('.edge-sentence, .update-sentence-inner') || item, who = line.querySelector('a[href*="/user/"]') || item.querySelector('a[href*="/user/"]');
-      const body = li.querySelector('.update-body, .edge-body, .s-rte'), text = prose(body || line, 6000);
-      if (!text) { out.unread++; continue; }
+      const body = li.querySelector('.update-body, .edge-body, .s-rte'), links = inline(body, pageUrl), seen = pictures(body), text = prose(body || line, 6000);
+      if (!text && !links.length && !seen) { out.unread++; continue; }
       const where = [...line.querySelectorAll('a[href*="/course/"], a[href*="/group/"]')].pop(), stamp = parseInt(li.getAttribute('timestamp'), 10), name = words(who, 120);
       const talk = [...li.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')).find((h) => /\/(updates|update|edge)\/[\w/]*\d{4,}/.test(h));
       out.items.push({ id: li.id || String(out.items.length), who: name, place: where ? words(where, 120) : '', text: body ? text : text.replace(name, '').trim(), at: stamp > 1e9 ? stamp : null, when: words(li.querySelector('.edge-time, .created .small.gray, .created'), 80),
-        files: files(li, pageUrl), comments: parseInt(words(li.querySelector('.s-comments-count, .feed-comment-toggle, .feed-comments-top'), 60).replace(/\D+/g, ''), 10) || 0, url: talk ? at(talk, pageUrl)?.href || '' : '', poll: !!li.querySelector('.s-polls-poll, .polls-results, [class*="poll-option"]') });
+        files: [...links, ...files(li, pageUrl).filter((f) => !links.some((l) => l.url === f.url))], pictures: seen, comments: parseInt(words(li.querySelector('.s-comments-count, .feed-comment-toggle, .feed-comments-top'), 60).replace(/\D+/g, ''), 10) || 0, url: talk ? at(talk, pageUrl)?.href || '' : '', poll: !!li.querySelector('.s-polls-poll, .polls-results, [class*="poll-option"]') });
     }
     const more = doc.querySelector('.s-edge-feed-more-link a[href]'); if (more) out.more = at(more.getAttribute('href'), pageUrl)?.href || '';
     if (!out.items.length && list.textContent.trim() && !more && !/no (posts|updates|recent)|there are no/i.test(list.textContent)) out.unread++;
@@ -130,7 +142,7 @@
   /** One assignment's own page: all of its text, what was handed in, and whether handing in is open. `preview` is what is known of the text so far. */
   function assignment(doc, pageUrl, preview) {
     const box = [...doc.querySelectorAll('.info-container .info-body, .info-body.s-rte, .assignment-description, .info-container .info-text')].find((e) => prose(e)), whole = prose(box, 40000) || P.describedBy(doc, preview || '');
-    const hand = doc.querySelector('a.dropbox-submit[href], .submit-assignment a[href]'), out = { found: !!doc.querySelector('.info-container, .assignment-details, #dropbox-revisions') || !!whole, text: whole, pictures: box ? box.querySelectorAll('img[src]').length : 0, submit: hand ? at(hand.getAttribute('href'), pageUrl)?.href || '' : '', mine: [] };
+    const hand = doc.querySelector('a.dropbox-submit[href], .submit-assignment a[href]'), out = { found: !!doc.querySelector('.info-container, .assignment-details, #dropbox-revisions') || !!whole, text: whole, pictures: pictures(box), links: inline(box, pageUrl), submit: hand ? at(hand.getAttribute('href'), pageUrl)?.href || '' : '', mine: [] };
     doc.querySelectorAll('#dropbox-revisions a.dropbox-view-link[href]').forEach((a) => { const title = words(a, 160), u = at(a.getAttribute('href'), pageUrl); if (u && title) out.mine.push({ title, url: u.href }); });
     out.comments = doc.querySelectorAll('.comment-contents-container .comment').length;
     out.rubric = !!doc.querySelector('.s-grades-rubric-grading-launch-btn, .rubric-grade-value, .grading-rubric, a[href*="rubric"]');

@@ -33,11 +33,39 @@ html body{-webkit-text-size-adjust:100%;min-width:0!important}
 .popups-box *{max-width:100%!important;box-sizing:border-box}
 [data-nexus-wide]{display:block!important;overflow-x:auto!important;max-width:100%!important}
 [data-nexus-narrow]{min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
+/* Boxes inside boxes: a third of a phone's width went to their edges. Seen on a real course page, 2026-12-27. */
+#container,#main-content-wrapper,#main:has(>#main-inner),#main #right-column,#right-column:has(>#right-column-inner){padding-left:0!important;padding-right:0!important}
+#center-wrapper,#center-inner{border-left:0!important;border-right:0!important;border-radius:0!important}
+#main-inner,#right-column-inner{padding:12px 16px!important}
+#main:has(>#main-inner){padding-bottom:8px!important}
+/* A course's top: its name with the whole width, and below it one quiet line. The course picker beside it says what every list of courses does. */
+#center-top:has(.notification-settings){padding:12px 16px 4px!important}
+#center-top:has(.notification-settings) .page-title{width:auto!important;max-width:100%!important}
+#center-top .content-top-wrapper:has(.notification-settings){display:flex!important;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 12px;padding:0!important}
+#center-top .realm-top-right{position:static!important;width:auto!important;margin:0!important}
+#center-top #sgy-material-assign-ui{flex-basis:100%}
+#center-top #taught-courses-switcher{display:none!important}
+#center-top .notification-settings-wrapper{float:none!important;margin:0!important}
+#center-top a.notification-settings{display:flex!important;align-items:center;min-height:44px;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;font-weight:400!important;color:var(--nx-accent,#0a6bb5)!important}
+#center-top a.notification-settings>span:empty{display:none!important}
+/* The choice of what to show had its place in a line of its own, over the first row. */
+#course-profile-materials .materials-top{padding:0!important;margin:0!important}
+#course-profile-materials .materials-filter-wrapper{position:relative!important;top:auto!important;right:auto!important;left:auto!important;width:max-content!important;margin:0 0 0 auto!important}
+#course-profile-materials-folders{margin-top:0!important}
+/* The course's own menu is a list to touch. */
+#container:has(.course-materials-left-menu) #content-left-top{display:none!important}
+#sidebar-left{padding:8px 16px 16px!important}
+#left-nav,#left-nav #menu-s-main,#left-nav ul.menu,#content-left,#content-left #menu-s-apps,#content-left #menu-s-apps-list,#content-left .left-block-wrapper,#left-nav .link-wrapper{width:auto!important;float:none!important;margin-left:0!important;margin-right:0!important}
+#left-nav ul.menu .link-wrapper>a,#content-left #menu-s-apps-list .app-link-wrapper>a{display:flex!important;align-items:center;min-height:44px;padding-top:0!important;padding-bottom:0!important;box-sizing:border-box;font-size:15px!important;color:var(--nx-text,#333)!important}
+#content-left #menu-s-apps-list .app-link-wrapper{margin-top:0!important}
+#left-nav ul.menu .materials-dropdown-arrow{margin-left:auto!important}
 body input:not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button]),body textarea,body select{font-size:16px!important}
 }
 html[data-nexus-app][data-nexus-open] #header{display:none!important}
 /* In the one app Schoology's menus are in the app's own; its header takes a third of a phone's height. A touch in that menu brings it back. */
 @media (max-width:760px){html[data-nexus-app=one]:not([data-nexus-menu]) #header:not(:has(input[type=password])){display:none!important}}
+/* There the app's own bar has the course's name, and its menu the course's notifications. */
+@media (max-width:760px){html[data-nexus-app=one]:not([data-nexus-menu]) #center-top:has(.notification-settings){display:none!important}}
 html[data-nexus-app] #nexus-ext-rail,html[data-nexus-app] #nexus-ext-launcher{display:none!important}
 html[data-nexus-app][data-nexus-mode] body,html[data-nexus-app][data-nexus-rail] body{margin-left:0!important}`;
   html.append(page);

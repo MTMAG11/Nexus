@@ -17,6 +17,7 @@ import NexusCore
         var said = ""
         if let t = tab?(), let r = try? await t.evaluateJavaScript(Self.scrolls, in: nil, contentWorld: .defaultClient) as? String { said += "TAB " + r + "\n\n" }
         if let t = tab?(), let r = try? await t.evaluateJavaScript(Self.light, in: nil, contentWorld: .defaultClient) as? String { said += "LIGHT " + r + "\n\n" }
+        if let t = tab?(), let r = try? await t.evaluateJavaScript(Self.boxes, in: nil, contentWorld: .defaultClient) as? String { said += "BOXES " + r + "\n\n" }
         if onlyTab { write(said); session.close(); return }
         do {
             try await session.arrive("home")
@@ -38,6 +39,15 @@ import NexusCore
         const t = rgb(c.color); if (t !== null && t < 70 && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) out.add('dark words ' + way + size);
         if (b.right > innerWidth + 4 || b.left < -4) out.add('off the side ' + way + ' ' + Math.round(b.left) + '..' + Math.round(b.right) + ' of ' + innerWidth); }
       return location.pathname.replace(/\\d+/g, '0') + '\\n' + [...out].slice(0, 140).join('\\n'); })()
+    """
+    /// Where the parts of a page stand and what room they take: elements, classes and measures, never words.
+    private static let boxes = """
+    (() => { const out = [], n0 = (v) => Math.round(parseFloat(v) || 0), four = (c, k) => ['Top', 'Right', 'Bottom', 'Left'].map((s) => n0(c[k + s])).join(' ');
+      const walk = (e, n) => { if (out.length > 260 || n > 22 || /^(SCRIPT|STYLE|SVG|NOSCRIPT)$/i.test(e.tagName)) return; const c = getComputedStyle(e), b = e.getBoundingClientRect(); if (c.display === 'none') return;
+        const kin = [...(e.parentElement?.children || [])].filter((k) => k.tagName === e.tagName && k.classList[0] === e.classList[0]); if (kin.indexOf(e) > 2) return;
+        out.push(' '.repeat(n) + e.tagName.toLowerCase() + (e.id ? '#' + e.id.replace(/\\d+/g, '0') : '') + [...e.classList].slice(0, 6).map((k) => '.' + k.replace(/\\d{3,}/g, '0')).join('') + ' @' + [b.left, b.top + scrollY, b.width, b.height].map(Math.round).join(',') + ' ' + c.display + ' ' + c.position + (c.float !== 'none' ? ' float ' + c.float : '') + ' m ' + four(c, 'margin') + ' p ' + four(c, 'padding') + (/url/.test(c.backgroundImage) ? ' picture' : '') + (n0(c.borderTopWidth) ? ' border' : '') + ' ' + e.textContent.trim().length);
+        for (const k of e.children) walk(k, n + 1); };
+      const m = document.querySelector('#wrapper') || document.body; walk(m, 0); return location.pathname.replace(/\\d+/g, '0') + ' ' + innerWidth + '\\n' + out.join('\\n'); })()
     """
     private static let script = """
     const parse = (t) => new DOMParser().parseFromString(t, 'text/html'), path = (u) => { try { const x = new URL(u, location.href); return (x.origin === location.origin ? '' : x.host) + x.pathname.replace(/\\d+/g, '0') + (x.search ? '?' + [...x.searchParams.keys()].join('&') : ''); } catch { return 'bad'; } };

@@ -23,7 +23,7 @@ structure only, and against the invented school in `NexusMobile/lab`. The test: 
 | **Grades**: periods, categories with weights, every score, teacher's comment, excused, missing | Native, with recorded history and what-if | Comments stay on this phone: not shared, not in the extension |
 | Rubrics | Native says there is one; its levels in Nexus | |
 | Mastery | In Nexus, where the school has it | |
-| **Updates** of a course, files in them, earlier ones | Native | Polls and comments in Nexus. Seen right on a real course, 2026-12-27 |
+| **Updates** of a course, files in them, earlier ones | Native | Polls, comments and pictures in Nexus, one touch from the post; links inside the text are listed under it (0.7.3: both were left out without a word before) |
 | Members, and writing to one | Native list; the message in Nexus | |
 | Course information, attendance and anything else a school switches on | In Nexus: the course's own menu is read, so it is always the school's | The school looked at shows no attendance |
 | **Messages**, **notifications**, **groups**, resources, profile, recent activity, Schoology's calendar | In Nexus, from the Schoology tab's menu | |

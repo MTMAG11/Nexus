@@ -66,7 +66,7 @@ struct AssignmentScreen: View {
                         if words == a.details, isCut, whole != a.details { if live.isLoading { ProgressView() } else if let u = a.url { Button("Read all on Schoology") { open(u, title: a.title) }.font(.subheadline).foregroundStyle(look.accent).buttonStyle(.plain).frame(minHeight: 32).accessibilityIdentifier("read-all") } }
                         else if let n = live.page?.pictures, n > 0, let u = a.url { Button(n == 1 ? "1 picture on Schoology" : "\(n) pictures on Schoology") { open(u, title: a.title) }.font(.subheadline).foregroundStyle(look.accent).buttonStyle(.plain).frame(minHeight: 32) }
                     } } }
-                    let files = ResourceLink.tidy(a.resources)      // work read before 2026-12-25 still has the double names
+                    let known = ResourceLink.tidy(a.resources), files = known + (live.page?.links ?? []).filter { l in !known.contains { $0.url == l.url } }.map { ResourceLink(title: $0.title, url: $0.url) }      // work read before 2026-12-25 still has the double names
                     if !files.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
                             SectionTitle(text: "Attachments and links", count: files.count).padding(.horizontal, 4)

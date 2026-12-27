@@ -56,6 +56,12 @@ final class AppTests: XCTestCase {
         start(["-lab", "-at", "discussion"]); let submit = app.webViews.buttons["Submit Assignment"]; XCTAssertTrue(submit.waitForExistence(timeout: 15)); submit.tap(); let hand = app.webViews.textViews["Comment"]; XCTAssertTrue(hand.waitForExistence(timeout: 5)); sleep(1); shot("handing-in"); XCTAssertGreaterThanOrEqual(hand.frame.minX, 0); XCTAssertLessThanOrEqual(hand.frame.maxX, app.frame.width + 1, "the box for handing in fits")
         start(["-lab", "-at", "assignment/8000001"]); let file = app.webViews.links.matching(NSPredicate(format: "label CONTAINS 'Map handout'")).firstMatch; XCTAssertTrue(file.waitForExistence(timeout: 15)); for _ in 0..<4 where !file.isHittable { app.webViews.firstMatch.swipeUp(velocity: .slow) }; file.tap(); XCTAssertTrue(app.navigationBars.matching(NSPredicate(format: "identifier CONTAINS 'Map'")).firstMatch.waitForExistence(timeout: 15)); shot("file")
     }
+    /// Without the one app's menu both of a course's buttons are on its page: below the name, not over it.
+    func testACoursesTop() {
+        start(["-reset", "-lab"]); signIn(); skip(); start(["-lab", "-at", "course/7100/materials"]); let all = app.webViews.links.matching(NSPredicate(format: "label CONTAINS 'Notifications'")), t = app.webViews.links.matching(NSPredicate(format: "label BEGINSWITH 'World History: Section 1'")).firstMatch
+        XCTAssertTrue(t.waitForExistence(timeout: 20)); sleep(1); shot("course-top"); let n = all.allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }!       // after the header's own
+        XCTAssertGreaterThanOrEqual(n.frame.minY, t.frame.maxY - 1, "below the name"); XCTAssertLessThanOrEqual(n.frame.maxX, app.frame.width - 8); XCTAssertFalse(app.webViews.buttons["Change course"].exists)
+    }
     /// Two people on one phone, a sign-in that ends, no connection, and leaving.
     func testAccountsAndConnection() {
         start(["-reset"]); let f = id("school-search"); XCTAssertTrue(f.waitForExistence(timeout: 10)); shot("choose-school"); f.tap(); f.typeText("alder"); let s = id("school-Alder High School"); XCTAssertTrue(s.waitForExistence(timeout: 10)); s.tap()

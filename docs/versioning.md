@@ -5,7 +5,7 @@ Two tracks since 1.4.4 (owner, 2026-12-24). Everything is kept in [`version.json
 | Track | Products | Now | Next release |
 |---|---|---|---|
 | **Extension** | Nexus Extension for Chrome, and its Safari build | 1.4.8, in development | its own number, when the owner says so |
-| **Native** | Nexus Desk (Mac), Nexus Mobile (iPhone, iPad) | Desk 1.5.0 and Mobile 0.7.2, in development, one build counter | **1.5.0**, one number for both |
+| **Native** | Nexus Desk (Mac), Nexus Mobile (iPhone, iPad) | Desk 1.5.0 and Mobile 0.7.3, in development, one build counter | **1.5.0**, one number for both |
 
 **A development version is not a release.** `stage` says which it is, `milestones` and `builds` list what was made on the way, and `history` only what was completed under a release number. The last of those is 1.4.4.
 Nothing has ever been published in a store.
@@ -60,7 +60,8 @@ of work held. **No package, tag or release of these existed**, and no commit was
 | 0.6.2 | `59c9d76` | 27 Dec | Reliability: findings of the real phone, rows that answer anywhere, Schoology's header out of the way |
 | 0.7.0 | `34c3b92` | 27 Dec | The course as a workspace, and an audit of what a student needs of Schoology (`schoology-coverage.md`) |
 | 0.7.1 | `bec8d37` | 27 Dec | What the course page showed on a real school: past work, one course over another, what-if |
-| **0.7.2** | now | | Whose page it is and whether grades may be kept is asked at the moment of keeping |
+| 0.7.2 | `618e8d9` | 27 Dec | Whose page it is and whether grades may be kept is asked at the moment of keeping |
+| **0.7.3** | now | | Schoology's course pages fit a phone; links and pictures inside posts are no longer lost |
 
 | Extension | Last commit | Held |
 |---|---|---|

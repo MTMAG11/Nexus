@@ -9,7 +9,7 @@ def check(name, ok, detail=''):
     print(('ok   ' if ok else 'FAIL ') + name + ('' if ok else ' -> %s' % (detail,))); bad.append(name) if not ok else None
 def read(report, **args):
     src = lambda n: open(R + 'NexusExtension/src/' + n).read()
-    libs = ''.join('<script>%s</script>' % src(n) for n in ['core/util.js', 'core/grades.js', 'core/gpa.js', 'core/gradebook.js', 'core/report.js', 'core/scope.js', 'core/assignments.js', 'parser.js', 'scanner.js', 'shared.js'])
+    libs = ''.join('<script>%s</script>' % src(n) for n in ['core/util.js', 'core/grades.js', 'core/gpa.js', 'core/gradebook.js', 'core/report.js', 'core/scope.js', 'core/assignments.js', 'parser.js', 'scanner.js', 'shared.js']) + '<script>%s</script>' % open(R + 'NexusMobile/App/Readers/course.js').read()
     esc = lambda t: t.replace('</', '<\\/')
     args = {'origin': 'https://lab.schoology.com', 'mode': 'full', 'wantsGrades': True, **args}
     page = ('<html><body><script>window.siteNavigationUiProps = {"props":{"user":{"uid":4242}}};</script>' + libs + '<pre id=o></pre><script>const P=' + esc(json.dumps({**pages, '/grades/grades': report})) + ',asked=[];'

@@ -62,6 +62,7 @@ private struct InSchool: View {
                 Button { browser.web?.goBack() } label: { Image(systemName: "chevron.left").font(.body.weight(.semibold)).frame(width: 44, height: 44) }.opacity(browser.canGoBack ? 1 : 0).disabled(!browser.canGoBack).accessibilityLabel("Back").accessibilityIdentifier("page-back")
                 Text(name).font(.headline).foregroundStyle(look.ink).lineLimit(1).frame(maxWidth: .infinity).accessibilityIdentifier("school-title")
                 Menu {
+                    if browser.isCourse { Section { Button("Course Notifications", systemImage: "bell.badge") { browser.courseNotifications() }.accessibilityIdentifier("course-notifications") } }
                     Button("Courses", systemImage: "books.vertical") { browser.show("courses") }
                     Button("Assignments", systemImage: "checklist") { browser.show("assignments") }
                     if model.book.current?.readsGrades == true { Button("Grades", systemImage: "chart.bar") { browser.show("grades") } }

@@ -6,8 +6,8 @@
   },
   "native": {
     "target": "1.5.0",
-    "mobile": "0.7.2",
-    "build": 40,
+    "mobile": "0.7.3",
+    "build": 42,
     "stage": "development"
   },
   "milestones": {
@@ -80,7 +80,13 @@
       {
         "version": "0.7.2",
         "date": "2026-12-27",
-        "note": "pages are kept only for the account they name and only while grades may be read; removing a session keeps nobody waiting"
+        "note": "pages are kept only for the account they name and only while grades may be read; removing a session keeps nobody waiting",
+        "commit": "618e8d9"
+      },
+      {
+        "version": "0.7.3",
+        "date": "2026-12-27",
+        "note": "Schoology's course pages fit a phone; links and pictures inside posts and assignments are no longer lost"
       }
     ],
     "extension": [
@@ -203,6 +209,16 @@
       "build": 40,
       "date": "2026-12-27",
       "note": "0.7.2: pages kept only for the account they name and while grades may be read"
+    },
+    {
+      "build": 41,
+      "date": "2026-12-27",
+      "note": "0.7.3: Schoology's course pages on a phone, links and pictures inside posts"
+    },
+    {
+      "build": 42,
+      "date": "2026-12-27",
+      "note": "0.7.3: a reading that ended with Safari's background page no longer counts as running"
     }
   ],
   "history": [

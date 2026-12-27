@@ -232,6 +232,7 @@ struct PostCard: View {
                 }
                 .padding(14)
                 ForEach(post.files ?? [], id: \.self) { f in ResourceRow(link: ResourceLink(title: f.title, url: f.url)) { if let u = URL(string: f.url) { open(u, f.title) } } }
+                if let n = post.pictures, n > 0, let u = page { Button { open(u, "Updates") } label: { HStack(spacing: 12) { Image(systemName: "photo").foregroundStyle(look.quiet).frame(width: 22); Text(n == 1 ? "1 picture" : "\(n) pictures"); Spacer(); Image(systemName: "chevron.right").font(.footnote).foregroundStyle(look.quiet) }.padding(.horizontal, 14).frame(minHeight: 48).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityIdentifier("post-pictures") }
                 if let u = post.url.flatMap(URL.init(string:)) ?? page, (post.comments ?? 0) > 0 || post.poll == true {
                     Button { open(u, "Updates") } label: { Label(post.poll == true ? "Open the poll" : post.comments == 1 ? "1 comment" : "\(post.comments ?? 0) comments", systemImage: post.poll == true ? "chart.bar.doc.horizontal" : "bubble.left").font(.subheadline).foregroundStyle(look.quiet).padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle()) }.buttonStyle(.plain)
                 }

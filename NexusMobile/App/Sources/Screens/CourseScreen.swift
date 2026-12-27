@@ -99,7 +99,7 @@ struct CourseScreen: View {
                     Button { withAnimation(.snappy(duration: 0.2)) { shown = "grades" } } label: { Text(g.letter.isEmpty ? g.pct.map { $0.formatted(.number.precision(.fractionLength(0...1))) + "%" } ?? "" : g.letter).font(.title3.weight(.semibold)).monospacedDigit().foregroundStyle(look.ink).frame(minWidth: 44, minHeight: 44, alignment: .trailing) }.buttonStyle(.plain).accessibilityHint("Shows grades")
                 }
             }
-            .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 2)
+            .frame(minHeight: 44).padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 2)      // as high without the grade as with it: the sections stay where they are
         }
     }
     private func bar(_ first: [CourseSection], _ more: [CourseSection]) -> some View {

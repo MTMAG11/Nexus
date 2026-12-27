@@ -22,6 +22,16 @@ final class OneTests: PhoneCase {
         mark.tap(); XCTAssertTrue(mark.waitForNonExistence(timeout: 8)); tab("Tasks"); XCTAssertTrue(el("row-Outline").waitForNonExistence(timeout: 20), "done in Schoology, done in Nexus"); shot("done-in-school")
     }
 
+    /// Schoology hangs two buttons over a course's name and leaves its rows two thirds of the width (seen on a phone, 2026-12-27).
+    func testACourseOnAPhone() {
+        enter(); tab("Schoology"); web("World History", 25); let m = app.webViews.links.matching(NSPredicate(format: "label BEGINSWITH 'Materials'")); XCTAssertTrue(m.element(boundBy: 1).waitForExistence(timeout: 10)); m.element(boundBy: 1).tap()       // Biology stands first
+        let row = app.webViews.links["Unit 1"]; XCTAssertTrue(row.waitForExistence(timeout: 15)); sleep(1); shot("course-page")
+        for n in ["Notifications", "Change course"] { XCTAssertFalse(app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == %@", n)).firstMatch.isHittable, n) }
+        XCTAssertLessThan(row.frame.minX, 90, "the rows have the width of the phone"); more("Course Notifications"); web("Mail about this course", 5)
+        let members = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == 'Members'")).firstMatch; for _ in 0..<5 where !members.isHittable { app.webViews.firstMatch.swipeUp() }
+        XCTAssertGreaterThanOrEqual(members.frame.height, 40, "the course's own menu can be touched"); shot("course-menu")
+    }
+
     private func asked() -> [String: Int] {
         var out: [String: Int] = [:]; let e = expectation(description: "asked"); URLSession.shared.dataTask(with: URL(string: Self.lab + "/lab/asked")!) { d, _, _ in out = d.flatMap { try? JSONDecoder().decode([String: Int].self, from: $0) } ?? [:]; e.fulfill() }.resume(); wait(for: [e], timeout: 10)
         return out.filter { !["/home", "/favicon.ico", "/login"].contains($0.key) }
@@ -119,6 +129,7 @@ final class OneTests: PhoneCase {
         func go(_ t: String) {
             let e = settings.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType IN %@", t, [XCUIElement.ElementType.cell.rawValue, XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.staticText.rawValue])).firstMatch
             for _ in 0..<8 where !(e.exists && e.isHittable) { settings.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.7)).press(forDuration: 0.05, thenDragTo: settings.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.25))); sleep(1) }; e.tap()
+            if !settings.navigationBars[t].waitForExistence(timeout: 4), e.exists, e.isHittable { e.tap() }       // a list that is still moving takes a tap for a stop
         }
         func page(_ l: String) -> XCUIElement { safari.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == %@", l)).firstMatch }
         enter(); find("row-Outline"); sleep(3); XCUIDevice.shared.press(.home); sleep(1)       // the whole reading, not only its first step: what is missing comes last

@@ -3,7 +3,7 @@
 Everything that only the owner's phone can answer, in one order. About an hour; stop after any part and go on another day. Tick as you go. ✓ = seen on 2026-12-25, 26 (build 35) or 27 (builds 36 to 39); it need not be done again.
 
 **Bring:** the iPhone with a cable, this Mac, ten minutes near the Mac for part 1. **Nothing here** hands in work, sends a message, removes either older app or changes their data.
-The agent runs the commands. The owner does every password, permission, Apple prompt and switch in iOS Settings.
+The agent runs the commands and can look and touch for itself: Xcode's Device Hub (View Screen) shows the unlocked phone, and takes taps and drags while its window is on the desktop in use. The owner does every password, permission, Apple prompt and switch in iOS Settings.
 
 **The one rule:** Nexus Dev and Enhanced Schoology stay as they are until the owner says the combined app has replaced them.
 
@@ -50,9 +50,11 @@ The agent notes the app's memory with the Schoology tab open (Xcode › Debug �
 
 | | Do | Right when |
 |---|---|---|
-| 5.1 | iOS Settings › Apps › Safari › Extensions: the one from Nexus One on, allowed for the school's address | Schoology in Safari has the new look |
-| 5.2 | Sign in there (Safari keeps its own sign-in) | Marks and look from the app arrive |
-| 5.3 | Mark something in Safari, open Nexus One | It is marked |
+| (✓) 5.1 | iOS Settings › Apps › Safari › Extensions: the one from Nexus One on, allowed for the school's address | Schoology in Safari has the new look |
+| (✓) 5.2 | Sign in there (Safari keeps its own sign-in) | Marks and look from the app arrive |
+| (✓) 5.3 | Mark something in Safari, open Nexus One | It is marked |
+
+(✓) in this part: the owner did it and said "it seems to be working", 2026-12-27, build 40; not seen by the agent.
 
 ## 6. Widgets (5 min)
 

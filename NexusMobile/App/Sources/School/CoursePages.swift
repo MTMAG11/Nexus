@@ -32,7 +32,7 @@ struct CourseReport: Codable {
 }
 struct GradePage: Codable { var found = false, course: CourseReport? = nil, left: Int? = nil }
 struct FeedPage: Codable {
-    struct Post: Codable, Hashable, Identifiable { var id: String, who: String, place: String? = nil, text: String, at: Double? = nil, when: String? = nil, files: [MaterialItem.PageFile]? = nil, comments: Int? = nil, url: String? = nil, poll: Bool? = nil }
+    struct Post: Codable, Hashable, Identifiable { var id: String, who: String, place: String? = nil, text: String, at: Double? = nil, when: String? = nil, files: [MaterialItem.PageFile]? = nil, comments: Int? = nil, url: String? = nil, poll: Bool? = nil, pictures: Int? = nil }
     var found = false, items: [Post] = [], unread = 0, more: String? = nil
 }
 struct MemberPage: Codable {
@@ -41,7 +41,7 @@ struct MemberPage: Codable {
 }
 
 struct WorkPage: Codable {
-    var found = false, text = "", pictures = 0, submit = "", mine: [MaterialItem.PageFile] = [], comments = 0, rubric = false
+    var found = false, text = "", pictures = 0, submit = "", mine: [MaterialItem.PageFile] = [], comments = 0, rubric = false, links: [MaterialItem.PageFile]? = nil
 }
 
 /// Pages kept as they were last read, in the account's own folder. Grades go when the student takes their word back.

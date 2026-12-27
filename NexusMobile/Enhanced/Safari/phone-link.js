@@ -119,5 +119,8 @@
   chrome.alarms?.onAlarm.addListener((a) => { if (a.name === 'nexus-desk') soon(); });
   // Nexus may come to the phone long after the extension: a page that opens is a moment to look, not more than every ten minutes.
   let looked = 0; chrome.runtime.onMessage.addListener(() => { if (Date.now() - looked > 600000) { looked = Date.now(); soon(); } return false; });
+  // Here a reading runs in this very page, and Safari ends the page when it likes. One that is still marked as running when the page begins ended with the
+  // last one; left alone it says "Finding your courses" for a minute and a half and keeps every other from starting. A reading of the app's goes on without us.
+  locked(async () => { const { sync: s } = await state(); if (s && s.running && !s.app) await noteInterrupted(); }).catch(() => {});
   meet();
 })();
