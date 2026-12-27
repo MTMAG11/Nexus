@@ -32,6 +32,14 @@ final class OneTests: PhoneCase {
         XCTAssertGreaterThanOrEqual(members.frame.height, 40, "the course's own menu can be touched"); shot("course-menu")
     }
 
+    /// Schoology lays each notification out as a row of columns, a few letters wide on a phone (seen on one, 2026-12-27).
+    func testNotificationsAreSentences() {
+        enter(); tab("Schoology"); web("World History", 25); more("Notifications")
+        let what = app.webViews.links["Chapter 4 reading and two questions about the rivers"]; XCTAssertTrue(what.waitForExistence(timeout: 15)); sleep(1); shot("notifications")
+        XCTAssertLessThan(what.frame.height, 70, "the words have the width of the phone"); let time = app.webViews.staticTexts["Dec 14 at 11:54 am"].firstMatch
+        XCTAssertTrue(time.exists); XCTAssertGreaterThanOrEqual(time.frame.minY, what.frame.maxY - 6, "its time under it")
+    }
+
     private func asked() -> [String: Int] {
         var out: [String: Int] = [:]; let e = expectation(description: "asked"); URLSession.shared.dataTask(with: URL(string: Self.lab + "/lab/asked")!) { d, _, _ in out = d.flatMap { try? JSONDecoder().decode([String: Int].self, from: $0) } ?? [:]; e.fulfill() }.resume(); wait(for: [e], timeout: 10)
         return out.filter { !["/home", "/favicon.ico", "/login"].contains($0.key) }

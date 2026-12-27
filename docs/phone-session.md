@@ -39,7 +39,7 @@ This is a copy. The final move is an update in place that copies nothing (`NEXUS
 
 | | Do | Right when |
 |---|---|---|
-| (✓) 4.1 | Open an assignment with a file, a course, Messages, Notifications, a discussion. **Change and hand in nothing** | Pages open and fit; back leads back (✓ assignment, file, course, messages, groups, 2026-12-27; notifications and a discussion not opened) |
+| (✓) 4.1 | Open an assignment with a file, a course, Messages, Notifications, a discussion. **Change and hand in nothing** | Pages open and fit; back leads back (✓ assignment, file, course, messages, groups, 2026-12-27; notifications and a course's own settings for them, build 43; a discussion not opened) |
 | 4.2 | Mark something of your own done, in the native list; look in the Schoology tab. Then the other way round | Follows within seconds |
 | 4.3 | Appearance: scroll all the artwork, try two themes, put one on | Smooth, not warm |
 | 4.4 | *Owner's own hand, if wanted:* airplane mode on, open the app, look around, add a task, off again | What was read is there; it goes on by itself |

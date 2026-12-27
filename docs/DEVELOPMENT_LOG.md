@@ -757,3 +757,15 @@ The owner opened a course in the Schoology tab: "the notifications and book icon
   A background page that begins clears such a mark now (`phone-link.js`, Safari's build only; build 42). That Safari had ended the page is concluded from the recording and the invented school's log, not seen directly. There is no test of its own for it: the one that found it passed twice since, once on the simulator where it had failed.
 - **Checked in the simulator:** 56 unit tests, three course and eight assignment touch tests, all nine of the combined app, three of the Schoology app, the reader check. Three runs were cut off by their own time limits with two simulators at work and were finished in parts. One more failure was a tap that iOS Settings lost while its list was still moving; the test looks whether the page opened now.
 - **Not yet:** the new course page, and links and pictures under posts, on the owner's phone at the real school. Device Hub cannot be used while the Mac shows a full-screen app. The upgrade check and the three-device chain were not repeated: no stored or shared format changed.
+
+## 2026-12-27, night: Mobile 0.7.4, builds 43 and 44, and extension 1.4.9 (Claude Opus 5.6, Claude Code)
+
+The first look at the owner's phone through Device Hub, at the real school, by the agent itself.
+
+- **Seen on the phone:** the course page of 0.7.3 (nothing over the name, whole-width rows, the filter in a line of its own), the tabs that stay put, the formula sheet's picture and the document under the posts.
+- **"Course Notifications" did nothing.** The school's settings open inside the course's top, which the app hides. That comes back first now (`data-nexus-told`). Seen open on the phone; nothing in them was changed. The invented course had put the answer elsewhere and so the test had passed: it is built like the real one now.
+- **Notifications were columns a few letters wide.** Each is a sentence with its time under it. Seen on the phone, and `testNotificationsAreSentences`.
+- **Smaller:** the word "Materials" in the course's menu stood at the far right; tools for writing a post, the course's few facts and a Cancel button could not be read on a dark theme (these three not seen on the phone yet).
+- **A press on a course card could be lost** (extension 1.4.9). Found by a test that failed once and was looked into: the picture of the course pressed went blank and stayed so, and the school was never asked for the page. A touch started the moving picture, and iOS takes a touch that changes the page for pointing. That this is why the press was lost is concluded from the recording. Pictures answer a mouse or the keyboard only.
+- **Known, not changed:** a course nobody chose a picture for has one in Courses and another in the Schoology tab: the app and the extension each pick their own. A chosen one is shared.
+- **For developers:** `nexus://shapes/tab` also says what a course's Notifications button is and what a press on it changes.

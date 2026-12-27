@@ -2,6 +2,10 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## 1.4.9, in development (manifest 1.9.14), not released: on `feature/mobile-alpha`
+
+- On a touch screen a press on a course card or an artwork no longer starts its picture. iOS could take such a press for pointing, and nothing opened.
+
 ## 1.4.8, in development (manifest 1.9.13), not released: on `feature/mobile-alpha`
 
 - With a dark theme the posts on a group's page were dark on dark, and the bands above Messages and Groups stayed white. Schoology draws a thin line and its shading as background pictures, and Nexus took all words

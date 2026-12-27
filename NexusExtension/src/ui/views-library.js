@@ -49,7 +49,7 @@
     return img;
   }
   const swap = (el, on) => { const img = el.querySelector('img[data-art]'); if (img && img.playable) img.src = M().url(img.dataset.art, on); };
-  const play = (el) => ({ pointerenter: () => swap(el, true), pointerleave: () => swap(el, false), focus: () => swap(el, true), blur: () => swap(el, false) });
+  const play = (el) => ({ pointerenter: (e) => { if (e.pointerType !== 'touch') swap(el, true); }, pointerleave: (e) => { if (e.pointerType !== 'touch') swap(el, false); }, focus: () => swap(el, true), blur: () => swap(el, false) });
   const star = (ctx, k, on, name, act) => k.h('button', { type: 'button', class: 'medstar', 'aria-pressed': String(on), 'aria-label': (on ? 'Remove from favourites: ' : 'Add to favourites: ') + name, on: { click: act } }, on ? '★' : '☆');
 
   function pictures(ctx, ui, spec) {

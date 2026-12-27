@@ -58,14 +58,26 @@ html body{-webkit-text-size-adjust:100%;min-width:0!important}
 #left-nav,#left-nav #menu-s-main,#left-nav ul.menu,#content-left,#content-left #menu-s-apps,#content-left #menu-s-apps-list,#content-left .left-block-wrapper,#left-nav .link-wrapper{width:auto!important;float:none!important;margin-left:0!important;margin-right:0!important}
 #left-nav ul.menu .link-wrapper>a,#content-left #menu-s-apps-list .app-link-wrapper>a{display:flex!important;align-items:center;min-height:44px;padding-top:0!important;padding-bottom:0!important;box-sizing:border-box;font-size:15px!important;color:var(--nx-text,#333)!important}
 #content-left #menu-s-apps-list .app-link-wrapper{margin-top:0!important}
-#left-nav ul.menu .materials-dropdown-arrow{margin-left:auto!important}
+#left-nav ul.menu .materials-dropdown-arrow{order:1;margin-left:auto!important}       /* it comes before the word */
+/* Notifications: each was a row of columns, a few letters wide. Here it is a sentence, with its time under it. */
+.s-notifications-mini .edge-sentence{display:block!important;padding:0 0 0 26px!important;line-height:1.45!important}
+.s-notifications-mini .edge-sentence>a,.s-notifications-mini .edge-sentence>.added-item{display:inline!important;width:auto!important;max-width:none!important;white-space:normal!important;overflow:visible!important}
+.s-notifications-mini .edge-sentence>.edge-time{display:block!important;margin:2px 0 0!important}
+.notif-page-wrapper #main-inner #notif-filter-page-wrapper{position:static!important;margin:0 0 4px!important}
+.notif-page-wrapper .item-list{float:none!important;margin:0!important;width:auto!important}
+#center-top:not(:has(.notification-settings))>.page-title{padding-left:16px!important;padding-right:16px!important}
+/* Drawn for white paper: the tools for writing a post, and the few words under the course's menu. Seen on a dark theme, 2026-12-27. */
+html[data-nexus-mode=dark] :is(.mceToolbar .mceIcon,.mceToolbar .mceOpen,.mceStatusbar .mceResize,#attachment-selector>li>a){filter:invert(1) hue-rotate(180deg)!important}
+html[data-nexus-mode] .submit-buttons a.cancel-btn{background:none!important;color:var(--nx-text,#333)!important;border-color:var(--nx-border,#999)!important}
+#content-left :is(h3,dt,dd){color:var(--nx-text-muted,#555)!important}
 body input:not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button]),body textarea,body select{font-size:16px!important}
 }
 html[data-nexus-app][data-nexus-open] #header{display:none!important}
 /* In the one app Schoology's menus are in the app's own; its header takes a third of a phone's height. A touch in that menu brings it back. */
 @media (max-width:760px){html[data-nexus-app=one]:not([data-nexus-menu]) #header:not(:has(input[type=password])){display:none!important}}
 /* There the app's own bar has the course's name, and its menu the course's notifications. */
-@media (max-width:760px){html[data-nexus-app=one]:not([data-nexus-menu]) #center-top:has(.notification-settings){display:none!important}}
+@media (max-width:760px){html[data-nexus-app=one]:not([data-nexus-menu],[data-nexus-told]) #center-top:has(.notification-settings){display:none!important}}
+@media (max-width:760px){html[data-nexus-app=one]:not([data-nexus-menu]) #center-top:has(+#content-wrapper>.notif-page-wrapper){display:none!important}}
 html[data-nexus-app] #nexus-ext-rail,html[data-nexus-app] #nexus-ext-launcher{display:none!important}
 html[data-nexus-app][data-nexus-mode] body,html[data-nexus-app][data-nexus-rail] body{margin-left:0!important}`;
   html.append(page);

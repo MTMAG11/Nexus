@@ -1,13 +1,13 @@
 {
   "extension": {
-    "public": "1.4.8",
-    "manifest": "1.9.13",
+    "public": "1.4.9",
+    "manifest": "1.9.14",
     "stage": "development"
   },
   "native": {
     "target": "1.5.0",
-    "mobile": "0.7.3",
-    "build": 42,
+    "mobile": "0.7.4",
+    "build": 44,
     "stage": "development"
   },
   "milestones": {
@@ -86,7 +86,13 @@
       {
         "version": "0.7.3",
         "date": "2026-12-27",
-        "note": "Schoology's course pages fit a phone; links and pictures inside posts and assignments are no longer lost"
+        "note": "Schoology's course pages fit a phone; links and pictures inside posts and assignments are no longer lost",
+        "commit": "6fd2035"
+      },
+      {
+        "version": "0.7.4",
+        "date": "2026-12-27",
+        "note": "Schoology's notifications read as sentences on a phone; a course's notification settings can be seen; writing tools readable on dark"
       }
     ],
     "extension": [
@@ -115,7 +121,14 @@
         "version": "1.4.8",
         "date": "2026-12-27",
         "manifest": "1.9.13",
-        "note": "dark themes reach group posts, messages and the bands above lists, which stayed dark on dark or white"
+        "note": "dark themes reach group posts, messages and the bands above lists, which stayed dark on dark or white",
+        "commit": "bec8d37"
+      },
+      {
+        "version": "1.4.9",
+        "date": "2026-12-27",
+        "manifest": "1.9.14",
+        "note": "a finger on a picture no longer starts it: on a touch screen that could swallow the press"
       }
     ]
   },
@@ -219,6 +232,16 @@
       "build": 42,
       "date": "2026-12-27",
       "note": "0.7.3: a reading that ended with Safari's background page no longer counts as running"
+    },
+    {
+      "build": 43,
+      "date": "2026-12-27",
+      "note": "0.7.4: what the first look at a real phone through Device Hub showed"
+    },
+    {
+      "build": 44,
+      "date": "2026-12-27",
+      "note": "0.7.4: a touch no longer starts a picture, with extension 1.4.9"
     }
   ],
   "history": [

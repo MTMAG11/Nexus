@@ -147,7 +147,8 @@
     };
     const card = h('article', { class: 'ccard', draggable: 'true', 'data-course': c.id, 'aria-label': c.name,
       on: {
-        pointerenter: () => play(true), pointerleave: () => play(false),
+        // A finger does not point: iOS takes a touch that changes the page for pointing, and the press is lost.
+        pointerenter: (e) => { if (e.pointerType !== 'touch') play(true); }, pointerleave: (e) => { if (e.pointerType !== 'touch') play(false); },
         pointerdown: (e) => { card.__down = e.target; },
         dragstart: (e) => { const t = card.__down; if (t && t.closest && t.closest('input,select,textarea,button,a,label,[role=slider],.cardmenu,.cpop')) { e.preventDefault(); return; } ctx.ui.dragging = c.id; card.classList.add('dragging'); try { e.dataTransfer.setData('text/plain', c.id); e.dataTransfer.effectAllowed = 'move'; } catch (_) { /* synthetic event */ } },
         dragend: () => { ctx.ui.dragging = null; card.classList.remove('dragging'); },

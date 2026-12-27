@@ -642,6 +642,8 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   check('a library cover is drawn from the extension itself, and stored only as its id', [mem['nx:data:' + SCOPE].courses['1'].cover, img().getAttribute('src').startsWith('data:image/svg+xml,'), img().getAttribute('src').includes('animate')], ['lib:swell-ink', true, false]);
   const point = (type) => img().closest('.ccard').dispatchEvent(new PointerEvent(type));
   point('pointerenter'); const plays = img().getAttribute('src').includes('animate'); point('pointerleave');
+  img().closest('.ccard').dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'touch' }));
+  check('a finger does not start it: iOS would take the press for pointing', img().getAttribute('src').includes('animate'), false);
   check('it moves only while it is pointed at', [plays, img().getAttribute('src').includes('animate')], [true, false]);
   check('no icon sits on the picture', !!find('.ccard .cimg') && !find('.ccard .cimg').closest('.cover').querySelector('.glyph'), true);
   mem['nx:settings'] = NexusSettings.sanitize({ ...mem['nx:settings'], images: { animate: 'never' } }); await area.set({ 'nx:settings': mem['nx:settings'] }); await wait(600);

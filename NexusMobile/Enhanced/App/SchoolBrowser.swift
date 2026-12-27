@@ -163,7 +163,8 @@ import NexusCore
     func again() { guard let web else { return }; problem = nil; if let r = lost { lost = nil; web.load(r) } else if web.url == nil { show(first) } else if wasForm, let u = web.url { web.load(URLRequest(url: u)) } else { web.reload() } }
     /// One of a course's own pages is open. Its button for this has no room on a phone, so the app's menu has it.
     var isCourse: Bool { at == .page && url?.path.range(of: #"^/course/\d+"#, options: .regularExpression) != nil }
-    func courseNotifications() { web?.evaluateJavaScript("document.querySelector('#center-top .notification-settings')?.click(); 0", in: nil, in: .page) { _ in } }
+    /// What it opens stands in the course's top, which the app hides: that comes back first, and with it the school's own button.
+    func courseNotifications() { web?.evaluateJavaScript("document.documentElement.setAttribute('data-nexus-told', ''); scrollTo(0, 0); document.querySelector('#center-top .notification-settings')?.click(); 0", in: nil, in: .page) { _ in } }
     func dismissProblem() { problem = nil }
     var view: String? { guard url?.path.hasPrefix("/home") == true, let f = url?.fragment, f.hasPrefix("nexus/") else { return nil }; return String(f.dropFirst(6).prefix { $0 != "?" }) }
     var at: Where { if view != nil { return .workspace }; guard let url, isHere(url) else { return .signingIn }; return .page }

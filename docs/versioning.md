@@ -4,8 +4,8 @@ Two tracks since 1.4.4 (owner, 2026-12-24). Everything is kept in [`version.json
 
 | Track | Products | Now | Next release |
 |---|---|---|---|
-| **Extension** | Nexus Extension for Chrome, and its Safari build | 1.4.8, in development | its own number, when the owner says so |
-| **Native** | Nexus Desk (Mac), Nexus Mobile (iPhone, iPad) | Desk 1.5.0 and Mobile 0.7.3, in development, one build counter | **1.5.0**, one number for both |
+| **Extension** | Nexus Extension for Chrome, and its Safari build | 1.4.9, in development | its own number, when the owner says so |
+| **Native** | Nexus Desk (Mac), Nexus Mobile (iPhone, iPad) | Desk 1.5.0 and Mobile 0.7.4, in development, one build counter | **1.5.0**, one number for both |
 
 **A development version is not a release.** `stage` says which it is, `milestones` and `builds` list what was made on the way, and `history` only what was completed under a release number. The last of those is 1.4.4.
 Nothing has ever been published in a store.
@@ -61,14 +61,16 @@ of work held. **No package, tag or release of these existed**, and no commit was
 | 0.7.0 | `34c3b92` | 27 Dec | The course as a workspace, and an audit of what a student needs of Schoology (`schoology-coverage.md`) |
 | 0.7.1 | `bec8d37` | 27 Dec | What the course page showed on a real school: past work, one course over another, what-if |
 | 0.7.2 | `618e8d9` | 27 Dec | Whose page it is and whether grades may be kept is asked at the moment of keeping |
-| **0.7.3** | now | | Schoology's course pages fit a phone; links and pictures inside posts are no longer lost |
+| 0.7.3 | `6fd2035` | 27 Dec | Schoology's course pages fit a phone; links and pictures inside posts are no longer lost |
+| **0.7.4** | now | | Schoology's notifications are sentences on a phone; a course's notification settings can be seen; writing tools readable on dark |
 
 | Extension | Last commit | Held |
 |---|---|---|
 | 1.4.5 | `0f7a730` | Breaks and school calendars, the appearance library, sharing with the apps on an iPhone |
 | 1.4.6 | `938b9af` | Fields that can be read in every theme, bookmark the page one is on, search ready to type in. The first with a manifest number of its own (1.9.11) |
 | 1.4.7 | `11119de` | A searchable school time zone that is shared; pictures that move when pointed at (1.9.12) |
-| **1.4.8** | now | Dark themes reach group posts, messages and the bands above lists (1.9.13) |
+| 1.4.8 | `bec8d37` | Dark themes reach group posts, messages and the bands above lists (1.9.13) |
+| **1.4.9** | now | A finger on a picture no longer starts it, which could swallow the press (1.9.14) |
 
 Desk had no milestones of its own: its work since 1.4.4 (exchange with a phone, the library, breaks, timer, widgets) is 1.5.0 in development, counted by builds from 23 on.
 
