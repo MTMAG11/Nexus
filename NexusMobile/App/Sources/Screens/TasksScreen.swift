@@ -26,6 +26,7 @@ private struct TaskList: View {
     @State private var filter = WorkListFilter.all
     @State private var course: UUID?
     @State private var query = ""
+    @State private var page: SchoolLink?
     @State private var adding = false
     @State private var open: Set<WorkSection.Kind> = []
     /// Nil unless several are being chosen.
@@ -48,10 +49,11 @@ private struct TaskList: View {
                     }
                     .textCase(nil).listRowBackground(look.panel).listRowInsets(EdgeInsets()).listRowSeparatorTint(look.line)
                 }
+                if !query.isEmpty { MaterialsFound(query: query) { u, t in if model.opensHere(u) { page = model.schoolLink(u, title: t) } else { UIApplication.shared.open(u) } }.id(query) }
                 if !query.isEmpty { AlsoFound(query: query, shown: Set(groups.flatMap { $0.items.map(\.id) })) }
             }
             .listStyle(.insetGrouped).screen(look).workDestinations()
-            .overlay { if groups.isEmpty, query.isEmpty || AlsoFound.results(query, model, []).isEmpty { empty } }
+            .overlay { if groups.isEmpty, query.isEmpty || AlsoFound.results(query, model, []).isEmpty && model.pages.find(query).isEmpty { empty } }
             .animation(.snappy(duration: 0.24), value: groups.map { $0.items.map(\.id) })
             .refreshable { await Task { await model.readSchoology() }.value }      // its own: leaving the page does not stop it
             .searchable(text: $query, prompt: "Search everything")
@@ -80,6 +82,7 @@ private struct TaskList: View {
             }
         }
         .sheet(isPresented: $adding) { AddTaskSheet(course: course) }
+        .sheet(item: $page) { SchoolPage(link: $0) }
     }
     private func actions(_ c: Set<WorkEntry.Ref>) -> some View {
         let all = c.compactMap(model.entry), tasks = c.contains { if case .task = $0 { return true }; return false }, undo = !all.isEmpty && all.allSatisfy(\.isDone), starred = !all.isEmpty && all.allSatisfy(\.isStarred)

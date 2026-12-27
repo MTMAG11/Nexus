@@ -6,8 +6,8 @@
   },
   "native": {
     "target": "1.5.0",
-    "mobile": "0.8.0",
-    "build": 54,
+    "mobile": "0.8.1",
+    "build": 55,
     "stage": "development"
   },
   "milestones": {
@@ -110,6 +110,11 @@
         "version": "0.8.0",
         "date": "2026-12-28",
         "note": "what people wrote: an inbox with notifications, messages and updates; discussions; feedback on handed-in work, rubrics and comments with the assignment"
+      },
+      {
+        "version": "0.8.1",
+        "date": "2026-12-28",
+        "note": "files, links and folders of every course are found from Courses and Tasks; each class says what is due for it today; graded work is not late; a course's picture whole behind the buttons"
       }
     ],
     "extension": [
@@ -335,6 +340,11 @@
       "build": 54,
       "date": "2026-12-28",
       "note": "What is due beside each class, the day's name beside the buttons, readable short classes on the Mac"
+    },
+    {
+      "build": 55,
+      "date": "2026-12-28",
+      "note": "Search for files, links and folders from Courses and Tasks"
     }
   ],
   "history": [

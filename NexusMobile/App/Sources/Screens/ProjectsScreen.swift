@@ -177,6 +177,44 @@ struct NoteScreen: View {
     }
 }
 
+/// Files, links, pages and folders of the courses, from the pages read here.
+struct MaterialsFound: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    @State private var all = false
+    @State private var finding: String?
+    var query: String, open: (URL, String) -> Void
+    var body: some View {
+        let found = model.pages.find(query)
+        if !found.isEmpty {
+            Section {
+                ForEach(all ? found : Array(found.prefix(6))) { f in
+                    let folder = FolderPlace(course: f.place.course, school: f.place.school, folder: f.item.folder, path: f.place.path + [f.item.title], color: f.item.color)
+                    Group {
+                        if f.item.kind == "folder" { NavigationLink(value: folder) { line(f) } }
+                        else if f.item.kind == "discussion" { NavigationLink(value: DiscussionPlace(url: f.item.url, title: f.item.title)) { line(f) } }
+                        else { Button { finding = f.id; Task { let u = await model.pages.address(of: f.item); finding = nil; if let u { open(u, f.item.title) } } } label: { line(f) }.buttonStyle(.plain).disabled(finding != nil) }
+                    }
+                    .accessibilityIdentifier("found-material-\(f.item.title)")
+                    .swipeActions(edge: .trailing) { if f.place.folder != nil { NavigationLink(value: f.place) { Label("Folder", systemImage: "folder") }.tint(look.accent) } }
+                }
+                if found.count > 6, !all { Button("Show all \(found.count)") { withAnimation { all = true } }.foregroundStyle(look.accent) }
+            } header: { SectionTitle(text: "Materials", count: found.count) }.textCase(nil).listRowBackground(look.panel).listRowSeparatorTint(look.line)
+        }
+    }
+    private func line(_ f: MaterialFound) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: CourseMaterials.symbol(f.item)).foregroundStyle(f.item.kind == "folder" ? look.course(CourseMaterials.colors[f.item.color ?? ""] ?? "#8a8f98") : look.quiet).frame(width: 24)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(f.item.title).foregroundStyle(look.ink).lineLimit(2)
+                HStack(spacing: 6) { Circle().fill(look.course(f.course.colorHex)).frame(width: 8, height: 8); Text(([f.course.nickname ?? f.course.name] + f.place.path).joined(separator: " › ")).lineLimit(1).truncationMode(.middle) }.font(.footnote).foregroundStyle(look.quiet)
+            }
+            Spacer(minLength: 0); if finding == f.id { ProgressView() }
+        }
+        .contentShape(Rectangle()).accessibilityElement(children: .combine)
+    }
+}
+
 /// What else a search finds: events, projects, notes, courses, and work whose description says it.
 struct AlsoFound: View {
     @Environment(MobileModel.self) private var model

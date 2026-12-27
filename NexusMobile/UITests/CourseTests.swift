@@ -13,6 +13,13 @@ final class CourseTests: PhoneCase {
         app.buttons["section-more"].tap(); app.buttons["Arrange…"].tap(); press("pin-members"); shot("arrange"); app.buttons["Done"].tap(); see("section-members"); back(); press("course-Algebra 2"); see("section-members"); again(); tab("Courses"); press("course-Biology 2"); see("section-members")
         app.buttons["section-more"].tap(); XCTAssertTrue(app.buttons["Updates (2)"].waitForExistence(timeout: 4)); app.buttons["Updates (2)"].tap(); text("Lab groups are posted"); shot("updates")
     }
+    /// A file deep in a course's folders is found from the search, with where it lies, and its folder opens from there.
+    func testFindingAFile() {
+        launch(); tab("Tasks"); let field = app.searchFields.firstMatch; if !field.waitForExistence(timeout: 3) { app.swipeDown() }
+        field.tap(); field.typeText("lab saf"); let hit = see("found-material-Lab safety.pdf"); XCTAssertTrue(hit.label.contains("Unit 5"), hit.label); shot("find-file")
+        field.buttons.firstMatch.tap(); field.typeText("labs"); press("found-material-Labs"); see("material-Lab safety.pdf"); shot("found-folder")
+        tab("Courses"); see("course-Biology 2"); shot("courses"); app.searchFields.firstMatch.tap(); app.searchFields.firstMatch.typeText("week 1"); see("found-material-Notes, week 1.pdf"); shot("find-in-courses")
+    }
     /// The course's picture is seen whole at the top, whatever the phone's own display settings make of the bar above it.
     func testTheCoursePicture() { launch(); tab("Courses"); press("course-Biology 2"); see("folder-Unit 5"); shot("header") }
     /// A class on Today, a row or a link opens a course while another is open. It showed the first one's folders under the second one's name (2026-12-27).

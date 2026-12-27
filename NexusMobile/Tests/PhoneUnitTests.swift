@@ -35,6 +35,18 @@ import NexusCore
         shelf.keep(GradePage(found: true), PageShelf.grades("7"), at: Date()); shelf.keep(MaterialPage(found: true), PageShelf.materials("7", "../9"), at: Date())
         shelf.forgetGrades(); XCTAssertNil(shelf.read(PageShelf.grades("7"), GradePage.self)); XCTAssertNotNil(shelf.read(PageShelf.materials("7", "../9"), MaterialPage.self)); XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: home.path), ["Pages"], "a name cannot lead out of its folder")
     }
+    func testMaterialsAreFoundThroughEveryFolder() {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString), shelf = PageShelf(home); defer { try? FileManager.default.removeItem(at: home) }
+        func item(_ id: String, _ kind: String, _ t: String, _ f: String? = nil) -> MaterialItem { MaterialItem(id: id, kind: kind, title: t, url: "https://demo.schoology.com/x/\(id)", folder: f) }
+        shelf.keep(MaterialPage(found: true, items: [item("1", "folder", "Unit 1", "11"), item("2", "file", "Syllabus.pdf")]), PageShelf.materials("100", nil), at: Date())
+        shelf.keep(MaterialPage(found: true, items: [item("3", "folder", "Maps", "12"), item("4", "folder", "Never opened", "13")]), PageShelf.materials("100", "11"), at: Date())
+        shelf.keep(MaterialPage(found: true, items: [item("5", "link", "River atlas"), item("6", "folder", "Back to the top", "11")]), PageShelf.materials("100", "12"), at: Date())      // a circle ends
+        shelf.keep(MaterialPage(found: true, items: [item("7", "file", "Someone else's")]), PageShelf.materials("999", nil), at: Date())
+        var c = Course(name: "World History", colorHex: "#8866cc"); c.schoologyIDs = ["100"]
+        let all = MaterialFound.all(shelf, [c, Course(name: "Without pages", colorHex: "#8866cc")])
+        XCTAssertEqual(Set(all.map(\.item.title)), ["Unit 1", "Syllabus.pdf", "Maps", "Never opened", "River atlas", "Back to the top"])
+        XCTAssertEqual(all.first { $0.item.id == "5" }?.place.path, ["Unit 1", "Maps"]); XCTAssertEqual(Set(all.map(\.id)).count, all.count)
+    }
     func testDueWords() {
         let now = ISO8601DateFormatter().date(from: "2026-12-16T18:20:00Z")!, clock = CalendarClock(zone: SampleData.zone, now: now), today = clock.today
         func e(_ days: Int, _ minute: Int?) -> WorkEntry { var t = TaskItem(title: "x", dueDate: minute.map { today.adding(days: days).instant(minute: $0, in: SampleData.zone) } ?? DueDate.dateOnly(today.adding(days: days)), hasTime: minute != nil); t.createdAt = now; var d = AppData(); d.preferences.schoolTimeZone = SampleData.zone.identifier; d.tasks = [t]; var c = Calendar.current; c.timeZone = SampleData.zone; return WorkList.items(d, now: now, calendar: c)[0] }

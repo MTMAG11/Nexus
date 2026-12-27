@@ -291,19 +291,16 @@ struct CourseMaterials: View {
         .accessibilityLabel([i.title, i.kind == "other" ? nil : i.kind, under].compactMap { $0 }.joined(separator: ", "))
     }
     private func work(_ e: WorkEntry?) -> String? { guard let e, case .assignment(let id) = e.id else { return nil }; return model.data.assignments.first { $0.id == id }?.school?.score }
-    private func symbol(_ i: MaterialItem, _ e: WorkEntry?) -> String {
-        if e?.isDone == true || i.done == true { return "checkmark.circle" }
+    private func symbol(_ i: MaterialItem, _ e: WorkEntry?) -> String { e?.isDone == true || i.done == true ? "checkmark.circle" : Self.symbol(i) }
+    static func symbol(_ i: MaterialItem) -> String {
         switch i.kind { case "folder": return "folder.fill"; case "assignment": return "doc.text"; case "assessment": return "checklist"; case "discussion": return "bubble.left.and.bubble.right"; case "link": return "link"; case "page": return "doc.richtext"
         case "album": return "photo.on.rectangle"; case "package": return "shippingbox"; case "tool": return "puzzlepiece.extension"; case "file": return "paperclip"; default: return "doc" }
     }
     static let colors = ["red": "#e5646e", "orange": "#ec9040", "yellow": "#e8bf3f", "green": "#6bbf59", "blue": "#5b8def", "purple": "#a678de", "pink": "#e77fb3", "black": "#6b7280", "gray": "#8a8f98", "grey": "#8a8f98", "brown": "#a1785a", "turquoise": "#3fb8af"]
     /// A link kept in the materials leads to its place at once; everything else to its page.
     private func go(_ i: MaterialItem) {
-        guard let u = URL(string: i.url) else { return }
-        guard i.kind == "link", u.path.contains("/materials/link/view/"), model.pages.canAsk else { return open(u, i.title) }
-        struct Target: Codable { var url: String }
         finding = i.id
-        Task { let t = try? await model.pages.ask("target", i.url, Target.self); finding = nil; if let t, let to = URL(string: t.url), to.scheme == "https" || to.scheme == "http" { open(to, i.title) } else { open(u, i.title) } }
+        Task { let u = await model.pages.address(of: i); finding = nil; if let u { open(u, i.title) } }
     }
     /// What the work itself says of its folders, until the pages have been read here: another device's reading, or the calendar link.
     private var fromWork: MaterialPage {

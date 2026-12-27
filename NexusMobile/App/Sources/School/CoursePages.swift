@@ -79,6 +79,26 @@ struct PageShelf {
     static func grades(_ course: String) -> String { "grades-\(course)" }
 }
 
+/// Something in a course's materials, and the folder it lies in.
+struct MaterialFound: Identifiable {
+    var item: MaterialItem, course: Course, place: FolderPlace
+    var id: String { place.school + "/" + (place.folder ?? "") + "/" + item.id }
+    static func all(_ shelf: PageShelf, _ courses: [Course]) -> [MaterialFound] {
+        courses.flatMap { c -> [MaterialFound] in
+            guard let school = c.sections.first else { return [] }
+            var out: [MaterialFound] = [], seen: Set<String> = [], next = [FolderPlace(course: c.id, school: school, folder: nil, path: [], color: nil)]
+            while !next.isEmpty { let p = next.removeFirst()
+                guard seen.insert(p.folder ?? "").inserted, let page = shelf.read(PageShelf.materials(school, p.folder), MaterialPage.self)?.page else { continue }
+                for i in page.items {
+                    out.append(MaterialFound(item: i, course: c, place: p))
+                    if i.kind == "folder", let f = i.folder { next.append(FolderPlace(course: c.id, school: school, folder: f, path: p.path + [i.title], color: i.color)) }
+                }
+            }
+            return out
+        }
+    }
+}
+
 /// Asks the school for one page at a time, in the student's own session, and keeps the page that asks ready for the next one.
 @MainActor @Observable final class CoursePages {
     @ObservationIgnored private weak var model: MobileModel?
@@ -88,6 +108,22 @@ struct PageShelf {
     /// Signed in on this phone, so pages can be asked for.
     var canAsk: Bool { model?.book.current?.webSession != nil && model?.book.current?.school != nil }
     var shelf: PageShelf? { model?.home.map(PageShelf.init) }
+    /// Where a material leads: a link kept in the materials to its place, everything else to its own page.
+    func address(of i: MaterialItem) async -> URL? {
+        guard let u = URL(string: i.url), i.kind == "link", u.path.contains("/materials/link/view/"), canAsk else { return URL(string: i.url) }
+        struct Target: Codable { var url: String }
+        guard let t = try? await ask("target", i.url, Target.self), let to = URL(string: t.url), to.scheme == "https" || to.scheme == "http" else { return u }
+        return to
+    }
+    /// Everything the read pages hold, with where it lies, for the search. Read from the shelf once a minute at most, and only this account's.
+    @ObservationIgnored private var index: (home: URL, at: Date, all: [MaterialFound])?
+    func find(_ query: String) -> [MaterialFound] {
+        guard let m = model, let home = m.home else { return [] }
+        let words = query.split(separator: " ").map(String.init); guard words.joined().count > 1 else { return [] }
+        if index?.home != home || Date().timeIntervalSince(index?.at ?? .distantPast) > 60 { index = (home, Date(), MaterialFound.all(PageShelf(home), m.courses)) }
+        let known = Set(m.data.assignments.filter { $0.deletedAt == nil }.compactMap(\.schoologyID))       // work is found as work
+        return index!.all.filter { f in f.item.work.map { !known.contains($0) } != false && words.allSatisfy { w in ([f.item.title] + (f.item.files ?? []).map(\.title)).contains { $0.localizedStandardContains(w) } } }
+    }
     func close() { arriving?.task.cancel(); arriving = nil; desk?.page.close(); desk = nil }
 
     /// Whom a page is asked for, and by which permission. An answer that comes when this no longer holds is nobody's: it is neither shown nor kept.

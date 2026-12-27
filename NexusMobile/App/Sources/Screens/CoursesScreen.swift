@@ -9,6 +9,7 @@ struct CoursesScreen: View {
     @State private var path = NavigationPath()
     @State private var editing: Course?
     @State private var page: SchoolLink?
+    @State private var query = ""
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -32,14 +33,17 @@ struct CoursesScreen: View {
                 if !hidden.isEmpty { Menu("\(hidden.count) hidden") { ForEach(hidden) { c in Button("Show \(c.nickname ?? c.name)") { withAnimation { edit(c) { $0.hidden = nil } } } } }.font(.footnote).frame(minHeight: 44) }
             }
             .overlay { if model.courses.isEmpty { EmptyNote(symbol: "books.vertical", title: "No courses yet", text: "They appear once Schoology has been read, or when another of your devices shares them.") } }
+            .overlay { if query.count > 1 { List { MaterialsFound(query: query) { u, t in if model.opensHere(u) { page = model.schoolLink(u, title: t) } else { UIApplication.shared.open(u) } }.id(query) }
+                .listStyle(.insetGrouped).screen(look).overlay { if model.pages.find(query).isEmpty { ContentUnavailableView.search(text: query) } } } }
             .refreshable { await Task { await model.readSchoology() }.value }      // its own: leaving the page does not stop it
             .screen(look).navigationTitle("Courses").navigationBarTitleDisplayMode(.inline).workDestinations()
+            .searchable(text: $query, prompt: "Find a file, link or folder")
             .toolbar { ToolbarItem(placement: .topBarTrailing) { NavigationLink("GPA") { GPAScreen() }.foregroundStyle(look.ink).accessibilityIdentifier("open-gpa") } }
             // One course is not another: without an identity of its own, a course opened over a course kept the first one's folders (2026-12-27).
-            .navigationDestination(for: UUID.self) { CourseScreen(id: $0).id($0) }.navigationDestination(for: FolderPlace.self) { FolderScreen(place: $0).id($0) }
+            .navigationDestination(for: UUID.self) { CourseScreen(id: $0).id($0) }
         }
         .sheet(item: $editing) { CourseEditor(base: $0) }.sheet(item: $page) { SchoolPage(link: $0) }
-        .onChange(of: model.courseToOpen, initial: true) { if let c = model.courseToOpen { path = NavigationPath([c]); model.courseToOpen = nil } }
+        .onChange(of: model.courseToOpen, initial: true) { if let c = model.courseToOpen { query = ""; path = NavigationPath([c]); model.courseToOpen = nil } }
     }
     private func edit(_ c: Course, _ body: @escaping (inout Course) -> Void) { model.change { d in if let i = d.courses.firstIndex(where: { $0.id == c.id }) { body(&d.courses[i]) } } }
     private func next(_ c: Course) -> WorkEntry? { WorkList.groups(model.work, courseID: c.id, now: model.now, calendar: model.calendar).first { [.starred, .overdue, .today, .tomorrow, .week, .later].contains($0.kind) }?.items.first }

@@ -7,6 +7,7 @@ extension View {
         navigationDestination(for: WorkEntry.Ref.self) { ref in
             switch ref { case .assignment(let id): AssignmentScreen(id: id).id(id); case .task(let id): TaskScreen(id: id).id(id) }
         }
+        .navigationDestination(for: FolderPlace.self) { FolderScreen(place: $0).id($0) }
         .navigationDestination(for: DiscussionPlace.self) { DiscussionScreen(place: $0).id($0) }
         .navigationDestination(for: PlanPlace.self) { PlanDestination(place: $0) }
     }

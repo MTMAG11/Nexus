@@ -29,7 +29,7 @@ structure only, and against the invented school in `NexusMobile/lab`. The test: 
 | **Messages**, **notifications**, **groups**, resources, profile, recent activity, Schoology's calendar | In Nexus, from the Schoology tab's menu | |
 | Calendar and what is due | Native | |
 | Account settings, joining a course by code | In Nexus: "Schoology's own menu" | |
-| Search | Native for everything read; Schoology's in its own menu | |
+| Search | Native: from Courses for files, links, pages and folders of every course, with where they lie; from Tasks for those and all work, notes and events. Schoology's own in its menu | Finds what was read; a folder nobody has read yet is not in it |
 | **Push notifications** the moment a teacher acts | **Not here** | Only Schoology's servers can send them, and only to their app. Nexus reads when opened and now and then in the background, when iOS allows, and reminds of what is due. For messages: Schoology can send e-mail (Account settings › Notifications) |
 | Parent accounts, teaching | Not here | Not what Nexus is for |
 
