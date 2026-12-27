@@ -77,6 +77,8 @@ struct AssignmentScreen: View {
                             Panel(padding: 0) { VStack(spacing: 0) { ForEach(files, id: \.self) { r in ResourceRow(link: r) { open(r.url, title: r.title) } } } }
                         }
                     }
+                    // Until the page is here, nothing below says that there is nothing.
+                    PageState(problem: live.problem, at: live.at, isLoading: live.isLoading, isEmpty: live.page == nil)
                     if let p = live.page, !p.mine.isEmpty || !p.submit.isEmpty {
                         VStack(alignment: .leading, spacing: 8) { SectionTitle(text: p.mine.isEmpty ? "Hand in" : "Handed in", count: p.mine.isEmpty ? nil : p.mine.count).padding(.horizontal, 4); Panel(padding: 0) { VStack(spacing: 0) {
                             ForEach(p.mine, id: \.self) { f in ResourceRow(link: ResourceLink(title: f.title, url: f.url)) { open(f.url, title: a.title) } }
@@ -86,9 +88,9 @@ struct AssignmentScreen: View {
                     // What the teacher wrote on what was handed in, then what was written under the assignment itself.
                     if let h = handed.page, !h.items.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "Feedback").padding(.horizontal, 4); TalkList(items: h.items) { open($0.absoluteString, title: $1) } page: { if let u = live.page?.newest { open(u, title: a.title) } } }.accessibilityElement(children: .contain).accessibilityIdentifier("feedback") }
                     if let r = live.page?.criteria, !r.isEmpty { RubricPanel(rows: r) { if let u = a.url { open(u, title: a.title) } } }
-                    if let t = live.page?.talk, !t.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "Comments", count: t.count).padding(.horizontal, 4); TalkList(items: t) { open($0.absoluteString, title: $1) } page: { if let u = a.url { open(u, title: a.title) } } } }
-                    if let u = a.url, isTalk(a) { DiscussionBody(url: u, live: talk) { open($0.absoluteString, title: $1) } }
                     if !a.notes.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "My notes").padding(.horizontal, 4); Panel { Text(a.notes).textSelection(.enabled) } } }
+                    if let t = live.page?.talk, !t.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "Comments", count: t.count).padding(.horizontal, 4); TalkList(items: t, fold: 6) { open($0.absoluteString, title: $1) } page: { if let u = a.url { open(u, title: a.title) } } } }
+                    if let u = a.url, isTalk(a) { DiscussionBody(url: u, live: talk) { open($0.absoluteString, title: $1) } }
                 }
                 .padding(16)
             }
@@ -103,7 +105,7 @@ struct AssignmentScreen: View {
                 HStack(spacing: 10) {
                     if let u = a.url { Button { open(u, title: a.title) } label: { Image(systemName: "arrow.up.right").frame(minWidth: 34, minHeight: 34) }.buttonStyle(.bordered).accessibilityLabel("Open in Schoology").accessibilityIdentifier("open-school") }
                     if !e.isDone { FocusButton(target: .assignment(id)) }
-                    DoneButton(done: e.isDone, isAsked: standing(a) != .settled) { withAnimation(.snappy) { model.setDone(e.id, !e.isDone) } }.layoutPriority(1)
+                    DoneButton(done: e.isDone, isAsked: !a.isSettledBySchool && a.archivedAt == nil) { withAnimation(.snappy) { model.setDone(e.id, !e.isDone) } }.layoutPriority(1)
                 }
                 .padding(.horizontal, 16).padding(.vertical, 8).background(look.ground)
             }

@@ -94,7 +94,7 @@ private struct InSchool: View {
     }
     private var name: String {
         if browser.at == .signingIn, browser.hasPage { return "Sign in" }
-        let t = browser.title.replacingOccurrences(of: #"\s*[|\-–]\s*Schoology\s*$"#, with: "", options: .regularExpression); return t.isEmpty || browser.view != nil ? "Schoology" : t
+        let t = browser.title.replacingOccurrences(of: #"\s*[|\-–]\s*Schoology\s*$"#, with: "", options: .regularExpression); return t.isEmpty || browser.fetching || browser.view != nil ? "Schoology" : t
     }
 }
 

@@ -17,6 +17,7 @@ struct SchoolWebPage: View {
                     else { VStack(spacing: 12) { ProgressView(); Text("Opening Schoology").foregroundStyle(.secondary) }.accessibilityElement(children: .combine) }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity).background(ground)
             }
+            else if browser.fetching { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).background(ground).accessibilityLabel("Opening the page").transition(.opacity) }
         }
         .overlay(alignment: .top) { if browser.loading, browser.hasPage { ProgressView().progressViewStyle(.linear).frame(height: 2).accessibilityLabel("Loading") } }
         .overlay(alignment: .bottom) { if browser.hasPage, let p = browser.problem { PageProblem(problem: p) } else if browser.files.isSaving { Label("Getting the file", systemImage: "arrow.down.circle").font(.footnote).padding(.horizontal, 12).padding(.vertical, 8).background(.regularMaterial, in: Capsule()).padding(8) } }

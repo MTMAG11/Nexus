@@ -16,6 +16,8 @@ import NexusCore
     private(set) var canGoBack = false
     /// Something has been drawn since this account was opened.
     private(set) var hasPage = false
+    /// A page asked for elsewhere in the app is on its way: until it is here, the page before it would look like the answer.
+    private(set) var fetching = false
     private(set) var problem: Problem?
     private(set) var extensionProblem: String?
     private(set) var files = Attachments(folder: SchoolBrowser.copies)
@@ -110,7 +112,7 @@ import NexusCore
     private func shut() {
         files.close(); web?.stopLoading(); watching = []
         if let controller, let context { try? controller.unload(context) }
-        ports = []; controller = nil; context = nil; web = nil; url = nil; title = ""; ground = nil; problem = nil; extensionProblem = nil; twin = nil; stranger = false; hasPage = false; canGoBack = false; loading = false; wanted = nil; lastView = nil; lost = nil; wasForm = false; hasAsked = false
+        ports = []; controller = nil; context = nil; web = nil; url = nil; title = ""; ground = nil; problem = nil; extensionProblem = nil; twin = nil; stranger = false; hasPage = false; fetching = false; canGoBack = false; loading = false; wanted = nil; lastView = nil; lost = nil; wasForm = false; hasAsked = false
     }
 
     private func nexus(for p: Place) async throws -> (WKWebExtensionController, WKWebExtensionContext) {
@@ -140,7 +142,7 @@ import NexusCore
         #endif
         watching = [w.observe(\.url) { [weak self] v, _ in Task { @MainActor in self?.url = v.url; self?.noteView(); self?.changed(.URL) } }, w.observe(\.themeColor) { [weak self] v, _ in Task { @MainActor in self?.ground = v.themeColor } },
                     w.observe(\.title) { [weak self] v, _ in Task { @MainActor in self?.title = v.title ?? "" } },
-                    w.observe(\.isLoading) { [weak self] v, _ in Task { @MainActor in self?.loading = v.isLoading; self?.changed(.loading) } }, w.observe(\.canGoBack) { [weak self] v, _ in Task { @MainActor in self?.canGoBack = v.canGoBack } }]
+                    w.observe(\.isLoading) { [weak self] v, _ in Task { @MainActor in self?.loading = v.isLoading; if !v.isLoading { self?.fetching = false }; self?.changed(.loading) } }, w.observe(\.canGoBack) { [weak self] v, _ in Task { @MainActor in self?.canGoBack = v.canGoBack } }]
         web = w; controller?.didOpenWindow(self); controller?.didFocusWindow(self); controller?.didOpenTab(self); controller?.didActivateTab(self, previousActiveTab: nil)
         // Nobody has signed in here yet: begin where that school signs in. The common address alone would ask for the school again.
         if p.user == nil, p.school.hostIsOpen, !p.school.start.isEmpty, let u = URL(string: p.school.start) { wanted = first; hasAsked = true; w.load(URLRequest(url: u)) } else if let u = next { next = nil; visit(u) } else { show(first) }
@@ -160,7 +162,7 @@ import NexusCore
     func visit(_ page: URL) {
         var u = page
         if let base = place?.base, page.host != base.host, isSchoology(page), var c = URLComponents(url: page, resolvingAgainstBaseURL: false) { c.scheme = base.scheme; c.host = base.host; c.port = base.port; u = c.url ?? page }
-        guard let web else { next = u; return }; wanted = nil; problem = nil; web.load(URLRequest(url: u))
+        guard let web else { next = u; return }; wanted = nil; problem = nil; fetching = u.path != web.url?.path || u.query != web.url?.query; web.load(URLRequest(url: u))
     }
     @ObservationIgnored private var next: URL?
     /// One of Schoology's pages exactly as the school made it.
@@ -197,7 +199,7 @@ import NexusCore
     func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures f: WKWindowFeatures) -> WKWebView? {
         if let u = a.request.url { if isSchoology(u) || !isHere(w.url) { w.load(a.request) } else if u.scheme == "https" { UIApplication.shared.open(u) } }; return nil
     }
-    func webView(_ w: WKWebView, didCommit n: WKNavigation!) { hasPage = true; problem = nil; if showsMenu { menu() } }
+    func webView(_ w: WKWebView, didCommit n: WKNavigation!) { hasPage = true; fetching = false; problem = nil; if showsMenu { menu() } }
     /// Schoology's own header over its pages, for whoever looks for something only it has.
     var showsMenu = false { didSet { menu() } }
     private func menu() { web?.evaluateJavaScript("document.documentElement.toggleAttribute('data-nexus-menu', \(showsMenu)); 0", in: nil, in: .defaultClient) { _ in } }

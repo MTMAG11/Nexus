@@ -224,10 +224,13 @@ struct DiscussionBody: View {
 struct TalkList: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
-    var items: [Talk], open: (URL, String) -> Void, page: () -> Void
+    /// `fold`: how many to show at first where the list is not the point of the screen.
+    var items: [Talk], fold = Int.max, open: (URL, String) -> Void, page: () -> Void
+    @State private var all = false
+    private var isFolded: Bool { !all && items.count - 2 > fold }
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 10) {
-            ForEach(items) { t in
+            ForEach(isFolded ? Array(items.prefix(fold)) : items) { t in
                 let deep = CGFloat(min(4, t.depth ?? 0))
                 Panel(padding: 0) { VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 5) {
@@ -244,6 +247,7 @@ struct TalkList: View {
                 .padding(.leading, deep * 16).overlay(alignment: .leading) { if deep > 0 { Rectangle().fill(look.line).frame(width: 2).padding(.leading, deep * 16 - 9) } }
                 .accessibilityElement(children: .contain).accessibilityIdentifier("post")
             }
+            if isFolded { Button("Show all \(items.count)") { withAnimation(.snappy) { all = true } }.buttonStyle(.bordered).frame(maxWidth: .infinity).accessibilityIdentifier("all-posts") }
         }
     }
 }
