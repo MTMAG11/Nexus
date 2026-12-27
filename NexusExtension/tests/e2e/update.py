@@ -13,7 +13,7 @@ from cdp import CDP
 OLD, NEW, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 OLD_VERSION = sys.argv[4] if len(sys.argv) > 4 else '1.5.2'      # the technical version of OLD (1.5.2 is the 1.0.2 beta; 1.6.0 is the 1.1.0 beta)
 SCHEMA2 = OLD_VERSION != '1.5.2'
-HISTORY = OLD_VERSION.startswith('1.8.')      # versions from 1.3.0 on keep grade history: it must come through untouched
+HISTORY = tuple(int(x) for x in OLD_VERSION.split('.')) >= (1, 8)      # versions from 1.3.0 on keep grade history: it must come through untouched
 OBSERVATIONS = [{'c': '101', 'p': '', 'l': 'B+', 'pct': 88.2, 'at': 1757000000000, 'src': 'schoology'},
                 {'c': '101', 'p': '', 'l': 'A-', 'pct': 90.55, 'at': 1759000000000, 'src': 'schoology'},
                 {'c': '101', 'p': 'Trimester 1', 'l': 'A', 'pct': 93.1, 'at': 1761000000000, 'src': 'schoology'},
