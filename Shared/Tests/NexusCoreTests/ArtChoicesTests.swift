@@ -21,6 +21,8 @@ final class ArtChoicesTests: XCTestCase {
         XCTAssertEqual(d.preferences.look?.theme, "hanami"); XCTAssertNil(d.preferences.look?.accent, "the theme's own accent shows")
         XCTAssertEqual(d.courses[1].cover, "lib:px-aurora"); XCTAssertTrue([0, 2].allSatisfy { ArtLibrary.find(d.courses[$0].cover)?.collection == "botanical" }); XCTAssertNotEqual(d.courses[0].cover, d.courses[2].cover)
         d.preferences.look?.accent = "#00ff00"; d.wear(Themes.builtin.first { $0.id == "paper" }); XCTAssertEqual(d.preferences.look?.accent, "#00ff00", "a plain theme keeps the accent you chose")
+        // Said outright: the extension takes "no theme" for nothing to say, and Schoology kept the old one (real phone, 2026-12-27).
+        d.wear(nil); XCTAssertEqual(LookSync.fields(d.preferences.look)["theme"], .string("system"))
     }
     func testAPictureGoesWhereItIsPutAndCrossesAsTheExtensionReadsIt() {
         var d = AppData(); d.courses = [course("A"), course("B")]; let id = d.courses[0].id

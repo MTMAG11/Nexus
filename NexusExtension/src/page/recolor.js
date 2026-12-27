@@ -9,7 +9,8 @@
 
   const SKIP_TAGS = new Set(['IMG', 'VIDEO', 'CANVAS', 'IFRAME', 'SVG', 'PICTURE', 'SCRIPT', 'STYLE', 'LINK', 'NOSCRIPT', 'OBJECT', 'EMBED', 'AUDIO', 'MAP', 'AREA', 'META', 'TEMPLATE']);
   const SKIP_SELECTOR = '[contenteditable], .mce-content-body, [data-nx-skip], [id^="nexus-ext"]';
-  const ATTRS = ['data-nx-bg', 'data-nx-fg', 'data-nx-bd', 'data-nx-flat'];
+  const ATTRS = ['data-nx-bg', 'data-nx-fg', 'data-nx-bd', 'data-nx-flat', 'data-nx-ink'];
+  const SHAPES = 'path, circle, ellipse, rect, polygon, polyline, line, use', ICON = 64;
   const BATCH_LIMIT = 4000;
 
   function parseColor(text) {
@@ -61,6 +62,13 @@
     return { out, behind: { lum: ownLum, recolored } };
   }
 
+  /** The dark grey lines of a small drawn icon, on a ground that has become dark, are drawn in light. Its colours stay. */
+  function ink(style, behind, dark) {
+    if (!dark || !behind.recolored) return '';
+    const dim = (text) => { const c = parseColor(text); return !!c && c.a >= 0.3 && lum(c) <= 0.4 && saturation(c) < 0.25; };
+    return [dim(style.fill) && 'fill', dim(style.stroke) && 'line'].filter(Boolean).join(' ');
+  }
+
   function create(doc, options = {}) {
     const state = { dark: false, observer: null, timer: 0, pending: new Set(), running: false, count: 0 };
     const view = doc.defaultView;
@@ -76,12 +84,26 @@
       return { lum: 1, recolored: false };   // the page itself is white unless Schoology says otherwise
     }
 
+    function icon(svg, behind) {
+      if (!state.dark || !behind.recolored) return 0;
+      const box = svg.getBoundingClientRect(); if (box.width > ICON || box.height > ICON) return 0;      // a drawing, not an icon
+      const shapes = [...svg.querySelectorAll(SHAPES)].filter((s) => !s.closest('defs, clipPath, mask, symbol, pattern'));
+      // Most of Schoology's icons only point at a drawing that is kept once for the whole page, and its lines have their colour there.
+      for (const u of shapes.filter((s) => s.tagName === 'use')) {
+        const id = (u.getAttribute('href') || u.getAttribute('xlink:href') || ''), drawn = id.startsWith('#') && doc.getElementById(id.slice(1));
+        if (drawn) shapes.push(...[drawn, ...drawn.querySelectorAll(SHAPES)].filter((s) => s.matches(SHAPES) && !s.closest('clipPath, mask, pattern')));
+      }
+      for (const s of shapes) { const v = ink(view.getComputedStyle(s), behind, true); if (v) s.setAttribute('data-nx-ink', v); }
+      return shapes.length;
+    }
+
     /** Walks a subtree top-down so each element knows what is behind it. Returns how many elements it looked at. */
     function walk(rootEl, budget) {
       let used = 0;
       const visit = (el, behind) => {
-        if (used >= budget || SKIP_TAGS.has(el.tagName) || el.tagName === 'svg' || ours(el)) return;
+        if (used >= budget || SKIP_TAGS.has(el.tagName) || ours(el)) return;
         used++;
+        if (el.tagName === 'svg') { used += icon(el, behind); return; }
         const { out, behind: next } = classify(view.getComputedStyle(el), behind, state.dark);
         if (out.bg) el.setAttribute('data-nx-bg', out.bg);
         if (out.fg) el.setAttribute('data-nx-fg', out.fg);
@@ -134,5 +156,5 @@
     };
   }
 
-  root.NexusRecolor = { create, classify, parseColor, lum };
+  root.NexusRecolor = { create, classify, ink, parseColor, lum };
 })(globalThis);

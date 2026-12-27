@@ -4,13 +4,13 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-26, morning, after 0.6.1 (timer, time zones, polish), on `feature/mobile-alpha`.
+Last updated: 2026-12-28, after 0.7.6 (what the long session on the real phone showed), on `feature/mobile-alpha`.
 
 ## State
 
 - **Released to `main`:** 1.4.4 (extension manifest 1.9.10, Desk build 22, sync protocol 3, Desk database version 7). Local beta only (`beta-builds/Nexus-Extension-1.4.4-beta.zip`); nothing tagged, published or distributed.
 - **On `feature/mobile-alpha`** (worktree `~/Github/Nexus-Mobile`, holding all of `main`): everything since. **No merge or release without the owner.** Target: native 1.5.0, not to be hurried.
-- **Versions in development:** Mobile 0.7.5 and Desk, both heading for 1.5.0 with one build counter (45; the phone still has 44; installing ends its sign-in, one touch on the Google account brings it back); the extension 1.4.10 (manifest 1.9.15) on its own track. Not releases. Before a build goes on a device: `scripts/version.py build "why"`. `docs/versioning.md`.
+- **Versions in development:** Mobile 0.7.6 and Desk, both heading for 1.5.0 with one build counter (47, on the phone since 2026-12-28; installing ends its sign-in, one touch on the Google account brings it back); the extension 1.4.11 (manifest 1.9.16) on its own track. Not releases. Before a build goes on a device: `scripts/version.py build "why"`. `docs/versioning.md`.
 - **The owner's machines:** Chrome loads `NexusExtension/` of the main checkout every day: never ask to Remove it; Reload. The stable Desk is **1.4.3 (build 20)**; beside it Nexus Desk Dev with data of its own (`NexusDesk-Live`).
   On the phone: Nexus Dev, Enhanced Schoology (both in use, neither to be removed) and Nexus One Dev. Three is all a free Apple account allows. Private copies in `~/NexusBackups`.
 - **Stash:** `stash@{0}` (retired `feature/v1.4.2`) is not ours to drop. `beta-builds/` holds every package from 1.0.2.
@@ -37,7 +37,8 @@ Last updated: 2026-12-26, morning, after 0.6.1 (timer, time zones, polish), on `
 - **Nexus One, seen 2026-12-25 and 26, build 35:** App Group signed; sign-in in one touch, no password; every course and assignment, whole descriptions, a PDF; an assignment's page in the Schoology tab with the work first; a reading broken off goes on;
   the move from both older apps by their backups, compared by value, twice, nothing lost or doubled; the focus timer in the Dynamic Island and its end told to the second with the app closed; an app icon; little work for the processor (under 2 %) beside moving artwork.
   With the Mac, through iCloud Drive: joining by code, tasks added, ticked and deleted, themes, grades shared and withdrawn, each way; the Mac's changes reach a phone that lies open in about 15 seconds.
-- **Not seen, and needs the owner's hand:** the extension in Safari, widgets, Siri and Shortcuts, snoozing or answering a reminder, a second real account, the camera, icons in Dark, Clear and Tinted and after a restart, offline, background refresh, VoiceOver by ear;
+- **Nexus One, seen 2026-12-27 and 28, builds 45 to 47:** course pictures the same everywhere; marks from Nexus to Schoology's page and back; Safari on the real Schoology with several tabs, both ways; themes, also with a page left open; two Shortcuts.
+- **Not seen, and needs the owner's hand:** a discussion, widgets, Siri, snoozing or answering a reminder, a second real account, the camera, icons in Dark, Clear and Tinted and after a restart, offline, background refresh, VoiceOver by ear;
   Desk's widgets in the widget gallery. **All of it is in one list: `phone-session.md`**, with what is done ticked.
 - **Never tried, on purpose:** handing in work, posting.
 - A Google school asks for one touch after the app was fully closed. Schoology's session is a cookie without a date; `WebStores` holds each account's store while the app runs. Never make a `WKWebsiteDataStore(forIdentifier:)` elsewhere: letting go of

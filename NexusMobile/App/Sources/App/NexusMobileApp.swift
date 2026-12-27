@@ -79,6 +79,7 @@ struct RootView: View {
         }
         .onChange(of: model.wantsSetup) { _, w in guard w else { return }; model.wantsSetup = false; Task { try? await Task.sleep(for: .milliseconds(model.book.current == nil ? 0 : 700)); showsSetup = true } }      // once the settings are out of the way
         .preferredColorScheme(follows ? nil : look.dark ? .dark : .light)
+        .environment(\.systemIsDark, systemIsDark)
         .task {
             #if DEBUG
             if Launch.has("signin-report") { await SignInReport.run(model) }

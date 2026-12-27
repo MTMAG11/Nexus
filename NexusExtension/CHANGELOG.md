@@ -2,6 +2,11 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## 1.4.11, in development (manifest 1.9.16), not released: on `feature/mobile-alpha`
+
+- Schoology draws the envelope and the bell in its header in dark grey, which a dark theme left on dark. The dark lines of small icons are drawn in light now; their colours, masks and larger drawings stay as they are. Nothing stored changes.
+- Going back to "Automatic" in Nexus or Nexus Desk now takes the theme off Schoology too. It arrived as "no theme", which was taken for nothing to say, and the old theme stayed. Where no theme was ever shared, "no theme" still changes nothing.
+
 ## 1.4.10, in development (manifest 1.9.15), not released: on `feature/mobile-alpha`
 
 - The colours, default pictures and time zone that only the dashboard can work out went to the app from the extension's own page alone, never from the dashboard on Schoology's page. Most people only ever open the second, and on a

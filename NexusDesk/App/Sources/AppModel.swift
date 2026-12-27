@@ -677,7 +677,7 @@ final class AppModel {
     func deletePreset(_ p: ThemePreset) {
         edit { d in
             if let i = d.presets.firstIndex(where: { $0.presetID == p.presetID }) { d.presets[i].deletedAt = Date(); d.presets[i].modifiedAt = Date() }
-            if d.preferences.look?.theme == p.presetID { d.preferences.look?.theme = nil }
+            if d.preferences.look?.theme == p.presetID { d.preferences.look?.theme = "system" }
         }
     }
 

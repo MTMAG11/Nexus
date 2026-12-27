@@ -4,6 +4,7 @@
 <pre id="out">running</pre>
 <div id="wrapper"><div id="header"><a class="profile" href="/user/1/info">Me</a> <a id="msgs" href="/messages">Messages</a></div>
 <div id="body"><div id="schoology-content" style="background:#fff;color:#000"><h1>Native Schoology content</h1><a id="native-link" href="#">Native link</a>
+<div id="icons" style="background:#fff"><svg width="24" height="24" viewBox="0 0 24 24"><defs><clipPath id="cut"><path id="ink-cut" fill="#333" d="M0 0h24v24H0z"/></clipPath></defs><path id="ink-dark" fill="#333333" d="M2 2h20v20H2z"/><path id="ink-line" fill="none" stroke="#333" d="M2 2h20"/><path id="ink-blue" fill="#0677ba" d="M4 4h6v6H4z"/></svg><svg width="0" height="0" style="position:absolute"><symbol id="kept" viewBox="0 0 24 24"><path id="ink-kept" fill="#333" d="M2 2h20v20H2z"/><path id="ink-kept-blue" fill="#0677ba" d="M4 4h6v6H4z"/></symbol></svg><svg width="24" height="24"><use xlink:href="#kept"/></svg><svg width="200" height="120"><path id="ink-drawing" fill="#333" d="M0 0h200v120H0z"/></svg></div>
 <div id="white-card" style="background:#ffffff;color:#111111;border:1px solid #dddddd;padding:4px">A native card</div><img id="pic" alt="" width="4" height="4" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="><div style="background:#fff"><div id="hairline" style="background:url(data:image/gif;base64,R0lGODlhAQABAAAAACw=) repeat-y 71% 0"><p id="post" style="color:#333">A post in a group</p></div></div><div id="band" style="background:#f4f4f4 url(data:image/gif;base64,R0lGODlhAQABAAAAACw=) repeat-x"><b id="band-title" style="color:#333">Messages</b></div><div id="tab" style="background:#dcdcdc url(data:image/gif;base64,R0lGODlhAQABAAAAACw=) repeat-x;color:#333">School Groups</div><div id="row" style="border-bottom:1px solid #eee">A row</div><div style="background:#fff"><div id="photo" style="background:url(data:image/gif;base64,R0lGODlhAQABAAAAACw=) center/cover"><p id="on-photo" style="color:#222">Words on a photograph</p></div></div></div></div><div id="footer">Footer</div></div>
 <script>
 const listeners = [], mem = {}, sent = [];
@@ -175,15 +176,23 @@ check('the page body takes the theme background', [seen.midnight.body, seen['nex
 check('native white cards take the theme surface in a dark theme, and stay readable', [seen.midnight.card, seen['nexus-light'].card], ['rgb(10, 10, 14)', 'rgb(255, 255, 255)']);
 settings({ mode: 'enhanced', themeId: 'midnight' }); await apply();
 check('images are never recoloured or filtered', [getComputedStyle(document.getElementById('pic')).filter, document.getElementById('pic').hasAttribute('data-nx-bg')], ['none', false]);
-check('Schoology’s own markup was not edited (only reversible attributes were added)', document.getElementById('schoology-content').outerHTML.replace(/ data-nx-(bg|fg|bd|flat)="[^"]*"/g, '') === nativeBefore, true);
+check('Schoology’s own markup was not edited (only reversible attributes were added)', document.getElementById('schoology-content').outerHTML.replace(/ data-nx-(bg|fg|bd|flat|ink)="[^"]*"/g, '') === nativeBefore, true);
 const colourOf = (id) => getComputedStyle(document.getElementById(id)).color, dressed = (id) => { const c = getComputedStyle(document.getElementById(id)); return [c.backgroundColor, c.backgroundImage]; };
 // Seen on a real school, 2026-12-27: a column's hairline is a picture behind the whole page, so every post in a group stayed dark on dark.
 check('words beside a decorative hairline are readable', NexusRecolor.lum(NexusRecolor.parseColor(colourOf('post'))) > 0.5, true);
 check('a light band with shading takes the theme, and its title is readable', [...dressed('band'), NexusRecolor.lum(NexusRecolor.parseColor(colourOf('band-title'))) > 0.5], ['rgb(20, 20, 27)', 'none', true]);
 check('a shaded tab and the lower line of a row take the theme', [...dressed('tab'), NexusRecolor.lum(NexusRecolor.parseColor(colourOf('tab'))) > 0.5, NexusRecolor.lum(NexusRecolor.parseColor(getComputedStyle(document.getElementById('row')).borderBottomColor)) < 0.2], ['rgb(20, 20, 27)', 'none', true, true]);
 check('words on a photograph, and the photograph, stay as they are', [colourOf('on-photo'), dressed('photo')[1].startsWith('url(')], ['rgb(34, 34, 34)', true]);
+// Seen on a real school, 2026-12-27: the envelope and the bell in Schoology's header were dark grey on dark.
+const inked = (id, k = 'fill') => { const c = NexusRecolor.parseColor(getComputedStyle(document.getElementById(id))[k]); return !!c && NexusRecolor.lum(c) > 0.3; };
+check('the dark lines of a small icon are drawn in light', [inked('ink-dark'), inked('ink-line', 'stroke'), getComputedStyle(document.getElementById('ink-line')).fill], [true, true, 'none']);
+check('so is a drawing kept once and pointed at, which is how Schoology does it', [inked('ink-kept'), getComputedStyle(document.getElementById('ink-kept-blue')).fill], [true, 'rgb(6, 119, 186)']);
+check('an icon keeps its colours; masks and drawings are left alone', [getComputedStyle(document.getElementById('ink-blue')).fill, inked('ink-cut'), inked('ink-drawing')], ['rgb(6, 119, 186)', false, false]);
+settings({ mode: 'enhanced', themeId: 'nexus-light' }); await apply();
+check('on a light theme an icon stays dark', getComputedStyle(document.getElementById('ink-dark')).fill, 'rgb(51, 51, 51)');
+settings({ mode: 'enhanced', themeId: 'midnight' }); await apply();
 settings({ mode: 'classic' }); await apply();
-check('switching to classic removes every theme change', [html.hasAttribute('data-nexus-mode'), varsSet(), document.querySelectorAll('[data-nx-bg],[data-nx-fg],[data-nx-bd],[data-nx-flat]').length], [false, 0, 0]);
+check('switching to classic removes every theme change', [html.hasAttribute('data-nexus-mode'), varsSet(), document.querySelectorAll('[data-nx-bg],[data-nx-fg],[data-nx-bd],[data-nx-flat],[data-nx-ink]').length], [false, 0, 0]);
 
 // ---- 6. Theme change on the workspace keeps the screen, scroll and route
 settings({ mode: 'enhanced', themeId: 'nexus-light' }); globalThis.__nexusTestPath = '/home'; await fresh();

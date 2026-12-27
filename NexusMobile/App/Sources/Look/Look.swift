@@ -64,6 +64,9 @@ struct Ground: View {
 }
 
 private struct LookKey: EnvironmentKey { static let defaultValue = Look(Themes.builtin[0]) }
+private struct SystemDarkKey: EnvironmentKey { static let defaultValue = false }
+/// The phone's own setting. `colorScheme` is what the theme that is on makes of it, so it cannot say what "Automatic" would look like.
+extension EnvironmentValues { var systemIsDark: Bool { get { self[SystemDarkKey.self] } set { self[SystemDarkKey.self] = newValue } } }
 extension EnvironmentValues { var look: Look { get { self[LookKey.self] } set { self[LookKey.self] = newValue } } }
 
 /// The one box on a screen. Never one inside another.

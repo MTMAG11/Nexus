@@ -73,7 +73,7 @@ public extension AppData {
     /// Puts a theme on. One made with artwork brings its own accent, so an accent chosen for every theme gives way to it.
     mutating func wear(_ theme: ThemeSpec?, dressing covers: Bool = false) {
         var l = preferences.look ?? LookState()
-        l.theme = theme?.id; if theme?.art != nil { l.accent = nil }
+        l.theme = theme?.id ?? "system"; if theme?.art != nil { l.accent = nil }
         preferences.look = l
         guard covers, let theme else { return }
         for (id, ref) in dress(theme) { if let i = courses.firstIndex(where: { $0.id == id }) { courses[i].cover = ref; courses[i].coverArt = nil; courses[i].coverStyle = nil } }

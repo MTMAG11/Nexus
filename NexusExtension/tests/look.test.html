@@ -180,6 +180,20 @@
     check('the other device takes the theme, the accent and the preset', s2.themeId === 'paper' && s2.overrides.accent === '#aa5500' && s2.customThemes.some((t) => t.id === made.id && t.name === 'Exam week'), s2.customThemes);
     check('and does not stamp what it took as its own change', Object.values((await d2.store.getLook()).values).every((e) => e.at[2] === 'ext-1'));
 
+    // Seen on a real phone, 2026-12-27: back to "Automatic" in Nexus, and Schoology kept the theme from before. Older Desk versions say it with null.
+    const themeAt = (await d2.store.getLook()).values['app:look|theme'].at[0], said = (value, n) => ({ key: L.LOOK_KEY, field: 'theme', value, at: [themeAt + n, 0, 'desk-1'] });
+    const trial = await device('ext-3');
+    {
+      await trial.store.absorbLook([said(null, 1)]);
+      check('no theme ever shared: nothing said is nothing meant', (await trial.store.getSettings()).themeId === NexusSettings.sanitize({}).themeId);
+      await trial.store.setSettings((s) => ({ ...s, themeId: 'rose' })); await trial.store.absorbLook([said(null, 2)]);
+      check('nor does it take off a theme chosen here', (await trial.store.getSettings()).themeId === 'rose');
+      await trial.store.absorbLook([said('paper', 3)]); await trial.store.absorbLook([said(null, 4)]);
+      check('a theme taken off on the other side is taken off here', (await trial.store.getSettings()).themeId === 'system');
+      await trial.store.absorbLook([said('paper', 5)]); await trial.store.absorbLook([said('system', 6)]);
+      check('Automatic said outright arrives', (await trial.store.getSettings()).themeId === 'system');
+    }
+
     // rename on the second device, delete on the first while apart: the delete is a value and travels
     await d2.store.setSettings((s) => ({ ...s, customThemes: s.customThemes.map((t) => (t.id === made.id ? { ...t, name: 'Exams' } : t)) }));
     check('renaming a preset stamps the name only', (await d2.store.getLook()).values['pre:' + made.id + '|name'].at[2] === 'ext-2' && (await d2.store.getLook()).values['pre:' + made.id + '|theme'].at[2] === 'ext-1');

@@ -49,10 +49,15 @@ import NexusCore
         super.init(); watchTheLine(); Task { await open(p) }
     }
     /// Something changed in Nexus: the extension asks for it now instead of at its next round.
-    func tell() { ports.removeAll { $0.isDisconnected }; for p in ports { p.sendMessage(["changed": true]) { _ in } } }
+    /// Its background page sleeps when nothing happens, and one that sleeps hears nothing: it is woken first. Beginning again, it asks by itself.
+    func tell() {
+        context?.loadBackgroundContent { [weak self] _ in
+            guard let self else { return }
+            ports.removeAll { $0.isDisconnected }; for p in ports { p.sendMessage(["changed": true]) { _ in } }
+        }
+    }
     /// Somebody is listening.
     var tells: Bool { ports.contains { !$0.isDisconnected } }
-    /// Its background page sleeps when nothing happens.
     func wake() { context?.loadBackgroundContent { _ in } }
     func end() { shut() }
 

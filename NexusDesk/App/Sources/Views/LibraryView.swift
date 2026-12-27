@@ -130,7 +130,7 @@ extension AppModel {
     func star(_ key: String) { edit { var l = $0.preferences.look ?? LookState(); l.star(key); $0.preferences.look = l } }
     func applyTrying(covers: Bool) {
         guard let id = tryingTheme else { return }
-        edit { if let t = Themes.builtin.first(where: { $0.id == id }) { $0.wear(t, dressing: covers) } else { var l = $0.preferences.look ?? LookState(); l.theme = id == "system" ? nil : id; $0.preferences.look = l } }
+        edit { if let t = Themes.builtin.first(where: { $0.id == id }) { $0.wear(t, dressing: covers) } else { var l = $0.preferences.look ?? LookState(); l.theme = id; $0.preferences.look = l } }
         tryingTheme = nil
     }
     /// Takes a picture into the library: a small GIF as it is, anything else as a JPEG no larger than it needs to be.

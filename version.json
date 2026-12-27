@@ -1,13 +1,13 @@
 {
   "extension": {
-    "public": "1.4.10",
-    "manifest": "1.9.15",
+    "public": "1.4.11",
+    "manifest": "1.9.16",
     "stage": "development"
   },
   "native": {
     "target": "1.5.0",
-    "mobile": "0.7.5",
-    "build": 45,
+    "mobile": "0.7.6",
+    "build": 47,
     "stage": "development"
   },
   "milestones": {
@@ -98,7 +98,13 @@
       {
         "version": "0.7.5",
         "date": "2026-12-27",
-        "note": "a course nobody chose a picture for has the same one in Nexus, in the Schoology tab and in the browser"
+        "note": "a course nobody chose a picture for has the same one in Nexus, in the Schoology tab and in the browser",
+        "commit": "b475b25"
+      },
+      {
+        "version": "0.7.6",
+        "date": "2026-12-27",
+        "note": "past work nobody knows the state of is no longer called late; a Schoology page left open follows a change of look; Automatic reaches Schoology"
       }
     ],
     "extension": [
@@ -141,7 +147,14 @@
         "version": "1.4.10",
         "date": "2026-12-27",
         "manifest": "1.9.15",
-        "note": "the dashboard on Schoology's page hands its default course pictures, colours and time zone to the app; before, only the extension's own page did; reading begins at once after signing in"
+        "note": "the dashboard on Schoology's page hands its default course pictures, colours and time zone to the app; before, only the extension's own page did; reading begins at once after signing in",
+        "commit": "b475b25"
+      },
+      {
+        "version": "1.4.11",
+        "date": "2026-12-27",
+        "manifest": "1.9.16",
+        "note": "small icons drawn in dark grey, such as the envelope and the bell in Schoology's header, are readable in dark themes; Automatic chosen in Nexus takes the old theme off"
       }
     ]
   },
@@ -260,6 +273,16 @@
       "build": 45,
       "date": "2026-12-27",
       "note": "0.7.5: default course pictures match, with extension 1.4.10"
+    },
+    {
+      "build": 46,
+      "date": "2026-12-27",
+      "note": "0.7.6: what the long session on the real phone showed, with extension 1.4.11"
+    },
+    {
+      "build": 47,
+      "date": "2026-12-28",
+      "note": "0.7.6: going back to Automatic reaches Schoology"
     }
   ],
   "history": [

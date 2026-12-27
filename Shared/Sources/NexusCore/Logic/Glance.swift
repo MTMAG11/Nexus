@@ -13,8 +13,10 @@ public struct Glance: Codable, Equatable, Sendable {
         public var due: Date?, day: LocalDate?, hasTime: Bool, isTest: Bool, isStarred: Bool, isMissing: Bool
         /// From when it is late.
         public var late: Date?
-        public init(id: String, title: String, course: String, colorHex: String, due: Date?, day: LocalDate?, hasTime: Bool, isTest: Bool, isStarred: Bool, isMissing: Bool, late: Date?) {
-            (self.id, self.title, self.course, self.colorHex, self.due, self.day) = (id, title, course, colorHex, due, day); (self.hasTime, self.isTest, self.isStarred, self.isMissing, self.late) = (hasTime, isTest, isStarred, isMissing, late)
+        /// When that has come, nothing says whether it was handed in: it is then neither late nor due, as in every list ("Check status").
+        public var unsure: Bool?
+        public init(id: String, title: String, course: String, colorHex: String, due: Date?, day: LocalDate?, hasTime: Bool, isTest: Bool, isStarred: Bool, isMissing: Bool, late: Date?, unsure: Bool? = nil) {
+            (self.id, self.title, self.course, self.colorHex, self.due, self.day) = (id, title, course, colorHex, due, day); (self.hasTime, self.isTest, self.isStarred, self.isMissing, self.late, self.unsure) = (hasTime, isTest, isStarred, isMissing, late, unsure)
         }
     }
     /// The theme, as far as a widget wears it.
@@ -66,10 +68,11 @@ public struct Glance: Codable, Equatable, Sendable {
             return Stop(id: i.id, title: i.title, room: i.subtitle, colorHex: i.colorHex, start: i.start, end: i.end, isClass: false, course: nil) }
         g.stops.sort { ($0.start, $0.id) < ($1.start, $1.id) }
         let open = WorkList.items(d, now: now, calendar: calendar).filter { e in !e.isDone && !e.isSettled && (e.isStarred || e.isMissing || e.isOverdue || e.day.map { $0 < today.adding(days: days) } == true) }
+        let unsure = Set(d.assignments.lazy.filter(\.isUnverifiedPast).map { WorkEntry.Ref.assignment($0.id) })
         g.due = open.sorted { ($0.day ?? .distant, $0.due ?? .distantFuture, $0.title) < ($1.day ?? .distant, $1.due ?? .distantFuture, $1.title) }.prefix(80).map { e in
             let c = name(e.courseID), id: String; switch e.id { case .assignment(let a): id = "assignment/\(a)"; case .task(let t): id = "task/\(t)" }
             return Due(id: id, title: e.title, course: c.map { $0.nickname ?? $0.name } ?? "", colorHex: c?.colorHex ?? "", due: e.due, day: e.day, hasTime: e.hasTime, isTest: e.isAssessment, isStarred: e.isStarred, isMissing: e.isMissing,
-                       late: e.hasTime ? e.due : e.day.map { $0.adding(days: 1).instant(minute: 0, in: zone) }) }
+                       late: e.hasTime ? e.due : e.day.map { $0.adding(days: 1).instant(minute: 0, in: zone) }, unsure: unsure.contains(e.id) ? true : nil) }
         return g
     }
 
@@ -92,8 +95,9 @@ public struct Glance: Codable, Equatable, Sendable {
         m.next = stops.first { $0.start > now }; m.nextIsToday = m.next.map { LocalDate($0.start, zone: z) == today } ?? false
         m.ahead = stops.filter { $0.end > now && LocalDate($0.start, zone: z) == today }
         if m.ahead.isEmpty, let n = m.next { m.aheadDay = LocalDate(n.start, zone: z); m.ahead = stops.filter { LocalDate($0.start, zone: z) == m.aheadDay } }
-        m.late = due.filter { $0.isMissing || $0.late.map { $0 <= now } == true }
-        m.due = due.filter { d in !m.late.contains { $0.id == d.id } }; m.dueToday = m.due.filter { $0.day == today }.count
+        let past = due.filter { $0.isMissing || $0.late.map { $0 <= now } == true }
+        m.late = past.filter { $0.isMissing || $0.unsure != true }
+        m.due = due.filter { d in !past.contains { $0.id == d.id } || d.isStarred && !m.late.contains { $0.id == d.id } }; m.dueToday = m.due.filter { $0.day == today }.count
         return m
     }
     /// How much is due on each of the next seven days.

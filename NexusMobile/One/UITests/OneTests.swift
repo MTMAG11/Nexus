@@ -118,6 +118,20 @@ final class OneTests: PhoneCase {
         tab("Today"); app.buttons["settings"].tap(); press("appearance"); wear("nexus-dark"); app.buttons["Close"].firstMatch.tapIfThere(); app.navigationBars.buttons.firstMatch.tap(); app.buttons["Done"].tap()
         tab("Schoology"); sleep(5); shot("dark"); again(schools); tab("Schoology"); web("Life", 25, "kept"); XCTAssertFalse(app.webViews.textFields["Username"].exists); shot("again")
     }
+    /// The extension's background sleeps after two minutes without anything to do. A look chosen after that reaches a page that was left open all the same.
+    func testAPageLeftOpenFollowsAfterAPause() {
+        func dark() -> Bool {
+            guard let i = XCUIScreen.main.screenshot().image.cgImage?.cropping(to: { let g = $0; return CGRect(x: g.width / 60, y: g.height / 2, width: 1, height: 1) }(XCUIScreen.main.screenshot().image.cgImage!)) else { return false }
+            var p = [UInt8](repeating: 0, count: 4); let c = CGContext(data: &p, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            c?.draw(i, in: CGRect(x: 0, y: 0, width: 1, height: 1)); return Int(p[0]) + Int(p[1]) + Int(p[2]) < 240
+        }
+        enter(); tab("Schoology"); web("World History", 25); sleep(5); XCTAssertFalse(dark(), "light to begin with"); tab("Today"); sleep(150)
+        app.buttons["settings"].tap(); press("appearance"); wear("nexus-dark"); app.buttons["Close"].firstMatch.tapIfThere(); app.navigationBars.buttons.firstMatch.tap(); app.buttons["Done"].tap()
+        tab("Schoology"); var there = false; for _ in 0..<10 where !there { there = dark(); if !there { sleep(1) } }; shot("after-a-pause"); XCTAssertTrue(there, "the page left open wears the new look")
+        // And back: "Automatic" is a choice too, not the absence of one. The simulator is light.
+        tab("Today"); app.buttons["settings"].tap(); press("appearance"); wear("system"); app.buttons["Close"].firstMatch.tapIfThere(); app.navigationBars.buttons.firstMatch.tap(); app.buttons["Done"].tap()
+        tab("Schoology"); for _ in 0..<10 where there { there = dark(); if there { sleep(1) } }; shot("automatic-again"); XCTAssertFalse(there, "the page follows back to Automatic")
+    }
     /// Another person on the same phone: their own sign-in, their own Schoology, their own marks. Signing out of one leaves the other alone.
     func testTwoPeopleAndSigningOut() {
         enter(); tab("Schoology"); web("World History", 25)

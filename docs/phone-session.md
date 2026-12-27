@@ -1,6 +1,6 @@
 # One session on the real iPhone
 
-Everything that only the owner's phone can answer, in one order. About an hour; stop after any part and go on another day. Tick as you go. ✓ = seen on 2026-12-25, 26 (build 35) or 27 (builds 36 to 39); it need not be done again.
+Everything that only the owner's phone can answer, in one order. About an hour; stop after any part and go on another day. Tick as you go. ✓ = seen on 2026-12-25, 26 (build 35) or 27 (builds 36 to 46); it need not be done again.
 
 **Bring:** the iPhone with a cable, this Mac, ten minutes near the Mac for part 1. **Nothing here** hands in work, sends a message, removes either older app or changes their data.
 The agent runs the commands and can look and touch for itself: Xcode's Device Hub (View Screen) shows the unlocked phone, and takes taps and drags while its window is on the desktop in use. The owner does every password, permission, Apple prompt and switch in iOS Settings.
@@ -40,8 +40,8 @@ This is a copy. The final move is an update in place that copies nothing (`NEXUS
 | | Do | Right when |
 |---|---|---|
 | (✓) 4.1 | Open an assignment with a file, a course, Messages, Notifications, a discussion. **Change and hand in nothing** | Pages open and fit; back leads back (✓ assignment, file, course, messages, groups, 2026-12-27; notifications and a course's own settings for them, build 43; a discussion not opened) |
-| 4.2 | Mark something of your own done, in the native list; look in the Schoology tab. Then the other way round | Follows within seconds |
-| 4.3 | Appearance: scroll all the artwork, try two themes, put one on | Smooth, not warm |
+| ✓ 4.2 | Mark something of your own done, in the native list; look in the Schoology tab. Then the other way round | Follows within seconds |
+| ✓ 4.3 | Appearance: scroll all the artwork, try two themes, put one on | Smooth (✓), not warm (for the owner to feel) |
 | 4.4 | *Owner's own hand, if wanted:* airplane mode on, open the app, look around, add a task, off again | What was read is there; it goes on by itself |
 
 The agent notes the app's memory with the Schoology tab open (Xcode › Debug › Attach). It has only been measured in a simulator.
@@ -50,11 +50,11 @@ The agent notes the app's memory with the Schoology tab open (Xcode › Debug �
 
 | | Do | Right when |
 |---|---|---|
-| (✓) 5.1 | iOS Settings › Apps › Safari › Extensions: the one from Nexus One on, allowed for the school's address | Schoology in Safari has the new look |
-| (✓) 5.2 | Sign in there (Safari keeps its own sign-in) | Marks and look from the app arrive |
-| (✓) 5.3 | Mark something in Safari, open Nexus One | It is marked |
+| ✓ 5.1 | iOS Settings › Apps › Safari › Extensions: the one from Nexus One on, allowed for the school's address | Schoology in Safari has the new look |
+| ✓ 5.2 | Sign in there (Safari keeps its own sign-in) | Marks and look from the app arrive |
+| ✓ 5.3 | Mark something in Safari, open Nexus One | It is marked; another Safari tab left open has it too, and taking it back in Nexus reaches Safari |
 
-(✓) in this part: the owner did it and said "it seems to be working", 2026-12-27, build 40; not seen by the agent.
+Seen on 2026-12-27, build 45, on the real Schoology. The extension had been switched off in Safari; the owner agreed to it being on, always, for the school's own address and no other.
 
 ## 6. Widgets (5 min)
 
@@ -73,7 +73,7 @@ The agent notes the app's memory with the Schoology tab open (Xcode › Debug �
 | ✓ 7.3 | Settings › Reminders on, allow. A task due in a few minutes | The reminder comes once, on time (✓ to the second, 2026-12-27, app in the background) |
 | 7.4 | **Swipe the app closed first**, then hold the next reminder and touch **Mark done** | Done, and the app has not crashed. (It did until 2026-12-25) |
 | 7.5 | The same with "In an hour", then open and close the app | It still comes in an hour |
-| 7.6 | Shortcuts app › Nexus One: What's Due, Next Class, Add a Task, Focus. Say one to Siri | Each answers |
+| (✓) 7.6 | Shortcuts app › Nexus One: What's Due, Next Class, Add a Task, Focus. Say one to Siri | Each answers (✓ all offered; What's Due and Next Class answered, 2026-12-27; not Siri) |
 
 ## 8. The phone and the Mac (10 min)
 

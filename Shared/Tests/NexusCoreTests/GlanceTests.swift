@@ -25,6 +25,15 @@ final class GlanceTests: XCTestCase {
         XCTAssertEqual(g.week(morning).map(\.due.count), [1, 1, 0, 0, 0, 0, 0])
         XCTAssertFalse(g.moment(at("2026-10-20", 600)).isKnown, "it says so instead of showing an old plan")
     }
+    /// Work read from Schoology whose deadline passed without a word is "Check status" in every list: no widget and no shortcut calls it late.
+    func testWhatNobodyKnowsIsNotCalledLate() {
+        func read(_ t: String, _ due: Date, late: Bool = false) -> Assignment { var a = work(t, due); a.school = SchoologyInfo(); var s = SourceState(firstSeen: at("2026-10-01", 0)); s.outstanding = late ? true : nil; a.sources["browserExtension"] = s; return a }
+        var d = year(); d.assignments = [read("Unknown", at("2026-10-01", 600)), read("Known", at("2026-10-01", 600), late: true), read("At three", at("2026-10-05", 900))]
+        let g = Glance.make(d, now: at("2026-10-05", 420), calendar: cal), m = g.moment(at("2026-10-05", 420)), after = g.moment(at("2026-10-05", 901))
+        XCTAssertEqual(m.late.map(\.title), ["Known"]); XCTAssertEqual(m.due.map(\.title), ["At three"]); XCTAssertEqual(after.late.map(\.title), ["Known"]); XCTAssertEqual(after.due, [])
+        XCTAssertEqual(WorkList.groups(WorkList.items(d, now: at("2026-10-05", 901), calendar: cal), now: at("2026-10-05", 901), calendar: cal).first { $0.kind == .past }?.items.count, 2)
+        d.assignments[0].priorityDay = at("2026-10-05", 420); XCTAssertEqual(Glance.make(d, now: at("2026-10-05", 420), calendar: cal).moment(at("2026-10-05", 420)).due.map(\.title), ["Unknown", "At three"], "picked for today it stays")
+    }
     func testBreaksAndCancelledClassesReachWidgetsAndDeadlinesStay() {
         var d = year(); d.assignments = [work("Essay", at("2026-12-28", 1439))]
         SchoolDays.close("Winter break", from: day("2026-12-21"), to: day("2027-01-08"), in: &d, zone: la)

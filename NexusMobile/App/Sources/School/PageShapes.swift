@@ -18,6 +18,7 @@ import NexusCore
         if let t = tab?(), let r = try? await t.evaluateJavaScript(Self.scrolls, in: nil, contentWorld: .defaultClient) as? String { said += "TAB " + r + "\n\n" }
         if let t = tab?(), let r = try? await t.evaluateJavaScript(Self.light, in: nil, contentWorld: .defaultClient) as? String { said += "LIGHT " + r + "\n\n" }
         if let t = tab?(), let r = try? await t.evaluateJavaScript(Self.boxes, in: nil, contentWorld: .defaultClient) as? String { said += "BOXES " + r + "\n\n" }
+        if let t = tab?(), let r = try? await t.evaluateJavaScript(Self.icons, in: nil, contentWorld: .defaultClient) as? String { said += "ICONS " + r + "\n\n" }
         if let t = tab?(), let r = try? await t.callAsyncJavaScript(Self.knob, arguments: [:], in: nil, contentWorld: .page) as? String { said += "KNOB " + r + "\n\n" }
         if onlyTab { write(said); session.close(); return }
         do {
@@ -40,6 +41,12 @@ import NexusCore
         const t = rgb(c.color); if (t !== null && t < 70 && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) out.add('dark words ' + way + size);
         if (b.right > innerWidth + 4 || b.left < -4) out.add('off the side ' + way + ' ' + Math.round(b.left) + '..' + Math.round(b.right) + ' of ' + innerWidth); }
       return location.pathname.replace(/\\d+/g, '0') + '\\n' + [...out].slice(0, 140).join('\\n'); })()
+    """
+    /// How the pictures in Schoology's own header are drawn: elements, classes and colours.
+    private static let icons = """
+    (() => { const out = [], cls = (e) => [...e.classList].map((c) => '.' + c.replace(/\\d{3,}/g, '0')).join('');
+      for (const e of document.querySelectorAll('#header svg, #header svg *, #header img, #header i, #header use')) { const c = getComputedStyle(e); out.push(e.tagName + cls(e) + ' in ' + e.parentElement.tagName + cls(e.parentElement) + ' [' + [...e.attributes].filter((a) => !/^(d|src|alt|title|aria-label|points)$/.test(a.name)).map((a) => a.name + '=' + a.value.replace(/\\d{3,}/g, '0').slice(0, 40)).join(' ') + '] fill ' + c.fill + ' stroke ' + c.stroke + ' colour ' + c.color + ' size ' + c.width + 'x' + c.height + ' filter ' + c.filter + ' ' + (c.backgroundImage === 'none' ? '' : 'picture')); }
+      return out.slice(0, 80).join('\\n'); })()
     """
     /// Where the parts of a page stand and what room they take: elements, classes and measures, never words.
     private static let boxes = """

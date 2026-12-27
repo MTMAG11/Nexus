@@ -14,6 +14,9 @@ worker = open(os.path.join(src, 'src', 'background.js')).read(); imports = re.fi
 page = re.findall(r'src="([^"]+)"', open(os.path.join(src, 'src', 'offscreen.html')).read())
 m['background'] = {'scripts': ['src/' + f for f in ['shim.js', *imports, *[f for f in page if f not in imports], 'background.js', 'phone-link.js']], 'persistent': False}
 m['content_scripts'][1]['js'].append('src/phone.js')
+# Safari on a phone shows the popup as wide as the phone. In Chrome its window takes the size of what is in it.
+p = os.path.join(out, 'src', 'popup.html'); s = open(p).read(); old = 'html,body{margin:0}'; assert s.count(old) == 1, 'popup.html changed: look at this script'
+open(p, 'w').write(s.replace(old, old + '#root{width:auto!important;min-width:340px;box-sizing:border-box}'))
 # On a phone the other half is called Nexus, not Nexus Desk. The history of versions keeps its words.
 for f in ('ui/views-settings.js', 'ui/views-calendar.js', 'ui/views-schedule.js', 'background.js'):
     p = os.path.join(out, 'src', f); lines = open(p).read().split('\n')

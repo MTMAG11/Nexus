@@ -77,7 +77,7 @@ extension MobileModel {
 private struct IconGrid: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.systemIsDark) private var systemIsDark
     @AppStorage("iconMatches") private var matches = false
     @State private var worn = HomeIcon.now
     @State private var problem: String?
@@ -97,7 +97,7 @@ private struct IconGrid: View {
                 }
                 .padding(.horizontal, 16)
                 Toggle("Match the theme", isOn: $matches).foregroundStyle(look.ink).padding(.horizontal, 16).accessibilityIdentifier("icon-matches")
-                    .onChange(of: matches) { if matches { wear(AppIcons.matching(model.theme(model.data.preferences.look?.theme ?? "system", dark: scheme == .dark))) } }
+                    .onChange(of: matches) { if matches { wear(AppIcons.matching(model.theme(model.data.preferences.look?.theme ?? "system", dark: systemIsDark))) } }
             }
             if let problem { Text(problem).font(.callout).foregroundStyle(look.warning).padding(.horizontal, 16) }
             ForEach(AppIcons.shelves, id: \.self) { s in
@@ -198,10 +198,10 @@ private struct ThemeGrid: View {
 private struct ThemeCell: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.systemIsDark) private var systemIsDark
     var id: String, open: () -> Void
     var body: some View {
-        let spec = model.theme(id, dark: scheme == .dark), name = model.themeName(id), chosen = (model.data.preferences.look?.theme ?? "system") == id, star = model.isStarred("theme:" + id)
+        let spec = model.theme(id, dark: systemIsDark), name = model.themeName(id), chosen = (model.data.preferences.look?.theme ?? "system") == id, star = model.isStarred("theme:" + id)
         Button(action: open) {
             VStack(alignment: .leading, spacing: 6) {
                 Small(spec: spec).frame(height: 126).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -235,15 +235,15 @@ private struct ThemeCell: View {
 /// A theme over the whole screen, on the student's own day. Sideways to the next one.
 struct ThemeStage: View {
     @Environment(MobileModel.self) private var model
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.systemIsDark) private var systemIsDark
     @Environment(\.dismiss) private var dismiss
     var list: [String]
     @State private var at: String?
     @AppStorage("dressCourses") private var covers = true
     init(list: [String], first: String) { self.list = list; _at = State(initialValue: first) }
     var body: some View {
-        let id = at ?? list.first ?? "system", spec = model.theme(id, dark: scheme == .dark), t = Look(spec), can = !model.data.dress(spec).isEmpty
-        TabView(selection: $at) { ForEach(list, id: \.self) { ThemePage(spec: model.theme($0, dark: scheme == .dark), dressed: covers, leads: $0 == id).ignoresSafeArea().tag(Optional($0)) } }
+        let id = at ?? list.first ?? "system", spec = model.theme(id, dark: systemIsDark), t = Look(spec), can = !model.data.dress(spec).isEmpty
+        TabView(selection: $at) { ForEach(list, id: \.self) { ThemePage(spec: model.theme($0, dark: systemIsDark), dressed: covers, leads: $0 == id).ignoresSafeArea().tag(Optional($0)) } }
         .tabViewStyle(.page(indexDisplayMode: .never)).background(t.ground).ignoresSafeArea()
         .overlay(alignment: .top) {
             HStack { OverPicture(symbol: "xmark", label: "Close") { dismiss() }; Spacer(); OverPicture(symbol: model.isStarred("theme:" + id) ? "star.fill" : "star", label: model.isStarred("theme:" + id) ? "Remove the star" : "Star") { model.star("theme:" + id) } }.padding(.horizontal, 12)
@@ -251,7 +251,7 @@ struct ThemeStage: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 10) {
                 HStack { Text(model.themeName(id)).font(.system(.title3, design: t.design).weight(.semibold)).accessibilityIdentifier("stage-name"); Spacer(); if can { Toggle("Course pictures too", isOn: $covers).font(.subheadline).fixedSize().accessibilityIdentifier("dress") } }.frame(minHeight: 34)
-                Button { let old = model.data.preferences.look?.theme; model.change(old == (id == "system" ? nil : id) ? nil : "Wearing \(model.themeName(id))") { $0.wear(id == "system" ? nil : spec, dressing: covers && can) }; dismiss(); if UserDefaults.standard.bool(forKey: "iconMatches") { Task { try? await Task.sleep(for: .seconds(0.6)); try? await HomeIcon.wear(AppIcons.matching(spec)) } } } label: { Text("Apply").font(.headline).foregroundStyle(t.onAccent).frame(maxWidth: .infinity, minHeight: 50).background(t.accent, in: RoundedRectangle(cornerRadius: max(8, t.corner), style: .continuous)) }
+                Button { let old = model.data.preferences.look?.theme ?? "system"; model.change(old == id ? nil : "Wearing \(model.themeName(id))") { $0.wear(id == "system" ? nil : spec, dressing: covers && can) }; dismiss(); if UserDefaults.standard.bool(forKey: "iconMatches") { Task { try? await Task.sleep(for: .seconds(0.6)); try? await HomeIcon.wear(AppIcons.matching(spec)) } } } label: { Text("Apply").font(.headline).foregroundStyle(t.onAccent).frame(maxWidth: .infinity, minHeight: 50).background(t.accent, in: RoundedRectangle(cornerRadius: max(8, t.corner), style: .continuous)) }
                     .buttonStyle(.plain).accessibilityIdentifier("apply")
             }
             .padding(.horizontal, 18).padding(.top, 12).padding(.bottom, 6).foregroundStyle(t.ink).tint(t.accent).background { t.panel.overlay(alignment: .top) { t.line.frame(height: 1) }.ignoresSafeArea() }
@@ -350,7 +350,7 @@ struct ArtGrid: View {
 struct ArtStage: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.systemIsDark) private var systemIsDark
     @Environment(\.dismiss) private var dismiss
     @State private var piece: Piece
     init(piece: Piece) { _piece = State(initialValue: piece) }
@@ -383,7 +383,7 @@ struct ArtStage: View {
                 if let a = piece.item { ToolbarItem(placement: .topBarTrailing) { Button { model.star(a.id) } label: { Label(model.isStarred(a.id) ? "Remove the star" : "Star", systemImage: model.isStarred(a.id) ? "star.fill" : "star") } } }
             }
             .safeAreaInset(edge: .bottom) {
-                Button { let ids = on, f = focus, dark = scheme == .dark, back = pages; model.change("Applied") { $0.place(piece.ref, on: ids, focus: f, behindPages: back, systemIsDark: dark) }; dismiss() } label: { Text("Apply").font(.headline).foregroundStyle(look.onAccent).frame(maxWidth: .infinity, minHeight: 50).background(on.isEmpty && !pages ? look.quiet : look.accent, in: RoundedRectangle(cornerRadius: max(8, look.corner), style: .continuous)) }
+                Button { let ids = on, f = focus, dark = systemIsDark, back = pages; model.change("Applied") { $0.place(piece.ref, on: ids, focus: f, behindPages: back, systemIsDark: dark) }; dismiss() } label: { Text("Apply").font(.headline).foregroundStyle(look.onAccent).frame(maxWidth: .infinity, minHeight: 50).background(on.isEmpty && !pages ? look.quiet : look.accent, in: RoundedRectangle(cornerRadius: max(8, look.corner), style: .continuous)) }
                     .buttonStyle(.plain).disabled(on.isEmpty && !pages).accessibilityIdentifier("apply").padding(.horizontal, 18).padding(.vertical, 8).background(look.ground)
             }
         }

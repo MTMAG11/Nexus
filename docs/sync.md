@@ -169,7 +169,7 @@ window) and only agree on these. Contract: `Contracts/look-sync-vectors.json`, r
 | `app:look` | `theme`, `accent`, `density`, `fontScale`, `backgroundArt`, `starred` (artwork ids, and themes as `theme:<id>`; at most 200), `tweaks:<theme id>`, `zone` (the school's time zone, an identifier; only when chosen, never the guess) |
 | `pre:<theme id>` | `name`, `theme` (the shared `nexus-theme` object), `deleted` |
 
-- Unset is `null`, so clearing a nickname or a cover travels like any change. A preset is never hard-deleted: `deleted: true`.
+- Unset is `null`, so clearing a nickname or a cover travels like any change. A theme is the exception: "Automatic" is sent as `system`, since 0.7.6. The extension reads a `null` theme as `system` only when a theme had been shared before (Desk up to 1.4.4 sends that). A preset is never hard-deleted: `deleted: true`.
 - A course that only just appeared (imported, restored) is not a decision and is not stamped. A value that arrives is
   applied without a stamp of the receiver's own, and only where it just won, so a restored backup is never undone.
 - First connection: the extension is authoritative for course looks and the active theme; Desk offers only its saved presets.

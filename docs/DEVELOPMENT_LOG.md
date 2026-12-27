@@ -789,3 +789,18 @@ Prompt: "Continue the remaining real-device checks. Also test Safari synchroniza
 - **Checked in the simulator:** eight tests of the combined app, 56 unit tests, the appearance tests, all eight check pages of the extension, 603 of the shared core; Desk's tests and build. `testCourseIsMine` failed once, a tap lost while a menu was opening, and passed three times after. The mark tests in Safari are the simulator's, not a phone's.
 - **GitHub:** Mobile's runs for 0.7.3 and 0.7.4 are grey because no Mac was free, not for a fault.
 - **Not yet, on the phone:** build 45 itself, and what the last entry lists. The phone was in private use, and it is not looked at then.
+
+## 2026-12-27 and 28, night: Mobile 0.7.6, builds 46 and 47, and extension 1.4.11 (Claude Opus 5.6, Claude Code)
+
+The remaining checks on the real iPhone, done by the agent through Device Hub, with the owner's leave.
+
+- **Seen to work, on the real Schoology:** default course pictures the same in Courses, in the Schoology tab and in Safari; an old assignment marked done and unmarked, from Nexus to Schoology's page and back; Safari with three tabs: a mark made in one is gone from the other's list
+  and done in Nexus, and taken back in Nexus it is back in Safari; artwork scrolls smoothly; What's Due and Next Class answer in Shortcuts; Messages. The extension was switched off in Safari; with the owner's yes it is on, for the school's own address only.
+- **Four faults, fixed:**
+  - *A Schoology page left open kept its old look.* The extension's background page sleeps when nothing happens, and one that sleeps hears nothing. It is woken first now. The first test paused 75 seconds and passed on the faulty app; with 150 it failed, and passes with the fix.
+  - *Back to Automatic never reached Schoology.* It was sent as "no theme", which the extension takes for nothing to say. Nexus and Desk send `system` now, and the extension understands a theme being taken back (`sync.md`). A phone that already had the fault is right after choosing a look once more.
+  - *"Late" for work nobody knows the state of.* Widgets and What's Due counted past work with "Check status" as late. They leave it out unless Schoology says it is missing.
+  - *Automatic's preview* borrowed the lightness of the theme being worn instead of the phone's.
+- **Two smaller ones in Safari:** Nexus's popup was narrower than the phone; the envelope and the bell in Schoology's header were dark on dark, in Chrome as well. Those icons only point at a drawing kept elsewhere in the page, so a first attempt changed only some of them. `nexus://shapes/tab` now also says how the header's icons are drawn.
+- **Checked:** the extension's eight check pages (four new checks for looks, four for icons); 604 tests of the shared core, 56 unit tests, 7 of appearance, 7 of the combined app in the simulator; Desk's tests and build; upgrades to 1.4.11 from 1.3.0, 1.4.3.1 and 1.4.4, every grade reading the same.
+- **Not seen:** a discussion (none in the folder looked at), widgets, a reminder's buttons, icon styles, Siri: they need a finger that holds, or a voice.
