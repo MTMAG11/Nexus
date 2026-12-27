@@ -7,7 +7,7 @@
   "native": {
     "target": "1.5.0",
     "mobile": "0.8.0",
-    "build": 50,
+    "build": 51,
     "stage": "development"
   },
   "milestones": {
@@ -309,6 +309,11 @@
       "build": 50,
       "date": "2026-12-28",
       "note": "0.8.0: whole posts and their comments, grade comments with the work, new grades on Today"
+    },
+    {
+      "build": 51,
+      "date": "2026-12-28",
+      "note": "Same default course pictures on the Mac, favorites in the library, pages that say when they load"
     }
   ],
   "history": [

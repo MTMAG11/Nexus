@@ -28,7 +28,7 @@ if command -v swift >/dev/null; then
     : > "$LOG"
     (cd "$pkg" && swift test 2>&1) | tee "$LOG"
     [ "${PIPESTATUS[0]}" = 0 ] || failedpkg=1
-    counts="$counts$(basename "$(cd "$pkg" && pwd)"): $(grep -E 'Executed [0-9]+ tests?' "$LOG" | tail -1 | sed -E 's/^[[:space:]]*Executed ([0-9]+) tests?.*/\1 tests/'); "
+    counts="$counts$(basename "$(cd "$pkg" && pwd)"): $(awk "/^Test Suite 'All tests' (passed|failed)/ {all=1; next} all && /Executed [0-9]+ test/ {n += \$2; all=0} END {print n+0}" "$LOG") tests; "
     skipped=$((skipped + $(grep -cE "^Test Case .* skipped " "$LOG")))
   done
   if [ "$failedpkg" != 0 ]; then record "Swift tests" FAILED "$counts"

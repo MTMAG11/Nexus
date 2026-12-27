@@ -45,4 +45,13 @@ final class ArtChoicesTests: XCTestCase {
         var d = AppData(); let id = String(repeating: "a", count: 24); d.keepPicture(OwnPicture(id: id, name: "Beach")); d.keepPicture(OwnPicture(id: id, name: "Beach"))
         XCTAssertEqual(d.preferences.pictures?.count, 1); XCTAssertEqual(d.picturesInUse, [id])
     }
+    /// The same scenes on the phone and on the Mac, in the order the extension gives them, and kept when courses come and go.
+    func testCoursesWithoutAPictureGetTheSameScenesEverywhere() throws {
+        let store = try XCTUnwrap(UserDefaults(suiteName: "scenes-test-\(UUID().uuidString)"))
+        var d = AppData(); d.courses = ["30", "10", "20"].map { var c = course($0); c.schoologyIDs = [$0]; return c }
+        XCTAssertEqual(d.courses.map { d.scene(for: $0, kept: "a", in: store) }, ["sunset-bridge", "aurora", "koi-pond"])
+        var x = d; x.courses.reverse(); XCTAssertEqual(x.courses.map { x.scene(for: $0, kept: "b", in: store) }, ["koi-pond", "aurora", "sunset-bridge"], "the order of the list does not matter")
+        var new = course("05"); new.schoologyIDs = ["05"]; d.courses.append(new); d.courses.remove(at: 1)
+        XCTAssertEqual(d.courses.map { d.scene(for: $0, kept: "a", in: store) }, ["sunset-bridge", "koi-pond", "snow-fox"], "a new course takes a free one, the others keep theirs")
+    }
 }

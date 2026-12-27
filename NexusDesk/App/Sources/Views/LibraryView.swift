@@ -20,7 +20,9 @@ struct LibraryView: View {
     private let columns = [GridItem(.adaptive(minimum: 180), spacing: 16)]
 
     /// A picture that can go on a course: `lib:…` or `asset:…`.
-    struct Piece: Identifiable, Hashable { var ref: String, title: String; var id: String { ref }; var item: ArtItem? { ArtLibrary.find(ref) } }
+    struct Piece: Identifiable, Hashable { var ref: String, title: String; var id: String { ref }; var item: ArtItem? { ArtLibrary.find(ref) }
+        /// What a star is kept under: the library's own name for it, the same on every device.
+        var star: String { item?.id ?? (ref.hasPrefix("lib:") ? String(ref.dropFirst(4)) : ref) } }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -55,36 +57,47 @@ struct LibraryView: View {
 
     private var themes: [String] {
         let plain = group == nil && dark == nil, own = plain ? model.data.presets.filter { $0.deletedAt == nil && ArtLibrary.matches($0.name, query) }.map(\.presetID) : []
-        return (plain && ArtLibrary.matches("match the mac automatic system", query) ? ["system"] : []) + own + ArtLibrary.themes(query, collection: group, dark: dark).map(\.id)
+        return (plain && ArtLibrary.matches("match the mac automatic system", query) ? ["system"] : []) + own + ArtLibrary.themes(query, collection: group == "starred" ? nil : group, dark: dark).map(\.id).filter { group != "starred" || model.isStarred("theme:" + $0) }
     }
     private func grid<T: Hashable, V: View>(_ list: [T], @ViewBuilder _ cell: @escaping (T) -> V) -> some View {
-        Group { if list.isEmpty { Text("Nothing found. Try another word.").foregroundStyle(desk.muted).frame(maxWidth: .infinity, minHeight: 200) } else { LazyVGrid(columns: columns, spacing: 18) { ForEach(list, id: \.self) { cell($0) } } } }
+        Group { if list.isEmpty { empty } else { LazyVGrid(columns: columns, spacing: 18) { ForEach(list, id: \.self) { cell($0) } } } }
     }
     /// Style after style, to wander through; one style or what was searched for as one wall.
     @ViewBuilder private var artwork: some View {
         if group == nil, query.isEmpty {
-            LazyVStack(alignment: .leading, spacing: 26) { ForEach(ArtLibrary.collections, id: \.id) { c in block(c.name) { wall(ArtLibrary.search("", collection: c.id)) } } }
-        } else { let list = ArtLibrary.search(query, collection: group); if list.isEmpty { grid(list) { _ in EmptyView() } } else { wall(list) } }
+            LazyVStack(alignment: .leading, spacing: 26) {
+                ForEach(ArtLibrary.collections, id: \.id) { c in block(c.name) { wall(ArtLibrary.search("", collection: c.id)) } }
+                block("Small scenes") { small(scenes) }
+            }
+        } else {
+            let list = ArtLibrary.search(query, collection: group == "starred" ? nil : group).filter { group != "starred" || model.isStarred($0.id) }, few = [nil, "scenes", "starred"].contains(group) ? scenes : []
+            if list.isEmpty, few.isEmpty { empty } else { VStack(alignment: .leading, spacing: 22) { if !list.isEmpty { wall(list) }; if !few.isEmpty { small(few) } } }
+        }
     }
+    private var scenes: [Piece] { CourseScenes.search(query).map { Piece(ref: $0.ref, title: $0.title) }.filter { group != "starred" || model.isStarred($0.star) } }
+    private func small(_ list: [Piece]) -> some View { LazyVGrid(columns: columns, spacing: 18) { ForEach(list) { p in ArtCell(piece: p) { stage = $0 } } } }
+    private var empty: some View { Text(group == "starred" && query.isEmpty ? "Star what you like and it is here." : "Nothing found. Try another word.").foregroundStyle(desk.muted).frame(maxWidth: .infinity, minHeight: 200) }
     private func wall(_ list: [ArtItem]) -> some View { LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 16)], spacing: 18) { ForEach(list) { a in ArtCell(piece: .init(ref: "lib:" + a.id, title: a.title), height: 140) { stage = $0 } } } }
     private var chips: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 7) {
                 chip("All", group == nil) { group = nil }
+                chip("Favorites", group == "starred", symbol: "star.fill") { group = group == "starred" ? nil : "starred" }
                 ForEach(ArtLibrary.collections, id: \.id) { c in chip(c.name, group == c.id) { group = group == c.id ? nil : c.id } }
+                if part == .artwork { chip("Small scenes", group == "scenes") { group = group == "scenes" ? nil : "scenes" } }
                 if part == .themes { chip("Plain", group == "nexus") { group = group == "nexus" ? nil : "nexus" }; Divider().frame(height: 18); chip("Light", dark == false) { dark = dark == false ? nil : false }; chip("Dark", dark == true) { dark = dark == true ? nil : true } }
             }
         }
         .scrollIndicators(.never)
-        .onChange(of: part) { if part != .themes, group == "nexus" { group = nil } }
+        .onChange(of: part) { if part != .themes && group == "nexus" || part != .artwork && group == "scenes" { group = nil } }
     }
-    private func chip(_ name: String, _ on: Bool, _ tap: @escaping () -> Void) -> some View {
-        Button(action: tap) { Text(name).font(.system(size: 12, weight: .medium)).foregroundStyle(on ? desk.bg : desk.text).padding(.horizontal, 12).padding(.vertical, 6).background(on ? desk.text : desk.surface, in: Capsule()).overlay { Capsule().strokeBorder(desk.border) }.contentShape(Capsule()) }
+    private func chip(_ name: String, _ on: Bool, symbol: String? = nil, _ tap: @escaping () -> Void) -> some View {
+        Button(action: tap) { HStack(spacing: 5) { if let symbol { Image(systemName: symbol).font(.system(size: 10)) }; Text(name) }.font(.system(size: 12, weight: .medium)).foregroundStyle(on ? desk.bg : desk.text).padding(.horizontal, 12).padding(.vertical, 6).background(on ? desk.text : desk.surface, in: Capsule()).overlay { Capsule().strokeBorder(desk.border) }.contentShape(Capsule()) }
             .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
     }
     private func surprise() {
         if part == .icons { if let i = AppIcons.search(query).filter({ $0 != model.deskIcon?.icon }).randomElement() { model.wear(icon: i.id == AppIcons.standard ? nil : DeskIcon(ref: "lib:" + i.id)) } }
-        else if part == .artwork { if let a = ArtLibrary.search(query, collection: group).randomElement() { stage = .init(ref: "lib:" + a.id, title: a.title) } }
+        else if part == .artwork { if let a = (ArtLibrary.search(query, collection: group == "starred" ? nil : group).filter { group != "starred" || model.isStarred($0.id) }.map { Piece(ref: "lib:" + $0.id, title: $0.title) } + ([nil, "scenes", "starred"].contains(group) ? scenes : [])).filter({ group != "scenes" || $0.item == nil }).randomElement() { stage = a } }
         else { let l = part == .mine ? ArtLibrary.themes().map(\.id) : themes; model.tryingTheme = l.filter { $0 != "system" && $0 != model.tryingTheme }.randomElement() }
     }
 
@@ -112,8 +125,8 @@ struct LibraryView: View {
                 if let problem { Text(problem).font(.callout).foregroundStyle(desk.danger) }
             }
             if !mineThemes.isEmpty { block("My themes") { LazyVGrid(columns: columns, spacing: 18) { ForEach(mineThemes, id: \.self) { ThemeCell(id: $0) } } } }
-            let art = stars.compactMap { ArtLibrary.find($0) }
-            if !art.isEmpty { block("Starred artwork") { LazyVGrid(columns: columns, spacing: 18) { ForEach(art) { a in ArtCell(piece: .init(ref: "lib:" + a.id, title: a.title)) { stage = $0 } } } } }
+            let all = ArtLibrary.all.map { Piece(ref: "lib:" + $0.id, title: $0.title) } + CourseScenes.search().map { Piece(ref: $0.ref, title: $0.title) }, art = stars.compactMap { s in all.first { $0.star == s } }
+            if !art.isEmpty { block("Starred artwork") { small(art) } }
         }
     }
     private func block<V: View>(_ title: String, @ViewBuilder _ v: () -> V) -> some View { VStack(alignment: .leading, spacing: 10) { Text(title).font(desk.font(15, .semibold)); v() }.frame(maxWidth: .infinity, alignment: .leading) }
@@ -195,7 +208,7 @@ private struct ArtCell: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Button { open(piece) } label: { CoverView(course: piece.course(), still: !hover).frame(height: height).clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous)).overlay { RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(hover ? desk.accent : .clear, lineWidth: 2) }.contentShape(Rectangle()) }
-                .buttonStyle(.plain).accessibilityLabel(piece.title).overlay(alignment: .topTrailing) { if let a = piece.item { StarButton(key: a.id, shown: hover) } }
+                .buttonStyle(.plain).accessibilityLabel(piece.title).overlay(alignment: .topTrailing) { if piece.ref.hasPrefix("lib:") { StarButton(key: piece.star, shown: hover) } }
             Text(piece.title).font(.system(size: 12.5, weight: .medium)).lineLimit(1).accessibilityHidden(true)
         }
         .onHover { hover = $0 }

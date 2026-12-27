@@ -102,3 +102,45 @@ public extension AppData {
     }
     mutating func keepPicture(_ p: OwnPicture) { var l = preferences.pictures ?? []; l.removeAll { $0.id == p.id }; l.insert(p, at: 0); preferences.pictures = l }
 }
+
+/// The scenes courses have before anybody chooses a picture: the same in the extension, on the phone and on the Mac.
+public enum CourseScenes {
+    public static let groups: [(String, [(String, String)])] = [
+        ("School", [("chalkboard", "Chalkboard"), ("lab-bench", "Lab bench"), ("school-bus", "School bus"), ("globe-desk", "Turning globe")]),
+        ("Animals", [("snow-fox", "Snow fox"), ("whale", "Whale"), ("ducklings", "Ducklings"), ("butterflies", "Butterflies")]),
+        ("City", [("rainy-street", "Neon rain"), ("rooftops", "Rooftop night"), ("sunset-bridge", "Bridge at sunset"), ("snowy-town", "Snow in town"), ("night-train", "Night train")]),
+        ("Cozy rooms", [("study-desk", "Study desk"), ("fireplace", "Fireplace"), ("sleeping-cat", "Sleeping cat"), ("candle-library", "Candlelit shelves"), ("cafe-window", "Café window")]),
+        ("Night sky and space", [("shooting-stars", "Shooting stars"), ("moon-clouds", "Moon and clouds"), ("aurora", "Aurora"), ("fireflies", "Fireflies"), ("lighthouse", "Lighthouse"), ("stargazer", "Stargazer"), ("ringed-planet", "Ringed planet"), ("warp", "Warp speed"), ("rocket", "Lift-off"), ("moon-base", "Moon base"), ("comet", "Comet")]),
+        ("Outdoors", [("sunrise-range", "Sunrise range"), ("snow-peaks", "Snow peaks"), ("lake-mirror", "Mirror lake"), ("volcano", "Volcano"), ("balloons", "Balloons"), ("misty-pines", "Misty pines"), ("autumn-path", "Autumn path"), ("campfire", "Campfire"), ("waterfall", "Waterfall"), ("bamboo", "Bamboo"), ("cherry-blossom", "Cherry blossom"), ("windmill", "Windmill"), ("desert", "Desert noon")]),
+        ("Water", [("dusk-waves", "Waves at dusk"), ("aquarium", "Aquarium"), ("sailboat", "Sailboat"), ("jellyfish", "Jellyfish"), ("palm-beach", "Palm beach"), ("koi-pond", "Koi pond"), ("rain-glass", "Rain on glass")]),
+        ("Retro and tunes", [("crt-terminal", "Green screen"), ("oscilloscope", "Oscilloscope"), ("cassette", "Cassette"), ("synth-grid", "Synth horizon"), ("boot-screen", "Desktop startup"), ("record-player", "Record player"), ("lava-lamp", "Lava lamps"), ("clockwork", "Clockwork"), ("ramen", "Ramen")])]
+    /// Those with any of the words in their name or group, as references a course can take.
+    public static func search(_ query: String = "") -> [(ref: String, title: String)] {
+        groups.flatMap { g in g.1.filter { ArtLibrary.matches($0.1 + " " + g.0 + " pixel scene", query) }.map { ("lib:px-" + $0.0, $0.1) } }
+    }
+    /// The order the extension gives scenes to courses without a picture, so both start with the same; more for whoever has more courses.
+    public static let defaults = ["aurora", "koi-pond", "sunset-bridge", "snow-fox", "study-desk", "ringed-planet", "cherry-blossom", "whale", "lake-mirror", "school-bus", "autumn-path", "balloons", "ramen", "campfire", "globe-desk", "jellyfish", "rooftops", "windmill",
+                           "art-hanami", "art-event-horizon", "art-rainy-sill", "art-neon-alley", "art-northern-lake", "art-mixtape", "art-sky-islands", "art-understory", "art-cut-paper", "art-hearth", "art-ringed-giant", "art-vector-hills", "art-cloud-sea", "art-meadow"]
+
+    /// Remembered, so a course keeps its scene when others come and go.
+    public static func plan(_ courses: [Course], saved: [String: String]) -> [String: String] {
+        let ids = courses.map(key).sorted(); var used = Set(saved.values), plan = saved
+        for (i, id) in ids.enumerated() where plan[id] == nil {
+            let name = saved.isEmpty ? defaults[i % defaults.count] : defaults.first { !used.contains($0) } ?? defaults[i % defaults.count]
+            plan[id] = name; used.insert(name)
+        }
+        return plan
+    }
+    public static func key(_ c: Course) -> String { c.schoologyIDs?.first ?? c.id.uuidString }
+}
+
+public extension AppData {
+    /// The scene of a course without a picture of its own, without `lib:px-`. What the extension's dashboard shows for it goes before one worked
+    /// out here, and is kept for when a picture of one's own is taken off again. `kept`: where this device remembers it, one place per account.
+    func scene(for c: Course, kept: String, in store: UserDefaults = .standard) -> String? {
+        let saved = store.dictionary(forKey: kept) as? [String: String] ?? [:], k = CourseScenes.key(c)
+        if let u = usualCover(of: c), u.hasPrefix("lib:px-") { let s = String(u.dropFirst(7)); if saved[k] != s { store.set(saved.merging([k: s]) { _, b in b }, forKey: kept) }; return s }
+        if let s = saved[k] { return s }
+        let plan = CourseScenes.plan(courses, saved: saved); store.set(plan, forKey: kept); return plan[k]
+    }
+}

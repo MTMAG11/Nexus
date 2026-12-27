@@ -465,23 +465,27 @@ struct SidebarNow: View {
     @Environment(\.desk) private var desk
     @Environment(AppModel.self) private var model
     var body: some View {
-        if model.hasTimetable {
+        // Today says this already, larger.
+        if model.hasTimetable, model.section != .dashboard {
             let snap = DaySnapshot.make(model.data, now: model.now, calendar: .current)
-            if let c = snap.current, let m = snap.minutesLeft {
+            if let c = snap.current ?? (snap.nextIsToday ? snap.next : nil) {
+                let when = snap.current == nil ? "Next, \(model.schoolTime(c.start))" : "\(snap.minutesLeft ?? 1) min left"
+                let shape = RoundedRectangle(cornerRadius: desk.style.controlCorner == 0 ? 0 : 10, style: .continuous)
                 Button { model.selectedCourseID = nil; model.section = .dashboard } label: {
-                    HStack(spacing: 8) {
-                        Circle().fill(Color(hex: c.colorHex)).frame(width: 8, height: 8)
+                    ZStack(alignment: .leading) {
+                        if let id = c.schoolClass?.courseID, let course = model.course(id) { CoverView(course: course, still: true) } else { Color(hex: c.colorHex) }
                         if !compact {
-                            Text(c.title).font(desk.nav(12, .semibold)).lineLimit(1)
-                            Spacer(minLength: 4)
-                            Text("\(m)m").font(desk.nav(11.5, .medium)).monospacedDigit().foregroundStyle(desk.muted)
+                            LinearGradient(colors: [.black.opacity(0.78), .black.opacity(0.35)], startPoint: .leading, endPoint: .trailing)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(c.title).font(desk.nav(12.5, .semibold)).lineLimit(1)
+                                Text(when).font(desk.nav(11, .medium)).monospacedDigit().opacity(0.88)
+                            }.foregroundStyle(.white).padding(.horizontal, 10)
                         }
                     }
-                    .padding(.horizontal, compact ? 0 : 10).frame(maxWidth: .infinity).frame(height: 26)
-                    .deskGlass(Capsule(), tint: Color(hex: c.colorHex), interactive: true)
+                    .frame(maxWidth: .infinity).frame(height: compact ? 30 : 46).clipShape(shape)
+                    .overlay { shape.strokeBorder(Color(hex: c.colorHex).opacity(0.8), lineWidth: 1) }.contentShape(shape)
                 }
-                .buttonStyle(.plain)
-                .help("\(c.title), \(m) minutes left")
+                .buttonStyle(.plain).help("\(c.title), \(when)").accessibilityLabel("\(c.title), \(when)")
             }
         }
     }

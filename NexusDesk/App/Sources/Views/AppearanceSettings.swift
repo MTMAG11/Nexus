@@ -6,6 +6,7 @@ struct AppearanceSettings: View {
     @Environment(AppModel.self) private var model
     @Environment(\.desk) private var desk
 
+    @AppStorage("coverStyle") private var coverStyle = "scenes"
     @State private var naming: Naming?
     @State private var nameText = ""
     @State private var confirmDelete: ThemePreset?
@@ -72,6 +73,7 @@ struct AppearanceSettings: View {
                 Picker("Spacing", selection: Binding(get: { look.density ?? "comfortable" }, set: { v in edit { $0.density = v == "comfortable" ? nil : v } })) {
                     Text("Compact").tag("compact"); Text("Comfortable").tag("comfortable"); Text("Spacious").tag("spacious")
                 }.pickerStyle(.segmented)
+                Picker("Courses without a picture", selection: $coverStyle) { Text("Artwork").tag("scenes"); Text("Color").tag("lines") }
                 LabeledContent("Text size") {
                     Slider(value: Binding(get: { look.fontScale ?? 1 }, set: { v in edit { $0.fontScale = abs(v - 1) < 0.02 ? nil : v } }), in: 0.85...1.3, step: 0.05).frame(width: 180)
                 }

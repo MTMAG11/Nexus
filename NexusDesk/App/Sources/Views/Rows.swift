@@ -22,7 +22,7 @@ struct TaskRow: View {
                     if task.recurrence != nil { Image(systemName: "repeat") }
                     if let m = task.estimatedMinutes { Label("\(m)m", systemImage: "timer") }
                     if showProject, let p = model.project(task.projectID) { Chip(p.name, color: Color(hex: p.colorHex)) }
-                    if let c = model.course(task.courseID) { Chip(model.courseLabel(c), color: Color(hex: c.colorHex)) }
+                    if let c = model.course(task.courseID) { HStack(spacing: 4) { Circle().fill(Color(hex: c.colorHex)).frame(width: 6, height: 6); Text(model.courseLabel(c)).lineLimit(1) } }
                     if let a = model.data.assignments.first(where: { $0.id == task.assignmentID }) {
                         Label("for " + a.title, systemImage: "link").lineLimit(1)
                     }

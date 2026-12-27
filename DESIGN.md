@@ -204,10 +204,11 @@ A theme changes how it feels, not what it says: the same information in the same
   draws the intent with native means. The shared token table (`Contracts/theme-tokens.json`) is the contract; both products clamp to it.
 - **The sidebar is its own system.** It does not take the reading boost: navigation type stays at the Mac's compact sizes
   (`DeskTheme.nav`, 12.5 rows, 10 caps headings), rows are 29 high with each section's symbol in a small tile; the selected row is a 16% tint with its tile filled in the
-  accent (bar or inverse video where the skin says so), and a course shows a square swatch of its colour. Order: the Nexus mark and name; Today, Schedule, Calendar; Work; one Courses heading that folds the list, with an
-  "All" link to the overview; course rows with no indent, a small colour swatch, right-aligned counts and the full name as a tooltip. The
+  accent (bar or inverse video where the skin says so), and a course shows a small still of its picture, edged in its colour. Order: the Nexus mark and name; Today, Schedule, Calendar; Work; one Courses heading that folds the list, with an
+  "All" link to the overview; course rows with no indent, right-aligned counts and the full name as a tooltip. The
+  class that is on, or today's next one, is a picture card above the footer, everywhere but on Today, which says it larger. The
   footer is one bar: a status dot (green synced, amber idle, grey not connected) with one short word, Settings and collapse; the
-  timestamp lives in the tooltip. Width is resizable 188-300 (compact 60: symbols, a dot per course, a red dot for overdue).
+  timestamp lives in the tooltip. Width is resizable 188-300 (compact 60: symbols, a picture per course, a red dot for overdue).
   Native Nexus Light and Dark use the system sidebar material; other skins colour it themselves; no extra glass is added.
 - **Say it once.** Reassurance and how-it-works prose does not sit under controls. How data is handled (local storage, one-way grades,
   what-ifs and themes never touching Schoology, linked pictures, backups) is stated in one place per product: Settings › Data and

@@ -70,7 +70,6 @@ struct SidebarView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 1) {
                 brand.padding(.bottom, 10)
-                SidebarNow(compact: compact).padding(.bottom, 8)
                 row(.dashboard); row(.schedule); row(.calendar)
                 header("Work")
                 row(.tasks, count: counts.dueToday)
@@ -85,7 +84,8 @@ struct SidebarView: View {
         }
         .scrollIndicators(.never)
         .modifier(SidebarGround())
-        .safeAreaInset(edge: .bottom, spacing: 0) { footer }
+        // At the bottom, so that it comes and goes without moving anything one is about to press.
+        .safeAreaInset(edge: .bottom, spacing: 0) { VStack(spacing: 0) { SidebarNow(compact: compact).padding(.horizontal, compact ? 8 : 10).padding(.vertical, 8); footer } }
     }
 
     /// The brand, small: the mark and the name, nothing else.
@@ -139,7 +139,7 @@ struct SidebarView: View {
     private func courseRow(_ c: Course) -> some View {
         let open = model.data.assignments.filter { $0.deletedAt == nil && $0.isOpen && $0.courseID == c.id }.count
         let color = Color(hex: c.colorHex)
-        return NavRow(dot: color, title: model.courseLabel(c), count: open, selected: model.section == .school && model.selectedCourseID == c.id,
+        return NavRow(course: c, title: model.courseLabel(c), count: open, selected: model.section == .school && model.selectedCourseID == c.id,
                       compact: compact, tint: color, helpFull: true) {
             model.selectedCourseID = c.id; model.section = .school
         }
@@ -183,7 +183,7 @@ struct SidebarView: View {
 private struct NavRow: View {
     @Environment(\.desk) private var desk
     var icon: String?
-    var dot: Color?
+    var course: Course?
     var title: String
     var count = 0
     var alert = false
@@ -195,9 +195,9 @@ private struct NavRow: View {
     var action: () -> Void
     @State private var hover = false
 
-    init(icon: String? = nil, dot: Color? = nil, title: String, count: Int = 0, alert: Bool = false, selected: Bool, compact: Bool,
+    init(icon: String? = nil, course: Course? = nil, title: String, count: Int = 0, alert: Bool = false, selected: Bool, compact: Bool,
          tint: Color? = nil, helpFull: Bool = false, trailing: AnyView? = nil, action: @escaping () -> Void) {
-        self.icon = icon; self.dot = dot; self.title = title; self.count = count; self.alert = alert; self.selected = selected
+        self.icon = icon; self.course = course; self.title = title; self.count = count; self.alert = alert; self.selected = selected
         self.compact = compact; self.tint = tint; self.helpFull = helpFull; self.trailing = trailing; self.action = action
     }
 
@@ -224,21 +224,23 @@ private struct NavRow: View {
             Button(action: action) {
                 HStack(spacing: 8) {
                     Group {
-                        // Where you are is a filled tile in the accent; a course is a swatch of its own colour.
+                        // Where you are is a filled tile in the accent; a course is its own picture, edged in its colour.
                         if let icon {
                             let filled = selected && sel == .pill
                             Image(systemName: icon).font(desk.nav(12, .semibold)).symbolRenderingMode(.monochrome)
                                 .foregroundStyle(inverse ? desk.sidebar : filled ? (Color.isLight(hex: desk.spec.color("accent")) ? .black : .white)
-                                                 : selected ? accent : (desk.native ? Color.primary.opacity(0.66) : desk.sidebarText.opacity(0.75)))
+                                                 : selected ? accent : (hover ? accent : desk.native ? Color.primary.opacity(0.7) : desk.sidebarText.opacity(0.78)))
                                 .frame(width: 22, height: 22)
-                                .background(filled ? accent : (inverse ? .clear : (desk.native ? Color.primary : desk.sidebarText).opacity(0.07)),
+                                .background(filled ? accent : (inverse ? .clear : accent.opacity(desk.isDark ? 0.2 : 0.13)),
                                             in: RoundedRectangle(cornerRadius: desk.style.controlCorner == 0 ? 0 : 6, style: .continuous))
-                        } else if let dot {
-                            RoundedRectangle(cornerRadius: desk.style.controlCorner == 0 ? 0 : 3, style: .continuous).fill(dot)
-                                .frame(width: selected ? 12 : 10, height: selected ? 12 : 10)
+                        } else if let course {
+                            let edge = RoundedRectangle(cornerRadius: desk.style.controlCorner == 0 ? 0 : 5, style: .continuous)
+                            CoverView(course: course, still: true).frame(width: compact ? 32 : 28, height: compact ? 24 : 20)
+                                .overlay(alignment: .leading) { Rectangle().fill(Color(hex: course.colorHex)).frame(width: 4) }
+                                .clipShape(edge).overlay { edge.strokeBorder(Color(hex: course.colorHex).opacity(selected ? 1 : 0.55), lineWidth: selected ? 1.5 : 1) }
                         }
                     }
-                    .frame(width: 22)
+                    .frame(width: course == nil ? 22 : 28)
                     if !compact {
                         Text(title).font(desk.nav(12.5, selected ? .semibold : .medium)).lineLimit(1)
                             .foregroundStyle(inverse ? desk.sidebar : (desk.native ? Color.primary.opacity(selected ? 1 : 0.86) : desk.sidebarText.opacity(selected ? 1 : 0.86)))

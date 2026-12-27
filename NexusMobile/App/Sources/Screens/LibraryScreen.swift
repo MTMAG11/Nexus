@@ -8,6 +8,9 @@ struct Piece: Identifiable, Hashable {
     var ref: String, title: String, group: String, tags = ""
     var id: String { ref }
     var item: ArtItem? { ArtLibrary.find(ref) }
+    /// What a star is kept under, the same on every device. Only pictures of the library have one.
+    var star: String { ref.hasPrefix("lib:") ? String(ref.dropFirst(4)) : "" }
+    var canStar: Bool { !star.isEmpty }
     /// What the tests and VoiceOver's rotor know it by.
     var name: String { ref.hasPrefix("lib:px-") ? "scene-" + ref.dropFirst(7) : ref.hasPrefix("lib:") ? String(ref.dropFirst(4)) : "own-" + ref.dropFirst(6) }
     static let library: [Piece] = ArtLibrary.all.map { Piece(ref: "lib:" + $0.id, title: $0.title, group: $0.collection, tags: $0.tags) }
@@ -127,6 +130,10 @@ private struct IconGrid: View {
     }
 }
 
+private struct NothingHere: View {
+    var starred: Bool
+    var body: some View { if starred { EmptyNote(symbol: "star", title: "No favorites yet", text: "Hold a picture or a theme to star it.") } else { EmptyNote(symbol: "magnifyingglass", title: "Nothing found", text: "Try another word.") } }
+}
 struct Chips: View {
     @Environment(\.look) private var look
     var all: [(id: String, name: String)]
@@ -174,7 +181,7 @@ private struct ThemeGrid: View {
     private var list: [String] {
         let own = group == nil && dark == nil ? model.data.presets.filter { $0.deletedAt == nil && ArtLibrary.matches($0.name, query) }.map(\.presetID) : []
         let system = (group == nil || group == "nexus") && dark == nil && ArtLibrary.matches("automatic system light dark", query) ? ["system"] : []
-        let all = system + own + ArtLibrary.themes(query, collection: group, dark: dark).map(\.id)
+        let all = system + own + ArtLibrary.themes(query, collection: group == "starred" ? nil : group, dark: dark).map(\.id).filter { group != "starred" || model.isStarred("theme:" + $0) }
         guard let worn, group == nil, query.isEmpty, all.contains(worn) else { return all }
         return [worn] + all.filter { $0 != worn }
     }
@@ -182,7 +189,7 @@ private struct ThemeGrid: View {
         let list = list
         VStack(alignment: .leading, spacing: 4) {
             Color.clear.frame(height: 0).onAppear { if worn == nil { worn = model.data.preferences.look?.theme ?? "system" } }
-            Chips(all: ArtLibrary.collections + [("nexus", "Plain")], chosen: $group)
+            Chips(all: [("starred", "Favorites")] + ArtLibrary.collections + [("nexus", "Plain")], chosen: $group)
             HStack(spacing: 8) {
                 Picker("Light or dark", selection: $dark) { Text("Light and dark").tag(Bool?.none); Text("Light").tag(Bool?.some(false)); Text("Dark").tag(Bool?.some(true)) }.pickerStyle(.menu).tint(look.ink)
                 Spacer()
@@ -190,7 +197,7 @@ private struct ThemeGrid: View {
             }
             .padding(.leading, 6).padding(.trailing, 16)
         }
-        if list.isEmpty { EmptyNote(symbol: "magnifyingglass", title: "Nothing found", text: "Try another word.") }
+        if list.isEmpty { NothingHere(starred: group == "starred" && query.isEmpty) }
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 154), spacing: 14)], spacing: 16) { ForEach(list, id: \.self) { id in ThemeCell(id: id) { open(.init(list: list, first: id)) } } }.padding(.horizontal, 16)
     }
 }
@@ -298,7 +305,7 @@ struct ArtCell: View {
     @AppStorage("movingCovers") private var moving = true
     var piece: Piece, chosen = false, height: CGFloat = 96, tap: () -> Void
     var body: some View {
-        let key = String(piece.ref.dropFirst(4)), star = piece.item != nil && model.isStarred(key)
+        let key = piece.star, star = piece.canStar && model.isStarred(key)
         Button(action: tap) {
             VStack(alignment: .leading, spacing: 5) {
                 CourseArt(course: { var c = Course(name: piece.title, colorHex: "#888888"); c.cover = piece.ref; return c }(), mayMove: piece.item != nil).frame(height: height).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -309,7 +316,7 @@ struct ArtCell: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).accessibilityElement(children: .ignore).accessibilityLabel(piece.title + (star ? ", starred" : "")).accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton).accessibilityIdentifier(piece.name)
-        .contextMenu { if piece.item != nil { Button(star ? "Remove the star" : "Star", systemImage: star ? "star.slash" : "star") { model.star(key) } } }
+        .contextMenu { if piece.canStar { Button(star ? "Remove the star" : "Star", systemImage: star ? "star.slash" : "star") { model.star(key) } } }
     }
 }
 
@@ -319,17 +326,17 @@ struct ArtGrid: View {
     @State private var group: String?
     var query: String, chosen: String? = nil, open: (Piece) -> Void
     var body: some View {
-        let list = Piece.library.filter { (group == nil || $0.group == group) && ArtLibrary.matches("\($0.title) \(ArtLibrary.collectionName($0.group)) \($0.tags)", query) }
+        let list = Piece.library.filter { (group == nil || $0.group == group || group == "starred" && model.isStarred($0.star)) && ArtLibrary.matches("\($0.title) \(ArtLibrary.collectionName($0.group)) \($0.tags)", query) }
         HStack(spacing: 0) {
-            Chips(all: ArtLibrary.collections + [("scenes", "Small scenes")], chosen: $group)
+            Chips(all: [("starred", "Favorites")] + ArtLibrary.collections + [("scenes", "Small scenes")], chosen: $group)
             Button { if let p = list.randomElement() { open(p) } } label: { Image(systemName: "shuffle").frame(width: 44, height: 44) }.disabled(list.isEmpty).accessibilityLabel("Surprise me").accessibilityIdentifier("shuffle").padding(.trailing, 6)
         }
-        if list.isEmpty { EmptyNote(symbol: "magnifyingglass", title: "Nothing found", text: "Try another word.") }
+        if list.isEmpty { NothingHere(starred: group == "starred" && query.isEmpty) }
         if group == nil, query.isEmpty {
             // Style after style, to wander through.
             ForEach(ArtLibrary.collections, id: \.id) { c in Text(c.name).font(.title3.weight(.semibold)).padding(.horizontal, 16).padding(.top, 10).accessibilityAddTraits(.isHeader); wall(list.filter { $0.group == c.id }) }
             Text("Small scenes").font(.title3.weight(.semibold)).padding(.horizontal, 16).padding(.top, 10).accessibilityAddTraits(.isHeader); small(list.filter { $0.group == "scenes" })
-        } else if group == "scenes" || !query.isEmpty { small(list) } else { wall(list) }
+        } else if ["scenes", "starred"].contains(group) || !query.isEmpty { small(list) } else { wall(list) }
     }
     /// One large, two beside each other, and again.
     private func wall(_ list: [Piece]) -> some View {
@@ -380,7 +387,7 @@ struct ArtStage: View {
             .screen(look).navigationTitle(piece.title).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
-                if let a = piece.item { ToolbarItem(placement: .topBarTrailing) { Button { model.star(a.id) } label: { Label(model.isStarred(a.id) ? "Remove the star" : "Star", systemImage: model.isStarred(a.id) ? "star.fill" : "star") } } }
+                if piece.canStar { let k = piece.star; ToolbarItem(placement: .topBarTrailing) { Button { model.star(k) } label: { Label(model.isStarred(k) ? "Remove the star" : "Star", systemImage: model.isStarred(k) ? "star.fill" : "star") } } }
             }
             .safeAreaInset(edge: .bottom) {
                 Button { let ids = on, f = focus, dark = systemIsDark, back = pages; model.change("Applied") { $0.place(piece.ref, on: ids, focus: f, behindPages: back, systemIsDark: dark) }; dismiss() } label: { Text("Apply").font(.headline).foregroundStyle(look.onAccent).frame(maxWidth: .infinity, minHeight: 50).background(on.isEmpty && !pages ? look.quiet : look.accent, in: RoundedRectangle(cornerRadius: max(8, look.corner), style: .continuous)) }

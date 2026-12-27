@@ -4,8 +4,8 @@ import NexusCore
 import NexusArt
 
 // Course pictures: stills and animated GIFs kept in the asset store, shown filling their frame. A course with no picture Desk
-// can show (none chosen, one from the extension's built-in library, or one linked from the internet) gets a drawn cover in its
-// own colour instead. Desk never fetches a picture from the internet.
+// can show (none chosen, one from the extension's built-in library, or one linked from the internet) gets the scene the
+// extension and the phone give it, or its colour drawn. Desk never fetches a picture from the internet.
 
 /// Pictures decoded once. Cleared when new ones arrive.
 @MainActor
@@ -47,6 +47,8 @@ struct FilledImage: NSViewRepresentable {
         v.imageAlignment = .alignCenter
         return v
     }
+    /// The size it is given, also when that is smaller than the picture: an image view asks for its picture's size and was cut to a corner of it.
+    func sizeThatFits(_ p: ProposedViewSize, nsView: NSImageView, context: Context) -> CGSize? { p.width.flatMap { w in p.height.map { CGSize(width: w, height: $0) } } }
     func updateNSView(_ v: NSImageView, context: Context) {
         v.image = image
         v.animates = animate && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -55,6 +57,8 @@ struct FilledImage: NSViewRepresentable {
 
 struct CoverView: View {
     @Environment(AppModel.self) private var model
+    /// Courses without a picture of their own: the scene the extension and the phone show too, or the course's color drawn.
+    @AppStorage("coverStyle") private var style = "scenes"
     var course: Course
     /// Whether a still frame is enough (small tiles): GIFs then do not animate.
     var still = false
@@ -62,7 +66,9 @@ struct CoverView: View {
     var body: some View {
         let _ = model.assetsRevision
         GeometryReader { geo in
-            let focus = ArtFocus(course.coverStyle), cover = course.cover ?? ""
+            let own = model.data.hasOwnCover(course), focus = ArtFocus(course.coverStyle)
+            let scene = own || course.coverArt?.isEmpty == false || style != "scenes" ? nil : model.data.scene(for: course, kept: "scenes-\(model.data.syncLink?.account.scope ?? "mac")")
+            let cover = scene.map { ArtLibrary.find($0) == nil ? "lib:px-" + $0 : $0 } ?? (own || style == "scenes" ? course.cover ?? "" : "")
             if let art = ArtLibrary.find(cover) {
                 ArtPicture(art, plays: !still && AppActivity.shared.active, focus: focus)
             } else if let image = (cover.hasPrefix("lib:px-") ? CoverCache.scene(String(cover.dropFirst(7))) : nil) ?? course.coverAssetIDs.lazy.compactMap({ CoverCache.image($0) }).first {

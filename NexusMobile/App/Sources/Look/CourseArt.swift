@@ -5,29 +5,8 @@ import NexusArt
 
 /// The artwork packaged with the extension: the same original pixel scenes, by the same names.
 enum Scenes {
-    static let groups: [(String, [(String, String)])] = [
-        ("School", [("chalkboard", "Chalkboard"), ("lab-bench", "Lab bench"), ("school-bus", "School bus"), ("globe-desk", "Turning globe")]),
-        ("Animals", [("snow-fox", "Snow fox"), ("whale", "Whale"), ("ducklings", "Ducklings"), ("butterflies", "Butterflies")]),
-        ("City", [("rainy-street", "Neon rain"), ("rooftops", "Rooftop night"), ("sunset-bridge", "Bridge at sunset"), ("snowy-town", "Snow in town"), ("night-train", "Night train")]),
-        ("Cozy rooms", [("study-desk", "Study desk"), ("fireplace", "Fireplace"), ("sleeping-cat", "Sleeping cat"), ("candle-library", "Candlelit shelves"), ("cafe-window", "Café window")]),
-        ("Night sky and space", [("shooting-stars", "Shooting stars"), ("moon-clouds", "Moon and clouds"), ("aurora", "Aurora"), ("fireflies", "Fireflies"), ("lighthouse", "Lighthouse"), ("stargazer", "Stargazer"), ("ringed-planet", "Ringed planet"), ("warp", "Warp speed"), ("rocket", "Lift-off"), ("moon-base", "Moon base"), ("comet", "Comet")]),
-        ("Outdoors", [("sunrise-range", "Sunrise range"), ("snow-peaks", "Snow peaks"), ("lake-mirror", "Mirror lake"), ("volcano", "Volcano"), ("balloons", "Balloons"), ("misty-pines", "Misty pines"), ("autumn-path", "Autumn path"), ("campfire", "Campfire"), ("waterfall", "Waterfall"), ("bamboo", "Bamboo"), ("cherry-blossom", "Cherry blossom"), ("windmill", "Windmill"), ("desert", "Desert noon")]),
-        ("Water", [("dusk-waves", "Waves at dusk"), ("aquarium", "Aquarium"), ("sailboat", "Sailboat"), ("jellyfish", "Jellyfish"), ("palm-beach", "Palm beach"), ("koi-pond", "Koi pond"), ("rain-glass", "Rain on glass")]),
-        ("Retro and tunes", [("crt-terminal", "Green screen"), ("oscilloscope", "Oscilloscope"), ("cassette", "Cassette"), ("synth-grid", "Synth horizon"), ("boot-screen", "Desktop startup"), ("record-player", "Record player"), ("lava-lamp", "Lava lamps"), ("clockwork", "Clockwork"), ("ramen", "Ramen")])]
-    /// The order the extension gives scenes to courses without a picture, so both start with the same; more for whoever has more courses.
-    static let defaults = ["aurora", "koi-pond", "sunset-bridge", "snow-fox", "study-desk", "ringed-planet", "cherry-blossom", "whale", "lake-mirror", "school-bus", "autumn-path", "balloons", "ramen", "campfire", "globe-desk", "jellyfish", "rooftops", "windmill",
-                           "art-hanami", "art-event-horizon", "art-rainy-sill", "art-neon-alley", "art-northern-lake", "art-mixtape", "art-sky-islands", "art-understory", "art-cut-paper", "art-hearth", "art-ringed-giant", "art-vector-hills", "art-cloud-sea", "art-meadow"]
-
-    /// The scene of a course with no picture of its own. Remembered, so it does not change when other courses come and go.
-    static func plan(_ courses: [Course], saved: [String: String]) -> [String: String] {
-        let ids = courses.map(key).sorted(); var used = Set(saved.values), plan = saved
-        for (i, id) in ids.enumerated() where plan[id] == nil {
-            let name = saved.isEmpty ? defaults[i % defaults.count] : defaults.first { !used.contains($0) } ?? defaults[i % defaults.count]
-            plan[id] = name; used.insert(name)
-        }
-        return plan
-    }
-    static func key(_ c: Course) -> String { c.schoologyIDs?.first ?? c.id.uuidString }
+    static let groups = CourseScenes.groups
+    static func key(_ c: Course) -> String { CourseScenes.key(c) }
 }
 
 /// Decoded frames, kept while there is memory for them.
@@ -131,14 +110,6 @@ struct CourseArt: View {
 }
 
 extension MobileModel {
-    private var sceneKey: String { "scenes-\(book.currentID?.uuidString ?? "")" }
-    func scene(for c: Course) -> String? {
-        let saved = UserDefaults.standard.dictionary(forKey: sceneKey) as? [String: String] ?? [:]
-        // What the Schoology tab and the browser show for it, remembered for when a picture of one's own is taken off again.
-        if let u = data.usualCover(of: c), u.hasPrefix("lib:px-") { let s = String(u.dropFirst(7)); if saved[Scenes.key(c)] != s { UserDefaults.standard.set(saved.merging([Scenes.key(c): s]) { _, b in b }, forKey: sceneKey) }; return s }
-        if let s = saved[Scenes.key(c)] { return s }
-        let plan = Scenes.plan(data.courses, saved: saved)
-        UserDefaults.standard.set(plan, forKey: sceneKey)
-        return plan[Scenes.key(c)]
-    }
+    /// The scene of a course without a picture of its own: the one the Schoology tab, the browser and Desk show for it.
+    func scene(for c: Course) -> String? { data.scene(for: c, kept: "scenes-\(book.currentID?.uuidString ?? "")") }
 }
