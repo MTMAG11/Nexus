@@ -107,8 +107,9 @@ extension MobileModel {
         var out: [SchoolSource] = []
         if let w = a.webSession, let s = a.school { 
             var full = WebSource(site: SchoolSite(host: s.host), session: w, known: { [weak self] in self?.known ?? [:] })
+            let asked = gradesTakenBack
             // A first reading takes minutes: what it finds is shown as it finds it (2026-12-25).
-            if !inBackground, known.count < 10 { full.part = { [weak self] r in guard let self, self.school.isReading, self.book.currentID == a.id else { return }; try? self.file(r, isGoingOn: true) } }
+            if !inBackground, known.count < 10 { full.part = { [weak self] r in guard let self, self.school.isReading, self.book.currentID == a.id else { return }; try? self.file(r, isGoingOn: true, asked: asked) } }
             var soon = full; soon.soon = true       // both share one grade report
             if inBackground { soon.atMost = 14; out.append(soon) }
             else if !data.assignments.contains(where: { $0.sources[SyncSource.browserExtension.rawValue] != nil }) { out.append(soon) }
@@ -150,9 +151,9 @@ extension MobileModel {
             do {
                 for round in 1...4 {    // each round keeps what it found, and the next goes on from there
                     // As the student has it now, which may have changed since the last round.
-                    let r = try await s.read(wantsGrades: book.current?.readsGrades == true)
+                    let asked = gradesTakenBack, r = try await s.read(wantsGrades: book.current?.readsGrades == true)
                     guard school.reading == reading, book.currentID == account.id else { return }
-                    try file(r); problems[s.isFeed] = nil
+                    try file(r, asked: asked); problems[s.isFeed] = nil
                     school.lastRead = now
                     if !s.isFeed { more = r.more; noGrades = r.gradesFailed && book.current?.readsGrades == true }
                     if r.wait { school.waitUntil = now.addingTimeInterval(600) }; if !r.more || r.wait || inBackground || round == 4 { break }
@@ -165,8 +166,9 @@ extension MobileModel {
     }
 
     /// Files a reading by what the account says now, not by what it said when the reading began.
-    private func file(_ r: SchoolReading, isGoingOn: Bool = false) throws {
-        guard let store, let home, let account = book.current else { return }
+    private func file(_ r: SchoolReading, isGoingOn: Bool = false, asked: Int) throws {
+        guard let store, let home, var account = book.current else { return }
+        if asked != gradesTakenBack { account.readsGrades = false }     // taken back meanwhile, and perhaps given again: these were read for the old yes
         if let who = r.account, who != account.school { throw SchoolProblem.otherAccount }
         if r.feed != nil, !account.usesFeed { return }
         defer { reload(); syncSoon() }                              // also when only a part of it could be saved
@@ -214,7 +216,7 @@ extension MobileModel {
 
     /// After signing in: this phone's data, if it had no school yet, becomes that account's; another person's goes in its own place.
     func connect(_ who: SyncAccount, session: UUID, grades: Bool) async {
-        await exchange.stop(); school.reading = nil                 // whatever was running belonged to what is being replaced
+        pages.close(); await exchange.stop(); school.reading = nil  // whatever was running belonged to what is being replaced
         func lost() { Task { await SchoolSession.forget(session) } }
         /// An older sign-in of this account. Removed last, when nothing can go wrong with the new one any more.
         var old: UUID?
@@ -232,6 +234,7 @@ extension MobileModel {
         // Someone else signed in where another account used to: the sign-in is theirs now, and the other account has none.
         letGo(of: session)
         update { $0.kind = .school; $0.school = who; $0.webSession = session; $0.readsGrades = grades }
+        if !grades { dropGradePages() }                             // an account that was here before may have had some
         school.problem = nil
         if let old { await SchoolSession.forget(old) }
         await readSchoology()
@@ -243,10 +246,12 @@ extension MobileModel {
         school.problem = .signedOut      // said at once: erasing takes WebKit a while, and by then another account may be open
         await SchoolSession.forget(w)
     }
+    /// Before the pages go: whatever is still being read for the open account may not bring them back.
+    private func dropGradePages() { gradesTakenBack += 1; SchoolSession.refuseGrades(); pages.shelf?.forgetGrades(); pagesVersion += 1 }
     /// Stops or starts reading grades. What was recorded is kept unless the student asks for it to be erased.
     func setGrades(_ on: Bool, erase: Bool = false) {
         update { $0.readsGrades = on; if erase { $0.gradesErased = (now.timeIntervalSince1970 * 1000).rounded() } }
-        if !on { SchoolSession.refuseGrades(); pages.shelf?.forgetGrades(); pagesVersion += 1 }
+        if !on { dropGradePages() }
         guard erase, let home else { return }
         do {
             try DeviceExchange.shareGrades(false, home: home)

@@ -1,4 +1,4 @@
-// Asks the signed-in school for one page the student wants to look at now, and returns what it says. Reads only.   args: origin, local, kind, url
+// Asks the signed-in school for one page the student wants to look at now, and returns what it says. Reads only.   args: origin, local, kind, url, preview, user (whose page it has to be)
 const origin = args.origin, ask = args.local ? args.url.replace(origin, '') : args.url;
 const r = await fetch(ask, { credentials: 'same-origin', signal: AbortSignal.timeout(20000) });
 const body = await r.text(), landed = args.local ? r.url.replace(location.origin, origin) : r.url;
@@ -8,6 +8,12 @@ const doc = new DOMParser().parseFromString(html, 'text/html');
 if (/\/login|\/register/.test(new URL(landed).pathname) || doc.querySelector('input[type=password]') || new URL(landed).host !== new URL(origin).host) return JSON.stringify({ problem: 'login' });
 if (r.status === 403) return JSON.stringify({ problem: 'closed' });
 if (r.status !== 200) return JSON.stringify({ problem: 'status', status: r.status });
+// Whose session this is may have changed since the page that asks was opened. Most pages name the student; parts of a page do not, and then the school's
+// first page is asked. Nobody's page is not taken for this student's.
+let whose = NexusScope.detectUser(doc);
+if (!whose) { const h = await fetch(args.local ? '/home' : origin + '/home', { credentials: 'same-origin', signal: AbortSignal.timeout(20000) }); whose = NexusScope.detectUser(new DOMParser().parseFromString(await h.text(), 'text/html')); }
+if (!whose) return JSON.stringify({ problem: 'nobody' });
+if (whose !== args.user) return JSON.stringify({ problem: 'other' });
 const C = NexusCourse;
 switch (args.kind) {
   case 'materials': return JSON.stringify({ ...C.materials(doc, landed), sections: C.sections(doc, landed) });

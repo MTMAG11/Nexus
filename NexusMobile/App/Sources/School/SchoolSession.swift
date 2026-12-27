@@ -112,10 +112,10 @@ struct SchoolSite: Equatable {
     }
     private var hasReaders = false
     /// One page the student looks at now (page.js).
-    func page(_ kind: String, _ url: String, _ preview: String = "") async throws -> String {
+    func page(_ kind: String, _ url: String, _ preview: String = "", user: String) async throws -> String {
         guard isHome else { throw SchoolProblem.signedOut }
         if !hasReaders { for f in Self.readers { _ = try await web.evaluateJavaScript(try Self.script(f) + "\n;0", in: nil, contentWorld: Self.world) }; hasReaders = true }
-        guard let t = try await answer(try Self.script("page"), ["args": ["origin": here.origin, "local": here.isLab, "kind": kind, "url": url, "preview": preview]]) as? String else { throw SchoolProblem.failed("The page was not understood.") }
+        guard let t = try await answer(try Self.script("page"), ["args": ["origin": here.origin, "local": here.isLab, "kind": kind, "url": url, "preview": preview, "user": user]]) as? String else { throw SchoolProblem.failed("The page was not understood.") }
         return t
     }
     /// WebKit never answers for a script whose page was replaced, so giving up has to answer in its place (found 2026-12-24: the time limit waited too).

@@ -726,3 +726,18 @@ The first hour of the new course page on the owner's phone and real school. 485 
 - **Owner's phone put back:** reminders off, the four test tasks deleted, the Nexus icon.
 - **Checked:** the phone's unit tests (50), course, work, state and school-account touch tests (one group ran out of time and its rest was run again); shared core; the extension's own checks and its real-Chrome run (62) and the update from 1.4.4 (30, by value). A run beside another test browser reported four failures; alone it has none.
   The combined app's own suite, the upgrade check and the three-device chain were not repeated: nothing stored or shared changed. **Still open on the phone:** Safari's extension, widgets, Siri, the camera code, classes in the island, a night, airplane mode; nothing was handed in or sent.
+
+## 2026-12-27, night: Mobile 0.7.2, build 40 (Claude Opus 5.6, Claude Code)
+
+Two concerns of an independent review, both right, and the failing run on GitHub. No new features.
+
+- **A session that names nobody was taken for the open account's.** `CoursePages` asked the school who is signed in and let an empty or missing answer pass. The page has to name the account now, and not only the first one: every answer is checked, because somebody else may sign in where the page that asks is still open.
+  Parts of a page (updates, members) carry no name; for those the school's first page is asked in the same breath. The full reading always required a name.
+- **Grades on their way came back after they had been taken back.** Turning off "read my grades" erased the kept grade pages, and a page still loading was then written again. Each request now carries whom it is for and under which permission; both are asked again at the moment of keeping. Off and on again before the answer comes does not count as the old yes, in the whole reading either.
+- **Found beside them:** a page being opened for one account was handed to another that asked in the meantime; the second try after "signed out" asked as the new account and wrote into the old one's folder; two students of one course saw each other's page for a moment, since both have the same name;
+  signing in anew without grades left the kept grade pages. A page that is still open no longer holds the session that is being removed.
+- **GitHub's failure was two things.** Its Mac stalls about four seconds at every step of a web page, so a sign-in took just over the fifteen the test gives; the next run failed at a slow download instead. The tests wait four times as long there, for the same things, and stop when nobody is signed in.
+  The seven silent minutes in both runs were probably the app's own: removing a web session is tried twenty times, meant as four seconds, and the timings fit a try of about twenty seconds each. Signing in again and removing an account waited for all of it. Five seconds at most now; the store is emptied before that, and the rest goes on behind.
+- **Tests:** six new ones; each fails with the old behaviour put back and passes with the new. The invented school can leave out names (`/lab/set?names=off`).
+- **A mistake on the way:** build 40 was on the owner's phone before a failed unit run was noticed, because an output filter showed only the last lines. The failures were the tests' own: a run that was cut off had left its invented accounts, with a grade, for the next one. The tests clear such leftovers first now.
+- **Checked:** 56 unit tests; eight course and settings touch tests, three with two accounts, eight of the combined app; Enhanced Schoology builds. **Not yet:** the new check against the real school's pages (the phone was in use), and GitHub's run of this version.

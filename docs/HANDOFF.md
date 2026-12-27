@@ -10,7 +10,7 @@ Last updated: 2026-12-26, morning, after 0.6.1 (timer, time zones, polish), on `
 
 - **Released to `main`:** 1.4.4 (extension manifest 1.9.10, Desk build 22, sync protocol 3, Desk database version 7). Local beta only (`beta-builds/Nexus-Extension-1.4.4-beta.zip`); nothing tagged, published or distributed.
 - **On `feature/mobile-alpha`** (worktree `~/Github/Nexus-Mobile`, holding all of `main`): everything since. **No merge or release without the owner.** Target: native 1.5.0, not to be hurried.
-- **Versions in development:** Mobile 0.7.1 and Desk, both heading for 1.5.0 with one build counter (39, on the phone too; installing ends its sign-in, one touch on the Google account brings it back); the extension 1.4.8 (manifest 1.9.13) on its own track. Not releases. Before a build goes on a device: `scripts/version.py build "why"`. `docs/versioning.md`.
+- **Versions in development:** Mobile 0.7.2 and Desk, both heading for 1.5.0 with one build counter (40; installing ends its sign-in, one touch on the Google account brings it back); the extension 1.4.8 (manifest 1.9.13) on its own track. Not releases. Before a build goes on a device: `scripts/version.py build "why"`. `docs/versioning.md`.
 - **The owner's machines:** Chrome loads `NexusExtension/` of the main checkout every day: never ask to Remove it; Reload. The stable Desk is **1.4.3 (build 20)**; beside it Nexus Desk Dev with data of its own (`NexusDesk-Live`).
   On the phone: Nexus Dev, Enhanced Schoology (both in use, neither to be removed) and Nexus One Dev. Three is all a free Apple account allows. Private copies in `~/NexusBackups`.
 - **Stash:** `stash@{0}` (retired `feature/v1.4.2`) is not ours to drop. `beta-builds/` holds every package from 1.0.2.
@@ -67,6 +67,7 @@ Last updated: 2026-12-26, morning, after 0.6.1 (timer, time zones, polish), on `
 
 - Which suites, and how: `development.md` (Mac and extension), `mobile.md` (phone). Invented data everywhere; the invented school is `NexusMobile/lab`. Counts of past runs are in the development log.
 - Before any version ships: every `tests/e2e/*.py` in real Chrome, `update.py` from every earlier package, Shared in four time zones, Desk's tests and a Release build, the phone suite, Nexus One's tests, three devices together, both upgrade checks.
+- GitHub's Mac needs seconds for each step of a web page. The tests wait longer there (`PATIENCE`), for the same things; a limit that ran out there says something about the machine first.
 - GitHub has few Macs to give. A grey run there means none was free, not a failure; the Result job says which. Touch tests run on this Mac only.
 - Not more than two simulators beside each other, and Chrome alone: with three, builds and Chrome at once this Mac reached a load of 230 and tests failed by time.
 - Touch tests sometimes wait a minute for nothing. That is XCTest missing the end of an animation, not the app (caught with a debugger); the run passes with a longer limit.

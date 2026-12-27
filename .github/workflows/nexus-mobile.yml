@@ -34,6 +34,7 @@ jobs:
     timeout-minutes: 45
     env:
       LAB: '1'
+      TEST_RUNNER_PATIENCE: '4'      # this Mac needs four seconds where a developer's needs a tenth; tests wait longer here, for the same things
     steps:
       - uses: actions/checkout@v5
       - name: Versions
@@ -58,7 +59,9 @@ jobs:
         if: failure()
         with:
           name: mobile-tests
-          path: NexusMobile/mobile.xcresult
+          path: |
+            NexusMobile/mobile.xcresult
+            NexusMobile/school.log
   # Red is a check that failed; grey is a run for which GitHub had no Mac free. See scripts/ci-verdict.sh.
   result:
     name: Result

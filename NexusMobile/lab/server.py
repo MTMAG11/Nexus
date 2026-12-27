@@ -3,6 +3,7 @@
   /lab/set?cookie=session         sign-ins last until the app closes, as Schoology's do (or cookie=lasting, the default here)
   /lab/set?sso=off|silent|ask     the school's own form, or another site that knows the person: at once by redirects, or by asking which account
   /lab/set?search=off             the school search does not answer (or search=slow: takes six seconds for more than three letters)
+  /lab/set?names=off              pages come without saying whose they are
   /lab/set?down=on                every connection breaks off, as when a phone loses its signal
   /lab/asked                      how often each page was asked for since the start
   /lab/posts                      how many forms have arrived
@@ -13,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.dont_write_b
 import course
 D = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pages.json')))
 USERS = {'alice': '4242', 'bob': '5353'}; posts = []; asked = {}; live = {}       # every sign-in has its own token, so an old cookie is never taken for a new one
-START = {'cookie': 'lasting', 'sso': 'off', 'search': 'on', 'down': 'off', 'home': 'quick'}; SET = dict(START)
+START = {'cookie': 'lasting', 'sso': 'off', 'search': 'on', 'down': 'off', 'home': 'quick', 'names': 'on'}; SET = dict(START)
 SCHOOLS = [('1001', 'Alder High School', 'Alder, OR 97000', 'lab.schoology.com'), ('1002', 'Alder Middle School', 'Alder, OR 97000', ''), ('1003', 'Alderwood Academy', 'Alderwood, WA 98000', 'lms.alderwood.edu'), ('1004', 'Birch Elementary', 'Birch, OH 43000', 'birch.schoology.com')]
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8765      # one each for tests that run at the same time
 OTHER = f'http://localhost:{PORT}'      # another site as far as cookies go
@@ -67,6 +68,7 @@ class H(http.server.BaseHTTPRequestHandler):
         who = self.user()
         if not who: return self.out(302, '', [('Location', '/login')])
         nav = '<script>window.siteNavigationUiProps = {"props":{"user":{"uid":%s,"name":"%s Invented"}}};</script>' % (USERS[who], who.title()); top = nav + header(who)
+        if SET['names'] == 'off': nav = top = ''
         if u.path == '/logout': live.pop(self.cookie('LABSESS'), None); return self.out(302, '', [('Location', '/login')])
         if u.path in ('/messages', '/home/notifications', '/settings/account'): return self.out(200, f'<html><head><title>{u.path.split("/")[-1].title()} | Schoology</title></head><body>{top}<div id=wrapper><div id=main><h1>{u.path.split("/")[-1].title()}</h1></div></div></body></html>')
         if u.path == '/discussion': return self.out(200, f'<html><head><title>Chapter talk | Schoology</title></head><body>{top}<div id=wrapper style="min-width:980px"><div id=main style="width:940px"><h1>Chapter talk</h1><table><tr>' + ''.join(f'<td style="min-width:160px">Column {i}</td>' for i in range(6)) + '</tr></table><form method=post action=/discussion><div style="width:700px"><textarea aria-label=Reply style="width:680px;font-size:11px" name=user></textarea></div><button>Post</button></form><button onclick="document.getElementById(\'pop\').style.display=\'block\'">Submit Assignment</button><div id=pop class=popups-box style="display:none;position:absolute;left:300px;top:200px;width:640px;background:#fff;border:1px solid #999"><h3>Submit</h3><input type=file aria-label=File><textarea style="width:600px" aria-label=Comment></textarea><button>Hand in (invented)</button></div></div></div></body></html>')

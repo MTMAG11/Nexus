@@ -6,13 +6,15 @@ import NexusCore
 /// The web session and readings, against the invented school of lab/server.py and against schools that answer on command.
 @MainActor final class SessionTests: XCTestCase {
     private func lab(_ path: String) async throws { let (_, r) = try await URLSession.shared.data(from: URL(string: SchoolSite.lab.absoluteString + path)!); XCTAssertEqual((r as? HTTPURLResponse)?.statusCode, 200) }
-    private func until(_ s: Double = 15, _ why: String = "", _ ok: () async -> Bool) async { let end = Date().addingTimeInterval(s); while Date() < end { if await ok() { return }; try? await Task.sleep(for: .milliseconds(50)) }; XCTFail("never: \(why)") }
+    /// How much longer a slow machine may take: GitHub's Mac needed four seconds for each step of a page (PATIENCE in its workflow). What is waited for stays the same.
+    private static let patience = Double(ProcessInfo.processInfo.environment["PATIENCE"] ?? "") ?? 1
+    private func until(_ s: Double = 15, _ why: String = "", _ ok: () async -> Bool) async { let end = Date().addingTimeInterval(s * Self.patience); while Date() < end { if await ok() { return }; try? await Task.sleep(for: .milliseconds(50)) }; XCTFail("never: \(why)") }
     override func setUp() async throws { try await lab("/lab/reset") }
 
     /// Signs in on the school's page, as a person would, by its own form.
     private func signedIn(_ who: String = "alice", _ id: UUID = UUID()) async throws -> (SchoolSession, UUID) {
         let s = SchoolSession(site: SchoolSite(host: SchoolSite.labHost), session: id); s.open("login"); await until(15, "the form") { (try? await s.web.evaluateJavaScript("!!document.querySelector('[name=user]')")) as? Bool == true }
-        _ = try await s.web.evaluateJavaScript("document.querySelector('[name=user]').value = '\(who)'; document.forms[0].submit(); 0"); await until(15, "signed in") { s.user != nil }; return (s, id)
+        _ = try await s.web.evaluateJavaScript("document.querySelector('[name=user]').value = '\(who)'; document.forms[0].submit(); 0"); await until(15, "signed in") { s.user != nil }; _ = try XCTUnwrap(s.user, "nobody is signed in, so the rest would only wait"); return (s, id)
     }
 
     // MARK: Attachments
@@ -67,7 +69,10 @@ import NexusCore
         }
     }
     private func withModel(_ body: (MobileModel) async throws -> Void) async throws {
-        let m = MobileModel(), was = m.book.currentID, had = Set(m.book.accounts.map(\.id)); m.startSample(.empty)
+        let m = MobileModel()
+        // A run that was cut off leaves its invented accounts, and the next one would find their grades (2026-12-27).
+        for a in m.book.accounts where a.kind == .school && ["demo.schoology.com", SchoolSite.labHost].contains(a.school?.host) { await m.remove(a.id) }
+        let was = m.book.currentID, had = Set(m.book.accounts.map(\.id)); m.startSample(.empty)
         var failure: Error?; do { try await body(m) } catch { failure = error }
         for a in m.book.accounts where !had.contains(a.id) { await m.remove(a.id) }; if let was { m.use(was) }; if let failure { throw failure }
     }
@@ -136,6 +141,96 @@ import NexusCore
     }
 
     // MARK: Accounts
+
+    /// Whose page it is has to be known, not merely not contradicted. A page that names nobody was taken for the open account's (review of 2026-12-27).
+    func testAPageThatNamesNobodyIsNotKept() async throws {
+        let alice = SyncAccount(host: SchoolSite.labHost, userId: "4242")
+        for (user, what) in [(nil, "nothing"), ("", "empty"), (4242, "a number")] as [(Any?, String)] { XCTAssertThrowsError(try CoursePages.check(user, is: alice), what) }
+        XCTAssertThrowsError(try CoursePages.check("5353", is: alice)) { XCTAssertEqual($0 as? SchoolProblem, .otherAccount) }; XCTAssertNoThrow(try CoursePages.check("4242", is: alice))
+        try await withModel { m in
+            let (s, id) = try await signedIn(); s.close(); m.testSources = []; await m.connect(alice, session: id, grades: true)
+            let url = "https://\(SchoolSite.labHost)/course/7100/materials", name = PageShelf.materials("7100", nil); @MainActor func kept() -> Bool { m.pages.shelf?.read(name, MaterialPage.self) != nil }
+            @MainActor func show() async -> PageOnScreen<MaterialPage> { let p = PageOnScreen<MaterialPage>(); await p.show(name, "materials", url, m.pages, force: true) { $0.found }; return p }
+            try await lab("/lab/set?names=off"); var p = await show(); XCTAssertNil(p.page); XCTAssertNotNil(p.problem); XCTAssertFalse(kept())
+            try await lab("/lab/set?names=on"); p = await show(); XCTAssertNotNil(p.page); XCTAssertNil(p.problem); XCTAssertTrue(kept())
+            // The page that asks is open and known to be alice's. What it is given from now on has to say so itself.
+            try FileManager.default.removeItem(at: m.pages.shelf!.folder)
+            try await lab("/lab/set?names=off"); p = await show(); XCTAssertNil(p.page, "the name was there at first and is no more"); XCTAssertFalse(kept())
+            try await lab("/lab/set?names=on"); p = await show(); XCTAssertTrue(kept()); try FileManager.default.removeItem(at: m.pages.shelf!.folder)
+            let (b, _) = try await signedIn("bob", id); b.close(); p = await show(); XCTAssertNil(p.page, "bob signed in where alice was"); XCTAssertEqual(p.problem, .otherAccount); XCTAssertFalse(kept())
+        }
+    }
+
+    // MARK: Pages that are still on their way
+
+    /// Holds every answer back until the test lets it go.
+    @MainActor private final class Gate {
+        private var open: [CheckedContinuation<Void, Never>] = []; var asked = 0, percent = 91.0, problem: String?, isShut = true
+        func answer(_ kind: String, _ url: String) async throws -> String {
+            asked += 1; let mine = percent, bad = problem; if isShut { await withCheckedContinuation { open.append($0) } }
+            if let bad { return "{\"problem\":\"\(bad)\"}" }
+            return kind == "grades" ? "{\"found\":true,\"course\":{\"id\":\"7101\",\"grade\":{\"percent\":\(mine)},\"periods\":[]}}" : "{\"found\":true,\"items\":[],\"unread\":\(Int(mine))}"
+        }
+        func letGo() { isShut = false; let o = open; open = []; for c in o { c.resume() } }
+    }
+    private static let alice = SyncAccount(host: "demo.schoology.com", userId: "4242"), bob = SyncAccount(host: "demo.schoology.com", userId: "5353"), report = PageShelf.grades("7101")
+    private func withGate(_ body: (MobileModel, Gate) async throws -> Void) async throws {
+        try await withModel { m in let g = Gate(); m.testSources = []; await m.connect(Self.alice, session: UUID(), grades: true); m.pages.testAnswer = { try await g.answer($0, $1) }; try await body(m, g); g.letGo() }
+    }
+    private func start<T: Codable>(_ p: PageOnScreen<T>, _ name: String, _ kind: String, _ m: MobileModel, _ g: Gate) async -> Task<Void, Never> {
+        g.isShut = true; let n = g.asked, t = Task { await p.show(name, kind, "https://demo.schoology.com/x", m.pages, force: true) { _ in true } }; await until(5, "asked") { g.asked > n }; return t
+    }
+    private func keptGrades(_ home: URL) -> Double? { PageShelf(home).read(Self.report, GradePage.self)?.page.course?.grade.percent }
+
+    /// The student takes back "read my grades" while the page is on its way: it was written after everything had been erased (review of 2026-12-27).
+    func testGradesOnTheirWayAreNotKeptOnceTakenBack() async throws {
+        try await withGate { m, g in
+            let home = m.home!, p = PageOnScreen<GradePage>(); var t = await start(p, Self.report, "grades", m, g); g.letGo(); await t.value; XCTAssertEqual(keptGrades(home), 91, "with permission it is kept")
+            for erase in [false, true] {
+                m.setGrades(true); g.percent = 50; t = await start(p, Self.report, "grades", m, g); m.setGrades(false, erase: erase); XCTAssertNil(keptGrades(home)); g.letGo(); await t.value
+                XCTAssertNil(keptGrades(home), "erase \(erase)"); XCTAssertNotEqual(p.page?.course?.grade.percent, 50); XCTAssertNil(p.problem, "nothing went wrong")
+            }
+            // Taken back and given again before the answer comes: that answer was asked for under the old yes.
+            m.setGrades(true); g.percent = 60; t = await start(p, Self.report, "grades", m, g); m.setGrades(false, erase: true); m.setGrades(true); g.letGo(); await t.value; XCTAssertNil(keptGrades(home))
+            g.percent = 70; t = await start(p, Self.report, "grades", m, g); g.letGo(); await t.value; XCTAssertEqual(keptGrades(home), 70, "the new yes counts")
+            // Without permission the school is not even asked.
+            m.setGrades(false); let n = g.asked; await p.show(Self.report, "grades", "https://demo.schoology.com/x", m.pages, force: true) { _ in true }; XCTAssertEqual(g.asked, n)
+        }
+    }
+    /// Another account is opened while a page is on its way: it is in neither account's folder and not on the screen, whatever the answer was.
+    func testAPageOnItsWayBelongsToNobodyAfterASwitch() async throws {
+        try await withGate { m, g in
+            let a = m.book.currentID!, homeA = m.home!; await m.connect(Self.bob, session: UUID(), grades: true); let b = m.book.currentID!, homeB = m.home!; XCTAssertNotEqual(a, b); m.use(a)
+            let p = PageOnScreen<GradePage>()
+            for problem in [nil, "login", "status"] as [String?] {
+                m.use(a); g.problem = problem; g.percent = 33; let t = await start(p, Self.report, "grades", m, g), n = g.asked; m.use(b); g.letGo(); await t.value
+                XCTAssertNil(keptGrades(homeA)); XCTAssertNil(keptGrades(homeB)); XCTAssertNil(p.page); XCTAssertNil(p.problem); XCTAssertEqual(g.asked, n, "not asked again as the other one")
+            }
+            g.problem = nil; m.use(a); let t = await start(p, Self.report, "grades", m, g); m.use(b); m.use(a); m.setGrades(false); m.use(b); g.letGo(); await t.value; XCTAssertNil(keptGrades(homeA)); XCTAssertNil(keptGrades(homeB))
+            // One course, two students: the page has the same name, and the first one's is not shown to the second.
+            m.use(a); m.setGrades(true); g.percent = 88; let q = PageOnScreen<GradePage>(); let first = await start(q, Self.report, "grades", m, g); g.letGo(); await first.value; XCTAssertEqual(q.page?.course?.grade.percent, 88)
+            m.use(b); g.percent = 44; let second = await start(q, Self.report, "grades", m, g); XCTAssertNil(q.page, "still a's page"); g.letGo(); await second.value; XCTAssertEqual(q.page?.course?.grade.percent, 44); XCTAssertEqual(keptGrades(homeA), 88); XCTAssertEqual(keptGrades(homeB), 44)
+        }
+    }
+    /// Signed out, or signed in anew without grades, while one is on its way.
+    func testSigningOutOrInAgainEndsWhatIsOnItsWay() async throws {
+        try await withGate { m, g in
+            let home = m.home!, p = PageOnScreen<GradePage>(); var t = await start(p, Self.report, "grades", m, g); await m.signOut(); g.letGo(); await t.value; XCTAssertNil(keptGrades(home)); XCTAssertNil(p.page)
+            await m.connect(Self.alice, session: UUID(), grades: true); t = await start(p, Self.report, "grades", m, g); g.letGo(); await t.value; XCTAssertNotNil(keptGrades(home))
+            t = await start(p, Self.report, "grades", m, g); await m.connect(Self.alice, session: UUID(), grades: false); XCTAssertNil(keptGrades(home), "signed in again without grades"); g.letGo(); await t.value; XCTAssertNil(keptGrades(home))
+        }
+    }
+    /// The whole reading as well: what it read for the old yes is not filed under a new one.
+    func testAReadingAskedUnderTheOldYesBringsNoGrades() async throws {
+        try await withModel { m in m.testSources = [Rounds { _ in m.setGrades(false, erase: true); m.setGrades(true) }]; await m.readSchoology(); XCTAssertNil(recorded(m)); XCTAssertTrue(m.data.assignments.allSatisfy { $0.school?.grade == nil }) }
+    }
+    /// WebKit may take very long to remove a store, and signing out or in again waited for all of it: seven minutes on GitHub's Mac (2026-12-27).
+    func testRemovingASessionDoesNotKeepAnybodyWaiting() async throws {
+        let real = WebStores.erase, patience = WebStores.patience; defer { WebStores.erase = real; WebStores.patience = patience }
+        var tries = 0; WebStores.erase = { _ in tries += 1; try await Task.sleep(for: .seconds(3)); throw StoreError("held") }; WebStores.patience = .milliseconds(500)
+        let t = Date(), done = await WebStores.remove(UUID()); XCTAssertFalse(done); XCTAssertEqual(tries, 1); XCTAssertLessThan(Date().timeIntervalSince(t), 3)
+        WebStores.erase = { _ in }; let quick = await WebStores.remove(UUID()); XCTAssertTrue(quick)
+    }
 
     /// The sign-in cannot be filed because the account does not open: nothing is written into the one that is open.
     func testASignInIsNeverFiledUnderTheOpenAccount() async throws {

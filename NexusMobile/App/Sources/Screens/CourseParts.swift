@@ -44,7 +44,7 @@ struct CourseGrades: View {
     }
     private var address: URL? { URL(string: "https://\(host)/course/\(school)/student_grades") }
     private func load(_ force: Bool) async {
-        guard !school.isEmpty, model.book.current?.readsGrades != false else { return }
+        guard !school.isEmpty, model.book.current?.readsGrades != false else { live.clear(); return }
         await live.show(PageShelf.grades(school), "grades", host.isEmpty ? nil : address?.absoluteString, model.pages, force: force) { $0.found }
     }
     private func shown(_ p: Double?) -> String { p.map { $0.formatted(.number.precision(.fractionLength(0...2))) + "%" } ?? "" }

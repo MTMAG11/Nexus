@@ -28,6 +28,8 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
     @ObservationIgnored private(set) lazy var pages = CoursePages(self)
     /// A reading left newer pages of the courses.
     var pagesVersion = 0
+    /// Counts how often the student took back "read my grades". What was asked for before that is not kept, also not after a new yes.
+    var gradesTakenBack = 0
     @ObservationIgnored let reminders = Reminders()
     @ObservationIgnored private var glancing: Task<Void, Never>?
     /// Unit tests put their own school or folder here.
@@ -217,7 +219,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
         let s = try Store(url: home.appendingPathComponent("nexus.sqlite"))
         try FullRestore.recover(s, home: home)                      // a restore that was broken off is finished or undone before anything is shown
         // Not merely because the app was started: what was asked for again in an hour, and a running timer's end, were set by the last one.
-        let another = a.id != book.currentID; if another { reminders.clear(); showsSettings = false }
+        let another = a.id != book.currentID; if another { pages.close(); reminders.clear(); showsSettings = false }
         try? DeviceExchange.settle(s, home: home)                   // if it cannot now, the exchange refuses to send until it can
         // The first alpha took the place where the phone was for the school's and did not say so. A zone that was chosen says when.
         if a.kind != .sample, s.data.preferences.schoolTimeZone != nil, s.data.preferences.schoolTimeZoneGuessed == nil, s.data.preferences.schoolTimeZoneAt == nil { try? s.mutate(stamping: false) { $0.preferences.schoolTimeZoneGuessed = true } }
@@ -271,7 +273,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
     }
     /// Removes an account's data from this phone: its folder, its secrets and its web session.
     func remove(_ id: UUID) async {
-        if book.currentID == id { school.reading = nil; await exchange.stop() }
+        if book.currentID == id { pages.close(); school.reading = nil; await exchange.stop() }      // a page that is still open holds the web session
         guard let a = book.accounts.first(where: { $0.id == id }) else { return }
         if book.currentID == id { store = nil; home = nil; AppPaths.home = nil; data = AppData(); grades = [:]; focus = nil; FocusAlert.set(nil); derive(); reminders.clear(); leaveGlance(); await Live.show(nil as FocusTimer?); await showClasses() }
         for n in Secrets.Name.allCases { try? Secrets.write(nil, n, id) }

@@ -41,6 +41,7 @@ never been done with real work** through Nexus. The first piece of real work han
 ## How the pages are read
 
 `App/Readers/course.js` turns a page into data and does nothing else; `page.js` asks for one page in the student's own session; `CoursePages.swift` keeps each as last read, in the
-account's own folder (never in a backup: it can be read again). A whole reading keeps every folder it passes, so nothing is asked for twice. Pages younger than five minutes are not
+account's own folder (never in a backup: it can be read again). A whole reading keeps every folder it passes, so nothing is asked for twice. A page is kept only when it names the account that asked (a part of a page that names
+nobody is checked against the school's first page), when that account is still open, and, for grades, when the permission it was asked under still holds. Pages younger than five minutes are not
 asked for again; pulling down does. Turning grades off removes the kept grade pages.
 Sections pinned beside Materials and Grades are `Preferences.courseSections`: in backups, the same for every course.

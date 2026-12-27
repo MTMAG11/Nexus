@@ -65,38 +65,65 @@ struct PageShelf {
 @MainActor @Observable final class CoursePages {
     @ObservationIgnored private weak var model: MobileModel?
     @ObservationIgnored private var desk: (session: UUID, page: SchoolSession)?
-    @ObservationIgnored private var arriving: Task<SchoolSession, Error>?
+    @ObservationIgnored private var arriving: (session: UUID, task: Task<SchoolSession, Error>)?
     init(_ m: MobileModel) { model = m }
     /// Signed in on this phone, so pages can be asked for.
     var canAsk: Bool { model?.book.current?.webSession != nil && model?.book.current?.school != nil }
     var shelf: PageShelf? { model?.home.map(PageShelf.init) }
-    func close() { arriving?.cancel(); arriving = nil; desk?.page.close(); desk = nil }
+    func close() { arriving?.task.cancel(); arriving = nil; desk?.page.close(); desk = nil }
 
-    private func ready() async throws -> SchoolSession {
-        guard let a = model?.book.current, let w = a.webSession, let who = a.school else { throw SchoolProblem.signedOut }
+    /// Whom a page is asked for, and by which permission. An answer that comes when this no longer holds is nobody's: it is neither shown nor kept.
+    struct Ticket: Hashable { var account: UUID, session: UUID?, grades: Int? }
+    func ticket(_ kind: String) -> Ticket? { model.flatMap { m in m.book.current.map { Ticket(account: $0.id, session: $0.webSession, grades: kind == "grades" ? m.gradesTakenBack : nil) } } }
+    func holds(_ t: Ticket) -> Bool {
+        guard let m = model, let a = m.book.current, a.id == t.account, a.webSession == t.session else { return false }
+        return t.grades == nil || a.readsGrades && t.grades == m.gradesTakenBack
+    }
+    /// The page has to say whose it is. One that names nobody is no proof of anything.
+    static func check(_ user: Any?, is who: SyncAccount) throws {
+        guard let id = user as? String, !id.isEmpty else { throw SchoolProblem.failed("Schoology did not say whose page this is.") }
+        guard id == who.userId else { throw SchoolProblem.otherAccount }
+    }
+
+    private func ready(_ ticket: Ticket) async throws -> SchoolSession {
+        guard holds(ticket) else { throw CancellationError() }
+        guard let who = model?.book.current?.school, let w = ticket.session else { throw SchoolProblem.signedOut }
         if let desk, desk.session == w { return desk.page }
-        if let arriving { return try await arriving.value }
-        desk?.page.close(); desk = nil
+        if let arriving, arriving.session == w { return try await arriving.task.value }
+        close()
         let t = Task { @MainActor in
-            let s = SchoolSession(site: SchoolSite(host: who.host), session: w); try await s.arrive("home")
-            // Somebody else signed in here in the meantime: their pages are not this account's.
-            guard (try await s.run("who", wantsGrades: false)["user"] as? String).map({ $0.isEmpty || $0 == who.userId }) ?? true else { throw SchoolProblem.otherAccount }
-            try Task.checkCancellation(); desk = (w, s); return s
+            let s = SchoolSession(site: SchoolSite(host: who.host), session: w)
+            do {
+                try await s.arrive("home"); try Self.check(try await s.run("who", wantsGrades: false)["user"], is: who)
+                try Task.checkCancellation(); desk = (w, s); return s
+            } catch { s.close(); throw error }
         }
-        arriving = t; defer { arriving = nil }
+        arriving = (w, t); defer { if arriving?.task == t { arriving = nil } }
         return try await t.value
     }
-    func ask<T: Codable>(_ kind: String, _ url: String, _ t: T.Type, preview: String = "") async throws -> T {
+    /// Tests answer in the school's place.
+    @ObservationIgnored var testAnswer: (@MainActor (String, String) async throws -> String)?
+    func ask<T: Codable>(_ kind: String, _ url: String, _ t: T.Type, preview: String = "", for asked: Ticket? = nil) async throws -> T {
+        guard let ticket = asked ?? ticket(kind) else { throw SchoolProblem.signedOut }
+        do { let p = try await answer(kind, url, t, preview, ticket); guard holds(ticket) else { throw CancellationError() }; return p }
+        catch { throw holds(ticket) ? error : CancellationError() }         // why it failed no longer concerns anybody either
+    }
+    private func answer<T: Codable>(_ kind: String, _ url: String, _ t: T.Type, _ preview: String, _ ticket: Ticket) async throws -> T {
         for again in [false, true] {
             do {
-                let s = try await ready(), text = try await s.page(kind, url, preview), d = Data(text.utf8)
+                let text: String
+                if let testAnswer { guard holds(ticket) else { throw CancellationError() }; text = try await testAnswer(kind, url) }
+                else { text = try await ready(ticket).page(kind, url, preview, user: model?.book.current?.school?.userId ?? "") }
+                let d = Data(text.utf8)
                 if let p = try JSONSerialization.jsonObject(with: d) as? [String: Any], let w = p["problem"] as? String {
+                    guard holds(ticket) else { throw CancellationError() }
                     if w == "login", !again { close(); continue }       // the session may only have moved on: ask once more from the start
+                    if w == "other" { throw SchoolProblem.otherAccount }; if w == "nobody" { throw SchoolProblem.failed("Schoology did not say whose page this is.") }
                     throw w == "login" ? SchoolProblem.signedOut : SchoolProblem.failed(w == "closed" ? "Your school does not show this." : "Schoology did not answer.")
                 }
                 return try JSONDecoder().decode(T.self, from: d)
-            } catch let e as SchoolProblem { if again || e == .signedOut || e == .otherAccount || e == .offline { close(); throw e }; close(); if case .failed(let why) = e, why.hasPrefix("Your school") { throw e } }
-            catch { if again || error is CancellationError { throw SchoolProblem(error) }; close() }
+            } catch let e as SchoolProblem { guard holds(ticket) else { throw CancellationError() }; if again || e == .signedOut || e == .otherAccount || e == .offline { close(); throw e }; close(); if case .failed(let why) = e, why.hasPrefix("Your school") { throw e } }
+            catch { guard holds(ticket), !Task.isCancelled else { throw CancellationError() }; if again { throw SchoolProblem(error) }; if !(error is CancellationError) { close() } }
         }
         throw SchoolProblem.failed("Schoology did not answer.")
     }
@@ -116,20 +143,26 @@ struct PageShelf {
     private(set) var page: T?
     private(set) var at: Date?
     private(set) var problem: SchoolProblem?
-    private var loading: String?
+    private var loading: Asked?
     var isLoading: Bool { loading != nil }
-    @ObservationIgnored private var asked: String?
+    private struct Asked: Hashable { var name: String, ticket: CoursePages.Ticket? }
+    @ObservationIgnored private var asked: Asked?
+    /// What is on the screen may not be shown any more.
+    func clear() { asked = nil; page = nil; at = nil; problem = nil; loading = nil }
     func show(_ name: String, _ kind: String, _ url: String?, _ pages: CoursePages, now: Date = Date(), force: Bool = false, preview: String = "", isGood: (T) -> Bool) async {
-        if asked != name { asked = name; page = nil; at = nil; problem = nil }
+        // Two students of one course ask for a page of the same name: it is another page all the same.
+        let ticket = pages.ticket(kind), mine = Asked(name: name, ticket: ticket)
+        if asked != mine { clear(); asked = mine }
         if page == nil, let k = pages.shelf?.read(name, T.self) { page = k.page; at = k.at }
-        guard let url, pages.canAsk, loading != name, force || at.map({ now.timeIntervalSince($0) > 300 }) ?? true else { return }
-        loading = name; defer { if loading == name { loading = nil } }
+        guard let url, let ticket, pages.canAsk, loading != mine, force || at.map({ now.timeIntervalSince($0) > 300 }) ?? true else { return }
+        loading = mine; defer { if loading == mine { loading = nil } }
         let shelf = pages.shelf                     // the account may be another one by the time the page is here
         do {
-            let p = try await pages.ask(kind, url, T.self, preview: preview); guard asked == name else { return }
+            let p = try await pages.ask(kind, url, T.self, preview: preview, for: ticket); guard asked == mine else { return }
+            guard pages.holds(ticket) else { return }                   // asked here once more, at the moment of keeping
             guard isGood(p) else { problem = .failed("This page is not one Nexus can read."); return }
             page = p; at = now; problem = nil; shelf?.keep(p, name, at: now)
-        } catch { if asked == name, !Task.isCancelled { problem = SchoolProblem(error) } }
+        } catch is CancellationError {} catch { if asked == mine, !Task.isCancelled { problem = SchoolProblem(error) } }
     }
     func add(_ body: (inout T) -> Void) { if var p = page { body(&p); page = p } }
 }
