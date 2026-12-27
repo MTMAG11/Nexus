@@ -66,4 +66,6 @@ final class RelativeDateTimeFormatter {
         return s < 0 ? "\(Int(v)) \(u) ago" : "in \(Int(v)) \(u)"
     }
 }
+/// An enumeration in Glibc, a number everywhere else.
+let SOCK_STREAM: Int32 = 1
 #endif
