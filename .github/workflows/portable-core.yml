@@ -22,7 +22,8 @@ jobs:
         run: cd "$RUNNER_TEMP/core/Shared" && swift build 2>&1 | tee build.log | grep -E "error:|Compiling|Build complete" | tail -80; exit ${PIPESTATUS[0]}
       # The skipped ones read a calendar feed, which needs a JavaScript engine (see the plan).
       - name: Test
-        run: cd "$RUNNER_TEMP/core/Shared" && swift test --skip "$(paste -sd'|' "$GITHUB_WORKSPACE/experiments/portable-core/tests-skipped.txt")" 2>&1 | tee test.log | grep -E "error:|Executed|Fatal|crash" | tail -120; rc=${PIPESTATUS[0]}; echo "passed: $(grep -cE "^(Test Case .* passed|.*✔ Test )" test.log)"; tail -5 test.log; exit $rc
+        run: |
+          cd "$RUNNER_TEMP/core/Shared" && swift test --skip "$(paste -sd'|' "$GITHUB_WORKSPACE/experiments/portable-core/tests-skipped.txt")" 2>&1 | tee test.log | grep -E "error:|Executed|Fatal|crash" | tail -120; rc=${PIPESTATUS[0]}; echo "passed: $(grep -cE "^(Test Case .* passed|.*✔ Test )" test.log)"; tail -5 test.log; exit $rc
   # Compiles for an Android phone with Swift's own kit; nothing is run, and SQLite's header stands in for the copy an app would bring.
   android:
     runs-on: ubuntu-24.04
