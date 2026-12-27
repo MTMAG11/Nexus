@@ -97,7 +97,7 @@ struct DayStrip: View {
         let avail = max(0, total - gap * CGFloat(blocks.count - 1))
         let span = blocks.map { $0.end.timeIntervalSince($0.start) }.reduce(0, +)
         guard span > 0 else { return blocks.map { _ in 0 } }
-        let mins = blocks.map { isQuiet($0) ? CGFloat(30) : CGFloat(58) }
+        let mins = blocks.map { isQuiet($0) ? CGFloat(30) : CGFloat(66) }
         var w: [CGFloat] = blocks.map { avail * CGFloat($0.end.timeIntervalSince($0.start) / span) }
         // Short blocks keep a readable width; the long ones give it up.
         var deficit: CGFloat = 0, flexible: CGFloat = 0
@@ -210,7 +210,7 @@ struct DayStrip: View {
                             }
                             .foregroundStyle(hasArt(live: live, past: past) ? Color.white : ink)
                             .shadow(color: hasArt(live: live, past: past) ? .black.opacity(0.45) : .clear, radius: 2, y: 1)
-                            .padding(10)
+                            .padding(.vertical, 10).padding(.horizontal, width < 80 ? 6 : 10)       // a short class needs its room for its name
                         }
                         .overlay { shape.strokeBorder(live ? .white.opacity(0.22) : c.opacity(past ? 0.10 : 0.28), lineWidth: 0.75) }
                         .overlay { if selected { shape.strokeBorder(desk.text.opacity(0.9), lineWidth: 2) } }

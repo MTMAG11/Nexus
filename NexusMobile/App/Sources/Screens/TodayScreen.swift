@@ -26,7 +26,7 @@ struct TodayScreen: View {
             }
             .refreshable { await model.readSchoology() }
             .screen(look).workDestinations()
-            .navigationTitle(model.clock.text(model.today, .dateTime.weekday(.wide)))
+            .navigationTitle(model.clock.text(model.today, .dateTime.weekday(.wide))).toolbarTitleDisplayMode(.inlineLarge)       // beside the buttons, not a row below them
             .toolbar { ToolbarItemGroup(placement: .topBarTrailing) { InboxButton(); Button { model.openSettings() } label: { Image(systemName: "person.crop.circle") }.accessibilityLabel("Account and settings").accessibilityIdentifier("settings") } }
             .safeAreaInset(edge: .bottom) { AddBar { adding = true } }
         }
@@ -100,8 +100,10 @@ struct DayLineView: View {
     private struct Stop: Identifiable { var id: String; var start: Date; var end: Date; var title: String; var place: String; var color: String; var course: UUID?; var quiet: Bool; var isEvent = false; var block: UUID? = nil }
 
     private var stops: [Stop] {
+        // What to have ready when walking in: work of that class still open and due today.
+        let due = Dictionary(grouping: model.work.filter { $0.day == model.today && !$0.isDone && !$0.isSettled && $0.courseID != nil }) { $0.courseID }.mapValues(\.count)
         let blocks = model.day.day.blocks.filter { $0.block.kind != .passing }.map { b in
-            Stop(id: b.id, start: b.start, end: b.end, title: model.course(b.schoolClass?.courseID)?.nickname ?? b.title, place: b.room, color: b.colorHex, course: b.schoolClass?.courseID, quiet: !b.isClass, block: b.block.id) }
+            Stop(id: b.id, start: b.start, end: b.end, title: model.course(b.schoolClass?.courseID)?.nickname ?? b.title, place: [b.room, b.schoolClass?.courseID.flatMap { due[$0] }.map { "\($0) due today" } ?? ""].filter { !$0.isEmpty }.joined(separator: " · "), color: b.colorHex, course: b.schoolClass?.courseID, quiet: !b.isClass, block: b.block.id) }
         let from = model.today.instant(minute: 0, in: model.schoolZone), to = model.today.adding(days: 1).instant(minute: 0, in: model.schoolZone)
         let own = Agenda.items(model.data, from: from, to: to, calendar: model.calendar).filter { i in if case .classBlock = i.kind { return false }; return !i.allDay && !i.isDeadline }
             .map { Stop(id: $0.id, start: $0.start, end: $0.end, title: $0.title, place: $0.subtitle, color: $0.colorHex, course: nil, quiet: false, isEvent: true) }

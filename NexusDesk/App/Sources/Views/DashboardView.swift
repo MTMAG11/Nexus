@@ -40,7 +40,8 @@ struct DashboardView: View {
             .sorted { $0.dueDate! < $1.dueDate! }
         let schedule = model.visibleAgenda(from: today, to: tomorrow).filter { !$0.isDeadline && $0.category != .school && $0.category != .workSessions }
         let classesToday = model.visibleAgenda(from: today, to: tomorrow).filter { $0.category == .school }.count
-        let upcomingEvents = model.agenda(from: tomorrow, to: weekEnd).filter { !$0.isDeadline }
+        let upcomingEvents = model.agenda(from: tomorrow, to: weekEnd).filter { i in      // a week of ordinary classes hid the one event in it
+            if case .classBlock = i.kind { return false }; return !i.isDeadline }
         let deadlines = model.agenda(from: today, to: cal.date(byAdding: .day, value: 30, to: today)!).filter {
             switch $0.kind {
             case .projectDeadline, .milestone: return !$0.completed

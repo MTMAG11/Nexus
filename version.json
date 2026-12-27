@@ -7,7 +7,7 @@
   "native": {
     "target": "1.5.0",
     "mobile": "0.8.0",
-    "build": 53,
+    "build": 54,
     "stage": "development"
   },
   "milestones": {
@@ -330,6 +330,11 @@
       "build": 53,
       "date": "2026-12-28",
       "note": "Work the grade report has settled is not overdue; the course picture behind the buttons"
+    },
+    {
+      "build": 54,
+      "date": "2026-12-28",
+      "note": "What is due beside each class, the day's name beside the buttons, readable short classes on the Mac"
     }
   ],
   "history": [
