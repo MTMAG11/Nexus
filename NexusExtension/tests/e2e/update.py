@@ -13,7 +13,8 @@ from cdp import CDP
 OLD, NEW, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 OLD_VERSION = sys.argv[4] if len(sys.argv) > 4 else '1.5.2'      # the technical version of OLD (1.5.2 is the 1.0.2 beta; 1.6.0 is the 1.1.0 beta)
 SCHEMA2 = OLD_VERSION != '1.5.2'
-HISTORY = tuple(int(x) for x in OLD_VERSION.split('.')) >= (1, 8)      # versions from 1.3.0 on keep grade history: it must come through untouched
+SINCE = tuple(int(x) for x in OLD_VERSION.split('.'))      # compared, never listed: a list left every later version unchecked
+HISTORY = SINCE >= (1, 8)      # versions from 1.3.0 on keep grade history: it must come through untouched
 OBSERVATIONS = [{'c': '101', 'p': '', 'l': 'B+', 'pct': 88.2, 'at': 1757000000000, 'src': 'schoology'},
                 {'c': '101', 'p': '', 'l': 'A-', 'pct': 90.55, 'at': 1759000000000, 'src': 'schoology'},
                 {'c': '101', 'p': 'Trimester 1', 'l': 'A', 'pct': 93.1, 'at': 1761000000000, 'src': 'schoology'},
@@ -78,13 +79,13 @@ try:
         seed['nx:data:' + scope]['officialGrades'] = {'102': {'letter': 'B+', 'percent': 88, 'period': '', 'at': 1, 'src': 'schoology'}}
         seed['nx:data:' + scope]['gpaCourses'].append({'id': 'g2', 'courseId': '102', 'name': 'English 10', 'letter': 'A', 'percent': None, 'credits': 1, 'level': 'regular', 'include': True, 'calculated': True})
     SCHEDULE = {'events': [{'n': 'AP Biology', 's': 1000000, 'e': 4000000, 'z': '', 'x': [], 'r': {'f': 'WEEKLY', 'i': 1, 'until': 0, 'count': 0, 'days': [1, 3], 'w': 0}}], 'map': {'AP Biology': '101'}, 'at': 1760000000000}
-    if OLD_VERSION in ('1.8.6', '1.8.7', '1.8.8'):      # what 1.3.6 and later could have saved: a library cover, favourites, a palette, a timetable
+    if SINCE >= (1, 8, 6):      # what 1.3.6 and later could have saved: a library cover, favourites, a palette, a timetable
         seed['courses'].append({'id': '103', 'name': 'World History', 'listed': True})
         seed['nx:data:' + scope]['courses']['103'] = {'nickname': '', 'color': '#123456', 'icon': '', 'pinned': False, 'hidden': False, 'order': 2, 'cover': 'lib:lighthouse-ink'}
         seed['nx:data:' + scope]['schedule'] = SCHEDULE
         cur['media'] = {'favorites': ['lighthouse-ink', 'swell-ember'], 'recent': ['lighthouse-ink']}
         cur['palettes'] = [{'id': 'p1', 'name': 'Mine', 'colors': {'accent': '#aa3355'}}]
-    if OLD_VERSION in ('1.8.7', '1.8.8'):      # 1.3.7 on: the chosen home screen
+    if SINCE >= (1, 8, 7):      # 1.3.7 on: the chosen home screen
         cur.setdefault('dashboard', {})['layout'] = 'day'
     c.ev(s, 'chrome.storage.local.set(%s).then(()=>1)' % json.dumps(seed))
     kept = json.loads(c.ev(s, "chrome.storage.local.get('nx:settings').then(r=>JSON.stringify(r['nx:settings']))"))
@@ -132,11 +133,11 @@ try:
     elif SCHEMA2:
         check('V1.2.0: an official grade, a GPA row with a level and the legacy fields survive; new grade data starts empty', [d['official'], d['gpaCourses'][0]['level'], d.get('gradeHistory', []), d.get('officialGrades', {}), d.get('gpaConfig')] == [{'101': 91.5}, 'ap', [], {}, None], [d.get('official'), d.get('gpaCourses'), d.get('gradeHistory'), d.get('officialGrades'), d.get('gpaConfig')])
         check('V1.2.0: the saved cover height stays, the newer dashboard settings have their defaults and no grade history is switched on', [st.get('dashboard', {}).get('coverHeight', 112), st.get('dashboard', {}).get('showCodes', False), st['features'].get('gradeHistory', False)] == [200, False, False], st.get('dashboard'))
-    if OLD_VERSION in ('1.8.6', '1.8.7', '1.8.8'):
+    if SINCE >= (1, 8, 6):
         d3 = d['courses']['103']
         check('V1.3.6: a library cover, its course colour, favourites, recent pictures and palettes are unchanged', [d3['cover'], d3['color'], st.get('media'), st.get('palettes')] == ['lib:lighthouse-ink', '#123456', {**kept.get('media'), 'themes': []}, kept.get('palettes')], [d3, st.get('media'), st.get('palettes')])
         check('V1.3.6: the imported timetable and its course links are unchanged', (d.get('schedule') or {}).get('map') == SCHEDULE['map'] and [e['n'] for e in d['schedule']['events']] == ['AP Biology'] and d['schedule']['events'][0]['r']['days'] == [1, 3], d.get('schedule'))
-        want = ('day',) if OLD_VERSION in ('1.8.7', '1.8.8') else ('', 'courses')
+        want = ('day',) if SINCE >= (1, 8, 7) else ('', 'courses')
         check('an existing student keeps the home screen they had', st.get('dashboard', {}).get('layout', '') in want, st.get('dashboard'))
         check('the new workspace choices start with everything on', [st.get('dashboard', {}).get('off', []), st.get('dashboard', {}).get('defaultArt', '')] == [[], ''], st.get('dashboard'))
     check('sharing done marks starts off: nothing is stamped or sent for marks that were already here', d.get('shared') == {'linked': False, 'confirmed': False, 'values': {}}, d.get('shared'))

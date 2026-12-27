@@ -198,6 +198,7 @@
   function combineSettings(mine, theirs) {
     const next = { ...theirs };
     next.features = { ...theirs.features, desk: mine.features.desk, notifications: mine.features.notifications, gradeHistory: mine.features.gradeHistory || theirs.features.gradeHistory };
+    next.deskShare = { ...mine.deskShare };                   // whether grades may leave for Desk is answered here, never by an old file
     next.images = { ...theirs.images, remote: mine.images.remote };
     next.onboarded = mine.onboarded || theirs.onboarded;      // a tour already done here is not shown again
     next.seenVersion = mine.seenVersion || theirs.seenVersion;

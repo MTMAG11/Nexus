@@ -598,6 +598,26 @@ function offscreen() {
   return creating;
 }
 
+/** Which run the hidden page is reading at this moment, asked of the page itself: '' when none, or when nobody answers. */
+async function readerRun() {
+  const reply = await Promise.race([chrome.runtime.sendMessage({ target: 'offscreen', type: 'who' }).catch(() => null), new Promise((r) => setTimeout(r, 3000))]);
+  return reply?.reading || '';
+}
+const LONGEST = 35 * 60000;      // longer than a run may take at all
+/**
+ * Whether the run that is marked as going on really is. A quiet run is not a dead one: a school that asks to slow down can silence it for
+ * longer than the heartbeat allows, so the page that reads is asked before anything is written off. True when it goes on.
+ */
+async function stillReading(sync) {
+  if (!sync?.running) return false;
+  if (sync.app) return isRunning(sync);      // read by Nexus itself (phone), which has no hidden page
+  if (Date.now() - sync.startedAt > LONGEST || !sync.run || (await readerRun()) !== sync.run) return false;
+  await chrome.storage.local.set({ sync: { ...sync, heartbeat: Date.now() } });
+  return true;
+}
+/** When this worker or its browser begins: a run left marked as going on is recorded as interrupted, unless it is going on. */
+async function recover() { const { sync } = await state(); if (sync?.running && !(await stillReading(sync))) await noteInterrupted(); }
+
 /**
  * A sync whose page stopped answering (Chrome quit, the computer slept, the page crashed) is recorded as
  * interrupted. What it had read was already saved as it went, so running it again picks up from there:
@@ -618,7 +638,10 @@ async function noteInterrupted() {
 async function startSync({ mode = 'full', ids, only }) {
   let stored = await state();
   if (isRunning(stored.sync)) return { ok: false, running: true, error: 'A sync is already running.' };
-  if (stored.sync?.running) { await noteInterrupted(); stored = await state(); }
+  if (stored.sync?.running) {
+    if (await stillReading(stored.sync)) return { ok: false, running: true, error: 'A sync is already running.' };
+    await noteInterrupted(); stored = await state();
+  }
   if (!stored.origin) return { ok: false, error: 'Open your Schoology home page once, so Nexus Desk knows your school.' };
   if (!['full', 'quick', 'discover', 'index', 'current', 'details', 'force'].includes(mode)) return { ok: false, error: 'Unknown kind of sync.' };
   const now = Date.now();
@@ -627,17 +650,19 @@ async function startSync({ mode = 'full', ids, only }) {
   const scope = await currentScope();
   if (!scope) return { ok: false, error: 'Open Schoology while signed in, so Nexus knows which account to read.' };
   const idx = mode === 'index' ? stored['nx:index'] : null;
-  await chrome.storage.local.set({ sync: { running: true, mode, startedAt: now, heartbeat: now, progress: { phase: 'courses' }, before, scope, gen: await generation() } });
+  const run = crypto.randomUUID();      // everything the hidden page sends says which run it is from
+  await chrome.storage.local.set({ sync: { running: true, run, mode, startedAt: now, heartbeat: now, progress: { phase: 'courses' }, before, scope, gen: await generation() } });
   chrome.alarms?.create('nexus-watch', { delayInMinutes: 1 });
   try {
     await offscreen();
-    await chrome.runtime.sendMessage({ target: 'offscreen', type: 'run', options: {
+    const taken = await chrome.runtime.sendMessage({ target: 'offscreen', type: 'run', run, options: {
       origin: stored.origin, mode, ids, only, cache: stored.items,
       courses: stored.courses.filter((c) => c.listed !== false),
       excluded: stored.courses.filter((c) => c.excluded).map((c) => c.id),
       folders: Object.fromEntries(stored.courses.map((c) => [c.id, c.folders || []])),
       frontier: idx && idx.scope === scope && idx.queue.length ? { queue: idx.queue, seen: idx.seen } : (idx && idx.scope === scope ? { queue: [], seen: idx.seen || [] } : undefined),
     } });
+    if (!taken?.ok) throw new Error('The sync could not start. Try again.');
   } catch (error) {
     await chrome.storage.local.set({ sync: { running: false } });
     return { ok: false, error: String(error?.message || error) };
@@ -1008,7 +1033,7 @@ const handlers = {
     const { sync } = await state();
     const reply = await chrome.runtime.sendMessage({ target: 'offscreen', type: 'cancel' }).catch(() => null);
     // Nothing is running it any more, so just clear the flag.
-    if (!reply?.ok && sync) await chrome.storage.local.set({ sync: { running: false } });
+    if (!reply?.ok && sync?.running) await chrome.storage.local.set({ sync: { running: false } });
   },
   /** A sign-in page: whoever was here is no longer confirmed, so nothing personal is shown until an id is read again. */
   async signedOut() { await lockAccount(); },
@@ -1256,7 +1281,13 @@ async function lockAccount() {
   await chrome.storage.local.remove(['autoAt', 'needsLogin']);
   if ((await chrome.storage.local.get('nx:locked'))['nx:locked']) return;
   await chrome.storage.local.set({ 'nx:locked': true, 'nx:gen': (await generation()) + 1 });
-  if ((await state()).sync?.running) await handlers.cancelSync();
+  await dropRun();
+}
+/** The account is another one, or nobody's. What its run still sends is not heard any more, so the next account need not wait for it to stop. */
+async function dropRun() {
+  if (!(await state()).sync?.running) return;
+  await handlers.cancelSync();
+  await chrome.storage.local.set({ sync: { running: false } });
 }
 
 // ---- Schoology's grade report: one page, cached per account ----
@@ -1296,6 +1327,8 @@ async function commitGrades(reply, { scope, gen, key, at }) {
   // Signed out or switched while it was on its way: the answer is thrown away.
   if ((await currentScope()) !== scope || (await generation()) !== gen) return { ok: false, why: 'account' };
   if (reply.ok && reply.userId && reply.userId !== scope.split('|')[1]) return { ok: false, why: 'account' };
+  // Grades were switched off while it was on its way: it is not wanted any more.
+  if (!(await nx.getSettings()).features.grades) { await chrome.storage.local.remove('nx:gradesState'); return { ok: false, why: 'off' }; }
   const now = at || Date.now();
   if (!reply.ok) {
     // The last good report stays; only the note about this attempt changes.
@@ -1395,7 +1428,7 @@ async function trackScope(origin, userId) {
   await chrome.storage.local.set({ 'nx:gen': (await generation()) + 1 });
   if (NexusScope.changed(previous, who.scope)) {
     // Nothing that belonged to the previous account carries on: its run is stopped and its walk of older materials is forgotten.
-    if ((await state()).sync?.running) await handlers.cancelSync();
+    await dropRun();
     await chrome.storage.local.remove([...MAPS, 'lastScan', 'lastSync', 'lastAutoSend', 'courses', 'needsLogin', 'autoSend', 'nx:index', 'indexRun', 'autoAt', 'nx:gradesState', 'storageNote', 'nx:deskSync', 'nx:deskAssets']);
   }
   await nx.setScope(who.scope);
@@ -1461,13 +1494,16 @@ const fromSync = {
   },
   finished: ({ result }) => finishSync(result),
 };
+/** Only the run that is going on may be heard. One that was replaced can still have an answer on its way. */
+async function fromThisRun(message) { const { sync } = await state(); return !!sync?.running && !!sync.run && sync.run === message.run; }
 
 /** Reads one page through an open Schoology tab, for when the sync page isn't signed in. */
 async function tabFetch(url) {
   const { origin } = await state();
   if (!origin || new URL(url).origin !== origin) return { ok: false };
   for (const tab of await chrome.tabs.query({ url: `${origin}/*` })) {
-    const reply = await chrome.tabs.sendMessage(tab.id, { type: 'fetch', url }).catch(() => null);
+    // A tab the browser has put to sleep never answers; the run must not wait for it.
+    const reply = await Promise.race([chrome.tabs.sendMessage(tab.id, { type: 'fetch', url }).catch(() => null), new Promise((r) => setTimeout(r, 25000))]);
     if (reply?.ok) return reply;
   }
   return { ok: false };
@@ -1482,7 +1518,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (message.target === 'worker') {
     if (message.type === 'tabFetch') { tabFetch(message.url).then(reply); return true; }
     if (!Object.hasOwn(fromSync, message.type)) return;
-    locked(() => fromSync[message.type](message)).then(() => reply({ ok: true }), (error) => reply({ ok: false, error: String(error) }));
+    locked(async () => { if (await fromThisRun(message)) await fromSync[message.type](message); else if (message.type === 'finished' && !(await state()).sync?.running) await closeOffscreen(); }).then(() => reply({ ok: true }), (error) => reply({ ok: false, error: String(error) }));
   } else if (message.type === 'native') {
     if (message.message?.type !== 'ping') return;
     native(message.message).then(reply);
@@ -1507,7 +1543,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 async function watchdog() {
   const { sync } = await state();
   if (!sync?.running) return;
-  if (isRunning(sync)) { chrome.alarms?.create('nexus-watch', { delayInMinutes: 1 }); return; }
+  if (isRunning(sync) || (await stillReading(sync))) { chrome.alarms?.create('nexus-watch', { delayInMinutes: 1 }); return; }
   await noteInterrupted();
   await closeOffscreen();
 }
@@ -1530,10 +1566,10 @@ chrome.alarms?.onAlarm.addListener((alarm) => {
   else if (alarm.name === 'nexus-grades') withdrawSoon();
 });
 // A reload or update ends any run (its hidden page goes with it), so a run left marked as running is recorded as interrupted at once.
-chrome.runtime.onInstalled?.addListener(() => { ready.catch(() => {}); locked(async () => { await noteInterrupted(); await schedule(); const { 'nx:index': idx } = await state(); if (idx && ['pending', 'running'].includes(idx.status)) scheduleIndex(1); }); });
+chrome.runtime.onInstalled?.addListener(() => { ready.catch(() => {}); locked(async () => { await recover(); await schedule(); const { 'nx:index': idx } = await state(); if (idx && ['pending', 'running'].includes(idx.status)) scheduleIndex(1); }); });
 chrome.runtime.onStartup?.addListener(() => locked(async () => {
-  // A sync can't survive the browser closing.
-  await noteInterrupted();
+  // A sync can't survive the browser closing. Safari also says this when only its background page begins again.
+  await recover();
   await schedule();
   const { 'nx:index': idx } = await state();
   if (idx && ['pending', 'running'].includes(idx.status)) scheduleIndex(1);

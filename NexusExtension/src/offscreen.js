@@ -4,8 +4,9 @@
   'use strict';
   let cancelled = false;
   let abortAll = new AbortController();     // cancelling stops requests that are already in flight, not only future ones
-  let running = false;
-  const tell = (message) => chrome.runtime.sendMessage({ target: 'worker', ...message }).catch(() => {});
+  let running = '';                         // the run that is being read, '' when none
+  let stopped = '';                         // the run that was told to stop, also while it still waits for the one before
+  let ended = Promise.resolve();            // settles when the run before has let go
 
   /** Reads a reply without ever holding more than the limit. */
   async function limitedText(response, maxBytes) {
@@ -35,7 +36,8 @@
 
   const signedOut = (reply) => /\/(login|sso)\b/.test(new URL(reply.url).pathname) || reply.status === 401 || reply.status === 403;
 
-  async function start(options) {
+  async function start(options, run) {
+    const tell = (message) => chrome.runtime.sendMessage({ target: 'worker', run, ...message }).catch(() => {});
     let viaTab = false;
     async function fetchPage(url, limits) {
       try { return await fetchPage1(url, limits); }
@@ -63,7 +65,7 @@
         ...options,
         fetchPage,
         parseHTML: (text) => new DOMParser().parseFromString(text, 'text/html'),
-        isCancelled: () => cancelled,
+        isCancelled: () => cancelled || running !== run,
         onProgress: (progress) => tell({ type: 'progress', progress }),
         onItems: (items) => tell({ type: 'partial', items }),
         onCourses: (courses) => tell({ type: 'courses', courses }),
@@ -73,7 +75,7 @@
       await tell({ type: 'finished', result: { status: 'failed', complete: false, mode: options.mode, stats: {}, items: [], courses: [], listed: [],
         skipped: [{ path: '', reason: String(error?.message || error).slice(0, 200) }] } });
     } finally {
-      running = false;
+      if (running === run) running = '';
     }
   }
 
@@ -107,18 +109,30 @@
       grades(message.origin).then(reply, () => reply({ ok: false, why: 'failed' }));
       return true;
     }
-    if (message.type === 'run' && !running) {
-      running = true;
-      cancelled = false;
-      abortAll = new AbortController();
-      start(message.options);
-      reply({ ok: true });
-    } else if (message.type === 'cancel') {
+    if (message.type === 'who') return reply({ ok: true, reading: running });
+    if (message.type === 'run') {
+      // The worker decides when a run is over. One it has written off is stopped here, so two never read at once.
+      const run = String(message.run || 'run');
+      if (running === run) return reply({ ok: true });
       cancelled = true;
       abortAll.abort();
-      reply({ ok: true });
-    } else {
-      reply({ ok: false, error: 'A sync is already running.' });
+      running = run;
+      ended = ended.then(() => {
+        if (running !== run) return undefined;
+        cancelled = stopped === run;
+        abortAll = new AbortController();
+        return start(message.options, run);
+      }).catch(() => {});
+      return reply({ ok: true });
     }
+    if (message.type === 'cancel') {
+      const was = running;
+      stopped = was;
+      cancelled = true;
+      abortAll.abort();
+      // Nothing to stop: saying so lets the worker clear its mark at once.
+      return reply({ ok: !!was });
+    }
+    return undefined;
   });
 })();

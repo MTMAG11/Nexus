@@ -945,6 +945,7 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   check('palettes, favourites and graph choices are validated', [prefs.palettes, prefs.media, prefs.graph], [[{ id: 'p1', name: 'bMine/b', colors: { accent: '#123456' } }], { favorites: ['ridges-ember'], recent: ['swell-ink'], themes: [] }, { course: 'all', range: 'custom', from: '2026-01-05', to: '', axis: 'letter', hidden: ['7'] }]);
   const kept = NexusBackup.combineSettings(base({ themeTweaks: { paper: { radius: 1 }, retro: { radius: 2 } }, palettes: [{ id: 'a', name: 'A', colors: {} }], media: { favorites: ['swell-ink'], recent: [] } }), base({ themeTweaks: { paper: { radius: 7 } }, palettes: [{ id: 'b', name: 'B', colors: {} }], media: { favorites: ['rain-ink'], recent: [] } }));
   check('restoring combines theme changes, palettes and favourites', [kept.themeTweaks.paper.radius, kept.themeTweaks.retro.radius, kept.palettes.map((p) => p.id).sort(), kept.media.favorites.sort()], [7, 2, ['a', 'b'], ['rain-ink', 'swell-ink']]);
+  check('an old file never answers whether grades may leave for Desk', [[false, true], [true, false]].map(([mine, file]) => NexusBackup.combineSettings(S.sanitize({ deskShare: { grades: mine } }), S.sanitize({ deskShare: { grades: file } })).deskShare.grades), [false, true]);
   const earlier = NexusBackup.combineSettings(prefs, S.sanitize({ themeId: 'rose' }));
   check('a 1.3.5 backup restores over new choices without removing them', [earlier.themeId, earlier.palettes.length, earlier.media.favorites], ['rose', 1, ['ridges-ember']]);
 

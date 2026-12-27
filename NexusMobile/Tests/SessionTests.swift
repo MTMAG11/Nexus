@@ -41,6 +41,15 @@ import NexusCore
 
     // MARK: Signing in
 
+    /// A page that does not answer who is signed in is asked again: one lost answer once left a student signed in at the school and not here.
+    func testALostAnswerIsAskedForAgain() async throws {
+        SchoolSession.unanswered = 2; defer { SchoolSession.unanswered = 0 }
+        let (s, id) = try await signedIn(); XCTAssertEqual(s.user?.userId, "4242"); XCTAssertEqual(SchoolSession.unanswered, 0, "the first answers were lost")
+        // The page moves on while the question about the one before is open: the answer is about the page that is there now.
+        SchoolSession.unanswered = 1; s.open("home"); s.open("login"); await until(15, "nobody") { !s.isLoading && s.user == nil }; try await Task.sleep(for: .seconds(1)); XCTAssertNil(s.user)
+        s.close(); await SchoolSession.forget(id)
+    }
+
     /// A school that signs in by passing through other pages is waited for; one that asks for something is not.
     func testPassingPagesAreNotSignedOut() async throws {
         let (a, id) = try await signedIn(); a.close(); try await lab("/lab/set?sso=silent")

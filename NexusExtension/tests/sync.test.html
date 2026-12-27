@@ -6,14 +6,14 @@
 <script>
 const store = {}, sentToApp = [], toOffscreen = [], alarms = [], badges = [];
 const app = { receipts: {}, batches: 0, statuses: null };
-let onMessage, alarmFired, offscreenOpen = false;
+let onMessage, alarmFired, started, offscreenOpen = false;
 window.importScripts = () => {};
 window.chrome = {
   runtime: {
-    id: 'x', lastError: null, onMessage: { addListener: (f) => (onMessage = f) }, onInstalled: { addListener() {} }, onStartup: { addListener() {} },
+    id: 'x', lastError: null, onMessage: { addListener: (f) => (onMessage = f) }, onInstalled: { addListener() {} }, onStartup: { addListener: (f) => (started = f) },
     getManifest: () => ({ version: '1.9.0', version_name: '1.4.0' }),
     getURL: (path) => 'chrome-extension://x/' + path,
-    sendMessage: async (message) => { toOffscreen.push(message); if (message.type === 'grades') return app.grades ? app.grades() : { ok: false, why: 'network' }; return { ok: true }; },
+    sendMessage: async (message) => { toOffscreen.push(message); if (message.type === 'grades') return app.grades ? app.grades() : { ok: false, why: 'network' }; if (message.type === 'who') return { ok: true, reading: app.reading || '' }; if (message.type === 'run' && app.refuses) return undefined; return { ok: true }; },
     sendNativeMessage: (host, message, done) => {
       if (message.type === 'status') return done({ ok: true, receipts: Object.fromEntries(message.batches.map((b) => [b, app.receipts[b] || { status: 'queued' }])) });
       if (message.type === 'ping') return done(app.desk ? { ok: true, protocols: { sync: app.syncProtocol || 1 } } : { ok: true });
@@ -39,7 +39,8 @@ window.chrome = {
   alarms: { create: (name, info) => alarms.push({ name, ...info }), clear: async () => { alarms.length = 0; }, get: async (name) => alarms.findLast((a) => a.name === name), onAlarm: { addListener: (f) => (alarmFired = f) } },
   tabs: { query: async () => [], sendMessage: async () => null, create: async () => ({}) },
 };
-const tell = (message, sender = { id: 'x' }) => new Promise((done) => { if (!onMessage(message, sender, done)) done('ignored'); });
+// What the hidden page sends says which run it is from; unless a test says otherwise, it is the one going on.
+const tell = (message, sender = { id: 'x' }) => new Promise((done) => { if (message.target === 'worker' && !('run' in message)) message = { ...message, run: store.sync?.run }; if (!onMessage(message, sender, done)) done('ignored'); });
 </script>
 <script src="../src/parser.js"></script>
 <script src="../src/scanner.js"></script>
@@ -349,6 +350,60 @@ try {
   await tell({ target: 'worker', type: 'finished', result: { ...first, items: [], courses: [], listed: [first.listed[0]] } });
   check('a course no longer listed is kept but not scanned', store.courses.find((c) => c.id === '7200').listed, false);
   check('a later failure deletes nothing', Object.keys(store.items).length, 5);
+  // V1.4.12: a run is known by its name, and is only written off when the page that reads says it is not reading it.
+  {
+    await tell({ type: 'startSync', mode: 'full' });
+    const a = store.sync.run, kept = Object.keys(store.items).length, quiet = () => { store.sync.heartbeat -= 200000; };
+    check('a run has a name, and the hidden page is told', [a.length > 20, toOffscreen.at(-1).run === a], [true, true]);
+    app.reading = a; quiet();
+    const again = await tell({ type: 'startSync', mode: 'quick' });
+    check('a run that has only gone quiet is left alone', [again.running, store.sync.run === a, store.sync.running, Date.now() - store.sync.heartbeat < 5000], [true, true, true, true]);
+    quiet(); alarmFired({ name: 'nexus-watch' }); await tell({ type: 'reconcile' });
+    check('also by the watch', [store.sync.running, store.sync.run === a], [true, true]);
+    started(); await tell({ type: 'reconcile' });
+    check('and when the background page begins again beside it', [store.sync.running, store.sync.run === a], [true, true]);
+    app.reading = ''; quiet();
+    await tell({ type: 'startSync', mode: 'quick' });
+    const b = store.sync.run;
+    check('a run nobody is reading gives way to the next', [store.sync.running, b !== a, store.lastSync.status], [true, true, 'interrupted']);
+    await tell({ target: 'worker', type: 'progress', run: a, progress: { phase: 'late' } });
+    await tell({ target: 'worker', type: 'partial', run: a, items: [{ ...first.items[0], schoologyId: '8099999', url: origin + '/assignment/8099999' }] });
+    await tell({ target: 'worker', type: 'finished', run: a, result: { ...first, status: 'done', items: [] } });
+    check('what the one before still sends is not taken for the new one', [store.sync.running, store.sync.run === b, store.sync.progress.phase, Object.keys(store.items).length, store.lastSync.status], [true, true, 'courses', kept, 'interrupted']);
+    app.reading = ''; started(); await tell({ type: 'reconcile' });
+    check('a run that ended with its page is recorded as interrupted when the page begins', [store.sync.running, store.lastSync.status], [false, 'interrupted']);
+    app.refuses = true;
+    check('a run the hidden page did not take is not shown as going on', [(await tell({ type: 'startSync', mode: 'quick' })).ok, store.sync.running], [false, false]);
+    app.refuses = false;
+    const other = { id: 'x', tab: { id: 1 }, url: origin + '/home' }, page = { pageType: 'home', course: '', items: [], warnings: [], parserVersion: '1.2' }, was = structuredClone(store);
+    await tell({ type: 'startSync', mode: 'quick' }); const c = store.sync.run; app.reading = c;
+    await tell({ type: 'scanned', userId: '9', result: page }, other);
+    check('another account does not wait for the run of the one before', [store.sync.running, toOffscreen.at(-1).type, (await tell({ type: 'startSync', mode: 'discover' })).ok], [false, 'cancel', true]);
+    await tell({ target: 'worker', type: 'finished', run: c, result: first });
+    check('and gets none of its results', [store.sync.running, Object.keys(store.items).length], [true, 0]);
+    app.reading = ''; for (const k of Object.keys(store)) delete store[k]; Object.assign(store, was);
+  }
+  // The hidden page itself, with a school that answers when it is told to.
+  {
+    const src = await (await fetch('../src/offscreen.js')).text(), said = [], runs = [];
+    let hear;
+    const scanner = { run: (o) => new Promise((done) => { runs.push({ o, end: (status) => done({ status, items: [], courses: [], listed: [], stats: {} }) }); }) };
+    new Function('chrome', 'NexusScanner', src)({ runtime: { id: 'x', onMessage: { addListener: (f) => (hear = f) }, sendMessage: async (m) => { said.push(m); } } }, scanner);
+    const ask = (m) => { let got; hear({ target: 'offscreen', ...m }, { id: 'x' }, (r) => (got = r)); return got; }, tick = () => new Promise((r) => setTimeout(r, 5));
+    check('nothing to stop is said, so no mark stays behind', [ask({ type: 'who' }).reading, ask({ type: 'cancel' }).ok], ['', false]);
+    ask({ type: 'run', run: 'one', options: { mode: 'full' } }); await tick();
+    check('it says which run it reads', ask({ type: 'who' }).reading, 'one');
+    ask({ type: 'run', run: 'one', options: {} }); await tick();
+    check('the same run is not begun twice', runs.length, 1);
+    const taken = ask({ type: 'run', run: 'two', options: { mode: 'quick' } }); await tick();
+    check('a new run stops the one before and waits for it to let go', [taken.ok, runs.length, runs[0].o.isCancelled(), ask({ type: 'who' }).reading], [true, 1, true, 'two']);
+    runs[0].end('cancelled'); await tick();
+    check('then begins, not stopped itself', [runs.length, runs[1].o.isCancelled(), ask({ type: 'who' }).reading, said.map((m) => [m.type, m.run])], [2, false, 'two', [['finished', 'one']]]);
+    ask({ type: 'run', run: 'three', options: {} }); ask({ type: 'cancel' }); runs[1].end('cancelled'); await tick();
+    check('stopping one that is still waiting holds', runs[2].o.isCancelled(), true);
+    runs[2].end('cancelled'); await tick();
+    check('and at the end it reads nothing', ask({ type: 'who' }).reading, '');
+  }
   await tell({ type: 'startSync', mode: 'full' });
   await tell({ target: 'worker', type: 'finished', result: { ...first, status: 'login', items: [], courses: [] } });
   check('signing out is remembered', store.needsLogin, true);
@@ -573,6 +628,11 @@ try {
   release(reply(11));
   check('switching account while the report is on its way discards it', [(await slowOne).ok, Object.keys(store).filter((k) => k.startsWith('nx:grades:')).length, store[gradeKey].courses[0].grade.percent], [false, 1, 95.39]);
   await at('1'); delete store['nx:gradesState'];
+  const offWhile = ask(true); await new Promise((r) => setTimeout(r, 30));
+  await tell({ type: 'nxSettings', patch: { features: { grades: false } } }, own);
+  release(reply(13));
+  check('switching grades off while the report is on its way discards it', [(await offWhile).why, store[gradeKey].courses[0].grade.percent], ['off', 95.39]);
+  await tell({ type: 'nxSettings', patch: { features: { grades: true } } }, own);
   const slowTwo = ask(true); await new Promise((r) => setTimeout(r, 30));
   await tell({ type: 'signedOut' }, { id: 'x', tab: { id: 1 }, url: origin + '/login' });
   release(reply(12));

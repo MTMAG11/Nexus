@@ -132,7 +132,32 @@ struct SchoolSite: Equatable {
         guard let u = Bundle.main.url(forResource: n, withExtension: "js") else { throw StoreError("A part of the app is missing.") }
         return try String(contentsOf: u, encoding: .utf8)
     }
-    private func whoIsHere() async { if isHome, let o = try? await run("who", wantsGrades: false), let id = o["user"] as? String, !id.isEmpty { user = SyncAccount(host: here.host, userId: id) } else { user = nil } }
+    #if DEBUG
+    /// For tests: so many questions about who is here go unanswered first, as on a phone with no room to spare.
+    static var unanswered = 0
+    #endif
+    /// Asked once for every page that is done. An answer that names nobody is an answer; no answer is not, and is asked for again while the page is
+    /// still there: one lost answer left a student signed in at the school and not here (seen 2026-12-27 on a slow machine).
+    private func whoIsHere() async {
+        let page = moved
+        for wait in [0.4, 1, 2, 4, 0] {
+            guard isHome else { user = nil; return }
+            do {
+                #if DEBUG
+                if Self.unanswered > 0 { Self.unanswered -= 1; throw SchoolProblem.failed("test") }
+                #endif
+                let o = try await run("who", wantsGrades: false)
+                guard page == moved else { return }        // the page that came after asks for itself
+                if let id = o["user"] as? String, !id.isEmpty { user = SyncAccount(host: here.host, userId: id) } else { user = nil }
+                return
+            } catch {
+                guard page == moved, stopped == nil, wait > 0 else { break }
+                try? await Task.sleep(for: .seconds(wait))
+                guard page == moved else { return }
+            }
+        }
+        if page == moved { user = nil }
+    }
 
     /// Removes the cookies and everything else the session kept.
     static func forget(_ id: UUID) async {
