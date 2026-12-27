@@ -7,7 +7,7 @@ import NexusCore
     /// Before any screen: iOS also starts the app without one, for a button on the Lock Screen.
     init() { let m = MobileModel(); _model = State(initialValue: m); Commands.model = m; Commands.run = { await m.obey($0) } }
     var body: some Scene {
-        WindowGroup { RootView().environment(model) }
+        WindowGroup { RootView().environment(model).task { await WebStores.finish() } }
             .commands {
                 CommandGroup(replacing: .newItem) { Button("New Task") { model.open(.add(nil)) }.keyboardShortcut("n") }
                 CommandMenu("Go") {

@@ -240,6 +240,15 @@ import NexusCore
         let t = Date(), done = await WebStores.remove(UUID()); XCTAssertFalse(done); XCTAssertEqual(tries, 1); XCTAssertLessThan(Date().timeIntervalSince(t), 3)
         WebStores.erase = { _ in }; let quick = await WebStores.remove(UUID()); XCTAssertTrue(quick)
     }
+    /// WebKit refused twenty times within four seconds, and the empty store stayed on the phone for good (GitHub's Mac, 2026-12-28).
+    func testAStoreThatWouldNotGoIsRemovedLater() async throws {
+        let real = WebStores.erase, patience = WebStores.patience, pause = WebStores.pause; defer { WebStores.erase = real; WebStores.patience = patience; WebStores.pause = pause }
+        let id = UUID(), again = UUID(); WebStores.erase = { _ in throw StoreError("held") }; WebStores.pause = .milliseconds(1)
+        let one = await WebStores.remove(id), two = await WebStores.remove(again); XCTAssertFalse(one); XCTAssertFalse(two); XCTAssertTrue(Set(WebStores.leftovers).isSuperset(of: [id, again]))
+        _ = WebStores.open(again); XCTAssertFalse(WebStores.leftovers.contains(again), "in use again: never removed behind anybody's back")
+        var erased: [UUID] = []; WebStores.erase = { erased.append($0) }; await WebStores.finish()
+        XCTAssertTrue(erased.contains(id)); XCTAssertFalse(erased.contains(again)); XCTAssertFalse(WebStores.leftovers.contains(id)); WebStores.letGo(again)
+    }
 
     /// The sign-in cannot be filed because the account does not open: nothing is written into the one that is open.
     func testASignInIsNeverFiledUnderTheOpenAccount() async throws {
@@ -324,7 +333,7 @@ import NexusCore
         XCTAssertTrue(WebStores.open(a) === WebStores.open(a)); XCTAssertEqual(WebStores.count, before + 2, "one for each account, however often it is opened")
         let one = await values(a), two = await values(b); XCTAssertEqual(one, ["alice"]); XCTAssertEqual(two, ["bob"])
         await SchoolSession.forget(a); XCTAssertEqual(WebStores.count, before + 1); // Emptied at once; WebKit takes the empty store away in its own time, on a busy Mac later than Nexus waits for it (2026-12-28).
-        var left = await WKWebsiteDataStore.allDataStoreIdentifiers; let end = Date() + 60; while left.contains(a), Date() < end { try await Task.sleep(for: .milliseconds(300)); left = await WKWebsiteDataStore.allDataStoreIdentifiers }
+        var left = await WKWebsiteDataStore.allDataStoreIdentifiers; let end = Date() + 100; while left.contains(a), Date() < end { try await Task.sleep(for: .milliseconds(300)); left = await WKWebsiteDataStore.allDataStoreIdentifiers }
         XCTAssertFalse(left.contains(a)); XCTAssertTrue(left.contains(b))
         let gone = await values(a), kept = await values(b); XCTAssertEqual(gone, []); XCTAssertEqual(kept, ["bob"]); await SchoolSession.forget(a); await SchoolSession.forget(b); XCTAssertEqual(WebStores.count, before)
     }

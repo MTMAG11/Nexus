@@ -805,7 +805,7 @@ The remaining checks on the real iPhone, done by the agent through Device Hub, w
 - **Checked:** the extension's eight check pages (four new checks for looks, four for icons); 604 tests of the shared core, 56 unit tests, 7 of appearance, 5 of the combined app in the simulator; Desk's tests and build; upgrades to 1.4.11 from 1.3.0, 1.4.3.1 and 1.4.4, every grade reading the same.
 - **Not seen:** a discussion (none in the folder looked at), widgets, a reminder's buttons, icon styles, Siri: they need a finger that holds, or a voice.
 
-## 2026-12-28, night: Mobile 0.8.0 and 0.8.1, builds 49 to 56, and extension 1.4.12 to 1.4.12.1 (Claude Opus 5.6, Claude Code)
+## 2026-12-28, night: Mobile 0.8.0 and 0.8.1, builds 49 to 57, and extension 1.4.12 to 1.4.12.1 (Claude Opus 5.6, Claude Code)
 
 Prompt: a whole night of autonomous work: real device, Schoology's features, an audit of reliability, appearance, an ordinary school day, Windows and Android, tidiness.
 
@@ -818,4 +818,8 @@ Prompt: a whole night of autonomous work: real device, Schoology's features, an 
 - **Same pictures everywhere**, on Desk too; courses wear them in its sidebar; Favorites in both libraries.
 - **Windows and Android:** measured, not guessed. The shared core without Apple's frameworks: 549 tests pass on Linux, and it compiles for Android. `windows-and-android.md`.
 - **A mistake of mine:** one commit was pushed though the repository check had failed (a test of the version script). Fixed in the next; check and push are one command since.
-- **Checked:** see the end of this entry.
+- **An emptied sign-in store could stay on the phone:** GitHub's slow Mac failed one check. The cookies were gone and the other account's kept, but Nexus gave up removing the empty store after four seconds of refusals. It now tries longer, and again at the next launch (`WebStores.finish`, `testAStoreThatWouldNotGoIsRemovedLater`).
+- **Checked, phone app in simulators:** the complete suite on build 55's code: 58 unit tests, 57 screen tests, 3 with two devices, 0 failures. The screen suite was not repeated in full after that; build 56: searching, Today and a course's sections; build 57: all 59 unit tests.
+- **Checked, combined app in simulators:** all 12 tests on build 56's code, 0 failures; one sign-in, two people and signing out again on build 57's.
+- **Checked, Desk and extension:** Desk's `test.sh` with the break question in it. Extension 1.4.12.1: its suite, seven real Chrome runs and upgrades from 1.3.6, 1.4.2.3, 1.4.3.1 and 1.4.4 with grade history compared, 0 failures; upgrades from all 18 packages 1.3.6 to 1.4.4 on 1.4.12.
+- **Not seen on the real phone:** a discussion, rubric levels, classes in the Dynamic Island, widgets and icons on the Home Screen, Siri by voice, a second real account, offline, reading in the background.
