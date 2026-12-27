@@ -1,0 +1,25 @@
+# A feasibility experiment for Windows and Android (docs/windows-and-android.md): the shared core without Apple's frameworks, on Linux. Runs only when the experiment changes.
+name: Portable core (experiment)
+on:
+  push:
+    branches: [feature/mobile-alpha]
+    paths: ['experiments/portable-core/**', '.github/workflows/portable-core.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: portable-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - run: swift --version && sudo apt-get install -y libsqlite3-dev
+      - run: ./experiments/portable-core/assemble.sh "$RUNNER_TEMP/core"
+      - name: Build
+        run: cd "$RUNNER_TEMP/core/Shared" && swift build 2>&1 | tee build.log | grep -E "error:|Compiling|Build complete" | tail -80; exit ${PIPESTATUS[0]}
+      # The skipped ones read a calendar feed, which needs a JavaScript engine (see the plan).
+      - name: Test
+        run: cd "$RUNNER_TEMP/core/Shared" && swift test --skip "$(paste -sd'|' "$GITHUB_WORKSPACE/experiments/portable-core/tests-skipped.txt")" 2>&1 | tee test.log | grep -E "error:|Executed|Fatal|crash" | tail -120; exit ${PIPESTATUS[0]}
