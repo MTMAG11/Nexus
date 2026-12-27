@@ -25,7 +25,7 @@ final class CourseTests: PhoneCase {
     /// Against the invented school, so through the page readers and a real web session.
     func testReadingACourse() {
         lab("/lab/reset"); chooseSchool()
-        let u = app.webViews.textFields.firstMatch; XCTAssertTrue(u.waitForExistence(timeout: 15)); u.tap(); u.typeText("alice"); let p = app.webViews.secureTextFields.firstMatch; p.tap(); p.typeText("invented\n"); press("read-now"); tab("Tasks"); see("row-Map quiz prep", 40)
+        signIn(); press("read-now"); tab("Tasks"); see("row-Map quiz prep", 40)
         tab("Courses"); press("course-World History"); see("folder-Unit 2: Rivers"); see("material-River notes.pdf"); see("material-Map quiz prep"); press("unread"); shot("unread"); app.buttons["Close"].firstMatch.tap()
         app.swipeDown(); app.swipeDown(); press("folder-Unit 2: Rivers"); see("material-Field trip photos"); press("folder-Primary sources"); see("material-Letter from 1874.pdf"); press("folder-Letters"); see("material-Reading a letter"); shot("deep"); back(); back(); back()
         press("section-grades"); text("Strong thesis", 15); shot("real-grades")
@@ -37,5 +37,26 @@ final class CourseTests: PhoneCase {
         // Without a signal the pages that were read are still here, and it says so.
         lab("/lab/set?down=on"); again(["-schoolsearch", Self.lab]); tab("Courses"); press("course-World History"); see("folder-Unit 2: Rivers"); press("folder-Unit 2: Rivers"); see("material-Field trip photos"); lab("/lab/set?down=off")
     }
+    /// What people wrote, found where a student looks for it.
+    func testInboxDiscussionsAndFeedback() {
+        launch(); XCTAssertEqual(see("inbox").value as? String, "1 unread"); shot("today-bell"); el("inbox").tap(); text("Ms. Okafor commented on Lab"); shot("inbox-notifications")
+        app.segmentedControls.buttons["Messages"].tap(); text("Robotics on Thursday"); see("compose"); shot("inbox-messages"); app.segmentedControls.buttons["Updates"].tap(); text("The library stays open"); text("Alder High School"); shot("inbox-updates")
+        // A notification leads to Nexus's own screen of the thing, where there is one.
+        app.segmentedControls.buttons["Notifications"].tap(); app.buttons.matching(NSPredicate(format: "label CONTAINS 'Introduce yourself has'")).firstMatch.tap(); text("We get there in Unit 6"); text("Teacher"); see("reply"); shot("discussion"); back()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'commented on Lab'")).firstMatch.tap(); text("Good start. Say how"); shot("feedback"); press("rubric-0"); text("Every step, with amounts"); shot("rubric"); app.swipeUp(); text("Do we count the control tube?"); shot("comments"); back(); back()
+        tab("Courses"); press("course-Biology 2"); press("material-Introduce yourself"); text("I want to see an enzyme"); back(); back(); find("open-groups")
+    }
+    /// The same through the page readers, from the invented school.
+    func testReadingWhatPeopleWrote() {
+        lab("/lab/reset"); chooseSchool()
+        signIn(); press("read-now"); tab("Tasks"); see("row-Map quiz prep", 40)
+        tab("Courses"); press("course-World History"); see("folder-Unit 2: Rivers", 20); app.buttons["section-more"].tap(); app.buttons["Assignments"].tap(); XCTAssertTrue(app.buttons["Arrange…"].waitForNonExistence(timeout: 4)); sleep(1); press("row-Read the chapter"); text("Say which source page 12", 20); press("rubric-0"); text("Two or more sources"); app.swipeUp(); text("Is page 20 included?"); shot("real-feedback"); back()
+        press("section-materials"); press("material-Which river mattered most?"); text("Mohenjo-daro", 15); shot("real-discussion"); back(); press("material-Before you read"); text("Posts appear once you have posted", 15); back()
+        tab("Today"); expect("the bell says a message is new") { self.el("inbox").value as? String == "1 unread" }; el("inbox").tap(); text("Chapter 4 reading and two", 15); app.segmentedControls.buttons["Messages"].tap(); text("Could you bring it on Friday?", 15); shot("real-messages")
+        app.segmentedControls.buttons["Updates"].tap(); text("Bring your river map", 15)
+        press2("Read all"); text("Bring a pencil", 15); press("post-comments"); text("Which Friday?"); shot("real-post")
+    }
+    /// The school's own form. A touch while its page is still moving takes no keyboard, so each field is touched until it has it.
+    private func signIn() { let u = app.webViews.textFields.firstMatch, p = app.webViews.secureTextFields.firstMatch; XCTAssertTrue(u.waitForExistence(timeout: 15)); focus(u); u.typeText("alice"); focus(p); p.typeText("invented\n") }
     private func press2(_ label: String) { let b = app.buttons[label]; for _ in 0..<6 where !b.isHittable { app.swipeUp(velocity: .slow) }; b.tap() }
 }

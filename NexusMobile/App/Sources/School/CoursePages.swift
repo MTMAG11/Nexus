@@ -32,7 +32,7 @@ struct CourseReport: Codable {
 }
 struct GradePage: Codable { var found = false, course: CourseReport? = nil, left: Int? = nil }
 struct FeedPage: Codable {
-    struct Post: Codable, Hashable, Identifiable { var id: String, who: String, place: String? = nil, text: String, at: Double? = nil, when: String? = nil, files: [MaterialItem.PageFile]? = nil, comments: Int? = nil, url: String? = nil, poll: Bool? = nil, pictures: Int? = nil }
+    struct Post: Codable, Hashable, Identifiable { var id: String, who: String, place: String? = nil, text: String, at: Double? = nil, when: String? = nil, files: [MaterialItem.PageFile]? = nil, comments: Int? = nil, url: String? = nil, poll: Bool? = nil, pictures: Int? = nil, whole: String? = nil, talk: [Talk]? = nil }
     var found = false, items: [Post] = [], unread = 0, more: String? = nil
 }
 struct MemberPage: Codable {
@@ -41,7 +41,25 @@ struct MemberPage: Codable {
 }
 
 struct WorkPage: Codable {
-    var found = false, text = "", pictures = 0, submit = "", mine: [MaterialItem.PageFile] = [], comments = 0, rubric = false, links: [MaterialItem.PageFile]? = nil
+    var found = false, text = "", pictures = 0, submit = "", mine: [MaterialItem.PageFile] = [], comments = 0, rubric = false, links: [MaterialItem.PageFile]? = nil, talk: [Talk]? = nil, criteria: [Criterion]? = nil
+    /// What was handed in last.
+    var newest: String? { func n(_ u: String) -> Int { URLComponents(string: u)?.queryItems?.first { $0.name == "revision" }?.value.flatMap(Int.init) ?? 0 }; return mine.max { n($0.url) < n($1.url) }?.url }
+    struct Level: Codable, Hashable { var title: String, about: String }
+    struct Criterion: Codable, Hashable { var title: String, about: String, levels: [Level] }
+}
+/// Something a person wrote under something.
+struct Talk: Codable, Hashable, Identifiable { var id: String, who: String, admin: Bool? = nil, when: String? = nil, text: String, depth: Int? = nil, files: [MaterialItem.PageFile]? = nil, pictures: Int? = nil, isNew: Bool? = nil }
+struct DiscussionPage: Codable { var found = false, title = "", text = "", links: [MaterialItem.PageFile] = [], pictures = 0, who = "", posts: [Talk] = [], hidden = false, canPost = false, files: [MaterialItem.PageFile] = [] }
+/// What was handed in, with what was said about it.
+struct SubmissionPage: Codable { var found = false, when = "", status = "", items: [Talk] = [] }
+struct WholePost: Codable { var found = false, text = "", links: [MaterialItem.PageFile] = [] }
+struct NotePage: Codable {
+    struct Note: Codable, Hashable, Identifiable { var id: String, text: String, when: String, day: String, url: String, kind: String, title: String? = nil, verb: String? = nil, place: String? = nil, course: String? = nil }
+    var found = false, items: [Note] = [], unread = 0, more: String? = nil
+}
+struct MessagePage: Codable {
+    struct Message: Codable, Hashable, Identifiable { var id: String, title: String, text: String, who: String, when: String, url: String, isNew: Bool? = nil }
+    var found = false, items: [Message] = [], unread = 0, more: String? = nil
 }
 
 /// Pages kept as they were last read, in the account's own folder. Grades go when the student takes their word back.

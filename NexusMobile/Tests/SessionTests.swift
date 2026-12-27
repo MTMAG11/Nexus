@@ -323,7 +323,9 @@ import NexusCore
         for (id, v) in [(a, "alice"), (b, "bob")] { await WebStores.open(id).httpCookieStore.setCookie(cookie(v)) }
         XCTAssertTrue(WebStores.open(a) === WebStores.open(a)); XCTAssertEqual(WebStores.count, before + 2, "one for each account, however often it is opened")
         let one = await values(a), two = await values(b); XCTAssertEqual(one, ["alice"]); XCTAssertEqual(two, ["bob"])
-        await SchoolSession.forget(a); XCTAssertEqual(WebStores.count, before + 1); let left = await WKWebsiteDataStore.allDataStoreIdentifiers; XCTAssertFalse(left.contains(a)); XCTAssertTrue(left.contains(b))
+        await SchoolSession.forget(a); XCTAssertEqual(WebStores.count, before + 1); // Emptied at once; WebKit takes the empty store away in its own time, on a busy Mac later than Nexus waits for it (2026-12-28).
+        var left = await WKWebsiteDataStore.allDataStoreIdentifiers; let end = Date() + 60; while left.contains(a), Date() < end { try await Task.sleep(for: .milliseconds(300)); left = await WKWebsiteDataStore.allDataStoreIdentifiers }
+        XCTAssertFalse(left.contains(a)); XCTAssertTrue(left.contains(b))
         let gone = await values(a), kept = await values(b); XCTAssertEqual(gone, []); XCTAssertEqual(kept, ["bob"]); await SchoolSession.forget(a); await SchoolSession.forget(b); XCTAssertEqual(WebStores.count, before)
     }
     /// Signing out while a page of the account is still open must not leave its cookies behind.

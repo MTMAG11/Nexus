@@ -220,24 +220,41 @@ struct PostCard: View {
     @Environment(\.look) private var look
     @Environment(MobileModel.self) private var model
     @State private var whole = false
-    var post: FeedPage.Post, page: URL?, open: (URL, String) -> Void
+    @State private var all: WholePost?
+    @State private var asking = false
+    @State private var talks = false
+    var post: FeedPage.Post, page: URL?, saysPlace = false, open: (URL, String) -> Void
     var body: some View {
+        let said = post.talk ?? [], links = post.files ?? [], late = (all?.links ?? []).filter { l in !links.contains { $0.url == l.url } }
+        VStack(alignment: .leading, spacing: 10) {
         Panel(padding: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(alignment: .firstTextBaseline) { Text(post.who).font(.subheadline.weight(.semibold)); Spacer(); Text(when).font(.footnote).foregroundStyle(look.quiet) }
-                    let long = post.text.count > 420
-                    Text(long && !whole ? String(post.text.prefix(380)).trimmingCharacters(in: .whitespacesAndNewlines) + "…" : post.text).textSelection(.enabled)
-                    if long { Button(whole ? "Less" : "Read all") { withAnimation(.snappy) { whole.toggle() } }.font(.subheadline.weight(.medium)).foregroundStyle(look.accent).buttonStyle(.plain) }
+                    if saysPlace, let p = post.place, !p.isEmpty { Text(p).font(.footnote).foregroundStyle(look.quiet) }
+                    let text = all?.text ?? post.text, long = text.count > 420, more = all == nil && post.whole?.isEmpty == false
+                    Text(LinkedText.make(long && !whole ? String(text.prefix(380)).trimmingCharacters(in: .whitespacesAndNewlines) + "…" : text)).textSelection(.enabled)
+                    if asking { ProgressView() } else if long || more { Button(whole && !more ? "Less" : "Read all") { if more { Task { await rest() } } else { withAnimation(.snappy) { whole.toggle() } } }.font(.subheadline.weight(.medium)).foregroundStyle(look.accent).buttonStyle(.plain).frame(minHeight: 32) }
                 }
                 .padding(14)
-                ForEach(post.files ?? [], id: \.self) { f in ResourceRow(link: ResourceLink(title: f.title, url: f.url)) { if let u = URL(string: f.url) { open(u, f.title) } } }
-                if let n = post.pictures, n > 0, let u = page { Button { open(u, "Updates") } label: { HStack(spacing: 12) { Image(systemName: "photo").foregroundStyle(look.quiet).frame(width: 22); Text(n == 1 ? "1 picture" : "\(n) pictures"); Spacer(); Image(systemName: "chevron.right").font(.footnote).foregroundStyle(look.quiet) }.padding(.horizontal, 14).frame(minHeight: 48).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityIdentifier("post-pictures") }
-                if let u = post.url.flatMap(URL.init(string:)) ?? page, (post.comments ?? 0) > 0 || post.poll == true {
-                    Button { open(u, "Updates") } label: { Label(post.poll == true ? "Open the poll" : post.comments == 1 ? "1 comment" : "\(post.comments ?? 0) comments", systemImage: post.poll == true ? "chart.bar.doc.horizontal" : "bubble.left").font(.subheadline).foregroundStyle(look.quiet).padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle()) }.buttonStyle(.plain)
-                }
+                ForEach(links + late, id: \.self) { f in ResourceRow(link: ResourceLink(title: f.title, url: f.url)) { if let u = URL(string: f.url) { open(u, f.title) } } }
+                if let n = post.pictures, n > 0, let u = page { foot(n == 1 ? "1 picture" : "\(n) pictures", "photo") { open(u, "Updates") }.accessibilityIdentifier("post-pictures") }
+                if post.poll == true, let u = address { foot("Open the poll", "chart.bar.doc.horizontal") { open(u, "Updates") } }
+                if let n = post.comments, n > 0 { foot(n == 1 ? "1 comment" : "\(n) comments", "bubble.left") { if said.isEmpty { if let u = address { open(u, "Updates") } } else { withAnimation(.snappy) { talks.toggle() } } }.accessibilityIdentifier("post-comments") }
             }
         }
+        if talks {
+            TalkList(items: said.map { var t = $0; t.depth = ($0.depth ?? 0) + 1; return t }, open: open) { if let u = address { open(u, "Updates") } }
+            if let u = address { Button("Reply on Schoology") { open(u, "Updates") }.font(.subheadline).foregroundStyle(look.accent).buttonStyle(.plain).padding(.leading, 16).frame(minHeight: 40) }
+        }
+        }
+    }
+    private var address: URL? { post.url.flatMap { $0.isEmpty ? nil : URL(string: $0) } ?? page }
+    private func foot(_ t: String, _ symbol: String, _ go: @escaping () -> Void) -> some View { Button(action: go) { Label(t, systemImage: symbol).font(.subheadline).foregroundStyle(look.quiet).padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle()) }.buttonStyle(.plain) }
+    /// The list has only the beginning. If the rest does not come, the page itself has it.
+    private func rest() async {
+        asking = true; defer { asking = false }
+        if let u = post.whole, let w = try? await model.pages.ask("whole", u, WholePost.self), w.found, w.text.count >= post.text.count - 4 { withAnimation(.snappy) { all = w; whole = true } } else if let u = address { open(u, "Updates") }
     }
     private var when: String {
         guard let t = post.at else { return post.when ?? "" }; let d = Date(timeIntervalSince1970: t)

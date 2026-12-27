@@ -28,6 +28,8 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
     @ObservationIgnored private(set) lazy var pages = CoursePages(self)
     /// A reading left newer pages of the courses.
     var pagesVersion = 0
+    /// The list of messages, shared: the mark on the bell goes when the list says it has been read.
+    let messages = PageOnScreen<MessagePage>()
     /// Counts how often the student took back "read my grades". What was asked for before that is not kept, also not after a new yes.
     var gradesTakenBack = 0
     @ObservationIgnored let reminders = Reminders()

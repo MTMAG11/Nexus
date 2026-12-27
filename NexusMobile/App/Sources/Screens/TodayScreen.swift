@@ -27,7 +27,7 @@ struct TodayScreen: View {
             .refreshable { await model.readSchoology() }
             .screen(look).workDestinations()
             .navigationTitle(model.clock.text(model.today, .dateTime.weekday(.wide)))
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { model.openSettings() } label: { Image(systemName: "person.crop.circle") }.accessibilityLabel("Account and settings").accessibilityIdentifier("settings") } }
+            .toolbar { ToolbarItemGroup(placement: .topBarTrailing) { InboxButton(); Button { model.openSettings() } label: { Image(systemName: "person.crop.circle") }.accessibilityLabel("Account and settings").accessibilityIdentifier("settings") } }
             .safeAreaInset(edge: .bottom) { AddBar { adding = true } }
         }
         .sheet(isPresented: Bindable(model).showsSettings) { SettingsScreen().onAppear { model.settingsAreUp = true }.onDisappear { model.settingsAreUp = false } }

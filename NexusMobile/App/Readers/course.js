@@ -112,9 +112,9 @@
       const body = li.querySelector('.update-body, .edge-body, .s-rte'), links = inline(body, pageUrl), seen = pictures(body), text = prose(body || line, 6000);
       if (!text && !links.length && !seen) { out.unread++; continue; }
       const where = [...line.querySelectorAll('a[href*="/course/"], a[href*="/group/"]')].pop(), stamp = parseInt(li.getAttribute('timestamp'), 10), name = words(who, 120);
-      const talk = [...li.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')).find((h) => /\/(updates|update|edge)\/[\w/]*\d{4,}/.test(h));
+      const said = talk(li.querySelector('#s_comments, .s_comments'), pageUrl), rest = li.querySelector('a.show-more-link[href]'), own = [...li.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')).find((h) => /\/(updates|update|edge)\/[\w/]*\d{4,}/.test(h));
       out.items.push({ id: li.id || String(out.items.length), who: name, place: where ? words(where, 120) : '', text: body ? text : text.replace(name, '').trim(), at: stamp > 1e9 ? stamp : null, when: words(li.querySelector('.edge-time, .created .small.gray, .created'), 80),
-        files: [...links, ...files(li, pageUrl).filter((f) => !links.some((l) => l.url === f.url))], pictures: seen, comments: parseInt(words(li.querySelector('.s-comments-count, .feed-comment-toggle, .feed-comments-top'), 60).replace(/\D+/g, ''), 10) || 0, url: talk ? at(talk, pageUrl)?.href || '' : '', poll: !!li.querySelector('.s-polls-poll, .polls-results, [class*="poll-option"]') });
+        files: [...links, ...files(li, pageUrl).filter((f) => !links.some((l) => l.url === f.url))], pictures: seen, comments: Math.max(said.length, parseInt(words(li.querySelector('.s-comments-count, .feed-comment-toggle, .feed-comments-top'), 60).replace(/\D+/g, ''), 10) || 0), url: own ? at(own, pageUrl)?.href || '' : '', whole: rest ? at(rest.getAttribute('href'), pageUrl)?.href || '' : '', talk: said, poll: !!li.querySelector('.s-polls-poll, .polls-results, [class*="poll-option"]') });
     }
     const more = doc.querySelector('.s-edge-feed-more-link a[href]'); if (more) out.more = at(more.getAttribute('href'), pageUrl)?.href || '';
     if (!out.items.length && list.textContent.trim() && !more && !/no (posts|updates|recent)|there are no/i.test(list.textContent)) out.unread++;
@@ -144,10 +144,77 @@
     const box = [...doc.querySelectorAll('.info-container .info-body, .info-body.s-rte, .assignment-description, .info-container .info-text')].find((e) => prose(e)), whole = prose(box, 40000) || P.describedBy(doc, preview || '');
     const hand = doc.querySelector('a.dropbox-submit[href], .submit-assignment a[href]'), out = { found: !!doc.querySelector('.info-container, .assignment-details, #dropbox-revisions') || !!whole, text: whole, pictures: pictures(box), links: inline(box, pageUrl), submit: hand ? at(hand.getAttribute('href'), pageUrl)?.href || '' : '', mine: [] };
     doc.querySelectorAll('#dropbox-revisions a.dropbox-view-link[href]').forEach((a) => { const title = words(a, 160), u = at(a.getAttribute('href'), pageUrl); if (u && title) out.mine.push({ title, url: u.href }); });
-    out.comments = doc.querySelectorAll('.comment-contents-container .comment').length;
-    out.rubric = !!doc.querySelector('.s-grades-rubric-grading-launch-btn, .rubric-grade-value, .grading-rubric, a[href*="rubric"]');
+    out.talk = talk(doc.querySelector('.comment-contents-container'), pageUrl); out.comments = out.talk.length; out.criteria = rubric(doc);
+    out.rubric = !!doc.querySelector('.s-grades-rubric-grading-launch-btn, .rubric-grade-value, .grading-rubric, a[href*="rubric"]') || !!out.criteria.length;
     return out;
   }
 
-  root.NexusCourse = { assignment, materials, sections, report, feed, members, target };
+  /** What people wrote under something, in the order and depth it stands in. Schoology's own notes ("Submitted revision 1") are not somebody's words. */
+  function talk(scope, pageUrl) {
+    const out = [];
+    for (const c of scope ? scope.querySelectorAll('.comment[id^="comment-"]') : []) {
+      const own = (sel) => [...c.querySelectorAll(sel)].find((e) => e.closest('.comment[id^="comment-"]') === c), body = own('.comment-body-wrapper');
+      if (!body || body.querySelector('.revision-notification') && words(body) === words(body.querySelector('.revision-notification'))) continue;
+      const links = inline(body, pageUrl), seen = pictures(body), text = prose(body, 8000), box = own('.comment-comment') || body; if (!text && !links.length && !seen && !files(box, pageUrl).length) continue;
+      let depth = -1; for (let e = c.parentElement; e && e !== scope.parentElement; e = e.parentElement) if (e.classList.contains('s_comments_level')) depth++;
+      out.push({ id: c.id, who: words(own('.comment-author'), 120), admin: !!c.querySelector(':scope > .comment_picture.is-admin'), when: words(own('.comment-time .small.gray') || own('.comment-time'), 80), text, depth: Math.min(6, Math.max(0, depth)),
+        files: [...links, ...files(box, pageUrl).filter((f) => !links.some((l) => l.url === f.url))], pictures: seen, isNew: c.classList.contains('unread') });
+    }
+    return out;
+  }
+
+  /** A discussion: what was asked and what everybody wrote. Some show nothing until one has posted oneself; that is said, not taken for silence. */
+  function discussion(doc, pageUrl) {
+    const box = doc.querySelector('.course-discussion, .csm-discussion'), ask = doc.querySelector('.discussion-prompt'), all = doc.querySelector('.course-discussion #s_comments, .csm-discussion #s_comments');
+    const title = doc.querySelector('h1.page-title'), out = { found: !!box, title: '', text: prose(ask, 40000), links: inline(ask, pageUrl), pictures: pictures(ask), who: '', posts: talk(all, pageUrl), hidden: false, canPost: !!doc.querySelector('.post-comment-form, .reply-comment'), files: [] };
+    if (title) { const c = title.cloneNode(true); c.querySelectorAll('.content-top-below-title').forEach((n) => n.remove()); out.title = words(c); }
+    out.who = words(doc.querySelector('.discussion-author'), 160); if (box) out.files = [...box.querySelectorAll('.attachments, [class*="attachments-"]')].filter((e) => !e.closest('.comment, form')).flatMap((e) => files(e.parentElement === box ? box.cloneNode(false).appendChild(e.cloneNode(true)).parentElement : e.parentElement, pageUrl)).filter((f, i, l) => l.findIndex((x) => x.url === f.url) === i);
+    if (!out.posts.length && box && /(post|respond|reply|comment)[^.]{0,60}(before|to (see|view))|must (post|respond|reply)/i.test(words(doc.querySelector('.discussion-content') || box, 4000))) out.hidden = true;
+    return out;
+  }
+
+  /** The levels a rubric has. Which one was given is not on this page; the score is. */
+  function rubric(doc) {
+    const cell = (e) => ({ title: words(e.querySelector('.input-top'), 200), about: words(e.querySelector('.input-bottom'), 1500) });
+    return [...doc.querySelectorAll('.rubric-table tr.rubric-row')].map((r) => { const t = r.querySelector('.rubric-row-title'); return { ...cell(t || r), levels: [...r.querySelectorAll('.rating-item')].map(cell).filter((l) => l.title || l.about) }; }).filter((r) => r.title || r.levels.length);
+  }
+
+  /** One thing handed in, with what was said about it. */
+  function submission(doc, pageUrl) {
+    return { found: !!doc.querySelector('#dropbox-viewer-wrapper'), when: words(doc.querySelector('#dropbox-viewer-submitted-date'), 120), status: words(doc.querySelector('.submission-status'), 40), items: talk(doc.querySelector('#dropbox-viewer-comments #s_comments'), pageUrl) };
+  }
+
+  /** All of a post whose list shows only its beginning. */
+  function whole(doc, pageUrl) { const b = doc.querySelector('.update-body, .s-rte') || doc.body, text = prose(b, 40000); return { found: !!text, text, links: inline(b, pageUrl) }; }
+
+  /** Schoology's own notifications, newest first. */
+  function notifications(doc, pageUrl) {
+    const list = doc.querySelector('.s-notifications-mini'), out = { found: !!list || !!doc.querySelector('.notif-page-wrapper'), items: [], unread: 0, more: '' }; let day = '';
+    for (const li of list ? list.children : []) {
+      if (li.classList.contains('notif-date-header')) { day = words(li, 60); continue; }
+      if (li.classList.contains('notif-more')) { const a = li.querySelector('a[href]'); if (a) out.more = at(a.getAttribute('href'), pageUrl)?.href || ''; continue; }
+      const line = li.querySelector('.edge-sentence'); if (!line) { if (words(li)) out.unread++; continue; }
+      const when = words(line.querySelector('.edge-time'), 60), c = line.cloneNode(true); c.querySelectorAll('.edge-time').forEach((n) => n.remove());
+      const course = [...line.querySelectorAll('a[href]')].map((a) => [a, /^\/(?:course|group)\/(\d+)\/?$/.exec(at(a.getAttribute('href'), pageUrl)?.pathname || '')]).find((x) => x[1]), item = line.querySelector('.added-item'), text = words(c, 400), links = [...line.querySelectorAll('a[href]')].map((a) => at(a.getAttribute('href'), pageUrl)).filter((u) => u && u.host === new URL(pageUrl).host && !/^\/user\//.test(u.pathname));
+      const thing = [...links].reverse().find((u) => !/^\/(course|group)\/\d+\/?$/.test(u.pathname)) || links[0]; if (!text) { out.unread++; continue; }
+      const icon = (li.querySelector('.notify-icon')?.getAttribute('class') || '') + ' ' + (li.firstElementChild?.className || '');
+      const c2 = c.cloneNode(true); let verb = ''; if (course && item) { [...c2.querySelectorAll('a[href]')].find((a) => a.getAttribute('href') === course[0].getAttribute('href'))?.remove(); c2.querySelectorAll('.added-item').forEach((n) => n.remove()); verb = words(c2, 80); }
+      out.items.push({ title: course && item ? words(item, 300) : '', verb, place: course ? words(course[0], 160) : '', course: course ? course[1][1] : '', id: day + '|' + when + '|' + text.slice(0, 120), text, when, day, url: thing ? thing.href : '', kind: /grade/.test(icon) && !/materials/.test(icon) ? 'grade' : /comment|discussion|reply/.test(icon) ? 'talk' : /materials/.test(icon) ? 'materials' : /submi|dropbox/.test(icon) ? 'handin' : /member|enroll|invite|request/.test(icon) ? 'people' : 'other' });
+    }
+    return out;
+  }
+
+  /** The list of messages. Only the list: opening one is what marks it as read, and that is the student's to do. */
+  function messages(doc, pageUrl) {
+    const table = doc.querySelector('table.privatemsg-list'), out = { found: !!table || !!doc.querySelector('#privatemsg-list'), items: [], unread: 0, more: '' };
+    for (const row of table ? table.querySelectorAll('tbody > tr') : []) {
+      const a = row.querySelector('a.subject-link[href]'), u = a && at(a.getAttribute('href'), pageUrl); if (!u) { if (row.querySelector('td + td') && words(row)) out.unread++; continue; }
+      const line = row.querySelector('.names-date'), when = words(line?.querySelector('.small.gray'), 80), c = line?.cloneNode(true); c?.querySelectorAll('.small.gray').forEach((n) => n.remove());
+      out.items.push({ id: u.pathname, title: words(a, 300) || '(no subject)', text: words(row.querySelector('.privatemsg-list-body'), 300), who: words(c, 200).replace(/[\s,\u00b7]+$/, ''), when, url: u.href, isNew: row.classList.contains('privatemsg-unread') });
+    }
+    const next = doc.querySelector('.pager .pager-next a[href], a.pager-next[href]'); if (next) out.more = at(next.getAttribute('href'), pageUrl)?.href || '';
+    return out;
+  }
+
+  root.NexusCourse = { assignment, materials, sections, report, feed, whole, members, target, discussion, submission, notifications, messages };
 })(globalThis);

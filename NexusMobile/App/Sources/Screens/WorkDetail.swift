@@ -7,6 +7,7 @@ extension View {
         navigationDestination(for: WorkEntry.Ref.self) { ref in
             switch ref { case .assignment(let id): AssignmentScreen(id: id).id(id); case .task(let id): TaskScreen(id: id).id(id) }
         }
+        .navigationDestination(for: DiscussionPlace.self) { DiscussionScreen(place: $0).id($0) }
         .navigationDestination(for: PlanPlace.self) { PlanDestination(place: $0) }
     }
 }
@@ -37,6 +38,8 @@ struct AssignmentScreen: View {
     @State private var editing = false
     @State private var page: SchoolLink?
     @State private var live = PageOnScreen<WorkPage>()
+    @State private var handed = PageOnScreen<SubmissionPage>()
+    @State private var talk = PageOnScreen<DiscussionPage>()
     var id: UUID
 
     var body: some View {
@@ -62,7 +65,7 @@ struct AssignmentScreen: View {
                     // Schoology's lists show only the beginning of a long text. The page itself has the rest; until it is here, it says so.
                     let isCut = a.details.hasSuffix("…") || a.details.hasSuffix("..."), whole = live.page?.text ?? "", words = (isCut || a.details.isEmpty) && whole.count >= a.details.count ? whole : a.details
                     if !words.isEmpty { Panel { VStack(alignment: .leading, spacing: 10) {
-                        Text(linked(words)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                        Text(LinkedText.make(words)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                         if words == a.details, isCut, whole != a.details { if live.isLoading { ProgressView() } else if let u = a.url { Button("Read all on Schoology") { open(u, title: a.title) }.font(.subheadline).foregroundStyle(look.accent).buttonStyle(.plain).frame(minHeight: 32).accessibilityIdentifier("read-all") } }
                         else if let n = live.page?.pictures, n > 0, let u = a.url { Button(n == 1 ? "1 picture on Schoology" : "\(n) pictures on Schoology") { open(u, title: a.title) }.font(.subheadline).foregroundStyle(look.accent).buttonStyle(.plain).frame(minHeight: 32) }
                     } } }
@@ -79,6 +82,11 @@ struct AssignmentScreen: View {
                             if !p.submit.isEmpty { Button { open(p.submit, title: a.title) } label: { Label(p.mine.isEmpty ? "Add your work" : "Hand in again", systemImage: "tray.and.arrow.up").foregroundStyle(look.accent).padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityIdentifier("hand-in") }
                         } } }
                     }
+                    // What the teacher wrote on what was handed in, then what was written under the assignment itself.
+                    if let h = handed.page, !h.items.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "Feedback").padding(.horizontal, 4); TalkList(items: h.items) { open($0.absoluteString, title: $1) } page: { if let u = live.page?.newest { open(u, title: a.title) } } }.accessibilityElement(children: .contain).accessibilityIdentifier("feedback") }
+                    if let r = live.page?.criteria, !r.isEmpty { RubricPanel(rows: r) { if let u = a.url { open(u, title: a.title) } } }
+                    if let t = live.page?.talk, !t.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "Comments", count: t.count).padding(.horizontal, 4); TalkList(items: t) { open($0.absoluteString, title: $1) } page: { if let u = a.url { open(u, title: a.title) } } } }
+                    if let u = a.url, isTalk(a) { DiscussionBody(url: u, live: talk) { open($0.absoluteString, title: $1) } }
                     if !a.notes.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "My notes").padding(.horizontal, 4); Panel { Text(a.notes).textSelection(.enabled) } } }
                 }
                 .padding(16)
@@ -99,20 +107,19 @@ struct AssignmentScreen: View {
                 .padding(.horizontal, 16).padding(.vertical, 8).background(look.ground)
             }
             .sheet(isPresented: $editing) { AssignmentEditor(base: a) }
-            .task(id: id) { if let n = a.schoologyID, let u = a.url, SchoolSession.isSchool(URL(string: u)) { await live.show("work-\(n)", "assignment", u, model.pages, preview: a.details) { $0.found } } }
+            .task(id: id) {
+                guard let n = a.schoologyID, let u = a.url, SchoolSession.isSchool(URL(string: u)), !isTalk(a) else { return }
+                await live.show("work-\(n)", "assignment", u, model.pages, preview: a.details) { $0.found }
+                if let last = live.page?.newest { await handed.show("handed-\(n)", "submission", last, model.pages) { $0.found } }
+            }
             .sheet(item: $page) { SchoolPage(link: $0) }
         } else { EmptyNote(symbol: "questionmark", title: "This is no longer here", text: "It was removed on another screen or device.").screen(look) }
     }
+    private func isTalk(_ a: Assignment) -> Bool { a.url?.contains("/discussion/") == true }
     private func dueLine(_ a: Assignment, _ e: WorkEntry) -> String {
         guard let day = e.day else { return e.isMissing ? "No due date · missing" : "No due date" }
         let t = "Due " + model.clock.text(day, .dateTime.weekday(.wide).month(.wide).day()) + (a.hasTime ? " at " + model.clock.time(a.dueDate!) : "")
         return e.isMissing ? t + " · missing" : e.isOverdue ? t + " · overdue" : e.isDone ? t + " · done" : t
-    }
-    private func linked(_ s: String) -> AttributedString {
-        var out = AttributedString(s)
-        let d = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
-        for m in d?.matches(in: s, range: NSRange(s.startIndex..., in: s)) ?? [] { if let u = m.url, u.scheme == "https", let r = Range(m.range, in: s), let lo = AttributedString.Index(r.lowerBound, within: out), let hi = AttributedString.Index(r.upperBound, within: out) { out[lo..<hi].link = u } }
-        return out
     }
     /// Schoology's pages and the school's Google documents open inside Nexus, signed in; everything else goes to the browser.
     private func open(_ url: String, title: String) {

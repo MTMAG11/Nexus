@@ -252,11 +252,13 @@ struct CourseMaterials: View {
     private var address: URL? { model.data.syncLink.flatMap { URL(string: "https://\($0.account.host)/course/\(place.school)/materials" + (place.folder.map { "?f=\($0)" } ?? "")) } }
 
     @ViewBuilder private func row(_ i: MaterialItem) -> some View {
-        let work = i.work.flatMap { w in model.data.assignments.first { $0.schoologyID == w && $0.deletedAt == nil } }, entry = work.flatMap { model.entry(.assignment($0.id)) }
+        let work = i.work.flatMap { w in model.data.assignments.first { $0.schoologyID == w && $0.deletedAt == nil } } ?? (i.kind == "discussion" ? URL(string: i.url).flatMap(model.work(at:)) : nil), entry = work.flatMap { model.entry(.assignment($0.id)) }
         if i.kind == "folder" {
             NavigationLink(value: FolderPlace(course: place.course, school: place.school, folder: i.folder, path: place.path + [i.title], color: i.color)) { label(i, nil) }.buttonStyle(.plain).accessibilityIdentifier("folder-\(i.title)")
         } else if let work {
             NavigationLink(value: WorkEntry.Ref.assignment(work.id)) { label(i, entry) }.buttonStyle(.plain).accessibilityIdentifier("material-\(i.title)")
+        } else if i.kind == "discussion" {
+            NavigationLink(value: DiscussionPlace(url: i.url, title: i.title)) { label(i, nil) }.buttonStyle(.plain).accessibilityIdentifier("material-\(i.title)")
         } else {
             Button { go(i) } label: { label(i, nil) }.buttonStyle(.plain).disabled(finding != nil).accessibilityIdentifier("material-\(i.title)")
             ForEach(i.files ?? [], id: \.self) { f in ResourceRow(link: ResourceLink(title: f.title, url: f.url)) { if let u = URL(string: f.url) { open(u, f.title) } }.padding(.leading, 36) }

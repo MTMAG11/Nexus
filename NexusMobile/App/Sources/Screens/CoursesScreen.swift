@@ -8,6 +8,7 @@ struct CoursesScreen: View {
     @Environment(\.dynamicTypeSize) private var type
     @State private var path = NavigationPath()
     @State private var editing: Course?
+    @State private var page: SchoolLink?
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -23,6 +24,9 @@ struct CoursesScreen: View {
                     }
                 }
                 .padding(16)
+                if let host = model.data.syncLink?.account.host { HStack(spacing: 8) { ForEach([("Groups", "person.3", "groups"), ("Resources", "tray.full", "resources")], id: \.2) { t in
+                    Button { if let u = URL(string: "https://\(host)/\(t.2)") { page = model.schoolLink(u, title: t.0) } } label: { Label(t.0, systemImage: t.1).font(.subheadline).foregroundStyle(look.quiet).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityIdentifier("open-\(t.2)")
+                } }.padding(.horizontal, 16) }
                 let hidden = model.data.courses.filter { $0.hidden == true && !$0.archived }
                 if !hidden.isEmpty { Menu("\(hidden.count) hidden") { ForEach(hidden) { c in Button("Show \(c.nickname ?? c.name)") { withAnimation { edit(c) { $0.hidden = nil } } } } }.font(.footnote).frame(minHeight: 44) }
             }
@@ -33,7 +37,7 @@ struct CoursesScreen: View {
             // One course is not another: without an identity of its own, a course opened over a course kept the first one's folders (2026-12-27).
             .navigationDestination(for: UUID.self) { CourseScreen(id: $0).id($0) }.navigationDestination(for: FolderPlace.self) { FolderScreen(place: $0).id($0) }
         }
-        .sheet(item: $editing) { CourseEditor(base: $0) }
+        .sheet(item: $editing) { CourseEditor(base: $0) }.sheet(item: $page) { SchoolPage(link: $0) }
         .onChange(of: model.courseToOpen, initial: true) { if let c = model.courseToOpen { path = NavigationPath([c]); model.courseToOpen = nil } }
     }
     private func edit(_ c: Course, _ body: @escaping (inout Course) -> Void) { model.change { d in if let i = d.courses.firstIndex(where: { $0.id == c.id }) { body(&d.courses[i]) } } }

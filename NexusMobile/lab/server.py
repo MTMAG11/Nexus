@@ -70,7 +70,8 @@ class H(http.server.BaseHTTPRequestHandler):
         nav = '<script>window.siteNavigationUiProps = {"props":{"user":{"uid":%s,"name":"%s Invented"}}};</script>' % (USERS[who], who.title()); top = nav + header(who)
         if SET['names'] == 'off': nav = top = ''
         if u.path == '/logout': live.pop(self.cookie('LABSESS'), None); return self.out(302, '', [('Location', '/login')])
-        if u.path in ('/messages', '/settings/account'): return self.out(200, f'<html><head><title>{u.path.split("/")[-1].title()} | Schoology</title></head><body>{top}<div id=wrapper><div id=main><h1>{u.path.split("/")[-1].title()}</h1></div></div></body></html>')
+        if u.path == '/messages': return self.out(200, f'<html><head><title>Messages | Schoology</title></head><body>{top}<div id=wrapper>{course.letters(who)}</div></body></html>')
+        if u.path == '/settings/account': return self.out(200, f'<html><head><title>{u.path.split("/")[-1].title()} | Schoology</title></head><body>{top}<div id=wrapper><div id=main><h1>{u.path.split("/")[-1].title()}</h1></div></div></body></html>')
         if u.path == '/discussion': return self.out(200, f'<html><head><title>Chapter talk | Schoology</title></head><body>{top}<div id=wrapper style="min-width:980px"><div id=main style="width:940px"><h1>Chapter talk</h1><table><tr>' + ''.join(f'<td style="min-width:160px">Column {i}</td>' for i in range(6)) + '</tr></table><form method=post action=/discussion><div style="width:700px"><textarea aria-label=Reply style="width:680px;font-size:11px" name=user></textarea></div><button>Post</button></form><button onclick="document.getElementById(\'pop\').style.display=\'block\'">Submit Assignment</button><div id=pop class=popups-box style="display:none;position:absolute;left:300px;top:200px;width:640px;background:#fff;border:1px solid #999"><h3>Submit</h3><input type=file aria-label=File><textarea style="width:600px" aria-label=Comment></textarea><button>Hand in (invented)</button></div></div></div></body></html>')
         if u.path in ('/', '/home') and SET['home'] == 'slow': time.sleep(3)      # the address is the school's by now, the page still the one before
         if u.path in ('/', '/home'): return self.out(200, f'<html><head><title>School kept</title><style>body{{margin:0}}#wrapper{{min-width:980px}}#center-wrapper{{float:left;width:640px}}#right-column{{float:right;width:300px}}</style><meta name="mobile-web-app-capable" content="yes">{nav}</head><body>{header(who)}<div id=wrapper><div id=main><div id=main-inner><div id=center-wrapper><h1>Home of {who}</h1><p>As wide as the real one, which says nothing about phones.</p></div></div></div><div id=right-column><h3>Upcoming Events</h3></div></div></body></html>')
@@ -83,13 +84,14 @@ class H(http.server.BaseHTTPRequestHandler):
             self.send_response(200); self.send_header('Content-Type', 'application/pdf'); self.send_header('Content-Disposition', f'attachment; filename="{name}.pdf"'); self.send_header('Content-Length', str(len(b))); self.end_headers(); return self.wfile.write(b)
         q = urllib.parse.parse_qs(u.query); page = course.answer(u.path, q, D) or D['pages'].get(key)
         if page and u.path == '/course/7100/materials': page = course.materials(page, q.get('f', [None])[0])
+        if page and u.path == '/assignment/8000002': page = course.assigned(page)
         # As at a real school: a course's own menu stands before the page in the document, and beside it on a wide screen.
         if page and u.path.startswith('/assignment/'): page = page.replace('<div id="main-inner">', '<div id="container"><div id="sidebar-left" style="float:left;width:220px">' + ''.join(f'<p><a href="/home">Course menu {i}</a></p>' for i in range(14)) + '</div><div id="main-inner">')
         if page: page = page.replace('<p>Study the map.</p>', '<p>Study the map.</p><div class="attachments"><a href="/attachment/5501/source/map.pdf">Map handout.pdf</a> <a href="/attachment/5502/source/rubric.pdf">Rubric.pdf</a></div>')
         if page is None: return self.out(404, '')
         if who == 'bob': page = page.replace('World History', 'Art History').replace('Read the chapter', 'Sketch a statue')
         if u.path.startswith('/assignment/') and not self.path.endswith('/info'): return self.out(302, '', [('Location', u.path + '/info')])
-        self.out(200, page if page.startswith('"') else top + page)
+        self.out(200, page if page.startswith(('"', '{')) else top + page)
     def do_POST(self):
         if SET['down'] == 'on': return self.connection.close()
         posts.append(self.path)

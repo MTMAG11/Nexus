@@ -73,7 +73,7 @@ struct RootView: View {
         .sheet(isPresented: Binding { model.visit == .focus } set: { if !$0, model.visit == .focus { model.visit = nil } }) { FocusScreen().environment(\.look, look) }
         .onOpenURL { u in
             #if DEBUG
-            if u.host() == "shapes" { Task { await PageShapes.survey(model, onlyTab: u.path() == "/tab") }; return }
+            if u.host() == "shapes" { Task { await PageShapes.survey(model, onlyTab: u.path() == "/tab", talk: ["/talk": "talk", "/more": "more"][u.path()]) }; return }
             #endif
             if let l = DeepLink(u) { model.open(l) }
         }

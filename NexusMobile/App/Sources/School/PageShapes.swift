@@ -8,7 +8,7 @@ import NexusCore
 @MainActor enum PageShapes {
     static var tab: (() -> WKWebView?)?
     private static var going = false
-    static func survey(_ m: MobileModel, onlyTab: Bool = false) async {
+    static func survey(_ m: MobileModel, onlyTab: Bool = false, talk: String? = nil) async {
         guard !going, let a = m.book.current, let w = a.webSession, let s = a.school else { return }
         going = true; defer { going = false }
         let out = AccountBook.root.appendingPathComponent("page-survey.txt"), session = SchoolSession(site: SchoolSite(host: s.host), session: w)
@@ -23,7 +23,7 @@ import NexusCore
         if onlyTab { write(said); session.close(); return }
         do {
             try await session.arrive("home")
-            let courses = m.data.courses.flatMap { $0.schoologyIDs ?? [] }, r = try await session.web.callAsyncJavaScript(Self.script, arguments: ["courses": courses, "user": s.userId], in: nil, contentWorld: .defaultClient)
+            let courses = m.data.courses.flatMap { $0.schoologyIDs ?? [] }, r = try await session.web.callAsyncJavaScript(talk != nil ? Self.tools + Self.talk : Self.tools + Self.script, arguments: talk != nil ? Self.talked(m, talk == "more") : ["courses": courses, "user": s.userId], in: nil, contentWorld: .defaultClient)
             said += r as? String ?? "nothing"
         } catch { said += "failed: \(error)" }
         write(said); session.close()
@@ -72,7 +72,43 @@ import NexusCore
     const a = await press(), html = document.documentElement; html.setAttribute('data-nexus-menu', ''); const b = await press();
     return way.join('\\n') + '\\nHANDLER ' + code + '\\nHIDDEN ' + a + '\\nSHOWN ' + b;
     """
-    private static let script = """
+    /// Pages already kept say where a discussion, something handed in and a rubric are.
+    private static func talked(_ m: MobileModel, _ more: Bool) -> [String: Any] {
+        guard let f = m.pages.shelf?.folder else { return ["topics": [String](), "works": [String](), "rubrics": [String](), "more": more, "user": m.book.current?.school?.userId ?? ""] }
+        var topics: [String] = [], works: [String] = [], rubrics: [String] = []
+        for u in (try? FileManager.default.contentsOfDirectory(at: f, includingPropertiesForKeys: nil)) ?? [] {
+            guard let d = try? Data(contentsOf: u) else { continue }
+            if let k = try? JSONDecoder().decode(PageShelf.Kept<MaterialPage>.self, from: d) { topics += k.page.items.filter { $0.kind == "discussion" }.map(\.url) }
+            if let g = try? JSONDecoder().decode(PageShelf.Kept<GradePage>.self, from: d), let c = g.page.course {
+                let all = c.periods.flatMap { $0.items + $0.categories.flatMap(\.items) }
+                rubrics += all.filter { $0.rubric == true }.compactMap(\.assignmentId); works += all.filter { $0.handedIn == true }.compactMap(\.assignmentId)
+            }
+        }
+        return ["topics": Array(Set(topics).sorted().prefix(4)), "works": Array(Set(works).sorted().suffix(4)), "rubrics": Array(Set(rubrics).sorted().suffix(3)), "more": more, "user": m.book.current?.school?.userId ?? ""]
+    }
+    /// Messages, notifications, a discussion, what was handed in and a rubric: how they are built. The first thread is one that has been read.
+    private static let talk = """
+    const plain = (t) => t.replace(/\\d{3,}/g, '0'), attrs = (e) => e.tagName.toLowerCase() + ' ' + [...e.attributes].map((a) => a.name + '=' + plain(a.value).slice(0, 160)).join(' ');
+    const show = async (p, part) => { try { const g = await get(p); let d, extra = ''; if (/json/.test(g.type) || /^\\s*\\{/.test(g.text)) { let j = {}; try { j = JSON.parse(g.text); } catch {} extra = ' json ' + Object.keys(j).join(','); d = parse(Object.values(j).filter((v) => typeof v === 'string').sort((a, b) => b.length - a.length)[0] || ''); } else d = parse(g.text);
+      out.push('=== ' + plain(p) + ' ' + g.status + ' -> ' + path(g.url) + ' ' + g.type + extra + ' ' + g.text.length + '\\n' + shape(part && d.querySelector(part) || d.querySelector('#main-content-wrapper, #main, #content-wrapper') || d.body)); return [d, g.text]; } catch (e) { out.push('=== ' + p + ' ' + e); return [parse(''), '']; } };
+    if (more) {
+      const [sent] = await show('/messages/sent'); const mine = sent.querySelector('a[href*="/messages/view/"]'); if (mine) await show(mine.getAttribute('href'));
+      for (const w of rubrics) { const { text: t } = await get('/assignment/' + w + '/info'); for (const m of [...t.matchAll(/(rubricGrade|rubric_grade|s_grades_rubric|criteria_id|criterion|gradesRubric|"rubric)[^<]{0,700}/g)].slice(0, 8)) out.push('data ' + plain(m[0]).slice(0, 700)); }
+      for (const w of works.slice(0, 2)) { const [d] = await show('/assignment/' + w + '/dropbox/view/' + user + '?revision=1'); }
+      await show('/resources'); await show('/groups'); await show('/search/user?s=a');
+      return out.join('\\n\\n');
+    }
+    const [box] = await show('/messages');
+    const read = [...box.querySelectorAll('a[href*="/messages/view/"]')].find((a) => !/unread/.test(a.closest('tr')?.className || '')); if (read) await show(read.getAttribute('href'));
+    await show('/home/notifications'); await show('/home/notifications?filter=all'); await show('/home/recent-activity');
+    for (const p of ['/home/feed?page=0', '/home/upcoming_ajax', '/home/overdue_ajax', '/home/upcoming_submissions_ajax', '/home/overdue_submissions_ajax']) await show(p);
+    for (const t of topics.slice(0, 3)) await show(new URL(t).pathname);
+    for (const w of works.slice(0, 3)) { const [d] = await show('/assignment/' + w + '/info'); for (const a of [...d.querySelectorAll('#dropbox-revisions a[href], a.dropbox-view-link[href]')].slice(0, 2)) { out.push('link ' + attrs(a)); } }
+    for (const w of rubrics.slice(0, 2)) { const [d, t] = await show('/assignment/' + w + '/info'); for (const e of [...d.querySelectorAll('[class*="rubric"], [id*="rubric"], [href*="rubric"], [data-rubric-id]')].slice(0, 12)) out.push('rubric ' + attrs(e));
+      for (const m of [...t.matchAll(/.{0,300}rubric.{0,500}/gi)].slice(0, 6)) out.push('code ' + plain(m[0]).slice(0, 800)); }
+    return out.join('\\n\\n');
+    """
+    private static let tools = """
     const parse = (t) => new DOMParser().parseFromString(t, 'text/html'), path = (u) => { try { const x = new URL(u, location.href); return (x.origin === location.origin ? '' : x.host) + x.pathname.replace(/\\d+/g, '0') + (x.search ? '?' + [...x.searchParams.keys()].join('&') : ''); } catch { return 'bad'; } };
     const words = (e) => /^(TH|LABEL|LEGEND)$/.test(e.tagName) || !!e.closest('#sidebar-left, #header nav, .tabs, thead');
     const shape = (root) => { const out = [], walk = (el, n) => {
@@ -90,6 +126,8 @@ import NexusCore
         if (/json/.test(g.type)) { let j = JSON.parse(g.text); extra = ' json ' + Object.keys(j).join(','); d = parse(typeof j.output === 'string' ? j.output : ''); } else d = parse(g.text);
         out.push('=== ' + key + ' ' + g.status + ' ' + path(g.url) + ' ' + g.type + extra + ' ' + g.text.length + '\\n' + shape(part ? d.querySelector(part) || d.body : d.querySelector('#main-content-wrapper, #main, #content-wrapper') || d.body)); return d;
       } catch (e) { out.push('=== ' + key + ' ' + e); return null; } };
+    """
+    private static let script = """
     out.push('=== header here\\n' + shape(document.querySelector('#header')));
     for (const [n, id] of courses.entries()) {
       const d = await look('/course/' + id + '/materials'); if (!d) continue;

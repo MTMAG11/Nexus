@@ -3,7 +3,7 @@ const origin = args.origin, ask = args.local ? args.url.replace(origin, '') : ar
 const r = await fetch(ask, { credentials: 'same-origin', signal: AbortSignal.timeout(20000) });
 const body = await r.text(), landed = args.local ? r.url.replace(location.origin, origin) : r.url;
 const isJSON = /json/.test(r.headers.get('content-type') || '') || /^\s*\{/.test(body);
-let html = body; if (isJSON) { try { const j = JSON.parse(body); html = typeof j.output === 'string' ? j.output : typeof j.content === 'string' ? j.content : ''; } catch { html = ''; } }
+let html = body; if (isJSON) { try { const j = JSON.parse(body); html = typeof j.output === 'string' ? j.output : typeof j.content === 'string' ? j.content : args.kind === 'whole' ? Object.values(j).filter((v) => typeof v === 'string').sort((a, b) => b.length - a.length)[0] || '' : ''; } catch { html = ''; } }
 const doc = new DOMParser().parseFromString(html, 'text/html');
 if (/\/login|\/register/.test(new URL(landed).pathname) || doc.querySelector('input[type=password]') || new URL(landed).host !== new URL(origin).host) return JSON.stringify({ problem: 'login' });
 if (r.status === 403) return JSON.stringify({ problem: 'closed' });
@@ -21,6 +21,7 @@ switch (args.kind) {
   case 'feed': return JSON.stringify(C.feed(doc, landed));
   case 'members': return JSON.stringify(C.members(doc, landed));
   case 'assignment': return JSON.stringify(C.assignment(doc, landed, args.preview));
+  case 'whole': case 'discussion': case 'submission': case 'notifications': case 'messages': return JSON.stringify(C[args.kind](doc, landed));
   case 'target': return JSON.stringify(C.target(doc, landed));
 }
 return JSON.stringify({ problem: 'kind' });
