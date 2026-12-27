@@ -21,6 +21,7 @@ for f in pathlib.Path(sys.argv[1]).rglob('*.swift'):
     s = re.sub(r'^import SQLite3$', 'import CSQLite', s, flags=re.M)
     s = re.sub(r'^import (CommonCrypto|JavaScriptCore)\n', '', s, flags=re.M)
     s = re.sub(r'^import Foundation$', 'import Foundation\n#if canImport(FoundationNetworking)\nimport FoundationNetworking\n#endif', s, count=1, flags=re.M)
+    if 'FoundationNetworking' not in s: s = re.sub(r'^import XCTest$', 'import XCTest\n#if canImport(FoundationNetworking)\nimport FoundationNetworking\n#endif', s, count=1, flags=re.M)
     if f.name == 'FolderTransport.swift':      # iCloud's own files: another platform's shared folder keeps whole files there
         s = '\n'.join(l for l in s.split('\n') if 'ubiquitousItemDownloadingStatus' not in l and 'startDownloadingUbiquitousItem' not in l)
     if s != o: f.write_text(s)
