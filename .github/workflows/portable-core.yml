@@ -23,3 +23,20 @@ jobs:
       # The skipped ones read a calendar feed, which needs a JavaScript engine (see the plan).
       - name: Test
         run: cd "$RUNNER_TEMP/core/Shared" && swift test --skip "$(paste -sd'|' "$GITHUB_WORKSPACE/experiments/portable-core/tests-skipped.txt")" 2>&1 | tee test.log | grep -E "error:|Executed|Fatal|crash" | tail -120; exit ${PIPESTATUS[0]}
+  # Compiles for an Android phone with Swift's own kit; nothing is run, and SQLite's header stands in for the copy an app would bring.
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get install -y libsqlite3-dev
+      - name: Swift's Android kit, matching this machine's Swift
+        run: |
+          v="$(swift --version 2>/dev/null | grep -oE 'swift-[0-9.]+-RELEASE' | head -1)"; echo "$v"; test "$v" = swift-6.4.3-RELEASE
+          swift sdk install "https://download.swift.org/swift-6.4.3-release/android-sdk/$v/${v}_android.artifactbundle.tar.gz" --checksum a78839edf4ec161e03b9f1e22a0ef94e565ece3f3ce5c03e3c79246c6b71f0a9
+          swift sdk list
+          bundle="$(find ~/.swiftpm ~/.config/swiftpm -maxdepth 3 -name '*android.artifactbundle' 2>/dev/null | head -1)"
+          ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" "$bundle/swift-android/scripts/setup-android-sdk.sh"
+      - run: ./experiments/portable-core/assemble.sh "$RUNNER_TEMP/core" && mkdir -p "$RUNNER_TEMP/core/Shared/Sources/CSQLite" && cp /usr/include/sqlite3.h "$RUNNER_TEMP/core/Shared/Sources/CSQLite/" && sed -i 's/<sqlite3.h>/"sqlite3.h"/' "$RUNNER_TEMP/core/Shared/Sources/CSQLite/shim.h"
+      - name: Build
+        run: cd "$RUNNER_TEMP/core/Shared" && swift build --swift-sdk aarch64-unknown-linux-android28 --target NexusCore 2>&1 | tee build.log | grep -E "error:|Compiling NexusCore|Build complete|Build of target" | tail -60; exit ${PIPESTATUS[0]}
