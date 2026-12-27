@@ -2,6 +2,13 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## 1.4.10, in development (manifest 1.9.15), not released: on `feature/mobile-alpha`
+
+- The colours, default pictures and time zone that only the dashboard can work out went to the app from the extension's own page alone, never from the dashboard on Schoology's page. Most people only ever open the second, and on a
+  phone there is no other, so the app dressed its courses by itself. Both hand them over now (`deskfacts.js` is a page script too, which `scripts/check.sh` asks for).
+- Two copies of the extension joined to the same app (a browser and a phone) settle on one default picture for each course. A picture somebody chose is never touched.
+- After signing in, reading begins at once. A tab left open from before could try with a sign-in that was over, and that attempt held back the next for two to ten minutes. Safari on a phone brings such tabs back every time.
+
 ## 1.4.9, in development (manifest 1.9.14), not released: on `feature/mobile-alpha`
 
 - On a touch screen a press on a course card or an artwork no longer starts its picture. iOS could take such a press for pointing, and nothing opened.

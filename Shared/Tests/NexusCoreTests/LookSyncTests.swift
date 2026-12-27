@@ -71,6 +71,20 @@ final class LookSyncTests: XCTestCase {
         XCTAssertEqual(d.courses[0].colorHex.lowercased(), "#112233", "a default never replaces a choice")
     }
 
+    /// The usual picture fills a course, and still counts as nobody's choice: a theme may dress it, a chosen one is kept, taking it off is one.
+    func testTheUsualPictureIsNotAChoice() throws {
+        var d = linked(); let usual = WireValue(key: "crs:\(host)/7100", field: "cover", value: .string("lib:px-aurora"), at: Stamp(ms: 0, by: "ext-1"))
+        XCTAssertTrue(SharedSync.receive(SyncBatch(account: account, replica: "ext-1", link: false, values: [usual]), in: &d, replica: "desk-1", now: Date()))
+        XCTAssertEqual(d.usualCover(of: d.courses[0]), "lib:px-aurora"); XCTAssertFalse(d.hasOwnCover(d.courses[0]))
+        let theme = Themes.builtin.first { $0.id == "hanami" }!
+        XCTAssertNotNil(d.dress(theme)[d.courses[0].id], "a theme may dress a course with the usual picture")
+        let before = d; d.courses[0].cover = "lib:px-ramen"; var newest: Stamp?
+        LookSync.capture(before: before, after: &d, account: account.scope, replica: "desk-1", now: Date(), newest: &newest)
+        XCTAssertTrue(d.hasOwnCover(d.courses[0])); XCTAssertNil(d.dress(theme)[d.courses[0].id], "a chosen picture is never replaced")
+        XCTAssertTrue(SharedSync.receive(SyncBatch(account: account, replica: "ext-1", link: false, values: [usual]), in: &d, replica: "desk-1", now: Date()))
+        XCTAssertEqual(d.courses[0].cover, "lib:px-ramen")
+    }
+
     func testTheBackgroundPictureCopyArrivesInTheLook() throws {
         var d = linked(); let id = String(repeating: "b", count: 24)
         let v = WireValue(key: "app:look", field: "backgroundArt", value: .string("asset:" + id), at: Stamp(ms: 0, by: "ext-1"))

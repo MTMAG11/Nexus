@@ -45,7 +45,11 @@ try:
     man = json.loads(c.ev(s, 'JSON.stringify(chrome.runtime.getManifest())'))
     check('it is the old version (%s)' % OLD_VERSION, man['version'] == OLD_VERSION, man['version'])
     scope = 'test.schoology.com|12345'
-    cur = json.loads(c.ev(s, "chrome.storage.local.get('nx:settings').then(r=>JSON.stringify(r['nx:settings']))"))
+    for _ in range(40):      # a busy computer takes its time to write the first settings
+        cur = c.ev(s, "chrome.storage.local.get('nx:settings').then(r=>JSON.stringify(r['nx:settings']||null))")
+        if cur and cur != 'null': break
+        time.sleep(0.5)
+    cur = json.loads(cur)
     cur.update({'onboarded': True, 'mode': 'redesigned', 'themeId': 'rose', 'overrides': {'accent': '#0e7490', 'density': 'compact'}, 'customThemes': [THEME],
                 'dashboard': {**cur.get('dashboard', {}), 'coverHeight': 200}, 'nav': {**cur.get('nav', {}), 'layout': 'compact'}, 'images': {**cur.get('images', {}), 'animate': 'never'}})
     seed = {'nx:settings': cur, 'nx:scope': scope, 'nx:idHosts': {'test.schoology.com': True}, 'origin': 'https://test.schoology.com',

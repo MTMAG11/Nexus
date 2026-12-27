@@ -33,6 +33,10 @@ run() { # label, device, tests...
   school "$LABPORT"
   # The prototype starts from nothing: what its extension kept goes with the app.
   case "$SCHEME" in EnhancedSchoology|NexusOne) for i in schoology one mobile; do xcrun simctl uninstall "$(udid "$d")" com.nexusdesk.$i; done;; esac 2>/dev/null      # each brings an extension to Safari, and a test must not meet the other one, nor what Nexus left for it
+  # Safari keeps its tabs, and what an extension stored even when its app is gone. A test of it begins without either: an old tab of another invented
+  # school is another account to the extension. This simulator's Safari only; nothing else is ever opened in it.
+  case "$*" in *Safari*) local u; u=$(udid "$d"); xcrun simctl terminate "$u" com.apple.mobilesafari 2>/dev/null
+    [ -n "$u" ] && for f in ~/Library/Developer/CoreSimulator/Devices/"$u"/data/{Library/Safari/{SafariTabs,BrowserState}.db*,Containers/Data/Application/*/Library/WebKit/com.apple.mobilesafari/WebExtensions/Default/com.nexusdesk.*}; do [ -e "$f" ] && rm -rf "$f"; done;; esac
   # Nexus Mobile beside it, for the test of both, when it has been built.
   beside=0; [ "$SCHEME" = EnhancedSchoology ] && case "$*" in *testSharesWithNexus*) ;; *) false;; esac && [ -d DD/Build/Products/Debug-iphonesimulator/NexusMobile.app ] && xcrun simctl install "$(udid "$d")" DD/Build/Products/Debug-iphonesimulator/NexusMobile.app 2>/dev/null && beside=1
   rm -rf "out/$l.xcresult" "out/shots-$l"

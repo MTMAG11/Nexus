@@ -49,6 +49,8 @@ if not os.path.exists('icons/icon128.png'):
 files = [i for c in m['content_scripts'] for i in c.get('js', [])]
 for f in files:
     if not os.path.exists(f): sys.exit("content script missing: " + f)
+# the dashboard on Schoology's page works out the defaults the app shows too (course pictures, colours, time zone)
+if 'src/ui/deskfacts.js' not in files: sys.exit("the dashboard on Schoology's page must load src/ui/deskfacts.js")
 for root, _, names in os.walk('src'):
     for n in names:
         if not n.endswith('.html'): continue

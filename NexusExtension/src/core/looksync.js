@@ -201,6 +201,20 @@
     return out;
   }
 
+  /**
+   * The scenes another copy of this extension (another browser, the phone) gives the courses nobody chose a picture for, where they came out on
+   * top of ours: taken over, so a course looks the same everywhere. A picture of the student's own, or a default of our own, changes nothing.
+   */
+  function usualFrom(wires, host, data, replica) {
+    const out = {};
+    for (const w of wires || []) {
+      if (w.field !== 'cover' || kindOf(w.key) !== 'course' || !Array.isArray(w.at) || w.at[0] !== 0 || w.at[2] === replica) continue;
+      const id = courseIdOf(w.key, host), m = /^lib:px-([a-z0-9-]{1,40})$/.exec(w.value || '');
+      if (id && m && !((data.courses || {})[id] || {}).cover && (data.art || {})[id] !== m[1]) out[id] = m[1];
+    }
+    return out;
+  }
+
   // ---------- validation of what the other side sends
   const FIELD = /^[a-zA-Z][a-zA-Z0-9:._ -]{0,63}$/;
   const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -244,5 +258,5 @@
   }
 
   root.NexusLookSync = { PROTOCOL: 3, COURSE_FIELDS, LOOK_SCALARS, LOOK_KEY, courseKey, courseIdOf, presetKey, kindOf, courseFields, applyCourse, blankCourse, captureCourses,
-    projectCourses, defaultValues, lookFields, presetFields, captureSettings, projectSettings, presetsWaiting, enrolment, isValid };
+    projectCourses, usualFrom, defaultValues, lookFields, presetFields, captureSettings, projectSettings, presetsWaiting, enrolment, isValid };
 })(globalThis);

@@ -14,9 +14,9 @@ enum Scenes {
         ("Outdoors", [("sunrise-range", "Sunrise range"), ("snow-peaks", "Snow peaks"), ("lake-mirror", "Mirror lake"), ("volcano", "Volcano"), ("balloons", "Balloons"), ("misty-pines", "Misty pines"), ("autumn-path", "Autumn path"), ("campfire", "Campfire"), ("waterfall", "Waterfall"), ("bamboo", "Bamboo"), ("cherry-blossom", "Cherry blossom"), ("windmill", "Windmill"), ("desert", "Desert noon")]),
         ("Water", [("dusk-waves", "Waves at dusk"), ("aquarium", "Aquarium"), ("sailboat", "Sailboat"), ("jellyfish", "Jellyfish"), ("palm-beach", "Palm beach"), ("koi-pond", "Koi pond"), ("rain-glass", "Rain on glass")]),
         ("Retro and tunes", [("crt-terminal", "Green screen"), ("oscilloscope", "Oscilloscope"), ("cassette", "Cassette"), ("synth-grid", "Synth horizon"), ("boot-screen", "Desktop startup"), ("record-player", "Record player"), ("lava-lamp", "Lava lamps"), ("clockwork", "Clockwork"), ("ramen", "Ramen")])]
-    /// The order the extension gives scenes to courses without a picture.
-    static let defaults = ["art-hanami", "art-event-horizon", "art-rainy-sill", "art-neon-alley", "art-northern-lake", "art-mixtape", "art-sky-islands", "art-understory", "art-cut-paper", "art-hearth", "art-ringed-giant", "art-vector-hills", "art-cloud-sea", "art-meadow",
-                           "aurora", "koi-pond", "sunset-bridge", "snow-fox", "study-desk", "ringed-planet", "cherry-blossom", "whale", "lake-mirror", "school-bus", "autumn-path", "balloons", "ramen", "campfire", "globe-desk", "jellyfish", "rooftops", "windmill"]
+    /// The order the extension gives scenes to courses without a picture, so both start with the same; more for whoever has more courses.
+    static let defaults = ["aurora", "koi-pond", "sunset-bridge", "snow-fox", "study-desk", "ringed-planet", "cherry-blossom", "whale", "lake-mirror", "school-bus", "autumn-path", "balloons", "ramen", "campfire", "globe-desk", "jellyfish", "rooftops", "windmill",
+                           "art-hanami", "art-event-horizon", "art-rainy-sill", "art-neon-alley", "art-northern-lake", "art-mixtape", "art-sky-islands", "art-understory", "art-cut-paper", "art-hearth", "art-ringed-giant", "art-vector-hills", "art-cloud-sea", "art-meadow"]
 
     /// The scene of a course with no picture of its own. Remembered, so it does not change when other courses come and go.
     static func plan(_ courses: [Course], saved: [String: String]) -> [String: String] {
@@ -100,16 +100,17 @@ struct CourseArt: View {
         .contentShape(Rectangle()).accessibilityHidden(true)
     }
     private var focus: ArtFocus { ArtFocus(course.coverStyle) }
+    private var own: String? { model.data.hasOwnCover(course) ? course.cover : nil }
     private var item: ArtItem? {
-        if let c = course.cover { return ArtLibrary.find(c) }
+        if let own { return ArtLibrary.find(own) }
         return style == "scenes" ? model.scene(for: course).flatMap { ArtLibrary.find($0) } : nil
     }
     private func picture(_ move: Bool) -> (ArtCache.Art, Bool)? {
-        for c in [course.cover, course.coverArt].compactMap({ $0 }) {
+        for c in [own, own == nil ? nil : course.coverArt].compactMap({ $0 }) {
             if c.hasPrefix("lib:px-"), let a = ArtCache.scene(String(c.dropFirst(7)), moving: move) { return (a, true) }
             if c.hasPrefix("asset:"), let a = ArtCache.asset(String(c.dropFirst(6)), moving: move) { return (a, false) }
         }
-        guard course.cover == nil, style == "scenes", let name = model.scene(for: course) else { return nil }
+        guard own == nil, style == "scenes", let name = model.scene(for: course) else { return nil }
         return ArtCache.scene(name, moving: move).map { ($0, true) }
     }
     /// Lines in the course's colour, the same for the same course.
@@ -133,6 +134,8 @@ extension MobileModel {
     private var sceneKey: String { "scenes-\(book.currentID?.uuidString ?? "")" }
     func scene(for c: Course) -> String? {
         let saved = UserDefaults.standard.dictionary(forKey: sceneKey) as? [String: String] ?? [:]
+        // What the Schoology tab and the browser show for it, remembered for when a picture of one's own is taken off again.
+        if let u = data.usualCover(of: c), u.hasPrefix("lib:px-") { let s = String(u.dropFirst(7)); if saved[Scenes.key(c)] != s { UserDefaults.standard.set(saved.merging([Scenes.key(c): s]) { _, b in b }, forKey: sceneKey) }; return s }
         if let s = saved[Scenes.key(c)] { return s }
         let plan = Scenes.plan(data.courses, saved: saved)
         UserDefaults.standard.set(plan, forKey: sceneKey)

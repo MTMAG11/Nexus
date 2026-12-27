@@ -378,7 +378,8 @@ async function shareRound({ again = true } = {}) {
   const lookOf = (shared) => (withLook ? shared : { ...shared, values: Object.fromEntries(Object.entries(shared.values).filter(([k]) => !k.startsWith('crs:'))) });
   const lookState = withLook ? await nx.getLook() : null;
   const dataShared = lookOf(data.shared);
-  const defaults = withLook ? await deskDefaults(scope, data, await nx.replica()) : { values: [], assets: {} };
+  const replica = await nx.replica();
+  const defaults = withLook ? await deskDefaults(scope, data, replica) : { values: [], assets: {} };
   deskDefaultArt = defaults.assets;
   const out = NexusSync.outgoing(dataShared).concat(withCalendar ? NexusSync.outgoing(calState.shared) : [], lookState ? NexusSync.outgoing(lookState) : [], defaults.values);
   const reply = await exchange(scope, out, { link: !data.shared.confirmed, ...(withCalendar ? { calendar: true } : {}) }, withLook ? 3 : withCalendar ? 2 : 1);
@@ -400,6 +401,7 @@ async function shareRound({ again = true } = {}) {
     if (!d.shared.linked) return;
     // Defaults (stamped 0) only ever fill an empty slot in Desk: coming back, they are not this side's choice.
     overridden = NexusSync.absorb(d, host, reply.values.filter((w) => w.key.startsWith('sgy:') || (withLook && NexusLookSync.kindOf(w.key) === 'course' && w.at[0] > 0)));
+    if (withLook) Object.assign(d.art, NexusLookSync.usualFrom(reply.values.filter((w) => NexusMedia.isId('px-' + String(w.value).slice(7))), host, d, replica));
     if (reply.linked) d.shared.confirmed = true;
   }, { quiet: true });
   if (withCalendar) await cal.absorb(reply.values.filter((w) => ['event', 'schedule', 'colour'].includes(NexusCalSync.kindOf(w.key))), host);
@@ -842,8 +844,10 @@ const handlers = {
     if (isRunning(st.sync)) return { ok: true, started: false, why: 'running' };
     const now = Date.now();
     let mode = null;
-    if (!st.courses.length && (!st.autoAt || now - st.autoAt > 120000) && !st.needsLogin) mode = 'discover';
-    else if (st.courses.length && !st.needsLogin && (!st.autoAt || now - st.autoAt > 10 * 60000) && (!st.lastSync || !['done', 'partial', 'timeout'].includes(st.lastSync.status) || now - st.lastSync.at > 6 * HOUR)) mode = 'quick';
+    // This page has somebody signed in, so an attempt that met the sign-in page is over with soon.
+    const since = st.autoAt ? now - st.autoAt : Infinity, tried = (ms) => since <= (st.needsLogin ? 30000 : ms);
+    if (!st.courses.length && !tried(120000)) mode = 'discover';
+    else if (st.courses.length && !tried(10 * 60000) && (!st.lastSync || !['done', 'partial', 'timeout'].includes(st.lastSync.status) || now - st.lastSync.at > 6 * HOUR)) mode = 'quick';
     const idx = st['nx:index'];
     if (!mode) { if (idx && ['pending', 'running'].includes(idx.status) && settings.sync.index) scheduleIndex(0.5); return { ok: true, started: false, why: 'fresh' }; }
     await chrome.storage.local.set({ autoAt: now });
@@ -1248,6 +1252,8 @@ async function currentScope() {
 /** Counts account changes. A result started under an older number is never stored. */
 async function generation() { return (await chrome.storage.local.get('nx:gen'))['nx:gen'] || 0; }
 async function lockAccount() {
+  // A page left open from before may have tried to read with a sign-in that is over. That attempt must not hold back the one after signing in.
+  await chrome.storage.local.remove(['autoAt', 'needsLogin']);
   if ((await chrome.storage.local.get('nx:locked'))['nx:locked']) return;
   await chrome.storage.local.set({ 'nx:locked': true, 'nx:gen': (await generation()) + 1 });
   if ((await state()).sync?.running) await handlers.cancelSync();

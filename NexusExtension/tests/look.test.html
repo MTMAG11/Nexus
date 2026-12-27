@@ -73,6 +73,10 @@
       check('background: going back to an earlier picture is later again', back.at[0] > gone.at[0] && back.value === first.value);
       check('background: nothing is sent before a background was ever reported', bgOf({ id: '', at: 0 }) === undefined && bgOf(undefined) === undefined);
       check('background: a name that is not 24 hex is sent as removed, never as a picture', bgOf({ id: 'nope', at: 5000 }).value === null);
+      const wire = (id, value, by, ms = 0) => ({ key: 'crs:' + host + '/' + id, field: 'cover', value, at: [ms, 0, by] });
+      const two = { courses: { 7200: { cover: 'lib:px-ramen' } }, art: { 7100: 'aurora', 7200: 'koi-pond', 7300: 'whale' } };
+      const taken = L.usualFrom([wire('7100', 'lib:px-ramen', 'rep-2'), wire('7200', 'lib:px-whale', 'rep-2'), wire('7300', 'lib:px-aurora', 'rep-1'), wire('7400', 'lib:px-globe-desk', 'rep-2', 5), wire('7500', null, 'rep-2')], host, two, 'rep-1');
+      check('usual pictures: another copy\'s is taken over, never over a chosen one, our own, or a choice', JSON.stringify(taken) === JSON.stringify({ 7100: 'ramen' }), JSON.stringify(taken));
       check('defaults: nothing without resolved facts', L.defaultValues(data, host, null, 'rep-1', art).length === 0);
     }
 

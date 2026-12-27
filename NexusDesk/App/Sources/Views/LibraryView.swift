@@ -90,7 +90,7 @@ struct LibraryView: View {
 
     /// While a theme is tried on.
     private func bar(_ id: String) -> some View {
-        let spec = Themes.builtin.first { $0.id == id }, can = spec.map { !ArtLibrary.dress($0, model.data.courses).isEmpty } ?? false
+        let spec = Themes.builtin.first { $0.id == id }, can = spec.map { !model.data.dress($0).isEmpty } ?? false
         return HStack(spacing: 14) {
             Text("Trying \(model.themeName(id))").font(desk.font(14, .semibold))
             if can { Toggle("Course pictures too", isOn: $covers).toggleStyle(.checkbox) }

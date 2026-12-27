@@ -113,8 +113,8 @@ final class OneTests: PhoneCase {
         tab("Tasks"); XCTAssertTrue(app.buttons["edit"].waitForExistence(timeout: 5), "back leads to the assignment")
     }
     func testLooksFollowInBothDirections() {
-        enter(); tab("Schoology"); web("World History", 25); sleep(2)
-        tab("Courses"); press("course-Biology"); app.buttons["course-options"].tap(); app.buttons["Customize"].tap(); let f = see("nickname"); focus(f); f.typeText("Life"); app.buttons["save"].tap(); tab("Schoology"); web("Life", 20, "a name given in Nexus"); shot("named")
+        enter(); tab("Schoology"); web("World History", 25); sleep(5); shot("usual-school")
+        tab("Courses"); sleep(2); shot("usual-courses"); XCTAssertFalse(app.buttons["course-Biology"].label.contains("Outline,"), "no comma before a date there is not"); press("course-Biology"); app.buttons["course-options"].tap(); app.buttons["Customize"].tap(); let f = see("nickname"); focus(f); f.typeText("Life"); app.buttons["save"].tap(); tab("Schoology"); web("Life", 20, "a name given in Nexus"); shot("named")
         tab("Today"); app.buttons["settings"].tap(); press("appearance"); wear("nexus-dark"); app.buttons["Close"].firstMatch.tapIfThere(); app.navigationBars.buttons.firstMatch.tap(); app.buttons["Done"].tap()
         tab("Schoology"); sleep(5); shot("dark"); again(schools); tab("Schoology"); web("Life", 25, "kept"); XCTAssertFalse(app.webViews.textFields["Username"].exists); shot("again")
     }
@@ -132,7 +132,8 @@ final class OneTests: PhoneCase {
 
     /// Safari with the same extension, on the same phone. It cannot reach the app's data; what is done there is there in Nexus when Nexus is opened, and
     /// the other way with the next page. Signing in there is Safari's own: no session passes between the two.
-    func testSafariHearsAndTells() {
+    /// Nexus set up and read, its extension allowed in Safari, the same student signed in there, Nexus open on the page.
+    private func inSafari() -> (XCUIApplication, (String) -> XCUIElement) {
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari"), settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences"), board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         func go(_ t: String) {
             let e = settings.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType IN %@", t, [XCUIElement.ElementType.cell.rawValue, XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.staticText.rawValue])).firstMatch
@@ -151,9 +152,31 @@ final class OneTests: PhoneCase {
         sleep(4); safari.open(URL(string: Self.lab + "/home#nexus/home")!); let mark = page("Mark \"Outline\" done")
         if !mark.waitForExistence(timeout: 12) { let o = safari.webViews.buttons.matching(NSPredicate(format: "label CONTAINS 'Nexus'")).firstMatch; if o.exists { o.tap(); let w = safari.webViews.buttons["Open Nexus"]; if w.waitForExistence(timeout: 3) { w.tap() } } }
         XCTAssertTrue(mark.waitForExistence(timeout: 30), "missing work, in Safari"); shot("safari"); XCTAssertFalse(safari.webViews.buttons["Skip"].exists, "Nexus has welcomed them already")
+        return (safari, page)
+    }
+    func testSafariHearsAndTells() {
+        let (safari, page) = inSafari(), mark = page("Mark \"Outline\" done")
         for _ in 0..<5 where mark.frame.maxY > safari.frame.height * 0.7 { safari.swipeUp(velocity: .slow) }; mark.tap(); XCTAssertTrue(mark.waitForNonExistence(timeout: 8), "ticked in Safari"); sleep(4)      // the bars at the bottom cover what lies under them
         app.activate(); tab("Tasks"); XCTAssertTrue(el("row-Outline").waitForNonExistence(timeout: 15), "done in Safari, done in Nexus"); shot("after-safari")
         app.segmentedControls.buttons["Done"].tap(); press("tick-Outline"); gone("row-Outline"); sleep(1); XCUIDevice.shared.press(.home); sleep(1)
         safari.activate(); safari.open(URL(string: Self.lab + "/home#nexus/home")!); XCTAssertTrue(mark.waitForExistence(timeout: 30), "taken back in Nexus, open again in Safari"); shot("safari-again")
+    }
+    /// Several tabs of one school open at once share one background page and one store: a mark made in one is in the others and in Nexus, once, and comes back everywhere.
+    func testSafariWithSeveralTabs() {
+        let (safari, page) = inSafari(), one = page("Mark \"Outline\" done"), two = page("Mark \"Map quiz prep\" done"), work = "#nexus/assignments?%7B%22view%22%3A%22all%22%7D"
+        /// On this page finished work goes or stays, ticked.
+        func done(_ m: XCUIElement, _ yes: Bool = true, _ s: Int = 10) -> Bool { for _ in 0..<s { if (!m.exists || "\(m.value ?? "")" == "1") == yes { return true }; sleep(1) }; return false }
+        /// Which tab is in front: each has a name of its own.
+        func front() -> String { safari.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'TabDocument'")).firstMatch.identifier.components(separatedBy: "UUID=").last?.components(separatedBy: "&").first ?? "" }
+        func go(_ to: String, right: Bool) { let bar = safari.textFields["TabBarItemTitle"].firstMatch; for _ in 0..<4 where front() != to { for _ in 0..<3 where !bar.waitForExistence(timeout: 2) { safari.swipeDown() }; right ? bar.swipeRight() : bar.swipeLeft(); sleep(2) }; XCTAssertEqual(front(), to, "that tab") }
+        func tick(_ m: XCUIElement) { for _ in 0..<6 where m.frame.maxY > safari.frame.height * 0.7 { safari.swipeUp(velocity: .slow) }; for _ in 0..<6 where m.frame.minY < 120 { safari.swipeDown(velocity: .slow) }; m.tap(); XCTAssertTrue(done(m), "ticked"); print("MARK", m.exists, m.exists ? "\(m.value ?? "nil")" : "") }
+        safari.open(URL(string: Self.lab + "/home?tab=1" + work)!); XCTAssertTrue(two.waitForExistence(timeout: 120), "what lies in folders is read in a second pass"); let first = front(); safari.open(URL(string: Self.lab + "/home?tab=2" + work)!); sleep(3)
+        XCTAssertTrue(one.waitForExistence(timeout: 30)); XCTAssertTrue(two.waitForExistence(timeout: 10)); let second = front(); XCTAssertNotEqual(second, first, "a second tab"); shot("tab-2")
+        tick(one); go(first, right: true); XCTAssertTrue(done(one), "ticked in one tab, ticked in the other"); XCTAssertTrue(done(two, false)); shot("tab-1")
+        tick(two); go(second, right: false); XCTAssertTrue(done(two), "and back"); XCTAssertTrue(done(one), "the first mark was not lost by the second"); sleep(4)
+        app.activate(); tab("Tasks"); for r in ["row-Outline", "row-Map quiz prep"] { XCTAssertTrue(el(r).waitForNonExistence(timeout: 15), r) }
+        app.segmentedControls.buttons["Done"].tap(); for r in ["row-Outline", "row-Map quiz prep"] { see(r); XCTAssertEqual(app.descendants(matching: .any).matching(identifier: r).count, 1, "once: " + r) }; shot("both-done")
+        press("tick-Outline"); gone("row-Outline"); sleep(1); XCUIDevice.shared.press(.home); sleep(1); safari.activate()
+        XCTAssertTrue(done(one, false, 150), "taken back in Nexus: an open tab hears of it within its two minutes"); go(first, right: true); XCTAssertTrue(done(one, false, 15), "and so does the other"); XCTAssertTrue(done(two)); shot("after-nexus")
     }
 }

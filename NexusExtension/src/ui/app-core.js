@@ -128,7 +128,7 @@
       if (state.factsSent === key) return;
       state.factsSent = key;
       send({ type: 'nxFacts', ...facts, scope: ctx.scope, userId: options.userId ? options.userId() : undefined }).catch(() => {});
-      shareBackground(ctx);
+      if (root.NexusCoverArt) shareBackground(ctx);       // only the extension's own page can draw one
     }
 
     /** The picture behind the pages goes to Desk as a checked copy: a picture you chose, or a library scene drawn here. */

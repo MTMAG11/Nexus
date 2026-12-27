@@ -55,7 +55,7 @@ private struct CourseCard: View {
                         Spacer(minLength: 2)
                         if let g = model.grade(course) { Text(g.letter.isEmpty ? g.pct.map { String(format: "%.0f%%", $0) } ?? "" : g.letter).font(.subheadline.weight(.semibold)).monospacedDigit() }
                     }
-                    Text(next.map { "\($0.title), \(Due.text($0, today: model.today, clock: model.clock).lowercasedFirst)" } ?? "Nothing due").font(.footnote).foregroundStyle(look.quiet).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
+                    Text(next.map { [$0.title, Due.text($0, today: model.today, clock: model.clock).lowercasedFirst].filter { !$0.isEmpty }.joined(separator: ", ") } ?? "Nothing due").font(.footnote).foregroundStyle(look.quiet).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
                 }
                 .padding(.horizontal, 12).padding(.vertical, 10)
             }
@@ -84,9 +84,9 @@ struct CourseEditor: View {
                     ColorPicker("Color", selection: Binding { Color(hex: c.colorHex) } set: { c.colorHex = UIColor($0).hex }, supportsOpacity: false)
                 }
                 Section {
-                    NavigationLink("Choose a picture") { ArtPicker(chosen: c.cover) { c.cover = $0; c.coverArt = nil; c.coverStyle = nil } }.accessibilityIdentifier("choose-art")
+                    NavigationLink("Choose a picture") { ArtPicker(chosen: model.data.hasOwnCover(c) ? c.cover : nil) { c.cover = $0; c.coverArt = nil; c.coverStyle = nil } }.accessibilityIdentifier("choose-art")
                     PhotosPicker("Use a photo", selection: $photo, matching: .images)
-                    Button("Use the usual picture") { c.cover = nil; c.coverArt = nil; c.coverStyle = nil }.disabled(c.cover == nil)
+                    Button("Use the usual picture") { c.cover = nil; c.coverArt = nil; c.coverStyle = nil }.disabled(!model.data.hasOwnCover(c))
                     if refused { Text("That picture could not be used. Try a smaller one.").font(.footnote).foregroundStyle(look.danger) }
                 }
             }

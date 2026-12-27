@@ -26,7 +26,7 @@ All in simulators with an invented school. On the owner's iPhone it is installed
 | Looks and presets? | Yes, both ways | `testLooksFollowInBothDirections` |
 | Accounts kept apart? | Yes: the extension's storage and the session belong to one account; signing out closes both | `testTwoPeopleAndSigningOut` |
 | Schoology's own pages, handing in, messages? | The same web view as Enhanced Schoology, with the same ways in. Handing in was never tried and is not to be | Enhanced Schoology's tests |
-| Does Safari's extension still work beside it? | Yes, and it shares with the app | `testSafariHearsAndTells` |
+| Does Safari's extension still work beside it? | Yes, and it shares with the app, with several tabs open too | `testSafariHearsAndTells`, `testSafariWithSeveralTabs` |
 
 ## Compared
 

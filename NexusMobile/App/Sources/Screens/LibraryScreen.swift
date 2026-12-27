@@ -242,7 +242,7 @@ struct ThemeStage: View {
     @AppStorage("dressCourses") private var covers = true
     init(list: [String], first: String) { self.list = list; _at = State(initialValue: first) }
     var body: some View {
-        let id = at ?? list.first ?? "system", spec = model.theme(id, dark: scheme == .dark), t = Look(spec), can = !ArtLibrary.dress(spec, model.data.courses).isEmpty
+        let id = at ?? list.first ?? "system", spec = model.theme(id, dark: scheme == .dark), t = Look(spec), can = !model.data.dress(spec).isEmpty
         TabView(selection: $at) { ForEach(list, id: \.self) { ThemePage(spec: model.theme($0, dark: scheme == .dark), dressed: covers, leads: $0 == id).ignoresSafeArea().tag(Optional($0)) } }
         .tabViewStyle(.page(indexDisplayMode: .never)).background(t.ground).ignoresSafeArea()
         .overlay(alignment: .top) {
@@ -266,7 +266,7 @@ private struct ThemePage: View {
     @Environment(MobileModel.self) private var model
     var spec: ThemeSpec, dressed: Bool, leads: Bool
     var body: some View {
-        let t = Look(spec, art: model.data.preferences.look?.backgroundArt), given = dressed ? ArtLibrary.dress(spec, model.data.courses) : [:]
+        let t = Look(spec, art: model.data.preferences.look?.backgroundArt), given = dressed ? model.data.dress(spec) : [:]
         let courses = (model.courses.isEmpty ? Self.stand : Array(model.courses.prefix(4))).map { c in var x = c; if let g = given[c.id] { x.cover = g }; return x }
         let work = model.work.filter { !$0.isDone }.prefix(3).map { ($0.title, model.course($0.courseID)) }
         let rows: [(String, Course?)] = work.isEmpty ? [("Lab report", courses.first), ("Read chapter 4", courses.last), ("Vocabulary quiz", nil)] : Array(work)

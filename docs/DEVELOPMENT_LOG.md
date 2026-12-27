@@ -772,3 +772,20 @@ The first look at the owner's phone through Device Hub, at the real school, by t
 - **The upgrade test had not looked at grade history since manifest 1.9.0:** it asked whether the earlier version began with "1.8.". It asks for 1.8 or later now. From the packages of 1.4.4 and 1.4.3.1 to 1.4.9: 34 checks each, tracking still on, every reading the same, new ones after them.
 - **Checked in the simulator:** the two course-page tests and the one for notifications, the press on a course card four times out of four, the Schoology app's two page tests; all eight of the extension's check pages. The phone's other suites were not repeated: nothing they cover changed.
 - **Not yet, on the phone:** Messages, a discussion, marks both ways, themes, widgets, reminders from the lock screen, Shortcuts. Device Hub takes touches only while its window is on the desktop in use.
+
+## 2026-12-27, late: Mobile 0.7.5, build 45, and extension 1.4.10 (Claude Opus 5.6, Claude Code)
+
+Prompt: "Continue the remaining real-device checks. Also test Safari synchronization with multiple tabs, verify grade history across recent upgrades, and investigate consistent default course artwork. Fix any confirmed problems before moving on."
+
+- **Default pictures.** The extension was meant to tell the app which picture and colour it gives a course, and the app to take them. It never did from Schoology's page: the script that works them out was only loaded by the extension's own page. So
+  the app chose for itself, from a list in another order. Both pages load it now; the app's own list begins with the same pictures, for the time before anything has been told. The colours match for the same reason. Seen side by side in the simulator.
+  A picture that came that way does not count as chosen: a theme may still dress the course, and "Use the usual picture" is only offered when there is something to undo.
+- **Safari with several tabs** (`testSafariWithSeveralTabs`): a mark made in one tab is in the other and in Nexus, once; a second one made in the other loses nothing; one taken back in Nexus is back in both.
+  Most of its failures on the way were the test's own: leftovers of earlier runs, since Safari keeps its tabs and an extension's data when the app is removed. `sim-test.sh` clears both in the simulator now.
+- **One was not.** A tab Safari had brought back tried to read with a sign-in that was over; the sign-in page then rightly threw the result away but left the time of the attempt, and after signing in nothing was read. Fixed in the background script, with two checks in `sync.test.html`.
+- **Grade history:** upgraded from all 28 packages in `beta-builds/` to 1.4.9: no failure; from 1.3.0 on, the first that keeps it, tracking still on, every reading the same, new ones after them (the four before have none). To 1.4.10 from 1.3.0, 1.3.8, 1.4.0, 1.4.3, 1.4.3.1 and 1.4.4; after the reading fix again from
+  the last two. The test gave an old version two seconds to save its first settings, too few on a busy Mac; it waits for them now.
+- **Small:** a course's card said "Outline," with a comma before a date there is not.
+- **Checked in the simulator:** eight tests of the combined app, 56 unit tests, the appearance tests, all eight check pages of the extension, 603 of the shared core; Desk's tests and build. `testCourseIsMine` failed once, a tap lost while a menu was opening, and passed three times after. The mark tests in Safari are the simulator's, not a phone's.
+- **GitHub:** Mobile's runs for 0.7.3 and 0.7.4 are grey because no Mac was free, not for a fault.
+- **Not yet, on the phone:** build 45 itself, and what the last entry lists. The phone was in private use, and it is not looked at then.

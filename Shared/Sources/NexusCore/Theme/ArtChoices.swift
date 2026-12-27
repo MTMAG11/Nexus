@@ -76,8 +76,19 @@ public extension AppData {
         l.theme = theme?.id; if theme?.art != nil { l.accent = nil }
         preferences.look = l
         guard covers, let theme else { return }
-        for (id, ref) in ArtLibrary.dress(theme, courses) { if let i = courses.firstIndex(where: { $0.id == id }) { courses[i].cover = ref; courses[i].coverArt = nil; courses[i].coverStyle = nil } }
+        for (id, ref) in dress(theme) { if let i = courses.firstIndex(where: { $0.id == id }) { courses[i].cover = ref; courses[i].coverArt = nil; courses[i].coverStyle = nil } }
     }
+    /// The picture the extension's dashboard gives a course nobody chose one for, when it has told (stamped 0, see docs/sync.md).
+    func usualCover(of c: Course) -> String? {
+        guard let account = syncLink?.account, let ids = c.schoologyIDs, !ids.isEmpty else { return nil }
+        let keys = Set(ids.compactMap { LookSync.courseKey(host: account.host, number: $0) })
+        for v in sharedValues where v.field == "cover" && v.at.ms == 0 && v.account == account.scope && keys.contains(v.key) { if case .string(let s) = v.value { return s } }
+        return nil
+    }
+    /// Whether somebody chose this course's picture. The usual one is not a choice: a theme may bring another, and plain colours may replace it.
+    func hasOwnCover(_ c: Course) -> Bool { guard let s = c.cover, !s.isEmpty else { return false }; return usualCover(of: c) != s }
+    /// The pictures a theme would give to courses without one of their own.
+    func dress(_ theme: ThemeSpec) -> [UUID: String] { ArtLibrary.dress(theme, courses.map { c in var x = c; if !hasOwnCover(c) { x.cover = nil }; return x }) }
     /// Puts a picture (`lib:…` or `asset:…`) on courses and, if wanted, behind every page of the theme in use.
     mutating func place(_ ref: String, on ids: Set<UUID>, focus: ArtFocus = ArtFocus(), behindPages: Bool = false, systemIsDark: Bool = false) {
         for i in courses.indices where ids.contains(courses[i].id) { courses[i].cover = ref; courses[i].coverArt = nil; courses[i].coverStyle = focus.style() }

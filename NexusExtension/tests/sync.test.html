@@ -505,6 +505,18 @@ try {
   await tell({ target: 'worker', type: 'partial', items: [{ schoologyId: 'n2', title: 'Other', courseId: '7100', due: '2026-12-19', url: '/assignment/n2' }] });
   await tell({ target: 'worker', type: 'finished', result: { ...first, mode: 'discover', items: [{ schoologyId: 'n3', title: 'Late', courseId: '7100', due: '2026-12-19', url: '/assignment/n3' }] } });
   check('results from a run that started for another account are discarded', [Object.keys(store.items).sort(), store.sync.running, offscreenOpen], [['n1'], false, false]);
+  // A tab from before reads with a sign-in that is over, the sign-in page follows, then the student signs in: that page reads at once (Safari, 2026-12-27).
+  store['nx:scope'] = 'school.schoology.com|1'; for (const k of ['autoAt', 'needsLogin', 'lastSync', 'sync']) delete store[k]; store.items = {}; store.courses = [];
+  const old1 = await tell({ type: 'nxEnsure', userId: '1' }, pageA);
+  await tell({ type: 'signedOut' }, { id: 'x', tab: { id: 1 }, url: origin + '/login' });
+  await tell({ target: 'worker', type: 'finished', result: { ...first, mode: 'discover', status: 'login', items: [] } });
+  const new1 = await tell({ type: 'nxEnsure', userId: '1' }, pageA);
+  check('signing in after a reading met the sign-in page reads at once', [old1.started, new1.started, store.needsLogin], [true, true, undefined]);
+  await tell({ target: 'worker', type: 'finished', result: { ...first, mode: 'discover', status: 'login', items: [] } });
+  const soon1 = await tell({ type: 'nxEnsure', userId: '1' }, pageA); store.autoAt -= 40000;
+  const later1 = await tell({ type: 'nxEnsure', userId: '1' }, pageA);
+  check('a reading that only found the sign-in page is tried again, not at every page', [soon1.started, later1.started], [false, true]);
+  await tell({ target: 'worker', type: 'finished', result: { ...first, mode: 'discover', status: 'login', items: [] } }); delete store.needsLogin;
   // Back to the first account; a finished discovery schedules the slow background walk.
   store['nx:scope'] = 'school.schoology.com|1'; delete store.autoAt; store.items = {}; store.courses = [];
   await tell({ type: 'nxEnsure', userId: '1' }, pageA);
