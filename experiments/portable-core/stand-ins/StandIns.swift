@@ -55,4 +55,15 @@ final class NSFileCoordinator {
     func cancel() {}
 }
 func autoreleasepool<T>(invoking body: () throws -> T) rethrows -> T { try body() }
+/// App groups are Apple's. A widget on another platform reads the app's own folder.
+extension FileManager { func containerURL(forSecurityApplicationGroupIdentifier g: String) -> URL? { nil } }
+/// Not in the open Foundation; each platform has its own.
+final class RelativeDateTimeFormatter {
+    enum UnitsStyle { case full, spellOut, short, abbreviated }
+    var unitsStyle = UnitsStyle.full
+    func localizedString(for d: Date, relativeTo r: Date) -> String {
+        let s = d.timeIntervalSince(r), n = abs(s), (v, u) = n < 3600 ? (n / 60, "min") : n < 86400 ? (n / 3600, "hr") : (n / 86400, "days")
+        return s < 0 ? "\(Int(v)) \(u) ago" : "in \(Int(v)) \(u)"
+    }
+}
 #endif
