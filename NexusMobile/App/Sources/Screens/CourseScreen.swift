@@ -25,6 +25,8 @@ struct CourseScreen: View {
     @State private var page: SchoolLink?
     @State private var shown = "materials"
     @State private var isPast = false
+    /// How much lies above the page: the clock and the buttons.
+    @State private var above: CGFloat = 0
     @State private var front = PageOnScreen<MaterialPage>()
     var id: UUID
 
@@ -49,6 +51,8 @@ struct CourseScreen: View {
                     } header: { bar(Array(all.prefix(2)) + pinned, more) }
                 }
             }
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top } action: { _, now in above = now }
+            .toolbarBackgroundVisibility(isPast ? .automatic : .hidden, for: .navigationBar)
             .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 140 } action: { _, now in withAnimation(.easeOut(duration: 0.15)) { isPast = now } }
             .screen(look).navigationTitle(c.nickname ?? c.name).navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -88,7 +92,10 @@ struct CourseScreen: View {
     // MARK: The top
     private func header(_ c: Course) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            CourseArt(course: c, mayMove: true).frame(height: 104).clipped()
+            // Up behind the buttons, where there was only an empty strip, so more of the picture shows.
+            CourseArt(course: c, mayMove: true).frame(height: 96 + above).clipped()
+                .overlay(alignment: .top) { LinearGradient(colors: [look.ground.opacity(0.85), look.ground.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: above * 0.8) }
+                .padding(.top, -above)
             Rectangle().fill(look.course(c.colorHex)).frame(height: 3)
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {

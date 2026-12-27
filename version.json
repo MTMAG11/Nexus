@@ -7,7 +7,7 @@
   "native": {
     "target": "1.5.0",
     "mobile": "0.8.0",
-    "build": 51,
+    "build": 52,
     "stage": "development"
   },
   "milestones": {
@@ -314,6 +314,11 @@
       "build": 51,
       "date": "2026-12-28",
       "note": "Same default course pictures on the Mac, favorites in the library, pages that say when they load"
+    },
+    {
+      "build": 52,
+      "date": "2026-12-28",
+      "note": "An old time-is-up alert goes away by itself"
     }
   ],
   "history": [

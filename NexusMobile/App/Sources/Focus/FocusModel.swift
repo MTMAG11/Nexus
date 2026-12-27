@@ -114,6 +114,7 @@ enum FocusAlert {
     static let id = "focus-end"
     static func set(_ t: FocusTimer?) {
         let c = UNUserNotificationCenter.current(); c.removePendingNotificationRequests(withIdentifiers: [id])
+        if t != nil { c.removeDeliveredNotifications(withIdentifiers: [id]) }       // a new timer is no longer about the last one
         guard let t, !t.isPaused, t.end > Date() else { return }
         let n = UNMutableNotificationContent(); n.sound = .default; n.interruptionLevel = .timeSensitive; n.userInfo = ["link": DeepLink.focus(nil, minutes: nil).url.absoluteString]
         n.title = t.phase == .rest ? "Break over" : "Time is up"; n.body = t.phase == .rest ? t.title : [t.title, "\(t.minutes) minutes"].filter { !$0.isEmpty }.joined(separator: " · ")

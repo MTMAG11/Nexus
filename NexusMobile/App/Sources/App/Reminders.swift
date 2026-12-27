@@ -56,6 +56,8 @@ import NexusCore
             // What is planned is planned anew. What was asked for again stays while its work does, and what is done need not be read about on the lock screen.
             func isOver(_ r: UNNotificationRequest) -> Bool { !isMine(r.content, m) || !NotificationPlanner.isWanted((r.content.userInfo["link"] as? String).flatMap(URL.init(string:)).flatMap(DeepLink.init), in: m.data) }
             center.removePendingNotificationRequests(withIdentifiers: await center.pendingNotificationRequests().filter { $0.identifier != FocusAlert.id && (!$0.identifier.hasPrefix("later-") || isOver($0)) }.map(\.identifier))
+            // "Time is up" says nothing any more once the student is long past it. It stayed for days (found on a phone, 2026-12-28).
+            center.removeDeliveredNotifications(withIdentifiers: await center.deliveredNotifications().filter { $0.request.identifier == FocusAlert.id && $0.date < Date().addingTimeInterval(-600) }.map(\.request.identifier))
             center.removeDeliveredNotifications(withIdentifiers: await center.deliveredNotifications().map(\.request).filter { !isMine($0.content, m) || $0.content.categoryIdentifier == "work" && isOver($0) }.map(\.identifier))
             guard await allowed() == true, !Task.isCancelled, whose == m.book.currentID?.uuidString else { return }
             for n in NotificationPlanner.plan(m.data, now: Date(), calendar: m.calendar) {
