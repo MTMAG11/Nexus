@@ -2,13 +2,14 @@
 // element actually has: near-white backgrounds become the theme's surface, dark text becomes the theme's text colour
 // when it sits on such a background, and light borders become the theme's border colour. Images, video, canvas, frames,
 // the student's own editors and everything Nexus draws are never touched, and a background picture or a coloured
-// button keeps its colour. Everything is done with attributes, so stopping removes it completely.
+// button keeps its colour. A small picture that only decorates (a column's hairline, an icon, a button's shading) is not
+// something text stands on: what is behind it counts. Everything is done with attributes, so stopping removes it completely.
 (function (root) {
   'use strict';
 
   const SKIP_TAGS = new Set(['IMG', 'VIDEO', 'CANVAS', 'IFRAME', 'SVG', 'PICTURE', 'SCRIPT', 'STYLE', 'LINK', 'NOSCRIPT', 'OBJECT', 'EMBED', 'AUDIO', 'MAP', 'AREA', 'META', 'TEMPLATE']);
   const SKIP_SELECTOR = '[contenteditable], .mce-content-body, [data-nx-skip], [id^="nexus-ext"]';
-  const ATTRS = ['data-nx-bg', 'data-nx-fg', 'data-nx-bd'];
+  const ATTRS = ['data-nx-bg', 'data-nx-fg', 'data-nx-bd', 'data-nx-flat'];
   const BATCH_LIMIT = 4000;
 
   function parseColor(text) {
@@ -20,6 +21,15 @@
   const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
   const saturation = (c) => { const mx = Math.max(c.r, c.g, c.b), mn = Math.min(c.r, c.g, c.b); return mx === 0 ? 0 : (mx - mn) / mx; };
 
+  /** 'texture': shading that repeats at its own small size. 'icon': one picture at its own size. 'cover': whatever may fill the element. */
+  function pictureKind(style) {
+    const image = style.backgroundImage;
+    if (!image || image === 'none') return null;
+    if (!/^url\([^)]*\)$/.test(image) || !/^(auto|auto auto)?$/.test(style.backgroundSize || '')) return 'cover';
+    const r = style.backgroundRepeat || 'repeat';
+    return r === 'no-repeat' || r === 'no-repeat no-repeat' ? 'icon' : r === 'repeat' || r === 'repeat repeat' ? 'tile' : 'texture';
+  }
+
   /**
    * Decides what to do with one element from its computed colours. `behind` is what is behind it: { lum, recolored }
    * (the luminance of the nearest opaque background above, and whether that background is one we recolour);
@@ -28,16 +38,17 @@
   function classify(style, behind, dark) {
     const out = {};
     const bg = parseColor(style.backgroundColor);
-    const hasImage = !!(style.backgroundImage && style.backgroundImage !== 'none');
+    const picture = pictureKind(style);
     let ownLum = behind.lum, recolored = behind.recolored;
-    if (bg && bg.a >= 0.6 && !hasImage) {
+    if (bg && bg.a >= 0.6 && picture !== 'cover') {
       const l = lum(bg);
       ownLum = l; recolored = false;
       if (saturation(bg) < 0.18) {
         if (l >= 0.93) { out.bg = 'surface'; recolored = true; }
-        else if (l >= 0.78) { out.bg = 'surface2'; recolored = true; }
+        else if (l >= (picture && picture !== 'icon' ? 0.55 : 0.78)) { out.bg = 'surface2'; recolored = true; ownLum = 1; }   // a shaded button's ground is a little darker
       }
-    } else if (hasImage) { ownLum = 0.5; recolored = false; }   // text over a picture is left alone
+      if (picture && picture !== 'icon') { if (out.bg) out.flat = true; else { ownLum = 0.5; recolored = false; } }   // light shading goes with the light ground it shades
+    } else if (picture === 'cover' || picture === 'tile') { ownLum = 0.5; recolored = false; }   // text over a picture is left alone
     const fg = parseColor(style.color);
     if (fg && fg.a >= 0.6 && ownLum >= 0.78) {
       const l = lum(fg);
@@ -45,8 +56,8 @@
         if (recolored) { if (l <= 0.12) out.fg = 'text'; else if (l <= 0.4 && saturation(fg) < 0.25) out.fg = 'muted'; }
       } else if (l <= 0.06 && saturation(fg) < 0.25) out.fg = 'text';
     }
-    const bd = parseColor(style.borderTopColor);
-    if (bd && bd.a >= 0.5 && parseFloat(style.borderTopWidth) > 0 && saturation(bd) < 0.2 && lum(bd) >= 0.55) out.bd = true;
+    const side = parseFloat(style.borderTopWidth) > 0 ? 'Top' : 'Bottom', bd = parseColor(style[`border${side}Color`]);      // rows have only a lower line
+    if (bd && bd.a >= 0.5 && parseFloat(style[`border${side}Width`]) > 0 && saturation(bd) < 0.2 && lum(bd) >= 0.55) out.bd = true;
     return { out, behind: { lum: ownLum, recolored } };
   }
 
@@ -75,6 +86,7 @@
         if (out.bg) el.setAttribute('data-nx-bg', out.bg);
         if (out.fg) el.setAttribute('data-nx-fg', out.fg);
         if (out.bd) el.setAttribute('data-nx-bd', '');
+        if (out.flat) el.setAttribute('data-nx-flat', '');
         for (const child of el.children) visit(child, next);
       };
       // The page background itself belongs to the theme (it is set directly), so the walk starts below <body>.

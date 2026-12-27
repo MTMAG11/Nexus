@@ -709,3 +709,20 @@ Brief: a course page that is a workspace, and everything a student needs so that
 - **Mistakes on the way.** Updates and members first never loaded: the work was hung on a view with nothing in it, which SwiftUI does not run. A test for the settings first "proved" the fault by choosing the account that was open already.
 - **Checked:** shared core 607 in each of four time zones; the phone's suites (24, 15 and 7 touch tests, 49 unit tests), those touched by later changes run again; the combined app's 13; two phones joining; phone, Mac and Chrome together 22 of 22 (a first run failed three by its own time limit, now as long as the others'); the upgrade from build 36, 17 of 17 by value, grade history included; Desk's tests; accessibility audits light and dark, largest text.
   Two runs ended by time in the waits described above; what was cut off passed in a second run. **Not on the real phone yet:** the course page has seen real pages only as structure, and nothing was ever handed in.
+
+## 2026-12-27, evening: Mobile 0.7.1, build 39, and extension 1.4.8 (Claude Opus 5.6, Claude Code)
+
+The first hour of the new course page on the owner's phone and real school. 485 records and 19 grade readings were compared by value before and after installing 0.7.0: equal but for two time stamps.
+
+- **What was right at once:** seven courses with 91 folder pages, 249 pieces of work, 232 graded rows and 22 comments, no row unread; updates and members, whose real pages had never been seen; files in Quick Look.
+- **One course showed another's folders.** A course opened over a course (a class on Today or in the calendar, "Open course", a link) was the same screen to SwiftUI and kept the first one's page, section and what-if. Every such screen has its own identity now, and so have assignments and folders.
+  The sample gave every course the same folders, so no test could see it; they differ now. The first test used `app.open(url)`, which starts the app anew and proves nothing; the one kept goes by "Open course" and fails without the change.
+- **152 of 252 pieces of work said "This is no longer here".** Past work nobody ticked is put away after a while and was in no list the page looked at. It opens again, and a course's Assignments and the search find it.
+- **What-if said nothing about its limits.** Typing the same scores again gives another grade in two of six courses (1.3 and 2.8 points): the teacher drops or weighs scores and the report does not show it. The extension says so; now the phone does, by the same half point.
+- **"You need permission."** 96 of the 108 links in the work read here lead to Google, and iOS gave them to the Docs app with the owner's own account. The school's Google documents open inside Nexus, where the school's account is signed in.
+- **Dark on dark (extension, so in Chrome too).** On a group's page no post could be read with a dark theme: the hairline between two columns is a background picture, and words above pictures were left alone. Small repeated or single pictures count as decoration now; photographs do not.
+- **Small:** closing a file closes the empty page behind it; an attachment's long title no longer touches the edge; dates of grades and folders are written as everywhere else; "No open work" says it once.
+- `nexus://shapes/tab` (debug builds) lists what is still light, dark on dark or off the side on the page that is open: elements and sizes, never words.
+- **Owner's phone put back:** reminders off, the four test tasks deleted, the Nexus icon.
+- **Checked:** the phone's unit tests (50), course, work, state and school-account touch tests (one group ran out of time and its rest was run again); shared core; the extension's own checks and its real-Chrome run (62) and the update from 1.4.4 (30, by value). A run beside another test browser reported four failures; alone it has none.
+  The combined app's own suite, the upgrade check and the three-device chain were not repeated: nothing stored or shared changed. **Still open on the phone:** Safari's extension, widgets, Siri, the camera code, classes in the island, a night, airplane mode; nothing was handed in or sent.

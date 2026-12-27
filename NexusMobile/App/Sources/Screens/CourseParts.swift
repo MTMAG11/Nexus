@@ -67,7 +67,11 @@ struct CourseGrades: View {
                         Button(trying ? "Done" : "What if") { withAnimation(.snappy) { trying.toggle(); if !trying { entries = [:] } } }.buttonStyle(.bordered).tint(look.accent).accessibilityIdentifier("what-if")
                     }
                 }
-                if trying { if entries.isEmpty { Text("Tap a score to change it.").font(.footnote).foregroundStyle(look.quiet) } }
+                if trying {
+                    if entries.isEmpty { Text("Tap a score to change it.").font(.footnote).foregroundStyle(look.quiet) }
+                    // Dropped scores and the teacher's own factors are not in the report. The extension says the same, by the same half point.
+                    else if let b = would?.before, let pct, abs(b - pct) > 0.5 { Text("Schoology says \(shown(pct)) now, by a rule it does not show. Take this as a guide.").font(.footnote).foregroundStyle(look.quiet).accessibilityIdentifier("a-guide") }
+                }
                 else if let g, g.series.count > 1 { Steps(series: g.series, color: look.course(course.colorHex)).frame(height: 44).accessibilityElement().accessibilityLabel("Recorded grade, \(shown(g.series.first?.last)) to \(shown(g.series.last?.last))") }
                 if !trying, let g { Text([g.period, g.src == "schoology" ? "" : "Entered by you", g.readingDate.map { "read " + $0.formatted(.relative(presentation: .named)) } ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).font(.footnote).foregroundStyle(look.quiet) }
             }
@@ -102,7 +106,7 @@ struct CourseGrades: View {
             row {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(i.title).lineLimit(3).multilineTextAlignment(.leading)
-                    let under = [i.due, i.rubric == true ? "Rubric" : nil].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "); if !under.isEmpty { Text(under).font(.footnote).foregroundStyle(look.quiet) }
+                    let under = [due(i), i.rubric == true ? "Rubric" : nil].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "); if !under.isEmpty { Text(under).font(.footnote).foregroundStyle(look.quiet) }
                 }
                 if !type.isAccessibilitySize { Spacer(minLength: 4) }
                 if let typed { Text(points(typed.score, typed.max ?? i.max)).monospacedDigit().foregroundStyle(look.accent) }
@@ -111,6 +115,11 @@ struct CourseGrades: View {
             if let c = i.comment, !c.isEmpty { Text(c).font(.subheadline).foregroundStyle(look.quiet).multilineTextAlignment(.leading).padding(.leading, 10).overlay(alignment: .leading) { Rectangle().fill(look.course(course.colorHex)).frame(width: 2) }.accessibilityLabel("Teacher’s comment: \(c)") }
         }
         .padding(.horizontal, 14).padding(.vertical, 9).frame(maxWidth: .infinity, minHeight: 46, alignment: .leading).contentShape(Rectangle()).accessibilityElement(children: .combine)
+    }
+    /// The day as everywhere else in the app; the report's own words where the work itself is not known.
+    private func due(_ i: CourseReport.Item) -> String? {
+        guard let a = model.data.assignments.first(where: { $0.schoologyID == i.assignmentId && $0.schoologyID?.isEmpty == false && $0.deletedAt == nil }), let e = model.entry(.assignment(a.id)), e.day != nil else { return i.due }
+        return Due.text(e, today: model.today, clock: model.clock)
     }
     private func points(_ s: Double, _ m: Double?) -> String { let f = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0...2)); return m.map { "\(s.formatted(f)) / \($0.formatted(f))" } ?? s.formatted(f) }
     private func score(_ i: CourseReport.Item) -> String {

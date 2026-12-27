@@ -92,6 +92,7 @@ html[data-nexus-theme] [data-nx-bg=surface]{background-color:var(--nx-surface)!i
 html[data-nexus-theme] [data-nx-bg=surface2]{background-color:var(--nx-surface2)!important}
 html[data-nexus-theme] [data-nx-fg=text]{color:var(--nx-text)!important}
 html[data-nexus-theme] [data-nx-fg=muted]{color:var(--nx-text-muted)!important}
+html[data-nexus-theme] [data-nx-flat]{background-image:none!important}
 html[data-nexus-theme] [data-nx-bd]{border-color:var(--nx-border)!important}
 html[data-nexus-dark] [data-nx-bg] a:not([data-nx-fg]):not([class*=btn]):not([class*=button]){color:var(--nx-accent)}
 html[data-nexus-rounded] [data-nx-bg=surface],html[data-nexus-rounded] [data-nx-bg=surface2]{border-radius:calc(var(--nx-radius) + 4px)!important}

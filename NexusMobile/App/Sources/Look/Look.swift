@@ -99,7 +99,7 @@ struct EmptyNote: View {
         VStack(spacing: 8) {
             Image(systemName: symbol).font(.title2).foregroundStyle(look.quiet).accessibilityHidden(true)
             Text(title).font(.headline).foregroundStyle(look.ink)
-            Text(text).font(.subheadline).foregroundStyle(look.quiet).multilineTextAlignment(.center)
+            if !text.isEmpty { Text(text).font(.subheadline).foregroundStyle(look.quiet).multilineTextAlignment(.center) }
             if let action { Button(action.0, action: action.1).buttonStyle(.bordered).padding(.top, 4) }
         }
         .frame(maxWidth: .infinity).padding(.vertical, 28).padding(.horizontal, 20)

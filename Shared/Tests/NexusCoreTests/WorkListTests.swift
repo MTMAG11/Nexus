@@ -30,4 +30,15 @@ final class WorkListTests: XCTestCase {
         let items = WorkList.items(data(), now: now, calendar: calendar)
         XCTAssertEqual(names(WorkList.groups(items, query: "bio lab", now: now, calendar: calendar)), ["Today": ["Lab"]])
     }
+    /// Past work nobody ticked is put away. It left the lists, and its course page then said it was gone (2026-12-27).
+    func testFiledWorkIsOutOfTheListsButStillThere() {
+        var d = data(); d.assignments[1].archivedAt = now
+        XCTAssertFalse(WorkList.items(d, now: now, calendar: calendar).contains { $0.title == "Late" })
+        let filed = WorkList.filed(d, now: now, calendar: calendar)
+        XCTAssertEqual(filed.map(\.title), ["Late"]); XCTAssertEqual(filed.first?.isOverdue, false, "put away is not overdue")
+        XCTAssertEqual(names(WorkList.groups(filed, now: now, calendar: calendar)), ["Check status": ["Late"]])
+        d.assignments[1].completedAt = now
+        XCTAssertTrue(WorkList.filed(d, now: now, calendar: calendar).isEmpty, "a tick puts it with the done"); XCTAssertTrue(WorkList.items(d, now: now, calendar: calendar).contains { $0.title == "Late" })
+        d.assignments[1].completedAt = nil; d.assignments[1].deletedAt = now; XCTAssertTrue(WorkList.filed(d, now: now, calendar: calendar).isEmpty)
+    }
 }

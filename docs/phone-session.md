@@ -1,6 +1,6 @@
 # One session on the real iPhone
 
-Everything that only the owner's phone can answer, in one order. About an hour; stop after any part and go on another day. Tick as you go. ✓ = seen on 2026-12-25, 26 (build 35) or 27 (build 36); it need not be done again.
+Everything that only the owner's phone can answer, in one order. About an hour; stop after any part and go on another day. Tick as you go. ✓ = seen on 2026-12-25, 26 (build 35) or 27 (builds 36 to 39); it need not be done again.
 
 **Bring:** the iPhone with a cable, this Mac, ten minutes near the Mac for part 1. **Nothing here** hands in work, sends a message, removes either older app or changes their data.
 The agent runs the commands. The owner does every password, permission, Apple prompt and switch in iOS Settings.
@@ -39,7 +39,7 @@ This is a copy. The final move is an update in place that copies nothing (`NEXUS
 
 | | Do | Right when |
 |---|---|---|
-| 4.1 | Open an assignment with a file, a course, Messages, Notifications, a discussion. **Change and hand in nothing** | Pages open and fit; back leads back |
+| (✓) 4.1 | Open an assignment with a file, a course, Messages, Notifications, a discussion. **Change and hand in nothing** | Pages open and fit; back leads back (✓ assignment, file, course, messages, groups, 2026-12-27; notifications and a discussion not opened) |
 | 4.2 | Mark something of your own done, in the native list; look in the Schoology tab. Then the other way round | Follows within seconds |
 | 4.3 | Appearance: scroll all the artwork, try two themes, put one on | Smooth, not warm |
 | 4.4 | *Owner's own hand, if wanted:* airplane mode on, open the app, look around, add a task, off again | What was read is there; it goes on by itself |
@@ -95,9 +95,9 @@ Overnight, plugged in: does the app read Schoology by itself? iOS decides when; 
 |---|---|---|
 | ✓ 10.1 | Settings › Appearance › Icons: one from each of three shelves | iOS says it changed; the home screen shows it (seen with Aurora, 2026-12-26) |
 | 10.2 | Hold the home screen › Edit › Customize: Default, Dark, Clear, Tinted | It stays readable in each |
-| 10.3 | "Match the theme" on, then another theme | The icon goes along |
+| ✓ 10.3 | "Match the theme" on, then another theme | The icon goes along (✓ switched on; not followed through several themes) |
 | 10.4 | Restart the phone | The icon stays |
-| 10.5 | Reset | The Nexus icon is back |
+| ✓ 10.5 | Reset | The Nexus icon is back |
 
 ## Afterwards
 

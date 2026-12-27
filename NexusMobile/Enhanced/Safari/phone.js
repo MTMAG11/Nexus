@@ -23,6 +23,7 @@ html body{-webkit-text-size-adjust:100%;min-width:0!important}
 /* What was opened comes first; the course's own menu, a screen high, after it. */
 #container:not([data-nx-hidden]):has(>#sidebar-left){display:flex!important;flex-direction:column!important}
 #container>#sidebar-left{order:1}
+#center-inner{background-image:none!important}       /* the hairline between two columns: here it runs through the words */
 #main,#right-column:not(#main *){padding-left:10px!important;padding-right:10px!important}
 #main img,#main video,#main iframe{max-width:100%}
 #header,#header header,#header nav{width:100%!important;min-width:0!important;max-width:100vw!important;box-sizing:border-box}

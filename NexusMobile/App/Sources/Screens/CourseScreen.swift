@@ -82,7 +82,7 @@ struct CourseScreen: View {
     private func choose(_ s: CourseSection) {
         if s.isNative { withAnimation(.snappy(duration: 0.2)) { shown = s.key } } else if let u = s.url.flatMap(URL.init(string:)) { visit(u, s.title) }
     }
-    private func visit(_ u: URL, _ title: String) { if SchoolSession.isSchool(u) || u.host == model.data.syncLink?.account.host { page = model.schoolLink(u, title: title) } else { UIApplication.shared.open(u) } }
+    private func visit(_ u: URL, _ title: String) { if model.opensHere(u) { page = model.schoolLink(u, title: title) } else { UIApplication.shared.open(u) } }
 
     // MARK: The top
     private func header(_ c: Course) -> some View {
@@ -187,7 +187,7 @@ private struct CourseWork: View {
     @Environment(\.look) private var look
     var courseID: UUID
     var body: some View {
-        let groups = WorkList.groups(model.work, courseID: courseID, now: model.now, calendar: model.calendar), done = WorkList.groups(model.work, filter: .done, courseID: courseID, now: model.now, calendar: model.calendar).first?.items ?? []
+        let groups = WorkList.groups(model.work + model.filed, courseID: courseID, now: model.now, calendar: model.calendar), done = WorkList.groups(model.work, filter: .done, courseID: courseID, now: model.now, calendar: model.calendar).first?.items ?? []
         let open = groups.filter { ![.settled, .past].contains($0.kind) }.flatMap(\.items), past = groups.filter { [.settled, .past].contains($0.kind) }.flatMap(\.items) + done
         if !open.isEmpty { WorkPanel(title: "To do", entries: open, showsCourse: false) }
         if !past.isEmpty { WorkPanel(title: "Finished and past", entries: past, showsCourse: false) }
@@ -224,7 +224,7 @@ struct FolderScreen: View {
             .refreshable { await load(true) }.task(id: model.pagesVersion) { await load(false) }
     }
     private func load(_ force: Bool) async { guard let f = place.folder, let host = model.data.syncLink?.account.host else { return }; await live.show(PageShelf.materials(place.school, f), "materials", "https://\(host)/course/\(place.school)/materials?f=\(f)", model.pages, force: force) { $0.found } }
-    private func visit(_ u: URL, _ title: String) { if SchoolSession.isSchool(u) { page = model.schoolLink(u, title: title) } else { UIApplication.shared.open(u) } }
+    private func visit(_ u: URL, _ title: String) { if model.opensHere(u) { page = model.schoolLink(u, title: title) } else { UIApplication.shared.open(u) } }
 }
 
 /// One level of the course's folders, in the school's own order.

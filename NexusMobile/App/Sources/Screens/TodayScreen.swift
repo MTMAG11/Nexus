@@ -41,7 +41,7 @@ struct TodayScreen: View {
         if model.work.isEmpty {
             Panel { EmptyNote(symbol: "tray", title: "Nothing here yet", text: "Add a task below, or connect Schoology in Settings to see your schoolwork.", action: ("Open Settings", { model.openSettings() })) }
         } else if groups[.starred] == nil, groups[.overdue] == nil, groups[.today] == nil, groups[.tomorrow] == nil {
-            Panel { EmptyNote(symbol: "checkmark", title: "Nothing due today or tomorrow", text: soon.isEmpty ? "No open work ahead either." : "What comes next is below.") }
+            Panel { EmptyNote(symbol: "checkmark", title: soon.isEmpty ? "No open work" : "Nothing due today or tomorrow", text: "") }
         }
         if !soon.isEmpty { WorkPanel(title: "Coming up", entries: Array(soon.prefix(3))) }
     }

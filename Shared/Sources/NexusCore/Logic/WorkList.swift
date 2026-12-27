@@ -40,15 +40,22 @@ public struct WorkSection: Identifiable, Equatable {
 public enum WorkList {
     /// Everything that can be listed. Removed things are left out; work whose deadline passed without a word is in `past`.
     public static func items(_ data: AppData, now: Date, calendar: Calendar) -> [WorkEntry] {
+        entries(data, data.assignments.filter { $0.deletedAt == nil && $0.archivedAt == nil || $0.deletedAt == nil && $0.isCompleted }, data.tasks.filter { $0.deletedAt == nil }, now, calendar)
+    }
+    /// Past work that was never ticked and has been put away. It is in no list of what to do, but its course, its folder and a search still lead to it.
+    public static func filed(_ data: AppData, now: Date, calendar: Calendar) -> [WorkEntry] {
+        entries(data, data.assignments.filter { $0.deletedAt == nil && $0.isArchived }, [], now, calendar)
+    }
+    private static func entries(_ data: AppData, _ assignments: [Assignment], _ tasks: [TaskItem], _ now: Date, _ calendar: Calendar) -> [WorkEntry] {
         let today = LocalDate(now, zone: calendar.timeZone), names = Dictionary(data.courses.map { ($0.id, $0.nickname ?? $0.name) }, uniquingKeysWith: { a, _ in a })
         func starred(_ d: Date?) -> Bool { d.map { LocalDate($0, zone: calendar.timeZone) == today } ?? false }
         func day(_ d: Date?, _ t: Bool) -> LocalDate? { d.map { DueDate.day($0, hasTime: t, calendar: calendar) } }
-        let school = data.assignments.filter { $0.deletedAt == nil && $0.archivedAt == nil || $0.deletedAt == nil && $0.isCompleted }.map { a in
+        let school = assignments.map { a in
             WorkEntry(id: .assignment(a.id), title: a.title, due: a.dueDate, hasTime: a.hasTime, courseID: a.courseID, courseName: a.courseID.flatMap { names[$0] } ?? a.courseName, priority: a.priority,
                      isDone: a.isCompleted, isOverdue: a.isOverdue(now: now, calendar: calendar), isMissing: a.isReportedMissing && a.isOpen, isSettled: a.isSettledBySchool && !a.isCompleted, isAssessment: a.isAssessment,
                      isStarred: starred(a.priorityDay), doneAt: a.completedAt, day: day(a.dueDate, a.hasTime))
         }
-        let own = data.tasks.filter { $0.deletedAt == nil }.map { t in
+        let own = tasks.map { t in
             WorkEntry(id: .task(t.id), title: t.title, due: t.dueDate, hasTime: t.hasTime, courseID: t.courseID, courseName: t.courseID.flatMap { names[$0] } ?? "", priority: t.priority,
                      isDone: t.isCompleted, isOverdue: t.isOverdue(now: now, calendar: calendar), isSettled: false, isAssessment: false, isStarred: starred(t.priorityDay), doneAt: t.completedAt,
                      day: day(t.dueDate, t.hasTime))

@@ -13,6 +13,13 @@ final class CourseTests: PhoneCase {
         app.buttons["section-more"].tap(); app.buttons["Arrange…"].tap(); press("pin-members"); shot("arrange"); app.buttons["Done"].tap(); see("section-members"); back(); press("course-Algebra 2"); see("section-members"); again(); tab("Courses"); press("course-Biology 2"); see("section-members")
         app.buttons["section-more"].tap(); XCTAssertTrue(app.buttons["Updates (2)"].waitForExistence(timeout: 4)); app.buttons["Updates (2)"].tap(); text("Lab groups are posted"); shot("updates")
     }
+    /// A class on Today, a row or a link opens a course while another is open. It showed the first one's folders under the second one's name (2026-12-27).
+    func testOneCourseOverAnother() {
+        launch(); tab("Courses"); press("course-Biology 2"); see("folder-Unit 5"); press("section-grades"); press("what-if")
+        tab("Tasks"); see("row-Chapter 12 reading questions").press(forDuration: 0.9); app.buttons["Open course"].tap()
+        see("section-materials"); expect("a course opens at its materials") { !self.el("what-if").exists }
+        see("folder-Chapter 3"); gone("folder-Unit 5")
+    }
     private func back() { app.navigationBars.buttons.element(boundBy: 0).tap() }
 
     /// Against the invented school, so through the page readers and a real web session.

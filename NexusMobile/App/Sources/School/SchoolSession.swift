@@ -44,6 +44,9 @@ struct SchoolSite: Equatable {
     private static let world = WKContentWorld.world(name: "NexusReaders")
     private static let readers = ["util", "grades", "gpa", "gradebook", "report", "scope", "assignments", "parser", "scanner", "shared", "course"]
 
+    /// A document the school keeps with Google. The session that signed in to the school has the school's Google account; the Google apps often have one's own,
+    /// and then say "You need permission" (seen 2026-12-27).
+    static func isSchoolsGoogle(_ u: URL?) -> Bool { guard let u, u.scheme == "https", let h = u.host?.lowercased() else { return false }; return ["docs.google.com", "drive.google.com", "sites.google.com", "forms.gle"].contains(h) }
     static func isSchool(_ u: URL?) -> Bool { guard let u, u.scheme == "https", let h = u.host?.lowercased() else { return false }; return h.hasSuffix(".schoology.com") }
 
     init(site: SchoolSite, session: UUID, hostIsOpen: Bool = false) {
@@ -145,7 +148,7 @@ struct SchoolSite: Equatable {
         if u.scheme == "http", !site.isLab, let h = u.host, h.hasSuffix(".schoology.com"), var c = URLComponents(url: u, resolvingAgainstBaseURL: false) { c.scheme = "https"; c.port = nil; if a.targetFrame?.isMainFrame != false, let s = c.url { w.load(URLRequest(url: s)) }; return .cancel }
         guard u.scheme == "https" || (site.isLab && ["127.0.0.1", "localhost"].contains(u.host)) else { return .cancel }
         // While reading, a link that leaves the school opens in the browser. While signing in, the school's sign-in may live anywhere.
-        if let openOutside, a.navigationType == .linkActivated, !Self.isSchool(u), u.host != site.base.host { openOutside(u); return .cancel }
+        if let openOutside, a.navigationType == .linkActivated, !Self.isSchool(u), !Self.isSchoolsGoogle(u), u.host != site.base.host { openOutside(u); return .cancel }
         if site.isLab, u.host == site.host { w.load(URLRequest(url: site.real(u))); return .cancel }
         return .allow
     }

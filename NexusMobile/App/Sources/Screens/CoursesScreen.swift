@@ -30,7 +30,8 @@ struct CoursesScreen: View {
             .refreshable { await model.readSchoology() }
             .screen(look).navigationTitle("Courses").navigationBarTitleDisplayMode(.inline).workDestinations()
             .toolbar { ToolbarItem(placement: .topBarTrailing) { NavigationLink("GPA") { GPAScreen() }.foregroundStyle(look.ink).accessibilityIdentifier("open-gpa") } }
-            .navigationDestination(for: UUID.self) { CourseScreen(id: $0) }.navigationDestination(for: FolderPlace.self) { FolderScreen(place: $0) }
+            // One course is not another: without an identity of its own, a course opened over a course kept the first one's folders (2026-12-27).
+            .navigationDestination(for: UUID.self) { CourseScreen(id: $0).id($0) }.navigationDestination(for: FolderPlace.self) { FolderScreen(place: $0).id($0) }
         }
         .sheet(item: $editing) { CourseEditor(base: $0) }
         .onChange(of: model.courseToOpen, initial: true) { if let c = model.courseToOpen { path = NavigationPath([c]); model.courseToOpen = nil } }

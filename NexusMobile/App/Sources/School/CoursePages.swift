@@ -116,13 +116,14 @@ struct PageShelf {
     private(set) var page: T?
     private(set) var at: Date?
     private(set) var problem: SchoolProblem?
-    private(set) var isLoading = false
+    private var loading: String?
+    var isLoading: Bool { loading != nil }
     @ObservationIgnored private var asked: String?
     func show(_ name: String, _ kind: String, _ url: String?, _ pages: CoursePages, now: Date = Date(), force: Bool = false, preview: String = "", isGood: (T) -> Bool) async {
         if asked != name { asked = name; page = nil; at = nil; problem = nil }
         if page == nil, let k = pages.shelf?.read(name, T.self) { page = k.page; at = k.at }
-        guard let url, pages.canAsk, !isLoading, force || at.map({ now.timeIntervalSince($0) > 300 }) ?? true else { return }
-        isLoading = true; defer { isLoading = false }
+        guard let url, pages.canAsk, loading != name, force || at.map({ now.timeIntervalSince($0) > 300 }) ?? true else { return }
+        loading = name; defer { if loading == name { loading = nil } }
         let shelf = pages.shelf                     // the account may be another one by the time the page is here
         do {
             let p = try await pages.ask(kind, url, T.self, preview: preview); guard asked == name else { return }

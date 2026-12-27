@@ -9,6 +9,8 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
     private(set) var data = AppData()
     /// Worked out once per change, not once per row.
     private(set) var work: [WorkEntry] = []
+    /// Past work that was put away without a tick: not in the lists, still there to open.
+    private(set) var filed: [WorkEntry] = []
     private(set) var day = DaySnapshot.make(AppData(), now: Date(), calendar: .current)
     private(set) var grades: [String: CourseGrade] = [:]
     private(set) var gradesAt: Date?
@@ -60,7 +62,10 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
     /// Shows a page in the Schoology tab, where the extension makes it fit a phone. False where there is no such tab or nobody is signed in.
     @ObservationIgnored var visitSchool: (URL) -> Bool = { _ in false }
     /// Nil: it is on screen already. Files stay on top of what was being read, so that closing them leads back to it.
+    /// Whether an address opens inside Nexus, where one is signed in, or in the browser.
+    func opensHere(_ u: URL?) -> Bool { SchoolSession.isSchool(u) || u?.host != nil && u?.host == data.syncLink?.account.host || pages.canAsk && SchoolSession.isSchoolsGoogle(u) }
     func schoolLink(_ u: URL, title: String) -> SchoolLink? {
+        if SchoolSession.isSchoolsGoogle(u) { return SchoolLink(url: u, title: title) }
         let isFile = u.path.contains("/attachment") || !u.pathExtension.isEmpty
         if !isFile, visitSchool(u) { return nil }
         return SchoolLink(url: u, title: title)
@@ -102,7 +107,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
         derive()
     }
     private func derive() {
-        work = WorkList.items(data, now: now, calendar: calendar)
+        work = WorkList.items(data, now: now, calendar: calendar); filed = WorkList.filed(data, now: now, calendar: calendar)
         day = DaySnapshot.make(data, now: now, calendar: calendar)
     }
     func reload() {
@@ -134,7 +139,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
         change { u.revert(&$0) }
     }
 
-    func entry(_ ref: WorkEntry.Ref) -> WorkEntry? { work.first { $0.id == ref } }
+    func entry(_ ref: WorkEntry.Ref) -> WorkEntry? { work.first { $0.id == ref } ?? filed.first { $0.id == ref } }
     func setDone(_ ref: WorkEntry.Ref, _ done: Bool) {
         guard let e = entry(ref), e.isDone != done else { return }
         change(done ? "Done: \(e.title)" : "Not done: \(e.title)") { d in

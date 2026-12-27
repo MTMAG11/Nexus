@@ -1,13 +1,13 @@
 {
   "extension": {
-    "public": "1.4.7",
-    "manifest": "1.9.12",
+    "public": "1.4.8",
+    "manifest": "1.9.13",
     "stage": "development"
   },
   "native": {
     "target": "1.5.0",
-    "mobile": "0.7.0",
-    "build": 38,
+    "mobile": "0.7.1",
+    "build": 39,
     "stage": "development"
   },
   "milestones": {
@@ -68,7 +68,13 @@
       {
         "version": "0.7.0",
         "date": "2026-12-27",
-        "note": "the course as a workspace: materials with every folder, detailed grades with comments and what-if, updates, members, the school's own sections and tools, whole assignment texts, handing in"
+        "note": "the course as a workspace: materials with every folder, detailed grades with comments and what-if, updates, members, the school's own sections and tools, whole assignment texts, handing in",
+        "commit": "34c3b92"
+      },
+      {
+        "version": "0.7.1",
+        "date": "2026-12-27",
+        "note": "what the course page showed on a real school: past work opens again, one course never shows another's folders, what-if says when Schoology counts by a rule it does not show"
       }
     ],
     "extension": [
@@ -90,7 +96,14 @@
         "version": "1.4.7",
         "date": "2026-12-26",
         "manifest": "1.9.12",
-        "note": "a searchable school time zone that is shared, pictures that move when pointed at"
+        "note": "a searchable school time zone that is shared, pictures that move when pointed at",
+        "commit": "11119de"
+      },
+      {
+        "version": "1.4.8",
+        "date": "2026-12-27",
+        "manifest": "1.9.13",
+        "note": "dark themes reach group posts, messages and the bands above lists, which stayed dark on dark or white"
       }
     ]
   },
@@ -174,6 +187,11 @@
       "build": 38,
       "date": "2026-12-27",
       "note": "0.7.0: the course as a workspace"
+    },
+    {
+      "build": 39,
+      "date": "2026-12-27",
+      "note": "0.7.1: the course page after its first day on a real school"
     }
   ],
   "history": [

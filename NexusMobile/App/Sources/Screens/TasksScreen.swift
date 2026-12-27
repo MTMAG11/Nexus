@@ -34,7 +34,7 @@ private struct TaskList: View {
     private static let tails: Set<WorkSection.Kind> = [.settled, .past]
 
     var body: some View {
-        let groups = WorkList.groups(model.work, filter: filter, courseID: course, query: query, now: model.now, calendar: model.calendar)
+        let groups = WorkList.groups(query.isEmpty ? model.work : model.work + model.filed, filter: filter, courseID: course, query: query, now: model.now, calendar: model.calendar)
         NavigationStack {
             List {
                 ForEach(groups) { g in

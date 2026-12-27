@@ -140,11 +140,14 @@ struct SchoolPage: View {
     }
     private struct PageBody: View {
         @Environment(\.look) private var look
+        @Environment(\.dismiss) private var dismiss
         @ObservedObject var session: SchoolSession
         var body: some View {
             WebBox(web: session.web).overlay(alignment: .top) { if session.isLoading || session.files.isSaving { ProgressView().padding(8).background(look.panel, in: Circle()).padding(8) } }
                 .overlay { if let p = session.problem { VStack(spacing: 10) { EmptyNote(symbol: "wifi.exclamationmark", title: p.title, text: p.text, action: ("Try again", { session.web.reload() })) }.frame(maxWidth: .infinity, maxHeight: .infinity).background(look.ground) } }
                 .quickLookPreview(Bindable(session.files).shown, in: session.files.files)
+                // The address was a file and nothing else: with the file goes the empty page it came through.
+                .onChange(of: session.files.shown) { was, now in if was != nil, now == nil, session.web.backForwardList.currentItem == nil { dismiss() } }
         }
     }
 }

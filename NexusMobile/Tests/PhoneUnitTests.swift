@@ -6,6 +6,8 @@ import NexusCore
     func testOnlySchoologyAddresses() {
         for u in ["http://a.schoology.com/x", "https://schoology.com.evil.com", "https://docs.google.com"] { XCTAssertFalse(SchoolSession.isSchool(URL(string: u)), u) }
         XCTAssertTrue(SchoolSession.isSchool(URL(string: "https://files.schoology.com/a.pdf")))
+        XCTAssertTrue(SchoolSession.isSchoolsGoogle(URL(string: "https://docs.google.com/document/d/1/edit")))
+        for u in ["http://docs.google.com/a", "https://docs.google.com.evil.com/a", "https://accounts.google.com/a", "https://www.google.com/a"] { XCTAssertFalse(SchoolSession.isSchoolsGoogle(URL(string: u)), u) }
     }
     func testProblemsAreNamedHonestly() {
         XCTAssertEqual(SchoolProblem(URLError(.notConnectedToInternet)), .offline); XCTAssertEqual(SchoolProblem(SchoolProblem.otherAccount), .otherAccount)
@@ -91,6 +93,15 @@ import NexusCore
             m.setFocus(FocusTimer.on(.assignment(id), in: m.data, minutes: 25, now: Date().addingTimeInterval(-3600))); let before = m.data.workSessions.count
             m.settleFocus(); m.settleFocus(); await m.obey(.rest); XCTAssertEqual(m.data.workSessions.count, before + 1); XCTAssertEqual(m.data.workSessions.last?.actualMinutes, 25, "not the hour it lay there")
             XCTAssertEqual(m.focus?.phase, .rest); XCTAssertEqual(FocusTimer.load(m.home!), m.focus); await m.obey(.stop); XCTAssertNil(m.focus); XCTAssertNil(FocusTimer.load(m.home!)); XCTAssertEqual(m.data.workSessions.count, before + 1)
+        }
+    }
+    /// Past work put away without a tick is in no list, but its folder leads to it: it must open (2026-12-27, on a real school).
+    func testWorkThatWasPutAwayStillOpens() async throws {
+        try await withModel { m in
+            m.startSample(.busy); let id = try XCTUnwrap(m.data.assignments.first { $0.isOpen }?.id)
+            m.change { d in let i = d.assignments.firstIndex { $0.id == id }!; d.assignments[i].archivedAt = m.now }
+            XCTAssertFalse(m.work.contains { $0.id == .assignment(id) }); XCTAssertNotNil(m.entry(.assignment(id)))
+            m.setDone(.assignment(id), true); XCTAssertEqual(m.entry(.assignment(id))?.isDone, true); XCTAssertTrue(m.filed.isEmpty)
         }
     }
     func testABigSchoolIsReadInRoundsAndKept() async throws {

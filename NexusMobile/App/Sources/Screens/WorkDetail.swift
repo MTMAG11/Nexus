@@ -5,7 +5,7 @@ extension View {
     /// Where a row leads, the same from every tab.
     func workDestinations() -> some View {
         navigationDestination(for: WorkEntry.Ref.self) { ref in
-            switch ref { case .assignment(let id): AssignmentScreen(id: id); case .task(let id): TaskScreen(id: id) }
+            switch ref { case .assignment(let id): AssignmentScreen(id: id).id(id); case .task(let id): TaskScreen(id: id).id(id) }
         }
         .navigationDestination(for: PlanPlace.self) { PlanDestination(place: $0) }
     }
@@ -114,26 +114,27 @@ struct AssignmentScreen: View {
         for m in d?.matches(in: s, range: NSRange(s.startIndex..., in: s)) ?? [] { if let u = m.url, u.scheme == "https", let r = Range(m.range, in: s), let lo = AttributedString.Index(r.lowerBound, within: out), let hi = AttributedString.Index(r.upperBound, within: out) { out[lo..<hi].link = u } }
         return out
     }
-    /// Schoology's own pages open inside Nexus, signed in; everything else goes to the browser.
+    /// Schoology's pages and the school's Google documents open inside Nexus, signed in; everything else goes to the browser.
     private func open(_ url: String, title: String) {
         guard let u = URL(string: url) else { return }
-        if SchoolSession.isSchool(u) { page = model.schoolLink(u, title: title) } else { openURL(u) }
+        if model.opensHere(u) { page = model.schoolLink(u, title: title) } else { openURL(u) }
     }
 }
 struct ResourceRow: View {
+    @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
     var link: ResourceLink, action: () -> Void
     var body: some View {
-        let host = URL(string: link.url)?.host ?? "", file = SchoolSession.isSchool(URL(string: link.url))
+        let host = URL(string: link.url)?.host ?? "", file = SchoolSession.isSchool(URL(string: link.url)), here = model.opensHere(URL(string: link.url))
         Button(action: action) {
             HStack(spacing: 12) {
                 Image(systemName: file ? "doc" : "link").foregroundStyle(look.quiet).frame(width: 22)
-                VStack(alignment: .leading, spacing: 1) { Text(link.title.isEmpty ? host : link.title).lineLimit(2); if !file { Text(host).font(.footnote).foregroundStyle(look.quiet) } }
-                Spacer(); Image(systemName: file ? "chevron.right" : "arrow.up.right").font(.footnote).foregroundStyle(look.quiet)
+                VStack(alignment: .leading, spacing: 1) { Text(link.title.isEmpty ? host : link.title).lineLimit(2).multilineTextAlignment(.leading); if !file { Text(host).font(.footnote).foregroundStyle(look.quiet) } }
+                Spacer(); Image(systemName: here ? "chevron.right" : "arrow.up.right").font(.footnote).foregroundStyle(look.quiet)
             }
-            .padding(.horizontal, 14).frame(minHeight: 50).contentShape(Rectangle())
+            .padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: 50).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).accessibilityHint(file ? "Opens in Schoology" : "Opens in your browser")
+        .buttonStyle(.plain).accessibilityHint(here ? "Opens in Nexus" : "Opens in your browser")
     }
 }
 struct FocusButton: View {

@@ -13,7 +13,7 @@ structure only, and against the invented school in `NexusMobile/lab`. The test: 
 | A class that goes on under a new number in the second semester | The new section's materials and grades; the earlier one in the course's menu | Recognised when name and section label are the same; otherwise it is a course of its own |
 | Materials: folders at every depth, in the school's order and colours | Native | A row Nexus does not know is counted ("1 more on Schoology") and leads to the page. Never dropped in silence |
 | Files | Native: Quick Look, share, save | Only once opened are they on the phone |
-| Links | Lead straight to their place | |
+| Links | Lead straight to their place; the school's Google documents open in Nexus, with the school's account | The Google apps often have one's own account and then refuse. The compass at the top still opens the browser or the app. Changing a document is better done there |
 | Pages, albums, web packages | In Nexus | |
 | External tools (LTI) and course apps | In Nexus | Whether a tool allows itself inside another app is the tool's choice; the button at the top opens it in the browser |
 | **Assignments**: text, due date, files, score, what was handed in | Native | Schoology's lists cut long texts; the whole is taken from the assignment's page. If that is not possible it says so, with a button to read all |
@@ -23,7 +23,7 @@ structure only, and against the invented school in `NexusMobile/lab`. The test: 
 | **Grades**: periods, categories with weights, every score, teacher's comment, excused, missing | Native, with recorded history and what-if | Comments stay on this phone: not shared, not in the extension |
 | Rubrics | Native says there is one; its levels in Nexus | |
 | Mastery | In Nexus, where the school has it | |
-| **Updates** of a course, files in them, earlier ones | Native | Polls and comments in Nexus. Real updates could not be compared: the course looked at had none to show |
+| **Updates** of a course, files in them, earlier ones | Native | Polls and comments in Nexus. Seen right on a real course, 2026-12-27 |
 | Members, and writing to one | Native list; the message in Nexus | |
 | Course information, attendance and anything else a school switches on | In Nexus: the course's own menu is read, so it is always the school's | The school looked at shows no attendance |
 | **Messages**, **notifications**, **groups**, resources, profile, recent activity, Schoology's calendar | In Nexus, from the Schoology tab's menu | |

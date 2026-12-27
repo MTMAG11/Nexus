@@ -8,7 +8,7 @@ import NexusCore
 @MainActor enum PageShapes {
     static var tab: (() -> WKWebView?)?
     private static var going = false
-    static func survey(_ m: MobileModel) async {
+    static func survey(_ m: MobileModel, onlyTab: Bool = false) async {
         guard !going, let a = m.book.current, let w = a.webSession, let s = a.school else { return }
         going = true; defer { going = false }
         let out = AccountBook.root.appendingPathComponent("page-survey.txt"), session = SchoolSession(site: SchoolSite(host: s.host), session: w)
@@ -16,6 +16,8 @@ import NexusCore
         write("reading")
         var said = ""
         if let t = tab?(), let r = try? await t.evaluateJavaScript(Self.scrolls, in: nil, contentWorld: .defaultClient) as? String { said += "TAB " + r + "\n\n" }
+        if let t = tab?(), let r = try? await t.evaluateJavaScript(Self.light, in: nil, contentWorld: .defaultClient) as? String { said += "LIGHT " + r + "\n\n" }
+        if onlyTab { write(said); session.close(); return }
         do {
             try await session.arrive("home")
             let courses = m.data.courses.flatMap { $0.schoologyIDs ?? [] }, r = try await session.web.callAsyncJavaScript(Self.script, arguments: ["courses": courses, "user": s.userId], in: nil, contentWorld: .defaultClient)
@@ -26,6 +28,16 @@ import NexusCore
     private static let scrolls = """
     (() => { const s = (e) => { const c = getComputedStyle(e); return e.tagName + '#' + e.id + ' ' + e.scrollHeight + '/' + e.clientHeight + ' overflow ' + c.overflowX + ' ' + c.overflowY + ' position ' + c.position + ' height ' + c.height + ' touch ' + c.touchAction; };
       return innerWidth + 'x' + innerHeight + ' ' + [document.documentElement, document.body, ...document.querySelectorAll('#body,#wrapper,#container,#main,#main-inner,#center-wrapper,#center-inner,#right-column,#sidebar-left,#course-profile-materials,#folder-contents-table')].map(s).join('\\n'); })()
+    """
+    /// What is still light on a dark page, and dark words on a dark ground: which elements, never what they say.
+    private static let light = """
+    (() => { const name = (e) => e.tagName.toLowerCase() + (e.id ? '#' + e.id.replace(/\\d+/g, '0') : '') + [...e.classList].slice(0, 5).map((c) => '.' + c.replace(/\\d{3,}/g, '0')).join('');
+      const rgb = (c) => { const m = /rgba?\\(([\\d.]+), ([\\d.]+), ([\\d.]+)(?:, ([\\d.]+))?/.exec(c); return m && (m[4] === undefined || +m[4] > 0.5) ? (0.299 * m[1] + 0.587 * m[2] + 0.114 * m[3]) : null; }, out = new Set();
+      for (const e of document.body.querySelectorAll('*')) { const b = e.getBoundingClientRect(); if (b.width < 8 || b.height < 6) continue; const c = getComputedStyle(e), g = rgb(c.backgroundColor), way = [e.parentElement?.parentElement, e.parentElement, e].filter(Boolean).map(name).join(' > '), size = ' ' + Math.round(b.width) + 'x' + Math.round(b.height);
+        if (g !== null && g > 200) out.add('ground ' + way + size); if (/gradient|url/.test(c.backgroundImage) && !/^(img|svg)$/i.test(e.tagName)) out.add('picture ' + way + size + ' ' + c.backgroundImage.replace(/url\\([^)]*\\)/g, 'url').slice(0, 90));
+        const t = rgb(c.color); if (t !== null && t < 70 && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) out.add('dark words ' + way + size);
+        if (b.right > innerWidth + 4 || b.left < -4) out.add('off the side ' + way + ' ' + Math.round(b.left) + '..' + Math.round(b.right) + ' of ' + innerWidth); }
+      return location.pathname.replace(/\\d+/g, '0') + '\\n' + [...out].slice(0, 140).join('\\n'); })()
     """
     private static let script = """
     const parse = (t) => new DOMParser().parseFromString(t, 'text/html'), path = (u) => { try { const x = new URL(u, location.href); return (x.origin === location.origin ? '' : x.host) + x.pathname.replace(/\\d+/g, '0') + (x.search ? '?' + [...x.searchParams.keys()].join('&') : ''); } catch { return 'bad'; } };

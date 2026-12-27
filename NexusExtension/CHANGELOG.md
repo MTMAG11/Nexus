@@ -2,7 +2,12 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
-## 1.4.7, in development (manifest 1.9.12), not released: on `feature/mobile-alpha`
+## 1.4.8, in development (manifest 1.9.13), not released: on `feature/mobile-alpha`
+
+- With a dark theme the posts on a group's page were dark on dark, and the bands above Messages and Groups stayed white. Schoology draws a thin line and its shading as background pictures, and Nexus took all words
+  above them for words on a photograph. Photographs and full-size pictures are still left alone. Nothing stored changes.
+
+## 1.4.7 (manifest 1.9.12), a development milestone, not released
 
 - The school's time zone is found by city, state, country, abbreviation (PST, CST) or offset (GMT+5:30), with the time it is there now; summer time is followed. The choice is shared with Nexus Desk and the phone; a guess is not.
   Nothing new is stored in the extension's own choices.
