@@ -869,3 +869,5 @@ Prompt: the same brief: `main` as the only permanent branch, a full readiness au
 - **Checked on 1.4.14:** the extension's suite; every real Chrome script; upgrades from all 28 packages; 630 shared tests, Desk's 5 and a Release build; the complete phone suite on the code before it (`bdbd654`: 62 unit, 58 of 59 screen tests, 3 with two devices; the one, a task dragged to another day while the Mac was overloaded, passed three times alone);
   Nexus One's 12 tests (two after the fix above); three devices together, 22.
 - **`main` is the only branch.** `feature/mobile-alpha` was merged by fast-forward and deleted, its worktree removed.
+- **Correction to the entry above:** the phone suite was 57 of 58 screen tests, not 58 of 59.
+- **Baselines** for the three products are in `performance.md`, with the script that makes them. Nothing wasteful was found: no memory left behind, the worker sleeps, Desk wakes less than once a second. The first two versions of the script measured the wrong thing (a hidden browser's ten frames a second; "idle" while the background reading went on).

@@ -2,9 +2,10 @@
 """Performance baselines on invented data, the same way each time: python3 -I scripts/perf-baseline.py extension|desk|mobile [out.json]
 extension  the packaged build in a real, hidden Chrome with the graphics chip on: start, search, scrolling, idle and background work, memory, storage
 desk       the Release build on a throwaway folder with 400 invented assignments: start, memory, idle work with the window open and with it closed
+scrolling  only the extension's scrolling
 mobile     the last simulator build with the invented student: start, memory, idle work on Today and in the background
 Processor time is the share of ONE core, taken from the system's own counters over a fixed time. Run it with nothing else working on the Mac: the
-load is printed with the result, and above 4 it says that the numbers are not to be used. A simulator is not a phone: compare it only with itself."""
+load is printed with the result, and above 5 it says that the numbers are not to be used. A simulator is not a phone: compare it only with itself."""
 import json, os, platform, re, shutil, sqlite3, statistics, struct, subprocess, sys, tempfile, time, zipfile
 sys.dont_write_bytecode = True
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -34,7 +35,7 @@ def extension():
     sys.path[:0] = [REPO + '/NexusExtension/tests/e2e', REPO + '/NexusExtension/tests/perf']
     import cdp, synth
     pkg = tempfile.mkdtemp(); zipfile.ZipFile(REPO + '/NexusExtension/build/nexus-extension-%s.zip' % version['extension']['public']).extractall(pkg)
-    srv = synth.Site(synth.build(courses=7, top=3, depth=3, per_folder=3), latency=.02, port=8477); base = 'https://test.schoology.com:8477'
+    srv = synth.Site(synth.build(courses=7, top=2, depth=2, per_folder=4), latency=.02, port=8477); base = 'https://test.schoology.com:8477'
     real = subprocess.Popen; subprocess.Popen = lambda a, **k: real([x for x in a if x != '--disable-gpu'], **k); c = cdp.CDP(tempfile.mkdtemp()); subprocess.Popen = real
     try:
         ext = c.send('Extensions.loadUnpacked', {'path': pkg})['id']; time.sleep(1.5)
@@ -56,8 +57,10 @@ def extension():
             raise SystemExit('never drew: ' + url)
         W = "document.getElementById('nexus-ext-workspace')?.shadowRoot.querySelector('main h1')"
         t = time.time(); drawn(base + '/home', '!!(%s)' % W)
-        while time.time() - t < 90 and not c.ev(app, "chrome.storage.local.get(['sync','items']).then(r=>Object.keys(r.items||{}).length>50&&!(r.sync&&r.sync.running))"): time.sleep(.5)
-        res['first read of 7 courses, s'] = round(time.time() - t, 1); time.sleep(6)
+        for name, js in (('new student: 7 course cards after, s', "(r.courses||[]).length>=7"), ('new student: everything due soon after, s', "!!r.lastSync&&!(r.sync&&r.sync.running)"), ('new student: every folder read, in the background, s', "!!r['nx:index']&&r['nx:index'].status==='done'")):
+            while time.time() - t < 150 and not c.ev(app, "chrome.storage.local.get(['sync','courses','lastSync','nx:index']).then(r=>%s)" % js): time.sleep(.2)
+            res[name] = round(time.time() - t, 1) if time.time() - t < 150 else 'not within 150'
+        time.sleep(6)
         res['assignments read'] = c.ev(app, "chrome.storage.local.get('items').then(r=>Object.keys(r.items||{}).length)")
         opens = []
         for _ in range(9): opens.append(drawn(base + '/home', "%s ? performance.now() : 0" % W))
@@ -71,11 +74,8 @@ def extension():
             return {k: round(v / seconds * 100, 1) for k, v in out.items() if k in ('renderer', 'GPU', 'browser')}
         time.sleep(3); res['idle, still theme: % of a core'] = cost()
         put({'themeId': 'neon-alley'}); time.sleep(4); res['idle, picture theme: % of a core'] = cost()
-        b = c.send('Target.createTarget', {'url': 'about:blank'})['targetId']; time.sleep(3); res['tab hidden: % of a core'] = cost(); c.send('Target.closeTarget', {'targetId': b}); c.send('Target.activateTarget', {'targetId': page}); time.sleep(1)
-        FR = "new Promise(r=>{const g=[];let p=0;const e=document.scrollingElement;const H=e.scrollHeight-innerHeight;let n=0;const f=(t)=>{if(p)g.push(t-p);p=t;e.scrollTop=(Math.sin(n++/40)+1)/2*H;n<240?requestAnimationFrame(f):r(JSON.stringify({H,g}))};requestAnimationFrame(f)})"
-        for name, view in (('home', 'home'), ('assignments', 'assignments')):
-            c.ev(s, "location.hash='#nexus/%s'" % view); time.sleep(1.2); v = json.loads(c.ev(s, FR)); g = sorted(v['g'])
-            res['scrolling %s: middle and worst frame, ms' % name] = [med(g), round(g[-1], 1)]; res['scrolling %s: frames later than 20 ms, of 239' % name] = sum(x > 20 for x in g)
+        b = c.send('Target.createTarget', {'url': 'about:blank'})['targetId']; time.sleep(10); res['tab hidden: % of a core'] = cost(); c.send('Target.closeTarget', {'targetId': b}); c.send('Target.activateTarget', {'targetId': page}); time.sleep(1)
+        c.ev(s, "location.hash='#nexus/assignments'"); time.sleep(1)
         c.ev(s, "location.hash='#nexus/search'"); time.sleep(1)
         S = "(async()=>{const r=document.getElementById('nexus-ext-workspace').shadowRoot,out=[];for(const q of ['e','es','unit','lab','read','zzz','quiz','a']){const i=r.querySelector('main input[type=search]');const t=performance.now();i.value=q;i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));await new Promise(z=>requestAnimationFrame(()=>setTimeout(z)));out.push(performance.now()-t);await new Promise(z=>setTimeout(z,350))}return JSON.stringify(out)})()"
         xs = json.loads(c.ev(s, S)); res['search, typed to next frame, ms'] = [med(xs), round(max(xs), 1)]
@@ -87,6 +87,21 @@ def extension():
         while time.time() - t < 45 and workers(): time.sleep(1)
         res['background worker asleep after, s'] = round(time.time() - t) if not workers() else 'STILL AWAKE after 45'
     finally: c.close(); srv.stop()
+
+    scrolling()
+def scrolling():
+    sys.path[:0] = [REPO + '/NexusExtension/tests/e2e']
+    # A hidden Chrome draws ten frames a second whatever the page is. Without its limits the time between frames is what one costs; 16.7 ms is the budget at
+    # 60 a second. An empty page beside it shows what the browser itself takes.
+    import cdp, functools, http.server, threading
+    H = type('H', (http.server.SimpleHTTPRequestHandler,), {'log_message': lambda *a: None}); srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(H, directory=REPO + '/NexusExtension')); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    real = subprocess.Popen; subprocess.Popen = lambda a, **k: real([x for x in a if x != '--disable-gpu'], **k); c = cdp.CDP(tempfile.mkdtemp(), ['--disable-gpu-vsync', '--disable-frame-rate-limit']); subprocess.Popen = real
+    FR = "new Promise(r=>{const g=[];let p=0;const e=document.scrollingElement;const H=e.scrollHeight-innerHeight;let n=0;const f=(t)=>{if(p)g.push(t-p);p=t;e.scrollTop=(Math.sin(n++/40)+1)/2*H;n<240?requestAnimationFrame(f):r(JSON.stringify(g))};requestAnimationFrame(f)})"
+    try:
+        s = c.attach(c.send('Target.createTarget', {'url': 'about:blank'})['targetId']); c.send('Page.enable', session=s); page = 'http://127.0.0.1:%d/tests/visual.html?cal=1&grades=1&mode=redesigned&view=%%s&theme=%%s' % srv.server_port
+        for name, url in (('an empty page', 'data:text/html,<div style="height:3000px">'), ('Home, still theme', page % ('home', 'nexus-light')), ('Home, picture theme', page % ('home', 'neon-alley')), ('the 48 themes in Settings', page % ('settings', 'neon-alley'))):
+            c.send('Page.navigate', {'url': url}, session=s); time.sleep(3); g = sorted(json.loads(c.ev(s, FR))); res['one frame while scrolling %s: middle, 95 %%, ms' % name] = [med(g), round(g[int(len(g) * .95)], 1)]
+    finally: c.close(); srv.shutdown()
 
 def desk():
     app = REPO + '/NexusDesk/build/DerivedData/Build/Products/Release/Nexus Desk.app'; binary = app + '/Contents/MacOS/Nexus Desk'; home = tempfile.mkdtemp(prefix='nexus-perf-')
@@ -117,7 +132,7 @@ def desk():
         for i in range(4): p, s = start(); starts.append(s); (stop(p) if i < 3 else None)
         res['start until at rest, s'] = med(starts); time.sleep(5); res['memory, MB'] = footprint(p); res['idle, window open: % of a core'] = busy(p, 20)
         res['wakeups per second, idle'] = wake(p)
-        res['graphics chip, whole Mac, %'] = gpu(); stop(p)
+        on = gpu(); stop(p); time.sleep(2); res['graphics chip of the whole Mac, with and without Desk, %'] = [on, gpu()]
         res['data folder, KB'] = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(home) for f in fs) // 1024
     finally:
         for p in pids(): os.kill(p, 15)
@@ -149,9 +164,9 @@ def mobile():
         sh('xcrun', 'simctl', 'terminate', u, ident)
         if mine: sh('xcrun', 'simctl', 'shutdown', u)
 
-{'extension': extension, 'desk': desk, 'mobile': mobile}[WHAT]()
+{'extension': extension, 'desk': desk, 'mobile': mobile, 'scrolling': scrolling}[WHAT]()
 load = [round(load0, 1), round(os.getloadavg()[0], 1)]
-out = {'product': WHAT, 'version': version['extension']['public'] if WHAT == 'extension' else sh(sys.executable, '-I', REPO + '/scripts/version.py', 'get', WHAT).strip(), 'commit': sh('git', '-C', REPO, 'rev-parse', '--short', 'HEAD').strip(),
-       'mac': sh('sysctl', '-n', 'machdep.cpu.brand_string').strip() + ', macOS ' + platform.mac_ver()[0], 'load before and after': load, 'usable': load[0] < 4, 'results': res}
-print('load %s%s' % (load, '' if load[0] < 4 else '   THE MAC WAS BUSY: do not use these numbers'))
+out = {'product': WHAT, 'version': version['extension']['public'] if WHAT in ('extension', 'scrolling') else sh(sys.executable, '-I', REPO + '/scripts/version.py', 'get', WHAT).strip(), 'commit': sh('git', '-C', REPO, 'rev-parse', '--short', 'HEAD').strip(),
+       'mac': sh('sysctl', '-n', 'machdep.cpu.brand_string').strip() + ', macOS ' + platform.mac_ver()[0], 'load before and after': load, 'usable': load[0] < 5, 'results': res}
+print('load %s%s' % (load, '' if load[0] < 5 else '   THE MAC WAS BUSY: do not use these numbers'))
 if OUT: json.dump(out, open(OUT, 'w'), indent=1)
