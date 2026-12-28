@@ -1,3 +1,4 @@
+#if canImport(ImageIO)
 import XCTest
 import ImageIO
 import UniformTypeIdentifiers
@@ -36,3 +37,4 @@ final class PictureIntakeTests: XCTestCase {
         try FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: f.appendingPathComponent(ids[9] + ".txt").path); XCTAssertFalse(AssetStore.makeRoom(for: new.utf8.count, in: f, keeping: Set(ids.filter { $0 != ids[9] })), "it came today")
     }
 }
+#endif

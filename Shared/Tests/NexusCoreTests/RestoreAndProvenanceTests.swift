@@ -2,7 +2,7 @@ import XCTest
 @testable import NexusCore
 
 /// Whose data this is must stay certain: through a restore that breaks off, a backup without a name on it, and an update from the first alpha.
-@MainActor final class RestoreAndProvenanceTests: XCTestCase {
+@CoreActor final class RestoreAndProvenanceTests: XCTestCase {
     private let me = SyncAccount(host: "demo.schoology.com", userId: "4242"), other = SyncAccount(host: "demo.schoology.com", userId: "77")
     private var homes: [URL] = []
     override func tearDown() { FullRestore.breaksOff = nil; for h in homes { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: h.path); try? FileManager.default.removeItem(at: h) }; homes = [] }

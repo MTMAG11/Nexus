@@ -1,3 +1,4 @@
+#if canImport(ImageIO)
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
@@ -48,3 +49,4 @@ public enum PictureIntake {
         return nil
     }
 }
+#endif

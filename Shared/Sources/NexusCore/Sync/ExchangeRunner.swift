@@ -2,8 +2,8 @@ import Foundation
 
 /// Runs one exchange at a time for a product, so that stopping, switching accounts and editing during one are all safe. An exchange is over only
 /// when it has really ended: `isBusy` stays true until then, also after it was told to stop.
-@MainActor public final class ExchangeRunner {
-    public typealias Job = @MainActor () async throws -> DeviceExchange.Report
+@CoreActor public final class ExchangeRunner {
+    public typealias Job = @CoreActor () async throws -> DeviceExchange.Report
     public private(set) var isBusy = false
     private var task: Task<Void, Never>?
     private var again = false
@@ -14,11 +14,11 @@ import Foundation
 
     /// Does `job`, and once more if it was asked for again meanwhile, since that may be about something the first one had already passed.
     /// `done` hears how each ended, except one that was stopped.
-    public func run(_ job: @escaping Job, done: @escaping @MainActor (Result<DeviceExchange.Report, Error>) -> Void) async {
+    public func run(_ job: @escaping Job, done: @escaping @CoreActor (Result<DeviceExchange.Report, Error>) -> Void) async {
         pending?.cancel(); pending = nil           // this one says what that one would have said
         if let task { if !task.isCancelled { again = true }; return await task.value }
         isBusy = true
-        let t = Task { @MainActor in
+        let t = Task { @CoreActor in
             repeat {
                 again = false
                 do { let r = try await job(); if Task.isCancelled { break }; done(.success(r)) }
@@ -30,10 +30,10 @@ import Foundation
         await t.value
     }
     /// A moment from now, once, however many times it is asked for.
-    public func soon(_ seconds: Double = 3, _ start: @escaping @MainActor () async -> Void) {
+    public func soon(_ seconds: Double = 3, _ start: @escaping @CoreActor () async -> Void) {
         if task != nil { again = true; return }
         guard pending == nil else { return }
-        pending = Task { @MainActor in try? await Task.sleep(for: .seconds(seconds)); guard !Task.isCancelled else { return }; pending = nil; await start() }
+        pending = Task { @CoreActor in try? await Task.sleep(for: .seconds(seconds)); guard !Task.isCancelled else { return }; pending = nil; await start() }
     }
     /// Ends whatever is running or about to, and returns when it has ended.
     public func stop() async {
@@ -44,7 +44,7 @@ import Foundation
 
 /// Notices, while an app is open, that another device has left something. A look at names and times is cheap, so it is done often; an exchange follows
 /// only when something is different, or after a while anyway, since a place may not tell.
-@MainActor public final class ExchangeWatch {
+@CoreActor public final class ExchangeWatch {
     private var seen: String?, tried = Date.distantPast, looked = Date.distantPast, isLooking = false
     public init() {}
     /// The place itself said that something moved: the next look need not wait its turn.

@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// One school as Schoology's own sign-in page lists it, or as a student typed its address.
 public struct School: Codable, Equatable, Hashable, Identifiable, Sendable {

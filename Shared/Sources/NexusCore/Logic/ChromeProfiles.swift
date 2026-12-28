@@ -1,4 +1,8 @@
+#if canImport(CryptoKit)
 import CryptoKit
+#else
+import Crypto
+#endif
 import Foundation
 
 /// Which Google Chrome profile Nexus Desk opens web links in. Only the profile list Chrome keeps in its "Local State" file is read

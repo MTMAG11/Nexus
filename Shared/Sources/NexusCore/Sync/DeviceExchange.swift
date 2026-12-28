@@ -1,5 +1,9 @@
 import Foundation
+#if canImport(CryptoKit)
 import CryptoKit
+#else
+import Crypto
+#endif
 
 /// Carries sealed files between your own devices. It sees names and sealed bytes only, so a folder, iCloud or anything else can do it.
 public protocol SyncTransport {
@@ -172,7 +176,7 @@ public struct DeviceExchange {
     /// Shuts out every other device: from here on a new key is used, which each device that is still wanted gets by a new code. What this device had
     /// written with the old key goes from the folder, and so do the others' files, which nobody could read any more. What the others had shared stays
     /// here, except their grades: a device that cannot be heard any more could not take those back.
-    @MainActor public static func shutOut(from store: Store, via transport: SyncTransport, home: URL) async throws {
+    @CoreActor public static func shutOut(from store: Store, via transport: SyncTransport, home: URL) async throws {
         try update(home) { m in
             m.given = nil
             for r in givers(home) { m.grades[r] = nil; guard GradeShare.erase(in: given(home, by: r)) else { throw StoreError("Grades from another device could not be erased.") } }
@@ -211,7 +215,7 @@ public struct DeviceExchange {
     /// Sorts out what the first alpha mixed up: grades and scores from other devices that stood in the place of this device's own. Done when an
     /// account is opened, before anything new is read, and again before an exchange. Each step is marked done only after it is, so one that was
     /// broken off or could not be written is taken up again, and nothing is sent or read as this device's own meanwhile.
-    @MainActor public static func settle(_ store: Store, home: URL) throws {
+    @CoreActor public static func settle(_ store: Store, home: URL) throws {
         guard let m = try? memory(home) else { return }             // unreadable: `run` says so
         if let from = m.gradesFrom {
             if let s = GradeShare.read(in: own(home)) {
@@ -230,7 +234,7 @@ public struct DeviceExchange {
     }
 
     /// Reads every other device's file, then writes this one's. `home` is the folder of this account's data.
-    @MainActor
+    @CoreActor
     public func run(_ store: Store, via transport: SyncTransport, home: URL, now: Date = Date()) async throws -> Report {
         func still() throws { try Task.checkCancellation(); guard store.data.syncLink?.account == account else { throw StoreError("This account is not the one these changes belong to.") } }
         try still()
@@ -288,7 +292,7 @@ public struct DeviceExchange {
 
     /// Puts the scores other devices share now onto the assignments, and takes off those they no longer do. This device's own are not touched,
     /// also not one from an earlier version that did not say when it was read, however equal it is to a shared one: every released Nexus Desk has those.
-    @MainActor private func showScores(in store: Store, home: URL) throws {
+    @CoreActor private func showScores(in store: Store, home: URL) throws {
         let m = try Self.memory(home), given = m.refuses == true ? [:] : m.given ?? [:]
         func shared(_ a: Assignment) -> SharedScore? {
             guard let id = a.schoologyID, let best = given.compactMap({ r, s in s[id].map { (r, $0) } }).max(by: { ($0.1.at, $0.0) < ($1.1.at, $1.0) }) else { return nil }
@@ -311,7 +315,7 @@ public struct DeviceExchange {
     }
 
     /// Files one device's news in one step: nothing here waits.
-    @MainActor private func take(_ e: Envelope, into store: Store, home: URL, now: Date) throws {
+    @CoreActor private func take(_ e: Envelope, into store: Store, home: URL, now: Date) throws {
         // The zone before anything written in it.
         if let z = e.zone { try store.mutate(stamping: false) { SchoolTime.adopt(z, in: &$0, now: now) } }
         // Schoolwork first: marks and looks need the work and the courses to be there.
@@ -378,7 +382,7 @@ public struct DeviceExchange {
         return "p-" + Data(code).prefix(16).map { String(format: "%02x", $0) }.joined() + Self.suffix
     }
     /// Each picture is carried once and checked against its content by whoever takes it. Returns how many came and which were found broken.
-    @MainActor private func pictures(_ store: Store, home: URL, names: Set<String>, asked: Set<String>, via transport: SyncTransport) async throws -> (Int, [String]) {
+    @CoreActor private func pictures(_ store: Store, home: URL, names: Set<String>, asked: Set<String>, via transport: SyncTransport) async throws -> (Int, [String]) {
         let folder = home.appendingPathComponent("Assets", isDirectory: true)
         let wanted = store.data.picturesInUse
         var taken = 0, broken: [String] = []

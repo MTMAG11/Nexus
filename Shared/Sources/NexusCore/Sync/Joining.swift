@@ -1,5 +1,9 @@
 import Foundation
+#if canImport(CryptoKit)
 import CryptoKit
+#else
+import Crypto
+#endif
 
 /// How a new device gets the key the student's devices share. Both sides leave one small sealed file in the shared folder:
 ///
@@ -88,7 +92,7 @@ public enum Joining {
     // MARK: The device that showed the code
 
     /// Answers whoever asked with one of these codes, and lets go of codes that are over. Returns the devices that were given the key just now.
-    @MainActor public static func answer(_ offers: inout [JoinOffer], with key: PairingKey, as me: Device, via t: SyncTransport, now: Date = Date()) async throws -> [Device] {
+    @CoreActor public static func answer(_ offers: inout [JoinOffer], with key: PairingKey, as me: Device, via t: SyncTransport, now: Date = Date()) async throws -> [Device] {
         offers.removeAll { !$0.isOpen(now) }
         guard offers.contains(where: { $0.joined == nil }) else { return [] }
         let names = Set(try await t.names()); var new: [Device] = []

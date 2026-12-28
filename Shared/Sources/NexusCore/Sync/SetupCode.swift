@@ -1,5 +1,9 @@
 import Foundation
+#if canImport(CryptoKit)
 import CryptoKit
+#else
+import Crypto
+#endif
 
 /// "Set Up an iPhone": what one device shows as a square code and another reads. It says which school and which Schoology account, and carries a
 /// secret that works once. The key the devices share is **not** in it: it is handed over through the shared folder, only to the device that answers with

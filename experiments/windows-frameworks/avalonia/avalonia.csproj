@@ -1,0 +1,2 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net11.0</TargetFramework><RuntimeIdentifier>win-x64</RuntimeIdentifier><PublishAot>true</PublishAot><AssemblyName>try-avalonia</AssemblyName><BuiltInComInteropSupport>false</BuiltInComInteropSupport></PropertyGroup>
+<ItemGroup><PackageReference Include="Avalonia.Desktop" Version="12.2.2" /><PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" /></ItemGroup></Project>

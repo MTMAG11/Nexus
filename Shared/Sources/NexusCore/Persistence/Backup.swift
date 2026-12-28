@@ -1,6 +1,12 @@
 import Foundation
+#if canImport(CryptoKit)
 import CryptoKit
+#else
+import Crypto
+#endif
+#if canImport(CommonCrypto)
 import CommonCrypto
+#endif
 
 public struct BackupFile: Codable {
     public static let formatName = "nexusdesk-backup"

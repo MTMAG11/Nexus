@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(JavaScriptCore)
 import JavaScriptCore
+#endif
 
 public struct FeedItem: Equatable, Sendable {
     public var uid: String
@@ -102,6 +104,14 @@ public enum ICalParser {
     }
     """#
 
+    private static var library: String? {
+        #if canImport(Darwin)
+        Bundle.module.url(forResource: "ical.min", withExtension: "js").flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+        #else
+        String(decoding: PackageResources.ical_min_js, as: UTF8.self)       // inside the program: there is no bundle to look in
+        #endif
+    }
+
     public static func parse(_ text: String, now: Date = Date(), localZone: TimeZone = .current) throws -> ParsedFeed {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.uppercased().hasPrefix("BEGIN:VCALENDAR") else {
@@ -110,9 +120,7 @@ public enum ICalParser {
         guard trimmed.uppercased().hasSuffix("END:VCALENDAR") else {
             throw StoreError("The calendar feed was cut off before the end. Nothing was changed.")
         }
-        guard let context = JSContext(),
-              let libraryURL = Bundle.module.url(forResource: "ical.min", withExtension: "js"),
-              let library = try? String(contentsOf: libraryURL, encoding: .utf8) else {
+        guard let context = JSContext(), let library else {
             throw StoreError("The calendar parser could not be loaded.")
         }
         context.evaluateScript(library)

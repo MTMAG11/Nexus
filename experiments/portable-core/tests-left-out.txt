@@ -1,4 +1,0 @@
-PictureIntakeTests
-SchoolAndSetupTests
-SecurityTests
-FetchTests

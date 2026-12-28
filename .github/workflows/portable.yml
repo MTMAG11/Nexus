@@ -1,0 +1,44 @@
+# The shared core and the engine on the systems that are not Apple's: the same tests, on Linux and on Windows.
+name: Portable core
+on:
+  push:
+    branches: [main]
+    paths: ['Shared/**', 'Contracts/**', 'NexusExtension/tests/fixtures/**', '.github/workflows/portable.yml']
+  pull_request:
+    paths: ['Shared/**', 'Contracts/**', '.github/workflows/portable.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: portable-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        with: { path: Shared/.build, key: "linux-swift-${{ hashFiles('Shared/Package.swift') }}-${{ github.sha }}", restore-keys: "linux-swift-${{ hashFiles('Shared/Package.swift') }}-" }
+      - run: swift --version
+      - name: Build
+        run: cd Shared && swift build --build-tests 2>&1 | tee build.log | grep -E "error:|Complete|complete" ; exit ${PIPESTATUS[0]}
+      - name: Test
+        run: cd Shared && swift test --skip-build 2>&1 | tee test.log | grep -E "error:|Executed|Fatal|crash" | tail -60; exit ${PIPESTATUS[0]}
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+      - uses: compnerd/gha-setup-swift@v0.5.1
+        with: { swift-version: swift-6.4.3-release, swift-build: 6.4.3-RELEASE }
+      - uses: actions/cache@v4
+        with: { path: Shared/.build, key: "windows-swift-${{ hashFiles('Shared/Package.swift') }}-${{ github.sha }}", restore-keys: "windows-swift-${{ hashFiles('Shared/Package.swift') }}-" }
+      - run: swift --version
+      - name: Build
+        shell: bash
+        run: cd Shared && swift build --build-tests 2>&1 | tee build.log | grep -E "error:|Complete|complete" | head -80; exit ${PIPESTATUS[0]}
+      - name: Test
+        shell: bash
+        run: cd Shared && swift test --skip-build 2>&1 | tee test.log | grep -E "error:|Executed|Fatal|crash" | tail -80; exit ${PIPESTATUS[0]}

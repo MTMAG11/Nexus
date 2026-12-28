@@ -6,7 +6,7 @@ import CoreImage.CIFilterBuiltins
 
 /// What an app keeps while a new device joins: the codes it has shown (in memory only, so closing the app ends them) and the question it is waiting to
 /// have answered. Both products use this one; `Joining` has the rules.
-@MainActor @Observable public final class Introductions {
+@CoreActor @Observable public final class Introductions {
     public private(set) var offers: [JoinOffer] = []
     public private(set) var request: JoinRequest?
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -57,9 +57,9 @@ import CoreImage.CIFilterBuiltins
         return new.isEmpty ? .nothing : .gave(new)
     }
     /// Does `round` every few seconds until it answers false. Asking twice does not make two.
-    public func watch(every seconds: Double = 3, _ round: @escaping @MainActor () async -> Bool) {
+    public func watch(every seconds: Double = 3, _ round: @escaping @CoreActor () async -> Bool) {
         guard task == nil else { return }
-        task = Task { @MainActor [weak self] in
+        task = Task { @CoreActor [weak self] in
             while !Task.isCancelled, await round() { try? await Task.sleep(for: .seconds(seconds)) }
             if !Task.isCancelled { self?.task = nil }
         }

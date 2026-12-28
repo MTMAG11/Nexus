@@ -13,7 +13,7 @@ public enum FullRestore {
     private static func grades(_ home: URL) -> URL { home.appendingPathComponent("Grades", isDirectory: true) }
 
     /// `account` is whose data this is here, when the database does not say yet.
-    @MainActor public static func run(_ file: BackupFile, into store: Store, home: URL, account: SyncAccount? = nil, safety: URL) throws {
+    @CoreActor public static func run(_ file: BackupFile, into store: Store, home: URL, account: SyncAccount? = nil, safety: URL) throws {
         try recover(store, home: home)
         let mine = store.data.syncLink?.account ?? account
         try file.check(for: mine)
@@ -39,7 +39,7 @@ public enum FullRestore {
     }
 
     /// For an account that is being opened: settles a restore that was broken off.
-    @MainActor public static func recover(_ store: Store, home: URL) throws {
+    @CoreActor public static func recover(_ store: Store, home: URL) throws {
         let fm = FileManager.default, held = place(home); try? fm.removeItem(at: home.appendingPathComponent("Restoring.new"))
         guard fm.fileExists(atPath: held.path) else { return }
         if let t = try? String(contentsOf: held.appendingPathComponent("mark"), encoding: .utf8), let mark = UUID(uuidString: t), try store.holds(mark) { try fm.removeItem(at: held); return }

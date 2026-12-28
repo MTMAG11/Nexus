@@ -1,9 +1,13 @@
 import XCTest
+#if canImport(CryptoKit)
 import CryptoKit
+#else
+import Crypto
+#endif
 @testable import NexusCore
 
 /// Two devices, and somebody else, meeting over one folder with a setup code.
-@MainActor final class JoiningTests: XCTestCase {
+@CoreActor final class JoiningTests: XCTestCase {
     private typealias Folder = DeviceExchangeTests.Memory
     private let me = SyncAccount(host: "demo.schoology.com", userId: "4242"), key = PairingKey(), start = Date(timeIntervalSince1970: 1_800_000_000)
     private let mac = Device(replica: "desk-1", name: "Mac"), phone = Device(replica: "phone-1", name: "iPhone"), thief = Device(replica: "phone-9", name: "iPhone")

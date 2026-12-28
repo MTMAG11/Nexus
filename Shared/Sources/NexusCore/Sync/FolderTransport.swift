@@ -18,11 +18,15 @@ public struct FolderTransport: SyncTransport {
         }
         return all.map { name in
             // Here, but another device has written it again since.
+            #if canImport(Darwin)
             if name.hasSuffix(DeviceExchange.suffix), let s = try? folder.appendingPathComponent(name).resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]).ubiquitousItemDownloadingStatus, s != .current { try? FileManager.default.startDownloadingUbiquitousItem(at: folder.appendingPathComponent(name)) }
+            #endif
             // iCloud Drive's placeholder for a file that is not here yet: ".name.icloud"
             guard name.hasPrefix("."), name.hasSuffix(".icloud") else { return name }
             let real = String(name.dropFirst().dropLast(7))
+            #if canImport(Darwin)
             try? FileManager.default.startDownloadingUbiquitousItem(at: folder.appendingPathComponent(real))
+            #endif
             return real
         }
     }

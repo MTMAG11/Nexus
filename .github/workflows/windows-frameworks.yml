@@ -1,0 +1,24 @@
+# An experiment, run when it changes: what four ways of drawing a window cost on Windows (experiments/windows-frameworks).
+name: Windows frameworks (experiment)
+on:
+  push:
+    branches: [main]
+    paths: ['experiments/windows-frameworks/**', '.github/workflows/windows-frameworks.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: 11.0.x }
+      - name: Build
+        shell: pwsh
+        run: foreach ($n in "wpf","winui","avalonia","webview") { dotnet publish "experiments/windows-frameworks/$n" -c Release -o "out/$n" 2>&1 | Select-String "error|Elapsed" | Select-Object -Unique -First 12 }; exit 0
+      - run: ./experiments/windows-frameworks/measure.ps1 -Out out
+        shell: pwsh
+      - uses: actions/upload-artifact@v5
+        with: { name: windows-frameworks, path: "out/*.png\nout/result.json", retention-days: 14 }

@@ -1,4 +1,5 @@
 import Foundation
+#if canImport(Security)
 import Security
 
 /// The Security calls, replaceable so failures can be tested.
@@ -64,6 +65,7 @@ public struct SecretStore {
         guard status == errSecSuccess else { throw failure("saved to", status) }
     }
 }
+#endif
 
 /// Asks the keychain once and remembers the answer, because each read can prompt the person.
 /// A refused read is not remembered, so it can be allowed later.

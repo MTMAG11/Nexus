@@ -2,7 +2,7 @@ import XCTest
 @testable import NexusCore
 
 /// A desk and a phone of one invented student, exchanging sealed files.
-@MainActor final class DeviceExchangeTests: XCTestCase {
+@CoreActor final class DeviceExchangeTests: XCTestCase {
     final class Memory: SyncTransport { var files: [String: Data] = [:]; var offline = false, cut = false
         /// Something the person does while a file is on its way.
         var during: ((String) async throws -> Void)?
@@ -224,7 +224,7 @@ import XCTest
     func testStoppingEndsTheExchange() async throws {
         let desk = try device(), phone = try device(), t = Memory(); try desk.store.mutate { $0.tasks = [TaskItem(title: "Later")] }; try await sync(desk, t)
         let before = t.files.count, x = DeviceExchange(account: account, key: key)
-        let run = Task { @MainActor in try await x.run(phone.store, via: t, home: phone.home) }
+        let run = Task { @CoreActor in try await x.run(phone.store, via: t, home: phone.home) }
         t.during = { _ in run.cancel() }
         do { _ = try await run.value; XCTFail("it went on") } catch { XCTAssertTrue(error is CancellationError, "\(error)") }
         XCTAssertTrue(phone.store.data.tasks.isEmpty); XCTAssertEqual(t.files.count, before)

@@ -1,4 +1,12 @@
 import Foundation
+#if canImport(Android)
+import Android
+#elseif os(Windows)
+import WinSDK
+#endif
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 public enum FeedFetcher {
     public static let maxBytes = 20_000_000
@@ -64,7 +72,7 @@ public enum FeedFetcher {
         var next = list
         while let entry = next {
             var name = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-            if getnameinfo(entry.pointee.ai_addr, entry.pointee.ai_addrlen, &name, socklen_t(name.count), nil, 0, NI_NUMERICHOST) == 0 {
+            if getnameinfo(entry.pointee.ai_addr, entry.pointee.ai_addrlen, &name, numericCast(name.count), nil, 0, NI_NUMERICHOST) == 0 {
                 found.append(String(cString: name))
             }
             next = entry.pointee.ai_next

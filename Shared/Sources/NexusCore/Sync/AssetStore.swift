@@ -1,5 +1,9 @@
 import Foundation
+#if canImport(CryptoKit)
 import CryptoKit
+#else
+import Crypto
+#endif
 
 /// Pictures that belong to courses (covers, animated GIFs), shared with the extension by content (sync protocol 3).
 ///

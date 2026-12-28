@@ -1,5 +1,9 @@
 import Foundation
+#if canImport(CryptoKit)
 import CryptoKit
+#else
+import Crypto
+#endif
 
 /// Where Nexus on a phone and Nexus Extension in Safari hand things to each other. Safari's part runs by itself and may not open the app's database, so the
 /// app leaves a copy of what the extension may ask about here, and the extension's answers are made from it by the same code as on a Mac (`BridgeHost`).
@@ -42,12 +46,12 @@ public struct ExtensionShelf {
         for id in held.subtracting(used) { try? FileManager.default.removeItem(at: there.appendingPathComponent(id + ".txt")); AssetStore.removeRecord(id, in: there) }
     }
     /// Files what the extension has said since. Something that cannot be filed keeps its place in the queue. True when anything came.
-    @MainActor @discardableResult public func take(into store: Store, home: URL, grades: Bool = true) -> Bool {
+    @CoreActor @discardableResult public func take(into store: Store, home: URL, grades: Bool = true) -> Bool {
         guard let account = store.data.syncLink?.account else { return false }
         return Self.file(from: inbox(account), into: store, home: home, grades: grades)
     }
     /// The same for a queue that lies elsewhere: the extension that runs inside the app itself has the app's own.
-    @MainActor @discardableResult public static func file(from inbox: URL, into store: Store, home: URL, grades: Bool = true) -> Bool {
+    @CoreActor @discardableResult public static func file(from inbox: URL, into store: Store, home: URL, grades: Bool = true) -> Bool {
         guard FileManager.default.fileExists(atPath: inbox.path) else { return false }
         let before = store.data
         Inbox.process(inbox) { q in var p = q; if !grades { for i in p.assignments.indices { p.assignments[i].grade = nil } }      // the student's answer in the app holds for what the extension saw as well

@@ -1,5 +1,9 @@
 import Foundation
+#if canImport(CryptoKit)
 import CryptoKit
+#else
+import Crypto
+#endif
 
 // Days that are not like the others: breaks and holidays, short days, late starts, exam days, one class that does not happen. All of them are the
 // timetable's own exceptions (`ScheduleException`), so countdowns, reminders, widgets and the extension follow them without knowing how they were made.

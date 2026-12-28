@@ -2,7 +2,7 @@ import XCTest
 @testable import NexusCore
 
 /// Safari's part of Nexus on a phone answers from a copy and queues what it hears; only the app files it.
-@MainActor final class ExtensionShelfTests: XCTestCase {
+@CoreActor final class ExtensionShelfTests: XCTestCase {
     private let me = SyncAccount(host: "demo.schoology.com", userId: "4242"), other = SyncAccount(host: "demo.schoology.com", userId: "5353")
     private var root: URL!
     override func setUp() async throws { root = FileManager.default.temporaryDirectory.appendingPathComponent("shelf-\(UUID())"); try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true) }

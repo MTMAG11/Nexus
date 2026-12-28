@@ -35,7 +35,7 @@ final class ExtensionKeepingTests: XCTestCase {
         k.done("../kept"); XCTAssertEqual(k.all.count, 3); k.done(a.id); let b = try XCTUnwrap(k.waiting); XCTAssertEqual(note(b.text), "two"); k.refused(b.id); XCTAssertNil(k.waiting)
         XCTAssertTrue(FileManager.default.fileExists(atPath: h.appendingPathComponent("Extension/refused-\(b.id).json").path)); XCTAssertEqual(k.all.map(note), ["kept"])
     }
-    @MainActor func testTheAppsBackupHoldsIt() throws {
+    @CoreActor func testTheAppsBackupHoldsIt() throws {
         let a = home(), b = home(), s = try Store(url: a.appendingPathComponent("nexus.sqlite")), t = try Store(url: b.appendingPathComponent("nexus.sqlite"))
         try s.mutate { d in SharedSync.link(self.alice, in: &d, replica: s.replica, now: Date()); d.tasks = [TaskItem(title: "Kept")] }; try ExtensionKeeping(a).save(file([alice]), for: alice)
         let f = a.appendingPathComponent("x.nexusbackup"); try Backup.export(s, to: f, beside: try BackupExtras.gather(s.data, home: a)); let read = try Backup.read(f)

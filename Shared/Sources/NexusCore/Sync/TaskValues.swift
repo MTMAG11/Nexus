@@ -1,5 +1,9 @@
 import Foundation
+#if canImport(CryptoKit)
 import CryptoKit
+#else
+import Crypto
+#endif
 
 /// How your own tasks travel between your devices, as small stamped values like events do: key `tk:<id>`, one value per field, the newer one
 /// kept. Only between devices that run NexusCore: the extension has no tasks, so `BridgeHost` never sends or takes them.
