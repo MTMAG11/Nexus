@@ -9,7 +9,8 @@ final class AppTests: XCTestCase {
     func start(_ a: [String]) { app.terminate(); app.launchArguments = a + ["-labport", Self.port, "-schoolsearch", "http://127.0.0.1:\(Self.port)"]; app.launch() }
     func id(_ s: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: s).firstMatch }
     func more(_ n: String) { app.buttons["More"].tap(); let b = app.buttons[n]; XCTAssertTrue(b.waitForExistence(timeout: 5), n); b.tap() }
-    func skip() { let s = app.webViews.buttons["Skip"]; if s.waitForExistence(timeout: 20) { s.tap(); sleep(1) } }
+    /// The welcome asks for an agreement first (1.4.14); only then can the rest be skipped.
+    func skip() { let y = app.webViews.buttons["Agree and continue"], s = app.webViews.buttons["Skip"]; if y.waitForExistence(timeout: 20) { y.tap(); if s.waitForExistence(timeout: 6) { s.tap(); sleep(1) } } }
     func shot(_ n: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
     func says(_ t: String, _ s: TimeInterval = 15, file: StaticString = #filePath, line: UInt = #line) { let f = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", t)).firstMatch; if !f.waitForExistence(timeout: s) { shot("missing"); XCTFail("nothing says “\(t)”", file: file, line: line) } }
     func signIn(_ who: String = "alice") {
@@ -19,9 +20,9 @@ final class AppTests: XCTestCase {
     func testNexusRunsInTheApp() {
         start(["-reset", "-lab"]); signIn()
         XCTAssertFalse(app.staticTexts["extension-problem"].waitForExistence(timeout: 1), app.staticTexts["extension-problem"].label)
-        let skip = app.webViews.buttons["Skip"]; XCTAssertTrue(skip.waitForExistence(timeout: 20), "the extension's welcome")
+        let agree = app.webViews.buttons["Agree and continue"]; XCTAssertTrue(agree.waitForExistence(timeout: 20), "the extension's welcome")
         // The first real sign-in, 2026-12-24: the page and the welcome came shrunk to a third, and the school's own page stayed.
-        XCTAssertGreaterThan(skip.frame.height, 34, "drawn for a phone, not shrunk"); shot("welcome"); skip.tap(); sleep(1)
+        XCTAssertGreaterThan(agree.frame.height, 34, "drawn for a phone, not shrunk"); shot("welcome"); skip()
         XCTAssertTrue(app.buttons["tab-Today"].isSelected, "Today opens after signing in"); sleep(12); shot("today"); XCTAssertFalse(app.webViews.staticTexts["This is the Nexus workspace. Your Schoology pages stay Enhanced."].exists, "the app's own bar says where you are")
         app.buttons["tab-Courses"].tap(); says("World History"); XCTAssertFalse(app.webViews.staticTexts["Home of alice"].exists, "Schoology's own page is not under Nexus"); shot("courses")
         app.buttons["tab-Calendar"].tap(); sleep(3); shot("calendar")
@@ -66,7 +67,7 @@ final class AppTests: XCTestCase {
     func testAccountsAndConnection() {
         start(["-reset"]); let f = id("school-search"); XCTAssertTrue(f.waitForExistence(timeout: 10)); shot("choose-school"); f.tap(); f.typeText("alder"); let s = id("school-Alder High School"); XCTAssertTrue(s.waitForExistence(timeout: 10)); s.tap()
         XCTAssertTrue(app.webViews.textFields["Username"].waitForExistence(timeout: 20)); XCTAssertFalse(app.buttons["tab-Today"].exists, "nothing to go to before signing in"); shot("sign-in"); signIn(); skip(); XCTAssertTrue(app.buttons["tab-Today"].waitForExistence(timeout: 10))
-        more("Accounts"); app.buttons["Add an account"].tap(); let again = id("school-Alder High School"); XCTAssertTrue(again.waitForExistence(timeout: 5), "used before"); again.tap(); signIn("bob"); let welcome = app.webViews.buttons["Skip"]; XCTAssertTrue(welcome.waitForExistence(timeout: 20), "bob's Nexus is new, alice's settings are not in it"); welcome.tap(); sleep(1); app.buttons["tab-Courses"].tap(); says("Art History", 30); shot("second-person")
+        more("Accounts"); app.buttons["Add an account"].tap(); let again = id("school-Alder High School"); XCTAssertTrue(again.waitForExistence(timeout: 5), "used before"); again.tap(); signIn("bob"); XCTAssertTrue(app.webViews.buttons["Agree and continue"].waitForExistence(timeout: 20), "bob's Nexus is new, alice's settings are not in it"); skip(); app.buttons["tab-Courses"].tap(); says("Art History", 30); shot("second-person")
         more("Accounts"); shot("accounts"); id("place-4242").tap(); XCTAssertTrue(app.buttons["tab-Courses"].waitForExistence(timeout: 15)); app.buttons["tab-Courses"].tap(); says("World History", 20); XCTAssertFalse(app.webViews.buttons["Skip"].exists); XCTAssertFalse(app.webViews.staticTexts["Art History"].exists)
         lab("set?down=on"); more("Schoology home"); XCTAssertTrue(app.buttons["Try again"].waitForExistence(timeout: 15)); shot("offline"); says("World History"); lab("set?down=off"); app.buttons["Try again"].tap(); says("Home of alice")
         lab("expire?alice"); more("Reload"); XCTAssertTrue(app.webViews.textFields["Username"].waitForExistence(timeout: 15)); shot("expired"); signIn("bob"); XCTAssertTrue(app.alerts["That is a different account"].waitForExistence(timeout: 20)); shot("stranger"); app.alerts.buttons["Sign in as Alice Invented"].tap(); XCTAssertTrue(app.webViews.textFields["Username"].waitForExistence(timeout: 15)); sleep(1); signIn(); XCTAssertTrue(app.buttons["tab-Today"].waitForExistence(timeout: 20))
