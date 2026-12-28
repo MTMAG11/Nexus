@@ -63,7 +63,7 @@ final class SharedSyncTests: XCTestCase {
             struct Merge: Decodable { var name: String; var local, incoming, expect: [WireValue] }
             var keys: [Key]; var nextStamp: [Next]; var merge: [Merge]
         }
-        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../Contracts/sync-vectors.json").standardized
+        let file = URL(fileURLWithPath: here(#filePath)).deletingLastPathComponent().appendingPathComponent("../../../Contracts/sync-vectors.json").standardized
         let vectors = try JSONDecoder().decode(Vectors.self, from: Data(contentsOf: file))
         for c in vectors.keys {
             var a = Assignment(title: "x")

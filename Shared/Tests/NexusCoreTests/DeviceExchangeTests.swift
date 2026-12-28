@@ -14,7 +14,7 @@ import XCTest
     }
     struct Device { let store: Store, home: URL }
     private let account = SyncAccount(host: "demo.schoology.com", userId: "4242"), key = PairingKey()
-    private var homes: [URL] = []
+    nonisolated(unsafe) private var homes: [URL] = []
     private let zone = TimeZone(identifier: "America/Los_Angeles")!
     private let today = LocalDate(year: 2026, month: 12, day: 16)
 

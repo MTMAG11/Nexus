@@ -13,7 +13,7 @@ final class GradeShareTests: XCTestCase {
     private var kept: URL { root.appendingPathComponent("Grades") }
 
     private func vectors() throws -> [String: Any] {
-        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Contracts/grade-share-vectors.json")
+        let url = URL(fileURLWithPath: here(#filePath)).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Contracts/grade-share-vectors.json")
         return try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
     }
     private func data(_ any: Any) throws -> Data { try JSONSerialization.data(withJSONObject: any, options: [.fragmentsAllowed]) }

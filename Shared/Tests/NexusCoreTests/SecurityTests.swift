@@ -1,5 +1,7 @@
 import XCTest
+#if canImport(Security)
 import Security
+#endif
 @testable import NexusCore
 
 final class SecurityTests: XCTestCase {
@@ -191,6 +193,7 @@ final class SecurityTests: XCTestCase {
 
     // MARK: Keychain
 
+    #if canImport(Security)
     /// An in-memory keychain whose calls can be made to fail.
     final class Fake {
         var value: Data?
@@ -285,4 +288,5 @@ final class SecurityTests: XCTestCase {
         try store.write(nil)
         XCTAssertNil(try store.read())
     }
+    #endif
 }

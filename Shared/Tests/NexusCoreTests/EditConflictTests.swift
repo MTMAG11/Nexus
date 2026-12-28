@@ -114,7 +114,7 @@ final class EditConflictTests: XCTestCase {
         for s in [a, b] { XCTAssertEqual(shown(s), ["Chess 2027-03-15T16:00 weekly  -2027-03-22", "Chess 2027-03-22T16:00 once Gym -", "Club 2027-03-01T16:00 weekly  -"]) }
     }
     func testNamesAreTheExtensionsToo() throws {
-        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Contracts/event-edit-vectors.json")
+        let url = URL(fileURLWithPath: here(#filePath)).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Contracts/event-edit-vectors.json")
         let names = (try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any])["names"] as! [[String: String]]
         XCTAssertGreaterThanOrEqual(names.count, 4)
         for n in names { XCTAssertEqual(EventSeries.name(n["kind"]!, of: UUID(uuidString: n["series"]!)!, on: LocalDate(n["day"]!)!).uuidString.lowercased(), n["id"]!) }

@@ -8,7 +8,7 @@ final class ZoneBookTests: XCTestCase {
         var search: [Search], shown: [Shown]
     }
     func testSharedVectors() throws {
-        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Contracts/time-zone-vectors.json")
+        let url = URL(fileURLWithPath: here(#filePath)).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Contracts/time-zone-vectors.json")
         let decoder = JSONDecoder(); decoder.dateDecodingStrategy = .iso8601; let doc = try decoder.decode(Doc.self, from: Data(contentsOf: url))
         for v in doc.search {
             let got = ZoneBook.search(v.q, now: v.now).map(\.id)

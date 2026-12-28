@@ -124,7 +124,7 @@ final class SchoologySyncTests: XCTestCase {
 
     /// The rule both products share: the extension's tests run the same file.
     func testStatusVectorsMatchTheExtension() throws {
-        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Contracts/status-vectors.json")
+        let url = URL(fileURLWithPath: here(#filePath)).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Contracts/status-vectors.json")
         let vec = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
         let iso = ISO8601DateFormatter(); let at = iso.date(from: vec["now"] as! String)!
         for c in vec["cases"] as! [[String: Any]] {
@@ -279,7 +279,7 @@ final class SchoologySyncTests: XCTestCase {
     /// The payload is the one the extension's own test produces from made-up Schoology pages.
     func testWholePipelineFromTheExtensionsPayload() throws {
         // Shared/Tests/NexusCoreTests/<this file>: four levels up is the repository root, where the extension lives.
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let root = URL(fileURLWithPath: here(#filePath)).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let script = try String(contentsOf: root.appendingPathComponent("NexusExtension/tests/fixtures/sync-payload.js"), encoding: .utf8)
         let start = try XCTUnwrap(script.range(of: "payload = "))
         let json = String(script[start.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines).dropLast()

@@ -4,7 +4,7 @@ import XCTest
 /// Whose data this is must stay certain: through a restore that breaks off, a backup without a name on it, and an update from the first alpha.
 @CoreActor final class RestoreAndProvenanceTests: XCTestCase {
     private let me = SyncAccount(host: "demo.schoology.com", userId: "4242"), other = SyncAccount(host: "demo.schoology.com", userId: "77")
-    private var homes: [URL] = []
+    nonisolated(unsafe) private var homes: [URL] = []
     override func tearDown() { FullRestore.breaksOff = nil; for h in homes { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: h.path); try? FileManager.default.removeItem(at: h) }; homes = [] }
     private func home() throws -> URL { let h = FileManager.default.temporaryDirectory.appendingPathComponent("restore-\(UUID().uuidString)"); homes.append(h); try FileManager.default.createDirectory(at: h, withIntermediateDirectories: true); return h }
     private func store(_ home: URL, _ account: SyncAccount?, task: String) throws -> Store {

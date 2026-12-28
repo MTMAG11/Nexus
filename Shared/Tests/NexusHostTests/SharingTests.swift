@@ -69,6 +69,7 @@ import Foundation
         try await t.write("a b.nexus", Data("one".utf8)); try await t.write("a b.nexus", Data("two".utf8)); n = try await t.names(); XCTAssertEqual(n, ["a b.nexus"]); let d = try await t.read("a b.nexus"); XCTAssertEqual(d, Data("two".utf8))
         let g = await t.glance(except: "x"); try await t.write("a b.nexus", Data("three".utf8)); let h = await t.glance(except: "x"); XCTAssertNotEqual(g, h); let mine = await t.glance(except: "a b.nexus"); XCTAssertEqual(mine, "")
         try await t.remove("a b.nexus"); try await t.remove("a b.nexus"); n = try await t.names(); XCTAssertEqual(n, [])
+        do { let d = try await WebDAVTransport(folder: at + "/away", user: "ada", password: "p:w ü").read("x"); XCTFail("followed: \(String(decoding: d, as: UTF8.self))") } catch { XCTAssertEqual((error as? StoreError)?.message, "The server refused (302).") }
         do { _ = try await WebDAVTransport(folder: at, user: "ada", password: "wrong").names(); XCTFail("let in") } catch { XCTAssertEqual((error as? StoreError)?.message, "The server did not accept the name or password.") }
         let e = try engine(Machine()); try await ask(e, "account.local"); try e.store!.mutate { d in SharedSync.link(self.school, in: &d, replica: e.store!.replica, now: self.now) }; e.reload()
         try await ask(e, "sharing.begin", ["folder": at + "/Exchange", "user": "ada", "password": "p:w ü"]); try await ask(e, "sharing.now")

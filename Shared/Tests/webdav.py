@@ -23,6 +23,9 @@ class H(BaseHTTPRequestHandler):
     def do_MKCOL(self):
         if self.begin(): os.makedirs(self.path_of(), exist_ok=True); self.say(201)
     def do_GET(self):
+        if self.path.startswith("/away/"):      # sends whoever asks elsewhere: a password must not follow
+            self.send_response(302); self.send_header("Location", "/elsewhere"); self.send_header("Content-Length", "0"); return self.end_headers()
+        if self.path == "/elsewhere": H.followed = True; return self.say(200, b"followed")
         if self.begin(): p = self.path_of(); self.say(200, open(p, "rb").read()) if os.path.isfile(p) else self.say(404)
     def do_PUT(self):
         if self.begin():

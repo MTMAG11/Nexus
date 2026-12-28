@@ -4,7 +4,7 @@ import XCTest
 /// The three repeat scopes, against the cases the extension also answers (Contracts/event-edit-vectors.json), in several zones.
 final class EventSeriesTests: XCTestCase {
     private var cases: [[String: Any]] {
-        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Contracts/event-edit-vectors.json")
+        let url = URL(fileURLWithPath: here(#filePath)).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Contracts/event-edit-vectors.json")
         return (try! JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any])["cases"] as! [[String: Any]]
     }
     private func rule(_ any: Any?) -> (RecurrenceRule, LocalDate?)? {

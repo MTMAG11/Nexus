@@ -1,5 +1,7 @@
 import XCTest
+#if canImport(Network)
 import Network
+#endif
 #if canImport(CoreImage)
 import CoreImage
 #endif
@@ -26,6 +28,7 @@ final class SchoolAndSetupTests: XCTestCase {
         XCTAssertEqual(try SchoolSearch.read(Data(#"[{"title":"No Schools Found"}]"#.utf8)), []); XCTAssertThrowsError(try SchoolSearch.read(Data("<!DOCTYPE html>".utf8)))
         XCTAssertNil(SchoolSearch.words(" al ")); XCTAssertEqual(SchoolSearch.words("  alder   high "), "alder high"); XCTAssertEqual(SchoolSearch.request("a&b +c").url?.query, "jq=a%26b%20%2Bc&limit=40")
     }
+    #if canImport(Network)      // the small server below is Apple's
     /// Whatever the search answers with, nothing typed goes anywhere but to the address that was asked, and nothing unexpected becomes a school.
     func testTheSearchStaysWhereItWasSent() async throws {
         let s = try await OneAnswer(); defer { s.stop() }
@@ -41,6 +44,7 @@ final class SchoolAndSetupTests: XCTestCase {
         }
         XCTAssertFalse(s.asked.isEmpty); XCTAssertFalse(s.heads.contains { $0.lowercased().contains("cookie:") })
     }
+    #endif
     func testUsedSchoolsAreRemembered() {
         let name = "schools-\(UUID())", d = UserDefaults(suiteName: name)!; defer { d.removePersistentDomain(forName: name) }
         for i in 0..<8 { SchoolList.add(School(host: "s\(i).schoology.com"), d) }; SchoolList.add(School(host: "s5.schoology.com"), d); SchoolList.add(.onTheirPage, d)
@@ -78,6 +82,7 @@ final class SchoolAndSetupTests: XCTestCase {
     #endif
 }
 
+#if canImport(Network)
 /// A web server on this machine that says one thing and remembers what it was asked.
 private final class OneAnswer: @unchecked Sendable {
     private let l: NWListener, q = DispatchQueue(label: "one-answer"); private var reply = Data(), lines: [String] = []
@@ -93,3 +98,4 @@ private final class OneAnswer: @unchecked Sendable {
     func forget() { q.sync { lines = [] } }
     func stop() { l.cancel() }
 }
+#endif

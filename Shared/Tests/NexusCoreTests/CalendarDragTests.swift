@@ -3,7 +3,7 @@ import XCTest
 
 final class CalendarDragTests: XCTestCase {
     func testEveryDragGivesTheSharedResult() throws {
-        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Contracts/calendar-drag-vectors.json")
+        let url = URL(fileURLWithPath: here(#filePath)).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Contracts/calendar-drag-vectors.json")
         let cases = (try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any])["cases"] as! [[String: Any]]
         XCTAssertGreaterThan(cases.count, 20)
         for c in cases {

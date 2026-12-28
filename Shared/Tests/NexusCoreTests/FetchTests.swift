@@ -51,7 +51,11 @@ final class FetchTests: XCTestCase {
     }
 
     func testRejectedAddressIsNotRetriedAndNeverAppearsInErrors() async {
-        for replies: [StubProtocol.Reply] in [[.page(404, "")], [.offline, .offline, .offline], [.redirect("https://127.0.0.1/x")]] {
+        var all: [[StubProtocol.Reply]] = [[.page(404, "")], [.offline, .offline, .offline]]
+        #if !canImport(FoundationNetworking)
+        all.append([.redirect("https://127.0.0.1/x")])
+        #endif
+        for replies in all {
             guard case .failure(let error) = await fetch(replies) else { return XCTFail("expected failure") }
             XCTAssertFalse(error.localizedDescription.contains("secret-token"))
             XCTAssertFalse(error.localizedDescription.contains("example.com"))
@@ -68,12 +72,16 @@ final class FetchTests: XCTestCase {
     }
 
     func testRedirectsAreValidated() async throws {
+        #if canImport(FoundationNetworking)
+        throw XCTSkip("The stand-in server of these tests cannot redirect with the open Foundation; testThroughAServer asks a real one.")
+        #else
         let safe = await fetch([.redirect("https://other.example.com/a.ics"), .page(200, "OK")])
         XCTAssertEqual(try safe.get(), "OK")
         for target in ["http://other.example.com/a.ics", "https://127.0.0.1/a", "https://192.168.1.1/a", "https://localhost/a"] {
             guard case .failure = await fetch([.redirect(target), .page(200, "SECRET")]) else { return XCTFail(target) }
             XCTAssertEqual(StubProtocol.requested.count, 1, target)
         }
+        #endif
     }
 
     func testNamesThatResolveInwardsAreRefusedBeforeConnecting() async {

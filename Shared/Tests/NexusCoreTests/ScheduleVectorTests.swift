@@ -5,7 +5,7 @@ import XCTest
 /// Contracts/schedule-vectors.json; set NEXUS_WRITE_VECTORS=1 to regenerate the answers from this engine.
 final class ScheduleVectorTests: XCTestCase {
     private func d(_ s: String) -> LocalDate { LocalDate(s)! }
-    private static var path: URL { URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Contracts/schedule-vectors.json") }
+    private static var path: URL { URL(fileURLWithPath: here(#filePath)).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Contracts/schedule-vectors.json") }
 
     private func block(_ label: String, _ a: Int, _ b: Int, period: String? = nil, kind: BlockKind = .classPeriod, classID: UUID? = nil) -> TimetableBlock {
         var x = TimetableBlock(label: label, kind: kind, classID: classID, startMinute: a, endMinute: b); x.period = period; return x

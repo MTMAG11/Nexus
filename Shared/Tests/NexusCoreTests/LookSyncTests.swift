@@ -5,7 +5,7 @@ final class LookSyncTests: XCTestCase {
     private let host = "school.schoology.com"
     private let account = SyncAccount(host: "school.schoology.com", userId: "1")
     private static func doc() throws -> [String: Any] {
-        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Contracts/look-sync-vectors.json")
+        let url = URL(fileURLWithPath: here(#filePath)).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Contracts/look-sync-vectors.json")
         return try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
     }
     private func jv(_ any: Any) -> JSONValue { try! JSONDecoder().decode(JSONValue.self, from: JSONSerialization.data(withJSONObject: any, options: [.fragmentsAllowed])) }
@@ -223,7 +223,7 @@ final class AssetStoreTests: XCTestCase {
     private var kept: URL { root.appendingPathComponent("Assets") }
     private var inbox: URL { root.appendingPathComponent("Inbox") }
     private func vectors() throws -> [String: Any] {
-        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Contracts/look-sync-vectors.json")
+        let url = URL(fileURLWithPath: here(#filePath)).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Contracts/look-sync-vectors.json")
         return try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
     }
     private let linked = SyncAccount(host: "school.schoology.com", userId: "111")
@@ -350,7 +350,7 @@ final class AssetStoreTests: XCTestCase {
 
 final class ThemeSpecTests: XCTestCase {
     func testEveryBuiltInThemeReadsAndMatchesTheSharedFile() throws {
-        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Contracts/builtin-themes.json")
+        let url = URL(fileURLWithPath: here(#filePath)).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Contracts/builtin-themes.json")
         let file = try String(contentsOf: url, encoding: .utf8)
         XCTAssertEqual(file.trimmingCharacters(in: .whitespacesAndNewlines), BuiltinThemeData.json.trimmingCharacters(in: .whitespacesAndNewlines), "run scripts/gen-builtin-themes.py")
         let ids = Themes.builtin.map(\.id)
