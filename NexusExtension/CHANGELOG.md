@@ -4,7 +4,9 @@ Beta packages are built locally, kept in `beta-builds/` (not in Git) and not pub
 
 ## 1.4.15, 2026-12-28 (manifest 1.9.22), beta package, not released
 
-The package is described here once it is made from the committed source.
+Package: `beta-builds/Nexus-Extension-1.4.15-beta.zip` from commit `f6f188c`, 7,398,173 bytes,
+SHA-256 `671b69fb8488755f88cc8dbb58bbed91645ea4e19dbb3f389f08a21f4d0be890`. Manifest key kept. Not published or distributed.
+On these files: the suite, `audit.py` (969 screens, 602 controls), every real Chrome script (the three with Desk on its build 64), upgrades from all 30 earlier betas, 0 failures.
 
 - **The Appearance panel shows the themes themselves.** It had bars of accent colour with a name, and left out every theme with artwork. Now all 48 stand there as the library's miniatures, the worn one in sight; themes without artwork show their page.
   Accent, when covers move, menu, page size, rounded corners and the school's logo are one line each. The second, hidden gallery ("More themes") is gone from the code.
