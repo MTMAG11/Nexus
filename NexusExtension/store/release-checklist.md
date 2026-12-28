@@ -13,6 +13,11 @@ Nothing has been submitted. Store rules read on 2026-12-28; read the live pages 
 | Upgrades from every archived beta, values compared | `tests/e2e/all.sh` |
 | Third-party material: none in the package. Artwork is the project's own (made with AI help, see the root README). Online library pictures are not packaged; each shows its author and licence | reviewed 2026-12-28 |
 
+## Known limits, said in the listing
+- Only addresses under `schoology.com`. A few districts run Schoology under an address of their own; Nexus does nothing there, and asking for more sites would mean a wider permission.
+- Written dates are read in US English only. In another language the calendar's exact times still count; a date that is only written is reported as not read, never guessed (`parser.test.html`).
+- Tried for real at one school. Other shapes (several grading periods, letters only, points only, hidden grades, sections under a district, several accounts in one browser) are covered by invented pages in `tests/fixtures`, not by another real school.
+
 ## The store's ID
 Chrome derives an extension's ID from its key. The development copy has the `key` in `manifest.json`; the store gives its own. So:
 

@@ -135,6 +135,8 @@ try {
   check('login detected', parse('login', '/login').pageType, 'login');
   check('other page', parse('login', '/resources').items, []);
   check('impossible date', NexusParser.parseDateText('Due soon'), null);
+  // Schools set Schoology to other languages and ways of writing a date. What is not understood is left unread and said, never guessed: 3/4 may be March or April.
+  check('dates in other languages and orders are never guessed', ['Fecha de entrega: viernes, 18 de diciembre de 2026 a las 1:00 pm', 'À remettre le 18 décembre 2026 à 13:00', 'Marzo 5, 2027', 'Due 03/04/2027 at 1:00 pm', 'Due 18.12.2026', 'Due Friday, 18 December 2026', '截止日期 2026年12月18日'].map((t) => NexusParser.parseDateText(t)), [null, null, null, null, null, null, null]);
   check('noon and midnight', [NexusParser.parseDateText('May 1, 2027 at 12:00 pm').hour, NexusParser.parseDateText('May 1, 2027 at 12:30 am').hour], [12, 0]);
 
   const link = (href) => NexusParser.cleanLink(href, base);

@@ -853,3 +853,16 @@ Prompt: consolidate the repository on `main`, prepare Nexus Extension 1.5.0, che
 - **What was ours: the run looked fine.** A filter on the output hid that a test had begun and never ended. `scripts/swift-tests.py` compares the tests that exist with those that ended, names the missing ones, keeps the whole output and the exit code; `sim-test.sh` does the same for the phone. The judge has tests of its own (`test-swift-tests.py`).
 - **Edits that cross** (extension 1.4.13, Mobile 0.8.4, Desk with it). Ten new tests, written first; nine failed. A change saved after another device had deleted the thing was lost, and saving without a change brought deleted notes and projects back. One repeat changed on two devices became two events, a series cut on both became two series.
   A repeat kept the old time when its series had moved meanwhile. The extension's editor wrote the whole old event back. The rules are in `sync.md`; the same cases run in Swift (`EditConflictTests`) and in the extension (`cal.test.html`).
+
+## 2026-12-28, midday: one branch, extension 1.4.14, the store (Claude Opus 5.6, Claude Code)
+
+Prompt: the same brief: `main` as the only permanent branch, a full readiness audit of the extension, the store's material, the store's ID, performance baselines.
+
+- **The most important finding: the extension read before it was allowed to.** Its first scan began while the welcome was still on screen. The Chrome Web Store asks, since August 2026, for agreement before any collection, also of data that stays in the browser.
+  Nothing is read now before "Agree and continue", not even whose account it is. Who finished an earlier welcome has agreed. A real Chrome checks it (`first_run.py`).
+- **Two sentences were not true.** The manifest said that data stays in the browser, and the History page that readings are "never sent anywhere"; with grades shared, they go to Nexus Desk. Both are exact now. What is shared did not change.
+- **The store gives another extension ID.** Desk answers a list of exact IDs, with a place for the store's, empty until it is known. Stored data does not follow an ID: a tester moves with a complete backup. Two copies in one Chrome no longer dress the same page.
+- **Seen while making the store's pictures:** course pictures disappeared in 10 of the skins, a background ended halfway down a short screen. While walking all screens in all 48 themes: small text under 4.5:1 in 17 themes, one page that scrolled sideways. Fixed.
+- **`audit.py` was wrong four times before it was right.** It skipped controls without a word when the Mac was busy (375 pressed, then 349), changed stored data under its own feet, drove browsers from threads that share pipes, and lost its last line. Now 602 controls twice in a row, and one that cannot be reached is a failure.
+- **The test browser waited a fixed time** for the extension's worker, and could speak to the old one after a reload. It asks for an answer now. Before that, three upgrades and one first run ended early with five browsers at once; none of them was the product.
+- **`main` is the only branch.** `feature/mobile-alpha` (131 commits) was merged by fast-forward and deleted, its worktree removed.

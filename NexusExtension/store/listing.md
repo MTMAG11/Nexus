@@ -32,7 +32,7 @@ PRIVATE
 • Optional and off at first: a link to the Nexus Desk app on your own Mac, course pictures from web addresses, grade notifications
 
 GOOD TO KNOW
-• It knows only what Schoology shows you. Schools set up Schoology differently, and it has not been tried with every school.
+• It works on addresses ending in schoology.com and is made for Schoology in English. Schools set up Schoology differently; it has not been tried with every school.
 • Schoology's own grade is the official one.
 
 Nexus Extension is an independent project. It is not affiliated with, endorsed by or sponsored by Schoology or PowerSchool. "Schoology" says only which website it works with.
