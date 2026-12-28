@@ -22,7 +22,7 @@ extension AppModel {
 
     func saveSession(_ session: WorkSession, base: WorkSession, isNew: Bool) {
         perform(isNew ? "Add Work Session" : "Edit Work Session") { d in
-            WorkSession.saveEdit(session, base: base, in: &d)
+            WorkSession.saveEdit(session, base: base, isNew: isNew, in: &d)
         }
     }
 

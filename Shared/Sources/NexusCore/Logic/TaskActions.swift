@@ -47,6 +47,7 @@ public enum TaskActions {
         if s.changed(\.blockEnd) { new.blockEnd = edited.blockEnd }
         else if s.changed(\.dueDate), let end = new.blockEnd, let was = data.tasks[i].dueDate, let due = new.dueDate { new.blockEnd = end.addingTimeInterval(due.timeIntervalSince(was)) }      // the block goes along with its start
         if new.dueDate == nil || !new.hasTime { new.blockEnd = nil }
+        if edited != base { new.deletedAt = nil }      // deleted on another device meanwhile: saving is the later word (EditSave)
         data.tasks[i] = new
         if edited.completedAt != base.completedAt {
             setCompleted(edited.completedAt != nil, task: edited.id, in: &data)

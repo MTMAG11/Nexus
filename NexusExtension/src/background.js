@@ -987,7 +987,7 @@ const handlers = {
     if (op === 'restoreEvent') return act((c) => { const e = ev(c, a.id); if (e) e.deletedAt = null; });
     if (op === 'editRepeat') return act((c) => {                       // a.patch: the changed fields, with the times of that repeat
       const e = ev(c, a.id); if (!e || !['this', 'following', 'all'].includes(a.scope)) return;
-      const r = E.change(e, a.occurrence, a.scope, (x) => E.sanitize({ ...x, ...a.patch, id: x.id }) || x);
+      const r = E.change(e, a.occurrence, a.scope, (x) => E.sanitize({ ...x, ...a.patch, id: x.id }) || x, c.events);
       for (const x of r.events) c.events[x.id] = { ...x, createdAt: c.events[x.id] ? c.events[x.id].createdAt : now };
       return { id: r.id };
     });

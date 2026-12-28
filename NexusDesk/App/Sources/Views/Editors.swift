@@ -572,7 +572,7 @@ struct ProjectEditor: View {
 
     private func save() {
         model.perform(isNew ? "Add Project" : "Edit Project") { data in
-            Project.saveEdit(project, base: base, in: &data)
+            Project.saveEdit(project, base: base, isNew: isNew, in: &data)
         }
         if isNew { model.selectedProjectID = project.id }
     }
@@ -601,7 +601,7 @@ struct NoteEditor: View {
         var saved = note
         if saved.title.isEmpty { saved.title = String(saved.body.split(separator: "\n").first?.prefix(60) ?? "Note") }
         model.perform(isNew ? "Add Note" : "Edit Note") { data in
-            Note.saveEdit(saved, base: base, in: &data)
+            Note.saveEdit(saved, base: base, isNew: isNew, in: &data)
         }
     }
 }

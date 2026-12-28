@@ -218,7 +218,7 @@ public enum CalendarSync {
         guard before.events != data.events || before.timetables != data.timetables else { return }
         let values = registers(data, account), zone = EventClock.zone(data)
         var changed: [WireValue] = []
-        func stamp(_ key: String, _ was: [String: JSONValue]?, _ now_: [String: JSONValue]?) {
+        func stamp(_ key: String, _ was: [String: JSONValue]?, _ now_: [String: JSONValue]?, from: [String: String] = [:]) {
             let a = was ?? [:]
             var b = now_ ?? [:]
             if now_ == nil, was != nil { b = a; b["deleted"] = .bool(true) }
@@ -228,6 +228,7 @@ public enum CalendarSync {
                 if was != nil, old == new || (old == nil && new == .null) { continue }
                 if was == nil, new == .null { continue }
                 if let mine = values["\(key)|\(f)"], mine.value == new { continue }
+                if let old = from[f].flatMap({ values[$0] }) { changed.append(WireValue(key: key, field: f, value: new, at: old.at)); continue }      // taken over, not chosen now
                 let at = SharedSync.nextStamp(after: newest, by: replica, now: now)
                 newest = max(newest ?? at, at)
                 changed.append(WireValue(key: key, field: f, value: new, at: at))
@@ -237,7 +238,8 @@ public enum CalendarSync {
         let newEvents = Dictionary(data.events.filter(isShared).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         for id in Set(oldEvents.keys).union(newEvents.keys).sorted(by: { $0.uuidString < $1.uuidString }) {
             if let o = oldEvents[id], let n = newEvents[id], o == n { continue }
-            stamp(eventKey(id), oldEvents[id].map { fields($0, zone: zone) }, newEvents[id].map { fields($0, zone: zone) })
+            stamp(eventKey(id), oldEvents[id].map { fields($0, zone: zone) }, newEvents[id].map { fields($0, zone: zone) },
+                  from: oldEvents[id] == nil ? newEvents[id].map { EventSeries.inherited($0, before: oldEvents, after: newEvents, zone: zone) } ?? [:] : [:])
         }
         let oldT = Dictionary(before.timetables.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let newT = Dictionary(data.timetables.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })

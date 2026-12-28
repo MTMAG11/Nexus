@@ -53,6 +53,7 @@ try {
     check('edits: ' + c.name, canon(got) === canon(c.result.map((r) => ({ ...r, skipped: [...r.skipped].sort() }))), { got, want: c.result });
     check('edits: ' + c.name + ' (stays readable, original untouched, ids distinct)', all.every((x) => canon(E.sanitize(x)) === canon(x)) && canon(e) === was && new Set(all.map((x) => x.id)).size === all.length, all);
   }
+  for (const n of load('../../Contracts/event-edit-vectors.json').names) check(`names: ${n.kind} ${n.day}`, E.nameOf(n.kind, n.series, n.day) === n.id && E.sanitize({ id: n.id, start: n.day, end: n.day, allDay: true }).id === n.id, E.nameOf(n.kind, n.series, n.day));
   const drags = load('../../Contracts/calendar-drag-vectors.json').cases;
   for (const c of drags) { const r = E.drag(c); check('drag: ' + c.name, canon([r.start, r.end]) === canon(c.result), { got: r, want: c.result }); }
   check('shared edit and drag cases were loaded', edits.length >= 15 && drags.length >= 20);

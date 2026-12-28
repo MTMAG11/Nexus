@@ -43,6 +43,9 @@ run() { # label, device, tests...
   TEST_RUNNER_BESIDE=$beside TEST_RUNNER_LABPORT="$LABPORT" TEST_RUNNER_TOUR_THEME="${THEME:-}" perl -e 'alarm shift; exec @ARGV' "$LIMIT" xcodebuild test-without-building -project NexusMobile.xcodeproj -scheme "$SCHEME" -destination "platform=iOS Simulator,name=$d" -derivedDataPath DD -resultBundlePath "out/$l.xcresult" "${only[@]}" > "out/$l.log" 2>&1
   rc=$?; [ $rc != 142 ] || say "$l TIMED OUT after ${LIMIT}s"
   [ $rc != 0 ] || grep -qE "' (passed|skipped) \(" "out/$l.log" || { rc=9; say "$l RAN NOTHING: is the test in the last build?"; }      # xcodebuild calls that a success
+  # Every test that began has to have ended, whatever xcodebuild says at the end.
+  b=$(grep -oE "Test Case '[^']+' started" "out/$l.log" | sort -u | cut -d"'" -f2 | while read -r x; do grep -qF "Test Case '$x' passed" "out/$l.log" || grep -qF "Test Case '$x' failed" "out/$l.log" || grep -qF "Test Case '$x' skipped" "out/$l.log" || echo "$x"; done)
+  [ -z "$b" ] || { say "$l NEVER ENDED: $b"; [ $rc != 0 ] || rc=10; }
   say "$l on $d: $([ $rc = 0 ] && echo passed || echo "FAILED ($rc)"), $(grep -c "' passed (" "out/$l.log") passed, $(grep -c "' failed (" "out/$l.log") failed, $(grep -c "' skipped (" "out/$l.log") skipped, $((SECONDS-s))s"
   # Now and then XCTest misses that an animation is over, and every touch then waits a minute. The app is at rest (looked at with a debugger, see the development log of 2026-12-25).
   w=$(grep -c "animations complete notification not received" "out/$l.log"); [ "$w" -lt 3 ] || { say "$l: the app did not come to rest $w times; log and pictures kept in out/unrest-$l"; rm -rf "out/unrest-$l"; mkdir "out/unrest-$l"; cp "out/$l.log" "out/unrest-$l/"; }

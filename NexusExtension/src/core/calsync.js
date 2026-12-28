@@ -11,7 +11,8 @@
 // Merge rules (every field keeps the value with the newer stamp, but what a "field" is differs per kind):
 //   * An event edited in two places keeps both edits when they touched different fields.
 //   * A repeat skipped on one side stays skipped (each skipped repeat is its own field).
-//   * A deleted event stays deleted. Edits made elsewhere do not bring it back; only restoring it does (a later stamp).
+//   * A deleted event stays deleted. Edits made elsewhere do not bring it back; only restoring it does (a later stamp). Saving an editor
+//     that was open while the deletion arrived is such a later stamp.
 //   * A schedule is merged by element: two people adding different classes or exceptions keep both; changing the same
 //     class, template or the rotation order on both sides keeps the later one, whole.
 (function (root) {
@@ -80,9 +81,9 @@
   const same = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b);
   /**
    * Stamps what changed between two states of one thing. `store` is { values } (see sync.js); `kindFields` maps an
-   * entity to its fields. A field that existed and is now gone becomes null (an element removed).
+   * entity to its fields. A field that existed and is now gone becomes null (an element removed). `from`: see NexusEvents.inherited.
    */
-  function capture(S, store, key, before, after, kindFields, replica, now) {
+  function capture(S, store, key, before, after, kindFields, replica, now, from = {}) {
     const a = before ? kindFields(before) : {}, b = after ? kindFields(after) : {};
     let seen = Object.values(store.values).reduce((n, e) => (!n || S.compare(e.at, n) > 0 ? e.at : n), null);
     const changed = [];
@@ -92,6 +93,8 @@
       if (!before && is === null) continue;
       const mine = store.values[key + '|' + f];
       if (mine && same(mine.v, is)) continue;
+      const old = from[f] && store.values[from[f]];
+      if (old) { changed.push({ key, field: f, value: is, at: old.at }); continue; }      // taken over from its series, not chosen now
       const at = S.nextStamp(seen, replica, now); seen = at;
       changed.push({ key, field: f, value: is, at });
     }

@@ -1,12 +1,12 @@
 {
   "extension": {
-    "public": "1.4.12.1",
-    "manifest": "1.9.18",
+    "public": "1.4.13",
+    "manifest": "1.9.19",
     "stage": "development"
   },
   "native": {
     "target": "1.5.0",
-    "mobile": "0.8.3",
+    "mobile": "0.8.4",
     "build": 62,
     "stage": "development"
   },
@@ -125,6 +125,11 @@
         "version": "0.8.3",
         "date": "2026-12-28",
         "note": "an open editor no longer undoes what arrives from the other device; a to-do's block of time and assignment are saved when edited on the Mac; the app's icon can become a widget of three sizes"
+      },
+      {
+        "version": "0.8.4",
+        "date": "2026-12-28",
+        "note": "a change saved after the thing was deleted on another device is not lost; one repeat of an event changed on two devices is one event, with both changes"
       }
     ],
     "extension": [
@@ -187,6 +192,12 @@
         "date": "2026-12-28",
         "manifest": "1.9.18",
         "note": "Nexus Desk and the phone learn that the grade report has work graded, excused or waiting for a grade (never the score), so graded work is not called overdue there"
+      },
+      {
+        "version": "1.4.13",
+        "date": "2026-12-28",
+        "manifest": "1.9.19",
+        "note": "an open event editor no longer undoes what arrives meanwhile; one repeat changed on two devices is one event; a change saved after the event was deleted elsewhere is not lost"
       }
     ]
   },

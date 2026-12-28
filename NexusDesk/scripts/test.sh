@@ -21,26 +21,21 @@ case $? in
 esac
 
 source ../scripts/xcode-env.sh >/dev/null 2>&1 || true
-LOG="$(mktemp)"; skipped=0
 if command -v swift >/dev/null; then
-  failedpkg=0; counts=""
+  # Complete runs only: swift-tests.py compares the tests that exist with those that ended, and keeps log and exit code.
   for pkg in ../Shared .; do
-    : > "$LOG"
-    (cd "$pkg" && swift test 2>&1) | tee "$LOG"
-    [ "${PIPESTATUS[0]}" = 0 ] || failedpkg=1
-    counts="$counts$(basename "$(cd "$pkg" && pwd)"): $(awk "/^Test Suite 'All tests' (passed|failed)/ {all=1; next} all && /Executed [0-9]+ test/ {n += \$2; all=0} END {print n+0}" "$LOG") tests; "
-    skipped=$((skipped + $(grep -cE "^Test Case .* skipped " "$LOG")))
+    out="$(python3 -I ../scripts/swift-tests.py "$pkg")"; rc=$?; printf '%s\n' "$out"
+    name="Swift $(basename "$(cd "$pkg" && pwd)")"; count="$(printf '%s\n' "$out" | grep -E '^[0-9]+ of [0-9]+ tests ended' | tail -1)"
+    case $rc in
+      0) record "$name" PASSED "$count" ;;
+      2) record "$name" "NOT RUN" "some skipped: $count" ;;
+      *) record "$name" FAILED "${count:-did not build or run}" ;;
+    esac
   done
-  if [ "$failedpkg" != 0 ]; then record "Swift tests" FAILED "$counts"
-  else
-    record "Swift tests" PASSED "$counts"
-    [ "$skipped" = 0 ] || record "Swift skipped" "NOT RUN" "$skipped test(s) skipped"
-  fi
 else
   record "Swift tests" "NOT RUN" "swift not found"
 fi
 
-rm -f "$LOG"
 echo
 echo "==================== Summary ===================="
 printf '%s\n' "${summary[@]}"

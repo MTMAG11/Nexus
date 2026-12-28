@@ -69,7 +69,7 @@
           const was = before.events[id];
           if (JSON.stringify(was) === JSON.stringify(e)) continue;
           if (!quiet) { e.modifiedAt = now; if (!was) e.createdAt = e.createdAt || now; }
-          if (by) C.capture(S, cal.shared, C.eventKey(id), was || null, e, C.eventFields, by, now);
+          if (by) C.capture(S, cal.shared, C.eventKey(id), was || null, e, C.eventFields, by, now, was ? {} : E.inherited(e, before.events, cal.events, C.eventFields));
         }
         for (const [id, t] of Object.entries(cal.timetables)) {
           const was = before.timetables[id];

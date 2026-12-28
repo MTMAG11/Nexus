@@ -60,9 +60,11 @@ jobs:
       - name: The shared core on Macs elsewhere
         if: ${{ !cancelled() }}
         run: |
-          swift build --build-tests
-          for z in America/Los_Angeles Asia/Kolkata Pacific/Auckland; do echo "== $z"; TZ=$z swift test --skip-build || exit 1; done
-        working-directory: Shared
+          for z in America/Los_Angeles Asia/Kolkata Pacific/Auckland; do echo "== $z"; TZ=$z python3 -I scripts/swift-tests.py Shared || exit 1; done
+      - name: Keep the logs of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: swift-test-logs, path: '*/.build/test-logs/', include-hidden-files: true, if-no-files-found: ignore }
       - name: The shared core still compiles for iOS
         if: ${{ !cancelled() }}
         run: xcodebuild -scheme NexusShared-Package -destination 'generic/platform=iOS Simulator' -quiet build

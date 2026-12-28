@@ -2,6 +2,13 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## 1.4.13, in development (manifest 1.9.19), not released: on `feature/mobile-alpha`
+
+- An event editor writes only what was changed in it. What another device changed or added while it was open stays; before, saving put the whole old event back. Dragging does the same.
+- One repeat of an event changed on two devices before they had heard of each other is one event with both changes, not two. "This and following" likewise.
+- A change saved after the event was deleted on another device is not lost: the event comes back. Closing an editor without a change brings nothing back.
+- One repeat takes the time its series has now, when the series moved meanwhile. No stored data changes shape.
+
 ## 1.4.12.1, in development (manifest 1.9.18), not released: on `feature/mobile-alpha`
 
 - Work handed in on paper has an empty drop box on its own page for ever. When the grade report has it graded, excused or waiting for a grade, that fact now goes to Nexus Desk and the phone with the work, and it is not called

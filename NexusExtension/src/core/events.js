@@ -107,19 +107,43 @@
   }
 
   /**
+   * The name of what becomes of one repeat ('this') or of a series from one day on ('from'). It follows from the series and the day, so two
+   * devices that change the same repeat before they have heard of each other mean one event, not two (EventSeries.name in Swift).
+   */
+  function nameOf(kind, id, date) {
+    const fnv = (t, h) => { for (let i = 0; i < t.length; i++) h = BigInt.asUintN(64, (h ^ BigInt(t.charCodeAt(i))) * 0x100000001b3n); return h.toString(16).padStart(16, '0'); };
+    const seed = `${kind}|${String(id).toLowerCase()}|${date}`, h = fnv(seed, 0xcbf29ce484222325n) + fnv(seed + '|2', 0x84222325cbf29ce4n);
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-${((parseInt(h[16], 16) & 3) | 8).toString(16)}${h.slice(17, 20)}-${h.slice(20)}`;
+  }
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  /** Whether two events read the same, whatever else is noted beside them (when they were made or changed). */
+  const alike = (a, b) => ['title', 'start', 'end', 'allDay', 'notes', 'location', 'category'].every((k) => a[k] === b[k]) && same(a.recurrence || null, b.recurrence || null);
+
+  /**
    * Changes one repeat, it and the later ones, or the whole series. `edit` gets the chosen repeat as an event of its own with the
    * series' rule, and returns it as it should read. Returns { events: what to store, id: the event that now holds that repeat }.
    * A series moves by the days the chosen repeat moved and takes its time and length; repeats that were deleted stay deleted.
-   * Nexus Desk does the same (EventSeries.swift, Contracts/event-edit-vectors.json).
+   * `all`: every event by id. Something may have arrived since the editor was opened: a repeat somebody changed already is changed further
+   * instead of becoming a second one, a series cut in two is followed into its later part, and what was deleted meanwhile comes back when
+   * something was really changed. Nexus Desk does the same (EventSeries.swift, Contracts/event-edit-vectors.json).
    */
-  function change(e, occurrence, scope, edit) {
-    if (!e.recurrence) return { events: [Object.assign({}, edit(e), { id: e.id, skipped: [] })], id: e.id };
-    const at = occurrence || e.start, real = realScope(e, at, scope), length = span(e);
+  function change(e, occurrence, scope, edit, all = {}) {
+    if (!e.recurrence) { const next = edit(e); return alike(next, e) ? { events: [], id: e.id } : { events: [Object.assign({}, next, { id: e.id, skipped: [], deletedAt: null })], id: e.id }; }
+    const until = e.recurrence.until;
+    if (occurrence && until && dayOf(occurrence) > dayOf(until)) { const later = all[nameOf('from', e.id, dayIso(dayOf(until) + 1))]; if (later && later.id !== e.id) return change(later, occurrence, scope, edit, all); }
+    // The day says which repeat it is; its time is the one the series has now.
+    const at = occurrence ? restamp(occurrence, 0, e.allDay ? null : minuteOf(e.start)) : e.start, date = at.slice(0, 10), real = realScope(e, at, scope), length = span(e);
+    const fresh = (kind) => { const n = nameOf(kind, e.id, date); return all[n] && !all[n].deletedAt ? uuid() : n; };      // unless another repeat that once stood on this day has it
+    if (real === 'this' && (e.skipped || []).some((s) => dayOf(s) === dayOf(at))) {
+      const one = all[nameOf('this', e.id, date)];
+      if (one) { const next = edit(one); return alike(next, one) ? { events: [], id: one.id } : { events: [Object.assign({}, next, { id: one.id, recurrence: null, skipped: [], deletedAt: null })], id: one.id }; }
+    }
     const chosen = Object.assign({}, e, { start: at, end: e.allDay ? dayIso(dayOf(at) + length) : fromWall(wall(at) + length), skipped: [], recurrence: JSON.parse(JSON.stringify(e.recurrence)) });
     const next = edit(chosen);
+    if (e.deletedAt && alike(next, chosen)) return { events: [], id: e.id };
     if (real === 'this') {
-      const one = Object.assign({}, next, { id: uuid(), recurrence: null, skipped: [], deletedAt: null });
-      return { events: [remove(e, at, 'this'), one], id: one.id };
+      const one = Object.assign({}, next, { id: fresh('this'), recurrence: null, skipped: [], deletedAt: null });
+      return { events: e.deletedAt ? [one] : [remove(e, at, 'this'), one], id: one.id };
     }
     let days = dayOf(next.start) - dayOf(at);
     if (real === 'all' && e.recurrence.frequency === 'weekdays') days = 0;      // Monday to Friday stays Monday to Friday
@@ -131,10 +155,36 @@
     }
     const start = restamp(real === 'all' ? e.start : at, days, minute);
     const kept = (e.skipped || []).filter((s) => real === 'all' || dayOf(s) >= dayOf(at)).map((s) => restamp(s, days, minute));
-    const out = Object.assign({}, next, { start, end: next.allDay ? dayIso(dayOf(start) + size) : fromWall(wall(start) + size), recurrence: rule, skipped: rule ? kept : [] });
+    const out = Object.assign({}, next, { start, end: next.allDay ? dayIso(dayOf(start) + size) : fromWall(wall(start) + size), recurrence: rule, skipped: rule ? kept : [], deletedAt: null });
     if (real === 'all') return { events: [Object.assign(out, { id: e.id })], id: e.id };
-    Object.assign(out, { id: uuid(), deletedAt: null });
-    return { events: [endBefore(e, dayOf(at)), out], id: out.id };
+    Object.assign(out, { id: fresh('from') });
+    return { events: e.deletedAt ? [out] : [endBefore(e, dayOf(at)), out], id: out.id };
+  }
+
+  /** What was changed in an editor, and only that: `opened` is the event as it was when the editor opened. When it happens is one choice. */
+  function patchOf(edited, opened) {
+    const patch = {};
+    for (const k of ['title', 'notes', 'location', 'category', 'recurrence']) if (!same(edited[k] || null, opened[k] || null)) patch[k] = edited[k] === undefined ? null : edited[k];
+    if (['start', 'end', 'allDay'].some((k) => edited[k] !== opened[k])) for (const k of ['start', 'end', 'allDay']) patch[k] = edited[k];
+    return patch;
+  }
+
+  /**
+   * The values a new event took over unchanged from the series it came out of: { field: the slot whose stamp it keeps }. Without that, the
+   * untouched title of one device's change would win over the title that was really changed on the other.
+   */
+  function inherited(e, before, after, fields) {
+    for (const s of Object.values(before)) {
+      const now = s.recurrence && after[s.id]; if (!now) continue;
+      const until = now.recurrence && now.recurrence.until;
+      let day = (now.skipped || []).map((x) => x.slice(0, 10)).find((d) => nameOf('this', s.id, d) === e.id), one = !!day;
+      if (!day && until && nameOf('from', s.id, dayIso(dayOf(until) + 1)) === e.id) day = dayIso(dayOf(until) + 1);
+      if (!day) continue;
+      const start = restamp(day, 0, s.allDay ? null : minuteOf(s.start)), was = fields(Object.assign({}, s, { start, end: s.allDay ? dayIso(dayOf(start) + span(s)) : fromWall(wall(start) + span(s)) })), is = fields(e), out = {};
+      for (const f of ['title', 'start', 'end', 'allDay', 'notes', 'location', 'category', ...(one ? [] : ['rule'])]) if (same(was[f], is[f])) out[f] = 'ev:' + s.id + '|' + f;
+      return out;
+    }
+    return {};
   }
 
   /**
@@ -183,5 +233,5 @@
     return out;
   }
 
-  root.NexusEvents = { CATEGORIES, LIMITS, dayOf, dayIso, wall, fromWall, weekday, valid, span, occurrences, on, remove, change, drag, sanitize, uuid };
+  root.NexusEvents = { CATEGORIES, LIMITS, dayOf, dayIso, wall, fromWall, weekday, valid, span, occurrences, on, remove, change, patchOf, inherited, nameOf, drag, sanitize, uuid };
 })(globalThis);

@@ -116,6 +116,37 @@ const noStamps = (c) => Object.keys(c.shared.values).length === 0;
     await a.store.mutate((x) => { x.timetables[T1].deletedAt = 9900; }, { now: 9900 });
     await exchange(a, b);
     check('a deleted schedule is deleted on both and no longer applies', NexusCalStore.active(await b.cal()).timetables.length === 0);
+    // ---- the same thing changed on both before either has heard, or while its editor was open (EditConflictTests in Swift)
+    {
+      const E = NexusEvents, S1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'; let t = 20000;
+      const edit = (side, id, occurrence, scope, patch) => side.store.mutate((x) => { const r = E.change(x.events[id], occurrence, scope, (e) => E.sanitize({ ...e, ...patch, id: e.id }), x.events); for (const e of r.events) x.events[e.id] = e; return r.id; }, { now: (t += 100) });
+      const shown = async (side) => Object.values((await side.cal()).events).filter((e) => !e.deletedAt && /Club|Chess/.test(e.title)).map((e) => `${e.title} ${e.start} ${e.recurrence ? 'weekly' : 'once'} ${e.location} -${(e.skipped || []).map((x) => x.slice(0, 10))}`).sort();
+      const start = async () => { for (const side of [a, b]) await side.store.mutate((x) => { for (const e of Object.values(x.events)) if (/Club|Chess/.test(e.title)) e.deletedAt = t; }, { now: (t += 100) }); await exchange(a, b); await exchange(a, b);
+        const id = S1.replace(/^a{8}/, String(t).padStart(8, '0')); await a.store.mutate((x) => { x.events[id] = E.sanitize({ id, title: 'Club', start: '2027-03-01T16:00', end: '2027-03-01T17:00', recurrence: { frequency: 'weekly', interval: 1 } }); }, { now: (t += 100) }); await exchange(a, b); return id; };
+      const both = async (name, want) => { await exchange(a, b); await exchange(a, b); const x = await shown(a), y = await shown(b); check(name, canon(x) === canon(want) && canon(y) === canon(want), [x, y]); };
+      let id = await start();
+      await edit(a, id, '2027-03-15T16:00', 'this', { title: 'Club final' }); await edit(b, id, '2027-03-15T16:00', 'this', { location: 'Gym' });
+      await both('one repeat changed on both is one event with both changes', ['Club 2027-03-01T16:00 weekly  -2027-03-15', 'Club final 2027-03-15T16:00 once Gym -']);
+      id = await start();
+      await edit(a, id, '2027-03-15T16:00', 'this', { title: 'Club final' }); await exchange(a, b); await edit(b, id, '2027-03-15T16:00', 'this', { location: 'Gym' });
+      await both('and when the other change had arrived already', ['Club 2027-03-01T16:00 weekly  -2027-03-15', 'Club final 2027-03-15T16:00 once Gym -']);
+      id = await start();
+      await edit(a, id, '2027-03-15T16:00', 'following', { title: 'Chess' }); await edit(b, id, '2027-03-15T16:00', 'following', { location: 'Gym' });
+      await both('this and following on both is one series', ['Chess 2027-03-15T16:00 weekly Gym -', 'Club 2027-03-01T16:00 weekly  -']);
+      id = await start();
+      await edit(a, id, '2027-03-15T16:00', 'following', { title: 'Chess' }); await exchange(a, b); await edit(b, id, '2027-03-22T16:00', 'this', { location: 'Gym' });
+      await both('a series cut in two there is followed into its later part', ['Chess 2027-03-15T16:00 weekly  -2027-03-22', 'Chess 2027-03-22T16:00 once Gym -', 'Club 2027-03-01T16:00 weekly  -']);
+      id = await start();
+      await edit(a, id, '', 'all', { start: '2027-03-01T16:30', end: '2027-03-01T17:30' }); await exchange(a, b); await edit(b, id, '2027-03-15T16:00', 'this', { title: 'Club final' });
+      await both('one repeat takes the time its series has now', ['Club 2027-03-01T16:30 weekly  -2027-03-15', 'Club final 2027-03-15T16:30 once  -']);
+      id = await start();
+      await a.store.mutate((x) => { x.events[id].deletedAt = t; }, { now: (t += 100) }); await exchange(a, b);
+      await edit(b, id, '', 'all', {}); await both('an editor closed without a change brings nothing back', []);
+      await edit(b, id, '', 'all', { location: 'Gym' }); await both('a change saved after the deletion arrived brings it back, whole', ['Club 2027-03-01T16:00 weekly Gym -']);
+      const opened = E.sanitize({ id: 'q', title: 'Match', start: '2027-03-01T16:00', end: '2027-03-01T17:00' });
+      check('an editor writes only what was changed in it', canon(E.patchOf({ ...opened, title: 'Match 2' }, opened)) === canon({ title: 'Match 2' }) && canon(E.patchOf({ ...opened, end: '2027-03-01T18:00' }, opened)) === canon({ start: opened.start, end: '2027-03-01T18:00', allDay: false }) && canon(E.patchOf({ ...opened }, opened)) === '{}');
+      await a.store.mutate((x) => { for (const e of Object.values(x.events)) if (/Club|Chess/.test(e.title)) delete x.events[e.id]; }, { quiet: true });
+    }
     // ---- turning off
     await a.store.disable();
     check('turning sharing off keeps the calendar and forgets only the stamps', noStamps(await a.cal()) && Object.keys((await a.cal()).events).length === 1);

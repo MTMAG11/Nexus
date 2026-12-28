@@ -282,7 +282,8 @@
   }
   function fromOccurrence(api, o) {
     const e = o.event;
-    return { ...clone(e), start: o.start, end: o.end, occurrence: o.occurrence, series: e.recurrence ? { start: e.start, end: e.end } : null, isNew: false };
+    const d = { ...clone(e), start: o.start, end: o.end, occurrence: o.occurrence, series: e.recurrence ? { start: e.start, end: e.end } : null, isNew: false };
+    return { ...d, opened: clone(d) };                  // what Save compares with: only what was changed here is written, so what arrives meanwhile stays
   }
   const redraw = (api) => { api.ctx.act.redraw && api.ctx.act.redraw(); };
   function openEditor(api, d) { api.ui.editor = d; api.ui.quick = null; redraw(api); }
@@ -325,11 +326,14 @@
     const problem = h('p', { class: 'warn small', role: 'alert' });
     const save = async () => {
       if (!d.title.trim()) { problem.textContent = 'Give the event a title.'; title.focus(); return; }
-      const event = { ...d, title: d.title.trim() }; for (const key of ['__len', 'isNew', 'series', 'occurrence']) delete event[key];
-      if (d.recurrence && d.recurrence.frequency === 'weekly') event.recurrence = { weekStart: api.S.cal.prefs.weekStart, ...d.recurrence };      // which weeks "every other week" means belongs to the rule once it is made
-      if (!d.isNew && d.series) { ui.pick = { kind: 'save', d, event }; ui.editor = null; redraw(api); return; }
+      const event = { ...d, title: d.title.trim() }; for (const key of ['__len', 'isNew', 'series', 'occurrence', 'opened']) delete event[key];
+      const ruled = d.isNew || JSON.stringify(d.recurrence) !== JSON.stringify(d.opened.recurrence);
+      if (ruled && d.recurrence && d.recurrence.frequency === 'weekly') event.recurrence = { weekStart: api.S.cal.prefs.weekStart, ...d.recurrence };      // which weeks "every other week" means belongs to the rule once it is made
+      const patch = d.isNew ? null : E.patchOf(event, d.opened);
+      if (patch && !Object.keys(patch).length) return close();
+      if (!d.isNew && d.series) { ui.pick = { kind: 'save', d, patch }; ui.editor = null; redraw(api); return; }
       const before = !d.isNew ? clone(api.S.cal.events[d.id]) : null;
-      const r = await api.cal('saveEvent', { event: { ...event, id: d.isNew ? undefined : d.id } });
+      const r = d.isNew ? await api.cal('saveEvent', { event: { ...event, id: undefined } }) : await api.cal('editRepeat', { id: d.id, scope: 'all', patch });
       ui.editor = null;
       if (r && r.ok) note(api, d.isNew ? `Added “${event.title}”` : `Saved “${event.title}”`, d.isNew ? { remove: [r.id] } : { restore: [before] });
       redraw(api);
@@ -365,8 +369,7 @@
         await api.cal('removeEvent', { id: e.id, occurrence: p.d.occurrence, scope });
         note(api, `Deleted “${e.title}”`, { restore: [before] });
       } else {
-        const patch = { ...p.event }; delete patch.id; delete patch.skipped;
-        const r = await api.cal('editRepeat', { id: e.id, occurrence: p.d.occurrence, scope, patch });
+        const r = await api.cal('editRepeat', { id: e.id, occurrence: p.d.occurrence, scope, patch: p.patch });
         note(api, `Saved “${e.title}”`, { restore: [before], remove: r && r.id && r.id !== e.id ? [r.id] : [] });
       }
       redraw(api);
@@ -453,8 +456,8 @@
   async function apply(api, o, result) {
     const e = o.event, ui = api.ui, before = clone(e);
     if (result.start === o.start && result.end === o.end) return;
-    if (e.recurrence) { ui.pick = { kind: 'save', d: fromOccurrence(api, o), event: { ...clone(e), ...result } }; redraw(api); return; }
-    const r = await api.cal('saveEvent', { event: { ...e, ...result } });
+    if (e.recurrence) { ui.pick = { kind: 'save', d: fromOccurrence(api, o), patch: { ...result, allDay: e.allDay } }; redraw(api); return; }
+    const r = await api.cal('editRepeat', { id: e.id, scope: 'all', patch: { ...result, allDay: e.allDay } });
     if (r && r.ok) note(api, `Moved “${e.title}”`, { restore: [before] });
     redraw(api);
   }

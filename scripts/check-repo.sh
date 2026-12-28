@@ -18,6 +18,7 @@ for d in NexusDesk NexusExtension NexusMobile; do [ -e "$d/.git" ] && fail "$d h
 for f in scripts/*.sh NexusMobile/scripts/*.sh; do bash -n "$f" || fail "syntax error in $f"; done
 python3 -I scripts/version.py check || fail "version numbers"
 python3 -I scripts/gen-time-zones.py check || fail "the time zone tables differ from their script"
+python3 -I scripts/test-swift-tests.py > /dev/null || fail "scripts/swift-tests.py lets an incomplete run pass"
 python3 -I scripts/test-version.py > /dev/null || fail "scripts/version.py lets a wrong number pass"
 # NexusCore is platform-neutral: no UI, no EventKit, no Chrome transport (those belong to a product). NexusArt beside it is the one shared view, and only that.
 git grep -nE '^import (SwiftUI|AppKit|UIKit|EventKit|ServiceManagement|UserNotifications|Carbon|WidgetKit)' -- Shared/Sources ':!Shared/Sources/NexusArt' && fail "Shared/Sources imports a platform framework"

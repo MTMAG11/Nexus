@@ -39,6 +39,17 @@ make version            # what each platform is given
 Requirements: macOS 14+, Xcode, Google Chrome (set `CHROME` if it is not in `/Applications`). The scripts use the newest
 Xcode in /Applications if `xcode-select` points elsewhere. Nothing depends on where the repository is cloned.
 
+### When a test process ends early
+
+`scripts/swift-tests.py <package>` runs the Swift tests and compares the tests that exist with those that ended. A test that began and never ended is a failure, whatever the exit code says; the whole output stays in
+`<package>/.build/test-logs/`. macOS itself can end a test process: it reuses the number of a suspended system extension and takes our process, holding a file claim, for the suspended one. To tell:
+
+```bash
+/usr/bin/log show --last 30m --predicate 'process == "filecoordinationd" AND eventMessage CONTAINS "suspension"'
+```
+
+A line with our process number at that second is that case: run again. Without one, look for the fault in Nexus.
+
 ## CI
 
 | Workflow | Runs when | Does |

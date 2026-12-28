@@ -132,9 +132,15 @@ refused. (`crs:<host>/<course number>` is reserved for course colours and is not
 that text as the truth (Desk since V1.4.4, see [calendar.md](calendar.md)), so travelling changes nothing that is sent. A repeat rule is one value (`frequency`, `interval`, `weekdays`,
 `weekStart`, `until`); month and year steps clamp (31 Jan + 1 month = 28 Feb) and count from the first date.
 *Delete this one* is its own register `skip:<occurrence start>`, matched by its date; *delete the event* is the register `deleted`.
-A delete beats a concurrent edit (an edit never revives it); restoring needs a later stamp, and the edits made in
-between are kept, so undo returns them. Changing "this and later" ends the old series the day before and starts a new
+A delete beats an edit made before either side had heard of the other; restoring needs a later stamp, and the edits made in
+between are kept, so undo returns them. Saving a change in an editor that was open while the deletion arrived is a later word: it
+brings the event back. Saving without a change does not, and moving something deleted does nothing. Changing "this and later" ends the old series the day before and starts a new
 event, so no rule needs to describe an exception.
+
+The event made from one repeat, or from this and later ones, has an id that follows from the series and the day (`EventSeries.name`,
+`nameOf` in `events.js`, `names` in `event-edit-vectors.json`). Two devices that change the same repeat while apart therefore mean one
+event and both changes are kept. What such an event took over unchanged keeps the stamp it had in the series, so an untouched title
+never wins over one that was changed. An editor writes only what was changed in it.
 
 **Schedules** merge per element so two people editing different classes never overwrite each other: `class:<id>`,
 `activity:<id>`, `template:<id>` (a day type with its blocks), `period:<label>`, `exception:<id>` (a day off or special
@@ -147,7 +153,7 @@ Calendar events are read live from EventKit and never stored, so nothing is writ
 no loop. Deadlines from Schoology are not events and never travel this way; moving your own event cannot change one.
 
 **Conflicts while apart.** Same field changed on both sides: the later stamp wins; different fields both survive.
-Both sides edited an event and one deleted it: the delete wins. Both sides added events: both exist (ids never clash).
+Both sides edited an event and one deleted it: the delete wins. Both sides added events: both exist (ids never clash; the same repeat changed on both is one event).
 The two sides never see each other's clock: stamps are `[ms, counter, replica]`, so equal times are still ordered.
 Nothing is hard-deleted; a removed event or schedule stays as a marker so the removal can travel and be undone.
 

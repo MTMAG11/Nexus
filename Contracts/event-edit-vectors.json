@@ -665,5 +665,11 @@
    "result": [],
    "delete": true
   }
- ]
+ ],
+  "names": [
+    {"kind": "this", "series": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "day": "2027-03-15", "id": "ec38de69-c25b-81d1-abfe-078099a63716"},
+    {"kind": "from", "series": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "day": "2027-03-15", "id": "6b194581-8887-8add-a4c5-fcd3d3e7f3c2"},
+    {"kind": "this", "series": "0F9D2C11-6E3B-4B7A-9C55-13D7A2E0B4F8", "day": "2027-03-22", "id": "34dd46e0-3a10-8992-b21a-fa3fb87b0739"},
+    {"kind": "from", "series": "0F9D2C11-6E3B-4B7A-9C55-13D7A2E0B4F8", "day": "2028-02-29", "id": "3bc78730-5aef-8fe3-b95c-c628c160716c"}
+  ]
 }
