@@ -367,7 +367,12 @@ import XCTest
     func testPairingCode() {
         XCTAssertNil(try PairingKey.entered(" \n")); XCTAssertEqual(try PairingKey.entered(key.text), key); XCTAssertThrowsError(try PairingKey.entered("ABCD-EFGH")); XCTAssertThrowsError(try PairingKey.entered(String(key.text.dropLast())))
         XCTAssertEqual(PairingKey(text: key.text), key); XCTAssertEqual(PairingKey(text: " " + key.text.lowercased().replacingOccurrences(of: "-", with: " ")), key)
-        var typed = Array(key.text); typed[3] = typed[3] == "A" ? "B" : "A"; XCTAssertNil(PairingKey(text: String(typed))); XCTAssertNil(PairingKey(text: "ABCD"))
+        XCTAssertNil(PairingKey(text: "ABCD"))
+        // One wrong letter, at every place. The check is one byte, so with a new code each time 1 mistake in 256 is let through and this failed by chance
+        // (GitHub, 2026-12-28): always the same code here. A mistake let through opens nothing, the devices only do not find each other.
+        let fixed = Array(PairingKey(bytes: Data(0..<32))!.text), places = fixed.indices.filter { fixed[$0] != "-" }
+        let caught = places.filter { var t = fixed; t[$0] = t[$0] == "A" ? "B" : "A"; return PairingKey(text: String(t)) == nil }
+        XCTAssertEqual(places.count, 53); XCTAssertEqual(caught.count, places.count)
     }
 
     func testTasksNeverReachTheExtension() throws {

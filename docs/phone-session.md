@@ -71,8 +71,8 @@ Seen on 2026-12-27, build 45, on the real Schoology. The extension had been swit
 | ✓ 7.1 | Start a focus timer, leave the app | The island counts (✓); it can be stopped from there |
 | (✓) 7.2 | On a school day: classes in the island, Settings › Reminders | The current class and when it ends (✓ with an invented class, small and held, 2026-12-28; a real school day not yet) |
 | ✓ 7.3 | Settings › Reminders on, allow. A task due in a few minutes | The reminder comes once, on time (✓ to the second, 2026-12-27, app in the background) |
-| 7.4 | **Swipe the app closed first**, then hold the next reminder and touch **Mark done** | Done, and the app has not crashed. (It did until 2026-12-25. ✓ the reminder comes with the app closed, 2026-12-28; its buttons not yet) |
-| 7.5 | The same with "In an hour", then open and close the app | It still comes in an hour |
+| ✓ 7.4 | **Swipe the app closed first**, then hold the next reminder and touch **Mark done** | Done, and the app has not crashed. (It did until 2026-12-25. ✓ 2026-12-28, build 62: the app not running at all) |
+| ✓ 7.5 | The same with "In an hour", then open and close the app | It still comes in an hour (✓ still planned for the hour after opening and closing twice, and gone once its task was, 2026-12-28; the hour itself was not waited for) |
 | (✓) 7.6 | Shortcuts app › Nexus One: What's Due, Next Class, Add a Task, Focus. Say one to Siri | Each answers (✓ all offered; What's Due and Next Class answered, 2026-12-27; not Siri) |
 
 ## 8. The phone and the Mac (10 min)
