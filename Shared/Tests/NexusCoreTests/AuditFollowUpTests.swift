@@ -139,6 +139,9 @@ final class AuditFollowUpTests: XCTestCase {
         XCTAssertTrue(try put(a).ok); XCTAssertTrue(GradeShare.drain(inbox: inbox, linked: a, into: folder))
         GradeShare.stageClear(account: a, inbox: inbox)
         // make the file impossible to remove: a read-only folder
+        #if os(Windows)
+        throw XCTSkip("A folder's mode does not stop anybody on Windows")
+        #endif
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
         XCTAssertFalse(GradeShare.drain(inbox: inbox, linked: a, into: folder), "not erased")
         XCTAssertTrue(FileManager.default.fileExists(atPath: GradeShare.staging(inbox).appendingPathComponent("clear").path), "the request is kept")
