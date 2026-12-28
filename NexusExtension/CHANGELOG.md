@@ -2,6 +2,16 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## 1.4.17, 2026-12-28 (manifest 1.9.24), beta package, not released
+
+- **A course's grade page is shorter and does more.** A score without a maximum can be tried too (it said "needs a maximum"); buttons for scenarios appear once there is something to save; "What score do I need?" stands above the setup; how the course was matched moved into "How this course is graded".
+- **Settings:** no double line under the tabs; two entries of General that only led to neighbouring tabs are gone; Data and privacy begins with what is kept, its explanation folds; the Nexus Desk tab has its heading above its text.
+- The rail takes 52 instead of 84 points in a window under 760 wide, where it shows only icons.
+- "World 1–1" is **Fox Run** and "Desktop ’95" is **Beige Box**. Their ids are the same, so saved themes, course pictures and shared looks stay. A test keeps the old ids working and the old names away.
+- Moving pictures also rest when the page lies behind another tab of the iPhone app (`data-nexus-away`).
+- **The suite's rare "did not finish" is explained.** Chrome's fast test clock runs out while a page waits for another thread; six of the eight pages now run in real time (`tests/page.py`), the two long ones fall back to it. Under load it failed 10 times in 24 before.
+- Stored data and what is shared are unchanged.
+
 ## 1.4.16, 2026-12-28 (manifest 1.9.23), beta package, not released
 
 Package: `beta-builds/Nexus-Extension-1.4.16-beta.zip` from commit `c1f802f`, 7,401,461 bytes,

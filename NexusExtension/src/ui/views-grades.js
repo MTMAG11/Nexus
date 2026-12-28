@@ -206,7 +206,7 @@
       h('td', {}, btn('Remove', () => saveCfg({ categories: cfg.categories.filter((_, j) => j !== i) }), { kind: 'quiet' }))));
     const seenCats = [...new Set(base.assignments.map((a) => a.categoryName).filter(Boolean))].filter((n) => !(cfg.categories || []).some((c) => c.name.toLowerCase() === n.toLowerCase()));
     const setup = h('details', { class: 'card' }, h('summary', {}, 'How this course is graded'),
-      h('div', { class: 'stack', style: { 'margin-top': '10px' } },
+      h('div', { class: 'stack', style: { 'margin-top': '10px' } }, linkNote(ctx, k, course),
         h('p', { class: 'small muted' }, fromReport ? 'The categories and weights come from your Schoology grade report. Choosing a method here replaces them with your own setup.' : 'Without a grade report, you set the weights here. Only fill in what your syllabus says; whatever is not set is not applied.'),
         h('div', { class: 'row' },
           field('Method', h('select', { on: { change: (e) => saveCfg({ model: e.target.value }) } }, [['points', 'Total points'], ['weighted', 'Weighted categories']].map(([v, t]) => h('option', { value: v, selected: base.model === v }, t)))),
@@ -226,10 +226,11 @@
       const ch = sim.changes[a.id];
       const letter = a.score === null && a.gradeText && B.parseGradeText(a.gradeText).kind === 'letter';
       const input = h('input', { type: 'number', step: 'any', min: 0, style: { width: '80px' }, value: ch && ch.score !== undefined ? ch.score : '', placeholder: a.score === null ? 'score' : String(a.score), 'aria-label': `What-if score for ${a.name}`,
-        on: { change: (e) => { if (e.target.value === '') delete sim.changes[a.id]; else sim.changes[a.id] = { score: Number(e.target.value), max: a.max ?? undefined }; rerender(); } } });
+        on: { change: (e) => { if (e.target.value === '') delete sim.changes[a.id]; else sim.changes[a.id] = { score: Number(e.target.value), max: a.max ?? ((ch && ch.max) || 100) }; rerender(); } } });
+      const most = a.max === null ? h('input', { type: 'number', step: 'any', min: 0.01, style: { width: '80px' }, value: (ch && ch.max) || 100, 'aria-label': `What-if maximum for ${a.name}`, on: { change: (e) => { const m = Number(e.target.value); if (ch && m > 0) { sim.changes[a.id] = { ...ch, max: m }; rerender(); } } } }) : null;
       return h('tr', { class: ch || gone ? 'sim' : '' }, h('td', {}, a.name), base.model === 'weighted' ? h('td', {}, catSelect(a)) : null,
         h('td', { class: 'num' }, a.score !== null ? `${a.score} / ${a.max}` : letter ? h('span', {}, a.gradeText, ' ', h('span', { class: 'small muted' }, '(letter only)')) : h('span', { class: 'muted' }, 'no grade yet')),
-        h('td', {}, letter ? h('span', { class: 'small muted' }, 'needs points') : a.max === null && !ch ? h('span', { class: 'small muted' }, 'needs a maximum') : input),
+        h('td', {}, letter ? h('span', { class: 'small muted' }, 'needs points') : a.max === null ? h('span', { class: 'row' }, input, h('span', { class: 'small muted' }, 'of'), most) : input),
         h('td', {}, h('input', { type: 'checkbox', checked: gone, 'aria-label': `Leave out ${a.name} in the what-if`, on: { change: (e) => { sim.removed = e.target.checked ? [...sim.removed, a.id] : sim.removed.filter((x) => x !== a.id); rerender(); } } })));
     });
     const added = sim.added.map((a, i) => h('tr', { class: 'sim' }, h('td', {}, a.name, ' ', badge('hypothetical', 'warn')), base.model === 'weighted' ? h('td', {}, (base.categories.find((c) => c.id === a.categoryId) || {}).name || '') : null,
@@ -247,9 +248,9 @@
         if (!newName.value.trim() || !Number.isFinite(s) || !(m > 0)) return;
         sim.added.push({ id: U.uid('h'), name: newName.value.trim().slice(0, 60), categoryId: newCat ? newCat.value : null, score: s, max: m, status: 'graded' }); rerender();
       })),
-      h('div', { class: 'row' }, btn('Reset what-ifs', () => { sim.changes = {}; sim.added = []; sim.removed = []; rerender(); }, { disabled: !dirty(sim) }),
+      !dirty(sim) ? null : h('div', { class: 'row' }, btn('Reset what-ifs', () => { sim.changes = {}; sim.added = []; sim.removed = []; rerender(); }),
         h('input', { type: 'text', placeholder: 'Scenario name', value: sim.name, maxlength: 60, 'aria-label': 'Scenario name', on: { change: (e) => { sim.name = e.target.value; } } }),
-        btn('Save scenario', () => ctx.act.op('saveSim', { courseId: course.id, sim: { id: sim.id, name: sim.name || 'Scenario', ...scenarioOf(sim) } }), { disabled: !dirty(sim) })),
+        btn('Save scenario', () => ctx.act.op('saveSim', { courseId: course.id, sim: { id: sim.id, name: sim.name || 'Scenario', ...scenarioOf(sim) } }))),
       (ctx.data.sims[course.id] || []).length ? h('ul', { class: 'list' }, ctx.data.sims[course.id].map((s) => h('li', {}, h('div', { class: 'grow' }, s.name), btn('Open', () => { ctx.ui.sim[course.id] = { id: s.id, name: s.name, changes: { ...s.changes }, added: s.added.map((a) => ({ ...a })), removed: [...s.removed] }; rerender(); }, { kind: 'quiet' }),
         btn('Delete', () => ctx.act.op('deleteSim', { courseId: course.id, id: s.id }), { kind: 'quiet' })))) : null);
 
@@ -276,8 +277,8 @@
         field('Course', h('select', { on: { change: (e) => ctx.act.go('grades', { tab: 'course', courseId: e.target.value }) } }, courses.map((c) => h('option', { value: c.id, selected: c.id === course.id }, c.name)))),
         mats ? h('a', { href: mats, class: 'btn quiet', title: 'Opens the course in Schoology. Its gradebook is in the course menu.' }, 'Open this course in Schoology') : null),
       head, reportCard(ctx, k, course, base), result.notes.length && !limited && !fromSchool ? h('ul', { class: 'notice small' }, result.notes.map((n) => h('li', {}, n))) : null,
-      !base.assignments.some((a) => a.score !== null || a.gradeText) ? h('p', { class: 'notice info' }, 'No scores have been read for this course yet. They appear after Nexus has read its assignments, or after you open them in Schoology.') : null,
-      setup, table, target, courseHistory(ctx, k, course));
+      !base.assignments.some((a) => a.score !== null || a.gradeText) ? h('p', { class: 'notice info' }, 'No scores read for this course yet. You can still try some below.') : null,
+      table, target, setup, courseHistory(ctx, k, course));
   }
 
   // ---------- the course as Schoology's grade report shows it
@@ -285,7 +286,7 @@
     const { h, badge, field } = k;
     const R = root.NexusReport, rc = root.NexusModel.reportCourse(ctx, course.id);
     if (!rc) return null;
-    if (!rc.periods.length) return h('div', { class: 'card stack' }, h('h2', {}, 'From your grade report'), linkNote(ctx, k, course));
+    if (!rc.periods.length) return null;
     const itemGrade = (i) => (i.score !== null && i.max !== null ? `${i.score} / ${i.max}` : i.letter || i.percentShown || i.exception || '—');
     const items = (list) => h('ul', { class: 'list' }, list.map((i) => h('li', {}, h('div', { class: 'grow' }, i.title || 'Untitled', ' ',
       i.missing ? badge('Missing', 'bad') : null, i.pending ? badge('Grade pending', 'warn') : null, i.rubric ? h('span', { class: 'small muted' }, ' rubric') : null), h('span', {}, itemGrade(i)))));
@@ -304,7 +305,6 @@
     };
     recalc();
     return h('div', { class: 'card stack' }, h('div', { class: 'row between' }, h('h2', {}, 'From your grade report'), picker),
-      linkNote(ctx, k, course),
       h('p', { class: 'small' }, h('b', {}, shown.name || 'No grading period'), R.NAMED(shown) ? ' · ' + B.describe(shown.grade) : '', shown.weight ? ` · ${shown.weight}% of the course` : ''),
       shown.categories.length ? h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Category'), h('th', { class: 'num' }, 'Weight'), h('th', { class: 'num' }, 'Grade'), h('th', {}, 'What if %'))),
         h('tbody', {}, shown.categories.map((c) => h('tr', {}, h('td', {}, h('details', {}, h('summary', {}, c.name || 'Category'), items(c.items))),

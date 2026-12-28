@@ -191,7 +191,7 @@ private struct ThemeGrid: View {
             Color.clear.frame(height: 0).onAppear { if worn == nil { worn = model.data.preferences.look?.theme ?? "system" } }
             HStack(spacing: 0) {
                 Chips(all: [("starred", "Favorites"), ("light", "Light"), ("dark", "Dark")] + ArtLibrary.collections + [("nexus", "Plain")], chosen: $group)
-                Button { if let one = list.filter({ $0 != "system" }).randomElement() { open(.init(list: list, first: one)) } } label: { Image(systemName: "shuffle").frame(width: 44, height: 44) }.disabled(list.isEmpty).accessibilityLabel("Surprise me").accessibilityIdentifier("shuffle").padding(.trailing, 6)
+                Button { if let one = list.filter({ $0 != "system" }).randomElement() { open(.init(list: list, first: one)) } } label: { Image(systemName: "shuffle").frame(width: 44, height: 44) }.buttonStyle(SmallButton()).disabled(list.isEmpty).accessibilityLabel("Surprise me").accessibilityIdentifier("shuffle").padding(.trailing, 6)
             }
         }
         if list.isEmpty { NothingHere(starred: group == "starred" && query.isEmpty) }
@@ -342,7 +342,7 @@ struct ArtGrid: View {
         let list = Piece.library.filter { (group == nil || $0.group == group || group == "starred" && model.isStarred($0.star)) && ArtLibrary.matches("\($0.title) \(ArtLibrary.collectionName($0.group)) \($0.tags)", query) }
         HStack(spacing: 0) {
             Chips(all: [("starred", "Favorites")] + ArtLibrary.collections + [("scenes", "Small scenes")], chosen: $group)
-            Button { if let p = list.randomElement() { open(p) } } label: { Image(systemName: "shuffle").frame(width: 44, height: 44) }.disabled(list.isEmpty).accessibilityLabel("Surprise me").accessibilityIdentifier("shuffle").padding(.trailing, 6)
+            Button { if let p = list.randomElement() { open(p) } } label: { Image(systemName: "shuffle").frame(width: 44, height: 44) }.buttonStyle(SmallButton()).disabled(list.isEmpty).accessibilityLabel("Surprise me").accessibilityIdentifier("shuffle").padding(.trailing, 6)
         }
         .onGeometryChange(for: Bool.self) { $0.size.width > 600 } action: { wide = $0 }
         if list.isEmpty { NothingHere(starred: group == "starred" && query.isEmpty) }

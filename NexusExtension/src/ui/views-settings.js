@@ -69,9 +69,7 @@
       h('div', { class: 'card stack' }, h('h2', {}, 'Safety', k.help('You can also press “Show original” in the Nexus button on any Schoology page, or switch to Classic mode.')),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !s.enabled, on: { change: (e) => ctx.act.settings({ enabled: !e.target.checked }) } }), h('span', {}, h('b', {}, 'Turn all Schoology changes off'), ' — Schoology looks as your school made it. Nothing is deleted.')),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.safeMode, on: { change: (e) => ctx.act.settings({ safeMode: e.target.checked }) } }), h('span', {}, h('b', {}, 'Safe mode'), ' — Also stops Nexus from adding its button. Use it if a page looks wrong.'))),
-      h('div', { class: 'card row between' }, h('div', {}, h('b', {}, 'Features and Home panels'), h('div', { class: 'small muted' }, 'Choose which tools are part of your workspace.')), btn('Open Workspace', () => ctx.act.go('settings', { tab: 'workspace' }), { kind: 'quiet' })),
       s.features.notifications ? h('div', { class: 'card' }, h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.notifications.hideValues, on: { change: (e) => ctx.act.settings({ notifications: { hideValues: e.target.checked } }) } }), h('span', {}, 'Hide the grade itself in notifications (recommended on shared screens)'))) : null,
-      h('div', { class: 'card row between' }, h('div', {}, h('b', {}, 'GPA, grading scales and weighting'), h('div', { class: 'small muted' }, 'Configured in Grades.')), btn('Open Grades settings', () => ctx.act.go('grades', { tab: 'scales' }), { kind: 'quiet' })),
       refreshing(ctx, k),
       h('div', { class: 'card row between' }, h('div', {}, h('b', {}, 'Welcome tour'), h('div', { class: 'small muted' }, 'Walk through what Nexus reads, mode and look again.')), btn('Restart', () => ctx.act.settings({ onboarded: false, onboardingStep: 0 }), { kind: 'quiet' })));
   }
@@ -335,15 +333,15 @@
     });
     return h('div', { class: 'stack' },
       h('div', { class: 'card stack' }, h('h2', {}, 'What this extension keeps on this device'),
-        h('ul', { class: 'bullets small' },
+        h('div', { class: 'row between' }, h('span', { class: 'small' }, U.agreed(ctx.settings) ? 'Nexus reads your Schoology' + (ctx.settings.agreement.at ? ', as you agreed on ' + new Date(ctx.settings.agreement.at).toLocaleDateString() : '') + '.' : 'Nexus is not reading your Schoology.'),
+          U.agreed(ctx.settings) ? btn('Stop reading', () => { if (ctx.act.confirm('Stop reading Schoology? What was read so far stays until you clear or erase it. Themes keep working.')) ctx.act.settings({ agreement: { v: 0, at: 0 } }); }, { kind: 'quiet' }) : btn('See what it reads', () => ctx.act.go('home'), { kind: 'primary' })),
+        h('div', { class: 'tablewrap' }, h('table', { class: 'datatable' }, h('tbody', {}, counts.map(([label, n, op]) => h('tr', {}, h('td', {}, label), h('td', { class: 'num' }, String(n)), h('td', {}, op ? btn('Clear', () => { if (ctx.act.confirm(`Delete ${label.toLowerCase()}? This cannot be undone.`)) ctx.act.op(op, {}); }, { kind: 'quiet', disabled: !n }) : null)))))),
+        h('details', {}, h('summary', {}, 'How it is kept'), h('ul', { class: 'bullets small' },
           h('li', {}, 'Everything is stored on this computer, in Chrome extension storage, and is not encrypted: anyone with access to this browser profile could read it. No accounts, ads or analytics.'),
           h('li', {}, 'Nothing leaves this browser except to the Nexus Desk app on this Mac, if you connect it, and from there to the devices you pair with it. Grades go only if you choose, one way: Desk shows them and can never change them or anything in Schoology.'),
           h('li', {}, 'What-if scores, themes and pictures never change Schoology or your real record. Theme files hold only colours, fonts, sizes and shapes.'),
           h('li', {}, 'A linked picture is loaded by your browser from the website that hosts it, which can see your internet address. Nexus sends it nothing about you or your school.'),
-          h('li', {}, 'Pictures stay on this device and are in your complete backup, not in exported themes. Restoring a backup adds what is missing and never deletes.')),
-        h('div', { class: 'row between' }, h('span', { class: 'small' }, U.agreed(ctx.settings) ? 'Nexus reads your Schoology' + (ctx.settings.agreement.at ? ', as you agreed on ' + new Date(ctx.settings.agreement.at).toLocaleDateString() : '') + '.' : 'Nexus is not reading your Schoology.'),
-          U.agreed(ctx.settings) ? btn('Stop reading', () => { if (ctx.act.confirm('Stop reading Schoology? What was read so far stays until you clear or erase it. Themes keep working.')) ctx.act.settings({ agreement: { v: 0, at: 0 } }); }, { kind: 'quiet' }) : btn('See what it reads', () => ctx.act.go('home'), { kind: 'primary' })),
-        h('div', { class: 'tablewrap' }, h('table', { class: 'datatable' }, h('tbody', {}, counts.map(([label, n, op]) => h('tr', {}, h('td', {}, label), h('td', { class: 'num' }, String(n)), h('td', {}, op ? btn('Clear', () => { if (ctx.act.confirm(`Delete ${label.toLowerCase()}? This cannot be undone.`)) ctx.act.op(op, {}); }, { kind: 'quiet', disabled: !n }) : null)))))),
+          h('li', {}, 'Pictures stay on this device and are in your complete backup, not in exported themes. Restoring a backup adds what is missing and never deletes.'))),
         h('div', { class: 'row between' },
           h('div', { class: 'stack', style: { gap: '2px' } },
             h('p', { class: 'small muted' }, 'Storage used: ', bytes, '.'),
@@ -375,8 +373,7 @@
     const body = h('div', { class: 'stack' });
     box.append(body, say);
     if (ctx.env === 'page') {
-      box.append(h('h2', {}, 'Connect to Nexus Desk'));
-      body.append(h('p', { class: 'small' }, 'Chrome only lets Nexus ask for this from its own window, not from a Schoology page.'), btn('Open Nexus settings', () => ctx.act.openPage('app/app.html#settings?%7B%22tab%22%3A%22desk%22%7D'), { kind: 'primary' }));
+      body.append(h('h2', {}, 'Connect to Nexus Desk'), h('p', { class: 'small' }, 'Chrome only lets Nexus ask for this from its own window, not from a Schoology page.'), btn('Open Nexus settings', () => ctx.act.openPage('app/app.html#settings?%7B%22tab%22%3A%22desk%22%7D'), { kind: 'primary' }));
       return box;
     }
     const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;

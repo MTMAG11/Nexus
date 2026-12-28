@@ -2,7 +2,29 @@ import SwiftUI
 import WebKit
 import NexusCore
 
-private struct Web: UIViewRepresentable { let web: WKWebView; func makeUIView(context: Context) -> WKWebView { web }; func updateUIView(_ v: WKWebView, context: Context) {} }
+private struct Web: UIViewRepresentable { let web: WKWebView; func makeUIView(context: Context) -> PageHolder { PageHolder(web) }; func updateUIView(_ v: PageHolder, context: Context) {} }
+
+/// Holds the page, and keeps it in the window behind everything while its tab is away. WebKit has a fault: a page that changes something after it has left
+/// the window asks for a frame it never gets, and WebKit's timer then runs at the screen's rate for as long as the app is open (165 wake-ups a second on
+/// a real phone, 2026-12-28). In the window it gets its frames, and it is told that nobody looks, so nothing on it plays.
+final class PageHolder: UIView {
+    private let web: WKWebView
+    private let aside = UIView()
+    init(_ web: WKWebView) { self.web = web; super.init(frame: .zero); aside.isUserInteractionEnabled = false; aside.accessibilityElementsHidden = true; aside.clipsToBounds = true; take(self) }
+    required init?(coder: NSCoder) { nil }
+    deinit { let a = aside; Task { @MainActor in a.removeFromSuperview() } }
+    private func take(_ v: UIView) { web.frame = v.bounds; web.autoresizingMask = [.flexibleWidth, .flexibleHeight]; v.addSubview(web) }
+    private func tell(_ away: Bool) { web.evaluateJavaScript("document.documentElement.toggleAttribute('data-nexus-away', \(away)); document.dispatchEvent(new Event('visibilitychange')); 0") { _, _ in } }
+    override func willMove(toWindow w: UIWindow?) {
+        super.willMove(toWindow: w)
+        guard w == nil, let last = window, web.superview === self else { return }
+        aside.frame = convert(bounds, to: last); last.insertSubview(aside, at: 0); take(aside); tell(true)
+    }
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil { take(self); aside.removeFromSuperview(); tell(false) }
+    }
+}
 
 /// Schoology's page with what may lie over it. Used by the app of its own and by Nexus with Schoology inside.
 struct SchoolWebPage: View {

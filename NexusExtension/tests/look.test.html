@@ -94,6 +94,13 @@
 
     const builtin = await (await fetch('../../Contracts/builtin-themes.json')).json();
     check('shared: Contracts/builtin-themes.json is exactly the built-in themes (run the generator when a theme changes)', canon(builtin) === canon(NexusThemes.BUILTIN));
+    // 1.4.17 gave two themes names of our own. Only the shown name changed: what people saved points at the ids.
+    for (const [id, name] of [['side-scroller', 'Fox Run'], ['desktop-95', 'Beige Box']]) {
+      const t = NexusThemes.resolve({ themeId: id, overrides: {}, customThemes: [] }, false);
+      check('a saved choice of the renamed theme ' + id + ' still finds it, under its new name', t.id === id && t.name === name, [t.id, t.name]);
+      check('a course wearing the picture art-' + id + ' still has it', NexusMedia.isId('art-' + id) && !!NexusMedia.art('art-' + id));
+    }
+    check('no theme or picture carries a name that belongs to somebody else', ![...NexusThemes.BUILTIN.map((t) => t.name), ...NexusMedia.ART.map((a) => a.title + ' ' + (a.tags || ''))].some((n) => /World 1|’95|windows/i.test(n)));
 
 
     // ---- grades the student may share with Desk: the same checks in both products

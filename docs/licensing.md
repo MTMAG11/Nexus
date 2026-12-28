@@ -17,11 +17,25 @@ The extension contains no third-party code. How far purely AI-made pictures are 
 ## Names
 | Name | Concern | Suggestion |
 |---|---|---|
-| Theme "World 1–1" | the famous first level of a Nintendo game. The picture is original (a fox, a signpost, hills) | "First Level" |
-| Theme and picture "Desktop ’95" | reads as Windows 95. The picture has no logo or copied icon | "Old Desktop" |
+| Theme once named after a famous first level | the picture is original (a fox, a signpost, hills) | **"Fox Run" since extension 1.4.17 and build 66** |
+| Theme and picture once named after a 1995 computer desktop | no logo or copied icon in it | **"Beige Box" since then** |
 | "Y2K", "Arcade", "Dungeon", "Mainframe" and the rest | ordinary words | keep |
 | "Schoology" | PowerSchool's trademark | only to say what Nexus works with, never first in a name or in an icon, always with the sentence that Nexus is independent. "Enhanced Schoology" and "Nexus for Schoology" must not become public product names |
-| "Nexus" | a common word that many products use, large ones among them. No search of the trademark registers was made | search the registers and both stores before the first upload; a fuller name ("Nexus Desk") is safer than "Nexus" alone |
+| "Nexus" | **crowded, in the same classes.** See the search below | "Nexus" alone is the weak spot. Decide before the first upload: a longer name used everywhere ("Nexus Desk" is one; the extension and the phone app have none), or another name |
+
+### What a first search found (2026-12-28; copies of the US register at Justia and Markinton, not the register itself, and no lawyer)
+| Mark | Classes | State as shown there |
+|---|---|---|
+| NEXUS, Nexus Tech, LLC, no. 8231839 | 9 and 42: software as a service, event planning, messaging | registered 28 April 2026. **The closest one** |
+| CAMPUSNEXUS | software for schools and colleges | not checked further; same field |
+| CONNEXUS, Connections Education, no. 3982753 | 42, school platform | registered 2011; sounds alike, same field |
+| NEXUS, Imagesource, no. 7693269 | 41, conferences | registered 2025 |
+| NEXUS PREP, no. 7302191 | 41 | registered 2024 |
+| NEXUS ACADEMY; an older NEXUS | education; software | cancelled |
+| SCHOOLOGY | PowerSchool's group | registered and renewed; also in Canada |
+
+No Chrome extension called Nexus for Schoology turned up. Others there use Schoology's name ("Schoology Plus", "Schoology Grade Manager"); that they exist proves no permission. Google allows "for" or "compatible with" beside somebody's mark, not the mark as the name.
+Still open: the official registers (USPTO, EUIPO, the owner's own country), the App Store's names, and a lawyer's word if Nexus is to be sold.
 
 Only the shown names would change: ids stay, since people's courses point at them.
 

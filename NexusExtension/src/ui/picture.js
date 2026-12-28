@@ -21,6 +21,8 @@
    * it is scrolled away, its panel is closed or the tab is hidden. One observer serves every picture of a page.
    */
   const watchers = new WeakMap();
+  /** Nobody looks at a hidden tab, or at the page behind another tab of the phone's app, which says so with a mark (NexusMobile, SchoolPage.swift). */
+  const looked = (doc) => !doc.hidden && !doc.documentElement.hasAttribute('data-nexus-away');
   function watch(doc, el, show) {
     const W = doc.defaultView; el.__show = (on) => { el.__seen = on; show(on); };
     if (!W || !W.IntersectionObserver) { show(true); return; }
@@ -29,9 +31,9 @@
       const seen = new Set();
       io = new W.IntersectionObserver((entries) => { for (const e of entries) {
         const el2 = e.target; if (e.isIntersecting) seen.add(el2); else { seen.delete(el2); if (!el2.isConnected) io.unobserve(el2); }
-        el2.__show(e.isIntersecting && !doc.hidden);
+        el2.__show(e.isIntersecting && looked(doc));
       } });
-      doc.addEventListener('visibilitychange', () => { for (const x of seen) if (x.isConnected) x.__show(!doc.hidden); else seen.delete(x); });
+      doc.addEventListener('visibilitychange', () => { for (const x of seen) if (x.isConnected) x.__show(looked(doc)); else seen.delete(x); });
       watchers.set(doc, io);
     }
     io.observe(el);

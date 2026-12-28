@@ -121,7 +121,7 @@ html[data-nexus-theme] [data-nx-ink~=line]{stroke:var(--nx-text-muted)!important
 html[data-nexus-dark] [data-nx-bg] a:not([data-nx-fg]):not([class*=btn]):not([class*=button]){color:var(--nx-accent)}
 html[data-nexus-rounded] [data-nx-bg=surface],html[data-nexus-rounded] [data-nx-bg=surface2]{border-radius:calc(var(--nx-radius) + 4px)!important}
 html[data-nexus-zoom] body{zoom:var(--nx-zoom)}
-html[data-nexus-rail="full"] body{margin-left:84px!important}
+html[data-nexus-rail="full"] body{margin-left:clamp(52px,(100vw - 760px)*99,84px)!important}
 html[data-nexus-rail="compact"] body{margin-left:52px!important}
 [${HIDDEN}]{display:none!important}
 html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
@@ -334,7 +334,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
     // The room the bar takes: all of it, a narrow strip, or (hidden) just the Menu button until it is opened.
     const place = () => {
       const layout = layoutOf(), shut = layout === 'hidden' && !menu;
-      Object.assign(host.style, shut ? { left: '12px', bottom: '12px', top: 'auto', width: 'auto' } : { left: '0', bottom: '0', top: '0', width: layout === 'compact' ? '52px' : '84px' });
+      Object.assign(host.style, shut ? { left: '12px', bottom: '12px', top: 'auto', width: 'auto' } : { left: '0', bottom: '0', top: '0', width: layout === 'compact' ? '52px' : 'clamp(52px,(100vw - 760px)*99,84px)' });
       inner.style.height = shut ? 'auto' : '100%';
       if (layout === 'hidden') document.documentElement.removeAttribute('data-nexus-rail'); else document.documentElement.setAttribute('data-nexus-rail', layout);
     };

@@ -32,7 +32,7 @@ public enum ArtLibrary {
         ArtItem(name: "meadow", title: "Poppy meadow", collection: "botanical", tags: "flowers grass wind field red spring"),
         ArtItem(name: "chrome", title: "Chrome", collection: "retro", tags: "spheres checkerboard raytraced 80s pink vaporwave"),
         ArtItem(name: "vector-hills", title: "Vector hills", collection: "retro", tags: "wireframe green grid terrain sun arcade"),
-        ArtItem(name: "desktop-95", title: "Desktop ’95", collection: "retro", tags: "windows computer teal plasma cursor 90s"),
+        ArtItem(name: "desktop-95", title: "Beige Box", collection: "retro", tags: "computer desktop 95 teal plasma cursor 90s"),
         ArtItem(name: "home-row", title: "Home row", collection: "retro", tags: "keyboard keys mechanical typing rgb"),
         ArtItem(name: "mixtape", title: "Mixtape", collection: "retro", tags: "cassette music tape stripes 80s orange"),
         ArtItem(name: "bulb-wall", title: "Bulb wall", collection: "retro", tags: "heart love lights marquee dots amber display"),

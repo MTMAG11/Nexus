@@ -266,7 +266,7 @@ check('the button opens every destination', ['Home', 'Assignments', 'Grades', 'C
 window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await wait(200);
 check('Escape closes it again', rail().querySelectorAll('button,a').length, 1);
 await layout('full');
-check('full rail comes back', [bar().style.width, html.getAttribute('data-nexus-rail')], ['84px', 'full']);
+check('full rail comes back, narrow in a narrow window', [bar().offsetWidth, parseFloat(getComputedStyle(document.body).marginLeft), html.getAttribute('data-nexus-rail')], [innerWidth > 761 ? 84 : 52, innerWidth > 761 ? 84 : 52, 'full']);
 {
   const kept = document.getElementById('schoology-content').innerHTML; const other = document.createElement('div'); other.id = 'other-extension-panel'; other.textContent = 'added by another extension';
   document.body.prepend(other); document.body.classList.add('other-extension-theme'); document.getElementById('schoology-content').append(other.cloneNode(true));

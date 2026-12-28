@@ -144,7 +144,7 @@ struct CourseScreen: View {
                 ForEach(more) { s in Button { choose(s) } label: { Label(s.count.map { "\(s.title) (\($0))" } ?? s.title, systemImage: s.symbol) } }
                 Divider(); Button("Arrange…", systemImage: "pin") { arranging = true }
             } label: { HStack(spacing: 4) { Text("More"); Image(systemName: "chevron.down").font(.caption2.weight(.semibold)) }.font(.subheadline).foregroundStyle(look.quiet).padding(.horizontal, 12).frame(minHeight: 44).contentShape(Rectangle()) }
-                .menuOrder(.fixed).accessibilityIdentifier("section-more")
+                .menuStyle(.button).buttonStyle(SmallButton()).menuOrder(.fixed).accessibilityIdentifier("section-more")
         }
     }
     private func pinButton(_ s: CourseSection) -> some View {

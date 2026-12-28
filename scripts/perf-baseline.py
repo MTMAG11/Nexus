@@ -3,6 +3,7 @@
 extension  the packaged build in a real, hidden Chrome with the graphics chip on: start, search, scrolling, idle and background work, memory, storage
 desk       the Release build on a throwaway folder with 400 invented assignments: start, memory, idle work with the window open and with it closed
 scrolling  only the extension's scrolling
+soak       eight tabs of the extension, used without a pause for MINUTES (10): what stays in memory, what hidden tabs and the graphics process take
 mobile     the last simulator build with the invented student: start, memory, idle work on Today and in the background
 Processor time is the share of ONE core, taken from the system's own counters over a fixed time. Run it with nothing else working on the Mac: the
 load is printed with the result, and above 5 it says that the numbers are not to be used. A simulator is not a phone: compare it only with itself."""
@@ -103,6 +104,38 @@ def scrolling():
             c.send('Page.navigate', {'url': url}, session=s); time.sleep(3); g = sorted(json.loads(c.ev(s, FR))); res['one frame while scrolling %s: middle, 95 %%, ms' % name] = [med(g), round(g[int(len(g) * .95)], 1)]
     finally: c.close(); srv.shutdown()
 
+def soak():
+    sys.path[:0] = [REPO + '/NexusExtension/tests/e2e', REPO + '/NexusExtension/tests/perf']
+    import cdp, synth
+    pkg = tempfile.mkdtemp(); zipfile.ZipFile(REPO + '/NexusExtension/build/nexus-extension-%s.zip' % version['extension']['public']).extractall(pkg); minutes = float(os.environ.get('MINUTES', 10)); os.environ['NEXUS_TEST_DEADLINE'] = str(int(minutes * 60 + 600))
+    srv = synth.Site(synth.build(courses=7, top=2, depth=2, per_folder=4), latency=.01, port=8478); base = 'https://test.schoology.com:8478'
+    real = subprocess.Popen; subprocess.Popen = lambda a, **k: real([x for x in a if x != '--disable-gpu'], **k); c = cdp.CDP(tempfile.mkdtemp()); subprocess.Popen = real
+    try:
+        ext = c.send('Extensions.loadUnpacked', {'path': pkg})['id']; time.sleep(1.5); sw = c.attach(next(t for t in c.send('Target.getTargets')['targetInfos'] if t['type'] == 'service_worker' and ext in t['url'])['targetId'])
+        c.ev(sw, "chrome.storage.local.set({'nx:settings':{onboarded:true,agreement:{v:1,at:Date.now()},mode:'redesigned',themeId:'neon-alley'}}).then(()=>1)"); c.send('Target.detachFromTarget', {'sessionId': sw})
+        tabs, front = [], {}
+        def visit(s): c.send('Target.activateTarget', {'targetId': front[s]}); c.ev(s, VISIT)      # a hidden tab's timers are slowed by Chrome
+        for i in range(8):
+            g = c.send('Target.createTarget', {'url': base + '/home'})['targetId']; s = c.attach(g); c.send('Performance.enable', session=s); tabs.append(s); front[s] = g; time.sleep(1)
+        time.sleep(25)      # the first reading
+        VISIT = "(async()=>{for(const v of ['home','courses','assignments','calendar','grades','search','library','settings']){location.hash='#nexus/'+v;await new Promise(z=>setTimeout(z,60))}location.hash='#nexus/home';return 1})()"
+        def heap(s): c.send('HeapProfiler.collectGarbage', session=s); return next(m['value'] for m in c.send('Performance.getMetrics', session=s)['metrics'] if m['name'] == 'JSHeapUsedSize') / 1048576
+        def procs(): return {p['id']: (p['type'], p['cpuTime']) for p in c.send('SystemInfo.getProcessInfo')['processInfo']}
+        def sample(name):
+            hs = [heap(s) for s in tabs]; time.sleep(2); a = procs(); time.sleep(10); b = procs(); size, load = {}, {}
+            for i, (k, v) in b.items(): size[k] = size.get(k, 0) + (footprint(i) or 0); load[k] = load.get(k, 0) + (v - a.get(i, (k, v))[1]) * 10
+            res[name] = {'page memory, 8 tabs, MB': round(sum(hs), 1), 'processes, MB': {k: round(v) for k, v in size.items() if k in ('renderer', 'GPU', 'browser')}, 'at rest, % of a core': {k: round(v, 1) for k, v in load.items() if k in ('renderer', 'GPU', 'browser')}}
+        n = 0; [visit(s) for s in tabs]; sample('after the first round'); d = [c.send('Memory.getDOMCounters', session=s) for s in tabs]; res['elements and listeners at first, 8 tabs'] = [sum(x[k] for x in d) for k in ('documents', 'nodes', 'jsEventListeners')]; end = time.time() + minutes * 60; part = time.time() + minutes * 20
+        while time.time() < end:
+            for i, s in enumerate(tabs):
+                visit(s); n += 8
+                if (n // 8) % 8 == i: c.send('Page.navigate', {'url': base + '/home'}, session=s); time.sleep(.6)
+            if time.time() > part and part: sample('after %d screens' % n); part = time.time() + minutes * 20 if end - time.time() > minutes * 25 else 0
+        sample('after %d screens' % n); d = [c.send('Memory.getDOMCounters', session=s) for s in tabs]; res['elements and listeners held, 8 tabs'] = [sum(x[k] for x in d) for k in ('documents', 'nodes', 'jsEventListeners')]
+        for s in tabs: c.send('Memory.simulatePressureNotification', {'level': 'critical'}, session=s)      # what Chrome keeps only because there is room goes now
+        time.sleep(5); sample('the same, asked by the system to give memory back')
+    finally: c.close(); srv.stop()
+
 def desk():
     app = REPO + '/NexusDesk/build/DerivedData/Build/Products/Release/Nexus Desk.app'; binary = app + '/Contents/MacOS/Nexus Desk'; home = tempfile.mkdtemp(prefix='nexus-perf-')
     pids = lambda: [int(x) for x in sh('pgrep', '-f', binary).split()]
@@ -164,9 +197,9 @@ def mobile():
         sh('xcrun', 'simctl', 'terminate', u, ident)
         if mine: sh('xcrun', 'simctl', 'shutdown', u)
 
-{'extension': extension, 'desk': desk, 'mobile': mobile, 'scrolling': scrolling}[WHAT]()
+{'extension': extension, 'desk': desk, 'mobile': mobile, 'scrolling': scrolling, 'soak': soak}[WHAT]()
 load = [round(load0, 1), round(os.getloadavg()[0], 1)]
-out = {'product': WHAT, 'version': version['extension']['public'] if WHAT in ('extension', 'scrolling') else sh(sys.executable, '-I', REPO + '/scripts/version.py', 'get', WHAT).strip(), 'commit': sh('git', '-C', REPO, 'rev-parse', '--short', 'HEAD').strip(),
+out = {'product': WHAT, 'version': version['extension']['public'] if WHAT in ('extension', 'scrolling', 'soak') else sh(sys.executable, '-I', REPO + '/scripts/version.py', 'get', WHAT).strip(), 'commit': sh('git', '-C', REPO, 'rev-parse', '--short', 'HEAD').strip(),
        'mac': sh('sysctl', '-n', 'machdep.cpu.brand_string').strip() + ', macOS ' + platform.mac_ver()[0], 'load before and after': load, 'usable': load[0] < 5, 'results': res}
 print('load %s%s' % (load, '' if load[0] < 5 else '   THE MAC WAS BUSY: do not use these numbers'))
 if OUT: json.dump(out, open(OUT, 'w'), indent=1)

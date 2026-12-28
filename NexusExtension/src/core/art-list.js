@@ -28,7 +28,7 @@
       {"id": "art-meadow", "name": "meadow", "title": "Poppy meadow", "category": "Botanical", "collection": "botanical", "tags": "flowers grass wind field red spring"},
       {"id": "art-chrome", "name": "chrome", "title": "Chrome", "category": "Retro Computing", "collection": "retro", "tags": "spheres checkerboard raytraced 80s pink vaporwave"},
       {"id": "art-vector-hills", "name": "vector-hills", "title": "Vector hills", "category": "Retro Computing", "collection": "retro", "tags": "wireframe green grid terrain sun arcade"},
-      {"id": "art-desktop-95", "name": "desktop-95", "title": "Desktop ’95", "category": "Retro Computing", "collection": "retro", "tags": "windows computer teal plasma cursor 90s"},
+      {"id": "art-desktop-95", "name": "desktop-95", "title": "Beige Box", "category": "Retro Computing", "collection": "retro", "tags": "computer desktop 95 teal plasma cursor 90s"},
       {"id": "art-home-row", "name": "home-row", "title": "Home row", "category": "Retro Computing", "collection": "retro", "tags": "keyboard keys mechanical typing rgb"},
       {"id": "art-mixtape", "name": "mixtape", "title": "Mixtape", "category": "Retro Computing", "collection": "retro", "tags": "cassette music tape stripes 80s orange"},
       {"id": "art-bulb-wall", "name": "bulb-wall", "title": "Bulb wall", "category": "Retro Computing", "collection": "retro", "tags": "heart love lights marquee dots amber display"},

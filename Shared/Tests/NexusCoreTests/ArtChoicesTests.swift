@@ -9,6 +9,13 @@ final class ArtChoicesTests: XCTestCase {
         XCTAssertEqual(made.count, 32); XCTAssertEqual(made.compactMap(\.art).count, 32); XCTAssertEqual(Set(made.compactMap { $0.art?.name }).count, 32)
         for c in ArtLibrary.collections { XCTAssertGreaterThanOrEqual(ArtLibrary.search(collection: c.id).count, 5, c.name); XCTAssertEqual(ArtLibrary.themes(collection: c.id).count, 4, c.name) }
     }
+    /// Two themes got names of our own in build 66. What people saved points at the ids, which stay.
+    func testRenamedThemesAreStillFoundByWhatWasSaved() {
+        for (id, name) in [("side-scroller", "Fox Run"), ("desktop-95", "Beige Box")] {
+            XCTAssertEqual(Themes.builtin.first { $0.id == id }?.name, name); XCTAssertEqual(Themes.builtin.first { $0.id == id }?.art?.name, id)
+        }
+        XCTAssertFalse((Themes.builtin.map(\.name) + ArtLibrary.all.map { $0.title + " " + $0.tags }).contains { $0.contains("World 1") || $0.contains("’95") || $0.contains("windows") })
+    }
     func testSearchFindsByAnyWordInAnyOrder() {
         XCTAssertTrue(ArtLibrary.search("rain city").contains { $0.name == "neon-alley" }); XCTAssertTrue(ArtLibrary.search("CITY rain").contains { $0.name == "neon-alley" })
         XCTAssertTrue(ArtLibrary.search("zzz").isEmpty); XCTAssertTrue(ArtLibrary.themes("botanical").allSatisfy { $0.art?.collection == "botanical" })

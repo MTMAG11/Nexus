@@ -87,6 +87,8 @@ class H(http.server.BaseHTTPRequestHandler):
         if page and u.path == '/assignment/8000002': page = course.assigned(page)
         # As at a real school: a course's own menu stands before the page in the document, and beside it on a wide screen.
         if page and u.path.startswith('/assignment/'): page = page.replace('<div id="main-inner">', '<div id="container"><div id="sidebar-left" style="float:left;width:220px">' + ''.join(f'<p><a href="/home">Course menu {i}</a></p>' for i in range(14)) + '</div><div id="main-inner">')
+        # A reading aid that the school's page pins to the right of the title, over its end where there is no room (seen on the real phone, 2026-12-28).
+        if page and u.path.startswith('/assignment/'): page = page.replace('<div id="center-top">', '<div id="center-top" style="position:relative"><div style="position:absolute;left:60px;top:4px;width:96px;height:32px"><button>Reading aid</button></div>', 1)
         if page: page = page.replace('<p>Study the map.</p>', '<p>Study the map.</p><div class="attachments"><a href="/attachment/5501/source/map.pdf">Map handout.pdf</a> <a href="/attachment/5502/source/rubric.pdf">Rubric.pdf</a></div>')
         if page is None: return self.out(404, '')
         if who == 'bob': page = page.replace('World History', 'Art History').replace('Read the chapter', 'Sketch a statue')

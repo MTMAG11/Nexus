@@ -29,17 +29,23 @@ esac
 if [ -x "$CHROME" ]; then
   # Every page has a browser and a profile of its own, so several run at once (JOBS, 4 by default).
   WORK="$(mktemp -d)"; PAGES="parser sync schedule cal look core ui page"
-  # shellcheck disable=SC2086,SC2016
-  export CHROME CHROME_FLAGS="${CHROME_FLAGS:-}" WORK
+  # Real time (tests/page.py) says for certain when a page is done. ui and page wait for minutes in all, so they try Chrome's fast
+  # clock first; that one can run out while a page waits for another thread, and then they too are run in real time.
+  # shellcheck disable=SC2016
+  export CHROME CHROME_FLAGS="${CHROME_FLAGS:-}" WORK FAST="${FAST-ui page}"
   run_pages() { xargs -P "${JOBS:-4}" -n 1 bash -c '
-    mkdir -p "$WORK/$0.profile"
-    perl -e "alarm 300; exec @ARGV" "$CHROME" --headless=new --disable-gpu --no-first-run --allow-file-access-from-files $CHROME_FLAGS --virtual-time-budget=600000 --user-data-dir="$WORK/$0.profile" --dump-dom "file://$PWD/tests/$0.test.html" > "$WORK/$0.html" 2>/dev/null
-    rm -rf "$WORK/$0.profile"'; }
+    case " $FAST " in *" $0 "*)
+      mkdir -p "$WORK/$0.profile"
+      # shellcheck disable=SC2086
+      perl -e "alarm 300; exec @ARGV" "$CHROME" --headless=new --disable-gpu --no-first-run --allow-file-access-from-files $CHROME_FLAGS --virtual-time-budget=600000 --user-data-dir="$WORK/$0.profile" --dump-dom "file://$PWD/tests/$0.test.html" > "$WORK/$0.html" 2>/dev/null
+      rm -rf "$WORK/$0.profile"
+      grep -qE "(^|<pre id=\"out\">)RESULT: [0-9]+ checks" "$WORK/$0.html" && exit 0
+      echo "$0: the fast clock ran out first. In real time, about a minute and a half." ;;
+    esac
+    python3 -I -B tests/page.py "$0" "$WORK/$0.html" 240' || true; }
   # A result begins its line; the page's own source, which is in the file too, does not.
   result_of() { grep -oE '(^|<pre id="out">)RESULT: [0-9]+ checks, [0-9]+ failures' "$WORK/$1.html" | head -1 | sed 's/<[^>]*>//'; }
   printf '%s\n' $PAGES | run_pages
-  # A browser that quit before the page was done says nothing about the page: once more, and said so. A page that fails is not run again.
-  for page in $PAGES; do if [ -z "$(result_of "$page")" ]; then echo "The browser ended before $page was done. Once more."; echo "$page" | run_pages; fi; done
   for page in $PAGES; do
     sed -n '/<pre id="out">/,/<\/pre>/p' "$WORK/$page.html" | sed 's/<[^>]*>//g'
     line="$(result_of "$page")"

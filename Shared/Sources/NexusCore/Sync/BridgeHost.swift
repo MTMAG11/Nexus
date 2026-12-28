@@ -93,6 +93,10 @@ public enum BridgeHost {
                               now: Date = Date()) -> Response {
         handle(message, beside: database, inbox: inbox, now: now) { FileManager.default.fileExists(atPath: database.path) ? try Store.snapshot(of: database) : AppData() }
     }
+    /// The same for an app that has everything in memory already. Reading it from the disk again held the phone's screen for a tenth of a second each time.
+    public static func handle(_ message: Data, holding data: AppData, beside database: URL, inbox: URL, now: Date = Date()) -> Response {
+        handle(message, beside: database, inbox: inbox, now: now) { data }
+    }
     /// The same from what somebody else has read: on a phone Safari's part of Nexus may not open the app's database (see `ExtensionShelf`).
     static func handle(_ message: Data, beside database: URL, inbox: URL, now: Date, reading: () throws -> AppData) -> Response {
         do {

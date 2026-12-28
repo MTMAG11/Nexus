@@ -25,7 +25,7 @@ extension MobileModel {
         if let a = answerInside(asked, who: who, home: home) { return (try? JSONSerialization.data(withJSONObject: a)).flatMap { try? JSONSerialization.jsonObject(with: lab.said($0)) as? [String: Any] } ?? none }
         #endif
         let inbox = home.appendingPathComponent("Inbox", isDirectory: true)
-        var r = BridgeHost.handle(raw, database: home.appendingPathComponent("nexus.sqlite"), inbox: inbox)
+        var r = BridgeHost.handle(raw, holding: store.data, beside: home.appendingPathComponent("nexus.sqlite"), inbox: inbox)
         if message["type"] as? String == "ping" { r.hub = store.data.syncLink?.account.scope; r.hubGrades = book.current?.readsGrades == true }      // whoever is signed in there is the account that is open here
         if ExtensionShelf.file(from: inbox, into: store, home: home, grades: book.current?.readsGrades == true) { reload(); syncSoon() }
         guard let out = try? JSONEncoder().encode(r), var o = try? JSONSerialization.jsonObject(with: lab.said(out)) as? [String: Any] else { return none }

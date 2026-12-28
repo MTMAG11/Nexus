@@ -1,13 +1,13 @@
 {
   "extension": {
-    "public": "1.4.16",
-    "manifest": "1.9.23",
+    "public": "1.4.17",
+    "manifest": "1.9.24",
     "stage": "development"
   },
   "native": {
     "target": "1.5.0",
-    "mobile": "0.8.7",
-    "build": 65,
+    "mobile": "0.8.8",
+    "build": 66,
     "stage": "development"
   },
   "milestones": {
@@ -145,6 +145,11 @@
         "version": "0.8.7",
         "date": "2026-12-28",
         "note": "Apple's privacy manifest in the app, its widgets and its Safari extension; the extension 1.4.16 inside"
+      },
+      {
+        "version": "0.8.8",
+        "date": "2026-12-28",
+        "note": "a Schoology page left behind another tab no longer keeps the phone awake; Schoology's reading aid no longer covers a title; small buttons with Button Shapes on"
       }
     ],
     "extension": [
@@ -237,6 +242,12 @@
         "date": "2026-12-28",
         "manifest": "1.9.23",
         "note": "ordinary Schoology pages carry about half of Nexus; the workspace's screens come when they are opened; tabs in the background wait until they are looked at"
+      },
+      {
+        "version": "1.4.17",
+        "date": "2026-12-28",
+        "manifest": "1.9.24",
+        "note": "a course's grade page and Settings say less and do more; themes Fox Run and Beige Box; pictures rest behind another tab of the phone's app"
       }
     ]
   },
@@ -455,6 +466,11 @@
       "build": 65,
       "date": "2026-12-28",
       "note": "Desk hears of news instead of looking every five seconds and leaves no picture of its window on the disk; Mobile 0.8.7"
+    },
+    {
+      "build": 66,
+      "date": "2026-12-28",
+      "note": "0.8.8: a Schoology page behind another tab comes to rest; the bridge answers from memory; themes Fox Run and Beige Box; extension 1.4.17 inside"
     }
   ],
   "history": [

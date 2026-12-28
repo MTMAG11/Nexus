@@ -45,7 +45,9 @@ mem['nx:settings'] = { onboarded: q.get('shot') !== 'onboarding', onboardingStep
 if (q.get('grades')) {   // made-up grade report: a percentage with its letter, a letter only, a percentage only (letter from the scale)
   const g = (percent, letter) => ({ percent, percentShown: percent === null ? '' : percent + '%', letter: letter || '' });
   const rep = [['101', g(97, 'A')], ['102', g(null, 'B+')], ['103', g(93.9, '')], ['104', g(90, 'A-')], ['105', g(84.25, '')], ['106', g(null, '')]];
-  mem['nx:grades:school.schoology.com|1'] = { fetchedAt: Date.now() - 300000, courses: rep.map(([id, grade]) => ({ id, title: id, grade, periods: [] })) };
+  const it = (title, score, max) => ({ id: title, title, score, max, letter: '', percentShown: '', exception: '', missing: false, pending: false, rubric: false });
+  const bio = { id: 'p1', name: 'Semester 2', grade: g(97, 'A'), items: [], categories: [{ id: 'c1', name: 'Tests', weight: 60, grade: g(96, 'A'), items: [it('Cell structure test', 48, 50)] }, { id: 'c2', name: 'Labs', weight: 40, grade: g(98.5, 'A'), items: [it('Microscope lab', 20, 20), it('Osmosis lab', 19.4, 20)] }] };
+  mem['nx:grades:school.schoology.com|1'] = { fetchedAt: Date.now() - 300000, courses: rep.map(([id, grade]) => ({ id, title: id, grade, periods: id === '101' && q.get('scores') ? [bio] : [] })) };
   mem['nx:settings'] = { ...mem['nx:settings'], grades: { display: q.get('display') || 'original' } };
   mem[dataKey] = { ...mem[dataKey], gpaConfig: { scaleConfirmed: q.get('scale') !== 'unconfirmed' } };
 }

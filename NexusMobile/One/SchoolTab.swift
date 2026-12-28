@@ -59,7 +59,7 @@ private struct InSchool: View {
         @Bindable var f = browser.files
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                Button { browser.web?.goBack() } label: { Image(systemName: "chevron.left").font(.body.weight(.semibold)).frame(width: 44, height: 44) }.opacity(browser.canGoBack ? 1 : 0).disabled(!browser.canGoBack).accessibilityLabel("Back").accessibilityIdentifier("page-back")
+                Button { browser.web?.goBack() } label: { Image(systemName: "chevron.left").font(.body.weight(.semibold)).frame(width: 44, height: 44) }.buttonStyle(SmallButton()).opacity(browser.canGoBack ? 1 : 0).disabled(!browser.canGoBack).accessibilityLabel("Back").accessibilityIdentifier("page-back")
                 Text(name).font(.headline).foregroundStyle(look.ink).lineLimit(1).frame(maxWidth: .infinity).accessibilityIdentifier("school-title")
                 Menu {
                     if browser.isCourse { Section { Button("Course Notifications", systemImage: "bell.badge") { browser.courseNotifications() }.accessibilityIdentifier("course-notifications") } }
@@ -83,7 +83,7 @@ private struct InSchool: View {
                         Button("Extension settings", systemImage: "gearshape") { browser.show("settings") }
                         Button("Reload", systemImage: "arrow.clockwise") { browser.again() }
                     }
-                } label: { Image(systemName: "ellipsis.circle").font(.title3).frame(width: 44, height: 44) }.menuOrder(.fixed).accessibilityLabel("More of Schoology").accessibilityIdentifier("school-more")
+                } label: { Image(systemName: "ellipsis").font(.body.weight(.semibold)).frame(width: 44, height: 44) }.menuStyle(.button).buttonStyle(SmallButton()).menuOrder(.fixed).accessibilityLabel("More of Schoology").accessibilityIdentifier("school-more")
             }
             .padding(.horizontal, 4)
             SchoolWebPage(ground: look.ground)

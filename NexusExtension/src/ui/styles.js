@@ -132,7 +132,7 @@
 .nx .rail .logo{width:36px;height:36px;margin:4px auto 10px;border-radius:var(--r);background:var(--nx-accent);color:var(--nx-on-accent,#fff);display:grid;place-items:center;font-weight:800;font-size:19px;text-decoration:none}
 .nx .rail .ritem{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:calc(var(--r) + 4px);color:inherit;text-decoration:none;background:none;border:0;cursor:pointer;font-size:11px;line-height:1.15;opacity:.82;text-align:center;width:100%}
 .nx .rail .ritem:hover{opacity:1;background:color-mix(in srgb,var(--nx-sidebar-text) 12%,transparent)}
-.nx .rail .ritem[aria-current=page],.nx .rail .ritem[aria-pressed=true]{opacity:1;background:color-mix(in srgb,var(--nx-sidebar-text) 20%,transparent);font-weight:650}
+.nx .rail .ritem[aria-current=page],.nx .rail .ritem[aria-pressed=true]{opacity:1;background:color-mix(in srgb,var(--nx-sidebar-text) 20%,transparent);font-weight:650;letter-spacing:-.02em}
 .nx .rail .grow{flex:1;min-height:8px}
 @media (max-width:760px){.nx .rail .ritem span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.nx .rail .logo{width:34px;height:34px}}
 
@@ -492,6 +492,7 @@
 @media (min-width:640px){.nx .readings td:first-child{white-space:nowrap}}
 /* Settings & Overview ruled sections */
 .nx .settings .card,.nx .overview .card,.nx .ruled-sec{background:transparent;box-shadow:none;border-width:1px 0 0;border-style:solid;border-color:var(--nx-border);border-radius:0;padding:calc(16px*var(--s)) 0}
+.nx .settings>div>.stack>.card:first-child,.nx .settings>div>.card:first-child{border-top-width:0}
 .nx .settings .card h2,.nx .ruled-sec h2{font-size:1.02em}
 .nx .settings .stack>.field>select,.nx .settings .stack>.field>input[type=text]{max-width:420px}
 .nx .settings .field.sl{max-width:520px}

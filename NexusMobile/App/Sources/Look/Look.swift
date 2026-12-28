@@ -69,6 +69,17 @@ private struct SystemDarkKey: EnvironmentKey { static let defaultValue = false }
 extension EnvironmentValues { var systemIsDark: Bool { get { self[SystemDarkKey.self] } set { self[SystemDarkKey.self] = newValue } } }
 extension EnvironmentValues { var look: Look { get { self[LookKey.self] } set { self[LookKey.self] = newValue } } }
 
+/// A button that is one small sign or word. With Button Shapes on, iOS puts a filled lozenge around the whole touch area of a plain one, which in a
+/// corner is a blob half as wide as the title; this draws a thin outline there instead, and nothing without the setting.
+struct SmallButton: ButtonStyle {
+    @Environment(\.accessibilityShowButtonShapes) private var shapes
+    @Environment(\.look) private var look
+    var inset: CGFloat = 4
+    func makeBody(configuration c: Configuration) -> some View {
+        c.label.foregroundStyle(look.accent).contentShape(Rectangle()).background { if shapes { Capsule().strokeBorder(look.quiet, lineWidth: 1).padding(inset) } }.opacity(c.isPressed ? 0.5 : 1)
+    }
+}
+
 /// The one box on a screen. Never one inside another.
 struct Panel<Content: View>: View {
     @Environment(\.look) private var look

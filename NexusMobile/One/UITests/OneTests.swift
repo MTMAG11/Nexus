@@ -109,7 +109,7 @@ final class OneTests: PhoneCase {
     }
     func testPagesOpenWhereTheyFit() {
         enter(); press("row-Map quiz prep"); press("open-school"); XCTAssertTrue(app.tabBars.buttons["Schoology"].wait(for: \.isSelected, toEqual: true, timeout: 5)); web("Study the map", 25); XCTAssertFalse(app.buttons["Close"].exists)
-        let says = app.webViews.staticTexts["Study the map."].firstMatch, menu = app.webViews.links["Course menu 0"].firstMatch; XCTAssertTrue(says.isHittable, "the work itself, without scrolling"); XCTAssertGreaterThan(menu.frame.minY, says.frame.maxY, "the course's menu comes after it"); shot("page-in-tab")
+        let says = app.webViews.staticTexts["Study the map."].firstMatch, menu = app.webViews.links["Course menu 0"].firstMatch; XCTAssertTrue(says.isHittable, "the work itself, without scrolling"); XCTAssertGreaterThan(menu.frame.minY, says.frame.maxY, "the course's menu comes after it"); let aid = app.webViews.buttons["Reading aid"].firstMatch, name = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Map quiz prep")).firstMatch; XCTAssertTrue(aid.exists && name.exists); XCTAssertFalse(aid.frame.insetBy(dx: 1, dy: 1).intersects(name.frame), "a tool the school pins to the title does not cover it"); shot("page-in-tab")
         tab("Tasks"); XCTAssertTrue(app.buttons["edit"].waitForExistence(timeout: 5), "back leads to the assignment")
     }
     func testLooksFollowInBothDirections() {

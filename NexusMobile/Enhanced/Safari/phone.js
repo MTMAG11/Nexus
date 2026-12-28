@@ -32,6 +32,7 @@ html body{-webkit-text-size-adjust:100%;min-width:0!important}
 .popups-box{left:8px!important;right:8px!important;width:auto!important;min-width:0!important;max-width:none!important;margin-left:0!important;box-sizing:border-box}
 .popups-box *{max-width:100%!important;box-sizing:border-box}
 [data-nexus-wide]{display:block!important;overflow-x:auto!important;max-width:100%!important}
+[data-nexus-below]{position:static!important;float:none!important;transform:none!important;margin:6px 0!important;width:max-content!important;max-width:100%!important}
 [data-nexus-narrow]{min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
 /* Boxes inside boxes: a third of a phone's width went to their edges. Seen on a real course page, 2026-12-27. */
 #container,#main-content-wrapper,#main:has(>#main-inner),#main #right-column,#right-column:has(>#right-column-inner){padding-left:0!important;padding-right:0!important}
@@ -105,6 +106,16 @@ html[data-nexus-app][data-nexus-mode] body,html[data-nexus-app][data-nexus-rail]
     due = 0; if (html.hasAttribute('data-nexus-open') || window.innerWidth > 760) return;
     const w = window.innerWidth, wide = (e) => e.getBoundingClientRect().right > w + 1;
     for (const t of document.querySelectorAll('#main table:not([data-nexus-wide]),.popups-box table:not([data-nexus-wide]),#main pre:not([data-nexus-wide])')) if (wide(t) && !t.closest('[data-nexus-wide],[contenteditable]')) t.setAttribute('data-nexus-wide', '');
+    // A tool pinned to the right of a title has room there on a desk. Here the title runs under it: the tool gets a line of its own. Seen on the real
+    // phone, 2026-12-28, with the school's reading aid on an assignment.
+    const title = document.querySelector('#center-top h1, #main h1, .page-title');
+    if (title) {
+      const words = document.createRange(); words.selectNodeContents(title); const lines = [...words.getClientRects()];
+      for (const e of document.querySelectorAll('#center-top *, #main-inner > *, #main > *')) {
+        if (e.hasAttribute('data-nexus-below') || title.contains(e) || e.contains(title) || !/absolute|fixed/.test(getComputedStyle(e).position)) continue;
+        const r = e.getBoundingClientRect(); if (r.width && lines.some((l) => l.right > r.left + 1 && l.left < r.right - 1 && l.bottom > r.top + 1 && l.top < r.bottom - 1)) e.setAttribute('data-nexus-below', '');
+      }
+    }
     if (document.documentElement.scrollWidth <= w + 1) return;
     let left = 1500;
     for (const e of document.querySelectorAll('#main div,#main form,#main section,#main fieldset,#main ul,#main input,#main textarea,#main iframe,#right-column div')) {
