@@ -56,7 +56,9 @@ struct WholePost: Codable { var found = false, text = "", links: [MaterialItem.P
 struct NotePage: Codable {
     struct Note: Codable, Hashable, Identifiable { var id: String, text: String, when: String, day: String, url: String, kind: String, title: String? = nil, verb: String? = nil, place: String? = nil, course: String? = nil }
     var found = false, items: [Note] = [], unread = 0, more: String? = nil
+    var withoutGrades: NotePage { var p = self; p.items.removeAll(where: \.isGrade); return p }
 }
+extension NotePage.Note { var isGrade: Bool { kind == "grade" } }
 struct MessagePage: Codable {
     struct Message: Codable, Hashable, Identifiable { var id: String, title: String, text: String, who: String, when: String, url: String, isNew: Bool? = nil }
     var found = false, items: [Message] = [], unread = 0, more: String? = nil
@@ -74,7 +76,11 @@ struct PageShelf {
         if !fm.fileExists(atPath: folder.path) { try? fm.createDirectory(at: folder, withIntermediateDirectories: true); var u = folder, v = URLResourceValues(); v.isExcludedFromBackup = true; try? u.setResourceValues(v) }
         if let d = try? JSONEncoder().encode(Kept(at: at, page: page)) { try? d.write(to: file(name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]); FilePermissions.restrict(file(name)) }
     }
-    func forgetGrades() { for u in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] where u.lastPathComponent.hasPrefix("grades-") { try? FileManager.default.removeItem(at: u) } }
+    /// Grades, and what teachers said about handed-in work, which often names one. A line that a grade was posted goes too.
+    func forgetGrades() {
+        for u in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] where ["grades-", "handed-"].contains(where: u.lastPathComponent.hasPrefix) { try? FileManager.default.removeItem(at: u) }
+        if let k = read("notifications", NotePage.self), k.page.items.contains(where: \.isGrade) { keep(k.page.withoutGrades, "notifications", at: k.at) }
+    }
     static func materials(_ course: String, _ folder: String?) -> String { "materials-\(course)" + (folder.map { "-\($0)" } ?? "") }
     static func grades(_ course: String) -> String { "grades-\(course)" }
 }
@@ -135,7 +141,12 @@ struct MaterialFound: Identifiable {
 
     /// Whom a page is asked for, and by which permission. An answer that comes when this no longer holds is nobody's: it is neither shown nor kept.
     struct Ticket: Hashable { var account: UUID, session: UUID?, grades: Int? }
-    func ticket(_ kind: String) -> Ticket? { model.flatMap { m in m.book.current.map { Ticket(account: $0.id, session: $0.webSession, grades: kind == "grades" ? m.gradesTakenBack : nil) } } }
+    func ticket(_ kind: String) -> Ticket? { model.flatMap { m in m.book.current.map { Ticket(account: $0.id, session: $0.webSession, grades: Self.graded.contains(kind) ? m.gradesTakenBack : nil) } } }
+    /// Pages that say how the student did: the grade report, and what the teacher wrote on handed-in work.
+    private static let graded: Set = ["grades", "submission"]
+    var mayReadGrades: Bool { model?.book.current?.readsGrades == true }
+    /// A page as the student allows it at this moment: without their grades, nothing says that one was posted.
+    func allowed<T>(_ p: T) -> T { if !mayReadGrades, let n = p as? NotePage, let out = n.withoutGrades as? T { return out }; return p }
     func holds(_ t: Ticket) -> Bool {
         guard let m = model, let a = m.book.current, a.id == t.account, a.webSession == t.session else { return false }
         return t.grades == nil || a.readsGrades && t.grades == m.gradesTakenBack
@@ -166,7 +177,7 @@ struct MaterialFound: Identifiable {
     @ObservationIgnored var testAnswer: (@MainActor (String, String) async throws -> String)?
     func ask<T: Codable>(_ kind: String, _ url: String, _ t: T.Type, preview: String = "", for asked: Ticket? = nil) async throws -> T {
         guard let ticket = asked ?? ticket(kind) else { throw SchoolProblem.signedOut }
-        do { let p = try await answer(kind, url, t, preview, ticket); guard holds(ticket) else { throw CancellationError() }; return p }
+        do { let p = try await answer(kind, url, t, preview, ticket); guard holds(ticket) else { throw CancellationError() }; return allowed(p) }
         catch { throw holds(ticket) ? error : CancellationError() }         // why it failed no longer concerns anybody either
     }
     private func answer<T: Codable>(_ kind: String, _ url: String, _ t: T.Type, _ preview: String, _ ticket: Ticket) async throws -> T {
@@ -214,7 +225,8 @@ struct MaterialFound: Identifiable {
         // Two students of one course ask for a page of the same name: it is another page all the same.
         let ticket = pages.ticket(kind), mine = Asked(name: name, ticket: ticket)
         if asked != mine { clear(); asked = mine }
-        if page == nil, let k = pages.shelf?.read(name, T.self) { page = k.page; at = k.at }
+        if let ticket, !pages.holds(ticket) { clear(); return }      // not even what was kept: the permission is gone
+        if page == nil, let k = pages.shelf?.read(name, T.self) { page = pages.allowed(k.page); at = k.at }
         guard let url, let ticket, pages.canAsk, loading != mine, force || at.map({ now.timeIntervalSince($0) > 300 }) ?? true else { return }
         loading = mine; defer { if loading == mine { loading = nil } }
         let shelf = pages.shelf                     // the account may be another one by the time the page is here

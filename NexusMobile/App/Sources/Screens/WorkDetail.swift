@@ -87,7 +87,7 @@ struct AssignmentScreen: View {
                         } } }
                     }
                     // What the teacher wrote on what was handed in, then what was written under the assignment itself.
-                    if let h = handed.page, !h.items.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "Feedback").padding(.horizontal, 4); TalkList(items: h.items) { open($0.absoluteString, title: $1) } page: { if let u = live.page?.newest { open(u, title: a.title) } } }.accessibilityElement(children: .contain).accessibilityIdentifier("feedback") }
+                    if model.pages.mayReadGrades, let h = handed.page, !h.items.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "Feedback").padding(.horizontal, 4); TalkList(items: h.items) { open($0.absoluteString, title: $1) } page: { if let u = live.page?.newest { open(u, title: a.title) } } }.accessibilityElement(children: .contain).accessibilityIdentifier("feedback") }
                     if let r = live.page?.criteria, !r.isEmpty { RubricPanel(rows: r) { if let u = a.url { open(u, title: a.title) } } }
                     if !a.notes.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "My notes").padding(.horizontal, 4); Panel { Text(a.notes).textSelection(.enabled) } } }
                     if let t = live.page?.talk, !t.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "Comments", count: t.count).padding(.horizontal, 4); TalkList(items: t, fold: 6) { open($0.absoluteString, title: $1) } page: { if let u = a.url { open(u, title: a.title) } } } }
@@ -111,7 +111,7 @@ struct AssignmentScreen: View {
                 .padding(.horizontal, 16).padding(.vertical, 8).background(look.ground)
             }
             .sheet(isPresented: $editing) { AssignmentEditor(base: a) }
-            .task(id: id) {
+            .task(id: "\(id) \(model.pages.mayReadGrades)") {
                 guard let n = a.schoologyID, let u = a.url, SchoolSession.isSchool(URL(string: u)), !isTalk(a) else { return }
                 await live.show("work-\(n)", "assignment", u, model.pages, preview: a.details) { $0.found }
                 if let last = live.page?.newest { await handed.show("handed-\(n)", "submission", last, model.pages) { $0.found } }
@@ -122,7 +122,7 @@ struct AssignmentScreen: View {
     private func standing(_ a: Assignment) -> Assignment.Standing { a.standing(now: model.now, calendar: model.calendar) }
     /// What the teacher wrote beside the score, from the grade report as it was last read.
     private func comment(_ a: Assignment) -> String? {
-        guard model.book.current?.readsGrades != false, let n = a.schoologyID, !n.isEmpty, let c = model.course(a.courseID)?.sections.first, let r = model.pages.shelf?.read(PageShelf.grades(c), GradePage.self)?.page.course else { return nil }
+        guard model.pages.mayReadGrades, let n = a.schoologyID, !n.isEmpty, let c = model.course(a.courseID)?.sections.first, let r = model.pages.shelf?.read(PageShelf.grades(c), GradePage.self)?.page.course else { return nil }
         let items = r.periods.flatMap { $0.items + $0.categories.flatMap(\.items) }; return items.first { $0.assignmentId == n }?.comment.flatMap { $0.isEmpty ? nil : $0 }
     }
     private func isTalk(_ a: Assignment) -> Bool { a.url?.contains("/discussion/") == true }

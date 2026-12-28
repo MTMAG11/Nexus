@@ -84,7 +84,7 @@ struct InboxScreen: View {
 
     // MARK: Notifications
     @ViewBuilder private var notifications: some View {
-        let items = notes.page?.items ?? [], days = items.reduce(into: [String]()) { if $0.last != $1.day { $0.append($1.day) } }
+        let items = (notes.page?.items ?? []).filter { !$0.isGrade || model.pages.mayReadGrades }, days = items.reduce(into: [String]()) { if $0.last != $1.day { $0.append($1.day) } }
         PageState(problem: notes.problem, at: notes.at, isLoading: notes.isLoading, isEmpty: items.isEmpty)
         ForEach(days, id: \.self) { d in
             VStack(alignment: .leading, spacing: 6) {

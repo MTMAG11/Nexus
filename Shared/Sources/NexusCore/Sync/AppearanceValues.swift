@@ -244,8 +244,10 @@ public enum LookSync {
         guard let host = data.syncLink?.account.host else { return }
         shareZone(before: before.preferences, &data, account: account, replica: replica, now: now, newest: &newest)
         let changedCourses = before.courses != data.courses, changedLook = before.preferences.look != data.preferences.look, changedPresets = before.presets != data.presets
-        guard changedCourses || changedLook || changedPresets else { return }
         let values = registers(data, account)
+        // The usual picture, chosen on purpose: the course looks as before, and only what is known about it has changed (see `choseCovers`).
+        let chosen = Set(before.sharedValues.filter { $0.account == account && $0.field == "cover" && $0.at.ms == 0 && values["\($0.key)|cover"] == nil }.map(\.key))
+        guard changedCourses || changedLook || changedPresets || !chosen.isEmpty else { return }
         var changed: [WireValue] = []
         func stamp(_ key: String, _ was: [String: JSONValue], _ now_: [String: JSONValue], isNew: Bool) {
             for f in Set(was.keys).union(now_.keys).sorted() {
@@ -265,6 +267,9 @@ public enum LookSync {
                 guard let old = had[c.id], old != c, let n = number(of: c), let key = courseKey(host: host, number: n) else { continue }
                 stamp(key, fields(old), fields(c), isNew: false)
             }
+        }
+        for c in chosen.isEmpty ? [] : data.courses {
+            for n in c.schoologyIDs ?? [] { if let key = courseKey(host: host, number: n), chosen.contains(key), !changed.contains(where: { $0.key == key && $0.field == "cover" }) { stamp(key, [:], ["cover": fields(c)["cover"] ?? .null], isNew: true) } }
         }
         if changedLook, let now_ = data.preferences.look {
             let was = fields(before.preferences.look)

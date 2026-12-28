@@ -230,10 +230,11 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
         let s = try Store(url: home.appendingPathComponent("nexus.sqlite"))
         try FullRestore.recover(s, home: home)                      // a restore that was broken off is finished or undone before anything is shown
         // Not merely because the app was started: what was asked for again in an hour, and a running timer's end, were set by the last one.
-        let another = a.id != book.currentID; if another { pages.close(); reminders.clear(); showsSettings = false }
+        let another = a.id != book.currentID; if another { pages.close(); messages.clear(); reminders.clear(); showsSettings = false }
         try? DeviceExchange.settle(s, home: home)                   // if it cannot now, the exchange refuses to send until it can
         // The first alpha took the place where the phone was for the school's and did not say so. A zone that was chosen says when.
         if a.kind != .sample, s.data.preferences.schoolTimeZone != nil, s.data.preferences.schoolTimeZoneGuessed == nil, s.data.preferences.schoolTimeZoneAt == nil { try? s.mutate(stamping: false) { $0.preferences.schoolTimeZoneGuessed = true } }
+        if !a.readsGrades { PageShelf(home).forgetGrades() }        // feedback was kept without permission until 0.8.1
         store = s; self.home = home; let timer = focus; focus = FocusTimer.load(home); if another, timer != nil || focus != nil { FocusAlert.set(focus); let t = focus; Task { await Live.show(t) } }; showsLocalTime = false; notice = nil
         school = SchoolState(); school.lastRead = s.data.syncRuns.filter { $0.status != .failed }.map(\.date).max(); school.isUnfinished = SchoolState.wasBrokenOff(home); sync = SyncState(); sync.load(a); resumeJoining(a.id)
         reload(); if another { Task { await showClasses() } }         // the other one's day does not stay on the lock screen
@@ -289,7 +290,8 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
         if book.currentID == id { store = nil; home = nil; AppPaths.home = nil; data = AppData(); grades = [:]; focus = nil; FocusAlert.set(nil); derive(); reminders.clear(); leaveGlance(); await Live.show(nil as FocusTimer?); await showClasses() }
         for n in Secrets.Name.allCases { try? Secrets.write(nil, n, id) }
         SyncState.forget(id); leaveSafari(a.school)
-        if let w = a.webSession { await SchoolSession.forget(w) }
+        // Said before it is done, so nothing opens it again meanwhile.
+        if let w = a.webSession { if let i = book.accounts.firstIndex(where: { $0.id == id }) { book.accounts[i].webSession = nil; try? book.save() }; await SchoolSession.forget(w) }
         AccountBook.clearCopies()
         do { if FileManager.default.fileExists(atPath: AccountBook.home(id).path) { try FileManager.default.removeItem(at: AccountBook.home(id)) } } catch { notice = Notice(text: "Some of that account’s files could not be deleted. \(error.localizedDescription)") }
         book.accounts.removeAll { $0.id == id }

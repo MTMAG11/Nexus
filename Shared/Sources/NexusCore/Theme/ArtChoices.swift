@@ -85,6 +85,13 @@ public extension AppData {
         for v in sharedValues where v.field == "cover" && v.at.ms == 0 && v.account == account.scope && keys.contains(v.key) { if case .string(let s) = v.value { return s } }
         return nil
     }
+    /// Somebody chose these courses' pictures, and it may be the very one they had without choosing. That it was only the usual one is forgotten here;
+    /// `LookSync.capture` then stamps the choice like any other, so nothing usual and no theme takes its place, on any device.
+    mutating func choseCovers(of ids: Set<UUID>) {
+        guard let account = syncLink?.account else { return }
+        let keys = Set(courses.filter { ids.contains($0.id) && $0.cover?.isEmpty == false }.flatMap { $0.schoologyIDs ?? [] }.compactMap { LookSync.courseKey(host: account.host, number: $0) })
+        sharedValues.removeAll { $0.field == "cover" && $0.at.ms == 0 && $0.account == account.scope && keys.contains($0.key) }
+    }
     /// Whether somebody chose this course's picture. The usual one is not a choice: a theme may bring another, and plain colours may replace it.
     func hasOwnCover(_ c: Course) -> Bool { guard let s = c.cover, !s.isEmpty else { return false }; return usualCover(of: c) != s }
     /// The pictures a theme would give to courses without one of their own.
@@ -92,6 +99,7 @@ public extension AppData {
     /// Puts a picture (`lib:…` or `asset:…`) on courses and, if wanted, behind every page of the theme in use.
     mutating func place(_ ref: String, on ids: Set<UUID>, focus: ArtFocus = ArtFocus(), behindPages: Bool = false, systemIsDark: Bool = false) {
         for i in courses.indices where ids.contains(courses[i].id) { courses[i].cover = ref; courses[i].coverArt = nil; courses[i].coverStyle = focus.style() }
+        choseCovers(of: ids)
         guard behindPages else { return }
         var l = preferences.look ?? LookState(); let now = Themes.resolve(look: l, presets: presets, systemIsDark: systemIsDark)
         var tw: [String: JSONValue] = [:], b: [String: JSONValue] = [:]

@@ -85,6 +85,25 @@ final class LookSyncTests: XCTestCase {
         XCTAssertEqual(d.courses[0].cover, "lib:px-ramen")
     }
 
+    /// The picture a course has anyway, chosen on purpose, was taken for nobody's choice: a theme replaced it, and no other device heard of it (review of 2026-12-28).
+    func testChoosingTheUsualPictureIsAChoice() throws {
+        var d = linked(); let usual = WireValue(key: "crs:\(host)/7100", field: "cover", value: .string("lib:px-aurora"), at: Stamp(ms: 0, by: "ext-1")), theme = Themes.builtin.first { $0.id == "hanami" }!
+        func hear(_ v: [WireValue], _ d: inout AppData) { XCTAssertTrue(SharedSync.receive(SyncBatch(account: account, replica: "ext-1", link: false, values: v), in: &d, replica: "desk-1", now: Date())) }
+        hear([usual], &d); let before = d, id = d.courses[0].id; var newest: Stamp?
+        d.place("lib:px-aurora", on: [id]); XCTAssertTrue(d.hasOwnCover(d.courses[0]))
+        LookSync.capture(before: before, after: &d, account: account.scope, replica: "desk-1", now: Date(), newest: &newest)
+        let said = d.sharedValues.filter { $0.key == usual.key && $0.field == "cover" }
+        XCTAssertEqual(said.map(\.value), [.string("lib:px-aurora")]); XCTAssertGreaterThan(said.first?.at.ms ?? 0, 0, "a real choice, told to the other devices")
+        // The browser says again what is usual, with another picture by now, and a theme dresses the courses: neither touches it.
+        hear([WireValue(key: usual.key, field: "cover", value: .string("lib:px-whale"), at: Stamp(ms: 0, by: "ext-2"))], &d); d.wear(theme, dressing: true)
+        XCTAssertEqual(d.courses[0].cover, "lib:px-aurora"); XCTAssertTrue(d.hasOwnCover(d.courses[0]))
+        // Another device that only knew the usual one learns that it was chosen.
+        var other = before; hear(said.map(\.wire), &other); XCTAssertTrue(other.hasOwnCover(other.courses[0]))
+        // Taking it off again is a choice too, and a change of anything else is not one about the picture.
+        var named = before; named.courses[0].nickname = "Hist"; LookSync.capture(before: before, after: &named, account: account.scope, replica: "desk-1", now: Date(), newest: &newest); XCTAssertFalse(named.hasOwnCover(named.courses[0]))
+        let on = d; d.courses[0].cover = nil; LookSync.capture(before: on, after: &d, account: account.scope, replica: "desk-1", now: Date(), newest: &newest); XCTAssertFalse(d.hasOwnCover(d.courses[0])); XCTAssertNil(d.courses[0].cover)
+    }
+
     func testTheBackgroundPictureCopyArrivesInTheLook() throws {
         var d = linked(); let id = String(repeating: "b", count: 24)
         let v = WireValue(key: "app:look", field: "backgroundArt", value: .string("asset:" + id), at: Stamp(ms: 0, by: "ext-1"))

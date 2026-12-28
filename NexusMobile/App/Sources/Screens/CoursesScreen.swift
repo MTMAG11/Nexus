@@ -83,6 +83,8 @@ struct CourseEditor: View {
     @State private var c: Course
     @State private var photo: PhotosPickerItem?
     @State private var refused = false
+    /// A picture was picked, perhaps the very one that is there.
+    @State private var picked = false
     init(base: Course) { self.base = base; _c = State(initialValue: base) }
     var body: some View {
         NavigationStack {
@@ -94,22 +96,23 @@ struct CourseEditor: View {
                     ColorPicker("Color", selection: Binding { Color(hex: c.colorHex) } set: { c.colorHex = UIColor($0).hex }, supportsOpacity: false)
                 }
                 Section {
-                    NavigationLink("Choose a picture") { ArtPicker(chosen: model.data.hasOwnCover(c) ? c.cover : nil) { c.cover = $0; c.coverArt = nil; c.coverStyle = nil } }.accessibilityIdentifier("choose-art")
+                    NavigationLink("Choose a picture") { ArtPicker(chosen: isOwn ? c.cover : nil) { c.cover = $0; c.coverArt = nil; c.coverStyle = nil; picked = true } }.accessibilityIdentifier("choose-art")
                     PhotosPicker("Use a photo", selection: $photo, matching: .images)
-                    Button("Use the usual picture") { c.cover = nil; c.coverArt = nil; c.coverStyle = nil }.disabled(!model.data.hasOwnCover(c))
+                    Button("Use the usual picture") { c.cover = nil; c.coverArt = nil; c.coverStyle = nil; picked = false }.disabled(!isOwn)
                     if refused { Text("That picture could not be used. Try a smaller one.").font(.footnote).foregroundStyle(look.danger) }
                 }
             }
             .submitLabel(.done).formScreen(look).navigationTitle("Customize").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { model.change("Saved") { d in guard let i = d.courses.firstIndex(where: { $0.id == base.id }) else { return }; d.courses[i].nickname = c.nickname; d.courses[i].icon = c.icon; d.courses[i].colorHex = c.colorHex; d.courses[i].cover = c.cover; d.courses[i].coverArt = c.coverArt; d.courses[i].coverStyle = c.coverStyle }; dismiss() }.disabled(c == base).accessibilityIdentifier("save") }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { model.change("Saved") { d in guard let i = d.courses.firstIndex(where: { $0.id == base.id }) else { return }; d.courses[i].nickname = c.nickname; d.courses[i].icon = c.icon; d.courses[i].colorHex = c.colorHex; d.courses[i].cover = c.cover; d.courses[i].coverArt = c.coverArt; d.courses[i].coverStyle = c.coverStyle; if picked { d.choseCovers(of: [base.id]) } }; dismiss() }.disabled(!picked && c == base).accessibilityIdentifier("save") }
             }
             .onChange(of: photo) { Task { await take() } }
         }
     }
+    private var isOwn: Bool { picked || model.data.hasOwnCover(c) }
     private func take() async {
         refused = false; guard let photo else { return }
-        if let ref = await model.keep(photo) { c.cover = ref; c.coverArt = nil; c.coverStyle = nil } else { refused = true }
+        if let ref = await model.keep(photo) { c.cover = ref; c.coverArt = nil; c.coverStyle = nil; picked = true } else { refused = true }
     }
 }

@@ -178,6 +178,8 @@ import NexusCore
         func answer(_ kind: String, _ url: String) async throws -> String {
             asked += 1; let mine = percent, bad = problem; if isShut { await withCheckedContinuation { open.append($0) } }
             if let bad { return "{\"problem\":\"\(bad)\"}" }
+            if kind == "submission" { return "{\"found\":true,\"when\":\"\",\"status\":\"\",\"items\":[{\"id\":\"c1\",\"who\":\"Dana Okafor\",\"text\":\"\(Int(mine)) of 100\"}]}" }
+            if kind == "notifications" { return "{\"found\":true,\"unread\":0,\"items\":[" + ["grade", "materials"].map { "{\"id\":\"\($0)\",\"text\":\"About \($0)\",\"when\":\"\",\"day\":\"\",\"url\":\"\",\"kind\":\"\($0)\"}" }.joined(separator: ",") + "]}" }
             return kind == "grades" ? "{\"found\":true,\"course\":{\"id\":\"7101\",\"grade\":{\"percent\":\(mine)},\"periods\":[]}}" : "{\"found\":true,\"items\":[],\"unread\":\(Int(mine))}"
         }
         func letGo() { isShut = false; let o = open; open = []; for c in o { c.resume() } }
@@ -190,6 +192,40 @@ import NexusCore
         g.isShut = true; let n = g.asked, t = Task { await p.show(name, kind, "https://demo.schoology.com/x", m.pages, force: true) { _ in true } }; await until(5, "asked") { g.asked > n }; return t
     }
     private func keptGrades(_ home: URL) -> Double? { PageShelf(home).read(Self.report, GradePage.self)?.page.course?.grade.percent }
+
+    /// What a teacher writes on handed-in work often names the grade. It was read and kept without permission, and stayed when it was taken back (review of 2026-12-28).
+    func testFeedbackFollowsThePermissionForGrades() async throws {
+        try await withGate { m, g in
+            let home = m.home!, p = PageOnScreen<SubmissionPage>(), n = PageOnScreen<NotePage>()
+            @MainActor func said() -> String? { PageShelf(home).read("handed-1", SubmissionPage.self)?.page.items.first?.text }
+            @MainActor func kinds() -> [String]? { PageShelf(home).read("notifications", NotePage.self)?.page.items.map(\.kind) }
+            var t = await start(p, "handed-1", "submission", m, g); g.letGo(); await t.value; XCTAssertEqual(said(), "91 of 100")
+            t = await start(n, "notifications", "notifications", m, g); g.letGo(); await t.value; XCTAssertEqual(kinds(), ["grade", "materials"])
+            // Taken back while it is on its way, and with what was kept before.
+            t = await start(p, "handed-1", "submission", m, g); m.setGrades(false); XCTAssertNil(said()); XCTAssertEqual(kinds(), ["materials"], "the other lines stay"); g.letGo(); await t.value
+            XCTAssertNil(said()); XCTAssertNil(p.problem)
+            // Without permission the school is not asked, and nothing kept is shown; notifications come without the line about a grade.
+            let asked = g.asked; await p.show("handed-1", "submission", "https://demo.schoology.com/x", m.pages, force: true) { _ in true }; XCTAssertEqual(g.asked, asked); XCTAssertNil(p.page)
+            t = await start(n, "notifications", "notifications", m, g); g.letGo(); await t.value; XCTAssertEqual(n.page?.items.map(\.kind), ["materials"]); XCTAssertEqual(kinds(), ["materials"])
+            // What an older version kept without permission is gone when the account is opened again.
+            PageShelf(home).keep(SubmissionPage(found: true, items: [Talk(id: "c", who: "Dana Okafor", text: "18 of 20")]), "handed-2", at: Date()); let me = m.book.currentID!
+            m.startLocal(); m.use(me); XCTAssertNil(PageShelf(home).read("handed-2", SubmissionPage.self))
+            m.setGrades(true); g.percent = 70; t = await start(p, "handed-1", "submission", m, g); g.letGo(); await t.value; XCTAssertEqual(said(), "70 of 100")
+        }
+    }
+    /// Two students of one school: the feedback, a discussion, a rubric and messages asked for as one are never the other's.
+    func testWhatPeopleWroteStaysWithItsAccount() async throws {
+        try await withGate { m, g in
+            let a = m.home!, first = m.book.currentID!, talk = PageOnScreen<SubmissionPage>()
+            var t = await start(m.messages, "messages", "messages", m, g); g.letGo(); await t.value; XCTAssertNotNil(m.messages.page)
+            t = await start(talk, "handed-1", "submission", m, g)
+            m.startLocal(); XCTAssertNil(m.messages.page, "not for a moment"); let b = m.home!; XCTAssertNotEqual(a, b); await m.connect(Self.bob, session: UUID(), grades: true); m.pages.testAnswer = { try await g.answer($0, $1) }
+            g.letGo(); await t.value
+            for h in [a, m.home!] { XCTAssertNil(PageShelf(h).read("handed-1", SubmissionPage.self)) }; XCTAssertNil(talk.page); XCTAssertNil(talk.problem)
+            g.percent = 40; t = await start(talk, "handed-1", "submission", m, g); g.letGo(); await t.value; XCTAssertEqual(talk.page?.items.first?.text, "40 of 100")
+            m.use(first); await talk.show("handed-1", "submission", nil, m.pages) { _ in true }; XCTAssertNil(talk.page, "the same name, another student")
+        }
+    }
 
     /// The student takes back "read my grades" while the page is on its way: it was written after everything had been erased (review of 2026-12-27).
     func testGradesOnTheirWayAreNotKeptOnceTakenBack() async throws {
@@ -245,9 +281,20 @@ import NexusCore
         let real = WebStores.erase, patience = WebStores.patience, pause = WebStores.pause; defer { WebStores.erase = real; WebStores.patience = patience; WebStores.pause = pause }
         let id = UUID(), again = UUID(); WebStores.erase = { _ in throw StoreError("held") }; WebStores.pause = .milliseconds(1)
         let one = await WebStores.remove(id), two = await WebStores.remove(again); XCTAssertFalse(one); XCTAssertFalse(two); XCTAssertTrue(Set(WebStores.leftovers).isSuperset(of: [id, again]))
-        _ = WebStores.open(again); XCTAssertFalse(WebStores.leftovers.contains(again), "in use again: never removed behind anybody's back")
-        var erased: [UUID] = []; WebStores.erase = { erased.append($0) }; await WebStores.finish()
-        XCTAssertTrue(erased.contains(id)); XCTAssertFalse(erased.contains(again)); XCTAssertFalse(WebStores.leftovers.contains(id)); WebStores.letGo(again)
+        // At the next start: what an account uses again is taken off the list and never removed behind anybody's back.
+        var erased: [UUID] = []; WebStores.erase = { erased.append($0) }; await WebStores.finish(keeping: [again])
+        XCTAssertTrue(erased.contains(id)); XCTAssertFalse(erased.contains(again)); XCTAssertTrue(Set(WebStores.leftovers).isDisjoint(with: [id, again]))
+    }
+    /// Opened again while it was being emptied, a session lost its store, and with it the new sign-in; the next start would have removed it too (review of 2026-12-28).
+    func testASessionOpenedAgainWhileItIsEmptiedStays() async throws {
+        let real = WebStores.erase, empty = WebStores.empty; defer { WebStores.erase = real; WebStores.empty = empty }
+        let id = UUID(), before = WebStores.count; var erased: [UUID] = [], going = false, goOn = false
+        WebStores.erase = { erased.append($0) }; WebStores.empty = { await empty($0); going = true; while !goOn { try? await Task.sleep(for: .milliseconds(10)) } }
+        let removing = Task { await WebStores.remove(id) }; await until(10, "emptied") { going }
+        let again = WebStores.open(id); await again.httpCookieStore.setCookie(HTTPCookie(properties: [.name: "SESSinvented", .value: "new", .domain: "example.schoology.com", .path: "/"])!)
+        goOn = true; let gone = await removing.value; XCTAssertFalse(gone); XCTAssertEqual(erased, []); XCTAssertTrue(WebStores.open(id) === again); XCTAssertEqual(WebStores.count, before + 1)
+        await WebStores.finish(keeping: [id]); let left = await WebStores.open(id).httpCookieStore.allCookies().map(\.value); XCTAssertEqual(left, ["new"]); XCTAssertFalse(erased.contains(id)); XCTAssertFalse(WebStores.leftovers.contains(id))
+        WebStores.empty = empty; WebStores.erase = real; await WebStores.remove(id)
     }
 
     /// The sign-in cannot be filed because the account does not open: nothing is written into the one that is open.
