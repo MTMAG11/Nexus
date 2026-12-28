@@ -288,6 +288,25 @@ public enum LookSync {
         SharedSync.merge(&data.sharedValues, changed, account: account)
     }
 
+    private static func madeUpColor(_ c: Course) -> Bool { ([c.name] + c.aliases).contains { Palette.color(for: $0) == c.colorHex } }
+
+    /// A course dressed before anything was connected holds no record of it. What another device shows when nothing was chosen (stamped 0) would take
+    /// its place, so the choice is written down first: over any default, under any real choice.
+    static func keepChoices(_ data: inout AppData, from values: [WireValue], account: SyncAccount, replica: String) {
+        let usual = values.filter { $0.at.ms == 0 && kind(of: $0.key) == .course }; guard !usual.isEmpty else { return }
+        let held = registers(data, account.scope); var out: [WireValue] = []
+        for key in Set(usual.map(\.key)) {
+            guard let n = courseNumber(of: key, host: account.host), let c = data.courses.first(where: { $0.schoologyIDs?.contains(n) == true }) else { continue }
+            let mine = fields(c), named = Set(usual.filter { $0.key == key }.map(\.field))
+            if named.contains("color"), held["\(key)|color"] == nil, !madeUpColor(c), let v = mine["color"], v != .null { out.append(WireValue(key: key, field: "color", value: v, at: Stamp(ms: 1, by: replica))) }
+            // A picture goes with the way it is cropped.
+            if named.contains("cover"), held["\(key)|cover"] == nil, let v = mine["cover"], v != .null {
+                for f in ["cover", "coverStyle", "coverArt"] where held["\(key)|\(f)"] == nil { if let v = mine[f], v != .null { out.append(WireValue(key: key, field: f, value: v, at: Stamp(ms: 1, by: replica))) } }
+            }
+        }
+        SharedSync.merge(&data.sharedValues, out.filter { isValid($0, host: account.host) }, account: account.scope)
+    }
+
     /// How courses and the app look here, for devices that have nothing of their own to say about it. Any real choice, made anywhere, is newer and
     /// wins; so do the extension's defaults over a colour that Nexus only made up. Said once for each thing.
     static func offer(_ data: inout AppData, account: String, replica: String) {
@@ -296,9 +315,8 @@ public enum LookSync {
         var out: [WireValue] = []
         for c in data.courses {
             guard let n = number(of: c), let key = courseKey(host: host, number: n) else { continue }
-            let defaults = Set(([c.name] + c.aliases).map(Palette.color(for:)))
             for (f, v) in fields(c).sorted(by: { $0.key < $1.key }) where v != .null && v != .bool(false) && held["\(key)|\(f)"] == nil {
-                out.append(WireValue(key: key, field: f, value: v, at: f == "color" && defaults.contains(c.colorHex) ? madeUp : chosen))
+                out.append(WireValue(key: key, field: f, value: v, at: f == "color" && madeUpColor(c) ? madeUp : chosen))
             }
         }
         for (f, v) in fields(data.preferences.look).sorted(by: { $0.key < $1.key }) where v != .null && held["\(lookKey)|\(f)"] == nil { out.append(WireValue(key: lookKey, field: f, value: v, at: chosen)) }

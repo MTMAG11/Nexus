@@ -51,6 +51,7 @@ try:
         if cur and cur != 'null': break
         time.sleep(0.5)
     cur = json.loads(cur)
+    if 'agreement' in cur: cur['agreement'] = {'v': 1, 'at': 1}      # from 1.4.14 on, finishing the welcome is agreeing
     cur.update({'onboarded': True, 'mode': 'redesigned', 'themeId': 'rose', 'overrides': {'accent': '#0e7490', 'density': 'compact'}, 'customThemes': [THEME],
                 'dashboard': {**cur.get('dashboard', {}), 'coverHeight': 200}, 'nav': {**cur.get('nav', {}), 'layout': 'compact'}, 'images': {**cur.get('images', {}), 'animate': 'never'}})
     seed = {'nx:settings': cur, 'nx:scope': scope, 'nx:idHosts': {'test.schoology.com': True}, 'origin': 'https://test.schoology.com',

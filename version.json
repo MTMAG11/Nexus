@@ -6,8 +6,8 @@
   },
   "native": {
     "target": "1.5.0",
-    "mobile": "0.8.4",
-    "build": 62,
+    "mobile": "0.8.5",
+    "build": 63,
     "stage": "development"
   },
   "milestones": {
@@ -130,6 +130,11 @@
         "version": "0.8.4",
         "date": "2026-12-28",
         "note": "a change saved after the thing was deleted on another device is not lost; one repeat of an event changed on two devices is one event, with both changes"
+      },
+      {
+        "version": "0.8.5",
+        "date": "2026-12-28",
+        "note": "a course dressed before the first connection keeps its colour and picture"
       }
     ],
     "extension": [
@@ -413,6 +418,11 @@
       "build": 62,
       "date": "2026-12-28",
       "note": "The Day widget shows what is due when no classes are ahead"
+    },
+    {
+      "build": 63,
+      "date": "2026-12-28",
+      "note": "course colours and pictures chosen before the first connection are kept (Mobile 0.8.5, Desk)"
     }
   ],
   "history": [

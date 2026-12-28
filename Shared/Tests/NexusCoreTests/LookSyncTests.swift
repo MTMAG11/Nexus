@@ -59,7 +59,7 @@ final class LookSyncTests: XCTestCase {
     /// What the extension shows when nothing was chosen arrives stamped 0: it fills the course's look, and any later choice, here
     /// or in the extension, wins over it.
     func testADefaultFromTheExtensionFillsTheLookButLosesToAnyChoice() throws {
-        var d = linked(); let key = "crs:\(host)/7100"
+        var d = linked(); let key = "crs:\(host)/7100"; d.courses[0].colorHex = Palette.color(for: "Biology")
         let defaults = [WireValue(key: key, field: "color", value: .string("#aa5500"), at: Stamp(ms: 0, by: "ext-1")),
                         WireValue(key: key, field: "cover", value: .string("lib:px-tide"), at: Stamp(ms: 0, by: "ext-1"))]
         XCTAssertTrue(SharedSync.receive(SyncBatch(account: account, replica: "ext-1", link: false, values: defaults), in: &d, replica: "desk-1", now: Date()))
@@ -69,6 +69,21 @@ final class LookSyncTests: XCTestCase {
         LookSync.capture(before: before, after: &d, account: account.scope, replica: "desk-1", now: Date(), newest: &newest)
         XCTAssertTrue(SharedSync.receive(SyncBatch(account: account, replica: "ext-1", link: false, values: defaults), in: &d, replica: "desk-1", now: Date()))
         XCTAssertEqual(d.courses[0].colorHex.lowercased(), "#112233", "a default never replaces a choice")
+    }
+
+    /// A course dressed on the phone or in Desk before the extension was ever connected had no record of being a choice: the extension's defaults replaced it.
+    func testAChoiceMadeBeforeTheFirstConnectionIsNotReplacedByADefault() throws {
+        let key = "crs:\(host)/7100", other = "crs:\(host)/7200"
+        func says(_ c: String, _ p: String, _ ms: Int64) -> [WireValue] { [key, other].flatMap { [WireValue(key: $0, field: "color", value: .string(c), at: Stamp(ms: ms, by: "ext-1")), WireValue(key: $0, field: "cover", value: .string(p), at: Stamp(ms: ms, by: "ext-1"))] } }
+        var d = linked(); d.courses[0].colorHex = "#123456"; d.courses[0].cover = "lib:px-ramen"
+        var plain = Course(name: "Chemistry", colorHex: Palette.color(for: "Chemistry")); plain.schoologyIDs = ["7200"]; d.courses.append(plain)
+        for _ in 0..<2 { XCTAssertTrue(SharedSync.receive(SyncBatch(account: account, replica: "ext-1", link: false, values: says("#3f5176", "lib:px-aurora", 0)), in: &d, replica: "desk-1", now: Date())) }
+        XCTAssertEqual(d.courses[0].colorHex, "#123456"); XCTAssertEqual(d.courses[0].cover, "lib:px-ramen"); XCTAssertTrue(d.hasOwnCover(d.courses[0]))
+        XCTAssertEqual(d.courses[1].colorHex, "#3F5176", "a colour Nexus made up from the name gives way"); XCTAssertEqual(d.courses[1].cover, "lib:px-aurora"); XCTAssertFalse(d.hasOwnCover(d.courses[1]))
+        XCTAssertEqual(d.sharedValues.first { $0.key == key && $0.field == "color" }?.value, .string("#123456"), "and the extension hears of the choice")
+        // What the student chose in the extension still wins over it.
+        XCTAssertTrue(SharedSync.receive(SyncBatch(account: account, replica: "ext-1", link: false, values: says("#0a0b0c", "lib:px-tide", 1000)), in: &d, replica: "desk-1", now: Date()))
+        XCTAssertEqual(d.courses[0].colorHex, "#0A0B0C"); XCTAssertEqual(d.courses[0].cover, "lib:px-tide")
     }
 
     /// The usual picture fills a course, and still counts as nobody's choice: a theme may dress it, a chosen one is kept, taking it off is one.

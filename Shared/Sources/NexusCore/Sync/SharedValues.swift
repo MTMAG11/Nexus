@@ -299,6 +299,7 @@ public enum SharedSync {
         }
         guard data.syncLink?.account == batch.account else { return false }
         let good = batch.values.filter { isValid($0, host: batch.account.host, now: now) }
+        LookSync.keepChoices(&data, from: good, account: batch.account, replica: replica)
         merge(&data.sharedValues, good, account: batch.account.scope)
         project(&data)
         let calendarKeys = Set(good.filter { CalendarSync.kind(of: $0.key) != nil }.map(\.key))

@@ -424,7 +424,9 @@ import XCTest
         var long = work(); long.courses![0].name = "Biology 2 : ABCD123-S1-00-1"
         try desk.store.mutate { d in d.syncLink = nil; ExtensionImport.apply(long, to: &d); d.courses[0].nickname = "Bio"; var l = LookState(); l.theme = "nexus-dark"; d.preferences.look = l }
         try desk.store.mutate { $0.syncLink = SyncLink(account: self.account, now: Date()) }
-        try phone.store.mutate { d in ExtensionImport.apply(self.work(), to: &d); d.courses[0].colorHex = Palette.colors.first { $0 != desk.store.data.courses[0].colorHex }!; d.courses[0].aliases.append(d.courses[0].name) }
+        try phone.store.mutate { d in ExtensionImport.apply(self.work(), to: &d)
+            let earlier = ["Biology", "Bio 2", "Biology B", "Life science"].first { Palette.color(for: $0) != desk.store.data.courses[0].colorHex }!      // made up from the name it had then
+            d.courses[0].colorHex = Palette.color(for: earlier); d.courses[0].aliases.append(earlier) }
         for _ in 0..<2 { try await sync(desk, t); try await sync(phone, t) }
         XCTAssertEqual(phone.store.data.courses[0].colorHex, desk.store.data.courses[0].colorHex); XCTAssertEqual(phone.store.data.courses[0].nickname, "Bio"); XCTAssertEqual(phone.store.data.preferences.look?.theme, "nexus-dark")
         // The extension's own default beats a made-up colour, and a real choice beats both.
