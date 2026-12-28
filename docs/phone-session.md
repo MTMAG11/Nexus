@@ -108,39 +108,20 @@ Overnight, plugged in: does the app read Schoology by itself? iOS decides when; 
 - What failed goes into `docs/audit-mobile-alpha.md`; pictures and logs from the phone are not kept or committed.
 - The owner decides: use Nexus One every day beside the others for a week, or go back. Only after that: the update in place, and removing Enhanced Schoology.
 
-# The next session
+# What is left (after 2026-12-28)
 
-About 45 minutes, in this order. It replaces walking through the list above: everything still open there is here. **No app is removed before part C, and only when the owner says so then.**
+The old plan for this session was carried out on 2026-12-28: three private backups, compared by value; build 66 over Nexus One Dev; the two older apps removed with the owner's yes.
+The phone holds one Nexus and the official Schoology app. Private copies: `~/NexusBackups/phone-*-20261228*`.
 
-**Bring:** the iPhone, its cable, this Mac awake. **By 2027-01-01**, or the two older apps no longer open (their data stays; installing again opens them).
-
-## A. Update and compare (15 min, the agent does it)
-| | Do | Right when |
-|---|---|---|
-| A1 | Cable in, unlock, `scripts/device.sh check` | Every line says ready |
-| A2 | *Owner:* in **Nexus Dev** and **Enhanced Schoology**, Settings › Backups › make a file each, in Files. In **Nexus One Dev** the same | Three files in Files |
-| A3 | `GROUPS_ON=1 scripts/device.sh one` installs build 65 over Nexus One Dev | It opens with everything it held. *Owner:* one touch on the Google account if it asks |
-| A4 | Restore Nexus Dev's file, then add Enhanced Schoology's | Anything added in the older apps since 28 December arrives; nothing doubled |
-| A5 | Compare by value: marks, own tasks, notes, bookmarks, looks, every grade reading | Nothing missing in Nexus One. Otherwise stop here |
-
-## B. What only the real phone can say (20 min)
-| | Do | Who | Right when |
+| | What | Who | Right when |
 |---|---|---|---|
-| B1 | Instruments on a Release build: start, memory with the Schoology tab open, five minutes in the background | agent | Numbers in `performance.md` |
-| B2 | Scroll Today, Courses and the artwork; put on a theme with glass | owner | Smooth, the phone not warm |
-| B3 | Medium widget; tick an item in it. One on the Lock Screen | both | Ticked in the app too; no grades on the Lock Screen |
-| B4 | Icons on the Home Screen in Dark, Clear, Tinted. Restart the phone | owner | Readable; the chosen icon stays |
-| B5 | Join the Mac with the camera (Nexus Desk Dev, Other Devices) | owner | Joined |
-| B6 | "Hey Siri, what's due in Nexus One" | owner | It answers |
-| B7 | If wanted: airplane mode on, look around, add a task, off again | owner's own hand | Everything read is there; it goes on by itself |
-| B8 | On the first school day: the class in the Dynamic Island | owner | Right class, right end |
+| 1 | Unlock the phone, then `scripts/device.sh home`. iOS asks for the passcode, once, so that tests may touch it. It checks the icon in Light, Dark, Tinted and Clear, the medium widget, the Dynamic Island, Shortcuts and a reminder, and puts everything back. Then `scripts/device.sh clean` | owner's passcode, agent | It says passed |
+| 2 | A widget on the Lock Screen | owner | No grades on it |
+| 3 | Join the Mac with the camera (Nexus Desk Dev, Other Devices) | owner | Joined |
+| 4 | "Hey Siri, what's due in Nexus One" | owner | It answers |
+| 5 | If wanted: airplane mode on, look around, add a task, off again | owner's own hand | Everything read is there; it goes on by itself |
+| 6 | On the first school day: the class in the Dynamic Island | owner | Right class, right end |
+| 7 | A day of ordinary use without a cable, then Settings > Battery | owner | Nexus is not among the first |
+| 8 | Before 2027-01-04: install again (`GROUPS_ON=1 scripts/device.sh one`), because a free account's signature lasts seven days | agent, phone at hand | It opens, data in place |
 
-## C. One app (10 min, only if A5 and B went well)
-Two ways. **1 is recommended**, because Nexus One already holds everything and has been used.
-
-1. **Keep Nexus One Dev, remove the two older ones.** The owner says so, the agent checks the three backup files and the private copy on the Mac once more, and the **owner** removes Enhanced Schoology first, uses Nexus One for some days, then Nexus Dev. Widgets of the removed apps are placed again.
-2. **Put the combined app over Nexus Dev** (`NEXUS_ONE_AS=mobile`): same place on the Home Screen, sign-in kept, nothing copied. But then Nexus One Dev's own newer changes have to be restored into it from its file, and it has to go before a third app fits.
-
-Afterwards: Safari's extension is the one inside Nexus One; switch the older one off in Safari if it is still listed.
-
-**Back out at any time:** the backup files restore into any of the three apps; the older apps can be installed again from this repository.
+Background refresh could not be forced: Apple's debugger crashes when it attaches to this phone (twice, 2026-12-28; it wants to copy the phone's system files first). Whether iOS wakes Nexus is iOS's own decision and never a promise.

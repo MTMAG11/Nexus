@@ -3,7 +3,7 @@ import XCTest
 /// Something bigger kept together, on the phone as on the Mac; and a search that looks everywhere.
 final class ProjectTests: PhoneCase {
     func testAProjectWithItsParts() {
-        launch(); tab("Tasks"); app.buttons["projects"].firstMatch.tap(); XCTAssertTrue(app.staticTexts["No projects yet"].waitForExistence(timeout: 6)); shot("projects-empty")
+        launch(args: ["-still"]); tab("Tasks"); app.buttons["projects"].firstMatch.tap(); XCTAssertTrue(app.staticTexts["No projects yet"].waitForExistence(timeout: 6)); shot("projects-empty")
         app.buttons["New project"].tap(); let f = app.alerts.textFields.firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 5)); f.typeText("Robotics"); app.alerts.buttons["Add"].tap()
         XCTAssertTrue(app.navigationBars["Robotics"].waitForExistence(timeout: 6)); press("project-task"); addTask("Buy screws friday"); addNow(); see("row-Buy screws")
         let s = see("new-step"); s.tap(); s.typeText("Frame friday\n"); see("step-Frame"); press("step-Frame"); XCTAssertTrue(app.buttons["Mark not done: Frame"].waitForExistence(timeout: 5)); shot("project")

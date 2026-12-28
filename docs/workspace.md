@@ -65,6 +65,6 @@ Three files in `~/Downloads` are the owner's own (`nexus-backup-before.json`, `-
 
 ## Cleaned on 2026-12-28, when the disk was full
 
-14.6 GB were free of 494. Removed: eleven of twelve simulators (invented data only, looked at first), 45 GB of wallpaper pictures inside the one that stays, 1,679
+14.6 GB were free of 494. Removed: eleven of twelve simulators (invented data only, looked at first), 32 GB of wallpaper pictures inside the one that stays, 1,679
 browser profiles and other leftovers of tests in the temporary folder, support files for an iOS the phone no longer runs (27.0.1), old builds and test
 results. Backups, beta packages, the stash, signing and Desk Dev's data were not touched. The scripts now clean up after themselves.

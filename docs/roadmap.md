@@ -6,10 +6,10 @@ The agreed order of work. Nothing here is started until the owner says so; detai
 - Calendar overhaul.
 
 ## To the first release (order proposed 2026-12-28, for the owner to confirm)
-1. **One app on the owner's phone.** "The next session" in `phone-session.md`. A free account's apps stop opening after seven days.
-2. **Extension 1.5.0 in the Chrome Web Store.** The sweep is done (1.4.16, `performance.md`). What is left is the owner's: `NexusExtension/store/release-checklist.md`, the names and the licence in `licensing.md`, a public address for the privacy policy (`Website/`, built, not deployed).
+1. **One app on the owner's phone.** Done on 2026-12-28. What only the owner can still try there: the end of `phone-session.md`. A free account's apps stop opening after seven days (next: 2027-01-04).
+2. **Extension 1.5.0 in the Chrome Web Store.** Ready as 1.4.17 (`performance.md`). What is left is the owner's: `NexusExtension/store/release-checklist.md`, the name and the licence in `licensing.md`, a public address for the privacy policy (`Website/`, built, not deployed).
 3. **Desk 1.5.0.** The sweep is done (build 65). A certificate and Apple's notarization, or a clear way to open it without; the store's extension ID.
-4. **Mobile in TestFlight, then the App Store.** Measured on the real phone; a paid membership; **Schoology's terms** (`licensing.md`) and the reviewers' way in (`app-review.md`); a week of the owner's daily use; a second school. The iPad was only tried in the simulator.
+4. **Mobile in TestFlight, then the App Store.** A paid membership; **Schoology's terms** (`licensing.md`) and the reviewers' way in (`app-review.md`); a week of the owner's daily use; a second school. The iPad was only tried in the simulator.
 
 ## After it
 - Historical grade reconstruction, letter-grade insights and multi-year GPA. Recorded grade history is never replaced by reconstructed values.

@@ -5,7 +5,7 @@
 #   scripts/sim-test.sh                      everything one iPhone can show
 #   scripts/sim-test.sh only <Class[/test]>...     some tests           LABEL=unit scripts/sim-test.sh only      the unit tests
 #   SECOND="<name>" / PAD="<name>"  another iPhone for the test of two phones / an iPad for its tests, when the owner has allowed one
-#   DEVICE="<name>" another simulator that exists     SCHEME=NexusOne or EnhancedSchoology with "only"
+#   DEVICE="<name>" another simulator that exists     SCHEME=NexusOne: its tests; SCHEME=EnhancedSchoology with "only"
 #   NOBUILD=1 to use the last build, THEME=<id> for the tour in another theme, LIMIT=<seconds>
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -37,7 +37,8 @@ run() { # label, device, tests...
   case "$SCHEME" in EnhancedSchoology|NexusOne) for i in schoology one mobile; do xcrun simctl uninstall "$(udid "$d")" com.nexusdesk.$i; done;; esac 2>/dev/null      # each brings an extension to Safari, and a test must not meet the other one, nor what Nexus left for it
   # Safari keeps its tabs, and what an extension stored even when its app is gone. A test of it begins without either: an old tab of another invented
   # school is another account to the extension. This simulator's Safari only; nothing else is ever opened in it.
-  case "$*" in *Safari*) local u; u=$(udid "$d"); xcrun simctl terminate "$u" com.apple.mobilesafari 2>/dev/null
+  # A mark made in Safari by one test comes back in the next one, as it should for a student: each class of Nexus One's tests is a run of its own.
+  case "$SCHEME $*" in *Safari*|NexusOne*) local u; u=$(udid "$d"); xcrun simctl terminate "$u" com.apple.mobilesafari 2>/dev/null
     [ -n "$u" ] && for f in ~/Library/Developer/CoreSimulator/Devices/"$u"/data/{Library/Safari/{SafariTabs,BrowserState}.db*,Containers/Data/Application/*/Library/WebKit/com.apple.mobilesafari/WebExtensions/Default/com.nexusdesk.*}; do [ -e "$f" ] && rm -rf "$f"; done;; esac
   # Nexus Mobile beside it, for the test of both, when it has been built.
   beside=0; [ "$SCHEME" = EnhancedSchoology ] && case "$*" in *testSharesWithNexus*) ;; *) false;; esac && [ -d DD/Build/Products/Debug-iphonesimulator/NexusMobile.app ] && xcrun simctl install "$(udid "$d")" DD/Build/Products/Debug-iphonesimulator/NexusMobile.app 2>/dev/null && beside=1
@@ -64,7 +65,8 @@ P
 }
 up() { boot "$1"; perl -e 'alarm 240; exec @ARGV' xcrun simctl bootstatus "$(udid "$1")" > /dev/null 2>&1; }      # until it is really up: XCTest loses count of animations on a Mac still busy starting one
 up "$DEVICE"
-if [ "${1:-}" = only ]; then shift; run "${LABEL:-only}" "$DEVICE" "$@" || fail=1
+if [ "$SCHEME" = NexusOne ] && [ $# = 0 ]; then run one "$DEVICE" OneTests || fail=1; run trouble "$DEVICE" TroubleTests || fail=1
+elif [ "${1:-}" = only ]; then shift; run "${LABEL:-only}" "$DEVICE" "$@" || fail=1
 else
   run unit "$DEVICE" || fail=1
   run look "$DEVICE" TourTests AccessTests CalendarTests AppearanceTests || fail=1

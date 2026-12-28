@@ -21,7 +21,7 @@ clean() {
   snapshots
 }
 snapshots() {
-  # iOS keeps a picture of the Home Screen for every app that comes or goes, and never lets one go: 45 GB in ten days of tests (2026-12-28).
+  # iOS keeps a picture of the Home Screen for every app that comes or goes, and never lets one go: 32 GB in ten days of tests (2026-12-28).
   command -v xcrun > /dev/null || return 0
   local on d p; on="$(xcrun simctl list devices booted 2>/dev/null)"
   for d in "$HOME"/Library/Developer/CoreSimulator/Devices/*/data/Library/"Application Support"/PRBPosterExtensionDataStore; do

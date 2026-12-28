@@ -29,7 +29,7 @@ class PhoneCase: XCTestCase {
     /// opened anew, though the app is at rest (development log, 2026-12-25 and 27). That start is thrown away, once, and the log says so. Nothing has been checked yet.
     func chooseSchool() {
         for attempt in 0..<2 {
-            launch(nil, args: ["-schoolsearch", Self.lab]); app.buttons["Connect Schoology"].tap(); let f = see("school-search"); if !app.keyboards.firstMatch.exists { f.tap() }; f.typeText("alder")
+            launch(nil, args: ["-schoolsearch", Self.lab, "-still"]); app.buttons["Connect Schoology"].tap(); let f = see("school-search"); if !app.keyboards.firstMatch.exists { f.tap() }; f.typeText("alder")
             let s = see("school-Alder High School"), from = Date(); s.tap()
             if Date().timeIntervalSince(from) < 40 { return }
             print("XCTest missed the end of an animation; attempt \(attempt + 1)")

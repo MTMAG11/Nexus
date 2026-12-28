@@ -10,7 +10,7 @@ and exchanges Apple's frameworks for portable ones. GitHub builds it (`portable-
 
 | | Result |
 |---|---|
-| Linux, Swift 6.4.3 | All of it compiles. **549 tests pass, none fail** |
+| Linux, Swift 6.4.3 | All of it compiles. **571 tests pass, none fail** (2026-12-28, build 66) |
 | Android (arm64, API 28), Swift's own kit | All of it compiles. Not run on a device |
 | Windows | Not tried. Swift supports it; SQLite and swift-crypto do too (read) |
 

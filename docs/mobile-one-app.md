@@ -1,7 +1,7 @@
 # One Nexus app on iPhone, or two?
 
-**Decided by the owner on 2026-12-25: one app.** It is the target `NexusOne` (on `main` since 2026-12-28). The Safari extension stays, usable by itself. Nexus Mobile and Enhanced Schoology stay installed and are
-still built until the owner has moved over; nothing here removes either.
+**Decided by the owner on 2026-12-25: one app.** It is the target `NexusOne` (on `main` since 2026-12-28). The Safari extension stays, usable by itself. **On 2026-12-28 the two older apps were removed from the phone with the owner's yes,** after three private backups and a comparison by value.
+Both are still built, as the parts Nexus One is made of.
 
 ## What was built
 
@@ -13,7 +13,7 @@ Nexus Mobile with a fifth tab, Schoology, in which the redesigned Schoology runs
 | `NexusMobile/App/Sources/Sync/ExtensionHub.swift` | Answers the extension's requests inside the app, with the code that answers Chrome on a Mac (`BridgeHost`) |
 | `NexusMobile/Enhanced/Safari/phone-link.js` | Links the extension to Nexus by itself, only when both are the same Schoology account |
 
-`NexusMobile/scripts/sim-test.sh NexusOne` runs its tests.
+`SCHEME=NexusOne NexusMobile/scripts/sim-test.sh` runs its tests.
 
 ## What the tests showed
 

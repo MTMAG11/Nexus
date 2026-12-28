@@ -95,6 +95,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
         if let z = Launch.value("zone").flatMap(TimeZone.init(identifier:)) { setenv("TZ", z.identifier, 1); tzset(); NSTimeZone.resetSystemTimeZone(); NSTimeZone.default = z }
         AppPaths.productName = "Nexus"; AppPaths.replicaPrefix = "phone"
         reminders.start(self); AccountBook.clearCopies()
+        if Launch.has("still") { UIView.setAnimationsEnabled(false) }      // for tests of other things: XCTest sometimes misses that a keyboard's animation ended, and then waits a minute at every touch
         if Launch.has("reset"), Launch.mayErase { eraseEverythingForATest() }
         do { book = try AccountBook.load(); if let a = book.current { try open(a); agree() } } catch { problem = "\(error.localizedDescription)" }
         if book.current == nil, problem == nil, let s = Launch.value("sample").flatMap(SampleData.Scene.init) { startSample(s); if let t = Launch.value("theme") { change { var l = $0.preferences.look ?? LookState(); l.theme = t; $0.preferences.look = l } } }

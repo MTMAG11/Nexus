@@ -4,25 +4,16 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-28, night, with extension 1.4.16 and build 65, on `main`.
-
-## Paused in the middle (2026-12-28, 23:12): the Mac's disk was full
-Everything is committed; resume here, then rewrite this file.
-
-- **Done this evening:** the phone holds one Nexus (Nexus One Dev, 0.8.8, build 66), every value compared before and after; two old apps removed. On the real iPhone seen: sign-in, reading, pages, Appearance (all four tabs, a theme's preview), Dynamic Island with a running timer, a reminder at the right minute. Wake-ups after the Schoology tab 165-185 → 0-16 a second.
-- **Passed on this code:** extension suite, twelve real Chrome scripts, Shared 637, Desk 5, phone unit 62, Nexus One's 12 (one after a repair of the test), small phone 10, pairing 3; the core on GitHub's Linux 571 and built for Android.
-- **To repeat or finish:** `CalendarTests/testATaskIsCarriedToAnotherDay` (failed once, at a load of 90) and `WorkTests/testSeveralAtOnceAndBack` (repaired, not run since); `SchoolTests` testClosingTheApp, testFindingASchool, testChoosingWhileStillSearching (never got to run properly); the iPad part; upgrades from the 32 packages (4 had passed); `audit.py`; three-devices; update check from build 65; Desk's Release build and `calendar-check.sh`; Nexus Mobile on GitHub (no Mac was free).
-- **On the phone:** a task "Nexus check" is still to be deleted; `scripts/device.sh clean` removes the test runner; `scripts/device.sh home` (icon looks, widget, Siri) waits for the owner's passcode.
-- **Then:** beta package 1.4.17, changelog line, development log, final report.
+Last updated: 2026-12-29, night, with extension 1.4.17 and build 66, on `main`.
 
 ## State
 
 - **`main` is the only branch**, and holds everything (owner, 2026-12-28). `feature/mobile-alpha` was merged and deleted, its worktree removed. Work that must not reach the owner's daily extension half done gets a short-lived worktree.
 - **Nothing is published, tagged or distributed.** The first public release will be **Extension 1.5.0**, before Desk and Mobile and without waiting for them. The number is given when the owner says so, not before.
-- **Versions in development:** extension 1.4.16 (manifest 1.9.23); Desk 1.5.0 and Mobile 0.8.7, one build counter (65). Before a build goes on a device: `scripts/version.py build "why"` (installing on the phone ends its sign-in; one touch on the Google account brings it back). `docs/versioning.md`.
+- **Versions in development:** extension 1.4.17 (manifest 1.9.24); Desk 1.5.0 and Mobile 0.8.8, one build counter (66). Before a build goes on a device: `scripts/version.py build "why"` (installing on the phone ends its sign-in; one touch on the Google account brings it back). `docs/versioning.md`.
 - **Before the store:** `NexusExtension/store/release-checklist.md` says what is done and what only the owner can do. The store gives its own extension ID; Desk answers exact IDs only (`BridgeHost.callers`).
 - **The owner's machines:** Chrome loads `NexusExtension/` of the main checkout every day: never ask to Remove it; Reload. The stable Desk is **1.4.3 (build 20)**; beside it Nexus Desk Dev with data of its own (`NexusDesk-Live`).
-  On the phone: Nexus Dev, Enhanced Schoology (both in use, neither to be removed) and Nexus One Dev. Three is all a free Apple account allows. Nexus One holds everything the other two do (compared by value on 2026-12-28, `mobile-one-app.md`); removing them waits for the owner. Private copies in `~/NexusBackups`.
+  On the phone: **one Nexus** (Nexus One Dev, build 66) and the official Schoology app; the two older ones were removed on 2026-12-28 with the owner's yes. Its signature ends on 2027-01-04: install again before. Private copies in `~/NexusBackups`.
 - **Stash:** `stash@{0}` (retired `feature/v1.4.2`) is not ours to drop. `beta-builds/` holds every package from 1.0.2.
 
 ## What is where
@@ -55,8 +46,9 @@ Everything is committed; resume here, then rewrite this file.
 - **Nexus One, seen 2026-12-28, builds 49 to 55** (touches through Device Hub, on the real school): sign-in in one touch; tasks added, filtered, deleted; the focus timer with the Dynamic Island, paused and stopped; a real reminder, "Mark done" with Undo and "In an hour" from its buttons;
   tasks and settings after restarts and reinstalling; nested folders, scores, a teacher's comment, what was handed in, attachments; grades by category; Inbox, Updates, classmates' comments, Groups, Resources; a file found by searching and opened; a task from the phone on the Mac in about 75 seconds and its tick written back; graded work no longer overdue on the Mac.
 - **Nexus One, seen 2026-12-28, builds 58 to 62:** a discussion with posts; rubrics and the levels of one; the small widget; an invented class in the Dynamic Island; a reminder and both its buttons with the app not running; one task edited on phone and Mac at once.
-- **Not seen:** a real school day's classes in the Dynamic Island (school is out), a medium widget and the Lock Screen ones, Siri by voice, a second real account, the camera, app icons on the Home Screen in Dark, Clear and Tinted (all 40 rendered with Apple's own tool, readable), offline on the phone (only in the simulator), background refresh, VoiceOver by ear, setting up from a Mac from nothing.
-  **All of it is in one list: `phone-session.md`**, with what is done ticked.
+- **Nexus One, seen 2026-12-28, build 66, after the consolidation:** sign-in in one touch, every tab, Schoology's pages, Appearance (all tabs, a theme tried), a dark icon, the Dynamic Island with a running timer, a reminder on time.
+- **Not seen:** a real school day's classes in the Dynamic Island (school is out), a medium widget and the Lock Screen ones, Siri by voice, a second real account, the camera, app icons on the Home Screen in Clear and Tinted (all 40 rendered with Apple's own tool, readable), offline on the phone (only in the simulator), background refresh, battery over a day, VoiceOver by ear.
+  **What is left is one short list at the end of `phone-session.md`;** most of it waits for the owner's passcode (`scripts/device.sh home`).
 - **Never tried, on purpose:** handing in work, posting.
 - A Google school asks for one touch after the app was fully closed. Schoology's session is a cookie without a date; `WebStores` holds each account's store while the app runs. Never make a `WKWebsiteDataStore(forIdentifier:)` elsewhere: letting go of
   the last one signs the student out.
@@ -96,8 +88,9 @@ Everything is committed; resume here, then rewrite this file.
 - GitHub's Mac needs seconds for each step of a web page. The tests wait longer there (`PATIENCE`), for the same things; a limit that ran out there says something about the machine first.
 - GitHub has few Macs to give. A grey run there means none was free, not a failure; the Result job says which. Touch tests run on this Mac only.
 - One simulator, the iPhone 18 Pro, one test after the other (AGENTS.md, "Disk space and simulators"). With three simulators, builds and Chrome at once this Mac reached a load of 230 and tests failed by time.
+- Pairing two phones and the iPad tests need a second simulator and therefore the owner's OK (`SECOND`, `PAD` in `sim-test.sh`). Both last passed or ran on builds 66 and 65.
 - Real-Chrome scripts side by side each need a port: `NEXUS_E2E_PORT`. A page read with `--dump-dom` draws no frames, so nothing about playing or loading while scrolling can be tested there.
-- Touch tests sometimes wait a minute for nothing. That is XCTest missing the end of an animation, not the app (caught with a debugger); the run passes with a longer limit.
+- Touch tests sometimes wait a minute for nothing: XCTest missed the end of an animation, mostly a keyboard's; the app is at rest (caught with a debugger). Start tests of other things with `-still`.
 - Test data for Desk: `NEXUSDESK_DEMO=1`, `NEXUSDESK_HOME`, `NEXUSDESK_LOOK`, `NEXUSDESK_NOW`, pictures with `NEXUSDESK_SHOTS`. New Swift files there: `NexusDesk/scripts/add-source.py`.
 
 ## Known bugs and limitations
@@ -123,14 +116,14 @@ Everything is committed; resume here, then rewrite this file.
 - In released builds only, fixed on the branch: Desk's Settings > General > "Text beside the icon" freezes Desk. Leave it at none until a Desk with the fix is installed.
 - iPhone icons cost about 2 MB each whatever is drawn (Apple stores flattened copies beside the layers): 40 make the app some 90 MB larger. The Mac shows a chosen icon only while Desk is open.
 - A free Apple account's signature lasts seven days: what was installed on 2026-12-25 stops opening on 2027-01-01 until it is installed again. The data stays.
-- The phone accepts three apps of such an account, so there is no room for a test runner; touches go through iPhone Mirroring or the owner.
+- The phone accepts three apps of such an account, and the account ten new identities a week (`device.sh home` therefore reuses one).
 - Switching accounts drops what was snoozed in the first; its planned reminders come back with it.
 - An open browser tab is not reused; the extension drops themes beyond 60 and takes moving pictures up to 2 MB (its storage is 10 MB); a deadline saved before 1.4.3.1 as local midnight is read on the Mac's zone.
 
 ## Waiting for the owner
 
-- **The phone:** "The next session" at the end of `phone-session.md`, about 45 minutes, best before 2027-01-01 when the older two apps stop opening. No app is removed before the owner says so there.
-- **Before any store:** two theme names, the name "Nexus", Schoology's terms and a licence for the repository (`licensing.md`); a support address, a statement on age and schools, a place for `Website/` (built, never deployed; `Website/build.py --release` refuses while something is missing).
+- **The phone:** the list at the end of `phone-session.md`; the passcode, once, for `scripts/device.sh home`.
+- **Before any store:** the name "Nexus", Schoology's terms and a licence for the repository (`licensing.md`); a support address, a statement on age and schools, a place for `Website/` (built, never deployed; `Website/build.py --release` refuses while something is missing).
 - Chrome Web Store: `NexusExtension/store/release-checklist.md`. App Store: a paid membership and what reviewers are shown (`app-review.md`).
 - Tab-key navigation in Desk with System Settings > Keyboard > Keyboard navigation on.
 - What-if: whether changed courses stay listed when collapsed, and whether the hover-revealed "Skip" box stays.

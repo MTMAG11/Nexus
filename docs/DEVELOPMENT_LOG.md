@@ -919,3 +919,26 @@ Prompt: "Performance optimization […] Stability and release readiness […] Re
 - **Checked on extension 1.4.16, Desk and Mobile build 65:** the extension's suite (1,663 checks); twelve real Chrome scripts, three with Desk; upgrades from all 31 packages; 636 shared tests, also in California's time; Desk's 5, its Release build and `calendar-check.sh`; the phone's 62 unit tests, focus, states without a connection, accounts and work;
   Nexus One's 12, four again after the grade fix; what goes wrong in the middle (4); an iPad; three devices together (22); updates from build 64 to the combined app and of Enhanced Schoology, compared by value. All phone work in simulators.
 - **Not run:** the rest of the phone's touch suite (last on 0.8.4), `audit.py` after the last fix, anything on a real phone, any older macOS, iOS or Chrome here, and no test ran for hours.
+
+## 2026-12-28 to 29, night: one app on the phone, a full disk, and tests that clean up (Claude Opus 5.6, Claude Code)
+
+Prompts: "finalize the existing Nexus products before expanding into Windows and Android […] The goal is to finish what we already have"; then, in the middle of it, "URGENT: Pause your current Nexus work. My Mac has a serious storage problem".
+
+- **One Nexus on the owner's iPhone.** Three private backups, build 66 over Nexus One Dev, every stored value compared before and after, then the two older apps removed with the owner's yes. The official Schoology app was not touched.
+- **On the real phone, build 66:** sign-in in one touch, reading, all tabs, pages of Schoology, Appearance with its four tabs, the Dynamic Island with a running timer, a reminder at the right minute. Leaving the Schoology tab now leaves it at rest: 165 to 185 wake-ups a second before, 0 to 16 after (`performance.md`).
+- **Not possible there:** tests that touch the Home Screen wait for the owner's passcode (`device.sh home`). Background refresh could not be forced, because Apple's debugger crashed twice when attaching.
+- **The disk had 14.6 GB left of 494.** 92 GB were simulators: nearly 60 GB of that were pictures of the Home Screen, which iOS makes whenever an app comes or goes and never removes. 53 GB were temporary folders, 1,679 of them browser profiles that our own Chrome tests never deleted.
+  Eleven simulators, those files, old results and support files for iOS 27.0.1 are gone: 177 GB free. What had been in the simulators was looked at first, and all of it was invented.
+- **So that it does not come back:** every script in `tests/e2e` works in one folder `/tmp/nx<process>-…`, removed after success, failure, Ctrl-C, termination and timeout, and by the next script after a hard kill (`scripts/test-storage.py`, part of `make check`). `scripts/storage.sh` looks at the free space before heavy work and cleans up.
+  Tests run one after the other, on the one simulator that is left. The rules are in `AGENTS.md`.
+- **One at a time is not slower.** The extension's suite took 7 seconds on a quiet Mac.
+- **`sim-test.sh` had never started `CourseTests` and `DayTests`.** They are in the standard run now; all nine passed.
+- **A wrong conclusion corrected.** XCTest's minute-long waits were put down to the load of three simulators starting at once. With one simulator and a load of 4 they came back, in one test of 26, right after typing into a field whose keyboard was still arriving. The cause is XCTest missing the end of that animation; load makes it more likely, no more.
+  Tests of other things can now start the app with `-still` (Debug builds only), which turns off UIKit's animations; the project test and the way to the school's sign-in page do. That test took 737 seconds before and 70 after.
+- **Three failures, looked into one by one.** `TroubleTests/testEndedInTheMiddle`: the app was right. A test before it had ticked two items in Safari, and the marks arrived during the reading, as they should; each class of Nexus One's tests is a run of its own now, with Safari's kept data removed first.
+  `SafariTests/testInSafari` still looked for "Skip" and met the agreement of 1.4.14; it agrees now. `AccessTests/testAuditDark` reported "Contrast nearly passed" once without naming an element, and nothing the next time. **Not explained;** the test writes down Apple's whole description if it comes back.
+- **Two failures of the evening settled:** `testATaskIsCarriedToAnotherDay` passes on a quiet Mac; `testSeveralAtOnceAndBack` passes after its repair.
+- **Checked on extension 1.4.17 and build 66:** the extension's suite (1,668 checks); all twelve real Chrome scripts; upgrades from all 32 earlier packages and over itself; `audit.py` (969 screens, 604 controls); 637 shared tests; Desk's 5, its Release build and `calendar-check.sh`; the phone's 62 unit tests and 62 touch tests; Nexus One's 16; Enhanced Schoology's 5;
+  three devices together (22); updates from build 65 to the combined app and of Enhanced Schoology, compared by value. The core on GitHub's Linux: 571 tests, and it builds for Android.
+- **Not run:** the iPad's tests and the pairing of two phones after the clean-up (both need a second simulator, so the owner's yes; the pairing passed on build 66 earlier that evening, the iPad last on build 65); the Home Screen on the real phone; any older macOS, iOS or Chrome.
+

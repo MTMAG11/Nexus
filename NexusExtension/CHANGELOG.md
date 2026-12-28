@@ -4,6 +4,10 @@ Beta packages are built locally, kept in `beta-builds/` (not in Git) and not pub
 
 ## 1.4.17, 2026-12-28 (manifest 1.9.24), beta package, not released
 
+Package: `beta-builds/Nexus-Extension-1.4.17-beta.zip` from commit `60b8bca`, 7,401,575 bytes,
+SHA-256 `795fd92083b32b2af7d91c44e3e7fea755aa1c206aacc0b15525876affb66726`. Manifest key kept. Not published or distributed.
+On these files: the suite (1,668 checks), all twelve real Chrome scripts, three of them with Desk build 66, upgrades from all 32 earlier betas and over itself, `audit.py` (969 screens, 604 controls), 0 failures.
+
 - **A course's grade page is shorter and does more.** A score without a maximum can be tried too (it said "needs a maximum"); buttons for scenarios appear once there is something to save; "What score do I need?" stands above the setup; how the course was matched moved into "How this course is graded".
 - **Settings:** no double line under the tabs; two entries of General that only led to neighbouring tabs are gone; Data and privacy begins with what is kept, its explanation folds; the Nexus Desk tab has its heading above its text.
 - The rail takes 52 instead of 84 points in a window under 760 wide, where it shows only icons.
