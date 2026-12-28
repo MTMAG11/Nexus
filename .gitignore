@@ -38,3 +38,6 @@ beta-builds/
 
 # The website as put together by Website/build.py
 Website/site/
+
+# Only the open platforms fetch packages, at exact versions (Shared/Package.swift).
+Shared/Package.resolved

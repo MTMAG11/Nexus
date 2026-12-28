@@ -4,7 +4,7 @@
 #include <string.h>
 #include <time.h>
 
-static int too_long(JSRuntime *rt, void *end) { (void)rt; return clock() > *(clock_t *)end; }
+static int too_long(JSContext *c, void *end) { (void)c; return clock() > *(clock_t *)end; }
 
 char *nexus_js_call(const char *script, const char *function, const char *text, double from, double to) {
     char *out = NULL;

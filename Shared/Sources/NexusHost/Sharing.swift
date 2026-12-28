@@ -1,0 +1,104 @@
+import Foundation
+import NexusCore
+
+// Sharing with the student's other devices through a folder of sealed files, as on the Mac and the iPhone: `DeviceExchange` does the work, this says when and with whom.
+extension Engine {
+    private var key: PairingKey? { secret(.pairing).flatMap(PairingKey.init(text:)) }
+    private var me: Device { Device(replica: store?.replica ?? "", name: device) }
+    private var isJoining: Bool { introductions.request != nil }
+
+    func transport(_ a: HostAccount) throws -> SyncTransport {
+        guard let f = a.folder else { throw StoreError("Choose the folder your devices share.") }
+        if f.hasPrefix("host:") { return HostTransport(host: host, folder: String(f.dropFirst(5))) }
+        if f.hasPrefix("https://") || f.hasPrefix("http://") {
+            let login = secret(.folder, a.id).map { $0.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false).map(String.init) } ?? []
+            return try WebDAVTransport(folder: f, user: login.first ?? "", password: login.count > 1 ? login[1] : "")
+        }
+        return FolderTransport(folder: URL(fileURLWithPath: f, isDirectory: true))
+    }
+    func sharingView() -> Answer {
+        let a = book.current
+        return answer(["on": a?.folder != nil, "folder": a?.folderName, "last": a?.last.map { LocalDate($0, zone: zone) == today ? clock($0) : shortDay(LocalDate($0, zone: zone)) }, "problem": sharingProblem, "words": report?.text, "running": exchange.isBusy, "joining": isJoining,
+                       "wantsFolder": a?.folder == nil && (isJoining || key != nil), "linked": data.syncLink != nil, "school": data.syncLink?.account.host,
+                       "devices": report?.seen.map(\.name) ?? [], "gives": home.map { DeviceExchange.sharesGrades(home: $0) }, "takes": home.map { DeviceExchange.takesGrades(home: $0) }, "partner": partner?.name])
+    }
+    /// `folder` is a path, `host:` and whatever the program knows it by, or a WebDAV address with `user` and `password`, which are kept with the secrets and nowhere else.
+    func beginSharing(_ q: Ask) throws {
+        guard let a = book.current, a.kind != .sample else { throw StoreError("The sample student has no other devices.") }
+        guard let f = q.text("folder"), !f.isEmpty else { throw StoreError("Choose a folder.") }
+        if f.hasPrefix("http") { _ = try WebDAVTransport(folder: f, user: "", password: ""); try keep("\(q.text("user") ?? "")\n\(q.text("password") ?? "")", .folder, a.id) }
+        // The first device makes the key. One that waits for an answer to a setup code gets it from the device that showed the code, and shares nothing until then.
+        if !isJoining, key == nil { try keep(PairingKey().text, .pairing, a.id) }
+        try edit(a.id) { $0.folder = f; $0.folderName = q.text("name") ?? URL(fileURLWithPath: f).lastPathComponent }; sharingProblem = nil
+    }
+    func stopSharing() async throws {
+        guard let id = book.currentID else { return }
+        introductions.clear(); try edit(id) { $0.folder = nil; $0.folderName = nil; $0.last = nil }; await exchange.stop()
+        for s in Secret.allCases { try keep(nil, s, id) }; report = nil; sharingProblem = nil; partner = nil
+    }
+    func shareNow() async throws {
+        guard let a = book.current, let store, let home, a.folder != nil else { return }
+        guard data.syncLink != nil else { throw StoreError("There is no Schoology account here yet, so there is nothing the other devices would know this by.") }
+        guard key != nil else { if isJoining { return }; throw StoreError("This device no longer has the key your devices share. Stop here, then set it up again.") }
+        var failure: Error?
+        await exchange.run({
+            guard let account = self.data.syncLink?.account, let key = self.key else { throw CancellationError() }
+            let t = try self.transport(a); await self.watch.begins(t, mine: DeviceExchange.name(store.replica))
+            return try await DeviceExchange(account: account, key: key, name: self.device).run(store, via: t, home: home, now: self.now)
+        }, done: { r in
+            guard self.book.currentID == a.id else { return }
+            switch r {
+            case .success(let r): self.report = r; self.sharingProblem = nil; let at = self.now; try? self.edit(a.id) { $0.last = at }; if r.changed { self.reload() }
+            case .failure(let e): failure = e; self.sharingProblem = (e as? StoreError)?.message ?? "The folder could not be reached. Changes are kept here and sent next time."
+            }
+        })
+        if failure != nil { throw StoreError(sharingProblem ?? "") }
+    }
+    /// A look at names and times is cheap; an exchange follows only when something is different, or after a minute anyway.
+    func lookForNews() async -> Bool {
+        guard let a = book.current, a.folder != nil, key != nil, !exchange.isDue, let store, let t = try? transport(a) else { return false }
+        return await watch.hasNews(t, mine: DeviceExchange.name(store.replica), anywayAfter: 60, now: now, between: 5)
+    }
+
+    // MARK: Adding a device
+
+    /// The code another device shows. On a new device this makes the account that the code names.
+    func join(_ q: Ask) async throws {
+        let c: SetupCode
+        do { c = try SetupCode(text: q.text("code") ?? "", used: Set(book.usedCodes.compactMap(UUID.init(uuidString:))), now: now) } catch let p as SetupCode.Problem { throw StoreError(p.text) }
+        if data.syncLink?.account != c.account {
+            if let there = book.accounts.first(where: { $0.school == c.account && $0.kind != .sample }) { try await use(there.id) }
+            else {
+                var a = HostAccount(kind: .shared, name: c.school.isEmpty ? c.account.host : c.school); a.school = c.account; try await add(a)
+                try store?.mutate(stamping: false) { $0.syncLink = SyncLink(account: c.account, now: now); $0.preferences.onboardingDone = true }; reload()
+            }
+        }
+        guard let id = book.currentID else { return }
+        let r = JoinRequest(c, me: me, now: now); try keep(r.text, .join, id); introductions.ask(r); partner = nil; sharingProblem = nil
+        book.usedCodes = Array((book.usedCodes + [c.id.uuidString]).suffix(50)); try saveBook()
+        if let f = c.folder, book.current?.folder == nil { try edit(id) { $0.folderName = f } }        // what the other device calls it, for whoever picks it here
+    }
+    func newCode() throws -> Answer {
+        guard let account = data.syncLink?.account, let a = book.current, a.folder != nil, key != nil else { throw StoreError("Share with a folder first. Then another device can join.") }
+        let c = SetupCode(account: account, school: a.name, folder: a.folderName, now: now); introductions.show(c, now: now); return ["code": c.text, "until": c.until.timeIntervalSince1970]
+    }
+    /// One look for a device that asks, or for the answer to what was asked here. Called every few seconds while a code is on a screen.
+    func joiningRound() async throws -> Answer {
+        guard let a = book.current, a.folder != nil, introductions.isExpecting(now) else { return ["waiting": false] }
+        let news = try await introductions.round(with: key, as: me, via: transport(a), now: now)
+        switch news {
+        case .nothing: return ["waiting": true]
+        case .gave: try await shareNow(); return answer(["waiting": introductions.isExpecting(now), "gave": introductions.offers.last?.joined?.name])
+        case .key(let k, let from): try keep(k.text, .pairing, a.id); try keep(nil, .join, a.id); partner = from; report = nil; try await shareNow(); return ["waiting": false, "joined": from.name]
+        case .taken: try leftOut(a.id, Introductions.takenText)
+        case .over: try leftOut(a.id, Introductions.overText)
+        }
+        return ["waiting": false]
+    }
+    private func leftOut(_ id: UUID, _ why: String) throws { try keep(nil, .join, id); if key == nil { try edit(id) { $0.folder = nil; $0.folderName = nil } }; sharingProblem = why; throw StoreError(why) }
+    func shutOut() async throws {
+        guard let a = book.current, let store, let home else { return }
+        introductions.clear(); await exchange.stop()
+        try await DeviceExchange.shutOut(from: store, via: transport(a), home: home); try keep(PairingKey().text, .pairing, a.id); report = nil; reload(); try await shareNow()
+    }
+}

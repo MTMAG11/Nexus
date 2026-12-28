@@ -32,7 +32,7 @@ func CCKeyDerivationPBKDF(_ a: UInt32, _ password: String, _ n: Int, _ salt: Uns
     var first = HMAC<SHA256>(key: SymmetricKey(data: Data(password.utf8))); let keyed = first       // the key is worked in once, not once a round
     let salt = Data(UnsafeBufferPointer(start: salt, count: saltCount)); var made: [UInt8] = [], block: UInt32 = 1
     while made.count < count {
-        first = keyed; first.update(data: salt); withUnsafeBytes(of: block.bigEndian) { first.update(bufferPointer: $0) }
+        first = keyed; first.update(data: salt); withUnsafeBytes(of: block.bigEndian) { first.update(data: $0) }
         var u = Array(first.finalize()), t = u
         for _ in 1..<max(1, rounds) { var h = keyed; h.update(data: u); h.finalize().withUnsafeBytes { p in for i in 0..<32 { u[i] = p[i]; t[i] ^= p[i] } } }
         made += t; block += 1
