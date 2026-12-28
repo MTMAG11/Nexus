@@ -105,8 +105,8 @@ extension Commands { static weak var model: MobileModel? }
 struct FocusWish: Equatable { var target: FocusTimer.Target?, minutes: Int? }
 /// Something shown above everything, wherever the student is.
 enum Visit: Identifiable, Equatable {
-    case work(WorkEntry.Ref), focus, add(String), appearance, reminders
-    var id: String { switch self { case .work(let r): "\(r)"; case .focus: "focus"; case .add: "add"; case .appearance: "appearance"; case .reminders: "reminders" } }
+    case work(WorkEntry.Ref), focus, add(String), appearance, reminders, talk(DiscussionPlace)
+    var id: String { switch self { case .work(let r): "\(r)"; case .focus: "focus"; case .add: "add"; case .appearance: "appearance"; case .talk(let d): d.url; case .reminders: "reminders" } }
 }
 
 /// The one alert of a timer. It has a name of its own, so planning the others leaves it alone.

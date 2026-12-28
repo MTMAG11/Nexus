@@ -76,6 +76,7 @@ struct RootView: View {
             // A reminder a developer can wait for: an invented task that is due in a minute.
             if u.host() == "shapes", u.path() == "/remind" { model.change("Test reminder") { var t = TaskItem(title: "Nexus test"); t.dueDate = Date().addingTimeInterval(70); t.hasTime = true; $0.tasks.append(t) }; return }
             if u.host() == "shapes", u.path() == "/remind-over" { model.change { for i in $0.tasks.indices where $0.tasks[i].title == "Nexus test" || $0.tasks[i].title == String(repeating: "a", count: 23) { $0.tasks[i].deletedAt = Date() } }; return }
+            if u.host() == "shapes", u.path().hasPrefix("/see-") { PageShapes.see(u.path(), model); return }
             if u.host() == "shapes" { Task { await PageShapes.survey(model, onlyTab: u.path() == "/tab", talk: ["/talk": "talk", "/more": "more"][u.path()]) }; return }
             #endif
             if let l = DeepLink(u) { model.open(l) }
@@ -120,7 +121,7 @@ private struct VisitSheet: View {
         if case .add(let t) = visit { AddTaskSheet(text: t) }
         else {
             NavigationStack {
-                Group { switch visit { case .work(.assignment(let id)): AssignmentScreen(id: id); case .work(.task(let id)): TaskScreen(id: id); case .appearance: AppearanceScreen(); default: RemindersScreen() } }
+                Group { switch visit { case .work(.assignment(let id)): AssignmentScreen(id: id); case .work(.task(let id)): TaskScreen(id: id); case .appearance: AppearanceScreen(); case .talk(let d): DiscussionScreen(place: d); default: RemindersScreen() } }
                     .workDestinations().toolbar { ToolbarItem(placement: .topBarLeading) { Button("Close") { dismiss() } } }
             }
         }

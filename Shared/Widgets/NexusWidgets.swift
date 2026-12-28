@@ -11,7 +11,8 @@ import NexusCore
 
 @main struct NexusWidgets: WidgetBundle {
     var body: some Widget {
-        NowWidget(); DueWidget(); DayWidget(); WeekWidget()
+        // The first is the one an icon on the Home Screen turns into, in the sizes it has.
+        DayWidget(); NowWidget(); DueWidget(); WeekWidget()
         #if os(iOS)
         FocusActivity(); ClassActivity()
         #endif
@@ -236,7 +237,7 @@ private struct DueView: View {
 struct DayWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "day", provider: GlanceProvider()) { DayView(entry: $0) }
-            .configurationDisplayName("Day").description("The classes ahead of you, and what is due.").supportedFamilies([.systemMedium, .systemLarge])
+            .configurationDisplayName("Day").description("The classes ahead of you, and what is due.").supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 private struct DayView: View {
@@ -244,7 +245,7 @@ private struct DayView: View {
     @Environment(\.widgetRenderingMode) private var mode
     var entry: GlanceEntry
     var body: some View {
-        Group { if let g = entry.glance { let m = g.moment(entry.date); if m.isKnown { content(g, m).privacySensitive() } else { OpenNexus() } } else { OpenNexus() } }.dress(entry).widgetURL(DeepLink.today.url)
+        if family == .systemSmall { NowView(entry: entry) } else { Group { if let g = entry.glance { let m = g.moment(entry.date); if m.isKnown { content(g, m).privacySensitive() } else { OpenNexus() } } else { OpenNexus() } }.dress(entry).widgetURL(DeepLink.today.url) }
     }
     @ViewBuilder private func content(_ g: Glance, _ m: Glance.Moment) -> some View {
         let w = Wear(entry, mode), big = family == .systemLarge, stops = m.ahead.prefix(big ? 6 : 4), late = Set(m.late.map(\.id))

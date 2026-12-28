@@ -86,6 +86,12 @@ import NexusCore
         }
         return ["topics": Array(Set(topics).sorted().prefix(4)), "works": Array(Set(works).sorted().suffix(4)), "rubrics": Array(Set(rubrics).sorted().suffix(3)), "more": more, "user": m.book.current?.school?.userId ?? ""]
     }
+    /// `nexus://shapes/see-topic-0`, `see-rubric-1`, `see-work-2`: Nexus's own screen of one the school really has, found among the pages already kept.
+    static func see(_ path: String, _ m: MobileModel) {
+        let p = path.split(separator: "-").map(String.init); guard p.count == 3, let n = Int(p[2]) else { return }
+        let all = talked(m, false)[["topic": "topics", "rubric": "rubrics", "work": "works"][p[1]] ?? ""] as? [String] ?? []; guard all.indices.contains(n) else { return }
+        if p[1] == "topic" { m.visit = .talk(DiscussionPlace(url: all[n], title: "")) } else if let a = m.data.assignments.first(where: { $0.schoologyID == all[n] && $0.deletedAt == nil }) { m.visit = .work(.assignment(a.id)) }
+    }
     /// Messages, notifications, a discussion, what was handed in and a rubric: how they are built. The first thread is one that has been read.
     private static let talk = """
     const plain = (t) => t.replace(/\\d{3,}/g, '0'), attrs = (e) => e.tagName.toLowerCase() + ' ' + [...e.attributes].map((a) => a.name + '=' + plain(a.value).slice(0, 160)).join(' ');

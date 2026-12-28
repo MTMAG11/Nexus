@@ -7,7 +7,7 @@
   "native": {
     "target": "1.5.0",
     "mobile": "0.8.2",
-    "build": 58,
+    "build": 60,
     "stage": "development"
   },
   "milestones": {
@@ -365,6 +365,16 @@
       "build": 58,
       "date": "2026-12-28",
       "note": "0.8.2: the review's three findings, and the crash at launch build 57 could have"
+    },
+    {
+      "build": 59,
+      "date": "2026-12-28",
+      "note": "A developer's way to a real discussion and rubric"
+    },
+    {
+      "build": 60,
+      "date": "2026-12-28",
+      "note": "The icon turns into a widget of every size; a discussion's date is short"
     }
   ],
   "history": [

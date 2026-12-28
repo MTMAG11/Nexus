@@ -205,7 +205,7 @@ struct DiscussionBody: View {
         VStack(alignment: .leading, spacing: 16) {
             PageState(problem: live.problem, at: live.at, isLoading: live.isLoading, isEmpty: live.page == nil)
             if let p = live.page {
-                if !p.text.isEmpty { Panel { VStack(alignment: .leading, spacing: 8) { Text(LinkedText.make(p.text)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading); if !p.who.isEmpty { Text(p.who).font(.footnote).foregroundStyle(look.quiet) } } } }
+                if !p.text.isEmpty { Panel { VStack(alignment: .leading, spacing: 8) { Text(LinkedText.make(p.text)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading); if !p.who.isEmpty { Text(ShortDate.of(p.who.replacingOccurrences(of: "^Posted (Mon|Tue|Wed|Thu|Fri|Sat|Sun) ", with: "Posted ", options: .regularExpression), model)).font(.footnote).foregroundStyle(look.quiet) } } } }
                 FileList(files: p.links + p.files, pictures: p.pictures) { u, t in open(u, t) } page: { reply() }
                 VStack(alignment: .leading, spacing: 8) {
                     SectionTitle(text: "Posts", count: p.posts.isEmpty ? nil : p.posts.count).padding(.horizontal, 4)
