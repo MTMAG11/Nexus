@@ -30,7 +30,8 @@ jobs:
     timeout-minutes: 45
     env:
       # Visual Studio's C++ library asks for a newer Clang than Swift 6.4 brings. It is only used by the cryptography package, which builds and passes with the older one.
-      FLAGS: -Xcxx -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -Xcc -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH
+      # One program with all tests in it: with a DLL for each test bundle, the generated runner cannot reach the core's actor.
+      FLAGS: --build-system native -Xcxx -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -Xcc -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v5
