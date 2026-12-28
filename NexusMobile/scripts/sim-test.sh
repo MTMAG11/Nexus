@@ -62,7 +62,9 @@ P
 }
 if [ "${1:-}" = only ]; then shift; d=$1; shift; boot "$d"; run "${LABEL:-only}" "$d" "$@" || fail=1
 else
-  say "starting simulators"; boot "$A"; boot "$B"; boot "$C"
+  # One after the other, and each until it is really up: three starting at once brought the load to 90, and XCTest then misses that an animation ended.
+  # Its count of running animations (XCTActiveAnimationsCount) never comes back to nothing, and every touch waits a minute (looked at with lldb, 2026-12-28).
+  for d in "$A" "$B" "$C"; do say "starting $d"; boot "$d"; perl -e 'alarm 240; exec @ARGV' xcrun simctl bootstatus "$(udid "$d")" > /dev/null 2>&1; done
   # Each device works through its own list, so none waits for another; only the pair test needs two at once.
   run large "$A" TourTests CalendarTests AppearanceTests SchoolTests/testClosingTheApp SchoolTests/testFindingASchool SchoolTests/testChoosingWhileStillSearching & p1=$!
   { LABPORT=$((LABPORT+1)); r=0; run small "$B" TourTests AccessTests SchoolTests/testSignInReadExpireReturn SchoolTests/testTwoAccountsStayApart || r=1; run unit "$B" || r=1; exit $r; } & p2=$!

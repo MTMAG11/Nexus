@@ -6,6 +6,15 @@ anything; **rewrite it before ending a session**. This file is current state, no
 
 Last updated: 2026-12-28, night, with extension 1.4.16 and build 65, on `main`.
 
+## Paused in the middle (2026-12-28, 23:12): the Mac's disk was full
+Everything is committed; resume here, then rewrite this file.
+
+- **Done this evening:** the phone holds one Nexus (Nexus One Dev, 0.8.8, build 66), every value compared before and after; two old apps removed. On the real iPhone seen: sign-in, reading, pages, Appearance (all four tabs, a theme's preview), Dynamic Island with a running timer, a reminder at the right minute. Wake-ups after the Schoology tab 165-185 → 0-16 a second.
+- **Passed on this code:** extension suite, twelve real Chrome scripts, Shared 637, Desk 5, phone unit 62, Nexus One's 12 (one after a repair of the test), small phone 10, pairing 3; the core on GitHub's Linux 571 and built for Android.
+- **To repeat or finish:** `CalendarTests/testATaskIsCarriedToAnotherDay` (failed once, at a load of 90) and `WorkTests/testSeveralAtOnceAndBack` (repaired, not run since); `SchoolTests` testClosingTheApp, testFindingASchool, testChoosingWhileStillSearching (never got to run properly); the iPad part; upgrades from the 32 packages (4 had passed); `audit.py`; three-devices; update check from build 65; Desk's Release build and `calendar-check.sh`; Nexus Mobile on GitHub (no Mac was free).
+- **On the phone:** a task "Nexus check" is still to be deleted; `scripts/device.sh clean` removes the test runner; `scripts/device.sh home` (icon looks, widget, Siri) waits for the owner's passcode.
+- **Then:** beta package 1.4.17, changelog line, development log, final report.
+
 ## State
 
 - **`main` is the only branch**, and holds everything (owner, 2026-12-28). `feature/mobile-alpha` was merged and deleted, its worktree removed. Work that must not reach the owner's daily extension half done gets a short-lived worktree.
