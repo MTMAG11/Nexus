@@ -26,6 +26,8 @@ Platform/                 the browser's bridge, registry, reminders, browser pro
 | Look at the interface on a Mac | `scripts/windows-app.sh run`, `check`, `pictures folder` |
 | Artwork and icon | `Artwork/windows.swift`, `Artwork/windows-icon.swift` |
 
+**The core on Windows** is tested by `portable.yml` (`scripts/core-tests-by-class.sh`). Peculiar to Windows, and handled in `Shared/Sources/NexusCore/Platform`: no `inet_aton` (`OldAddress`), and `NSTimeZone.default` may not be set (`SystemZone`).
+
 ## Which framework, and why
 The same small window made four ways and measured twice on GitHub's Windows Server (`experiments/windows-frameworks`):
 

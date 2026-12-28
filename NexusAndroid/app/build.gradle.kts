@@ -13,7 +13,7 @@ android {
         targetSdk = 36
         versionCode = version.getProperty("code").toInt()
         versionName = version.getProperty("name")
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "app.nexus.student.StoppedClockRunner"
         ndk { abiFilters += "arm64-v8a" }
     }
     buildTypes {

@@ -14,6 +14,11 @@ import org.junit.*
 import org.junit.Assert.*
 import java.io.File
 
+/** Stops the clock before anything else in the process runs: just after a start of the device, Android's own message wakes the core before the first test does. */
+class StoppedClockRunner : androidx.test.runner.AndroidJUnitRunner() {
+    override fun onCreate(arguments: android.os.Bundle) { if (!arguments.containsKey("meet")) Core.stoppedAt = 1794939600.0; super.onCreate(arguments) }
+}
+
 /** A student's ways through the real app, on the real core, with an invented student. The clock stands on a Tuesday in a lesson. */
 @OptIn(ExperimentalTestApi::class)
 class FlowTests {
@@ -21,11 +26,16 @@ class FlowTests {
     private val c = ApplicationProvider.getApplicationContext<android.app.Application>()
     private fun core(what: String, vararg a: Pair<String, Any?>): J = Core.now(c, what, *a)
     private fun open(sample: Boolean = true, place: String? = null) = ActivityScenario.launch<MainActivity>(Intent(c, MainActivity::class.java).putExtra("sample", sample).apply { place?.let { putExtra("open", it) } })
-    private fun wait(text: String, sub: Boolean = false) = rule.waitUntilAtLeastOneExists(hasText(text, substring = sub), 8000)
+    /** Says what stood there instead when it does not come. */
+    private fun wait(text: String, sub: Boolean = false) {
+        try { rule.waitUntilAtLeastOneExists(hasText(text, substring = sub), 8000) } catch (e: ComposeTimeoutException) {
+            val seen = try { rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes().take(25).joinToString(" | ") { n -> n.config[SemanticsProperties.Text].joinToString() } } catch (x: Throwable) { "$x" }
+            throw AssertionError("“$text” did not come. On the screen: $seen", e)
+        }
+    }
     private fun titles(filter: String = "all") = core("tasks", "filter" to filter).list("sections").flatMap { it.list("items") }.map { it.text("title") }
 
-    private val meeting = androidx.test.platform.app.InstrumentationRegistry.getArguments().containsKey("meet")      // codes and stamps are true to the real clock
-    @Before fun clean() { Core.stoppedAt = if (meeting) null else 1794939600.0; for (a in core("settings").list("accounts")) core("account.remove", "id" to a.text("id")) }
+    @Before fun clean() { for (a in core("settings").list("accounts")) core("account.remove", "id" to a.text("id")) }
 
     @Test fun aNewStudentIsWelcomedAndCanLookAround() { open(false).use { wait("Start here"); rule.onNodeWithText("Look around with a sample student").performClick(); wait("Tuesday"); wait("Algebra 2") } }
 
