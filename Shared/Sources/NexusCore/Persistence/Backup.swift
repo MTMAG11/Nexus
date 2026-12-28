@@ -324,8 +324,8 @@ public enum Backup {
     static func restore(_ file: BackupFile, into store: Store, safetyDirectory: URL, beside: BackupExtras? = nil, mark: UUID? = nil, now: Date = Date()) throws -> URL {
         if let a = file.data.syncLink?.account, let mine = store.data.syncLink?.account, a != mine { throw StoreError("This backup belongs to another Schoology account. Nothing was restored.") }
         try FilePermissions.createPrivateDirectory(safetyDirectory)
-        var safety = safetyDirectory.appendingPathComponent("before-restore-\(stamp(now, "yyyy-MM-dd-HHmmss")).nexusbackup"), n = 2
-        while FileManager.default.fileExists(atPath: safety.path) { safety = safetyDirectory.appendingPathComponent("before-restore-\(stamp(now, "yyyy-MM-dd-HHmmss"))-\(n).nexusbackup"); n += 1 }      // never over an earlier copy
+        var safety = safetyDirectory.appendingPathComponent("before-restore-\(stamp(now)).nexusbackup"), n = 2
+        while FileManager.default.fileExists(atPath: safety.path) { safety = safetyDirectory.appendingPathComponent("before-restore-\(stamp(now))-\(n).nexusbackup"); n += 1 }      // never over an earlier copy
         let protection = store.data.preferences.backupProtection
         try export(store, to: safety, protection: protection, beside: beside, now: now)
         var restored = file.data
@@ -348,7 +348,7 @@ public enum Backup {
     /// A copy taken just before something that changes many records at once. Encrypted when protection is set up.
     @discardableResult
     public static func safetyCopy(_ store: Store, directory: URL, label: String, now: Date = Date()) throws -> URL {
-        let target = directory.appendingPathComponent("\(label)-\(stamp(now, "yyyy-MM-dd-HHmmss")).nexusbackup")
+        let target = directory.appendingPathComponent("\(label)-\(stamp(now)).nexusbackup")
         try FilePermissions.createPrivateDirectory(directory)
         try export(store, to: target, protection: store.data.preferences.backupProtection, now: now)
         return target
@@ -356,7 +356,7 @@ public enum Backup {
 
     /// One automatic backup per day, keeping the newest `keep`. Encrypted when protection is set up.
     public static func autoBackup(_ store: Store, directory: URL, keep: Int = 14, now: Date = Date()) throws {
-        let target = directory.appendingPathComponent("auto-\(stamp(now, "yyyy-MM-dd")).nexusbackup")
+        let target = directory.appendingPathComponent("auto-\(stamp(now, seconds: false)).nexusbackup")
         try FilePermissions.createPrivateDirectory(directory)
         guard !FileManager.default.fileExists(atPath: target.path) else { return }
         try export(store, to: target, protection: store.data.preferences.backupProtection, now: now)
@@ -367,12 +367,12 @@ public enum Backup {
         for url in old { try? FileManager.default.removeItem(at: url) }
     }
 
-    static func stamp(_ date: Date, _ format: String) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = SystemZone.current
-        formatter.dateFormat = format
-        return formatter.string(from: date)
+    /// The moment as it stands in a file's name, on the program's own clock. Written out digit by digit: a formatter that is given a zone can end the program on Windows.
+    static func stamp(_ date: Date, seconds: Bool = true) -> String {
+        var c = Calendar(identifier: .gregorian); c.timeZone = Calendar.current.timeZone
+        let p = c.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
+        let day = String(format: "%04d-%02d-%02d", p.year!, p.month!, p.day!)
+        return seconds ? day + String(format: "-%02d%02d%02d", p.hour!, p.minute!, p.second!) : day
     }
 }
 

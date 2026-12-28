@@ -24,6 +24,8 @@ sealed class Shell : Window
     public Shell()
     {
         Here = this; Title = "Nexus"; MinWidth = 640; MinHeight = 480; Width = Prefs.Num("width", 1180); Height = Prefs.Num("height", 780); WindowStartupLocation = WindowStartupLocation.CenterScreen; Content = root; ExtendClientAreaToDecorationsHint = true; ExtendClientAreaTitleBarHeightHint = 48;
+        // The name stands in our own bar already, and Windows programs have no button for the full screen.
+        Avalonia.Controls.Chrome.WindowDrawnDecorations.SetTitleBarDecorations(this, Avalonia.Controls.Chrome.TitleBarDecorations.MinimizeButton | Avalonia.Controls.Chrome.TitleBarDecorations.MaximizeButton | Avalonia.Controls.Chrome.TitleBarDecorations.CloseButton);
         try { Icon = new WindowIcon(Path.Combine(AppContext.BaseDirectory, "nexus.ico")); } catch (Exception) { }
         root.RowDefinitions = new RowDefinitions("48,*"); body.ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"); Grid.SetRow(body, 1); Grid.SetRowSpan(back, 2); Grid.SetRowSpan(over, 2); Grid.SetRowSpan(notices, 2);
         Grid.SetColumn(main, 1); Grid.SetColumn(beside, 2); body.Children.AddRange([side, main, beside]); notices.VerticalAlignment = VerticalAlignment.Bottom; notices.HorizontalAlignment = HorizontalAlignment.Center;

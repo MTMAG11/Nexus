@@ -48,7 +48,7 @@ public enum Recovery {
         let file = try Backup.read(backup, password: password)
         let manager = FileManager.default
         let folder = database.deletingLastPathComponent()
-        let kept = folder.appendingPathComponent("nexus.damaged-\(Backup.stamp(now, "yyyy-MM-dd-HHmmss")).sqlite")
+        let kept = folder.appendingPathComponent("nexus.damaged-\(Backup.stamp(now)).sqlite")
         // SQLite's side files belong to the database they were written for.
         let pairs = ["", "-wal", "-shm", "-journal"].map { (URL(fileURLWithPath: database.path + $0), URL(fileURLWithPath: kept.path + $0)) }
         var moved: [(URL, URL)] = []
