@@ -10,6 +10,7 @@ One/Info.plist
 One/Safari.plist
 *.entitlements
 Config/*
+!Config/PrivacyInfo.xcprivacy
 !Config/Icons.xcconfig
 !Config/Version.xcconfig
 NexusPhone.xcodeproj/
