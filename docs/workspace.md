@@ -49,14 +49,15 @@ The four places hold: nothing new has grown beside them, and nothing was moved o
 
 | | Size | Suggestion |
 |---|---|---|
-| `NexusMobile/DD`, `DD-device`, `NexusDesk/build`, `Shared/.build` | 4.7 GB | Free whenever space is short: all of it can be built again |
+| `NexusMobile/DD`, `NexusDesk/build`, `NexusDesk/.build`, `Shared/.build` | 2.4 GB | Free whenever space is short: all of it can be built again |
 | `NexusMobile/out` | 0.9 GB before `make tidy` | `make tidy` after a milestone |
-| Xcode's `Nexus-fdzb…`, `NexusPhone-…` | 370 MB | Xcode's own working copies, made again when it opens the projects |
-| Xcode's `Nexus-fsao…`, `NexusDesk-…`, `NexusMobile-…`, `NexusSafariProbe-…` | under 1 MB | Empty shells: may go to the Trash |
+| Xcode's `Nexus-fdzb…` | 214 MB | Its working copy of this workspace. The eight others belonged to projects that are gone: in the Trash since the evening |
 | `~/NexusLiveTest` | 223 MB | The Chrome profile may hold a sign-in. Once Desk 1.5.0 is out: the owner decides |
-| `~/NexusBackups` | 69 MB | `after`, `before` and their files say neither what nor when. Rename after looking at them together with the owner |
+| `~/NexusBackups` | 227 MB | `after`, `before` and their files say neither what nor when. Rename after looking at them together with the owner |
 | `~/Github/Nexus-history-backup-2026-12-18` | 12 MB | Belongs in `~/NexusArchive` once `main`'s documents are changed to say so |
 | `~/nxnative` | 2.1 GB | Not Nexus, in spite of its name |
 
 The worktree `~/Github/Nexus-Mobile` was removed on 2026-12-28 after its branch was merged. `NexusMobile/device.local` and `phone.local.yml` (signing, not in Git) are in the main folder now and are to be kept.
 Work that must not reach the owner's daily extension half done gets a short-lived worktree beside this folder; it goes, with its branch, when merged.
+
+Three files in `~/Downloads` are the owner's own (`nexus-backup-before.json`, `-after.json`, `nexus-desk-snapshot-2026-12-17.json`). The first two lie in `~/NexusBackups` as well, the third nowhere else: not to be deleted.

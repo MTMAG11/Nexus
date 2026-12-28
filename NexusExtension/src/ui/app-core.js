@@ -195,14 +195,15 @@
 
     /** A picture that stays on screen keeps its element, so a redraw does not start a GIF again. */
     function keepImages(render) {
-      const pool = new Map();
-      for (const img of host.querySelectorAll('img')) { const key = img.getAttribute('src'); if (!pool.has(key)) pool.set(key, []); pool.get(key).push(img); }
+      const pool = new Map(), keyOf = (img) => (img.dataset.art ? 'art:' + img.dataset.art : img.getAttribute('src'));      // artwork is the same picture, still or moving
+      for (const img of host.querySelectorAll('img')) { const key = keyOf(img); if (!pool.has(key)) pool.set(key, []); pool.get(key).push(img); }
       render();
       for (const img of host.querySelectorAll('img')) {
-        const old = (pool.get(img.getAttribute('src')) || []).shift();
+        const old = (pool.get(keyOf(img)) || []).shift();
         if (!old || old === img || old.className !== img.className) continue;
         for (const a of img.getAttributeNames()) if (a !== 'src' && old.getAttribute(a) !== img.getAttribute(a)) old.setAttribute(a, img.getAttribute(a));
         for (const a of old.getAttributeNames()) if (!img.hasAttribute(a)) old.removeAttribute(a);
+        old.playable = img.playable; if (img.dataset.art && old.__show) old.__show(!!old.__seen);
         img.replaceWith(old);
       }
     }
@@ -243,7 +244,7 @@
       const bgLayer = backgroundLayer(ctx, theme, h);
       const layout = ctx.settings.nav.layout;
       const look = ctx.ui.lookOpen ? h('div', { class: 'lookpop', style: options.chrome === 'flow' ? { top: '64px', right: '20px' } : { left: layout === 'compact' ? '68px' : layout === 'hidden' ? '12px' : '232px', bottom: '16px' } },
-        root.NexusViewsSettings.lookPanel(ctx, k, { close: k.btn(k.ico('close', 16), () => { ctx.ui.lookOpen = false; draw(); }, { kind: 'quiet', aria: 'Close appearance' }), link: k.btn('Browse the library', () => { ctx.ui.lookOpen = false; act.go('settings', { tab: 'appearance' }); }, { kind: 'quiet' }) })) : null;
+        root.NexusViewsSettings.lookPanel(ctx, k, { close: k.btn(k.ico('close', 16), () => { ctx.ui.lookOpen = false; draw(); }, { kind: 'quiet', aria: 'Close appearance' }), link: k.btn('Everything in Settings', () => { ctx.ui.lookOpen = false; act.go('settings', { tab: 'appearance' }); }, { kind: 'quiet' }) })) : null;
       ctx.courseViews = plain;
       const coverModal = root.NexusViewsCover.editor(ctx, k) || root.NexusViewsLibrary.stage(ctx, k);
       const bar = ctx.restricted ? null : root.NexusViewsLibrary.previewBar(ctx, k);

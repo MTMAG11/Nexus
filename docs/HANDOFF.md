@@ -4,16 +4,16 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-28, evening, with extension 1.4.14.1, on `main`.
+Last updated: 2026-12-28, evening, with extension 1.4.15, on `main`.
 
 ## State
 
 - **`main` is the only branch**, and holds everything (owner, 2026-12-28). `feature/mobile-alpha` was merged and deleted, its worktree removed. Work that must not reach the owner's daily extension half done gets a short-lived worktree.
 - **Nothing is published, tagged or distributed.** The first public release will be **Extension 1.5.0**, before Desk and Mobile and without waiting for them. The number is given when the owner says so, not before.
-- **Versions in development:** extension 1.4.14.1 (manifest 1.9.21); Desk 1.5.0 and Mobile 0.8.5, one build counter (63). Before a build goes on a device: `scripts/version.py build "why"` (installing on the phone ends its sign-in; one touch on the Google account brings it back). `docs/versioning.md`.
+- **Versions in development:** extension 1.4.15 (manifest 1.9.22); Desk 1.5.0 and Mobile 0.8.6, one build counter (64). Before a build goes on a device: `scripts/version.py build "why"` (installing on the phone ends its sign-in; one touch on the Google account brings it back). `docs/versioning.md`.
 - **Before the store:** `NexusExtension/store/release-checklist.md` says what is done and what only the owner can do. The store gives its own extension ID; Desk answers exact IDs only (`BridgeHost.callers`).
 - **The owner's machines:** Chrome loads `NexusExtension/` of the main checkout every day: never ask to Remove it; Reload. The stable Desk is **1.4.3 (build 20)**; beside it Nexus Desk Dev with data of its own (`NexusDesk-Live`).
-  On the phone: Nexus Dev, Enhanced Schoology (both in use, neither to be removed) and Nexus One Dev. Three is all a free Apple account allows. Private copies in `~/NexusBackups`.
+  On the phone: Nexus Dev, Enhanced Schoology (both in use, neither to be removed) and Nexus One Dev. Three is all a free Apple account allows. Nexus One holds everything the other two do (compared by value on 2026-12-28, `mobile-one-app.md`); removing them waits for the owner. Private copies in `~/NexusBackups`.
 - **Stash:** `stash@{0}` (retired `feature/v1.4.2`) is not ours to drop. `beta-builds/` holds every package from 1.0.2.
 
 ## What is where
@@ -23,6 +23,7 @@ Last updated: 2026-12-28, evening, with extension 1.4.14.1, on `main`.
 | **Nexus One**, the one iPhone app (owner, 2026-12-25): native screens and the redesigned Schoology together, one sign-in, one reader, one answer about grades. Replaces Nexus Mobile and Enhanced Schoology when the owner says so | `mobile-one-app.md` |
 | How the phone app is made, run, installed | `mobile.md`; the extension on iPhone: `mobile-schoology.md` |
 | Focus timer, widgets, Live Activities and Dynamic Island, Shortcuts, links, reminders with buttons; the timer, widgets, links and reminders on the Mac too | `outside-the-app.md` |
+| How the galleries choose, play and load: one gallery in `views-library.js` for the panel, Themes, Artwork, the cover picker and the background; what is in sight plays (`watch`, `moving` in `views-cover.js`; `ArtSurface` in Shared) | `DESIGN.md`, `tests/e2e/gallery.py` |
 | 48 moving artworks, 32 themes, My Library, in every product; 40 app icons for iPhone and the Mac's Dock | `appearance-library.md` |
 | Breaks, short days, cancelled classes, school calendars | `calendar.md` |
 | The school's time zone: one table for all products made by `scripts/gen-time-zones.py` (never edit its two outputs), searched by `ZoneBook` and `NexusZones` with the same answers (`Contracts/time-zone-vectors.json`); shared as `app:look` `zone` | `sync.md` |
@@ -83,6 +84,7 @@ Last updated: 2026-12-28, evening, with extension 1.4.14.1, on `main`.
 - GitHub's Mac needs seconds for each step of a web page. The tests wait longer there (`PATIENCE`), for the same things; a limit that ran out there says something about the machine first.
 - GitHub has few Macs to give. A grey run there means none was free, not a failure; the Result job says which. Touch tests run on this Mac only.
 - Not more than two simulators beside each other, and Chrome alone: with three, builds and Chrome at once this Mac reached a load of 230 and tests failed by time.
+- Real-Chrome scripts side by side each need a port: `NEXUS_E2E_PORT`. A page read with `--dump-dom` draws no frames, so nothing about playing or loading while scrolling can be tested there.
 - Touch tests sometimes wait a minute for nothing. That is XCTest missing the end of an animation, not the app (caught with a debugger); the run passes with a longer limit.
 - Test data for Desk: `NEXUSDESK_DEMO=1`, `NEXUSDESK_HOME`, `NEXUSDESK_LOOK`, `NEXUSDESK_NOW`, pictures with `NEXUSDESK_SHOTS`. New Swift files there: `NexusDesk/scripts/add-source.py`.
 
@@ -116,7 +118,8 @@ Last updated: 2026-12-28, evening, with extension 1.4.14.1, on `main`.
 ## Waiting for the owner
 
 - `phone-session.md`, about an hour. Then: Nexus One instead of the two apps, or not yet.
-- Merging the branch and releasing 1.5.0.
+- Before the store: a performance sweep (`performance.md` says where to start), then what `NexusExtension/store/release-checklist.md` leaves to the owner. No licence file exists although the repository is public.
+- Before the App Store: a paid membership, a privacy manifest (`PrivacyInfo.xcprivacy`: none exists), and an answer to what Apple's reviewers see in the Schoology tab: "See a sample" shows the native screens without a school, that tab needs one.
 - Tab-key navigation in Desk with System Settings > Keyboard > Keyboard navigation on.
 - What-if: whether changed courses stay listed when collapsed, and whether the hover-revealed "Skip" box stays.
 - What comes after: `roadmap.md`.

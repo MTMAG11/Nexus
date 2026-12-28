@@ -139,6 +139,7 @@
     const mats = courseUrl(ctx, c.id, 'materials');
     const grade = ctx.settings.features.grades && !ctx.restricted ? root.NexusViewsGrades.brief(ctx, c.id) : null;
     const art = artFor(ctx, c), pictured = !!(c.cover || art);      // the icon never sits on a picture
+    const always = ctx.settings.images.animate === 'always';
     const play = (on) => {
       const own = card.querySelector('.cimg'); if (own && own.__play) own.__play(on);
       if (!art || !root.NexusViewsCover.animationOn(ctx.settings, ctx.doc.defaultView)) return;
@@ -148,7 +149,7 @@
     const card = h('article', { class: 'ccard', draggable: 'true', 'data-course': c.id, 'aria-label': c.name,
       on: {
         // A finger does not point: iOS takes a touch that changes the page for pointing, and the press is lost.
-        pointerenter: (e) => { if (e.pointerType !== 'touch') play(true); }, pointerleave: (e) => { if (e.pointerType !== 'touch') play(false); },
+        pointerenter: (e) => { if (e.pointerType !== 'touch' && !always) play(true); }, pointerleave: (e) => { if (e.pointerType !== 'touch' && !always) play(false); },
         pointerdown: (e) => { card.__down = e.target; },
         dragstart: (e) => { const t = card.__down; if (t && t.closest && t.closest('input,select,textarea,button,a,label,[role=slider],.cardmenu,.cpop')) { e.preventDefault(); return; } ctx.ui.dragging = c.id; card.classList.add('dragging'); try { e.dataTransfer.setData('text/plain', c.id); e.dataTransfer.effectAllowed = 'move'; } catch (_) { /* synthetic event */ } },
         dragend: () => { ctx.ui.dragging = null; card.classList.remove('dragging'); },
@@ -181,6 +182,7 @@
         mats ? h('a', { href: mats, title: 'Course materials' }, ico('materials', 16), h('span', {}, 'Materials')) : null,
         h('a', { href: hrefFor(ctx, 'assignments', { courseId: c.id, view: 'all' }), title: 'Assignments in this course' }, ico('assignments', 16), h('span', {}, 'Work')),
         h('a', { href: hrefFor(ctx, 'grades', { courseId: c.id }), title: 'Grades for this course' }, ico('grades', 16), h('span', {}, 'Grades'))));
+    if (art && always) root.NexusViewsCover.watch(ctx.doc, card.querySelector('.cover'), play);
     return card;
   }
 

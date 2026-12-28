@@ -232,7 +232,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
       U.setChildren(inner,
         look ? h('div', { class: 'lookpop', style: { position: 'static', 'margin-bottom': '8px', 'max-height': '70vh', overflow: 'auto' } }, NexusViewsSettings.lookPanel(lookCtx(), k, {
           close: btn(ico('close', 16), () => { look = false; draw(); }, { kind: 'quiet', aria: 'Close appearance' }),
-          link: btn('Browse the library', () => { look = false; openNexus('settings', { tab: 'appearance' }); }, { kind: 'quiet' }) })) : null,
+          link: btn('Everything in Settings', () => { look = false; openNexus('settings', { tab: 'appearance' }); }, { kind: 'quiet' }) })) : null,
         open ? h('div', { class: 'card stack', style: { width: '280px', 'margin-bottom': '8px', 'box-shadow': '0 8px 28px rgba(0,0,0,.3)', 'max-height': '70vh', overflow: 'auto' }, role: 'dialog', 'aria-label': 'Nexus' },
           h('div', { class: 'row between' }, h('b', {}, 'Nexus'), btn('Close', () => { open = false; draw(); }, { kind: 'quiet' })),
           h('div', { class: 'stack' },
@@ -352,7 +352,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
           h('button', { type: 'button', class: 'ritem', title: 'See Schoology exactly as your school made it, on this tab', on: { click: () => showOriginal(true) } }, ico('eye', 22), h('span', {}, 'Original'))),
         open ? h('div', { class: 'lookpop', style: { left: layoutOf() === 'compact' ? '60px' : '92px', bottom: '12px' } }, NexusViewsSettings.lookPanel(lctx, k, {
           close: btn(ico('close', 16), () => { open = false; draw(); }, { kind: 'quiet', aria: 'Close appearance' }),
-          link: btn('Browse the library', () => { open = false; openNexus('settings', { tab: 'appearance' }); draw(); }, { kind: 'quiet' }) })) : null);
+          link: btn('Everything in Settings', () => { open = false; openNexus('settings', { tab: 'appearance' }); draw(); }, { kind: 'quiet' }) })) : null);
     };
     life.listen(document, 'mousedown', (e) => { if ((open || menu) && !e.composedPath().includes(host)) { open = false; menu = false; draw(); } }, true);
     life.listen(window, 'keydown', (e) => { if ((open || menu) && e.key === 'Escape') { open = false; menu = false; draw(); } }, true);

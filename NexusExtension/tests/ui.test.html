@@ -14,7 +14,7 @@ const area = {
   async getBytesInUse() { return JSON.stringify(mem).length; },
 };
 window.chrome = { storage: { local: area, onChanged: { addListener: (f) => listeners.push(f), removeListener: (f) => listeners.splice(listeners.indexOf(f), 1) } },
-  runtime: { getManifest: () => ({ version: '1.5.0', version_name: '1.0.0' }), getURL: (x) => 'chrome-extension://x/' + x }, permissions: { request: async () => true } };
+  runtime: { getManifest: () => ({ version: '1.5.0', version_name: '1.0.0' }), getURL: (x) => new URL('../' + x, location.href).href }, permissions: { request: async () => true } };
 </script>
 <script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/art-themes.js"></script><script src="../src/core/themes.js"></script>
 <script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/art-list.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/looksync.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script>
@@ -653,17 +653,25 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   check('no icon sits on the picture', !!find('.ccard .cimg') && !find('.ccard .cimg').closest('.cover').querySelector('.glyph'), true);
   mem['nx:settings'] = NexusSettings.sanitize({ ...mem['nx:settings'], images: { animate: 'never' } }); await area.set({ 'nx:settings': mem['nx:settings'] }); await wait(600);
   check('with animation off the same cover is still', img().getAttribute('src').includes('animate'), false);
-  find('.photobtn[aria-label="Edit cover for English"]').click(); await wait(200); click(buttonByText('Choose from the library')); await wait(200);
+  find('.photobtn[aria-label="Edit cover for English"]').click(); await wait(300);
   const source = (start) => all('.library .lchips button').find((x) => x.textContent.startsWith(start));
-  check('the cover editor opens on the artwork, shown still', [all('.medpick').length, all('.medpick img')[0].getAttribute('src').endsWith('-still.avif'), new RegExp((NexusMedia.ART.length + 58 + 34) + ' pictures').test(text())], [30, true, true]);
+  check('the cover editor opens on the artwork, shown still', [all('.medpick').length >= 30, all('.medpick img')[0].getAttribute('src').endsWith('-still.avif'), new RegExp((NexusMedia.ART.length + 58 + 34) + ' pictures').test(text())], [true, true, true]);
   click(source('Classic pixels')); await wait(100);
   check('the pixel-art GIFs are still there, by their old names', [all('.medpick img')[0].getAttribute('src').endsWith('.png'), /58 pictures/.test(text())], [true, true]);
-  all('.medpick')[0].dispatchEvent(new PointerEvent('pointerenter')); const moving = all('.medpick img')[0].getAttribute('src').endsWith('.gif');
-  check('with animation off, pointing at one does not play it', moving, false);
+  check('with animation off, nothing in the gallery plays', all('.medpick img').some((i) => /(\.gif|[^l]\.avif)$/.test(i.getAttribute('src'))), false);
+  {
+    const shows = () => find('.cpreview .cimg img'); click(source('All')); await wait(100); click(all('.medpick')[1]); await wait(100);
+    // Moving the picture: by dragging the preview, or with the arrow keys.
+    const pv = find('.cpreview'); pv.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); 
+    const one = shows(), r = pv.querySelector('.cover').getBoundingClientRect(); check('the arrow keys move the picture without loading it again', shows().style.objectPosition, '55% 50%');
+    pv.dispatchEvent(new PointerEvent('pointerdown', { clientX: r.left + 10, clientY: r.top + 10, pointerId: 1 })); pv.dispatchEvent(new PointerEvent('pointermove', { clientX: r.left + 10 + r.width / 10, clientY: r.top + 10, pointerId: 1 })); pv.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 }));
+    check('and so does dragging it', [shows().style.objectPosition, one === shows()], ['45% 50%', true]);
+    click(source('Classic pixels')); await wait(100);
+  }
   click(source('Paintings')); await wait(100);
   check('online pictures show nothing from another site until it is allowed', [all('.medpick').length, all('.lgrid.art img').length, !!buttonByText('Allow pictures from the internet')], [0, 0, true]);
   click(source('Patterns')); await wait(100);
-  check('patterns are listed once each, with their colours chosen separately', [all('.medpick').length, all('.medpick img')[0].getAttribute('src').startsWith('data:image/svg+xml,'), /34 pictures/.test(text()), !!find('select[aria-label="Colour"]')], [30, true, true, true]);
+  check('patterns are listed once each, with their colours chosen separately', [all('.medpick').length >= 30, all('.medpick img')[0].getAttribute('src').startsWith('data:image/svg+xml,'), /34 pictures/.test(text()), !!find('select[aria-label="Colour"]')], [true, true, true, true]);
   const q = find('input[aria-label="Search pictures"]'); q.value = 'lighthouse ink'; q.dispatchEvent(new Event('input', { bubbles: true })); await wait(100);
   check('the library can be searched', all('.medpick').map((b) => b.title), ['Lighthouse, Ink']);
   click(find('.medstar')); await wait(400);

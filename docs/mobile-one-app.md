@@ -63,6 +63,20 @@ look, then everything).
 `scripts/upgrade-check.sh <commit> NexusOne` fills an older Nexus Mobile in a simulator, installs the combined app over it and compares what is stored, value by value. Until the owner says so the combined app keeps an identity
 of its own on the phone ("Nexus One Dev") and touches neither of the others.
 
+## Compared on the owner's phone, 2026-12-28
+
+Copied from the phone without changing it, compared by value, before the older apps are given up. Nexus One was at build 62.
+
+| | Older app | In Nexus One |
+|---|---|---|
+| Nexus Mobile (0.1.0, build 1): assignments, courses, own tasks | 249, 7, 4 | All. Two assignments differ, both changed later in Nexus One |
+| its shared values | 146 | All; 8 differ, all newer in Nexus One (colours, theme) |
+| its grade readings, timetable | 12, 1 | All 12 at their own times, timetable equal |
+| Enhanced Schoology (0.1.0, build 1): course pictures, finished marks | 7, 1 | Equal |
+| its settings | | Differ where Nexus One was set later: the link to Nexus and grade history are on |
+
+Not carried, by design: sign-ins, and the code shared with other devices. The copies are in the owner's private backups. **To compare again** on the day of removal, since the older apps may be used until then.
+
 ## Still open
 
 1. **Memory** with a web page and its extension beside the native screens: to be measured on a real phone.

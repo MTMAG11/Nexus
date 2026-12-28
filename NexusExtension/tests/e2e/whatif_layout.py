@@ -7,7 +7,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cdp import CDP
 HERE = os.path.dirname(os.path.abspath(__file__)); PAGE = 'file://' + os.path.abspath(os.path.join(HERE, '..', 'whatif-layout.html'))
-OUT = sys.argv[1] if len(sys.argv) > 1 else ''
+OUT = next((a for a in sys.argv[1:] if a != '.'), '')      # '.' is what all.sh gives every script first; pictures never go into the extension's own folder
 if OUT: os.makedirs(OUT, exist_ok=True)
 fails = 0
 def check(name, ok, detail=''):

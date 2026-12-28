@@ -17,6 +17,8 @@ Processor time is the share of **one** core (this Mac has ten). Apple M5, macOS 
 | Search, from typing to the next frame | 3 ms; the first time up to 92 ms |
 | One frame while scrolling, 95 % of them, budget 16.7 ms | still theme 1.9 ms, picture theme 6.6 ms, all 48 themes 7.5 ms; an empty page takes 1.6 ms |
 | Stored for 196 assignments | 88 KB |
+| A gallery open with 16 pictures playing (1.4.15) | paintings about 15 % of one core with the graphics process, pixel scenes 3 %; stills, or the page hidden, 0 % |
+| Code read on every Schoology page | 1.0 MB in 50 files, the workspace included, also when it is never opened |
 
 ## Nexus Desk 1.5.0, build 62 (Release)
 | | |
@@ -38,6 +40,13 @@ On the real phone: under 2 % beside moving artwork (build 35, 2026-12-26).
 
 ## Sharing between devices
 A change on the Mac reaches an open phone in about 15 seconds, one from the phone reaches the Mac in up to 75 (real devices, iCloud Drive, 2026-12-25 and 28). iCloud decides most of that.
+
+## Where the sweep should start
+Found by reading the code on 2026-12-28; none of it measured as a problem on this Mac.
+- **Extension:** all of the workspace's code is loaded on every Schoology page. The home, calendar, grades and settings screens could be fetched when first opened. Matters most on a slow Chromebook.
+- **Desk:** a five-second timer without tolerance looks into two folders, the widget's ticks and the other devices. A folder watcher would answer at once and let the Mac sleep; import would lose its wait of up to five seconds.
+- **Mobile:** the same five-second look while the app is open; it stops in the background.
+- **Themes with glass or blur** (`backdrop-filter`): the graphics chip's work, not measured yet.
 
 ## Not known yet
 - **The graphics chip.** macOS gives one figure for the whole Mac without administrator rights, and another program was drawing at the time. To be measured with nothing else open, or with Instruments.

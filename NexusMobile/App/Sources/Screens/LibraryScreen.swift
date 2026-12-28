@@ -172,7 +172,7 @@ private struct ThemeGrid: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
     @State private var group: String?
-    @State private var dark: Bool?
+    private var dark: Bool? { group == "light" ? false : group == "dark" ? true : nil }
     /// What was worn when the screen opened stands first, so it is there to go back to and does not jump when another is chosen.
     @State private var worn: String?
     var query: String
@@ -181,7 +181,7 @@ private struct ThemeGrid: View {
     private var list: [String] {
         let own = group == nil && dark == nil ? model.data.presets.filter { $0.deletedAt == nil && ArtLibrary.matches($0.name, query) }.map(\.presetID) : []
         let system = (group == nil || group == "nexus") && dark == nil && ArtLibrary.matches("automatic system light dark", query) ? ["system"] : []
-        let all = system + own + ArtLibrary.themes(query, collection: group == "starred" ? nil : group, dark: dark).map(\.id).filter { group != "starred" || model.isStarred("theme:" + $0) }
+        let all = system + own + ArtLibrary.themes(query, collection: group == "starred" || dark != nil ? nil : group, dark: dark).map(\.id).filter { group != "starred" || model.isStarred("theme:" + $0) }
         guard let worn, group == nil, query.isEmpty, all.contains(worn) else { return all }
         return [worn] + all.filter { $0 != worn }
     }
@@ -189,13 +189,10 @@ private struct ThemeGrid: View {
         let list = list
         VStack(alignment: .leading, spacing: 4) {
             Color.clear.frame(height: 0).onAppear { if worn == nil { worn = model.data.preferences.look?.theme ?? "system" } }
-            Chips(all: [("starred", "Favorites")] + ArtLibrary.collections + [("nexus", "Plain")], chosen: $group)
-            HStack(spacing: 8) {
-                Picker("Light or dark", selection: $dark) { Text("Light and dark").tag(Bool?.none); Text("Light").tag(Bool?.some(false)); Text("Dark").tag(Bool?.some(true)) }.pickerStyle(.menu).tint(look.ink)
-                Spacer()
-                Button { if let one = list.filter({ $0 != "system" }).randomElement() { open(.init(list: list, first: one)) } } label: { Label("Surprise me", systemImage: "shuffle").font(.subheadline.weight(.medium)).frame(minHeight: 44) }.disabled(list.isEmpty).accessibilityIdentifier("shuffle")
+            HStack(spacing: 0) {
+                Chips(all: [("starred", "Favorites"), ("light", "Light"), ("dark", "Dark")] + ArtLibrary.collections + [("nexus", "Plain")], chosen: $group)
+                Button { if let one = list.filter({ $0 != "system" }).randomElement() { open(.init(list: list, first: one)) } } label: { Image(systemName: "shuffle").frame(width: 44, height: 44) }.disabled(list.isEmpty).accessibilityLabel("Surprise me").accessibilityIdentifier("shuffle").padding(.trailing, 6)
             }
-            .padding(.leading, 6).padding(.trailing, 16)
         }
         if list.isEmpty { NothingHere(starred: group == "starred" && query.isEmpty) }
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 154), spacing: 14)], spacing: 16) { ForEach(list, id: \.self) { id in ThemeCell(id: id) { open(.init(list: list, first: id)) } } }.padding(.horizontal, 16)
@@ -223,18 +220,33 @@ private struct ThemeCell: View {
     }
     /// The picture, and a corner of the app as it would look on it.
     struct Small: View {
+        @AppStorage("movingCovers") private var moving = true
         var spec: ThemeSpec
         var body: some View {
             let t = Look(spec)
             ZStack(alignment: .bottomTrailing) {
-                if let a = spec.art { ArtPicture(a) } else { t.ground }
-                VStack(alignment: .leading, spacing: 6) {
+                if let a = spec.art { ArtPicture(a, plays: moving) } else { Page(t: t) }
+                if spec.art != nil { VStack(alignment: .leading, spacing: 6) {
                     Text("Today").font(.system(size: 13, weight: t.heading == .bold ? .bold : .semibold, design: t.design)).foregroundStyle(t.ink)
                     HStack(spacing: 5) { Circle().strokeBorder(t.accent, lineWidth: 1.5).frame(width: 9, height: 9); Capsule().fill(t.ink.opacity(0.75)).frame(width: 62, height: 4) }
                     HStack(spacing: 5) { Circle().strokeBorder(t.quiet, lineWidth: 1.5).frame(width: 9, height: 9); Capsule().fill(t.quiet.opacity(0.7)).frame(width: 40, height: 4); Spacer(minLength: 0); Capsule().fill(t.accent).frame(width: 22, height: 9) }
                 }
-                .padding(10).frame(width: 118, alignment: .leading).background(t.panel, in: UnevenRoundedRectangle(topLeadingRadius: t.corner / 2)).overlay { UnevenRoundedRectangle(topLeadingRadius: t.corner / 2).strokeBorder(t.line, lineWidth: min(1.5, t.border)) }
+                .padding(10).frame(width: 118, alignment: .leading).background(t.panel, in: UnevenRoundedRectangle(topLeadingRadius: t.corner / 2)).overlay { UnevenRoundedRectangle(topLeadingRadius: t.corner / 2).strokeBorder(t.line, lineWidth: min(1.5, t.border)) } }
             }
+        }
+    }
+    /// A theme without a picture shows its page: heading, courses, work.
+    private struct Page: View {
+        var t: Look
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: min(7, t.corner), style: .continuous)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Today").font(.system(size: 14, weight: t.heading == .bold ? .bold : .semibold, design: t.design)).foregroundStyle(t.ink)
+                HStack(spacing: 7) { ForEach(["#2F7D5B", "#C2410C", "#4338CA"], id: \.self) { c in VStack(spacing: 0) { t.course(c).frame(height: 20); t.panel.overlay(alignment: .leading) { Capsule().fill(t.ink.opacity(0.7)).frame(width: 22, height: 4).padding(.leading, 6) } }.frame(height: 40).clipShape(shape).overlay { shape.strokeBorder(t.line, lineWidth: 1) } } }
+                HStack(spacing: 6) { Circle().strokeBorder(t.accent, lineWidth: 1.5).frame(width: 10, height: 10); Capsule().fill(t.ink.opacity(0.75)).frame(width: 62, height: 4); Spacer(minLength: 0); Capsule().fill(t.accent).frame(width: 24, height: 9) }
+                    .padding(8).background(t.panel, in: shape).overlay { shape.strokeBorder(t.line, lineWidth: 1) }
+            }
+            .padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(t.ground)
         }
     }
 }
@@ -298,7 +310,7 @@ private struct ThemePage: View {
 
 // MARK: Artwork
 
-/// A piece in a grid. The new artwork moves while it is looked at; two columns, so there are only ever a few.
+/// A piece in a grid. The library's own moves while it is looked at; a photo or GIF of the student's waits for its large view, where its frames fit in memory.
 struct ArtCell: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
@@ -308,7 +320,7 @@ struct ArtCell: View {
         let key = piece.star, star = piece.canStar && model.isStarred(key)
         Button(action: tap) {
             VStack(alignment: .leading, spacing: 5) {
-                CourseArt(course: { var c = Course(name: piece.title, colorHex: "#888888"); c.cover = piece.ref; return c }(), mayMove: piece.item != nil).frame(height: height).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                CourseArt(course: { var c = Course(name: piece.title, colorHex: "#888888"); c.cover = piece.ref; return c }(), mayMove: piece.canStar).frame(height: height).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(chosen ? look.accent : .clear, lineWidth: 3) }
                     .overlay(alignment: .topTrailing) { if star { Image(systemName: "star.fill").font(.caption).foregroundStyle(.white).padding(6).background(.black.opacity(0.5), in: Circle()).padding(7) } }
                 Text(piece.title).font(height > 100 ? .subheadline.weight(.semibold) : .footnote.weight(.medium)).foregroundStyle(look.ink).lineLimit(1)

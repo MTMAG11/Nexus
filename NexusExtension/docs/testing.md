@@ -24,7 +24,7 @@ stale tab, two accounts, two schools, malformed ids). `tests/core.test.html` add
 `null`/`undefined` text. `scripts/check.sh` forbids `replaceChildren(` in interface code (use `NexusUtil.setChildren`).
 
 `tests/visual.html` renders the synthetic page in any mode and theme (`?theme=&mode=&shot=home|course|native|onboarding`);
-`docs/screenshots/` holds the images made from it. All data in them is invented.
+pictures of it go to a scratch folder, not into the repository. All data is invented.
 
 What is **not** covered by automation: loading the packed extension into Chrome (Chrome stable ignores
 `--load-extension` in headless mode), and any real signed-in Schoology page. Those are manual checks.

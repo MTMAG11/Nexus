@@ -179,16 +179,18 @@ private struct ThemeCell: View {
         VStack(alignment: .leading, spacing: 6) {
             Button { model.tryingTheme = worn ? nil : id } label: {
                 ZStack(alignment: .bottomTrailing) {
-                    if let a = spec.art { ArtPicture(a, plays: hover) } else { t.bg }
+                    if let a = spec.art { ArtPicture(a, plays: AppActivity.shared.active) } else { t.bg }
                     HStack(spacing: 0) {
                         VStack(alignment: .leading, spacing: 5) { ForEach(0..<3, id: \.self) { i in Capsule().fill(i == 0 ? t.accent : t.sidebarText.opacity(0.5)).frame(width: 14, height: 4) } }.padding(7).frame(maxHeight: .infinity, alignment: .top).background(t.sidebar)
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Today").font(.system(size: 12, weight: .semibold, design: t.headingDesign)).foregroundStyle(t.text)
                             RoundedRectangle(cornerRadius: min(4, t.cardRadius)).fill(t.surface).overlay(alignment: .leading) { Capsule().fill(t.text.opacity(0.7)).frame(width: 58, height: 4).padding(.leading, 6) }.frame(height: 16)
+                            // Without a picture to show, the page itself is the picture.
+                            if spec.art == nil { HStack(spacing: 6) { ForEach(["#2F7D5B", "#C2410C", "#4338CA"], id: \.self) { c in VStack(spacing: 0) { Color(hex: c).frame(height: 18); t.surface }.frame(height: 34).clipShape(RoundedRectangle(cornerRadius: min(5, t.cardRadius))).overlay { RoundedRectangle(cornerRadius: min(5, t.cardRadius)).strokeBorder(t.border, lineWidth: 1) } } } }
                             HStack { Spacer(); Capsule().fill(t.accent).frame(width: 24, height: 8) }
                         }.padding(8)
                     }
-                    .frame(width: 134, height: 74).background(t.bg).clipShape(UnevenRoundedRectangle(topLeadingRadius: 7))
+                    .frame(maxWidth: spec.art == nil ? .infinity : 134).frame(height: spec.art == nil ? 118 : 74).background(t.bg).clipShape(UnevenRoundedRectangle(topLeadingRadius: spec.art == nil ? 0 : 7))
                 }
                 .frame(height: 118).clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
                 .overlay { RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(chosen ? desk.accent : desk.border, lineWidth: chosen ? 3 : 1) }.contentShape(Rectangle())
@@ -207,7 +209,7 @@ private struct ArtCell: View {
     @State private var hover = false
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Button { open(piece) } label: { CoverView(course: piece.course(), still: !hover).frame(height: height).clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous)).overlay { RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(hover ? desk.accent : .clear, lineWidth: 2) }.contentShape(Rectangle()) }
+            Button { open(piece) } label: { CoverView(course: piece.course()).frame(height: height).clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous)).overlay { RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(hover ? desk.accent : .clear, lineWidth: 2) }.contentShape(Rectangle()) }
                 .buttonStyle(.plain).accessibilityLabel(piece.title).overlay(alignment: .topTrailing) { if piece.ref.hasPrefix("lib:") { StarButton(key: piece.star, shown: hover) } }
             Text(piece.title).font(.system(size: 12.5, weight: .medium)).lineLimit(1).accessibilityHidden(true)
         }

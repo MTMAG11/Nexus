@@ -85,6 +85,7 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
+    ['1.4.15', ['Themes show what they look like before you pick one, right in the Appearance panel. Choosing a course picture is one large gallery that moves, with your own pictures in it; drag the preview to place it.']],
     ['1.4.14.1', ['Every class of the day shows in a narrow window.']],
     ['1.4.14', ['Nexus now says what it reads before it reads anything, and Settings › Data and privacy can stop it. An event edited in two places keeps both changes. Course pictures show in every theme.']],
     ['1.4.7', ['Find your school’s time zone by city, state, PST or GMT+5:30. Pictures on course cards move when you point at them; Settings, Appearance has Always and Never.']],
@@ -588,7 +589,6 @@
 
   // ---------- first run
   const ACCENTS = ['#4338ca', '#0e7490', '#15803d', '#b45309', '#be123c', '#7c3aed', '#0369a1', '#475569'];
-  const LOOK_WORDS = { classic: 'Schoology exactly as your school made it.', enhanced: 'Schoology’s own layout, with your theme and rounded corners.', redesigned: 'A Canvas-style dashboard, with the Activity feed one tab away.' };
 
   /**
    * The quick appearance panel: look, theme, accent and page style in one place. Used by the dashboard, the page
@@ -609,25 +609,27 @@
     if (all[id] && all[id].colors) { const colors = { ...all[id].colors }; delete colors.accent; all[id] = { ...all[id], colors }; }
     return all;
   }
+  const MOTION = [['system', 'On hover'], ['always', 'Always'], ['never', 'Never']];
   function lookPanel(ctx, k, more) {
-    const { h, chip } = k; const s = ctx.settings;
-    const set = (patch) => ctx.act.settings(patch);
-        const cur = T.resolve(s, ctx.prefersDark);
+    const { h, chip } = k, s = ctx.settings, set = (patch) => ctx.act.settings(patch), cur = T.resolve(s, ctx.prefersDark);
+    const line = (name, body) => h('div', { class: 'lkline' }, h('span', { 'aria-hidden': 'true' }, name), body);
+    const seg = (label, items, now, pick) => h('div', { class: 'seg', role: 'group', 'aria-label': label }, items.map(([v, t]) => chip(t, now === v, () => pick(v))));
+    const check = (label, on, pick) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, on: { change: (e) => pick(e.target.checked) } }), h('span', {}, label));
+    const accent = (value) => set({ overrides: value ? { ...s.overrides, accent: value } : {}, themeTweaks: withoutAccent(ctx) });
     return h('div', { class: 'stack lookpanel', role: 'dialog', 'aria-label': 'Appearance' },
       h('div', { class: 'row between' }, h('h2', {}, 'Appearance'), more ? more.close : null),
-      h('div', {}, h('div', { class: 'small muted' }, 'Look'), h('div', { class: 'seg', role: 'group', 'aria-label': 'Look on Schoology' }, S.MODES.map((m) => chip(MODE_INFO[m][0], s.mode === m, () => set({ mode: m })))), h('p', { class: 'small muted', style: { 'margin-top': '4px' } }, LOOK_WORDS[s.mode])),
-      h('div', {}, h('div', { class: 'small muted' }, 'Theme'), root.NexusViewsStudio.gallery(ctx, k, s.themeId, (id) => set({ themeId: id }))),
-      h('div', {}, h('div', { class: 'small muted' }, 'Accent colour'), h('div', { class: 'swatches', role: 'group', 'aria-label': 'Accent colour' },
-        ACCENTS.map((col) => h('button', { type: 'button', class: 'swatch-btn', style: { background: col }, 'aria-label': 'Accent ' + col, 'aria-pressed': String(cur.colors.accent.toLowerCase() === col), on: { click: () => set({ overrides: { ...s.overrides, accent: col }, themeTweaks: withoutAccent(ctx) }) } })),
-        h('button', { type: 'button', class: 'chip', on: { click: () => set({ overrides: {}, themeTweaks: withoutAccent(ctx) }) } }, 'Theme default'))),
-      navLayout(ctx, k),
-      s.mode === 'redesigned' ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.page.schoolLogo, on: { change: (e) => set({ page: { schoolLogo: e.target.checked } }) } }), h('span', {}, 'Show school logo in Schoology’s header')) : null,
-      s.mode !== 'classic' ? h('div', { class: 'stack' },
-        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.page.rounded, on: { change: (e) => set({ page: { rounded: e.target.checked } }) } }), h('span', {}, 'Round the corners of Schoology’s boxes')),
-        h('label', { class: 'field' }, h('span', {}, 'Page size'), h('select', { on: { change: (e) => set({ page: { zoom: Number(e.target.value) } }) } }, [0.9, 1, 1.1, 1.2].map((z) => h('option', { value: z, selected: s.page.zoom === z }, Math.round(z * 100) + '%'))))) : null,
+      seg('Look on Schoology', S.MODES.map((m) => [m, MODE_INFO[m][0]]), s.mode, (mode) => set({ mode })),
+      root.NexusViewsLibrary.quickThemes(ctx, k, (themeId) => set({ themeId })),
+      line('Accent', h('div', { class: 'swatches', role: 'group', 'aria-label': 'Accent colour' },
+        ACCENTS.map((col) => h('button', { type: 'button', class: 'swatch-btn', style: { background: col }, 'aria-label': 'Accent ' + col, 'aria-pressed': String(cur.colors.accent.toLowerCase() === col), on: { click: () => accent(col) } })),
+        s.overrides && s.overrides.accent ? k.btn(k.ico('refresh', 14), () => accent(''), { kind: 'quiet', aria: 'The theme’s own accent' }) : null)),
+      line('Covers move', seg('When course covers move', MOTION, s.images.animate, (animate) => set({ images: { animate } }))),
+      line('Menu', seg('Nexus navigation bar', NAV_LAYOUTS, s.nav.layout, (layout) => set({ nav: { ...s.nav, layout } }))),
+      s.mode === 'classic' ? null : line('Size', seg('Page size', [0.9, 1, 1.1, 1.2].map((z) => [z, Math.round(z * 100) + '%']), s.page.zoom, (zoom) => set({ page: { zoom } }))),
+      s.mode === 'classic' ? null : h('div', { class: 'lkchecks' }, check('Rounded corners', s.page.rounded, (rounded) => set({ page: { rounded } })),
+        s.mode === 'redesigned' ? check('School logo', s.page.schoolLogo, (schoolLogo) => set({ page: { schoolLogo } })) : null),
       more ? more.link : null);
   }
-
 
   const FIRST_LOOKS = ['system', 'neon-alley', 'hanami', 'event-horizon', 'side-scroller', 'rainy-sill', 'cut-paper', 'northern-lake', 'mixtape', 'nexus-light', 'nexus-dark', 'paper', 'terminal', 'zen-garden', 'midnight'];
   const STEPS = 5;

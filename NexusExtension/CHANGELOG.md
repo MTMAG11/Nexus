@@ -2,6 +2,20 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## 1.4.15, 2026-12-28 (manifest 1.9.22), beta package, not released
+
+The package is described here once it is made from the committed source.
+
+- **The Appearance panel shows the themes themselves.** It had bars of accent colour with a name, and left out every theme with artwork. Now all 48 stand there as the library's miniatures, the worn one in sight; themes without artwork show their page.
+  Accent, when covers move, menu, page size, rounded corners and the school's logo are one line each. The second, hidden gallery ("More themes") is gone from the code.
+- **Choosing a course picture is one large gallery.** It opens on the pictures; "Choose from the library / Hide the library", the still 2-column grid, three rows of chips, the picture count and four paragraphs of explanation are gone. Beside it is the course's own
+  card, playing; dragging it (or the arrow keys) places the picture. Pictures you uploaded are in the same gallery under "Mine". Choosing one keeps your place, and a refresh in the background is not noticed.
+- **Artwork plays while you look for it.** Since 1.4.7 a picture moved only while pointed at, meant for course cards but applied to the galleries too. In galleries every picture in sight plays now; what is scrolled away or in a hidden tab is a still
+  (16 pictures playing cost about 15 % of one core in all, stills nothing). Reduce Motion and "Never" hold everything. Course cards are as they were: still until pointed at; "Always" now also moves the scenes nobody chose, and only cards in sight.
+- Fixed: after a redraw, pointing at a course card no longer played its picture. In a narrow window the picker ran off the right edge.
+- Nothing stored has changed: favourites, recent pictures, uploads, placing, themes and what is shared with Nexus Desk are as they were.
+- `tests/e2e/gallery.py`: playing and holding, by scrolling, hidden page, Reduce Motion, "Never", "Always"; keeping the place; four window sizes.
+
 ## 1.4.14.1, 2026-12-28 (manifest 1.9.21), beta package, not released
 
 Package: `beta-builds/Nexus-Extension-1.4.14.1-beta.zip` from commit `8d3fc94`, 7,396,581 bytes,

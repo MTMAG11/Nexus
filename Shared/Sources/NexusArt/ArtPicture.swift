@@ -102,6 +102,14 @@ public final class ArtSurface: ArtPlatformView {
     private var player: AVQueuePlayer?, looper: AVPlayerLooper?, ready: NSKeyValueObservation?
     /// How many films are open now, for the tests and the measurements.
     @MainActor public private(set) static var playing = 0
+    /// A device can only decode so many films at once; past that they would all stutter. The ones that did not fit stay stills until one makes room.
+    #if canImport(UIKit)
+    @MainActor public static let most = 14
+    #else
+    @MainActor public static let most = 28
+    #endif
+    @MainActor private static let waiting = NSHashTable<ArtSurface>.weakObjects()
+    @MainActor private static func freed() { playing -= 1; if let next = waiting.allObjects.first(where: { $0.wants && $0.window != nil }) { waiting.remove(next); next.follow() } }
     override init(frame: CGRect) {
         super.init(frame: frame)
         #if canImport(UIKit)
@@ -137,6 +145,7 @@ public final class ArtSurface: ArtPlatformView {
     private func follow() { if wants, window != nil { play() } else { stop() } }
     private func play() {
         guard player == nil, let url = ArtFiles.url(name, .film) else { return }
+        guard Self.playing < Self.most else { Self.waiting.add(self); return }
         #if canImport(UIKit)
         try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)      // never quiets somebody's music
         #endif
@@ -146,8 +155,9 @@ public final class ArtSurface: ArtPlatformView {
         p.play()
     }
     func stop() {
+        Self.waiting.remove(self)
         guard player != nil else { return }
-        ready = nil; looper?.disableLooping(); looper = nil; player?.pause(); player?.removeAllItems(); player = nil; film.player = nil; film.opacity = 0; Self.playing -= 1
+        ready = nil; looper?.disableLooping(); looper = nil; player?.pause(); player?.removeAllItems(); player = nil; film.player = nil; film.opacity = 0; Self.freed()
     }
-    deinit { if player != nil { player?.pause(); DispatchQueue.main.async { ArtSurface.playing -= 1 } } }
+    deinit { if player != nil { player?.pause(); DispatchQueue.main.async { ArtSurface.freed() } } }
 }

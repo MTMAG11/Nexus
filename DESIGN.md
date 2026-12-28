@@ -104,7 +104,10 @@ imported timetable; widths are durations; dashed blocks are lunch and breaks.
   other choice. The scene a course is given is remembered and backed up.
 - **Switch row** (`.toolrow`) in Workspace.
 - **Popover menu** for course options; **dialog** for the cover editor; Undo after completion.
-- **Picture library**: collection tabs, search, category, favourites, recent; still previews that play on hover or focus.
+- **Gallery** (themes, artwork; owner, 2026-12-28): the pictures are the screen. One bar above them: search, one row of filters that slides, shuffle. No
+  second row of filters, no counts, no "show the library" step. A theme is always shown as a miniature of itself, never as an accent colour with a name.
+- **Quick Appearance panel**: the same theme gallery, small, and under it only what is changed often, one line each: accent, when covers move, menu, size.
+- **Cover picker**: the gallery fills the dialog; beside it the course's own card, playing, moved by dragging it. Uploads stand in the same gallery ("Mine").
 
 ## 6. Motion and feedback
 Press 90ms, hover 120ms, popover 160ms, view 180ms, theme 240ms; progress moves linearly. Everything stops with
@@ -131,7 +134,7 @@ navigation treatment, spacing and composition; it never changes what data is sho
 - Featured: Nexus Light and Dark (the default, to be excellent first), Midnight (true black, thin outlines), Paper (ruled,
   serif, small caps), Terminal (monospace, hatched blocks, no pretend commands), Retro (menu bar and windows, original
   drawing), plus System and the student's own.
-- All other presets stay under "More themes" and keep working. Theme ids, overrides and saved themes are never removed or
+- Every preset is in the one gallery and keeps working. Theme ids, overrides and saved themes are never removed or
   replaced.
 - Feature a theme only when it is art-directed on every main screen; a colour swap is not a featured theme.
 - Appearance shows a live preview of a real screen, marked as a sample, and applies only when asked.
@@ -144,8 +147,10 @@ navigation treatment, spacing and composition; it never changes what data is sho
   student allows pictures from the internet, without a referrer. Only the address is kept.
 - Add only work that is original, public domain or clearly licensed for this use. Never scrape; never infer permission.
   A new media host, key, account or payment needs the owner's decision first.
-- Lazy, still previews. **One picture moves at a time** (owner, 2026-12-26: less animation): on a page of cards a picture is still until pointed at, a
-  student's own GIF too; on the page or class it leads, it plays. "Always" in Settings moves them all. The file itself is never changed.
+- **Where pictures are chosen, every one in sight plays** (owner, 2026-12-28); scrolled away, in a hidden tab, behind another app, with Reduce Motion or "Never" it
+  is a still. A device plays only as many films as it can decode; the rest wait as stills.
+- Elsewhere **one picture moves at a time** (owner, 2026-12-26: less animation): on a page of cards a picture is still until pointed at, a
+  student's own GIF too; on the page or class it leads, it plays. "Always" (Appearance panel) plays the cards in sight. The file itself is never changed.
 - Nothing sits on a picture that could sit beside it: a course's icon stands by its name. A picture opens its card, with nothing above it.
 - The focus timer is not on Today. It is reached from work, a link, a Shortcut or the menu, and its moving background is off until chosen.
 - A long list of choices is searched, not scrolled (time zones: a few likely ones, then city, state, country, abbreviation or offset).

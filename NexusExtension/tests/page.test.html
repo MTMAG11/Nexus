@@ -246,8 +246,10 @@ check('the Home tab brings the home screen back', [ours().includes('nexus-ext-wo
 byText(rail(), 'Assignments').click(); await wait(500);
 check('the rail changes the open screen', [/Assignments/.test(shadowText('nexus-ext-workspace')), rail().querySelector('[aria-current=page]').textContent], [true, 'Assignments']);
 byText(rail(), 'Appearance').click(); await wait(200);
-check('Appearance opens a panel with look, themes and accent colours', [!!rail().querySelector('.lookpanel'), rail().querySelectorAll('.tile').length >= 7, !!byText(rail().querySelector('.lookpanel'), 'Enhanced')], [true, true, true]);
-rail().querySelector('.tile[aria-label="Theme Nexus Midnight"]').click(); await wait(800);
+check('Appearance opens a panel with look, themes and accent colours', [!!rail().querySelector('.lookpanel'), rail().querySelectorAll('.lpick .lt-frame').length >= 30, !!byText(rail().querySelector('.lookpanel'), 'Enhanced')], [true, true, true]);
+{ const g = rail().querySelector('.lgrid.mini'); check('the theme that is on is in sight when the panel opens', (() => { const a = g.querySelector('[aria-pressed=true]').getBoundingClientRect(), b = g.getBoundingClientRect(); return a.top >= b.top - 2 && a.bottom <= b.bottom + 2; })(), true); globalThis.__top = g.scrollTop; }
+rail().querySelector('.lpick[aria-label="Theme Nexus Midnight"]').click(); await wait(800);
+check('and choosing one does not lose the place in the gallery', Math.abs(rail().querySelector('.lgrid.mini').scrollTop - globalThis.__top) < 4, true);
 check('picking a theme there applies it at once and keeps the panel and the open screen', [html.getAttribute('data-nexus-theme'), !!rail().querySelector('.lookpanel'), /Assignments/.test(shadowText('nexus-ext-workspace'))], ['midnight', true, true]);
 byText(rail().querySelector('.lookpanel'), 'Enhanced').click(); await wait(800);
 check('picking Enhanced from the panel leaves the workspace and the rail', [ours().includes('nexus-ext-workspace'), ours().includes('nexus-ext-rail'), html.hasAttribute('data-nexus-rail')], [false, false, false]);

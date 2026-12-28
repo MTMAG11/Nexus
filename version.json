@@ -1,13 +1,13 @@
 {
   "extension": {
-    "public": "1.4.14.1",
-    "manifest": "1.9.21",
+    "public": "1.4.15",
+    "manifest": "1.9.22",
     "stage": "development"
   },
   "native": {
     "target": "1.5.0",
-    "mobile": "0.8.5",
-    "build": 63,
+    "mobile": "0.8.6",
+    "build": 64,
     "stage": "development"
   },
   "milestones": {
@@ -135,6 +135,11 @@
         "version": "0.8.5",
         "date": "2026-12-28",
         "note": "a course dressed before the first connection keeps its colour and picture"
+      },
+      {
+        "version": "0.8.6",
+        "date": "2026-12-28",
+        "note": "themes and small scenes move while they are looked at; one row of filters; themes without a picture show their page"
       }
     ],
     "extension": [
@@ -215,6 +220,12 @@
         "date": "2026-12-28",
         "manifest": "1.9.21",
         "note": "the whole school day shows in a narrow window"
+      },
+      {
+        "version": "1.4.15",
+        "date": "2026-12-28",
+        "manifest": "1.9.22",
+        "note": "appearance: real theme miniatures in the quick panel, one large cover gallery, artwork that plays while it is in sight"
       }
     ]
   },
@@ -423,6 +434,11 @@
       "build": 63,
       "date": "2026-12-28",
       "note": "course colours and pictures chosen before the first connection are kept (Mobile 0.8.5, Desk)"
+    },
+    {
+      "build": 64,
+      "date": "2026-12-28",
+      "note": "Desk and Mobile galleries play what is in sight"
     }
   ],
   "history": [
