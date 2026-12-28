@@ -195,9 +195,7 @@ public enum Workload {
         let dated = all.compactMap { item -> (WorkItem, Date)? in
             deadline(item.due, hasTime: item.hasTime, calendar: calendar).map { (item, $0) }
         }.filter { $0.1 <= horizon }
-        let formatter = DateFormatter()
-        formatter.calendar = calendar
-        formatter.timeZone = calendar.timeZone
+        let formatter = DateFormatter.on(calendar)
         formatter.setLocalizedDateFormatFromTemplate("EEEMMMd")
 
         // Cumulative demand against cumulative capacity, by deadline (earliest deadline first).
@@ -216,7 +214,7 @@ public enum Workload {
             if demand > capacity && !flagged.contains(Int(entry.1.timeIntervalSince1970 / 86400)) {
                 flagged.insert(Int(entry.1.timeIntervalSince1970 / 86400))
                 let assumed = (data.preferences.availability?.isDefault ?? true) ? " (the default working hours; change them in Settings)" : ""
-                result.append(Warning(kind: .notEnoughTime, message: "\(hours(demand)) of work is due by \(formatter.string(from: entry.1.addingTimeInterval(-1))), but only \(hours(capacity)) of working time is available before then\(assumed).", itemIDs: contributors))
+                result.append(Warning(kind: .notEnoughTime, message: "\(hours(demand)) of work is due by \(formatter.text(entry.1.addingTimeInterval(-1), in: calendar.timeZone)), but only \(hours(capacity)) of working time is available before then\(assumed).", itemIDs: contributors))
             }
         }
 
@@ -225,7 +223,7 @@ public enum Workload {
         for (i, first) in assessments.enumerated() {
             let group = assessments[i...].prefix { $0.1.timeIntervalSince(first.1) <= 3 * 86400 }
             if group.count >= 2, !result.contains(where: { $0.kind == .assessmentsCluster && $0.itemIDs.contains(first.0.id) }) {
-                result.append(Warning(kind: .assessmentsCluster, message: "\(group.count) major assessments fall within three days of \(formatter.string(from: first.1.addingTimeInterval(-1))): \(group.map { $0.0.title }.joined(separator: ", ")).", itemIDs: group.map { $0.0.id }))
+                result.append(Warning(kind: .assessmentsCluster, message: "\(group.count) major assessments fall within three days of \(formatter.text(first.1.addingTimeInterval(-1), in: calendar.timeZone)): \(group.map { $0.0.title }.joined(separator: ", ")).", itemIDs: group.map { $0.0.id }))
             }
         }
 

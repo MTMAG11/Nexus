@@ -25,9 +25,7 @@ public enum NotificationPlanner {
         guard prefs.notificationsEnabled else { return [] }
         var result: [PlannedNotification] = []
         let horizon = calendar.date(byAdding: .day, value: 45, to: now)!
-        let time = DateFormatter()
-        time.calendar = calendar
-        time.timeZone = calendar.timeZone
+        let time = DateFormatter.on(calendar)
         time.dateStyle = .medium
         time.timeStyle = .short
 
@@ -40,8 +38,8 @@ public enum NotificationPlanner {
         }
         func deadline(_ id: String, due: Date, hasTime: Bool, kind: String, title: String, _ of: PlannedNotification.Kind, _ link: DeepLink?) {
             if hasTime {
-                add("\(id)-lead", due.addingTimeInterval(-Double(prefs.leadHours) * 3600), "\(kind) due soon", "\(title) · \(time.string(from: due))", of, link, words: "due soon", name: title, last: due)
-                if let more = prefs.secondLeadHours, more != prefs.leadHours { add("\(id)-lead2", due.addingTimeInterval(-Double(more) * 3600), "\(kind) due soon", "\(title) · \(time.string(from: due))", of, link, words: "due soon", name: title, last: due) }
+                add("\(id)-lead", due.addingTimeInterval(-Double(prefs.leadHours) * 3600), "\(kind) due soon", "\(title) · \(time.text(due, in: calendar.timeZone))", of, link, words: "due soon", name: title, last: due)
+                if let more = prefs.secondLeadHours, more != prefs.leadHours { add("\(id)-lead2", due.addingTimeInterval(-Double(more) * 3600), "\(kind) due soon", "\(title) · \(time.text(due, in: calendar.timeZone))", of, link, words: "due soon", name: title, last: due) }
             } else {
                 let due = DueDate.start(due, hasTime: false, calendar: calendar)
                 let before = calendar.date(byAdding: .day, value: -max(1, prefs.leadHours / 24), to: due)!
@@ -70,7 +68,7 @@ public enum NotificationPlanner {
             for item in Agenda.items(data, from: now, to: horizon, calendar: calendar) {
                 if case .event(let id) = item.kind, !item.allDay {
                     add("event-\(id)-\(Int(item.start.timeIntervalSince1970))", item.start.addingTimeInterval(lead),
-                        item.title, time.string(from: item.start), .events, .calendar(LocalDate(item.start, zone: calendar.timeZone)))
+                        item.title, time.text(item.start, in: calendar.timeZone), .events, .calendar(LocalDate(item.start, zone: calendar.timeZone)))
                 }
             }
         }
@@ -81,12 +79,12 @@ public enum NotificationPlanner {
             let lead = -Double(prefs.classLeadMinutes ?? 5) * 60
             let soon = calendar.date(byAdding: .day, value: 3, to: now)!
             for b in TimetableEngine.blocks(from: now, to: soon, in: data.timetables, zone: zone) where b.isClass {
-                add("class-\(b.id)", b.start.addingTimeInterval(lead), "\(b.title) starts soon", [b.block.label, b.room].filter { !$0.isEmpty }.joined(separator: " · ") + " · " + time.string(from: b.start), .classes, .today)
+                add("class-\(b.id)", b.start.addingTimeInterval(lead), "\(b.title) starts soon", [b.block.label, b.room].filter { !$0.isEmpty }.joined(separator: " · ") + " · " + time.text(b.start, in: calendar.timeZone), .classes, .today)
             }
         }
         if prefs.notifyEvents {
             for s in data.workSessions where s.deletedAt == nil && !s.isCompleted {
-                add("session-\(s.id)", s.start.addingTimeInterval(-Double(prefs.eventLeadMinutes) * 60), s.title.isEmpty ? "Work session" : s.title, time.string(from: s.start), .events, .focus(s.assignmentID.map { .assignment($0) } ?? s.taskID.map { .task($0) }, minutes: nil))
+                add("session-\(s.id)", s.start.addingTimeInterval(-Double(prefs.eventLeadMinutes) * 60), s.title.isEmpty ? "Work session" : s.title, time.text(s.start, in: calendar.timeZone), .events, .focus(s.assignmentID.map { .assignment($0) } ?? s.taskID.map { .task($0) }, minutes: nil))
             }
         }
         if prefs.notifyMilestones {

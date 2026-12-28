@@ -455,12 +455,9 @@ public struct Reconciler {
     }
 
     private func describe(_ due: DueValue) -> String {
-        let f = DateFormatter()
-        f.calendar = calendar
-        f.timeZone = calendar.timeZone
+        let f = DateFormatter.on(calendar)
         f.dateStyle = .medium
         f.timeStyle = due.hasTime ? .short : .none
-        if !due.hasTime && SchoolTime.isDayAnchor(due.date) { f.timeZone = TimeZone(identifier: "UTC") }
-        return f.string(from: due.date)
+        return f.text(due.date, in: !due.hasTime && SchoolTime.isDayAnchor(due.date) ? .gmt : calendar.timeZone)
     }
 }

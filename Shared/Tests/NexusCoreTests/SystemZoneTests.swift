@@ -14,20 +14,15 @@ final class SystemZoneTests: XCTestCase {
     }
 }
 
-/// Reminders, the plan and the list of changes write dates in the program's zone while no school zone is known. A class of its own each, so on Windows, where a formatter once ended the program, it is plain which one did.
-final class CalendarZoneFormatterTests: XCTestCase {
-    func testAFormatterTakesTheZoneOfTheCalendar() {
-        let was = SystemZone.current; defer { SystemZone.current = was }
-        SystemZone.current = TimeZone(identifier: "Asia/Kolkata")!
-        let f = DateFormatter(); f.calendar = Calendar.current; f.timeZone = Calendar.current.timeZone; f.locale = Locale(identifier: "en_GB"); f.dateFormat = "HH:mm"
-        XCTAssertEqual(f.string(from: Date(timeIntervalSince1970: 1_794_939_600)), "23:50")
-    }
-}
-final class NamedZoneFormatterTests: XCTestCase {
-    func testAFormatterTakesAZoneByItsName() {
-        let was = SystemZone.current; defer { SystemZone.current = was }
-        SystemZone.current = TimeZone(identifier: "Asia/Kolkata")!
-        let f = DateFormatter(); f.timeZone = TimeZone(identifier: SystemZone.current.identifier); f.locale = Locale(identifier: "en_GB"); f.dateFormat = "HH:mm"
-        XCTAssertEqual(f.string(from: Date(timeIntervalSince1970: 1_794_939_600)), "23:50")
+/// With each of these zones, and 110 more, an ordinary formatter ended the program on Windows.
+final class ZonedFormatterTests: XCTestCase {
+    func testDatesInWordsInZonesWindowsCallsSomethingElse() {
+        let autumn = Date(timeIntervalSince1970: 1_794_939_600), summer = Date(timeIntervalSince1970: 1_783_000_800)      // 2026-11-17 18:20 and 2026-07-02 14:00, GMT
+        for (id, a, b) in [("Asia/Kolkata", "17 23:50", "2 19:30"), ("Australia/Melbourne", "18 05:20", "3 00:00"), ("America/Detroit", "17 13:20", "2 10:00"), ("America/Indiana/Knox", "17 12:20", "2 09:00"), ("Europe/Kyiv", "17 20:20", "2 17:00"),
+                           ("Etc/UTC", "17 18:20", "2 14:00"), ("America/Los_Angeles", "17 10:20", "2 07:00")] {
+            var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: id)!
+            let f = DateFormatter.on(c); f.locale = Locale(identifier: "en_GB"); f.dateFormat = "d HH:mm"
+            XCTAssertEqual(f.text(autumn, in: c.timeZone), a, id); XCTAssertEqual(f.text(summer, in: c.timeZone), b, id); XCTAssertEqual(f.text(autumn, in: c.timeZone), a, id)
+        }
     }
 }

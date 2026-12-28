@@ -69,10 +69,9 @@ public enum Planner {
     }
 
     private static func reason(_ item: WorkItem, due: Date, calendar: Calendar) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = calendar; formatter.timeZone = calendar.timeZone
+        let formatter = DateFormatter.on(calendar)
         formatter.setLocalizedDateFormatFromTemplate("EEEMMMd")
-        return "Due \(formatter.string(from: due.addingTimeInterval(-1))); about \(Workload.hours(item.remainingMinutes ?? 0)) left."
+        return "Due \(formatter.text(due.addingTimeInterval(-1), in: calendar.timeZone)); about \(Workload.hours(item.remainingMinutes ?? 0)) left."
     }
 
     /// Turns accepted suggestions into sessions. The caller chooses which.

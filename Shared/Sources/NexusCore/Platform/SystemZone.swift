@@ -9,7 +9,7 @@ public enum SystemZone {
         get { NSTimeZone.default }
         set {
             #if os(Windows)
-            // Setting `NSTimeZone.default` ends the program there (Swift 6.4.3: its older half cannot take the zone over). The zone of the process is asked first when the system's is read
+            // Setting `NSTimeZone.default` ends the program there for many zones (see ZonedFormatter). The zone of the process is asked first when the system's is read
             // again, and only this process sees it.
             _ = "TZ".withCString(encodedAs: UTF16.self) { k in newValue.identifier.withCString(encodedAs: UTF16.self) { SetEnvironmentVariableW(k, $0) } }
             NSTimeZone.resetSystemTimeZone()

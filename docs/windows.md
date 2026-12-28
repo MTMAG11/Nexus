@@ -26,7 +26,7 @@ Platform/                 the browser's bridge, registry, reminders, browser pro
 | Look at the interface on a Mac | `scripts/windows-app.sh run`, `check`, `pictures folder` |
 | Artwork and icon | `Artwork/windows.swift`, `Artwork/windows-icon.swift` |
 
-**The core on Windows** is tested by `portable.yml` (`scripts/core-tests-by-class.sh`). Peculiar to Windows, and handled in `Shared/Sources/NexusCore/Platform`: no `inet_aton` (`OldAddress`), and `NSTimeZone.default` may not be set (`SystemZone`).
+**The core on Windows** is tested by `portable.yml` (`scripts/core-tests-by-class.sh`). Peculiar to Windows, and handled in `Shared/Sources/NexusCore/Platform`: no `inet_aton` (`OldAddress`), `NSTimeZone.default` may not be set (`SystemZone`), and a `DateFormatter` given one of 115 time zones ends the program, so the core makes them all in `ZonedFormatter`. `experiments/swift-on-windows` asks Swift there a small question in five minutes.
 
 ## Which framework, and why
 The same small window made four ways and measured twice on GitHub's Windows Server (`experiments/windows-frameworks`):

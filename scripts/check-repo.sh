@@ -24,6 +24,7 @@ python3 -I scripts/test-swift-tests.py > /dev/null || fail "scripts/swift-tests.
 python3 -I scripts/test-storage.py > /dev/null || fail "a test leaves files behind: scripts/test-storage.py"
 python3 -I scripts/test-version.py > /dev/null || fail "scripts/version.py lets a wrong number pass"
 # NexusCore is platform-neutral: no UI, no EventKit, no Chrome transport (those belong to a product). NexusArt beside it is the one shared view, and only that.
+git grep -nE '(^|[^1])DateFormatter\(\)' -- Shared/Sources/NexusCore Shared/Sources/NexusHost ':!Shared/Sources/NexusCore/Platform/ZonedFormatter.swift' && fail "a DateFormatter not made by DateFormatter.on ends Nexus on Windows in 115 time zones"
 git grep -nE '^import (SwiftUI|AppKit|UIKit|EventKit|ServiceManagement|UserNotifications|Carbon|WidgetKit)' -- Shared/Sources ':!Shared/Sources/NexusArt' && fail "Shared/Sources imports a platform framework"
 [ -d NexusDesk/NexusDesk.xcodeproj ] && [ -d Nexus.xcworkspace ] || fail "the Xcode project or workspace is missing"
 

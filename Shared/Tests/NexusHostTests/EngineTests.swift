@@ -143,6 +143,19 @@ final class Machine: @unchecked Sendable {
         let q6 = try await ask(e, "courses"); XCTAssertEqual((list(q6, "courses")[0]["cover"] as? [String: Any])?["file"] as? String, "aurora")
     }
 
+    /// Zones Windows has other names for: everything that writes a date in words is asked in each.
+    func testAStudentAnywhereHasTasksRemindersEventsAndABackup() async throws {
+        let was = SystemZone.current; defer { SystemZone.current = was }
+        for (zone, clock) in [("Asia/Kolkata", "21:50"), ("Australia/Melbourne", "3:20"), ("America/Detroit", "11:20"), ("Europe/Kyiv", "18:20"), ("Etc/UTC", "16:20")] {
+            let m = Machine(), e = try Engine(root: m.root, device: "Laptop", host: m.calls, zone: zone, locale: "en_GB", now: now); try await ask(e, "account.local", ["name": "My school"])
+            XCTAssertEqual(e.zone.identifier, zone); XCTAssertEqual(e.clock(now), clock, zone)
+            try await ask(e, "setting", ["key": "notifications", "value": true]); try await ask(e, "capture", ["text": "Water the plants tomorrow 4pm"])
+            let r = list(try await ask(e, "reminders"), "reminders"); XCTAssertFalse(r.isEmpty, zone)
+            for what in ["state", "today", "tasks", "settings", "glance"] { try await ask(e, what) }
+            let file = m.root.appendingPathComponent("a.nexusbackup").path; try await ask(e, "backup", ["path": file]); try await ask(e, "restore", ["path": file]); let t = try await ask(e, "tasks"); XCTAssertEqual(rows(t).count, 1, zone)
+        }
+    }
+
     func testABackupComesBackWholeInANewAccount() async throws {
         let m = Machine(), e = try engine(m), file = m.root.appendingPathComponent("my.nexusbackup").path
         try await ask(e, "account.local", ["name": "First"]); let ref = try await ask(e, "capture", ["text": "Water the plants tomorrow"])["ref"] as! String
