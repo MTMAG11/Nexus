@@ -32,6 +32,17 @@ import XCTest
         try s.mutate { $0.assignments[0].completedAt = nil }; try shelf.put(s.data, pictures: pictures)
         let back = try XCTUnwrap(try ask(shelf, ["type": "sync", "protocol": 3, "account": who(me), "replica": "ext-1", "values": []])["values"] as? [[String: Any]]).first { ($0["field"] as? String) == "done" }; XCTAssertEqual(back?["value"] as? Bool, false)
     }
+    /// Before the student has agreed the extension cannot say who is signed in. It hears that Nexus was set up here, and no more.
+    func testAnExtensionThatMayNotReadYetHearsOnlyThatNexusIsSetUp() throws {
+        let shelf = ExtensionShelf(root: root.appendingPathComponent("group")), (s, h) = try app(me)
+        XCTAssertNil(try ask(shelf, ["type": "ping"])["agreed"], "nobody has set anything up")
+        try shelf.put(s.data, pictures: h)
+        let r = try ask(shelf, ["type": "ping"]); XCTAssertEqual(r["agreed"] as? Bool, true); XCTAssertNil(r["hub"])
+        XCTAssertFalse(String(describing: r).contains(me.userId)); XCTAssertFalse(String(describing: r).contains(me.host))
+        XCTAssertNil(try ask(shelf, ["type": "ping", "account": who(other)])["agreed"], "an account that is not in Nexus is told nothing")
+        XCTAssertEqual(try ask(shelf, ["type": "sync"])["ok"] as? Bool, false, "and nothing is handed over without a name")
+        try shelf.remove(me); XCTAssertNil(try ask(shelf, ["type": "ping"])["agreed"], "gone with the account")
+    }
     func testAccountsHaveTheirOwnShelvesAndNothingPrivateLiesThere() throws {
         let shelf = ExtensionShelf(root: root.appendingPathComponent("group")), (a, ah) = try app(me), (b, bh) = try app(other)
         try shelf.put(a.data, pictures: ah); try shelf.put(b.data, pictures: bh)

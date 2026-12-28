@@ -65,6 +65,8 @@ public enum BridgeHost {
         public var part: AssetStore.Part?
         /// On a phone, whose work Nexus has open (`host|user`), so the extension beside it can connect by itself.
         public var hub: String?
+        /// Nexus was set up on this phone, so what is read has been explained and chosen. Said to an extension that cannot name an account yet; never whose.
+        public var agreed: Bool?
         /// Inside the app itself there is one answer to "may grades be read", and it is the app's.
         public var hubGrades: Bool?
     }

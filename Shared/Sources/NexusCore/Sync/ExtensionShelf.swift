@@ -60,13 +60,20 @@ public struct ExtensionShelf {
 
     // MARK: Safari's part
 
+    /// Whether the app has left anybody's copy here.
+    private var isSetUp: Bool { ((try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []).contains { FileManager.default.fileExists(atPath: $0.appendingPathComponent("copy.json").path) } }
+
     private struct Asked: Decodable { struct Whose: Decodable { var account: SyncAccount? }; var type: String?; var account: SyncAccount?; var payload: Whose?; var who: SyncAccount? { account ?? payload?.account } }
     /// Answers one request of the extension's, for the account it names. Without one there is nobody to answer for.
     public func answer(_ message: Data, now: Date = Date()) -> BridgeHost.Response {
         guard let q = try? JSONDecoder().decode(Asked.self, from: message) else { return .init(ok: false, error: "The request could not be understood.") }
         let known = q.who.flatMap { a in a.isValid ? (try? Data(contentsOf: file(a))).flatMap { try? JSONDecoder().decode(Copy.self, from: $0) } : nil }
         guard let account = q.who, let known, known.v == 1, known.link.account == account else {
-            if q.type == "ping" { return BridgeHost.handle(message, beside: root, inbox: root, now: now) { AppData() } }
+            if q.type == "ping" {
+                // Before the student has agreed the extension does not know who is signed in, and so cannot name anybody. It is told only that Nexus was set up
+                // on this phone, where reading was explained and chosen; not whose account it is.
+                var r = BridgeHost.handle(message, beside: root, inbox: root, now: now) { AppData() }; if q.who == nil, isSetUp { r.agreed = true }; return r
+            }
             var r = BridgeHost.Response(ok: false, error: "Open Nexus and sign in to this Schoology account there first."); r.code = q.who == nil ? nil : "not-linked"; return r
         }
         AppPaths.home = home(account)                                // pictures are looked for beside the copy

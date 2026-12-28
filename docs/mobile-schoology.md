@@ -1,5 +1,7 @@
 # Enhanced Schoology on iPhone: what works, and what to choose
 
+In Safari the extension may read once Nexus has been set up on the phone: that is where reading is explained and chosen. Without Nexus it asks for itself, as in any browser.
+
 Prototype, written 2026-12-24. This is Schoology itself with Nexus's look and tools: the phone's counterpart of Nexus Extension.
 Nexus Mobile (`docs/mobile.md`) is a different thing, the counterpart of Nexus Desk. **Findings come from the iOS 27.3 simulator and an invented
 school, unless they say "real phone"** (the owner's iPhone and school, 2026-12-24).

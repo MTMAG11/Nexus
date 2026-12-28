@@ -100,8 +100,8 @@
     if (busy) return soon(1000); busy = true;
     try {
       await ready;
-      // Nexus on this phone was told whose Schoology to read and has explained it: that is the agreement here too. A page that is open then says who it is.
-      if (!(await mayRead())) { await host(true); if (!hello || !hello.ok || !hello.hub) return; await nx.setSettings((x) => NexusSettings.merge(x, { agreement: { v: NexusUtil.TERMS, at: Date.now() } })); }
+      // Nexus on this phone was told whose Schoology to read and has explained it: that is the agreement here too. Safari hears only that it was (`agreed`), since it cannot name anybody yet. A page that is open then says who it is.
+      if (!(await mayRead())) { await host(true); if (!hello || !hello.ok || !(hello.hub || hello.agreed)) return; await nx.setSettings((x) => NexusSettings.merge(x, { agreement: { v: NexusUtil.TERMS, at: Date.now() } })); }
       const scope = await currentScope(); if (!scope) return;
       await host(true); if (!hello || !hello.ok || hello.hub !== scope || (await refused()).includes(scope)) return;
       const s = await nx.getSettings();
@@ -120,7 +120,9 @@
   chrome.storage.onChanged.addListener((c, area) => { if (area === 'local' && ['nx:gen', 'nx:locked', 'nx:scope'].some((k) => k in c)) soon(); });
   chrome.alarms?.onAlarm.addListener((a) => { if (a.name === 'nexus-desk') soon(); });
   // Nexus may come to the phone long after the extension: a page that opens is a moment to look, not more than every ten minutes.
-  let looked = 0; chrome.runtime.onMessage.addListener(() => { if (Date.now() - looked > 600000) { looked = Date.now(); soon(); } return false; });
+  // Until it may read, every page that opens is such a moment.
+  let looked = 0, may = false; mayRead().then((v) => { may = v; }); chrome.storage.onChanged.addListener((c, area) => { if (area === 'local' && c['nx:settings']) mayRead().then((v) => { may = v; }); });
+  chrome.runtime.onMessage.addListener(() => { if (Date.now() - looked > (may ? 600000 : 3000)) { looked = Date.now(); soon(); } return false; });
   // Here a reading runs in this very page, and Safari ends the page when it likes. One that is still marked as running when the page begins ended with the
   // last one; left alone it says "Finding your courses" for a minute and a half and keeps every other from starting. A page's message can arrive before this
   // line, though, and have started a new one: `recover` asks the reader. A reading of the app's goes on without us.
