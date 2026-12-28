@@ -942,3 +942,12 @@ Prompts: "finalize the existing Nexus products before expanding into Windows and
   three devices together (22); updates from build 65 to the combined app and of Enhanced Schoology, compared by value. The core on GitHub's Linux: 571 tests, and it builds for Android.
 - **Not run:** the iPad's tests and the pairing of two phones after the clean-up (both need a second simulator, so the owner's yes; the pairing passed on build 66 earlier that evening, the iPad last on build 65); the Home Screen on the real phone; any older macOS, iOS or Chrome.
 
+
+## 2026-12-29, night: the first Nexus for Windows and for Android (Claude Opus 5.6, Claude Code)
+
+- **One core on every system.** `NexusCore` runs outside Apple's systems with open replacements in `Platform/`, and a new target, `NexusHost`, answers with whole screens as JSON over a plain C interface. Kotlin and C# draw; neither knows a rule about due dates or grades. The Apple products do not use it and look as before.
+- **Android: Kotlin and Compose.** Today, tasks, calendar, courses, details, grades, themes, artwork, backup, sharing, reminders, a widget, tablets. The core's 620 tests ran on Android itself, not only compiled. The app shows what another device read; it does not sign in to Schoology (`android.md`).
+- **Windows: Avalonia, compiled ahead of time**, after measuring four frameworks on GitHub's Windows (`windows.md`). It was expected to be WebView2 with the extension's pages; that needed three times the memory and half a second even warm.
+- **Sharing without Apple:** a folder, or a WebDAV server of the student's own. `scripts/meet.sh` joins the core on the Mac and the Android app through such a server: a code, notes in several scripts, done, deleted, renamed, the same item changed on both.
+- **Things that only showed when run:** Windows has no `inet_aton`; Android's C++ library lacks a function Swift's runtime wants, and only `--no-undefined` tells at build time; a setup code expires at once when a test stops the clock; an emulator restored from a broken saved state hangs, so it always starts cold; the importer goes by the real clock, so an invented "November" assignment was filed away as long past.
+- **A number that was wrong and thrown away:** the first measurement of Android said that a moving picture costs nothing. There was no picture on that page. On a page with one it is 2.2 % of a core.

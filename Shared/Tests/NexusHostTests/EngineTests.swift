@@ -81,6 +81,22 @@ final class Machine: @unchecked Sendable {
         try Data("not what it was".utf8).write(to: f); let bad = list(try await ask(e, "profiles", ["path": f.path]), "profiles"), gone = list(try await ask(e, "profiles", ["path": m.root.path + "/none"]), "profiles"); XCTAssertTrue(bad.isEmpty && gone.isEmpty)
     }
 
+    /// What the extension sends for its made-up pages, the same file its own tests use: said to the bridge as a browser would, then taken in by the program.
+    func testWhatTheExtensionSendsArrivesOnceAndKeepsWhatTheStudentDid() async throws {
+        let m = Machine(), e = try engine(m, at: ISO8601DateFormatter().date(from: "2026-12-15T18:00:00Z")!); try await ask(e, "account.local", ["name": "My school"])
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../NexusExtension/tests/fixtures/sync-payload.js").standardizedFileURL
+        let text = try String(contentsOf: file, encoding: .utf8), a = try XCTUnwrap(text.firstIndex(of: "{")), z = try XCTUnwrap(text.lastIndex(of: "}")), home = try XCTUnwrap(e.home)
+        func say(_ type: String) throws -> [String: Any] {
+            let d = Data("{\"type\":\"\(type)\",\"payload\":\(text[a...z])}".utf8); var n: Int32 = 0; let p = d.withUnsafeBytes { nexusBridge(home.path, $0.bindMemory(to: UInt8.self).baseAddress, Int32(d.count), &n) }; defer { nexusFree(p) }
+            return try JSONSerialization.jsonObject(with: Data(bytes: try XCTUnwrap(p), count: Int(n))) as! [String: Any]
+        }
+        func maps() async throws -> [[String: Any]] { var r = rows(try await ask(e, "tasks")); r += rows(try await ask(e, "tasks", ["filter": "done"])); return r.filter { $0["title"] as? String == "Map quiz prep" } }
+        XCTAssertEqual(try say("import")["ok"] as? Bool, true); var none = try await maps(); XCTAssertTrue(none.isEmpty, "the bridge itself changes nothing")
+        var r = try await ask(e, "inbox"); XCTAssertEqual(r["changed"] as? Bool, true); none = try await maps(); XCTAssertEqual(none.count, 1)
+        let known = list(try await ask(e, "courses"), "courses"); XCTAssertTrue(known.contains { ($0["fullName"] as? String ?? $0["name"] as? String)?.contains("World History") == true })
+        try await ask(e, "done", ["ref": none[0]["ref"]!, "done": true]); _ = try say("import"); r = try await ask(e, "inbox"); none = try await maps(); XCTAssertEqual(none.count, 1); XCTAssertEqual(none.first?["done"] as? Bool, true)
+    }
+
     func testDoneIsKeptAndTakenBack() async throws {
         let m = Machine(); var e = try await sample(m); let q3 = try await ask(e, "tasks"); let r = try XCTUnwrap(rows(q3).first { $0["done"] as? Bool == false }), ref = r["ref"] as! String
         func done(_ e: Engine) async throws -> Bool? { (try await ask(e, "work", ["ref": ref])["work"] as? [String: Any])?["done"] as? Bool }
