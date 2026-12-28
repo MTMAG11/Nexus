@@ -45,7 +45,7 @@ object Reminders {
     fun show(c: Context, i: Intent) {
         val m = c.getSystemService(NotificationManager::class.java); val silent = i.getBooleanExtra("silent", false); val ch = if (silent) "quiet" else "reminders"
         m.createNotificationChannel(NotificationChannel("reminders", "Reminders", NotificationManager.IMPORTANCE_DEFAULT)); m.createNotificationChannel(NotificationChannel("quiet", "Quiet reminders", NotificationManager.IMPORTANCE_LOW))
-        val ref = i.getStringExtra("ref"); val b = Notification.Builder(c, ch).setSmallIcon(R.drawable.mark_one).setContentTitle(i.getStringExtra("title")).setContentText(i.getStringExtra("body")).setAutoCancel(true).setContentIntent(Background.open(c, ref)).setVisibility(Notification.VISIBILITY_PRIVATE)
+        val ref = i.getStringExtra("ref"); val b = Notification.Builder(c, ch).setSmallIcon(R.drawable.note).setContentTitle(i.getStringExtra("title")).setContentText(i.getStringExtra("body")).setAutoCancel(true).setContentIntent(Background.open(c, ref)).setVisibility(Notification.VISIBILITY_PRIVATE)
         if (ref != null) b.addAction(Notification.Action.Builder(null, "Done", PendingIntent.getBroadcast(c, 0, Intent(c, Remind::class.java).setAction("done/$ref").putExtra("done", ref).putExtra("tag", i.action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build())
         m.notify(i.action, 1, b.build())
     }
