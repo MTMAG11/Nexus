@@ -8,7 +8,7 @@ export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 swiftbin="$HOME/Library/Developer/Toolchains/swift-$SWIFT-RELEASE.xctoolchain/usr/bin"
 free() { df -g /System/Volumes/Data | awk 'NR==2{print $4}'; }
 case "${1:-install}" in
-env) echo "export ANDROID_HOME='$ANDROID_HOME' ANDROID_NDK_HOME='$ANDROID_HOME/ndk/$NDK' NEXUS_SWIFT='$swiftbin/swift' PATH=\"$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:\$PATH\""; exit;;
+env) echo "export ANDROID_HOME='$ANDROID_HOME' ANDROID_NDK_HOME='$ANDROID_HOME/ndk/$NDK' NEXUS_SWIFT='${NEXUS_SWIFT:-$swiftbin/swift}' PATH=\"$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:\$PATH\""; exit;;
 size) du -sh "$ANDROID_HOME" "$HOME/Library/Developer/Toolchains/swift-$SWIFT-RELEASE.xctoolchain" "$HOME/Library/org.swift.swiftpm/swift-sdks" "$HOME/.android" "$HOME/.gradle" 2>/dev/null || true; exit;;
 remove) echo "Removes the Android tools, the emulator and Swift $SWIFT's toolchain. Type yes:"; read -r a; [ "$a" = yes ] || exit 1
   rm -rf "$ANDROID_HOME" "$HOME/Library/Developer/Toolchains/swift-$SWIFT-RELEASE.xctoolchain" "$HOME/.android/avd/$AVD.avd" "$HOME/.android/avd/$AVD.ini"; exit;;

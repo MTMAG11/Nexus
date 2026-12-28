@@ -20,7 +20,7 @@ let package = Package(
         // What a program in another language asks the core: whole screens, as JSON, over a plain C interface.
         .target(name: "NexusHost", dependencies: ["NexusCore"]),
         .testTarget(name: "NexusCoreTests", dependencies: ["NexusCore"]),
-        .testTarget(name: "NexusHostTests", dependencies: ["NexusHost"]),
+        .testTarget(name: "NexusHostTests", dependencies: ["NexusHost", "NexusCore"]),
     ]
 )
 
