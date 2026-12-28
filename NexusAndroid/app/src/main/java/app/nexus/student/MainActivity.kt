@@ -55,14 +55,14 @@ class MainActivity : ComponentActivity() {
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable private fun App(n: Nexus, first: (suspend () -> Unit)?) {
     val dark = isSystemInDarkTheme(); LaunchedEffect(dark) { n.start(dark, first) }
-    val view = LocalView.current; val light = !n.look.dark
-    SideEffect { (view.context as? android.app.Activity)?.window?.let { WindowCompat.getInsetsController(it, view).run { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light } } }
+    val view = LocalView.current; val light = !n.look.dark && n.account != null && n.path.lastOrNull().let { it !is Place.Course && it !is Place.ArtPiece }; val lightBelow = !n.look.dark && n.account != null
+    SideEffect { (view.context as? android.app.Activity)?.window?.let { WindowCompat.getInsetsController(it, view).run { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = lightBelow } } }
     NexusTheme(n.look) {
         val l = LocalLook.current
         Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
             Ground(l, Modifier.fillMaxSize())
             when { n.broken != null -> Nothing("Nexus could not open", n.broken!!, Modifier.align(Alignment.Center)); !n.isReady -> {}; n.account == null -> Welcome(n); else -> Shell(n) }
-            if (n.account == null) Notices(n, Modifier.align(Alignment.BottomCenter))
+            if (n.account == null) Notices(n, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
         }
     }
 }
@@ -77,7 +77,7 @@ class MainActivity : ComponentActivity() {
         Scaffold(Modifier.weight(1f), containerColor = Color.Transparent, contentColor = l.ink, contentWindowInsets = WindowInsets(0),
             bottomBar = { if (!wide && place == null) NavigationBar(containerColor = l.panel.copy(alpha = .96f), tonalElevation = 0.dp) { for (t in Tab.entries) NavigationBarItem(n.tab == t, { n.go(t) }, { Mark(t, n) }, label = { Text(t.label) }, modifier = Modifier.testTag("tab-${t.name}")) } },
             floatingActionButton = { if (!wide && place == null) FloatingActionButton({ if (n.tab == Tab.Calendar) n.sheet = Sheet.Event(null, "", n.today) else n.sheet = Sheet.Add() }, containerColor = l.accent, contentColor = l.onAccent) { Ico(Ic.Plus, if (n.tab == Tab.Calendar) "New event" else "New task", tint = l.onAccent) } },
-            snackbarHost = { Notices(n) }) { p ->
+            snackbarHost = { Notices(n, if (wide || place != null) Modifier.navigationBarsPadding() else Modifier) }) { p ->
             Box(Modifier.padding(p).consumeWindowInsets(p)) {
                 AnimatedContent(place to n.tab, transitionSpec = { if (targetState.first != null && initialState.first == null) (fadeIn(tween(180)) + slideInHorizontally(tween(220)) { it / 10 }) togetherWith fadeOut(tween(120)) else fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "place") { (p, t) ->
                     when (p) {

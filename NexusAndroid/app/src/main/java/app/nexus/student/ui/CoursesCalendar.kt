@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -28,7 +29,7 @@ import java.time.temporal.TemporalAdjusters
 
 @Composable fun CoursesScreen(n: Nexus) {
     val a = n.answer("courses") ?: return; val all = a.list("courses"); val hidden = a.list("hidden"); val l = LocalLook.current
-    LazyVerticalGrid(GridCells.Adaptive(168.dp), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 96.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyVerticalGrid(GridCells.Adaptive(if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 720) 230.dp else 160.dp), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 96.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item(span = { GridItemSpan(maxLineSpan) }) { Title("Courses", modifier = Modifier.padding(end = 0.dp)) { IcoButton(Ic.Look, "Appearance") { n.open(Place.Appearance) } } }
         if (all.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Nothing("No courses yet", "They come from your computer or another device.") { FilledTonalButton({ n.open(Place.Sharing) }) { Text("Connect a device") } } }
         items(all, { it.text("id") }) { c -> CourseCard(c, n) }
@@ -129,18 +130,18 @@ private fun openItem(x: J, d: J?, n: Nexus) { when { x.has("ref") -> n.open(Plac
         for (day in days) { val things = day.list("hours")
             Layout({ for (x in things) Block(x, Modifier, n, day) }, Modifier.weight(1f).height(hour * 24).pointerInput(day.text("day")) { detectTapGestures(onLongPress = { p -> val m = (p.y / hour.toPx() * 60).toInt() / 30 * 30; n.sheet = Sheet.Event(null, "", LocalDate.parse(day.text("day")), m) }) }
                 .drawBehindHours(l, hour, if (day.flag("today")) nowMinute else null)) { ms, c ->
-                val placed = ms.mapIndexed { i, m -> val x = things[i]; val w = c.maxWidth / x.int("lanes").coerceAtLeast(1); val h = (hour.toPx() * (x.int("to") - x.int("from")) / 60).toInt(); m.measure(Constraints.fixed((w - 3.dp.roundToPx()).coerceAtLeast(1), (h - 2.dp.roundToPx()).coerceAtLeast(20))) to Offset((w * x.int("lane")).toFloat(), hour.toPx() * x.int("from") / 60) }
+                val placed = ms.mapIndexed { i, m -> val x = things[i]; val w = c.maxWidth / x.int("lanes").coerceAtLeast(1); val h = (hour.toPx() * (x.int("to") - x.int("from")) / 60).toInt(); m.measure(Constraints.fixed((w - 3.dp.roundToPx()).coerceAtLeast(1), (h - 2.dp.roundToPx()).coerceAtLeast(26.dp.roundToPx()))) to Offset((w * x.int("lane")).toFloat(), hour.toPx() * x.int("from") / 60) }
                 layout(c.maxWidth, c.maxHeight) { for ((p, o) in placed) p.place(o.x.toInt(), o.y.toInt()) }
             }
         }
         Spacer(Modifier.width(10.dp))
     }
 }
-private fun Modifier.drawBehindHours(l: Look, hour: Dp, now: Int?) = drawBehind { for (h in 0..24) drawLine(l.line, Offset(0f, hour.toPx() * h), Offset(size.width, hour.toPx() * h), 1f); if (now != null) { val y = hour.toPx() * now / 60; drawLine(l.danger, Offset(0f, y), Offset(size.width, y), 2.dp.toPx()) } }
+private fun Modifier.drawBehindHours(l: Look, hour: Dp, now: Int?) = drawWithContent { for (h in 0..24) drawLine(l.line, Offset(0f, hour.toPx() * h), Offset(size.width, hour.toPx() * h), 1f); drawContent(); if (now != null) { val y = hour.toPx() * now / 60; drawLine(l.danger, Offset(0f, y), Offset(size.width, y), 2.dp.toPx()) } }
 @Composable private fun Block(x: J, modifier: Modifier, n: Nexus, d: J, thin: Boolean = false) {
     val l = LocalLook.current; val c = hex(x.text("color")); val isClass = x.flag("class")
     Row(modifier.clip(l.controlShape).background(lerp(l.panel, c, if (isClass) .16f else .3f)).clickable { openItem(x, d, n) }.semantics(mergeDescendants = true) {}) {
         Box(Modifier.width(4.dp).fillMaxHeight().background(c))
-        Column(Modifier.padding(horizontal = 8.dp, vertical = if (thin) 8.dp else 3.dp)) { Text(x.text("title"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = if (x.flag("done")) l.quiet else l.ink, maxLines = if (thin) 1 else 2, overflow = TextOverflow.Ellipsis); if (!thin) Small(x.text("sub")) }
+        Column(Modifier.padding(horizontal = 8.dp, vertical = if (thin) 8.dp else 3.dp)) { Text(x.text("title"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = if (x.flag("done")) l.quiet else l.ink, maxLines = if (thin || x.int("to") - x.int("from") < 60) 1 else 2, overflow = TextOverflow.Ellipsis); if (!thin && x.int("to") - x.int("from") >= 40) Small(x.text("sub")) }
     }
 }

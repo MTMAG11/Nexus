@@ -32,7 +32,7 @@ import app.nexus.student.core.J
         end()
     }
 }
-@Composable fun IcoButton(i: Ic, label: String, modifier: Modifier = Modifier, tint: Color = LocalLook.current.ink, onClick: () -> Unit) = IconButton(onClick, modifier) { Ico(i, label, Modifier.size(22.dp), tint) }
+@Composable fun IcoButton(i: Ic, label: String, modifier: Modifier = Modifier, tint: Color = LocalLook.current.ink, onClick: () -> Unit) = IconButton(onClick, modifier) { Box(if (tint == Color.White) Modifier.size(36.dp).background(Color.Black.copy(alpha = .38f), androidx.compose.foundation.shape.CircleShape) else Modifier, contentAlignment = Alignment.Center) { Ico(i, label, Modifier.size(22.dp), tint) } }      // white only over a picture
 
 @Composable fun Head(text: String, count: Int? = null, modifier: Modifier = Modifier, danger: Boolean = false) {
     val l = LocalLook.current
