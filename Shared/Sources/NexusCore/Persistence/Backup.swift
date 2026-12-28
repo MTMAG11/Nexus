@@ -370,6 +370,7 @@ public enum Backup {
     static func stamp(_ date: Date, _ format: String) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = SystemZone.current
         formatter.dateFormat = format
         return formatter.string(from: date)
     }

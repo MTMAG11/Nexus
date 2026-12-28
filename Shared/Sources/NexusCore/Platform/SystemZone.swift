@@ -3,7 +3,7 @@ import Foundation
 import WinSDK
 #endif
 
-/// The time zone this program lives in.
+/// The time zone this program lives in. On Windows a `DateFormatter` without a zone keeps the first one for good, so every formatter in the core names its zone.
 public enum SystemZone {
     public static var current: TimeZone {
         get { NSTimeZone.default }
