@@ -1,0 +1,23 @@
+# A small question to Swift on Windows, answered in minutes: experiments/swift-on-windows.
+name: Swift on Windows
+on:
+  push:
+    branches: [main]
+    paths: ['experiments/swift-on-windows/**', '.github/workflows/swift-on-windows.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ask:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: compnerd/gha-setup-swift@v0.5.1
+        with: { swift-version: swift-6.4.3-release, swift-build: 6.4.3-RELEASE }
+      - shell: pwsh
+        run: |
+          $env:SWIFT_BACKTRACE = 'enable=no'
+          swiftc experiments/swift-on-windows/zones.swift -o zones.exe '-Xcc' '-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH' 2>&1 | Select-String 'error' | Select-Object -First 10
+          foreach ($m in [regex]::Matches((Get-Content -Raw experiments/swift-on-windows/zones.swift), 'case "([^"]+)"')) { $c = $m.Groups[1].Value; $r = ./zones.exe $c 2>&1 | Select-Object -First 2; '{0,-28} {1,-12:X8} {2}' -f $c, $LASTEXITCODE, ($r -join ' ') }
+          exit 0
