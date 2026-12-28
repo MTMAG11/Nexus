@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../version.props" />
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType><RootNamespace>Nexus</RootNamespace><AssemblyName>Nexus</AssemblyName><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><LangVersion>latest</LangVersion><AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>app.manifest</ApplicationManifest><ApplicationIcon>../Assets/nexus.ico</ApplicationIcon><InvariantGlobalization>false</InvariantGlobalization><TreatWarningsAsErrors>false</TreatWarningsAsErrors><SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <!-- On Windows: compiled ahead of time to one native program. Elsewhere (scripts/windows-app.sh on a Mac): the same interface, to look at while working; what only Windows has is left out. -->
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('Windows')) Or '$(ForWindows)' == '1'">
+    <TargetFramework>net11.0-windows10.0.22621.0</TargetFramework><SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion><RuntimeIdentifier>win-x64</RuntimeIdentifier><PublishAot>true</PublishAot><EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <CsWinRTAotOptimizerEnabled>true</CsWinRTAotOptimizerEnabled><BuiltInComInteropSupport>false</BuiltInComInteropSupport><OptimizationPreference>Size</OptimizationPreference><StackTraceSupport>true</StackTraceSupport>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(TargetFramework)' == ''"><TargetFramework>net11.0</TargetFramework></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" /><PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <Content Include="../Assets/art/**" Link="Art/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../NexusExtension/src/media/pixel/*.gif" Link="Art/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../NexusExtension/src/media/pixel/*.png" Link="Art/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../Assets/nexus.ico" Link="nexus.ico" CopyToOutputDirectory="PreserveNewest" /><Content Include="../Assets/nexus.png" Link="nexus.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

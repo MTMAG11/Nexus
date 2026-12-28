@@ -44,4 +44,6 @@ if portable {
     package.targets.append(.target(name: "NexusArt", dependencies: ["NexusCore"], resources: [.copy("Art")]))
     package.targets.append(.testTarget(name: "NexusArtTests", dependencies: ["NexusArt"]))
     package.products.append(.library(name: "NexusArt", targets: ["NexusArt"]))
+    // Only to look at the Windows app on a Mac (scripts/windows-app.sh).
+    if Context.environment["NEXUS_ENGINE"] == "1" { package.products.append(.library(name: "NexusHost", type: .dynamic, targets: ["NexusHost"])) }
 }

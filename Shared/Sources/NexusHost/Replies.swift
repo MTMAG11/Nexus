@@ -18,6 +18,8 @@ extension Engine {
         case "art": return artView(q)
         case "picture": guard let id = q.text("id"), let home, let p = AssetStore.read(id, in: home.appendingPathComponent("Assets")) else { throw StoreError("That picture is not here.") }; return ["data": p]
         case "settings": return settingsView()
+        // The browser's own list of profiles (its file "Local State"): names and folders, so that a school link opens where the student is signed in.
+        case "profiles": return ["profiles": ChromeProfiles.parse(localState: (try? Data(contentsOf: URL(fileURLWithPath: q.text("path") ?? ""))) ?? Data()).map { p in ["directory": p.directory, "name": p.name].merging([("detail", p.detail), ("account", p.account)].compactMap { k, v in v.map { (k, $0) } }) { a, _ in a } }]
         case "zones": return ["zones": ZoneBook.search(q.text("text") ?? "", now: now).prefix(40).map { ["id": $0.id, "city": $0.city, "detail": $0.detail(now)] }]
         case "glance": return try glanceView()
         case "reminders": return remindersView()

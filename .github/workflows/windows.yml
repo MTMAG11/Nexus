@@ -1,0 +1,40 @@
+# Nexus for Windows: the shared core as a DLL, the app compiled ahead of time, then run on a real Windows: it tests itself, is photographed page by page, measured, and packed.
+name: Nexus for Windows
+on:
+  push:
+    branches: [main]
+    paths: ['NexusWindows/**', 'Shared/Sources/**', 'Shared/Package.swift', 'NexusExtension/src/media/pixel/**', '.github/workflows/windows.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-app-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  app:
+    runs-on: windows-2025
+    timeout-minutes: 50
+    env: { DOTNET_NOLOGO: 1, DOTNET_CLI_TELEMETRY_OPTOUT: 1 }
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+      - uses: compnerd/gha-setup-swift@v0.5.1
+        with: { swift-version: swift-6.4.3-release, swift-build: 6.4.3-RELEASE }
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: 11.0.x }
+      - uses: actions/cache@v4
+        with: { path: Shared/.build, key: "windows-engine-${{ hashFiles('Shared/Package.swift') }}-${{ github.sha }}", restore-keys: "windows-engine-${{ hashFiles('Shared/Package.swift') }}-" }
+      - name: Build and pack
+        shell: pwsh
+        run: ./NexusWindows/build.ps1
+      - name: Test on this Windows
+        shell: pwsh
+        run: ./NexusWindows/test.ps1
+      - name: Installer
+        shell: pwsh
+        run: ./NexusWindows/installer.ps1
+      - uses: actions/upload-artifact@v4
+        with: { name: Nexus-for-Windows, path: NexusWindows/dist/*.*, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: windows-pictures, path: NexusWindows/dist/pictures, if-no-files-found: warn }

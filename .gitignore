@@ -48,3 +48,8 @@ NexusAndroid/.gradle/
 NexusAndroid/.kotlin/
 NexusAndroid/app/build/
 NexusAndroid/local.properties
+
+# Nexus for Windows
+NexusWindows/**/bin/
+NexusWindows/**/obj/
+NexusWindows/dist/
