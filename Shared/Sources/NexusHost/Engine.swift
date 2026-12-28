@@ -29,7 +29,7 @@ import NexusCore
         self.root = root; self.host = host; self.device = device; fixedNow = now
         self.locale = locale.map(Locale.init(identifier:)) ?? .current
         // The open Foundation does not always find the system's zone by itself.
-        if let z = zone.flatMap(TimeZone.init(identifier:)) { NSTimeZone.default = z }
+        if let z = zone.flatMap(TimeZone.init(identifier:)) { SystemZone.current = z }
         AppPaths.productName = product; AppPaths.replicaPrefix = prefix; HostSecrets.keeper = host.secrets
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true); FilePermissions.restrict(root)
         // Something that is there and cannot be read is not the same as nothing: it is never written over.

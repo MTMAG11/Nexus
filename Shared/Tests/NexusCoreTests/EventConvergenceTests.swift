@@ -10,10 +10,10 @@ final class EventConvergenceTests: XCTestCase {
     private let zones = ["America/Los_Angeles", "Asia/Kolkata", "Pacific/Auckland"]
 
     override func setUp() {
-        original = NSTimeZone.default
+        original = SystemZone.current
         folder = FileManager.default.temporaryDirectory.appendingPathComponent("converge-\(UUID().uuidString)")
     }
-    override func tearDown() { NSTimeZone.default = original; try? FileManager.default.removeItem(at: folder) }
+    override func tearDown() { SystemZone.current = original; try? FileManager.default.removeItem(at: folder) }
 
     private struct Random: RandomNumberGenerator {
         var state: UInt64
@@ -33,7 +33,7 @@ final class EventConvergenceTests: XCTestCase {
         for seed in 1...12 as ClosedRange<UInt64> {
             var random = Random(state: seed)
             let stores = try zones.indices.map { i -> Store in
-                NSTimeZone.default = TimeZone(identifier: zones[i])!
+                SystemZone.current = TimeZone(identifier: zones[i])!
                 let store = try Store(url: folder.appendingPathComponent("\(seed)-\(i)/nexus.sqlite"))
                 try store.mutate { d in
                     d.syncLink = SyncLink(account: self.account, now: Date())
@@ -42,7 +42,7 @@ final class EventConvergenceTests: XCTestCase {
                 }
                 return store
             }
-            func on(_ i: Int) -> Store { NSTimeZone.default = TimeZone(identifier: zones[i])!; stores[i].readClock(); return stores[i] }
+            func on(_ i: Int) -> Store { SystemZone.current = TimeZone(identifier: zones[i])!; stores[i].readClock(); return stores[i] }
             func deliver(from a: Int, to b: Int, part: Double) throws {
                 var values = wire(on(a)).shuffled(using: &random)
                 values = Array(values.prefix(Int((Double(values.count) * part).rounded(.up))))
@@ -88,7 +88,7 @@ final class EventConvergenceTests: XCTestCase {
             XCTAssertEqual(written(stores[2]), result, "seed \(seed)")
 
             // Reopened somewhere else entirely, it still says the same, and hearing it all again changes nothing.
-            NSTimeZone.default = TimeZone(identifier: "Europe/London")!
+            SystemZone.current = TimeZone(identifier: "Europe/London")!
             let again = try Store(url: folder.appendingPathComponent("\(seed)-0/nexus.sqlite"))
             XCTAssertEqual(written(again), result, "seed \(seed) reopened")
             let batch = SyncBatch(account: account, replica: "device-1", link: false, values: wire(stores[1]))

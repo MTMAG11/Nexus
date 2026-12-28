@@ -50,7 +50,7 @@ extension Engine {
         case "account.sample":
             var a = HostAccount(kind: .sample, name: "Sample student"); a.school = SampleStudent.account; try await add(a)
             try fillSample(q.text("scene").flatMap(SampleStudent.Scene.init) ?? .busy)
-        case "account.local": try await add(HostAccount(kind: .local, name: q.text("name") ?? "My school")); let z = NSTimeZone.default.identifier; try change { SchoolTime.guess(z, in: &$0) }
+        case "account.local": try await add(HostAccount(kind: .local, name: q.text("name") ?? "My school")); let z = SystemZone.current.identifier; try change { SchoolTime.guess(z, in: &$0) }
         case "account.use": if let id = q.id("id") { try await use(id) }
         case "account.remove": if let id = q.id("id") { try await remove(id) }
         case "backup": return try backup(q)

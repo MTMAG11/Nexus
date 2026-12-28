@@ -10,12 +10,12 @@ final class EventTravelTests: XCTestCase {
     private let account = SyncAccount(host: "a.schoology.com", userId: "101")
 
     override func setUp() {
-        original = NSTimeZone.default
+        original = SystemZone.current
         folder = FileManager.default.temporaryDirectory.appendingPathComponent("travel-\(UUID().uuidString)")
     }
-    override func tearDown() { NSTimeZone.default = original; try? FileManager.default.removeItem(at: folder) }
+    override func tearDown() { SystemZone.current = original; try? FileManager.default.removeItem(at: folder) }
 
-    private func fly(to id: String) { NSTimeZone.default = TimeZone(identifier: id)! }
+    private func fly(to id: String) { SystemZone.current = TimeZone(identifier: id)! }
     private func open() throws -> Store { try Store(url: folder.appendingPathComponent("nexus.sqlite")) }
     /// A moment on this Mac's clock, as a date picker gives it.
     private func at(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0, _ min: Int = 0) -> Date {

@@ -6,8 +6,8 @@ final class EventMigrationTests: XCTestCase {
     private var original: TimeZone!
     private var url: URL!
     private let india = TimeZone(identifier: "Asia/Kolkata")!, seattle = TimeZone(identifier: "America/Los_Angeles")!
-    override func setUp() { original = NSTimeZone.default; url = T.temporaryDirectory().appendingPathComponent("nexus.sqlite") }
-    override func tearDown() { NSTimeZone.default = original; try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+    override func setUp() { original = SystemZone.current; url = T.temporaryDirectory().appendingPathComponent("nexus.sqlite") }
+    override func tearDown() { SystemZone.current = original; try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
 
     private func at(_ text: String, _ zone: TimeZone) -> Date { WallTime(text)!.instant(in: zone) }
     private func fixtures(_ zone: TimeZone) -> [EventItem] {
@@ -36,7 +36,7 @@ final class EventMigrationTests: XCTestCase {
     private func onDisk() throws -> [EventItem] { try SQLiteDB(path: url.path, readOnly: true).query("SELECT json FROM records WHERE kind='event' ORDER BY rowid").map { try JSONDecoder().decode(EventItem.self, from: $0[0]) } }
 
     func testOnTheSchoolsClockEverythingKeepsItsMomentAndText() throws {
-        NSTimeZone.default = seattle
+        SystemZone.current = seattle
         let before = fixtures(seattle)
         try old(before, school: "America/Los_Angeles")
         let store = try Store(url: url)
@@ -61,7 +61,7 @@ final class EventMigrationTests: XCTestCase {
         var shared: [WireValue] = []
         for e in before.prefix(3) { for (f, v) in CalendarSync.fields(e, zone: seattle) { shared.append(WireValue(key: CalendarSync.eventKey(e.id), field: f, value: v, at: Stamp(ms: 1, by: "desk-1"))) } }
         try old(before, school: "America/Los_Angeles", shared: shared)
-        NSTimeZone.default = india
+        SystemZone.current = india
         let store = try Store(url: url)
         XCTAssertEqual(store.data.events[0].wall?.start.description, "2026-10-05T16:00")
         XCTAssertEqual(store.data.events[0].wall?.skipped?.map(\.description), ["2026-12-28T16:00"])
@@ -74,7 +74,7 @@ final class EventMigrationTests: XCTestCase {
     func testWhatCannotBeKnownIsAskedAndEitherAnswerIsReversible() throws {
         let before = fixtures(seattle)
         try old(before, school: "America/Los_Angeles")
-        NSTimeZone.default = india
+        SystemZone.current = india
         let store = try Store(url: url)
         let open = EventClock.unconfirmed(store.data)
         XCTAssertEqual(open.map(\.title), ["Club"], "not dates, deleted events or feed moments")
@@ -93,7 +93,7 @@ final class EventMigrationTests: XCTestCase {
     }
 
     func testAnOlderBackupIsBroughtOverAndANewOneComesBackInAnyZone() throws {
-        NSTimeZone.default = seattle
+        SystemZone.current = seattle
         let store = try Store(url: url)
         try store.mutate { $0.events = self.fixtures(self.seattle) }
         let folder = url.deletingLastPathComponent(), file = folder.appendingPathComponent("new.nexusbackup")
@@ -108,7 +108,7 @@ final class EventMigrationTests: XCTestCase {
         let from6 = try Store(url: folder.appendingPathComponent("b.sqlite"))
         try Backup.restore(olderFile, into: from6, safetyDirectory: folder)
         XCTAssertEqual(from6.data.events.map { $0.wall?.start }, wanted.map { $0?.start }); XCTAssertEqual(from6.data.events.map { $0.wall?.skipped }, wanted.map { $0?.skipped })
-        NSTimeZone.default = india
+        SystemZone.current = india
         let from7 = try Store(url: folder.appendingPathComponent("c.sqlite"))
         try Backup.restore(file, into: from7, safetyDirectory: folder)
         XCTAssertEqual(from7.data.events.map(\.wall), wanted)
@@ -116,7 +116,7 @@ final class EventMigrationTests: XCTestCase {
     }
 
     func testChangingTheSchoolsZoneKeepsWhatWasWritten() throws {
-        NSTimeZone.default = india
+        SystemZone.current = india
         let store = try Store(url: url)
         try store.mutate { $0.events = [EventItem(title: "Practice", start: self.at("2026-12-23T16:00", self.india), end: self.at("2026-12-23T17:00", self.india))] }
         try store.mutate { SchoolTime.setZone("America/Los_Angeles", in: &$0) }
