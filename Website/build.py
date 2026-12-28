@@ -4,7 +4,6 @@ pages/*.html are the texts; every page gets the same head, menu and foot. The re
 --release refuses while anything is still marked as the owner's to fill in."""
 import html, json, os, re, shutil, sys
 from html.parser import HTMLParser
-from PIL import Image
 W = os.path.dirname(os.path.abspath(__file__)); OUT = W + '/site'; R = os.path.dirname(W)
 NAV = [('looks', 'Looks'), ('downloads', 'Downloads'), ('changelog', 'Changes'), ('support', 'Support')]
 MEDIA = R + '/NexusExtension/src/media/art'; ART = json.load(open(R + '/Artwork/catalog.json', encoding='utf8'))
@@ -28,7 +27,11 @@ def page(name):
 <footer class="wrap"><nav aria-label="More"><a href="privacy.html">Privacy</a><a href="support.html">Support</a><a href="downloads.html">Downloads</a></nav>
 <p>Nexus is an independent project. It is not affiliated with, endorsed by or sponsored by Schoology or PowerSchool.</p></footer></body></html>
 '''
-SIZE = {a[0]: Image.open(f'{MEDIA}/{a[0]}-still.avif').size for a in ART['art']}
+def size(path):
+    """Width and height of an AVIF picture, from its largest 'ispe' box, so that building needs nothing beyond Python."""
+    b = open(path, 'rb').read(); at = [m.start() for m in re.finditer(b'ispe', b[:65536])]
+    return max((int.from_bytes(b[i + 8:i + 12], 'big'), int.from_bytes(b[i + 12:i + 16], 'big')) for i in at)
+SIZE = {a[0]: size(f'{MEDIA}/{a[0]}-still.avif') for a in ART['art']}
 class Look(HTMLParser):
     def __init__(s): super().__init__(); s.bad = []; s.ids = set(); s.links = []; s.h = []
     def handle_starttag(s, tag, a):

@@ -186,6 +186,8 @@ final class OneTests: PhoneCase {
         func tick(_ m: XCUIElement) { for _ in 0..<6 where m.frame.maxY > safari.frame.height * 0.7 { safari.swipeUp(velocity: .slow) }; for _ in 0..<6 where m.frame.minY < 120 { safari.swipeDown(velocity: .slow) }; m.tap(); XCTAssertTrue(done(m), "ticked"); print("MARK", m.exists, m.exists ? "\(m.value ?? "nil")" : "") }
         safari.open(URL(string: Self.lab + "/home?tab=1" + work)!); XCTAssertTrue(two.waitForExistence(timeout: 120), "what lies in folders is read in a second pass"); let first = front(); safari.open(URL(string: Self.lab + "/home?tab=2" + work)!); sleep(3)
         XCTAssertTrue(one.waitForExistence(timeout: 30)); XCTAssertTrue(two.waitForExistence(timeout: 10)); let second = front(); XCTAssertNotEqual(second, first, "a second tab"); shot("tab-2")
+        // Safari keeps the extension's data between runs, and this test ends with the second one done.
+        if "\(two.value ?? "")" == "1" { for _ in 0..<6 where two.frame.maxY > safari.frame.height * 0.7 { safari.swipeUp(velocity: .slow) }; two.tap(); XCTAssertTrue(done(two, false), "taken back from the last run"); sleep(3) }
         tick(one); go(first, right: true); XCTAssertTrue(done(one), "ticked in one tab, ticked in the other"); XCTAssertTrue(done(two, false)); shot("tab-1")
         tick(two); go(second, right: false); XCTAssertTrue(done(two), "and back"); XCTAssertTrue(done(one), "the first mark was not lost by the second"); sleep(4)
         app.activate(); tab("Tasks"); for r in ["row-Outline", "row-Map quiz prep"] { XCTAssertTrue(el(r).waitForNonExistence(timeout: 15), r) }
