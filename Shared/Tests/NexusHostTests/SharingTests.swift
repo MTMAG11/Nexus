@@ -88,12 +88,12 @@ import Foundation
         try await ask(e, "task.save", ["id": String(ref(e, "Written on the phone")!.dropFirst(2)), "title": "Answered by the computer"]); try await ask(e, "sharing.now")
         try await until("the phone saw it") { self.ref(e, "Seen on the phone") != nil }
     }
-    func testOnlySafeAddresses() {
+    func testOnlySafeAddresses() async {
         for a in ["http://files.example.org/x", "ftp://a/b", "https://me:pw@a.org/x", "x"] { XCTAssertThrowsError(try WebDAVTransport(folder: a, user: "", password: ""), a) }
         for a in ["https://files.example.org/x", "http://192.168.1.4/x", "http://localhost:80/x", "http://nas.local/x"] { XCTAssertNoThrow(try WebDAVTransport(folder: a, user: "", password: ""), a) }
         XCTAssertFalse(WebDAVTransport.isNear("10.evil.example.org")); XCTAssertFalse(WebDAVTransport.isNear("172.32.0.1"))
     }
-    func testAServersAnswerIsReadWhateverItsNamespace() {
+    func testAServersAnswerIsReadWhateverItsNamespace() async {
         let x = #"<d:multistatus xmlns:d="DAV:"><d:response><d:href>/x/</d:href></d:response><d:response><d:href>/x/a%20b.nexus</d:href><d:getetag>"1"</d:getetag></d:response></d:multistatus>"#
         XCTAssertEqual(WebDAVTransport.elements("href", in: x).compactMap(WebDAVTransport.name), ["a b.nexus"]); XCTAssertEqual(WebDAVTransport.elements("response", in: x).count, 2)
     }

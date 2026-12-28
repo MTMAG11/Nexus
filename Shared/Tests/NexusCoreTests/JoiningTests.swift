@@ -84,7 +84,7 @@ import Crypto
     }
 
     /// A Mac that was never connected to Chrome joins with a code from the phone, unless what it holds is another school's.
-    func testAMacWithoutAnAccountTakesTheCodes() throws {
+    func testAMacWithoutAnAccountTakesTheCodes() async throws {
         let (s, _) = try device("Mine"); try s.mutate { $0.syncLink = nil; var a = Assignment(title: "Essay"); var i = SchoologyInfo(); i.host = "Demo.schoology.com"; a.school = i; $0.assignments = [a] }
         try s.mutate { try SharedSync.adopt(self.me, in: &$0, replica: s.replica, now: Date()) }; XCTAssertEqual(s.data.syncLink?.account, me); XCTAssertTrue(s.data.sharedValues.contains { TaskSync.isTask($0.key) }, "what was here is offered to the others")
         let linked = s.data.syncLink; try s.mutate { try SharedSync.adopt(self.me, in: &$0, replica: s.replica, now: Date()) }; XCTAssertEqual(s.data.syncLink, linked)

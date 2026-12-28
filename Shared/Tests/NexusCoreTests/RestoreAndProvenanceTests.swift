@@ -18,7 +18,7 @@ import XCTest
     }
 
     /// Breaking off at any point leaves everything as it was, or everything restored: at once, or when the account is next opened.
-    func testARestoreIsAllOrNothing() throws {
+    func testARestoreIsAllOrNothing() async throws {
         struct Stop: Error {}
         let file = try backup(of: me, gradesOf: me)
         for step in FullRestore.Step.allCases { for dies in [false, true] {
@@ -37,14 +37,14 @@ import XCTest
         } }
     }
     /// Each restore keeps its own copy of what was there, with the grades in it.
-    func testEveryRestoreKeepsItsOwnCopy() throws {
+    func testEveryRestoreKeepsItsOwnCopy() async throws {
         let file = try backup(of: me, gradesOf: me), h = try home(), s = try store(h, me, task: "First"), dir = h.appendingPathComponent("Backups")
         try FullRestore.run(try Backup.read(file), into: s, home: h, safety: dir); try s.mutate { $0.tasks[0].title = "Second" }; try FullRestore.run(try Backup.read(file), into: s, home: h, safety: dir)
         let kept = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil).map { try Backup.read($0) }
         XCTAssertTrue(kept.contains { $0.data.tasks.contains { $0.title == "First" } }); XCTAssertTrue(kept.contains { $0.data.tasks.contains { $0.title == "Second" } && $0.beside?.grades != nil })
     }
     /// A file that names someone else anywhere is refused before anything is touched, by Desk's restore too.
-    func testABackupOfSomeoneElseIsRefusedHoweverItSaysSo() throws {
+    func testABackupOfSomeoneElseIsRefusedHoweverItSaysSo() async throws {
         for (link, theirs) in [(other, other), (nil, other)] as [(SyncAccount?, SyncAccount)] {
             let f = try backup(of: link, gradesOf: theirs), h = try home(), s = try store(h, me, task: "Mine"), was = s.data
             XCTAssertThrowsError(try FullRestore.run(try Backup.read(f), into: s, home: h, safety: h.appendingPathComponent("Backups"))); XCTAssertEqual(s.data, was); XCTAssertTrue(try GradeHistory.read(in: grades(h)).isEmpty, "not even the history")
@@ -81,7 +81,7 @@ import XCTest
         XCTAssertNil(try x.envelope(s.data, replica: s.replica, home: h).grades?.snapshot, "nor sent")
     }
     /// A name that cannot be a device's: nobody knows whose they are, so they are put aside, not kept as one's own and not destroyed.
-    func testGradesOfAnUnknownDeviceArePutAside() throws {
+    func testGradesOfAnUnknownDeviceArePutAside() async throws {
         let (h, s) = try alpha(#"{"grades":{},"work":{},"gradesFrom":"../x"}"#); XCTAssertTrue(GradeShare.write(snap("A", at: 9, me), to: grades(h))); try DeviceExchange.settle(s, home: h)
         XCTAssertNil(GradeShare.read(in: grades(h))); XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: grades(h).path).contains { $0.hasPrefix("unknown-device-") })
     }

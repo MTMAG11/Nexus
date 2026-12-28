@@ -364,7 +364,7 @@ import XCTest
         for _ in 0..<2 { try await sync(desk, t); try await sync(phone, t); XCTAssertEqual(seen(phone)?.courses["7101"]?.letter, "B", "shared again in the extension") }
     }
 
-    func testPairingCode() {
+    func testPairingCode() async {
         XCTAssertNil(try PairingKey.entered(" \n")); XCTAssertEqual(try PairingKey.entered(key.text), key); XCTAssertThrowsError(try PairingKey.entered("ABCD-EFGH")); XCTAssertThrowsError(try PairingKey.entered(String(key.text.dropLast())))
         XCTAssertEqual(PairingKey(text: key.text), key); XCTAssertEqual(PairingKey(text: " " + key.text.lowercased().replacingOccurrences(of: "-", with: " ")), key)
         XCTAssertNil(PairingKey(text: "ABCD"))
@@ -375,7 +375,7 @@ import XCTest
         XCTAssertEqual(places.count, 53); XCTAssertEqual(caught.count, places.count)
     }
 
-    func testTasksNeverReachTheExtension() throws {
+    func testTasksNeverReachTheExtension() async throws {
         XCTAssertNil(CalendarSync.kind(of: TaskSync.key(UUID()))); XCTAssertNil(LookSync.kind(of: TaskSync.key(UUID())))
         XCTAssertFalse(TaskSync.isValid(WireValue(key: "tk:nonsense", field: "title", value: .string("x"), at: Stamp(ms: 1, by: "a"))))
         XCTAssertFalse(TaskSync.isValid(WireValue(key: TaskSync.key(UUID()), field: "due", value: .string("tomorrow"), at: Stamp(ms: 1, by: "a"))))
@@ -401,7 +401,7 @@ import XCTest
         for _ in 0..<2 { try await sync(phone, t); try await sync(desk, t) }
         for d in [desk, phone] { XCTAssertEqual(d.store.data.preferences.schoolTimeZone, "America/Denver"); XCTAssertEqual(d.store.data.assignments[0].dueDate, right.addingTimeInterval(-3600)) }
     }
-    func testAGuessedZoneNeverReplacesAnything() {
+    func testAGuessedZoneNeverReplacesAnything() async {
         var d = AppData(); SchoolTime.guess("Asia/Kolkata", in: &d); XCTAssertEqual(d.preferences.schoolTimeZoneGuessed, true)
         SchoolTime.adopt(.init(id: "Europe/Paris", guessed: true), in: &d); XCTAssertEqual(d.preferences.schoolTimeZone, "Asia/Kolkata")
         SchoolTime.adopt(.init(id: "Nowhere/None"), in: &d); XCTAssertEqual(d.preferences.schoolTimeZone, "Asia/Kolkata")
@@ -411,7 +411,7 @@ import XCTest
         SchoolTime.guess("Asia/Kolkata", in: &d); d.preferences.schoolTimeZoneGuessed = true; XCTAssertNil(SchoolExport.payload(d, account: account, at: Date()).schoolTimeZone)
     }
     /// An exact moment and the time written beside it both survive the way through another device.
-    func testExactAndWrittenDeadlinesTravelAsTheyAre() throws {
+    func testExactAndWrittenDeadlinesTravelAsTheyAre() async throws {
         var w = work(due: "2026-12-19T07:59:00Z"); w.assignments[0].dueLocal = "2026-12-18T23:59"
         var a = AppData(); a.preferences.schoolTimeZone = zone.identifier; ExtensionImport.apply(w, to: &a)
         var b = AppData(); b.preferences.schoolTimeZone = zone.identifier; ExtensionImport.apply(SchoolExport.payload(a, account: account, at: Date()), to: &b)
@@ -466,7 +466,7 @@ import XCTest
         try await sync(a, folder); try await sync(b, folder); XCTAssertEqual(b.store.data.projects.map(\.name), ["Garden"]); XCTAssertEqual(b.store.data.tasks.first?.projectID, p.id)
         let was = a.store.data.sharedValues; try await sync(a, folder); XCTAssertEqual(a.store.data.sharedValues, was, "offered once")
     }
-    func testTheExtensionNeitherSeesNorSendsProjects() throws {
+    func testTheExtensionNeitherSeesNorSendsProjects() async throws {
         let d = try device(); try d.store.mutate { $0.projects = [Project(name: "Secret plan")]; $0.notes = [Note(title: "Diary")]; $0.tasks = [TaskItem(title: "Mine")] }
         XCTAssertEqual(Set(d.store.data.sharedValues.map { String($0.key.prefix(3)) }).intersection(["pj:", "nt:", "tk:"]).count, 3)
         func ask(_ values: [[String: Any]]) throws -> String { let m: [String: Any] = ["type": "sync", "protocol": 3, "calendar": true, "account": ["host": account.host, "userId": account.userId], "replica": "ext-1", "values": values]

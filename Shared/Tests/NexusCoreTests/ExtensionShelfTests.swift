@@ -20,7 +20,7 @@ import XCTest
     private func mark(_ a: SyncAccount, _ done: Bool, _ ms: Int64) -> [String: Any] { ["type": "sync", "protocol": 3, "calendar": true, "account": who(a), "replica": "ext-1", "values": [["key": "sgy:\(a.host)/a/81001", "field": "done", "value": done, "at": [ms, 0, "ext-1"]]]] }
     private var now: Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
 
-    func testMarksGoBothWaysAndRepeatingChangesNothing() throws {
+    func testMarksGoBothWaysAndRepeatingChangesNothing() async throws {
         let shelf = ExtensionShelf(root: root.appendingPathComponent("group")), (s, h) = try app(me); let pictures = h.appendingPathComponent("Assets")
         XCTAssertEqual(try ask(shelf, mark(me, true, now))["code"] as? String, "not-linked", "before the app has been opened")
         try shelf.put(s.data, pictures: pictures)
@@ -33,7 +33,7 @@ import XCTest
         let back = try XCTUnwrap(try ask(shelf, ["type": "sync", "protocol": 3, "account": who(me), "replica": "ext-1", "values": []])["values"] as? [[String: Any]]).first { ($0["field"] as? String) == "done" }; XCTAssertEqual(back?["value"] as? Bool, false)
     }
     /// Before the student has agreed the extension cannot say who is signed in. It hears that Nexus was set up here, and no more.
-    func testAnExtensionThatMayNotReadYetHearsOnlyThatNexusIsSetUp() throws {
+    func testAnExtensionThatMayNotReadYetHearsOnlyThatNexusIsSetUp() async throws {
         let shelf = ExtensionShelf(root: root.appendingPathComponent("group")), (s, h) = try app(me)
         XCTAssertNil(try ask(shelf, ["type": "ping"])["agreed"], "nobody has set anything up")
         try shelf.put(s.data, pictures: h)
@@ -43,7 +43,7 @@ import XCTest
         XCTAssertEqual(try ask(shelf, ["type": "sync"])["ok"] as? Bool, false, "and nothing is handed over without a name")
         try shelf.remove(me); XCTAssertNil(try ask(shelf, ["type": "ping"])["agreed"], "gone with the account")
     }
-    func testAccountsHaveTheirOwnShelvesAndNothingPrivateLiesThere() throws {
+    func testAccountsHaveTheirOwnShelvesAndNothingPrivateLiesThere() async throws {
         let shelf = ExtensionShelf(root: root.appendingPathComponent("group")), (a, ah) = try app(me), (b, bh) = try app(other)
         try shelf.put(a.data, pictures: ah); try shelf.put(b.data, pictures: bh)
         XCTAssertEqual(try ask(shelf, mark(other, true, now))["ok"] as? Bool, true); XCTAssertFalse(shelf.take(into: a, home: ah)); XCTAssertTrue(shelf.take(into: b, home: bh)); XCTAssertFalse(a.data.assignments[0].isCompleted); XCTAssertTrue(b.data.assignments[0].isCompleted)
@@ -51,12 +51,12 @@ import XCTest
         try shelf.remove(other); XCTAssertEqual(try ask(shelf, mark(other, false, now))["code"] as? String, "not-linked"); XCTAssertEqual(try ask(shelf, mark(me, false, now))["ok"] as? Bool, true)
         XCTAssertNil(try ask(shelf, ["type": "ping", "account": who(other)])["hub"]); XCTAssertEqual(try ask(shelf, ["type": "sync"])["ok"] as? Bool, false); XCTAssertEqual(shelf.answer(Data("no".utf8)).ok, false)
     }
-    func testAnUnchangedShelfIsNotWrittenAgain() throws {
+    func testAnUnchangedShelfIsNotWrittenAgain() async throws {
         let shelf = ExtensionShelf(root: root.appendingPathComponent("group")), (s, h) = try app(me), f = shelf.home(me).appendingPathComponent("copy.json")
         try shelf.put(s.data, pictures: h); let was = try FileManager.default.attributesOfItem(atPath: f.path)[.systemFileNumber] as? Int
         try shelf.put(s.data, pictures: h); XCTAssertEqual(try FileManager.default.attributesOfItem(atPath: f.path)[.systemFileNumber] as? Int, was)
     }
-    func testPicturesAndImportsPassThrough() throws {
+    func testPicturesAndImportsPassThrough() async throws {
         let shelf = ExtensionShelf(root: root.appendingPathComponent("group")), (s, h) = try app(me), pictures = h.appendingPathComponent("Assets")
         let png = "data:image/png;base64," + (Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) + Data(repeating: 7, count: 60)).base64EncodedString(), id = AssetStore.id(of: png)
         AssetStore.store(png, in: pictures, owner: me.scope); try s.mutate { $0.courses[0].cover = "asset:" + id }; try shelf.put(s.data, pictures: pictures)
@@ -68,7 +68,7 @@ import XCTest
         let receipts = try ask(shelf, ["type": "status", "account": who(me), "batches": [r["batch"] as! String]])["receipts"] as? [String: Any]; XCTAssertEqual(receipts?.count, 1)
     }
     /// The extension replaces and withdraws only what it gave. What the app recorded itself is the student's history.
-    func testTheExtensionsGradesNeverTouchTheAppsOwn() throws {
+    func testTheExtensionsGradesNeverTouchTheAppsOwn() async throws {
         let shelf = ExtensionShelf(root: root.appendingPathComponent("group")), (s, h) = try app(me), own = h.appendingPathComponent("Grades"); try shelf.put(s.data, pictures: h)
         let t = Double(now) - 9_000_000
         XCTAssertTrue(GradeShare.write(GradeSnapshot(v: 1, at: t, courses: ["7101": CourseGrade(period: "Q1", letter: "B", pct: 85, at: t, src: "schoology", series: [[t - 5000, 80], [t, 85]], changes: []), "7102": CourseGrade(period: "Q1", letter: "A", pct: 95, at: t, src: "schoology", series: [[t, 95]], changes: [])], account: me), to: own))
