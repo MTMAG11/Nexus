@@ -22,14 +22,17 @@ jobs:
         with: { swift-version: swift-6.4.3-release, swift-build: 6.4.3-RELEASE }
       - uses: actions/setup-dotnet@v5
         with: { dotnet-version: 11.0.x }
-      - uses: actions/cache/restore@v4
-        with: { path: Shared/.build, key: "windows-engine-${{ hashFiles('Shared/Package.swift') }}-${{ github.sha }}", restore-keys: "windows-engine-${{ hashFiles('Shared/Package.swift') }}-" }
+      # The engine takes ten minutes and changes seldom: the finished library is kept under the exact content of its sources, and used again only for the same content.
+      - id: engine
+        uses: actions/cache/restore@v4
+        with: { path: NexusWindows/engine, key: "windows-dll-6.4.3-${{ hashFiles('Shared/Sources/**', 'Shared/Package.swift', 'Shared/Package.resolved', 'NexusWindows/build.ps1') }}" }
       - name: Build and pack
         shell: pwsh
+        env: { NEXUS_ENGINE_READY: "${{ steps.engine.outputs.cache-hit }}" }
         run: ./NexusWindows/build.ps1
-      # Kept even when a test fails later: this is the long part.
       - uses: actions/cache/save@v4
-        with: { path: Shared/.build, key: "windows-engine-${{ hashFiles('Shared/Package.swift') }}-${{ github.sha }}" }
+        if: steps.engine.outputs.cache-hit != 'true'
+        with: { path: NexusWindows/engine, key: "${{ steps.engine.outputs.cache-primary-key }}" }
       - name: Test on this Windows
         shell: pwsh
         run: ./NexusWindows/test.ps1

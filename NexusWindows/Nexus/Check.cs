@@ -26,7 +26,7 @@ static class Check
         Is(Editors.Minute("4") == 960 && Editors.Minute("4pm") == 960 && Editors.Minute("16:30") == 990 && Editors.Minute("8:05 am") == 485 && Editors.Minute("12am") == 0 && Editors.Minute("x") == null && Editors.Minute("25") == null, "times as people type them");
         if (OperatingSystem.IsWindows())
         {
-            unsafe { try { using var f = new Film(Path.Combine(AppContext.BaseDirectory, "Art", "hanami.mp4")); var d = new byte[f.Width * f.Height * 4]; var n = 0; fixed (byte* p = d) { while (f.Next(p, f.Width * 4)) n++; f.Again(); Is(f.Width == 800 && n > 60 && f.Next(p, f.Width * 4), $"Windows plays the artwork: {n} frames of {f.Width}×{f.Height}"); } } catch (Exception e) { Is(false, "Windows plays the artwork: " + e.Message); } }
+            unsafe { try { using var f = new Film(Path.Combine(AppContext.BaseDirectory, "Art", "hanami.mp4")); var d = new byte[f.Width * f.Height * 4]; var n = 0; fixed (byte* p = d) { while (f.Next(p, f.Width * 4)) n++; f.Again(); Is(f.Width == 800 && n == 60 && f.Next(p, f.Width * 4), $"Windows plays the artwork: {n} frames of {f.Width}×{f.Height}"); } } catch (Exception e) { Is(false, "Windows plays the artwork: " + e.Message); } }
             System_.Settle(); using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Google\Chrome\NativeMessagingHosts\" + Bridge.Name)) Is(k?.GetValue("") is string m && File.Exists(m), "Chrome is told where the bridge is");
             await Ask("account.sample"); await Ask("setting", ("key", "notifications"), ("value", true)); await Reminders.Plan();
 #if WINDOWS
@@ -48,6 +48,6 @@ static class Pictures
         if (Shell.Account == null) { await One("welcome"); App.Quit(); return; }
         await On("today", Pages.Today); var id = (await Engine.Ask("tasks")).List("sections").SelectMany(s => s.List("items")).First(w => w.Text("title").StartsWith("Cell")).Text("ref"); await On("tasks", Pages.Tasks); Shell.Show(id); await One("work"); await On("calendar", Pages.Calendar); await On("courses", Pages.Courses); await On("course", Pages.Course((await Engine.Ask("courses")).List("courses")[0].Text("id"))); await On("settings", Pages.Settings); await On("devices", Pages.Devices); await On("appearance", Pages.Appearance);
         _ = Editors.Add("Print poem friday 4pm !high"); await One("add", 900); Shell.Close_(); _ = Editors.Event(null, "Choir", Shell.Today, 960); await One("event", 700); Shell.Close_(); _ = Editors.Tune(); await One("adjust"); Shell.Close_(); _ = Editors.Course((await Engine.Ask("courses")).List("courses")[0]); await One("coursecard", 700); Shell.Close_(); _ = Editors.Zone(); await One("zone", 700); Shell.Close_(); foreach (var (t, n) in new[] { ("neon-alley", "neon"), ("brutalist", "brutalist"), ("nexus-light", "light"), ("nexus-dark", "dark") }) { await Shell.Act("wear", ("theme", t), ("dress", true)); h.Clear(); await On(n, Pages.Today); }
-        h.Width = 800; await On("narrow", Pages.Today); App.Quit();
+        h.Width = 800; await On("narrow", Pages.Today); h.Width = 1010; await On("resized", Pages.Today); var w = h.Bounds.Width; Console.WriteLine($"laid out for {w}"); App.Quit();
     }
 }

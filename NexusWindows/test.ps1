@@ -11,11 +11,17 @@ try {
   $p = Start-Nexus @('--sample', '--now', $now, '--home', "$tmp/pictures", '--pictures', $shots); $null = $p.Handle; if (-not $p.WaitForExit(60000)) { $p.Kill(); 'the pictures did not end'; $bad++ }; "$((Get-ChildItem $shots -Filter *.png).Count) pictures, ended with $($p.ExitCode)"; if ((Get-ChildItem $shots -Filter *.png).Count -lt 14) { $bad++ }
   # The real window on the real screen, twice: the second start is a warm one.
   Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+  # Windows Server has "Animation effects" off, and Nexus keeps still then. On for this test, as on a student's laptop, and put back after.
+  Add-Type -Name Spi -Namespace Nx -MemberDefinition '[DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint b, out int v, uint f); [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] public static extern bool Put(uint a, uint b, System.IntPtr v, uint f);'
+  $had = 0; [void][Nx.Spi]::SystemParametersInfo(0x1042, 0, [ref]$had, 0); [void][Nx.Spi]::Put(0x1043, 0, [IntPtr]1, 0)
+  function Get-Screen { $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $m = [Drawing.Bitmap]::new($b.Width, $b.Height); $g = [Drawing.Graphics]::FromImage($m); $g.CopyFromScreen(0, 0, 0, 0, $m.Size); $g.Dispose(); $m }
   foreach ($i in 1..2) {
     $t = [Diagnostics.Stopwatch]::StartNew(); $p = Start-Nexus @('--sample', '--now', $now, '--home', "$tmp/run"); $null = $p.Handle; while (-not $p.HasExited -and $p.MainWindowHandle -eq 0 -and $t.ElapsedMilliseconds -lt 20000) { Start-Sleep -Milliseconds 10; $p.Refresh() }; $ms = $t.ElapsedMilliseconds; Start-Sleep 5; $p.Refresh(); if ($p.HasExited) { "ended by itself: $($p.ExitCode)"; $bad++; break }
     $c = $p.TotalProcessorTime.TotalMilliseconds; Start-Sleep 8; $p.Refresh(); "start $i`: window after $ms ms; private $([math]::Round($p.PrivateMemorySize64 / 1MB, 1)) MB, working set $([math]::Round($p.WorkingSet64 / 1MB, 1)) MB; $([math]::Round(($p.TotalProcessorTime.TotalMilliseconds - $c) / 80, 2)) % of one core while its picture moves"
-    if ($i -eq 2) { $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $m = [Drawing.Bitmap]::new($b.Width, $b.Height); [Drawing.Graphics]::FromImage($m).CopyFromScreen(0, 0, 0, 0, $m.Size); $m.Save("$shots/screen.png") }
+    # The picture lies in the upper half of the window: does it change by itself?
+    $x = Get-Screen; Start-Sleep -Milliseconds 700; $y = Get-Screen; $other = 0; foreach ($px in 0..79) { foreach ($py in 0..19) { $u = [int]($x.Width * (0.25 + $px / 120)); $v = [int]($x.Height * (0.14 + $py / 90)); if ($x.GetPixel($u, $v) -ne $y.GetPixel($u, $v)) { $other++ } } }
+    "the picture moved in $other of 1600 places"; if ($other -lt 10) { 'the picture stands still'; $bad++ }; $y.Save("$shots/screen$i.png")
     $p.Kill(); $p.WaitForExit()
   }
-} finally { Get-Process Nexus -ErrorAction Ignore | Where-Object Path -eq (Resolve-Path $exe).Path | Stop-Process -Force; Remove-Item $tmp -Recurse -Force -ErrorAction Ignore }
+} finally { if (Get-Variable had -ErrorAction Ignore) { [void][Nx.Spi]::Put(0x1043, 0, [IntPtr]$had, 0) }; Get-Process Nexus -ErrorAction Ignore | Where-Object Path -eq (Resolve-Path $exe).Path | Stop-Process -Force; Remove-Item $tmp -Recurse -Force -ErrorAction Ignore }
 if ($bad) { "$bad failed"; exit 1 }

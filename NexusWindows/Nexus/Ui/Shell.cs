@@ -31,7 +31,11 @@ sealed class Shell : Window
         find.TextChanged += (_, _) => { var t = find.Text ?? ""; if (t.Trim().Length > 0) { if (page.Key != "search") { before.Push(page); page = Pages.Search(() => find.Text ?? ""); } _ = Render(); } else if (page.Key == "search") Back(); };
         find.KeyDown += (_, e) => { if (e.Key == Key.Escape) { find.Text = ""; e.Handled = true; } };
         Activated += (_, _) => Wake(true); Deactivated += (_, _) => Wake(false); PropertyChanged += (_, e) => { if (e.Property == WindowStateProperty) Wake(IsActive && WindowState != WindowState.Minimized); };
-        var was = (false, false); SizeChanged += (_, _) => { if ((Narrow, Thin) != was) { was = (Narrow, Thin); Frame(); _ = Render(); } };
+        // Never larger than the screen it opens on, whatever was remembered from another one.
+        if ((Screens.Primary ?? Screens.All.FirstOrDefault()) is { } screen) { Width = Math.Max(MinWidth, Math.Min(Width, screen.WorkingArea.Width / screen.Scaling - 24)); Height = Math.Max(MinHeight, Math.Min(Height, screen.WorkingArea.Height / screen.Scaling - 24)); }
+        // Pages are laid out for the width they have: again when it has settled, at once where the form changes.
+        var was = (false, false); var width = 0.0; var settle = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(90) }; settle.Tick += (_, _) => { settle.Stop(); if (Math.Abs(width - Bounds.Width) >= 1) { width = Bounds.Width; _ = Render(); } };
+        SizeChanged += (_, _) => { if ((Narrow, Thin) != was) { was = (Narrow, Thin); width = Bounds.Width; Frame(); _ = Render(); } else { settle.Stop(); settle.Start(); } };
         Closing += (_, e) => { if (WindowState == WindowState.Normal) { Prefs.Set("width", Bounds.Width); Prefs.Set("height", Bounds.Height); } if (!Quitting && Prefs.Flag("tray", true) && System_.Here) { e.Cancel = true; Hide(); } };
         AddHandler(KeyDownEvent, Keys, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         var minute = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) }; minute.Tick += (_, _) => _ = Live(); minute.Start();

@@ -53,3 +53,5 @@ NexusAndroid/local.properties
 NexusWindows/**/bin/
 NexusWindows/**/obj/
 NexusWindows/dist/
+NexusWindows/engine/
+Shared/engine.log
