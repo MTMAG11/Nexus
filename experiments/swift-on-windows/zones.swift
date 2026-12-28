@@ -22,5 +22,20 @@ case "entered-by-name": enter("Asia/Tokyo"); show(TimeZone(identifier: TimeZone.
 case "entered-calendar-alone": enter("Asia/Tokyo"); var c = Calendar(identifier: .gregorian); c.timeZone = Calendar.current.timeZone; print(c.component(.hour, from: t), c.timeZone.identifier)
 case "entered-formatter-calendar": enter("Asia/Tokyo"); let f = DateFormatter(); f.calendar = Calendar.current; f.timeZone = Calendar.current.timeZone; f.timeStyle = .short; print(f.string(from: t))
 case "entered-style": enter("Asia/Tokyo"); var s = Date.FormatStyle(date: .omitted, time: .shortened); s.timeZone = Calendar.current.timeZone; print(t.formatted(s))
+case "read-entered-ns-default": let w = NSTimeZone.default; enter("Asia/Tokyo"); show(NSTimeZone.default); _ = w
+case "read-entered-none": let w = NSTimeZone.default; enter("Asia/Tokyo"); show(nil); _ = w
+case "read-entered-named": let w = NSTimeZone.default; enter("Asia/Tokyo"); show(tokyo); _ = w
+case "read-entered-calendar-current": let w = NSTimeZone.default; enter("Asia/Tokyo"); show(Calendar.current.timeZone); _ = w
+case "read-entered-by-name": let w = NSTimeZone.default; enter("Asia/Tokyo"); show(TimeZone(identifier: NSTimeZone.default.identifier)); _ = w
+case "formatted-entered-ns-default": show(nil); enter("Asia/Tokyo"); show(NSTimeZone.default)
+case "formatted-entered-named": show(nil); enter("Asia/Tokyo"); show(tokyo)
+case "formatted-entered-by-name": show(nil); enter("Asia/Tokyo"); show(TimeZone(identifier: NSTimeZone.default.identifier))
+case "twice-ns-default": for _ in 0..<3 { enter("Asia/Tokyo"); show(NSTimeZone.default); enter("Europe/London"); show(NSTimeZone.default) }
+case "twice-by-name": for _ in 0..<3 { enter("Asia/Tokyo"); show(TimeZone(identifier: NSTimeZone.default.identifier)); enter("Europe/London"); show(TimeZone(identifier: NSTimeZone.default.identifier)) }
+case "london-ns-default": enter("Europe/London"); show(NSTimeZone.default)
+case "london-named": show(TimeZone(identifier: "Europe/London"))
+case "angeles-ns-default": enter("America/Los_Angeles"); show(NSTimeZone.default)
+case "angeles-named": show(TimeZone(identifier: "America/Los_Angeles"))
+case "angeles-calendar-digits": enter("America/Los_Angeles"); print(Calendar.current.component(.hour, from: t), Calendar(identifier: .gregorian).component(.hour, from: t))
 default: print("unknown")
 }
