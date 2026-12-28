@@ -2,7 +2,11 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
-## 1.4.14, in development (manifest 1.9.20), not released: on `feature/mobile-alpha`
+## 1.4.14, 2026-12-28 (manifest 1.9.20), beta package, not released
+
+Package: `beta-builds/Nexus-Extension-1.4.14-beta.zip` from commit `0f14fb7`, 7,396,546 bytes,
+SHA-256 `c7377d31eff13eb56879689c0ca70b85f3aee5f8e687456a3edc0ac9d302f505`. Manifest key kept. Every real Chrome script and upgrades from all 28 earlier betas, 0 failures, on the same product files. Not published or distributed.
+It holds everything from 1.4.5 to 1.4.14; those in between got no package of their own.
 
 - **Nothing is read before the student agrees.** The welcome's first page names what Nexus reads, why, and where it goes; "Agree and continue" starts the reading, "Not now" leaves the looks and reads nothing, not even whose account it is. Before, reading began as soon
   as Schoology was open, while the welcome was still on screen. The Chrome Web Store asks for this since August 2026, also for data that never leaves the browser. Settings › Data and privacy shows the answer and takes it back.
@@ -13,40 +17,40 @@ Beta packages are built locally, kept in `beta-builds/` (not in Git) and not pub
 - The History page said grade history is "never sent anywhere"; readings do go to Nexus Desk when the student shares grades with it. That page, the two consent texts and the privacy policy now say so. What is shared did not change.
 - New check: `tests/e2e/audit.py` draws every screen in all 48 themes and at three widths, and presses every kind of control once (602), each from the same stored data. A control it cannot reach is a failure.
 
-## 1.4.13, in development (manifest 1.9.19), not released: on `feature/mobile-alpha`
+## 1.4.13, in development (manifest 1.9.19), not released
 
 - An event editor writes only what was changed in it. What another device changed or added while it was open stays; before, saving put the whole old event back. Dragging does the same.
 - One repeat of an event changed on two devices before they had heard of each other is one event with both changes, not two. "This and following" likewise.
 - A change saved after the event was deleted on another device is not lost: the event comes back. Closing an editor without a change brings nothing back.
 - One repeat takes the time its series has now, when the series moved meanwhile. No stored data changes shape.
 
-## 1.4.12.1, in development (manifest 1.9.18), not released: on `feature/mobile-alpha`
+## 1.4.12.1, in development (manifest 1.9.18), not released
 
 - Work handed in on paper has an empty drop box on its own page for ever. When the grade report has it graded, excused or waiting for a grade, that fact now goes to Nexus Desk and the phone with the work, and it is not called
   overdue there any more. Only the fact: the score still travels only when the student shares grades. Found on a real account, where a lab graded in October still stood under Overdue on the Mac.
 
-## 1.4.12, in development (manifest 1.9.17), not released: on `feature/mobile-alpha`
+## 1.4.12, in development (manifest 1.9.17), not released
 
 - Every reading has a name of its own. A reading that is only quiet for a while is not written off, and a late answer never counts for the next reading or for another account.
 - A backup never answers for the student whether grades may go to Nexus Desk, and grades that were withdrawn stay withdrawn after one is put back.
 
-## 1.4.11, in development (manifest 1.9.16), not released: on `feature/mobile-alpha`
+## 1.4.11, in development (manifest 1.9.16), not released
 
 - Schoology draws the envelope and the bell in its header in dark grey, which a dark theme left on dark. The dark lines of small icons are drawn in light now; their colours, masks and larger drawings stay as they are. Nothing stored changes.
 - Going back to "Automatic" in Nexus or Nexus Desk now takes the theme off Schoology too. It arrived as "no theme", which was taken for nothing to say, and the old theme stayed. Where no theme was ever shared, "no theme" still changes nothing.
 
-## 1.4.10, in development (manifest 1.9.15), not released: on `feature/mobile-alpha`
+## 1.4.10, in development (manifest 1.9.15), not released
 
 - The colours, default pictures and time zone that only the dashboard can work out went to the app from the extension's own page alone, never from the dashboard on Schoology's page. Most people only ever open the second, and on a
   phone there is no other, so the app dressed its courses by itself. Both hand them over now (`deskfacts.js` is a page script too, which `scripts/check.sh` asks for).
 - Two copies of the extension joined to the same app (a browser and a phone) settle on one default picture for each course. A picture somebody chose is never touched.
 - After signing in, reading begins at once. A tab left open from before could try with a sign-in that was over, and that attempt held back the next for two to ten minutes. Safari on a phone brings such tabs back every time.
 
-## 1.4.9, in development (manifest 1.9.14), not released: on `feature/mobile-alpha`
+## 1.4.9, in development (manifest 1.9.14), not released
 
 - On a touch screen a press on a course card or an artwork no longer starts its picture. iOS could take such a press for pointing, and nothing opened.
 
-## 1.4.8, in development (manifest 1.9.13), not released: on `feature/mobile-alpha`
+## 1.4.8, in development (manifest 1.9.13), not released
 
 - With a dark theme the posts on a group's page were dark on dark, and the bands above Messages and Groups stayed white. Schoology draws a thin line and its shading as background pictures, and Nexus took all words
   above them for words on a photograph. Photographs and full-size pictures are still left alone. Nothing stored changes.
