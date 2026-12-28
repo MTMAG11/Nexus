@@ -18,7 +18,7 @@ class H(BaseHTTPRequestHandler):
         if not self.begin(): return
         p = self.path_of()
         if not os.path.isdir(p): return self.say(404)
-        out = "".join(f'<D:response><D:href>{urllib.parse.quote("/" + os.path.relpath(f, ROOT))}{"/" if os.path.isdir(f) else ""}</D:href><D:propstat><D:prop><D:getetag>"{os.stat(f).st_mtime_ns}"</D:getetag><D:getcontentlength>{os.path.getsize(f)}</D:getcontentlength></D:prop></D:propstat></D:response>' for f in [p] + [os.path.join(p, n) for n in os.listdir(p)])
+        out = "".join(f'<D:response><D:href>{urllib.parse.quote("/" + os.path.relpath(f, ROOT).replace(os.sep, "/"))}{"/" if os.path.isdir(f) else ""}</D:href><D:propstat><D:prop><D:getetag>"{os.stat(f).st_mtime_ns}"</D:getetag><D:getcontentlength>{os.path.getsize(f)}</D:getcontentlength></D:prop></D:propstat></D:response>' for f in [p] + [os.path.join(p, n) for n in os.listdir(p)])
         self.say(207, f'<?xml version="1.0"?><D:multistatus xmlns:D="DAV:">{out}</D:multistatus>'.encode(), "application/xml")
     def do_MKCOL(self):
         if self.begin(): os.makedirs(self.path_of(), exist_ok=True); self.say(201)

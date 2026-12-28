@@ -34,7 +34,7 @@ final class RecoveryAndUndoTests: XCTestCase {
     func testTheDatabaseIsOnlyReplacedByABackupThatChecksOut() throws {
         let dir = temp(); defer { try? FileManager.default.removeItem(at: dir) }
         let db = dir.appendingPathComponent("db.sqlite")
-        let store = try Store(url: db)
+        var store: Store! = try Store(url: db)
         try store.mutate { $0.assignments = [Assignment(title: "Keep me")] }
         let broken = dir.appendingPathComponent("broken.nexusbackup")
         try Data("{\"format\":\"nexusdesk-backup\"}".utf8).write(to: broken)
@@ -44,6 +44,9 @@ final class RecoveryAndUndoTests: XCTestCase {
         try store.mutate { $0.assignments = [Assignment(title: "Older state")] }
         try Backup.export(store, to: good)
         try store.mutate { $0.assignments = [Assignment(title: "Newer state")] }
+        #if os(Windows)
+        store = nil      // Windows moves no file that is open
+        #endif
         let kept = try Recovery.recover(database: db, from: good)
         XCTAssertEqual(try Store(url: db).data.assignments.map(\.title), ["Older state"])
         XCTAssertTrue(FileManager.default.fileExists(atPath: kept.path), "the replaced database is kept")
