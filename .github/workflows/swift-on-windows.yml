@@ -20,4 +20,7 @@ jobs:
           $env:SWIFT_BACKTRACE = 'enable=no'
           swiftc experiments/swift-on-windows/zones.swift -o zones.exe '-Xcc' '-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH' 2>&1 | Select-String 'error' | Select-Object -First 10
           foreach ($m in [regex]::Matches((Get-Content -Raw experiments/swift-on-windows/zones.swift), 'case "([^"]+)"')) { $c = $m.Groups[1].Value; $r = ./zones.exe $c 2>&1 | Select-Object -First 6; '{0,-28} {1,-12:X8} {2}' -f $c, $LASTEXITCODE, ($r -join ' ') }
+          # Every zone Swift knows, and a few old and new names, given to a formatter by name, as a plain distance from GMT, and to the newer way of writing dates.
+          $all = @((./zones.exe every) -split ' ') + 'Etc/UTC','UTC','GMT','Asia/Kolkata','Asia/Calcutta','Europe/Kyiv','Europe/Kiev','US/Pacific' | Select-Object -Unique; "$($all.Count) zones"
+          foreach ($way in 'by-name','by-offset','by-style') { $bad = $all | ForEach-Object -ThrottleLimit 8 -Parallel { $r = & ./zones.exe $using:way $_ 2>&1; if ($LASTEXITCODE) { $_ } } | Sort-Object; "$way`: ends the program for $(@($bad).Count): $($bad -join ' ')" }
           exit 0

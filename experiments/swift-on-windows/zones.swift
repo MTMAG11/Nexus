@@ -46,5 +46,9 @@ case "thread-ns-default": enter("Asia/Tokyo"); let d = DispatchSemaphore(value: 
 case "small-stack-ns-default": enter("Asia/Tokyo"); let d = DispatchSemaphore(value: 0); let th = Thread { show(NSTimeZone.default); d.signal() }; th.stackSize = 1 << 19; th.start(); d.wait()
 case "long-pattern": enter("Asia/Tokyo"); let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = NSTimeZone.default; f.dateFormat = "yyyy-MM-dd-HHmmss"; print(f.string(from: t))
 case "never-kept": enter("Asia/Tokyo"); for _ in 0..<50 { let f = DateFormatter(); f.timeZone = NSTimeZone.default; f.dateFormat = "HH"; _ = f.string(from: t) }; print("fifty")
+case "every": print(TimeZone.knownTimeZoneIdentifiers.joined(separator: " "))
+case "by-name": show(TimeZone(identifier: CommandLine.arguments[2]))
+case "by-offset": let z = TimeZone(identifier: CommandLine.arguments[2])!; show(TimeZone(secondsFromGMT: z.secondsFromGMT(for: t)))
+case "by-style": let z = TimeZone(identifier: CommandLine.arguments[2])!; var s = Date.FormatStyle(date: .abbreviated, time: .shortened, locale: Locale(identifier: "en_GB")); s.timeZone = z; print(t.formatted(s), z.identifier)
 default: print("unknown")
 }
