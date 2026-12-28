@@ -22,12 +22,15 @@ jobs:
         with: { path: Shared/.build, key: "linux-swift-${{ hashFiles('Shared/Package.swift') }}-${{ github.sha }}", restore-keys: "linux-swift-${{ hashFiles('Shared/Package.swift') }}-" }
       - run: swift --version
       - name: Build
-        run: cd Shared && swift build --build-tests 2>&1 | tee build.log | grep -E "error:|Complete|complete" ; exit ${PIPESTATUS[0]}
+        run: cd Shared && swift build --build-tests $FLAGS 2>&1 | tee build.log | grep -E "error:|Complete|complete" ; exit ${PIPESTATUS[0]}
       - name: Test
-        run: cd Shared && swift test --skip-build 2>&1 | tee test.log | grep -E "error:|Executed|Fatal|crash" | tail -60; exit ${PIPESTATUS[0]}
+        run: cd Shared && (python3 -I -B Tests/webdav.py 18433 "$RUNNER_TEMP/dav" &) && NEXUS_DAV=http://127.0.0.1:18433 swift test --skip-build $FLAGS 2>&1 | tee test.log | grep -E "error:|Executed|Fatal|crash" | tail -60; exit ${PIPESTATUS[0]}
   windows:
     runs-on: windows-2025
     timeout-minutes: 45
+    env:
+      # Visual Studio's C++ library asks for a newer Clang than Swift 6.4 brings. It is only used by the cryptography package, which builds and passes with the older one.
+      FLAGS: -Xcxx -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -Xcc -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v5
@@ -38,7 +41,7 @@ jobs:
       - run: swift --version
       - name: Build
         shell: bash
-        run: cd Shared && swift build --build-tests 2>&1 | tee build.log | grep -E "error:|Complete|complete" | head -80; exit ${PIPESTATUS[0]}
+        run: cd Shared && swift build --build-tests $FLAGS 2>&1 | tee build.log | grep -E "error:|Complete|complete" | head -80; exit ${PIPESTATUS[0]}
       - name: Test
         shell: bash
-        run: cd Shared && swift test --skip-build 2>&1 | tee test.log | grep -E "error:|Executed|Fatal|crash" | tail -80; exit ${PIPESTATUS[0]}
+        run: cd Shared && swift test --skip-build $FLAGS 2>&1 | tee test.log | grep -E "error:|Executed|Fatal|crash" | tail -80; exit ${PIPESTATUS[0]}

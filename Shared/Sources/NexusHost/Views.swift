@@ -131,8 +131,13 @@ extension Engine {
                             "items": (quiet + timed).map { item($0, on: d) }])
             guard hours else { return o }
             let placed = items.filter { !$0.allDay && !($0.isDeadline && WallTime($0.start, zone: z).minute >= 1435) }, by = Dictionary(placed.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-            func lay(_ l: [AgendaItem], _ m: Int) -> [Answer] {
-                DayTimeline.place(l.map { TimelineEntry(id: $0.id, start: $0.start, end: $0.end) }, on: d, zone: z, minimumMinutes: m).compactMap { p in by[p.id].map { i in var x = item(i, on: d); x["from"] = p.startMinute; x["to"] = p.endMinute; x["lane"] = p.lane; x["lanes"] = p.laneCount; return x } }
+            @CoreActor func lay(_ l: [AgendaItem], _ m: Int) -> [Answer] {
+                var out: [Answer] = []
+                for p in DayTimeline.place(l.map { TimelineEntry(id: $0.id, start: $0.start, end: $0.end) }, on: d, zone: z, minimumMinutes: m) {
+                    guard let i = by[p.id] else { continue }
+                    var x = item(i, on: d); x["from"] = p.startMinute; x["to"] = p.endMinute; x["lane"] = p.lane; x["lanes"] = p.laneCount; out.append(x)
+                }
+                return out
             }
             o["hours"] = lay(placed.filter { $0.category == .school }, 0) + lay(placed.filter { $0.category != .school }, 30)
             return o

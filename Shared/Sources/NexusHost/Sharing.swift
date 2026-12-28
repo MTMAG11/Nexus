@@ -44,7 +44,7 @@ extension Engine {
         await exchange.run({
             guard let account = self.data.syncLink?.account, let key = self.key else { throw CancellationError() }
             let t = try self.transport(a); await self.watch.begins(t, mine: DeviceExchange.name(store.replica))
-            return try await DeviceExchange(account: account, key: key, name: self.device).run(store, via: t, home: home, now: self.now)
+            return try await DeviceExchange(account: account, key: key, name: self.device).run(store, via: t, home: home)          // by the real clock, as the stamps are, also when a test stops the engine's
         }, done: { r in
             guard self.book.currentID == a.id else { return }
             switch r {

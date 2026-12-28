@@ -9,7 +9,7 @@ $rows = foreach ($n in "wpf", "winui", "avalonia", "webview") {
     $stamp = "$env:RUNNER_TEMP\stamp.txt"; Remove-Item $stamp -ErrorAction SilentlyContinue
     $t = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds(); $p = Start-Process $exe.FullName -ArgumentList $stamp -PassThru
     foreach ($k in 1..200) { if (Test-Path $stamp) { break }; Start-Sleep -Milliseconds 50 }
-    if (!(Test-Path $stamp)) { Write-Host "$n did not draw; ended: $($p.HasExited) $($p.ExitCode)"; if ($i -eq 1) { Get-WinEvent -FilterHashtable @{ LogName = "Application"; Level = 2; StartTime = (Get-Date).AddMinutes(-1) } -MaxEvents 3 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.Message } }; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; continue }
+    if (!(Test-Path $stamp)) { Write-Host "$n did not draw; ended: $($p.HasExited) $($p.ExitCode)"; if ($i -eq 1) { Get-Content "$stamp.error" -ErrorAction SilentlyContinue | Select-Object -First 12 | ForEach-Object { Write-Host $_ }; Get-WinEvent -FilterHashtable @{ LogName = "Application"; Level = 2; StartTime = (Get-Date).AddMinutes(-1) } -MaxEvents 3 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.Message } }; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; continue }
     Start-Sleep -Milliseconds 300; $ms += [long](Get-Content $stamp) - $t; if ($i -lt 3) { Start-Sleep 1 } else { Start-Sleep 3 }
     $ids = Tree $p.Id; $procs = $ids.Count; $mem += (Get-Process -Id $ids -ErrorAction SilentlyContinue | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB
     if ($i -eq 5) {

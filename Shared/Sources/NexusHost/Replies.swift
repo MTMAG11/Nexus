@@ -109,9 +109,14 @@ extension Engine {
     /// "essay friday 5pm !" as it was typed. With `look` it only says what would be made of it.
     private func capture(_ q: Ask) throws -> Answer {
         let text = (q.text("text") ?? "").trimmingCharacters(in: .whitespacesAndNewlines); guard !text.isEmpty else { return [:] }
-        if q.flag("look") == true { return ["words": QuickCaptureParser.parse(text, now: now, calendar: calendar).words] }
+        if q.flag("look") == true { return captureView(text) }
         var made: UUID?; try change("Added") { made = QuickCaptureParser.add(text, to: &$0, now: now, calendar: calendar) }
         return answer(["ref": made.map { WorkEntry.Ref.task($0).word }])
+    }
+    private func captureView(_ text: String) -> Answer {
+        let r = QuickCaptureParser.parse(text, now: now, calendar: calendar), c = QuickCaptureParser.course(of: r, in: data)
+        let d = r.due.map { DueDate.day($0, hasTime: r.hasTime, calendar: calendar) }
+        return answer(["title": r.title, "due": d.map { dayName($0) + (r.hasTime ? " " + clock(r.due!) : "") }, "course": c.map(name), "color": c.map { ink($0.colorHex) }, "high": r.priority == .high, "repeats": r.repeats?.frequency.rawValue])
     }
     private func saveTask(_ q: Ask) throws -> Answer {
         let old = q.id("id").flatMap { id in data.tasks.first { $0.id == id } }; var t = old ?? TaskItem(title: "")

@@ -1,0 +1,138 @@
+import XCTest
+import Foundation
+@testable import NexusCore
+@testable import NexusHost
+
+/// The engine asked the way the Windows and Android programs ask it: JSON in, JSON out.
+final class Machine: @unchecked Sendable {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("nexus-host-\(UUID().uuidString)", isDirectory: true)
+    private let lock = NSLock(); private var kept: [String: Data] = [:]
+    /// A folder only the program can open, as on Android.
+    var shared: URL?
+    var secrets: [String] { lock.withLock { kept.keys.sorted() } }
+    var calls: HostCalls {
+        HostCalls { [self] op, name, data in
+            let n = name.split(separator: "\n", omittingEmptySubsequences: false).last.map(String.init) ?? ""
+            switch op {
+            case "secret.get": guard let d = lock.withLock({ kept[name] }) else { throw HostCalls.Failure.missing }; return d
+            case "secret.set": lock.withLock { kept[name] = data }; return Data()
+            case "secret.drop": lock.withLock { kept[name] = nil }; return Data()
+            default: break
+            }
+            guard let f = shared else { throw HostCalls.Failure.failed("The folder is away.") }
+            let u = f.appendingPathComponent(n)
+            switch op {
+            case "folder.names": return Data(try FileManager.default.contentsOfDirectory(atPath: f.path).joined(separator: "\n").utf8)
+            case "folder.glance": return Data("\(UUID())".utf8)
+            case "folder.read": guard let d = try? Data(contentsOf: u) else { throw HostCalls.Failure.missing }; return d
+            case "folder.write": try data.write(to: u, options: .atomic); return Data()
+            default: try? FileManager.default.removeItem(at: u); return Data()
+            }
+        }
+    }
+    deinit { try? FileManager.default.removeItem(at: root) }
+}
+
+@CoreActor class HostCase: XCTestCase {
+    // A Tuesday, 10:20 in Chicago, during a lesson of the sample student.
+    let now = ISO8601DateFormatter().date(from: "2026-11-17T16:20:00Z")!
+    func engine(_ m: Machine, at: Date? = nil, device: String = "Laptop") throws -> Engine { try Engine(root: m.root, device: device, host: m.calls, zone: "America/Chicago", locale: "en_US", now: at ?? now) }
+    @discardableResult func ask(_ e: Engine, _ what: String, _ more: [String: Any] = [:], fails: Bool = false, file: StaticString = #filePath, line: UInt = #line) async throws -> [String: Any] {
+        var o = more; o["do"] = what
+        let d = await e.handle(try JSONSerialization.data(withJSONObject: o)), a = try XCTUnwrap(JSONSerialization.jsonObject(with: d) as? [String: Any], file: file, line: line)
+        XCTAssertEqual(a["ok"] as? Bool, !fails, "\(what): \(a["error"] ?? "")", file: file, line: line); return a
+    }
+    func list(_ a: Any?, _ k: String) -> [[String: Any]] { (a as? [String: Any])?[k] as? [[String: Any]] ?? [] }
+    func rows(_ a: [String: Any], _ k: String = "sections") -> [[String: Any]] { list(a, k).flatMap { list($0, "items") } }
+    func sample(_ m: Machine) async throws -> Engine { let e = try engine(m); try await ask(e, "account.sample"); return e }
+}
+
+@CoreActor final class EngineTests: HostCase {
+    func testNothingIsShownBeforeAnAccountIsChosen() async throws {
+        let e = try engine(Machine()), s = try await ask(e, "state")
+        XCTAssertNil(s["account"]); XCTAssertEqual(s["today"] as? String, "2026-11-17"); XCTAssertNotNil((s["look"] as? [String: Any])?["accent"])
+        try await ask(e, "capture", ["text": "essay friday"], fails: true)
+        try await ask(e, "no such thing", fails: true)
+        let bad = await e.handle(Data("nonsense".utf8)); XCTAssertTrue(String(decoding: bad, as: UTF8.self).contains(#""ok":false"#))
+    }
+
+    func testTheScreensOfTheSampleStudent() async throws {
+        let m = Machine(), e = try await sample(m)
+        let t = try await ask(e, "today"); XCTAssertEqual(t["title"] as? String, "Tuesday"); XCTAssertTrue((t["facts"] as? String ?? "").hasPrefix("November 17"))
+        let stops = list(t["line"], "stops"); XCTAssertGreaterThan(stops.count, 3); XCTAssertEqual(stops.filter { $0["now"] as? Bool == true }.count, 1, "one lesson is on at 10:20")
+        XCTAssertFalse(rows(t, "lists").isEmpty)
+        let c = list(try await ask(e, "courses"), "courses"); XCTAssertGreaterThan(c.count, 3); XCTAssertNotNil(c.first { $0["percent"] != nil })
+        for one in c {
+            let v = try await ask(e, "course", ["id": one["id"]!])["course"]; XCTAssertFalse(list(v, "folders").isEmpty && list(v, "work").isEmpty)
+            let p = one["cover"] as? [String: Any]; XCTAssertTrue(["art", "scene", "picture", "drawn"].contains(p?["kind"] as? String ?? ""))
+        }
+        for r in rows(try await ask(e, "tasks")) { let w = try await ask(e, "work", ["ref": r["ref"]!])["work"] as? [String: Any]; XCTAssertEqual(w?["title"] as? String, r["title"] as? String) }
+        let week = list(try await ask(e, "days", ["from": "2026-11-16", "days": 7, "hours": true]), "days"); XCTAssertEqual(week.count, 7); XCTAssertEqual(week[1]["today"] as? Bool, true)
+        for h in week.flatMap({ list($0, "hours") }) { XCTAssertLessThan(h["lane"] as! Int, h["lanes"] as! Int); XCTAssertLessThan(h["from"] as! Int, h["to"] as! Int) }
+        let q1 = try await ask(e, "days", ["from": "2026-10-26", "days": 42]); XCTAssertEqual(list(q1, "days").count, 42)
+        for k in ["settings", "themes", "art", "glance", "reminders", "sharing", "look"] { try await ask(e, k) }
+        let q2 = try await ask(e, "themes"); XCTAssertGreaterThan(list(q2, "themes").count, 20)
+    }
+
+    func testDoneIsKeptAndTakenBack() async throws {
+        let m = Machine(); var e = try await sample(m); let q3 = try await ask(e, "tasks"); let r = try XCTUnwrap(rows(q3).first { $0["done"] as? Bool == false }), ref = r["ref"] as! String
+        func done(_ e: Engine) async throws -> Bool? { (try await ask(e, "work", ["ref": ref])["work"] as? [String: Any])?["done"] as? Bool }
+        let a = try await ask(e, "done", ["refs": [ref]]); XCTAssertEqual((a["notice"] as? [String: Any])?["undo"] as? Bool, true)
+        var is_ = try await done(e); XCTAssertEqual(is_, true)
+        try await ask(e, "undo"); is_ = try await done(e); XCTAssertEqual(is_, false)
+        try await ask(e, "done", ["refs": [ref]]); e = try engine(m); is_ = try await done(e); XCTAssertEqual(is_, true, "still done after the program was closed")
+    }
+
+    func testATaskIsUnderstoodAddedChangedMovedAndDeleted() async throws {
+        let e = try await sample(Machine())
+        let read = try await ask(e, "capture", ["text": "Print poem friday 4pm !high", "look": true]); XCTAssertEqual(read["title"] as? String, "Print poem"); XCTAssertEqual(read["due"] as? String, "Friday 4:00\u{202f}PM")
+        let q4 = try await ask(e, "capture", ["text": "Print poem friday 4pm !high"]); let ref = try XCTUnwrap(q4["ref"] as? String)
+        func it() async throws -> [String: Any] { try await ask(e, "work", ["ref": ref])["work"] as! [String: Any] }
+        var w = try await it(); XCTAssertEqual(w["day"] as? String, "2026-11-20"); XCTAssertEqual(w["minute"] as? Int, 960); XCTAssertEqual(w["mine"] as? Bool, true)
+        try await ask(e, "move", ["ref": ref, "day": "2026-11-23"]); w = try await it(); XCTAssertEqual(w["day"] as? String, "2026-11-23"); XCTAssertEqual(w["minute"] as? Int, 960, "the time stays")
+        try await ask(e, "task.save", ["id": w["id"]!, "title": "Print the poem", "notes": "Two copies", "day": "2026-11-24", "repeats": "weekly"]); w = try await it()
+        XCTAssertEqual(w["title"] as? String, "Print the poem"); XCTAssertNil(w["minute"]); XCTAssertEqual(w["repeats"] as? String, "weekly")
+        try await ask(e, "task.save", ["id": w["id"]!, "title": "  "], fails: true)
+        try await ask(e, "delete", ["ref": ref]); try await ask(e, "work", ["ref": ref], fails: true)
+        try await ask(e, "undo"); w = try await it(); XCTAssertEqual(w["title"] as? String, "Print the poem")
+    }
+
+    func testAnEventRepeatsAndOneOfThemMoves() async throws {
+        let e = try await sample(Machine())
+        try await ask(e, "event.save", ["title": "Robotics", "start": "2026-11-18T16:00", "end": "2026-11-18T17:30", "repeats": "weekly", "category": "club"])
+        func at(_ day: String) async throws -> [[String: Any]] { list(list(try await ask(e, "days", ["from": day, "days": 1]), "days").first, "items").filter { $0["title"] as? String == "Robotics" } }
+        var x = try await at("2026-11-25"); XCTAssertEqual(x.count, 1); let v = x[0]["event"] as! [String: Any]; XCTAssertEqual(v["start"] as? String, "2026-11-25T16:00")
+        try await ask(e, "event.move", ["id": v["id"]!, "occurrence": v["occurrence"]!, "days": 1, "minutes": 0])
+        x = try await at("2026-11-25"); XCTAssertTrue(x.isEmpty); x = try await at("2026-11-26"); XCTAssertEqual(x.count, 1); x = try await at("2026-12-02"); XCTAssertEqual(x.count, 1)
+        try await ask(e, "event.save", ["title": "Backwards", "start": "2026-11-18T16:00", "end": "2026-11-18T15:00"], fails: true)
+    }
+
+    func testEveryThemeCanBeReadAndPutOn() async throws {
+        let e = try await sample(Machine())
+        for t in list(try await ask(e, "themes"), "themes") {
+            func c(_ k: String) -> String { t[k] as! String }
+            for g in ["ground", "panel"] { XCTAssertGreaterThanOrEqual(ThemeInk.contrast(c("ink"), c(g)), 4.5, c("name")); XCTAssertGreaterThanOrEqual(ThemeInk.contrast(c("quiet"), c(g)), 4.45, c("name")) }
+            XCTAssertGreaterThanOrEqual(ThemeInk.contrast(c("onAccent"), c("accent")), 3, c("name"))
+        }
+        let q5 = try await ask(e, "themes", ["darkOnly": true]); let night = try XCTUnwrap(list(q5, "themes").first { $0["back"] != nil })["id"] as! String
+        try await ask(e, "wear", ["theme": night, "dress": true]); let s = try await ask(e, "state")["look"] as! [String: Any]; XCTAssertEqual(s["id"] as? String, night); XCTAssertEqual(s["dark"] as? Bool, true)
+        let c = list(try await ask(e, "courses"), "courses"); try await ask(e, "place", ["art": "lib:px-aurora", "courses": [c[0]["id"]!]])
+        let q6 = try await ask(e, "courses"); XCTAssertEqual((list(q6, "courses")[0]["cover"] as? [String: Any])?["file"] as? String, "aurora")
+    }
+
+    func testABackupComesBackWholeInANewAccount() async throws {
+        let m = Machine(), e = try engine(m), file = m.root.appendingPathComponent("my.nexusbackup").path
+        try await ask(e, "account.local", ["name": "First"]); let ref = try await ask(e, "capture", ["text": "Water the plants tomorrow"])["ref"] as! String
+        try await ask(e, "backup", ["path": file, "password": "correct horse"]); let locked = try await ask(e, "backup.locked", ["path": file])["locked"] as? Bool; XCTAssertEqual(locked, true)
+        try await ask(e, "account.local", ["name": "Second"]); try await ask(e, "work", ["ref": ref], fails: true)      // nothing of one account is seen from another
+        try await ask(e, "restore", ["path": file, "password": "wrong"], fails: true); let q7 = try await ask(e, "tasks"); XCTAssertTrue(rows(q7).isEmpty)
+        try await ask(e, "restore", ["path": file, "password": "correct horse"]); let w = try await ask(e, "work", ["ref": ref])["work"] as? [String: Any]; XCTAssertEqual(w?["title"] as? String, "Water the plants")
+    }
+
+    func testAnAccountIsRemovedWithItsSecretsAndNothingElse() async throws {
+        let m = Machine(), e = try engine(m); try await ask(e, "account.local", ["name": "Stays"]); let stays = e.book.currentID!; try await ask(e, "capture", ["text": "Keep me"])
+        try await ask(e, "account.local", ["name": "Goes"]); let goes = e.book.currentID!; m.shared = m.root.appendingPathComponent("s"); try await ask(e, "sharing.begin", ["folder": "host:x", "name": "x"]); XCTAssertEqual(m.secrets.count, 1)
+        try await ask(e, "account.remove", ["id": goes.uuidString]); XCTAssertEqual(m.secrets, []); XCTAssertFalse(FileManager.default.fileExists(atPath: e.folder(of: goes).path))
+        XCTAssertEqual(e.book.currentID, stays); let q8 = try await ask(e, "tasks"); XCTAssertEqual(rows(q8).count, 1)
+    }
+}

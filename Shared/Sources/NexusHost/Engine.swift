@@ -77,9 +77,10 @@ import NexusCore
     private func close() { store = nil; home = nil; AppPaths.home = nil; undoes = nil; grades = [:]; introductions.clear(); derive() }
 
     enum Secret: String, CaseIterable { case pairing, join, folder }
-    private func place(_ n: Secret, _ id: UUID) -> SecretStore { SecretStore(service: "nexus", account: "\(n.rawValue)-\(id.uuidString)", label: "Nexus") }
-    func secret(_ n: Secret, _ id: UUID? = nil) -> String? { (id ?? book.currentID).flatMap { (try? place(n, $0).read()) ?? nil } }
-    func keep(_ v: String?, _ n: Secret, _ id: UUID) throws { try place(n, id).write(v) }
+    /// Kept by the program around the engine, on every system: never in a keychain the engine finds by itself.
+    private func place(_ n: Secret, _ id: UUID) -> String { "nexus.\(n.rawValue)-\(id.uuidString)" }
+    func secret(_ n: Secret, _ id: UUID? = nil) -> String? { (id ?? book.currentID).flatMap { (try? host.secrets.read(place(n, $0))) ?? nil } }
+    func keep(_ v: String?, _ n: Secret, _ id: UUID) throws { try host.secrets.write(place(n, id), v) }
 
     // MARK: Clocks
 
