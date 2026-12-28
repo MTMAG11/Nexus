@@ -1,7 +1,7 @@
 {
   "extension": {
-    "public": "1.4.14",
-    "manifest": "1.9.20",
+    "public": "1.4.14.1",
+    "manifest": "1.9.21",
     "stage": "development"
   },
   "native": {
@@ -204,6 +204,12 @@
         "date": "2026-12-28",
         "manifest": "1.9.20",
         "note": "nothing is read before the student agrees; two copies never dress one page; pictures and backgrounds in every theme; every screen, theme and control walked"
+      },
+      {
+        "version": "1.4.14.1",
+        "date": "2026-12-28",
+        "manifest": "1.9.21",
+        "note": "the whole school day shows in a narrow window"
       }
     ]
   },

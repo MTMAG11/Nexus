@@ -2,6 +2,11 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## 1.4.14.1, 2026-12-28 (manifest 1.9.21), beta package, not released
+
+- In a narrow window on a day when nothing was due, Home's class list kept the height it has beside each other: later classes lay under the course cards and room numbers were cut. Every class shows now. The same in the theme preview.
+- `tests/e2e/audit.py` notices anything that sticks out below its box.
+
 ## 1.4.14, 2026-12-28 (manifest 1.9.20), beta package, not released
 
 Package: `beta-builds/Nexus-Extension-1.4.14-beta.zip` from commit `0f14fb7`, 7,396,546 bytes,

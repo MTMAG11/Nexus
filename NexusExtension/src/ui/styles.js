@@ -414,7 +414,7 @@
 @media (max-width:980px){.nx .daycols{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:640px){
 .nx .now{align-items:flex-start;flex-direction:column;gap:8px}.nx .now .left{text-align:left;display:flex;gap:8px;align-items:baseline}.nx .now .left b{font-size:2.4em}.nx .now h2{font-size:1.5em}
-.nx .dayline{height:auto;display:flex;flex-direction:column;gap:4px}.nx .dayline .blk{position:relative!important;left:0!important;top:0!important;width:auto!important;height:auto!important;min-height:52px}.nx .dayline .hour,.nx .dayline .nowmark,.nx .dayline .duemark{display:none}
+.nx .dayline,.nx .dayline:not(:has(.duemark)){height:auto;display:flex;flex-direction:column;gap:4px}.nx .dayline .blk{flex:none;position:relative!important;left:0!important;top:0!important;width:auto!important;height:auto!important;min-height:52px}.nx .dayline .hour,.nx .dayline .nowmark,.nx .dayline .duemark{display:none}
 }
 /* ---------- work, grades, calendar, settings */
 .nx .work .head{align-items:baseline;margin-bottom:14px}
@@ -516,6 +516,7 @@
 .nx .morethemes{margin-top:10px}.nx .morethemes summary{cursor:pointer;color:var(--nx-text-muted);padding:4px 0;margin-bottom:4px}
 .nx.themeprev{position:sticky;top:16px;border:1px solid var(--nx-border);border-radius:calc(var(--nx-radius) + 4px);padding:26px 24px 18px;overflow:hidden;pointer-events:none;box-shadow:0 14px 34px -22px rgba(0,0,0,.45)}
 .nx.themeprev .now h1{font-size:2em}.nx.themeprev .now .left b{font-size:2.8em}.nx.themeprev .dayline{height:calc(var(--nx-blk) + 20px);margin-bottom:12px}
+@media (max-width:640px){.nx.themeprev .dayline{height:auto}}
 .nx.themeprev .ledger ul{list-style:none;margin:0;padding:0}.nx.themeprev .tick{display:inline-block}
 .nx .layoutpicks{display:flex;flex-wrap:wrap;gap:10px}
 .nx .layoutpick{flex:1 1 220px;max-width:340px;text-align:left;display:flex;flex-direction:column;gap:2px;padding:12px 14px;background:var(--nx-surface);border:1px solid var(--nx-border);border-radius:var(--nx-radius);cursor:pointer}

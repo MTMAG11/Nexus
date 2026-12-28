@@ -85,6 +85,7 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
+    ['1.4.14.1', ['Every class of the day shows in a narrow window.']],
     ['1.4.14', ['Nexus now says what it reads before it reads anything, and Settings › Data and privacy can stop it. An event edited in two places keeps both changes. Course pictures show in every theme.']],
     ['1.4.7', ['Find your school’s time zone by city, state, PST or GMT+5:30. Pictures on course cards move when you point at them; Settings, Appearance has Always and Never.']],
     ['1.4.6', ['An appearance library: 32 themes and 48 moving artworks, your own pictures beside them, and stars for the ones you like. Breaks, short days and cancelled classes, also from your school’s calendar. Bookmark the page you are on, and search that is ready to type in. Fields and buttons are easy to read in every theme.']],
