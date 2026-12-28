@@ -50,3 +50,12 @@ A server without a graphics chip is not a laptop: compare the rows with each oth
 - **Tray, start with Windows, reminders** (scheduled with Windows, so they come while Nexus is closed), `nexus:` links, one running copy.
 - **Moving pictures** are played by Windows' own Media Foundation. A Windows "N" edition lacks it: pictures stand still there.
 - **Widgets:** the Widgets board takes only packaged programs (MSIX with a widget provider; read). Not begun: it needs the signing decision first.
+
+## First time on a real computer
+1. Fetch `Nexus-for-Windows` from the newest green run of "Nexus for Windows" on GitHub (signed in), and unpack it. Start `…-setup.exe`; at SmartScreen: More info, Run anyway. Without installing: unpack the inner ZIP and start `Nexus.exe`.
+2. Choose the sample student. Look at Today, Tasks, Calendar, Courses, Appearance; change the theme; make the window narrow and wide; try 125 % and 150 % scaling.
+3. Type a task ("Print poem friday 4pm"), tick it, undo with Ctrl+Z. Drag a task and an event in the calendar.
+4. Turn reminders on, add a task due soon, close the window: the tray icon stays, the reminder should appear.
+5. Save a backup with a password; add an account; restore the backup into it.
+6. The extension: load `NexusExtension` unpacked in a **separate browser profile**, with Nexus open once before. It should say it is connected.
+7. In Task Manager after five quiet minutes: memory and processor time of Nexus.

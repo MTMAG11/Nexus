@@ -1,11 +1,13 @@
 # Runs the built program on this Windows: its own checks, a picture of every page, a picture of the real window, and what it costs. Leaves nothing behind.
 $ErrorActionPreference = 'Stop'; $exe = "$PSScriptRoot/dist/Nexus/Nexus.exe"; $tmp = Join-Path $env:TEMP ("nexus-" + [guid]::NewGuid().ToString('n').Substring(0, 8)); $shots = "$PSScriptRoot/dist/pictures"; New-Item $shots -ItemType Directory -Force | Out-Null; $bad = 0
 # With the path cut to Windows itself, so a library that was forgotten is noticed here and not on somebody's laptop.
+# Swift says where it stopped if its own helper is there; the helper is only for this test and not packed.
+$helper = Get-Command swift-backtrace.exe -ErrorAction Ignore; if ($helper) { $env:SWIFT_BACKTRACE = "enable=yes,interactive=no,color=no,threads=crashed,limit=40,swift-backtrace=$($helper.Source)" }; $dbg = Get-ChildItem "${env:ProgramFiles(x86)}/Windows Kits/10/Debuggers/x64/cdb.exe" -ErrorAction Ignore
 $env:PATH = "$env:windir/System32;$env:windir"; $now = '1794939600'
 function Start-Nexus([string[]]$a, $out) { $p = @{ FilePath = $exe; ArgumentList = $a; PassThru = $true }; if ($out) { $p.RedirectStandardOutput = $out; $p.RedirectStandardError = "$out.err" }; Start-Process @p }
 try {
   New-Item $tmp -ItemType Directory | Out-Null
-  $p = Start-Nexus @('--check', '--home', "$tmp/check") "$tmp/check.txt"; $null = $p.Handle; if (-not $p.WaitForExit(60000)) { $p.Kill(); 'the checks did not end'; $bad++ }; Get-Content "$tmp/check.txt", "$tmp/check.txt.err"; if ($p.ExitCode -ne 0) { "checks ended with $($p.ExitCode)"; $bad++ }
+  $p = Start-Nexus @('--check', '--home', "$tmp/check") "$tmp/check.txt"; $null = $p.Handle; if (-not $p.WaitForExit(60000)) { $p.Kill(); 'the checks did not end'; $bad++ }; Get-Content "$tmp/check.txt", "$tmp/check.txt.err"; if ($p.ExitCode -ne 0) { "checks ended with $($p.ExitCode) (0x$($p.ExitCode.ToString('X8')))"; $bad++; if ($dbg) { & $dbg.FullName -g -G -c 'kn 40; q' $exe --check --home "$tmp/again" 2>&1 | Select-Object -Last 60 } else { 'no debugger here' } }
   $p = Start-Nexus @('--sample', '--now', $now, '--home', "$tmp/pictures", '--pictures', $shots); $null = $p.Handle; if (-not $p.WaitForExit(60000)) { $p.Kill(); 'the pictures did not end'; $bad++ }; "$((Get-ChildItem $shots -Filter *.png).Count) pictures, ended with $($p.ExitCode)"; if ((Get-ChildItem $shots -Filter *.png).Count -lt 14) { $bad++ }
   # The real window on the real screen, twice: the second start is a warm one.
   Add-Type -AssemblyName System.Windows.Forms, System.Drawing

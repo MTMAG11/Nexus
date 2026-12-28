@@ -12,7 +12,7 @@ namespace Nexus;
 static class Editors
 {
     static string Iso(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-    static CalendarDatePicker Day(string name, DateOnly? d) => new CalendarDatePicker { SelectedDate = d?.ToDateTime(default), MinWidth = 140, MinHeight = 34, FontFamily = L.Font, PlaceholderText = "None", CustomDateFormatString = "ddd, MMM d", SelectedDateFormat = CalendarDatePickerFormat.Custom }.Named(name);
+    static CalendarDatePicker Day(string name, DateOnly? d) => new CalendarDatePicker { Background = L.Raised, BorderBrush = L.Line, BorderThickness = new Thickness(1), CornerRadius = L.Control, SelectedDate = d?.ToDateTime(default), MinWidth = 140, MinHeight = 34, FontFamily = L.Font, PlaceholderText = "None", CustomDateFormatString = "ddd, MMM d", SelectedDateFormat = CalendarDatePickerFormat.Custom }.Named(name);
     static DateOnly? Of(CalendarDatePicker p) => p.SelectedDate is { } d ? DateOnly.FromDateTime(d) : null;
     /// <summary>A time typed the way people type it: 4, 4pm, 16:30, 4:30 PM.</summary>
     public static int? Minute(string? s)
@@ -80,7 +80,7 @@ static class Editors
     }
     public static Task Tune()
     {
-        var own = L.J.Text("ownAccent"); var size = new Slider { Minimum = .85, Maximum = 1.3, Value = L.Scale, TickFrequency = .05, IsSnapToTickEnabled = true, Width = 240 }.Named("Text size"); var behind = L.Back != null; var see = new Slider { Minimum = .05, Maximum = 1, Value = L.Back?.Num("opacity", .3) ?? .3, Width = 240 }.Named("How strong the picture is"); var was = see.Value;
+        var own = L.J.Text("ownAccent"); var size = new Slider { Minimum = .85, Maximum = 1.3, Value = L.Scale, TickFrequency = .05, IsSnapToTickEnabled = true, Width = 240, HorizontalAlignment = HorizontalAlignment.Left }.Named("Text size"); var behind = L.Back != null; var see = new Slider { Minimum = .05, Maximum = 1, Value = L.Back?.Num("opacity", .3) ?? .3, Width = 240, HorizontalAlignment = HorizontalAlignment.Left }.Named("How strong the picture is"); var was = see.Value;
         return Shell.Question("Adjust", Down(14, Labelled("Accent", Swatches(["", "#5550d6", "#2f6fdb", "#0f8a7e", "#3f8f3a", "#c98a00", "#d2562a", "#c93a5b", "#a349b8"], own, x => own = x)), Labelled("Text size", size), behind ? Switch("Picture behind the pages", true, v => behind = v).At(-10, 0) : null, L.Back != null ? Labelled("How strong it is", see) : null), "Save", async () =>
         {
             var more = new List<(string, object?)> { ("accent", own), ("scale", Math.Round(size.Value, 2)) }; if (L.Back != null) { if (!behind) more.Add(("behind", false)); else if (Math.Abs(see.Value - was) > .01) more.Add(("opacity", Math.Round(see.Value, 2))); } return await Shell.Act("tune", [.. more]) != null;

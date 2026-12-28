@@ -95,6 +95,14 @@ Processor time is the share of **one** core (this Mac has ten). Apple M5, macOS 
 
 On the real phone: under 2 % beside moving artwork (build 35, 2026-12-26).
 
+## Nexus for Android 0.1.0 (release build in the emulator on a fast Mac: compare only with itself)
+| | |
+|---|---|
+| Cold start to the first picture, with the sample student | 119-151 ms (6 starts) |
+| Memory: Today without artwork / a course with a moving picture | 48 MB / 81 MB |
+| Processor: moving picture / nothing moving / in the background | 2.2 % of one core / none measurable / none measurable |
+| Package | 88 MB, 65 of them the Swift core with its runtime and Foundation, before Android compresses it |
+
 ## Sharing between devices
 A change on the Mac reaches an open phone in about 15 seconds, one from the phone reaches the Mac in up to 75 (real devices, iCloud Drive, 2026-12-25 and 28). iCloud decides most of that.
 

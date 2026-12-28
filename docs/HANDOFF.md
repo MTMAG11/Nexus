@@ -4,13 +4,14 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-29, night, with extension 1.4.17 and build 66, on `main`.
+Last updated: 2026-12-29, morning, with extension 1.4.17, build 66 and the first alphas for Windows and Android (0.1.0), on `main`.
 
 ## State
 
 - **`main` is the only branch**, and holds everything (owner, 2026-12-28). `feature/mobile-alpha` was merged and deleted, its worktree removed. Work that must not reach the owner's daily extension half done gets a short-lived worktree.
 - **Nothing is published, tagged or distributed.** The first public release will be **Extension 1.5.0**, before Desk and Mobile and without waiting for them. The number is given when the owner says so, not before.
 - **Versions in development:** extension 1.4.17 (manifest 1.9.24); Desk 1.5.0 and Mobile 0.8.8, one build counter (66). Before a build goes on a device: `scripts/version.py build "why"` (installing on the phone ends its sign-in; one touch on the Google account brings it back). `docs/versioning.md`.
+- **Windows and Android are alphas** (0.1.0 each, numbers of their own: `versioning.md`). Both draw what the shared engine `NexusHost` answers. Android was used in an emulator, Windows only on GitHub's server and as an interface on this Mac; neither on a physical device. GitHub keeps the packages of each run (`windows.yml`, `android.yml`).
 - **Before the store:** `NexusExtension/store/release-checklist.md` says what is done and what only the owner can do. The store gives its own extension ID; Desk answers exact IDs only (`BridgeHost.callers`).
 - **The owner's machines:** Chrome loads `NexusExtension/` of the main checkout every day: never ask to Remove it; Reload. The stable Desk is **1.4.3 (build 20)**; beside it Nexus Desk Dev with data of its own (`NexusDesk-Live`).
   On the phone: **one Nexus** (Nexus One Dev, build 66) and the official Schoology app; the two older ones were removed on 2026-12-28 with the owner's yes. Its signature ends on 2027-01-04: install again before. Private copies in `~/NexusBackups`.
@@ -31,7 +32,10 @@ Last updated: 2026-12-29, night, with extension 1.4.17 and build 66, on `main`.
 | The course page (0.7.0): materials, grades, updates, members, the school's own sections; how its pages are read and kept | `schoology-coverage.md`, `DESIGN.md` |
 | What a student needs of Schoology: native, inside Nexus, or not here | `schoology-coverage.md` |
 | Which folders on this Mac are what, and what may be tidied | `workspace.md` |
-| Windows and Android: what was tried, what it would take, in which order | `windows-and-android.md`, `experiments/portable-core` |
+| Windows: how it is made, tested and installed | `windows.md` |
+| Android: the same, and why it does not sign in to Schoology | `android.md` |
+| What each product can and cannot do; what was thought before | `windows-and-android.md` |
+| The engine for other languages | `architecture.md`, "The other platforms" |
 | Defects found and fixed | `audit-mobile-alpha.md` |
 | How fast and how hungry each product is, and how to measure it again | `performance.md` |
 | Agreement before anything is read; two copies in one Chrome; the store's ID | `NexusExtension/store/`, `src/core/util.js` (`agreed`, `TERMS`) |
@@ -122,6 +126,8 @@ Last updated: 2026-12-29, night, with extension 1.4.17 and build 66, on `main`.
 
 ## Waiting for the owner
 
+- **Windows:** try the installer on the laptop (steps: the end of `windows.md`). Then decide on signing; the Widgets board and a quiet SmartScreen depend on it.
+- **Android:** one sign-in in a plain web view on the school's own address, to learn whether the app can ever read Schoology itself.
 - **The phone:** the list at the end of `phone-session.md`; the passcode, once, for `scripts/device.sh home`.
 - **Before any store:** the name "Nexus", Schoology's terms and a licence for the repository (`licensing.md`); a support address, a statement on age and schools, a place for `Website/` (built, never deployed; `Website/build.py --release` refuses while something is missing).
 - Chrome Web Store: `NexusExtension/store/release-checklist.md`. App Store: a paid membership and what reviewers are shown (`app-review.md`).
