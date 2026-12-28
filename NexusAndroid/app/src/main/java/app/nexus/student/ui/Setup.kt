@@ -37,7 +37,7 @@ import java.io.File
         Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().widthIn(max = 520.dp).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Nexus", color = Color.White, style = MaterialTheme.typography.displayMedium); Text("Your school day, your way.", color = Color.White, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 12.dp))
             Button({ code = true }, Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = l.controlShape) { Text("I have Nexus on another device") }
-            FilledTonalButton({ n.act("account.local") }, Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = l.controlShape) { Text("Start here") }
+            Button({ n.act("account.local") }, Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = l.controlShape, colors = ButtonDefaults.buttonColors(Color.White, Color(0xff20222a))) { Text("Start here") }
             TextButton({ n.act("account.sample") }, Modifier.align(Alignment.CenterHorizontally)) { Text("Look around with a sample student", color = Color.White) }
         }
     }
@@ -50,7 +50,7 @@ import java.io.File
 }
 
 @Composable fun SharingScreen(n: Nexus) {
-    val c = LocalContext.current; val s = n.answer("sharing") ?: return; val l = LocalLook.current; var code by remember { mutableStateOf<String?>(null) }; var enter by remember { mutableStateOf(false) }; var stop by remember { mutableStateOf(false) }; var alone by remember { mutableStateOf(false) }
+    val c = LocalContext.current; val s = n.answer("sharing") ?: return; val l = LocalLook.current; var code by remember { mutableStateOf<String?>(null) }; var enter by remember { mutableStateOf(false) }; var stop by remember { mutableStateOf(false) }; var alone by remember { mutableStateOf(false) }; var server by remember { mutableStateOf(false) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { u -> if (u != null) { c.contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); n.act("sharing.begin", "folder" to "host:$u", "name" to (DocumentsContract.getTreeDocumentId(u).substringAfterLast('/').substringAfterLast(':').ifEmpty { "Folder" })) { if (!s.flag("joining")) n.act("sharing.now") } } }
     // While a code is on a screen, or an answer is awaited, the folder is looked at every few seconds.
     LaunchedEffect(code != null, s.flag("joining"), s.flag("on")) { while (s.flag("on") && (code != null || s.flag("joining"))) { try { val r = n.ask("sharing.round"); (r.maybe("joined") ?: r.maybe("gave"))?.let { n.say("Connected with $it"); code = null; n.refresh() } } catch (e: app.nexus.student.core.Refused) { n.say(e.message ?: "", bad = true); n.refresh() }; delay(4000) } }
@@ -58,7 +58,7 @@ import java.io.File
         item { Title("Devices") { IcoButton(Ic.Close, "Close") { n.back() } } }
         item { Panel {
             if (s.flag("on")) { Line(s.text("folder"), if (s.has("last")) "Last exchange ${s.text("last")}" else if (s.flag("joining")) "Waiting for the other device" else "Nothing exchanged yet", Ic.Folder) { if (s.flag("running")) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else TextButton({ n.act("sharing.now") }) { Text("Now") } } }
-            else Line("Choose a folder", if (s.flag("wantsFolder") && s.has("folder")) "The one your other device calls “${s.text("folder")}”" else "In Google Drive, OneDrive, Nextcloud or on this device", Ic.Folder, { pick.launch(null) })
+            else if (s.flag("wantsFolder") || n.account?.text("kind") == "school") { Line("Choose a folder", if (s.flag("wantsFolder") && s.has("folder")) "The one your other device calls “${s.text("folder")}”" else "In Google Drive, OneDrive, Nextcloud or on this device", Ic.Folder, { pick.launch(null) }); Line("Use a server of mine", "WebDAV: Nextcloud, a NAS or a computer at home", Ic.Link, { server = true }) }
             if (s.has("problem")) Text(s.text("problem"), Modifier.padding(16.dp, 4.dp), color = l.danger)
             for (d in s.texts("devices")) Line(d.ifEmpty { "A device" }, icon = Ic.Devices)
         } }
@@ -68,9 +68,15 @@ import java.io.File
         item { Text("The folder holds sealed files. Whoever runs it cannot read them, and your Schoology password is never in them.", Modifier.padding(20.dp, 14.dp), color = l.quiet, style = MaterialTheme.typography.bodyMedium) }
     }
     if (enter) CodeDialog(n) { enter = false }
+    if (server) ServerDialog(n) { server = false }
     code?.let { t -> AlertDialog({ code = null }, { TextButton({ code = null }) { Text("Close") } }, dismissButton = { TextButton({ c.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Nexus", t).apply { description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) } }) }) { Text("Copy") } }, title = { Text("Setup code") }, text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Text("Paste it on the other device within ten minutes, and keep this open."); SelectionContainer { Text(t, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) } } }) }
     if (stop) Sure("Stop sharing?", "What is here stays here. The other devices keep what they have.", "Stop", { stop = false }) { n.act("sharing.stop") }
     if (alone) Sure("Remove all other devices?", "They keep what they have and hear nothing new. To connect one again, add it here.", "Remove", { alone = false }) { n.act("sharing.alone") }
+}
+@Composable private fun ServerDialog(n: Nexus, close: () -> Unit) {
+    var at by remember { mutableStateOf("https://") }; var name by remember { mutableStateOf("") }; var word by remember { mutableStateOf("") }; val l = LocalLook.current
+    AlertDialog(close, { TextButton({ n.act("sharing.begin", "folder" to at.trim(), "user" to name, "password" to word, "name" to (Uri.parse(at.trim()).host ?: "Server")) { n.act("sharing.now") }; close() }, enabled = at.length > 10) { Text("Connect") } }, dismissButton = { TextButton(close) { Text("Cancel") } }, title = { Text("A server of yours") },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { OutlinedTextField(at, { at = it }, Modifier.fillMaxWidth(), label = { Text("Address of the folder") }, singleLine = true, shape = l.controlShape); OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true, shape = l.controlShape); Password(word, "Password") { word = it }; Text("The password is kept in this device’s keystore.", style = MaterialTheme.typography.bodySmall, color = l.quiet) } })
 }
 @Composable fun Sure(title: String, text: String, yes: String, close: () -> Unit, go: () -> Unit) = AlertDialog(close, { TextButton({ close(); go() }) { Text(yes, color = LocalLook.current.danger) } }, dismissButton = { TextButton(close) { Text("Cancel") } }, title = { Text(title) }, text = { Text(text) })
 

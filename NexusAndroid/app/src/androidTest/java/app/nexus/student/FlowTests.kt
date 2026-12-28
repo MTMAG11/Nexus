@@ -24,7 +24,8 @@ class FlowTests {
     private fun wait(text: String, sub: Boolean = false) = rule.waitUntilAtLeastOneExists(hasText(text, substring = sub), 8000)
     private fun titles(filter: String = "all") = core("tasks", "filter" to filter).list("sections").flatMap { it.list("items") }.map { it.text("title") }
 
-    @Before fun clean() { Core.stoppedAt = 1794939600.0; for (a in core("settings").list("accounts")) core("account.remove", "id" to a.text("id")) }
+    private val meeting = androidx.test.platform.app.InstrumentationRegistry.getArguments().containsKey("meet")      // codes and stamps are true to the real clock
+    @Before fun clean() { Core.stoppedAt = if (meeting) null else 1794939600.0; for (a in core("settings").list("accounts")) core("account.remove", "id" to a.text("id")) }
 
     @Test fun aNewStudentIsWelcomedAndCanLookAround() { open(false).use { wait("Start here"); rule.onNodeWithText("Look around with a sample student").performClick(); wait("Tuesday"); wait("Algebra 2") } }
 
@@ -60,6 +61,16 @@ class FlowTests {
     @Test fun remindersAreSetInAndroidAndGoWithTheWork() {
         core("account.sample"); core("setting", "key" to "notifications", "value" to true); val n = core("reminders").list("reminders"); assertTrue(n.isNotEmpty()); app.nexus.student.system.Reminders.plan(c)
         val kept = c.getSharedPreferences("reminders", 0); assertEquals(n.size, kept.getStringSet("ids", null)!!.size); core("setting", "key" to "notifications", "value" to false); app.nexus.student.system.Reminders.plan(c); assertTrue(kept.getStringSet("ids", null)!!.isEmpty())
+    }
+    /** The other half of SharingTests.testAnotherMachineOnAnotherSystem: a computer elsewhere, a server between them, and this phone (scripts/meet.sh). */
+    @Test fun meetsAComputerThroughAServer() {
+        val a = androidx.test.platform.app.InstrumentationRegistry.getArguments(); val at = a.getString("meet"); Assume.assumeTrue(at != null)
+        core("sharing.join", "code" to a.getString("code")); core("sharing.begin", "folder" to at, "user" to "ada", "password" to "p:w ü", "name" to "Server")
+        fun until(what: String, ok: () -> Boolean) { for (i in 0 until 120) { if (ok()) return; try { core("sharing.round") } catch (_: Refused) { }; if (!core("sharing").flag("joining")) core("sharing.now"); Thread.sleep(400) }; fail(what) }
+        fun ref(t: String) = core("tasks").list("sections").flatMap { it.list("items") }.firstOrNull { it.text("title") == t }?.text("ref")
+        until("joined") { ref("Read chapter 4") != null }; assertEquals("Größe, 日本語, 👩‍🔬", core("work", "ref" to ref("Read chapter 4")).obj("work")!!.text("notes"))
+        core("done", "ref" to ref("Read chapter 4"), "done" to true); core("delete", "ref" to ref("To be deleted")); core("task.save", "id" to ref("Name to be changed")!!.drop(2), "title" to "Changed on the phone"); core("capture", "text" to "Written on the phone"); core("sharing.now")
+        until("the computer's answer") { ref("Answered by the computer") != null }; assertNull(ref("Written on the phone")); core("capture", "text" to "Seen on the phone"); core("sharing.now")
     }
     @Test fun secretsAreSealedByAndroidsKeystore() {
         val h = app.nexus.student.core.Host(c); h.ask("secret.set".toByteArray(), "test".toByteArray(), "quiet words".toByteArray()); assertEquals("quiet words", String(h.ask("secret.get".toByteArray(), "test".toByteArray(), ByteArray(0))!!))

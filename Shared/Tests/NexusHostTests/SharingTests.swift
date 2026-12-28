@@ -75,6 +75,19 @@ import Foundation
         try await ask(e, "sharing.begin", ["folder": at + "/Exchange", "user": "ada", "password": "p:w ü"]); try await ask(e, "sharing.now")
         XCTAssertFalse(String(decoding: try Data(contentsOf: e.root.appendingPathComponent("accounts.json")), as: UTF8.self).contains("p:w"))
     }
+    /// With NEXUS_MEET, this is the computer that another machine, running another build on another system, meets through a server (scripts/meet.sh).
+    func testAnotherMachineOnAnotherSystem() async throws {
+        let env = ProcessInfo.processInfo.environment; guard let at = env["NEXUS_MEET"], let note = env["NEXUS_MEET_CODE"] else { throw XCTSkip("NEXUS_MEET names no server") }
+        let e = try engine(Machine(), at: Date(), device: "Computer"); try await ask(e, "account.local", ["name": "My school"]); try e.store!.mutate { d in SharedSync.link(self.school, in: &d, replica: e.store!.replica, now: self.now) }; try e.edit(e.book.currentID) { $0.school = self.school }; e.reload()
+        for t in ["Read chapter 4", "To be deleted", "Name to be changed"] { try await ask(e, "capture", ["text": t]) }; try await ask(e, "task.save", ["id": String(ref(e, "Read chapter 4")!.dropFirst(2)), "notes": "Größe, 日本語, 👩‍🔬"])
+        try await ask(e, "sharing.begin", ["folder": at, "user": "ada", "password": "p:w ü"]); try await ask(e, "sharing.now"); let code = try await ask(e, "sharing.code")["code"] as! String; try Data(code.utf8).write(to: URL(fileURLWithPath: note))
+        func until(_ what: String, _ true_: () -> Bool) async throws { for _ in 0..<120 where !true_() { _ = try? await ask(e, "sharing.round"); try await ask(e, "sharing.now"); try await Task.sleep(for: .milliseconds(400)) }; XCTAssertTrue(true_(), what) }
+        try await until("the phone's own task") { self.ref(e, "Written on the phone") != nil }
+        XCTAssertEqual(isDone(e, "Read chapter 4"), true); XCTAssertNil(ref(e, "To be deleted")); XCTAssertNotNil(ref(e, "Changed on the phone")); XCTAssertEqual(e.data.tasks.first { $0.title == "Read chapter 4" }?.notes, "Größe, 日本語, 👩‍🔬")
+        // Both change the same task; the later change is this one.
+        try await ask(e, "task.save", ["id": String(ref(e, "Written on the phone")!.dropFirst(2)), "title": "Answered by the computer"]); try await ask(e, "sharing.now")
+        try await until("the phone saw it") { self.ref(e, "Seen on the phone") != nil }
+    }
     func testOnlySafeAddresses() {
         for a in ["http://files.example.org/x", "ftp://a/b", "https://me:pw@a.org/x", "x"] { XCTAssertThrowsError(try WebDAVTransport(folder: a, user: "", password: ""), a) }
         for a in ["https://files.example.org/x", "http://192.168.1.4/x", "http://localhost:80/x", "http://nas.local/x"] { XCTAssertNoThrow(try WebDAVTransport(folder: a, user: "", password: ""), a) }
