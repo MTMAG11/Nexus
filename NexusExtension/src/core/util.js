@@ -131,5 +131,17 @@
     return { stored, marks };
   }
 
-  root.NexusUtil = { idFor, identityMoves, bareId, space, kids, setChildren, life, isObject, clamp, num, uid, parseJSON, safeUrl, isSchoologyUrl, h, highlight, debounce };
+  /**
+   * The answer to "may Nexus read your Schoology?": { v, at }. `v` is the version of the explanation that was agreed to, 0 for none. Someone who
+   * finished the welcome of an earlier version (before 1.4.14), which explained the same, has agreed; their reading does not stop.
+   */
+  const agreement = (settings) => {
+    const s = isObject(settings) ? settings : {}, a = s.agreement;
+    if (isObject(a)) return { v: Number.isInteger(a.v) && a.v > 0 && a.v < 100 ? a.v : 0, at: Number.isFinite(a.at) && a.at > 0 ? Math.floor(a.at) : 0 };
+    return { v: s.onboarded === true ? 1 : 0, at: 0 };
+  };
+  const TERMS = 1;
+  const agreed = (settings) => agreement(settings).v >= TERMS;
+
+  root.NexusUtil = { agreement, agreed, TERMS, idFor, identityMoves, bareId, space, kids, setChildren, life, isObject, clamp, num, uid, parseJSON, safeUrl, isSchoologyUrl, h, highlight, debounce };
 })(globalThis);

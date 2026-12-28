@@ -60,7 +60,7 @@ try:
     scope, now = 'demo.schoology.com|1', int(time.time() * 1000)
     due = time.strftime('%Y-%m-%dT23:59', time.localtime(time.time() + 3 * 86400))
     def item(i, title): return {'schoologyId': i, 'title': title, 'courseId': '7101', 'courseName': 'AP Biology', 'due': due, 'url': 'https://demo.schoology.com/assignment/' + i, 'seenAt': 1}
-    st = get('nx:settings') or {}; st.setdefault('features', {})['desk'] = True; st['onboarded'] = True
+    st = get('nx:settings') or {}; st.setdefault('features', {})['desk'] = True; st['onboarded'] = True; st['agreement'] = {'v': 1, 'at': 1}
     put({'nx:settings': st, 'nx:scope': scope, 'origin': 'https://demo.schoology.com', 'courses': [{'id': '7101', 'name': 'AP Biology', 'listed': True}],
          'items': {i: item(i, t) for i, t in [('9001', 'Cell lab'), ('9002', 'Essay draft'), ('9003', 'Problem set')]}})
     ask({'type': 'send', 'ids': ['9001', '9002', '9003'], 'parserVersion': '1', 'complete': True, 'warnings': []})

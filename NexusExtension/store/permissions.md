@@ -1,14 +1,34 @@
-# Permission justifications (DRAFT for the dashboard "Privacy practices" tab)
+# What to enter under "Privacy practices" (draft)
 
-| Permission | Why |
+**Single purpose:** see `listing.md`.
+
+| Permission | Justification |
 |---|---|
-| Host access `https://*.schoology.com/*` | The extension's purpose is to add tools to the user's own Schoology pages and to read their assignments there. No other site is accessed. |
-| `storage` | Saves settings, themes, notes, bookmarks and the collected assignment list on the device. |
-| `alarms` | Optional automatic refresh on a timer the user chooses. Off by default. |
-| `offscreen` | Reads the user's course pages in a hidden page during a refresh, so it can proceed without a visible tab. |
-| `nativeMessaging` (optional) | Only for the optional link to the Nexus Desk Mac app. Requested only when the user turns the link on. |
-| `notifications` (optional) | Requested only if the user turns on grade-change notifications. |
-| Content security policy | Restricts the extension's own requests to itself and `*.schoology.com`. It adds no access. |
-| Remote code | None. All code is in the package. |
+| Host `https://*.schoology.com/*` | Nexus adds its tools to the student's own Schoology pages and reads their courses, assignments and grade report there, after they agree. Every school has its own address under schoology.com. No other site is accessed. |
+| `storage` | Keeps settings, notes, bookmarks, collected assignments and grades on the device. |
+| `alarms` | Continues a slow read of older course pages, retries an unfinished request, and the optional refresh on a timer. |
+| `offscreen` | Parses the student's own Schoology course pages in a hidden document, since a service worker has no DOM parser. |
+| `nativeMessaging` (optional) | The optional link to the Nexus Desk app on the student's own Mac. Asked for only when they press Connect. |
+| `notifications` (optional) | Grade notifications. Asked for only when they turn them on. |
 
-**Data usage disclosures (draft answers):** collects *website content* (assignment titles, due dates, grades the user sees) and *personally identifiable / authentication data*: no. Stored locally only; not sold, not transferred, not used for unrelated purposes, not used for creditworthiness. Certify limited-use compliance only after the final review of live policy text. Disclosure and consent must also appear in the extension UI (the welcome tour and Settings › Data and privacy do this); review before submission.
+**Remote code:** no. Every script is in the package; the content security policy allows only `'self'`.
+
+## Data usage
+Tick what is handled, although it stays on the device: the store counts data that is only stored locally as well.
+
+| Kind of data | Answer | Why |
+|---|---|---|
+| Personally identifiable information | **Yes** | the Schoology account number, used to keep accounts on one browser apart |
+| Website content | **Yes** | courses, assignments, due dates, descriptions, files' names and links, grades |
+| Personal communications | No | messages and comments are not read |
+| Authentication information | No | passwords, cookies and tokens are never read; requests use the browser's own session |
+| User activity, web history | No* | *the list of recently opened Schoology pages is kept on the device for the student ("Recent"); if the form's wording covers it, answer Yes |
+| Health, financial, location | No | |
+
+Certify only after reading the live wording: not sold or passed to third parties; not used for anything but the single purpose; not used for creditworthiness or lending.
+
+The wording of these fields can only be seen in the developer dashboard; this table follows the categories in the store's user data FAQ.
+
+## Where the student agrees
+The welcome's first page names the data, the use and where it goes, before anything is read, and has to be pressed ("Agree and continue"); "Not now" reads nothing. Settings › Data and privacy shows the answer and takes it back.
+If what Nexus reads or shares changes, raise `NexusUtil.TERMS` (src/core/util.js): everyone is asked again. Checked in a real Chrome by `tests/e2e/first_run.py`.

@@ -77,7 +77,7 @@
       s.features.notifications ? h('div', { class: 'card' }, h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.notifications.hideValues, on: { change: (e) => ctx.act.settings({ notifications: { hideValues: e.target.checked } }) } }), h('span', {}, 'Hide the grade itself in notifications (recommended on shared screens)'))) : null,
       h('div', { class: 'card row between' }, h('div', {}, h('b', {}, 'GPA, grading scales and weighting'), h('div', { class: 'small muted' }, 'Configured in Grades.')), btn('Open Grades settings', () => ctx.act.go('grades', { tab: 'scales' }), { kind: 'quiet' })),
       refreshing(ctx, k),
-      h('div', { class: 'card row between' }, h('div', {}, h('b', {}, 'Welcome tour'), h('div', { class: 'small muted' }, 'Walk through mode, look and privacy choices again.')), btn('Restart', () => ctx.act.settings({ onboarded: false, onboardingStep: 0 }), { kind: 'quiet' })));
+      h('div', { class: 'card row between' }, h('div', {}, h('b', {}, 'Welcome tour'), h('div', { class: 'small muted' }, 'Walk through what Nexus reads, mode and look again.')), btn('Restart', () => ctx.act.settings({ onboarded: false, onboardingStep: 0 }), { kind: 'quiet' })));
   }
 
   const manifest = () => ((root.chrome && chrome.runtime && chrome.runtime.getManifest) ? chrome.runtime.getManifest() : {});
@@ -85,6 +85,7 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
+    ['1.4.14', ['Nexus now says what it reads before it reads anything, and Settings › Data and privacy can stop it. An event edited in two places keeps both changes. Course pictures show in every theme.']],
     ['1.4.7', ['Find your school’s time zone by city, state, PST or GMT+5:30. Pictures on course cards move when you point at them; Settings, Appearance has Always and Never.']],
     ['1.4.6', ['An appearance library: 32 themes and 48 moving artworks, your own pictures beside them, and stars for the ones you like. Breaks, short days and cancelled classes, also from your school’s calendar. Bookmark the page you are on, and search that is ready to type in. Fields and buttons are easy to read in every theme.']],
     ['1.4.4', ['The calendar holds on to what you drag: across midnight, with a quick pull, and Escape puts it back. Drag over empty time to add an event, and see work marked at the minute it is due. Nexus Desk has a new calendar with day, week, month and list, and its events keep their time wherever you are.']],
@@ -110,7 +111,7 @@
     ['1.4.1', ['Nexus Extension and Nexus Desk now share one version number. Nothing else changed.']],
     ['1.4.0', ['A real calendar: month, week, day and agenda, with your own events (repeating, all day, several days), quick add, drag to reschedule and Undo. Schoology deadlines are shown too but are never changed.',
       'Settings, School schedule: set up periods, times, A/B or rotating days, early dismissals, days off and terms once. Home’s Day Line and the calendar follow it.',
-      'Events and schedules can be shared with Nexus Desk, both ways, from Settings, Nexus Desk. Off until you turn it on, and nothing leaves your computer.']],
+      'Events and schedules can be shared with Nexus Desk, both ways, from Settings, Nexus Desk. Off until you turn it on.']],
     ['1.3.8', ['Your To Do list is back, Home is rebuilt around your work and courses, and Settings, Workspace lets you switch tools on or off.',
       'To do lists every unfinished assignment on both home screens, even ones a course card also shows.',
       'Course cards are smaller, show the grade and next tasks, and have pixel-art scenes until you add your own picture.',
@@ -337,10 +338,12 @@
       h('div', { class: 'card stack' }, h('h2', {}, 'What this extension keeps on this device'),
         h('ul', { class: 'bullets small' },
           h('li', {}, 'Everything is stored on this computer, in Chrome extension storage, and is not encrypted: anyone with access to this browser profile could read it. No accounts, ads or analytics.'),
-          h('li', {}, 'Nothing leaves this computer except to the Nexus Desk app on this Mac, if you connect it. Grades go only if you choose, one way: Desk shows them and can never change them or anything in Schoology.'),
+          h('li', {}, 'Nothing leaves this browser except to the Nexus Desk app on this Mac, if you connect it, and from there to the devices you pair with it. Grades go only if you choose, one way: Desk shows them and can never change them or anything in Schoology.'),
           h('li', {}, 'What-if scores, themes and pictures never change Schoology or your real record. Theme files hold only colours, fonts, sizes and shapes.'),
           h('li', {}, 'A linked picture is loaded by your browser from the website that hosts it, which can see your internet address. Nexus sends it nothing about you or your school.'),
           h('li', {}, 'Pictures stay on this device and are in your complete backup, not in exported themes. Restoring a backup adds what is missing and never deletes.')),
+        h('div', { class: 'row between' }, h('span', { class: 'small' }, U.agreed(ctx.settings) ? 'Nexus reads your Schoology' + (ctx.settings.agreement.at ? ', as you agreed on ' + new Date(ctx.settings.agreement.at).toLocaleDateString() : '') + '.' : 'Nexus is not reading your Schoology.'),
+          U.agreed(ctx.settings) ? btn('Stop reading', () => { if (ctx.act.confirm('Stop reading Schoology? What was read so far stays until you clear or erase it. Themes keep working.')) ctx.act.settings({ agreement: { v: 0, at: 0 } }); }, { kind: 'quiet' }) : btn('See what it reads', () => ctx.act.go('home'), { kind: 'primary' })),
         h('div', { class: 'tablewrap' }, h('table', { class: 'datatable' }, h('tbody', {}, counts.map(([label, n, op]) => h('tr', {}, h('td', {}, label), h('td', { class: 'num' }, String(n)), h('td', {}, op ? btn('Clear', () => { if (ctx.act.confirm(`Delete ${label.toLowerCase()}? This cannot be undone.`)) ctx.act.op(op, {}); }, { kind: 'quiet', disabled: !n }) : null)))))),
         h('div', { class: 'row between' },
           h('div', { class: 'stack', style: { gap: '2px' } },
@@ -447,7 +450,7 @@
         h('p', { class: 'small' }, 'Keep done marks, looks and themes the same in the Nexus Desk app on this Mac.'));
       if (on && s && s.ok && !s.account) body.append(h('p', { class: 'small muted' }, 'Open Schoology while signed in first, so Nexus knows which account this is.'));
       const grades = h('input', { type: 'checkbox', checked: ctx.settings.deskShare.grades === true });
-      body.append(h('label', { class: 'check' }, grades, h('span', {}, 'Also show my grades in Nexus Desk (one way: Desk can show them, never change them)')),
+      body.append(h('label', { class: 'check' }, grades, h('span', {}, 'Also share my grades and their recorded history with Nexus Desk (one way: Desk can show them, never change them)')),
         h('div', { class: 'row' }, btn('Connect', () => connect(grades.checked), { kind: 'primary' })));
     };
     render();
@@ -458,7 +461,7 @@
   function gradeShare(ctx, k) {
     const { h } = k; const on = ctx.settings.deskShare.grades === true;
     return h('div', { class: 'card stack' }, h('h2', {}, 'Grades in Nexus Desk'),
-      h('p', { class: 'small' }, 'Show your current grades and how they have moved in Nexus Desk. They go only to the app on this computer, one way. Off by default.'),
+      h('p', { class: 'small' }, 'Show your current grades and their recorded history in Nexus Desk. They go to the app on this computer, one way; Desk has its own switch before a paired device gets them. Off by default.'),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, on: { change: (e) => ctx.act.settings({ deskShare: { grades: e.target.checked } }) } }), h('b', {}, 'Share my grades with Nexus Desk')),
       on ? h('p', { class: 'small muted' }, 'Shared. Turn this off and Nexus Desk erases them.') : null);
   }
@@ -626,7 +629,24 @@
 
 
   const FIRST_LOOKS = ['system', 'neon-alley', 'hanami', 'event-horizon', 'side-scroller', 'rainy-sill', 'cut-paper', 'northern-lake', 'mixtape', 'nexus-light', 'nexus-dark', 'paper', 'terminal', 'zen-garden', 'midnight'];
-  const STEPS = 6;
+  const STEPS = 5;
+  /** What Nexus reads, why, and where it goes. Shown before anything is read; changing what it says raises NexusUtil.TERMS. */
+  const terms = ({ h, ico }) => h('ul', { class: 'list', 'data-nx-terms': String(U.TERMS) }, [
+    ['Your courses, assignments, due dates, files and grade report', 'Read from the Schoology pages you can open yourself, with your own sign-in. Nexus never sees your password.'],
+    ['Your Schoology account number', 'So that two people who use this browser are kept apart.'],
+    ['What you add', 'Notes, bookmarks, finished work, calculators, events and looks.'],
+    ['Used only to show, search and calculate for you', 'It stays in this browser. No Nexus server, no ads, no analytics; nobody else gets it.'],
+    ['It leaves this browser only if you say so', 'When you connect the Nexus Desk app on your Mac, and the devices you pair with it. Off until you turn it on.'],
+  ].map(([what, how]) => h('li', {}, ico('check', 16), h('span', {}, h('b', {}, what), h('div', { class: 'small muted' }, how)))));
+  const agree = (ctx, more) => ctx.act.settings({ agreement: { v: U.TERMS, at: Date.now() }, ...more });
+  /** In place of every screen that would show what was read, while the student has not agreed. */
+  function askToRead(ctx, k) {
+    const { h, btn } = k;
+    return h('div', { class: 'card stack', role: 'region', 'aria-label': 'What Nexus reads' }, h('h1', {}, 'Nexus is not reading your Schoology yet'), terms(k),
+      h('div', { class: 'row' }, btn('Agree and start', () => agree(ctx, { onboarded: true }), { kind: 'primary' })),
+      h('p', { class: 'small muted' }, 'Themes work without it. You can stop at any time in Settings › Data and privacy.'));
+  }
+
   /**
    * First-run tour. It works in every mode and is its own piece of state: where you are is saved in the settings
    * (onboardingStep), so choosing a theme or mode never sends you back to the start, and finishing or skipping is
@@ -637,10 +657,9 @@
     const step = Math.min(Math.max(ctx.settings.onboardingStep || 0, 0), STEPS - 1);
     const go = (n) => ctx.act.settings({ onboardingStep: n });
     const finish = () => ctx.act.settings({ onboarded: true, onboardingStep: 0, seenVersion: versionName() });
-    const f = ctx.settings.features;
+    const f = ctx.settings.features, yes = U.agreed(ctx.settings);
     const pages = [
-      () => [h('h2', {}, 'Welcome to Nexus Extension'), h('p', {}, 'Nexus makes the Schoology you already use clearer: your school day at a glance, your courses, a calendar, search, notes, bookmarks, and grade calculators. It reads only what Schoology already shows you.'),
-        ],
+      () => [h('h2', {}, 'Welcome to Nexus Extension'), h('p', {}, 'A clearer Schoology: your school day, courses, calendar, search, notes and grade calculators. This is what it reads for that:'), terms(k)],
       () => [h('h2', {}, 'How much should Schoology change?'), h('div', { class: 'stack' }, S.MODES.map((m) => h('label', { class: 'card flat row', style: { cursor: 'pointer' } },
         h('input', { type: 'radio', name: 'nx-mode', checked: ctx.settings.mode === m, on: { change: () => ctx.act.settings({ mode: m }) } }), h('div', {}, h('b', {}, MODE_INFO[m][0]), h('div', { class: 'small muted' }, MODE_INFO[m][1])))))],
       () => [h('h2', {}, 'Pick a look'), 
@@ -650,15 +669,14 @@
         h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: f.search, on: { change: (e) => ctx.act.settings({ features: { search: e.target.checked } }) } }), h('span', {}, h('b', {}, 'Search'), h('div', { class: 'small muted' }, 'Ctrl+K or ⌘K on Schoology pages.'))),
         h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: f.notes, on: { change: (e) => ctx.act.settings({ features: { notes: e.target.checked } }) } }), h('span', {}, h('b', {}, 'Private notes and bookmarks'), h('div', { class: 'small muted' }, 'Stored only on this device.'))),
         h('p', { class: 'small muted' }, 'Nexus works fully on its own. If you also use the Nexus Desk Mac app, you can link it later in Settings › Nexus Desk.')],
-      () => [h('h2', {}, 'Your data stays here'), h('ul', { class: 'list' }, ['Everything is stored in this browser on this device.', 'Nothing is sent to us or to any server. There are no accounts or analytics.', 'Notes, bookmarks and course colours belong to the Schoology account you are signed in as.', 'You can export or erase all of it in Settings.'].map((t) => h('li', {}, k.ico('check', 16), h('span', {}, t))))],
       () => [h('h2', {}, 'You are set'), h('p', {}, 'Find Appearance and Settings in the side rail (Redesigned) or the Nexus button at the bottom right of any Schoology page.'),
-        h('p', {}, 'Press “Show original Schoology” in that menu at any time to see the page exactly as your school made it.'), h('p', { class: 'small muted' }, 'Next, open your Schoology home page and refresh Nexus to collect your courses.')],
+        h('p', {}, 'Press “Show original Schoology” in that menu at any time to see the page exactly as your school made it.'), yes ? h('p', { class: 'small muted' }, 'Your courses appear as soon as a Schoology page is open.') : null],
     ];
     return h('div', { class: 'palette', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Welcome to Nexus', 'data-nx-onboarding': String(step) },
       h('div', { class: 'box stack' }, h('p', { class: 'small muted' }, `Step ${step + 1} of ${STEPS}`), pages[step](),
-        h('div', { class: 'row between' }, h('span', { class: 'row' }, btn('Skip', finish, { kind: 'quiet' }), step > 0 ? btn('Back', () => go(step - 1), { kind: 'quiet' }) : null),
-          step < STEPS - 1 ? btn('Next', () => go(step + 1), { kind: 'primary' }) : btn('Finish', finish, { kind: 'primary' }))));
+        h('div', { class: 'row between' }, h('span', { class: 'row' }, btn(step === 0 && !yes ? 'Not now' : 'Skip', finish, { kind: 'quiet' }), step > 0 ? btn('Back', () => go(step - 1), { kind: 'quiet' }) : null),
+          step === 0 && !yes ? btn('Agree and continue', () => agree(ctx, { onboardingStep: 1 }), { kind: 'primary' }) : step < STEPS - 1 ? btn('Next', () => go(step + 1), { kind: 'primary' }) : btn('Finish', finish, { kind: 'primary' }))));
   }
 
-  root.NexusViewsSettings = { settings, onboarding, lookPanel, MODE_INFO, whatsNew, diagnostics, CHANGES };
+  root.NexusViewsSettings = { settings, onboarding, askToRead, lookPanel, MODE_INFO, whatsNew, diagnostics, CHANGES };
 })(globalThis);

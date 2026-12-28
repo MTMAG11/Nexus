@@ -100,6 +100,8 @@
     if (busy) return soon(1000); busy = true;
     try {
       await ready;
+      // Nexus on this phone was told whose Schoology to read and has explained it: that is the agreement here too. A page that is open then says who it is.
+      if (!(await mayRead())) { await host(true); if (!hello || !hello.ok || !hello.hub) return; await nx.setSettings((x) => NexusSettings.merge(x, { agreement: { v: NexusUtil.TERMS, at: Date.now() } })); }
       const scope = await currentScope(); if (!scope) return;
       await host(true); if (!hello || !hello.ok || hello.hub !== scope || (await refused()).includes(scope)) return;
       const s = await nx.getSettings();

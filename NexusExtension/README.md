@@ -2,12 +2,11 @@
 
 Tools for the Schoology site you already use: a clearer home page, universal search, assignment views, private
 notes and bookmarks, grade and GPA calculators, and a customizable look, with three appearance modes. It works on
-its own, on any computer that runs Chrome. Your academic data stays in your browser; there is no Nexus server. Linking it to the
-[Nexus Desk](../NexusDesk/README.md) Mac app is an optional module.
+its own, on any computer that runs Chrome. It reads nothing before you agree, and keeps what it reads in your browser; there is no
+Nexus server. Linking it to the [Nexus Desk](../NexusDesk/README.md) Mac app is optional and shares data with that app and the devices you pair with it.
 
-**Version:** Nexus Extension V1.3.8 (`version_name`); technical manifest version 1.8.8. Chrome requires the
-technical version to keep increasing, and the earlier integration-only builds were 1.4.x, so the manifest says
-1.8.8 while the product is called V1.3.8. It is independent of Nexus Desk's version.
+**Version:** see [../version.json](../version.json): the public version (`version_name`) and the technical manifest version, which
+Chrome requires to keep increasing, are separate numbers. See [../docs/versioning.md](../docs/versioning.md).
 
 **Status:** in development on the `main` branch, **not published**, not submitted to the Chrome Web Store.
 Not affiliated with, endorsed by or sponsored by Schoology or PowerSchool.

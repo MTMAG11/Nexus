@@ -29,7 +29,7 @@ try:
         t = c.send('Target.createTarget', {'url': 'chrome-extension://' + ext + '/src/app/app.html#settings?%7B%22tab%22%3A%22data%22%7D'})['targetId']
         p = c.attach(t); c.send('Page.enable', session=p); time.sleep(3); return p
     p = open_page()
-    c.ev(p, "chrome.storage.local.get('nx:settings').then(r=>chrome.storage.local.set({'nx:settings':{...r['nx:settings'],onboarded:true}})).then(()=>1)")
+    c.ev(p, "chrome.storage.local.get('nx:settings').then(r=>chrome.storage.local.set({'nx:settings':{...r['nx:settings'],onboarded:true,agreement:{v:1,at:1}}})).then(()=>1)")
     c.send('Page.reload', session=p); time.sleep(3)
     text = lambda: c.ev(p, 'document.body.innerText')
     check('the data tab offers a complete backup, restore and preferences only', all(x in text() for x in ('Export complete backup', 'Restore backup', 'Export preferences only')), text()[:500])

@@ -1,26 +1,51 @@
-# Chrome Web Store listing (DRAFT: not submitted, not approved)
+# Chrome Web Store listing (draft: nothing has been submitted)
+
+Checked against the store's rules on 2026-12-28 (`release-checklist.md`). Read them again in the week of submission.
 
 **Name:** Nexus Extension
-**Summary (≤132 chars):** Search, notes, bookmarks, grade calculators and a customizable look for the Schoology site you already use. Private and local.
-**Category:** Education (verify the current category names in the dashboard)
+**Summary** (at most 132 characters; the manifest's `description`): Grades, assignments, notes and a customizable look for Schoology. Kept in your browser; shared only with devices you connect.
+**Category:** Education. **Language:** English. **Mature content:** no.
 
-**Single purpose (draft):** Add study tools (search, notes, bookmarks, assignment views, grade calculators, themes) to the user's own Schoology pages.
+**Single purpose:** Show a student their own Schoology courses, assignments and grades more clearly, on the Schoology pages they already use.
 
-**Description (draft):**
-Nexus Extension adds tools to the Schoology website you already use, with your own sign-in.
+## Description
 
-- Three looks: Classic (Schoology as it is, plus a Nexus button), Enhanced (your theme and a course menu), Redesigned (a clearer home page, with the original one click away).
-- Assignment views: upcoming, due today, overdue, submitted, graded, plus a private "done by me" tick that never submits anything.
-- Search everything it has collected: assignments, courses, folders, files, your notes and bookmarks.
-- Private notes and bookmarks, course nicknames and colours.
-- Your official course and grading-period grades from Schoology's grade report, with letter grades kept as letters; GPA, history and what-if tools. Calculations are labelled as estimates.
-- Themes: light, dark, true black, your own colours, background pictures, import and export.
-- Your academic data stays in your browser: no Nexus account, server, ads, analytics or tracking. The extension talks to your own Schoology. Two optional features reach beyond it and are off until you turn them on: pictures from the internet (that website sees your internet address) and a link to the Nexus Desk Mac app.
+Nexus makes the Schoology you already use clearer. It works on your school's own Schoology pages, with your own sign-in.
 
-It only works on *.schoology.com, reads pages you could already see, and never submits or changes anything in Schoology.
+SEE YOUR DAY
+• Your classes, what is due and what is late, in one place
+• A calendar for school days, days off and your own events
+• Search over assignments, courses, files, notes and bookmarks
 
-**Disclaimer (must appear):** Nexus Extension is an independent product. It is not affiliated with, endorsed by or sponsored by Schoology or PowerSchool. "Schoology" is used only to say which website it works with.
+KNOW WHERE YOU STAND
+• Your course and grading-period grades as Schoology reports them; letter grades stay letters
+• GPA, what-if scores and, if you turn it on, a history of your grades. Calculated results are marked as estimates.
 
-**Limitations (be upfront):** only knows what Schoology has shown it; grade calculations are estimates and schools differ; not verified against every school's setup; the redesigned home depends on Schoology's page structure staying compatible.
+MAKE IT YOURS
+• Three looks: Classic (Schoology as it is), Enhanced (your theme), Redesigned (a new home page). The original page is always one click away.
+• Themes, moving artwork for your courses, and your own pictures and colours
 
-**Assets still needed:** screenshots (1280×800) of each mode, a small promo tile, support URL/email, privacy-policy URL (host `privacy-policy.md` as a public page). Icons: `icons/` (original).
+PRIVATE
+• Nexus shows what it would read and reads nothing until you agree
+• What it reads stays in your browser. No Nexus account or server, no ads, no analytics
+• It never submits work and changes nothing in Schoology
+• Optional and off at first: a link to the Nexus Desk app on your own Mac, course pictures from web addresses, grade notifications
+
+GOOD TO KNOW
+• It knows only what Schoology shows you. Schools set up Schoology differently, and it has not been tried with every school.
+• Schoology's own grade is the official one.
+
+Nexus Extension is an independent project. It is not affiliated with, endorsed by or sponsored by Schoology or PowerSchool. "Schoology" says only which website it works with.
+
+## Pictures
+Made by `tests/store_shots.py` from the packaged extension and an invented school; results in `store/images/`.
+
+| File | Size | Shows |
+|---|---|---|
+| `1-today.png` to `5-*.png` | 1280 x 800 | at most five screenshots |
+| `tile-small.png` | 440 x 280 | search results and category pages |
+| `tile-marquee.png` | 1400 x 560 | only if the store features it |
+| `../icons/icon128.png` | 128 x 128 | the store icon |
+
+## Still the owner's
+The developer account (its email, two-step verification, the registration fee), a support address, the public address of the privacy policy, the homepage. See `release-checklist.md`.

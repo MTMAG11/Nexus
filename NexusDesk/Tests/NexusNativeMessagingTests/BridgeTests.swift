@@ -74,5 +74,19 @@ final class BridgeTests: XCTestCase {
         XCTAssertFalse(BridgeHost.isAllowedCaller(["nexus-bridge", "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/"]))
         XCTAssertFalse(BridgeHost.isAllowedCaller(["nexus-bridge", "--anything"]))
         XCTAssertFalse(BridgeHost.isAllowedCaller(["nexus-bridge"]))
+        // Exact names only: nothing beside, before or after one.
+        for near in ["chrome-extension://\(BridgeHost.extensionID)", "chrome-extension://\(BridgeHost.extensionID)/x", "chrome-extension://*/", "chrome-extension://\(BridgeHost.extensionID.uppercased())/"] {
+            XCTAssertFalse(BridgeHost.isAllowedCaller(["nexus-bridge", near]), near)
+        }
+    }
+
+    /// The store's copy is another extension to Chrome. Both may be named, and only by their whole id.
+    func testThoseWhoMayCallAreNamedExactly() throws {
+        XCTAssertEqual(BridgeHost.callers, [BridgeHost.extensionID] + [BridgeHost.storeExtensionID].compactMap { $0 })
+        XCTAssertTrue(BridgeHost.callers.allSatisfy { $0.range(of: "^[a-p]{32}$", options: .regularExpression) != nil })
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString); defer { try? FileManager.default.removeItem(at: dir) }
+        let url = try BridgeHost.install(executable: URL(fileURLWithPath: "/bin/ls"), directory: dir)
+        let manifest = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+        XCTAssertEqual(manifest["allowed_origins"] as? [String], BridgeHost.callers.map { "chrome-extension://\($0)/" })
     }
 }

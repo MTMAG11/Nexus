@@ -5,7 +5,7 @@
   'use strict';
   const S = (name, rules) => rules.replace(/&/g, `.nx[data-nx-skin=${name}]`);
   // Course cards, the course header and the miniature previews all share these treatments of the course colour.
-  const cover = (name, style, extra = '') => `.nx[data-nx-skin=${name}] .cover:not(.img),.nx[data-nx-skin=${name}] .cheader .banner:not(.img),.nx [data-nx-skin=${name}] .m-cover{${style}}${extra.replace(/&/g, `.nx[data-nx-skin=${name}]`)}`;
+  const cover = (name, style, extra = '') => `.nx[data-nx-skin=${name}] .cover:not(.img):not(.art),.nx[data-nx-skin=${name}] .cheader .banner:not(.img),.nx [data-nx-skin=${name}] .m-cover{${style}}${extra.replace(/&/g, `.nx[data-nx-skin=${name}]`)}`;
   const ON_SURFACE = 'color:var(--nx-text)!important';
 
   const CSS = [
@@ -170,7 +170,7 @@
 & .side a,& .side .navbtn{border-radius:0;font-weight:700}& .side a[aria-current=page]{background:var(--nx-surface2);color:var(--nx-text)}
 & .btn{box-shadow:3px 3px 0 var(--nx-border);font-weight:700}& .btn:active:not(:disabled){transform:translate(3px,3px);box-shadow:none}
 & .btn.quiet{box-shadow:none;border-color:transparent;text-decoration:underline}
-& .tabs{border-bottom:3px solid var(--nx-border)}& .tabs button[aria-selected=true]{background:var(--nx-border);color:var(--nx-surface)}
+& .tabs{border-bottom:3px solid var(--nx-border)}& .tabs button[aria-selected=true]{background:color-mix(in srgb,var(--nx-border) 70%,var(--nx-text));color:var(--nx-surface)}
 & .list>li{border-top:2px solid var(--nx-border)}& .list>li:first-child{border-top:0}& .cactions{border-top:3px solid var(--nx-border)}& .big{font-size:2.8em;font-weight:800}`),
     cover('brutalist', 'border-bottom:3px solid var(--nx-border);text-transform:uppercase;font-weight:800'),
   ].join('\n');

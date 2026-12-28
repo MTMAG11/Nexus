@@ -447,8 +447,13 @@ check('erase removes notes, bookmarks and settings', [Object.keys(mem).filter((k
 // ---- first run
 mem['nx:settings'] = NexusSettings.sanitize({ onboarded: false }); await store.setSettings((s) => s); await wait(400);
 check('first run shows the welcome, and it can be skipped', [!!find('[role=dialog]'), /Welcome/.test(text())], [true, true]);
-click(buttonByText('Skip')); await wait(400);
-check('skipping marks it done and the app is usable', [NexusSettings.sanitize(mem['nx:settings']).onboarded, !!find('h1')], [true, true]);
+check('it says what would be read before anything is', [!!find('[data-nx-terms]'), NexusUtil.agreed(mem['nx:settings'])], [true, false]);
+click(buttonByText('Not now')); await wait(400); app.go('home'); await wait(60);
+check('Not now ends the tour, agrees to nothing, and says so on every screen', [NexusSettings.sanitize(mem['nx:settings']).onboarded, NexusUtil.agreed(mem['nx:settings']), /not reading your Schoology yet/.test(text())], [true, false, true]);
+app.go('grades'); await wait(60); check('grades say the same', /not reading your Schoology yet/.test(text()), true);
+app.go('settings', { tab: 'data' }); await wait(60); check('Settings stay open to them', /Nexus is not reading your Schoology/.test(text()), true);
+app.go('home'); await wait(60); click(buttonByText('Agree and start')); await wait(400);
+check('agreeing is kept, with its date, and opens the app', [NexusUtil.agreed(mem['nx:settings']), mem['nx:settings'].agreement.at > 0, /not reading your Schoology yet/.test(text())], [true, true, false]);
 check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(mem['nx:settings']).features.desk, false);
 
 // ---- V1.3.0: official grades from Schoology's report

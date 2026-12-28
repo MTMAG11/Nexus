@@ -236,7 +236,9 @@
       const [ns, fn] = VIEWS[state.view];
       const scrollTop = options.scroller ? options.scroller.scrollTop : 0;
       let body;
-      if (ctx.restricted) body = restricted(k, ctx);
+      const asking = !U.agreed(ctx.settings) && state.view !== 'settings';      // before anything about an account: nothing was read yet
+      if (asking) body = root.NexusViewsSettings.askToRead(ctx, k);
+      else if (ctx.restricted) body = restricted(k, ctx);
       else try { body = root[ns][fn](ctx, state.params); } catch (error) { body = h('div', { class: 'errorbox' }, h('p', {}, 'This screen could not be drawn: ' + String(error.message || error)), h('p', { class: 'small' }, 'Your data is safe. Try another screen, or show the original Schoology page.')); }
       const bgLayer = backgroundLayer(ctx, theme, h);
       const layout = ctx.settings.nav.layout;

@@ -12,6 +12,7 @@
   const DEFAULTS = Object.freeze({
     v: 1,
     onboarded: false,
+    agreement: { v: 0, at: 0 },   // the explanation of what Nexus reads that was agreed to. 0: nothing is read (NexusUtil.agreement)
     modeChangedAt: 0,         // set whenever the student picks a mode, so a pick always takes effect, even after "Show original"
     seenVersion: '',          // the version whose "What's new" the student has seen or dismissed (empty: not yet)
     onboardingStep: 0,        // where the welcome tour is; kept so changing a theme never restarts it
@@ -46,6 +47,7 @@
     const s = U.isObject(input) ? input : {};
     const out = clone(DEFAULTS);
     out.onboarded = s.onboarded === true;
+    out.agreement = U.agreement(s);
     out.modeChangedAt = Number.isFinite(s.modeChangedAt) && s.modeChangedAt > 0 ? Math.floor(s.modeChangedAt) : 0;
     out.seenVersion = typeof s.seenVersion === 'string' && /^[\w.-]{1,20}$/.test(s.seenVersion) ? s.seenVersion : '';
     out.onboardingStep = Number.isInteger(s.onboardingStep) ? U.clamp(s.onboardingStep, 0, 6) : 0;

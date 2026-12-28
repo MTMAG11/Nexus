@@ -514,7 +514,7 @@
     const { h, btn, field, empty } = k;
     const on = !!ctx.settings.features.gradeHistory;
     const toggle = h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, on: { change: (e) => ctx.act.settings({ features: { gradeHistory: e.target.checked } }) } }),
-      h('span', {}, h('b', {}, 'Keep grade history on this device'), h('br'), h('span', { class: 'small muted' }, 'Stays in this browser, separate for each account, never sent anywhere.')));
+      h('span', {}, h('b', {}, 'Keep grade history on this device'), h('br'), h('span', { class: 'small muted' }, 'Kept in this browser, separate for each account. It goes to Nexus Desk only if you share your grades with it.')));
     if (!on) return h('div', { class: 'stack' }, h('div', { class: 'card stack' }, toggle), empty('History is off. Nothing is recorded.'));
     // once it is on, the switch and clearing sit under the chart; the chart is what you came for
     const pref = ctx.settings.graph;

@@ -27,7 +27,11 @@ class Run:
             if t: self.s_sw = self.c.attach(t['targetId']); return
             time.sleep(0.5)
     def st(self): return json.loads(self.c.ev(self.s_sw, STORE))
-    def page(self, path='/home'):
+    def page(self, path='/home', agree=True):
+        if agree: self.agree()
+        return self._page(path)
+    def agree(self): self.c.ev(self.s_sw, "chrome.storage.local.get('nx:settings').then(r=>chrome.storage.local.set({'nx:settings':{...(r['nx:settings']||{}),agreement:{v:1,at:1}}})).then(()=>1)")
+    def _page(self, path):
         tid = self.c.send('Target.createTarget', {'url': BASE + path})['targetId']; return self.c.attach(tid)
     def app(self):
         tid = self.c.send('Target.createTarget', {'url': 'chrome-extension://%s/src/app/app.html' % self.ext})['targetId']; return self.c.attach(tid)
@@ -45,7 +49,13 @@ class Run:
 # ---- A: slow Schoology (1.2 s per page), brand-new profile: the interface and the cards must not wait for the scan
 r = Run(latency=1.2, jitter=0.3)
 try:
-    t0 = time.time(); p = r.page()
+    # The store's rule and ours: nothing is read before the student agrees on the page itself.
+    p = r.page(agree=False); time.sleep(6)
+    asked = [x[1] for x in r.srv.requests()]; everything = json.loads(r.c.ev(r.s_sw, "chrome.storage.local.get(null).then(r=>JSON.stringify(Object.keys(r)))"))
+    check('A: before agreeing, only the page itself was opened: nothing read, nothing about the account kept', asked.count('/courses') == 0 and not [x for x in asked if 'calendar_ajax' in x or 'grades' in x] and not {'nx:scope', 'origin', 'items', 'courses', 'lastScan'} & set(everything), (asked, everything))
+    r.c.shot(p, OUT + '/first-run-agree.png')
+    press = "(()=>{const b=[...document.getElementById('nexus-ext-welcome').shadowRoot.querySelectorAll('button')].find(x=>x.textContent.trim()==='%s');if(!b)return false;b.click();return true})()"
+    t0 = time.time(); check('A: the welcome says what is read and asks', r.c.ev(p, press % 'Agree and continue') is True)
     ui = r.until(lambda: r.c.ev(p, "!!document.querySelector('#nexus-ext-launcher, [id^=nexus-ext]')"), 10)
     check('A: the interface is on the page almost at once, before any scan', ui is not None and ui < 3, ui)
     cards = r.until(lambda: r.st()['courses'] >= 5, 40)

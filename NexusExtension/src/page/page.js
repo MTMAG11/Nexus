@@ -14,6 +14,14 @@
   if (globalThis.__nexusExtensionPage) return;
   globalThis.__nexusExtensionPage = true;
 
+  // The test version and the one from the store are two extensions to Chrome. On one page only the first shows itself; the other says so in its popup.
+  const COPY = 'data-nexus-copy', me = String(chrome.runtime.id || ''), there = document.documentElement.getAttribute(COPY);
+  if (there && there !== me) {
+    if (window.top === window && chrome.runtime.onMessage) chrome.runtime.onMessage.addListener((m, _sender, reply) => { if (m && m.type === 'nxTabState') reply({ ok: true, copy: true, original: false, active: false, parts: [] }); return false; });
+    return;
+  }
+  document.documentElement.setAttribute(COPY, me);
+
   const U = NexusUtil, S = NexusSettings, T = NexusThemes;
   const KEY = NexusStore.KEYS.settings;
   const FLAG = 'nexus-ext-original';          // per-tab "show the original" switch
@@ -283,7 +291,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
       // A theme being tried on in the workspace is worn by the whole page, so what is seen is what Apply keeps.
       onTry: (theme, ctx) => { if (!theme && !ctl.trying) return; ctl.trying = theme; const page = ctl.parts.get('theme'), rail = ctl.parts.get('rail'); if (page) page.update(ctx, ctl.settings); if (rail) rail.draw(); },
       refreshButton: (ctx, k) => k.btn('Refresh', () => send({ type: 'nxRefresh' })),
-      afterDraw: () => { if (!drawn && !dead) { drawn = true; hideNative(host); host.setAttribute('role', 'region'); host.setAttribute('aria-label', 'Nexus'); } },
+      afterDraw: () => { if (!drawn && !dead) { drawn = true; hideNative(host); inner.style.minHeight = `calc(100vh - ${Math.max(0, Math.round(host.getBoundingClientRect().top + window.scrollY))}px)`; host.setAttribute('role', 'region'); host.setAttribute('aria-label', 'Nexus'); } },
     });
     // If it has not drawn in a few seconds, nothing was hidden and the original page stays.
     life.timeout(() => { if (!drawn) { dead = true; ctl.failedWorkspace = true; reconcile(); } }, 6000);
@@ -507,7 +515,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
     if (redesigned || ws) out.add('rail');
     if (redesigned && !ws && (kind === 'course' || kind === 'assignment')) out.add('chrome');
     if (!settings.onboarded) out.add('onboarding');
-    if (kind === 'gradereport' && settings.features.grades) out.add('whatif');
+    if (kind === 'gradereport' && settings.features.grades && U.agreed(settings)) out.add('whatif');
     return out;
   }
 

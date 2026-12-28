@@ -90,7 +90,7 @@
 .nx .legend{display:flex;gap:6px 16px;flex-wrap:wrap}.nx .legend label{display:flex;gap:6px;align-items:center;cursor:pointer}
 .nx .readings td{font-variant-numeric:tabular-nums}
 .nx .sim{background:color-mix(in srgb,var(--nx-warning) 12%,var(--nx-surface))}
-.nx mark{background:color-mix(in srgb,var(--nx-warning) 40%,transparent);color:inherit;border-radius:3px}
+.nx mark{background:color-mix(in srgb,var(--nx-warning) 26%,transparent);color:var(--nx-text);border-radius:3px}
 .nx .tabs{display:flex;gap:4px;border-bottom:1px solid var(--nx-border);margin-bottom:calc(14px*var(--s));flex-wrap:wrap}
 .nx .tabs button{background:none;border:0;padding:8px 12px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
 .nx .tabs button[aria-selected=true]{border-bottom-color:var(--nx-accent);font-weight:650}
@@ -320,7 +320,7 @@
 .nx .dayline .blk{position:absolute;overflow:hidden;border-radius:var(--r);background:color-mix(in srgb,var(--c) 12%,var(--nx-surface));box-shadow:inset 0 3px 0 var(--c);padding:10px 9px 8px;color:var(--nx-text);text-decoration:none;display:flex;flex-direction:column;gap:1px;container-type:inline-size}
 .nx .dayline .blk>b,.nx .dayline .blk>small{position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
 .nx .dayline .blk>b{font-size:.88em;font-weight:600;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.25}
-.nx .dayline .blk>small{font-size:.76em;color:var(--nx-text-muted)}
+.nx .dayline .blk>small{font-size:.76em;color:color-mix(in srgb,var(--nx-text-muted) 60%,var(--nx-text))}
 .nx .dayline a.blk:hover{background:color-mix(in srgb,var(--c) 20%,var(--nx-surface))}
 .nx .dayline .blk.plain{background:none;box-shadow:none;border:1px dashed color-mix(in srgb,var(--nx-text-muted) 45%,transparent)}
 .nx .dayline .blk.plain.cur{background:var(--nx-surface2);border-style:solid}.nx .dayline .blk.plain.cur>i{top:0;background:color-mix(in srgb,var(--nx-text) 10%,transparent);border-right-color:var(--nx-text-muted)}
@@ -371,7 +371,7 @@
 .nx .weekline .wk{display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 0 6px;border:1px solid transparent;border-radius:var(--r);background:var(--nx-surface2);color:var(--nx-text);cursor:pointer;min-width:0;transition:border-color .12s,transform .09s}
 .nx .weekline .wk:hover{border-color:color-mix(in srgb,var(--nx-accent) 55%,transparent)}
 .nx .weekline .wk:active{transform:scale(.96)}
-.nx .weekline .wk .wd{font-size:.72em;color:var(--nx-text-muted)}
+.nx .weekline .wk .wd{font-size:.72em;color:color-mix(in srgb,var(--nx-text-muted) 60%,var(--nx-text))}
 .nx .weekline .wk b{font-size:1.02em;font-weight:600;font-variant-numeric:tabular-nums}
 .nx .weekline .wk.weekend{background:color-mix(in srgb,var(--nx-surface2) 45%,transparent)}
 .nx .weekline .wk.today{background:color-mix(in srgb,var(--nx-accent) 20%,var(--nx-surface));border-color:color-mix(in srgb,var(--nx-accent) 55%,transparent)}
@@ -500,6 +500,7 @@
 .nx .gpaControls .gpa-period{width:auto;flex:1 1 120px}
 .nx .gpaControls .gpa-rm{width:auto}
 }
+@media (max-width:640px){.nx .badge{white-space:normal}}
 @media (max-width:640px){.nx .gradeRow .spark{display:none}.nx .month>div:not(.wd){min-height:56px}.nx .month .ev{font-size:0;padding:2px;height:7px}}
 /* ---------- appearance */
 .nx .studiogrid{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:28px;align-items:start}

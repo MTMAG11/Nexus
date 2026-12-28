@@ -1,7 +1,7 @@
 {
   "extension": {
-    "public": "1.4.13",
-    "manifest": "1.9.19",
+    "public": "1.4.14",
+    "manifest": "1.9.20",
     "stage": "development"
   },
   "native": {
@@ -198,6 +198,12 @@
         "date": "2026-12-28",
         "manifest": "1.9.19",
         "note": "an open event editor no longer undoes what arrives meanwhile; one repeat changed on two devices is one event; a change saved after the event was deleted elsewhere is not lost"
+      },
+      {
+        "version": "1.4.14",
+        "date": "2026-12-28",
+        "manifest": "1.9.20",
+        "note": "nothing is read before the student agrees; two copies never dress one page; pictures and backgrounds in every theme; every screen, theme and control walked"
       }
     ]
   },

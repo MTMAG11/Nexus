@@ -1,9 +1,33 @@
-# Before any store submission (owner decisions; nothing has been submitted)
+# Before the first store submission
 
-1. **Identity.** The development ID comes from the public `key` in `manifest.json` and is listed in the Nexus Desk native-messaging allowlist (`BridgeHost.extensionID`, the host manifest's single `allowed_origins`). The Chrome Web Store assigns its own ID, so a store-installed copy will have a *different* ID and Nexus Desk will refuse it until its allowlist includes that ID. Do not weaken the allowlist to a wildcard. Plan: upload a draft to get the item ID (Package tab shows the public key), then ship a Desk update that allows both IDs deliberately, and decide whether the dev ID stays allowed. Per Chrome's docs the dashboard's public key can be put in `key` to make local loads match the store ID.
-2. **Package.** `./scripts/package.sh --store` builds a zip without `key`. Inspect its file list.
-3. **Version.** Store `version` must increase on every upload (currently 1.8.8, shown to users as 1.3.8).
-4. **Permissions.** Re-check `nativeMessaging` (see docs/security-and-privacy.md) and the justifications.
-5. **Policy review.** Re-read the live Chrome Web Store program policies (single purpose, limited use, privacy policy, user-data disclosure) the week of submission; text changes.
-6. **Real-world checks** listed in docs/testing.md ("Not covered by automation").
-7. **Assets** and support/privacy URLs in store/listing.md.
+Nothing has been submitted. Store rules read on 2026-12-28; read the live pages again in the week of submission.
+
+## Done, and how it is checked
+| | Check |
+|---|---|
+| Nothing is read before the student agrees, also for data that stays local | `tests/e2e/first_run.py` in a real Chrome |
+| The manifest's description, listing, privacy policy and permissions table say that data can go to devices the student connects | read together; change them together |
+| Package without `key`, no development files, no remote code | `scripts/package.sh --store` |
+| Pictures from an invented school | `tests/store_shots.py store/images` |
+| Every screen, all built-in themes, three widths, every kind of control | `tests/e2e/audit.py` |
+| Upgrades from every archived beta, values compared | `tests/e2e/all.sh` |
+| Third-party material: none in the package. Artwork is the project's own (made with AI help, see the root README). Online library pictures are not packaged; each shows its author and licence | reviewed 2026-12-28 |
+
+## The store's ID
+Chrome derives an extension's ID from its key. The development copy has the `key` in `manifest.json`; the store gives its own. So:
+
+- **Nexus Desk** answers only the IDs in `BridgeHost.callers`: the development ID and, once known, `storeExtensionID` (now `nil`). A store copy cannot reach Desk until a Desk build with that ID is installed and its connection is reinstalled. Exact IDs only, never a wildcard.
+- **Stored data belongs to an ID.** A tester who changes from a beta to the store's copy starts empty. They save a complete backup in the beta, install the store's copy, agree, restore the backup, compare, and only then remove the beta. Removing it first deletes the data, grade history included.
+- **Both at once:** one copy dresses a page and the other stays away, saying why in its popup.
+
+Order: 1. upload the store package as a draft, without submitting; 2. copy the item ID; 3. set `storeExtensionID`, run Desk's tests, build Desk; 4. try the store package with that ID against that Desk build; 5. submit. The extension works without Desk, so a missing Desk release does not hold it back: only the Connect button does not work yet.
+
+## Needs the owner
+1. Developer account: the registration fee, two-step verification, a contact address that is read.
+2. A support address, and public pages for the privacy policy and the homepage.
+3. The statement about age and schools in the privacy policy, and a review of the whole policy.
+4. The dashboard's certifications: read the live wording first (`permissions.md` has the proposed answers).
+5. Uploading the draft, then submitting. Each is a separate decision.
+
+## At each release
+Public version and manifest version set in `version.json` (`docs/versioning.md`); the manifest version only rises. All of `scripts/test.sh` and `tests/e2e/all.sh` on the committed source. If what is read or shared changed: raise `NexusUtil.TERMS`, change the policy first.

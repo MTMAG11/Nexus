@@ -108,11 +108,20 @@ for (const mode of ['classic', 'enhanced']) {
   check(`${mode}: Back to Schoology restores the page as that look shows it`, [ours(), hiddenCount(), location.hash], [['nexus-ext-launcher'], 0, '']);
 }
 
+// ---- 3b. two copies of Nexus (the test version and the store's) never both dress one page
+{
+  mem['nx:settings'] = NexusSettings.sanitize({ onboarded: true, mode: 'redesigned' }); globalThis.__nexusTestPath = '/home';
+  if (globalThis.__nexusController) __nexusController.destroy(); document.documentElement.setAttribute('data-nexus-copy', 'another-extension');
+  const s = document.createElement('script'); s.src = '../src/page/page.js?copy=' + Date.now(); document.body.append(s); await wait(700);
+  check('a page another copy of Nexus is on is left alone', ours(), []);
+  document.documentElement.removeAttribute('data-nexus-copy'); globalThis.__nexusExtensionPage = false;
+}
+
 // ---- 4. First-run tour: every mode, saved progress, skippable, resettable
 for (const mode of ['classic', 'enhanced', 'redesigned']) {
   mem['nx:settings'] = NexusSettings.sanitize({ onboarded: false, mode }); globalThis.__nexusTestPath = '/course/20/materials'; await fresh();
   check(`${mode}: the welcome tour appears`, [ours().includes('nexus-ext-welcome'), /Welcome to Nexus/.test(shadowText('nexus-ext-welcome'))], [true, true]);
-  byText(sroot('nexus-ext-welcome'), 'Next').click(); await wait(500); byText(sroot('nexus-ext-welcome'), 'Next').click(); await wait(500);
+  byText(sroot('nexus-ext-welcome'), 'Agree and continue').click(); await wait(500); byText(sroot('nexus-ext-welcome'), 'Next').click(); await wait(500);
   check(`${mode}: progress is saved`, [NexusSettings.sanitize(mem['nx:settings']).onboardingStep, /Pick a look/.test(shadowText('nexus-ext-welcome'))], [2, true]);
   const tiles = [...sroot('nexus-ext-welcome').querySelectorAll('button.lpick')];
   tiles.find((t) => /Midnight/.test(t.textContent)).click(); await wait(800);

@@ -38,10 +38,10 @@ extension BridgeHost {
         guard let origin = arguments.dropFirst().first(where: { $0.hasPrefix("chrome-extension://") }) else {
             return false          // Chrome always names the caller; a start without one is refused
         }
-        return origin == "chrome-extension://\(extensionID)/"
+        return callers.contains { origin == "chrome-extension://\($0)/" }
     }
 
-    /// Writes the manifest that lets Chrome launch the bridge for our extension only.
+    /// Writes the manifest that lets Chrome launch the bridge for our extension only, by exact id.
     public static func install(executable: URL, directory: URL) throws -> URL {
         guard FileManager.default.isExecutableFile(atPath: executable.path) else {
             throw StoreError("The bridge program is missing from the app bundle.")
@@ -51,7 +51,7 @@ extension BridgeHost {
             "description": "Nexus Desk import bridge",
             "path": executable.path,
             "type": "stdio",
-            "allowed_origins": ["chrome-extension://\(extensionID)/"],
+            "allowed_origins": callers.map { "chrome-extension://\($0)/" },
         ]
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let url = directory.appendingPathComponent("\(hostName).json")

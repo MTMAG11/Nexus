@@ -4,6 +4,7 @@
 <pre id="out">running</pre>
 <!-- Made-up pages that copy the structure of real Schoology course, folder, assignment and calendar pages. -->
 <script>
+const agreeNow = () => { store['nx:settings'] = { ...(store['nx:settings'] || {}), agreement: { v: 1, at: 1 } }; };
 const store = {}, sentToApp = [], toOffscreen = [], alarms = [], badges = [];
 const app = { receipts: {}, batches: 0, statuses: null };
 let onMessage, alarmFired, started, offscreenOpen = false;
@@ -330,6 +331,14 @@ try {
 
   // The service worker.
   const content = { id: 'x', tab: { id: 1 }, url: origin + '/home' };
+  // Nothing is read, asked for or kept before the student has agreed: not a page, not the school, not whose account it is.
+  {
+    const refused = ['', (await tell({ type: 'startSync', mode: 'full' })).why, (await tell({ type: 'nxRefresh' }, content)).why, (await tell({ type: 'nxGrades', force: true }, content)).why];
+    const ensured = await tell({ type: 'nxEnsure', userId: '1' }, content);
+    await tell({ type: 'scanned', userId: '1', result: { pageType: 'home', course: '', items: [{ schoologyId: '900001', title: 'Early', url: origin + '/assignment/900001' }], warnings: [], parserVersion: '1.2' } }, content);
+    check('before the student agrees nothing is read or kept', [refused, ensured.why, store.origin, store['nx:scope'], Object.keys(store.items || {}).length, store.lastScan], [['', 'agreement', 'agreement', 'account'], 'agreement', undefined, undefined, 0, undefined]);
+    agreeNow();
+  }
   check('a sync needs to know the school first', (await tell({ type: 'startSync', mode: 'full' })).ok, false);
   await tell({ type: 'scanned', userId: '1', result: { pageType: 'home', course: '', items: [], warnings: [], parserVersion: '1.2' } }, content);
   check('the school is learned from the page you use', store.origin, origin);
@@ -462,7 +471,7 @@ try {
   const own = { id: 'x', url: 'chrome-extension://x/src/app/app.html' };
   const schoologyPage = { id: 'x', tab: { id: 1 }, url: origin + '/home' };
   const saved2 = {}; Object.assign(saved2, store);
-  store['nx:settings'] = { features: { desk: false } };
+  store['nx:settings'] = { onboarded: true, features: { desk: false } };
   store.items = { a1: { schoologyId: 'a1', title: 'Essay', due: '2026-12-21', url: 'u', seenAt: 1 } };
   const contacts = sentToApp.length;
   const off = await tell({ type: 'send', ids: ['a1'], parserVersion: '1', complete: true, warnings: [] });
@@ -471,7 +480,7 @@ try {
   check('Desk off: sending is refused and says why', [off.ok, off.disabled === true || /switched off/.test(off.error || '')], [false, true]);
   check('Desk off: preview and ping are refused', [offPreview.ok, offPing.ok], [false, false]);
   check('Desk off: the app is never contacted', sentToApp.length, contacts);
-  store['nx:settings'] = { features: { desk: true } };
+  store['nx:settings'] = { onboarded: true, features: { desk: true } };
   check('Desk on: contact works again', (await tell({ type: 'native', message: { type: 'ping' } })).ok, true);
 
   // ---- settings and personal data are changed only through validated operations
@@ -528,10 +537,10 @@ try {
   check('a malformed account id is never accepted as an account', (await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:8', text: 'x' }, userId: '../../1' }, schoologyPage)).ok, false);
 
   // ---- grade history is only kept when turned on, and only for observed changes
-  store['nx:settings'] = { features: { desk: true, gradeHistory: false } };
+  store['nx:settings'] = { onboarded: true, features: { desk: true, gradeHistory: false } };
   await tell({ type: 'remember', items: [{ schoologyId: 'g1', title: 'Quiz', courseId: '1', courseName: 'Bio', grade: '8/10', url: 'u' }] });
   check('history off: nothing recorded', ((store['nx:data:school.schoology.com|2'] || {}).history || []).length, 0);
-  store['nx:settings'] = { features: { desk: true, gradeHistory: true } };
+  store['nx:settings'] = { onboarded: true, features: { desk: true, gradeHistory: true } };
   await tell({ type: 'remember', items: [{ schoologyId: 'g1', title: 'Quiz', courseId: '1', courseName: 'Bio', grade: '9/10', url: 'u' }] });
   await tell({ type: 'remember', items: [{ schoologyId: 'g1', title: 'Quiz', courseId: '1', courseName: 'Bio', grade: '9/10', url: 'u' }] });
   const hist = store['nx:data:school.schoology.com|2'].history;
@@ -539,6 +548,7 @@ try {
   await tell({ type: 'remember', items: [{ schoologyId: 'g1', title: 'Quiz', courseId: '1', courseName: 'Bio', grade: '10/10', url: 'u' }] });
   check('a later change records from and to', store['nx:data:school.schoology.com|2'].history.map((e) => [e.from, e.to]), [['', '9/10'], ['9/10', '10/10']]);
   check('erase everything (from the extension page) removes it all and sets safe defaults again', [(await tell({ type: 'nxEraseAll' }, own)).ok, Object.keys(store).filter((k) => k.startsWith('nx:data')).length, store['nx:settings'].features.desk], [true, 0, false]);
+  check('erasing everything takes the agreement with it, and reading stops', [NexusUtil.agreed(store['nx:settings']), (await tell({ type: 'startSync', mode: 'quick' })).why], [false, 'agreement']); agreeNow();
 
   // ---- V1.1.0: automatic first discovery, one run for the whole browser, interruptions and account changes
   for (const k of ['items', 'courses', 'lastSync', 'sync', 'nx:index', 'autoAt', 'needsLogin']) delete store[k];
@@ -601,7 +611,7 @@ try {
 
   // ---- V1.3.0: the grade report, accounts, stale work
   {
-  await tell({ type: 'nxEraseAll' }, own);
+  await tell({ type: 'nxEraseAll' }, own); agreeNow();
   const S1 = 'school.schoology.com|1', gradeKey = 'nx:grades:' + S1;
   const at = (userId) => tell({ type: 'scanned', userId, result: { pageType: 'home', course: '', items: [], warnings: [], parserVersion: '1' } }, { id: 'x', tab: { id: 1 }, url: origin + '/home' });
   const fetches = () => toOffscreen.filter((m) => m.type === 'grades').length;
@@ -696,7 +706,7 @@ try {
     check('a folder that keeps failing is given up after a bounded number of tries', [gone.queue.length, tries <= 3], [0, true]);
   }
   { // ---- V1.3.0: storage is full
-    await tell({ type: 'nxEraseAll' }, own);
+    await tell({ type: 'nxEraseAll' }, own); agreeNow();
     const page = { id: 'x', tab: { id: 1 }, url: origin + '/home' };
     await tell({ type: 'scanned', userId: '1', result: { pageType: 'home', course: '', items: [], warnings: [], parserVersion: '1' } }, page);
     const realSet = window.chrome.storage.local.set;
@@ -746,7 +756,7 @@ try {
     const theirs = (id, value, ms) => Y.merge(fake.saved, [{ key: Y.keyFor(host, id), field: 'done', value, at: [ms, 0, 'desk-1'] }]);
 
     store['nx:scope'] = scope; delete store['nx:locked']; delete store['nx:data:' + scope];
-    store['nx:settings'] = NexusSettings.sanitize({ features: { desk: true } });
+    store['nx:settings'] = NexusSettings.sanitize({ onboarded: true, features: { desk: true } });
     await tick('1001', true);
     app.desk = null;
     check('an app that cannot sync is named, and nothing is turned on', [(await act('preview')).error, data().shared.linked], ['This copy of Nexus Desk cannot sync yet. Update the app.', false]);
@@ -830,7 +840,7 @@ try {
       return { ok: false };
     };
     store['nx:scope'] = scope; delete store['nx:locked']; delete store['nx:data:' + scope];
-    store['nx:settings'] = NexusSettings.sanitize({ features: { desk: true } });
+    store['nx:settings'] = NexusSettings.sanitize({ onboarded: true, features: { desk: true } });
     store['nx:img:' + scope + ':' + idA] = gifA;
     await tell({ type: 'nxOp', name: 'setCourse', args: { id: '7100', patch: { nickname: 'Bio' } } }, own);
     await tell({ type: 'nxDeskSync', action: 'link' }, own); await settle();

@@ -706,6 +706,8 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   }
   {
     const St = NexusSettings;
+    check('reading: a new install has not agreed; someone who finished an earlier welcome has', [NexusUtil.agreed(undefined), NexusUtil.agreed({}), NexusUtil.agreed({ onboarded: true }), NexusUtil.agreed(St.sanitize({ onboarded: true }))], [false, false, true, true]);
+    check('reading: ending the tour without agreeing is not agreeing, nor is a damaged answer', [NexusUtil.agreed(St.merge(St.sanitize({}), { onboarded: true })), NexusUtil.agreed({ onboarded: true, agreement: { v: 'x' } }), NexusUtil.agreed({ onboarded: true, agreement: { v: -1 } })], [false, false, false]);
     check('home layout: new installs get the Day Line, existing students keep courses first', [St.homeLayout(St.sanitize({})), St.homeLayout(St.sanitize({ onboarded: true }))], ['day', 'courses']);
     check('home layout: finishing setup keeps the Day Line, and a choice is kept', [St.homeLayout(St.merge(St.sanitize({}), { onboarded: true })), St.homeLayout(St.merge(St.sanitize({ onboarded: true }), { dashboard: { layout: 'day' } })), St.sanitize({ dashboard: { layout: 'spiral' } }).dashboard.layout], ['day', 'day', '']);
   }

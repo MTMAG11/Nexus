@@ -6,7 +6,11 @@
   let lastSignature = '';
   let timer = null;
 
+  /** Nothing is read before the student has agreed to it (the welcome's first page). */
+  const may = async () => globalThis.NexusUtil.agreed((await chrome.storage.local.get('nx:settings'))['nx:settings']);
+
   async function scan(report = true) {
+    if (!(await may())) return { pageType: 'unsupported', items: [], warnings: [] };
     const result = globalThis.NexusParser.parse(document, location.href);
     const signature = JSON.stringify([result.pageType, result.items, result.warnings]);
     if (report && (signature !== lastSignature)) {
@@ -105,6 +109,10 @@
   // Once per page load, tell the background this page is open. It alone decides whether anything needs reading (one run for the
   // whole browser, never one per tab), and never on pages where a student is taking a test or submitting work.
   if (window.top === window && !/\/(take|submit|dropbox|login|sso|logout)\b|\/assessment\/|\/quiz\//.test(location.pathname)) {
-    setTimeout(() => chrome.runtime.sendMessage({ type: 'nxEnsure', userId: globalThis.NexusScope ? globalThis.NexusScope.detectUser(document) : null }).catch(() => {}), 1500);
+    let told = false;
+    const ensure = async () => { if (told || !(await may())) return; told = true; await chrome.runtime.sendMessage({ type: 'nxEnsure', userId: globalThis.NexusScope ? globalThis.NexusScope.detectUser(document) : null }); };
+    setTimeout(() => ensure().catch(() => {}), 1500);
+    // Agreed while this page is open: reading begins now, not with the next page.
+    chrome.storage.onChanged.addListener((c, area) => { if (area === 'local' && c['nx:settings'] && !told) ensure().then(() => scan()).catch(() => {}); });
   }
 })();

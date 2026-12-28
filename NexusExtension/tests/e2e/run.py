@@ -93,7 +93,7 @@ try:
     clickw = "(()=>{const r=document.getElementById('nexus-ext-welcome').shadowRoot;const b=[...r.querySelectorAll('button')].find(x=>x.textContent.trim()==='%s');if(!b)return false;b.click();return true})()"
     for step in range(8):
         done = False
-        for label in ['Next', 'Finish', 'Done', 'Start using Nexus', 'Get started']:
+        for label in ['Agree and continue', 'Next', 'Finish', 'Done', 'Start using Nexus', 'Get started']:
             if c.ev(s, clickw % label): done = True; break
         time.sleep(0.8)
         if 'nexus-ext-welcome' not in parts(s): break

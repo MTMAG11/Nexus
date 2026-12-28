@@ -80,7 +80,7 @@ try:
     scope = 'test.schoology.com|12345'
     settings = get('nx:settings') or {}
     settings.setdefault('features', {})['desk'] = True
-    settings['onboarded'] = True
+    settings['onboarded'] = True; settings['agreement'] = {'v': 1, 'at': 1}
     put({'nx:settings': settings, 'nx:scope': scope, 'origin': 'https://test.schoology.com',
          'courses': [{'id': '101', 'name': 'AP Biology', 'listed': True}],
          'items': {i: item(i, t) for i, t in [('9001', 'Cell lab'), ('9002', 'Essay draft'), ('9003', 'Problem set')]}})

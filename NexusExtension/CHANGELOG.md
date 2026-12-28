@@ -2,6 +2,17 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## 1.4.14, in development (manifest 1.9.20), not released: on `feature/mobile-alpha`
+
+- **Nothing is read before the student agrees.** The welcome's first page names what Nexus reads, why, and where it goes; "Agree and continue" starts the reading, "Not now" leaves the looks and reads nothing, not even whose account it is. Before, reading began as soon
+  as Schoology was open, while the welcome was still on screen. The Chrome Web Store asks for this since August 2026, also for data that never leaves the browser. Settings › Data and privacy shows the answer and takes it back.
+  New stored value: `agreement` in the settings (`{ v, at }`). Whoever finished the welcome of an earlier version has agreed and notices nothing. A backup never answers for the student, and "Erase everything" takes the answer with it.
+- Two copies of Nexus in one Chrome (a test version and the store's) no longer both dress a page: the second stays away and its popup says how to move over.
+- Course pictures nobody chose show in every theme; 10 of the skins painted over them. A short screen's background fills the window.
+- Hard-to-read small text in 17 themes (found words, class times, week days, one kind of tab) meets 4.5:1. The scales page no longer scrolls sideways on a narrow window.
+- The History page said grade history is "never sent anywhere"; readings do go to Nexus Desk when the student shares grades with it. That page, the two consent texts and the privacy policy now say so. What is shared did not change.
+- New check: `tests/e2e/audit.py` draws every screen in all 48 themes and at three widths, and presses every kind of control once (602), each from the same stored data. A control it cannot reach is a failure.
+
 ## 1.4.13, in development (manifest 1.9.19), not released: on `feature/mobile-alpha`
 
 - An event editor writes only what was changed in it. What another device changed or added while it was open stays; before, saving put the whole old event back. Dragging does the same.

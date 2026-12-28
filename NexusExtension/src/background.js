@@ -636,6 +636,7 @@ async function noteInterrupted() {
 }
 
 async function startSync({ mode = 'full', ids, only }) {
+  if (!(await mayRead())) return { ...NOT_AGREED };
   let stored = await state();
   if (isRunning(stored.sync)) return { ok: false, running: true, error: 'A sync is already running.' };
   if (stored.sync?.running) {
@@ -783,6 +784,10 @@ async function onAlarm() {
   await startSync({ mode: !lastSync?.fullAt || Date.now() - lastSync.fullAt > week ? 'full' : 'quick' });
 }
 
+/** Whether the student agreed to Nexus reading Schoology. Asked at every place where reading begins or something read comes in. */
+const mayRead = async () => NexusUtil.agreed((await chrome.storage.local.get('nx:settings'))['nx:settings']);
+const NOT_AGREED = { ok: false, why: 'agreement', error: 'Nexus reads nothing until you agree to it. Open Nexus to see what it would read.' };
+
 const PAGE_MESSAGES = new Set(['scanned', 'signedOut', 'nxGrades', 'nxAdoptLegacy', 'nxClearCollected', 'nxOp', 'nxCal', 'nxCover', 'nxPicture', 'nxCoverArt', 'nxSnapshot', 'nxFacts', 'nxBackgroundArt', 'nxSweepImages', 'nxSettings', 'openPage', 'nxRefresh', 'nxCancel', 'nxEnsure', 'nxIndex']);
 const OWN_PAGES = new Set(['app/app.html', 'manage.html', 'desk.html']);
 
@@ -795,6 +800,7 @@ const handlers = {
     return { ok: true };
   },
   async scanned({ result: r, userId }, sender) {
+    if (!(await mayRead())) return;
     const who = await trackScope(schoolOrigin(sender.url || sender.tab?.url || ''), userId);
     // Cannot tell whose page this is: do not mix it into anyone's collected list.
     if (who.state === 'uncertain') return;
@@ -858,6 +864,7 @@ const handlers = {
     await ready;
     const origin = schoolOrigin(sender.url || sender.tab?.url || '');
     if (!origin) return { ok: false };
+    if (!(await mayRead())) return { ok: true, started: false, why: 'agreement' };
     const who = await trackScope(origin, userId);
     if (!who.scope || who.state === 'uncertain') return { ok: true, started: false, why: 'account' };
     await useOrigin(origin);
@@ -1298,6 +1305,7 @@ function refreshGrades({ force = false, maxAge = 30 * 60000 } = {}) {
   if (gradesInFlight) return gradesInFlight;
   const run = (async () => {
     await ready;
+    if (!(await mayRead())) return { ...NOT_AGREED };
     const scope = await currentScope();
     const { origin } = await state();
     if (!scope || !origin || new URL(origin).host.toLowerCase() !== scope.split('|')[0]) return { ok: false, why: 'account' };

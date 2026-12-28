@@ -3,8 +3,13 @@ import Foundation
 /// The request/response side of the native messaging host.
 public enum BridgeHost {
     public static let hostName = "com.nexusdesk.bridge"
-    /// Derived from the public key in NexusExtension/manifest.json.
+    /// The extension as it is loaded from a folder or a beta package: derived from the public key in NexusExtension/manifest.json.
     public static let extensionID = "dnbacdgjknkfkiokddeebkfkaeeblbdd"
+    /// The extension from the Chrome Web Store. The store gives it an id of its own with the first upload; until that id is known nobody has it.
+    public static let storeExtensionID: String? = nil
+    /// Everyone who may call, by exact name. Never a pattern.
+    public static var callers: [String] { [extensionID, storeExtensionID].compactMap { $0 }.filter(isExtensionID) }
+    static func isExtensionID(_ id: String) -> Bool { id.count == 32 && id.allSatisfy { ("a"..."p").contains($0) } }
 
     struct Request: Decodable {
         var type: String
