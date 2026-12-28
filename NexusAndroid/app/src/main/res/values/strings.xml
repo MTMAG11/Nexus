@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Nexus</string>
+    <string name="add">New task</string><string name="tasks">Tasks</string><string name="calendar">Calendar</string>
+    <string name="widget">What is on and what is due today</string>
+</resources>

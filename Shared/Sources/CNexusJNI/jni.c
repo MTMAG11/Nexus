@@ -4,6 +4,16 @@
 #include <jni.h>
 #include <string.h>
 
+// Swift 6.4's static runtime was built with a newer C++ library than NDK 28 has, and misses one function: the hash that std::unordered_map uses for pointers and texts. It is used
+// inside this process only and never stored, so any good hash does. Weak: once the NDK brings its own, that one may win. To be removed with the next NDK (docs/android.md).
+__attribute__((weak, visibility("hidden"))) size_t nexus_hash_memory(const void *p, size_t n) __asm__("_ZNSt6__ndk113__hash_memoryEPKvm");
+size_t nexus_hash_memory(const void *p, size_t n) {
+    const unsigned char *b = p; uint64_t h = 0xcbf29ce484222325ull ^ n;
+    for (; n >= 8; n -= 8, b += 8) { uint64_t w; memcpy(&w, b, 8); h = (h ^ w) * 0x9e3779b97f4a7c15ull; h ^= h >> 32; }
+    for (; n; n--) h = (h ^ *b++) * 0x100000001b3ull;
+    h ^= h >> 33; h *= 0xff51afd7ed558ccdull; return h ^ h >> 33;
+}
+
 static JavaVM *vm;
 static jobject host;      // core.Host
 static jmethodID ask;     // byte[] ask(byte[] op, byte[] name, byte[] data), text in UTF-8: null when it is not there; throws to say it failed

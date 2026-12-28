@@ -1,0 +1,1 @@
+{ global: Java_app_nexus_student_core_*; JNI_OnLoad; nexus_*; local: *; };

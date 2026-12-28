@@ -4,9 +4,9 @@ set -euo pipefail; cd "$(dirname "$0")/.."
 eval "$(scripts/android-tools.sh env)"; unset DEVELOPER_DIR; export NEXUS_PORTABLE=1
 port=18434; server=""
 at=/data/local/tmp/nexus-tests; out="$(mktemp -d)"; mine=""
-done_() { adb shell rm -rf $at >/dev/null 2>&1 || true; [ -z "$mine" ] || adb emu kill >/dev/null 2>&1 || true; [ -z "$server" ] || kill "$server" 2>/dev/null || true; rm -rf "$out"; }; trap done_ EXIT
+done_() { adb shell rm -rf $at >/dev/null 2>&1 || true; [ -z "$mine" ] || scripts/android-emulator.sh stop; [ -z "$server" ] || kill "$server" 2>/dev/null || true; rm -rf "$out"; }; trap done_ EXIT
 (cd Shared && "$NEXUS_SWIFT" build --scratch-path .build/android --swift-sdk aarch64-unknown-linux-android28 --build-tests > "$out/build.log" 2>&1) || { grep "error:" "$out/build.log" | sort -u | head -20; exit 1; }
-scripts/android-emulator.sh start && [ ! -f "${TMPDIR:-/tmp}/nexus-emulator.started" ] || mine=1
+adb devices | grep -qE "^emulator-.*device$" || { scripts/android-emulator.sh start; mine=1; }      # one that ran already goes on
 libs="$HOME/Library/org.swift.swiftpm/swift-sdks/swift-6.4.3-RELEASE_android.artifactbundle/swift-android/swift-resources/usr/lib/swift-aarch64/android"
 strip="$(echo "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin/llvm-strip)"; b=Shared/.build/android/debug
 mkdir -p "$out/t/repo/Shared/Tests" "$out/t/lib"

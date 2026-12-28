@@ -41,3 +41,10 @@ Website/site/
 
 # Only the open platforms fetch packages, at exact versions (Shared/Package.swift).
 Shared/Package.resolved
+
+# Nexus for Android
+NexusAndroid/build/
+NexusAndroid/.gradle/
+NexusAndroid/.kotlin/
+NexusAndroid/app/build/
+NexusAndroid/local.properties

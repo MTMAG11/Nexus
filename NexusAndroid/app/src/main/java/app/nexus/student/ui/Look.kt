@@ -1,0 +1,70 @@
+package app.nexus.student.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.nexus.student.core.J
+
+fun hex(s: String?, d: Color = Color.Gray): Color = try { if (s.isNullOrEmpty()) d else Color(android.graphics.Color.parseColor(s)) } catch (_: IllegalArgumentException) { d }
+
+/** A theme as the core worked it out: colours that can be read on this ground, corners, type. Drawn, never decided, here. */
+@Immutable data class Look(val j: J) {
+    val id = j.text("id"); val name = j.text("name"); val chosen = j.text("chosen"); val dark = j.flag("dark")
+    val ground = hex(j.text("ground"), Color(0xfff2f2ef)); val panel = hex(j.text("panel"), Color.White); val raised = hex(j.text("raised"), Color(0xffecebe7))
+    val ink = hex(j.text("ink"), Color(0xff191a1d)); val quiet = hex(j.text("quiet"), Color(0xff5c5f66)); val line = hex(j.text("line"), Color(0xffe0dfda))
+    val accent = hex(j.text("accent"), Color(0xff5550d6)); val onAccent = hex(j.text("onAccent"), Color.White)
+    val danger = hex(j.text("danger")); val warning = hex(j.text("warning")); val positive = hex(j.text("positive"))
+    val corner = j.num("corner", 8.0).toFloat(); val control = j.num("control", 6.0).toFloat(); val border = j.num("border").toFloat()
+    val shadow = j.num("shadow").toFloat(); val hardShadow = j.num("hardShadow").toFloat(); val panels = j.text("panels"); val titles = j.text("titles")
+    val scale = j.num("scale", 1.0).toFloat(); val space = j.num("space", 1.0).toFloat(); val back = j.obj("back")
+    val font = family(j.text("font")); val headingFont = family(j.text("headingFont")); val heading = FontWeight(j.num("heading", 700.0).toInt().coerceIn(400, 800)); val body = FontWeight(j.num("body", 400.0).toInt().coerceIn(400, 600))
+    /** A little rounder than on the web: what a finger touches is larger. */
+    val shape = RoundedCornerShape((if (corner == 0f) 0f else corner + 8).dp)
+    val controlShape = RoundedCornerShape((if (control == 0f) 0f else control + 8).dp)
+    private fun family(n: String): FontFamily = when (n) { "serif", "editorial" -> FontFamily.Serif; "mono", "typewriter", "geneva" -> FontFamily.Monospace; else -> FontFamily.SansSerif }
+}
+val LocalLook = staticCompositionLocalOf { Look(J(org.json.JSONObject())) }
+
+@Composable fun NexusTheme(look: Look, content: @Composable () -> Unit) {
+    val base = if (look.dark) darkColorScheme() else lightColorScheme()
+    val c = base.copy(primary = look.accent, onPrimary = look.onAccent, primaryContainer = look.raised, onPrimaryContainer = look.ink, secondary = look.accent, onSecondary = look.onAccent, secondaryContainer = look.accent.copy(alpha = .16f), onSecondaryContainer = look.ink,
+        tertiary = look.accent, onTertiary = look.onAccent, tertiaryContainer = look.raised, onTertiaryContainer = look.ink, background = look.ground, onBackground = look.ink, surface = look.ground, onSurface = look.ink, surfaceVariant = look.raised, onSurfaceVariant = look.quiet, surfaceTint = look.accent,
+        surfaceContainerLowest = look.ground, surfaceContainerLow = look.panel, surfaceContainer = look.panel, surfaceContainerHigh = look.panel, surfaceContainerHighest = look.raised, surfaceBright = look.panel, surfaceDim = look.ground, inverseSurface = look.ink, inverseOnSurface = look.ground, inversePrimary = look.accent,
+        error = look.danger, onError = look.ground, outline = look.quiet, outlineVariant = look.line)
+    val t = Typography(); fun TextStyle.of(heading: Boolean = false) = copy(fontFamily = if (heading) look.headingFont else look.font, fontWeight = if (heading) look.heading else if (fontWeight == FontWeight.Normal) look.body else fontWeight)
+    val type = Typography(displayLarge = t.displayLarge.of(true), displayMedium = t.displayMedium.of(true), displaySmall = t.displaySmall.of(true), headlineLarge = t.headlineLarge.of(true), headlineMedium = t.headlineMedium.of(true), headlineSmall = t.headlineSmall.of(true),
+        titleLarge = t.titleLarge.of(true), titleMedium = t.titleMedium.of(true), titleSmall = t.titleSmall.of(), bodyLarge = t.bodyLarge.of().copy(letterSpacing = 0.sp), bodyMedium = t.bodyMedium.of().copy(letterSpacing = 0.sp), bodySmall = t.bodySmall.of().copy(letterSpacing = 0.sp), labelLarge = t.labelLarge.of(), labelMedium = t.labelMedium.of(), labelSmall = t.labelSmall.of())
+    val d = LocalDensity.current
+    MaterialTheme(c, typography = type, shapes = MaterialTheme.shapes.copy(small = look.controlShape, medium = look.controlShape)) {
+        CompositionLocalProvider(LocalLook provides look, LocalContentColor provides look.ink, LocalDensity provides Density(d.density, d.fontScale * look.scale), content = content)
+    }
+}
+
+/** A surface in the manner of the theme: a card, a ruled sheet, a window with an edge. */
+fun Modifier.panel(look: Look, color: Color = look.panel): Modifier {
+    val s = look.shape
+    var m = this
+    if (look.hardShadow > 0) m = m.drawBehind { val o = s.createOutline(size, layoutDirection, this); translate(look.hardShadow.dp.toPx(), look.hardShadow.dp.toPx()) { drawOutline(o, look.ink) } }
+    else if (look.shadow > 0) m = m.shadow((look.shadow / 4).coerceIn(1f, 6f).dp, s)
+    if (look.panels == "rule") return m.background(color, s).drawBehind { drawLine(look.ink, Offset.Zero, Offset(size.width, 0f), 1.5.dp.toPx()) }
+    m = m.background(color, s)
+    return if (look.panels == "window" || look.dark && look.border > 0 || look.hardShadow > 0) m.border(BorderStroke(1.dp, if (look.panels == "window" || look.hardShadow > 0) look.ink.copy(alpha = .7f) else look.line), s) else m
+}
+fun Look.title(s: String) = when (titles) { "uppercase" -> s.uppercase(); "command" -> "> $s"; else -> s }

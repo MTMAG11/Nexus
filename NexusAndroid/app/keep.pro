@@ -1,0 +1,2 @@
+-keep class app.nexus.student.core.Native { *; }
+-keep class app.nexus.student.core.Host { byte[] ask(byte[], byte[], byte[]); }

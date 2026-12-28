@@ -1,0 +1,4 @@
+<resources>
+    <style name="Theme.Nexus" parent="android:Theme.Material.Light.NoActionBar"><item name="android:windowBackground">@color/ground</item><item name="android:windowSplashScreenBackground">@color/ground</item></style>
+    <color name="ground">#F2F2EF</color>
+</resources>

@@ -1,0 +1,101 @@
+package app.nexus.student
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import app.nexus.student.core.Core
+import app.nexus.student.core.J
+import app.nexus.student.ui.*
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+class MainActivity : ComponentActivity() {
+    private val n: Nexus by viewModels()
+    private var sample = false
+
+    override fun onCreate(b: Bundle?) {
+        enableEdgeToEdge(); super.onCreate(b)
+        if (BuildConfig.DEBUG) { intent.getStringExtra("now")?.toDoubleOrNull()?.let { Core.stoppedAt = it }; sample = intent.getBooleanExtra("sample", false) }
+        if (b == null) follow(intent)
+        setContent { App(n, if (sample) ({ if (!n.ask("state").has("account")) n.ask("account.sample") }) else null) }
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { snapshotFlow { n.isReady }.first { it }; n.live() } }
+    }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); follow(i) }
+    /** A shortcut, a widget or a reminder opened the app at something. */
+    private fun follow(i: Intent) {
+        i.getStringExtra("ref")?.let { n.go(Tab.Today); n.open(Place.Work(it)) }
+        when (i.getStringExtra("open")) { "add" -> n.sheet = Sheet.Add(i.getStringExtra(Intent.EXTRA_TEXT) ?: ""); "tasks" -> n.go(Tab.Tasks); "calendar" -> n.go(Tab.Calendar); "courses" -> n.go(Tab.Courses); "settings" -> n.open(Place.Settings); "appearance" -> n.open(Place.Appearance); "sharing" -> n.open(Place.Sharing) }
+        if (i.action == Intent.ACTION_SEND && i.type == "text/plain") n.sheet = Sheet.Add((i.getStringExtra(Intent.EXTRA_TEXT) ?: "").take(500))
+    }
+}
+
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable private fun App(n: Nexus, first: (suspend () -> Unit)?) {
+    val dark = isSystemInDarkTheme(); LaunchedEffect(dark) { n.start(dark, first) }
+    val view = LocalView.current; val light = !n.look.dark
+    SideEffect { (view.context as? android.app.Activity)?.window?.let { WindowCompat.getInsetsController(it, view).run { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light } } }
+    NexusTheme(n.look) {
+        val l = LocalLook.current
+        Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
+            Ground(l, Modifier.fillMaxSize())
+            when { n.broken != null -> Nothing("Nexus could not open", n.broken!!, Modifier.align(Alignment.Center)); !n.isReady -> {}; n.account == null -> Welcome(n); else -> Shell(n) }
+            if (n.account == null) Notices(n, Modifier.align(Alignment.BottomCenter))
+        }
+    }
+}
+
+@Composable private fun Shell(n: Nexus) = BoxWithConstraints {
+    val wide = maxWidth >= 720.dp; val l = LocalLook.current; val place = n.path.lastOrNull()
+    BackHandler(place != null || n.tab != Tab.Today) { if (place != null) n.back() else n.tab = Tab.Today }
+    Row(Modifier.fillMaxSize()) {
+        if (wide) NavigationRail(containerColor = l.panel.copy(alpha = .92f), header = { FloatingActionButton({ n.sheet = Sheet.Add() }, containerColor = l.accent, contentColor = l.onAccent, elevation = FloatingActionButtonDefaults.elevation(0.dp)) { Ico(Ic.Plus, "New task", tint = l.onAccent) } }) {
+            Spacer(Modifier.height(12.dp)); for (t in Tab.entries) NavigationRailItem(n.tab == t && place == null, { n.go(t) }, { Mark(t, n) }, label = { Text(t.label) })
+        }
+        Scaffold(Modifier.weight(1f), containerColor = Color.Transparent, contentColor = l.ink, contentWindowInsets = WindowInsets(0),
+            bottomBar = { if (!wide && place == null) NavigationBar(containerColor = l.panel.copy(alpha = .96f), tonalElevation = 0.dp) { for (t in Tab.entries) NavigationBarItem(n.tab == t, { n.go(t) }, { Mark(t, n) }, label = { Text(t.label) }, modifier = Modifier.testTag("tab-${t.name}")) } },
+            floatingActionButton = { if (!wide && place == null) FloatingActionButton({ if (n.tab == Tab.Calendar) n.sheet = Sheet.Event(null, "", n.today) else n.sheet = Sheet.Add() }, containerColor = l.accent, contentColor = l.onAccent) { Ico(Ic.Plus, if (n.tab == Tab.Calendar) "New event" else "New task", tint = l.onAccent) } },
+            snackbarHost = { Notices(n) }) { p ->
+            Box(Modifier.padding(p).consumeWindowInsets(p)) {
+                AnimatedContent(place to n.tab, transitionSpec = { if (targetState.first != null && initialState.first == null) (fadeIn(tween(180)) + slideInHorizontally(tween(220)) { it / 10 }) togetherWith fadeOut(tween(120)) else fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "place") { (p, t) ->
+                    when (p) {
+                        is Place.Work -> Narrow { WorkScreen(p.ref, n) }; is Place.Course -> Narrow { CourseScreen(p.id, n) }; Place.Search -> Narrow { SearchScreen(n) }; Place.Settings -> Narrow { SettingsScreen(n) }; Place.Sharing -> Narrow { SharingScreen(n) }; Place.Appearance -> AppearanceScreen(n); is Place.ArtPiece -> Narrow { ArtScreen(p.ref, n) }
+                        null -> Box(Modifier.statusBarsPadding()) { when (t) { Tab.Today -> TodayScreen(n, wide); Tab.Tasks -> Narrow { TasksScreen(n) }; Tab.Calendar -> CalendarScreen(n, wide); Tab.Courses -> CoursesScreen(n) } }
+                    }
+                }
+            }
+        }
+    }
+    Sheets(n)
+}
+/** Lines of text stay short enough to read on a tablet. */
+@Composable private fun Narrow(content: @Composable () -> Unit) = Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { Box(Modifier.widthIn(max = 760.dp).fillMaxHeight()) { content() } }
+@Composable private fun Mark(t: Tab, n: Nexus) = BadgedBox({ if (t == Tab.Tasks && n.due > 0) Badge(containerColor = LocalLook.current.accent, contentColor = LocalLook.current.onAccent) { Text("${n.due}") } }) { Ico(t.icon, null) }
+
+@Composable private fun Notices(n: Nexus, modifier: Modifier = Modifier) {
+    val s = remember { SnackbarHostState() }; val l = LocalLook.current; val x = n.notice
+    LaunchedEffect(x) { if (x != null) { if (s.showSnackbar(x.text, if (x.undo) "Undo" else null, duration = if (x.undo || x.bad) SnackbarDuration.Long else SnackbarDuration.Short) == SnackbarResult.ActionPerformed) n.act("undo"); if (n.notice == x) n.notice = null } }
+    SnackbarHost(s, modifier) { Snackbar(it, shape = l.controlShape, containerColor = l.ink, contentColor = l.ground, actionColor = l.ground) }
+}

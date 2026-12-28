@@ -1,0 +1,5 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="add" android:icon="@drawable/s_add" android:shortcutShortLabel="@string/add"><intent android:action="android.intent.action.VIEW" android:targetPackage="@string/package_name" android:targetClass="app.nexus.student.MainActivity"><extra android:name="open" android:value="add" /></intent></shortcut>
+    <shortcut android:shortcutId="tasks" android:icon="@drawable/s_tasks" android:shortcutShortLabel="@string/tasks"><intent android:action="android.intent.action.VIEW" android:targetPackage="@string/package_name" android:targetClass="app.nexus.student.MainActivity"><extra android:name="open" android:value="tasks" /></intent></shortcut>
+    <shortcut android:shortcutId="calendar" android:icon="@drawable/s_calendar" android:shortcutShortLabel="@string/calendar"><intent android:action="android.intent.action.VIEW" android:targetPackage="@string/package_name" android:targetClass="app.nexus.student.MainActivity"><extra android:name="open" android:value="calendar" /></intent></shortcut>
+</shortcuts>

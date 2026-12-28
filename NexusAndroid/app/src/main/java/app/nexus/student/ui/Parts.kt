@@ -1,0 +1,110 @@
+package app.nexus.student.ui
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.nexus.student.core.J
+
+@Composable fun Title(text: String, facts: String = "", modifier: Modifier = Modifier, end: @Composable RowScope.() -> Unit = {}) {
+    val l = LocalLook.current
+    Row(modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(l.title(text), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (facts.isNotEmpty()) Text(facts, color = l.quiet, style = MaterialTheme.typography.bodyMedium)
+        }
+        end()
+    }
+}
+@Composable fun IcoButton(i: Ic, label: String, modifier: Modifier = Modifier, tint: Color = LocalLook.current.ink, onClick: () -> Unit) = IconButton(onClick, modifier) { Ico(i, label, Modifier.size(22.dp), tint) }
+
+@Composable fun Head(text: String, count: Int? = null, modifier: Modifier = Modifier, danger: Boolean = false) {
+    val l = LocalLook.current
+    Row(modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 8.dp).semantics(mergeDescendants = true) { heading() }, verticalAlignment = Alignment.CenterVertically) {
+        Text(l.title(text), style = MaterialTheme.typography.titleMedium, color = if (danger) l.danger else l.ink)
+        if (count != null) Text("$count", Modifier.padding(start = 8.dp), color = l.quiet, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+@Composable fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(modifier.fillMaxWidth().padding(horizontal = 12.dp).panel(LocalLook.current).padding(vertical = 4.dp), content = content)
+
+/** Ticked with a press that can be felt; the ring has the course's colour. */
+@Composable fun Tick(done: Boolean, color: Color, label: String, onClick: () -> Unit) {
+    val l = LocalLook.current; val h = LocalHapticFeedback.current; val f by animateFloatAsState(if (done) 1f else 0f, label = "tick"); val fill by animateColorAsState(if (done) l.quiet else color, label = "ring")
+    Box(Modifier.size(48.dp).clip(CircleShape).toggleable(done, label) { if (!done) h.performHapticFeedback(HapticFeedbackType.Confirm); onClick() }, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(22.dp)) {
+            drawCircle(fill, style = androidx.compose.ui.graphics.drawscope.Stroke(1.8.dp.toPx())); if (f > 0) { drawCircle(fill, radius = size.minDimension / 2 * f)
+                val p = androidx.compose.ui.graphics.Path().apply { moveTo(size.width * .29f, size.height * .52f); lineTo(size.width * .44f, size.height * .67f); lineTo(size.width * .72f, size.height * .36f) }; drawPath(p, l.panel, alpha = f, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx(), cap = StrokeCap.Round)) }
+        }
+    }
+}
+private fun Modifier.toggleable(on: Boolean, label: String, onClick: () -> Unit) = clickable(role = Role.Checkbox, onClickLabel = label, onClick = onClick).semantics { contentDescription = label; toggleableState = if (on) androidx.compose.ui.state.ToggleableState.On else androidx.compose.ui.state.ToggleableState.Off }
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable fun WorkRow(w: J, n: Nexus, showsCourse: Boolean = true) {
+    val l = LocalLook.current; val done = w.flag("done"); val ref = w.text("ref"); val color = if (w.has("color")) hex(w.text("color")) else l.quiet; var menu by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().combinedClickable(onClick = { n.open(Place.Work(ref)) }, onLongClick = { menu = true }, onLongClickLabel = "More").padding(start = 4.dp, end = 16.dp).heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
+        Tick(done, color, (if (done) "Mark not done: " else "Mark done: ") + w.text("title")) { n.act("done", "ref" to ref, "done" to !done) }
+        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+            Text(w.text("title"), style = MaterialTheme.typography.bodyLarge, color = if (done) l.quiet else l.ink, textDecoration = if (done) TextDecoration.LineThrough else null, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (w.flag("starred")) Ico(Ic.Starred, "Priority today", Modifier.size(13.dp), l.warning)
+                if (w.flag("missing")) Small("Missing", l.danger, true); if (w.flag("test")) Small("Test", l.ink, true); if (w.flag("high")) Small("High", l.danger, true)
+                if (showsCourse && w.has("course")) { Box(Modifier.size(7.dp).background(color, CircleShape)); Small(w.text("course")) } else if (showsCourse && w.flag("mine")) Small("My task")
+            }
+        }
+        if (w.has("due")) Text(w.text("due"), Modifier.padding(start = 10.dp), color = if (w.flag("late")) l.danger else l.quiet, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+        Box { WorkMenu(w, n, menu) { menu = false } }
+    }
+}
+@Composable fun Small(t: String, color: Color = LocalLook.current.quiet, strong: Boolean = false) = Text(t, color = color, style = MaterialTheme.typography.bodySmall, fontWeight = if (strong) FontWeight.SemiBold else null, maxLines = 1, overflow = TextOverflow.Ellipsis)
+
+@Composable fun WorkMenu(w: J, n: Nexus, open: Boolean, close: () -> Unit) {
+    val ref = w.text("ref"); val today = n.today
+    DropdownMenu(open, close) {
+        fun go(what: String, vararg a: Pair<String, Any?>) { close(); n.act(what, "ref" to ref, *a) }
+        Choice(if (w.flag("starred")) "Not today’s priority" else "Today’s priority", Ic.Star) { go("star", "on" to !w.flag("starred")) }
+        if (w.flag("mine")) {
+            Choice("Move to today", Ic.Calendar) { go("move", "day" to today.toString()) }; Choice("Move to tomorrow", Ic.Next) { go("move", "day" to today.plusDays(1).toString()) }; Choice("Edit", Ic.Edit) { close(); n.sheet = Sheet.Task(ref) }
+            Choice("Delete", Ic.Trash, LocalLook.current.danger) { go("delete") }
+        }
+    }
+}
+@Composable fun Choice(t: String, i: Ic?, color: Color = LocalLook.current.ink, onClick: () -> Unit) = DropdownMenuItem({ Text(t, color = color) }, onClick, leadingIcon = i?.let { { Ico(it, null, Modifier.size(20.dp), color) } })
+
+/** One line of settings: a name, what it is now, and what a touch does. */
+@Composable fun Line(title: String, sub: String? = null, icon: Ic? = null, onClick: (() -> Unit)? = null, color: Color = LocalLook.current.ink, end: @Composable () -> Unit = {}) {
+    val l = LocalLook.current
+    Row(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) Ico(icon, null, Modifier.padding(end = 16.dp).size(22.dp), if (color == l.ink) l.quiet else color)
+        Column(Modifier.weight(1f)) { Text(title, color = color, style = MaterialTheme.typography.bodyLarge); if (!sub.isNullOrEmpty()) Text(sub, color = l.quiet, style = MaterialTheme.typography.bodyMedium) }
+        end()
+    }
+}
+@Composable fun SwitchLine(title: String, on: Boolean, sub: String? = null, set: (Boolean) -> Unit) = Row(Modifier.fillMaxWidth().clickable(role = Role.Switch) { set(!on) }.semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.bodyLarge); if (sub != null) Text(sub, color = LocalLook.current.quiet, style = MaterialTheme.typography.bodyMedium) }; Switch(on, null)
+}
+/** Choices in a row that slides. */
+@Composable fun Chips(all: List<Pair<String, String>>, on: String, modifier: Modifier = Modifier, set: (String) -> Unit) = Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val l = LocalLook.current
+    for ((id, name) in all) { val s = id == on; Box(Modifier.heightIn(min = 36.dp).clip(l.controlShape).background(if (s) l.accent else l.panel).selectable(s, role = Role.Tab) { set(id) }.padding(horizontal = 14.dp, vertical = 8.dp), contentAlignment = Alignment.Center) { Text(name, color = if (s) l.onAccent else l.ink, style = MaterialTheme.typography.labelLarge, maxLines = 1) } }
+}
+@Composable private fun Modifier.selectable(on: Boolean, role: Role, f: () -> Unit) = clickable(remember { MutableInteractionSource() }, ripple(), role = role, onClick = f).semantics { selected = on }
+@Composable fun Nothing(title: String, sub: String = "", modifier: Modifier = Modifier, action: @Composable () -> Unit = {}) = Column(modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text(title, style = MaterialTheme.typography.titleLarge); if (sub.isNotEmpty()) Text(sub, color = LocalLook.current.quiet, textAlign = androidx.compose.ui.text.style.TextAlign.Center); action()
+}
