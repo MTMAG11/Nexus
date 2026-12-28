@@ -10,7 +10,7 @@ Last updated: 2026-12-28, with extension 1.4.14.1, on `main`.
 
 - **`main` is the only branch**, and holds everything (owner, 2026-12-28). `feature/mobile-alpha` was merged and deleted, its worktree removed. Work that must not reach the owner's daily extension half done gets a short-lived worktree.
 - **Nothing is published, tagged or distributed.** The first public release will be **Extension 1.5.0**, before Desk and Mobile and without waiting for them. The number is given when the owner says so, not before.
-- **Versions in development:** extension 1.4.14.1 (manifest 1.9.21); Desk 1.5.0 and Mobile 0.8.4, one build counter (62). Before a build goes on a device: `scripts/version.py build "why"` (installing on the phone ends its sign-in; one touch on the Google account brings it back). `docs/versioning.md`.
+- **Versions in development:** extension 1.4.14.1 (manifest 1.9.21); Desk 1.5.0 and Mobile 0.8.5, one build counter (63). Before a build goes on a device: `scripts/version.py build "why"` (installing on the phone ends its sign-in; one touch on the Google account brings it back). `docs/versioning.md`.
 - **Before the store:** `NexusExtension/store/release-checklist.md` says what is done and what only the owner can do. The store gives its own extension ID; Desk answers exact IDs only (`BridgeHost.callers`).
 - **The owner's machines:** Chrome loads `NexusExtension/` of the main checkout every day: never ask to Remove it; Reload. The stable Desk is **1.4.3 (build 20)**; beside it Nexus Desk Dev with data of its own (`NexusDesk-Live`).
   On the phone: Nexus Dev, Enhanced Schoology (both in use, neither to be removed) and Nexus One Dev. Three is all a free Apple account allows. Private copies in `~/NexusBackups`.
@@ -70,6 +70,7 @@ Last updated: 2026-12-28, with extension 1.4.14.1, on `main`.
 - A Desk row that has buttons of its own gives `rowAction` its name, or VoiceOver's press on "Complete" opens the editor.
 - A developer's build writes `Library/Application Support/Nexus/page-shapes.txt` after a reading: how up to six pages without a found description are built, elements and lengths only, no text. `reminders-shown.txt` beside it: kinds and times of reminders.
 - Answers to a notification finish on the main thread (`Reminders.swift`): the `async` forms ended the app when it had been closed.
+- A value stamped 0 is a default, nobody's choice. What was chosen here before anything was connected has no stamp at all: `LookSync.keepChoices` writes it down before a default arrives. A new kind of look that has defaults must be named there.
 - `nx:look` holds only sync stamps; the looks are in the backup. A restore does not push looks until they are changed (intended).
 - History was rewritten once (messages only) on 2026-12-18: `history-rewrite-2026-12-18.md`. Never again without the owner.
 
@@ -78,7 +79,7 @@ Last updated: 2026-12-28, with extension 1.4.14.1, on `main`.
 ## Checking
 
 - Which suites, and how: `development.md` (Mac and extension), `mobile.md` (phone). Invented data everywhere; the invented school is `NexusMobile/lab`. Counts of past runs are in the development log.
-- Before any version ships: every `tests/e2e/*.py` in real Chrome, `update.py` from every earlier package, Shared in four time zones, Desk's tests and a Release build, the phone suite, Nexus One's tests, three devices together, both upgrade checks.
+- Before any version ships: every `tests/e2e/*.py` in real Chrome, `update.py` from every earlier package, Shared in four time zones, Desk's tests and a Release build, the phone suite, Nexus One's tests, three devices together, both upgrade checks (`NexusMobile/scripts/upgrade-check.sh`).
 - GitHub's Mac needs seconds for each step of a web page. The tests wait longer there (`PATIENCE`), for the same things; a limit that ran out there says something about the machine first.
 - GitHub has few Macs to give. A grey run there means none was free, not a failure; the Result job says which. Touch tests run on this Mac only.
 - Not more than two simulators beside each other, and Chrome alone: with three, builds and Chrome at once this Mac reached a load of 230 and tests failed by time.

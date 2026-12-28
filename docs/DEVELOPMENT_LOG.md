@@ -871,3 +871,11 @@ Prompt: the same brief: `main` as the only permanent branch, a full readiness au
 - **`main` is the only branch.** `feature/mobile-alpha` was merged by fast-forward and deleted, its worktree removed.
 - **Correction to the entry above:** the phone suite was 57 of 58 screen tests, not 58 of 59.
 - **Baselines** for the three products are in `performance.md`, with the script that makes them. Nothing wasteful was found: no memory left behind, the worker sleeps, Desk wakes less than once a second. The first two versions of the script measured the wrong thing (a hidden browser's ten frames a second; "idle" while the background reading went on).
+
+## 2026-12-28, afternoon: what the last checks found (Claude Opus 5.6, Claude Code)
+
+- **A chosen course colour or picture could be replaced by a default** (Mobile 0.8.5, Desk with it, build 63). A course dressed on the phone or in Desk before the extension was ever connected had no record of being a choice. The first connection brought the extension's defaults, and they took its place.
+  The upgrade check from build 62 to the combined app showed other colours in two courses; those two were made up by Nexus and may change, but nothing protected a chosen one either. The choice is now written down before a default can arrive; a real choice in the extension still wins.
+  `testAChoiceMadeBeforeTheFirstConnectionIsNotReplacedByADefault` failed before. The upgrade check now dresses a course in the older app and expects it untouched.
+- **Classes hidden on Home in a narrow window** (extension 1.4.14.1): on a day when nothing was due, the class list kept a fixed height and later classes lay under the course cards. Seen by looking at pictures; `audit.py` had walked past it and now notices anything that sticks out below its box.
+- **Two failures that were the tests':** `update.py` left out the agreement that 1.4.14 stores, so the student of the test had never agreed; `run.py` failed four checks while a simulator started beside three browsers (load 168) and passed 62 of 62 alone.

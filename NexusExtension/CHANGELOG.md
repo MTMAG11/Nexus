@@ -4,6 +4,10 @@ Beta packages are built locally, kept in `beta-builds/` (not in Git) and not pub
 
 ## 1.4.14.1, 2026-12-28 (manifest 1.9.21), beta package, not released
 
+Package: `beta-builds/Nexus-Extension-1.4.14.1-beta.zip` from commit `8d3fc94`, 7,396,581 bytes,
+SHA-256 `e3f2c9333d7145ada6fdb521363176f39d9bc66dc53207427883bfa35c83694c`. Manifest key kept. Not published or distributed.
+On these files: the suite, `audit.py` (969 screens, 602 controls), every real Chrome script that runs without Desk, upgrades from all 29 earlier betas, 0 failures. The three scripts with Desk and two browsers ran on 1.4.14.
+
 - In a narrow window on a day when nothing was due, Home's class list kept the height it has beside each other: later classes lay under the course cards and room numbers were cut. Every class shows now. The same in the theme preview.
 - `tests/e2e/audit.py` notices anything that sticks out below its box.
 
