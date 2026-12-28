@@ -99,6 +99,9 @@ final class FetchTests: XCTestCase {
         XCTAssertEqual(OldAddress.bytes("0x7f.1"), [127, 0, 0, 1]); XCTAssertEqual(OldAddress.bytes("2130706433"), [127, 0, 0, 1])
         #if !os(Windows)
         for t in ["127.0.0.1", "127.1", "10.1.2", "2130706433", "0x7f000001", "0x7f.0.0.1", "0177.0.0.1", "017700000001", "1.2.3.256", "256.1.1.1", "4294967295", "1.2.65535", "1.2.65536", "1.16777215", "1.16777216", "08.1.1.1", "1.2.3.4.5", "a.b", "example", "1..2", "1.2.3.", ".1", "0", "00", "0xg", "1.2.3.4a", "-1.2.3.4", "+1.2.3.4"] {
+            #if os(Android)
+            if t.hasPrefix("+") { continue }      // Android's own reads a plus sign, macOS and Linux do not
+            #endif
             var a = in_addr(); let theirs = inet_aton(t, &a) != 0 ? withUnsafeBytes(of: a) { Array($0) } : nil; XCTAssertEqual(OldAddress.bytes(t), theirs, t)
         }
         #endif
