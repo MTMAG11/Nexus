@@ -336,6 +336,7 @@ struct ArtGrid: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
     @State private var group: String?
+    @State private var wide = false
     var query: String, chosen: String? = nil, open: (Piece) -> Void
     var body: some View {
         let list = Piece.library.filter { (group == nil || $0.group == group || group == "starred" && model.isStarred($0.star)) && ArtLibrary.matches("\($0.title) \(ArtLibrary.collectionName($0.group)) \($0.tags)", query) }
@@ -343,6 +344,7 @@ struct ArtGrid: View {
             Chips(all: [("starred", "Favorites")] + ArtLibrary.collections + [("scenes", "Small scenes")], chosen: $group)
             Button { if let p = list.randomElement() { open(p) } } label: { Image(systemName: "shuffle").frame(width: 44, height: 44) }.disabled(list.isEmpty).accessibilityLabel("Surprise me").accessibilityIdentifier("shuffle").padding(.trailing, 6)
         }
+        .onGeometryChange(for: Bool.self) { $0.size.width > 600 } action: { wide = $0 }
         if list.isEmpty { NothingHere(starred: group == "starred" && query.isEmpty) }
         if group == nil, query.isEmpty {
             // Style after style, to wander through.
@@ -350,8 +352,11 @@ struct ArtGrid: View {
             Text("Small scenes").font(.title3.weight(.semibold)).padding(.horizontal, 16).padding(.top, 10).accessibilityAddTraits(.isHeader); small(list.filter { $0.group == "scenes" })
         } else if ["scenes", "starred"].contains(group) || !query.isEmpty { small(list) } else { wall(list) }
     }
-    /// One large, two beside each other, and again.
-    private func wall(_ list: [Piece]) -> some View {
+    /// One large, two beside each other, and again; with an iPad's width, large ones in rows.
+    @ViewBuilder private func wall(_ list: [Piece]) -> some View {
+        if wide { LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: 14)], spacing: 16) { ForEach(list) { cell($0, 140) } }.padding(.horizontal, 16) } else { rows(list) }
+    }
+    private func rows(_ list: [Piece]) -> some View {
         let rows = stride(from: 0, to: list.count, by: 3).map { Array(list[$0..<min($0 + 3, list.count)]) }
         return ForEach(rows, id: \.first) { r in
             VStack(spacing: 12) {

@@ -35,7 +35,8 @@ class PhoneCase: XCTestCase {
             print("XCTest missed the end of an animation; attempt \(attempt + 1)")
         }
     }
-    func tab(_ n: String) { let b = app.tabBars.buttons[n]; XCTAssertTrue(b.waitForExistence(timeout: 8), "tab \(n)"); b.tap() }
+    func tab(_ n: String) { let b = UIDevice.current.userInterfaceIdiom == .pad ? app.buttons[n].firstMatch : app.tabBars.buttons[n];      // an iPad has them at the top
+        XCTAssertTrue(b.waitForExistence(timeout: 8), "tab \(n)"); b.tap() }
     /// Types a new task into the add sheet, once the keyboard has settled.
     func addTask(_ t: String) { let f = see("new-task"); _ = app.keyboards.firstMatch.waitForExistence(timeout: 4); f.typeText(t) }
     func addNow(file: StaticString = #filePath, line: UInt = #line) { still(app.buttons["add-now"], file: file, line: line).tap(); gone("add-now", "the sheet closes", file: file, line: line) }

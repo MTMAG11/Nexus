@@ -9,7 +9,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 export DEVELOPER_DIR="${DEVELOPER_DIR:-$(ls -d /Applications/Xcode*.app/Contents/Developer | tail -1)}"
-A="${LARGE:-iPhone 18 Pro Max}"; B="${SMALL:-iPhone 17e}"; C="${USUAL:-iPhone 18 Pro}"; LIMIT="${LIMIT:-2400}"; export SCHEME="${SCHEME:-NexusMobile}"
+A="${LARGE:-iPhone 18 Pro Max}"; B="${SMALL:-iPhone 17e}"; C="${USUAL:-iPhone 18 Pro}"; D="${PAD:-iPad Air 11-inch (M4)}"; LIMIT="${LIMIT:-2400}"; export SCHEME="${SCHEME:-NexusMobile}"
 case "$SCHEME" in NexusMobile) UI=NexusMobileUITests;; NexusOne) UI=OneUITests; export LAB=1;; *) UI=EnhancedUITests;; esac
 mkdir -p out; fail=0; say() { echo "$(date +%H:%M:%S)  $*"; }
 # The extension inside these apps knows the invented school only when it was made for it. Without this every test of it fails and seems a real fault.
@@ -71,5 +71,6 @@ else
   rm -rf /tmp/nexus-mobile-pair /tmp/nexus-mobile-pair-code.txt; mkdir -p /tmp/nexus-mobile-pair      # this test's own folder, invented data only
   # The phone that shows the code has to be open to answer it, so these two run at once.
   run pair-1 "$A" PairTests/testFirst & p1=$!; run pair-2 "$B" PairTests/testSecond || fail=1; wait $p1 && run pair-3 "$A" PairTests/testFirstAgain || fail=1
+  boot "$D"; run pad "$D" PadTests AppearanceTests/testTheWholeLibraryScrolls AppearanceTests/testThemeIsKept || fail=1      # skipped everywhere but on an iPad, so it needs one
 fi
 say "$([ $fail = 0 ] && echo "ALL PASSED" || echo "SOMETHING FAILED: see NexusMobile/out/")"; exit $fail

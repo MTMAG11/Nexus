@@ -31,7 +31,7 @@ struct TodayScreen: View {
             .toolbar { ToolbarItemGroup(placement: .topBarTrailing) { InboxButton(); Button { model.openSettings() } label: { Image(systemName: "person.crop.circle") }.accessibilityLabel("Account and settings").accessibilityIdentifier("settings") } }
             .safeAreaInset(edge: .bottom) { AddBar { adding = true } }
         }
-        .sheet(isPresented: Bindable(model).showsSettings) { SettingsScreen().onAppear { model.settingsAreUp = true }.onDisappear { model.settingsAreUp = false } }
+        .sheet(isPresented: Bindable(model).showsSettings) { SettingsScreen().onAppear { model.settingsAreUp = true }.onDisappear { model.settingsAreUp = false }.presentationSizing(.page) }      // an iPad has room for the galleries; a phone looks the same
         .sheet(isPresented: $adding) { AddTaskSheet() }
     }
     @ViewBuilder private func lists(_ sections: [WorkSection], _ groups: [WorkSection.Kind: [WorkEntry]], _ soon: [WorkEntry]) -> some View {
