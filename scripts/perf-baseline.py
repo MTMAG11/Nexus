@@ -175,7 +175,7 @@ def wake(pid, seconds=10):
     return round(int(re.sub(r'\D', '', n[1]) or 0) / seconds, 1) if len(n) > 1 else None
 
 def mobile():
-    name, ident = os.environ.get('DEVICE', 'iPhone 17e'), 'com.nexusdesk.mobile'; app = REPO + '/NexusMobile/DD/Build/Products/Debug-iphonesimulator/NexusMobile.app'
+    name, ident = os.environ.get('DEVICE', 'iPhone 18 Pro'), 'com.nexusdesk.mobile'; app = REPO + '/NexusMobile/DD/Build/Products/Debug-iphonesimulator/NexusMobile.app'
     if not os.path.exists(app): app = next((os.path.join(d, x) for d, xs, _ in os.walk(REPO + '/NexusMobile/DD/Build/Products') for x in xs if x == 'NexusMobile.app' or x == 'Nexus Mobile.app'), None)
     if not app: raise SystemExit('Build it first: make mobile-test')
     dev = next(d for l in json.loads(sh('xcrun', 'simctl', 'list', 'devices', 'available', '-j'))['devices'].values() for d in l if d['name'] == name); u = dev['udid']; mine = dev['state'] != 'Booted'

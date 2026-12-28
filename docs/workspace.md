@@ -17,12 +17,13 @@ Two more, with a reason of their own:
 
 | | Made by | Tidy |
 |---|---|---|
-| `NexusMobile/out/*.xcresult`, `shots-*`, `unrest-*`, `upgrade-*` | the test scripts | When a milestone is pushed |
+| `NexusMobile/out/*.xcresult`, `shots-*`, `unrest-*`, `upgrade-*` | the test scripts | At once for result files; the rest when a milestone is pushed |
 | `NexusMobile/DD`, `DD-device`, `NexusDesk/build` | builds | When space is needed; the next build takes some minutes longer |
 | `Shared/.build` | `swift test` | Same |
 | Xcode's `DerivedData/Nexus*` | Xcode | When the project it names is gone |
 
-`make tidy` removes the first row and nothing else.
+`make tidy` removes the first row, temporary folders of tests that no longer run, and the wallpaper pictures the shut-down simulator hoards. `scripts/storage.sh deep`
+removes the builds as well. The rules are in [AGENTS.md](../AGENTS.md), "Disk space and simulators".
 
 ## Before anything is moved or removed
 
@@ -61,3 +62,9 @@ The worktree `~/Github/Nexus-Mobile` was removed on 2026-12-28 after its branch 
 Work that must not reach the owner's daily extension half done gets a short-lived worktree beside this folder; it goes, with its branch, when merged.
 
 Three files in `~/Downloads` are the owner's own (`nexus-backup-before.json`, `-after.json`, `nexus-desk-snapshot-2026-12-17.json`). The first two lie in `~/NexusBackups` as well, the third nowhere else: not to be deleted.
+
+## Cleaned on 2026-12-28, when the disk was full
+
+14.6 GB were free of 494. Removed: eleven of twelve simulators (invented data only, looked at first), 45 GB of wallpaper pictures inside the one that stays, 1,679
+browser profiles and other leftovers of tests in the temporary folder, support files for an iOS the phone no longer runs (27.0.1), old builds and test
+results. Backups, beta packages, the stash, signing and Desk Dev's data were not touched. The scripts now clean up after themselves.

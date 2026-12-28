@@ -1,4 +1,24 @@
 import json, os, subprocess, sys, time, tempfile, base64, select, shutil, atexit, signal
+# Everything a script writes to a temporary place goes into one folder of its own, which is removed however the script ends: done, failed, cut off
+# or out of time. After a hard kill the next script (or scripts/storage.sh) removes it. Left alone, such profiles once came to 47 GB.
+def _alive(pid):
+    try: os.kill(pid, 0); return True
+    except ProcessLookupError: return False
+    except OSError: return True
+def _room():
+    for n in os.listdir('/tmp'):
+        old = n[2:].split('-')[0] if n.startswith('nx') and '-' in n else ''
+        if old.isdigit() and not _alive(int(old)): shutil.rmtree('/tmp/' + n, ignore_errors=True)
+    room = tempfile.mkdtemp(prefix='nx%d-' % os.getpid(), dir='/tmp'); tempfile.tempdir = os.environ['TMPDIR'] = room; return room
+ROOM = _room()
+def leave(owner=os.getpid()):
+    if os.getpid() != owner: return      # a copy of this process, started for a moment to become another program
+    for _ in range(20):                  # a browser that was just ended may still be writing
+        shutil.rmtree(ROOM, ignore_errors=True)
+        if not os.path.exists(ROOM): return
+        time.sleep(.1)
+atexit.register(leave)                   # registered first, so it runs last, after the browsers are gone
+for _s in (signal.SIGTERM, signal.SIGHUP): signal.signal(_s, lambda n, _: sys.exit(128 + n))
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 class CDP:
     def __init__(self, profile, extra=()):
@@ -15,7 +35,7 @@ class CDP:
         atexit.register(self._kill)
         deadline = int(os.environ.get('NEXUS_TEST_DEADLINE', '1500'))
         if deadline and hasattr(signal, 'SIGALRM'):
-            def late(*_): print('TIMEOUT: test run exceeded %d s' % deadline, flush=True); self._kill(); os._exit(124)
+            def late(*_): print('TIMEOUT: test run exceeded %d s' % deadline, flush=True); self._kill(); leave(); os._exit(124)
             signal.signal(signal.SIGALRM, late); signal.alarm(deadline)
         self.w = a_w; self.r = b_r; self.buf = b''; self.id = 0; self.events = []
     def send(self, method, params=None, session=None, timeout=30):

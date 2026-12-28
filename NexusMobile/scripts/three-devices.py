@@ -2,14 +2,14 @@
 """The whole chain: real Chrome with the extension, the real Nexus Desk app and Nexus Mobile in a simulator, sharing one invented student.
 Everything lives in throwaway folders (/tmp/nexus-three and a temporary Chrome profile with its own bridge registration). Your Chrome, its extension
 and your Nexus Desk data are never read or written. Needs a Debug build of Desk and a test build of Mobile (scripts/sim-test.sh makes that).
-Usage: python3 -I NexusMobile/scripts/three-devices.py ["iPhone 17e"]
+Usage: python3 -I NexusMobile/scripts/three-devices.py ["<simulator>"]
 """
 import sys, os, json, time, shutil, subprocess, tempfile, sqlite3, signal
 sys.dont_write_bytecode = True
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))
 sys.path.insert(0, REPO + '/NexusExtension/tests/e2e')
 from cdp import CDP
-PHONE = sys.argv[1] if len(sys.argv) > 1 else 'iPhone 17e'
+PHONE = sys.argv[1] if len(sys.argv) > 1 else 'iPhone 18 Pro'
 APP = REPO + '/NexusDesk/build/DerivedData/Build/Products/Debug/Nexus Desk Dev.app'
 ROOT = '/tmp/nexus-three'; shutil.rmtree(ROOT, ignore_errors=True)
 home, folder, profile, ext_dir = ROOT + '/desk', ROOT + '/folder', ROOT + '/profile', ROOT + '/extension'
@@ -40,7 +40,7 @@ def records(kind):
 def done(): return sorted(a['title'] for a in records('assignment') if a.get('completedAt') is not None)
 def phone(test):
     env = dict(os.environ, LABEL='three-' + test, NOBUILD='1', LIMIT='480')     # room for XCTest's minute of waiting
-    r = subprocess.run([REPO + '/NexusMobile/scripts/sim-test.sh', 'only', PHONE, 'TrioTests/' + test], env=env, capture_output=True, text=True); print(r.stdout[-900:]); return r.returncode == 0
+    r = subprocess.run([REPO + '/NexusMobile/scripts/sim-test.sh', 'only', 'TrioTests/' + test], env=env, capture_output=True, text=True); print(r.stdout[-900:]); return r.returncode == 0
 
 desk = None
 def open_desk():
@@ -104,5 +104,5 @@ try:
     check('nothing was doubled', len(records('assignment')) == 3 and len(records('course')) == 1, (len(records('assignment')), len(records('course'))))
 finally:
     if desk: desk.terminate()
-    c.close()
+    c.close(); shutil.rmtree(ROOT, ignore_errors=True)
 print('RESULT: %d checks, %d failures' % (len(results), results.count(False))); sys.exit(1 if results.count(False) else 0)

@@ -95,7 +95,7 @@ Everything is committed; resume here, then rewrite this file.
 - Before any version ships: every `tests/e2e/*.py` in real Chrome, `update.py` from every earlier package, Shared in four time zones, Desk's tests and a Release build, the phone suite, Nexus One's tests, three devices together, both upgrade checks (`NexusMobile/scripts/upgrade-check.sh`).
 - GitHub's Mac needs seconds for each step of a web page. The tests wait longer there (`PATIENCE`), for the same things; a limit that ran out there says something about the machine first.
 - GitHub has few Macs to give. A grey run there means none was free, not a failure; the Result job says which. Touch tests run on this Mac only.
-- Not more than two simulators beside each other, and Chrome alone: with three, builds and Chrome at once this Mac reached a load of 230 and tests failed by time.
+- One simulator, the iPhone 18 Pro, one test after the other (AGENTS.md, "Disk space and simulators"). With three simulators, builds and Chrome at once this Mac reached a load of 230 and tests failed by time.
 - Real-Chrome scripts side by side each need a port: `NEXUS_E2E_PORT`. A page read with `--dump-dom` draws no frames, so nothing about playing or loading while scrolling can be tested there.
 - Touch tests sometimes wait a minute for nothing. That is XCTest missing the end of an animation, not the app (caught with a debugger); the run passes with a longer limit.
 - Test data for Desk: `NEXUSDESK_DEMO=1`, `NEXUSDESK_HOME`, `NEXUSDESK_LOOK`, `NEXUSDESK_NOW`, pictures with `NEXUSDESK_SHOTS`. New Swift files there: `NexusDesk/scripts/add-source.py`.

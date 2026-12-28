@@ -11,13 +11,13 @@ help:
 	@echo "make desk-dev      build and open Nexus Desk on separate development data"
 	@echo "make ext-test      NexusExtension/scripts/test.sh"
 	@echo "make ext-package   zip the extension into NexusExtension/build"
-	@echo "make mobile-test   Nexus Mobile: all its tests on three simulators (iPhone 17e, 18 Pro, 18 Pro Max)"
+	@echo "make mobile-test   Nexus Mobile: all its tests on the one simulator (iPhone 18 Pro)"
 	@echo "make mobile-run    Nexus Mobile: build and open in a simulator, with an invented student"
 	@echo "make mobile-open   Nexus Mobile: make the Xcode project and open it"
 	@echo "make mobile-try    both phone apps in one simulator, on invented data, ready to touch"
 	@echo "make mobile-check  what is ready and missing for your own iPhone"
 	@echo "make mobile-phone  Nexus Mobile: build and install on your own iPhone (needs NexusMobile/device.local)"
-	@echo "make tidy          remove old results and pictures of the phone's tests (docs/workspace.md)"
+	@echo "make tidy          remove what tests left behind; scripts/storage.sh deep removes builds too (docs/workspace.md)"
 test: check desk-test ext-test
 mobile-test:
 	cd NexusMobile && python3 -I scripts/test-device.py

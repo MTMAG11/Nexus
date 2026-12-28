@@ -6,6 +6,7 @@
 # ONLY="run grades" runs just those; ONLY=" " with a betas folder runs the upgrades alone.
 # The Desk checks need a Release build of Nexus Desk (see NexusDesk/docs/verification.md).
 cd "$(dirname "$0")/../.."
+../scripts/storage.sh check || exit 3
 OUT="${1:?screenshot folder}"; BETAS="${2:-}"; mkdir -p "$OUT"
 export NEXUS_TEST_DEADLINE="${NEXUS_TEST_DEADLINE:-600}"
 fail=0
@@ -19,7 +20,7 @@ done
 if [ -n "$BETAS" ]; then
   NEW="build/nexus-extension-$(python3 -I -c "import json;print(json.load(open('../version.json'))['extension']['public'])").zip"   # the package of the current version, never a stale one
   [ -f "$NEW" ] || { echo "no package $NEW: run scripts/test.sh first"; exit 1; }
-  # Each upgrade has a browser, a profile and a folder of its own, so several run at once (UPGRADES, default 4). Whole logs stay in <folder>/upgrades.
+  # Each upgrade has a browser, a profile and a folder of its own, so several can run at once (UPGRADES=4); one after the other unless asked. Whole logs stay in <folder>/upgrades.
   export NEW LOGS="$OUT/upgrades"; rm -rf "$LOGS"; mkdir -p "$LOGS"
   one() { n="$(basename "$1" .zip)"; mkdir -p "$LOGS/$n"
     MV="$(python3 -I -c "import zipfile,json,sys;print(json.load(zipfile.ZipFile(sys.argv[1]).open('manifest.json'))['version'])" "$1")"
@@ -27,7 +28,7 @@ if [ -n "$BETAS" ]; then
     grep -q "RESULT" "$LOGS/$n.log" || { echo "NEVER REACHED ITS RESULT" >> "$LOGS/$n.log"; [ $rc != 0 ] || rc=9; }
     echo "$rc" > "$LOGS/$n.rc"; echo "=== update from $n (manifest $MV): exit $rc  $(grep -E 'FAIL|RESULT|Traceback|TIMEOUT|NEVER' "$LOGS/$n.log" | tr '\n' ' ' | cut -c1-600)"; }
   export -f one
-  ls "$BETAS"/Nexus-Extension-*-beta*.zip | tr '\n' '\0' | xargs -0 -n1 -P "${UPGRADES:-4}" bash -c 'one "$0"'
+  ls "$BETAS"/Nexus-Extension-*-beta*.zip | tr '\n' '\0' | xargs -0 -n1 -P "${UPGRADES:-1}" bash -c 'one "$0"'
   want=$(ls "$BETAS"/Nexus-Extension-*-beta*.zip | wc -l | tr -d ' '); good=$(cat "$LOGS"/*.rc 2>/dev/null | grep -c '^0$'); echo "=== upgrades: $good of $want passed"; [ "$good" = "$want" ] || fail=1
 fi
 echo "=== ALL DONE, $([ $fail = 0 ] && echo passed || echo FAILED)"; exit $fail

@@ -22,6 +22,8 @@ Battery itself was not measured: the phone was charging by the cable that measur
 
 Most of the growth comes early: in the longer run (8 minutes) it was 29.7 MB after 2,368 screens and 30.5 after 6,656. Nobody has left it open for a whole day. The page processes' own size (650 to 1,000 MB for eight tabs) goes up and down with Chrome's reserves. The Mac was in use, so read the shape, not the second digit.
 
+**Nexus Desk, build 66, 1,500 changes of screen in a row** (`NEXUSDESK_DEMO=1 NEXUSDESK_ROUNDS=1500`): 109 to 186 MB while it runs, 127 MB once left alone; `leaks` finds nothing lost. What does not come back is about 10 KB for each change, held by AppKit's own record of toolbar items. A day of heavy use is a few hundred changes, so it is left.
+
 ## The sweep of 2026-12-28: before and after
 Old and new measured on the same Mac, by the same script, with the same invented data.
 

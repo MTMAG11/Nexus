@@ -19,6 +19,7 @@ record() { # name, status (PASSED | FAILED | NOT RUN), detail
   esac
 }
 
+../scripts/storage.sh check || exit 2
 ./scripts/check.sh
 case $? in
   0) record "Static checks" PASSED "" ;;
@@ -27,13 +28,13 @@ case $? in
 esac
 
 if [ -x "$CHROME" ]; then
-  # Every page has a browser and a profile of its own, so several run at once (JOBS, 4 by default).
-  WORK="$(mktemp -d)"; PAGES="parser sync schedule cal look core ui page"
+  # Every page has a browser and a profile of its own, so several can run at once (JOBS=4). One after the other unless asked.
+  WORK="$(mktemp -d "/tmp/nx$$-XXXXXX")"; trap 'rm -rf "$WORK"' EXIT; PAGES="parser sync schedule cal look core ui page"
   # Real time (tests/page.py) says for certain when a page is done. ui and page wait for minutes in all, so they try Chrome's fast
   # clock first; that one can run out while a page waits for another thread, and then they too are run in real time.
   # shellcheck disable=SC2016
   export CHROME CHROME_FLAGS="${CHROME_FLAGS:-}" WORK FAST="${FAST-ui page}"
-  run_pages() { xargs -P "${JOBS:-4}" -n 1 bash -c '
+  run_pages() { xargs -P "${JOBS:-1}" -n 1 bash -c '
     case " $FAST " in *" $0 "*)
       mkdir -p "$WORK/$0.profile"
       # shellcheck disable=SC2086

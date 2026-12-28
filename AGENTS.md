@@ -78,6 +78,25 @@ discussing it first.
 - Nothing private in the repository: no real school records, other students' data, backups, calendar feed URLs, cookies,
   tokens or diagnostics. Themes and exports carry no executable code and none of the above. `make check` enforces part of this.
 
+## Disk space and simulators (mandatory)
+
+Tests once filled this Mac: 92 GB of simulators and 53 GB of temporary browser profiles, with 14 GB left (2026-12-28).
+
+- **One simulator, the existing iPhone 18 Pro (iOS 27.3).** Reuse it for everything. Never erase it.
+- Never create another simulator or download another runtime without the owner's approval. A temporary one they approved is deleted
+  immediately after its test, whatever the result.
+- Run tests one after the other by default. Several at once only for a stated reason.
+- Reuse the same build folders: `NexusMobile/DD` (simulator), `DD-device` (iPhone), `NexusDesk/build/DerivedData`, each package's `.build`.
+  No new ones per run, feature or session.
+- Test profiles, result files and other disposable output are removed automatically after success, failure, cancellation and timeout. A new
+  script writes to one folder named `/tmp/nx<process>-…` and removes it on exit; Python tests get that from `tests/e2e/cdp.py`.
+- Check free space before a substantial build or test: `scripts/storage.sh check` (the build and test scripts do it themselves).
+  **Below 50 GB**: investigate and remove unnecessary development files first. **Below 25 GB**: no storage-heavy work until space is recovered.
+- Clean stale build caches at every completed milestone, and clean up after every substantial session: `make tidy`; `scripts/storage.sh deep`
+  removes the builds too.
+- Never delete unique data or necessary development files: real user data, source, Git history and stashes, `beta-builds/`, `~/NexusBackups`,
+  `~/NexusArchive`, signing files and provisioning profiles, or anything on the owner's iPhone. Unsure what something is: leave it and ask.
+
 ## Git and worktrees
 
 `main` in the primary checkout is the development branch; completed, tested work is committed and pushed there. Use a temporary

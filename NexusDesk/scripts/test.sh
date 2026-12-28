@@ -13,6 +13,7 @@ record() { # name, status (PASSED | FAILED | NOT RUN), detail
   esac
 }
 
+../scripts/storage.sh check || exit 2
 ./scripts/check.sh
 case $? in
   0) record "Static checks" PASSED "" ;;

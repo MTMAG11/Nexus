@@ -1,16 +1,18 @@
 #!/bin/bash
-# Builds Nexus Mobile once and runs its tests on several simulators at the same time. Every result comes from an exit code; full logs, results and
-# screenshots stay in out/. Shuts down only the simulators it started. Invented data only.
-#   scripts/sim-test.sh                      everything
-#   scripts/sim-test.sh only "<device>" <Class[/test]>...     some tests on one device
-#   scripts/sim-test.sh only "<device>" with LABEL=unit      the unit tests
-#   SCHEME=EnhancedSchoology LAB=1 with "only": the Schoology prototype's tests
-#   NOBUILD=1 to use the last build, LABEL=name for a second one at the same time, THEME=<id> for the tour in another theme
+# Builds Nexus Mobile once and runs its tests, one after the other, on the one simulator this project keeps (AGENTS.md, "Disk space and simulators").
+# Every result comes from an exit code. Logs and screenshots stay in out/ until "make tidy"; the large result files go at once (KEEP=1 keeps them).
+# Shuts down only what it started. Makes no simulator. Invented data only.
+#   scripts/sim-test.sh                      everything one iPhone can show
+#   scripts/sim-test.sh only <Class[/test]>...     some tests           LABEL=unit scripts/sim-test.sh only      the unit tests
+#   SECOND="<name>" / PAD="<name>"  another iPhone for the test of two phones / an iPad for its tests, when the owner has allowed one
+#   DEVICE="<name>" another simulator that exists     SCHEME=NexusOne or EnhancedSchoology with "only"
+#   NOBUILD=1 to use the last build, THEME=<id> for the tour in another theme, LIMIT=<seconds>
 set -uo pipefail
 cd "$(dirname "$0")/.."
 export DEVELOPER_DIR="${DEVELOPER_DIR:-$(ls -d /Applications/Xcode*.app/Contents/Developer | tail -1)}"
-A="${LARGE:-iPhone 18 Pro Max}"; B="${SMALL:-iPhone 17e}"; C="${USUAL:-iPhone 18 Pro}"; D="${PAD:-iPad Air 11-inch (M4)}"; LIMIT="${LIMIT:-2400}"; export SCHEME="${SCHEME:-NexusMobile}"
+DEVICE="${DEVICE:-iPhone 18 Pro}"; SECOND="${SECOND:-}"; PAD="${PAD:-}"; LIMIT="${LIMIT:-2400}"; export SCHEME="${SCHEME:-NexusMobile}"
 case "$SCHEME" in NexusMobile) UI=NexusMobileUITests;; NexusOne) UI=OneUITests; export LAB=1;; *) UI=EnhancedUITests;; esac
+../scripts/storage.sh check || exit 3; NEXUS_SIMULATOR="$DEVICE" ../scripts/storage.sh simulator > /dev/null || exit 4
 mkdir -p out; fail=0; say() { echo "$(date +%H:%M:%S)  $*"; }
 # The extension inside these apps knows the invented school only when it was made for it. Without this every test of it fails and seems a real fault.
 case "${SCHEME:-}" in NexusOne|EnhancedSchoology) if [ "${NOBUILD:-0}" = 1 ] && [ "$(cat Enhanced/Built/.made 2>/dev/null)" != lab ]; then echo "The last build was made for the real Schoology. Build again with LAB=1."; exit 2; fi;; esac
@@ -20,9 +22,9 @@ if [ "${NOBUILD:-0}" != 1 ]; then
     || { grep -E "error:" out/build.log | sort -u | head -20; say "BUILD FAILED (out/build.log)"; exit 1; }
 fi
 udid() { xcrun simctl list devices available -j | python3 -I -c "import json,sys;print(next((d['udid'] for l in json.load(sys.stdin)['devices'].values() for d in l if d['name']==sys.argv[1]),''))" "$1"; }
-started=(); boot() { local u; u=$(udid "$1"); [ -n "$u" ] || { say "no simulator called $1"; exit 2; }; xcrun simctl list devices booted | grep -q "$u" || { xcrun simctl boot "$u" && started+=("$u"); }; }
-finish() { for s in $(cat "out/servers.$$" 2>/dev/null); do kill "$s" 2>/dev/null; done; rm -f "out/servers.$$"; for u in ${started[@]+"${started[@]}"}; do xcrun simctl shutdown "$u" 2>/dev/null; done; }
-trap finish EXIT
+started=(); results=(); boot() { local u; u=$(udid "$1"); [ -n "$u" ] || { say "no simulator called $1"; exit 2; }; xcrun simctl list devices booted | grep -q "$u" || { xcrun simctl boot "$u" && started+=("$u"); }; }
+finish() { [ "${KEEP:-0}" = 1 ] || for r in ${results[@]+"${results[@]}"}; do rm -rf "$r"; done; for s in $(cat "out/servers.$$" 2>/dev/null); do kill "$s" 2>/dev/null; done; rm -f "out/servers.$$"; for u in ${started[@]+"${started[@]}"}; do xcrun simctl shutdown "$u" 2>/dev/null; done; ../scripts/storage.sh simulator-snapshots; }
+trap finish EXIT; trap "exit 130" INT; trap "exit 143" TERM HUP
 caffeinate -i -w $$ &
 # The invented school: LABPORT gives a run that shares the time with another its own, since each changes how the school behaves.
 export LABPORT="${LABPORT:-8765}"
@@ -39,8 +41,8 @@ run() { # label, device, tests...
     [ -n "$u" ] && for f in ~/Library/Developer/CoreSimulator/Devices/"$u"/data/{Library/Safari/{SafariTabs,BrowserState}.db*,Containers/Data/Application/*/Library/WebKit/com.apple.mobilesafari/WebExtensions/Default/com.nexusdesk.*}; do [ -e "$f" ] && rm -rf "$f"; done;; esac
   # Nexus Mobile beside it, for the test of both, when it has been built.
   beside=0; [ "$SCHEME" = EnhancedSchoology ] && case "$*" in *testSharesWithNexus*) ;; *) false;; esac && [ -d DD/Build/Products/Debug-iphonesimulator/NexusMobile.app ] && xcrun simctl install "$(udid "$d")" DD/Build/Products/Debug-iphonesimulator/NexusMobile.app 2>/dev/null && beside=1
-  rm -rf "out/$l.xcresult" "out/shots-$l"
-  TEST_RUNNER_BESIDE=$beside TEST_RUNNER_LABPORT="$LABPORT" TEST_RUNNER_TOUR_THEME="${THEME:-}" perl -e 'alarm shift; exec @ARGV' "$LIMIT" xcodebuild test-without-building -project NexusMobile.xcodeproj -scheme "$SCHEME" -destination "platform=iOS Simulator,name=$d" -derivedDataPath DD -resultBundlePath "out/$l.xcresult" "${only[@]}" > "out/$l.log" 2>&1
+  rm -rf "out/$l.xcresult" "out/shots-$l"; results+=("out/$l.xcresult")
+  TEST_RUNNER_BESIDE=$beside TEST_RUNNER_LABPORT="$LABPORT" TEST_RUNNER_TOUR_THEME="${THEME:-}" perl -e 'alarm shift; exec @ARGV' "$LIMIT" xcodebuild test-without-building -project NexusMobile.xcodeproj -scheme "$SCHEME" -destination "platform=iOS Simulator,name=$d" -derivedDataPath DD -collect-test-diagnostics never -resultBundlePath "out/$l.xcresult" "${only[@]}" > "out/$l.log" 2>&1
   rc=$?; [ $rc != 142 ] || say "$l TIMED OUT after ${LIMIT}s"
   [ $rc != 0 ] || grep -qE "' (passed|skipped) \(" "out/$l.log" || { rc=9; say "$l RAN NOTHING: is the test in the last build?"; }      # xcodebuild calls that a success
   # Every test that began has to have ended, whatever xcodebuild says at the end.
@@ -60,19 +62,21 @@ for t in json.load(open(d+'/manifest.json')):
 P
   return $rc
 }
-if [ "${1:-}" = only ]; then shift; d=$1; shift; boot "$d"; run "${LABEL:-only}" "$d" "$@" || fail=1
+up() { boot "$1"; perl -e 'alarm 240; exec @ARGV' xcrun simctl bootstatus "$(udid "$1")" > /dev/null 2>&1; }      # until it is really up: XCTest loses count of animations on a Mac still busy starting one
+up "$DEVICE"
+if [ "${1:-}" = only ]; then shift; run "${LABEL:-only}" "$DEVICE" "$@" || fail=1
 else
-  # One after the other, and each until it is really up: three starting at once brought the load to 90, and XCTest then misses that an animation ended.
-  # Its count of running animations (XCTActiveAnimationsCount) never comes back to nothing, and every touch waits a minute (looked at with lldb, 2026-12-28).
-  for d in "$A" "$B" "$C"; do say "starting $d"; boot "$d"; perl -e 'alarm 240; exec @ARGV' xcrun simctl bootstatus "$(udid "$d")" > /dev/null 2>&1; done
-  # Each device works through its own list, so none waits for another; only the pair test needs two at once.
-  run large "$A" TourTests CalendarTests AppearanceTests SchoolTests/testClosingTheApp SchoolTests/testFindingASchool SchoolTests/testChoosingWhileStillSearching & p1=$!
-  { LABPORT=$((LABPORT+1)); r=0; run small "$B" TourTests AccessTests SchoolTests/testSignInReadExpireReturn SchoolTests/testTwoAccountsStayApart || r=1; run unit "$B" || r=1; exit $r; } & p2=$!
-  { LABPORT=$((LABPORT+2)); run usual "$C" WorkTests ProjectTests StateTests MoreTests FocusTests SchoolTests/testSetUpFromTheMac SchoolTests/testSomeoneElseSignsInAgain; } & p3=$!
-  for p in $p1 $p2 $p3; do wait $p || fail=1; done
-  rm -rf /tmp/nexus-mobile-pair /tmp/nexus-mobile-pair-code.txt; mkdir -p /tmp/nexus-mobile-pair      # this test's own folder, invented data only
-  # The phone that shows the code has to be open to answer it, so these two run at once.
-  run pair-1 "$A" PairTests/testFirst & p1=$!; run pair-2 "$B" PairTests/testSecond || fail=1; wait $p1 && run pair-3 "$A" PairTests/testFirstAgain || fail=1
-  boot "$D"; run pad "$D" PadTests AppearanceTests/testTheWholeLibraryScrolls AppearanceTests/testThemeIsKept || fail=1      # skipped everywhere but on an iPad, so it needs one
+  run unit "$DEVICE" || fail=1
+  run look "$DEVICE" TourTests AccessTests CalendarTests AppearanceTests || fail=1
+  run courses "$DEVICE" CourseTests DayTests || fail=1      # were in no list until 2026-12-28
+  run work "$DEVICE" WorkTests ProjectTests StateTests MoreTests FocusTests || fail=1
+  run school "$DEVICE" SchoolTests || fail=1
+  if [ -n "$SECOND" ]; then
+    rm -rf /tmp/nexus-mobile-pair /tmp/nexus-mobile-pair-code.txt; mkdir -p /tmp/nexus-mobile-pair; up "$SECOND"      # this test's own folder, invented data only
+    # The phone that shows the code has to be open to answer it, so these two run at once.
+    run pair-1 "$DEVICE" PairTests/testFirst & p1=$!; run pair-2 "$SECOND" PairTests/testSecond || fail=1; wait $p1 && run pair-3 "$DEVICE" PairTests/testFirstAgain || fail=1
+    rm -rf /tmp/nexus-mobile-pair /tmp/nexus-mobile-pair-code.txt
+  else say "NOT RUN: PairTests, which need a second iPhone (SECOND)"; fi
+  if [ -n "$PAD" ]; then up "$PAD"; run pad "$PAD" PadTests AppearanceTests/testTheWholeLibraryScrolls AppearanceTests/testThemeIsKept || fail=1; else say "NOT RUN: PadTests, which need an iPad (PAD)"; fi
 fi
-say "$([ $fail = 0 ] && echo "ALL PASSED" || echo "SOMETHING FAILED: see NexusMobile/out/")"; exit $fail
+say "$([ $fail = 0 ] && echo "ALL THAT RAN PASSED" || echo "SOMETHING FAILED: see NexusMobile/out/")"; exit $fail

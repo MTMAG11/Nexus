@@ -6,7 +6,7 @@ import http.server, json, os, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); sys.path.insert(0, HERE)
-from cdp import CDP
+from cdp import CDP, leave
 class H(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a): super().__init__(*a, directory=ROOT)
     def log_message(self, *a): pass
@@ -111,13 +111,13 @@ def job(j):      # a process with a browser and a small server of its own: brows
     try: return json.loads(r.stdout.splitlines()[-1])
     except Exception: return [[[j[0], 'the walk itself', 'error', (r.stdout + r.stderr)[-400:]]], 0]
 if __name__ == '__main__' and '--job' in sys.argv:
-    print(json.dumps(walk(json.loads(sys.argv[2]))), flush=True); os._exit(0)
+    print(json.dumps(walk(json.loads(sys.argv[2]))), flush=True); leave(); os._exit(0)
 if __name__ == '__main__':
     src = CDP(tempfile.mkdtemp()); s = src.attach(src.send('Target.createTarget', {'url': 'http://127.0.0.1:%d/tests/visual.html' % srv.server_port})['targetId']); time.sleep(1.5)
     themes = src.ev(s, "NexusThemes.allThemes([]).map(t=>t.id)"); src.close(); print(len(themes), 'themes,', len(VIEWS), 'screens', flush=True)
     draw = [(w, [''], VIEWS) for w in (1280, 760, 420)] + [(1280, themes[i::3], VIEWS) for i in range(3)]; press = [(1280, None, VIEWS[i::5]) for i in range(5)]
     found, pressed = [], 0
-    with ThreadPoolExecutor(4) as pool:
+    with ThreadPoolExecutor(int(os.environ.get('JOBS', 1))) as pool:
         for j, (out, n) in zip(press + draw, pool.map(job, press + draw)): found.extend(out); pressed += n; print(' ', 'pressed %d' % n if j[1] is None else 'drew %d at %d' % (len(j[1]) * len(j[2]), j[0]), 'findings', len(out), flush=True)
     json.dump(found, open(sys.argv[1] if len(sys.argv) > 1 else os.devnull, 'w'), indent=1)
     for (what, n) in Counter(f[2] for f in found).most_common(): print(n, what)

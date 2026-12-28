@@ -14,7 +14,7 @@ make mobile-phone       # build and install on your own iPhone, after the steps 
 
 The simulator shows in Device Hub (Xcode 27) or Simulator (older). Choose the phone there if it is not in front.
 
-One device or a few tests: `NexusMobile/scripts/sim-test.sh only "iPhone 17e" WorkTests/testEditDeadlines`.
+One device or a few tests: `NexusMobile/scripts/sim-test.sh only WorkTests/testEditDeadlines`.
 
 ## How it is made
 

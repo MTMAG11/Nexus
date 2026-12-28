@@ -6,7 +6,7 @@ Usage: scripts/swift-tests.py <package-folder> [--no-build]        (TZ is passed
 (`swift test list`) are compared with those that began and ended. The whole output and the exit code are kept in <package>/.build/test-logs/.
 Exit: 0 every test ran and passed, 1 a test failed or the run was not complete, 2 nothing failed but some were skipped.
 """
-import os, re, subprocess, sys, time
+import atexit, os, re, shutil, signal, subprocess, sys, tempfile, time
 
 CASE = re.compile(r"Test Case '-\[(\S+) (\w+)\]' (started|passed|failed|skipped)")
 
@@ -39,9 +39,11 @@ def main():
     listed = [x.strip() for x in l.stdout.splitlines() if re.fullmatch(r'\w+\.\w+/\w+(\(\))?', x.strip())]
     path = os.path.join(logs, '%s-%s.log' % (time.strftime('%Y%m%d-%H%M%S'), os.environ.get('TZ', 'local').replace('/', '-')))
     began = time.time()
+    room = tempfile.mkdtemp(prefix='nx%d-' % os.getpid(), dir='/tmp'); atexit.register(shutil.rmtree, room, True)      # what the tests write goes with the run
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     with open(path, 'w') as f:
         f.write('listed: %d (exit %d)\n' % (len(listed), l.returncode)); f.flush()
-        code = subprocess.run(['swift', 'test', '--skip-build'], cwd=pkg, stdout=f, stderr=subprocess.STDOUT).returncode
+        code = subprocess.run(['swift', 'test', '--skip-build'], cwd=pkg, stdout=f, stderr=subprocess.STDOUT, env=dict(os.environ, TMPDIR=room + '/')).returncode
         f.write('\nexit code: %d\n' % code)
     text = open(path, errors='replace').read(); rc, lines = judge(listed, text, code)
     if l.returncode: rc = 1; lines.append('THE LIST OF TESTS COULD NOT BE READ (%d)' % l.returncode)
