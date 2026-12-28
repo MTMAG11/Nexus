@@ -4,6 +4,10 @@ Beta packages are built locally, kept in `beta-builds/` (not in Git) and not pub
 
 ## 1.4.16, 2026-12-28 (manifest 1.9.23), beta package, not released
 
+Package: `beta-builds/Nexus-Extension-1.4.16-beta.zip` from commit `c1f802f`, 7,401,461 bytes,
+SHA-256 `71107a2044205c3be1849a762b6db92a006a3acfcfe4b34e915d7ab6c55e8413`. Manifest key kept. Not published or distributed.
+On these files: the suite (1,663 checks), all twelve real Chrome scripts, the three with Desk on its build 65, upgrades from all 31 earlier betas, 0 failures. `audit.py` (969 screens, 602 controls) ran before the last fix, which touches no screen.
+
 - **An ordinary Schoology page carries about half of Nexus** (0.57 MB in 31 files, before 1.0 MB in 50). The workspace's screens are on Schoology's home page, the what-if panel on the grade report; elsewhere they are fetched from the extension itself when something
   first needs them (Appearance, the palette). Work Nexus adds to a page, on a processor slowed six times: an assignment 170 to 110 ms, a small page 185 to 120, a feed of 7,000 elements 577 to 499, home 296 to 284.
 - New permission `scripting`, for that only: it brings no warning, and works on no other address than Schoology's. `scripts/check.sh` allows one use of it, with files of the package named in the manifest.
