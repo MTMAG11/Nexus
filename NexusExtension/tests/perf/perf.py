@@ -24,6 +24,8 @@ try:
     ext = c.send('Extensions.loadUnpacked', {'path': EXT})['id']; time.sleep(1.5)
     sw = next(t for t in c.send('Target.getTargets')['targetInfos'] if t['type'] == 'service_worker' and ext in t['url'])
     s_sw = c.attach(sw['targetId'])
+    # The student has agreed (1.4.14 reads nothing before that); older packages ignore the extra value.
+    c.ev(s_sw, "chrome.storage.local.get('nx:settings').then(r=>chrome.storage.local.set({'nx:settings':{...(r['nx:settings']||{}),onboarded:true,agreement:{v:1,at:Date.now()}}})).then(()=>1)")
     srv.reset()
     t0 = time.time()
     tid = c.send('Target.createTarget', {'url': BASE + '/home'})['targetId']; s = c.attach(tid); c.send('Page.enable', session=s)

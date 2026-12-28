@@ -1,11 +1,10 @@
 # Where things live, and what may be tidied
 
-Set up on 2026-12-27, after eight folders had grown beside each other. The rule: **four places, each with one purpose.** Nothing for Nexus is started in a new folder in the home directory.
+Set up on 2026-12-27, after eight folders had grown beside each other. The rule: **three places, each with one purpose.** Nothing for Nexus is started in a new folder in the home directory.
 
 | Place | Holds | May it be deleted? |
 |---|---|---|
 | `~/Github/Nexus` | The repository, branch `main`. The owner's Chrome loads `NexusExtension/` from here every day. `beta-builds/` holds every package ever made (not in Git) | **Never.** Only `NexusDesk/build` can be made again |
-| `~/Github/Nexus-Mobile` | The worktree of `feature/mobile-alpha`. Goes when that branch is merged (`git worktree remove`) | Not while the branch is open. `device.local` and `phone.local.yml` (signing, not in Git) are to be kept |
 | `~/NexusBackups` | Private copies of the owner's data, each in a folder named after what and when. Never committed, uploaded or printed | **Never without the owner**, not even old ones |
 | `~/NexusArchive` | What is finished but not reproducible: prototypes, experiments without their build output | With the owner's yes |
 
@@ -59,4 +58,5 @@ The four places hold: nothing new has grown beside them, and nothing was moved o
 | `~/Github/Nexus-history-backup-2026-12-18` | 12 MB | Belongs in `~/NexusArchive` once `main`'s documents are changed to say so |
 | `~/nxnative` | 2.1 GB | Not Nexus, in spite of its name |
 
-After the merge of `feature/mobile-alpha`: `device.local` and `phone.local.yml` move to `main`'s folder first, then `git worktree remove`.
+The worktree `~/Github/Nexus-Mobile` was removed on 2026-12-28 after its branch was merged. `NexusMobile/device.local` and `phone.local.yml` (signing, not in Git) are in the main folder now and are to be kept.
+Work that must not reach the owner's daily extension half done gets a short-lived worktree beside this folder; it goes, with its branch, when merged.

@@ -4,18 +4,19 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-28, after 0.8.3, on `feature/mobile-alpha`.
+Last updated: 2026-12-28, with extension 1.4.14, on `main`.
 
 ## State
 
-- **Released to `main`:** 1.4.4 (extension manifest 1.9.10, Desk build 22, sync protocol 3, Desk database version 7). Local beta only (`beta-builds/Nexus-Extension-1.4.4-beta.zip`); nothing tagged, published or distributed.
-- **On `feature/mobile-alpha`** (worktree `~/Github/Nexus-Mobile`, holding all of `main`): everything since. **No merge or release without the owner.** Target: native 1.5.0, not to be hurried.
-- **Versions in development:** Mobile 0.8.3 and Desk, both heading for 1.5.0 with one build counter (`version.json`; installing on the phone ends its sign-in, one touch on the Google account brings it back); the extension 1.4.12.1 (manifest 1.9.18) on its own track. Not releases. Before a build goes on a device: `scripts/version.py build "why"`. `docs/versioning.md`.
+- **`main` is the only branch**, and holds everything (owner, 2026-12-28). `feature/mobile-alpha` was merged and deleted, its worktree removed. Work that must not reach the owner's daily extension half done gets a short-lived worktree.
+- **Nothing is published, tagged or distributed.** The first public release will be **Extension 1.5.0**, before Desk and Mobile and without waiting for them. The number is given when the owner says so, not before.
+- **Versions in development:** extension 1.4.14 (manifest 1.9.20); Desk 1.5.0 and Mobile 0.8.4, one build counter (62). Before a build goes on a device: `scripts/version.py build "why"` (installing on the phone ends its sign-in; one touch on the Google account brings it back). `docs/versioning.md`.
+- **Before the store:** `NexusExtension/store/release-checklist.md` says what is done and what only the owner can do. The store gives its own extension ID; Desk answers exact IDs only (`BridgeHost.callers`).
 - **The owner's machines:** Chrome loads `NexusExtension/` of the main checkout every day: never ask to Remove it; Reload. The stable Desk is **1.4.3 (build 20)**; beside it Nexus Desk Dev with data of its own (`NexusDesk-Live`).
   On the phone: Nexus Dev, Enhanced Schoology (both in use, neither to be removed) and Nexus One Dev. Three is all a free Apple account allows. Private copies in `~/NexusBackups`.
 - **Stash:** `stash@{0}` (retired `feature/v1.4.2`) is not ours to drop. `beta-builds/` holds every package from 1.0.2.
 
-## What the branch holds
+## What is where
 
 | | Where to read |
 |---|---|
@@ -31,6 +32,8 @@ Last updated: 2026-12-28, after 0.8.3, on `feature/mobile-alpha`.
 | Which folders on this Mac are what, and what may be tidied | `workspace.md` |
 | Windows and Android: what was tried, what it would take, in which order | `windows-and-android.md`, `experiments/portable-core` |
 | Defects found and fixed | `audit-mobile-alpha.md` |
+| How fast and how hungry each product is, and how to measure it again | `performance.md` |
+| Agreement before anything is read; two copies in one Chrome; the store's ID | `NexusExtension/store/`, `src/core/util.js` (`agreed`, `TERMS`) |
 
 ## Seen on real devices, and not
 
@@ -51,6 +54,8 @@ Last updated: 2026-12-28, after 0.8.3, on `feature/mobile-alpha`.
 
 ## Rules that are easy to break
 
+- **The extension reads nothing before the student agreed** (`NexusUtil.agreed`): every new way of reading goes through `mayRead` in `background.js` or `may()` in `content.js`. If what is read or shared changes, raise `TERMS` and change `store/privacy-policy.md` in the same commit. A backup never carries the answer.
+- Say where data goes exactly: "stays in this browser" is only true with "unless you connect Nexus Desk". Grade history goes with shared grades.
 - `Course.schoologyIDs` is stored in the order of letters and is a key for pictures and sharing. What is **shown** (pages, grade) goes by `Course.sections`, newest first: a class goes on under a new number in the second semester.
 - A course page is a copy (`Pages/`, outside backups). It is shown at once with its age, then asked for again. What a reader does not know it counts in `unread`; a screen that shows the page shows that count.
 - Scores belong to the device that read them: one received from another is kept apart (`shared`), never exported or passed on, and goes when that device withdraws.

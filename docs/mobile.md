@@ -1,6 +1,6 @@
 # Nexus Mobile
 
-A native iPhone app (SwiftUI, iOS 18.4 and later) on the same core as Nexus Desk. **Alpha, on `feature/mobile-alpha`; first run on
+A native iPhone app (SwiftUI, iOS 18.4 and later) on the same core as Nexus Desk. **Alpha, on `main` since 2026-12-28; first run on
 the owner's iPhone with real Schoology on 2026-12-24, and joined to a Mac through iCloud Drive on 2026-12-25.** It is becoming one app with the redesigned Schoology: `mobile-one-app.md`. Planning that led here: `docs/planning-1.4.4/`. Design rules: `DESIGN.md`, "Nexus Mobile".
 
 ## Run it

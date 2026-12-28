@@ -1,6 +1,6 @@
 # One Nexus app on iPhone, or two?
 
-**Decided by the owner on 2026-12-25: one app.** It is the target `NexusOne` on `feature/mobile-alpha`. The Safari extension stays, usable by itself. Nexus Mobile and Enhanced Schoology stay installed and are
+**Decided by the owner on 2026-12-25: one app.** It is the target `NexusOne` (on `main` since 2026-12-28). The Safari extension stays, usable by itself. Nexus Mobile and Enhanced Schoology stay installed and are
 still built until the owner has moved over; nothing here removes either.
 
 ## What was built

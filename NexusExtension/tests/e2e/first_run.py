@@ -21,11 +21,7 @@ class Run:
         self.srv = synth.Site(MODEL, port=PORT, **site); self.c = CDP(tempfile.mkdtemp())
         self.ext = self.c.send('Extensions.loadUnpacked', {'path': EXT})['id']; time.sleep(1.5)
         self.sw()
-    def sw(self):
-        for _ in range(20):
-            t = next((t for t in self.c.send('Target.getTargets')['targetInfos'] if t['type'] == 'service_worker' and self.ext in t['url']), None)
-            if t: self.s_sw = self.c.attach(t['targetId']); return
-            time.sleep(0.5)
+    def sw(self): self.s_sw = self.c.worker(self.ext)
     def st(self): return json.loads(self.c.ev(self.s_sw, STORE))
     def page(self, path='/home', agree=True):
         if agree: self.agree()

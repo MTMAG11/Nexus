@@ -4,7 +4,7 @@
 name: Repository
 on:
   push:
-    branches: [main, feature/mobile-alpha]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:

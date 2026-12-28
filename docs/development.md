@@ -59,7 +59,7 @@ A line with our process number at that second is that case: run again. Without o
 | `nexus-mobile.yml` | `NexusMobile/**`, `Shared/**`, `Contracts/**`, the extension's source or itself change | all phone apps compiled, and the unit tests in a simulator |
 | `repository.yml` | every push and pull request | `scripts/check-repo.sh` |
 
-On `main` and `feature/mobile-alpha`. Each ends in a **Result** job (`scripts/ci-verdict.sh`): red means the code failed, grey means GitHub had
+On `main`. Each ends in a **Result** job (`scripts/ci-verdict.sh`): red means the code failed, grey means GitHub had
 no Mac free and nothing was tried. Run a grey one again; it says nothing about the code.
 
 All can be started by hand (**Actions › Run workflow**). Nothing publishes anything. The product workflows are
@@ -73,7 +73,7 @@ feature branch only for a particularly risky or substantial change, preferably i
 (`git worktree add ../Nexus-feature -b feature/name main`), and merge it back once tested. Never force-push or rewrite
 history. The versions are in `version.json` (see versioning.md).
 
-The older `dev` branch is kept for reference and takes no new work.
+`main` is the only permanent branch (owner, 2026-12-28). A feature branch and its worktree are deleted once merged.
 
 A checkout isolates files, not your Mac. Every build shares the installed `/Applications/Nexus Desk.app`, its data in
 `~/Library/Application Support/NexusDesk`, the registered native messaging host, the Keychain and Chrome.

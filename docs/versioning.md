@@ -4,8 +4,8 @@ Two tracks since 1.4.4 (owner, 2026-12-24). Everything is kept in [`version.json
 
 | Track | Products | Now | Next release |
 |---|---|---|---|
-| **Extension** | Nexus Extension for Chrome, and its Safari build | 1.4.11, in development | its own number, when the owner says so |
-| **Native** | Nexus Desk (Mac), Nexus Mobile (iPhone, iPad) | Desk 1.5.0 and Mobile 0.7.6, in development, one build counter | **1.5.0**, one number for both |
+| **Extension** | Nexus Extension for Chrome, and its Safari build | 1.4.14, in development | **1.5.0**, its first public release, when the owner says so. It does not wait for the native track |
+| **Native** | Nexus Desk (Mac), Nexus Mobile (iPhone, iPad) | Desk 1.5.0 and Mobile 0.8.4, in development, one build counter | **1.5.0**, one number for both |
 
 **A development version is not a release.** `stage` says which it is, `milestones` and `builds` list what was made on the way, and `history` only what was completed under a release number. The last of those is 1.4.4.
 Nothing has ever been published in a store.

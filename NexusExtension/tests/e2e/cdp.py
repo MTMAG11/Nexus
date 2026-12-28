@@ -19,6 +19,27 @@ class CDP:
             signal.signal(signal.SIGALRM, late); signal.alarm(deadline)
         self.w = a_w; self.r = b_r; self.buf = b''; self.id = 0; self.events = []
     def send(self, method, params=None, session=None, timeout=30):
+        r = self._send(method, params, session, timeout)
+        if method == 'Extensions.loadUnpacked': self._awake(r['id'])
+        return r
+    def worker(self, ext, limit=20):
+        """A session with the extension's worker that answers. Right after a reload the old worker can still be listed: it takes the question and never replies."""
+        end = time.time() + limit
+        while time.time() < end:
+            for t in self._send('Target.getTargets')['targetInfos']:
+                if t['type'] != 'service_worker' or ext not in t['url']: continue
+                try:
+                    s = self._send('Target.attachToTarget', {'targetId': t['targetId'], 'flatten': True})['sessionId']
+                    r = self._send('Runtime.evaluate', {'expression': "typeof chrome==='object'&&!!chrome.storage&&chrome.storage.local.get('nx:settings').then(()=>true)", 'awaitPromise': True, 'returnByValue': True}, s, 3)
+                    if r.get('result', {}).get('value') is True: return s
+                    self._send('Target.detachFromTarget', {'sessionId': s})
+                except (RuntimeError, TimeoutError): pass
+            time.sleep(0.1)
+        raise TimeoutError('the extension\'s worker never answered')
+    def _awake(self, ext):      # several browsers starting at once are slow: a fixed pause is no proof that the worker can be spoken to
+        try: self._send('Target.detachFromTarget', {'sessionId': self.worker(ext)})
+        except TimeoutError: pass      # the script finds out for itself, with its own message
+    def _send(self, method, params=None, session=None, timeout=30):
         self.id += 1; mid = self.id
         msg = {'id': mid, 'method': method, 'params': params or {}}
         if session: msg['sessionId'] = session

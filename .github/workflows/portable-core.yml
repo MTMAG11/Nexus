@@ -2,7 +2,7 @@
 name: Portable core (experiment)
 on:
   push:
-    branches: [feature/mobile-alpha]
+    branches: [main]
     paths: ['experiments/portable-core/**', '.github/workflows/portable-core.yml']
   workflow_dispatch:
 permissions:

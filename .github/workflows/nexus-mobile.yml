@@ -3,7 +3,7 @@
 name: Nexus Mobile
 on:
   push:
-    branches: [main, feature/mobile-alpha]     # a workflow that main does not have yet cannot be started by hand
+    branches: [main]
     paths:
       - 'NexusMobile/**'
       - 'Shared/**'

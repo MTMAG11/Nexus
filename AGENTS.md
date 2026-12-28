@@ -84,7 +84,7 @@ discussing it first.
 feature branch only for a particularly risky or substantial change, in its own worktree
 (`git worktree add ../Nexus-feature -b feature/name main`), so the primary folder stays on `main` and keeps loading cleanly;
 merge it back (fast-forward, history preserved) only when tested and, for visible changes, approved. Remove the worktree and
-branch when finished (no `--force`). Never force-push or rewrite history. The older `dev` branch is history only.
+branch when finished (no `--force`). Never force-push or rewrite history. `main` is the only permanent branch.
 Commits are plain and descriptive; work done with an AI tool is acknowledged in plain text (a line such as "AI-assisted: developed with Claude Sonnet 5.5 (Claude Code).") and in docs/DEVELOPMENT_LOG.md, not through an automatic co-author trailer. Do not add `Co-Authored-By` lines for tools. Local-only instruction files are kept out of
 Git through `.git/info/exclude`, not `.gitignore`.
 
