@@ -7,7 +7,7 @@
   "native": {
     "target": "1.5.0",
     "mobile": "0.8.3",
-    "build": 61,
+    "build": 62,
     "stage": "development"
   },
   "milestones": {
@@ -385,6 +385,11 @@
       "build": 61,
       "date": "2026-12-28",
       "note": "0.8.3: an open editor keeps what arrives meanwhile"
+    },
+    {
+      "build": 62,
+      "date": "2026-12-28",
+      "note": "The Day widget shows what is due when no classes are ahead"
     }
   ],
   "history": [

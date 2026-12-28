@@ -263,7 +263,7 @@ private struct DayView: View {
                 .accessibilityElement(children: .combine)
             }
             if stops.isEmpty { Text(g.hasTimetable ? "No more classes" : "No classes yet").font(.subheadline).foregroundStyle(w.quiet) }
-            if big, !(m.late + m.due).isEmpty { Divider(); ForEach((m.late + m.due).prefix(max(2, 8 - stops.count))) { d in DueLine(d: d, m: m, g: g, w: w, late: late.contains(d.id)) } }
+            if big || stops.isEmpty, !(m.late + m.due).isEmpty { if big { Divider() }; ForEach((m.late + m.due).prefix(big ? max(2, 8 - stops.count) : 2)) { d in DueLine(d: d, m: m, g: g, w: w, late: late.contains(d.id)) } }
             Spacer(minLength: 0)
         }
         .frame(maxHeight: .infinity, alignment: .top)

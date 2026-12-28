@@ -824,7 +824,7 @@ Prompt: a whole night of autonomous work: real device, Schoology's features, an 
 - **Checked, Desk and extension:** Desk's `test.sh` with the break question in it. Extension 1.4.12.1: its suite, seven real Chrome runs and upgrades from 1.3.6, 1.4.2.3, 1.4.3.1 and 1.4.4 with grade history compared, 0 failures; upgrades from all 18 packages 1.3.6 to 1.4.4 on 1.4.12.
 - **Not seen on the real phone:** a discussion, rubric levels, classes in the Dynamic Island, widgets and icons on the Home Screen, Siri by voice, a second real account, offline, reading in the background.
 
-## 2026-12-28, morning: Mobile 0.8.2 and 0.8.3, builds 58 to 61 (Claude Opus 5.6, Claude Code)
+## 2026-12-28, morning: Mobile 0.8.2 and 0.8.3, builds 58 to 62 (Claude Opus 5.6, Claude Code)
 
 Prompt: the remaining checks on the real phone, and three findings of an independent review: artwork choices that equal the usual picture, sessions reopened during cleanup, and permission for grades and separation of accounts in the new readers.
 
@@ -835,6 +835,7 @@ Prompt: the remaining checks on the real phone, and three findings of an indepen
   Every editor now writes only what was changed in it (`EditSave`). `EditSaveTests`; `testAChangeThatArrivesWhileEditingStays` fails on the old editor and passes on the new.
 - **On the Mac, a to-do's block of time and its assignment were not saved** when an existing to-do was edited: the shared save did not know the two fields. Saved now, and the block goes along when the to-do is moved.
 - **The icon could only become a small widget.** iOS offers the sizes of the first widget in the bundle, and that was Class. It is Day now, in three sizes. Compared in the simulator, old order and new.
+  The middle size said only "No classes" on a day without any; what is due takes that space now (build 62).
 - **Seen on the real phone:** a discussion with its posts; two rubrics and the levels of one; the small widget with the next real class, and the icon back in its place; an invented class in the Dynamic Island, small and held; a reminder with the app closed; the same task edited on both devices at once.
 - **A mistake of mine:** the first three versions of the new screen test failed for reasons of their own (scrolling, timing, a row that does not show its date). Only a failure for the right reason counts.
 - **Checked:** Desk's `test.sh`, the shared core in it; the unit tests; editing a task, an event, a repeating event and a project; one sign-in in the combined app. The complete screen suite was not repeated.
