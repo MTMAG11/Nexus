@@ -27,7 +27,7 @@ if [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
 fi
 mgr="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
 
-"$mgr" "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" "ndk;$NDK" emulator "$IMAGE" > "$tmp/log" || { tail -20 "$tmp/log"; exit 1; }
+"$mgr" "platform-tools" "platforms;android-37.2" "build-tools;37.0.0" "ndk;$NDK" emulator "$IMAGE" > "$tmp/log" || { tail -20 "$tmp/log"; exit 1; }
 bundle="$(find "$HOME/Library/org.swift.swiftpm/swift-sdks" -maxdepth 1 -name "*${SWIFT}-RELEASE_android*" | head -1)"
 ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK" "$bundle/swift-android/scripts/setup-android-sdk.sh"
 "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" list avd -c | grep -qx "$AVD" || echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n "$AVD" -k "$IMAGE" -d pixel_9 > /dev/null

@@ -37,9 +37,13 @@ public enum FeedFetcher {
 
     private static func bytes(of address: String) -> [UInt8]? {
         let plain = String(address.split(separator: "%").first ?? "")
-        var v4 = in_addr()
         // inet_aton also accepts the short and hexadecimal spellings the network stack would accept.
+        #if os(Windows)
+        if !plain.contains(":"), let a = OldAddress.bytes(plain) { return a }
+        #else
+        var v4 = in_addr()
         if !plain.contains(":"), inet_aton(plain, &v4) != 0 { return withUnsafeBytes(of: v4) { Array($0) } }
+        #endif
         var v6 = in6_addr()
         if inet_pton(AF_INET6, plain, &v6) == 1 { return withUnsafeBytes(of: v6) { Array($0) } }
         return nil

@@ -99,7 +99,7 @@ final class Machine: @unchecked Sendable {
 
     func testAnEventRepeatsAndOneOfThemMoves() async throws {
         let e = try await sample(Machine())
-        try await ask(e, "event.save", ["title": "Robotics", "start": "2026-11-18T16:00", "end": "2026-11-18T17:30", "repeats": "weekly", "category": "club"])
+        try await ask(e, "event.save", ["title": "Robotics", "start": "2026-11-18T16:00", "end": "2026-11-18T17:30", "repeats": "weekly", "category": "activity"])
         func at(_ day: String) async throws -> [[String: Any]] { list(list(try await ask(e, "days", ["from": day, "days": 1]), "days").first, "items").filter { $0["title"] as? String == "Robotics" } }
         var x = try await at("2026-11-25"); XCTAssertEqual(x.count, 1); let v = x[0]["event"] as! [String: Any]; XCTAssertEqual(v["start"] as? String, "2026-11-25T16:00")
         try await ask(e, "event.move", ["id": v["id"]!, "occurrence": v["occurrence"]!, "days": 1, "minutes": 0])

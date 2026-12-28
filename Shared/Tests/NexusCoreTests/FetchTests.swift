@@ -2,6 +2,9 @@ import XCTest
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
+#if canImport(Android)
+import Android
+#endif
 @testable import NexusCore
 
 private final class StubProtocol: URLProtocol {
@@ -89,6 +92,16 @@ final class FetchTests: XCTestCase {
             return XCTFail("expected failure")
         }
         XCTAssertTrue(StubProtocol.requested.isEmpty)
+    }
+
+    /// Windows has no inet_aton; what stands in for it must read exactly what the others read.
+    func testOldSpellingsOfAddresses() {
+        XCTAssertEqual(OldAddress.bytes("0x7f.1"), [127, 0, 0, 1]); XCTAssertEqual(OldAddress.bytes("2130706433"), [127, 0, 0, 1])
+        #if !os(Windows)
+        for t in ["127.0.0.1", "127.1", "10.1.2", "2130706433", "0x7f000001", "0x7f.0.0.1", "0177.0.0.1", "017700000001", "1.2.3.256", "256.1.1.1", "4294967295", "1.2.65535", "1.2.65536", "1.16777215", "1.16777216", "08.1.1.1", "1.2.3.4.5", "a.b", "example", "1..2", "1.2.3.", ".1", "0", "00", "0xg", "1.2.3.4a", "-1.2.3.4", "+1.2.3.4"] {
+            var a = in_addr(); let theirs = inet_aton(t, &a) != 0 ? withUnsafeBytes(of: a) { Array($0) } : nil; XCTAssertEqual(OldAddress.bytes(t), theirs, t)
+        }
+        #endif
     }
 
     func testAddressRules() {
