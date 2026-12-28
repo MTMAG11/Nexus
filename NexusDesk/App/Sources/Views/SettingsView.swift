@@ -331,6 +331,9 @@ struct SettingsView: View {
             Hint("Grades arrive only if you turn sharing on in the extension. They are read only here, kept out of backups, and erased when sharing is turned off.")
             Hint("A backup is made each day and before a restore. Restoring saves a copy of your current data first and replaces it only once the backup has been read in full.")
         }
+        SwiftUI.Section("Made with") {
+            Link("ical.js, Mozilla Public License 2.0", destination: URL(string: "https://github.com/kewisch/ical.js")!)
+        }
         if model.isTestData {
             SwiftUI.Section("Try with your real school data") {
                 Button("Import Snapshot…") { model.chooseSnapshot() }

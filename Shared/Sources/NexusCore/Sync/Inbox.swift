@@ -17,6 +17,9 @@ public enum Inbox {
     static let keep = 30
     static let keepReceipts = 200
 
+    /// Every folder the bridge leaves something in for the app.
+    public static func folders(_ inbox: URL) -> [URL] { [inbox, SyncQueue.folder(inbox), AssetStore.staging(inbox), GradeShare.staging(inbox)] }
+
     static func receipts(_ inbox: URL) -> URL { inbox.appendingPathComponent("Receipts", isDirectory: true) }
 
     /// A batch name is chosen by the bridge. Anything else is refused, so it can't name other files.

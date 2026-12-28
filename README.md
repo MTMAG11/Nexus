@@ -11,8 +11,8 @@ It is developed as separate products that share one repository and can be built,
 |---|---|---|
 | [**Nexus Desk**](NexusDesk/README.md) | Native macOS app: dashboard, schedule, calendar, tasks, projects, notes and Schoology assignments | In development. Built and installed from source |
 | [**Nexus Extension**](NexusExtension/README.md) | Chrome extension that reads your own Schoology courses and sends assignments to Nexus Desk | In development. Not published; loaded unpacked |
-| [Nexus Mobile](docs/mobile.md) | Native iPhone app: today, tasks, calendar, courses and grades | Alpha, on its own branch. Runs in the simulator |
-| Website | Public product site | Planned. Not started |
+| [Nexus Mobile](docs/mobile.md) | Native iPhone app: today, tasks, calendar, courses and grades | Alpha, not released |
+| [Website](Website/) | Product, downloads, privacy and support pages | Built locally, not online |
 | Shared | Code or protocols used by more than one product, only where that proves necessary | Planned. Not started |
 
 Nothing here is published to the Mac App Store, the Chrome Web Store or any other store.
@@ -38,7 +38,7 @@ Nexus.xcworkspace Open in Xcode
 version.json      The versions: one for the extension, one for the apps
 ```
 
-Future products get their own top-level folder (`Website/`) when work on them starts.
+`Website/build.py` makes the site from `Website/pages`. Future products get their own top-level folder when work on them starts.
 The extension and the apps each have a version of their own, both in `version.json` (see [docs/versioning.md](docs/versioning.md)).
 
 ## Get started

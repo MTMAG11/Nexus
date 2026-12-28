@@ -897,3 +897,20 @@ Prompt: the same brief: `main` as the only permanent branch, a full readiness au
 - **Checked on extension 1.4.15, Desk and Mobile build 64:** the extension's suite; every real Chrome script, `gallery.py` included, and three with Desk; `audit.py` (969 screens, 602 controls, no findings); upgrades from all 30 packages; 632 shared tests, also in California's time; Desk's 5 and a Release build; the phone's seven appearance tests; Nexus One's twelve (the one with two accounts ran out of time beside other work, XCTest waiting a minute for each touch, and passed alone in 87 s).
 - **The iPad had tests that no standard run started,** and its appearance gallery stood in a small sheet. The sheet has the page's width now, artwork in rows of three, and `sim-test.sh` ends with an iPad. All of it in a simulator: no iPad was at hand.
 - **Not run for build 64:** the rest of the phone's touch suite (last on 0.8.4) and the update check from build 63; nothing stored changed.
+
+## 2026-12-28, night: speed, stability and what a release still needs (Claude Opus 5.6, Claude Code)
+
+Prompt: "Performance optimization […] Stability and release readiness […] Release preparation […] Final report […] Do not publish, purchase anything or create developer accounts." The owner was away with the phone; nothing was done on it.
+
+- **Extension 1.4.16** loads the workspace's screens on Schoology's home page only and the what-if panel on the grade report only; other pages fetch them when first needed (permission `scripting`). **Desk, build 65,** is told by its folders when something arrives instead of looking every five seconds. **Mobile** stops its five-second look in the background.
+  Before and after: `performance.md`. The home page gained little (330 to 318 ms), because everything is needed there.
+- **An old fault in every version: grades missing for ten minutes.** A page asks for the grade report and starts a reading in the same moment; beginning a reading aborted every request under way. The failed attempt then kept the next one away for ten minutes. It showed as two Safari tests failing on the phone. The first guess, on-demand loading in Safari, was wrong:
+  the invented school's log said the report had never been asked for. A later run of the same test passed, so running it again would have hidden it.
+- **Two mistakes of this session, found by its own tests:** a tab in the background went on showing the last account's work for up to six seconds after signing out, because redrawing waits there now (a change of account never waits); and `nxParts` changed the list of permissions one test expects.
+- **macOS kept a picture of Desk's window on the disk,** grades included, to show while apps reopen. Desk's windows are left out now. That was also most of the memory found after an import (96 to 76 MB).
+- **`calendar-check.sh` had been failing since the sidebar's courses take dropped work:** it counted them as days. It is not part of the standard run, so nobody saw it. 26 checks pass again.
+- **`testPriorityAndDelete` failed once:** Undo is offered for six seconds and the test's own waiting used 6.5. It taps at once now.
+- **Privacy manifest** for Apple in every bundle, and `NexusMobile/scripts/check-privacy.py`, which compares it with what the code really uses; part of `check-repo.sh`.
+- **New documents:** `licensing.md`, `app-review.md`, "The next session" in `phone-session.md`. **`Website/`** is new: four static pages without scripts, made by `build.py`; not deployed.
+- **Reviewed, nothing changed:** keychain entries stay on the device and are not synchronised; the phone's files are protected while it is locked; the page inspector is on in Debug builds only. `NSAllowsLocalNetworking` is in the released plists although only the invented school needs it: small, noted.
+- **Oldest systems:** the newest thing used in the extension is `AbortSignal.any` (Chrome 116, the stated minimum). macOS 14 and iOS 18.4 are the build targets; the only simulator system on this Mac is 27.3, so nothing older was run here. GitHub builds and tests on macOS 15 and 26.

@@ -99,10 +99,10 @@ import NexusCore
         var springLoadingHighlight: NSSpringLoadingHighlight { .none }
         func resetSpringLoading() {}
     }
-    /// Where things can be dropped, in reading order.
+    /// Where things can be dropped, in reading order. The sidebar's courses take work too and are not meant.
     private static func places(_ root: NSView) -> [NSRect] {
         var out: [NSRect] = []
-        for v in views(root) where !v.registeredDraggedTypes.isEmpty { out.append(v.convert(v.bounds, to: nil)) }
+        for v in views(root) where !v.registeredDraggedTypes.isEmpty { let r = v.convert(v.bounds, to: nil); if r.minX > 150 { out.append(r) } }
         return out.sorted { (a: NSRect, b: NSRect) -> Bool in if abs(a.midY - b.midY) > 4 { return a.midY > b.midY }; return a.minX < b.minX }
     }
     private static func drop(_ id: String, _ at: NSPoint, _ w: NSWindow) async -> Bool {
@@ -134,7 +134,7 @@ import NexusCore
         /// A day beside this one in the same week.
         func beside(_ d: LocalDate, _ h: Hours) -> LocalDate { h.days.contains(d.adding(days: 1)) ? d.adding(days: 1) : d.adding(days: -1) }
 
-        guard let dentist = wall("Dentist"), let h = await week(dentist.start.day) else { return check("the week is drawn", false) }
+        guard let dentist = wall("Dentist"), let h = await week(dentist.start.day) else { return check("the week is drawn", false, "hours \((w.contentView.map(views) ?? []).compactMap { ($0 as? NSScrollView)?.documentView.map { Int($0.bounds.height) } }), columns \(places(w.contentView!).count)") }
         h.show(dentist.start.minute); await wait(0.3)
         let to = beside(dentist.start.day, h)
         await drag(h.point(dentist.start.day, dentist.start.minute + 20), h.point(to, dentist.start.minute + 80), w)

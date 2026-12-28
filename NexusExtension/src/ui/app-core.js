@@ -5,15 +5,7 @@
   'use strict';
   const U = root.NexusUtil;
 
-  // [view, label, icon, shown?]
-  const NAV = [
-    ['home', 'Today', 'home', () => true], ['courses', 'Courses', 'courses', (f) => f.courseAppearance || f.navigation], ['calendar', 'Calendar', 'calendar', () => true],
-    ['assignments', 'Assignments', 'assignments', (f) => f.assignments], ['grades', 'Grades', 'grades', (f) => f.grades], ['search', 'Search', 'search', (f) => f.search],
-    ['library', 'Bookmarks', 'bookmark', (f) => f.bookmarks || f.notes], ['settings', 'Settings', 'settings', () => true],
-  ];
-  // The home screen is called Today on Day Line and Home on Courses First.
-  const visibleNav = (features, settings) => NAV.filter(([, , , show]) => show(features))
-    .map((n) => (n[0] === 'home' && settings && root.NexusSettings.homeLayout(settings) === 'courses' ? ['home', 'Home', n[2], n[3]] : n));
+  const { NAV, visibleNav } = root.NexusKit;
 
   function mount(options) {
     const { doc, host, env, send, area } = options;
@@ -329,18 +321,18 @@
 
     // Storage changes redraw, but never while someone is typing: their text must not be wiped.
     const typing = () => { const a = (host.getRootNode && host.getRootNode().activeElement) || doc.activeElement; return a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /^(text|url|search|number|date|time)$/.test(a.type))) && host.contains(a); };
-    let timer = 0, burst = 0, burstLight = true;
+    let burstLight = true;
+    // Quiet for 150 ms, but never later than one second after the first change: a busy refresh must not freeze the screen.
+    const catchUp = U.gather(doc, () => { const light = burstLight; burstLight = true; if (typing()) { state.pending = true; return; } reload(light); }, 150, 1000);
     const LIGHT = new Set(['sync', 'nx:index', 'indexRun', 'autoAt']);     // changes that only move the progress line
     const onChange = (changes, areaName) => {
       if (areaName !== 'local' || state.destroyed) return;
-      // Quiet for 150 ms, but never later than one second after the first change: a busy refresh must not freeze the screen.
-      if (!timer) { burst = Date.now(); burstLight = true; }
       const keys = Object.keys(changes || {});
       // Bookkeeping that no screen shows, and grade-report progress while you are elsewhere, redraw nothing.
       if (keys.length && keys.every((key) => key === 'nx:gen' || (key === 'nx:gradesState' && state.view !== 'grades'))) return;
       if (!keys.every((key) => LIGHT.has(key))) burstLight = false;
-      clearTimeout(timer);
-      timer = setTimeout(() => { timer = 0; if (typing()) { state.pending = true; return; } reload(burstLight); }, Math.max(0, Math.min(150, burst + 1000 - Date.now())));
+      if (U.accountMoved(changes)) { state.pending = false; reload(); return; }      // also while someone is typing: it is no longer theirs
+      catchUp.soon();
     };
     c.storage.onChanged.addListener(onChange);
     // ⌘K / Ctrl+K goes to Search from anywhere in the workspace (Schoology pages have their own palette on the same keys).
@@ -349,7 +341,7 @@
       e.preventDefault(); act.go('search');
       life.timeout(() => { const i = host.querySelector('input[type=search], .main input'); if (i) i.focus(); }, 80);
     });
-    life.add(() => { c.storage.onChanged.removeListener(onChange); clearTimeout(timer); });
+    life.add(() => { c.storage.onChanged.removeListener(onChange); catchUp.stop(); });
     // The countdown is arithmetic on the saved calendar: only its own words change, and nothing is requested.
     life.interval(() => {
       // The Day Line moves in place; a new period draws the screen again, unless someone is typing.

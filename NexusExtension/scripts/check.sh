@@ -19,7 +19,7 @@ fi
 python3 -I - <<'PY' || fail "extension manifest"
 import json, os, re, sys
 m = json.load(open('manifest.json'))
-if (set(m.get('permissions', [])) != {'storage', 'offscreen', 'alarms'}
+if (set(m.get('permissions', [])) != {'storage', 'offscreen', 'alarms', 'scripting'}      # scripting: the extension's own files, where a page first needs them
         or sorted(m.get('optional_permissions', [])) != ['nativeMessaging', 'notifications']
         or m.get('host_permissions') != ['https://*.schoology.com/*'] or m.get('externally_connectable')):
     sys.exit("the extension asks for more than it needs")
@@ -35,7 +35,7 @@ if any(not f.endswith('.avif') for f in os.listdir('src/media/art')):
 # The one custom policy: the extension's own requests can only reach itself and Schoology, so a redirect cannot leave.
 if m.get('content_security_policy') != {'extension_pages': "script-src 'self'; object-src 'self'; connect-src 'self' https://*.schoology.com:*"}:
     sys.exit("the content security policy changed")
-if any(x != 'https://*.schoology.com/*' for c in m['content_scripts'] for x in c['matches']):
+if any(not x.startswith('https://*.schoology.com/') for c in m['content_scripts'] for x in c['matches']):
     sys.exit("content scripts must only run on Schoology")
 if m.get('manifest_version') != 3 or not m.get('version') or not m.get('key'):
     sys.exit("manifest needs manifest_version 3, a version and the key that fixes the extension ID")
@@ -49,6 +49,9 @@ if not os.path.exists('icons/icon128.png'):
 files = [i for c in m['content_scripts'] for i in c.get('js', [])]
 for f in files:
     if not os.path.exists(f): sys.exit("content script missing: " + f)
+if len(files) != len(set(files)): sys.exit('a content script is loaded twice')
+# whatever puts files into a page may only put the extension's own there
+if len(re.findall(r'executeScript\(', open('src/background.js').read())) != 1 or 'files: set.js' not in open('src/background.js').read(): sys.exit('only named files of the extension may be put into a page')
 # the dashboard on Schoology's page works out the defaults the app shows too (course pictures, colours, time zone)
 if 'src/ui/deskfacts.js' not in files: sys.exit("the dashboard on Schoology's page must load src/ui/deskfacts.js")
 for root, _, names in os.walk('src'):

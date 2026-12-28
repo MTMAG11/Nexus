@@ -788,7 +788,20 @@ async function onAlarm() {
 const mayRead = async () => NexusUtil.agreed((await chrome.storage.local.get('nx:settings'))['nx:settings']);
 const NOT_AGREED = { ok: false, why: 'agreement', error: 'Nexus reads nothing until you agree to it. Open Nexus to see what it would read.' };
 
-const PAGE_MESSAGES = new Set(['scanned', 'signedOut', 'nxGrades', 'nxAdoptLegacy', 'nxClearCollected', 'nxOp', 'nxCal', 'nxCover', 'nxPicture', 'nxCoverArt', 'nxSnapshot', 'nxFacts', 'nxBackgroundArt', 'nxSweepImages', 'nxSettings', 'openPage', 'nxRefresh', 'nxCancel', 'nxEnsure', 'nxIndex']);
+/**
+ * Files of the extension that not every page loads: the workspace's screens, the grade report's panel. The manifest says which they are and where they belong;
+ * a page elsewhere that needs them gets the same files, in the order of the manifest. Only the page that asks, and only by these names.
+ */
+const PARTS = { screens: 'src/ui/app-core.js', report: 'src/page/whatif.js' };
+async function putParts(name, sender) {
+  const last = Object.hasOwn(PARTS, name) && PARTS[name], tabId = sender.tab?.id;
+  const set = last && chrome.runtime.getManifest().content_scripts.find((c) => c.js.includes(last));
+  if (!set || tabId === undefined || !chrome.scripting) return false;
+  await chrome.scripting.executeScript({ target: { tabId, frameIds: [sender.frameId || 0] }, files: set.js });
+  return true;
+}
+
+const PAGE_MESSAGES = new Set(['nxParts', 'scanned', 'signedOut', 'nxGrades', 'nxAdoptLegacy', 'nxClearCollected', 'nxOp', 'nxCal', 'nxCover', 'nxPicture', 'nxCoverArt', 'nxSnapshot', 'nxFacts', 'nxBackgroundArt', 'nxSweepImages', 'nxSettings', 'openPage', 'nxRefresh', 'nxCancel', 'nxEnsure', 'nxIndex']);
 const OWN_PAGES = new Set(['app/app.html', 'manage.html', 'desk.html']);
 
 const handlers = {
@@ -1530,6 +1543,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   } else if (message.type === 'native') {
     if (message.message?.type !== 'ping') return;
     native(message.message).then(reply);
+  } else if (message.type === 'nxParts') {
+    putParts(message.name, sender).then((ok) => reply({ ok }), () => reply({ ok: false }));
   } else if (message.type === 'nxGrades') {
     // Not under the storage lock: a slow page must not hold up saving a note.
     (async () => {

@@ -4,13 +4,13 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-28, evening, with extension 1.4.15, on `main`.
+Last updated: 2026-12-28, night, with extension 1.4.16 and build 65, on `main`.
 
 ## State
 
 - **`main` is the only branch**, and holds everything (owner, 2026-12-28). `feature/mobile-alpha` was merged and deleted, its worktree removed. Work that must not reach the owner's daily extension half done gets a short-lived worktree.
 - **Nothing is published, tagged or distributed.** The first public release will be **Extension 1.5.0**, before Desk and Mobile and without waiting for them. The number is given when the owner says so, not before.
-- **Versions in development:** extension 1.4.15 (manifest 1.9.22); Desk 1.5.0 and Mobile 0.8.6, one build counter (64). Before a build goes on a device: `scripts/version.py build "why"` (installing on the phone ends its sign-in; one touch on the Google account brings it back). `docs/versioning.md`.
+- **Versions in development:** extension 1.4.16 (manifest 1.9.23); Desk 1.5.0 and Mobile 0.8.7, one build counter (65). Before a build goes on a device: `scripts/version.py build "why"` (installing on the phone ends its sign-in; one touch on the Google account brings it back). `docs/versioning.md`.
 - **Before the store:** `NexusExtension/store/release-checklist.md` says what is done and what only the owner can do. The store gives its own extension ID; Desk answers exact IDs only (`BridgeHost.callers`).
 - **The owner's machines:** Chrome loads `NexusExtension/` of the main checkout every day: never ask to Remove it; Reload. The stable Desk is **1.4.3 (build 20)**; beside it Nexus Desk Dev with data of its own (`NexusDesk-Live`).
   On the phone: Nexus Dev, Enhanced Schoology (both in use, neither to be removed) and Nexus One Dev. Three is all a free Apple account allows. Nexus One holds everything the other two do (compared by value on 2026-12-28, `mobile-one-app.md`); removing them waits for the owner. Private copies in `~/NexusBackups`.
@@ -55,6 +55,9 @@ Last updated: 2026-12-28, evening, with extension 1.4.15, on `main`.
 
 ## Rules that are easy to break
 
+- **An ordinary Schoology page does not hold the workspace** (1.4.16). Code in `src/page/` that uses a screen calls `load('screens')` or `load('report')` first; what every page needs lives in `kit.js`, `picture.js`, `settings.js`. The lists are the manifest's own `content_scripts`; `page.js` stays last. `tests/e2e/parts.py`.
+- Waiting with a redraw (`NexusUtil.gather`) is never for a change of account: `accountMoved`.
+- Desk hears of files through `FolderNews`; there is no timer to fall back on except the slow one in `beat()`.
 - **The extension reads nothing before the student agreed** (`NexusUtil.agreed`): every new way of reading goes through `mayRead` in `background.js` or `may()` in `content.js`. If what is read or shared changes, raise `TERMS` and change `store/privacy-policy.md` in the same commit. A backup never carries the answer.
 - Say where data goes exactly: "stays in this browser" is only true with "unless you connect Nexus Desk". Grade history goes with shared grades.
 - `Course.schoologyIDs` is stored in the order of letters and is a key for pictures and sharing. What is **shown** (pages, grade) goes by `Course.sections`, newest first: a class goes on under a new number in the second semester.
@@ -117,9 +120,9 @@ Last updated: 2026-12-28, evening, with extension 1.4.15, on `main`.
 
 ## Waiting for the owner
 
-- `phone-session.md`, about an hour. Then: Nexus One instead of the two apps, or not yet.
-- Before the store: a performance sweep (`performance.md` says where to start), then what `NexusExtension/store/release-checklist.md` leaves to the owner. No licence file exists although the repository is public.
-- Before the App Store: a paid membership, a privacy manifest (`PrivacyInfo.xcprivacy`: none exists), and an answer to what Apple's reviewers see in the Schoology tab: "See a sample" shows the native screens without a school, that tab needs one.
+- **The phone:** "The next session" at the end of `phone-session.md`, about 45 minutes, best before 2027-01-01 when the older two apps stop opening. No app is removed before the owner says so there.
+- **Before any store:** two theme names, the name "Nexus", Schoology's terms and a licence for the repository (`licensing.md`); a support address, a statement on age and schools, a place for `Website/` (built, never deployed; `Website/build.py --release` refuses while something is missing).
+- Chrome Web Store: `NexusExtension/store/release-checklist.md`. App Store: a paid membership and what reviewers are shown (`app-review.md`).
 - Tab-key navigation in Desk with System Settings > Keyboard > Keyboard navigation on.
 - What-if: whether changed courses stay listed when collapsed, and whether the hover-revealed "Skip" box stays.
 - What comes after: `roadmap.md`.

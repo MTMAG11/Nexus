@@ -150,5 +150,12 @@
     return out;
   }
 
-  root.NexusSettings = { MODES, FEATURES, SECTIONS, DEFAULTS, sanitize, merge, active, homeLayout };
+  /** What each look is called and does. */
+  const MODE_INFO = {
+    classic: ['Classic', 'Schoology looks exactly as your school made it. Nexus adds its tools (search, bookmarks, notes) in a small button.'],
+    enhanced: ['Enhanced', 'Schoology keeps its layout. Nexus applies your theme to the page and adds the Nexus button, with the dashboard a click away.'],
+    redesigned: ['Redesigned', 'Nexus adds a navigation bar and a course-card dashboard, and a header on course and assignment pages. Schoology’s own pages stay underneath, and the original is one click away.'],
+  };
+
+  root.NexusSettings = { MODES, MODE_INFO, FEATURES, SECTIONS, DEFAULTS, sanitize, merge, active, homeLayout };
 })(globalThis);

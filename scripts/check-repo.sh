@@ -16,6 +16,8 @@ git grep -hoIE '[A-Z]{4}[0-9]{3}-S[0-9]-[A-Z]{2}' -- . | grep -vE '^[A-Z]{4}10[0
 git ls-files --stage | grep -E '^160000' && fail "a nested repository or submodule is tracked"
 for d in NexusDesk NexusExtension NexusMobile; do [ -e "$d/.git" ] && fail "$d has its own .git"; done
 for f in scripts/*.sh NexusMobile/scripts/*.sh; do bash -n "$f" || fail "syntax error in $f"; done
+python3 -I NexusMobile/scripts/check-privacy.py > /dev/null || fail "Apple's privacy manifest does not say what the code uses: NexusMobile/scripts/check-privacy.py"
+python3 -I Website/build.py > /dev/null || fail "the website does not build: Website/build.py"
 python3 -I scripts/version.py check || fail "version numbers"
 python3 -I scripts/gen-time-zones.py check || fail "the time zone tables differ from their script"
 python3 -I scripts/test-swift-tests.py > /dev/null || fail "scripts/swift-tests.py lets an incomplete run pass"

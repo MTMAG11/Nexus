@@ -14,6 +14,8 @@ import NexusCore
     @ObservationIgnored private let watch = ExchangeWatch()
     @ObservationIgnored private var lastTry = Date.distantPast
     var isOn: Bool { folderName != nil }
+    /// A device is being added.
+    var isExpecting: Bool { isOn && introductions.isExpecting() }
     private static var every: Double { testHome != nil && ProcessInfo.processInfo.environment["NEXUSDESK_SYNC"] != nil ? 10 : 120 }
 
     // Test data keeps its own things beside itself, away from the real ones and from the keychain.

@@ -7,6 +7,7 @@
 | Host `https://*.schoology.com/*` | Nexus adds its tools to the student's own Schoology pages and reads their courses, assignments and grade report there, after they agree. Every school has its own address under schoology.com. No other site is accessed. |
 | `storage` | Keeps settings, notes, bookmarks, collected assignments and grades on the device. |
 | `alarms` | Continues a slow read of older course pages, retries an unfinished request, and the optional refresh on a timer. |
+| `scripting` | Loads the extension's own packaged screens into a Schoology page when the student first opens one there, so that ordinary pages load less. Only files named in the manifest; no code from anywhere else, no other site. |
 | `offscreen` | Parses the student's own Schoology course pages in a hidden document, since a service worker has no DOM parser. |
 | `nativeMessaging` (optional) | The optional link to the Nexus Desk app on the student's own Mac. Asked for only when they press Connect. |
 | `notifications` (optional) | Grade notifications. Asked for only when they turn them on. |

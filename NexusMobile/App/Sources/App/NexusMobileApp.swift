@@ -95,7 +95,7 @@ struct RootView: View {
         #if NEXUS_ONE
         .modifier(SchoolWatch(room: room))
         #endif
-        .task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(5)); model.tick() } }
+        .task(id: phase == .background) { while phase != .background, !Task.isCancelled { try? await Task.sleep(for: .seconds(5), tolerance: .seconds(1)); if !Task.isCancelled { model.tick() } } }      // the refresh in the background has its own look
         .onChange(of: phase, initial: true) { _, p in
             if p == .background { model.watchFolder(nil); model.finishSharing(); model.meetSafari(); model.leaveGlance(); NexusMobileApp.askForRefresh() }
             guard p == .active else { return }

@@ -39,7 +39,7 @@ struct SettingsScreen: View {
                     NavigationLink("Backups") { BackupScreen() }.accessibilityIdentifier("backups")
                     Button("Remove this account from the phone", role: .destructive) { removing = true }.accessibilityIdentifier("remove-account")
                 }
-                Section {} footer: { Text("Nexus \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "")), in development. Nothing is sent to a Nexus server; there is none.") }
+                Section {} footer: { Text("Nexus \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "")), in development. Nothing is sent to a Nexus server; there is none.\n\nReads calendars with [ical.js](https://github.com/kewisch/ical.js), Mozilla Public License 2.0.") }
             }
             .formScreen(look).navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }

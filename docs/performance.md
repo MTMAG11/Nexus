@@ -1,6 +1,39 @@
 # Performance
 
-Baselines of 2026-12-28, to compare later versions with. Made by `python3 -I scripts/perf-baseline.py extension|desk|mobile [out.json]`, one at a time on a quiet Mac, with invented data that is the same each time. Before each product ships there is an optimisation sweep of its own; this is where it starts.
+## The sweep of 2026-12-28: before and after
+Old and new measured on the same Mac, by the same script, with the same invented data.
+
+**Extension 1.4.15 → 1.4.16**, processor slowed six times to stand for a cheap Chromebook. Main-thread work until a page is at rest; in brackets the page without Nexus. `tests/perf/pages.py`
+| | Before | After | Without Nexus |
+|---|---|---|---|
+| Schoology home, where the workspace opens | 330 ms | 318 ms | (34) |
+| An assignment | 206 ms | 145 ms | (34 to 36) |
+| A small page | 223 ms | 158 ms | (38) |
+| A feed of 7,000 elements | 751 ms | 673 ms | (173 to 176) |
+| Memory of eight Schoology tabs | 493 MB | 461 MB | (229 to 264) |
+| Nexus's code on an ordinary page | 1.0 MB, 50 files | 0.57 MB, 31 files | |
+
+A large account (4,000 assignments, `tests/perf/large.py`): home 65 to 70 ms, every other screen under 70, search 2 to 3. Themes with glass or blur (7 of 48) cost the processor no more than the others.
+
+**Desk, build 64 → 65** (Release, 400 assignments)
+| | Before | After |
+|---|---|---|
+| From a file in the inbox to the work on screen | 4.1 s | 0.1 s |
+| Processor time in the same 84 s | 0.97 s | 0.45 s |
+| Wake-ups for looking into folders | 5 a second | none |
+| Memory after an import | 93 to 96 MB | 76 MB |
+| Start | 1.1 s | 1.1 s |
+| Leaks after 12 more imports | 0 | 0 |
+
+Folders tell Desk when something arrives. The memory was macOS's stored picture of the window, which is also no longer written to the disk (`NexusDesk/docs/security.md`).
+
+**Mobile, build 65**: the five-second look stops in the background. Simulator, Debug, on a busy Mac: start 1.5 s, 36 MB, idle 0 %, in the background 0 % and 34 MB. No difference that can be told from the baseline below; the phone itself is still to be measured.
+
+**Shared core**, optimised, 6,000 assignments and 1,500 tasks (`scripts/perf-core.sh`): first save 70 ms, one edit 7, opening 48, the work list 7, widgets 26, a month 18.
+
+# Baselines
+
+Baselines of 2026-12-28, to compare later versions with. Made by `python3 -I scripts/perf-baseline.py extension|desk|mobile [out.json]`, one at a time on a quiet Mac, with invented data that is the same each time. Before each product ships there is an optimisation sweep of its own; these are what the first one started from.
 
 Processor time is the share of **one** core (this Mac has ten). Apple M5, macOS 27.3, Chrome 159.
 
@@ -41,12 +74,9 @@ On the real phone: under 2 % beside moving artwork (build 35, 2026-12-26).
 ## Sharing between devices
 A change on the Mac reaches an open phone in about 15 seconds, one from the phone reaches the Mac in up to 75 (real devices, iCloud Drive, 2026-12-25 and 28). iCloud decides most of that.
 
-## Where the sweep should start
-Found by reading the code on 2026-12-28; none of it measured as a problem on this Mac.
-- **Extension:** all of the workspace's code is loaded on every Schoology page. The home, calendar, grades and settings screens could be fetched when first opened. Matters most on a slow Chromebook.
-- **Desk:** a five-second timer without tolerance looks into two folders, the widget's ticks and the other devices. A folder watcher would answer at once and let the Mac sleep; import would lose its wait of up to five seconds.
-- **Mobile:** the same five-second look while the app is open; it stops in the background.
-- **Themes with glass or blur** (`backdrop-filter`): the graphics chip's work, not measured yet.
+## What is left
+- **Mobile's size:** about 150 MB on a phone, 92 of them app icons (`app-review.md`).
+- **Extension on Schoology's home page:** the whole workspace is needed there, so little was gained.
 
 ## Not known yet
 - **The graphics chip.** macOS gives one figure for the whole Mac without administrator rights, and another program was drawing at the time. To be measured with nothing else open, or with Instruments.

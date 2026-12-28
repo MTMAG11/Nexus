@@ -9,7 +9,7 @@ import NexusCore
 extension AppModel {
     // MARK: Timer
 
-    func setFocus(_ t: FocusTimer?) { focus = t; countFocus(); FocusTimer.save(t, AppPaths.root); notifications.focus(t) }
+    func setFocus(_ t: FocusTimer?) { focus = t; countFocus(); FocusTimer.save(t, AppPaths.root); notifications.focus(t); beat() }
     func startFocus(_ target: FocusTimer.Target?, minutes: Int) {
         finishFocus(); setFocus(.on(target, in: data, minutes: minutes, now: Date()))
         Task { if await notifications.requestPermission() { notifications.focus(focus) } }
@@ -61,7 +61,7 @@ extension AppModel {
 
     // MARK: Widgets
 
-    private var glanceFolder: URL { AppPaths.root.appendingPathComponent("Glance", isDirectory: true) }
+    var glanceFolder: URL { AppPaths.root.appendingPathComponent("Glance", isDirectory: true) }
     /// Leaves what the widgets show, soon and only when it says something new.
     func leaveGlanceSoon() {
         glanceSoon?.cancel()

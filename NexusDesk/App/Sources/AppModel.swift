@@ -98,6 +98,8 @@ final class AppModel {
     @ObservationIgnored private let capturePanel = QuickCaptureController()
     @ObservationIgnored private var hotKey: HotKey?
     @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var mail: FolderNews?
+    @ObservationIgnored private var started = false
     @ObservationIgnored private var lastFeedAttempt = Date.distantPast
     @ObservationIgnored private var lastReminderSync = Date.distantPast
     @ObservationIgnored private var reminderSyncRunning = false
@@ -221,7 +223,8 @@ final class AppModel {
     // MARK: Lifecycle
 
     func start() {
-        guard timer == nil else { return }
+        guard !started else { return }
+        started = true
         notifications.start(self)
         hotKey = HotKey { [weak self] in
             MainActor.assumeIsolated { self?.showQuickCapture() }
@@ -253,9 +256,8 @@ final class AppModel {
         catch { errorMessage = "Automatic backup failed: \(error.localizedDescription)" }
         refreshBridgeManifest()
         settleFocus(); notifications.focus(focus); leaveGlanceSoon()
-        timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.tick() }
-        }
+        // What the extension's bridge and the widgets leave is taken in when it arrives.
+        mail = FolderNews(Inbox.folders(AppPaths.inbox) + [glanceFolder]) { [weak self] in self?.takeMail() }
         tick()
         reschedule()
         DockIcon.wear(self)
@@ -284,9 +286,23 @@ final class AppModel {
         reschedule()
     }
 
+    /// The next look at the clock: when the minute turns, and in between only while something is counted in seconds or other devices share with this Mac.
+    /// The Mac may move a look a little, so that it wakes up once for several apps.
+    func beat() {
+        let toMinute = 60 - Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 60) + 0.05
+        let often = focus?.isPaused == false || devices.isExpecting ? 5.0 : devices.isOn ? 15 : .infinity, wait = min(toMinute, often)
+        timer?.invalidate()
+        let t = Timer(timeInterval: wait, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
+        t.tolerance = wait == toMinute ? 0.5 : wait / 5
+        RunLoop.main.add(t, forMode: .common); timer = t
+    }
+
+    private func takeMail() { processInbox(); takeTicks() }
+
     private func tick() {
+        defer { beat() }
         let current = AppModel.clock()
-        if current.timeIntervalSince(now) >= 60 || !Calendar.current.isDate(current, inSameDayAs: now) {
+        if Int(current.timeIntervalSince1970 / 60) != Int(now.timeIntervalSince1970 / 60) {
             let newDay = !Calendar.current.isDate(current, inSameDayAs: now)
             now = current
             if newDay {
@@ -294,8 +310,7 @@ final class AppModel {
                 reschedule(); leaveGlanceSoon()
             }
         }
-        processInbox()
-        takeTicks(); countFocus()
+        mail?.renew(); takeMail(); countFocus()       // a folder that does not tell is still looked into every minute
         if hasFeedURL && current.timeIntervalSince(lastFeedAttempt) >= Double(max(5, data.preferences.icalRefreshMinutes) * 60) {
             Task { await syncFeed() }
         }

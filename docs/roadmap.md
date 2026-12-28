@@ -6,11 +6,10 @@ The agreed order of work. Nothing here is started until the owner says so; detai
 - Calendar overhaul.
 
 ## To the first release (order proposed 2026-12-28, for the owner to confirm)
-1. **One app on the owner's phone.** Nexus One updated, compared once more, the two older apps removed (`mobile-one-app.md`). A free account's apps stop opening after seven days.
-2. **Performance sweep, extension** (`performance.md`, "Where the sweep should start"): load less on each Schoology page, measure on a slow computer and the graphics chip, then compare with the baselines.
-3. **Extension 1.5.0 in the Chrome Web Store.** Everything else it needs is the owner's: `NexusExtension/store/release-checklist.md`, and a licence for the public repository.
-4. **Performance sweep, Desk; Desk 1.5.0.** Folder watching instead of a five-second look; a certificate and Apple's notarization, or a clear way to open it without; the store's extension ID.
-5. **Performance on the real phone; Mobile in TestFlight, then the App Store.** Paid membership, `PrivacyInfo.xcprivacy` (none exists), the reviewers' way into the Schoology tab, a week of the owner's daily use, a second school. The iPad was only tried in the simulator.
+1. **One app on the owner's phone.** "The next session" in `phone-session.md`. A free account's apps stop opening after seven days.
+2. **Extension 1.5.0 in the Chrome Web Store.** The sweep is done (1.4.16, `performance.md`). What is left is the owner's: `NexusExtension/store/release-checklist.md`, the names and the licence in `licensing.md`, a public address for the privacy policy (`Website/`, built, not deployed).
+3. **Desk 1.5.0.** The sweep is done (build 65). A certificate and Apple's notarization, or a clear way to open it without; the store's extension ID.
+4. **Mobile in TestFlight, then the App Store.** Measured on the real phone; a paid membership; **Schoology's terms** (`licensing.md`) and the reviewers' way in (`app-review.md`); a week of the owner's daily use; a second school. The iPad was only tried in the simulator.
 
 ## After it
 - Historical grade reconstruction, letter-grade insights and multi-year GPA. Recorded grade history is never replaced by reconstructed values.
@@ -18,4 +17,3 @@ The agreed order of work. Nothing here is started until the owner says so; detai
 ## Later, each only when the owner asks
 - Windows and Android, in the order of `windows-and-android.md`: first the extension in Edge and Chrome on Windows. Linux: the extension in Chrome; an app is not planned.
 - iCloud's own database instead of a shared folder (needs a paid Apple membership).
-- Website.

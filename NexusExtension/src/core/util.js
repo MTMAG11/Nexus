@@ -143,5 +143,26 @@
   const TERMS = 1;
   const agreed = (settings) => agreement(settings).v >= TERMS;
 
-  root.NexusUtil = { agreement, agreed, TERMS, idFor, identityMoves, bareId, space, kids, setChildren, life, isObject, clamp, num, uid, parseJSON, safeUrl, isSchoologyUrl, h, highlight, debounce };
+  /**
+   * Changes come in bursts: runs `work` when it has been quiet for `quiet` ms, and never later than `most` after the first change. A page nobody is looking at
+   * waits longer, so that ten open tabs do not all redraw while something is being read; the moment it is looked at, it catches up.
+   */
+  function gather(doc, work, quiet, most, away = 6000) {
+    let timer = 0, first = 0, late = 0;
+    const run = () => { clearTimeout(timer); clearTimeout(late); timer = late = 0; first = 0; work(); };
+    const plan = () => { clearTimeout(timer); timer = setTimeout(run, Math.max(0, Math.min(quiet, first + most - Date.now()))); };
+    const seen = () => { if (first && !doc.hidden) { clearTimeout(late); late = 0; plan(); } };
+    doc.addEventListener('visibilitychange', seen);
+    return {
+      /** Whose work this is has changed: that never waits, or a tab in the background keeps showing the last account's. */
+      now: run,
+      soon() { if (!first) first = Date.now(); if (doc.hidden) { if (!late && !timer) late = setTimeout(run, away); } else plan(); },
+      stop() { clearTimeout(timer); clearTimeout(late); first = 0; doc.removeEventListener('visibilitychange', seen); },
+    };
+  }
+
+  /** Signed out, locked or another account. */
+  const accountMoved = (changes) => ['nx:locked', 'nx:scope', 'nx:idHosts'].some((k) => changes && k in changes);
+
+  root.NexusUtil = { gather, accountMoved, agreement, agreed, TERMS, idFor, identityMoves, bareId, space, kids, setChildren, life, isObject, clamp, num, uid, parseJSON, safeUrl, isSchoologyUrl, h, highlight, debounce };
 })(globalThis);

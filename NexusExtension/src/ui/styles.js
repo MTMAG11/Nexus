@@ -657,18 +657,27 @@
 
   const ALL = () => CSS + ((root.NexusSkins && root.NexusSkins.CSS) || '') + ((root.NexusStudioStyles) || '') + ((root.NexusLibraryStyles) || '');
 
+  /** One sheet for every panel of a page. It grows when the screens' own styles have arrived (see `load` in page.js). */
+  const sheets = new WeakMap();
+  function sheetOf(view) {
+    let s = sheets.get(view); const css = ALL();
+    if (!s) { s = { sheet: new view.CSSStyleSheet(), size: 0 }; sheets.set(view, s); }
+    if (s.size !== css.length) { s.sheet.replaceSync(css); s.size = css.length; }
+    return s.sheet;
+  }
   /** Adds the stylesheet to a document or shadow root once. */
   function install(target) {
     const doc = target.ownerDocument || target;
-    if (target.__nxStyled) return;
-    target.__nxStyled = true;
     try {
       if (target.adoptedStyleSheets !== undefined && typeof CSSStyleSheet !== 'undefined') {
-        const sheet = new CSSStyleSheet(); sheet.replaceSync(ALL());
-        target.adoptedStyleSheets = [...target.adoptedStyleSheets, sheet];
+        const sheet = sheetOf(doc.defaultView || root);
+        if (!target.__nxStyled) target.adoptedStyleSheets = [...target.adoptedStyleSheets, sheet];
+        target.__nxStyled = true;
         return;
       }
     } catch (_) { /* fall back to a style element */ }
+    if (target.__nxStyled) return;
+    target.__nxStyled = true;
     const style = doc.createElement('style'); style.textContent = ALL();
     (target.head || target).appendChild(style);
   }
@@ -686,5 +695,8 @@
     if (theme.motion === 'reduced') el.setAttribute('data-nx-motion', 'reduced'); else el.removeAttribute('data-nx-motion');
   }
 
-  root.NexusStyles = { CSS, install, themeElement };
+  /** After the screens arrived: the panels already drawn get their styles too. */
+  const refresh = (doc) => { try { sheetOf(doc.defaultView || root); } catch (_) { /* no constructable sheets */ } };
+
+  root.NexusStyles = { CSS, install, refresh, themeElement };
 })(globalThis);

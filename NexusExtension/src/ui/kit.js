@@ -190,5 +190,15 @@
     return { ...base, kind: ['done', 'partial', 'timeout'].includes(last.status) ? 'checked' : 'failed', text, ageMs: now - last.at, stale: now - last.at > 24 * 3600000 };
   }
 
-  root.NexusKit = { syncState, problems, icon, ICONS, parseHash, formatHash, VIEW_NAMES, shrinkImage, make, dueLabel, dueShort, ago, pct };
+  // [view, label, icon, shown?]
+  const NAV = [
+    ['home', 'Today', 'home', () => true], ['courses', 'Courses', 'courses', (f) => f.courseAppearance || f.navigation], ['calendar', 'Calendar', 'calendar', () => true],
+    ['assignments', 'Assignments', 'assignments', (f) => f.assignments], ['grades', 'Grades', 'grades', (f) => f.grades], ['search', 'Search', 'search', (f) => f.search],
+    ['library', 'Bookmarks', 'bookmark', (f) => f.bookmarks || f.notes], ['settings', 'Settings', 'settings', () => true],
+  ];
+  // The home screen is called Today on Day Line and Home on Courses First.
+  const visibleNav = (features, settings) => NAV.filter(([, , , show]) => show(features))
+    .map((n) => (n[0] === 'home' && settings && root.NexusSettings.homeLayout(settings) === 'courses' ? ['home', 'Home', n[2], n[3]] : n));
+
+  root.NexusKit = { NAV, visibleNav, syncState, problems, icon, ICONS, parseHash, formatHash, VIEW_NAMES, shrinkImage, make, dueLabel, dueShort, ago, pct };
 })(globalThis);

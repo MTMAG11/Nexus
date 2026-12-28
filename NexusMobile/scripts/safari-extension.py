@@ -13,7 +13,7 @@ m['permissions'] = [p for p in m['permissions'] if p != 'offscreen'] + ['nativeM
 worker = open(os.path.join(src, 'src', 'background.js')).read(); imports = re.findall(r"'([^']+)'", re.search(r'^importScripts\((.*)\);$', worker, re.M).group(1))
 page = re.findall(r'src="([^"]+)"', open(os.path.join(src, 'src', 'offscreen.html')).read())
 m['background'] = {'scripts': ['src/' + f for f in ['shim.js', *imports, *[f for f in page if f not in imports], 'background.js', 'phone-link.js']], 'persistent': False}
-m['content_scripts'][1]['js'].append('src/phone.js')
+m['content_scripts'][-1]['js'].append('src/phone.js')
 # Safari on a phone shows the popup as wide as the phone. In Chrome its window takes the size of what is in it.
 p = os.path.join(out, 'src', 'popup.html'); s = open(p).read(); old = 'html,body{margin:0}'; assert s.count(old) == 1, 'popup.html changed: look at this script'
 open(p, 'w').write(s.replace(old, old + '#root{width:auto!important;min-width:340px;box-sizing:border-box}'))
@@ -28,7 +28,7 @@ for f in ('ui/views-settings.js', 'ui/views-calendar.js', 'ui/views-schedule.js'
 if lab:
     place = "(u.protocol === 'http:' && u.hostname === '127.0.0.1')"      # any port: tests that run side by side each have their own school
     m['name'] = 'Nexus Extension (invented school)'; m['host_permissions'].append('http://127.0.0.1/*'); m['content_security_policy']['extension_pages'] += ' http://127.0.0.1:*'
-    for c in m['content_scripts'] + m['web_accessible_resources']: c['matches'].append('http://127.0.0.1/*')
+    for c in m['content_scripts'] + m['web_accessible_resources']: c['matches'] += [x.replace('https://*.schoology.com', 'http://127.0.0.1') for x in c['matches']]
     for f, old, new in (('src/scanner.js', "u.origin !== origin || u.protocol !== 'https:'", f"u.origin !== origin || (u.protocol !== 'https:' && !{place})"),
                         ('src/background.js', "    return u.protocol === 'https:' && /^(?!www", f"    if {place} return u.origin;\n    return u.protocol === 'https:' && /^(?!www"),
                         ('src/core/util.js', "const u = new URL(url); return u.protocol === 'https:' && /(^|", f"const u = new URL(url); if {place} return true; return u.protocol === 'https:' && /(^|"),

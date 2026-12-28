@@ -1,5 +1,7 @@
 # One session on the real iPhone
 
+**Next time: start with "The next session" at the end.** It puts what is left, and the move to one app, in one order.
+
 Everything that only the owner's phone can answer, in one order. About an hour; stop after any part and go on another day. Tick as you go. ✓ = seen on 2026-12-25, 26 (build 35) or 27 (builds 36 to 46); it need not be done again.
 
 **Bring:** the iPhone with a cable, this Mac, ten minutes near the Mac for part 1. **Nothing here** hands in work, sends a message, removes either older app or changes their data.
@@ -105,3 +107,40 @@ Overnight, plugged in: does the app read Schoology by itself? iOS decides when; 
 
 - What failed goes into `docs/audit-mobile-alpha.md`; pictures and logs from the phone are not kept or committed.
 - The owner decides: use Nexus One every day beside the others for a week, or go back. Only after that: the update in place, and removing Enhanced Schoology.
+
+# The next session
+
+About 45 minutes, in this order. It replaces walking through the list above: everything still open there is here. **No app is removed before part C, and only when the owner says so then.**
+
+**Bring:** the iPhone, its cable, this Mac awake. **By 2027-01-01**, or the two older apps no longer open (their data stays; installing again opens them).
+
+## A. Update and compare (15 min, the agent does it)
+| | Do | Right when |
+|---|---|---|
+| A1 | Cable in, unlock, `scripts/device.sh check` | Every line says ready |
+| A2 | *Owner:* in **Nexus Dev** and **Enhanced Schoology**, Settings › Backups › make a file each, in Files. In **Nexus One Dev** the same | Three files in Files |
+| A3 | `GROUPS_ON=1 scripts/device.sh one` installs build 65 over Nexus One Dev | It opens with everything it held. *Owner:* one touch on the Google account if it asks |
+| A4 | Restore Nexus Dev's file, then add Enhanced Schoology's | Anything added in the older apps since 28 December arrives; nothing doubled |
+| A5 | Compare by value: marks, own tasks, notes, bookmarks, looks, every grade reading | Nothing missing in Nexus One. Otherwise stop here |
+
+## B. What only the real phone can say (20 min)
+| | Do | Who | Right when |
+|---|---|---|---|
+| B1 | Instruments on a Release build: start, memory with the Schoology tab open, five minutes in the background | agent | Numbers in `performance.md` |
+| B2 | Scroll Today, Courses and the artwork; put on a theme with glass | owner | Smooth, the phone not warm |
+| B3 | Medium widget; tick an item in it. One on the Lock Screen | both | Ticked in the app too; no grades on the Lock Screen |
+| B4 | Icons on the Home Screen in Dark, Clear, Tinted. Restart the phone | owner | Readable; the chosen icon stays |
+| B5 | Join the Mac with the camera (Nexus Desk Dev, Other Devices) | owner | Joined |
+| B6 | "Hey Siri, what's due in Nexus One" | owner | It answers |
+| B7 | If wanted: airplane mode on, look around, add a task, off again | owner's own hand | Everything read is there; it goes on by itself |
+| B8 | On the first school day: the class in the Dynamic Island | owner | Right class, right end |
+
+## C. One app (10 min, only if A5 and B went well)
+Two ways. **1 is recommended**, because Nexus One already holds everything and has been used.
+
+1. **Keep Nexus One Dev, remove the two older ones.** The owner says so, the agent checks the three backup files and the private copy on the Mac once more, and the **owner** removes Enhanced Schoology first, uses Nexus One for some days, then Nexus Dev. Widgets of the removed apps are placed again.
+2. **Put the combined app over Nexus Dev** (`NEXUS_ONE_AS=mobile`): same place on the Home Screen, sign-in kept, nothing copied. But then Nexus One Dev's own newer changes have to be restored into it from its file, and it has to go before a third app fits.
+
+Afterwards: Safari's extension is the one inside Nexus One; switch the older one off in Safari if it is still listed.
+
+**Back out at any time:** the backup files restore into any of the three apps; the older apps can be installed again from this repository.

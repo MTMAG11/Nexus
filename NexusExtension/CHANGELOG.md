@@ -2,6 +2,19 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## 1.4.16, 2026-12-28 (manifest 1.9.23), beta package, not released
+
+- **An ordinary Schoology page carries about half of Nexus** (0.57 MB in 31 files, before 1.0 MB in 50). The workspace's screens are on Schoology's home page, the what-if panel on the grade report; elsewhere they are fetched from the extension itself when something
+  first needs them (Appearance, the palette). Work Nexus adds to a page, on a processor slowed six times: an assignment 170 to 110 ms, a small page 185 to 120, a feed of 7,000 elements 577 to 499, home 296 to 284.
+- New permission `scripting`, for that only: it brings no warning, and works on no other address than Schoology's. `scripts/check.sh` allows one use of it, with files of the package named in the manifest.
+- A tab in the background waits with redrawing until it is looked at (at most six seconds). Signing out or another account is never waited for.
+- One style sheet for all of Nexus's parts on a page instead of one each; the diamond on the Nexus button is drawn, since looking for a font with that character took a slow computer 25 ms on every page.
+- Themes that recolour Schoology's own pages colour exactly the same elements as before (12 pages compared).
+- **Fixed: grades could be missing for ten minutes after the first visit.** A page asks for the grade report and for the coursework at the same moment. Beginning to read coursework cut off every request under way, the grade report too, and a failed attempt is not repeated for ten minutes.
+  Grades have a stop of their own now; signing out still stops both. An old fault, found because two Safari tests on the phone failed and the invented school had never been asked for the report. Three checks in `sync.test.html`, two of which failed before.
+- Stored data, looks and what is shared are unchanged.
+- New: `tests/e2e/parts.py`, `tests/perf/pages.py`, `tests/perf/large.py`.
+
 ## 1.4.15, 2026-12-28 (manifest 1.9.22), beta package, not released
 
 Package: `beta-builds/Nexus-Extension-1.4.15-beta.zip` from commit `f6f188c`, 7,398,173 bytes,

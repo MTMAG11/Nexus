@@ -26,7 +26,7 @@ struct NexusDeskApp: App {
         Window("Nexus Desk", id: "main") {
             if let model {
                 RootView()
-                    .deskThemed()
+                    .deskThemed().unpictured()
                     .environment(model)
                     .frame(minWidth: 940, minHeight: 620)
                     .browserRouting(model)
@@ -51,11 +51,11 @@ struct NexusDeskApp: App {
         .defaultSize(width: 1200, height: 780)
         .handlesExternalEvents(matching: ["*"])
         Window("Focus", id: "focus") {
-            if let model { FocusView().deskThemed().environment(model) }
+            if let model { FocusView().deskThemed().unpictured().environment(model) }
         }
         .windowResizability(.contentSize).windowStyle(.hiddenTitleBar).handlesExternalEvents(matching: [])
         Settings {
-            if let model { SettingsView().deskThemed().environment(model).browserRouting(model) }
+            if let model { SettingsView().deskThemed().unpictured().environment(model).browserRouting(model) }
         }
         MenuBarExtra(isInserted: $menuBarEnabled) {
             if let model { MenuBarContent().environment(model).browserRouting(model) } else { Text("Nexus Desk couldn’t open its data.") }
@@ -143,3 +143,12 @@ private struct RecoveryView: View {
         }
     }
 }
+
+/// macOS keeps a picture of every window on the disk, to show while an app opens again after a restart. Here that is a picture of a student's grades, and
+/// some 20 MB of memory after each change. The window still comes back where it was; only the picture is not made.
+private struct Unpictured: NSViewRepresentable {
+    final class Spot: NSView { override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); window?.disableSnapshotRestoration() } }
+    func makeNSView(context: Context) -> NSView { Spot() }
+    func updateNSView(_ v: NSView, context: Context) {}
+}
+extension View { func unpictured() -> some View { background(Unpictured().frame(width: 0, height: 0).accessibilityHidden(true)) } }

@@ -68,7 +68,7 @@ def calendar(site, cid):
 class Site:
     def __init__(self, model, latency=0.12, jitter=0.05, stall=(), fail=(), login=False, port=8443):
         self.model = model; self.latency = latency; self.jitter = jitter; self.stall = set(stall); self.fail = set(fail); self.login = login
-        self.log = []; self.lock = threading.Lock(); self.t0 = time.time(); self.port = port
+        self.extra = {}; self.log = []; self.lock = threading.Lock(); self.t0 = time.time(); self.port = port
         site = self
         class H(http.server.BaseHTTPRequestHandler):
             protocol_version = 'HTTP/1.1'
@@ -78,6 +78,7 @@ class Site:
                 with site.lock: site.log.append((time.time() - site.t0, p, self.headers.get('Referer')))
                 if path == '/home':
                     return self.reply(200, '<div id="header" style="background:#2b5d9b;color:#fff;padding:12px"><a class="profile" href="/user/12345/info">Alex Student</a></div><div id="body" style="padding:20px"><div id="native-feed"><h2>Recent Activity</h2></div></div>', 'text/html', delay=False)
+                if path in site.extra: return self.reply(200, site.extra[path], 'text/html', delay=False)
                 time.sleep(max(0, site.latency + random.uniform(-site.jitter, site.jitter)))
                 if any(s in p for s in site.stall): time.sleep(120); return
                 if site.login and path not in ('/home', '/login'): self.send_response(302); self.send_header('Location', '/login'); self.send_header('Content-Length', '0'); self.end_headers(); return

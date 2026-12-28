@@ -1,5 +1,5 @@
-// Course covers: how a picture is drawn (art) and the editor where a student chooses, previews and adjusts it.
-// Pictures are drawn as <img> elements with no referrer. Nothing here fetches anything except a link the student pasted
+// Course covers: the editor where a student chooses, previews and adjusts a picture (picture.js draws it).
+// Nothing here fetches anything except a link the student pasted
 // and approved, and only after they allowed pictures from the internet.
 (function (root) {
   'use strict';
@@ -7,95 +7,7 @@
   const COLORS = ['#4338ca', '#2563eb', '#0e7490', '#15803d', '#a16207', '#c2410c', '#b91c1c', '#be185d', '#7e22ce', '#475569'];
   const LOAD_MS = 12000;
 
-  /** First frames already painted, so that a redraw shows a held picture at once instead of loading it again. */
-  const frames = new Map();
-  const copyOf = (doc, cv) => { const n = doc.createElement('canvas'); n.width = cv.width; n.height = cv.height; n.getContext('2d').drawImage(cv, 0, 0); return n; };
-  /** On cards a picture waits for the pointer, unless it was asked to move always: a page of pictures all moving at once is hard to read. */
-  const waits = (settings) => !settings || !settings.images || settings.images.animate !== 'always';
-  /** May covers move? 'system' follows the operating system's reduced-motion setting. */
-  function animationOn(settings, win) {
-    const mode = settings && settings.images ? settings.images.animate : 'system';
-    if (mode === 'always') return true;
-    if (mode === 'never') return false;
-    try { return !(win && win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (_) { return true; }
-  }
-  /**
-   * Plays what can be seen and nothing else: `show(true)` when the element is on screen in a page that is being looked at, `show(false)` when
-   * it is scrolled away, its panel is closed or the tab is hidden. One observer serves every picture of a page.
-   */
-  const watchers = new WeakMap();
-  function watch(doc, el, show) {
-    const W = doc.defaultView; el.__show = (on) => { el.__seen = on; show(on); };
-    if (!W || !W.IntersectionObserver) { show(true); return; }
-    let io = watchers.get(doc);
-    if (!io) {
-      const seen = new Set();
-      io = new W.IntersectionObserver((entries) => { for (const e of entries) {
-        const el2 = e.target; if (e.isIntersecting) seen.add(el2); else { seen.delete(el2); if (!el2.isConnected) io.unobserve(el2); }
-        el2.__show(e.isIntersecting && !doc.hidden);
-      } });
-      doc.addEventListener('visibilitychange', () => { for (const x of seen) if (x.isConnected) x.__show(!doc.hidden); else seen.delete(x); });
-      watchers.set(doc, io);
-    }
-    io.observe(el);
-  }
-  /** One of our own pictures: a still that plays while it is seen. `playable` can change under it (a setting) without a new element. */
-  function moving(ctx, id, cls) {
-    const img = ctx.doc.createElement('img'); img.alt = ''; img.decoding = 'async'; img.loading = 'lazy'; img.draggable = false; img.className = cls || '';
-    img.src = root.NexusMedia.url(id, false); img.dataset.art = id; img.playable = animationOn(ctx.settings, ctx.doc.defaultView);
-    watch(ctx.doc, img, (on) => { const u = root.NexusMedia.url(id, on && img.playable); if (img.getAttribute('src') !== u) img.src = u; });
-    return img;
-  }
-  const mayMove = (src) => /^data:image\/gif/.test(src) || /^https:/.test(src) && !/\.(png|jpe?g)(\?|$)/i.test(src);
-
-  const styled = (el, st) => {
-    el.style.objectFit = st.fit; el.style.objectPosition = st.x + '% ' + st.y + '%';
-    el.style.transformOrigin = st.x + '% ' + st.y + '%'; el.style.transform = st.zoom === 1 ? '' : 'scale(' + st.zoom + ')';
-    el.style.filter = st.brightness === 1 ? '' : 'brightness(' + st.brightness + ')';
-  };
-  /**
-   * The picture layer for a cover: [picture, shade]. Place it first inside a positioned element. When animation is
-   * off, the picture is painted once onto a canvas so it stays still; a picture that is already playing cannot be
-   * paused, so nothing is "paused" here, the still version is shown instead.
-   */
-  function art(ctx, c, opts = {}) {
-    const doc = ctx.doc, U = root.NexusUtil;
-    const given = opts.src !== undefined ? opts.src : c.cover;
-    if (!given) return [];
-    // A card's picture is still until pointed at (opts.card). One of our own has a still version; any other is held on its first frame.
-    const lib = opts.card && /^lib:/.test(c.coverRef || '') ? c.coverRef.slice(4) : '', moves = animationOn(ctx.settings, doc.defaultView), holds = !!opts.card && waits(ctx.settings) && moves;
-    const always = lib && moves && !holds;      // "Always" means whenever it can be seen
-    const src = (holds || always) && lib ? root.NexusMedia.url(lib, false) : given;
-    const st = I().sanitizeStyle(opts.style || c.coverStyle);
-    const wrap = doc.createElement('div'); wrap.className = 'cimg'; wrap.setAttribute('aria-hidden', 'true');
-    const place = (el) => styled(el, st);
-    const img = doc.createElement('img');
-    img.alt = ''; img.decoding = 'async'; img.draggable = false;
-    if (/^lib:art-/.test(c.coverRef || '') && (root.NexusMedia.art((c.coverRef || '').slice(4)) || {}).pixel) img.dataset.px = '';
-    img.setAttribute('referrerpolicy', 'no-referrer');      // an image host is never told which page asked for it
-    place(img);
-    let settled = false, held = null, on = false;
-    if (holds) wrap.__play = (yes) => { on = yes; if (lib) { const now = wrap.querySelector('img') || img, u = yes ? given : src; if (now.getAttribute('src') !== u) now.src = u; } else if (held) root.NexusUtil.setChildren(wrap, yes ? img : held); };
-    const failed = () => { if (settled) return; settled = true; wrap.classList.add('failed'); img.removeAttribute('src'); wrap.dataset.state = 'failed'; if (opts.onFail) opts.onFail(); };
-    img.addEventListener('error', failed);
-    img.addEventListener('load', () => {
-      settled = true; wrap.dataset.state = 'loaded';
-      if ((holds && !lib || !animationOn(ctx.settings, doc.defaultView)) && mayMove(src) && img.naturalWidth && !held) {
-        try {
-          const cv = doc.createElement('canvas'); const s = Math.min(1, 640 / Math.max(img.naturalWidth, img.naturalHeight));
-          cv.width = Math.max(1, Math.round(img.naturalWidth * s)); cv.height = Math.max(1, Math.round(img.naturalHeight * s));
-          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);     // drawing is allowed for any picture; reading it back is not, and is never done
-          place(cv); held = cv; if (holds) { frames.set(src, cv); if (frames.size > 40) frames.delete(frames.keys().next().value); } if (!on) root.NexusUtil.setChildren(wrap, cv); wrap.dataset.state = 'still';
-        } catch (_) { /* keep the moving picture */ }
-      }
-    });
-    if (holds && !lib && frames.has(src)) { held = copyOf(doc, frames.get(src)); place(held); wrap.append(held); wrap.dataset.state = 'still'; img.src = src; } else { img.src = src; wrap.append(img); }
-    if (always) { img.dataset.art = lib; img.playable = true; watch(doc, img, (yes) => { const u = yes && img.playable ? given : src; if (img.getAttribute('src') !== u) img.src = u; }); }
-    const shade = doc.createElement('div'); shade.className = 'cshade'; shade.setAttribute('aria-hidden', 'true');
-    shade.style.background = 'rgba(0,0,0,' + st.overlay + ')';
-    void U;
-    return [wrap, shade];
-  }
+  const { art, watch, moving, animationOn, styled } = root.NexusPicture;
 
   /** What a card says when its picture is not being drawn. */
   const note = (c) => (c.coverBlocked === 'remote-off' ? 'Linked picture is off. Allow pictures from the internet in Settings › Appearance.' : c.coverBlocked === 'missing' ? 'This picture is no longer stored. Choose it again.' : '');

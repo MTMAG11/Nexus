@@ -58,6 +58,9 @@ before staging anything (`not-linked`, `other-account`); a grades `clear` is hon
 after unlinking. Desk shows held grades only for the linked account and erases grades of another account. Snapshot import is
 all-or-nothing and refuses another linked account. Regression tests are listed in `../../docs/audit-1.4.3.md`.
 
+## The window's picture
+macOS keeps a picture of every open window on the disk, to show while apps reopen after a restart. Since build 65 Desk's windows are left out (`disableSnapshotRestoration`), so no picture of grades is written. The window still returns to its place.
+
 ## Stored data
 The database is an ordinary SQLite file in your private Application Support folder (permissions 0700/0600).
 **It is not encrypted by Nexus Desk**; FileVault protects it at rest. Backups can be encrypted with a password

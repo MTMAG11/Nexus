@@ -119,9 +119,16 @@
       icon: l.icon || '', cover: l.cover || '', coverStyle: root.NexusImages ? root.NexusImages.sanitizeStyle(l.coverStyle) : undefined, coverHeight: Number.isFinite(l.coverHeight) ? l.coverHeight : null, pinned: !!l.pinned, hidden: !!l.hidden, order: Number.isFinite(l.order) ? l.order : null, section: course.section || '', code: course.code || '' };
   }
 
+  /** By name as people sort. Plain names are compared as they are: the browser's own comparison costs a slow computer 15 ms the first time, on every page. */
+  const PLAIN = /^[a-z0-9 ]*$/;
+  function byName(a, b) {
+    const x = a.toLowerCase(), y = b.toLowerCase();
+    return x !== y && PLAIN.test(x) && PLAIN.test(y) ? (x < y ? -1 : 1) : a.localeCompare(b);
+  }
+
   function courseList(courses, localCourses) {
     const views = (courses || []).filter((c) => c.listed !== false).map((c) => courseView(c, (localCourses || {})[c.id]));
-    return views.sort((a, b) => (b.pinned - a.pinned) || ((a.order ?? 1e9) - (b.order ?? 1e9)) || a.name.localeCompare(b.name));
+    return views.sort((a, b) => (b.pinned - a.pinned) || ((a.order ?? 1e9) - (b.order ?? 1e9)) || byName(a.name, b.name));
   }
 
   // ---------- what Schoology's grade report says about single pieces of work
@@ -405,5 +412,5 @@
     return changed;
   }
 
-  root.NexusAssignments = { markReported, PALETTE, defaultColor, dueOf, parseDue, nowKey, todayDate, clockNote, schoolOffset, schoolClock, zoneOffset, deadlineOf, why, lookAlikes, courseView, courseList, rows, evidenceOf, trust, labels, dedupe, isSubmitted, isGraded, isFinished, VIEWS, SORTS, select, agenda, counts };
+  root.NexusAssignments = { markReported, byName, PALETTE, defaultColor, dueOf, parseDue, nowKey, todayDate, clockNote, schoolOffset, schoolClock, zoneOffset, deadlineOf, why, lookAlikes, courseView, courseList, rows, evidenceOf, trust, labels, dedupe, isSubmitted, isGraded, isFinished, VIEWS, SORTS, select, agenda, counts };
 })(globalThis);

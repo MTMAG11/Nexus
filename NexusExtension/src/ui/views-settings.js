@@ -4,11 +4,7 @@
   const { make, ago } = root.NexusKit;
   const T = root.NexusThemes, S = root.NexusSettings, U = root.NexusUtil;
 
-  const MODE_INFO = {
-    classic: ['Classic', 'Schoology looks exactly as your school made it. Nexus adds its tools (search, bookmarks, notes) in a small button.'],
-    enhanced: ['Enhanced', 'Schoology keeps its layout. Nexus applies your theme to the page and adds the Nexus button, with the dashboard a click away.'],
-    redesigned: ['Redesigned', 'Nexus adds a navigation bar and a course-card dashboard, and a header on course and assignment pages. Schoology’s own pages stay underneath, and the original is one click away.'],
-  };
+  const MODE_INFO = S.MODE_INFO;
   const FEATURE_INFO = {
     navigation: ['Course rail and quick navigation', 'Pinned and recent courses beside Schoology pages.'],
     courseAppearance: ['Course nicknames and colours', 'Applied on this device only.'],
@@ -85,6 +81,7 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
+    ['1.4.16', ['Schoology’s own pages open faster with Nexus, most of all on a slower computer. Tabs in the background rest until you look at them.']],
     ['1.4.15', ['Themes show what they look like before you pick one, right in the Appearance panel. Choosing a course picture is one large gallery that moves, with your own pictures in it; drag the preview to place it.']],
     ['1.4.14.1', ['Every class of the day shows in a narrow window.']],
     ['1.4.14', ['Nexus now says what it reads before it reads anything, and Settings › Data and privacy can stop it. An event edited in two places keeps both changes. Course pictures show in every theme.']],

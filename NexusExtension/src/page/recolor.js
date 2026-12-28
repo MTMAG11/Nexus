@@ -11,16 +11,24 @@
   const SKIP_SELECTOR = '[contenteditable], .mce-content-body, [data-nx-skip], [id^="nexus-ext"]';
   const ATTRS = ['data-nx-bg', 'data-nx-fg', 'data-nx-bd', 'data-nx-flat', 'data-nx-ink'];
   const SHAPES = 'path, circle, ellipse, rect, polygon, polyline, line, use', ICON = 64;
-  const BATCH_LIMIT = 4000;
+  const LIMIT = 30000;
 
+  // A page has thousands of elements and a few dozen colours: each is worked out once.
+  const known = new Map();
   function parseColor(text) {
+    let c = known.get(text);
+    if (c === undefined) { c = readColor(text); if (known.size > 500) known.clear(); known.set(text, c); }
+    return c;
+  }
+  function readColor(text) {
     const m = /^rgba?\(\s*([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,/]+([\d.]+%?))?\s*\)$/.exec(text || '');
     if (!m) return null;
     let a = m[4] === undefined ? 1 : m[4].endsWith('%') ? parseFloat(m[4]) / 100 : parseFloat(m[4]);
-    return { r: +m[1], g: +m[2], b: +m[3], a };
+    const c = { r: +m[1], g: +m[2], b: +m[3], a }; c.lum = lum(c); c.sat = saturation(c);
+    return Object.freeze(c);
   }
-  const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
-  const saturation = (c) => { const mx = Math.max(c.r, c.g, c.b), mn = Math.min(c.r, c.g, c.b); return mx === 0 ? 0 : (mx - mn) / mx; };
+  const lum = (c) => { if (c.lum !== undefined) return c.lum; const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
+  const saturation = (c) => { if (c.sat !== undefined) return c.sat; const mx = Math.max(c.r, c.g, c.b), mn = Math.min(c.r, c.g, c.b); return mx === 0 ? 0 : (mx - mn) / mx; };
 
   /** 'texture': shading that repeats at its own small size. 'icon': one picture at its own size. 'cover': whatever may fill the element. */
   function pictureKind(style) {
@@ -85,45 +93,57 @@
     }
 
     function icon(svg, behind) {
-      if (!state.dark || !behind.recolored) return 0;
-      const box = svg.getBoundingClientRect(); if (box.width > ICON || box.height > ICON) return 0;      // a drawing, not an icon
+      if (!state.dark || !behind.recolored) return [];
+      const box = svg.getBoundingClientRect(); if (box.width > ICON || box.height > ICON) return [];      // a drawing, not an icon
       const shapes = [...svg.querySelectorAll(SHAPES)].filter((s) => !s.closest('defs, clipPath, mask, symbol, pattern'));
       // Most of Schoology's icons only point at a drawing that is kept once for the whole page, and its lines have their colour there.
       for (const u of shapes.filter((s) => s.tagName === 'use')) {
         const id = (u.getAttribute('href') || u.getAttribute('xlink:href') || ''), drawn = id.startsWith('#') && doc.getElementById(id.slice(1));
         if (drawn) shapes.push(...[drawn, ...drawn.querySelectorAll(SHAPES)].filter((s) => s.matches(SHAPES) && !s.closest('clipPath, mask, pattern')));
       }
-      for (const s of shapes) { const v = ink(view.getComputedStyle(s), behind, true); if (v) s.setAttribute('data-nx-ink', v); }
-      return shapes.length;
+      return shapes.map((s) => [s, ink(view.getComputedStyle(s), behind, true)]);
     }
 
-    /** Walks a subtree top-down so each element knows what is behind it. Returns how many elements it looked at. */
-    function walk(rootEl, budget) {
-      let used = 0;
-      const visit = (el, behind) => {
-        if (used >= budget || SKIP_TAGS.has(el.tagName) || ours(el)) return;
-        used++;
-        if (el.tagName === 'svg') { used += icon(el, behind); return; }
-        const { out, behind: next } = classify(view.getComputedStyle(el), behind, state.dark);
-        if (out.bg) el.setAttribute('data-nx-bg', out.bg);
-        if (out.fg) el.setAttribute('data-nx-fg', out.fg);
-        if (out.bd) el.setAttribute('data-nx-bd', '');
-        if (out.flat) el.setAttribute('data-nx-flat', '');
-        for (const child of el.children) visit(child, next);
-      };
-      // The page background itself belongs to the theme (it is set directly), so the walk starts below <body>.
-      if (rootEl === doc.body) { for (const child of rootEl.children) visit(child, { lum: 1, recolored: false }); }
-      else visit(rootEl, behindOf(rootEl));
+    /**
+     * Walks subtrees a level at a time: everything one level needs is read, then written, so the browser works the page's styles out once per level and
+     * not once per element. An element still sees what was decided for what it stands in. Returns how many elements it looked at.
+     */
+    function walk(starts, budget) {
+      let used = 0, level = starts;
+      while (level.length && used < budget) {
+        const next = [], decided = [], icons = [];
+        for (const [el, behind] of level) {
+          if (used >= budget) break;
+          if (SKIP_TAGS.has(el.tagName) || ours(el)) continue;
+          used++;
+          if (el.tagName === 'svg') { icons.push([el, behind]); continue; }
+          const { out, behind: here } = classify(view.getComputedStyle(el), behind, state.dark);
+          if (out.bg || out.fg || out.bd || out.flat) decided.push([el, out]);
+          for (const child of el.children) next.push([child, here]);
+        }
+        const inks = icons.map(([svg, behind]) => icon(svg, behind));
+        for (const [el, out] of decided) {
+          if (out.bg) el.setAttribute('data-nx-bg', out.bg);
+          if (out.fg) el.setAttribute('data-nx-fg', out.fg);
+          if (out.bd) el.setAttribute('data-nx-bd', '');
+          if (out.flat) el.setAttribute('data-nx-flat', '');
+        }
+        for (const found of inks) { used += found.length; for (const [s, v] of found) if (v) s.setAttribute('data-nx-ink', v); }
+        level = next;
+      }
       return used;
     }
+    // The page background itself belongs to the theme (it is set directly), so the walk starts below <body>.
+    const whole = () => [...doc.body.children].map((child) => [child, { lum: 1, recolored: false }]);
 
     function clear() { for (const a of ATTRS) for (const el of doc.querySelectorAll(`[${a}]`)) el.removeAttribute(a); }
 
     function flush() {
       state.timer = 0;
-      const batch = [...state.pending]; state.pending.clear();
-      let budget = BATCH_LIMIT;
-      for (const el of batch) { if (!el.isConnected || budget <= 0) continue; budget -= walk(el, budget); }
+      // What arrived inside something else that arrived is reached from there.
+      const inside = (el) => { for (let p = el.parentElement; p; p = p.parentElement) if (state.pending.has(p)) return true; return false; };
+      const batch = [...state.pending].filter((el) => el.isConnected && !inside(el)); state.pending.clear();
+      walk(batch.map((el) => [el, behindOf(el)]), LIMIT);
     }
 
     function watch() {
@@ -140,7 +160,7 @@
       start(dark) {
         state.dark = !!dark; state.running = true;
         clear();
-        state.count = walk(doc.body, 30000);
+        state.count = walk(whole(), LIMIT);
         watch();
         return state.count;
       },

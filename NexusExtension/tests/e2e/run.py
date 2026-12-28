@@ -70,7 +70,7 @@ try:
     check('manifest version matches version.json', (man['version'], man['version_name']) == (VER['extension']['manifest'], VER['extension']['public']), (man['version'], man['version_name']))
     perms = c.ev(s_sw, 'chrome.permissions.getAll().then(p=>JSON.stringify(p))')
     perms = json.loads(perms)
-    check('granted permissions are only storage, offscreen, alarms and Schoology', sorted(perms['permissions']) == ['alarms', 'offscreen', 'storage'] and perms['origins'] == ['https://*.schoology.com/*'], perms)
+    check('granted permissions are only storage, offscreen, alarms, scripting and Schoology', sorted(perms['permissions']) == ['alarms', 'offscreen', 'scripting', 'storage'] and all(o.startswith('https://*.schoology.com/') for o in perms['origins']), perms)
     check('Native Messaging is not available until the Desk link is allowed', c.ev(s_sw, 'typeof chrome.runtime.sendNativeMessage') == 'undefined')
     now_ms = int(time.time() * 1000)
     seed = {'origin': BASE, 'courses': [{'id': '101', 'name': 'AP Biology', 'listed': True}, {'id': '102', 'name': 'English 10', 'listed': True}],

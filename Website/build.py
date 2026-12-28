@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""Puts the website together: python3 -I Website/build.py [--release]. Nothing is uploaded.
+pages/*.html are the texts; every page gets the same head, menu and foot. The result is in Website/site/ (not in Git). To look at it: python3 -m http.server 8090 --bind 127.0.0.1 -d Website/site
+--release refuses while anything is still marked as the owner's to fill in."""
+import html, os, re, shutil, sys
+from html.parser import HTMLParser
+W = os.path.dirname(os.path.abspath(__file__)); OUT = W + '/site'; R = os.path.dirname(W)
+NAV = [('downloads', 'Downloads'), ('privacy', 'Privacy'), ('support', 'Support')]
+def page(name):
+    t = open(f'{W}/pages/{name}.html', encoding='utf8').read(); title, about = re.match(r'<!-- (.*?) \| (.*?) -->\n', t).groups(); body = t.split('-->\n', 1)[1]
+    menu = ''.join(f'<a href="{n}.html"{" aria-current=page" if n == name else ""}>{x}</a>' for n, x in NAV)
+    return f'''<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer"><title>{html.escape(title)}</title><meta name="description" content="{html.escape(about)}">
+<link rel="icon" href="images/icon.png"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">Skip to the text</a>
+<header class="wrap"><nav aria-label="Pages"><a class="name" href="index.html"><img src="images/icon.png" width="32" height="32" alt="">Nexus</a>{menu}</nav></header>
+<main id="main" class="wrap">
+{body}</main>
+<footer class="wrap"><nav aria-label="More"><a href="downloads.html">Downloads</a><a href="privacy.html">Privacy</a><a href="support.html">Support</a></nav>
+<p>Nexus is an independent project. It is not affiliated with, endorsed by or sponsored by Schoology or PowerSchool.</p></footer></body></html>
+'''
+class Look(HTMLParser):
+    def __init__(s): super().__init__(); s.bad = []; s.ids = set(); s.links = []; s.h = []
+    def handle_starttag(s, tag, a):
+        a = dict(a)
+        if 'id' in a: s.ids.add(a['id'])
+        if re.fullmatch('h[1-6]', tag): s.h.append(int(tag[1]))
+        if tag == 'img' and ('alt' not in a or 'width' not in a): s.bad.append('picture without alt or size: ' + a.get('src', ''))
+        if tag == 'script' or any(k.startswith('on') for k in a) or 'style' in a: s.bad.append('script or style in <%s>' % tag)
+        for k in ('src', 'href'):
+            if k in a: s.links.append((tag, a[k]))
+shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT); shutil.copy(W + '/style.css', OUT); shutil.copytree(W + '/images', OUT + '/images'); seen = {}; bad = []; todo = []
+for f in sorted(os.listdir(W + '/pages')):
+    n = f[:-5]; t = page(n); open(f'{OUT}/{f}', 'w', encoding='utf8').write(t); l = Look(); l.feed(t); seen[f] = l
+    bad += [f + ': ' + b for b in l.bad]; todo += [f + ': ' + re.sub('<.*?>', '', x) for x in re.findall(r'class="todo">(.*?)</span>', t)]
+    if l.h.count(1) != 1 or any(b - a > 1 for a, b in zip(l.h, l.h[1:])): bad.append(f + ': headings out of order ' + str(l.h))
+for f, l in seen.items():
+    for tag, u in l.links:
+        if u.startswith(('https://', 'mailto:')) and tag == 'a': continue
+        p, _, frag = u.partition('#')
+        if ':' in p or p.startswith('/') or (p and not os.path.exists(f'{OUT}/{p}')): bad.append(f'{f}: {tag} {u}')
+        elif frag and frag not in seen[p or f].ids: bad.append(f'{f}: no place called {u}')
+# What the store's policy says, the site says too.
+policy = open(R + '/NexusExtension/store/privacy-policy.md', encoding='utf8').read(); site = open(OUT + '/privacy.html', encoding='utf8').read()
+bad += ['privacy.html lacks "%s" of the store\'s policy' % h for h in re.findall(r'^## (.*)$', policy, re.M) if h not in site]
+print('\n'.join('WRONG ' + b for b in bad)); print('Still the owner\'s: ' + ('; '.join(todo) or 'nothing')); print('%d pages in %s' % (len(seen), OUT))
+sys.exit(1 if bad or todo and '--release' in sys.argv else 0)

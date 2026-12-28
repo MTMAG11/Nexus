@@ -4,6 +4,7 @@
   'use strict';
   let cancelled = false;
   let abortAll = new AbortController();     // cancelling stops requests that are already in flight, not only future ones
+  let stopGrades = new AbortController();   // the grade report has its own: a reading that begins must not cut it off
   let running = '';                         // the run that is being read, '' when none
   let stopped = '';                         // the run that was told to stop, also while it still waits for the one before
   let ended = Promise.resolve();            // settles when the run before has let go
@@ -28,8 +29,8 @@
    * redirect to any other site is refused by this extension's content security policy (connect-src) before a request
    * is made there, and shows up here as a failed request.
    */
-  async function direct(url, { timeout, maxBytes }) {
-    const response = await fetch(url, { credentials: 'include', redirect: 'follow', signal: AbortSignal.any([AbortSignal.timeout(timeout), abortAll.signal]) });
+  async function direct(url, { timeout, maxBytes, stop = abortAll }) {
+    const response = await fetch(url, { credentials: 'include', redirect: 'follow', signal: AbortSignal.any([AbortSignal.timeout(timeout), stop.signal]) });
     return { status: response.status, url: response.url, retryAfter: Number(response.headers.get('retry-after')) || 0,
       text: await limitedText(response, maxBytes) };
   }
@@ -83,7 +84,7 @@
   async function grades(origin) {
     const url = origin + NexusReport.PATH;
     if (!NexusScanner.allowed(url, origin)) return { ok: false, why: 'blocked' };
-    const limits = { timeout: 20000, maxBytes: 3_000_000 };
+    const limits = { timeout: 20000, maxBytes: 3_000_000, stop: stopGrades };
     const signed = (r) => r.status === 200 && new URL(r.url).origin === origin && new URL(r.url).pathname === NexusReport.PATH;
     let reply;
     try { reply = await direct(url, limits); } catch (error) { reply = { status: 0, url, text: '', tooLarge: !!error.tooLarge }; }
@@ -130,6 +131,7 @@
       stopped = was;
       cancelled = true;
       abortAll.abort();
+      stopGrades.abort(); stopGrades = new AbortController();
       // Nothing to stop: saying so lets the worker clear its mark at once.
       return reply({ ok: !!was });
     }

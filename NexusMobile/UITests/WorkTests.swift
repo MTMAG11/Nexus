@@ -7,7 +7,7 @@ final class WorkTests: PhoneCase {
         again(); tab("Tasks"); find("row-Print poem"); says("row-Print poem", "Fri 4:00", "after a relaunch")
     }
     func testFinishUndoAndKeep() {
-        launch(); tab("Tasks"); press("tick-Reflection journal"); gone("row-Reflection journal"); shot("done-notice"); press("undo"); see("row-Reflection journal", 6, "undo brings it back")
+        launch(); tab("Tasks"); press("tick-Reflection journal"); gone("row-Reflection journal"); shot("done-notice"); undoNow(); see("row-Reflection journal", 6, "undo brings it back")
         press("tick-Reflection journal"); gone("row-Reflection journal"); again(); tab("Tasks"); see("row-Chapter 12 reading questions"); XCTAssertFalse(el("row-Reflection journal").exists, "stays done after a relaunch")
         app.segmentedControls.buttons["Done"].tap(); see("row-Reflection journal"); press("tick-Reflection journal"); app.segmentedControls.buttons["All"].tap(); see("row-Reflection journal", 6, "and can be reopened")
     }
@@ -40,7 +40,7 @@ final class WorkTests: PhoneCase {
     }
     func testPriorityAndDelete() {
         launch(); tab("Tasks"); let r = see("row-Print permission slip"); r.press(forDuration: 1); app.buttons["Make a priority today"].tap(); app.swipeDown(); XCTAssertTrue(app.staticTexts["Priorities"].waitForExistence(timeout: 6)); shot("priority")
-        el("row-Print permission slip").press(forDuration: 1); app.buttons["Delete"].tap(); gone("row-Print permission slip"); press("undo"); see("row-Print permission slip")
+        el("row-Print permission slip").press(forDuration: 1); app.buttons["Delete"].tap(); gone("row-Print permission slip"); undoNow(); see("row-Print permission slip")
     }
     func testSeveralAtOnceAndBack() {
         launch(); tab("Tasks"); app.buttons["Filter by course"].tap(); app.buttons["Choose several"].tap()

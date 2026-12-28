@@ -2,14 +2,15 @@
   "manifest_version": 3,
   "name": "Nexus Extension",
   "description": "Grades, assignments, notes and a customizable look for Schoology. Kept in your browser; shared only with devices you connect.",
-  "version": "1.9.22",
-  "version_name": "1.4.15",
+  "version": "1.9.23",
+  "version_name": "1.4.16",
   "minimum_chrome_version": "116",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAt19w0GkYM5qWOZ3x/tHzt/fLWergmZt+GiXMMGEDdYAP3fb3rjgX1TlliDOqeiDhosTSxcKxyQf3vLGxSGUfFnO9qvW7ldoHfW+ENx0Mp2DjB6r4N5FIR+tcnAUiNnQvz7DVKqoTfjsMqdDRnMe59LARIWn8Vl4BrIFj+xxnRjJlrPfFz0X38djzbXW3EUKSfE4ZHdPZFoy9yOREDCGHacyqNrDsXlWWdzyI/sHiDXRaW2qyYEn2y1SnEPprDhO3mFQh2122p+BY4q+P/KrIR5izvF5Q+yulynW38Uv2+QRAkoUlTP7t/u5KFtNvDyRwqpiBbIuk7kVau9OmE29jnQIDAQAB",
   "permissions": [
     "storage",
     "offscreen",
-    "alarms"
+    "alarms",
+    "scripting"
   ],
   "host_permissions": [
     "https://*.schoology.com/*"
@@ -42,9 +43,7 @@
         "https://*.schoology.com/*"
       ],
       "js": [
-        "src/core/util.js",
         "src/core/grades.js",
-        "src/core/gpa.js",
         "src/core/art-themes.js",
         "src/core/themes.js",
         "src/core/settings.js",
@@ -54,7 +53,6 @@
         "src/core/gradebook.js",
         "src/core/report.js",
         "src/core/whatif.js",
-        "src/core/insights.js",
         "src/core/schedule.js",
         "src/core/sync.js",
         "src/core/timetable.js",
@@ -63,15 +61,27 @@
         "src/core/looksync.js",
         "src/core/calstore.js",
         "src/core/store.js",
-        "src/core/scope.js",
         "src/core/assignments.js",
-        "src/core/zone-table.js",
-        "src/core/zones.js",
-        "src/core/search.js",
         "src/ui/styles.js",
         "src/ui/skins.js",
         "src/ui/kit.js",
         "src/ui/model.js",
+        "src/ui/picture.js",
+        "src/page/recolor.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.schoology.com/",
+        "https://*.schoology.com/home*"
+      ],
+      "js": [
+        "src/core/gpa.js",
+        "src/core/insights.js",
+        "src/core/zone-table.js",
+        "src/core/zones.js",
+        "src/core/search.js",
         "src/ui/views-home.js",
         "src/ui/views-calendar.js",
         "src/ui/views-schedule.js",
@@ -85,9 +95,24 @@
         "src/ui/views-settings.js",
         "src/ui/views-library.js",
         "src/ui/views-studio.js",
-        "src/ui/app-core.js",
-        "src/page/recolor.js",
-        "src/page/whatif.js",
+        "src/ui/app-core.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.schoology.com/grades/grades*"
+      ],
+      "js": [
+        "src/page/whatif.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.schoology.com/*"
+      ],
+      "js": [
         "src/page/page.js"
       ],
       "run_at": "document_idle"

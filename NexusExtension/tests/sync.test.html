@@ -412,6 +412,19 @@ try {
     check('stopping one that is still waiting holds', runs[2].o.isCancelled(), true);
     runs[2].end('cancelled'); await tick();
     check('and at the end it reads nothing', ask({ type: 'who' }).reading, '');
+    // The grade report is asked for by the same page that starts a reading: neither may cost the other its answer. The school answers only when told to.
+    let answer;
+    const school = (url, { signal }) => new Promise((done, failed) => { const stop = () => failed(new DOMException('', 'AbortError')); if (signal.aborted) return stop(); signal.addEventListener('abort', stop);
+      answer = () => done({ status: 200, url, headers: new Headers(), body: new Blob(['<p>report</p>']).stream() }); });
+    new Function('chrome', 'NexusScanner', 'fetch', 'NexusReport', 'NexusScope', src)({ runtime: { id: 'x', onMessage: { addListener: (f) => (hear = f) }, sendMessage: async () => {} } }, { ...scanner, allowed: () => true }, school,
+      { PATH: '/grades/grades', parse: () => ({ ok: true, courses: [], counts: {}, dropped: 0 }) }, { detectUser: () => '1' });
+    const report = () => new Promise((done) => hear({ target: 'offscreen', type: 'grades', origin: 'https://school.example' }, { id: 'x' }, done));
+    const early = report(); await tick(); ask({ type: 'run', run: 'four', options: {} }); await tick(); answer();
+    check('a reading that begins does not cut off the grade report', (await early).ok, true);
+    const cut = report(); await tick(); ask({ type: 'cancel' });
+    check('stopping everything does', await cut, { ok: false, why: 'network' });
+    const next = report(); await tick(); answer?.();
+    check('and the next request for grades goes out, reading or not', (await next).ok, true);
   }
   await tell({ type: 'startSync', mode: 'full' });
   await tell({ target: 'worker', type: 'finished', result: { ...first, status: 'login', items: [], courses: [] } });

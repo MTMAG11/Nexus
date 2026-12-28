@@ -58,6 +58,10 @@ class PhoneCase: XCTestCase {
         let e = still(find(id, file: file, line: line), file: file, line: line); for _ in 0..<6 where !reachable(e) { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(e.isHittable, "\(id) cannot be reached", file: file, line: line); e.tap()
     }
+    /// The way back is offered for six seconds: tapped as soon as it is there, without waiting for the screen to come to rest first.
+    func undoNow(file: StaticString = #filePath, line: UInt = #line) {
+        let b = app.buttons["undo"]; XCTAssertTrue(b.waitForExistence(timeout: 5), "Undo is offered", file: file, line: line); b.tap()
+    }
     /// In Appearance: finds a theme by a word of its name, looks at it large, and puts it on.
     func wear(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
         let part = app.segmentedControls.buttons["Themes"]; if part.waitForExistence(timeout: 6) { part.tap() }
