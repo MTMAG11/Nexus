@@ -67,7 +67,8 @@ of work held. **No package, tag or release of these existed**, and no commit was
 | 0.7.6 | `983e573` | 27 Dec | Past work nobody knows the state of is no longer called late; a Schoology page left open follows a change of look; Automatic reaches Schoology |
 | 0.8.0 | `22486cc` | 28 Dec | What people wrote: inbox with notifications, messages and updates; discussions; feedback, rubrics and comments with the work |
 | 0.8.1 | `ff221d2` | 28 Dec | Files, links and folders of every course are found by searching; each class says what is due for it; graded work is not late |
-| **0.8.2** | now | | Teachers' feedback follows the permission for grades; choosing the usual picture is a choice; sessions reopened during cleanup stay; build 57's crash at launch is gone |
+| 0.8.2 | `110e2f4` | 28 Dec | Teachers' feedback follows the permission for grades; choosing the usual picture is a choice; sessions reopened during cleanup stay; build 57's crash at launch is gone |
+| **0.8.3** | now | | An open editor no longer undoes what arrives from the other device; a to-do's block of time and assignment are saved on the Mac; the icon can become a widget of three sizes |
 
 | Extension | Last commit | Held |
 |---|---|---|

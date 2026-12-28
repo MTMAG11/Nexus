@@ -131,6 +131,7 @@ struct TaskEditor: View {
             }
             SwiftUI.Section {
                 DueFields(date: $draft.dueDate, hasTime: $draft.hasTime)
+                    .onChange(of: draft.dueDate) { was, due in if let end = draft.blockEnd, let was, let due { draft.blockEnd = end.addingTimeInterval(due.timeIntervalSince(was)) } }
                 Picker("Repeats", selection: Binding(get: { draft.recurrence?.frequency }, set: { f in
                     draft.recurrence = f.map { RecurrenceRule(frequency: $0, interval: draft.recurrence?.interval ?? 1) }
                 })) {
@@ -503,12 +504,12 @@ struct EventEditor: View {
         rule?.until = recurrence != nil && hasUntil ? LocalDate(until, zone: zone).instant(minute: 23 * 60 + 59, in: zone) : nil
         let draft = draft, category = category, opened = shownTimes, wasAllDay = local?.allDay
         let apply: (inout EventItem) -> Void = { e in
-            e.title = draft.title; e.allDay = draft.allDay
+            var typed = local ?? e
+            typed.title = draft.title; typed.allDay = draft.allDay; typed.location = draft.location; typed.notes = draft.notes; typed.category = category; typed.recurrence = rule
+            if let local, !isNew { e.takeEdit(typed, base: local) } else { (e.title, e.allDay, e.location, e.notes, e.category, e.recurrence) = (typed.title, typed.allDay, typed.location, typed.notes, typed.category, typed.recurrence) }
             // Only times that were changed are written again, so one the clocks skip keeps what was typed.
             if draft.start != opened.start || draft.allDay != wasAllDay { e.start = draft.start }
             if draft.end != opened.end || draft.allDay != wasAllDay { e.end = draft.end }
-            e.location = draft.location; e.notes = draft.notes; e.category = category
-            e.recurrence = rule
         }
         if let local, !isNew {
             model.change(local.id, at: occurrence, title: draft.title, scope: scope, name: "Edit Event", edit: apply)
@@ -535,8 +536,10 @@ struct EventEditor: View {
 
 struct ProjectEditor: View {
     @Environment(AppModel.self) private var model
-    @State var project: Project
+    var base: Project
+    @State private var project: Project
     var isNew: Bool
+    init(project: Project, isNew: Bool) { base = project; self.isNew = isNew; _project = State(initialValue: project) }
     static let icons = ["folder.fill", "hammer.fill", "cpu.fill", "airplane", "book.fill", "paintbrush.fill", "music.note",
                         "figure.run", "leaf.fill", "star.fill", "gearshape.2.fill", "chevron.left.forwardslash.chevron.right"]
 
@@ -569,15 +572,7 @@ struct ProjectEditor: View {
 
     private func save() {
         model.perform(isNew ? "Add Project" : "Edit Project") { data in
-            if let i = data.projects.firstIndex(where: { $0.id == project.id }) {
-                // Notes and milestones are edited on the project page, not here.
-                var new = project
-                new.notes = data.projects[i].notes
-                new.milestones = data.projects[i].milestones
-                data.projects[i] = new
-            } else {
-                data.projects.append(project)
-            }
+            Project.saveEdit(project, base: base, in: &data)
         }
         if isNew { model.selectedProjectID = project.id }
     }
@@ -585,8 +580,10 @@ struct ProjectEditor: View {
 
 struct NoteEditor: View {
     @Environment(AppModel.self) private var model
-    @State var note: Note
+    var base: Note
+    @State private var note: Note
     var isNew: Bool
+    init(note: Note, isNew: Bool) { base = note; self.isNew = isNew; _note = State(initialValue: note) }
 
     var body: some View {
         SheetFrame(title: isNew ? "New Note" : "Note", canSave: !(note.title + note.body).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -604,7 +601,7 @@ struct NoteEditor: View {
         var saved = note
         if saved.title.isEmpty { saved.title = String(saved.body.split(separator: "\n").first?.prefix(60) ?? "Note") }
         model.perform(isNew ? "Add Note" : "Edit Note") { data in
-            if let i = data.notes.firstIndex(where: { $0.id == saved.id }) { data.notes[i] = saved } else { data.notes.append(saved) }
+            Note.saveEdit(saved, base: base, in: &data)
         }
     }
 }
@@ -636,7 +633,7 @@ struct SessionEditor: View {
     var body: some View {
         SheetFrame(title: isNew ? "New Work Session" : "Work Session", canSave: draft.end > draft.start, height: 520,
                    delete: isNew ? nil : { model.deleteSession(base.id) },
-                   save: { model.saveSession(draft, isNew: isNew) }) {
+                   save: { model.saveSession(draft, base: base, isNew: isNew) }) {
             SwiftUI.Section {
                 Picker("Working on", selection: target) {
                     Text("General work time").tag(Target.none)

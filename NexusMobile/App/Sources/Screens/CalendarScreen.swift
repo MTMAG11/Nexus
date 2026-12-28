@@ -52,7 +52,7 @@ struct CalendarScreen: View {
         }
         .sheet(item: $off) { SchoolDayEditor(draft: $0) }
         .sheet(item: $draft, onDismiss: { let next = afterSheet; afterSheet = nil; next?() }) { d in
-            EventEditor(draft: d) { e in afterSheet = { save(e) } } delete: { e in afterSheet = { delete(e) } }
+            EventEditor(draft: d) { e in afterSheet = { save(e, was: d) } } delete: { e in afterSheet = { delete(e) } }
         }
         .confirmationDialog(asking?.title ?? "", isPresented: Binding { asking != nil } set: { if !$0 { asking = nil } }, titleVisibility: .visible) {
             ForEach(RepeatScope.allCases, id: \.self) { s in Button(s.label) { asking?.run(s); asking = nil } }
@@ -149,12 +149,19 @@ struct CalendarScreen: View {
     private func scoped(_ id: UUID, title: String, _ run: @escaping (RepeatScope) -> Void) {
         if model.data.events.first(where: { $0.id == id })?.recurrence == nil { run(.all) } else { asking = Question(title: title, run: run) }
     }
-    private func save(_ e: EventDraft) {
+    /// `was`: the event as the editor opened it. What was not changed there is not written, so what arrived meanwhile stays.
+    private func save(_ e: EventDraft, was: EventDraft) {
         let a = e.allDay ? WallTime(e.start.day) : written(e.start), b = e.allDay ? WallTime(max(e.start.day, e.end.day)) : written(max(e.start, e.end))
         func fill(_ x: inout EventItem) {
-            x.title = e.title.trimmingCharacters(in: .whitespacesAndNewlines); x.location = e.place; x.notes = e.notes; x.category = e.category; x.allDay = e.allDay; x.recurrence = e.rule
-            if x.wall == nil { x.wall = EventWall(start: a, end: b) } else { x.wall?.start = a; x.wall?.end = b }
-            x.wall?.until = e.rule == nil ? nil : e.until
+            let new = e.event == nil
+            if new || e.title != was.title { x.title = e.title.trimmingCharacters(in: .whitespacesAndNewlines) }
+            if new || e.place != was.place { x.location = e.place }
+            if new || e.notes != was.notes { x.notes = e.notes }
+            if new || e.category != was.category { x.category = e.category }
+            if new || e.allDay != was.allDay { x.allDay = e.allDay }
+            if new || e.rule != was.rule { x.recurrence = e.rule }
+            if x.wall == nil { x.wall = EventWall(start: a, end: b) } else if e.start != was.start || e.end != was.end || e.allDay != was.allDay { x.wall?.start = a; x.wall?.end = b }
+            if new || e.rule != was.rule || e.until != was.until { x.wall?.until = e.rule == nil ? nil : e.until }
         }
         if let id = e.event { scoped(id, title: "Change “\(e.title)”") { s in model.change("Saved") { d in EventSeries.change(id, occurrence: e.occurrence, scope: s, in: &d, edit: fill) } } }
         else { model.change("Added \(e.title)") { d in var x = EventItem(title: e.title, start: self.model.now, end: self.model.now); fill(&x); d.events.append(x) } }

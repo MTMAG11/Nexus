@@ -60,7 +60,7 @@ Seen on 2026-12-27, build 45, on the real Schoology. The extension had been swit
 
 | | Do | Right when |
 |---|---|---|
-| 6.1 | Hold the home screen › Edit › Add Widget › Nexus One: a small one and a medium one | Real classes and work, not "Open Nexus once" |
+| (✓) 6.1 | Hold the icon, touch a widget size (or Edit › Add Widget › Nexus One): a small one and a medium one | Real classes and work, not "Open Nexus once" (✓ small, 2026-12-28; medium only in the simulator: the page on the phone was full) |
 | 6.2 | Tick an item in the widget | Done in the app too |
 | 6.3 | One on the lock screen, then lock the phone | Readable; no grades |
 
@@ -69,9 +69,9 @@ Seen on 2026-12-27, build 45, on the real Schoology. The extension had been swit
 | | Do | Right when |
 |---|---|---|
 | ✓ 7.1 | Start a focus timer, leave the app | The island counts (✓); it can be stopped from there |
-| 7.2 | On a school day: classes in the island, Settings › Reminders | The current class and when it ends |
+| (✓) 7.2 | On a school day: classes in the island, Settings › Reminders | The current class and when it ends (✓ with an invented class, small and held, 2026-12-28; a real school day not yet) |
 | ✓ 7.3 | Settings › Reminders on, allow. A task due in a few minutes | The reminder comes once, on time (✓ to the second, 2026-12-27, app in the background) |
-| 7.4 | **Swipe the app closed first**, then hold the next reminder and touch **Mark done** | Done, and the app has not crashed. (It did until 2026-12-25) |
+| 7.4 | **Swipe the app closed first**, then hold the next reminder and touch **Mark done** | Done, and the app has not crashed. (It did until 2026-12-25. ✓ the reminder comes with the app closed, 2026-12-28; its buttons not yet) |
 | 7.5 | The same with "In an hour", then open and close the app | It still comes in an hour |
 | (✓) 7.6 | Shortcuts app › Nexus One: What's Due, Next Class, Add a Task, Focus. Say one to Siri | Each answers (✓ all offered; What's Due and Next Class answered, 2026-12-27; not Siri) |
 
@@ -85,7 +85,7 @@ With **Nexus Desk Dev**, not the released Desk.
 | ✓ 8.2 | Phone: mark a task, change the theme. Watch the Mac | There within a minute or so |
 | ✓ 8.3 | Mac: mark another, change the theme back. **Phone open the whole time** | There within half a minute |
 | ✓ 8.4 | Grade sharing on, look, then off | Grades come, and go again from the other device |
-| 8.5 | Edit the same task's title on one and its date on the other, one of them closed | Both changes survive |
+| ✓ 8.5 | Edit the same task's title on one and its date on the other, while the first still has it open | Both changes survive (✓ 2026-12-28, title on the Mac, date on the phone) |
 
 ## 9. Leave it
 

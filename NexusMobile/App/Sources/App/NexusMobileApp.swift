@@ -75,7 +75,8 @@ struct RootView: View {
             #if DEBUG
             // A reminder a developer can wait for: an invented task that is due in a minute.
             if u.host() == "shapes", u.path() == "/remind" { model.change("Test reminder") { var t = TaskItem(title: "Nexus test"); t.dueDate = Date().addingTimeInterval(70); t.hasTime = true; $0.tasks.append(t) }; return }
-            if u.host() == "shapes", u.path() == "/remind-over" { model.change { for i in $0.tasks.indices where $0.tasks[i].title == "Nexus test" || $0.tasks[i].title == String(repeating: "a", count: 23) { $0.tasks[i].deletedAt = Date() } }; return }
+            if u.host() == "shapes", u.path() == "/remind-over" { model.change { for i in $0.tasks.indices where $0.tasks[i].title.hasPrefix("Nexus test") || $0.tasks[i].title == String(repeating: "a", count: 23) { $0.tasks[i].deletedAt = Date() } }; return }
+            if u.host() == "shapes", u.path() == "/later" { model.change("Moved") { for i in $0.tasks.indices where $0.tasks[i].title.hasPrefix("Nexus test") && $0.tasks[i].deletedAt == nil { $0.tasks[i].dueDate = $0.tasks[i].dueDate?.addingTimeInterval(86_400) } }; return }
             if u.host() == "shapes", u.path().hasPrefix("/see-") { PageShapes.see(u.path(), model); return }
             if u.host() == "shapes" { Task { await PageShapes.survey(model, onlyTab: u.path() == "/tab", talk: ["/talk": "talk", "/more": "more"][u.path()]) }; return }
             #endif
@@ -87,6 +88,8 @@ struct RootView: View {
         .task {
             #if DEBUG
             if Launch.has("signin-report") { await SignInReport.run(model) }
+            // A task is moved by an hour on another device while it is open here.
+            if let title = Launch.value("arrives") { try? await Task.sleep(for: .seconds(30)); model.change { d in for i in d.tasks.indices where d.tasks[i].title == title { d.tasks[i].dueDate = d.tasks[i].dueDate?.addingTimeInterval(3600) } } }
             #endif
         }
         #if NEXUS_ONE

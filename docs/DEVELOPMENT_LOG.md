@@ -823,3 +823,19 @@ Prompt: a whole night of autonomous work: real device, Schoology's features, an 
 - **Checked, combined app in simulators:** all 12 tests on build 56's code, 0 failures; one sign-in, two people and signing out again on build 57's.
 - **Checked, Desk and extension:** Desk's `test.sh` with the break question in it. Extension 1.4.12.1: its suite, seven real Chrome runs and upgrades from 1.3.6, 1.4.2.3, 1.4.3.1 and 1.4.4 with grade history compared, 0 failures; upgrades from all 18 packages 1.3.6 to 1.4.4 on 1.4.12.
 - **Not seen on the real phone:** a discussion, rubric levels, classes in the Dynamic Island, widgets and icons on the Home Screen, Siri by voice, a second real account, offline, reading in the background.
+
+## 2026-12-28, morning: Mobile 0.8.2 and 0.8.3, builds 58 to 61 (Claude Opus 5.6, Claude Code)
+
+Prompt: the remaining checks on the real phone, and three findings of an independent review: artwork choices that equal the usual picture, sessions reopened during cleanup, and permission for grades and separation of accounts in the new readers.
+
+- **The review was right three times** (0.8.2). The usual picture chosen on purpose was not kept as a choice, so another device could replace it. A session opened again while it was being emptied could still be removed. A teacher's feedback was read and shown without the permission for grades, and what people wrote stayed in memory when the account changed.
+  Rubrics show levels, not marks; discussions and comments are seen by the whole class: both unchanged.
+- **Build 57 could crash at launch** when an emptied store was left over: it asked WebKit to remove it before WebKit had started. Never seen on the phone, which had no leftover. Reproduced by a test, fixed.
+- **An open editor undid what arrived meanwhile** (0.8.3). Found while preparing check 8.5. On the phone, Save compared with the task as it is now instead of as it was opened, so a date moved on the Mac was put back; the same in assignments and projects. On the Mac, notes, projects, work sessions and the words of events were written back whole.
+  Every editor now writes only what was changed in it (`EditSave`). `EditSaveTests`; `testAChangeThatArrivesWhileEditingStays` fails on the old editor and passes on the new.
+- **On the Mac, a to-do's block of time and its assignment were not saved** when an existing to-do was edited: the shared save did not know the two fields. Saved now, and the block goes along when the to-do is moved.
+- **The icon could only become a small widget.** iOS offers the sizes of the first widget in the bundle, and that was Class. It is Day now, in three sizes. Compared in the simulator, old order and new.
+- **Seen on the real phone:** a discussion with its posts; two rubrics and the levels of one; the small widget with the next real class, and the icon back in its place; an invented class in the Dynamic Island, small and held; a reminder with the app closed; the same task edited on both devices at once.
+- **A mistake of mine:** the first three versions of the new screen test failed for reasons of their own (scrolling, timing, a row that does not show its date). Only a failure for the right reason counts.
+- **Checked:** Desk's `test.sh`, the shared core in it; the unit tests; editing a task, an event, a repeating event and a project; one sign-in in the combined app. The complete screen suite was not repeated.
+- **Not seen on the real phone:** a medium widget and the Lock Screen ones, a reminder's buttons, icon styles, Siri by voice, the camera, offline, a second account, reading in the background.

@@ -6,8 +6,8 @@
   },
   "native": {
     "target": "1.5.0",
-    "mobile": "0.8.2",
-    "build": 60,
+    "mobile": "0.8.3",
+    "build": 61,
     "stage": "development"
   },
   "milestones": {
@@ -120,6 +120,11 @@
         "version": "0.8.2",
         "date": "2026-12-28",
         "note": "feedback follows the permission for grades; the usual picture chosen on purpose counts as a choice; a session opened again while it is being removed stays; no crash at launch from a store left over"
+      },
+      {
+        "version": "0.8.3",
+        "date": "2026-12-28",
+        "note": "an open editor no longer undoes what arrives from the other device; a to-do's block of time and assignment are saved when edited on the Mac; the app's icon can become a widget of three sizes"
       }
     ],
     "extension": [
@@ -375,6 +380,11 @@
       "build": 60,
       "date": "2026-12-28",
       "note": "The icon turns into a widget of every size; a discussion's date is short"
+    },
+    {
+      "build": 61,
+      "date": "2026-12-28",
+      "note": "0.8.3: an open editor keeps what arrives meanwhile"
     }
   ],
   "history": [

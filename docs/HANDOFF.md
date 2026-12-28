@@ -4,13 +4,13 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-28, after 0.8.2, on `feature/mobile-alpha`.
+Last updated: 2026-12-28, after 0.8.3, on `feature/mobile-alpha`.
 
 ## State
 
 - **Released to `main`:** 1.4.4 (extension manifest 1.9.10, Desk build 22, sync protocol 3, Desk database version 7). Local beta only (`beta-builds/Nexus-Extension-1.4.4-beta.zip`); nothing tagged, published or distributed.
 - **On `feature/mobile-alpha`** (worktree `~/Github/Nexus-Mobile`, holding all of `main`): everything since. **No merge or release without the owner.** Target: native 1.5.0, not to be hurried.
-- **Versions in development:** Mobile 0.8.2 and Desk, both heading for 1.5.0 with one build counter (`version.json`; installing on the phone ends its sign-in, one touch on the Google account brings it back); the extension 1.4.12.1 (manifest 1.9.18) on its own track. Not releases. Before a build goes on a device: `scripts/version.py build "why"`. `docs/versioning.md`.
+- **Versions in development:** Mobile 0.8.3 and Desk, both heading for 1.5.0 with one build counter (`version.json`; installing on the phone ends its sign-in, one touch on the Google account brings it back); the extension 1.4.12.1 (manifest 1.9.18) on its own track. Not releases. Before a build goes on a device: `scripts/version.py build "why"`. `docs/versioning.md`.
 - **The owner's machines:** Chrome loads `NexusExtension/` of the main checkout every day: never ask to Remove it; Reload. The stable Desk is **1.4.3 (build 20)**; beside it Nexus Desk Dev with data of its own (`NexusDesk-Live`).
   On the phone: Nexus Dev, Enhanced Schoology (both in use, neither to be removed) and Nexus One Dev. Three is all a free Apple account allows. Private copies in `~/NexusBackups`.
 - **Stash:** `stash@{0}` (retired `feature/v1.4.2`) is not ours to drop. `beta-builds/` holds every package from 1.0.2.

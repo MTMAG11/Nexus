@@ -126,9 +126,9 @@ private struct ProjectEditor: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
     @Environment(\.dismiss) private var dismiss
-    var base: Project
+    @State private var base: Project      // as it was when this opened, whatever arrives meanwhile
     @State private var p: Project
-    init(base: Project) { self.base = base; _p = State(initialValue: base) }
+    init(base: Project) { _base = State(initialValue: base); _p = State(initialValue: base) }
     var body: some View {
         NavigationStack {
             Form {
@@ -140,7 +140,7 @@ private struct ProjectEditor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 // Only what was changed here is written: something that arrived from the Mac meanwhile stays.
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { model.change("Saved") { d in guard let i = d.projects.firstIndex(where: { $0.id == base.id }) else { return }; func take<T: Equatable>(_ k: WritableKeyPath<Project, T>) { if p[keyPath: k] != base[keyPath: k] { d.projects[i][keyPath: k] = p[keyPath: k] } }; take(\.name); take(\.details); take(\.colorHex); take(\.deadline); take(\.notes) }; dismiss() }.disabled(p == base || p.name.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityIdentifier("save") }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { model.change("Saved") { Project.saveEdit(p, base: base, in: &$0) }; dismiss() }.disabled(p == base || p.name.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityIdentifier("save") }
             }
         }
     }

@@ -25,6 +25,14 @@ final class WorkTests: PhoneCase {
         press("row-Quadratics problem set 4"); app.buttons["edit"].tap(); see("has-date"); app.switches["has-date"].switches.firstMatch.tap(); app.buttons["save"].tap(); text("No due date")
         again(["-school", "ok"]); tab("Tasks"); find("row-Quadratics problem set 4"); press("row-Quadratics problem set 4"); text("No due date")
     }
+    /// The time is moved on another device while the title is being changed here: both stay.
+    func testAChangeThatArrivesWhileEditingStays() {
+        launch(args: ["-arrives", "Practice piano, 30 minutes"]); let began = Date(); tab("Tasks"); says("row-Practice piano, 30 minutes", "7:00"); press("row-Practice piano, 30 minutes")
+        let title = see("task-title"); title.tap(); title.typeText("Soon: "); XCTAssertLessThan(Date().timeIntervalSince(began), 29, "typed before it arrives")
+        Thread.sleep(forTimeInterval: max(0, 34 - Date().timeIntervalSince(began))); app.buttons["save"].tap(); see("done"); app.navigationBars.buttons.firstMatch.tap()
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'row-' AND identifier CONTAINS 'Soon: '")).firstMatch; XCTAssertTrue(row.waitForExistence(timeout: 8), "the new title")
+        says(row.identifier, "8:00", "the time that arrived stays")
+    }
     func testSearchAndFilter() {
         launch(); tab("Tasks"); let s = app.searchFields.firstMatch; XCTAssertTrue(s.waitForExistence(timeout: 8)); s.tap(); s.typeText("vocab"); see("row-Vocabulario, unidad 6"); gone("row-Reflection journal")
         s.typeText("zzz"); text("No Results"); shot("no-results")

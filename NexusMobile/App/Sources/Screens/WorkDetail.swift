@@ -177,9 +177,9 @@ private struct AssignmentEditor: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
     @Environment(\.dismiss) private var dismiss
-    var base: Assignment
+    @State private var base: Assignment      // as it was when this opened, whatever arrives meanwhile
     @State private var a: Assignment
-    init(base: Assignment) { self.base = base; _a = State(initialValue: base) }
+    init(base: Assignment) { _base = State(initialValue: base); _a = State(initialValue: base) }
     var body: some View {
         NavigationStack {
             Form {
@@ -202,16 +202,17 @@ struct TaskScreen: View {
     @Environment(\.look) private var look
     @Environment(\.dismiss) private var dismiss
     @State private var draft: TaskItem?
+    @State private var opened: TaskItem?      // as it was when the first thing was changed, whatever arrives meanwhile
     var id: UUID
     var body: some View {
         if let base = model.data.tasks.first(where: { $0.id == id && $0.deletedAt == nil }), let e = model.entry(.task(id)) {
-            let t = Binding { draft ?? base } set: { draft = $0 }
+            let was = opened ?? base, t = Binding { draft ?? base } set: { if draft == nil { opened = base }; draft = $0 }
             Form {
                 Section {
                     TextField("Title", text: t.title, axis: .vertical).font(.title3.weight(look.heading)).accessibilityIdentifier("task-title")
                     TextField("Notes", text: t.notes, axis: .vertical).lineLimit(1...8)
                 }
-                Section { DuePicker(due: t.wrappedValue.dueDate, hasTime: t.wrappedValue.hasTime) { d, h in var x = t.wrappedValue; x.dueDate = d; x.hasTime = h; if d == nil { x.recurrence = nil }; if !h { x.blockEnd = nil }; draft = x }
+                Section { DuePicker(due: t.wrappedValue.dueDate, hasTime: t.wrappedValue.hasTime) { d, h in var x = t.wrappedValue; x.dueDate = d; x.hasTime = h; if d == nil { x.recurrence = nil }; if !h { x.blockEnd = nil }; t.wrappedValue = x }
                     if t.wrappedValue.dueDate != nil { Picker("Repeats", selection: Binding { t.wrappedValue.recurrence?.frequency } set: { f in t.wrappedValue.recurrence = f.map { RecurrenceRule(frequency: $0) } }) { Text("Never").tag(RecurrenceRule.Frequency?.none); ForEach(RecurrenceRule.Frequency.allCases, id: \.self) { Text($0 == .weekdays ? "Monday to Friday" : $0.rawValue.capitalized).tag(RecurrenceRule.Frequency?.some($0)) } } }
                 }
                 Section {
@@ -222,14 +223,14 @@ struct TaskScreen: View {
                 }
                 Section { Button("Delete task", role: .destructive) { model.deleteTask(id); dismiss() } }
             }
-            .formScreen(look).navigationTitle("Task").navigationBarTitleDisplayMode(.inline).navigationBarBackButtonHidden(draft != nil && draft != base)
+            .formScreen(look).navigationTitle("Task").navigationBarTitleDisplayMode(.inline).navigationBarBackButtonHidden(draft != nil && draft != was)
             .toolbar {
-                if let d = draft, d != base {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { draft = nil } }
-                    ToolbarItem(placement: .confirmationAction) { Button("Save") { model.change("Saved") { TaskActions.saveEdit(d, base: base, in: &$0) }; draft = nil }.disabled(d.title.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityIdentifier("save") }
+                if let d = draft, d != was {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { draft = nil; opened = nil } }
+                    ToolbarItem(placement: .confirmationAction) { Button("Save") { model.change("Saved") { TaskActions.saveEdit(d, base: was, in: &$0) }; draft = nil; opened = nil }.disabled(d.title.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityIdentifier("save") }
                 }
             }
-            .safeAreaInset(edge: .bottom) { if draft == nil || draft == base { HStack(spacing: 10) { if !e.isDone { FocusButton(target: .task(id)) }; DoneButton(done: e.isDone) { withAnimation(.snappy) { model.setDone(.task(id), !e.isDone) } } }.padding(.horizontal, 16).padding(.vertical, 8).background(look.ground) } }
+            .safeAreaInset(edge: .bottom) { if draft == nil || draft == was { HStack(spacing: 10) { if !e.isDone { FocusButton(target: .task(id)) }; DoneButton(done: e.isDone) { withAnimation(.snappy) { model.setDone(.task(id), !e.isDone) } } }.padding(.horizontal, 16).padding(.vertical, 8).background(look.ground) } }
         } else { EmptyNote(symbol: "trash", title: "Deleted", text: "This task is gone.").screen(look) }
     }
 }

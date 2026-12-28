@@ -40,12 +40,13 @@ public enum TaskActions {
             data.tasks.append(edited)
             return
         }
-        var new = data.tasks[i]
-        func apply<V: Equatable>(_ path: WritableKeyPath<TaskItem, V>) {
-            if edited[keyPath: path] != base[keyPath: path] { new[keyPath: path] = edited[keyPath: path] }
-        }
-        apply(\.title); apply(\.notes); apply(\.dueDate); apply(\.hasTime); apply(\.priority); apply(\.category)
-        apply(\.projectID); apply(\.courseID); apply(\.recurrence); apply(\.estimatedMinutes); apply(\.priorityDay)
+        var s = EditSave(edited, base: base, onto: data.tasks[i])
+        s.take(\.title); s.take(\.notes); s.take(\.dueDate); s.take(\.hasTime); s.take(\.priority); s.take(\.category)
+        s.take(\.projectID); s.take(\.courseID); s.take(\.assignmentID); s.take(\.recurrence); s.take(\.estimatedMinutes); s.take(\.priorityDay)
+        var new = s.result
+        if s.changed(\.blockEnd) { new.blockEnd = edited.blockEnd }
+        else if s.changed(\.dueDate), let end = new.blockEnd, let was = data.tasks[i].dueDate, let due = new.dueDate { new.blockEnd = end.addingTimeInterval(due.timeIntervalSince(was)) }      // the block goes along with its start
+        if new.dueDate == nil || !new.hasTime { new.blockEnd = nil }
         data.tasks[i] = new
         if edited.completedAt != base.completedAt {
             setCompleted(edited.completedAt != nil, task: edited.id, in: &data)

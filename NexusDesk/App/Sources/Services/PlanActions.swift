@@ -20,9 +20,9 @@ extension AppModel {
         editor = .session(session, isNew: true)
     }
 
-    func saveSession(_ session: WorkSession, isNew: Bool) {
+    func saveSession(_ session: WorkSession, base: WorkSession, isNew: Bool) {
         perform(isNew ? "Add Work Session" : "Edit Work Session") { d in
-            if let i = d.workSessions.firstIndex(where: { $0.id == session.id }) { d.workSessions[i] = session } else { d.workSessions.append(session) }
+            WorkSession.saveEdit(session, base: base, in: &d)
         }
     }
 
