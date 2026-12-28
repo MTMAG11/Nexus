@@ -236,6 +236,15 @@ enum DemoData {
                 }
                 NSApp.terminate(nil); return
             }
+            if let rounds = env["NEXUSDESK_ROUNDS"].flatMap(Int.init) {    // every screen, calendar view and course again and again, to see whether memory keeps growing
+                for n in 1...rounds {
+                    for sec in Section.allCases where sec != .settings { model.section = sec; try? await Task.sleep(for: .milliseconds(120)) }
+                    model.section = .calendar; for m in CalendarMode.allCases { model.calendarMode = m; try? await Task.sleep(for: .milliseconds(120)) }
+                    model.section = .school; for c in model.data.courses.prefix(6) { model.selectedCourseID = c.id; try? await Task.sleep(for: .milliseconds(120)) }; model.selectedCourseID = nil
+                    FileHandle.standardError.write(Data("round \(n)\n".utf8))
+                }
+                model.section = .dashboard; try? await Task.sleep(for: .seconds(60)); NSApp.terminate(nil); return
+            }
             if env["NEXUSDESK_SHOTALL"] != nil {                       // every screen once, at each size
                 for size in sizes { for sec in Section.allCases where sec != .settings {
                     model.section = sec

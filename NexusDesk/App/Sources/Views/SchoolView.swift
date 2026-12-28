@@ -20,7 +20,7 @@ struct SchoolView: View {
 
         VStack(spacing: 0) {
             PageHeader(title: model.selectedCourseID == nil ? "Courses" : "Assignments", subtitle: model.selectedCourseID == nil ? subtitle : "") {
-                TextField("Filter", text: $query).textFieldStyle(.roundedBorder).frame(width: 160)
+                TextField("Filter", text: $query).textFieldStyle(.roundedBorder).frame(minWidth: 80, idealWidth: 160, maxWidth: 160)
                 if model.hasFeedURL {
                     Button { Task { await model.syncFeed(announce: true) } } label: {
                         if model.syncingFeed { ProgressView().controlSize(.small) }
@@ -30,7 +30,7 @@ struct SchoolView: View {
                 } else {
                     Button("Connect Schoology") { model.section = .settings }
                 }
-                Button { model.newAssignment(course: model.course(model.selectedCourseID)) } label: { Label("New Assignment", systemImage: "plus") }
+                Button { model.newAssignment(course: model.course(model.selectedCourseID)) } label: { Label("New Assignment", systemImage: "plus").fixedSize() }
                     .buttonStyle(.borderedProminent)
             }
             if let error = model.feedError {

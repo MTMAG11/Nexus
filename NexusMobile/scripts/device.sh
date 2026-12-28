@@ -6,6 +6,7 @@
 #   scripts/device.sh one         "Nexus One Dev", both in one app (docs/mobile-one-app.md), beside the two and with data of its own. Replaces neither
 #   scripts/device.sh groups      opens Xcode with your phone's identity filled in, to register the App Group once (docs/phone-session.md). Installs nothing
 #   scripts/device.sh own         looks and a real reminder on Nexus Dev as it is: resets nothing, puts back what it changed. The person allows notifications
+#   scripts/device.sh home        icon, widget, Dynamic Island, Siri and a reminder of Nexus One Dev on the Home Screen; puts back what it changed (GROUPS_ON=1 as for "one")
 #   scripts/device.sh signin      how long the sign-ins in Nexus Dev are meant to last: names and dates of cookies, never their values
 #   scripts/device.sh sample      "Nexus Test", another app beside it, with an invented student
 #   scripts/device.sh test        touch tests in Nexus Test
@@ -39,8 +40,8 @@ P
   else note missing "the phone does not answer: unlock it, on the same Wi-Fi as this Mac or by cable, and tap Trust"; exit 1; fi
   exit 0
 fi
-case "$what" in mobile|schoology|one|groups|own|signin|sample|test|clean|build) ;; *) sed -n '3,13p' "$0"; exit 2;; esac
-case "$what" in schoology) S=EnhancedSchoology;; one) S=NexusOne;; *) S=NexusMobile;; esac
+case "$what" in mobile|schoology|one|groups|own|home|signin|sample|test|clean|build) ;; *) sed -n '3,13p' "$0"; exit 2;; esac
+case "$what" in schoology) S=EnhancedSchoology;; one|home) S=NexusOne;; *) S=NexusMobile;; esac
 [ "$what" = clean ] || [ -n "${DEVICE_LOCAL:-}" ] || LAB=0 ./scripts/project.sh || exit 2
 if [ "$what" = build ]; then
   for S in NexusMobile EnhancedSchoology NexusOne; do xcodebuild build -project NexusMobile.xcodeproj -scheme $S -destination generic/platform=iOS -derivedDataPath DD-device CODE_SIGNING_ALLOWED=NO -quiet > out/device-$S.log 2>&1 && note built "$S for a phone, unsigned" || { problems out/device-$S.log; note FAILED "$S: NexusMobile/out/device-$S.log"; exit 1; }; done; exit 0
@@ -61,8 +62,8 @@ SIGN=(DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic "CODE_SIGN_IDENTITY=App
 [ -n "${GROUPS_ON:-}" ] || SIGN+=("CODE_SIGN_ENTITLEMENTS=")
 full() { ! grep -qiE "maximum number of (installed )?apps|0xe8008021|free development profile" "$1" || note full "three apps of a free account are on the phone already. Make room with: scripts/device.sh clean"; }
 tests() { # label, seconds, tests...
-  local l=$1 t=$2 only=() rc; shift 2; for x in "$@"; do only+=("-only-testing:NexusMobileUITests/$x"); done
-  perl -e 'alarm shift; exec @ARGV' "$t" xcodebuild test -project NexusMobile.xcodeproj -scheme NexusMobile -destination "id=$PHONE" -derivedDataPath $DD -allowProvisioningUpdates -collect-test-diagnostics never "${SIGN[@]}" "${only[@]}" > out/device-$l.log 2>&1 & local p=$!
+  local l=$1 t=$2 only=() rc; shift 2; for x in "$@"; do only+=("-only-testing:${UI:-NexusMobileUITests}/$x"); done
+  perl -e 'alarm shift; exec @ARGV' "$t" xcodebuild test -project NexusMobile.xcodeproj -scheme "${UI_SCHEME:-NexusMobile}" -destination "id=$PHONE" -derivedDataPath $DD -allowProvisioningUpdates -collect-test-diagnostics never "${SIGN[@]}" "${only[@]}" > out/device-$l.log 2>&1 & local p=$!
   # No diagnostics: after a failure Xcode would copy the phone's own logs, with its owner's name and places, to this Mac.
   # What is going on, while it goes on.
   while kill -0 $p 2>/dev/null; do sleep "${TICK:-5}"; local now; now=$(grep -oE "[A-Za-z]+Tests test[A-Za-z]+\]' (started|passed|failed)" out/device-$l.log 2>/dev/null | tail -1); [ -z "$now" ] || [ "$now" = "${last:-}" ] || { last=$now; echo "  $(date +%H:%M:%S) ${now/\]\'/}"; }; done
@@ -73,11 +74,13 @@ tests() { # label, seconds, tests...
 }
 case "$what" in
 clean)
-  for b in "$TEST.mobile" "$TEST.schoology" "$TEST.mobile.uitests.xctrunner" "$DEV.mobile.uitests.xctrunner"; do xcrun devicectl device uninstall app --device "$PHONE" "$b" > /dev/null 2>&1 && note removed "${b/$DEV/…}"; done; exit 0;;
+  for b in "$TEST.mobile" "$TEST.schoology" "$TEST.mobile.uitests.xctrunner" "$DEV.mobile.uitests.xctrunner" "$DEV.one.uitests.xctrunner"; do xcrun devicectl device uninstall app --device "$PHONE" "$b" > /dev/null 2>&1 && note removed "${b/$DEV/…}"; done; exit 0;;
 own)
   tests own "${LIMIT:-600}" "OwnPhoneTests${2:+/$2}"; rc=$?; grep -oE "reminder came: .*" out/device-own.log | tail -1
   # A test that was cut off could not tidy up after itself.
   [ $rc = 0 ] || { echo "putting back what it changed"; tests own-back 240 OwnPhoneTests/testPutBack || note look "Nexus Dev may still hold a task called \"Nexus check\", another theme, or reminders on"; }; exit $rc;;
+home) UI=OneUITests UI_SCHEME=NexusOne; SIGN+=(NEXUS_RUNNER_AS=mobile);      # a free account may make ten identities a week, and this one exists
+  tests home "${LIMIT:-900}" "HomeTests${2:+/$2}"; rc=$?; grep -oE "^own: .*" out/device-home.log; exit $rc;;
 test) tests test "${LIMIT:-1500}" TourTests WorkTests CalendarTests AccessTests MoreTests; exit $?;;
 esac
 xcodebuild build -project NexusMobile.xcodeproj -scheme $S -destination "${DEST:-id=$PHONE}" -derivedDataPath $DD -allowProvisioningUpdates "${SIGN[@]}" -quiet > out/device-build.log 2>&1 || { problems out/device-build.log; note FAILED "NexusMobile/out/device-build.log"; exit 1; }

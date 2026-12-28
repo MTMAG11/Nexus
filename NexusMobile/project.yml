@@ -8,7 +8,7 @@ configFiles: { Debug: Config/Version.xcconfig, Release: Config/Version.xcconfig 
 settings:
   # NEXUS_ONE_AS=mobile makes the combined app an update of Nexus Mobile, in place: how the switch is meant to happen (scripts/upgrade-check.sh tries it).
   # NEXUS_ID and NEXUS_MARK give a separate identity to a copy on a real phone: scripts/device.sh sets them.
-  base: { NEXUS_ID: com.nexusdesk, NEXUS_MARK: "", NEXUS_ONE_AS: one, SWIFT_VERSION: "5.0", CODE_SIGN_STYLE: Automatic, TARGETED_DEVICE_FAMILY: "1,2", ENABLE_USER_SCRIPT_SANDBOXING: "YES" }
+  base: { NEXUS_ID: com.nexusdesk, NEXUS_MARK: "", NEXUS_ONE_AS: one, NEXUS_RUNNER_AS: one, SWIFT_VERSION: "5.0", CODE_SIGN_STYLE: Automatic, TARGETED_DEVICE_FAMILY: "1,2", ENABLE_USER_SCRIPT_SANDBOXING: "YES" }
 targets:
   NexusMobile:
     type: application
@@ -130,7 +130,7 @@ targets:
     platform: iOS
     sources: [One/UITests, UITests/PhoneCase.swift, UITests/UpgradeTests.swift]
     dependencies: [{ target: NexusOne }, { package: NexusShared, product: NexusCore }]
-    settings: { base: { GENERATE_INFOPLIST_FILE: "YES", PRODUCT_BUNDLE_IDENTIFIER: $(NEXUS_ID).one.uitests } }
+    settings: { base: { GENERATE_INFOPLIST_FILE: "YES", PRODUCT_BUNDLE_IDENTIFIER: $(NEXUS_ID).$(NEXUS_RUNNER_AS).uitests } }
   # Enhanced Schoology, a prototype beside Nexus Mobile: see Enhanced/README.md.
   EnhancedSchoology:
     type: application

@@ -1,5 +1,27 @@
 # Performance
 
+## 2026-12-28, evening: the real iPhone, and thousands of screens in eight tabs
+**iPhone 18 Pro Max, iOS 27.3, build 65 → 66** (Debug build, Instruments, by cable; the page left behind is the school's own)
+| | Before | After |
+|---|---|---|
+| Wake-ups a second after the Schoology tab was visited, now on another tab | 165 to 185 | 0 to 16 |
+| Processor meanwhile | about 1 % | 0.1 to 0.2 % |
+| Memory of the app meanwhile (the first after an hour of use, the second after minutes: not a fair comparison) | 155 MB | 80 MB |
+| First frame after a cold start | 0.27 to 0.29 s | not measured again |
+| Safari's extension; the widgets | 3.8 MB each | |
+
+A page that changed anything after it had left the window made WebKit's display clock run on for ever. It now stays in the window, behind everything and marked as away (`PageHolder` in `SchoolPage.swift`). Schoology's own page process, courses with moving pictures open: 364 to 389 MB, most of it Schoology.
+Battery itself was not measured: the phone was charging by the cable that measures it. Wake-ups and processor time stand for it.
+
+**Extension 1.4.17, eight tabs with a moving theme**, screens opened one after another without a pause (`perf-baseline.py soak`)
+| Screens opened | first round | 896 | 1,792 | 2,304 | 6,656 (an earlier run) |
+|---|---|---|---|---|---|
+| Memory of the pages' scripts, all tabs | 20.7 MB | 28.2 | 29.1 | 29.8 | 30.5 |
+| Graphics process | 343 MB | 253 | 227 | 185 | 212 |
+| At rest: page processes, share of one core | 5.1 % | 2.5 | 1.3 | 3.4 | 1.4 |
+
+Most of the growth comes early: in the longer run (8 minutes) it was 29.7 MB after 2,368 screens and 30.5 after 6,656. Nobody has left it open for a whole day. The page processes' own size (650 to 1,000 MB for eight tabs) goes up and down with Chrome's reserves. The Mac was in use, so read the shape, not the second digit.
+
 ## The sweep of 2026-12-28: before and after
 Old and new measured on the same Mac, by the same script, with the same invented data.
 
@@ -80,7 +102,7 @@ A change on the Mac reaches an open phone in about 15 seconds, one from the phon
 
 ## Not known yet
 - **The graphics chip.** macOS gives one figure for the whole Mac without administrator rights, and another program was drawing at the time. To be measured with nothing else open, or with Instruments.
-- **The phone itself:** start, memory and battery, with Instruments on a Release build.
+- **The phone's battery** over a school day, and a Release build on it.
 - A slow computer. Many students have a Chromebook; everything here is from a fast Mac.
 
 ## Before believing a number

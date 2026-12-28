@@ -26,7 +26,7 @@ struct ProjectsView: View {
                           action: "New Project") { model.editor = .project(Project(name: ""), isNew: true) }
             } else {
                 ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: CGFloat(desk.style.cardMin) + 10), spacing: 14)], spacing: 14) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: CGFloat(desk.style.cardMin) + 10), spacing: 14, alignment: .top)], spacing: 14) {
                         ForEach(projects) { card($0) }
                     }
                     .padding(24)
@@ -47,6 +47,7 @@ struct ProjectsView: View {
                     if p.archived { Chip("Archived", color: .secondary) }
                     else if let d = p.deadline { Chip(Format.dueDay(d, hasTime: false), color: color) }
                 }
+                .frame(height: 24)      // with a date or without, the cards of a row are equally tall
                 Text(p.name).font(desk.font(15, .semibold, heading: true)).foregroundStyle(desk.text).lineLimit(1)
                 // Nothing is said about what is missing: no placeholder description, no "0 open tasks" for a project with no work.
                 if !p.details.isEmpty { Text(p.details).font(desk.font(12)).foregroundStyle(desk.muted).lineLimit(2) }
