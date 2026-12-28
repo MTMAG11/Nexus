@@ -1,5 +1,7 @@
 # Versioning
 
+**Windows and Android count for themselves** while they are alphas: `NexusWindows/version.props` (0.1.0, build 1) and `NexusAndroid/version.properties` (0.1.0, code 1). They join `version.json` when they are released beside the others.
+
 Two tracks since 1.4.4 (owner, 2026-12-24). Everything is kept in [`version.json`](../version.json) and nowhere else; `scripts/version.py show` prints it.
 
 | Track | Products | Now | Next release |

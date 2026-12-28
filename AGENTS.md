@@ -82,9 +82,8 @@ discussing it first.
 
 Tests once filled this Mac: 92 GB of simulators and 53 GB of temporary browser profiles, with 14 GB left (2026-12-28).
 
-- **One simulator, the existing iPhone 18 Pro (iOS 27.3).** Reuse it for everything. Never erase it.
-- Never create another simulator or download another runtime without the owner's approval. A temporary one they approved is deleted
-  immediately after its test, whatever the result.
+- **One simulator or emulator at a time, never more than two on the whole Mac** (owner, 2026-12-29). Two only for a test that needs two devices. Look for running ones first; other projects may use them.
+- Reuse what is there: the iPhone 18 Pro (iOS 27.3) and one Android emulator, `Nexus_Test` (`scripts/android-emulator.sh`). Another device or runtime only for a real technical reason, and removed right after its test. Nothing with unique data is erased.
 - Run tests one after the other by default. Several at once only for a stated reason.
 - Reuse the same build folders: `NexusMobile/DD` (simulator), `DD-device` (iPhone), `NexusDesk/build/DerivedData`, each package's `.build`.
   No new ones per run, feature or session.

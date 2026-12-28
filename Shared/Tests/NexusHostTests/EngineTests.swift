@@ -74,6 +74,13 @@ final class Machine: @unchecked Sendable {
         let q2 = try await ask(e, "themes"); XCTAssertGreaterThan(list(q2, "themes").count, 20)
     }
 
+    func testABrowsersProfilesAreNamedAndAnythingElseIsNone() async throws {
+        let m = Machine(), e = try engine(m), f = m.root.appendingPathComponent("Local State ü")
+        try Data(#"{"profile":{"info_cache":{"Default":{"name":"Me","user_name":"me@example.org"},"Profile 2":{"name":"School","user_name":"student@school.example"}}}}"#.utf8).write(to: f)
+        let all = list(try await ask(e, "profiles", ["path": f.path]), "profiles"); XCTAssertEqual(Set(all.compactMap { $0["directory"] as? String }), ["Default", "Profile 2"]); XCTAssertTrue(all.contains { $0["name"] as? String == "School" })
+        try Data("not what it was".utf8).write(to: f); let bad = list(try await ask(e, "profiles", ["path": f.path]), "profiles"), gone = list(try await ask(e, "profiles", ["path": m.root.path + "/none"]), "profiles"); XCTAssertTrue(bad.isEmpty && gone.isEmpty)
+    }
+
     func testDoneIsKeptAndTakenBack() async throws {
         let m = Machine(); var e = try await sample(m); let q3 = try await ask(e, "tasks"); let r = try XCTUnwrap(rows(q3).first { $0["done"] as? Bool == false }), ref = r["ref"] as! String
         func done(_ e: Engine) async throws -> Bool? { (try await ask(e, "work", ["ref": ref])["work"] as? [String: Any])?["done"] as? Bool }

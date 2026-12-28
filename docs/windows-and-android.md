@@ -1,6 +1,29 @@
 # Nexus on Windows and Android: what it would take
 
-Written 2026-12-28, after an experiment rather than from reading alone. Nothing here is started; the Apple products come first. **Tried** means it was run; **read** means a vendor's
+**Since 2026-12-29 both exist as alphas: [windows.md](windows.md) and [android.md](android.md).** What was chosen differs from the recommendation below in one place: Windows got a program of its own instead of the extension's pages in a window, because it measured far lighter. The rest is kept as it was written before.
+
+## What each product can do
+
+| | Desk (Mac) | Mobile (iPhone) | Windows alpha | Android alpha |
+|---|---|---|---|---|
+| Today, tasks, calendar, courses, search | yes | yes | yes | yes |
+| Adding by typing a sentence; repeats; events | yes | yes | yes | yes |
+| Assignment details, materials, grades | details | yes | what was received | what was received |
+| Grade history, what-if | no (the extension has them) | yes | no | no |
+| Reads Schoology itself | through the extension | yes | through the extension (unproven with a real browser) | **no** |
+| School pages and handing in inside the app | no | yes | in the browser | in the browser |
+| Themes, artwork, own pictures | yes | yes | yes | yes |
+| Backup and restore, same file | yes | yes | yes | yes |
+| Sharing: folder / WebDAV server | yes / no | yes / no | yes / yes | yes / yes |
+| Reminders | yes | yes | scheduled; never seen appear | yes |
+| Widget | yes | yes | no | Today |
+| Focus timer | yes | yes | no | no |
+| The system's other calendars; Schoology's calendar feed | yes | no | no | no |
+| Several accounts | yes | yes | yes | yes |
+
+## Before it was begun
+
+Written 2026-12-28, after an experiment rather than from reading alone. **Tried** means it was run; **read** means a vendor's
 documentation says so; **assumed** still has to be tried.
 
 ## What was tried

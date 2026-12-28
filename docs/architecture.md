@@ -24,6 +24,8 @@ Nexus/
     App/                    Nexus Mobile, on NexusCore
     Enhanced/               Enhanced Schoology: the extension in an app of ours, and in Safari
     Common/                 what both apps use: school picker, attachments, the guard against erasing
+  NexusWindows/           the Windows app: C#, Avalonia (windows.md)
+  NexusAndroid/           the Android app: Kotlin, Jetpack Compose (android.md)
   docs/                   integration.md, sync.md, import-format.md, calendar.md, versioning.md, development.md ...
   scripts/                repository-wide: check-repo.sh, version.py, xcode-env.sh
 ```
@@ -42,6 +44,18 @@ its own layer in a new folder; nothing in `NexusCore` needs to move.
 **`BridgeHost.handle`** (in `NexusCore`) is the transport-neutral request handler: it takes bytes and returns a reply, so
 any host (Chrome native messaging today, Safari later) can use it. Everything specific to Chrome's stdin/stdout framing,
 who may start the host, and the host manifest is in `NexusNativeMessaging`.
+
+## The other platforms
+
+```
+NexusCore  <-  NexusHost  <-  C interface  <-  Kotlin (Android), C# (Windows)
+```
+- **One core, unchanged rules.** Off Apple's systems the same sources are built with open replacements, all in `Shared/Sources/NexusCore/Platform/`: swift-crypto for CryptoKit, the Swift project's SQLite, QuickJS for the calendar reader. `CoreActor` stands where the main actor stands on Apple's systems.
+- **`NexusHost` answers questions with whole screens.** `nexus_begin`, `nexus_give`, `nexus_call`, `nexus_bridge`, `nexus_free`; a question and its answer are JSON (`{"do":"today"}`). What can be decided is decided there: groups, order, wording of dates, colours of a theme. A program in another language only draws.
+  A new question goes into `Replies.swift` with a test in `NexusHostTests`; an answer may gain keys and never loses one.
+- **What only the system can do goes the other way:** `nexus_begin` is given functions for secrets and, on Android, for the shared folder and pictures.
+- **Sharing needs nothing of Apple's:** the same sealed files in a folder, or on a WebDAV server of the student's own (`WebFolder`). No service of ours stands between.
+- The Apple products do not use `NexusHost`; they call the core directly, as before.
 
 ## Contracts shared by JavaScript and Swift
 

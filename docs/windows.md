@@ -1,0 +1,52 @@
+# Nexus for Windows
+
+An alpha, 0.1.0 (build 1), begun 2026-12-29. C# with Avalonia 12, compiled ahead of time, over the shared Swift core. Windows 10 (19041) and later, x64.
+
+## What was checked where
+Three different things, never to be mixed up:
+1. **Compiled:** on GitHub's Windows Server 2025, and for a syntax check on a Mac.
+2. **Run by a machine:** on the same server: the program's own checks, every page, the real window, the installer.
+3. **Seen:** pictures taken on that server, and the same interface on a Mac (`scripts/windows-app.sh`).
+
+**Nobody has used it on a physical Windows computer.** Touch, several screens, scaling, sleep, a real browser with the extension and a toast that appears are untested.
+
+## How it is made
+
+```
+NexusWindows/Nexus/Ui  →  Core/Engine.cs  →  NexusHost.dll (Swift)  →  NexusCore
+                          Core/Host.cs    ←  secrets, sealed by Windows for this user (DPAPI)
+Platform/                 the browser's bridge, registry, reminders, browser profiles, moving pictures
+```
+
+| | |
+|---|---|
+| Build into `dist/Nexus` and a ZIP (Windows) | `NexusWindows/build.ps1`: Swift 6.4, .NET 11, Visual Studio's C++ tools |
+| Test what was built (Windows) | `NexusWindows/test.ps1` |
+| Installer (Windows, Inno Setup) | `NexusWindows/installer.ps1` |
+| Look at the interface on a Mac | `scripts/windows-app.sh run`, `check`, `pictures folder` |
+| Artwork and icon | `Artwork/windows.swift`, `Artwork/windows-icon.swift` |
+
+## Which framework, and why
+The same small window made four ways and measured twice on GitHub's Windows Server (`experiments/windows-frameworks`):
+
+| | First / second start | Memory | On disk |
+|---|---|---|---|
+| **Avalonia, compiled ahead** | 211-266 / 123-141 ms | 34 MB | **35 MB** |
+| WinUI 3 | 259 / 207 ms | 33 MB | 284 MB |
+| WPF | 577-659 / 379-466 ms | 33-35 MB | 146 MB |
+| WebView2 | 5,979-8,943 / 544-570 ms | 100 MB in 7 processes | 127 MB |
+
+- **Avalonia** starts first, is smallest, speaks Windows' accessibility interface, and runs on the Mac this is written on, so that its pages can be looked at.
+- **WinUI 3** is Microsoft's own look. Compiled ahead of time it showed no window (0xC000027B); otherwise it is eight times the size. If the owner's laptop shows that Avalonia does not feel right, only `Ui/` would be written again.
+- **WebView2** would reuse the extension's pages, at three times the memory.
+
+A server without a graphics chip is not a laptop: compare the rows with each other only.
+
+## On the computer
+- **For one person, without an administrator:** program in `%LOCALAPPDATA%\Programs\Nexus`, the student's work in `%LOCALAPPDATA%\Nexus`. Uninstalling removes the program and its registry entries and **keeps the work**.
+- **Not signed.** SmartScreen warns. A certificate or the Microsoft Store costs money and is the owner's decision.
+- **The extension** (Chrome and Edge) finds Nexus through the registry (`NativeMessagingHosts\com.nexusdesk.bridge`); the browser starts the same program, which answers and ends without a window. Only the known extension ID is answered.
+- **School links** open in a chosen browser profile, read from the browser's own list of profiles; no cookies or passwords are touched.
+- **Tray, start with Windows, reminders** (scheduled with Windows, so they come while Nexus is closed), `nexus:` links, one running copy.
+- **Moving pictures** are played by Windows' own Media Foundation. A Windows "N" edition lacks it: pictures stand still there.
+- **Widgets:** the Widgets board takes only packaged programs (MSIX with a widget provider; read). Not begun: it needs the signing decision first.

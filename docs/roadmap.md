@@ -15,5 +15,5 @@ The agreed order of work. Nothing here is started until the owner says so; detai
 - Historical grade reconstruction, letter-grade insights and multi-year GPA. Recorded grade history is never replaced by reconstructed values.
 
 ## Later, each only when the owner asks
-- Windows and Android, in the order of `windows-and-android.md`: first the extension in Edge and Chrome on Windows. Linux: the extension in Chrome; an app is not planned.
+- Windows and Android: alphas exist (`windows.md`, `android.md`; what is missing: the table in `windows-and-android.md`). First the owner's laptop, then Schoology's sign-in on Android. Linux: the extension in Chrome; an app is not planned.
 - iCloud's own database instead of a shared folder (needs a paid Apple membership).
