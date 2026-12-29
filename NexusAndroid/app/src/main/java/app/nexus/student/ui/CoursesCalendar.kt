@@ -77,7 +77,7 @@ import java.time.temporal.TemporalAdjusters
             Row(Modifier.padding(horizontal = 10.dp)) { for (d in days) DayCell(d, d.text("day") == at.toString(), true, Modifier.weight(1f), d.text("weekday")) { at = LocalDate.parse(d.text("day")) } }
             if (one != null) { val quiet = one.list("items").filter { it.flag("allDay") || it.flag("deadline") && it.text("time") == "Tonight" }
                 Text(listOf(one.text("name"), one.maybe("closed") ?: one.text("label")).filter { it.isNotEmpty() }.joinToString(" · "), Modifier.padding(20.dp, 10.dp, 20.dp, 6.dp), color = LocalLook.current.quiet)
-                if (quiet.isNotEmpty()) Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { for (x in quiet.take(3)) Block(x, Modifier.fillMaxWidth().height(36.dp), n, one, true); if (quiet.size > 3) Small("   and ${quiet.size - 3} more") }
+                if (quiet.isNotEmpty()) Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { for (x in quiet.take(3)) Block(x, Modifier.fillMaxWidth().height(36.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.8f)), n, one, true); if (quiet.size > 3) Small("   and ${quiet.size - 3} more") }
                 Hours(listOf(one), a?.int("nowMinute") ?: 0, n, Modifier.weight(1f)) }
         }
     }
@@ -97,14 +97,14 @@ private fun openItem(x: J, d: J?, n: Nexus) { when { x.obj("plan")?.has("ref") =
 }
 /** The hours of one day or of a week. The core says where each thing goes; here it is only measured. */
 @Composable private fun Hours(days: List<J>, nowMinute: Int, n: Nexus, modifier: Modifier) {
-    val l = LocalLook.current; val hour = 62.dp; val s = rememberScrollState(); val d = androidx.compose.ui.platform.LocalDensity.current; val all = days.flatMap { it.list("hours") }; val key = days.firstOrNull()?.text("day")
+    val l = LocalLook.current; val s = rememberScrollState(); val d = androidx.compose.ui.platform.LocalDensity.current; val big = d.fontScale.coerceIn(1f, 1.8f); val hour = 62.dp * big; val all = days.flatMap { it.list("hours") }; val key = days.firstOrNull()?.text("day")
     LaunchedEffect(key, all.isEmpty()) { val m = all.minOfOrNull { it.int("from") } ?: 480; s.scrollTo(with(d) { (hour * ((m - 30).coerceAtLeast(0) / 60f)).roundToPx() }) }
     Row(modifier.fillMaxWidth().padding(top = 8.dp).verticalScroll(s).height(hour * 24 + 96.dp)) {
-        Column(Modifier.width(58.dp)) { for (h in 0..23) Text(if (h == 0) "" else if (h < 12) "$h AM" else if (h == 12) "12 PM" else "${h - 12} PM", Modifier.height(hour).fillMaxWidth().padding(end = 8.dp).offset(y = (-8).dp), color = l.quiet, style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.End) }
+        Column(Modifier.width(58.dp * big.coerceAtMost(1.4f))) { for (h in 0..23) Text(if (h == 0) "" else if (h < 12) "$h AM" else if (h == 12) "12 PM" else "${h - 12} PM", Modifier.height(hour).fillMaxWidth().padding(end = 8.dp).offset(y = (-8).dp), color = l.quiet, style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.End, maxLines = 1, softWrap = false) }
         for (day in days) { val things = day.list("hours")
             Layout({ for (x in things) Block(x, Modifier, n, day) }, Modifier.weight(1f).height(hour * 24).pointerInput(day.text("day")) { detectTapGestures(onLongPress = { p -> val m = (p.y / hour.toPx() * 60).toInt() / 30 * 30; n.sheet = Sheet.Event(null, "", LocalDate.parse(day.text("day")), m) }) }
                 .drawBehindHours(l, hour, if (day.flag("today")) nowMinute else null)) { ms, c ->
-                val placed = ms.mapIndexed { i, m -> val x = things[i]; val w = c.maxWidth / x.int("lanes").coerceAtLeast(1); val h = (hour.toPx() * (x.int("to") - x.int("from")) / 60).toInt(); m.measure(Constraints.fixed((w - 3.dp.roundToPx()).coerceAtLeast(1), (h - 2.dp.roundToPx()).coerceAtLeast(26.dp.roundToPx()))) to Offset((w * x.int("lane")).toFloat(), hour.toPx() * x.int("from") / 60) }
+                val placed = ms.mapIndexed { i, m -> val x = things[i]; val w = c.maxWidth / x.int("lanes").coerceAtLeast(1); val h = (hour.toPx() * (x.int("to") - x.int("from")) / 60).toInt(); m.measure(Constraints.fixed((w - 3.dp.roundToPx()).coerceAtLeast(1), (h - 2.dp.roundToPx()).coerceAtLeast((26.dp * big).roundToPx()))) to Offset((w * x.int("lane")).toFloat(), hour.toPx() * x.int("from") / 60) }
                 layout(c.maxWidth, c.maxHeight) { for ((p, o) in placed) p.place(o.x.toInt(), o.y.toInt()) }
             }
         }

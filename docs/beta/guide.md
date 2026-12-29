@@ -46,9 +46,9 @@ You don't have to test everything. Use it as you would, and tell us what gets in
 - Add a task by typing `essay friday 4pm`. Tick it. Undo it.
 - Set up your class times. Does Today show the right class?
 - Switch reminders on. Do they come on time?
-- Drag things in the calendar. Try the themes and artwork.
+- Try the themes and artwork.
 - Use it with no internet for a while.
-- On Windows: make the window narrow, move it to a second screen, close it and look for it beside the clock.
+- On Windows: drag things in the calendar, make the window narrow, move it to a second screen, close it and look for it beside the clock.
 
 ## Reporting a problem
 

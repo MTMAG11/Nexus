@@ -95,13 +95,17 @@ Processor time is the share of **one** core (this Mac has ten). Apple M5, macOS 
 
 On the real phone: under 2 % beside moving artwork (build 35, 2026-12-26).
 
-## Nexus for Android 0.1.0 (release build in the emulator on a fast Mac: compare only with itself)
+## Nexus for Android 0.3.0 (signed release build in the emulator on a fast Mac: compare only with itself)
 | | |
 |---|---|
-| Cold start to the first picture, with the sample student | 119-151 ms (6 starts) |
-| Memory: Today without artwork / a course with a moving picture | 48 MB / 81 MB |
-| Processor: moving picture / nothing moving / in the background | 2.2 % of one core / none measurable / none measurable |
-| Package | 88 MB, 65 of them the Swift core with its runtime and Foundation, before Android compresses it |
+| Cold start to the first picture | 148 to 225 ms, once 465 (3 starts) |
+| Memory: Today / Courses with six pictures / the theme gallery | 59 / 89 / 101 MB |
+| Processor: Today at rest / Courses / in the background | none measurable / 0.4 % of one core / none measurable |
+| Package | 89 MB, 65 of them the Swift core with its runtime and Foundation, not compressed |
+
+Pictures are given back when the app leaves the screen (since 0.5.0). How smoothly it scrolls is not known: the emulator draws without a graphics chip. 0.1.0 on the same emulator: 48 MB for Today, 119 to 151 ms.
+
+**A very large account** (6,000 assignments, 1,500 tasks): every screen of the shared engine answers within 52 ms in a debug build on this Mac (`testEveryScreenOfAVeryLargeAccount`).
 
 ## Sharing between devices
 A change on the Mac reaches an open phone in about 15 seconds, one from the phone reaches the Mac in up to 75 (real devices, iCloud Drive, 2026-12-25 and 28). iCloud decides most of that.

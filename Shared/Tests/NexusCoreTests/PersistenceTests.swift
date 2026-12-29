@@ -44,7 +44,7 @@ final class PersistenceTests: XCTestCase {
         let store = try Store(url: u); try store.mutate { $0.tasks = [TaskItem(title: "first")] }; let was = store.data
         let pages = Int(String(decoding: try store.db.query("PRAGMA page_count")[0][0], as: UTF8.self))!
         try store.db.execute("PRAGMA max_page_count = \(pages + 2)")
-        XCTAssertThrowsError(try store.mutate { d in d.tasks[0].title = "changed"; for i in 0..<500 { d.tasks.append(TaskItem(title: "\(i) " + String(repeating: "x", count: 400))) } })
+        XCTAssertThrowsError(try store.mutate { d in d.tasks[0].title = "changed"; for i in 0..<500 { d.tasks.append(TaskItem(title: "\(i) " + String(repeating: "x", count: 400))) } }) { XCTAssertTrue("\($0)".contains("no room left") || ($0 as? StoreError)?.localizedDescription.contains("no room left") == true, "\($0)") }
         XCTAssertEqual(store.data, was); XCTAssertEqual(try Store.snapshot(of: u).tasks, was.tasks)
         try store.db.execute("PRAGMA max_page_count = 100000"); try store.mutate { $0.tasks[0].title = "after" }; XCTAssertEqual(try Store.snapshot(of: u).tasks.map(\.title), ["after"])
     }

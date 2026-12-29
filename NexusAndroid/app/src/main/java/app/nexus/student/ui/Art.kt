@@ -37,7 +37,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** Still pictures, decoded once at the size they are drawn at and given back when memory is short. */
-private object Pictures {
+object Pictures {
     val cache = object : LruCache<String, ImageBitmap>(24 * 1024) { override fun sizeOf(k: String, v: ImageBitmap) = v.width * v.height * 4 / 1024 }
     fun asset(c: android.content.Context, name: String, width: Int): ImageBitmap? = try {
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(c.assets, name)) { d, i, _ -> d.allocator = ImageDecoder.ALLOCATOR_HARDWARE; val n = i.size.width / width; if (n > 1) d.setTargetSampleSize(n) }.asImageBitmap()

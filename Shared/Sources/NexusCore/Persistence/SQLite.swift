@@ -28,7 +28,10 @@ final class SQLiteDB {
 
     deinit { sqlite3_close(handle) }
 
-    private var lastError: StoreError { StoreError("Database error: \(String(cString: sqlite3_errmsg(handle)))") }
+    private var lastError: StoreError {
+        if sqlite3_errcode(handle) == SQLITE_FULL { return StoreError("There is no room left on this device. Nothing was changed.") }
+        return StoreError("Database error: \(String(cString: sqlite3_errmsg(handle)))")
+    }
 
     func execute(_ sql: String) throws {
         guard sqlite3_exec(handle, sql, nil, nil, nil) == SQLITE_OK else { throw lastError }

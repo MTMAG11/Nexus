@@ -27,6 +27,7 @@ jobs:
         uses: actions/cache/restore@v4
         with: { path: NexusWindows/engine, key: "windows-dll-6.4.3-${{ hashFiles('Shared/Sources/**', 'Shared/Package.swift', 'Shared/Package.resolved', 'NexusWindows/build.ps1') }}" }
       - name: Build and pack
+        id: build
         shell: pwsh
         env: { NEXUS_ENGINE_READY: "${{ steps.engine.outputs.cache-hit }}" }
         run: ./NexusWindows/build.ps1
@@ -34,13 +35,16 @@ jobs:
         if: steps.engine.outputs.cache-hit != 'true'
         with: { path: NexusWindows/engine, key: "${{ steps.engine.outputs.cache-primary-key }}" }
       - name: Test on this Windows
+        timeout-minutes: 12
         shell: pwsh
         run: ./NexusWindows/test.ps1
       - name: With the real Chrome and Edge
-        if: success() || failure()
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 8
         shell: pwsh
         run: python NexusWindows/browser-test.py NexusWindows/dist/Nexus NexusWindows/dist/pictures
       - name: Installer
+        timeout-minutes: 8
         shell: pwsh
         run: ./NexusWindows/installer.ps1
       - uses: actions/upload-artifact@v4

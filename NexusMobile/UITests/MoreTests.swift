@@ -29,10 +29,10 @@ final class MoreTests: PhoneCase {
     }
     /// A computer at home in the folder's place: a wrong password is said and not kept, the right one shares, and it is still there after a restart.
     func testAServerOfOnesOwn() {
-        let port = (Int(URL(string: Self.lab)?.port ?? 8765) + 1), at = "http://localhost:\(port)/nexus-\(UUID().uuidString.prefix(6))"
+        let port = (Int(URL(string: Self.lab)?.port ?? 8765) + 1), at = "http://\(ProcessInfo.processInfo.environment["DAVHOST"] ?? "localhost"):\(port)/nexus-\(UUID().uuidString.prefix(6))"
         launch(); settings("devices"); press("use-server"); func put(_ id: String, _ t: String) { let f = see(id); f.tap(); if let v = f.value as? String, id == "server-address" { f.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: v.count)) }; f.typeText(t) }
         put("server-address", at); put("server-user", "ada"); put("server-password", "wrong"); press("server-use"); says("server-problem", "did not accept"); shot("server-refused")
-        see("server-password").tap(); app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8) + "p:w ü"); press("server-use"); says("sync-report", "No other device"); text("localhost"); shot("server")
+        see("server-password").tap(); app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8) + "p:w ü"); press("server-use"); says("sync-report", "No other device"); text(ProcessInfo.processInfo.environment["DAVHOST"] ?? "localhost"); shot("server")
         for x in [app, XCUIApplication(bundleIdentifier: "com.apple.springboard")] { let no = x.buttons["Not Now"].firstMatch; if no.waitForExistence(timeout: 3) { no.tap(); _ = no.waitForNonExistence(timeout: 5); sleep(1); break } }      // iOS offers to save the password
         leave()
         launch(reset: false); settings("devices"); press("exchange"); says("sync-report", "No other device")

@@ -51,7 +51,7 @@ Updated 2026-12-29, for Windows and Android 0.5.0. "Extension" in a cell: the br
 | Beside the clock, starting with the system | no | yes | | yes | |
 | Report of a problem without private data | no | no | no | yes | yes |
 
-**Not proven by anybody:** everything on a physical Windows computer or Android phone; Google's sign-in on Android; a Windows reminder seen appearing.
+**Not proven by anybody:** everything on a physical Windows computer or Android phone; Google's sign-in on Android; a Windows reminder seen appearing; an iPhone reaching the folder a Windows computer keeps (the Android app did, against the same program running on a Mac; the iPhone only reached a server on its own machine).
 
 ## Before it was begun
 

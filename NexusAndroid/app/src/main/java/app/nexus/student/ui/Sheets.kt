@@ -37,7 +37,7 @@ import java.time.format.FormatStyle
 @Composable private fun AddTask(s: Sheet.Add, n: Nexus) {
     var t by remember { mutableStateOf(s.text) }; val f = remember { FocusRequester() }; val r = n.answer("capture", "text" to t, "look" to true); val l = LocalLook.current
     LaunchedEffect(Unit) { f.requestFocus() }
-    fun add() { if (t.isNotBlank()) { n.act("capture", "text" to t, "project" to s.project); n.sheet = null } }
+    fun add() { if (t.isNotBlank()) n.save("capture", "text" to t, "project" to s.project) }
     Text("New task", style = MaterialTheme.typography.titleLarge)
     OutlinedTextField(t, { t = it }, Modifier.fillMaxWidth().focusRequester(f), placeholder = { Text("Print poem friday 4pm !high") }, singleLine = true, shape = l.controlShape, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), keyboardActions = KeyboardActions { add() })
     Row(Modifier.heightIn(min = 36.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -77,7 +77,7 @@ private val repeats = listOf("" to "Never", "daily" to "Every day", "weekdays" t
     Text("Edit task", style = MaterialTheme.typography.titleLarge)
     OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("Name") }, shape = l.controlShape)
     Fields { DayField("Day", day, true) { day = it; if (it == null) minute = null }; if (day != null) { TimeField("Time", minute, true) { minute = it }; Pick("Repeats", repeats, rep) { rep = it } }; Pick("Course", listOf("" to "None") + courses.map { it.text("id") to it.text("name") }, course) { course = it }; if (projects.isNotEmpty()) Pick("Project", listOf("" to "None") + projects.map { it.text("id") to it.text("name") }, project) { project = it }; Pick("Priority", listOf(0 to "None", 1 to "Low", 2 to "Medium", 3 to "High"), pri) { pri = it } }
-    Row { Spacer(Modifier.weight(1f)); Button({ n.act("task.save", "id" to w.text("id"), "title" to title, "day" to (day?.toString() ?: ""), "minute" to minute, "repeats" to rep, "priority" to pri, "course" to course, "project" to project); n.sheet = null }, enabled = title.isNotBlank(), shape = l.controlShape) { Text("Save") } }
+    Row { Spacer(Modifier.weight(1f)); Button({ n.save("task.save", "id" to w.text("id"), "title" to title, "day" to (day?.toString() ?: ""), "minute" to minute, "repeats" to rep, "priority" to pri, "course" to course, "project" to project) }, enabled = title.isNotBlank(), shape = l.controlShape) { Text("Save") } }
 }
 
 @Composable private fun EventEditor(s: Sheet.Event, n: Nexus) {
@@ -91,7 +91,7 @@ private val repeats = listOf("" to "Never", "daily" to "Every day", "weekdays" t
     if (fixed) { Text(s.title, style = MaterialTheme.typography.titleLarge); if (place.isNotEmpty()) Text(place, color = l.quiet); Small("This comes from a calendar and is changed there."); return }
     fun wall(d: LocalDate, m: Int) = "${d}T%02d:%02d".format(m / 60, m % 60)
     fun send(what: String, scope: String) { val at = listOf("id" to e?.text("id"), "occurrence" to e?.maybe("occurrence"), "scope" to scope)
-        n.act(if (what == "delete") "event.delete" else "event.save", *(at.filter { e != null } + listOf("title" to title, "place" to place, "category" to cat, "allDay" to all, "start" to wall(from, if (all) 0 else a), "end" to if (all) wall(to.plusDays(1), 0) else wall(to, b), "repeats" to rep)).toTypedArray()); n.sheet = null }
+        n.save(if (what == "delete") "event.delete" else "event.save", *(at.filter { e != null } + listOf("title" to title, "place" to place, "category" to cat, "allDay" to all, "start" to wall(from, if (all) 0 else a), "end" to if (all) wall(to.plusDays(1), 0) else wall(to, b), "repeats" to rep)).toTypedArray()) }
     fun ask(what: String) { if (e?.has("repeats") == true) asks = what else send(what, "all") }
     Text(if (e == null) "New event" else "Edit event", style = MaterialTheme.typography.titleLarge)
     OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true, shape = l.controlShape); OutlinedTextField(place, { place = it }, Modifier.fillMaxWidth(), label = { Text("Place") }, singleLine = true, shape = l.controlShape)
@@ -113,5 +113,5 @@ private val repeats = listOf("" to "Never", "daily" to "Every day", "weekdays" t
         Line("Choose a picture", icon = Ic.Look, onClick = { n.sheet = null; prefs(n.getApplication()).edit().putString("part", "art").apply(); n.open(Place.Appearance) }); Line(if (c.flag("pinned")) "Do not keep first" else "Keep first", icon = Ic.Star, onClick = { n.act("course.save", "id" to id, "pinned" to !c.flag("pinned")); n.sheet = null })
         Line("Hide this course", icon = Ic.Close, onClick = { n.act("course.save", "id" to id, "hidden" to true); n.sheet = null; if (n.path.lastOrNull() is Place.Course) n.back() })
     }
-    Row { Spacer(Modifier.weight(1f)); Button({ n.act("course.save", "id" to id, "name" to name, "color" to color); n.sheet = null }, shape = l.controlShape) { Text("Save") } }
+    Row { Spacer(Modifier.weight(1f)); Button({ n.save("course.save", "id" to id, "name" to name, "color" to color) }, shape = l.controlShape) { Text("Save") } }
 }

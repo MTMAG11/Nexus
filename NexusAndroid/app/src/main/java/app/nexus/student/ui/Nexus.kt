@@ -62,6 +62,12 @@ class Nexus(private val app: Application) : AndroidViewModel(app) {
     fun act(what: String, vararg a: Pair<String, Any?>, then: (J) -> Unit = {}) = viewModelScope.launch {
         try { val r = ask(what, *a); refresh(); then(r); Background.changed(app); if (!what.startsWith("sharing") && !what.startsWith("focus")) soon() } catch (e: Refused) { say(e.message ?: "", bad = true) }
     }
+    private var saving = false
+    /** What a sheet saves. The sheet closes once it is kept; what could not be kept stays in it, to be tried again. */
+    fun save(what: String, vararg a: Pair<String, Any?>) {
+        if (saving) return; saving = true; val from = sheet
+        viewModelScope.launch { try { ask(what, *a); if (sheet === from) sheet = null; refresh(); Background.changed(app); soon() } catch (e: Refused) { android.widget.Toast.makeText(app, e.message, android.widget.Toast.LENGTH_LONG).show() } finally { saving = false } }
+    }
     /** Sends a change to the other devices a moment after it was made. */
     private fun soon() { exchange?.cancel(); exchange = viewModelScope.launch { delay(3000); share() } }
     private suspend fun share() { try { if (ask("sharing").flag("on")) { ask("sharing.now"); refresh() } } catch (_: Refused) { } }
