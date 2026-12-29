@@ -43,7 +43,6 @@ class MainActivity : ComponentActivity() {
         setContent { App(n, if (sample) ({ if (!n.ask("state").has("account")) n.ask("account.sample") }) else null) }
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { snapshotFlow { n.isReady }.first { it }; n.live() } }
     }
-    override fun onTrimMemory(level: Int) { super.onTrimMemory(level); if (level >= TRIM_MEMORY_UI_HIDDEN) app.nexus.student.ui.Pictures.cache.evictAll() }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); follow(i) }
     /** A shortcut, a widget or a reminder opened the app at something. */
     private fun follow(i: Intent) {

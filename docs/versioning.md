@@ -95,6 +95,6 @@ Releases up to 1.4.4 were one number for everything; they are in `history` and i
 | 0.1.0 (1) | 2026-12-29. The first alphas: Today, tasks, calendar, courses, appearance, backup, sharing. Packages `Nexus-Windows-0.1.0-alpha*`, `Nexus-Android-0.1.0-alpha.apk` |
 | 0.2.0 (2) | Android reads Schoology itself, with course pages, grades and messages. Both: grade history, GPA and what-if, focus timer, projects and notes, class times, days off, quiet hours, later from a reminder. Windows: the extension comes with the program and is tested in the real Chrome and Edge. No package |
 | 0.3.0 (3) | A Windows computer keeps the shared folder for a phone at home; codes to scan; a report of a problem without private data; betas with one key. No package |
-| 0.5.0 (4) | The private beta: what a sheet could not save stays in it; very large text; pictures given back; the test in the real browsers complete. Package `Nexus-Beta-0.5.0` |
+| 0.5.0 (4) | The private beta: what a sheet could not save stays in it; very large text; the test in the real browsers complete. Package `Nexus-Beta-0.5.0` |
 
 0.9.0 is for the version that somebody has used on a physical Windows computer and an Android phone for a school week without losing or misreading anything.

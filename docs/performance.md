@@ -103,7 +103,7 @@ On the real phone: under 2 % beside moving artwork (build 35, 2026-12-26).
 | Processor: Today at rest / Courses / in the background | none measurable / 0.4 % of one core / none measurable |
 | Package | 89 MB, 65 of them the Swift core with its runtime and Foundation, not compressed |
 
-Pictures are given back when the app leaves the screen (since 0.5.0). How smoothly it scrolls is not known: the emulator draws without a graphics chip. 0.1.0 on the same emulator: 48 MB for Today, 119 to 151 ms.
+In the background the app keeps its memory until Android wants it; dropping the pictures there was tried and changed nothing (94 MB before and after). How smoothly it scrolls is not known: the emulator draws without a graphics chip. 0.1.0 on the same emulator: 48 MB for Today, 119 to 151 ms.
 
 **A very large account** (6,000 assignments, 1,500 tasks): every screen of the shared engine answers within 52 ms in a debug build on this Mac (`testEveryScreenOfAVeryLargeAccount`).
 
