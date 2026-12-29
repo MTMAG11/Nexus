@@ -1038,3 +1038,15 @@ Prompt: "Update and link. Back up all real data first, compare the schedules on 
 - **Seen on the way:** after a long break Desk said "Next: Monday" for a Monday four weeks off. Past a week it names the date.
 - **Seen on the real devices:** the numbers are in `HANDOFF.md`, "Seen on real devices". The test event was removed again.
 - Owner feedback: none recorded yet.
+
+### 2026-12-29, worlds: the design milestone; extension 1.4.50   (agent: Claude Code, Claude Opus 5.6)
+Prompt: "Nexus — Major UI, UX and Customization Overhaul" (long brief), then "it need like personality, it needs to feel whole [...]", "please don't confuse simplicity with personality, or user-friendliness with fewer customization options", and "I really like the Worlds concept and interactive customization studio. However, hold off on the fox, companions and mascots entirely for now." (shortened)
+- **The direction:** a theme is a place, with its own typeface, shapes, bar and family of pictures. Courses take their covers from it by themselves; a cover the student chose is never replaced. A mascot was proposed and dropped by the owner; so was anything like a game.
+- **Extension:** Make it yours beside the live page (keep, undo, reset), Home rebuilt around one sentence, first run with a choice of world, grade history as steps with a plain switch, covers that play while in sight (Always, On hover, Never), separate switches for sharing the theme and the course pictures, no background picture unless chosen.
+- **The nearly invisible navigation** the owner photographed: Schoology's own bar kept its text colour on a bar the theme had recoloured. The text now follows the bar; the audit measures it in every theme.
+- **New mark:** the N's right stem is the pin of the Day Line. One file of numbers (`Artwork/shapes.py`) draws it for every product.
+- **Desk, Mobile, Windows, Android** wear the same worlds. Desk can stay in the background when macOS opens it at login.
+- **Found by measuring:** a typeface joining after the page had loaded restyled everything (long feed 15 % slower, now about 3 %), so it is added with the theme; Chrome keeps every decoded frame, so cards got small copies of the films (591 to 346 MB on the default Home). Numbers in `performance.md`.
+- **Checked:** the extension's eight suites, `audit.py`, fourteen real-Chrome scripts, three against a Release Desk 70; upgrades from all 36 packages; 653 shared Swift tests; Windows' self-check on this Mac (not Windows); the iPhone's appearance and accessibility tests in a simulator. Looked at: the extension in many themes and widths, Desk, iPhone (simulator), Android (emulator), Windows' interface (drawn on this Mac), the website at two widths.
+- **Not checked:** 1.4.50 in the owner's own Chrome, build 70 on the owner's Mac or iPhone, any physical Windows or Android device, the remaining iPhone screen tests and Android's own tests after this change. Editing and deleting events between Desk and Chrome is proven with test copies, not on the owner's own calendar.
+- Owner feedback: none recorded yet.

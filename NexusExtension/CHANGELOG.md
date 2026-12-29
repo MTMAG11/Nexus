@@ -4,7 +4,9 @@ Beta packages are built locally, kept in `beta-builds/` (not in Git) and not pub
 
 ## 1.4.50, 2026-12-29 (manifest 1.9.50), beta package, not released
 
-PACKAGE
+Package: `beta-builds/Nexus-Extension-1.4.50-beta.zip` from commit `0b9c9e3`, 11,136,839 bytes (7.4 MB before: typefaces, new artwork, small copies of the films),
+SHA-256 `fe16fc96f730c590f0783cf8ef11f46eaad18bfbaee85345c856b962fa6ad6d6`. Every file is the commit's. Manifest key kept, no new permission; the packaged typefaces are readable for Schoology pages like the pictures. Not published or distributed.
+Checked: the eight page suites (1,744 checks), `audit.py` (988 screens in 49 themes, 628 controls pressed, 0 findings), all fourteen real Chrome scripts, three of them with a Release build of Desk 1.5.0 (70), upgrades from all 36 earlier betas, 0 failures. Not run: the owner's own Chrome.
 
 - **Worlds.** A theme has its own pictures, typeface, shapes and material. Every course wears a different picture of it; another world brings others; a cover the student chose stays. New: After Hours, a pixel city at night with six pictures of its own.
 - **Make it yours**, beside the page and not in Settings: worlds, covers, colour, type, shape, layout, backdrop, each seen on one's own Home at once, with Undo, Redo, Shuffle, Discard and Save.
