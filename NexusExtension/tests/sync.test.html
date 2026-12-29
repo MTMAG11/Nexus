@@ -925,6 +925,7 @@ try {
     const t = NexusTimetable.starter({ kind: 'alternatingDays', name: 'Year', start: '2026-09-01', end: '2027-06-15' });
     const st = await call('saveTimetable', { timetable: t });
     check('a schedule is saved and can be removed and restored', [st.ok, cal().timetables[st.id].rotationDays.length], [true, 2]);
+    check('the stored schedule can be asked for, and one that is gone says so', [(await call('readTimetable', { id: st.id })).timetable.name, (await call('readTimetable', { id: 'none' })).ok], ['Year', false]);
     await call('removeTimetable', { id: st.id }); check('removing a schedule marks it removed', !!cal().timetables[st.id].deletedAt, true);
     await call('restoreTimetable', { id: st.id }); check('and restoring brings it back', cal().timetables[st.id].deletedAt, null);
     check('a schedule with an impossible date is refused', (await call('saveTimetable', { timetable: { ...t, start: '2026-13-40' } })).ok, false);

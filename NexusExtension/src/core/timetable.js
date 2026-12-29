@@ -221,6 +221,40 @@
     return t;
   }
 
+  /** The periods of one day type, in the order of the day. */
+  const slots = (tpl) => all(tpl.blocks).filter((b) => b.kind === 'classPeriod' && b.period != null).sort((a, b) => a.startMinute - b.startMinute || a.endMinute - b.endMinute);
+  const periodsOf = (tpl) => slots(tpl).map((b) => b.period);
+  /** Puts another period in a class's place. Its class and room are the period's own. */
+  function setPeriod(block, label) { if (low(block.period) === low(label)) return; block.period = label; block.label = 'Period ' + label; delete block.classID; delete block.room; }
+  /**
+   * The day types of t when every day has the bell times, lunch and so on of one of them. Which periods meet stays each day's own:
+   * a day that already has as many, and not simply the same, keeps them; any other carries on where the day before stopped
+   * (7 periods, 5 a day: 1 2 3 4 5, then 6 7 1 2 3, then 4 5 6 7 1), the periods that met least coming first.
+   */
+  function copyTimes(t, id) {
+    const list = JSON.parse(JSON.stringify(all(t.templates))), from = list.findIndex((x) => low(x.id) === low(id)), src = list[from];
+    if (!src) return list;
+    const labels = all(t.periods).map((p) => p.label), at = (l) => labels.findIndex((x) => low(x) === low(l));
+    const met = labels.map(() => 0), first = periodsOf(src); let last = labels.length - 1;
+    const count = (l) => { const i = at(l); if (i >= 0) { met[i]++; last = i; } };
+    first.forEach(count);
+    for (let step = 1; step < list.length; step++) {
+      const day = list[(from + step) % list.length]; if (day.special) continue;
+      const own = slots(day), keeps = own.length === first.length && periodsOf(day).map(low).join('|') !== first.map(low).join('|');
+      day.blocks = JSON.parse(JSON.stringify(all(src.blocks))).map((b) => Object.assign(b, { id: uuid() }));
+      const used = new Set();
+      slots(day).forEach((b, n) => {
+        if (keeps) { for (const k of ['period', 'label', 'classID', 'room']) if (own[n][k] === undefined) delete b[k]; else b[k] = own[n][k]; count(b.period); return; }
+        if (!labels.length) return;
+        if (used.size >= labels.length) used.clear();
+        let best = -1;
+        for (let d = 1; d <= labels.length; d++) { const i = (last + d) % labels.length; if (!used.has(i) && (best < 0 || met[i] < met[best])) best = i; }
+        used.add(best); setPeriod(b, labels[best]); count(labels[best]);
+      });
+    }
+    return list;
+  }
+
   // The breaks most schools have, on their likely dates, the next of each (as SchoolDays.usual in the apps). A start to correct, not a claim.
   function usualBreaks(today) {
     const now = parse(today), y0 = +String(today).slice(0, 4), at = (y, m, d) => Date.UTC(y, m - 1, d) / DAY, on = (wd, n) => n + (wd - weekdayOf(n) + 7) % 7, seen = new Set();
@@ -230,5 +264,5 @@
     }).filter((b) => b[2] >= now).sort((a, b) => a[1] - b[1]).filter((b) => !seen.has(b[0]) && seen.add(b[0])).map(([name, s, e]) => ({ name, start: iso(s), end: iso(e) }));
   }
 
-  root.NexusTimetable = { usualBreaks, parse, iso, weekdayOf, active, resolved, resolve, day, effective, rotationPosition, withException, closing, special, removingException, problems, uuid, starter, STARTERS, dayPlan };
+  root.NexusTimetable = { usualBreaks, parse, iso, weekdayOf, active, resolved, resolve, day, effective, rotationPosition, withException, closing, special, removingException, problems, uuid, starter, periodsOf, setPeriod, copyTimes, STARTERS, dayPlan };
 })(globalThis);

@@ -10,7 +10,7 @@ cd "$(dirname "$0")/../.."
 OUT="${1:?screenshot folder}"; BETAS="${2:-}"; mkdir -p "$OUT"
 export NEXUS_TEST_DEADLINE="${NEXUS_TEST_DEADLINE:-600}"
 fail=0
-for t in ${ONLY:-run parts gallery first_run grades history links backup calendar_drag calendar_sync desk_sync appearance_sync}; do
+for t in ${ONLY:-run parts gallery first_run grades history links backup schedule_edit calendar_drag calendar_sync desk_sync appearance_sync}; do
   echo "=== $t  $(date +%H:%M:%S)"; start=$SECONDS
   limit=$NEXUS_TEST_DEADLINE; [ $t = appearance_sync ] && [ $limit -lt 1200 ] && limit=1200      # about 510 s on a quiet Mac: it opens and closes Desk many times
   NEXUS_TEST_DEADLINE=$limit python3 -I tests/e2e/$t.py . "$OUT" 2>&1 | while IFS= read -r line; do echo "  $line"; done

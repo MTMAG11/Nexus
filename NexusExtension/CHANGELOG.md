@@ -2,6 +2,16 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## After 1.4.17, 2026-12-29 (no number yet, no package)
+
+Setting up a school schedule by hand (Settings, School schedule), from the owner's use of it:
+
+- **A class keeps its colour when the next one is entered.** The page is not drawn again while someone types, and each change was made to the schedule on screen, so it undid the one before. Every change on this page is now made to the stored schedule, in turn.
+- A class given another name keeps its colour and room; a new class gets a colour no other class has.
+- **"Use these times on every day" copies the times, lunch and so on, and the periods carry on:** 1 2 3 4 5, then 6 7 1 2 3, then 4 5 6 7 1. A day with an order of its own keeps it. The question lists the result first.
+- **Times say which class is in each period**, and another period can be chosen there.
+- Checked by `tests/e2e/schedule_edit.py` in a real Chrome; it fails on 1.4.17. Stored data and what is shared are unchanged.
+
 ## 1.4.17, 2026-12-28 (manifest 1.9.24), beta package, not released
 
 Package: `beta-builds/Nexus-Extension-1.4.17-beta.zip` from commit `60b8bca`, 7,401,575 bytes,

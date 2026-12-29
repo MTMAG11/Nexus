@@ -1015,6 +1015,7 @@ const handlers = {
       for (const e of a.events || []) { const clean = E.sanitize(e); if (clean) c.events[clean.id] = { ...clean, createdAt: e.createdAt || now }; }
       for (const t of a.timetables || []) { const clean = NexusCalStore.sanitize({ timetables: { [t.id]: t } }).timetables[String(t.id).toLowerCase()]; if (clean) c.timetables[clean.id] = clean; }
     });
+    if (op === 'readTimetable') { const t = (await cal.read()).timetables[String(a.id).toLowerCase()]; return t ? { ok: true, timetable: t } : { ok: false, error: 'That schedule is not here any more.' }; }
     if (op === 'saveTimetable') {
       const clean = NexusCalStore.sanitize({ timetables: { x: { ...a.timetable, id: (a.timetable && a.timetable.id) || T.uuid() } } }).timetables;
       const t = Object.values(clean)[0];

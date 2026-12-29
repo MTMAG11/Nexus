@@ -91,6 +91,19 @@ try {
     // Two weeks of break and more: the next class is still found.
     { const l = TT.starter({ kind: 'fixedDaily', name: 'L', start: '2026-09-01', end: '2027-06-11', periods: 2 }); l.exceptions = [{ id: 'w', start: '2026-12-14', end: '2027-01-29', name: 'Long break', kind: 'closed', rotation: 'pause', createdAt: 0 }];
       eq('after a long break the next school day is still found', TT.dayPlan([l], ms('2026-12-16T10:00'), utc).next.inDays, 47); }
+    // ---- one day's times on every day: the bells are copied, the periods carry on
+    { const days = (n, per, take, own) => { const y = TT.starter({ kind: 'rotation', name: 'R', start: '2026-09-01', end: '2027-06-11', periods: per, rotationLength: n }); y.templates.forEach((d, i) => { const l = own && own[i]; d.blocks = d.blocks.slice(0, l ? l.length : i ? per : take); if (l) d.blocks.forEach((b, j) => { b.period = l[j]; b.label = 'Period ' + l[j]; }); }); return y; };
+      const order = (y, i = 0) => TT.copyTimes(y, y.templates[i].id).map((d) => TT.periodsOf(d).join(''));
+      const y = days(3, 7, 5); y.templates[0].blocks.splice(3, 0, { id: 'L', label: 'Lunch', kind: 'lunch', startMinute: y.templates[0].blocks[2].endMinute, endMinute: y.templates[0].blocks[2].endMinute + 5 });
+      const got = TT.copyTimes(y, y.templates[0].id), bells = (d) => d.blocks.map((b) => [b.kind, b.startMinute, b.endMinute]);
+      eq('seven periods, five a day: each day carries on where the last stopped', got.map((d) => TT.periodsOf(d).join('')), ['12345', '67123', '45671']);
+      eq('lunch and every bell are the same on each day, and every entry is its own', [got.every((d) => JSON.stringify(bells(d)) === JSON.stringify(bells(y.templates[0]))), new Set(got.flatMap((d) => d.blocks.map((b) => b.id))).size, got[1].blocks[0].label], [true, 18, 'Period 6']);
+      eq('days that were copied all alike before are put right by copying again', order(days(3, 7, 5, ['12345', '12345', '12345'])), ['12345', '67123', '45671']);
+      eq('a day with its own order keeps it', order(days(3, 7, 5, ['12345', '34567', '12345'])), ['12345', '34567', '12673']);
+      eq('odd periods on one day, even ones on the other', order(days(2, 7, 4, ['1357', '1357'])), ['1357', '2467']);
+      eq('a day that holds every period stays whole', order(days(3, 6, 6)), ['123456', '123456', '123456']);
+      eq('copied from the second day, the third follows it', order(days(3, 7, 5, ['12345', '67123', '67123']), 1)[2], '45671');
+      eq('the schedule given is not changed', TT.periodsOf(y.templates[1]).join(''), '1234567'); }
     eq('a date that does not exist is not a date', [TT.parse('2026-13-40'), TT.parse('2027-02-29'), TT.parse('2028-02-29') !== null], [null, null, true]);
   }
 } catch (e) { failures++; lines.push('ERROR ' + (e.stack || e)); }
