@@ -482,7 +482,8 @@ struct StatusStrip: View {
 
     private func upcoming(_ s: ScheduleStatus) -> String? {
         guard let u = s.upcoming else { return nil }
-        let when = u.date == model.schoolToday.adding(days: 1) ? "Tomorrow" : model.date(u.date).formatted(.dateTime.weekday(.wide))
+        let when = u.date == model.schoolToday.adding(days: 1) ? "Tomorrow"
+            : model.date(u.date).formatted(model.schoolToday.days(until: u.date) < 7 ? .dateTime.weekday(.wide) : .dateTime.weekday(.wide).month(.abbreviated).day()) // Past a week the weekday alone names the wrong one.
         return "Next: \(when), \(describe(u)) at \(model.schoolTime(u.start))"
     }
 

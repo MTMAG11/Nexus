@@ -1029,3 +1029,12 @@ Prompt: "Phone is ready", then "i put in my schedule and winter break on my comp
 - **The schedule does not come over** as the owner's machines are set up: see `HANDOFF.md`, "Seen on real devices".
 - **Left to the owner:** iOS's question for Apple Calendar, the hand-in page's pictures and video.
 - Owner feedback: none recorded yet.
+
+### 2026-12-29, one student on three devices for real; build 69   (agent: Claude Code, Claude Opus 5.6)
+Prompt: "Update and link. Back up all real data first, compare the schedules on each device and preserve the latest intended changes, including winter break. Verify that sync works in both directions and that older data cannot overwrite newer entries. Make the latest Desk my daily-use installation [...]" (shortened)
+- **Copied first:** all three of Desk's data folders, both apps, the phone's data and a complete backup from Chrome. The whole link was then rehearsed on copies, and only afterwards done for real.
+- **The rehearsal found a bug:** a semester made in the extension carries no "when a day is removed" setting, because it takes it from its year. Desk and the phone could not read it without and dropped it silently. They fill in the usual value now; regression test in `CalendarSyncTests`.
+- **Which schedule counts:** the one that began last. The old one from 2026-12-15 would have hidden winter break until the second semester, so it was archived in Desk after linking. The phone took that over although its own copy said otherwise.
+- **Seen on the way:** after a long break Desk said "Next: Monday" for a Monday four weeks off. Past a week it names the date.
+- **Seen on the real devices:** the numbers are in `HANDOFF.md`, "Seen on real devices". The test event was removed again.
+- Owner feedback: none recorded yet.
