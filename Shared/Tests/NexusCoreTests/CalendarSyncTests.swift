@@ -34,6 +34,21 @@ final class CalendarSyncTests: XCTestCase {
         }
     }
 
+    /// Found on 2026-12-29: semesters made in the extension carry no "defaultClosure" (they take it from their year), and Desk dropped them silently.
+    func testASemesterFromTheExtensionArrivesInsideItsYear() throws {
+        let year = UUID(), half = UUID()
+        let sent: [String: JSONValue] = ["name": .string("Semester 2"), "start": .string("2027-01-25"), "end": .string("2027-06-09"), "pattern": .string("rotation"), "cycleWeeks": .number(1), "inherits": .bool(true),
+                                         "parentID": .string(year.uuidString.lowercased()), "weekdays": .array([]), "rotation": .array([]), "weekly": .object([:]), "anchors": .array([]), "deleted": .bool(false)]
+        let t = try XCTUnwrap(CalendarSync.timetable(id: half, from: sent, existing: nil, now: Date()))
+        XCTAssertEqual(t.parentID, year); XCTAssertEqual(t.inherits, true); XCTAssertEqual(t.name, "Semester 2")
+        // Whatever is left out, only a name and a first day are needed.
+        XCTAssertNotNil(CalendarSync.timetable(id: half, from: ["name": .string("Bare"), "start": .string("2027-01-25")], existing: nil, now: Date()))
+        // On its days it shows the year's classes, and the year's break still closes school.
+        var y = Timetable.starter(.rotation, name: "Year", start: LocalDate("2026-09-02")!, rotationLength: 3, periods: 4, firstStartMinute: 480, periodMinutes: 60, gapMinutes: 5); y.id = year; y.end = LocalDate("2027-06-09")
+        XCTAssertEqual(TimetableEngine.active(on: LocalDate("2027-02-01")!, in: [y, t])?.id, half)
+        XCTAssertFalse(TimetableEngine.day(LocalDate("2027-02-01")!, in: [y, t], zone: la).blocks.isEmpty)
+    }
+
     func testEveryScheduleSurvivesTheTripThroughSharedValues() throws {
         let doc = try Self.doc("schedule-vectors.json")
         for c in doc["cases"] as! [[String: Any]] {

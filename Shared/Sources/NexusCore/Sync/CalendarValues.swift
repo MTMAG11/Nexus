@@ -14,6 +14,7 @@ public enum CalendarSync {
     static let eventScalars = ["title", "start", "end", "allDay", "notes", "location", "category"]
     static let scheduleScalars = ["name", "start", "end", "pattern", "cycleWeeks", "defaultClosure", "parentID", "periodKind", "inherits", "ownDays", "restartRotation", "archivedAt"]
     static let scheduleLists: [(String, String)] = [("schoolWeekdays", "weekdays"), ("rotationDays", "rotation"), ("weeklyTemplates", "weekly"), ("anchors", "anchors"), ("removedIDs", "removedIDs"), ("removedPeriods", "removedPeriods")]
+    static let scheduleUsual: [String: JSONValue] = ["defaultClosure": .string("pause"), "pattern": .string("rotation"), "cycleWeeks": .number(1), "schoolWeekdays": .array([]), "rotationDays": .array([]), "weeklyTemplates": .object([:]), "anchors": .array([])]
     static let scheduleElements = ["classes": "class", "activities": "activity", "templates": "template", "periods": "period", "exceptions": "exception"]
 
     public enum Kind { case event, schedule }
@@ -173,6 +174,8 @@ public enum CalendarSync {
             }
             o[key] = .array(items)
         }
+        // The extension leaves out what a semester takes from its year. Without a value for it the schedule could not be read, and was dropped without a word.
+        for (k, usual) in scheduleUsual where o[k] == nil { o[k] = usual }
         let created = existing?.createdAt ?? now
         o["createdAt"] = .number(created.timeIntervalSinceReferenceDate); o["modifiedAt"] = .number(now.timeIntervalSinceReferenceDate)
         guard var t = decode(Timetable.self, .object(o)) else { return nil }

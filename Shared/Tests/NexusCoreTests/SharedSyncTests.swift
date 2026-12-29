@@ -355,6 +355,15 @@ final class SharedSyncTests: XCTestCase {
         guard let home = env["NEXUS_E2E_HOME"], let change = env["NEXUS_E2E_CHANGE"] else { return }
         let parts = change.split(separator: ":").map(String.init)
         let store = try Store(url: URL(fileURLWithPath: home).appendingPathComponent("nexus.sqlite"))
+        // A schedule put away as the app does it: timetable:archive:<first day>, or renamed: timetable:rename:<first day>:<name>
+        if parts[0] == "timetable" {
+            try store.mutate { data in
+                guard let i = data.timetables.firstIndex(where: { $0.start.description == parts[2] }) else { return }
+                if parts[1] == "archive" { data.timetables[i].archivedAt = Date() } else { data.timetables[i].name = parts[3] }
+                data.timetables[i].modifiedAt = Date()
+            }
+            return
+        }
         // Calendar changes: event:add:Title, event:rename:Old:New, event:delete:Title, event:move:Title:days
         if parts[0] == "event" {
             let cal = Calendar.current

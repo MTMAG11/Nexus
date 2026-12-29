@@ -7,7 +7,7 @@
   "native": {
     "target": "1.5.0",
     "mobile": "0.9.0",
-    "build": 68,
+    "build": 69,
     "stage": "development"
   },
   "milestones": {
@@ -504,6 +504,11 @@
       "build": 68,
       "date": "2026-12-29",
       "note": "Mobile 0.9.0; Desk with grades, GPA, Prioritized, ready timetables and a report of a problem"
+    },
+    {
+      "build": 69,
+      "date": "2026-12-29",
+      "note": "semesters made in the browser arrive on the Mac and the phone; before, they were dropped without a word"
     }
   ],
   "history": [
