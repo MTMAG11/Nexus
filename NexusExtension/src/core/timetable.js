@@ -269,15 +269,13 @@
 
   // ---- schools whose timetable is known: the days, bells and dates a school publishes. Classes are always the student's own.
   // UPrep: the three-day rotation chart on the school's website (read 2026-12-29), the first day on its page of key dates. The last day,
-  // winter break and the start of the second semester come from a student. The hours of the January intensive are not published: "all-day classes".
+  // winter break and the start of the second semester come from a student. What a day of the January intensive looks like is not known yet, so those weeks have their name and no classes.
   const at = (h, m) => h * 60 + m;
   const uprep = (middle) => {
     const bells = [[at(8, 10), at(9, 10)], [at(9, 15), at(10, 15)], [at(10, 20), at(11, 20)], [at(12, 55), at(13, 55)], [at(14, 0), at(15, 0)]], first = [at(11, 20), at(12, 5)], second = [at(12, 5), at(12, 50)];
     const lunch = ['Lunch', 'lunch', ...(middle ? first : second)], community = ['Community Time', 'advisory', ...(middle ? second : first)];
     return { days: ['12345', '67123', '4567'].map((d, i) => ['Day ' + (i + 1), [...[...d].map((x, n) => [x, 'classPeriod', ...bells[n]]), ...(i === 2 ? [['Flex', 'other', ...bells[4]]] : []), lunch, community]]),
-      special: ['Intensive', [['Intensive', 'classPeriod', bells[0][0], lunch[2]], lunch, ['Intensive', 'classPeriod', lunch[3], bells[4][1]]]],
-      periods: ['1', '2', '3', '4', '5', '6', '7', 'Intensive'], start: '2026-09-02', end: '2027-06-09', anchors: ['2026-09-02', '2027-01-25'], closed: [['Winter break', '2026-12-21', '2027-01-01'], ['Martin Luther King Jr. Day', '2027-01-18', '2027-01-18']],
-      weeks: [['2027-01-04', '2027-01-08'], ['2027-01-11', '2027-01-15'], ['2027-01-19', '2027-01-22']] };
+      periods: ['1', '2', '3', '4', '5', '6', '7'], start: '2026-09-02', end: '2027-06-09', anchors: ['2026-09-02', '2027-01-25'], closed: [['Winter break', '2026-12-21', '2027-01-01'], ['Intensive', '2027-01-04', '2027-01-22']] };
   };
   const PRESETS = [{ id: 'uprep-us', name: 'UPrep, Upper School', plan: uprep(false) }, { id: 'uprep-ms', name: 'UPrep, Middle School', plan: uprep(true) }];
   /**
@@ -289,17 +287,16 @@
     const p = found.plan, y = +String(today).slice(0, 4) - (String(today).slice(5) >= '07-01' ? 0 : 1), dated = today <= p.end;
     const t = base ? JSON.parse(JSON.stringify(base)) : starter({ kind: 'rotation', name: 'School year', start: `${y}-09-01`, end: `${y + 1}-06-15`, periods: 1 });
     const block = ([label, kind, startMinute, endMinute]) => (kind === 'classPeriod' ? { id: uuid(), label: String(label).length <= 2 ? 'Period ' + label : label, kind, startMinute, endMinute, period: label } : { id: uuid(), label, kind, startMinute, endMinute });
-    const day = ([name, list], special) => ({ id: uuid(), name, blocks: list.map(block).sort((a, b) => a.startMinute - b.startMinute), ...(special ? { special: true } : {}) });
-    const days = p.days.map((d) => day(d)), extra = dated ? [day(p.special, true)] : [];
-    t.periods = p.periods.filter((l) => dated || l !== p.special[0]).map((label) => all(t.periods).find((x) => low(x.label) === low(label)) || { label });
-    Object.assign(t, { pattern: 'rotation', cycleWeeks: 1, schoolWeekdays: [2, 3, 4, 5, 6], defaultClosure: 'pause', weeklyTemplates: {}, templates: [...days, ...extra], rotationDays: days.map((d) => ({ id: uuid(), label: d.name, templateID: d.id })) });
+    const day = ([name, list]) => ({ id: uuid(), name, blocks: list.map(block).sort((a, b) => a.startMinute - b.startMinute) });
+    const days = p.days.map(day);
+    t.periods = p.periods.map((label) => all(t.periods).find((x) => low(x.label) === low(label)) || { label });
+    Object.assign(t, { pattern: 'rotation', cycleWeeks: 1, schoolWeekdays: [2, 3, 4, 5, 6], defaultClosure: 'pause', weeklyTemplates: {}, templates: days, rotationDays: days.map((d) => ({ id: uuid(), label: d.name, templateID: d.id })) });
     const kept = all(t.exceptions).filter((e) => e.kind === 'closed' || (e.kind === 'positionOverride' && e.position < days.length));
     if (!dated) { t.exceptions = kept; t.anchors = [{ id: uuid(), date: t.start, position: 0 }]; return t; }
-    const ex = (name, start, end, more) => ({ id: uuid(), start, end, name, rotation: 'pause', createdAt: 0, ...more });
+    const closed = ([name, start, end]) => ({ id: uuid(), start, end, name, kind: 'closed', rotation: 'pause', createdAt: 0 });
     Object.assign(t, { start: p.start, end: p.end, anchors: p.anchors.map((date) => ({ id: uuid(), date, position: 0 })) });
     // The student's own days come last: the last one that covers a date counts.
-    t.exceptions = [...p.weeks.map(([a, b]) => ex(p.special[0], a, b, { kind: 'special', templateID: extra[0].id })),
-      ...p.closed.filter(([, a, b]) => !kept.some((e) => e.kind === 'closed' && e.start <= a && (e.end || e.start) >= b)).map(([n, a, b]) => ex(n, a, b, { kind: 'closed' })), ...kept];
+    t.exceptions = [...p.closed.filter(([, a, b]) => !kept.some((e) => e.kind === 'closed' && e.start <= a && (e.end || e.start) >= b)).map(closed), ...kept];
     return t;
   }
 

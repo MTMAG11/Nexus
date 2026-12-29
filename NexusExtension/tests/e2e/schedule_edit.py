@@ -87,7 +87,7 @@ try:
     check('a colour chosen here is the course\'s colour', c.ev(sw, "chrome.storage.local.get(null).then((r)=>r['nx:data:%s'].courses['1010'].color)" % SCOPE), '#0a7f5a')
     # A school's own timetable over this one.
     js("window.confirm=()=>true;const e=all('select').find((x)=>[...x.options].some((o)=>o.value==='uprep-us'));e.value='uprep-us';e.dispatchEvent(new Event('change',{bubbles:true}))"); time.sleep(.9)
-    check('a school fills in days and bells; the classes stay', js("return [all('.perlabel').map((x)=>x.textContent).pop(),all('.perclass').slice(0,3).map((x)=>x.selectedOptions[0].textContent),all('[role=tab]').map((x)=>x.textContent).filter((x)=>/Day|Intensive|overlap/.test(x))]"), ['Intensive', ['English 9', 'Math', 'Biology'], ['Day 1', 'Day 2', 'Day 3', 'Intensive']])
+    check('a school fills in days and bells; the classes stay', js("return [all('.perlabel').map((x)=>x.textContent).pop(),all('.perclass').slice(0,3).map((x)=>x.selectedOptions[0].textContent),all('[role=tab]').map((x)=>x.textContent).filter((x)=>/Day|Intensive|overlap/.test(x))]"), ['Period 7', ['English 9', 'Math', 'Biology'], ['Day 1', 'Day 2', 'Day 3']])
     check('nothing on it overlaps', js("return all('.clash').length"), 0)
     if OUT:
         js("all('.perlist')[0].scrollIntoView({block:'start'})"); time.sleep(.3); c.shot(s, os.path.join(OUT, 'schedule-preset.png')); js("all('h1')[0].scrollIntoView()"); time.sleep(.3); c.shot(s, os.path.join(OUT, 'schedule-top.png'))
@@ -95,7 +95,7 @@ try:
     if OUT: c.shot(s, os.path.join(OUT, 'schedule-setup.png'))
     js("all('button').find((b)=>b.textContent==='Create schedule').click()"); time.sleep(.9)
     made = json.loads(c.ev(sw, 'chrome.storage.local.get(%s).then((r)=>JSON.stringify(r[%s].timetables))' % (json.dumps(KEY), json.dumps(KEY))))
-    check('a new schedule starts from a school in two steps', sorted(len(x['templates']) for x in made.values()), [4, 4])
+    check('a new schedule starts from a school in two steps', sorted(len(x['templates']) for x in made.values()), [3, 3])
     # Home and Calendar show a linked class as its course, by the name and colour the student gave that course.
     c.ev(s, '''(async()=>{const S=(m)=>chrome.runtime.sendMessage(m),K=%s;const cal=(await chrome.storage.local.get(K))[K];for(const id of Object.keys(cal.timetables))await S({type:'nxCal',op:'removeTimetable',args:{id}});
       const t=NexusTimetable.starter({kind:'fixedDaily',name:'All day',start:'2020-01-01',end:'2099-01-01',periods:1,firstStart:0,periodMinutes:1435,schoolWeekdays:[1,2,3,4,5,6,7]});t.classes=[{id:'k1',name:'Typed long ago',colorHex:'#111111'}];t.periods[0].classID='k1';

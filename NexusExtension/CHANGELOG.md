@@ -2,6 +2,10 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## After 1.4.18, 2026-12-29 (no number yet, no package)
+
+- The UPrep preset no longer guesses at a day of the January intensive (owner: skip it until the schedule is known). January 4 to 22 has its name and no classes; the "Intensive" period and tab are gone.
+
 ## 1.4.18, 2026-12-29 (manifest 1.9.25), beta package, not released
 
 Package: `beta-builds/Nexus-Extension-1.4.18-beta.zip` from commit `3f5f313`, 7,406,939 bytes,

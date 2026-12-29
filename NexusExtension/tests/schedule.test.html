@@ -107,18 +107,18 @@ try {
     // ---- a school's own timetable, and entries at the same time
     { const us = TT.fromPreset('uprep-us', '2026-12-29'), ms2 = TT.fromPreset('uprep-ms', '2026-12-29');
       const show = (y, d) => TT.day(TT.parse(d), [y]).blocks.map((b) => [b.label, b.startMinute, b.endMinute].join(' '));
-      eq('preset: three days, seven periods, Flex at the end', us.templates.map((d) => TT.periodsOf(d).join('')), ['12345', '67123', '4567', 'IntensiveIntensive']);
+      eq('preset: three days, seven periods, Flex at the end', us.templates.map((d) => TT.periodsOf(d).join('')), ['12345', '67123', '4567']);
       eq('preset: the first day of the second semester is Day 1, with the published bells', [TT.day(TT.parse('2027-01-25'), [us]).label, ...show(us, '2027-01-25')], ['Day 1', 'Period 1 490 550', 'Period 2 555 615', 'Period 3 620 680', 'Community Time 680 725', 'Lunch 725 770', 'Period 4 775 835', 'Period 5 840 900']);
       eq('preset: Middle School eats first', show(ms2, '2027-01-27').slice(3), ['Lunch 680 725', 'Community Time 725 770', 'Period 7 775 835', 'Flex 840 900']);
-      eq('preset: three weeks of one class, no weekend and no holiday in them', ['2027-01-01', '2027-01-04', '2027-01-09', '2027-01-18', '2027-01-22', '2027-01-23'].map((d) => TT.day(TT.parse(d), [us]).state), ['closed', 'school', 'none', 'closed', 'school', 'none']);
-      eq('preset: that day', show(us, '2027-01-04'), ['Intensive 490 725', 'Lunch 725 770', 'Intensive 770 900']);
+      eq('preset: the intensive has its name and no invented classes, and school goes on after it', ['2027-01-01', '2027-01-04', '2027-01-22', '2027-01-23', '2027-01-25'].map((d) => { const x = TT.day(TT.parse(d), [us]); return [x.state, x.exceptionName, x.blocks.length]; }), [['closed', 'Winter break', 0], ['closed', 'Intensive', 0], ['closed', 'Intensive', 0], ['none', null, 0], ['school', null, 7]]);
       const mine = TT.starter({ kind: 'rotation', name: 'Mine', start: '2026-08-25', end: '2027-06-01', periods: 7 }); mine.classes = [{ id: 'c1', name: 'Art', colorHex: '#aa5500', room: 'R2' }]; mine.periods[5].classID = 'c1';
       mine.exceptions = [{ id: 'w', start: '2026-12-21', end: '2027-01-01', name: 'Winter break', kind: 'closed', rotation: 'pause', createdAt: 5 }, { id: 's', start: '2027-01-06', end: '2027-01-06', name: 'Snow day', kind: 'closed', rotation: 'pause', createdAt: 6 }];
       const got = TT.fromPreset('uprep-us', '2026-12-29', mine);
       eq('preset over a schedule of your own: classes, name and days off stay, nothing twice', [got.id === mine.id, got.name, got.classes, got.periods[5].classID, got.exceptions.filter((e) => e.name === 'Winter break').length, TT.day(TT.parse('2027-01-06'), [got]).exceptionName, mine.templates.length], [true, 'Mine', mine.classes, 'c1', 1, 'Snow day', 3]);
       eq('preset after that school year: days and bells, no dates of the old one', (() => { const n = TT.fromPreset('uprep-us', '2027-08-20'); return [n.start, n.exceptions.length, n.periods.length, n.templates.length]; })(), ['2027-09-01', 0, 7, 3]);
-      eq('a period only the three weeks have is never handed to an ordinary day', TT.copyTimes(us, us.templates[0].id).slice(0, 3).map((d) => TT.periodsOf(d).join('')), ['12345', '67123', '45671']);
-      eq('no preset has entries at the same time', TT.PRESETS.flatMap((x) => TT.fromPreset(x.id, '2026-12-29').templates.map((d) => Object.keys(TT.overlaps(d.blocks)).length)), [0, 0, 0, 0, 0, 0, 0, 0]);
+      const two = TT.fromPreset('uprep-us', '2026-12-29'); two.periods.push({ label: 'Exam' }); two.templates.push({ id: 'x', name: 'Exams', special: true, blocks: [{ id: 'e', label: 'Exam', kind: 'classPeriod', period: 'Exam', startMinute: 540, endMinute: 600 }] });
+      eq('a period only a special schedule has is never handed to an ordinary day', TT.copyTimes(two, two.templates[0].id).slice(0, 3).map((d) => TT.periodsOf(d).join('')), ['12345', '67123', '45671']);
+      eq('no preset has entries at the same time', TT.PRESETS.flatMap((x) => TT.fromPreset(x.id, '2026-12-29').templates.map((d) => Object.keys(TT.overlaps(d.blocks)).length)), [0, 0, 0, 0, 0, 0]);
       const B = (id, a, b) => ({ id, startMinute: a, endMinute: b });
       eq('what overlaps, by how much; touching is not overlapping', TT.overlaps([B('a', 480, 540), B('b', 530, 600), B('c', 600, 660)]), { a: [{ id: 'b', minutes: 10 }], b: [{ id: 'a', minutes: 10 }] }); }
     eq('a date that does not exist is not a date', [TT.parse('2026-13-40'), TT.parse('2027-02-29'), TT.parse('2028-02-29') !== null], [null, null, true]);

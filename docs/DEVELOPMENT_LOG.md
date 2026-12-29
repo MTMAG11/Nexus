@@ -978,3 +978,8 @@ Prompt: "make it easier to input like, like ik of a dropdown maybe? typing in th
 - **Links stay in the extension:** course numbers mean nothing in Desk's schedule, and an older Desk would drop an unknown field when it writes the class back.
 - **Checked:** On these files: the suite (1,688 checks), all thirteen real Chrome scripts, three of them with Desk build 66, upgrades from all 33 earlier betas and over itself, 0 failures. Not run: `audit.py`; the owner's own Chrome.
 - Owner feedback: none recorded yet.
+
+### 2026-12-29, the intensive left out   (agent: Claude Code, Claude Opus 5.6)
+Prompt: "just skip on doing the intensive stuff, ill let u know when school is back and when i know the schedule"
+- The guessed day (8:10 to 3:00), its period, its tab and the assumed holiday are out of the UPrep preset. The three weeks stay as an entry with a name and no classes: without it Nexus would show ordinary classes on those days.
+- Tests: the extension's suite and `schedule_edit.py`, 0 failures. No new number or package.
