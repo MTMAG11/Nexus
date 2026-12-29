@@ -28,6 +28,7 @@ struct TodayScreen: View {
             .refreshable { await Task { await model.readSchoology() }.value }      // its own: leaving the page does not stop it
             .screen(look).workDestinations()
             .navigationTitle(model.clock.text(model.today, .dateTime.weekday(.wide))).toolbarTitleDisplayMode(.inlineLarge)       // beside the buttons, not a row below them
+            .modifier(WorldTitle(text: model.clock.text(model.today, .dateTime.weekday(.wide))))
             .toolbar { ToolbarItemGroup(placement: .topBarTrailing) { InboxButton(); Button { model.openSettings() } label: { Image(systemName: "person.crop.circle") }.accessibilityLabel("Account and settings").accessibilityIdentifier("settings") } }
             .safeAreaInset(edge: .bottom) { AddBar { adding = true } }
         }
@@ -189,8 +190,8 @@ private struct NowStop: View {
         Button { if let course { model.tab = .courses; model.courseToOpen = course.id } } label: {
             VStack(spacing: 0) {
                 if let course { CourseArt(course: course, mayMove: true).frame(height: 78).clipped() }
-                let words = VStack(alignment: .leading, spacing: 2) { Text(title).font(.title3.weight(look.heading)); Text([place, "until " + model.clock.time(end)].filter { !$0.isEmpty }.joined(separator: " · ")).font(.footnote).foregroundStyle(look.quiet) }
-                let number = HStack(alignment: .firstTextBaseline, spacing: 4) { Text("\(left)").font(.system(.largeTitle, design: look.design).weight(.light)).monospacedDigit().contentTransition(.numericText(countsDown: true)); Text("min left").font(.footnote).foregroundStyle(look.quiet) }
+                let words = VStack(alignment: .leading, spacing: 2) { Text(title).font(look.title(.title3)).fontDesign(nil); Text([place, "until " + model.clock.time(end)].filter { !$0.isEmpty }.joined(separator: " · ")).font(.footnote).foregroundStyle(look.quiet) }
+                let number = HStack(alignment: .firstTextBaseline, spacing: 4) { Text("\(left)").font(look.title(.largeTitle, weight: 300)).fontDesign(nil).monospacedDigit().contentTransition(.numericText(countsDown: true)); Text("min left").font(.footnote).foregroundStyle(look.quiet) }
                 Group { if type.isAccessibilitySize { VStack(alignment: .leading) { words; number }.frame(maxWidth: .infinity, alignment: .leading) } else { HStack { words; Spacer(minLength: 8); number.fixedSize() } } }.padding(.horizontal, 14).padding(.vertical, 8)
                 GeometryReader { g in Rectangle().fill(look.line); Rectangle().fill(look.course(color)).frame(width: g.size.width * part) }.frame(height: 3)
             }

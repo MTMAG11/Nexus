@@ -32,6 +32,13 @@ static partial class Pages
     {
         var g = new Grid(); g.Children.Add(Shell.Ground(t, true)); Control Line(IBrush c, double w) => Across(6, new Border { Width = 9, Height = 9, CornerRadius = new CornerRadius(5), BorderBrush = c, BorderThickness = new Thickness(1.5) }, new Border { Width = w, Height = 5, Background = Look.Fade(t.Ink, .75), CornerRadius = new CornerRadius(2), VerticalAlignment = VerticalAlignment.Center });
         var window = t.Panels == "window" || t.Hard > 0; var p = new Border { Background = t.Panel, CornerRadius = t.Panels == "rule" ? default : t.Corner, Padding = new Thickness(9, 8), BorderBrush = window || t.Panels == "rule" ? t.Ink : t.Line, BorderThickness = t.Panels == "rule" ? new Thickness(0, 1.5, 0, 0) : new Thickness(1), Child = Down(6, Line(t.Accent, 90), Line(t.Positive, 64), new Border { Width = 40, Height = 12, HorizontalAlignment = HorizontalAlignment.Left, Background = t.Accent, CornerRadius = new CornerRadius(Math.Min(6, t.Control.TopLeft)) }) }; if (t.Hard > 0) p.BoxShadow = new BoxShadows(new BoxShadow { OffsetX = 3, OffsetY = 3, Color = ((ISolidColorBrush)t.Ink).Color });
+        // A world shows its picture, with a corner of its page lying on it.
+        if (t.Art is { } a)
+        {
+            g.Children.Add(new Art(a)); g.Children.Add(new Border { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Width = 124, Height = 66, Background = t.Ground, CornerRadius = new CornerRadius(7, 0, 0, 0), Padding = new Thickness(10, 7), Child =
+                Down(6, new TextBlock { Text = t.Title("Today"), FontFamily = t.HeadFont, FontWeight = t.Head, FontSize = 13, Foreground = t.Ink }, Line(t.Accent, 78), Line(t.Positive, 54)) });
+            return g;
+        }
         g.Children.Add(new StackPanel { Margin = new Thickness(12, 10), Spacing = 7, Children = { new TextBlock { Text = t.Title("Today"), FontFamily = t.HeadFont, FontWeight = t.Head, FontSize = 15, Foreground = t.Ink }, p } }); return g;
     }
     static async Task AddPicture()

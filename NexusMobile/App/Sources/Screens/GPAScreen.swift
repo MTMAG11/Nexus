@@ -36,7 +36,7 @@ struct GPAScreen: View {
                 Panel {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(tried.isEmpty ? "GPA" : "What if").font(.subheadline.weight(.semibold)).foregroundStyle(tried.isEmpty ? look.quiet : look.warning)
-                        Text(shown(r?.unweighted)).font(.system(.largeTitle, design: look.design).weight(.light)).monospacedDigit().accessibilityIdentifier("gpa")
+                        Text(shown(r?.unweighted)).font(look.title(.largeTitle, weight: 300)).fontDesign(nil).monospacedDigit().accessibilityIdentifier("gpa")
                         if weighted { Text("\(shown(r?.weighted)) with extra points for honors and AP").foregroundStyle(look.quiet) }
                         Text(r?.counted == 0 ? "No letter grades yet. Pick a letter below to try one." : "From \(r?.counted ?? 0) \(r?.counted == 1 ? "letter" : "letters") on a 4.0 scale. Your school may count differently.").font(.footnote).foregroundStyle(look.quiet)
                         if !tried.isEmpty { Button("Back to my grades") { withAnimation { tried = [:] } }.foregroundStyle(look.accent).frame(minHeight: 44) }

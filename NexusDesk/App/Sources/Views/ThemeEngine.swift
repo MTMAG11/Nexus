@@ -65,9 +65,11 @@ extension DeskTheme {
         let w: Font.Weight = heading ? headingWeight : (weight == .regular ? Self.weight(st.bodyWeight) : weight)
         let pt = size * scale * (boosted ? DeskFonts.boost : 1)
         if st.monoEverywhere { return .system(size: pt, weight: w, design: .monospaced) }
+        if let own = TypeFaces.font(key, size: pt, weight: Self.number(w)) { return own }
         if let family = DeskFonts.family(key) { return Font.custom(family, size: pt).weight(w) }
         return .system(size: pt, weight: w, design: DeskFonts.design(key))
     }
+    static func number(_ w: Font.Weight) -> Double { [.ultraLight: 200, .thin: 200, .light: 300, .regular: 400, .medium: 500, .semibold: 600, .bold: 700, .heavy: 800, .black: 900][w] ?? 400 }
     static func weight(_ n: Double) -> Font.Weight { n >= 800 ? .heavy : n >= 700 ? .bold : n >= 600 ? .semibold : n >= 500 ? .medium : .regular }
 
     /// Font for a text style the way every screen asks for it.

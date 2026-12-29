@@ -56,10 +56,10 @@ struct CourseGrades: View {
                 let row = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
                 row {
                     if let would, let p = would.percent {
-                        Text([would.letter, shown(p)].compactMap { $0 }.joined(separator: "  ")).font(.system(.title, design: look.design).weight(.light)).monospacedDigit().foregroundStyle(look.accent).contentTransition(.numericText()).accessibilityIdentifier("would-be")
+                        Text([would.letter, shown(p)].compactMap { $0 }.joined(separator: "  ")).font(look.title(.title1, weight: 300)).fontDesign(nil).monospacedDigit().foregroundStyle(look.accent).contentTransition(.numericText()).accessibilityIdentifier("would-be")
                         if let b = would.before { Text("from \(shown(b))").font(.subheadline).monospacedDigit().foregroundStyle(look.quiet) }
                     } else {
-                        Text(letter.isEmpty ? shown(pct) : letter).font(.system(.largeTitle, design: look.design).weight(.light)).accessibilityIdentifier("grade")
+                        Text(letter.isEmpty ? shown(pct) : letter).font(look.title(.largeTitle, weight: 300)).fontDesign(nil).accessibilityIdentifier("grade")
                         if !letter.isEmpty, pct != nil { Text(shown(pct)).monospacedDigit().foregroundStyle(look.quiet).accessibilityLabel("\(shown(pct).dropLast()) percent") }
                     }
                     if !type.isAccessibilitySize { Spacer() }

@@ -12,6 +12,7 @@
   <PropertyGroup Condition="'$(TargetFramework)' == ''"><TargetFramework>net11.0</TargetFramework></PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" /><PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" /><PackageReference Include="QRCoder" Version="1.6.0" />
+    <AvaloniaResource Include="../../Artwork/type/font/*.ttf" Link="Assets/Type/%(Filename)%(Extension)" />
     <Content Include="../Assets/art/**" Link="Art/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../NexusExtension/src/media/pixel/*.gif" Link="Art/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../NexusExtension/src/media/pixel/*.png" Link="Art/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

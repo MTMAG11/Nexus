@@ -9,7 +9,6 @@ struct LibraryView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.desk) private var desk
     @AppStorage("libraryPart") private var part = Part.themes
-    @AppStorage("dressCourses") private var covers = true
     @State private var query = ""
     @State private var group: String?
     @State private var dark: Bool?
@@ -103,13 +102,11 @@ struct LibraryView: View {
 
     /// While a theme is tried on.
     private func bar(_ id: String) -> some View {
-        let spec = Themes.builtin.first { $0.id == id }, can = spec.map { !model.data.dress($0).isEmpty } ?? false
-        return HStack(spacing: 14) {
+        HStack(spacing: 14) {
             Text("Trying \(model.themeName(id))").font(desk.font(14, .semibold))
-            if can { Toggle("Course pictures too", isOn: $covers).toggleStyle(.checkbox) }
             Spacer()
             Button("Leave It") { model.tryingTheme = nil }.keyboardShortcut(.cancelAction)
-            Button("Apply") { model.applyTrying(covers: covers) }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+            Button("Apply") { model.applyTrying() }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
         }
         .padding(.horizontal, 20).padding(.vertical, 12).background(desk.surface).overlay(alignment: .top) { desk.border.frame(height: 1) }
     }
@@ -141,9 +138,9 @@ extension AppModel {
     func themeName(_ id: String) -> String { id == "system" ? "Match the Mac" : Themes.builtin.first { $0.id == id }?.name ?? data.presets.first { $0.presetID == id }?.name ?? id }
     func isStarred(_ key: String) -> Bool { data.preferences.look?.isStarred(key) == true }
     func star(_ key: String) { edit { var l = $0.preferences.look ?? LookState(); l.star(key); $0.preferences.look = l } }
-    func applyTrying(covers: Bool) {
+    func applyTrying() {
         guard let id = tryingTheme else { return }
-        edit { if let t = Themes.builtin.first(where: { $0.id == id }) { $0.wear(t, dressing: covers) } else { var l = $0.preferences.look ?? LookState(); l.theme = id; $0.preferences.look = l } }
+        edit { if let t = Themes.builtin.first(where: { $0.id == id }) { $0.wear(t) } else { var l = $0.preferences.look ?? LookState(); l.theme = id; $0.preferences.look = l } }
         tryingTheme = nil
     }
     /// Takes a picture into the library: a small GIF as it is, anything else as a JPEG no larger than it needs to be.
@@ -183,7 +180,7 @@ private struct ThemeCell: View {
                     HStack(spacing: 0) {
                         VStack(alignment: .leading, spacing: 5) { ForEach(0..<3, id: \.self) { i in Capsule().fill(i == 0 ? t.accent : t.sidebarText.opacity(0.5)).frame(width: 14, height: 4) } }.padding(7).frame(maxHeight: .infinity, alignment: .top).background(t.sidebar)
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("Today").font(.system(size: 12, weight: .semibold, design: t.headingDesign)).foregroundStyle(t.text)
+                            Text("Today").font(t.make(12, .semibold, heading: true, boosted: false)).fontDesign(nil).foregroundStyle(t.text)
                             RoundedRectangle(cornerRadius: min(4, t.cardRadius)).fill(t.surface).overlay(alignment: .leading) { Capsule().fill(t.text.opacity(0.7)).frame(width: 58, height: 4).padding(.leading, 6) }.frame(height: 16)
                             // Without a picture to show, the page itself is the picture.
                             if spec.art == nil { HStack(spacing: 6) { ForEach(["#2F7D5B", "#C2410C", "#4338CA"], id: \.self) { c in VStack(spacing: 0) { Color(hex: c).frame(height: 18); t.surface }.frame(height: 34).clipShape(RoundedRectangle(cornerRadius: min(5, t.cardRadius))).overlay { RoundedRectangle(cornerRadius: min(5, t.cardRadius)).strokeBorder(t.border, lineWidth: 1) } } } }

@@ -33,12 +33,18 @@ fun hex(s: String?, d: Color = Color.Gray): Color = try { if (s.isNullOrEmpty())
     val danger = hex(j.text("danger")); val warning = hex(j.text("warning")); val positive = hex(j.text("positive"))
     val corner = j.num("corner", 8.0).toFloat(); val control = j.num("control", 6.0).toFloat(); val border = j.num("border").toFloat()
     val shadow = j.num("shadow").toFloat(); val hardShadow = j.num("hardShadow").toFloat(); val panels = j.text("panels"); val titles = j.text("titles")
-    val scale = j.num("scale", 1.0).toFloat(); val space = j.num("space", 1.0).toFloat(); val back = j.obj("back")
+    val scale = j.num("scale", 1.0).toFloat(); val space = j.num("space", 1.0).toFloat(); val back = j.obj("back"); val art = j.obj("art")
     val font = family(j.text("font")); val headingFont = family(j.text("headingFont")); val heading = FontWeight(j.num("heading", 700.0).toInt().coerceIn(400, 800)); val body = FontWeight(j.num("body", 400.0).toInt().coerceIn(400, 600))
     /** A little rounder than on the web: what a finger touches is larger. */
     val shape = RoundedCornerShape((if (corner == 0f) 0f else corner + 8).dp)
     val controlShape = RoundedCornerShape((if (control == 0f) 0f else control + 8).dp)
-    private fun family(n: String): FontFamily = when (n) { "serif", "editorial" -> FontFamily.Serif; "mono", "typewriter", "geneva" -> FontFamily.Monospace; else -> FontFamily.SansSerif }
+    private fun family(n: String): FontFamily = when (n) { "serif", "editorial" -> FontFamily.Serif; "mono", "typewriter", "geneva" -> FontFamily.Monospace; else -> own[n] ?: FontFamily.SansSerif }
+    private companion object {
+        /** The ones Nexus brings, at two weights (Artwork/type.py). */
+        fun pair(plain: Int, bold: Int) = FontFamily(androidx.compose.ui.text.font.Font(plain, FontWeight.Normal), androidx.compose.ui.text.font.Font(bold, FontWeight.Bold))
+        val own = mapOf("pixel" to pair(app.nexus.student.R.font.nexus_pixel, app.nexus.student.R.font.nexus_pixel_bold), "display" to pair(app.nexus.student.R.font.nexus_display, app.nexus.student.R.font.nexus_display_bold),
+            "tech" to pair(app.nexus.student.R.font.nexus_tech, app.nexus.student.R.font.nexus_tech_bold), "soft" to pair(app.nexus.student.R.font.nexus_soft, app.nexus.student.R.font.nexus_soft_bold), "story" to pair(app.nexus.student.R.font.nexus_story, app.nexus.student.R.font.nexus_story_bold))
+    }
 }
 val LocalLook = staticCompositionLocalOf { Look(J(org.json.JSONObject())) }
 

@@ -31,7 +31,7 @@ enum DemoData {
             if let id = env["NEXUSDESK_LOOK"] { var l = LookState(); l.theme = id; d.preferences.look = l }
             let names: [(String, String, String)] = [("Biology 2", "#3E8EDE", "7101"), ("English Literature", "#D9547A", "7102"), ("Algebra 2", "#E8912D", "7103"),
                                                      ("World History", "#8A6BD1", "7104"), ("Spanish 3", "#5FA05A", "7105"), ("Studio Art", "#C9A227", "7106")]
-            d.courses = names.enumerated().map { i, n in var c = Course(name: n.0, colorHex: n.1); c.schoologyIDs = [n.2]; if i < covers.count { c.cover = covers[i] }; if i == 1 { c.pinned = true }; return c }
+            d.courses = names.enumerated().map { i, n in var c = Course(name: n.0, colorHex: n.1); c.schoologyIDs = [n.2]; if ProcessInfo.processInfo.environment["NEXUSDESK_OWNCOVERS"] != nil, i < covers.count { c.cover = covers[i] }; if i == 1 { c.pinned = true }; return c }
             // Debug only, for resource comparison: NEXUSDESK_ART=<folder of animated GIFs> gives every course an animated cover and the page an
             // animated background (NEXUSDESK_ANIMATED=covers|background|both).
             if let art = env["NEXUSDESK_ART"], let mode = env["NEXUSDESK_ANIMATED"] {
@@ -227,7 +227,7 @@ enum DemoData {
                 NSApp.terminate(nil); return
             }
             if let t = env["NEXUSDESK_TRY"] {                          // Today and Courses in a theme, as if it had been applied from the library
-                model.tryingTheme = t; model.applyTrying(covers: true)
+                model.tryingTheme = t; model.applyTrying()
                 for sec in [Section.dashboard, .school] {
                     model.section = sec; try? await Task.sleep(for: .seconds(2))
                     if let w = NSApp.windows.first(where: { $0.canBecomeMain && $0.isVisible }), let v = w.contentView?.superview, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {

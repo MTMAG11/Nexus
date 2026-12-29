@@ -2,6 +2,19 @@ import SwiftUI
 import NexusCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// Opened by macOS at login, Desk syncs without showing itself; the Dock or the menu bar brings its window up.
+    static let quietKey = "opensQuietlyAtLogin"
+    static var opensQuietly: Bool { UserDefaults.standard.object(forKey: quietKey) as? Bool ?? true }
+    private var openedAtLogin = false
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        let e = NSAppleEventManager.shared().currentAppleEvent
+        openedAtLogin = (e?.eventID == kAEOpenApplication && e?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem) || CommandLine.arguments.contains("--as-login-item")
+    }
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        guard openedAtLogin, Self.opensQuietly else { return }
+        // Its first window has to appear once, since that starts the sync; hiding the app takes it and the focus away again.
+        NSApp.hide(nil)
+    }
     /// Stay alive with no windows so quick capture and syncing keep working.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }

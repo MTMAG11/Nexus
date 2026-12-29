@@ -62,6 +62,7 @@ private struct ArtView: UIViewRepresentable {
 /// A course's picture: its own, or the scene it was given, or its colour drawn when neither can be shown. Never fetched from the internet.
 struct CourseArt: View {
     @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("movingCovers") private var moving = true
     @AppStorage("coverStyle") private var style = "scenes"
@@ -82,15 +83,14 @@ struct CourseArt: View {
     private var own: String? { model.data.hasOwnCover(course) ? course.cover : nil }
     private var item: ArtItem? {
         if let own { return ArtLibrary.find(own) }
-        return style == "scenes" ? model.scene(for: course).flatMap { ArtLibrary.find($0) } : nil
+        return style == "scenes" ? ArtLibrary.find(model.data.scene(for: course, in: look.spec)) : nil
     }
     private func picture(_ move: Bool) -> (ArtCache.Art, Bool)? {
         for c in [own, own == nil ? nil : course.coverArt].compactMap({ $0 }) {
             if c.hasPrefix("lib:px-"), let a = ArtCache.scene(String(c.dropFirst(7)), moving: move) { return (a, true) }
             if c.hasPrefix("asset:"), let a = ArtCache.asset(String(c.dropFirst(6)), moving: move) { return (a, false) }
         }
-        guard own == nil, style == "scenes", let name = model.scene(for: course) else { return nil }
-        return ArtCache.scene(name, moving: move).map { ($0, true) }
+        return nil
     }
     /// Lines in the course's colour, the same for the same course.
     struct Drawn: View {
@@ -107,9 +107,4 @@ struct CourseArt: View {
             }
         }
     }
-}
-
-extension MobileModel {
-    /// The scene of a course without a picture of its own: the one the Schoology tab, the browser and Desk show for it.
-    func scene(for c: Course) -> String? { data.scene(for: c, kept: "scenes-\(book.currentID?.uuidString ?? "")") }
 }

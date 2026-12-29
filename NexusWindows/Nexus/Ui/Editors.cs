@@ -69,9 +69,9 @@ static partial class Editors
 
     public static Task Try(Look t)
     {
-        var art = t.Back?.Obj("art"); var dress = art != null; var show = new Border { Height = 230, CornerRadius = L.Corner, ClipToBounds = true, BorderBrush = L.Line, BorderThickness = new Thickness(1) }; var g = new Grid(); g.Children.Add(Shell.Ground(t, true)); if (art != null) g.Children.Add(new Border { Height = 96, VerticalAlignment = VerticalAlignment.Top, Child = new Art(art, moves: true) });
+        var art = t.Art; var show = new Border { Height = 230, CornerRadius = L.Corner, ClipToBounds = true, BorderBrush = L.Line, BorderThickness = new Thickness(1) }; var g = new Grid(); g.Children.Add(Shell.Ground(t, true)); if (art != null) g.Children.Add(new Border { Height = 96, VerticalAlignment = VerticalAlignment.Top, Child = new Art(art, moves: true) });
         TextBlock T(string s, double z, IBrush i, bool h = false) => new() { Text = s, FontSize = z, Foreground = i, FontFamily = h ? t.HeadFont : t.Font, FontWeight = h ? t.Head : t.Body }; var p = new Border { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(18), Background = t.Panel, CornerRadius = t.Panels == "rule" ? default : t.Corner, BorderBrush = t.Panels == "window" ? t.Ink : t.Line, BorderThickness = new Thickness(1), Padding = new Thickness(14, 10), Child = Down(3, T(t.Title("Today"), 18, t.Ink, true), T("Cell respiration lab report", 14, t.Ink), T("Biology · Tonight", 13, t.Quiet), T("Overdue", 13, t.Danger)) }; g.Children.Add(p); show.Child = g;
-        return Shell.Question(t.Name, Down(12, show, art != null ? Switch("Dress courses without a picture", true, v => dress = v).At(-10, 0) : null), L.Chosen == t.Id ? "Wearing it" : "Use this theme", async () => await Shell.Act("wear", ("theme", t.Id), ("dress", dress)) != null, width: 480);
+        return Shell.Question(t.Name, show, L.Chosen == t.Id ? "Wearing it" : "Use this theme", async () => await Shell.Act("wear", ("theme", t.Id)) != null, width: 480);
     }
     public static async Task Place(J a)
     {

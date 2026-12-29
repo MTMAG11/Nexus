@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 import NexusCore
 
 struct SettingsView: View {
+    @AppStorage(AppDelegate.quietKey) private var quietLogin = true
     enum Tab: String, CaseIterable { case general = "General", appearance = "Appearance", browser = "Browser & Links", planning = "Planning", schoology = "Schoology", devices = "Other Devices", apple = "Calendar & Reminders", notifications = "Notifications", data = "Data"
         var icon: String { switch self { case .general: return "gearshape"; case .appearance: return "paintpalette"; case .browser: return "link"; case .planning: return "calendar.badge.clock"; case .schoology: return "graduationcap"; case .devices: return "iphone"; case .apple: return "calendar"; case .notifications: return "bell"; case .data: return "externaldrive" } }
     }
@@ -125,6 +126,7 @@ struct SettingsView: View {
             }))
             if model.hotKeyUnavailable { Label("Another app is already using ⌃⌥Space.", systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
             Toggle("Open Nexus Desk at login", isOn: Binding(get: { model.launchAtLogin }, set: { model.launchAtLogin = $0 }))
+            if model.launchAtLogin { Toggle("Stay in the background then", isOn: $quietLogin) }
         }
         SwiftUI.Section("Keyboard") {
             ForEach([("Search", "⌘K"), ("New task", "⌘N"), ("New event", "⇧⌘N"), ("New assignment", "⇧⌘A"), ("Quick capture", "⇧⌘K"),

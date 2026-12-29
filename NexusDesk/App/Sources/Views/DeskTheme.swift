@@ -1,5 +1,6 @@
 import SwiftUI
 import NexusCore
+import NexusArt
 
 /// What the active theme means for Nexus Desk. The theme itself is the shared `nexus-theme` data (the extension draws the
 /// same data as CSS); this turns it into native colours, shapes and type. Nexus Light and Dark are the Mac's own look
@@ -31,9 +32,9 @@ struct DeskTheme: Equatable {
         shadow = Int(spec.shadow)
         func design(_ f: String) -> Font.Design {
             switch f {
-            case "rounded", "geometric": return .rounded
-            case "serif", "editorial": return .serif
-            case "mono", "typewriter": return .monospaced
+            case "rounded", "geometric", "soft": return .rounded
+            case "serif", "editorial", "story": return .serif
+            case "mono", "typewriter", "pixel": return .monospaced
             default: return .default
             }
         }
@@ -94,7 +95,7 @@ struct DeskThemed: ViewModifier {
         content
             .environment(\.desk, desk)
             .tint(desk.accent)
-            .fontDesign(desk.style.monoEverywhere ? .monospaced : desk.design)
+            .fontDesign(desk.style.monoEverywhere ? .monospaced : TypeFaces.has(desk.spec.font) || TypeFaces.has(desk.spec.headingFont) ? nil : desk.design)
             .controlSize(desk.style.control < 0.95 ? .small : desk.style.control > 1.1 ? .large : .regular)
             .buttonBorderShape(.roundedRectangle(radius: CGFloat(min(12, desk.style.controlCorner))))
             .preferredColorScheme(model.forcedScheme(desk))

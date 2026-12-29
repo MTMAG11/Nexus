@@ -25,7 +25,7 @@ android {
     }
     buildFeatures { compose = true; buildConfig = true; resValues = true }
     // The pictures are the ones every Nexus has; they are not copied into this folder.
-    sourceSets { getByName("main") { assets.srcDirs("../../Shared/Sources/NexusArt/Art", "../../NexusExtension/src/media/pixel", layout.buildDirectory.dir("readers").get().asFile); jniLibs.srcDirs("../build/core") } }
+    sourceSets { getByName("main") { res.srcDirs("../../Artwork/type"); assets.srcDirs("../../Shared/Sources/NexusArt/Art", "../../NexusExtension/src/media/pixel", layout.buildDirectory.dir("readers").get().asFile); jniLibs.srcDirs("../build/core") } }
     androidResources { noCompress += listOf("mp4", "avif", "gif") }
     packaging { jniLibs { useLegacyPackaging = false; keepDebugSymbols += "**/*.so" } }     // already stripped by scripts/android-app.sh
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

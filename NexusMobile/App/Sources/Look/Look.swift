@@ -18,6 +18,8 @@ struct Look: Equatable {
     var accentHex: String, groundHex: String
     var corner: CGFloat, border: CGFloat, hardShadow: CGFloat
     var design: Font.Design?
+    /// The theme's own typeface for titles, and its weight, when it is one Nexus brings.
+    var face: String, faceWeight: Double, spec: ThemeSpec
     var heading: Font.Weight
     /// What the theme puts behind the pages, and the student's own picture for it.
     var back: ThemeSpec.Background?, backPicture: String?
@@ -35,10 +37,28 @@ struct Look: Equatable {
         danger = ink("danger", 4.5); warning = ink("warning", 4.5); positive = ink("positive", 4.5)
         // A phone's panels are larger than their corners on a Mac suggest; square themes stay square.
         corner = s.panelCorner == 0 ? 0 : min(22, s.panelCorner + 8); border = min(3, s.line); hardShadow = s.hardShadow
-        switch t.font { case "rounded": design = .rounded; case "serif", "editorial": design = .serif; case "mono", "typewriter": design = .monospaced; default: design = nil }
+        switch t.font { case "rounded", "soft": design = .rounded; case "serif", "editorial", "story": design = .serif; case "mono", "typewriter", "pixel": design = .monospaced; default: design = nil }
+        face = t.headingFont; faceWeight = t.headingWeight; spec = t
         heading = t.headingWeight >= 700 ? .bold : t.headingWeight >= 550 ? .semibold : .medium
     }
     static func make(_ data: AppData, systemIsDark: Bool) -> Look { Look(Themes.resolve(look: data.preferences.look, presets: data.presets, systemIsDark: systemIsDark), art: data.preferences.look?.backgroundArt) }
+    /// A title in the theme's typeface, as large as the text size setting asks. Without one of its own, the system's.
+    func title(_ style: UIFont.TextStyle, weight: Double? = nil) -> Font { ui(style, weight: weight).map { Font($0) } ?? .system(Self.styles[style] ?? .body, design: design).weight(weight == 300 ? .light : heading) }
+    private static let styles: [UIFont.TextStyle: Font.TextStyle] = [.largeTitle: .largeTitle, .title1: .title, .title2: .title2, .title3: .title3, .headline: .headline]
+    private func ui(_ style: UIFont.TextStyle, weight: Double?) -> UIFont? {
+        let base = UIFont.preferredFont(forTextStyle: style, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)).pointSize
+        return TypeFaces.ct(face, size: base, weight: weight ?? faceWeight).map { UIFontMetrics(forTextStyle: style).scaledFont(for: $0 as UIFont) }
+    }
+    /// The titles in the bars, which SwiftUI leaves to UIKit.
+    @MainActor func dressBars() {
+        let bar = UINavigationBar.appearance(), was = (bar.largeTitleTextAttributes?[.font] as? UIFont)?.fontName
+        let large = ui(.largeTitle, weight: nil), small = ui(.headline, weight: 600)
+        guard was != large?.fontName || was != nil else { return }
+        bar.largeTitleTextAttributes = large.map { [.font: $0] }; bar.titleTextAttributes = small.map { [.font: $0] }
+        // Bars already on screen take what is set on them, not on the proxy.
+        func walk(_ v: UIView) { if let b = v as? UINavigationBar { b.largeTitleTextAttributes = bar.largeTitleTextAttributes; b.titleTextAttributes = bar.titleTextAttributes; b.setNeedsLayout() }; v.subviews.forEach(walk) }
+        for s in UIApplication.shared.connectedScenes { (s as? UIWindowScene)?.windows.forEach(walk) }
+    }
     func pick(_ hex: String) -> Color { Color(hex: hex) }
     /// A course's colour, moved only as far as small text or a thin line needs to be seen on this theme.
     func course(_ hex: String) -> Color { Color(hex: ThemeInk.readable(hex, on: [groundHex], ratio: 2.2)) }
@@ -132,5 +152,14 @@ extension View {
     /// A screen on the theme's ground, with bars that match.
     func screen(_ look: Look) -> some View {
         scrollContentBackground(.hidden).background(Ground(look: look)).foregroundStyle(look.ink).toolbarBackground(look.ground, for: .navigationBar)
+    }
+}
+
+/// A large title beside the buttons, in the theme's typeface: that kind takes no typeface from the bar. Before iOS 26 it stays the system's.
+struct WorldTitle: ViewModifier {
+    @Environment(\.look) private var look
+    var text: String
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) { content.toolbar { ToolbarItem(placement: .largeTitle) { Text(text).font(look.title(.largeTitle)).fontDesign(nil).foregroundStyle(look.ink).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader) } } } else { content }
     }
 }

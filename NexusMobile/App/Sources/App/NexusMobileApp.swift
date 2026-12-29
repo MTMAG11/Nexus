@@ -68,6 +68,7 @@ struct RootView: View {
         }
         .environment(\.look, look).fontDesign(look.design).tint(look.accent)
         .background(SystemStyle(isDark: $systemIsDark))
+        .onChange(of: look.id + look.face, initial: true) { look.dressBars() }
         .sheet(isPresented: $showsSetup) { SetupScreen().environment(\.look, look).tint(look.accent) }
         .sheet(item: Binding { model.visit == .focus ? nil : model.visit } set: { if $0 == nil, model.visit != .focus { model.visit = nil } }) { VisitSheet(visit: $0).environment(\.look, look).fontDesign(look.design).tint(look.accent) }
         .sheet(isPresented: Binding { model.visit == .focus } set: { if !$0, model.visit == .focus { model.visit = nil } }) { FocusScreen().environment(\.look, look) }

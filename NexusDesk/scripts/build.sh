@@ -5,10 +5,6 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 source ../scripts/xcode-env.sh
 python3 -I ../scripts/version.py check
-if [ ! -f App/Resources/AppIcon.icns ]; then
-  swift scripts/make_icons.swift build/AppIcon.iconset build/extension-icons
-  iconutil -c icns build/AppIcon.iconset -o App/Resources/AppIcon.icns
-fi
 xcodebuild -workspace ../Nexus.xcworkspace -scheme NexusDesk -configuration Release \
   -derivedDataPath build/DerivedData -destination "${UNIVERSAL:+generic/}platform=macOS" -quiet build      # UNIVERSAL=1: for Macs with Intel too
 APP="build/DerivedData/Build/Products/Release/Nexus Desk.app"

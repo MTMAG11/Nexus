@@ -258,19 +258,18 @@ struct ThemeStage: View {
     @Environment(\.dismiss) private var dismiss
     var list: [String]
     @State private var at: String?
-    @AppStorage("dressCourses") private var covers = true
     init(list: [String], first: String) { self.list = list; _at = State(initialValue: first) }
     var body: some View {
-        let id = at ?? list.first ?? "system", spec = model.theme(id, dark: systemIsDark), t = Look(spec), can = !model.data.dress(spec).isEmpty
-        TabView(selection: $at) { ForEach(list, id: \.self) { ThemePage(spec: model.theme($0, dark: systemIsDark), dressed: covers, leads: $0 == id).ignoresSafeArea().tag(Optional($0)) } }
+        let id = at ?? list.first ?? "system", spec = model.theme(id, dark: systemIsDark), t = Look(spec)
+        TabView(selection: $at) { ForEach(list, id: \.self) { ThemePage(spec: model.theme($0, dark: systemIsDark), leads: $0 == id).ignoresSafeArea().tag(Optional($0)) } }
         .tabViewStyle(.page(indexDisplayMode: .never)).background(t.ground).ignoresSafeArea()
         .overlay(alignment: .top) {
             HStack { OverPicture(symbol: "xmark", label: "Close") { dismiss() }; Spacer(); OverPicture(symbol: model.isStarred("theme:" + id) ? "star.fill" : "star", label: model.isStarred("theme:" + id) ? "Remove the star" : "Star") { model.star("theme:" + id) } }.padding(.horizontal, 12)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 10) {
-                HStack { Text(model.themeName(id)).font(.system(.title3, design: t.design).weight(.semibold)).accessibilityIdentifier("stage-name"); Spacer(); if can { Toggle("Course pictures too", isOn: $covers).font(.subheadline).fixedSize().accessibilityIdentifier("dress") } }.frame(minHeight: 34)
-                Button { let old = model.data.preferences.look?.theme ?? "system"; model.change(old == id ? nil : "Wearing \(model.themeName(id))") { $0.wear(id == "system" ? nil : spec, dressing: covers && can) }; dismiss(); if UserDefaults.standard.bool(forKey: "iconMatches") { Task { try? await Task.sleep(for: .seconds(0.6)); try? await HomeIcon.wear(AppIcons.matching(spec)) } } } label: { Text("Apply").font(.headline).foregroundStyle(t.onAccent).frame(maxWidth: .infinity, minHeight: 50).background(t.accent, in: RoundedRectangle(cornerRadius: max(8, t.corner), style: .continuous)) }
+                HStack { Text(model.themeName(id)).font(t.title(.title3)).fontDesign(nil).accessibilityIdentifier("stage-name"); Spacer() }.frame(minHeight: 34)
+                Button { let old = model.data.preferences.look?.theme ?? "system"; model.change(old == id ? nil : "Wearing \(model.themeName(id))") { $0.wear(id == "system" ? nil : spec) }; dismiss(); if UserDefaults.standard.bool(forKey: "iconMatches") { Task { try? await Task.sleep(for: .seconds(0.6)); try? await HomeIcon.wear(AppIcons.matching(spec)) } } } label: { Text("Apply").font(.headline).foregroundStyle(t.onAccent).frame(maxWidth: .infinity, minHeight: 50).background(t.accent, in: RoundedRectangle(cornerRadius: max(8, t.corner), style: .continuous)) }
                     .buttonStyle(.plain).accessibilityIdentifier("apply")
             }
             .padding(.horizontal, 18).padding(.top, 12).padding(.bottom, 6).foregroundStyle(t.ink).tint(t.accent).background { t.panel.overlay(alignment: .top) { t.line.frame(height: 1) }.ignoresSafeArea() }
@@ -283,15 +282,15 @@ struct ThemeStage: View {
 /// What the app looks like in a theme: the student's courses and work, or a stand-in when there are none yet.
 private struct ThemePage: View {
     @Environment(MobileModel.self) private var model
-    var spec: ThemeSpec, dressed: Bool, leads: Bool
+    var spec: ThemeSpec, leads: Bool
     var body: some View {
-        let t = Look(spec, art: model.data.preferences.look?.backgroundArt), given = dressed ? model.data.dress(spec) : [:]
+        let t = Look(spec, art: model.data.preferences.look?.backgroundArt), given = model.data.dress(spec)
         let courses = (model.courses.isEmpty ? Self.stand : Array(model.courses.prefix(4))).map { c in var x = c; if let g = given[c.id] { x.cover = g }; return x }
         let work = model.work.filter { !$0.isDone }.prefix(3).map { ($0.title, model.course($0.courseID)) }
         let rows: [(String, Course?)] = work.isEmpty ? [("Lab report", courses.first), ("Read chapter 4", courses.last), ("Vocabulary quiz", nil)] : Array(work)
         VStack(alignment: .leading, spacing: 18) {
             if let a = spec.art { ArtPicture(a, plays: leads).frame(height: 300).mask { LinearGradient(stops: [.init(color: .black, location: 0.55), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom) }.padding(.horizontal, -18) } else { Color.clear.frame(height: 90) }
-            Text("Today").font(.system(.largeTitle, design: t.design).weight(t.heading)).padding(.top, spec.art == nil ? 0 : -76)
+            Text("Today").font(t.title(.largeTitle)).fontDesign(nil).padding(.top, spec.art == nil ? 0 : -76)
             Panel(padding: 0) {
                 VStack(alignment: .leading, spacing: 0) {
                     if let c = courses.first { CourseArt(course: c).frame(height: 70).clipped(); VStack(alignment: .leading, spacing: 2) { Text(c.nickname ?? c.name).font(.headline); Text("23 min left").font(.footnote).foregroundStyle(t.quiet) }.padding(14) }
@@ -506,6 +505,10 @@ struct FineTuneScreen: View {
     @Environment(\.look) private var look
     @AppStorage("movingCovers") private var moving = true
     @AppStorage("coverStyle") private var coverStyle = "scenes"
+    @State private var joining: LookSync.Part?
+    private func together(_ p: LookSync.Part, _ name: String) -> some View {
+        Toggle(name, isOn: Binding { !model.data.preferences.isApart(p) } set: { on in if !on { model.change { $0.lookApart(p) } } else if model.data.looksDiffer(p) { joining = p } else { model.change { $0.lookTogether(p, taking: true) } } })
+    }
     var body: some View {
         let back = Themes.resolve(look: model.data.preferences.look, presets: model.data.presets, systemIsDark: look.dark).background
         Form {
@@ -521,6 +524,13 @@ struct FineTuneScreen: View {
                 Toggle("Move", isOn: $moving)
                 Picker("Without one of your own", selection: $coverStyle) { Text("Artwork").tag("scenes"); Text("Color lines").tag("lines") }
             }
+            if model.data.syncLink != nil {
+                Section("Across your devices") { together(.theme, "Same theme everywhere"); together(.art, "Same course pictures everywhere") }
+            }
+        }
+        .confirmationDialog("They look different now. Which should all your devices use?", isPresented: Binding { joining != nil } set: { if !$0 { joining = nil } }, titleVisibility: .visible, presenting: joining) { p in
+            Button("This device’s") { model.change { $0.lookTogether(p, taking: false) } }
+            Button("My other devices’") { model.change { $0.lookTogether(p, taking: true) } }
         }
         .formScreen(look).navigationTitle("Fine-tune").navigationBarTitleDisplayMode(.inline)
     }

@@ -7,6 +7,12 @@ struct AppearanceSettings: View {
     @Environment(\.desk) private var desk
 
     @AppStorage("coverStyle") private var coverStyle = "scenes"
+    @State private var joining: LookSync.Part?
+    private func together(_ p: LookSync.Part, _ name: String, _ off: String) -> some View {
+        Toggle(isOn: Binding(get: { !model.data.preferences.isApart(p) }, set: { on in if !on { model.edit { $0.lookApart(p) } } else if model.data.looksDiffer(p) { joining = p } else { model.edit { $0.lookTogether(p, taking: true) } } })) {
+            Text(name); if model.data.preferences.isApart(p) { Text(off).foregroundStyle(.secondary) }
+        }
+    }
     @State private var naming: Naming?
     @State private var nameText = ""
     @State private var confirmDelete: ThemePreset?
@@ -59,8 +65,15 @@ struct AppearanceSettings: View {
                 if LookSync.presetsWaiting(model.data) > 0 {
                     Hint("\(LookSync.presetsWaiting(model.data)) saved theme\(LookSync.presetsWaiting(model.data) == 1 ? " is" : "s are") waiting in Chrome: Nexus Desk keeps at most \(ThemeTokens.presetLimit). Delete one here to make room.")
                 }
-                if model.data.syncLink != nil {
-                    Label("Your theme is shared with Nexus Extension.", systemImage: "arrow.triangle.2.circlepath").deskFont(.callout).foregroundStyle(.secondary)
+            }
+            if model.data.syncLink != nil {
+                SwiftUI.Section("Across your devices") {
+                    together(.theme, "Same theme everywhere", "This Mac keeps its own theme.")
+                    together(.art, "Same course pictures everywhere", "This Mac keeps its own pictures.")
+                }
+                .confirmationDialog("They look different now. Which should all your devices use?", isPresented: Binding(get: { joining != nil }, set: { if !$0 { joining = nil } }), presenting: joining) { p in
+                    Button("This Mac’s") { model.edit { $0.lookTogether(p, taking: false) } }
+                    Button("My other devices’") { model.edit { $0.lookTogether(p, taking: true) } }
                 }
             }
             SwiftUI.Section("Adjust") {
@@ -120,7 +133,7 @@ private struct ThemeTile: View {
                 }
                 .frame(height: 66)
                 .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(selected ? desk.accent : Color.primary.opacity(0.12), lineWidth: selected ? 2.5 : 1))
-                Text(name).font(.system(size: 12, weight: selected ? .semibold : .regular, design: t.design)).lineLimit(1)
+                Text(name).font(t.make(12, selected ? .semibold : .regular, heading: false, boosted: false)).fontDesign(nil).lineLimit(1)
             }
         }
         .buttonStyle(.plain)

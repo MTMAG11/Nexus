@@ -57,6 +57,14 @@ private fun small(c: android.content.Context, uri: android.net.Uri): String {
 
 /** A theme as it is: its ground, its picture, a panel with a title, a course and a button. */
 @Composable fun Miniature(t: Look, modifier: Modifier) = Box(modifier) {
+    if (t.art != null) {              // a world shows its picture, with a corner of its page lying on it
+        Art(t.art, Modifier.fillMaxSize())
+        Column(Modifier.align(Alignment.BottomEnd).width(104.dp).background(t.ground, androidx.compose.foundation.shape.RoundedCornerShape(topStart = 8.dp)).padding(9.dp, 6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(t.title("Today"), color = t.ink, fontFamily = t.headingFont, fontWeight = t.heading, fontSize = 12.sp)
+            for ((i, w) in listOf(.85f, .6f).withIndex()) Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(7.dp).border(1.5.dp, listOf(t.accent, t.positive)[i], androidx.compose.foundation.shape.CircleShape)); Box(Modifier.padding(start = 5.dp).fillMaxWidth(w).height(4.dp).background(t.ink.copy(alpha = .75f), t.controlShape)) }
+        }
+        return@Box
+    }
     Ground(t, Modifier.fillMaxSize())
     Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Text(t.title("Today"), color = t.ink, fontFamily = t.headingFont, fontWeight = t.heading, fontSize = 14.sp)
@@ -68,14 +76,13 @@ private fun small(c: android.content.Context, uri: android.net.Uri): String {
 }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun Trying(t: Look, n: Nexus, close: () -> Unit) {
-    val here = LocalLook.current; var dress by remember { mutableStateOf(true) }; val art = t.back?.obj("art")
+    val here = LocalLook.current; val art = t.art
     ModalBottomSheet(close, sheetState = rememberModalBottomSheetState(true), containerColor = t.ground, contentColor = t.ink) {
         NexusTheme(t) { Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(t.title(t.name), style = MaterialTheme.typography.headlineSmall)
             if (art != null) Art(art, Modifier.fillMaxWidth().height(170.dp).clip(t.shape), moves = true)
             Column(Modifier.fillMaxWidth().panel(t).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Text("Cell respiration lab report", style = MaterialTheme.typography.bodyLarge); Text("Biology · Tonight", color = t.quiet, style = MaterialTheme.typography.bodyMedium); Text("Overdue", color = t.danger, style = MaterialTheme.typography.bodyMedium) }
-            if (art != null) Row(verticalAlignment = Alignment.CenterVertically) { Text("Dress courses without a picture", Modifier.weight(1f)); Switch(dress, { dress = it }) }
-            Button({ n.act("wear", "theme" to t.id, "dress" to (dress && art != null)); close() }, Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = t.controlShape) { Text(if (here.chosen == t.id) "Wearing it" else "Use this theme") }
+            Button({ n.act("wear", "theme" to t.id); close() }, Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = t.controlShape) { Text(if (here.chosen == t.id) "Wearing it" else "Use this theme") }
         } }
     }
 }

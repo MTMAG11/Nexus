@@ -57,6 +57,7 @@ struct FilledImage: NSViewRepresentable {
 
 struct CoverView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.desk) private var desk
     /// Courses without a picture of their own: the scene the extension and the phone show too, or the course's color drawn.
     @AppStorage("coverStyle") private var style = "scenes"
     var course: Course
@@ -67,8 +68,8 @@ struct CoverView: View {
         let _ = model.assetsRevision
         GeometryReader { geo in
             let own = model.data.hasOwnCover(course), focus = ArtFocus(course.coverStyle)
-            let scene = own || course.coverArt?.isEmpty == false || style != "scenes" ? nil : model.data.scene(for: course, kept: "scenes-\(model.data.syncLink?.account.scope ?? "mac")")
-            let cover = scene.map { ArtLibrary.find($0) == nil ? "lib:px-" + $0 : $0 } ?? (own || style == "scenes" ? course.cover ?? "" : "")
+            let scene = own || style != "scenes" ? nil : model.data.scene(for: course, in: desk.spec)
+            let cover = scene ?? (own || style == "scenes" ? course.cover ?? "" : "")
             if let art = ArtLibrary.find(cover) {
                 ArtPicture(art, plays: !still && AppActivity.shared.active, focus: focus)
             } else if let image = (cover.hasPrefix("lib:px-") ? CoverCache.scene(String(cover.dropFirst(7))) : nil) ?? course.coverAssetIDs.lazy.compactMap({ CoverCache.image($0) }).first {
