@@ -1,21 +1,19 @@
-/* What a look is made of. Plain data: colours, names from lists, numbers. */
+/* A theme is only a starting point: a colour set, artwork, fonts and shapes that suit each other. Everything in it can be changed alone. */
 (function () {
-  // Eight inks each. "ink" prints the words, "bone" is the lightest, the rest are the covers' colours.
-  const inks = {
-    textbook: { name: 'Textbook', ink: '#1c2344', bone: '#f6eedd', hot: '#e8472f', sun: '#f6bb2e', leaf: '#1f8763', sea: '#3b76c9', rose: '#f5aeb8', air: '#a8d3e8', mint: '#bfe0c4', clay: '#f08a5b' },
-    orchard: { name: 'Orchard', ink: '#33202b', bone: '#f5ead9', hot: '#b8433a', sun: '#e2a33a', leaf: '#5f7138', sea: '#7a4a6b', rose: '#e9b7a0', air: '#cbd3a6', mint: '#dcd9a8', clay: '#d98452' },
-    pool: { name: 'Pool', ink: '#0f3350', bone: '#eef6f2', hot: '#ff6b57', sun: '#ffd166', leaf: '#0e8f97', sea: '#1c6dc0', rose: '#ffc4b5', air: '#9adbe6', mint: '#b9ebd9', clay: '#5cb8dd' },
-    sherbet: { name: 'Sherbet', ink: '#40265c', bone: '#fff3ec', hot: '#ef5d8f', sun: '#ffc75f', leaf: '#5aa98b', sea: '#8a6fd1', rose: '#ffc2d1', air: '#cdbdf2', mint: '#c6ecd9', clay: '#ff9f7a' },
-    newsprint: { name: 'Newsprint', ink: '#1a1a1a', bone: '#f3f1ec', hot: '#d8321f', sun: '#c9c4b8', leaf: '#4a4a48', sea: '#6d6b66', rose: '#e4dfd4', air: '#d5d1c7', mint: '#dedace', clay: '#b9b3a5' },
-    chalk: { name: 'Chalkboard', ink: '#1d3a34', bone: '#f2efdf', hot: '#e07a5f', sun: '#f0cf74', leaf: '#3f7d63', sea: '#4f8a8b', rose: '#efc0a8', air: '#b7d4c4', mint: '#cfe0b8', clay: '#e3a873' }
+  const fonts = {
+    nunito: ['Nunito', '"Nunito",sans-serif', 'Soft and round', 1], bricolage: ['Bricolage', '"Bricolage",sans-serif', 'A little quirky', 1], fraunces: ['Fraunces', '"Fraunces",serif', 'Storybook serif', 1.02, 340, 420], space: ['Space Grotesk', '"Space Grotesk",sans-serif', 'Technical and clean', .97],
+    classic: ['Classic', 'ui-serif,"New York","Iowan Old Style",Georgia,serif', 'Quiet book serif', 1], system: ['System', '-apple-system,"Segoe UI",system-ui,sans-serif', 'What your computer uses', .98], pixel: ['Pixelify', '"Pixelify",sans-serif', 'Arcade', 1.05]
   };
-  // Which ink goes where on a cover: its own colour, then three to print with.
-  const plates = [['sun', 'hot', 'rose', 'ink'], ['rose', 'hot', 'sun', 'ink'], ['air', 'sea', 'hot', 'ink'], ['bone', 'leaf', 'sun', 'ink'], ['ink', 'hot', 'air', 'sun'], ['mint', 'leaf', 'sun', 'ink'], ['bone', 'sea', 'rose', 'hot'], ['clay', 'hot', 'sun', 'ink']];
-  const faces = { bricolage: ['Grotesque', '"Bricolage"'], fraunces: ['Storybook', '"Fraunces"'], nunito: ['Rounded', '"Nunito"'], space: ['Technical', '"Space Grotesk"'], pixel: ['Pixel', '"Pixelify"'], system: ['System', '-apple-system,"SF Pro Text","Segoe UI",sans-serif'] };
-  const pages = { white: 'Plain', tint: 'Tinted', grid: 'Squared', rules: 'Ruled', dark: 'Lights off' };
   const base = {
-    nexus: { look: 'nexus', inks: 'textbook', face: 'bricolage', page: 'white', size: 'm', names: 'on', rail: 'labels', shape: 'soft', grades: true, back: null, fade: 80, covers: {} },
-    nocturne: { look: 'nocturne', inks: 'moss', face: 'fraunces', page: 'dark', size: 'm', names: 'under', rail: 'labels', shape: 'soft', grades: true, back: null, fade: 80, covers: {} }
+    popup: { theme: 'popup', name: 'Pop-up', about: 'A paper world that opens like a book', tags: 'paper colorful friendly light', colors: 'daybreak', set: 'popup', head: 'nunito', text: 'nunito', shape: 'soft', names: 'below', nav: 'side', tone: 'quiet', back: { kind: 'plain' } },
+    nocturne: { theme: 'nocturne', name: 'Nocturne', about: 'One garden after dark', tags: 'night garden flowers dark calm nature', colors: 'moss', set: 'garden', head: 'fraunces', text: 'fraunces', shape: 'soft', names: 'below', nav: 'side', tone: 'art', back: { kind: 'plain' } },
+    marbled: { theme: 'marbled', name: 'Marbled', about: 'Ink on water, brushed with gold', tags: 'ink gold swirl classic elegant light', colors: 'endpaper', set: 'marble', head: 'classic', text: 'system', shape: 'square', names: 'below', nav: 'slim', tone: 'quiet', back: { kind: 'plain' } }
   };
-  window.Looks = { inks, plates, faces, pages, base, scenes: { chem: 'mushrooms', lit: 'moonflower', geo: 'moth', hist: 'moon', fr: 'poppies', cs: 'ferns', pe: 'foxgloves', band: 'pond' }, plateOf: { chem: 0, lit: 1, geo: 2, hist: 3, fr: 4, cs: 5, pe: 6, band: 7 } };
+  const common = { size: 'm', side: 'right', sched: 'on', air: 'roomy', covers: {}, custom: {}, motion: null, speed: 1, grades: true };
+  Object.values(base).forEach(b => { for (const k in common) if (!(k in b)) b[k] = common[k]; });
+  const order = ['chem', 'lit', 'geo', 'hist', 'fr', 'cs', 'pe', 'band'];   // which class gets which picture unless somebody chooses
+  // Invented examples, so that a gallery of hundreds can be tried before there is one.
+  const heads = ['nunito', 'bricolage', 'fraunces', 'space', 'classic'], shapes = ['soft', 'round', 'square', 'arch'], navs = ['side', 'slim', 'float', 'top'];
+  const samples = () => { const out = []; Object.entries(Stage.sets).forEach(([set, S], a) => S.order.forEach((sc, i) => Object.values(Colors).forEach((c, j) => { const n = a * 72 + i * 9 + j; out.push({ ...base.popup, theme: 'sample-' + n, sample: true, name: `${c.name} ${S.scenes[sc].name.toLowerCase()}`, about: 'Sample', tags: `${c.tags} ${S.scenes[sc].tags} ${S.name}`, set, lead: i, colors: c.id, head: heads[(n * 7) % 5], text: ['nunito', 'system', 'fraunces', 'space', 'system'][(n * 7) % 5], shape: shapes[(n * 5) % 4], nav: navs[(n * 3 + i) % 4], tone: n % 3 ? 'quiet' : 'art', key: (n * 97) % 216 }); }))); return out.sort((x, y) => x.key - y.key); };
+  window.Looks = { fonts, base, order, samples };
 })();

@@ -1058,4 +1058,13 @@ Prompt: "Change your approach completely: Work exclusively on the extension for 
 - **Made:** `design/next/`, outside every product. A default whose courses wear covers drawn for their subject in overprinted inks; Nocturne, eight pictures of one night garden; customising under the live page. No picture files: all of it is drawn by 26 KB of script.
 - **Checked:** used by hand in a browser; undo, redo, cancel, save, own pictures and every control pressed; text contrast at least 4.5 to 1 on the default's day bar and lists in six ink sets on three grounds; 1470, 1024 and 700 px wide.
 - **Not made:** the other pages, real data, the change from old looks to new ones. No product was changed.
+- Owner feedback: "This is a significantly better direction. Preserve the new layout and visual identity rather than starting over. However, I'm not ready to approve integration yet." The geometric covers "feel like textbook illustrations".
+
+### 2026-12-29, night, the preview refined: animated art and a real gallery   (agent: Claude Code, Claude Opus 5.6)
+Prompt: "I want genuinely beautiful, detailed, smoothly animated artwork with personality. [...] I'd rather have three outstanding themes than fifty mediocre ones. [...] Stop for my visual approval again." (shortened)
+- **Art:** Pop-up (layered cut paper), Nocturne (the night garden, redrawn with light and depth), Marbled (ink patterns of old bookbinding, worked out on the graphics chip). 24 animated pictures, no picture or video files.
+- **Page:** weights down to 400 and 500, the schedule is a thin line, names lie under the covers, the side bar is quiet.
+- **Customize:** Themes, Colors, Fonts, Covers, Backgrounds, Cards, Navigation, Layout, Motion, each changeable alone; drawer resizes; search, filters, favorites; pointing at a card shows it on the page.
+- **Checked:** 60 frames a second in headless Chrome with the real graphics chip for the three themes; undo and redo through every kind of change, cancel, save, search, favorites, uploads; contrast at least 4.5 to 1 in nine colour sets on plain grounds; 1470, 1024 and 640 px; reduced motion starts paused.
+- **Not checked or made:** battery use over a school day, older computers, contrast over a student's own picture or colours, other pages, real data. No product was changed.
 - Owner feedback: none recorded yet.
