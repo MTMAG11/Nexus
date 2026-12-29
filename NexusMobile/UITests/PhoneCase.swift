@@ -55,7 +55,9 @@ class PhoneCase: XCTestCase {
     /// Scrolls until it can be touched, then touches it.
     func press(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
         // A row that is only just sliding in has no place to be touched yet.
-        let e = still(find(id, file: file, line: line), file: file, line: line); for _ in 0..<6 where !reachable(e) { app.swipeUp(velocity: .slow) }
+        let e = still(find(id, file: file, line: line), file: file, line: line); var moved = false; for _ in 0..<6 where !reachable(e) { app.swipeUp(velocity: .slow); moved = true }
+        // On a small phone one swipe carries a row under what stays at the top (the filter of Tasks), and that would be touched instead.
+        if moved, e.frame.minY < 120 { let c = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)); c.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))); still(e, file: file, line: line) }
         XCTAssertTrue(e.isHittable, "\(id) cannot be reached", file: file, line: line); e.tap()
     }
     /// The way back is offered for six seconds: tapped as soon as it is there, without waiting for the screen to come to rest first.

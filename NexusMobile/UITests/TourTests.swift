@@ -12,10 +12,12 @@ final class TourTests: PhoneCase {
     }
     func testTourTasks() {
         launch(args: look); tab("Tasks"); see("row-Reflection journal"); shot("10-tasks")
-        press("row-Cell respiration lab report"); see("done"); shot("11-assignment"); app.buttons["edit"].tap(); see("has-date"); shot("12-edit"); app.buttons["Cancel"].tap(); app.navigationBars.buttons.firstMatch.tap()
-        press("row-Print permission slip"); see("task-title"); shot("13-task"); app.navigationBars.buttons.firstMatch.tap()
+        press("row-Cell respiration lab report"); see("done"); shot("11-assignment"); app.buttons["edit"].tap(); see("has-date"); shot("12-edit"); app.buttons["Cancel"].tap(); back()
+        press("row-Print permission slip"); see("task-title"); shot("13-task"); back()
         app.buttons["add"].tap(); see("new-task"); shot("14-new-task")
     }
+    /// On an iPad the list stays beside what is open: there is nothing to go back to.
+    private func back() { if UIDevice.current.userInterfaceIdiom == .phone { app.navigationBars.buttons.firstMatch.tap() } }
     func testTourCalendar() {
         launch(args: look); tab("Calendar"); see("item-Robotics club"); shot("20-day")
         app.buttons["List"].tap(); see("agenda-Robotics club"); shot("21-list"); app.buttons["Month"].tap(); see("month-2026-12-16"); shot("22-month")

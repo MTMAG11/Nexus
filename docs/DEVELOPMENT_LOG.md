@@ -1015,5 +1015,8 @@ Prompt: "Students don't necessarily want everyone around them in class seeing th
 - **Class times on the iPhone:** a class was only copied in when the schedule was made, so a course that came later, or a class of a student without Schoology, could be put in no period. Both can be chosen or added now. Found by looking at a picture of a passing test.
 - **The Mac app can be packaged for others** by `NexusDesk/scripts/package.sh`, rehearsed without a certificate: there is none on this Mac.
 - **On the Mac, in simulators:** 692 shared tests and Desk's 5; the iPhone's 62 units and its screens in groups: looks 21 of 21, courses 13 of 13, work and settings 28 of 29, school and calendar 12 of 13. Both failures were the new work's: a test pressed the new list of periods instead of the class below it, and the label for VoiceOver had become "95 percent". Corrected, run again, passed. The app with Schoology inside: 13 of 13. The extension: 1,714 checks, 14 real-Chrome scripts, upgrades from 35 betas.
+- **Other sizes:** the tour and the accessibility audit on an iPhone SE, the tour and the split view on an iPad mini, in simulators made for it and removed. Two failures, both the test's: it pressed a row lying under the filter bar, and a way back that an iPad does not have. The pictures showed nothing wrong.
+- **From build 66, the one on the owner's phone, to 68:** 37 of 37 comparisons, every stored file and grade reading kept.
+- **GitHub:** Windows, Android, the extension and the portable core passed. For Desk and Mobile no Mac was free, which `ci-verdict.sh` calls not tried.
 - **Not on the owner's iPhone:** it was away. What to look at there is in `phone-session.md`.
 - Owner feedback: none recorded yet.
