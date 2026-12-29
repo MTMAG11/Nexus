@@ -125,7 +125,38 @@ check('the dashboard shows one card per visible course', all('article.ccard').le
   check('a panel switched off is hidden and the rest stay', [!!find('aside.todo'), !!find('.graderail'), !!find('.weekline'), all('article.ccard').length], [false, false, true, 2]);
   await app.state.ctx.act.settings({ dashboard: { ...app.state.ctx.settings.dashboard, off: [] } }); await wait(300);
   app.go('settings', { tab: 'workspace' }); await wait(100);
-  check('Workspace offers a switch for every panel and tool', all('input.switch').length, 4 + NexusSettings.FEATURES.length);
+  check('Workspace offers a switch for every panel and tool, and two for grade privacy', all('input.switch').length, 4 + 2 + NexusSettings.FEATURES.length);
+  find('[data-nx-panel=grades] [aria-label^="Move up"]').click(); await wait(300);
+  app.go('home'); await wait(150);
+  const order = () => all('aside.todo, .weekline, .graderail').map((e) => (e.matches('.todo') ? 'todo' : e.matches('.weekline') ? 'week' : 'grades'));
+  check('Grades moved above the week on Home', order(), ['todo', 'grades', 'week']);
+  app.go('settings', { tab: 'workspace' }); await wait(100); all('button').find((b) => b.textContent === 'Standard places').click(); await wait(300);
+  app.go('home'); await wait(150); check('and back to its standard place', order(), ['todo', 'week', 'grades']);
+  app.go('home'); await wait(100);
+}
+{ // Prioritized work leads To do, once.
+  const star = (t) => all('aside.todo .wrow').find((r) => r.textContent.includes(t)).querySelector('.star');
+  const kept = structuredClone(mem['nx:data:' + SCOPE]);
+  star('Late reading').click(); check('the star answers at once', star('Late reading').getAttribute('aria-pressed'), 'true'); await wait(400);
+  const gold = () => find('aside.todo .grp.gold'), titles = () => all('aside.todo .wrow .t').map((e) => e.textContent);
+  check('it stands first, once, and still says it is overdue', [aside().indexOf('Prioritized') < aside().indexOf('Today') || !aside().includes('Today'), titles().filter((t) => t === 'Late reading').length, titles()[0], gold().textContent.includes('Overdue')], [true, 1, 'Late reading', true]);
+  app.go('assignments', { view: 'starred' }); await wait(100); check('Assignments has a view of them', all('ul.list > li').length, 1);
+  app.go('home'); await wait(100); gold().querySelector('input').click(); await wait(400);
+  check('done work leaves the section, and its star is kept for an undo', [!!gold(), Object.keys((await store.getData(SCOPE)).starred)], [false, ['5']]);
+  await area.set({ ['nx:data:' + SCOPE]: kept }); await wait(300);
+  function aside() { return find('aside.todo').textContent; }
+}
+{ // The eye covers every grade; nothing stored changes.
+  const data = JSON.stringify(mem['nx:data:' + SCOPE]);
+  const seen = () => /\d+(\.\d+)?%|\d+ ?\/ ?\d+/.test((find('main') || host).textContent);
+  find('.headacts .eye').click(); await wait(400);
+  const screens = [];
+  for (const [v, p] of [['home', {}], ['grades', {}], ['grades', { courseId: '20' }], ['grades', { tab: 'gpa' }], ['grades', { tab: 'history' }], ['grades', { tab: 'insights' }], ['assignments', { view: 'graded' }], ['courses', {}]]) { app.go(v, p); await wait(120); if (seen()) screens.push(v + JSON.stringify(p)); }
+  check('no screen shows a grade while they are hidden', screens, []);
+  app.go('grades'); await wait(100); check('Grades says so and offers them back', !!find('[data-nx-covered] button'), true);
+  check('hiding them changed no stored grade or history', JSON.stringify(mem['nx:data:' + SCOPE]), data);
+  find('[data-nx-covered] button').click(); await wait(400);
+  app.go('assignments', { view: 'graded' }); await wait(100); check('and they are back', seen(), true);
   app.go('home'); await wait(100);
 }
 
@@ -576,7 +607,7 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   mem['nx:data:' + SCOPE] = { ...mem['nx:data:' + SCOPE], gpaConfig: NexusGradebook.gpaConfig({ weighted: true }, [], null) };
   await area.set({ lastScan: 3 }); await wait(500);
   check('with weighting on, the panel shows both', [/Unweighted/.test(panel()?.textContent), /Weighted/.test(panel()?.textContent)], [true, true]);
-  click(panel().querySelector('button')); await wait(150);
+  click([...panel().querySelectorAll('button')].find((b) => b.textContent === 'Details')); await wait(150);
   check('Details opens the GPA calculator', /GPA \(calculated\)/.test(text()) && !!find('input[aria-label^="Grade for"]'), true);
 }
 

@@ -2,9 +2,20 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
-## After 1.4.18, 2026-12-29 (no number yet, no package)
+## 1.4.19, 2026-12-29 (manifest 1.9.26), beta package, not released
 
-- The UPrep preset no longer guesses at a day of the January intensive (owner: skip it until the schedule is known). January 4 to 22 has its name and no classes; the "Intensive" period and tab are gone.
+PACKAGE
+
+From testers' first days with it:
+
+- **Hide grades.** An eye on Home and on Grades (also in the Nexus menu, the toolbar popup, Appearance and Search) covers every grade and GPA in Nexus until it is pressed again, in every open tab and after a restart. Grades are still read, history goes on, and what is shared with Desk does not change. Notifications leave values out while it is on. Schoology's own pages show what Schoology shows.
+- **Grades on course cards** can be left out by themselves, in Settings, Workspace, Grade privacy.
+- **Home's panels can be moved,** up, down and to the other column, in Settings, Workspace, beside the switches that already hid them. Each layout has places of its own; "Standard places" puts them back.
+- **Prioritized.** A star on every assignment row, on an assignment's page and in Search. Starred work leads To do, Assignments and its course's card, once, with its date and Overdue as before, and leaves when it is done or handed in. The star is in backups and goes to the linked apps with the done mark (`docs/sync.md`, field `star`).
+- **Schoology Plus:** when it is on as well, Nexus says so once on the page, in the welcome and in the popup, with where to turn it off. It asks for no new permission and switches nothing off. The install instructions begin with it.
+- "Original" in the side rail has another icon, so the eye means one thing.
+- The UPrep preset no longer guesses at a day of the January intensive: January 4 to 22 has its name and no classes.
+- Checked by `tests/e2e/marks.py` in a real Chrome.
 
 ## 1.4.18, 2026-12-29 (manifest 1.9.25), beta package, not released
 

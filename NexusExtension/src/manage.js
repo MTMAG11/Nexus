@@ -43,7 +43,7 @@ function row(item) {
     updateButtons();
   });
   const meta = [item.courseName, item.folder?.join(' › '), NexusShared.schoolDue(item) ? formatDue(NexusShared.schoolDue(item)) : '',
-    item.category, SUBMISSION[item.submission], item.grade ? `Grade ${item.grade}` : '',
+    item.category, SUBMISSION[item.submission], item.grade && !state['nx:settings']?.grades?.hidden ? `Grade ${item.grade}` : '',
     item.resources?.length ? `${item.resources.length} attachment(s)` : ''].filter(Boolean).join(' · ');
   const details = el('details', {}, el('summary', { textContent: item.title }),
     el('div', { className: 'desc', textContent: item.description || 'No description.' }),
@@ -114,7 +114,7 @@ function showReport() {
 }
 
 async function load() {
-  state = await chrome.storage.local.get(['items', 'sent', 'pending', 'failed', 'unread', 'courses', 'origin', 'lastSync', 'sync', 'settings', 'autoSend', 'storageNote']);
+  state = await chrome.storage.local.get(['items', 'sent', 'pending', 'failed', 'unread', 'courses', 'origin', 'lastSync', 'sync', 'settings', 'nx:settings', 'autoSend', 'storageNote']);
   items = Object.values(state.items || {}).sort((a, b) => (NexusShared.schoolDue(b) || '').localeCompare(NexusShared.schoolDue(a) || ''));
   const ping = await send({ type: 'native', message: { type: 'ping' } });
   connected = !!ping.ok;

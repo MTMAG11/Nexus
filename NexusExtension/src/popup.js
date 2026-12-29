@@ -41,6 +41,7 @@
           h('div', { class: 'small' }, 'To move everything to this one: save a complete backup in the other (Settings › Data and privacy), restore it here, then turn the other off in Chrome’s extensions. Do not remove it before the backup is restored.')) : null,
         original ? h('div', { class: 'banner stack', role: 'status' }, h('div', {}, h('b', {}, 'Original Schoology is showing on this tab.'), h('div', { class: 'small' }, 'Nexus is paused here until you bring it back or pick a look.')),
           btn('Bring Nexus back', async () => { await tabState('restore'); draw(); }, { kind: 'primary' })) : null,
+        tab && tab.clash && s.enabled && !original ? h('div', { class: 'banner', role: 'status' }, h('b', {}, tab.clash + ' is on as well.'), h('div', { class: 'small' }, 'Both change the same pages. Turn it off in Chrome’s menu, Extensions, Manage extensions, then reload Schoology.')) : null,
         h('div', {}, h('div', { class: 'small muted' }, original ? 'Look (none is showing on this tab)' : 'Look'), h('div', { class: 'seg', role: 'group', 'aria-label': 'Look on Schoology' },
           NexusSettings.MODES.map((m) => chip(LOOKS[m], !original && s.mode === m, async () => { await patch({ mode: m }); draw(); })))),
         h('div', {}, h('div', { class: 'small muted' }, 'Theme'), h('div', { class: 'themedots', role: 'group', 'aria-label': 'Theme' },
@@ -53,6 +54,7 @@
         raw.needsLogin ? h('p', { class: 'notice small' }, 'Sign in to Schoology, then refresh.') : null,
         h('div', { class: 'links' }, btn('Assignments', () => open('app/app.html#assignments')), btn('Grades', () => open('app/app.html#grades')), btn('Search', () => open('app/app.html#search')), btn('Settings', () => open('app/app.html#settings'))),
         tab && !tab.copy && !original ? btn('Show original Schoology on this tab', async () => { await tabState('original'); draw(); }) : null,
+        s.features.grades ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.grades.hidden, on: { change: (e) => patch({ grades: { hidden: e.target.checked } }) } }), h('span', {}, 'Hide grades ', h('span', { class: 'small muted' }, '(everywhere in Nexus)'))) : null,
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !s.enabled, on: { change: (e) => patch({ enabled: !e.target.checked }) } }), h('span', {}, 'Turn Nexus off everywhere ', h('span', { class: 'small muted' }, '(Schoology exactly as your school made it)'))),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.safeMode, on: { change: (e) => patch({ safeMode: e.target.checked }) } }), h('span', {}, 'Safe mode ', h('span', { class: 'small muted' }, '(no Nexus on Schoology pages)'))),
         s.features.desk ? h('div', { class: 'row' }, h('span', { class: 'small muted' }, 'Nexus Desk link is on'), btn('Sync panel', () => open('desk.html'), { kind: 'quiet' })) : null));

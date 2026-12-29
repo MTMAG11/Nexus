@@ -1,7 +1,7 @@
 {
   "extension": {
-    "public": "1.4.18",
-    "manifest": "1.9.25",
+    "public": "1.4.19",
+    "manifest": "1.9.26",
     "stage": "development"
   },
   "native": {
@@ -254,6 +254,12 @@
         "date": "2026-12-29",
         "manifest": "1.9.25",
         "note": "setting up a schedule: courses and times from lists, a school's timetable to start from, overlaps shown, classes linked to courses; colours stay and copied times let the periods carry on"
+      },
+      {
+        "version": "1.4.19",
+        "date": "2026-12-29",
+        "manifest": "1.9.26",
+        "note": "from testers: grades can be hidden, prioritized assignments, Home panels that move, a word about Schoology Plus"
       }
     ]
   },

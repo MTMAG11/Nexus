@@ -1,6 +1,6 @@
 # Shared changes between Nexus Desk and Nexus Extension
 
-This page is the contract for **your own changes**. Protocol 1 shares whether an assignment is done; protocol 2 adds your
+This page is the contract for **your own changes**. Protocol 1 shares whether an assignment is done, and whether it is prioritized; protocol 2 adds your
 own events and school schedules (see "Events and schedules" below). Schoology's
 information still travels as described in [import-format.md](import-format.md); the transport and the request
 types are in [integration.md](integration.md). The reasoning behind this design is in
@@ -11,7 +11,7 @@ types are in [integration.md](integration.md). The reasoning behind this design 
 
 | | Schoology information | Your changes |
 |---|---|---|
-| Examples | title, due date, description, grade, handed in | done, your own events, school schedules (later: notes) |
+| Examples | title, due date, description, grade, handed in | done, prioritized, your own events, school schedules (later: notes) |
 | Direction | Extension to Desk | both ways |
 | Rule | per-source reconciler in Desk | the newer stamp wins, per value |
 | Can change the other kind | no | no |
@@ -47,7 +47,11 @@ no number or school, or that shares a key with another, stays local until it is 
   raised by one. A later action therefore always beats anything the writer has seen, even if its clock is behind.
 - **Untick** is a stored `false`. Values are never removed. A mark that was never made has no value, which is not
   `false`.
-- **Refused:** a key for another school, a field name that is not letters, a `done` that is not true or false, a
+- **`star`** (since 2026-12-29) is a second value of the same assignment, true or false: prioritized. It merges by itself, so done on one
+  device and starred on another keep both. A side that does not know it stores it and passes it on. It stays with done work, which only
+  leaves the Prioritized section, so an undo brings both back. Desk and the apps keep it as `priorityDay`; a star set before that date was
+  for one day only, has run out, and is not shared.
+- **Refused:** a key for another school, a field name that is not letters, a `done` or `star` that is not true or false, a
   value over 20,000 characters, a stamp more than a day ahead of the receiver's clock.
 - **A field a version does not know** is stored and passed on unchanged.
 - **Conflict** (both changed since they last agreed): the later action wins. The extension keeps a short list of what

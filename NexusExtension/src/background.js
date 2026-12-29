@@ -968,7 +968,7 @@ const handlers = {
       const merged = NexusSync.merge(NexusSync.merge({}, NexusSync.enrolment(data, host, replica)), reply.values);
       const done = Object.keys(merged).filter((k) => k.endsWith('|done') && merged[k].v === true);
       return { ok: true, here: done.filter((k) => !mine[k]).length, there: done.filter((k) => theirs[k]?.v !== true).length,
-        untick: Object.keys(mine).filter((k) => merged[k].v === false).length, both: done.filter((k) => mine[k] && theirs[k]?.v === true).length, unmatched: reply.unmatched };
+        untick: Object.keys(mine).filter((k) => k.endsWith('|done') && merged[k].v === false).length, both: done.filter((k) => mine[k] && theirs[k]?.v === true).length, unmatched: reply.unmatched };
     }
     if (action === 'link') {
       const replica = await nx.replica();
@@ -1095,7 +1095,7 @@ const handlers = {
     const who = await scopeFor(userId, sender);
     if (!who.scope) return { ok: false, error: 'Nexus could not confirm which Schoology account this is, so it saved nothing.' };
     await withRoom(() => nx.mutateData(who.scope, (d) => NexusOps.apply(d, name, args)));
-    if (name === 'toggleComplete' || name === 'clearCompleted' || name === 'setCourse' || name === 'reorderCourses') shareSoon();
+    if (name === 'toggleComplete' || name === 'clearCompleted' || name === 'star' || name === 'clearStarred' || name === 'setCourse' || name === 'reorderCourses') shareSoon();
     if (name === 'linkReport' || name === 'unlinkReport') await linkGrades(who.scope);
     return { ok: true };
   },
@@ -1495,7 +1495,7 @@ async function recordGrades(known, found, now) {
 async function notifyGrades(events, s) {
   if (!chrome.notifications || !(await chrome.permissions.contains({ permissions: ['notifications'] }))) return;
   const first = events.slice(0, 1)[0];
-  const message = s.notifications.hideValues
+  const message = s.notifications.hideValues || s.grades.hidden
     ? `${events.length} grade${events.length === 1 ? '' : 's'} updated. Open Nexus to see ${events.length === 1 ? 'it' : 'them'}.`
     : `${first.title}: ${first.to}${events.length > 1 ? ` and ${events.length - 1} more` : ''}`;
   chrome.notifications.create(`nexus-grades-${Date.now()}`, { type: 'basic', iconUrl: chrome.runtime.getURL('icons/icon128.png'), title: 'Nexus Extension', message });

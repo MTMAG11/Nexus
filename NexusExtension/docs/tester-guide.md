@@ -4,6 +4,12 @@ Thanks for trying Nexus Extension. It changes how Schoology looks and adds a few
 assignments, grade calculators, notes and bookmarks). **You do not need the Nexus Desk Mac app, an account or a login
 of any kind.** Everything stays inside your own Chrome on your own computer.
 
+## First: turn off Schoology Plus
+
+If you have **Schoology Plus**, or any other extension that changes how Schoology looks, turn it off before you start:
+`chrome://extensions`, then its switch. You do not have to remove it, and it keeps its settings. With both on, menus and
+cards overlap or go missing. Nexus tells you when it sees Schoology Plus, but never switches anything off itself.
+
 ## Install (about 2 minutes)
 
 1. Download the ZIP file you were sent and **extract it** (double-click it on a Mac; right-click, Extract All on Windows).

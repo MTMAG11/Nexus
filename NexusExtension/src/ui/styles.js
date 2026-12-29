@@ -354,6 +354,20 @@
 .nx .wrow{display:flex;gap:11px;align-items:flex-start;padding:calc(7px*var(--s)) 8px;margin:0 -8px;border-radius:var(--r);min-width:0;transition:background .12s}
 .nx .wrow:hover{background:var(--nx-hover)}
 .nx .wrow .tick{margin-top:2px;align-self:flex-start}
+.nx .star{appearance:none;background:none;border:0;padding:3px;margin:-2px 0;border-radius:var(--r);cursor:pointer;color:var(--nx-text-muted);display:inline-grid;place-items:center;flex:none;opacity:.6;transition:color .12s,opacity .12s,transform .09s}
+.nx .star.btn{display:inline-flex;gap:6px;opacity:1;padding:4px 8px}
+.nx .star:hover,.nx .star:focus-visible{opacity:1;color:var(--nx-star)}.nx .star:active{transform:scale(.86)}
+.nx .star[aria-pressed=true]{opacity:1;color:var(--nx-star)}.nx .star[aria-pressed=true] svg{fill:currentColor}
+.nx .star.btn[aria-pressed=true] span{color:var(--nx-text)}
+.nx .starred{color:var(--nx-star);display:inline-grid;flex:none}.nx .starred svg{fill:currentColor}
+.nx .todo .grp.gold>h3{color:var(--nx-text);display:flex;gap:6px;align-items:center}
+.nx .eye{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}@media (max-width:640px){.nx .headacts .eye span{display:none}}
+.nx .acts{display:inline-flex;align-items:center;gap:4px}
+.nx .covered{letter-spacing:.12em;color:var(--nx-text-muted)}
+.nx .gradescovered{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.nx .panelrow{display:flex;align-items:center;gap:8px}.nx .panelrow+.panelrow{border-top:1px solid color-mix(in srgb,var(--nx-border) 70%,transparent)}
+.nx .panelrow .toolrow{flex:1;min-width:0}.nx .panelrow .moves{display:flex;flex:none}.nx .panelrow .moves .btn{padding:5px}
+.nx .colname{font-size:.76em;font-weight:650;text-transform:uppercase;letter-spacing:.05em;color:var(--nx-text-muted);margin:calc(10px*var(--s)) 0 0}
 .nx .wrow .what{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
 .nx .wrow .t{overflow-wrap:anywhere;font-weight:550}
 .nx .wrow .t a{color:var(--nx-text);text-decoration:none}.nx .wrow .t a:hover{text-decoration:underline}
@@ -686,10 +700,14 @@
   }
 
   /** Applies a resolved theme's variables to an element (not the page) so Schoology is left alone. */
+  /** Gold for a star, deep or light enough to be seen on this theme's own surfaces (3:1, as for any mark that means something). */
+  const GOLDS = ['#f2b01e', '#d99400', '#b87a00', '#946200', '#6f4900', '#ffd766', '#ffe9a8'];
+  const starColour = (theme) => GOLDS.find((g) => ['surface', 'surface2', 'bg'].every((s) => !theme.colors[s] || root.NexusThemes.contrast(g, theme.colors[s]) >= 3)) || theme.colors.text;
   function themeElement(el, theme) {
     const vars = root.NexusThemes.variables(theme);
     for (const [k, v] of Object.entries(vars)) el.style.setProperty(k, v);
     el.style.setProperty('--nx-on-accent', root.NexusThemes.contrast('#ffffff', theme.colors.accent) >= 4.5 ? '#ffffff' : '#000000');
+    el.style.setProperty('--nx-star', starColour(theme));
     el.style.colorScheme = theme.base;
     el.setAttribute('data-nx-skin', theme.skin || 'classic');
     el.setAttribute('data-nx-base', theme.base);
@@ -701,5 +719,5 @@
   /** After the screens arrived: the panels already drawn get their styles too. */
   const refresh = (doc) => { try { sheetOf(doc.defaultView || root); } catch (_) { /* no constructable sheets */ } };
 
-  root.NexusStyles = { CSS, install, refresh, themeElement };
+  root.NexusStyles = { CSS, install, refresh, themeElement, starColour };
 })(globalThis);

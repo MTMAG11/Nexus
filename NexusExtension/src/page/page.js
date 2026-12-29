@@ -256,7 +256,9 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
             f.search ? btn('Search  (Ctrl/⌘ K)', () => { open = false; draw(); openPalette(); }) : null,
             f.bookmarks ? btn(bookmarked ? 'Bookmarked ✓ (remove)' : 'Bookmark this page', () => toggleBookmark(ctx)) : null,
             row && f.assignments ? btn(row.completedLocal ? 'Marked done ✓ (undo)' : 'Mark done', () => send({ type: 'nxOp', name: 'toggleComplete', args: { id: row.id, done: !row.completedLocal } }), { title: 'This does not submit anything to Schoology.' }) : null,
+            row && f.assignments ? k.star(row, (name, args) => send({ type: 'nxOp', name, args }), true) : null,
             row && f.notes ? noteBox(k, ctx, row) : null,
+            f.grades ? btn(ctx.settings.grades.hidden ? 'Show grades' : 'Hide grades', () => send({ type: 'nxSettings', patch: { grades: { hidden: !ctx.settings.grades.hidden } } }), { title: 'Everywhere in Nexus. They are still read and kept.' }) : null,
             btn('Appearance', appearance),
             btn('Settings', () => send({ type: 'openPage', path: 'app/app.html#settings' }))),
           f.navigation && pinned.length ? h('div', {}, h('div', { class: 'small muted' }, 'Pinned courses'), pinned.map((c) => h('div', {}, h('a', { href: `${location.origin}/course/${c.id}/materials` }, c.name)))) : null,
@@ -365,7 +367,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
           h('div', { class: 'grow' }),
           h('button', { type: 'button', class: 'ritem', title: 'Look, theme and colour', 'aria-pressed': String(open), on: { click: async () => { if (!open && !(await screens())) return; open = !open; draw(); } } }, ico('palette', 22), h('span', {}, 'Appearance')),
           link('settings', 'Settings', 'settings'),
-          h('button', { type: 'button', class: 'ritem', title: 'See Schoology exactly as your school made it, on this tab', on: { click: () => showOriginal(true) } }, ico('eye', 22), h('span', {}, 'Original'))),
+          h('button', { type: 'button', class: 'ritem', title: 'See Schoology exactly as your school made it, on this tab', on: { click: () => showOriginal(true) } }, ico('page', 22), h('span', {}, 'Original'))),
         open ? h('div', { class: 'lookpop', style: { left: layoutOf() === 'compact' ? '60px' : '92px', bottom: '12px' } }, NexusViewsSettings.lookPanel(lctx, k, {
           close: btn(ico('close', 16), () => { open = false; draw(); }, { kind: 'quiet', aria: 'Close appearance' }),
           link: btn('Everything in Settings', () => { open = false; openNexus('settings', { tab: 'appearance' }); draw(); }, { kind: 'quiet' }) })) : null);
@@ -433,7 +435,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
         h('div', { class: 'stack', style: { 'padding-top': '8px' } }, noteBox(k, ctx, r)));
       return h('section', { class: 'page', 'aria-label': 'Assignment summary', style: { 'padding-bottom': '0' } }, h('div', { class: 'card stack' },
         h('div', { class: 'row between' }, h('div', {}, h('div', { class: 'small muted row' }, k.dot(r.courseColor), r.courseName), h('h2', {}, r.title)),
-          h('div', { class: 'row' }, NexusAssignments.labels(r).map(([t, kind]) => badge(t, kind)), bookmarkButton())),
+          h('div', { class: 'row' }, NexusAssignments.labels(r, ctx.settings.grades.hidden).map(([t, kind]) => badge(t, kind)), f.assignments ? k.star(r, (name, args) => send({ type: 'nxOp', name, args }), true) : null, bookmarkButton())),
         h('p', { class: 'small' }, dueText(r), ' \u00b7 ', h('span', { class: 'muted' }, NexusAssignments.why(r))),
         f.assignments ? h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: r.completedLocal, on: { change: (e) => send({ type: 'nxOp', name: 'toggleComplete', args: { id: r.id, done: e.target.checked } }) } }), 'Mark done (does not submit anything)') : null,
         f.notes ? notes : null));
@@ -455,11 +457,11 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
     const { host, shadow, inner } = fixedHost('nexus-ext-welcome', 'position:fixed;inset:0;z-index:2147483500;');
     let ctx = ctx0, sig = '';
     const act = { settings: (patch) => send({ type: 'nxSettings', patch }), rerender: () => {} };
-    const draw = () => { NexusStyles.themeElement(inner, T.resolve(ctx.settings, ctx.prefersDark)); Object.assign(ctx, { doc: document, act, ui: {} }); U.setChildren(inner, NexusViewsSettings.onboarding(ctx)); };
+    const draw = () => { NexusStyles.themeElement(inner, T.resolve(ctx.settings, ctx.prefersDark)); Object.assign(ctx, { doc: document, act, ui: {}, clash: ctl.clash }); U.setChildren(inner, NexusViewsSettings.onboarding(ctx)); };
     draw();
     return {
       update(next) {
-        const s = JSON.stringify([next.settings.mode, next.settings.themeId, next.settings.onboardingStep, next.settings.features, next.prefersDark]);
+        const s = JSON.stringify([next.settings.mode, next.settings.themeId, next.settings.onboardingStep, next.settings.features, next.prefersDark, ctl.clash]);
         ctx = next; if (s === sig) return; sig = s; draw();
       },
       destroy() { host.remove(); },
@@ -476,6 +478,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
     const index = NexusViewsTools.searchIndex(ctx);
     const here = ctx.settings.features.bookmarks && !ctx.restricted ? [[bookmarkHere(ctx) ? 'Remove the bookmark of this page' : 'Bookmark this page', () => toggleBookmark(ctx)]] : [];
     const commands = [...here, ['Open Nexus', () => openNexus('home')], ['Open Nexus settings', () => send({ type: 'openPage', path: 'app/app.html#settings' })],
+      ...(ctx.settings.features.grades ? [[ctx.settings.grades.hidden ? 'Show grades' : 'Hide grades', () => send({ type: 'nxSettings', patch: { grades: { hidden: !ctx.settings.grades.hidden } } })]] : []),
       ...S.MODES.map((m) => ['Look: ' + S.MODE_INFO[m][0], () => send({ type: 'nxSettings', patch: { mode: m } })]), ['Show original Schoology (this tab)', () => showOriginal(true)]];
     let results = [], at = 0;
     const list = h('ul', { role: 'listbox', 'aria-label': 'Results' });
@@ -501,6 +504,26 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
       h('p', { class: 'small muted' }, NexusSearch.coverage(ctx.courseViews, ctx.rows, ctx.lastSync && ctx.lastSync.at, ctx.index).text))));
     ctl.parts.set('palette', part);
     draw(); input.focus();
+  }
+
+  /**
+   * Another extension that restyles Schoology, recognised by the names it gives its own elements on this page. Nothing is asked of
+   * Chrome, which would need a permission to list extensions, and nothing is switched off.
+   */
+  const otherLook = () => (document.querySelector('[id^="splus-"],[class^="splus-"],[class*=" splus-"]') ? 'Schoology Plus' : '');
+  function clashPart(ctx0) {
+    const { host, inner } = fixedHost('nexus-ext-clash', 'position:fixed;left:50%;top:12px;transform:translateX(-50%);width:min(560px,calc(100vw - 32px));z-index:2147483200;');
+    const k = NexusKit.make(document);
+    const draw = (ctx) => { NexusStyles.themeElement(inner, T.resolve(ctx.settings, ctx.prefersDark)); U.setChildren(inner, k.h('div', { class: 'card row between', role: 'status', style: { 'box-shadow': '0 8px 28px rgba(0,0,0,.3)', 'flex-wrap': 'nowrap' } },
+      k.h('span', { class: 'small' }, k.h('b', {}, ctl.clash + ' is on as well. '), 'Both change the same pages. If something overlaps or looks broken, turn it off in Chrome’s menu, Extensions, Manage extensions.'),
+      k.btn('OK', () => send({ type: 'nxSettings', patch: { clashSeen: true } }), { kind: 'primary' }))); };
+    draw(ctx0);
+    return { update: draw, destroy() { host.remove(); } };
+  }
+  /** The other one may start after Nexus does, so it is looked for a few times and then no more. */
+  function watchForOthers() {
+    const look = () => { if (ctl.clash) return; ctl.clash = otherLook(); if (ctl.clash) reconcile(); };
+    for (const ms of [0, 1500, 5000]) ctl.life.timeout(look, ms);
   }
 
   /** When Nexus is off for this tab: one small way back, so nothing is a dead end. */
@@ -530,12 +553,12 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
     else out.add('launcher');
     if (redesigned || ws) out.add('rail');
     if (redesigned && !ws && (kind === 'course' || kind === 'assignment')) out.add('chrome');
-    if (!settings.onboarded) out.add('onboarding');
+    if (!settings.onboarded) out.add('onboarding'); else if (ctl.clash && !settings.clashSeen && settings.mode !== 'classic') out.add('clash');
     if (kind === 'gradereport' && settings.features.grades && U.agreed(settings)) out.add('whatif');
     return out;
   }
 
-  const MOUNT = { theme: themePart, logo: logoPart, launcher: launcherPart, workspace: workspacePart, rail: railPart, chrome: chromePart, onboarding: onboardingPart, pill: pillPart, whatif: (ctx, settings) => NexusWhatIfPage.mount(ctx, settings, document) };
+  const MOUNT = { theme: themePart, logo: logoPart, launcher: launcherPart, workspace: workspacePart, rail: railPart, chrome: chromePart, onboarding: onboardingPart, pill: pillPart, clash: clashPart, whatif: (ctx, settings) => NexusWhatIfPage.mount(ctx, settings, document) };
   function drop(name) { const p = ctl.parts.get(name); if (!p) return; ctl.parts.delete(name); try { p.destroy(); } catch (_) { /* keep going */ } }
 
   async function reconcile() {
@@ -552,7 +575,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
       for (const name of [...ctl.parts.keys()]) if (name !== 'palette' && !want.has(name)) drop(name);
       if (want.size) {
         const ctx = await NexusModel.load(chrome.storage.local, Date.now(), identity());
-        Object.assign(ctx, { doc: document });
+        Object.assign(ctx, { doc: document, clash: ctl.clash });
         for (const name of want) {
           const part = ctl.parts.get(name);
           if (part) { part.update(ctx, ctl.settings); continue; }
@@ -622,11 +645,12 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
     const onMessage = (m, _sender, reply) => {
       if (!m || (m.type !== 'nxTabState' && m.type !== 'nxTabAction')) return false;
       if (m.type === 'nxTabAction') { if (m.action === 'original') showOriginal(true); else if (m.action === 'restore') showOriginal(false); }
-      reply({ ok: true, original: originalShown(), active: ctl.parts.size > 0, parts: [...ctl.parts.keys()] });
+      reply({ ok: true, original: originalShown(), active: ctl.parts.size > 0, clash: otherLook(), parts: [...ctl.parts.keys()] });
       return false;
     };
     chrome.runtime.onMessage.addListener(onMessage);
     ctl.life.add(() => { try { chrome.runtime.onMessage.removeListener(onMessage); } catch (_) { /* gone */ } });
   }
   reconcile();
+  if (window.top === window) watchForOthers();
 })();

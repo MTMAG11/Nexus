@@ -39,6 +39,20 @@
     ['grades', 'Grades at a glance', 'Current grades and their direction.', 'grades'], ['courses', 'Course cards', 'Your courses with their pictures. Courses First always shows them.', 'courses']];
   const FEATURE_ICONS = { navigation: 'courses', courseAppearance: 'palette', assignments: 'assignments', search: 'search', bookmarks: 'bookmark', notes: 'materials', grades: 'grades', gradeHistory: 'activity', notifications: 'info', desk: 'refresh' };
 
+  /** Each panel of Home: on or off, up, down, and to the other column. */
+  function homePanels(ctx, k, row) {
+    const { h, btn, ico } = k, s = ctx.settings, off = s.dashboard.off, layout = S.homeLayout(s), cols = S.arrangement(s);
+    const move = (id, how) => ctx.act.settings({ dashboard: { arrange: { ...s.dashboard.arrange, [layout]: S.movePanel(s, id, how) } } });
+    const line = (id, i, col) => {
+      const [, name, text, icon] = PANEL_INFO.find((p) => p[0] === id), always = id === 'courses' && layout === 'courses';
+      const say = (icon2, how, label, dead) => btn(ico(icon2, 16), () => move(id, how), { kind: 'quiet', aria: `${label}: ${name}`, title: label, disabled: dead });
+      return h('div', { class: 'panelrow', 'data-nx-panel': id }, row(icon, name, text, !off.includes(id), (on) => ctx.act.settings({ dashboard: { off: on ? off.filter((x) => x !== id) : [...off, id] } })),
+        h('div', { class: 'moves' }, say('up', 'up', 'Move up', i === 0), say('down', 'down', 'Move down', i === col.length - 1), say('across', 'across', 'Move to the other column', always)));
+    };
+    return [cols.map((col, c) => [h('h3', { class: 'colname' }, c ? 'Side column' : 'Main column'), col.length ? col.map((id, i) => line(id, i, col)) : h('p', { class: 'small muted' }, 'Empty')]),
+      s.dashboard.arrange[layout] ? h('div', { class: 'row' }, btn('Standard places', () => { const arrange = { ...s.dashboard.arrange }; delete arrange[layout]; ctx.act.settings({ dashboard: { arrange } }); }, { kind: 'quiet' })) : null];
+  }
+
   /** Which tools make up your workspace. Switching one off hides it and keeps everything it saved. */
   function workspace(ctx, k) {
     const { h } = k; const s = ctx.settings; const off = s.dashboard.off;
@@ -54,8 +68,10 @@
       h('span', { class: 'tx' }, h('b', {}, name), h('small', {}, line)), h('input', { type: 'checkbox', class: 'switch', checked: on, on: { change: (e) => change(e.target.checked) } }));
     const card = (title, note, on, total, rows) => h('div', { class: 'panel' }, h('div', { class: 'sechead' }, h('h2', {}, title), h('span', { class: 'count' }, `${on} of ${total} on`)), h('p', { class: 'small muted' }, note), rows);
     return h('div', { class: 'stack' },
-      card('Home panels', 'What your home screen is made of.', PANEL_INFO.filter(([id]) => !off.includes(id)).length, PANEL_INFO.length,
-        PANEL_INFO.map(([id, name, line, icon]) => row(icon, name, line, !off.includes(id), (on) => ctx.act.settings({ dashboard: { off: on ? off.filter((x) => x !== id) : [...off, id] } })))),
+      card('Home panels', 'What your home screen is made of, and where each part stands.', PANEL_INFO.filter(([id]) => !off.includes(id)).length, PANEL_INFO.length, homePanels(ctx, k, row)),
+      s.features.grades ? h('div', { class: 'panel', 'data-nx-privacy': '1' }, h('div', { class: 'sechead' }, h('h2', {}, 'Grade privacy')), h('p', { class: 'small muted' }, 'For when others can see your screen. Grades are still read, and your history is kept.'),
+        row('eyeOff', 'Hide all grades', 'Covers every grade and GPA in Nexus, not on Schoology’s own pages. The eye on Home and Grades does the same.', s.grades.hidden, (on) => ctx.act.settings({ grades: { hidden: on } })),
+        row('courses', 'Grades on course cards', 'The small grade beside a course’s name.', s.grades.cards, (on) => ctx.act.settings({ grades: { cards: on } }))) : null,
       card('Tools', 'Turning a tool off hides it. It never deletes what you saved.', S.FEATURES.filter((f) => s.features[f]).length, S.FEATURES.length,
         S.FEATURES.map((f) => row(FEATURE_ICONS[f] || 'info', FEATURE_INFO[f][0], FEATURE_INFO[f][1], s.features[f], (on) => patchFeature(f, on)))));
   }
@@ -79,6 +95,7 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
+    ['1.4.19', ['The eye on Home and Grades hides every grade. Star an assignment to put it first in To do. Home’s panels can be moved in Settings, Workspace.']],
     ['1.4.18', ['Your school schedule is quicker to set up: choose your courses and times from lists, start from UPrep’s timetable, and see which entries overlap. A colour no longer resets when you add another class, and copied times let the periods carry on.']],
     ['1.4.16', ['Schoology’s own pages open faster with Nexus, most of all on a slower computer. Tabs in the background rest until you look at them.']],
     ['1.4.15', ['Themes show what they look like before you pick one, right in the Appearance panel. Choosing a course picture is one large gallery that moves, with your own pictures in it; drag the preview to place it.']],
@@ -278,7 +295,7 @@
       say(`Backup saved to your downloads. Keep it somewhere safe: it holds your private notes and grades.${r.others && !everyone.checked ? ` ${r.others} other account saved in this browser is not in it.` : ''}`);
       return r;
     };
-    const names = { setAside: 'set-aside history readings', gradeHistory: 'grade history readings', gradeChanges: 'recorded grade changes', notes: 'notes', bookmarks: 'bookmarks', completed: 'completion marks', courses: 'customised courses', sims: 'courses with what-ifs', gradeConfig: 'courses with grade setups', gpaCourses: 'GPA entries', officialGrades: 'entered official grades' };
+    const names = { setAside: 'set-aside history readings', gradeHistory: 'grade history readings', gradeChanges: 'recorded grade changes', notes: 'notes', bookmarks: 'bookmarks', completed: 'completion marks', starred: 'prioritized assignments', courses: 'customised courses', sims: 'courses with what-ifs', gradeConfig: 'courses with grade setups', gpaCourses: 'GPA entries', officialGrades: 'entered official grades' };
     const show = (text, s) => {
       const withSettings = h('input', { type: 'checkbox', checked: true });
       const prefer = h('select', { 'aria-label': 'Where this device and the backup differ' }, h('option', { value: 'here' }, 'keep what is on this device'), h('option', { value: 'file' }, 'use what is in the backup'));
@@ -323,7 +340,7 @@
   function data(ctx, k) {
     const { h, btn } = k; const d = ctx.data;
     const counts = [['Assignments collected from Schoology', Object.keys(ctx.items).length, null], ['Courses collected', ctx.courses.length, null], ['Notes', Object.keys(d.notes).length, 'clearNotes'],
-      ['Bookmarks', d.bookmarks.length, 'clearBookmarks'], ['Assignments marked done by me', Object.keys(d.completed).length, 'clearCompleted'], ['What-if scenarios', Object.values(d.sims).reduce((n, l) => n + l.length, 0), 'clearSims'],
+      ['Bookmarks', d.bookmarks.length, 'clearBookmarks'], ['Assignments marked done by me', Object.keys(d.completed).length, 'clearCompleted'], ['Prioritized assignments', Object.keys(d.starred).length, 'clearStarred'], ['What-if scenarios', Object.values(d.sims).reduce((n, l) => n + l.length, 0), 'clearSims'],
       ['Remembered grade changes', d.history.length, 'clearHistory'], ['Recent searches and pages', d.searches.length + d.recent.length, 'clearSearches']];
     const bytes = h('span', {}, '…');
     const mb = (n) => (n / 1048576).toFixed(2) + ' MB';
@@ -515,7 +532,7 @@
       h('div', { class: 'row between' },
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: ctx.settings.dashboard.defaultArt !== 'lines', on: { change: (e) => ctx.act.settings({ dashboard: { defaultArt: e.target.checked ? '' : 'lines' } }) } }),
           h('span', {}, 'Pixel-art scenes on courses without a picture')),
-        h('button', { type: 'button', class: 'btn quiet', on: { click: () => ctx.act.go('settings', { tab: 'workspace' }) } }, 'Choose which panels Home shows')));
+        h('button', { type: 'button', class: 'btn quiet', on: { click: () => ctx.act.go('settings', { tab: 'workspace' }) } }, 'Choose and move Home’s panels')));
   }
 
   const navCard = (ctx, k) => k.h('div', { class: 'card stack' }, k.h('h2', {}, 'Navigation'), navLayout(ctx, k),
@@ -623,6 +640,7 @@
       s.mode === 'classic' ? null : line('Size', seg('Page size', [0.9, 1, 1.1, 1.2].map((z) => [z, Math.round(z * 100) + '%']), s.page.zoom, (zoom) => set({ page: { zoom } }))),
       s.mode === 'classic' ? null : h('div', { class: 'lkchecks' }, check('Rounded corners', s.page.rounded, (rounded) => set({ page: { rounded } })),
         s.mode === 'redesigned' ? check('School logo', s.page.schoolLogo, (schoolLogo) => set({ page: { schoolLogo } })) : null),
+      s.features.grades || more ? h('div', { class: 'row between' }, s.features.grades ? check('Hide grades', s.grades.hidden, (hidden) => set({ grades: { hidden } })) : h('span'), ctx.act.go ? k.btn('Home panels', () => { ctx.ui.lookOpen = false; ctx.act.go('settings', { tab: 'workspace' }); }, { kind: 'quiet' }) : null) : null,
       more ? more.link : null);
   }
 
@@ -650,6 +668,11 @@
    * (onboardingStep), so choosing a theme or mode never sends you back to the start, and finishing or skipping is
    * remembered. Nothing in it needs the Mac app.
    */
+  /** Two extensions restyling one page spoil each other. Nexus says so; only the student can switch the other one off. */
+  const clashNote = (ctx, { h }) => h('p', { class: 'notice' + (ctx.clash ? '' : ' info') + ' small', 'data-nx-clash': ctx.clash || '' }, ctx.clash
+    ? h('span', {}, h('b', {}, ctx.clash + ' is on as well. '), 'Both change the same pages, so things may overlap or look broken. Turn it off in Chrome’s menu, Extensions, Manage extensions, then reload Schoology.')
+    : 'Using Schoology Plus or another extension that changes how Schoology looks? Turn it off first (Chrome’s menu, Extensions, Manage extensions). Two at once can overlap or look broken.');
+
   function onboarding(ctx) {
     const k = make(ctx.doc); const { h, btn } = k;
     const step = Math.min(Math.max(ctx.settings.onboardingStep || 0, 0), STEPS - 1);
@@ -658,7 +681,7 @@
     const f = ctx.settings.features, yes = U.agreed(ctx.settings);
     const pages = [
       () => [h('h2', {}, 'Welcome to Nexus Extension'), h('p', {}, 'A clearer Schoology: your school day, courses, calendar, search, notes and grade calculators. This is what it reads for that:'), terms(k)],
-      () => [h('h2', {}, 'How much should Schoology change?'), h('div', { class: 'stack' }, S.MODES.map((m) => h('label', { class: 'card flat row', style: { cursor: 'pointer' } },
+      () => [h('h2', {}, 'How much should Schoology change?'), clashNote(ctx, k), h('div', { class: 'stack' }, S.MODES.map((m) => h('label', { class: 'card flat row', style: { cursor: 'pointer' } },
         h('input', { type: 'radio', name: 'nx-mode', checked: ctx.settings.mode === m, on: { change: () => ctx.act.settings({ mode: m }) } }), h('div', {}, h('b', {}, MODE_INFO[m][0]), h('div', { class: 'small muted' }, MODE_INFO[m][1])))))],
       () => [h('h2', {}, 'Pick a look'), 
         h('div', { class: 'lgrid', style: { 'grid-template-columns': 'repeat(auto-fill,minmax(150px,1fr))', 'max-height': '52vh', overflow: 'auto', padding: '6px' } }, FIRST_LOOKS.map((id) => T.builtin(id) || { id: 'system', name: 'Match my system', system: true })
@@ -676,5 +699,5 @@
           step === 0 && !yes ? btn('Agree and continue', () => agree(ctx, { onboardingStep: 1 }), { kind: 'primary' }) : step < STEPS - 1 ? btn('Next', () => go(step + 1), { kind: 'primary' }) : btn('Finish', finish, { kind: 'primary' }))));
   }
 
-  root.NexusViewsSettings = { settings, onboarding, askToRead, lookPanel, MODE_INFO, whatsNew, diagnostics, CHANGES };
+  root.NexusViewsSettings = { settings, onboarding, clashNote, askToRead, lookPanel, MODE_INFO, whatsNew, diagnostics, CHANGES };
 })(globalThis);

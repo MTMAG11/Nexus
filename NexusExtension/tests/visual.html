@@ -70,8 +70,12 @@ if (q.get('cal')) {   // made-up personal events and a made-up school schedule, 
   t.createdAt = t.modifiedAt = 1;
   mem['nx:cal:school.schoology.com|1'] = { v: 1, events: Object.fromEntries(evs), timetables: { [t.id]: t }, prefs: { view: q.get('calview') || 'month' }, shared: { on: false, values: {} } };
 }
+if (q.get('star')) mem[dataKey].starred = Object.fromEntries(q.get('star').split(',').map((id) => [id, 1]));      // ?star=1000,1003&hide=1&layout=courses&splus=1&tab=workspace
+if (q.get('hide')) mem['nx:settings'].grades = { ...mem['nx:settings'].grades, hidden: true };
+if (q.get('layout')) mem['nx:settings'].dashboard = { layout: q.get('layout'), showGpa: true };
+if (q.get('splus')) document.body.append(Object.assign(document.createElement('div'), { id: 'splus-settings' }));
 mem['nx:settings'] = NexusSettings.sanitize(mem['nx:settings']);
 mem[dataKey] = NexusStore.sanitizeData(mem[dataKey]);
-if (q.get('view')) { history.replaceState(null, '', location.pathname + location.search + '#nexus/' + q.get('view')); globalThis.__nexusTestPath = '/home'; }
+if (q.get('view')) { history.replaceState(null, '', location.pathname + location.search + '#nexus/' + q.get('view') + (q.get('tab') ? '?' + encodeURIComponent(JSON.stringify({ tab: q.get('tab') })) : '')); globalThis.__nexusTestPath = '/home'; }
 const el = document.createElement('script'); el.src = '../src/page/recolor.js'; el.onload = () => { const e2 = document.createElement('script'); e2.src = '../src/page/page.js'; document.head.append(e2); if (q.get('click')) setTimeout(async () => { for (const t of q.get('click').split('|')) { const all = [...document.querySelectorAll('*')].filter((x) => x.shadowRoot).flatMap((x) => [...x.shadowRoot.querySelectorAll('button')]); const b = all.find((x) => x.getAttribute('aria-label') === t || x.textContent.trim() === t); if (b) b.click(); await new Promise((r) => setTimeout(r, 400)); } }, 1200); if (q.get('panel')) setTimeout(() => { const r = document.getElementById('nexus-ext-rail').shadowRoot; [...r.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Appearance').click(); }, 1500); }; document.head.append(el);
 </script>

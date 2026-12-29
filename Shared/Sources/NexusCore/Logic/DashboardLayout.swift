@@ -9,7 +9,7 @@ public enum DashboardSection: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .overdue: return "Overdue"
         case .classes: return "Today's classes"
-        case .priorities: return "Today's priorities"
+        case .priorities: return "Prioritized"
         case .todos: return "To-dos due today"
         case .assignments: return "Assignments this week"
         case .events: return "Today's events"

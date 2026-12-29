@@ -16,9 +16,11 @@ SEE YOUR DAY
 • Your classes, what is due and what is late, in one place
 • A calendar for school days, days off and your own events
 • Search over assignments, courses, files, notes and bookmarks
+• Star what matters most and it leads your list
 
 KNOW WHERE YOU STAND
 • Your course and grading-period grades as Schoology reports them; letter grades stay letters
+• One press of the eye hides every grade while others can see your screen
 • GPA, what-if scores and, if you turn it on, a history of your grades. Calculated results are marked as estimates.
 
 MAKE IT YOURS
@@ -32,6 +34,7 @@ PRIVATE
 • Optional and off at first: a link to the Nexus Desk app on your own Mac, course pictures from web addresses, grade notifications
 
 GOOD TO KNOW
+• Turn off Schoology Plus and other extensions that change how Schoology looks. Two on the same pages overlap.
 • It works on addresses ending in schoology.com and is made for Schoology in English. Schools set up Schoology differently; it has not been tried with every school.
 • Schoology's own grade is the official one.
 

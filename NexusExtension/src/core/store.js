@@ -9,7 +9,7 @@
   const K = { schema: 'nx:schema', settings: 'nx:settings', scope: 'nx:scope', bg: 'nx:bg', look: 'nx:look', replica: 'nx:replica', data: (scope) => 'nx:data:' + scope, asset: (scope, id) => 'nx:img:' + scope + ':' + id, assetPrefix: (scope) => 'nx:img:' + scope + ':', grades: (scope) => 'nx:grades:' + scope };
   const LIMITS = { noteChars: 5000, notes: 1500, bookmarks: 600, history: 600, recent: 30, searches: 10, sims: 30 };
 
-  const emptyData = () => ({ v: 1, notes: {}, bookmarks: [], completed: {}, courses: {}, art: {}, pictures: [], sims: {}, official: {}, gradeConfig: {}, gpaCourses: [], officialGrades: {}, reportLinks: {}, schedule: null, shared: { linked: false, confirmed: false, values: {} }, gradeHistory: [], gradeChanges: [], setAside: [], gpaConfig: null, history: [], recent: [], searches: [], seenGrades: {} });
+  const emptyData = () => ({ v: 1, notes: {}, bookmarks: [], completed: {}, starred: {}, courses: {}, art: {}, pictures: [], sims: {}, official: {}, gradeConfig: {}, gpaCourses: [], officialGrades: {}, reportLinks: {}, schedule: null, shared: { linked: false, confirmed: false, values: {} }, gradeHistory: [], gradeChanges: [], setAside: [], gpaConfig: null, history: [], recent: [], searches: [], seenGrades: {} });
 
 
   const ID_RE = /^[\w-]{1,40}$/;
@@ -64,6 +64,7 @@
       .slice(0, LIMITS.bookmarks).map((b) => ({ id: typeof b.id === 'string' ? b.id.slice(0, 40) : U.uid('b'), key: typeof b.key === 'string' ? b.key.slice(0, 80) : '',
         title: b.title.slice(0, 200), url: String(b.url).slice(0, 2000), courseId: typeof b.courseId === 'string' ? b.courseId.slice(0, 40) : '', label: typeof b.label === 'string' ? b.label.slice(0, 40) : '', at: U.num(b.at, 0) }));
     if (U.isObject(s.completed)) for (const [k, v] of Object.entries(s.completed)) if (/^[\w-]{1,40}$/.test(k) && U.num(v) !== null) d.completed[k] = v;
+    if (U.isObject(s.starred)) for (const [k, v] of Object.entries(s.starred)) if (/^[\w-]{1,40}$/.test(k) && U.num(v) !== null) d.starred[k] = v;      // prioritized, and since when
     if (U.isObject(s.courses)) for (const [id, c] of Object.entries(s.courses)) {
       if (!/^[\w-]{1,40}$/.test(id) || !U.isObject(c)) continue;
       d.courses[id] = { nickname: typeof c.nickname === 'string' ? c.nickname.slice(0, 60) : '', color: root.NexusThemes && root.NexusThemes.normaliseColor(c.color) || '', icon: typeof c.icon === 'string' ? c.icon.slice(0, 4) : '',
@@ -314,7 +315,7 @@
     const mutateData = (scope, change, { quiet = false } = {}) => locked(async () => {
       if (newer) throw new Error('This data was saved by a newer version of Nexus, so nothing was changed. Update the extension.');
       const d = sanitizeData(await get(K.data(scope)));
-      const before = { ...d.completed };
+      const before = { completed: { ...d.completed }, starred: { ...d.starred } };
       const beforeCourses = JSON.parse(JSON.stringify(d.courses || {}));
       const r = change(d);
       let next = r || d;
@@ -337,7 +338,7 @@
       if (action === 'adopt') {
         const mine = sanitizeData(await get(K.data(scope))), was = sanitizeData(await get(K.data(old)));
         // What this account already has always wins.
-        for (const f of ['notes', 'completed', 'courses', 'sims', 'official', 'gradeConfig', 'officialGrades', 'seenGrades']) mine[f] = { ...was[f], ...mine[f] };
+        for (const f of ['notes', 'completed', 'starred', 'courses', 'sims', 'official', 'gradeConfig', 'officialGrades', 'seenGrades']) mine[f] = { ...was[f], ...mine[f] };
         const urls = new Set(mine.bookmarks.map((b) => b.url));
         mine.bookmarks = [...mine.bookmarks, ...was.bookmarks.filter((b) => !urls.has(b.url))];
         if (!mine.gpaCourses.length) mine.gpaCourses = was.gpaCourses;

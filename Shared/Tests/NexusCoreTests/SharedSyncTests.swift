@@ -117,6 +117,33 @@ final class SharedSyncTests: XCTestCase {
         XCTAssertEqual(reply.values?.map(\.key), [key("1111"), key("2222")])
     }
 
+    private func starred(_ id: String, _ on: Bool, _ ms: Int64) -> WireValue { WireValue(key: key(id), field: "star", value: .bool(on), at: Stamp(ms: ms, by: "ext-1")) }
+    private func star(_ store: Store, _ id: String) -> Bool { Star.isOn(store.data.assignments.first { $0.schoologyID == id }?.priorityDay, now: Date(), zone: .current) }
+
+    func testAStarTravelsBothWaysAndLeavesTheDoneMarkAlone() throws {
+        let store = try store([item("1111", "Lab"), item("2222", "Essay")])
+        try toggle(store, "1111", .priorityToday(Date()))
+        _ = try ask(request([starred("2222", true, now - 5000)], link: true)); try drain(store)
+        XCTAssertEqual([star(store, "1111"), star(store, "2222")], [true, true])
+        XCTAssertEqual([done(store, "1111"), done(store, "2222")], [false, false])
+        XCTAssertEqual(Set(try XCTUnwrap(ask(request()).values).map(\.slot)), [key("1111") + "|star", key("2222") + "|star"])
+        try toggle(store, "2222", .complete)
+        XCTAssertTrue(star(store, "2222"), "done work keeps its star, so taking it back brings both")
+        try toggle(store, "2222", .priorityToday(nil))
+        XCTAssertEqual(store.data.sharedValues.first { $0.key == key("2222") && $0.field == "star" }?.value, .bool(false))
+        _ = try ask(request([starred("1111", false, now + 5000)])); try drain(store)
+        XCTAssertEqual([star(store, "1111"), star(store, "2222")], [false, false])
+        XCTAssertEqual(done(store, "2222"), true)
+    }
+
+    /// Until 2026-12-29 a star was for one day. Those had run out: they are not shared and do not come back.
+    func testAStarFromBeforeStarsLastedIsNotShared() throws {
+        let store = try store([item("1111", "Lab")])
+        try toggle(store, "1111", .priorityToday(LocalDate(year: 2026, month: 11, day: 3).instant(minute: 720, in: .current)))
+        _ = try ask(request(link: true)); try drain(store)
+        XCTAssertFalse(star(store, "1111")); XCTAssertTrue(store.data.sharedValues.isEmpty)
+    }
+
     func testEveryWayOfChangingAMarkIsStamped() throws {
         let store = try store([item("1111", "Lab")])
         try store.mutate { SharedSync.link(self.account, in: &$0, replica: "desk-t", now: Date()) }

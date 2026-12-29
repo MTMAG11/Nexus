@@ -27,7 +27,7 @@
         h('div', { class: 'title' }, r.url ? link(r.title, new URL(r.url, ctx.origin || 'https://x.invalid').href, { same: false }) : r.title),
         h('div', { class: 'small muted row' }, dot(r.courseColor), r.courseName, '·', dueLabel(r.due),
           r.submission === 'submitted' ? badge('Submitted (Schoology)', 'ok') : null, r.submission === 'late' ? badge('Submitted late (Schoology)', 'warn') : null,
-          root.NexusAssignments.labels(r).map(([t, kind]) => badge(t, kind)), note ? badge('Has note') : null)));
+          root.NexusAssignments.labels(r, ctx.settings.grades.hidden).map(([t, kind]) => badge(t, kind)), note ? badge('Has note') : null)));
   }
 
   function dashboard(ctx, params) {
@@ -66,12 +66,13 @@
 
   const addDays = (date, n) => { const [y, m, d] = date.split('-').map(Number); const t = new Date(y, m - 1, d + n); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
 
-  const MAIN_VIEWS = ['upcoming', 'overdue', 'review', 'completed', 'all'];
+  const MAIN_VIEWS = ['upcoming', 'starred', 'overdue', 'review', 'completed', 'all'];
 
   /** Rows under the day they fall on. Past work and long lists are not split into many tiny groups. */
-  function grouped(ctx, list, sort) {
+  function grouped(ctx, list, sort, lead) {
     const T = root.NexusViewsToday, today = A.nowKey(ctx.now, ctx.offset).slice(0, 10), groups = [];
     const name = (r) => {
+      if (sort === 'due' && lead && r.priority) return 'Prioritized';
       if (sort === 'course') return r.courseName;
       if (sort !== 'due') return '';
       if (!r.due) return 'No date';
@@ -96,10 +97,11 @@
     const go = (patch) => ctx.act.go('assignments', { ...p, ...patch }, true);
     const counts = A.counts(ctx.rows, ctx.now);
     const list = A.select(ctx.rows, { view: p.view, offset: ctx.offset, courseIds: p.courseId ? [p.courseId] : [], text: p.text }, p.sort, ctx.now);
+    if (p.view === 'upcoming' && p.sort === 'due') list.sort((a, b) => b.priority - a.priority);      // a stable sort: the rest keeps its order
     const shown = list.slice(0, 300);
     const body = !ctx.rows.length ? empty('Nothing has been collected from Schoology yet. Open Schoology and press Refresh.')
       : !list.length ? empty('Nothing matches. Try another view or clear the filters.')
-      : h('div', { class: 'ledger' }, grouped(ctx, shown, p.sort).map((g) => h('div', { class: 'grp' + (g.name === 'Today' ? ' hot' : '') + (g.name ? '' : ' plain') }, g.name ? h('h3', {}, g.name) : null,
+      : h('div', { class: 'ledger' }, grouped(ctx, shown, p.sort, p.view === 'upcoming').map((g) => h('div', { class: 'grp' + (g.name === 'Today' ? ' hot' : '') + (g.name ? '' : ' plain') }, g.name ? h('h3', {}, g.name) : null,
         h('ul', { class: 'list' }, g.rows.map((r) => root.NexusViewsToday.workRow(ctx, k, r, true, p.sort === 'due' ? g.name : ''))))));
     const tab = (id) => h('button', { type: 'button', 'aria-pressed': String(p.view === id), on: { click: () => go({ view: id }) } }, A.VIEWS[id].label, h('span', { class: 'n' }, ` ${counts[id]}`));
     const others = Object.keys(A.VIEWS).filter((id) => !MAIN_VIEWS.includes(id));

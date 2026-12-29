@@ -4,7 +4,7 @@ Settings › Data and privacy › **Export complete backup** saves one file to y
 
 ## What is in it
 Grade history and recorded grade changes (including readings set aside from a removed course link), grades you entered,
-GPA setup, grade scales and what-ifs, completion marks, notes, bookmarks, course names, colours, order and pictures
+GPA setup, grade scales and what-ifs, completion marks, prioritized (starred) assignments, notes, bookmarks, course names, colours, order and pictures
 (GIFs byte for byte), the school calendar and period choices, courses you excluded, settings, themes and the background
 picture. By default it holds the account that is signed in; tick the box to include other accounts saved in the browser.
 
@@ -23,6 +23,7 @@ to Schoology and let Nexus refresh once first; courses you excluded are only rem
 - Restoring adds what is missing and never deletes. Grade history from both sides is kept, without duplicates.
 - Where both have a value, you choose: keep this device's (the default; the newer note or grade wins) or use the file's.
 - Each account's records stay under that account and appear only when it is signed in. Restoring signs nobody in.
+- It never uncovers grades that are hidden on this device.
 - It never switches grade history off, or switches on the Desk link, notifications or internet pictures.
 - Everything is checked and then written in one step. If it does not fit or cannot be saved, nothing changes.
 

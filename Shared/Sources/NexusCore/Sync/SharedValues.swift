@@ -108,6 +108,8 @@ public enum SharedSync {
     /// 1: done marks. 2: also events and schedules. 3: also courses' looks, the active theme and presets. Earlier versions are still answered.
     public static let protocolVersion = 3
     public static let done = "done"
+    /// Prioritized: yes or no, on an assignment beside its done mark.
+    public static let star = "star"
     public static let maxValues = 50_000
     /// A stamp further ahead than this is refused: it would win over everything done for a long time.
     public static let maxFuture: Int64 = 86_400_000
@@ -131,8 +133,7 @@ public enum SharedSync {
         if DeviceSync.isOurs(v.key) { return DeviceSync.isValid(v) }
         guard v.key.hasPrefix("sgy:\(host)/"), v.key.utf8.count <= 260,
               v.field.range(of: "^[a-zA-Z]{1,40}$", options: .regularExpression) != nil else { return false }
-        if v.field == done, case .bool = v.value { return true }
-        if v.field == done { return false }
+        if v.field == done || v.field == star { if case .bool = v.value { return true }; return false }
         return (try? JSONEncoder().encode(v.value).count) ?? .max <= valueBytes
     }
 
@@ -192,16 +193,19 @@ public enum SharedSync {
 
     // MARK: Desk's data
 
-    private static func register(_ data: AppData, _ account: String) -> [String: SharedValue] {
-        Dictionary(data.sharedValues.filter { $0.account == account && $0.field == done }.map { ($0.key, $0) },
+    private static func register(_ data: AppData, _ account: String, _ field: String = done) -> [String: SharedValue] {
+        Dictionary(data.sharedValues.filter { $0.account == account && $0.field == field }.map { ($0.key, $0) },
                    uniquingKeysWith: { a, _ in a })
     }
 
     /// Makes assignments agree with the stored values of the linked account.
     public static func project(_ data: inout AppData, keys: Set<String>? = nil) {
         guard let account = data.syncLink?.account.scope else { return }
-        let values = register(data, account)
+        let values = register(data, account), stars = register(data, account, star)
         for (key, i) in index(data) where keys?.contains(key) != false {
+            if let s = stars[key], case .bool(let on) = s.value, Star.stays(data.assignments[i].priorityDay) != on {
+                data.assignments[i].priorityDay = on ? max(Date(timeIntervalSince1970: Double(s.at.ms) / 1000), Star.lasting.instant(minute: 12 * 60, in: Calendar.current.timeZone)) : nil
+            }
             guard let entry = values[key], case .bool(let isDone) = entry.value,
                   data.assignments[i].isCompleted != isDone else { continue }
             if isDone {
@@ -229,7 +233,7 @@ public enum SharedSync {
         guard before.assignments != data.assignments else { return }
         var was: [UUID: Assignment] = [:]
         for a in before.assignments { was[a.id] = a }
-        let values = register(data, account)
+        let values = register(data, account), stars = register(data, account, star)
         let had = index(before)
         newest = data.sharedValues.map(\.at).max()
         var changed: [WireValue] = []
@@ -240,6 +244,12 @@ public enum SharedSync {
             // New to sharing: just imported, restored, given its number, or no longer a duplicate.
             let isNew = had[key].map { before.assignments[$0].id != a.id } ?? true
             if !isNew, old == a { continue }
+            let starred = Star.stays(a.priorityDay)
+            if isNew, let s = stars[key] { if case .bool = s.value { arrived.insert(key) } }
+            else if starred != (isNew ? false : Star.stays(old?.priorityDay)), stars[key]?.value != .bool(starred) {
+                let at = nextStamp(after: newest, by: replica, now: now); newest = at
+                changed.append(WireValue(key: key, field: star, value: .bool(starred), at: at))
+            }
             if isNew, let entry = values[key] {
                 // A record that has only now appeared takes the decision already made about this work.
                 if case .bool = entry.value { arrived.insert(key) }
@@ -257,14 +267,16 @@ public enum SharedSync {
         if !arrived.isEmpty { project(&data, keys: arrived) }
     }
 
-    /// The marks Desk already has, stamped with when they were made. Only "done": a missing mark says nothing.
+    /// The marks Desk already has, stamped with when they were made. Only what is set: a missing mark says nothing.
     /// Work marked under a different account is left out, so one person's marks never reach another.
     public static func enrolment(_ data: AppData, account: String, replica: String) -> [WireValue] {
         let others = Set(data.sharedValues.filter { $0.account != account }.map(\.key))
-        return index(data).sorted { $0.key < $1.key }.compactMap { key, i in
-            let a = data.assignments[i]
-            guard let completed = a.completedAt, a.completionOrigin != .imported, !others.contains(key) else { return nil }
-            return WireValue(key: key, field: done, value: .bool(true), at: Stamp(ms: milliseconds(completed), by: replica))
+        return index(data).sorted { $0.key < $1.key }.flatMap { key, i -> [WireValue] in
+            let a = data.assignments[i]; guard !others.contains(key) else { return [] }
+            var out: [WireValue] = []
+            if let completed = a.completedAt, a.completionOrigin != .imported { out.append(WireValue(key: key, field: done, value: .bool(true), at: Stamp(ms: milliseconds(completed), by: replica))) }
+            if let day = a.priorityDay, Star.stays(day) { out.append(WireValue(key: key, field: star, value: .bool(true), at: Stamp(ms: max(0, milliseconds(day)), by: replica))) }
+            return out
         }
     }
 
@@ -286,7 +298,9 @@ public enum SharedSync {
     static func enrolMissing(_ data: inout AppData, account: SyncAccount, replica: String) {
         let known = Set(data.sharedValues.filter { $0.account == account.scope }.map(\.key))
         let all = enrolment(data, account: account.scope, replica: replica) + CalendarSync.enrolment(data, replica: replica) + LookSync.enrolment(data, replica: replica) + TaskSync.enrolment(data, replica: replica) + ProjectSync.enrolment(data, replica: replica) + DeviceSync.enrolment(data, replica: replica)
-        merge(&data.sharedValues, all.filter { !known.contains($0.key) }, account: account.scope)
+        // An assignment's marks are known one by one: a star is not known because its done mark is.
+        let slots = Set(data.sharedValues.filter { $0.account == account.scope }.map { $0.key + "|" + $0.field })
+        merge(&data.sharedValues, all.filter { $0.key.hasPrefix("sgy:") ? !slots.contains($0.slot) : !known.contains($0.key) }, account: account.scope)
     }
 
     /// Applies what the extension sent. Returns false when it isn't for this copy of Desk.

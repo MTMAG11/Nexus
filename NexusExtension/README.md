@@ -53,6 +53,8 @@ store/          draft listing, permission justifications, privacy policy, releas
 
 ## Install the unpacked extension (development)
 
+0. If you use **Schoology Plus** or another extension that changes how Schoology looks, turn it off first on
+   `chrome://extensions` (its switch; no need to remove it). Two of them on the same pages overlap.
 1. In Chrome open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**, and select this
    folder (the one containing `manifest.json`). Only one unpacked copy can be loaded at a time (same ID).
 2. Open your Schoology home page, then the toolbar popup, and press **Refresh**. The welcome tour appears on the

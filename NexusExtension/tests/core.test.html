@@ -185,6 +185,15 @@ await NexusStore.create(upgraded).init(); check('running the migration again cha
 check('settings updates are validated', (await s1.setSettings({ mode: 'bogus', themeId: 'midnight' })).mode, 'enhanced');
 check('home panel switches and default art are validated', (await s1.setSettings({ dashboard: { off: ['week', 'week', 'nonsense', 7], defaultArt: 'javascript:x' } })).dashboard, NexusSettings.sanitize({ dashboard: { off: ['week'] } }).dashboard);
 await s1.setSettings({ dashboard: { off: [], defaultArt: '' } });
+{ const S = NexusSettings, day = (arrange) => S.sanitize({ dashboard: { layout: 'day', arrange } });
+  check('Home panels stand where they always did until one is moved', [S.arrangement(day({})), S.arrangement(S.sanitize({ dashboard: { layout: 'courses' } }))], [[['todo', 'courses'], ['week', 'grades']], [['courses'], ['todo', 'week', 'grades']]]);
+  const moved = S.movePanel(day({}), 'grades', 'up'), across = S.movePanel(day({ day: moved }), 'grades', 'across');
+  check('a panel goes up, and to the other column', [moved, across], [[['todo', 'courses'], ['grades', 'week']], [['todo', 'courses', 'grades'], ['week']]]);
+  check('the first cannot go further up', S.movePanel(day({}), 'todo', 'up')[0], ['todo', 'courses']);
+  check('a damaged arrangement still has every panel once', [S.arrangement(day({ day: [['grades', 'grades', 'x'], []] })), day({ day: 'x' }).dashboard.arrange], [[['grades', 'todo', 'courses'], ['week']], {}]);
+  check('grades are shown until hidden, and hiding is remembered as asked', [S.sanitize({}).grades, S.sanitize({ grades: { hidden: true, cards: false, display: 'letter' } }).grades], [{ display: 'original', hidden: false, cards: true }, { display: 'letter', hidden: true, cards: false }]);
+  check('hiding grades changes nothing about reading, history or sharing', (() => { const a = S.sanitize({ features: { gradeHistory: true, desk: true }, deskShare: { grades: true } }), b = S.merge(a, { grades: { hidden: true } }); return [b.features, b.deskShare, b.sync]; })(), (() => { const a = S.sanitize({ features: { gradeHistory: true, desk: true }, deskShare: { grades: true } }); return [a.features, a.deskShare, a.sync]; })());
+}
 { const d = NexusStore.emptyData();
   NexusOps.apply(d, 'assignArt', { art: { 10: 'aurora', 20: 'whale', 30: '../x', "bad id": 'aurora' } });
   NexusOps.apply(d, 'assignArt', { art: { 10: 'campfire', 40: 'ramen' } });
@@ -1006,12 +1015,31 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   d = await op('clearAll', {});
   check('erasing an account’s data sends nothing and turns sharing off', [d.shared.linked, d.shared.values], [false, {}]);
 
+  // stars travel as done marks do
+  await link();
+  d = await op('toggleComplete', { id: '6666', done: true }); d = await op('star', { id: '7777', on: true });
+  const lit = d.shared.values[key('7777') + '|star'];
+  check('a star is stamped as its own field and leaves done marks alone', [lit.v, Object.keys(d.starred), Object.keys(d.completed)], [true, ['7777'], ['6666']]);
+  d = await op('star', { id: '7777', on: false });
+  check('taking it off is stamped later', [d.shared.values[key('7777') + '|star'].v, Y.compare(d.shared.values[key('7777') + '|star'].at, lit.at) > 0, d.starred], [false, true, {}]);
+  { const other = NexusStore.emptyData(); other.shared.linked = true;
+    const far = Date.now() + 5000, wireStar = (value, ms) => ({ key: key('7777'), field: 'star', value, at: [ms, 0, 'desk-1'] });
+    Y.absorb(other, host, [wireStar(true, far)]); const on = Object.keys(other.starred); Y.absorb(other, host, [wireStar(false, far + 1)]);
+    check('a star made elsewhere arrives and goes again', [on, other.starred, other.completed], [['7777'], {}, {}]);
+    check('a star is yes or no', [Y.isValid(wireStar(true, 5), host, 10), Y.isValid(wireStar('x', 5), host, 10)], [true, false]); }
+  check('joining later sends the stars already here', Y.enrolment({ completed: {}, starred: { 1234: 77 } }, host, 'ext-1'), [{ key: key('1234'), field: 'star', value: true, at: [77, 0, 'ext-1'] }]);
+  await op('star', { id: '8888', on: true });
+  { const kept = await NexusBackup.read(JSON.stringify(NexusBackup.build(structuredClone(bag), { scope, everyAccount: false, product: 'x', manifest: 'y', now: 1 })));
+    check('a backup holds the stars', [Object.keys(kept.backup.accounts[0].data.starred), NexusBackup.summary(kept.backup, [], scope).accounts[0].counts.starred], [['8888'], 1]); }
+  check('an item given a new id keeps its star', (() => { const x = NexusStore.emptyData(); x.starred = { 5: 1 }; NexusOps.apply(x, 'adoptIds', { moves: [['5', '9']] }); return x.starred; })(), { 9: 1 });
+  d = await op('clearAll', {});
+
   // taking in the other side
   const data = NexusStore.emptyData(); data.shared.linked = true;
   const w = (id, value, ms, by = 'desk-1') => ({ key: key(id), field: 'done', value, at: [ms, 0, by] });
   Y.absorb(data, host, [w('1111', true, 10), w('4444', false, 10)]);
   check('what arrives becomes done marks, with nothing left to send', [Object.keys(data.completed), Y.pending(data.shared)], [['1111'], 0]);
-  Y.capture({ ...data, completed: {} , shared: data.shared }, { 1111: 10 }, host, 'ext-1', 50);
+  Y.capture({ ...data, completed: {} , shared: data.shared }, { completed: { 1111: 10 } }, host, 'ext-1', 50);
   data.completed = {};
   check('a change here is waiting until the other side shows it', Y.pending(data.shared), 1);
   check('an older answer neither undoes it nor counts as a conflict', [Y.absorb(data, host, [w('1111', true, 10)]), Object.keys(data.completed), Y.pending(data.shared)], [[], [], 1]);

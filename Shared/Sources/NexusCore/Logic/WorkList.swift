@@ -26,9 +26,18 @@ public struct WorkEntry: Identifiable, Equatable {
 
 public enum WorkListFilter: String, CaseIterable, Sendable { case all = "All", assignments = "Schoolwork", tasks = "My tasks", done = "Done" }
 
+/// Prioritized work. A star stays until it is taken off; done and handed-in work leaves the list with it still on, so an undo brings both back.
+/// Before 2026-12-29 a star was for one day. Those of earlier days had run out and do not come back.
+public enum Star {
+    static let lasting = LocalDate(year: 2026, month: 12, day: 29)
+    public static func isOn(_ day: Date?, now: Date, zone: TimeZone) -> Bool { day.map { let d = LocalDate($0, zone: zone); return d >= lasting || d == LocalDate(now, zone: zone) } ?? false }
+    /// The same without a day to compare with, for what travels between devices.
+    static func stays(_ day: Date?) -> Bool { day.map { LocalDate($0, zone: Calendar.current.timeZone) >= lasting } ?? false }
+}
+
 public struct WorkSection: Identifiable, Equatable {
     public enum Kind: String, CaseIterable, Sendable {
-        case starred = "Priorities", overdue = "Overdue", today = "Today", tomorrow = "Tomorrow", week = "Next 7 days", later = "Later"
+        case starred = "Prioritized", overdue = "Overdue", today = "Today", tomorrow = "Tomorrow", week = "Next 7 days", later = "Later"
         case undated = "No date", settled = "Handed in", past = "Check status", done = "Done"
     }
     public var kind: Kind
@@ -47,8 +56,8 @@ public enum WorkList {
         entries(data, data.assignments.filter { $0.deletedAt == nil && $0.isArchived }, [], now, calendar)
     }
     private static func entries(_ data: AppData, _ assignments: [Assignment], _ tasks: [TaskItem], _ now: Date, _ calendar: Calendar) -> [WorkEntry] {
-        let today = LocalDate(now, zone: calendar.timeZone), names = Dictionary(data.courses.map { ($0.id, $0.nickname ?? $0.name) }, uniquingKeysWith: { a, _ in a })
-        func starred(_ d: Date?) -> Bool { d.map { LocalDate($0, zone: calendar.timeZone) == today } ?? false }
+        let names = Dictionary(data.courses.map { ($0.id, $0.nickname ?? $0.name) }, uniquingKeysWith: { a, _ in a })
+        func starred(_ d: Date?) -> Bool { Star.isOn(d, now: now, zone: calendar.timeZone) }
         func day(_ d: Date?, _ t: Bool) -> LocalDate? { d.map { DueDate.day($0, hasTime: t, calendar: calendar) } }
         let school = assignments.map { a in
             WorkEntry(id: .assignment(a.id), title: a.title, due: a.dueDate, hasTime: a.hasTime, courseID: a.courseID, courseName: a.courseID.flatMap { names[$0] } ?? a.courseName, priority: a.priority,
@@ -74,8 +83,8 @@ public enum WorkList {
         }
         func kind(_ i: WorkEntry) -> WorkSection.Kind {
             if i.isDone { return .done }
-            if i.isStarred { return .starred }
             if i.isSettled { return .settled }
+            if i.isStarred { return .starred }
             if i.isOverdue { return .overdue }
             guard let day = i.day else { return .undated }
             let days = today.days(until: day)

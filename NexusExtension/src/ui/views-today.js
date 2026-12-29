@@ -114,7 +114,7 @@
     return t ? `${day}, ${t}` : day;
   }
 
-  function workRow(ctx, k, r, full, group) {
+  function workRow(ctx, k, r, full, group, flag) {
     const { h } = k;
     // Under a heading that names the day, the day is already said; only a time is left to add.
     const said = whenText(ctx, r);
@@ -125,19 +125,23 @@
         h('span', { class: 't' }, r.url ? h('a', { href: new URL(r.url, ctx.origin || 'https://x.invalid').href }, r.title) : r.title),
         h('span', { class: 'meta' }, h('span', { class: 'cname' }, h('span', { class: 'dot', 'aria-hidden': 'true' }), r.courseName), when ? h('span', {}, when) : null,
           full ? [r.submission === 'submitted' ? k.badge('Submitted (Schoology)', 'ok') : null, r.submission === 'late' ? k.badge('Submitted late (Schoology)', 'warn') : null,
-            A.labels(r).map(([t, kind]) => k.badge(t, kind)), ctx.data.notes[r.key] ? k.badge('Has note') : null]
-            : [r.official === 'missing' ? k.badge('Missing', 'bad') : null, r.discrepancy ? h('span', { class: 'badge warn', title: A.why(r) }, 'Check date') : null,
-              ctx.data.notes[r.key] ? k.badge('Has note') : null])));
+            A.labels(r, ctx.settings.grades.hidden).map(([t, kind]) => k.badge(t, kind)), ctx.data.notes[r.key] ? k.badge('Has note') : null]
+            : [r.official === 'missing' ? k.badge('Missing', 'bad') : flag && r.pastDue ? k.badge('Overdue', 'bad') : null, r.discrepancy ? h('span', { class: 'badge warn', title: A.why(r) }, 'Check date') : null,
+              ctx.data.notes[r.key] ? k.badge('Has note') : null])),
+      r.priority || r.starred || !(r.completedLocal || A.isFinished(r)) ? k.star(r, ctx.act.op) : null);
   }
 
   const ROOM = 14;    // rows the To Do panel shows before it sends you to Assignments
   /** Every unfinished thing, by when it is due. Course cards repeating some of it is intended: they answer "for this course". */
   function todoPanel(ctx, k) {
     const { h, btn, ico } = k; const today = todayKey(ctx);
-    const { late, upcoming } = openWork(ctx);
+    const work = openWork(ctx), rest = (r) => !r.priority;
+    // What the student prioritized stands first, whenever it is due, and is not repeated under its day.
+    const gold = ctx.rows.filter((r) => !r.courseHidden && r.priority).sort(A.SORTS.due);
+    const late = work.late.filter(rest), upcoming = work.upcoming.filter(rest);
     const week = addDays(today, 7), tomorrow = addDays(today, 1);
     const groups = [];
-    let room = ROOM;
+    let room = Math.max(6, ROOM - gold.length);
     const add = (name, list, opts = {}) => {
       if (!list.length) return;
       const shown = list.slice(0, Math.max(0, Math.min(room, opts.max || ROOM)));
@@ -153,10 +157,11 @@
     const done = ctx.rows.filter((r) => !r.courseHidden && r.completedLocal && !r.pastDue).sort(A.SORTS.due);
     const unsure = ctx.rows.filter((r) => !r.courseHidden && (r.state === 'unverified' || r.state === 'review')).length;
     const last = ctx.ui.lastDone && !ctx.ui.lastDone.courseId ? ctx.ui.lastDone : null;
-    const open = late.length + upcoming.length;
+    const open = gold.length + late.length + upcoming.length;
     const hidden = groups.reduce((n, g) => n + g.more, 0);
     return h('aside', { class: 'panel todo ledger', 'aria-label': 'To do' },
       h('div', { class: 'sechead' }, h('h2', {}, 'To do', open ? h('span', { class: 'count' }, String(open)) : null), btn('All assignments', () => ctx.act.go('assignments', { view: 'upcoming' }), { kind: 'quiet' })),
+      gold.length ? h('div', { class: 'grp gold' }, h('h3', {}, h('span', { class: 'starred', 'aria-hidden': 'true' }, ico('star', 12)), 'Prioritized'), h('ul', {}, gold.map((r) => workRow(ctx, k, r, false, '', true)))) : null,
       groups.filter((g) => g.list.length).map((g) => h('div', { class: 'grp' + (g.tone ? ' ' + g.tone : '') }, h('h3', {}, g.tone === 'bad' ? `${g.name} (${g.list.length + g.more})` : g.name),
         h('ul', {}, g.list.map((r) => workRow(ctx, k, r, false, g.name))))),
       hidden > 0 ? h('p', { class: 'quietline' }, btn(`${hidden} more in Assignments`, () => ctx.act.go('assignments', { view: late.length > 4 && hidden <= late.length - 4 ? 'overdue' : 'upcoming' }), { kind: 'quiet' })) : null,
@@ -198,9 +203,9 @@
     const rows = courses.map((c) => ({ c, g: G.brief(ctx, c.id) }));
     const known = rows.filter((x) => x.g.text !== '—'), unknown = rows.length - known.length;
     return h('section', { class: 'panel graderail', 'aria-label': 'Grades' },
-      h('div', { class: 'sechead' }, h('h2', {}, 'Grades'), btn('All grades', () => ctx.act.go('grades'), { kind: 'quiet' })),
+      h('div', { class: 'sechead' }, h('h2', {}, 'Grades'), h('span', { class: 'acts' }, k.eye(ctx), btn('All grades', () => ctx.act.go('grades'), { kind: 'quiet' }))),
       known.length ? h('ul', {}, known.map(({ c, g }) => h('li', { style: { '--c': c.color } }, h('button', { type: 'button', on: { click: () => ctx.act.go('grades', { courseId: c.id }) } },
-        h('span', { class: 'dot', 'aria-hidden': 'true' }), h('span', { class: 'n' }, c.name), G.spark(ctx, c, 56, 16), h('span', { class: 'v' + (g.derived ? ' derived' : ''), title: g.title }, g.text)))))
+        h('span', { class: 'dot', 'aria-hidden': 'true' }), h('span', { class: 'n' }, c.name), G.spark(ctx, c, 56, 16), h('span', { class: 'v' + (g.derived ? ' derived' : '') + (g.covered ? ' covered' : ''), title: g.title }, g.text)))))
         : h('p', { class: 'weeknote' }, 'No grades yet. They appear after Nexus has read your grade report.'),
       known.length && unknown ? h('p', { class: 'weeknote' }, `${plural(unknown, 'course')} with no grade yet.`) : null,
       known.some((x) => x.g.assumed) ? h('p', { class: 'weeknote', 'data-nx-scale-hint': '1' }, 'Dotted letters use a standard scale. ', btn('Set your grading scale', () => ctx.act.go('grades', { tab: 'scales' }), { kind: 'quiet' })) : null);
@@ -236,7 +241,7 @@
     }
     if (ctx.settings.dashboard.showGpa && ctx.settings.features.grades && !ctx.restricted) {
       const { calc } = root.NexusViewsGrades.gpaSummary(ctx, ctx.courseViews.filter((c) => !c.hidden));
-      if (calc.unweighted !== null) facts.push(fact(`GPA ${calc.unweighted.toFixed(2)}${calc.incomplete ? ' (incomplete)' : ''}`, () => ctx.act.go('grades', { tab: 'gpa' })));
+      if (calc.unweighted !== null) facts.push(fact(`GPA ${ctx.settings.grades.hidden ? '•••' : calc.unweighted.toFixed(2)}${calc.incomplete ? ' (incomplete)' : ''}`, () => ctx.act.go('grades', { tab: 'gpa' })));
     }
     const p = plan(ctx);
     if (!ctx.data.schedule && !(ctx.cal && root.NexusCalStore.active(ctx.cal).timetables.length)) facts.push(h('button', { type: 'button', class: 'fact add', on: { click: () => ctx.act.go('settings', { tab: 'schedule' }) } }, '+ Add your timetable'));
@@ -253,6 +258,7 @@
     return h('div', { class: 'pagehead' },
       h('div', {}, h('h1', {}, dateOf(todayKey(ctx), { weekday: 'long', month: 'long', day: 'numeric' })), h('div', { class: 'facts' }, facts)),
       h('div', { class: 'headacts' },
+        ctx.settings.features.grades && !ctx.restricted ? k.eye(ctx, true) : null,
         ctx.settings.features.search ? btn([ico('search', 16), 'Search'], () => ctx.act.go('search'), { title: 'Courses, assignments, files, bookmarks and notes' }) : null,
         btn([ico('palette', 16), 'Customize'], () => { if (ctx.env === 'page') { ctx.ui.lookOpen = !ctx.ui.lookOpen; ctx.act.rerender(); } else ctx.act.go('settings', { tab: 'appearance' }); }, { title: 'Look, home layout and panels' })));
   }
@@ -269,21 +275,25 @@
       a.length ? h('div', { class: 'maincol' }, a) : null, b.length ? h('div', { class: 'aside' }, b) : null);
   }
 
+  /** The panels that are on, in the two columns and the order the student gave them. `courses` differs between the layouts. */
+  function arranged(ctx, k, { courses }) {
+    const draw = { todo: () => todoPanel(ctx, k), week: () => weekPanel(ctx, k), grades: () => gradePanel(ctx, k), courses };
+    return root.NexusSettings.arrangement(ctx.settings).map((col) => col.map((id) => (id === 'courses' || on(ctx, id) ? draw[id]() : null)).filter(Boolean));
+  }
+
   /** Day Line: the school day leads, then what to do with your courses under it, and the week and grades alongside. */
   function today(ctx) {
     const k = make(ctx.doc); const { h } = k; const D = root.NexusViewsDashboard;
     const visible = ctx.courseViews.filter((c) => !c.hidden);
     const now = on(ctx, 'week') ? nowPanel(ctx, k) : null;
-    const todo = on(ctx, 'todo') ? todoPanel(ctx, k) : null;
-    const week = on(ctx, 'week') ? weekPanel(ctx, k) : null;
-    const grades = on(ctx, 'grades') ? gradePanel(ctx, k) : null;
+    const courses = () => [on(ctx, 'courses') || !visible.length ? h('section', { class: 'coursestrip', 'aria-label': 'Your courses' },
+      h('div', { class: 'sechead' }, h('h2', {}, 'Courses'), k.btn('Manage', () => ctx.act.go('courses'), { kind: 'quiet' })),
+      D.courseGrid(ctx, k, false)) : null,
+    D.hiddenList(ctx, k, ctx.courseViews.filter((c) => c.hidden))].filter(Boolean);
+    const [wide, narrow] = arranged(ctx, k, { courses });
     return h('div', { class: 'today' },
       root.NexusViewsSettings.whatsNew(ctx, k), topline(ctx, k), header(ctx, k), now,
-      columns(h, [todo,
-        on(ctx, 'courses') || !visible.length ? h('section', { class: 'coursestrip', 'aria-label': 'Your courses' },
-          h('div', { class: 'sechead' }, h('h2', {}, 'Courses'), k.btn('Manage', () => ctx.act.go('courses'), { kind: 'quiet' })),
-          D.courseGrid(ctx, k, false)) : null,
-        D.hiddenList(ctx, k, ctx.courseViews.filter((c) => c.hidden))], [week, grades]));
+      columns(h, wide, narrow));
   }
 
   /**
@@ -310,5 +320,5 @@
     return true;
   }
 
-  root.NexusViewsToday = { today, tick, header, topline, on, todoPanel, weekPanel, gradePanel, nowPanel, openWork, whenText, workRow, addDays, dateOf };
+  root.NexusViewsToday = { arranged, today, tick, header, topline, on, todoPanel, weekPanel, gradePanel, nowPanel, openWork, whenText, workRow, addDays, dateOf };
 })(globalThis);

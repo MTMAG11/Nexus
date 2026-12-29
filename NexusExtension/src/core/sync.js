@@ -47,10 +47,12 @@
   function isValid(w, host, now) {
     if (!isObject(w) || typeof w.key !== 'string' || w.key.length > 260 || !w.key.startsWith(`sgy:${host}/`)) return false;
     if (typeof w.field !== 'string' || !FIELD.test(w.field) || !isStamp(w.at) || w.at[0] > now + MAX_FUTURE) return false;
-    if (w.field === 'done') return typeof w.value === 'boolean';
+    if (w.field in MARKS) return typeof w.value === 'boolean';
     return w.value !== undefined && JSON.stringify(w.value).length <= VALUE_CHARS;
   }
 
+  // The marks on one assignment that are shared, and where each is kept here.
+  const MARKS = { done: 'completed', star: 'starred' };
   const slot = (w) => w.key + '|' + w.field;
 
   /** Keeps the newer of each. Order and repetition of what arrives make no difference. Returns `values`. */
@@ -76,47 +78,50 @@
     out.confirmed = out.linked && input.confirmed === true;
     if (isObject(input.values)) for (const [k, e] of Object.entries(input.values).slice(0, MAX_VALUES)) {
       if (!/^(sgy:[\w.-]+\/[\w/.-]{1,240}|crs:[\w.-]+\/\d{4,20}|app:look|pre:[\w-]{1,40})\|[a-zA-Z][a-zA-Z0-9:._ -]{0,63}$/.test(k) || !isObject(e) || !isStamp(e.at) || e.v === undefined) continue;
-      if (k.endsWith('|done') && typeof e.v !== 'boolean') continue;
+      if (/^sgy:.*\|(done|star)$/.test(k) && typeof e.v !== 'boolean') continue;
       out.values[k] = isStamp(e.base) ? { v: e.v, at: e.at, base: e.base } : { v: e.v, at: e.at };
     }
     return out;
   }
 
-  /** Makes the done marks agree with the stored values. */
+  /** Makes the done marks and stars agree with the stored values. */
   function project(data, host, changed) {
     for (const [k, e] of Object.entries(data.shared.values)) {
-      if (!k.endsWith('|done')) continue;
-      const id = idOf(k.slice(0, -5), host);
+      const cut = k.lastIndexOf('|'), field = k.slice(cut + 1), id = field in MARKS && idOf(k.slice(0, cut), host);
       if (!id) continue;
-      if (e.v === true) { if (!(id in data.completed)) data.completed[id] = e.at[0]; }
-      else delete data.completed[id];
+      const mine = data[MARKS[field]] = data[MARKS[field]] || {};
+      if (e.v === true) { if (!(id in mine)) mine[id] = e.at[0]; }
+      else delete mine[id];
     }
     // Courses' looks are applied only where the other side's value just won, so a restored backup is never undone by an older value.
     if (root.NexusLookSync && changed) root.NexusLookSync.projectCourses(data, data.shared.values, host, new Set([...changed].map((x) => x.slice(0, x.lastIndexOf('|')))));
   }
 
-  /** Stamps what was just ticked or unticked. `before` is the done marks as they were. */
+  /** Stamps what was just ticked, unticked or starred. `before` is { completed, starred } as they were. */
   function capture(data, before, host, replica, now) {
     if (!data.shared.linked) return;
     let seen = newest(data.shared.values);
     const changed = [];
-    for (const id of new Set([...Object.keys(before), ...Object.keys(data.completed)])) {
-      const is = id in data.completed;
-      const key = keyFor(host, id);
-      if ((id in before) === is || !key) continue;
-      const mine = data.shared.values[key + '|done'];
-      if (mine && mine.v === is) continue;
-      const at = nextStamp(seen, replica, now);
-      seen = at;
-      changed.push({ key, field: 'done', value: is, at });
+    for (const [field, name] of Object.entries(MARKS)) {
+      const was = before[name] || {}, have = data[name] || {};
+      for (const id of new Set([...Object.keys(was), ...Object.keys(have)])) {
+        const is = id in have;
+        const key = keyFor(host, id);
+        if ((id in was) === is || !key) continue;
+        const mine = data.shared.values[key + '|' + field];
+        if (mine && mine.v === is) continue;
+        const at = nextStamp(seen, replica, now);
+        seen = at;
+        changed.push({ key, field, value: is, at });
+      }
     }
     merge(data.shared.values, changed);
   }
 
-  /** The marks already here, stamped with when they were made. Only "done": a missing mark says nothing. */
-  const enrolment = (data, host, replica) => Object.entries(data.completed)
-    .map(([id, at]) => ({ key: keyFor(host, id), field: 'done', value: true, at: [Math.max(0, Math.round(Number(at)) || 0), 0, replica] }))
-    .filter((w) => w.key);
+  /** The marks already here, stamped with when they were made. Only what is set: a missing mark says nothing. */
+  const enrolment = (data, host, replica) => Object.entries(MARKS).flatMap(([field, name]) => Object.entries(data[name] || {})
+    .map(([id, at]) => ({ key: keyFor(host, id), field, value: true, at: [Math.max(0, Math.round(Number(at)) || 0), 0, replica] }))
+    .filter((w) => w.key));
 
   /**
    * Takes in what Nexus Desk has saved. Returns the marks where both sides had changed since they last agreed and

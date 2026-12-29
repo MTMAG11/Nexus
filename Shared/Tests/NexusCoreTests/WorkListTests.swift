@@ -22,9 +22,21 @@ final class WorkListTests: XCTestCase {
     func testEachThingIsInOneGroup() {
         let items = WorkList.items(data(), now: now, calendar: calendar)
         XCTAssertEqual(names(WorkList.groups(items, now: now, calendar: calendar)),
-                       ["Priorities": ["Star"], "Overdue": ["Late"], "Today": ["Lab", "Paper"], "Later": ["Far"], "No date": ["Someday"], "Handed in": ["Graded"]])
+                       ["Prioritized": ["Star"], "Overdue": ["Late"], "Today": ["Lab", "Paper"], "Later": ["Far"], "No date": ["Someday"], "Handed in": ["Graded"]])
         XCTAssertEqual(names(WorkList.groups(items, filter: .done, now: now, calendar: calendar)), ["Done": ["Done"]])
         XCTAssertEqual(names(WorkList.groups(items, filter: .tasks, now: now, calendar: calendar))["Today"], ["Paper"])
+    }
+    /// A star stays until it is taken off, and work that is done or handed in is not in the section.
+    func testAStarLastsAndLeavesTheSectionWhenTheWorkIsDone() {
+        var d = AppData(); let set = LocalDate(year: 2027, month: 1, day: 5).instant(minute: 720, in: zone), later = LocalDate(year: 2027, month: 1, day: 20).instant(minute: 600, in: zone)
+        func work(_ t: String) -> Assignment { var a = Assignment(title: t, dueDate: LocalDate(year: 2027, month: 1, day: 18).instant(minute: 600, in: zone), hasTime: true); a.priorityDay = set; return a }
+        var handed = work("Handed"); handed.school = SchoologyInfo(); handed.school?.grade = "9/10"
+        var done = work("Done"); done.completedAt = later
+        var old = work("Old"); old.priorityDay = LocalDate(year: 2026, month: 12, day: 1).instant(minute: 720, in: zone)
+        d.assignments = [work("Lab"), handed, done, old]
+        let g = names(WorkList.groups(WorkList.items(d, now: later, calendar: calendar), now: later, calendar: calendar))
+        XCTAssertEqual(g["Prioritized"], ["Lab"]); XCTAssertEqual(g["Handed in"], ["Handed"])
+        XCTAssertEqual(g.values.flatMap { $0 }.filter { $0 == "Lab" }.count, 1, "listed once")
     }
     func testSearchFindsTheCourseByItsNickname() {
         let items = WorkList.items(data(), now: now, calendar: calendar)

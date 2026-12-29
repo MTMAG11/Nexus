@@ -75,6 +75,12 @@ imported timetable; widths are durations; dashed blocks are lunch and breaks.
   keep their choice; new installs start on the Day Line. Layout is separate from theme.
 
 ## 3. Identity and layout
+- **Prioritized** leads To do, Assignments and a course's card in every product: a gold star at the end of a row, set and taken off by
+  one press. Starred work is listed there and not again below, keeps its date, course and Overdue word, and leaves when it is done or handed in.
+  The star stays until it is taken off. The gold is chosen per theme to reach 3:1; the word "Prioritized" always stands with it.
+- **Grades can be covered.** One eye (Home, Grades) covers every grade and GPA in Nexus on this device until pressed again. It is about who
+  can see the screen: reading, history and sharing are other switches and never change with it. Covered is `•••`, never an empty place.
+- **Home panels can be moved** (Settings, Workspace) up, down and to the other column. The standard places are kept for whoever never moves one.
 - **Home panels** (`ui/views-today.js`): header with today's date and a line of facts you can click; school day; **To do**
   (every unfinished assignment, grouped Missing or overdue, Today, Tomorrow, This week, Later); Next 7 days; Grades;
   Courses. Both layouts are built from these.

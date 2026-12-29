@@ -8,6 +8,8 @@
   const FEATURES = ['navigation', 'courseAppearance', 'assignments', 'search', 'bookmarks', 'notes', 'grades', 'gradeHistory', 'notifications', 'desk'];
   const SECTIONS = ['upcoming', 'overdue', 'recentGrades', 'courses', 'bookmarks', 'recent'];
   const PANELS = ['todo', 'week', 'grades', 'courses'];
+  // Where the panels stand until the student moves one: [wide column, narrow column]. Courses First keeps the courses in the wide one.
+  const ARRANGED = { day: [['todo', 'courses'], ['week', 'grades']], courses: [['courses'], ['todo', 'week', 'grades']] };
 
   const DEFAULTS = Object.freeze({
     v: 1,
@@ -29,11 +31,12 @@
     features: { navigation: true, courseAppearance: true, assignments: true, search: true, bookmarks: true, notes: true, grades: true,
       gradeHistory: false, notifications: false, desk: false },
     deskShare: { grades: false },     // what is shown to Nexus Desk beyond done marks and looks. Off until the student turns it on.
-    dashboard: { layout: '', order: SECTIONS, hidden: [], density: 'comfortable', coverHeight: 112, off: [], defaultArt: '', showCodes: false, showGpa: false, showPeriod: true },
+    dashboard: { layout: '', order: SECTIONS, hidden: [], density: 'comfortable', coverHeight: 112, off: [], defaultArt: '', showCodes: false, showGpa: false, showPeriod: true, arrange: {} },   // arrange: { day | courses: [[wide], [narrow]] }, only once a panel was moved
     nav: { hidden: [], layout: 'full' },          // layout: full | compact | hidden. It changes nothing about the look.
     notifications: { hideValues: true },
     gpa: { levels: { honors: 0.5, ap: 1 } },
-    grades: { display: 'original' },    // original | percent | letter | both: how grades look, nothing more
+    grades: { display: 'original', hidden: false, cards: true },    // display: original | percent | letter | both. hidden: covered on every Nexus screen; cards: shown on course cards. How grades look, nothing more: reading, history and sharing go on
+    clashSeen: false,         // the note about another extension that also restyles Schoology was dismissed
     sync: { auto: true, index: true, timeZone: '' },   // auto: look for courses and recent work when Schoology opens; index: slowly read older materials in the background
     images: { remote: false, animate: 'system', covers: 'everywhere' },   // remote: pictures from the internet are off until the student allows them
     page: { rounded: true, zoom: 1, schoolLogo: false },   // how Schoology's own pages are dressed in Enhanced and Redesigned
@@ -42,6 +45,24 @@
   });
 
   const clone = (v) => JSON.parse(JSON.stringify(v));
+
+  /** A stored arrangement with every panel in it exactly once, or null. A panel it does not know of stands where it always did. */
+  function arranged(input, layout) {
+    if (!Array.isArray(input) || input.length !== 2 || !input.every(Array.isArray)) return null;
+    const seen = new Set(), out = input.map((col) => col.filter((id) => PANELS.includes(id) && !seen.has(id) && seen.add(id)));
+    ARRANGED[layout].forEach((col, i) => { for (const id of col) if (!seen.has(id)) { seen.add(id); out[i].push(id); } });
+    return out;
+  }
+  /** The Home panels in their two columns, as the student left them. */
+  const arrangement = (settings) => { const l = homeLayout(settings); return (settings.dashboard.arrange[l] || ARRANGED[l]).map((col) => [...col]); };
+  /** The arrangement after one panel went up, down or to the other column. */
+  function movePanel(settings, id, how) {
+    const a = arrangement(settings), c = a[0].includes(id) ? 0 : 1, at = a[c].indexOf(id);
+    if (at < 0) return a;
+    a[c].splice(at, 1);
+    if (how === 'across') a[1 - c].push(id); else a[c].splice(U.clamp(at + (how === 'up' ? -1 : 1), 0, a[c].length), 0, id);
+    return a;
+  }
 
   function sanitize(input) {
     const s = U.isObject(input) ? input : {};
@@ -85,6 +106,7 @@
       if (Array.isArray(s.dashboard.hidden)) out.dashboard.hidden = [...new Set(s.dashboard.hidden.filter((k) => SECTIONS.includes(k)))];
       // home panels you have switched off, and whether courses without a picture get artwork ('') or colour lines
       if (Array.isArray(s.dashboard.off)) out.dashboard.off = [...new Set(s.dashboard.off.filter((x) => PANELS.includes(x)))];
+      if (U.isObject(s.dashboard.arrange)) for (const l of Object.keys(ARRANGED)) { const a = arranged(s.dashboard.arrange[l], l); if (a && JSON.stringify(a) !== JSON.stringify(ARRANGED[l])) out.dashboard.arrange[l] = a; }
       if (s.dashboard.defaultArt === 'lines') out.dashboard.defaultArt = 'lines';
       if (['compact', 'comfortable'].includes(s.dashboard.density)) out.dashboard.density = s.dashboard.density;
       if (Number.isFinite(s.dashboard.coverHeight)) out.dashboard.coverHeight = Math.min(320, Math.max(60, Math.round(s.dashboard.coverHeight)));
@@ -98,7 +120,11 @@
     if (U.isObject(s.gpa) && U.isObject(s.gpa.levels)) {
       for (const [k, v] of Object.entries(s.gpa.levels)) if (/^[a-z0-9]{1,12}$/i.test(k) && U.num(v) !== null) out.gpa.levels[k] = U.clamp(v, 0, 2);
     }
-    if (U.isObject(s.grades) && ['original', 'percent', 'letter', 'both'].includes(s.grades.display)) out.grades.display = s.grades.display;
+    if (U.isObject(s.grades)) {
+      if (['original', 'percent', 'letter', 'both'].includes(s.grades.display)) out.grades.display = s.grades.display;
+      out.grades.hidden = s.grades.hidden === true; out.grades.cards = s.grades.cards !== false;
+    }
+    out.clashSeen = s.clashSeen === true;
     if (U.isObject(s.graph)) {
       const g = s.graph;
       if (typeof g.course === 'string' && /^(all|[\w-]{1,40})?$/.test(g.course)) out.graph.course = g.course;
@@ -157,5 +183,5 @@
     redesigned: ['Redesigned', 'Nexus adds a navigation bar and a course-card dashboard, and a header on course and assignment pages. Schoology’s own pages stay underneath, and the original is one click away.'],
   };
 
-  root.NexusSettings = { MODES, MODE_INFO, FEATURES, SECTIONS, DEFAULTS, sanitize, merge, active, homeLayout };
+  root.NexusSettings = { MODES, MODE_INFO, FEATURES, SECTIONS, DEFAULTS, sanitize, merge, active, homeLayout, arrangement, movePanel };
 })(globalThis);

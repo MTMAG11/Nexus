@@ -13,6 +13,12 @@ public struct ExternalEvent: Identifiable, Equatable, Sendable {
     public var location: String
     public var notes: String
     public var editable: Bool
+    /// The same event on another clock. Apple gives an all-day event as the device's midnights; it is a date, so it is the same date on any clock.
+    public func onClock(_ shown: TimeZone, device: TimeZone) -> ExternalEvent {
+        guard allDay else { return self }
+        var e = self; let first = LocalDate(start, zone: device), last = LocalDate(max(start, end.addingTimeInterval(-1)), zone: device)
+        e.start = first.instant(minute: 0, in: shown); e.end = last.adding(days: 1).instant(minute: 0, in: shown); return e
+    }
     /// One of a repeating series in its own calendar.
     public var repeats = false
     public init(id: String, title: String, start: Date, end: Date, allDay: Bool, calendarID: String = "", calendarName: String = "",

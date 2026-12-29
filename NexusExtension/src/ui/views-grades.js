@@ -44,6 +44,10 @@
       btn('Refresh', () => ctx.act.grades(true), { kind: 'quiet', disabled: !!running, aria: 'Refresh grades from Schoology' }));
   }
 
+  /** What stands where grades would, while the student has them hidden. */
+  const coveredCard = (ctx, k) => k.h('div', { class: 'card gradescovered', 'data-nx-covered': '1' }, k.h('div', {}, k.h('h2', {}, 'Grades are hidden'), k.h('p', { class: 'small muted' }, 'Nexus still reads them and keeps your history.')),
+    k.btn([k.ico('eye', 16), ' Show grades'], () => ctx.act.settings({ grades: { hidden: false } }), { kind: 'primary' }));
+
   function grades(ctx, params) {
     const k = make(ctx.doc); const { h, tabs, empty } = k;
     const courses = ctx.courseViews.filter((c) => !c.hidden);
@@ -51,6 +55,7 @@
     const go = (t, extra) => ctx.act.go('grades', { ...(extra || {}), tab: t });
     let body;
     if (!courses.length && tab !== 'scales') body = empty('No courses have been collected yet. Open Schoology and Nexus will find them.');
+    else if (ctx.settings.grades.hidden && tab !== 'scales') body = coveredCard(ctx, k);
     else if (tab === 'course') body = courseTab(ctx, k, courses, params);
     else if (tab === 'insights') body = insightsTab(ctx, k, courses, params);
     else if (tab === 'gpa') body = gpaTab(ctx, k, courses);
@@ -59,7 +64,7 @@
     else body = overview(ctx, k, courses, go);
     if (!ctx.ui.gradesAsked) { ctx.ui.gradesAsked = true; ctx.act.grades(false); }
     return h('div', { class: 'stack' },
-      h('div', { class: 'head' }, h('div', {}, h('h1', {}, 'Grades', k.help('Grades are Schoology’s unless marked. A letter shown beside a Schoology percentage follows your grading scale.')), reportStatus(ctx, k)), h('label', { class: 'small row' }, 'Show grades as ', h('select', { 'aria-label': 'Show grades as', on: { change: (e) => ctx.act.settings({ grades: { display: e.target.value } }) } }, B.DISPLAYS.map(([v, t]) => h('option', { value: v, selected: v === ctx.settings.grades.display }, t))))),
+      h('div', { class: 'head' }, h('div', {}, h('h1', {}, 'Grades', k.help('Grades are Schoology’s unless marked. A letter shown beside a Schoology percentage follows your grading scale.')), reportStatus(ctx, k)), ctx.settings.grades.hidden ? null : h('div', { class: 'row' }, k.eye(ctx, true), h('label', { class: 'small row' }, 'Show grades as ', h('select', { 'aria-label': 'Show grades as', on: { change: (e) => ctx.act.settings({ grades: { display: e.target.value } }) } }, B.DISPLAYS.map(([v, t]) => h('option', { value: v, selected: v === ctx.settings.grades.display }, t)))))),
       tabs(TABS, TABS.some(([id]) => id === tab) ? tab : 'overview', (t) => go(t, t === 'course' || t === 'history' || t === 'insights' ? { courseId: params && params.courseId } : {}), 'Grades sections'), body);
   }
 
@@ -730,6 +735,7 @@
   function brief(ctx, courseId) {
     const off = officialOf(ctx, courseId);
     if (!off) return { text: '—', title: 'No official grade yet' };
+    if (ctx.settings.grades.hidden) return { text: '•••', covered: true, title: 'Hidden' };
     // Percentage and letter together ("97% – A"): Schoology's own where it reported them, a letter from your scale otherwise.
     const p = B.pair(off, ctx.settings.grades && ctx.settings.grades.display, gpaState(ctx));
     return { text: p.text, derived: p.derived, assumed: p.assumed, title: [sourceLabel(off), p.note].filter(Boolean).join('. ') || null };
@@ -737,7 +743,7 @@
   /** The recorded course-total readings as a tiny line; nothing when there are fewer than two. */
   function spark(ctx, c, w, hgt) {
     const list = ((ctx.settings.features.gradeHistory && ctx.data.gradeHistory) || []).filter((e) => e.c === c.id && !e.p && Number.isFinite(e.pct)).slice(-20);
-    if (list.length < 2) return ctx.doc.createElement('span');
+    if (list.length < 2 || ctx.settings.grades.hidden) return ctx.doc.createElement('span');
     const lo = Math.min(...list.map((e) => e.pct)) - 1, hi = Math.max(...list.map((e) => e.pct)) + 1;
     const NS = 'http://www.w3.org/2000/svg';
     const svg = ctx.doc.createElementNS(NS, 'svg'), line = ctx.doc.createElementNS(NS, 'polyline');

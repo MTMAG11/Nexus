@@ -28,6 +28,10 @@
       "local": [ { "key": "sgy:a.schoology.com/a/1111", "field": "done", "value": true, "at": [1000, 0, "desk-1"] } ],
       "incoming": [ { "key": "sgy:a.schoology.com/a/1111", "field": "later", "value": { "text": "x", "tags": [1, 2], "none": null }, "at": [500, 0, "ext-1"] } ],
       "expect": [ { "key": "sgy:a.schoology.com/a/1111", "field": "done", "value": true, "at": [1000, 0, "desk-1"] },
-                  { "key": "sgy:a.schoology.com/a/1111", "field": "later", "value": { "text": "x", "tags": [1, 2], "none": null }, "at": [500, 0, "ext-1"] } ] }
+                  { "key": "sgy:a.schoology.com/a/1111", "field": "later", "value": { "text": "x", "tags": [1, 2], "none": null }, "at": [500, 0, "ext-1"] } ] },
+    { "name": "a star and a done mark on one assignment are two values, each with its own newest",
+      "local": [ { "key": "sgy:a.schoology.com/a/1111", "field": "done", "value": true, "at": [1000, 0, "desk-1"] }, { "key": "sgy:a.schoology.com/a/1111", "field": "star", "value": true, "at": [3000, 0, "desk-1"] } ],
+      "incoming": [ { "key": "sgy:a.schoology.com/a/1111", "field": "star", "value": false, "at": [2000, 0, "ext-1"] }, { "key": "sgy:a.schoology.com/a/1111", "field": "done", "value": false, "at": [2000, 0, "ext-1"] } ],
+      "expect": [ { "key": "sgy:a.schoology.com/a/1111", "field": "done", "value": false, "at": [2000, 0, "ext-1"] }, { "key": "sgy:a.schoology.com/a/1111", "field": "star", "value": true, "at": [3000, 0, "desk-1"] } ] }
   ]
 }

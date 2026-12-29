@@ -11,6 +11,11 @@
       if (!ID.test(String(id))) return;
       if (done) d.completed[id] = Date.now(); else delete d.completed[id];
     },
+    /** Prioritized: it stands first in To do until it is done or the star is taken off. Handing it in or ticking it does not remove the star. */
+    star(d, { id, on }) {
+      if (!ID.test(String(id))) return;
+      if (on) d.starred[id] = d.starred[id] || Date.now(); else delete d.starred[id];
+    },
     setNote(d, { key, text }) {
       if (!itemKey(key)) return;
       const t = String(text ?? '').slice(0, root.NexusStore.LIMITS.noteChars);
@@ -121,6 +126,7 @@
     clearHistory(d) { d.history = []; d.seenGrades = {}; },        // grade history has its own button
     clearSims(d) { d.sims = {}; },
     clearCompleted(d) { d.completed = {}; },
+    clearStarred(d) { d.starred = {}; },
     clearAll(d) { Object.assign(d, root.NexusStore.emptyData()); },
     recordChanges(d, { found }) { if (Array.isArray(found)) d.gradeChanges = root.NexusInsights.record(d.gradeChanges, found); },
     /** Moves what you made about an item to the id it has now. Never writes over something already there. */
@@ -128,7 +134,7 @@
       let moved = 0;
       const move = (map, from, to) => { if (map && from in map && !(to in map)) { map[to] = map[from]; delete map[from]; moved++; } };
       for (const [from, to] of Array.isArray(moves) ? moves : []) {
-        move(d.completed, from, to); move(d.seenGrades, from, to); move(d.notes, 'a:' + from, 'a:' + to);
+        move(d.completed, from, to); move(d.starred, from, to); move(d.seenGrades, from, to); move(d.notes, 'a:' + from, 'a:' + to);
         for (const cfg of Object.values(d.gradeConfig)) move(cfg.assignCat, from, to);
         for (const list of Object.values(d.sims)) for (const sim of list) {
           move(sim.changes, from, to);

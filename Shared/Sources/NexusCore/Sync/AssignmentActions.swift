@@ -158,6 +158,7 @@ public enum AssignmentActions {
         if !other.notes.isEmpty { keep.notes = [keep.notes, other.notes].filter { !$0.isEmpty }.joined(separator: "\n\n") }
         keep.priority = max(keep.priority, other.priority)
         keep.completedAt = keep.completedAt ?? other.completedAt
+        keep.priorityDay = keep.priorityDay ?? other.priorityDay
         if other.archivedAt == nil { keep.archivedAt = nil }
         data.assignments[k] = keep
         if clash {

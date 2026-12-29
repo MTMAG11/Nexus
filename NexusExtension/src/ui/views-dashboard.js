@@ -99,11 +99,11 @@
   function cardTasks(ctx, k, c) {
     const { h } = k;
     const mine = ctx.rows.filter((r) => r.courseId === c.id && !r.pastDue);
-    const open = mine.filter((r) => r.state === 'upcoming').sort(A.SORTS.due).slice(0, 2);
+    const open = mine.filter((r) => r.state === 'upcoming').sort((a, b) => b.priority - a.priority || A.SORTS.due(a, b)).slice(0, 2);
     const done = mine.filter((r) => r.completedLocal).sort(A.SORTS.due).slice(0, 8);
     const set = (r, v) => { ctx.ui.lastDone = v ? { id: r.id, courseId: c.id, title: r.title } : null; return ctx.act.op('toggleComplete', { id: r.id, done: v }); };
     const line = (r, isDone) => h('li', { class: isDone ? 'done' : '' },
-      h('input', { type: 'checkbox', checked: isDone, 'aria-label': (isDone ? 'Mark not done: ' : 'Mark done: ') + r.title, title: 'Your own mark. This does not submit anything to Schoology.', on: { change: (e) => set(r, e.target.checked) } }),
+      h('input', { type: 'checkbox', checked: isDone, 'aria-label': (isDone ? 'Mark not done: ' : 'Mark done: ') + r.title, title: 'Your own mark. This does not submit anything to Schoology.', on: { change: (e) => set(r, e.target.checked) } }), r.priority ? h('span', { class: 'starred', title: 'Prioritized' }, k.ico('star', 13)) : null,
       h('span', { class: 't' }, r.url ? h('a', { href: r.url, title: r.title }, r.title) : r.title), h('span', { class: 'when' }, root.NexusViewsToday.whenText(ctx, r).replace(/^\w+, (?=\w{3} \d)/, '')));
     const last = ctx.ui.lastDone && ctx.ui.lastDone.courseId === c.id ? ctx.ui.lastDone : null;
     return h('div', { class: 'stack', style: { gap: '4px' } },
@@ -137,7 +137,7 @@
     const nd = nextDue(ctx, c.id);
     const open = ctx.ui.cardMenu === c.id;
     const mats = courseUrl(ctx, c.id, 'materials');
-    const grade = ctx.settings.features.grades && !ctx.restricted ? root.NexusViewsGrades.brief(ctx, c.id) : null;
+    const grade = ctx.settings.features.grades && ctx.settings.grades.cards && !ctx.restricted ? root.NexusViewsGrades.brief(ctx, c.id) : null;
     const art = artFor(ctx, c), pictured = !!(c.cover || art);      // the icon never sits on a picture
     const always = ctx.settings.images.animate === 'always';
     const play = (on) => {
@@ -173,7 +173,7 @@
         c.icon && !pictured ? h('span', { class: 'glyph', 'aria-hidden': 'true' }, c.icon) : null),
       h('div', { class: 'cbody' },
         h('div', { class: 'ctitle' }, h('h3', {}, c.icon && pictured ? h('span', { class: 'cicon', 'aria-hidden': 'true' }, c.icon) : null, mats ? h('a', { href: mats }, c.name) : c.name),
-          grade && grade.text !== '—' ? h('a', { class: 'gradepill' + (grade.derived ? ' derived' : ''), href: hrefFor(ctx, 'grades', { courseId: c.id }), title: grade.title || 'Grade' }, grade.text) : null),
+          grade && grade.text !== '—' ? h('a', { class: 'gradepill' + (grade.derived ? ' derived' : '') + (grade.covered ? ' covered' : ''), href: hrefFor(ctx, 'grades', { courseId: c.id }), title: grade.title || 'Grade' }, grade.text) : null),
         c.nickname ? h('p', { class: 'small muted' }, 'Schoology: ' + c.original) : (c.section && ctx.settings.dashboard.showCodes ? h('p', { class: 'small muted' }, c.section) : null),
         manage ? h('p', { class: 'next small muted' }, nd.next ? `${nd.next.title} · ${dueLabel(nd.next.due)}` : 'Nothing due') : cardTasks(ctx, k, c),
         nd.week > (manage ? 1 : 2) || nd.past ? h('div', { class: 'row' }, nd.week > (manage ? 1 : 2) ? badge(`${nd.week} due this week`) : null, nd.past ? badge(`${nd.past} past due`, 'bad') : null) : null),
@@ -191,11 +191,11 @@
     const { h, btn } = k;
     if (!ctx.settings.dashboard.showGpa || !ctx.settings.features.grades || ctx.restricted) return null;
     const { cfg, calc } = root.NexusViewsGrades.gpaSummary(ctx, ctx.courseViews.filter((c) => !c.hidden));
-    const value = (n) => (n === null ? '—' : n.toFixed(2));
+    const value = (n) => (n === null ? '—' : ctx.settings.grades.hidden ? '•••' : n.toFixed(2));
     const unlinked = (ctx.report && ctx.report.unmatched.length) || 0;
     const figure = (label, n) => h('div', {}, h('div', { class: 'big' }, value(n)), h('div', { class: 'small muted' }, label));
     return h('aside', { class: 'card gpapanel', 'aria-label': 'GPA' },
-      h('h2', {}, 'GPA', btn('Details', () => ctx.act.go('grades', { tab: 'gpa' }), { kind: 'quiet', aria: 'Open the GPA calculator' })),
+      h('h2', {}, 'GPA', h('span', { class: 'acts' }, k.eye(ctx), btn('Details', () => ctx.act.go('grades', { tab: 'gpa' }), { kind: 'quiet', aria: 'Open the GPA calculator' }))),
       h('div', { class: 'row' }, figure(cfg.weighted ? 'Unweighted' : 'Calculated by Nexus', calc.unweighted), cfg.weighted ? figure('Weighted', calc.weighted) : null),
       h('p', { class: 'small muted' }, calc.unweighted === null ? 'No course has a grade to count yet.'
         : `${cfg.period || 'All courses'} · ${calc.counted} of ${calc.eligible} courses counted${cfg.weighted ? ' · calculated by Nexus' : ''}`),
@@ -217,11 +217,12 @@
     const T = root.NexusViewsToday;
     if (root.NexusSettings.homeLayout(ctx.settings) === 'day') return T.today(ctx);
     const k = make(ctx.doc); const { h } = k;
-    const side = [gpaPanel(ctx, k), T.on(ctx, 'todo') ? T.todoPanel(ctx, k) : null, T.on(ctx, 'week') ? T.weekPanel(ctx, k) : null, T.on(ctx, 'grades') ? T.gradePanel(ctx, k) : null].filter(Boolean);
+    const [wide, narrow] = T.arranged(ctx, k, { courses: () => h('div', { class: 'stack' }, courseGrid(ctx, k, false), hiddenList(ctx, k, ctx.courseViews.filter((c) => c.hidden))) });
+    const side = [gpaPanel(ctx, k), ...narrow].filter(Boolean);
     return h('div', { class: 'coursesfirst' }, root.NexusViewsSettings.whatsNew(ctx, k), T.topline(ctx, k), T.header(ctx, k),
       T.on(ctx, 'week') ? T.nowPanel(ctx, k) : null,
       h('div', { class: 'dash' + (side.length ? '' : ' wide') },
-        h('div', { class: 'stack' }, courseGrid(ctx, k, false), hiddenList(ctx, k, ctx.courseViews.filter((c) => c.hidden))),
+        h('div', { class: 'stack' }, wide),
         side.length ? h('div', { class: 'stack dashside' }, side) : null));
   }
 

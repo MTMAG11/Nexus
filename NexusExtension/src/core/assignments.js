@@ -241,6 +241,7 @@
       // Listed under Schoology's Overdue, and not about a deadline since moved later. It stays so until something says otherwise.
       const officialOverdue = !!i.overdueAt;
       const completedLocal = !!(d.completed || {})[i.schoologyId];
+      const starred = !!(d.starred || {})[i.schoologyId];
       const { status, conflict } = officialOfItem(i, e);
       const state = stateOf({ official: status, deadline, completedLocal, officialOverdue, instant: dl.instant, i });
       return {
@@ -256,7 +257,7 @@
         deadline,                                    // 'future' | 'past' | 'none': from the clock only
         pastDue: state === 'overdue' || state === 'missing',     // confirmed only
         discrepancy: officialOverdue && deadline === 'future' && !FINISHED.includes(status),
-        completedLocal, seenAt: i.seenAt || 0,
+        completedLocal, starred, priority: starred && !completedLocal && state !== 'finished' && state !== 'done', seenAt: i.seenAt || 0,     // priority: starred and still to do
       };
     };
     const out = [];
@@ -300,6 +301,7 @@
 
   const VIEWS = {
     upcoming: { label: 'Upcoming', test: (r) => r.state === 'upcoming' },
+    starred: { label: 'Prioritized', test: (r) => r.priority },
     today: { label: 'Due today', test: (r, now, off) => !!r.due && r.due.date === todayDate(now, off) },
     overdue: { label: 'Missing or overdue', test: (r) => r.pastDue },
     review: { label: 'Check status', test: (r) => r.state === 'unverified' || r.state === 'review' || !!r.conflict || r.discrepancy },
@@ -312,8 +314,8 @@
     all: { label: 'All', test: () => true },
   };
 
-  /** The few words shown beside a row: [text, kind]. Every screen uses these. */
-  function labels(r) {
+  /** The few words shown beside a row: [text, kind]. Every screen uses these. `covered`: the student has hidden grades. */
+  function labels(r, covered) {
     const out = [];
     if (r.official === 'missing') out.push(['Missing', 'bad']);
     else if (r.state === 'overdue') out.push(['Overdue', 'bad']);
@@ -322,7 +324,7 @@
     else if (r.official === 'late') out.push(['Submitted late', 'ok']);
     else if (r.official === 'submitted') out.push(['Submitted', 'ok']);
     else if (r.state === 'unverified') out.push(['Status not known', '']);
-    if (r.grade && r.official !== 'exempt') out.push(['Grade: ' + r.grade, '']);
+    if (r.grade && r.official !== 'exempt') out.push([covered ? 'Graded' : 'Grade: ' + r.grade, '']);
     if (r.completedLocal) out.push(['Done by me', '']);
     if (r.discrepancy) out.push(['Also on Schoology’s overdue list', 'warn']);
     return out;

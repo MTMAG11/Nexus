@@ -1,5 +1,8 @@
 # Updating an unpacked install
 
+If Schoology Plus or another extension that changes how Schoology looks is on, turn it off in `chrome://extensions`.
+Nexus says so when it sees Schoology Plus; it never switches another extension off.
+
 1. In Nexus, open Settings › Data and privacy and **Export complete backup**.
 2. Extract the new ZIP.
 3. Copy the new files over the files in the folder Chrome already loads (`chrome://extensions`, Details, shows where),
