@@ -119,3 +119,14 @@ A change on the Mac reaches an open phone in about 15 seconds, one from the phon
 - The script prints the load of the Mac and says when it was too busy.
 - A hidden Chrome draws ten frames a second whatever it shows, so the script measures what a frame costs, not how many there were. A page that does not scroll gives 117 ms, which means nothing.
 - Idle is only idle when the background reading has finished; the script waits for that.
+
+## Nexus for Windows 0.1.0 (GitHub's Windows Server 2025, four processors, no graphics chip; the real window on its screen)
+
+| | |
+|---|---|
+| Start until the window is there | 125 and 139 ms |
+| Memory, Today with a moving picture | 87 MB of its own, 142 to 144 MB with shared libraries |
+| Processor while the picture moves | 15 to 17 % of one core: drawn without a graphics chip, so a laptop should need less. Not measured on one |
+| Package | installer 53 MB; ZIP 69 MB, 154 MB unpacked, most of it the Swift core with Foundation |
+
+Measured by `NexusWindows/test.ps1` in every run of "Nexus for Windows", which also compares two pictures of the screen to be sure that something moves. An earlier 0 % meant that nothing did: Windows Server has "Animation effects" off.

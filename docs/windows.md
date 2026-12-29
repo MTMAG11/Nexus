@@ -53,8 +53,16 @@ A server without a graphics chip is not a laptop: compare the rows with each oth
 - **Moving pictures** are played by Windows' own Media Foundation. A Windows "N" edition lacks it: pictures stand still there.
 - **Widgets:** the Widgets board takes only packaged programs (MSIX with a widget provider; read). Not begun: it needs the signing decision first.
 
+## Packages
+Kept in `beta-builds/` (not in Git), made by GitHub from commit `84dcae7`, run 52411258864. Not signed, not distributed.
+
+| Nexus for Windows 0.1.0, build 1 | Bytes | SHA-256 |
+|---|---|---|
+| `Nexus-Windows-0.1.0-alpha-setup.exe` | 55,860,154 | `2cdda40fb83423ad5b13428f9575c0eafd8f79a43aa1369005be9b55f7085daf` |
+| `Nexus-Windows-0.1.0-alpha.zip` | 72,729,204 | `00df7c3c45c8859b9d531f01bb7986c037d141373aaeae4a4acf34c018c8483e` |
+
 ## First time on a real computer
-1. Fetch `Nexus-for-Windows` from the newest green run of "Nexus for Windows" on GitHub (signed in), and unpack it. Start `…-setup.exe`; at SmartScreen: More info, Run anyway. Without installing: unpack the inner ZIP and start `Nexus.exe`.
+1. Copy `beta-builds/Nexus-Windows-0.1.0-alpha-setup.exe` to the laptop (or fetch `Nexus-for-Windows` from the newest green run on GitHub, signed in). Start it; at SmartScreen: More info, Run anyway. Without installing: unpack the inner ZIP and start `Nexus.exe`.
 2. Choose the sample student. Look at Today, Tasks, Calendar, Courses, Appearance; change the theme; make the window narrow and wide; try 125 % and 150 % scaling.
 3. Type a task ("Print poem friday 4pm"), tick it, undo with Ctrl+Z. Drag a task and an event in the calendar.
 4. Turn reminders on, add a task due soon, close the window: the tray icon stays, the reminder should appear.

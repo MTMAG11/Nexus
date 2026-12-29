@@ -19,7 +19,9 @@ The engine answers with finished screens as JSON (`architecture.md`, "The other 
 | The core's own tests on Android | `scripts/android-core-tests.sh` |
 | A Mac and an Android device meeting through a server | `scripts/meet.sh` |
 
-GitHub builds the app (`android.yml`) and keeps the APK; it runs no emulator. The release build is signed with the development key: good for trying, not for a store.
+GitHub builds the app (`android.yml`) and keeps the APK; it runs no emulator. The release build is signed with the development key: good for trying, not for a store. GitHub makes a new development key for every run, so an APK from there cannot update another one and would have to be removed first, with its data. **Packages to keep are therefore built on this Mac** (`scripts/android-app.sh release`).
+
+Kept: `beta-builds/Nexus-Android-0.1.0-alpha.apk`, 0.1.0 (1), 88,108,754 bytes, commit `84dcae7`, SHA-256 `544c7533e685e4ae32536a7f25aa5f3c579d6da74e03e6ef9db11806d81efa12`. Installed, started and installed over itself in the emulator. Android 12 and later, ARM.
 
 **`__hash_memory` in `jni.c`:** Swift 6.4's runtime asks for a function that NDK 28's C++ library does not have yet. A stand-in is supplied, weak, so a newer library's own wins. Remove it with the next NDK. The core is linked with `--no-undefined`, so a missing function stops the build and not the phone.
 
