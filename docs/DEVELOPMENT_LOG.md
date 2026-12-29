@@ -996,3 +996,7 @@ Prompt: "I have a friend who uses both Windows and Android daily and is willing 
 - **A mistake of the agent's:** the script of the iPhone's screen tests was edited while it ran, so that run ended with a syntax error after all 19 tests had passed.
 - **Looked for by trying to break it:** a phone without any room left. Nothing was damaged, but the sheet closed and the typed task was gone, under a message from the database. Now the sheet stays open and says so in plain words. At the largest text size Android's calendar cut its lines; its hours now grow with the text.
 - **Not proven:** an iPhone reaching a home address. The Mac asked its owner something when the test opened a way in from the network, so it was not repeated.
+- **On GitHub's Windows** (commit `6ae8aa2`): the program's own checks, 35 pictures, the real window, the real Chrome 159 and Edge 159 with the extension in both directions, the installer in, over an open program, and out, all passed. The first run had failed on an old file name in the build script, and its browser test on two mistakes of the test.
+- **On the Mac:** 685 shared tests, 5 of Desk's, 62 of the iPhone's units and 20 of its screens; 25 on the Android emulator, and Windows' program and the Android app meeting by a code alone. The signed 0.5.0 installed over the signed 0.3.0 with a task and a theme kept.
+- **Not on any physical Windows computer or Android phone, and no real school was signed in to on Android.** That, not a list of features, is why it is 0.5.0 and not 0.9.0.
+- Owner feedback: none recorded yet.

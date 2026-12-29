@@ -8,8 +8,8 @@ git diff --quiet "$sha" "$head" -- NexusWindows Shared/Sources NexusExtension/sr
 win="$(sed -n 's/.*<Version>\(.*\)<\/Version>.*/\1/p' NexusWindows/version.props | cut -d. -f1-3)"; droid="$(sed -n 's/^name=//p' NexusAndroid/version.properties)"; [ "$win" = "$droid" ] || { echo "Windows is $win and Android $droid."; exit 1; }
 to="beta-builds/Nexus-Beta-$win"; [ ! -e "$to" ] || { echo "$to exists already. A package is never replaced: raise the number."; exit 1; }
 apk=NexusAndroid/app/build/outputs/apk/release/app-release.apk; eval "$(scripts/android-tools.sh env)"; tools="$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)"; want="$(sed -n 's/^signer=//p' NexusAndroid/version.properties)"
-"$tools/apksigner" verify --print-certs "$apk" | grep -q "SHA-256 digest: $want" || { echo "The APK is not signed with the key of the betas: scripts/android-app.sh beta"; exit 1; }
-"$tools/aapt2" dump badging "$apk" | grep -q "versionName='$droid'" || { echo "The APK is of another version."; exit 1; }
+certs="$("$tools/apksigner" verify --print-certs "$apk" 2>/dev/null)"; [[ "$certs" == *"SHA-256 digest: $want"* ]] || { echo "The APK is not signed with the key of the betas: scripts/android-app.sh beta"; exit 1; }
+badge="$("$tools/aapt2" dump badging "$apk")"; [[ "$badge" == *"versionName='$droid'"* ]] || { echo "The APK is of another version."; exit 1; }
 gh run download "$run" -n Nexus-for-Windows -D "$tmp/win"; mkdir -p "$tmp/out"; mv "$tmp/win/Nexus-Windows-$win-setup.exe" "$tmp/win/Nexus-Windows-$win.zip" "$tmp/out/"; cp "$apk" "$tmp/out/Nexus-Android-$droid.apk"
 python3 -I - "$tmp/out" "$win" <<'P'
 import html, re, sys
