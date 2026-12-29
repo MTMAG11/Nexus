@@ -22,6 +22,17 @@ Minimal, Retro, Terminal, Paper, Midnight (OLED), Pastel, Y2K, Glass, Blueprint 
 Schoology's own pages (Enhanced and Redesigned) a theme's colours are applied to the page; the shapes and textures
 apply to Nexus's own panels and screens.
 
+## Living artwork (1.5.0)
+
+Six themes (Pop-up, Nocturne, Marbled, Overprint, Observatory, Stained Glass) wear pictures drawn on a canvas, not films.
+
+- `core/live.js` is the catalog: collections, scenes, color sets. An id is `live-<collection>-<scene>`, with an optional color set. It draws nothing.
+- `ui/stage.js` is the one clock. It draws only canvases that are on the screen of a visible tab: one large picture 60 times a second, several 30 times, and 30 when the
+  computer is slow. Pause, speed, "when pointed at", "never" and Reduce Motion are answered there. Call `NexusStage.adopt(host)` after inserting canvases.
+- `ui/art-*.js` holds one theme's drawing each. Expensive parts (blur, paper, glass) are drawn once and kept. `tests/artwork.html` shows a collection by itself.
+- `core/gallery.js` is where themes come from. A second source (a community service) would be registered there; a theme stays data, checked by the same import rules.
+- Not in `Contracts/`: Desk and the phone show Light while such a theme is worn, and keep the choice.
+
 ## Picture library (1.3.8)
 Three collections, each labelled for what it is. A course stores `lib:<id>` or an https address; ids are permanent.
 

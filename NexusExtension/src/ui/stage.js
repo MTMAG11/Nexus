@@ -81,7 +81,7 @@
     const dt = Math.min(.1, (now - last) / 1000); last = now; if (held > LIMIT && now - swept > 2000) { swept = now; prune(); }
     if (live.some((i) => !i.el.isConnected)) live.filter((i) => !i.el.isConnected).forEach((i) => drop(i.el));
     const now_ = live.filter((i) => plays(i) && seen.has(i.el)); if (!now_.length) { running = false; return; }
-    root.requestAnimationFrame(tick); clock += dt * speed; if (now - drawn < (half || now_.length > 8 ? 28 : 12)) return; drawn = now;      // 60 a second at most, 30 when a whole gallery is in sight
+    root.requestAnimationFrame(tick); clock += dt * speed; if (now - drawn < (half || now_.length > 1 ? 28 : 12)) return; drawn = now;      // one large picture 60 a second, a page of covers 30: these scenes move slowly, and it takes half the work
     const t0 = root.performance.now(); for (const i of now_) paint(i);
     cost = cost * .95 + (root.performance.now() - t0) * .05; half = half ? cost > 2.5 : cost > 5;      // a slower computer gets half of them; the drift is slow enough not to show it
   }
