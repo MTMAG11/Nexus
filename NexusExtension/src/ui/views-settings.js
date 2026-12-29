@@ -79,6 +79,7 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
+    ['1.4.18', ['Your school schedule is quicker to set up: choose your courses and times from lists, start from UPrep’s timetable, and see which entries overlap. A colour no longer resets when you add another class, and copied times let the periods carry on.']],
     ['1.4.16', ['Schoology’s own pages open faster with Nexus, most of all on a slower computer. Tabs in the background rest until you look at them.']],
     ['1.4.15', ['Themes show what they look like before you pick one, right in the Appearance panel. Choosing a course picture is one large gallery that moves, with your own pictures in it; drag the preview to place it.']],
     ['1.4.14.1', ['Every class of the day shows in a narrow window.']],

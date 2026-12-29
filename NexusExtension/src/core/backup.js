@@ -63,7 +63,7 @@
       return (second.modifiedAt || 0) > (first.modifiedAt || 0) ? second : first;
     };
     const merge = (x, y) => { const out = { ...x }; for (const [id, v] of Object.entries(y)) out[id] = pick(x[id], v); return out; };
-    return { events: merge(mine.events, theirs.events), timetables: merge(mine.timetables, theirs.timetables), prefs: prefer === 'file' ? theirs.prefs : mine.prefs };
+    return { events: merge(mine.events, theirs.events), timetables: merge(mine.timetables, theirs.timetables), prefs: { ...(prefer === 'file' ? theirs.prefs : mine.prefs), links: prefer === 'file' ? { ...mine.prefs.links, ...theirs.prefs.links } : { ...theirs.prefs.links, ...mine.prefs.links } } };
   }
 
   /** No key that could reach a prototype, and nothing nested without end. */

@@ -69,5 +69,38 @@ try:
         c.send('Emulation.setDeviceMetricsOverride', {'width': 1280, 'height': 1000, 'deviceScaleFactor': 1, 'mobile': False}, s); time.sleep(.3)
     js("const e=all('.blkrow')[0].querySelector('select');e.value='4';e.dispatchEvent(new Event('change',{bubbles:true}))"); time.sleep(.6)
     check('another period can be put in its place', (js(names)[0], [''.join(b['period'] for b in sorted(d['blocks'], key=lambda b: b['startMinute']) if b['kind'] == 'classPeriod') for d in tt()['templates']]), ('Period 4', ['12345', '47123', '45671']))
+    # A lunch that begins too early says so, on its row and on the day's tab.
+    pick = lambda sel, i, v: js("const e=all('%s')[%d];e.value='%s';e.dispatchEvent(new Event('change',{bubbles:true}))" % (sel, i, v))
+    check('the end of a period says how long that makes it', js("return all('.blkrow')[0].querySelectorAll('select[data-time]')[1].selectedOptions[0].textContent.replace(/\\s/g,' ')"), '9:10 AM · 60 min')
+    pick('.blkrow:last-child select[data-time]', 0, '800'); time.sleep(.6)
+    check('two entries at the same time say so', js("return [all('.clash').map((x)=>x.textContent),all('[role=tab]').some((x)=>x.textContent==='Day 2 · overlap')]"), [['Overlaps Lunch by 10 min', 'Overlaps Period 3 by 10 min'], True])
+    if OUT: js("all('.blklist')[0].scrollIntoView({block:'center'})"); time.sleep(.3); c.shot(s, os.path.join(OUT, 'schedule-overlap.png'))
+    # Real courses: chosen from a list, linked, with their own colour.
+    c.ev(sw, 'chrome.storage.local.set(%s).then(()=>1)' % json.dumps({'courses': [{'id': '1010', 'name': 'English 9', 'listed': True}, {'id': '2020', 'name': 'Biology', 'listed': True}]}))
+    check('with courses, a class is chosen from a list', until("return all('select.perclass').length===7"))
+    check('the list has the courses, the names typed before, and typing', js("return [...all('select.perclass')[0].options].map((o)=>o.textContent)"), ['No class', 'Biology', 'English 9', 'English 10', 'Math', 'Type a name…'])
+    pick('.perclass', 0, 'course:1010'); pick('.perclass', 2, 'course:2020'); time.sleep(.9)
+    cal = json.loads(c.ev(sw, 'chrome.storage.local.get(%s).then((r)=>JSON.stringify(r[%s]))' % (json.dumps(KEY), json.dumps(KEY)))); t = list(cal['timetables'].values())[0]
+    linked = {p['label']: cal['prefs']['links'].get((p.get('classID') or '').lower()) for p in t['periods']}
+    check('two courses chosen in a row are both linked, and no class is left over', (linked['1'], linked['2'], linked['3'], sorted(x['name'] for x in t['classes'])), ('1010', None, '2020', ['Biology', 'English 9', 'Math']))
+    js("const e=all('.perrow')[0].querySelector('input[type=color]');e.value='#0a7f5a';e.dispatchEvent(new Event('change',{bubbles:true}))"); time.sleep(.7)
+    check('a colour chosen here is the course\'s colour', c.ev(sw, "chrome.storage.local.get(null).then((r)=>r['nx:data:%s'].courses['1010'].color)" % SCOPE), '#0a7f5a')
+    # A school's own timetable over this one.
+    js("window.confirm=()=>true;const e=all('select').find((x)=>[...x.options].some((o)=>o.value==='uprep-us'));e.value='uprep-us';e.dispatchEvent(new Event('change',{bubbles:true}))"); time.sleep(.9)
+    check('a school fills in days and bells; the classes stay', js("return [all('.perlabel').map((x)=>x.textContent).pop(),all('.perclass').slice(0,3).map((x)=>x.selectedOptions[0].textContent),all('[role=tab]').map((x)=>x.textContent).filter((x)=>/Day|Intensive|overlap/.test(x))]"), ['Intensive', ['English 9', 'Math', 'Biology'], ['Day 1', 'Day 2', 'Day 3', 'Intensive']])
+    check('nothing on it overlaps', js("return all('.clash').length"), 0)
+    if OUT:
+        js("all('.perlist')[0].scrollIntoView({block:'start'})"); time.sleep(.3); c.shot(s, os.path.join(OUT, 'schedule-preset.png')); js("all('h1')[0].scrollIntoView()"); time.sleep(.3); c.shot(s, os.path.join(OUT, 'schedule-top.png'))
+    js("all('button').find((b)=>b.textContent==='Add another schedule').click()"); time.sleep(.4); js("const e=all('select').find((x)=>[...x.options].some((o)=>o.value==='uprep-ms'));e.value='uprep-ms';e.dispatchEvent(new Event('change',{bubbles:true}))"); time.sleep(.4)
+    if OUT: c.shot(s, os.path.join(OUT, 'schedule-setup.png'))
+    js("all('button').find((b)=>b.textContent==='Create schedule').click()"); time.sleep(.9)
+    made = json.loads(c.ev(sw, 'chrome.storage.local.get(%s).then((r)=>JSON.stringify(r[%s].timetables))' % (json.dumps(KEY), json.dumps(KEY))))
+    check('a new schedule starts from a school in two steps', sorted(len(x['templates']) for x in made.values()), [4, 4])
+    # Home and Calendar show a linked class as its course, by the name and colour the student gave that course.
+    c.ev(s, '''(async()=>{const S=(m)=>chrome.runtime.sendMessage(m),K=%s;const cal=(await chrome.storage.local.get(K))[K];for(const id of Object.keys(cal.timetables))await S({type:'nxCal',op:'removeTimetable',args:{id}});
+      const t=NexusTimetable.starter({kind:'fixedDaily',name:'All day',start:'2020-01-01',end:'2099-01-01',periods:1,firstStart:0,periodMinutes:1435,schoolWeekdays:[1,2,3,4,5,6,7]});t.classes=[{id:'k1',name:'Typed long ago',colorHex:'#111111'}];t.periods[0].classID='k1';
+      await S({type:'nxCal',op:'saveTimetable',args:{timetable:t,links:{k1:'2020'}}});await S({type:'nxOp',name:'setCourse',args:{id:'2020',patch:{nickname:'Life science'}}});return 1})()''' % json.dumps(KEY))
+    for view, where in (('home', '.blk'), ('calendar?%7B%22view%22%3A%22day%22%7D', 'main')):
+        c.ev(s, "location.hash='#%s';1" % view); check('a linked class goes by its course on ' + view.split('?')[0], until("const x=all('%s').map((e)=>e.textContent).join(' ');return /Life science/.test(x)&&!/Typed long ago/.test(x)" % where))
 finally: c.close()
 print('RESULT: %d checks, %d failures' % (checks, failures)); sys.exit(1 if failures else 0)

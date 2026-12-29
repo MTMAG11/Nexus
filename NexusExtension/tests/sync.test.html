@@ -926,6 +926,8 @@ try {
     const st = await call('saveTimetable', { timetable: t });
     check('a schedule is saved and can be removed and restored', [st.ok, cal().timetables[st.id].rotationDays.length], [true, 2]);
     check('the stored schedule can be asked for, and one that is gone says so', [(await call('readTimetable', { id: st.id })).timetable.name, (await call('readTimetable', { id: 'none' })).ok], ['Year', false]);
+    await call('saveTimetable', { timetable: t, links: { ABC: 10, d: '20' } }); await call('prefs', { patch: { view: 'week' } }); await call('saveTimetable', { timetable: t, links: { d: null } });
+    check('a class is saved with its course, and one link changes without the others', cal().prefs.links, { abc: '10' });
     await call('removeTimetable', { id: st.id }); check('removing a schedule marks it removed', !!cal().timetables[st.id].deletedAt, true);
     await call('restoreTimetable', { id: st.id }); check('and restoring brings it back', cal().timetables[st.id].deletedAt, null);
     check('a schedule with an impossible date is refused', (await call('saveTimetable', { timetable: { ...t, start: '2026-13-40' } })).ok, false);

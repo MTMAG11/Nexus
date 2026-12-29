@@ -27,6 +27,8 @@
   };
   /** The course a period is: one you chose, one with exactly the period's name, or (from your own schedule) the class with its own colour. */
   const courseOf = (ctx, period) => {
+    const linked = period.scheduled && period.classId && ctx.cal ? ctx.cal.prefs.links[period.classId.toLowerCase()] : '', co = linked && ctx.courseViews.find((x) => String(x.id) === linked);
+    if (co) return co;
     const id = S().courseFor(period.scheduled ? { map: {} } : ctx.data.schedule, period.name, ctx.courseViews);
     const c = ctx.courseViews.find((x) => x.id === id);
     if (c) return c;

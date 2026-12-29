@@ -181,7 +181,7 @@
     const inst = (w) => w - clock.at(w - clock.at(w));
     const of = (d) => {
       const r = day(d, list);
-      const periods = r.state !== 'school' ? [] : r.blocks.filter((b) => b.kind !== 'passing').map((b) => ({ name: b.className || b.title, start: inst(d * DAY + b.startMinute * 60000), end: inst(d * DAY + b.endMinute * 60000),
+      const periods = r.state !== 'school' ? [] : r.blocks.filter((b) => b.kind !== 'passing').map((b) => ({ name: b.className || b.title, ...(b.classId ? { classId: b.classId } : {}), start: inst(d * DAY + b.startMinute * 60000), end: inst(d * DAY + b.endMinute * 60000),
         ...(b.room ? { room: b.room } : {}), ...(b.color ? { color: b.color } : {}), kind: b.kind, scheduled: true })).sort((a, b) => a.start - b.start || a.end - b.end);
       return { r, periods };
     };
@@ -224,6 +224,18 @@
   /** The periods of one day type, in the order of the day. */
   const slots = (tpl) => all(tpl.blocks).filter((b) => b.kind === 'classPeriod' && b.period != null).sort((a, b) => a.startMinute - b.startMinute || a.endMinute - b.endMinute);
   const periodsOf = (tpl) => slots(tpl).map((b) => b.period);
+  /** The periods of ordinary days: not those that only a special schedule has, such as a three-week course. */
+  function everydayPeriods(t) {
+    const some = (list, label) => list.some((d) => periodsOf(d).some((x) => low(x) === low(label)));
+    const special = all(t.templates).filter((d) => d.special), usual = all(t.templates).filter((d) => !d.special);
+    return all(t.periods).filter((p) => !some(special, p.label) || some(usual, p.label));
+  }
+  /** Entries of one day that are at the same time: { id: [{ id, minutes }] }. One that begins when another ends does not overlap it. */
+  function overlaps(blocks) {
+    const list = all(blocks), out = {};
+    list.forEach((a, i) => list.slice(i + 1).forEach((b) => { const m = Math.min(a.endMinute, b.endMinute) - Math.max(a.startMinute, b.startMinute); if (m > 0) { (out[a.id] = out[a.id] || []).push({ id: b.id, minutes: m }); (out[b.id] = out[b.id] || []).push({ id: a.id, minutes: m }); } }));
+    return out;
+  }
   /** Puts another period in a class's place. Its class and room are the period's own. */
   function setPeriod(block, label) { if (low(block.period) === low(label)) return; block.period = label; block.label = 'Period ' + label; delete block.classID; delete block.room; }
   /**
@@ -234,7 +246,7 @@
   function copyTimes(t, id) {
     const list = JSON.parse(JSON.stringify(all(t.templates))), from = list.findIndex((x) => low(x.id) === low(id)), src = list[from];
     if (!src) return list;
-    const labels = all(t.periods).map((p) => p.label), at = (l) => labels.findIndex((x) => low(x) === low(l));
+    const labels = everydayPeriods(t).map((p) => p.label), at = (l) => labels.findIndex((x) => low(x) === low(l));
     const met = labels.map(() => 0), first = periodsOf(src); let last = labels.length - 1;
     const count = (l) => { const i = at(l); if (i >= 0) { met[i]++; last = i; } };
     first.forEach(count);
@@ -255,6 +267,42 @@
     return list;
   }
 
+  // ---- schools whose timetable is known: the days, bells and dates a school publishes. Classes are always the student's own.
+  // UPrep: the three-day rotation chart on the school's website (read 2026-12-29), the first day on its page of key dates. The last day,
+  // winter break and the start of the second semester come from a student. The hours of the January intensive are not published: "all-day classes".
+  const at = (h, m) => h * 60 + m;
+  const uprep = (middle) => {
+    const bells = [[at(8, 10), at(9, 10)], [at(9, 15), at(10, 15)], [at(10, 20), at(11, 20)], [at(12, 55), at(13, 55)], [at(14, 0), at(15, 0)]], first = [at(11, 20), at(12, 5)], second = [at(12, 5), at(12, 50)];
+    const lunch = ['Lunch', 'lunch', ...(middle ? first : second)], community = ['Community Time', 'advisory', ...(middle ? second : first)];
+    return { days: ['12345', '67123', '4567'].map((d, i) => ['Day ' + (i + 1), [...[...d].map((x, n) => [x, 'classPeriod', ...bells[n]]), ...(i === 2 ? [['Flex', 'other', ...bells[4]]] : []), lunch, community]]),
+      special: ['Intensive', [['Intensive', 'classPeriod', bells[0][0], lunch[2]], lunch, ['Intensive', 'classPeriod', lunch[3], bells[4][1]]]],
+      periods: ['1', '2', '3', '4', '5', '6', '7', 'Intensive'], start: '2026-09-02', end: '2027-06-09', anchors: ['2026-09-02', '2027-01-25'], closed: [['Winter break', '2026-12-21', '2027-01-01'], ['Martin Luther King Jr. Day', '2027-01-18', '2027-01-18']],
+      weeks: [['2027-01-04', '2027-01-08'], ['2027-01-11', '2027-01-15'], ['2027-01-19', '2027-01-22']] };
+  };
+  const PRESETS = [{ id: 'uprep-us', name: 'UPrep, Upper School', plan: uprep(false) }, { id: 'uprep-ms', name: 'UPrep, Middle School', plan: uprep(true) }];
+  /**
+   * A schedule with a school's days, bells and dates. `base`: a schedule to change; its name, classes, rooms and days off stay, and each period
+   * keeps its class. The dates are those of one school year, so once that is over only days and bells are filled in.
+   */
+  function fromPreset(id, today, base) {
+    const found = PRESETS.find((x) => x.id === id); if (!found) return null;
+    const p = found.plan, y = +String(today).slice(0, 4) - (String(today).slice(5) >= '07-01' ? 0 : 1), dated = today <= p.end;
+    const t = base ? JSON.parse(JSON.stringify(base)) : starter({ kind: 'rotation', name: 'School year', start: `${y}-09-01`, end: `${y + 1}-06-15`, periods: 1 });
+    const block = ([label, kind, startMinute, endMinute]) => (kind === 'classPeriod' ? { id: uuid(), label: String(label).length <= 2 ? 'Period ' + label : label, kind, startMinute, endMinute, period: label } : { id: uuid(), label, kind, startMinute, endMinute });
+    const day = ([name, list], special) => ({ id: uuid(), name, blocks: list.map(block).sort((a, b) => a.startMinute - b.startMinute), ...(special ? { special: true } : {}) });
+    const days = p.days.map((d) => day(d)), extra = dated ? [day(p.special, true)] : [];
+    t.periods = p.periods.filter((l) => dated || l !== p.special[0]).map((label) => all(t.periods).find((x) => low(x.label) === low(label)) || { label });
+    Object.assign(t, { pattern: 'rotation', cycleWeeks: 1, schoolWeekdays: [2, 3, 4, 5, 6], defaultClosure: 'pause', weeklyTemplates: {}, templates: [...days, ...extra], rotationDays: days.map((d) => ({ id: uuid(), label: d.name, templateID: d.id })) });
+    const kept = all(t.exceptions).filter((e) => e.kind === 'closed' || (e.kind === 'positionOverride' && e.position < days.length));
+    if (!dated) { t.exceptions = kept; t.anchors = [{ id: uuid(), date: t.start, position: 0 }]; return t; }
+    const ex = (name, start, end, more) => ({ id: uuid(), start, end, name, rotation: 'pause', createdAt: 0, ...more });
+    Object.assign(t, { start: p.start, end: p.end, anchors: p.anchors.map((date) => ({ id: uuid(), date, position: 0 })) });
+    // The student's own days come last: the last one that covers a date counts.
+    t.exceptions = [...p.weeks.map(([a, b]) => ex(p.special[0], a, b, { kind: 'special', templateID: extra[0].id })),
+      ...p.closed.filter(([, a, b]) => !kept.some((e) => e.kind === 'closed' && e.start <= a && (e.end || e.start) >= b)).map(([n, a, b]) => ex(n, a, b, { kind: 'closed' })), ...kept];
+    return t;
+  }
+
   // The breaks most schools have, on their likely dates, the next of each (as SchoolDays.usual in the apps). A start to correct, not a claim.
   function usualBreaks(today) {
     const now = parse(today), y0 = +String(today).slice(0, 4), at = (y, m, d) => Date.UTC(y, m - 1, d) / DAY, on = (wd, n) => n + (wd - weekdayOf(n) + 7) % 7, seen = new Set();
@@ -264,5 +312,5 @@
     }).filter((b) => b[2] >= now).sort((a, b) => a[1] - b[1]).filter((b) => !seen.has(b[0]) && seen.add(b[0])).map(([name, s, e]) => ({ name, start: iso(s), end: iso(e) }));
   }
 
-  root.NexusTimetable = { usualBreaks, parse, iso, weekdayOf, active, resolved, resolve, day, effective, rotationPosition, withException, closing, special, removingException, problems, uuid, starter, periodsOf, setPeriod, copyTimes, STARTERS, dayPlan };
+  root.NexusTimetable = { usualBreaks, parse, iso, weekdayOf, active, resolved, resolve, day, effective, rotationPosition, withException, closing, special, removingException, problems, uuid, starter, periodsOf, setPeriod, everydayPeriods, overlaps, copyTimes, PRESETS, fromPreset, STARTERS, dayPlan };
 })(globalThis);

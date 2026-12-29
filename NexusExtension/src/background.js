@@ -1015,12 +1015,14 @@ const handlers = {
       for (const e of a.events || []) { const clean = E.sanitize(e); if (clean) c.events[clean.id] = { ...clean, createdAt: e.createdAt || now }; }
       for (const t of a.timetables || []) { const clean = NexusCalStore.sanitize({ timetables: { [t.id]: t } }).timetables[String(t.id).toLowerCase()]; if (clean) c.timetables[clean.id] = clean; }
     });
-    if (op === 'readTimetable') { const t = (await cal.read()).timetables[String(a.id).toLowerCase()]; return t ? { ok: true, timetable: t } : { ok: false, error: 'That schedule is not here any more.' }; }
+    if (op === 'readTimetable') { const c = await cal.read(), t = c.timetables[String(a.id).toLowerCase()]; return t ? { ok: true, timetable: t, links: c.prefs.links } : { ok: false, error: 'That schedule is not here any more.' }; }
     if (op === 'saveTimetable') {
       const clean = NexusCalStore.sanitize({ timetables: { x: { ...a.timetable, id: (a.timetable && a.timetable.id) || T.uuid() } } }).timetables;
       const t = Object.values(clean)[0];
       if (!t) return { ok: false, error: 'That schedule could not be saved. Check its dates.' };
-      return act((c) => { const old = c.timetables[t.id]; c.timetables[t.id] = { ...t, deletedAt: old ? old.deletedAt : null, createdAt: (old && old.createdAt) || t.createdAt || now }; return { id: t.id }; });
+      return act((c) => { const old = c.timetables[t.id]; c.timetables[t.id] = { ...t, deletedAt: old ? old.deletedAt : null, createdAt: (old && old.createdAt) || t.createdAt || now };
+        for (const [id, course] of Object.entries(a.links || {})) if (course) c.prefs.links[id.toLowerCase()] = String(course); else delete c.prefs.links[id.toLowerCase()];      // a class and its course are saved together
+        return { id: t.id }; });
     }
     if (op === 'removeTimetable') return act((c) => { const t = c.timetables[String(a.id).toLowerCase()]; if (t) t.deletedAt = now; });
     if (op === 'restoreTimetable') return act((c) => { const t = c.timetables[String(a.id).toLowerCase()]; if (t) t.deletedAt = null; });

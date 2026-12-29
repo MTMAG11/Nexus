@@ -14,7 +14,7 @@
   const VIEWS = ['month', 'week', 'day', 'agenda'];
   const FILTERS = ['assignments', 'school', 'personal'];
 
-  const empty = () => ({ v: 1, legacy: '', events: {}, timetables: {}, prefs: { view: 'month', hide: [], hiddenCourses: [], weekStart: 1, dayStart: 7, dayEnd: 21 }, shared: { on: false, values: {} } });
+  const empty = () => ({ v: 1, legacy: '', events: {}, timetables: {}, prefs: { view: 'month', hide: [], hiddenCourses: [], links: {}, weekStart: 1, dayStart: 7, dayEnd: 21 }, shared: { on: false, values: {} } });
 
   function sanitizeTimetable(t) {
     if (!U.isObject(t) || typeof t.id !== 'string' || !/^[\w-]{1,64}$/.test(t.id) || !T || T.parse(t.start) === null || typeof t.name !== 'string') return null;
@@ -41,6 +41,8 @@
     const p = U.isObject(input.prefs) ? input.prefs : {};
     out.prefs = { view: VIEWS.includes(p.view) ? p.view : 'month', hide: (Array.isArray(p.hide) ? p.hide : []).filter((x) => FILTERS.includes(x)),
       hiddenCourses: (Array.isArray(p.hiddenCourses) ? p.hiddenCourses : []).filter((x) => typeof x === 'string' && x.length < 40).slice(0, 200),
+      // Which Schoology course a class of the schedule is: { class id: course id }. It stays here, since course numbers mean nothing to another app's schedule.
+      links: Object.fromEntries(Object.entries(U.isObject(p.links) ? p.links : {}).filter(([k, v]) => /^[\w-]{1,64}$/.test(k) && /^[\w-]{1,40}$/.test(String(v))).slice(0, 400).map(([k, v]) => [k.toLowerCase(), String(v)])),
       weekStart: p.weekStart === 2 ? 2 : 1, dayStart: U.clamp(Math.floor(p.dayStart) || 7, 0, 12), dayEnd: U.clamp(Math.floor(p.dayEnd) || 21, 13, 24) };
     const sh = U.isObject(input.shared) ? input.shared : {};
     const values = {};

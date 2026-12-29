@@ -39,7 +39,7 @@
     const out = { school: null, events: [], due: [] };
     if (S.show.school && S.live.timetables.length) {
       const d = T.day(date, S.live.timetables);
-      if (d.state !== 'none') out.school = { ...d, blocks: d.blocks.filter((b) => !classHidden(S, b)) };
+      if (d.state !== 'none') out.school = { ...d, blocks: d.blocks.map((b) => { const key = b.classId && S.cal.prefs.links[b.classId.toLowerCase()], c = key && S.courseById.get(key); return c ? { ...b, courseKey: key, title: c.name } : b; }).filter((b) => !classHidden(S, b)) };
     }
     if (S.show.personal) out.events = E.on(S.live.events, date).map((o) => ({ ...o, color: CATEGORY_COLORS[o.event.category] || CATEGORY_COLORS.other }));
     if (S.show.assignments) out.due = ctx.rows.filter((r) => r.due && r.due.date === date && !r.courseHidden && !S.hiddenCourses.has(String(r.courseId)));
