@@ -21,7 +21,10 @@ const area = {
   async remove(keys) { [].concat(keys).forEach((k) => delete mem[k]); },
 };
 window.chrome = { storage: { local: area, onChanged: { addListener: (f) => listeners.push(f), removeListener: (f) => { const i = listeners.indexOf(f); if (i >= 0) listeners.splice(i, 1); } } },
-  runtime: { getManifest: () => ({}), sendMessage: (m, cb) => { cb && cb({ ok: true }); } } };
+  runtime: { getManifest: () => ({}), sendMessage: (m, cb) => {
+    // The schedule is asked for before each change of it, so it has to be handed over as the real background does.
+    if (m && m.type === 'nxCal' && m.op === 'readTimetable') { const k = Object.keys(mem).find((x) => x.startsWith('nx:cal:') && mem[x].timetables), c = k && mem[k], t = c && c.timetables[String(m.args.id).toLowerCase()]; cb && cb(t ? { ok: true, timetable: structuredClone(t), links: { ...((c.prefs || {}).links || {}) } } : { ok: false, error: 'That schedule is not here any more.' }); return; }
+    cb && cb({ ok: true }); } } };
 globalThis.__nexusTestHost = 'school.schoology.com';
 </script>
 <script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/art-themes.js"></script><script src="../src/core/themes.js"></script>

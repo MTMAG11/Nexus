@@ -121,7 +121,10 @@ for (const mode of ['classic', 'enhanced']) {
 for (const mode of ['classic', 'enhanced', 'redesigned']) {
   mem['nx:settings'] = NexusSettings.sanitize({ onboarded: false, mode }); globalThis.__nexusTestPath = '/course/20/materials'; await fresh();
   check(`${mode}: the welcome tour appears`, [ours().includes('nexus-ext-welcome'), /Welcome to Nexus/.test(shadowText('nexus-ext-welcome'))], [true, true]);
-  byText(sroot('nexus-ext-welcome'), 'Agree and continue').click(); await wait(500); byText(sroot('nexus-ext-welcome'), 'Next').click(); await wait(500);
+  byText(sroot('nexus-ext-welcome'), 'Agree and continue').click(); await wait(500);
+  // Each choice stands beside its button, never under it: long words once pushed them onto a line of their own (1.4.19).
+  check(`${mode}: how much to change, the button beside its words`, [...sroot('nexus-ext-welcome').querySelectorAll('input[name=nx-mode]')].map((i) => i.getBoundingClientRect().right <= i.nextElementSibling.getBoundingClientRect().left), [true, true, true]);
+  byText(sroot('nexus-ext-welcome'), 'Next').click(); await wait(500);
   check(`${mode}: progress is saved`, [NexusSettings.sanitize(mem['nx:settings']).onboardingStep, /Pick a look/.test(shadowText('nexus-ext-welcome'))], [2, true]);
   const tiles = [...sroot('nexus-ext-welcome').querySelectorAll('button.lpick')];
   tiles.find((t) => /Midnight/.test(t.textContent)).click(); await wait(800);

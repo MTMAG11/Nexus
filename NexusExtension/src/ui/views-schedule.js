@@ -103,14 +103,14 @@
     const cur = rot && inYear ? T.rotationPosition(resolved, T.parse(today)) : null;
     const who = (resolved.rotationDays || []);
     const posDate = ctx.ui.sched.posDate || today;
-    const nameField = field('Name', h('input', { type: 'text', value: t.name, maxlength: 80, on: { change: (e) => edit((c) => { c.name = e.target.value.trim() || c.name; }) } }));
-    const closureField = rot ? field('A day with no school', h('select', { on: { change: (e) => edit((c) => { c.defaultClosure = e.target.value; }) } },
+    const nameField = field('Name', h('input', { type: 'text', value: t.name, maxlength: 80, on: { change: ({ target: { value } }) => edit((c) => { c.name = value.trim() || c.name; }) } }));
+    const closureField = rot ? field('A day with no school', h('select', { on: { change: ({ target: { value } }) => edit((c) => { c.defaultClosure = value; }) } },
       h('option', { value: 'pause', selected: t.defaultClosure !== 'keep' }, 'Waits: next school day keeps same type'), h('option', { value: 'keep', selected: t.defaultClosure === 'keep' }, 'Counts: rotation moves on')), 'Default for new days off') : null;
     const fill = field('Fill in from a school', h('select', { on: { change: (e) => { const p = T.PRESETS.find((x) => x.id === e.target.value); if (!p) return;
       if (ctx.act.confirm(`Use the timetable of ${p.name}? It replaces the days, periods, times and dates here. Your classes and days off stay.`)) { ctx.ui.sched.tpl = null; edit((c) => { Object.assign(c, T.fromPreset(p.id, today, c)); }); } else e.target.value = ''; } } }, h('option', { value: '' }, 'Choose…'), T.PRESETS.map((x) => h('option', { value: x.id }, x.name))));
     return h('div', { class: 'card stack' }, h('h2', {}, 'This schedule'), fill,
       closureField ? h('div', { class: 'grid2' }, nameField, closureField) : nameField,
-      h('div', { class: 'grid2' }, field('First day', h('input', { type: 'date', value: t.start, on: { change: (e) => e.target.value && edit((c) => { c.start = e.target.value; }) } })), field('Last day', h('input', { type: 'date', value: t.end || '', on: { change: (e) => edit((c) => { if (e.target.value) c.end = e.target.value; else delete c.end; }) } }))),
+      h('div', { class: 'grid2' }, field('First day', h('input', { type: 'date', value: t.start, on: { change: ({ target: { value } }) => value && edit((c) => { c.start = value; }) } })), field('Last day', h('input', { type: 'date', value: t.end || '', on: { change: ({ target: { value } }) => edit((c) => { if (value) c.end = value; else delete c.end; }) } }))),
       h('div', { class: 'row', role: 'group', 'aria-label': 'School days' }, h('span', { class: 'small muted' }, 'School days'), DAYS.map((n, i) => k.chip(n, (t.schoolWeekdays || []).includes(i + 1), () => edit((c) => { const s = new Set(c.schoolWeekdays || []); if (s.has(i + 1)) s.delete(i + 1); else s.add(i + 1); c.schoolWeekdays = [...s].sort(); })))),
       rot ? h('div', { class: 'stack' },
         h('p', {}, h('b', {}, cur === null ? 'Set rotation day' : `Today is ${who[cur].label}`), k.help('If the rotation is out of step with your school, pick a known date and day type below and it counts on from there.')),
@@ -151,7 +151,7 @@
       p.classID = cls.id;
     };
     const hex = (cls) => { const co = courses.find((x) => String(x.id) === linkOf(cls)), v = (co && co.color) || cls.colorHex; return /^#[0-9a-f]{6}$/i.test(v) ? v : '#4338ca'; };
-    const typeName = (p, cls) => h('input', { type: 'text', class: 'perclass', value: cls ? cls.name : '', placeholder: 'Class', maxlength: 60, 'aria-label': `Class for period ${p.label}`, on: { change: (e) => edit((c, l) => setClass(c, l, p.label, e.target.value)) } });
+    const typeName = (p, cls) => h('input', { type: 'text', class: 'perclass', value: cls ? cls.name : '', placeholder: 'Class', maxlength: 60, 'aria-label': `Class for period ${p.label}`, on: { change: ({ target: { value } }) => edit((c, l) => setClass(c, l, p.label, value)) } });
     const classPick = (p, cls) => {
       if (!courses.length) return typeName(p, cls);
       const id = linkOf(cls), course = courses.find((x) => String(x.id) === id);
@@ -170,8 +170,8 @@
       return h('li', { class: 'perrow' },
         h('span', { class: 'perlabel' }, periodName(p)),
         classPick(p, cls),
-        cls ? h('input', { type: 'color', value: hex(cls), 'aria-label': `Colour for ${cls.name}`, on: { change: (e) => { const co = courses.find((x) => String(x.id) === linkOf(cls)); if (co) ctx.act.op('setCourse', { id: co.id, patch: { color: e.target.value } }); else edit((c) => { const x = c.classes.find((q) => q.id === cls.id); if (x) x.colorHex = e.target.value; }); } } }) : h('span'),
-        cls ? h('input', { type: 'text', class: 'perroom', value: cls.room || '', placeholder: 'Room', maxlength: 40, 'aria-label': `Room for ${cls.name}`, on: { change: (e) => edit((c) => { const x = c.classes.find((q) => q.id === cls.id); if (x) x.room = e.target.value.trim(); }) } }) : h('span'),
+        cls ? h('input', { type: 'color', value: hex(cls), 'aria-label': `Colour for ${cls.name}`, on: { change: ({ target: { value } }) => { const co = courses.find((x) => String(x.id) === linkOf(cls)); if (co) ctx.act.op('setCourse', { id: co.id, patch: { color: value } }); else edit((c) => { const x = c.classes.find((q) => q.id === cls.id); if (x) x.colorHex = value; }); } } }) : h('span'),
+        cls ? h('input', { type: 'text', class: 'perroom', value: cls.room || '', placeholder: 'Room', maxlength: 40, 'aria-label': `Room for ${cls.name}`, on: { change: ({ target: { value } }) => edit((c) => { const x = c.classes.find((q) => q.id === cls.id); if (x) x.room = value.trim(); }) } }) : h('span'),
         h('span', { class: 'row nogap' },
           btn('↑', () => edit((c) => { if (i > 0) { const a = c.periods[i - 1].classID, b = c.periods[i].classID; if (b) c.periods[i - 1].classID = b; else delete c.periods[i - 1].classID; if (a) c.periods[i].classID = a; else delete c.periods[i].classID; } }), { kind: 'quiet', aria: `Swap period ${p.label} with the one before`, disabled: i === 0 }),
           btn('↓', () => edit((c) => { if (i < c.periods.length - 1) { const a = c.periods[i].classID, b = c.periods[i + 1].classID; if (b) c.periods[i].classID = b; else delete c.periods[i].classID; if (a) c.periods[i + 1].classID = a; else delete c.periods[i + 1].classID; } }), { kind: 'quiet', aria: `Swap period ${p.label} with the one after`, disabled: i === periods.length - 1 })));
@@ -218,7 +218,7 @@
     const periodPick = (b) => h('select', { class: 'blklabel', 'aria-label': 'Period', on: { change: (e) => { const to = e.target.value; edit((c) => { const x = findBlock(c, cur.id, b.id); if (x) T.setPeriod(x, to); }); } } },
       (t.periods || []).map((p) => h('option', { value: p.label, selected: low(p.label) === low(b.period) }, periodText(p))));
     const blockRow = (b) => h('li', { class: 'blkrow' + (clashes[b.id] ? ' clashing' : '') },
-      b.kind === 'classPeriod' ? ((t.periods || []).some((p) => low(p.label) === low(b.period)) && !b.classID ? periodPick(b) : h('span', { class: 'blklabel' }, T.effective(t, b).cls ? `${T.effective(t, b).block.label} · ${T.effective(t, b).cls.name}` : b.label)) : h('input', { type: 'text', class: 'blklabel', value: b.label, maxlength: 40, 'aria-label': 'Name', on: { change: (e) => edit((c) => { const x = findBlock(c, cur.id, b.id); if (x) x.label = e.target.value.trim() || x.label; }) } }),
+      b.kind === 'classPeriod' ? ((t.periods || []).some((p) => low(p.label) === low(b.period)) && !b.classID ? periodPick(b) : h('span', { class: 'blklabel' }, T.effective(t, b).cls ? `${T.effective(t, b).block.label} · ${T.effective(t, b).cls.name}` : b.label)) : h('input', { type: 'text', class: 'blklabel', value: b.label, maxlength: 40, 'aria-label': 'Name', on: { change: ({ target: { value } }) => edit((c) => { const x = findBlock(c, cur.id, b.id); if (x) x.label = value.trim() || x.label; }) } }),
       h('div', { class: 'blk-times' },
         timePick(h, `${b.label} starts`, b.startMinute, (m) => edit((c) => { const x = findBlock(c, cur.id, b.id); if (x) { const len = x.endMinute - x.startMinute; x.startMinute = m; x.endMinute = Math.min(1439, m + len); } })),
         timePick(h, `${b.label} ends`, b.endMinute, (m) => edit((c) => { const x = findBlock(c, cur.id, b.id); if (x && m > x.startMinute) x.endMinute = m; }), b.startMinute)),

@@ -1,13 +1,13 @@
 {
   "extension": {
-    "public": "1.4.19",
-    "manifest": "1.9.26",
+    "public": "1.4.20",
+    "manifest": "1.9.27",
     "stage": "development"
   },
   "native": {
     "target": "1.5.0",
-    "mobile": "0.8.8",
-    "build": 67,
+    "mobile": "0.9.0",
+    "build": 68,
     "stage": "development"
   },
   "milestones": {
@@ -150,6 +150,11 @@
         "version": "0.8.8",
         "date": "2026-12-28",
         "note": "a Schoology page left behind another tab no longer keeps the phone awake; Schoology's reading aid no longer covers a title; small buttons with Button Shapes on"
+      },
+      {
+        "version": "0.9.0",
+        "date": "2026-12-29",
+        "note": "grades hidden with one touch, Prioritized, Apple's Calendar beside one's own, bookmarks, a school's ready timetable, a report of a problem"
       }
     ],
     "extension": [
@@ -260,6 +265,12 @@
         "date": "2026-12-29",
         "manifest": "1.9.26",
         "note": "from testers: grades can be hidden, prioritized assignments, Home panels that move, a word about Schoology Plus"
+      },
+      {
+        "version": "1.4.20",
+        "date": "2026-12-29",
+        "manifest": "1.9.27",
+        "note": "the welcome's choices stand beside their buttons"
       }
     ]
   },
@@ -488,6 +499,11 @@
       "build": 67,
       "date": "2026-12-29",
       "note": "Sharing through a server of one's own, and codes that say where the folder is"
+    },
+    {
+      "build": 68,
+      "date": "2026-12-29",
+      "note": "Mobile 0.9.0; Desk with grades, GPA, Prioritized, ready timetables and a report of a problem"
     }
   ],
   "history": [

@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Setting up a timetable by hand in Settings, in a real Chrome with real keys: nothing entered is undone by the next thing entered,
 one day's times go to every day while the periods carry on, and the times say which class is in each period. Invented school.
+The last part is on Schoology's own home page: there Nexus lives in a shadow root, where an event forgets its field as soon as it is handled.
 Usage: tests/e2e/schedule_edit.py [extension folder] [folder for pictures]"""
 import json, os, shutil, sys, tempfile, time
 sys.dont_write_bytecode = True
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE]
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.join(HERE, '..', 'perf')]
+import synth
 from cdp import CDP
 SRC = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else '.'); OUT = sys.argv[2] if len(sys.argv) > 2 else ''
 pkg = os.path.join(tempfile.mkdtemp(), 'x'); shutil.copytree(SRC, pkg, ignore=shutil.ignore_patterns('build', 'tests', '__pycache__', 'CLAUDE.md', '.*'))
-checks = failures = 0
+checks = failures = 0; srv = None
 def check(name, got, want=True):
     global checks, failures
     checks += 1; ok = got == want; failures += not ok; print(('ok   ' if ok else 'FAIL ') + name + ('' if ok else ' -> got %r, want %r' % (got, want)), flush=True)
@@ -102,5 +104,21 @@ try:
       await S({type:'nxCal',op:'saveTimetable',args:{timetable:t,links:{k1:'2020'}}});await S({type:'nxOp',name:'setCourse',args:{id:'2020',patch:{nickname:'Life science'}}});return 1})()''' % json.dumps(KEY))
     for view, where in (('home', '.blk'), ('calendar?%7B%22view%22%3A%22day%22%7D', 'main')):
         c.ev(s, "location.hash='#%s';1" % view); check('a linked class goes by its course on ' + view.split('?')[0], until("const x=all('%s').map((e)=>e.textContent).join(' ');return /Life science/.test(x)&&!/Typed long ago/.test(x)" % where))
-finally: c.close()
+    # The same settings opened on Schoology's home page. What was typed was lost there, without a word (1.4.18 and 1.4.19).
+    PORT = int(os.environ.get('NEXUS_E2E_PORT', '8443')); srv = synth.Site(synth.build(courses=2, top=1, depth=1, per_folder=1), latency=0, jitter=0, port=PORT)
+    c.ev(sw, "chrome.storage.local.set({courses:[]}).then(()=>1)")
+    s = c.attach(c.send('Target.createTarget', {'url': 'about:blank'})['targetId']); c.send('Page.enable', session=s)
+    c.send('Emulation.setDeviceMetricsOverride', {'width': 1280, 'height': 1000, 'deviceScaleFactor': 1, 'mobile': False}, s)
+    c.send('Page.navigate', {'url': 'https://test.schoology.com:%d/home#nexus/settings?%s' % (PORT, '%7B%22tab%22%3A%22schedule%22%7D')}, s)
+    until("return all('main').length>0", 12)
+    until("return all('button').some((b)=>b.textContent==='Create schedule')"); js("all('button').find((b)=>/^Rotating days/.test(b.textContent)).click()"); time.sleep(.5)
+    js("all('button').find((b)=>b.textContent==='Create schedule').click()"); check('a schedule is made on Schoology\'s page', until("return all('.perclass').length===7"))
+    tt = lambda: json.loads(c.ev(sw, "chrome.storage.local.get(null).then((r)=>JSON.stringify(Object.entries(r).filter(([k,v])=>k.startsWith('nx:cal:')&&k!==%s&&v.timetables).map(([k,v])=>Object.values(v.timetables)[0])[0]))" % json.dumps(KEY)))
+    def put(find, v): js("const e=%s;if(!e)return;e.value='%s';e.dispatchEvent(new Event('change',{bubbles:true}))" % (find, v)); time.sleep(.6)
+    label = lambda t: "all('[aria-label]').find((x)=>x.getAttribute('aria-label')==='%s')" % t
+    under = lambda t: "all('label.field').find((x)=>x.querySelector('span')?.textContent.startsWith('%s')).querySelector('input,select')" % t
+    put("all('input.perclass')[0]", 'Pottery'); put(label('Room for Pottery'), 'B12'); put(label('Colour for Pottery'), '#12ab34'); put(under('Name'), 'Second year'); put(under('First day'), '2026-08-26'); put(under('Last day'), '2027-06-10'); put(under('A day with no school'), 'keep')
+    t = tt(); check('on Schoology\'s page a class, its room and its colour are kept', [(x['name'], x.get('room'), x['colorHex']) for x in t['classes']], [('Pottery', 'B12', '#12ab34')])
+    check('and the schedule\'s name, dates and rule', (t['name'], t['start'], t['end'], t['defaultClosure']), ('Second year', '2026-08-26', '2027-06-10', 'keep'))
+finally: c.close(); srv and srv.stop()
 print('RESULT: %d checks, %d failures' % (checks, failures)); sys.exit(1 if failures else 0)

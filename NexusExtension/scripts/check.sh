@@ -45,6 +45,9 @@ if 'schoology' in m['name'].lower() or 'powerschool' in m['name'].lower():
     sys.exit("the name must not suggest the extension is made by Schoology or PowerSchool")
 if not os.path.exists('icons/icon128.png'):
     sys.exit("icons missing")
+# In Schoology's page Nexus lives in a shadow root, where an event forgets its field once it is handled. The schedule's changes wait for storage first.
+for n, line in enumerate(open('src/ui/views-schedule.js'), 1):
+    if re.search(r"edit\(\([^)]*\) => (\{(?:[^{}]|\{[^{}]*\})*|[^{}]*)\be\.(target|currentTarget)", line): sys.exit('views-schedule.js:%d reads the field after waiting; take its value first' % n)
 # every script a page or content script loads must exist, and nothing may load from the network
 files = [i for c in m['content_scripts'] for i in c.get('js', [])]
 for f in files:

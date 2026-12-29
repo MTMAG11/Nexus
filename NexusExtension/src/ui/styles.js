@@ -16,6 +16,7 @@
 .nx :focus-visible{outline:2px solid var(--nx-accent);outline-offset:2px}
 .nx .muted{color:var(--nx-text-muted)}.nx .small{font-size:.85em}
 .nx .row{display:flex;gap:calc(8px*var(--s));align-items:center;flex-wrap:wrap}
+.nx label.row:has(>input[type=radio],>input[type=checkbox]){flex-wrap:nowrap}.nx label.row>input[type=radio],.nx label.row>input[type=checkbox]{flex:none;width:auto}
 .nx .row.between{justify-content:space-between}
 .nx .stack>*+*{margin-top:calc(10px*var(--s))}
 .nx .grid{display:grid;gap:calc(14px*var(--s));grid-template-columns:repeat(auto-fill,minmax(var(--nx-card-min,250px),1fr))}
