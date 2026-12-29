@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Makes the website's pictures of the extension: its own code, an invented student, a fixed clock. python3 -B Website/shots.py [looks] [whatif]
+"""Makes the website's pictures of the extension: its own code, an invented student, a fixed clock. python3 -B Website/shots.py [looks] [whatif] [studio] [history]
 Pictures of Desk and the phone come from their sample mode and are put into images/ by hand."""
 import base64, io, os, sys, time
 from PIL import Image
-W = os.path.dirname(os.path.abspath(__file__)); X = os.path.dirname(W) + '/NexusExtension'; what = sys.argv[1:] or ['looks', 'whatif']
+W = os.path.dirname(os.path.abspath(__file__)); X = os.path.dirname(W) + '/NexusExtension'; what = sys.argv[1:] or ['looks', 'whatif', 'studio', 'history']
 made = X + '/tests/store_shots.py'; src = open(made, encoding='utf8').read(); sys.argv = ['shots', W + '/images']; __file__ = made; exec(compile(src[:src.index('try:\n')], made, 'exec'))
 V = '/tests/visual.html?store=1&cal=1&grades=1&mode=redesigned&'
 def open_page(url, w, h, scale=1):
@@ -15,8 +15,12 @@ def size(p): print(os.path.basename(p), os.path.getsize(p) // 1024, 'KB', flush=
 ROOT_ = "const r=document.getElementById('nexus-ext-workspace').shadowRoot,at=(q,t)=>[...r.querySelectorAll(q)].filter((e)=>e.textContent.trim()===t).pop();"
 try:
     if 'looks' in what:
-        for look in ('nexus-light', 'neon-alley', 'hanami', 'side-scroller', 'rainy-sill', 'northern-lake'):
+        for look in ('nexus-light', 'after-hours', 'hanami', 'rainy-sill', 'sky-islands', 'northern-lake'):
             s = open_page(V + f'theme={look}&view=home', 1280, 760, 1.25); p = f'{W}/images/look-{look}.avif'; c.ev(s, "document.getElementById('header').style.display='none'"); time.sleep(.4); grab(s, 0, 0, 1280, 720).save(p, quality=62, speed=4); size(p)
+    if 'studio' in what:
+        s = open_page(V + 'theme=hanami&view=home', 1280, 760, 1.25); c.ev(s, "document.getElementById('header').style.display='none'"); c.ev(s, '{' + ROOT_ + "at('button','Make it yours').click()}"); time.sleep(1.2); p = W + '/images/studio.avif'; grab(s, 0, 0, 1280, 720).save(p, quality=62, speed=4); size(p)
+    if 'history' in what:
+        s = open_page(V + 'theme=nexus-light&view=grades&tab=history&hist=101', 1000, 900, 1.5); p = W + '/images/history.avif'; grab(s, 96, 200, 892, 470).save(p, quality=62, speed=4); size(p)
     if 'whatif' in what:
         s = open_page(V + 'theme=nexus-light&view=grades&scores=1', 1000, 1500, 1.5); c.ev(s, '{' + ROOT_ + "at('main *','AP Biology').click()}"); time.sleep(.8)
         box = (96, 256, 892, 640); frames = []; TRY = "const i=[...r.querySelectorAll('main input')].find((e)=>/for Cell structure test$/.test(e.getAttribute('aria-label'))&&e.type==='number');"
