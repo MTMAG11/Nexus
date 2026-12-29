@@ -11,8 +11,8 @@ It is developed as separate products that share one repository and can be built,
 |---|---|---|
 | [**Nexus Desk**](NexusDesk/README.md) | Native macOS app: dashboard, schedule, calendar, tasks, projects, notes and Schoology assignments | In development. Built and installed from source |
 | [**Nexus Extension**](NexusExtension/README.md) | Chrome extension that reads your own Schoology courses and sends assignments to Nexus Desk | In development. Not published; loaded unpacked |
-| [**Nexus for Windows**](docs/windows.md) | The same core in a program for Windows 10 and 11 | Alpha. Built and tested on GitHub's Windows; not yet used on a physical computer |
-| [**Nexus for Android**](docs/android.md) | The same core in an app for phones and tablets | Alpha. Tested in an emulator; shows what another device read from Schoology |
+| [**Nexus for Windows**](docs/windows.md) | The same core in a program for Windows 10 and 11 | In development. Built and tested on GitHub's Windows; not yet used on a physical computer |
+| [**Nexus for Android**](docs/android.md) | The same core in an app for phones and tablets | In development. Reads Schoology itself. Tested in an emulator; not yet used on a physical phone |
 | [Nexus Mobile](docs/mobile.md) | Native iPhone app: today, tasks, calendar, courses and grades | Alpha, not released |
 | [Website](Website/) | Product, downloads, privacy and support pages | Built locally, not online |
 | Shared | Code or protocols used by more than one product, only where that proves necessary | Planned. Not started |

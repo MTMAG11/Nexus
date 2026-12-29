@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
     /** A shortcut, a widget or a reminder opened the app at something. */
     private fun follow(i: Intent) {
         i.getStringExtra("ref")?.let { n.go(Tab.Today); n.open(Place.Work(it)) }
-        when (i.getStringExtra("open")) { "add" -> n.sheet = Sheet.Add(i.getStringExtra(Intent.EXTRA_TEXT) ?: ""); "tasks" -> n.go(Tab.Tasks); "calendar" -> n.go(Tab.Calendar); "courses" -> n.go(Tab.Courses); "settings" -> n.open(Place.Settings); "appearance" -> n.open(Place.Appearance); "sharing" -> n.open(Place.Sharing) }
+        when (i.getStringExtra("open")) { "add" -> n.sheet = Sheet.Add(i.getStringExtra(Intent.EXTRA_TEXT) ?: ""); "tasks" -> n.go(Tab.Tasks); "calendar" -> n.go(Tab.Calendar); "courses" -> n.go(Tab.Courses); "settings" -> n.open(Place.Settings); "appearance" -> n.open(Place.Appearance); "sharing" -> n.open(Place.Sharing); "focus" -> n.open(Place.Focus()); "inbox" -> n.open(Place.Inbox); "projects" -> n.open(Place.Projects); "times" -> n.open(Place.Times); "daysoff" -> n.open(Place.DaysOff); "grades" -> n.open(Place.Grades); "signin" -> n.open(Place.SignIn(false)); "report" -> n.open(Place.Report); "search" -> n.open(Place.Search); else -> i.getStringExtra("open")?.let { if (it.startsWith("course/")) n.open(Place.Course(it.drop(7))) else if (it.startsWith("work/")) n.open(Place.Work(it.drop(5))) } }
         if (i.action == Intent.ACTION_SEND && i.type == "text/plain") n.sheet = Sheet.Add((i.getStringExtra(Intent.EXTRA_TEXT) ?: "").take(500))
     }
 }
@@ -55,16 +55,16 @@ class MainActivity : ComponentActivity() {
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable private fun App(n: Nexus, first: (suspend () -> Unit)?) {
     val dark = isSystemInDarkTheme(); LaunchedEffect(dark) { n.start(dark, first) }
-    val view = LocalView.current; val light = !n.look.dark && n.account != null && n.path.lastOrNull().let { it !is Place.Course && it !is Place.ArtPiece }; val lightBelow = !n.look.dark && n.account != null
+    val view = LocalView.current; val lightBelow = !n.look.dark && (n.account != null || n.path.isNotEmpty()); val light = lightBelow && !n.onPicture && n.path.lastOrNull().let { it !is Place.Course && it !is Place.ArtPiece }
     SideEffect { (view.context as? android.app.Activity)?.window?.let { WindowCompat.getInsetsController(it, view).run { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = lightBelow } } }
-    NexusTheme(n.look) {
+    NexusTheme(n.look) { CompositionLocalProvider(LocalLinks provides { u -> n.link(u, android.net.Uri.parse(u).host ?: "") }) {
         val l = LocalLook.current
         Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
             Ground(l, Modifier.fillMaxSize())
-            when { n.broken != null -> Nothing("Nexus could not open", n.broken!!, Modifier.align(Alignment.Center)); !n.isReady -> {}; n.account == null -> Welcome(n); else -> Shell(n) }
+            when { n.broken != null -> Nothing("Nexus could not open", n.broken!!, Modifier.align(Alignment.Center)); !n.isReady -> {}; n.account == null -> when (val p = n.path.lastOrNull()) { null -> Welcome(n); else -> { BackHandler { n.back() }; when (p) { is Place.SignIn -> Narrow { SignInScreen(p.again, n) }; Place.OtherWays -> Narrow { OtherWaysScreen(n) }; Place.Sharing -> { LaunchedEffect(Unit) { n.act("account.local") } }; else -> Welcome(n) } } } else -> Shell(n) }
             if (n.account == null) Notices(n, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
         }
-    }
+    } }
 }
 
 @Composable private fun Shell(n: Nexus) = BoxWithConstraints {
@@ -82,6 +82,8 @@ class MainActivity : ComponentActivity() {
                 AnimatedContent(place to n.tab, transitionSpec = { if (targetState.first != null && initialState.first == null) (fadeIn(tween(180)) + slideInHorizontally(tween(220)) { it / 10 }) togetherWith fadeOut(tween(120)) else fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "place") { (p, t) ->
                     when (p) {
                         is Place.Work -> Narrow { WorkScreen(p.ref, n) }; is Place.Course -> Narrow { CourseScreen(p.id, n) }; Place.Search -> Narrow { SearchScreen(n) }; Place.Settings -> Narrow { SettingsScreen(n) }; Place.Sharing -> Narrow { SharingScreen(n) }; Place.Appearance -> AppearanceScreen(n); is Place.ArtPiece -> Narrow { ArtScreen(p.ref, n) }
+                        is Place.SignIn -> Narrow { SignInScreen(p.again, n) }; Place.OtherWays -> Narrow { OtherWaysScreen(n) }; is Place.Web -> WebScreen(p, n); Place.Inbox -> Narrow { InboxScreen(n) }; Place.Grades -> Narrow { GPAScreen(n) }; is Place.Folder -> Narrow { FolderScreen(p, n) }; is Place.Talk -> Narrow { TalkScreen(p, n) }
+                        is Place.Focus -> Narrow { FocusScreen(p.ref, n) }; Place.Projects -> Narrow { ProjectsScreen(n) }; is Place.Project -> Narrow { ProjectScreen(p.id, n) }; is Place.Note -> Narrow { NoteScreen(p, n) }; Place.Times -> Narrow { TimesScreen(n) }; Place.DaysOff -> Narrow { DaysOffScreen(n) }; Place.Report -> Narrow { ReportScreen(n) }
                         null -> Box(Modifier.statusBarsPadding()) { when (t) { Tab.Today -> TodayScreen(n, wide); Tab.Tasks -> Narrow { TasksScreen(n) }; Tab.Calendar -> CalendarScreen(n, wide); Tab.Courses -> CoursesScreen(n) } }
                     }
                 }

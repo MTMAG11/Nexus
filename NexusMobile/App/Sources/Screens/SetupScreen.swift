@@ -13,6 +13,7 @@ struct SetupScreen: View {
     @State private var problem: String?
     @State private var pasting = false
     @State private var picking = false
+    @State private var asking = false
     @State private var camera = AVCaptureDevice.authorizationStatus(for: .video)
     private static let hasCamera = AVCaptureDevice.default(for: .video) != nil
     var body: some View {
@@ -28,6 +29,7 @@ struct SetupScreen: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity).screen(look).navigationTitle("Set up from your Mac").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { if case .done = step {} else { Button(isLater ? "Later" : "Cancel") { dismiss() } } } }
         }
+        .sheet(isPresented: $asking) { ServerSheet { problem = nil; step = .done } }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { if case .success(let u) = $0 { let ok = u.startAccessingSecurityScopedResource(); join(u); if ok { u.stopAccessingSecurityScopedResource() } } }
     }
     private var isLater: Bool { if case .folder = step { return true }; return false }
@@ -59,6 +61,7 @@ struct SetupScreen: View {
             if let problem { Text(problem).foregroundStyle(look.danger) }
             Spacer()
             Button { if let u = Launch.value("folder") { join(URL(fileURLWithPath: u, isDirectory: true)) } else { picking = true } } label: { Text("Choose the folder").frame(maxWidth: .infinity, minHeight: 38).foregroundStyle(look.onAccent) }.buttonStyle(.borderedProminent).accessibilityIdentifier("setup-folder")
+            Button { asking = true } label: { Text("Use my server").frame(maxWidth: .infinity, minHeight: 38) }.accessibilityIdentifier("setup-server")
         }.padding(24)
     }
     private var doneStep: some View {

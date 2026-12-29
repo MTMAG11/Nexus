@@ -97,7 +97,7 @@ private fun Modifier.toggleable(on: Boolean, label: String, onClick: () -> Unit)
     }
 }
 @Composable fun SwitchLine(title: String, on: Boolean, sub: String? = null, set: (Boolean) -> Unit) = Row(Modifier.fillMaxWidth().clickable(role = Role.Switch) { set(!on) }.semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-    Column(Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.bodyLarge); if (sub != null) Text(sub, color = LocalLook.current.quiet, style = MaterialTheme.typography.bodyMedium) }; Switch(on, null)
+    Column(Modifier.weight(1f).padding(vertical = 8.dp).padding(end = 16.dp)) { Text(title, style = MaterialTheme.typography.bodyLarge); if (sub != null) Text(sub, color = LocalLook.current.quiet, style = MaterialTheme.typography.bodyMedium) }; Switch(on, null)
 }
 /** Choices in a row that slides. */
 @Composable fun Chips(all: List<Pair<String, String>>, on: String, modifier: Modifier = Modifier, set: (String) -> Unit) = Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

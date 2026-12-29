@@ -15,20 +15,31 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.19041
 OutputDir=dist
-OutputBaseFilename=Nexus-Windows-{#V}-alpha-setup
+OutputBaseFilename=Nexus-Windows-{#V}-setup
 SetupIconFile=Assets\nexus.ico
 UninstallDisplayIcon={app}\Nexus.exe
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
-CloseApplications=yes
+CloseApplications=force
+RestartApplications=no
 [Files]
 Source: "dist\Nexus\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 [InstallDelete]
 Type: filesandordirs; Name: "{app}\Art"
+Type: filesandordirs; Name: "{app}\Extension"
 [Icons]
 Name: "{userprograms}\Nexus"; Filename: "{app}\Nexus.exe"; AppUserModelID: "Nexus.Student"
 [Run]
 Filename: "{app}\Nexus.exe"; Description: "Open Nexus"; Flags: nowait postinstall skipifsilent
 [UninstallRun]
+Filename: "{app}\Nexus.exe"; Parameters: "--quit"; RunOnceId: "quit"; Flags: runhidden
 Filename: "{app}\Nexus.exe"; Parameters: "--leave"; RunOnceId: "leave"; Flags: runhidden
+[Code]
+{ A Nexus that is open, perhaps only beside the clock, is asked to end: it finishes what it was writing. }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var R: Integer;
+begin
+  if FileExists(ExpandConstant('{app}\Nexus.exe')) then Exec(ExpandConstant('{app}\Nexus.exe'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, R);
+  Result := '';
+end;

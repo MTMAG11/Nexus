@@ -34,6 +34,7 @@ public struct School: Codable, Equatable, Hashable, Identifiable, Sendable {
         guard isHost(t), t != "www.schoology.com" else { return nil }
         return t
     }
+    public static func isKnown(_ s: School) -> Bool { isHost(s.host) && s.elsewhere == nil && s.id != onTheirPage.id && s.id != withCard.id && URL(string: s.start)?.scheme == "https" }
     static func isHost(_ h: String) -> Bool { h.range(of: #"^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+schoology\.com$"#, options: .regularExpression) != nil && h.count <= 200 }
 }
 

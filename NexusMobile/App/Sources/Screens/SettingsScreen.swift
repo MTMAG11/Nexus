@@ -152,6 +152,7 @@ struct SyncScreen: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
     @State private var picking = false
+    @State private var asking = false
     @State private var removing = false
     @State private var sharesGrades = false
     @State private var takesGrades = true
@@ -161,7 +162,7 @@ struct SyncScreen: View {
                 Section { Text("Connect a Schoology account first. Devices recognise each other by it.") }
             } else if model.sync.isOn {
                 Section {
-                    LabeledContent("Folder", value: model.sync.folderName ?? "")
+                    LabeledContent(model.sync.usesServer ? "Server" : "Folder", value: model.sync.folderName ?? "")
                     if let at = model.sync.last { LabeledContent("Last exchange", value: at.formatted(.relative(presentation: .named))) }
                     if model.isJoining { HStack { ProgressView(); Text("Waiting for the other device…") }.accessibilityElement(children: .combine) }
                     ForEach(model.sync.report?.seen ?? [], id: \.replica) { d in Label(d.name.isEmpty ? "Another device" : d.name, systemImage: d.replica.hasPrefix("desk") ? "macbook" : "iphone") }
@@ -180,16 +181,18 @@ struct SyncScreen: View {
                 Section {
                     Text(folder.isEmpty ? "Choose the folder your Mac uses." : "Choose the folder “\(folder)”, the one your Mac uses.")
                     Button("Choose the folder") { choose() }.accessibilityIdentifier("choose-folder")
+                    Button("Use my server") { asking = true }.accessibilityIdentifier("use-server")
                     Button("Cancel setting up", role: .destructive) { Task { await model.stopSync() } }
                 }
                 if let p = model.sync.problem { Section { Text(p).foregroundStyle(look.warning) } }
             } else {
                 Section { Button("Set up from your Mac") { model.wantsSetup = true }.accessibilityIdentifier("from-mac") } footer: { Text("On the Mac: Settings, Other Devices, Set Up an iPhone. A code from another phone works here too.") }
-                Section { Button("Start with this phone") { choose() }.accessibilityIdentifier("choose-folder") } footer: { Text("Pick a folder your devices can all see, such as one in iCloud Drive. Only they can read what is in it.") }
+                Section { Button("Start with this phone") { choose() }.accessibilityIdentifier("choose-folder"); Button("Use my server") { asking = true }.accessibilityIdentifier("use-server") } footer: { Text("Pick a folder your devices can all see, such as one in iCloud Drive. Only they can read what is in it.") }
                 if let p = model.sync.problem { Section { Text(p).foregroundStyle(look.warning) } }
             }
         }
         .formScreen(look).navigationTitle("Other devices")
+        .sheet(isPresented: $asking) { ServerSheet { Task { await model.syncDevices() } } }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { if case .success(let u) = $0 { let ok = u.startAccessingSecurityScopedResource(); start(u); if ok { u.stopAccessingSecurityScopedResource() } } }
         .onAppear { sharesGrades = model.home.map { DeviceExchange.sharesGrades(home: $0) } ?? false; takesGrades = model.home.map { DeviceExchange.takesGrades(home: $0) } ?? true }
         .onChange(of: sharesGrades) { _, on in if let h = model.home, DeviceExchange.sharesGrades(home: h) != on { model.shareGrades(on) } }
@@ -197,6 +200,40 @@ struct SyncScreen: View {
     }
     private func choose() { if let u = Launch.value("folder") { start(URL(fileURLWithPath: u, isDirectory: true)) } else { picking = true } }
     private func start(_ u: URL) { if model.startSync(folder: u) { Task { await model.syncDevices() } } }
+}
+
+/// A folder on a server of the student's own (WebDAV: Nextcloud, a NAS, a computer at home). Nothing but sealed files goes there.
+struct ServerSheet: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    @Environment(\.dismiss) private var dismiss
+    var done: () -> Void
+    @State private var address = "https://"
+    @State private var user = ""
+    @State private var password = ""
+    @State private var problem: String?
+    @State private var busy = false
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Address of the folder", text: $address).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("server-address")
+                    TextField("Name", text: $user).textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("server-user")
+                    SecureField("Password", text: $password).textContentType(.password).accessibilityIdentifier("server-password")
+                } footer: { Text("WebDAV: Nextcloud, a NAS or a computer at home. It only ever holds sealed files.") }
+                if let problem { Section { Text(problem).foregroundStyle(look.danger).accessibilityIdentifier("server-problem") } }
+            }
+            .formScreen(look).navigationTitle("My server").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { if busy { ProgressView() } else { Button("Use") { use() }.disabled(address.count < 10).accessibilityIdentifier("server-use") } }
+            }
+        }
+    }
+    private func use() {
+        busy = true; problem = nil
+        Task { do { try await model.startSync(server: SyncServer(address: address, user: user, password: password)); dismiss(); done() } catch { problem = (error as? StoreError)?.message ?? error.localizedDescription }; busy = false }
+    }
 }
 
 /// A code for one more device, shown for ten minutes. The key is not in it: this phone hands it to the first device that uses the code.

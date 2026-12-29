@@ -41,7 +41,7 @@ extension Engine {
     func accountView(_ a: HostAccount) -> Answer { answer(["id": a.id.uuidString, "name": a.name, "kind": a.kind.rawValue, "school": a.school?.host, "current": a.id == book.currentID, "folder": a.folderName]) }
 
     func state() -> Answer {
-        answer(["account": book.current.map(accountView), "accounts": book.accounts.map(accountView), "today": today.description, "look": lookView(theme(nil)), "due": work.filter { !$0.isDone && !$0.isSettled && ($0.day == today || $0.isOverdue) }.count,
+        answer(["account": book.current.map(accountView), "accounts": book.accounts.map(accountView), "today": today.description, "look": lookView(theme(nil)), "due": work.filter { !$0.isDone && !$0.isSettled && ($0.day == today || $0.isOverdue) }.count, "school": schoolView(), "focus": focusView()["on"],
                 "next": Int((60 - now.timeIntervalSince1970.truncatingRemainder(dividingBy: 60)).rounded(.up))])
     }
 
@@ -96,6 +96,7 @@ extension Engine {
     func workView(_ q: Ask) throws -> Answer {
         guard let r = q.refs.first, let e = entry(r) else { throw StoreError("This was removed on another screen or device.") }
         var o = row(e); o["kindOf"] = "task"
+        o["plans"] = plansView(r)
         let day = e.day.map { "Due \(longDay($0))" + (e.hasTime ? " at \(clock(e.due!))" : "") } ?? "No due date"
         o["dueLong"] = e.isMissing ? day + " · missing" : e.isOverdue ? day + " · overdue" : e.isDone ? day + " · done" : day
         if let c = course(e.courseID) { o["courseID"] = c.id.uuidString; o["cover"] = cover(c) }
@@ -104,7 +105,7 @@ extension Engine {
         case .task(let id):
             guard let t = data.tasks.first(where: { $0.id == id }) else { break }
             o["id"] = id.uuidString; o["notes"] = t.notes; o["repeats"] = t.recurrence?.frequency.rawValue; o["category"] = t.category
-            o["project"] = data.projects.first { $0.id == t.projectID }?.name
+            o["project"] = data.projects.first { $0.id == t.projectID }?.name; o["projectID"] = t.projectID?.uuidString
         case .assignment(let id):
             guard let a = data.assignments.first(where: { $0.id == id }) else { break }
             o["id"] = id.uuidString; o["kindOf"] = a.isAssessment ? "test" : "assignment"; o["text"] = a.details; o["preview"] = a.hasPreviewOnly; o["notes"] = a.notes
@@ -154,6 +155,10 @@ extension Engine {
             let w = e.wall ?? EventClock.wall(of: e, zone: zone), a = i.occurrence ?? w.start
             o["event"] = answer(["id": id.uuidString, "occurrence": i.occurrence?.description, "movable": EventSeries.isMovable(e), "start": a.description, "end": a.adding(minutes: w.end.total - w.start.total).description, "place": e.location, "notes": e.notes,
                                  "category": e.category.rawValue, "repeats": e.recurrence?.frequency.rawValue, "until": e.wall?.until?.description, "allDay": e.allDay])
+        case .workSession(let id):
+            guard let s = data.workSessions.first(where: { $0.id == id }) else { break }
+            o["plan"] = answer(["id": id.uuidString, "ref": s.assignmentID.map { WorkEntry.Ref.assignment($0).word } ?? s.taskID.map { WorkEntry.Ref.task($0).word }])
+        case .projectDeadline(let id), .milestone(let id, _): o["project"] = id.uuidString
         default: break
         }
         return o
@@ -202,9 +207,10 @@ extension Engine {
     func searchView(_ t: String) -> Answer {
         guard t.trimmingCharacters(in: .whitespaces).count > 1 else { return ["results": [Answer]()] }
         let ids = Dictionary((work + filed).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        return ["results": Search.run(t, in: data, limit: 60, calendar: calendar).map { r in
+        let found: [Answer] = Search.run(t, in: data, limit: 60, calendar: calendar).map { r in
             let ref = r.recordID.flatMap { i in [WorkEntry.Ref.assignment(i), .task(i)].first { ids[$0] != nil } }, c = course(r.recordID)
             return answer(["title": r.title, "sub": r.snippet, "kind": r.kind.rawValue, "ref": ref?.word, "course": c?.id.uuidString, "day": r.date.map { LocalDate($0, zone: zone).description }])
-        }]
+        }
+        return ["results": found + foundMaterials(t)]
     }
 }

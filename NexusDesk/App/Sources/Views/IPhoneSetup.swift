@@ -9,6 +9,7 @@ struct IPhoneSetup: View {
     @State private var code: SetupCode?
     @State private var problem: String?
     @State private var copied = false
+    @State private var asking = false
     private var sync: DeviceSync { model.devices }
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -30,6 +31,8 @@ struct IPhoneSetup: View {
         if let cloud = DeviceSync.cloud { Button { use(cloud.appendingPathComponent(DeviceSync.cloudFolder, isDirectory: true), makes: true) } label: { Label("Use a “\(DeviceSync.cloudFolder)” Folder in iCloud Drive", systemImage: "icloud").frame(maxWidth: .infinity, minHeight: 28) }.buttonStyle(.borderedProminent) }
         else { Text("iCloud Drive is not on for this Mac. Choose a folder your iPhone can open too.").foregroundStyle(.secondary) }
         Button { let p = NSOpenPanel(); p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true; p.prompt = "Use This Folder"; if p.runModal() == .OK, let u = p.url { use(u, makes: false) } } label: { Text("Choose Another Folder…").frame(maxWidth: .infinity, minHeight: 28) }
+        Button { asking = true } label: { Text("Use My Server…").frame(maxWidth: .infinity, minHeight: 28) }
+            .sheet(isPresented: $asking) { ServerCard { s in try await sync.start(s, model: model); problem = nil; renew(); Task { await sync.exchange(model) } } }
     }
     @ViewBuilder private var show: some View {
         Text("On your iPhone, open Nexus, choose “Set up from your Mac” and scan this.").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -56,5 +59,32 @@ struct IPhoneSetup: View {
         guard let code else { return }
         let p = NSPasteboard.general; p.clearContents(); p.setString(code.text, forType: .string); p.setString("", forType: .init("org.nspasteboard.ConcealedType")); copied = true
         let mine = p.changeCount; DispatchQueue.main.asyncAfter(deadline: .now() + max(1, code.until.timeIntervalSinceNow)) { if NSPasteboard.general.changeCount == mine { NSPasteboard.general.clearContents() } }
+    }
+}
+
+/// A folder on a server of the student's own (WebDAV: Nextcloud, a NAS, a computer at home). Nothing but sealed files goes there.
+struct ServerCard: View {
+    var use: (SyncServer) async throws -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var address = "https://"
+    @State private var user = ""
+    @State private var password = ""
+    @State private var problem: String?
+    @State private var busy = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Use my server").font(.title2.weight(.semibold))
+            Text("The address of a WebDAV folder: Nextcloud, a NAS or a computer at home. It only ever holds sealed files.").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Form { TextField("Address", text: $address); TextField("Name", text: $user); SecureField("Password", text: $password) }.formStyle(.columns)
+            if let problem { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
+            HStack {
+                Spacer(); if busy { ProgressView().controlSize(.small) }
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Use It") {
+                    busy = true; problem = nil
+                    Task { do { try await use(SyncServer(address: address, user: user, password: password)); dismiss() } catch { problem = (error as? SetupCode.Problem)?.text ?? error.localizedDescription }; busy = false }
+                }.keyboardShortcut(.defaultAction).disabled(busy || address.count < 10)
+            }
+        }.padding(24).frame(width: 420)
     }
 }

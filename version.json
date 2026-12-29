@@ -7,7 +7,7 @@
   "native": {
     "target": "1.5.0",
     "mobile": "0.8.8",
-    "build": 66,
+    "build": 67,
     "stage": "development"
   },
   "milestones": {
@@ -477,6 +477,11 @@
       "build": 66,
       "date": "2026-12-28",
       "note": "0.8.8: a Schoology page behind another tab comes to rest; the bridge answers from memory; themes Fox Run and Beige Box; extension 1.4.17 inside"
+    },
+    {
+      "build": 67,
+      "date": "2026-12-29",
+      "note": "Sharing through a server of one's own, and codes that say where the folder is"
     }
   ],
   "history": [

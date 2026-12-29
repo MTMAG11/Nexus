@@ -28,7 +28,7 @@ import java.time.format.FormatStyle
     val s = n.sheet ?: return; val l = LocalLook.current
     ModalBottomSheet({ n.sheet = null }, sheetState = rememberModalBottomSheetState(true), containerColor = l.panel, contentColor = l.ink) {
         Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            when (s) { is Sheet.Add -> AddTask(s, n); is Sheet.Task -> TaskEditor(s.ref, n); is Sheet.Event -> EventEditor(s, n); is Sheet.Course -> CourseEditor(s.course, n) }
+            when (s) { is Sheet.Add -> AddTask(s, n); is Sheet.Task -> TaskEditor(s.ref, n); is Sheet.Event -> EventEditor(s, n); is Sheet.Course -> CourseEditor(s.course, n); is Sheet.Project -> ProjectEditor(s.project, n); is Sheet.Plan -> PlanEditor(s.ref, n); is Sheet.Block -> BlockEditor(s, n); is Sheet.Lesson -> LessonEditor(s, n); is Sheet.Off -> OffEditor(s, n) }
         }
     }
 }
@@ -37,7 +37,7 @@ import java.time.format.FormatStyle
 @Composable private fun AddTask(s: Sheet.Add, n: Nexus) {
     var t by remember { mutableStateOf(s.text) }; val f = remember { FocusRequester() }; val r = n.answer("capture", "text" to t, "look" to true); val l = LocalLook.current
     LaunchedEffect(Unit) { f.requestFocus() }
-    fun add() { if (t.isNotBlank()) { n.act("capture", "text" to t); n.sheet = null } }
+    fun add() { if (t.isNotBlank()) { n.act("capture", "text" to t, "project" to s.project); n.sheet = null } }
     Text("New task", style = MaterialTheme.typography.titleLarge)
     OutlinedTextField(t, { t = it }, Modifier.fillMaxWidth().focusRequester(f), placeholder = { Text("Print poem friday 4pm !high") }, singleLine = true, shape = l.controlShape, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), keyboardActions = KeyboardActions { add() })
     Row(Modifier.heightIn(min = 36.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -51,21 +51,21 @@ private val dayFormat get() = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDI
 private fun min(m: Int) = LocalTime.of(m / 60, m % 60)
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun DayField(label: String, day: LocalDate?, clear: Boolean = false, set: (LocalDate?) -> Unit) {
+@Composable fun DayField(label: String, day: LocalDate?, clear: Boolean = false, set: (LocalDate?) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Picked(label, day?.format(dayFormat) ?: "None", if (clear && day != null) ({ set(null) }) else null) { open = true }
     if (open) { val st = rememberDatePickerState((day ?: LocalDate.now()).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()); DatePickerDialog({ open = false }, { TextButton({ st.selectedDateMillis?.let { set(Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalDate()) }; open = false }) { Text("OK") } }) { DatePicker(st) } }
 }
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun TimeField(label: String, minute: Int?, clear: Boolean = false, set: (Int?) -> Unit) {
+@Composable fun TimeField(label: String, minute: Int?, clear: Boolean = false, set: (Int?) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Picked(label, minute?.let { min(it).format(timeFormat) } ?: "None", if (clear && minute != null) ({ set(null) }) else null) { open = true }
     if (open) { val st = rememberTimePickerState((minute ?: 960) / 60, (minute ?: 960) % 60); AlertDialog({ open = false }, { TextButton({ set(st.hour * 60 + st.minute); open = false }) { Text("OK") } }, text = { TimePicker(st) }) }
 }
-@Composable private fun Picked(label: String, value: String, clear: (() -> Unit)?, go: () -> Unit) = Row(Modifier.clip(LocalLook.current.controlShape).background(LocalLook.current.raised).clickable(onClick = go).heightIn(min = 52.dp).padding(start = 14.dp, end = if (clear == null) 14.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
+@Composable fun Picked(label: String, value: String, clear: (() -> Unit)?, go: () -> Unit) = Row(Modifier.clip(LocalLook.current.controlShape).background(LocalLook.current.raised).clickable(onClick = go).heightIn(min = 52.dp).padding(start = 14.dp, end = if (clear == null) 14.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
     Column { Small(label); Text(value) }; if (clear != null) IcoButton(Ic.Close, "No ${label.lowercase()}", tint = LocalLook.current.quiet, onClick = clear)
 }
-@Composable private fun <T> Pick(label: String, all: List<Pair<T, String>>, now: T, set: (T) -> Unit) { var open by remember { mutableStateOf(false) }; Box { Picked(label, all.firstOrNull { it.first == now }?.second ?: "None", null) { open = true }; DropdownMenu(open, { open = false }) { for ((v, t) in all) Choice(t, null) { set(v); open = false } } } }
+@Composable fun <T> Pick(label: String, all: List<Pair<T, String>>, now: T, set: (T) -> Unit) { var open by remember { mutableStateOf(false) }; Box { Picked(label, all.firstOrNull { it.first == now }?.second ?: "None", null) { open = true }; DropdownMenu(open, { open = false }) { for ((v, t) in all) Choice(t, null) { set(v); open = false } } } }
 private val repeats = listOf("" to "Never", "daily" to "Every day", "weekdays" to "Weekdays", "weekly" to "Every week", "monthly" to "Every month", "yearly" to "Every year")
 @OptIn(ExperimentalLayoutApi::class)
 @Composable private fun Fields(content: @Composable FlowRowScope.() -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
@@ -73,11 +73,11 @@ private val repeats = listOf("" to "Never", "daily" to "Every day", "weekdays" t
 @Composable private fun TaskEditor(ref: String, n: Nexus) {
     val w = n.answer("work", "ref" to ref)?.obj("work") ?: return; val courses = n.answer("courses")?.list("courses") ?: emptyList(); val l = LocalLook.current
     var title by remember { mutableStateOf(w.text("title")) }; var day by remember { mutableStateOf(w.maybe("day")?.let(LocalDate::parse)) }; var minute by remember { mutableStateOf(if (w.has("minute")) w.int("minute") else null) }
-    var rep by remember { mutableStateOf(w.text("repeats")) }; var pri by remember { mutableIntStateOf(w.int("priority")) }; var course by remember { mutableStateOf(w.text("courseID")) }
+    var rep by remember { mutableStateOf(w.text("repeats")) }; var pri by remember { mutableIntStateOf(w.int("priority")) }; val projects = n.answer("projects")?.list("projects") ?: emptyList(); var project by remember { mutableStateOf(w.text("projectID")) }; var course by remember { mutableStateOf(w.text("courseID")) }
     Text("Edit task", style = MaterialTheme.typography.titleLarge)
     OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("Name") }, shape = l.controlShape)
-    Fields { DayField("Day", day, true) { day = it; if (it == null) minute = null }; if (day != null) { TimeField("Time", minute, true) { minute = it }; Pick("Repeats", repeats, rep) { rep = it } }; Pick("Course", listOf("" to "None") + courses.map { it.text("id") to it.text("name") }, course) { course = it }; Pick("Priority", listOf(0 to "None", 1 to "Low", 2 to "Medium", 3 to "High"), pri) { pri = it } }
-    Row { Spacer(Modifier.weight(1f)); Button({ n.act("task.save", "id" to w.text("id"), "title" to title, "day" to (day?.toString() ?: ""), "minute" to minute, "repeats" to rep, "priority" to pri, "course" to course); n.sheet = null }, enabled = title.isNotBlank(), shape = l.controlShape) { Text("Save") } }
+    Fields { DayField("Day", day, true) { day = it; if (it == null) minute = null }; if (day != null) { TimeField("Time", minute, true) { minute = it }; Pick("Repeats", repeats, rep) { rep = it } }; Pick("Course", listOf("" to "None") + courses.map { it.text("id") to it.text("name") }, course) { course = it }; if (projects.isNotEmpty()) Pick("Project", listOf("" to "None") + projects.map { it.text("id") to it.text("name") }, project) { project = it }; Pick("Priority", listOf(0 to "None", 1 to "Low", 2 to "Medium", 3 to "High"), pri) { pri = it } }
+    Row { Spacer(Modifier.weight(1f)); Button({ n.act("task.save", "id" to w.text("id"), "title" to title, "day" to (day?.toString() ?: ""), "minute" to minute, "repeats" to rep, "priority" to pri, "course" to course, "project" to project); n.sheet = null }, enabled = title.isNotBlank(), shape = l.controlShape) { Text("Save") } }
 }
 
 @Composable private fun EventEditor(s: Sheet.Event, n: Nexus) {
@@ -108,9 +108,7 @@ private val repeats = listOf("" to "Never", "daily" to "Every day", "weekdays" t
     var name by remember { mutableStateOf(c.text("name")) }; var color by remember { mutableStateOf(c.text("color")) }; val id = c.text("id"); val l = LocalLook.current
     Art(c.obj("cover"), Modifier.fillMaxWidth().height(120.dp).clip(l.shape), moves = true)
     OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Name") }, placeholder = { Text(c.text("fullName")) }, singleLine = true, shape = l.controlShape)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        for (h in listOf("#3E8EDE", "#D9547A", "#E8912D", "#8A6BD1", "#5FA05A", "#2AA39A", "#C74440", "#B58A1B", "#5B6FD6", "#A65FA8", "#4C7A89", "#7A6A5B")) Box(Modifier.size(40.dp).clip(CircleShape).background(hex(h)).clickable(onClickLabel = "Color $h") { color = h }, contentAlignment = Alignment.Center) { if (h.equals(color, true)) Ico(Ic.Check, "Chosen", Modifier.size(20.dp), androidx.compose.ui.graphics.Color.White) }
-    }
+    Swatches(color) { color = it }
     Column {
         Line("Choose a picture", icon = Ic.Look, onClick = { n.sheet = null; prefs(n.getApplication()).edit().putString("part", "art").apply(); n.open(Place.Appearance) }); Line(if (c.flag("pinned")) "Do not keep first" else "Keep first", icon = Ic.Star, onClick = { n.act("course.save", "id" to id, "pinned" to !c.flag("pinned")); n.sheet = null })
         Line("Hide this course", icon = Ic.Close, onClick = { n.act("course.save", "id" to id, "hidden" to true); n.sheet = null; if (n.path.lastOrNull() is Place.Course) n.back() })

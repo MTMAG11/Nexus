@@ -84,7 +84,7 @@ static class Ui
         return w;
     }
     public static Control Nothing(string title, string? sub = null) => Down(4, Text(title, 17, head: true).Centre(), sub == null ? null : Text(sub, 14, L.Quiet, wrap: true).Centre()).At(24, 64, 24, 24);
-    public static T Centre<T>(this T c) where T : Layoutable { c.HorizontalAlignment = HorizontalAlignment.Center; if (c is TextBlock t) t.TextAlignment = TextAlignment.Center; return c; }
+    public static T Centre<T>(this T c, bool both = false) where T : Layoutable { c.HorizontalAlignment = HorizontalAlignment.Center; if (both) c.VerticalAlignment = VerticalAlignment.Center; if (c is TextBlock t) t.TextAlignment = TextAlignment.Center; return c; }
 
     /// <summary>The ring that marks work done: the course's colour, a tick when done.</summary>
     public static Tap Tick(J w)

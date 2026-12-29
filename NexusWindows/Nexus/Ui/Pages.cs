@@ -27,6 +27,7 @@ static partial class Pages
         var near = lists.Where(x => x.Text("kind") != "soon" && x.Text("title") is not ("Tomorrow" or "Coming up")).ToArray(); var later = lists.Except(near).ToArray();
         var all = Down(0, Title(t.Text("title"), t.Text("facts")));
         foreach (var d in line?.List("allDay") ?? []) all.Children.Add(Across(8, new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Background = Look.Brush(d.Text("color")), VerticalAlignment = VerticalAlignment.Center }, Text(d.Text("title"))).At(4, 0, 0, 8));
+        if (await BreakQuestion() is { } ask) all.Children.Add(ask);
         if (stops.Length > 0) all.Children.Add(DayBand(stops));
         if (t.Has("nothing")) all.Children.Add(Nothing(t.Text("nothing"), t.Flag("empty") ? "Add a task, or connect another device in Settings." : null));
         var right = Sections(later).ToList(); if (t.List("grades") is { Length: > 0 } g) right.Add(Down(0, Head("New grades"), Panel(Down(0, g.Select(Grade).ToArray()))));
@@ -75,7 +76,8 @@ static partial class Pages
         var notes = Field(w.Text("notes"), mine ? "Notes" : "Only for you", true); var keep = Button("Save", () => _ = mine ? Shell.Act("task.save", ("id", w.Text("id")), ("notes", notes.Text ?? "")) : Shell.Act("work.save", ("ref", id), ("notes", notes.Text ?? "")), true); keep.IsVisible = false; keep.HorizontalAlignment = HorizontalAlignment.Right; notes.TextChanged += (_, _) => keep.IsVisible = (notes.Text ?? "") != w.Text("notes");
         var course = w.Maybe("course") is { Length: > 0 } cn ? new Tap(L, Text(cn, 13, Look.Brush(w.Text("color")), FontWeight.SemiBold), () => Shell.Into(Course(w.Text("courseID"))), cn) { Padding = new Thickness(4, 2), Margin = new Thickness(-4, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Left } : null;
         var files = w.List("files"); var inside = Down(6, course, Text(w.Text("title"), 20, wrap: true, head: true).Role(), Text(w.Text("dueLong"), 14, w.Flag("late") || w.Flag("missing") ? L.Danger : L.Quiet, wrap: true), facts.Length > 0 ? Small(string.Join(" · ", facts), wrap: true) : null,
-            Across(8, Button(done ? "Done" : "Mark done", () => _ = Shell.Act("done", ("ref", id), ("done", !done)), !done, Ic.Check), w.Maybe("url") is { } u ? Button("Schoology", () => _ = Browsers.Open(u), icon: Ic.Open).Tip("Open in the browser") : null).At(0, 8, 0, 4),
+            Across(8, Button(done ? "Done" : "Mark done", () => _ = Shell.Act("done", ("ref", id), ("done", !done)), !done, Ic.Check), w.Maybe("url") is { } u ? Button("Schoology", () => _ = Browsers.Open(u), icon: Ic.Open).Tip("Open in the browser") : null).At(0, 8, 0, 4), done ? null : Across(8, Button("Focus", () => FocusOn(id), icon: Ic.Play), Button("Set time aside", () => _ = Editors.Plan(id), icon: Ic.Clock)),
+            a.List("plans").Length == 0 ? null : Down(0, Head("Time set aside"), Down(0, a.List("plans").Select(p => Row(p.Text("words"), null, Ic.Clock, end: Across(0, p.Flag("done") ? null : Icon(Ic.Check, "This is done", () => _ = Shell.Act("plan.done", ("id", p.Text("id"))), L.Quiet, 15), Icon(Ic.Close, "Remove", () => _ = Shell.Act("plan.delete", ("id", p.Text("id"))), L.Quiet, 15)))).ToArray()).At(-10, 0)),
             w.Maybe("text") is { } tx && tx.Trim().Length > 0 ? new SelectableTextBlock { Text = tx, TextWrapping = TextWrapping.Wrap, FontFamily = L.Font, FontSize = 14 * L.Scale, Foreground = L.Ink, LineHeight = 21 * L.Scale }.At(0, 8) : null, w.Flag("preview") ? Small("Only the beginning is known. The rest is on Schoology.", wrap: true) : null,
             files.Length > 0 ? Down(0, Head("Materials", files.Length), Down(0, files.Select(File).ToArray()).At(-10, 0)) : null, Down(0, Head(mine ? "Notes" : "My notes"), Down(8, notes, keep)), w.Maybe("checked") is { } ck ? Small(ck, wrap: true).At(0, 6) : null);
         return Panel(new Border { CornerRadius = L.Panels == "rule" ? default : L.Corner, ClipToBounds = true, Child = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Children = { top, In(1, new ScrollViewer { Content = inside.At(20, cover ? 16 : 0, 20, 20) }) } } }, new Thickness(0)).Named(w.Text("title"));
@@ -90,7 +92,7 @@ static partial class Pages
         var a = await Shell.Ask("courses"); var all = a.List("courses"); var hidden = a.List("hidden"); if (all.Length == 0 && hidden.Length == 0) return Down(0, Title("Courses"), Nothing("No courses yet", "They come from Schoology, through Nexus in your browser or on another device."));
         var n = Math.Max(1, (int)((Room + 16) / 256)); var g = new Grid { ColumnDefinitions = new ColumnDefinitions(string.Join(",", Enumerable.Repeat("*", n))), RowDefinitions = new RowDefinitions(string.Join(",", Enumerable.Repeat("Auto", (all.Length + n - 1) / n + 1))), ColumnSpacing = 16, RowSpacing = 16 };
         for (var i = 0; i < all.Length; i++) { var c = Tile(all[i]); Grid.SetColumn(c, i % n); Grid.SetRow(c, i / n); g.Children.Add(c); }
-        return Down(0, Title("Courses", null, Icon(Ic.Look, "Artwork", () => { part = "art"; Shell.Go(Appearance); })), g, hidden.Length == 0 ? null : Down(0, Head("Hidden"), Panel(Down(0, hidden.Select(h => Row(h.Text("name"), end: Button("Show", () => _ = Shell.Act("course.save", ("id", h.Text("id")), ("hidden", false))))).ToArray()))));
+        return Down(0, Title("Courses", null, Button("GPA", () => Shell.Into(GPA)), Icon(Ic.Look, "Artwork", () => { part = "art"; Shell.Go(Appearance); })), g, hidden.Length == 0 ? null : Down(0, Head("Hidden"), Panel(Down(0, hidden.Select(h => Row(h.Text("name"), end: Button("Show", () => _ = Shell.Act("course.save", ("id", h.Text("id")), ("hidden", false))))).ToArray()))));
     }
     static Control Tile(J c)
     {
@@ -101,17 +103,13 @@ static partial class Pages
     static string shows = "work";
     static async Task<Control> CoursePage(string id)
     {
-        var c = (await Shell.Ask("course", ("id", id))).Obj("course"); if (c == null) return Nothing("This course is not here any more"); var folders = c.List("folders"); var changes = c.List("changes"); var graded = c.Has("percent") || c.Has("letter") || changes.Length > 0; var w = Brushes.White;
-        var parts = new List<(string, string)> { ("work", "Work") }; if (folders.Length > 0) parts.Add(("materials", "Materials")); if (graded) parts.Add(("grades", "Grades")); var part = parts.Any(p => p.Item1 == shows) ? shows : "work";
+        var c = (await Shell.Ask("course", ("id", id))).Obj("course"); if (c == null) return Nothing("This course is not here any more"); var folders = c.List("folders"); var w = Brushes.White;
+        var parts = new List<(string, string)> { ("work", "Work") }; if (folders.Length > 0) parts.Add(("materials", "Materials")); parts.Add(("grades", "Grades")); var part = parts.Any(p => p.Item1 == shows) ? shows : "work";
         var head = new Grid { Height = 190 }; head.Children.Add(new Art(c.Obj("cover") ?? c, moves: true)); head.Children.Add(new Border { Background = Down_(0, .7) }); var line = Cols("*,Auto", Text(c.Text("name"), 30, w, head: true).Role(), Text(c.Maybe("percent") ?? c.Text("letter"), 30, w, FontWeight.Light)).At(22, 0, 22, 16); line.VerticalAlignment = VerticalAlignment.Bottom; head.Children.Add(line);
         var tools = Across(6, c.Maybe("url") is { } u ? Icon(Ic.Open, "Open in Schoology", () => _ = Browsers.Open(u), w) : null, Icon(Ic.Look, "Name, colour and picture", () => _ = Editors.Course(c), w)).At(0, 12, 12); tools.HorizontalAlignment = HorizontalAlignment.Right; tools.VerticalAlignment = VerticalAlignment.Top; head.Children.Add(tools);
         var all = Down(0, Panel(new Border { CornerRadius = L.Corner, ClipToBounds = true, Child = head }, new Thickness(0)).At(0, 4, 0, 14), parts.Count > 1 ? Chips(parts, part, p => { shows = p; _ = Shell.Here!.Render(); }) : null);
         if (part == "materials") foreach (var f in folders) all.Children.Add(Down(0, Head(f.Text("name")), Panel(Down(0, [.. f.List("files").Select(File), .. f.List("items").Select(x => Work(x, false))]))));
-        else if (part == "grades")
-        {
-            all.Children.Add(Panel(Cols("*,Auto", Down(2, Text(c.Maybe("percent") ?? c.Text("letter"), 36, null, FontWeight.Light), Small(string.Join(" · ", new[] { c.Text("letter"), c.Text("period"), c.Text("read") }.Where(x => x != "")))), new Spark(c.Pairs("series").Select(p => p[1]).ToArray(), Look.Brush(c.Text("ink"))) { Width = 240, Height = 60 }), new Thickness(18, 12)).At(0, 8));
-            if (changes.Length > 0) all.Children.Add(Down(0, Head("Changes"), Panel(Down(0, changes.Select(Grade).ToArray()))));
-        }
+        else if (part == "grades") all.Children.Add(await Sheet(id, Look.Brush(c.Text("ink"))));
         else { var s = c.List("work"); if (s.Length == 0) all.Children.Add(Nothing("No open work")); foreach (var x in Sections(s, false)) all.Children.Add(x); }
         return all;
     }
@@ -155,7 +153,7 @@ static partial class Pages
     {
         var w = Brushes.White; var g = new Grid { Margin = new Thickness(0, -48, 0, 0) }; g.Children.Add(new Art(J.Parse("""{"kind":"art","file":"hanami","color":"#20222a"}"""), moves: false, wide: true)); g.Children.Add(new Border { Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative), GradientStops = { new GradientStop(Color.Parse("#e6101218"), 0), new GradientStop(Color.Parse("#00101218"), .75) } } });
         var light = Look.Brush("#ffffff"); var dark = Look.Brush("#20222a"); Tap B(string t, Action go, IBrush back, IBrush ink) { var b = Button(t, go, ink: ink); b.MinHeight = 44; b.HorizontalAlignment = HorizontalAlignment.Stretch; return b.With(back, Look.Fade(back, .85)); }
-        var s = Down(12, Text("Nexus", 46, w, FontWeight.Bold), Text("Your school day, your way.", 18, w).At(0, 0, 0, 18), B("I have Nexus on another device", () => _ = Editors.Code(), L.Accent, L.OnAccent), B("Start here", () => _ = Shell.Act("account.local"), light, dark), B("Look around with a sample student", () => _ = Shell.Act("account.sample"), Look.Fade(w, .14), w)); s.Width = 340; s.HorizontalAlignment = HorizontalAlignment.Left; s.VerticalAlignment = VerticalAlignment.Center; s.Margin = new Thickness(64, 0); g.Children.Add(s); return Task.FromResult<Control>(g);
+        var s = Down(12, Text("Nexus", 46, w, FontWeight.Bold), Text("Your school day, your way.", 18, w).At(0, 0, 0, 18), B("Connect Schoology", async () => { if (await Shell.Act("account.local") != null) Shell.Into(Browser); }, L.Accent, L.OnAccent), B("I have Nexus on another device", () => _ = Editors.Code(), light, dark), B("Look around with a sample student", () => _ = Shell.Act("account.sample"), Look.Fade(w, .14), w)); s.Width = 340; s.HorizontalAlignment = HorizontalAlignment.Left; s.VerticalAlignment = VerticalAlignment.Center; s.Margin = new Thickness(64, 0); g.Children.Add(s); return Task.FromResult<Control>(g);
     }
 }
 
@@ -180,14 +178,6 @@ for (var i = 0; i < stops.Length; i++) Children[i].Arrange(new Rect((stops[i].Nu
     }
 }
 /// <summary>Grades over time, as one line.</summary>
-sealed class Spark(double[] v, IBrush ink) : Control
-{
-    public override void Render(DrawingContext c)
-    {
-        if (v.Length < 2) return; double lo = v.Min(), hi = Math.Max(v.Max(), lo + 1), w = Bounds.Width - 8, h = Bounds.Height - 10; Point P(int i) => new(4 + w * i / (v.Length - 1), 5 + h * (1 - (v[i] - lo) / (hi - lo))); var g = new StreamGeometry(); using (var x = g.Open()) { x.BeginFigure(P(0), false); for (var i = 1; i < v.Length; i++) x.LineTo(P(i)); x.EndFigure(false); }
-        c.DrawGeometry(null, new Pen(ink, 2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), g); c.DrawEllipse(ink, null, P(v.Length - 1), 3.5, 3.5);
-    }
-}
 /// <summary>A week, hour by hour. Things that are the student's own can be dragged to another time or day; an empty place takes a new event.</summary>
 sealed class Hours : Panel
 {
@@ -204,8 +194,9 @@ sealed class Hours : Panel
             if (x.Obj("event")?.Flag("movable") == true)
             {
                 t.AddHandler(PointerPressedEvent, (_, e) => { held = (t, x, n, e.GetPosition(this)); moved = default; }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-                t.AddHandler(PointerMovedEvent, (_, e) => { if (held is not { } h || h.C != t || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return; var v = e.GetPosition(this) - h.From; if (moved == default && Math.Abs(v.X) + Math.Abs(v.Y) < 6) return; moved = v; t.ZIndex = 5; t.Opacity = .85; InvalidateArrange(); }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-                t.AddHandler(PointerReleasedEvent, (_, _) => { if (held is not { } h || h.C != t) return; held = null; var (dd, mm) = Snap(h.Day); t.ZIndex = 0; t.Opacity = 1; if (dd != 0 || mm != 0) { var ev = x.Obj("event")!; _ = Drop(ev, dd, mm); } else InvalidateArrange(); }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+                t.AddHandler(PointerMovedEvent, (_, e) => { if (held is not { } h || h.C != t || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return; var v = e.GetPosition(this) - h.From; if (moved == default && Math.Abs(v.X) + Math.Abs(v.Y) < 6) return; moved = v; Shell.Held = true; t.ZIndex = 5; t.Opacity = .85; InvalidateArrange(); }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+                t.AddHandler(PointerReleasedEvent, (_, _) => { if (held is not { } h || h.C != t) return; held = null; Shell.Held = false; var (dd, mm) = Snap(h.Day); t.ZIndex = 0; t.Opacity = 1; if (dd != 0 || mm != 0) { var ev = x.Obj("event")!; _ = Drop(ev, dd, mm); } else InvalidateArrange(); }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+                t.PointerCaptureLost += (_, _) => { if (held?.C != t) return; held = null; Shell.Held = false; t.ZIndex = 0; t.Opacity = 1; InvalidateArrange(); };     // another window came to the front: nothing moves
             }
             all.Add((x, i, t)); Children.Add(t);
         }

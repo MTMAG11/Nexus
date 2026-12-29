@@ -9,7 +9,7 @@ using static Nexus.Ui;
 namespace Nexus;
 
 /// <summary>Everything that is asked in front of a page.</summary>
-static class Editors
+static partial class Editors
 {
     static string Iso(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     static CalendarDatePicker Day(string name, DateOnly? d) => new CalendarDatePicker { Background = L.Raised, BorderBrush = L.Line, BorderThickness = new Thickness(1), CornerRadius = L.Control, SelectedDate = d?.ToDateTime(default), MinWidth = 140, MinHeight = 34, FontFamily = L.Font, PlaceholderText = "None", CustomDateFormatString = "ddd, MMM d", SelectedDateFormat = CalendarDatePickerFormat.Custom }.Named(name);
@@ -21,23 +21,23 @@ static class Editors
         var pm = s.Contains('p'); var am = s.Contains('a'); var n = s.TrimEnd('p', 'a', 'm', '.', ' ').Split(':'); if (!int.TryParse(n[0], out var h) || h > 23) return null; var m = n.Length > 1 && int.TryParse(n[1], out var x) ? x : 0; if (m > 59) return null; if (pm && h < 12) h += 12; else if (am && h == 12) h = 0; else if (!pm && !am && h is > 0 and < 7) h += 12; return h * 60 + m;
     }
     static string Clock(int? m) => m is { } v ? DateTime.Today.AddMinutes(v).ToString("t", CultureInfo.CurrentCulture) : "";
-    static TextBox Time(string name, int? m) { var t = Field(Clock(m), name); t.Width = 104; t.LostFocus += (_, _) => { if (Minute(t.Text) is { } v) t.Text = Clock(v); }; return t; }
+    internal static TextBox Time(string name, int? m) { var t = Field(Clock(m), name); t.Width = 104; t.LostFocus += (_, _) => { if (Minute(t.Text) is { } v) t.Text = Clock(v); }; return t; }
     static readonly (string, string)[] repeats = [("", "Never"), ("daily", "Every day"), ("weekdays", "Weekdays"), ("weekly", "Every week"), ("monthly", "Every month"), ("yearly", "Every year")];
-    static Control Wrap(params Control?[] all) { var w = new WrapPanel { Orientation = Orientation.Horizontal }; foreach (var c in all) if (c != null) { c.Margin = new Thickness(0, 0, 10, 10); w.Children.Add(c); } return w; }
+    internal static Control Wrap(params Control?[] all) { var w = new WrapPanel { Orientation = Orientation.Horizontal }; foreach (var c in all) if (c != null) { c.Margin = new Thickness(0, 0, 10, 10); w.Children.Add(c); } return w; }
 
     /// <summary>One line in one's own words. What was understood is shown while typing.</summary>
-    public static Task Add(string text = "")
+    public static Task Add(string text = "", string? project = null)
     {
         var t = Field(text, "Print poem friday 4pm !high"); var seen = Across(6); seen.MinHeight = 30; var turn = 0;
         async void Look_() { var n = ++turn; if (string.IsNullOrWhiteSpace(t.Text)) { seen.Children.Clear(); return; } J r; try { r = await Shell.Ask("capture", ("text", t.Text), ("look", true)); } catch (Refused) { return; } if (n != turn) return; seen.Children.Clear(); void Chip(Ic i, string? s) { if (!string.IsNullOrEmpty(s)) seen.Children.Add(new Border { Background = L.Raised, CornerRadius = L.Control, Padding = new Thickness(9, 5), Child = Across(6, i.Draw(14, L.Ink), Text(s, 13)) }); } Chip(Ic.Calendar, r.Maybe("due")); Chip(Ic.Repeat, r.Maybe("repeats")); if (r.Flag("high")) Chip(Ic.Bell, "High"); Chip(Ic.Courses, r.Maybe("course")); }
-        t.TextChanged += (_, _) => Look_(); Look_(); return Shell.Question("New task", Down(10, t, seen), "Add", async () => !string.IsNullOrWhiteSpace(t.Text) && await Shell.Act("capture", ("text", t.Text)) != null, width: 520);
+        t.TextChanged += (_, _) => Look_(); Look_(); return Shell.Question("New task", Down(10, t, seen), "Add", async () => !string.IsNullOrWhiteSpace(t.Text) && await Shell.Act("capture", ("text", t.Text), ("project", project)) != null, width: 520);
     }
     public static async Task Task(string id)
     {
-        if ((await Shell.Ask("work", ("ref", id))).Obj("work") is not { } w) return; var courses = (await Shell.Ask("courses")).List("courses");
+        if ((await Shell.Ask("work", ("ref", id))).Obj("work") is not { } w) return; var courses = (await Shell.Ask("courses")).List("courses"); var projects = (await Shell.Ask("projects")).List("projects"); var project = w.Text("projectID");
         var title = Field(w.Text("title"), "Name"); var day = Day("Day", w.Maybe("day") is { } d ? DateOnly.Parse(d) : null); var time = Time("Time", w.Has("minute") ? w.Int("minute") : null); string rep = w.Text("repeats"), course = w.Text("courseID"); var pri = w.Int("priority");
-        await Shell.Question("Edit task", Down(12, Labelled("Name", title), Wrap(Labelled("Day", day), Labelled("Time", time), Labelled("Repeats", Pick("Repeats", repeats, rep, x => rep = x)), Labelled("Course", Pick("Course", [("", "None"), .. courses.Select(c => (c.Text("id"), c.Text("name")))], course, x => course = x)), Labelled("Priority", Pick("Priority", [(0, "None"), (1, "Low"), (2, "Medium"), (3, "High")], pri, x => pri = x)))), "Save",
-            async () => !string.IsNullOrWhiteSpace(title.Text) && await Shell.Act("task.save", ("id", w.Text("id")), ("title", title.Text), ("day", Of(day) is { } v ? Iso(v) : ""), ("minute", Of(day) == null ? null : Minute(time.Text)), ("repeats", rep), ("priority", pri), ("course", course)) != null, width: 520, also: "Delete", alsoGo: () => _ = Shell.Act("delete", ("ref", id)));
+        await Shell.Question("Edit task", Down(12, Labelled("Name", title), Wrap(Labelled("Day", day), Labelled("Time", time), Labelled("Repeats", Pick("Repeats", repeats, rep, x => rep = x)), Labelled("Course", Pick("Course", [("", "None"), .. courses.Select(c => (c.Text("id"), c.Text("name")))], course, x => course = x)), projects.Length == 0 ? null : Labelled("Project", Pick("Project", [("", "None"), .. projects.Select(p => (p.Text("id"), p.Text("name")))], project, x => project = x)), Labelled("Priority", Pick("Priority", [(0, "None"), (1, "Low"), (2, "Medium"), (3, "High")], pri, x => pri = x)))), "Save",
+            async () => !string.IsNullOrWhiteSpace(title.Text) && await Shell.Act("task.save", ("id", w.Text("id")), ("title", title.Text), ("day", Of(day) is { } v ? Iso(v) : ""), ("minute", Of(day) == null ? null : Minute(time.Text)), ("repeats", rep), ("priority", pri), ("course", course), ("project", project)) != null, width: 520, also: "Delete", alsoGo: () => _ = Shell.Act("delete", ("ref", id)));
     }
     public static async Task Event(J? e, string name, string on, int at)
     {
@@ -109,8 +109,21 @@ static class Editors
     }
     public static async Task Show()
     {
-        if ((await Shell.Act("sharing.code"))?.Maybe("code") is not { } code) return; var open = true; var t = Shell.Question("Setup code", Down(12, Text("Paste it on the other device within ten minutes, and keep this open.", wrap: true), new Border { Background = L.Raised, CornerRadius = L.Control, Padding = new Thickness(12), Child = new SelectableTextBlock { Text = code, FontFamily = new FontFamily("Cascadia Mono, Consolas, Menlo"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = L.Ink } }), "Copy", async () => { if (Shell.Here!.Clipboard is { } c) await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(c, code); Shell.Say("Copied"); return false; });
+        (string, object?)[] way = []; try { if (Shell.Account?.Text("id") is { } id && HomeServer.IsHome(id)) { var w = HomeServer.Way(id); way = [("address", w.Address), ("user", w.User), ("password", w.Password)]; } } catch (Refused e) { Shell.Say(e.Message, bad: true); return; }
+        if ((await Shell.Act("sharing.code", way))?.Maybe("code") is not { } code) return; var open = true;
+        var t = Shell.Question("Add a device", Down(14, Text("On your phone: Settings, Devices, Scan a code. Keep this open until it says connected.", wrap: true), new Squares(code) { Width = 340, Height = 340, HorizontalAlignment = HorizontalAlignment.Center }, Small("For ten minutes, and for one device. Another computer can take the copied text instead.", wrap: true)), "Copy as text", async () => { if (Shell.Here!.Clipboard is { } c) await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(c, code); Shell.Say("Copied"); return false; });
         _ = Rounds(() => open); await t; open = false;
+    }
+    /// <summary>The code for a camera: dark on white in every theme, with the quiet edge scanners need.</summary>
+    sealed class Squares : Control
+    {
+        readonly List<System.Collections.BitArray> m;
+        public Squares(string text) { using var g = new QRCoder.QRCodeGenerator(); m = g.CreateQrCode(text, QRCoder.QRCodeGenerator.ECCLevel.L).ModuleMatrix; Avalonia.Automation.AutomationProperties.SetName(this, "Setup code to scan"); }
+        public override void Render(DrawingContext c)
+        {
+            var k = Math.Min(Bounds.Width, Bounds.Height) / m.Count; var r = new StreamGeometry(); using (var x = r.Open()) for (var i = 0; i < m.Count; i++) for (var j = 0; j < m.Count; j++) if (m[i][j]) { x.BeginFigure(new Point(j * k, i * k), true); x.LineTo(new Point((j + 1) * k, i * k)); x.LineTo(new Point((j + 1) * k, (i + 1) * k)); x.LineTo(new Point(j * k, (i + 1) * k)); x.EndFigure(true); }
+            c.DrawRectangle(Brushes.White, null, new RoundedRect(new Rect(Bounds.Size), 8)); using (c.PushRenderOptions(new RenderOptions { EdgeMode = Avalonia.Media.EdgeMode.Aliased })) c.DrawGeometry(Brushes.Black, null, r);
+        }
     }
     static readonly FilePickerFileType kind = new("Nexus backup") { Patterns = ["*.nexusbackup"] };
     public static Task Backup()

@@ -1,6 +1,6 @@
 # Nexus for Windows
 
-An alpha, 0.1.0 (build 1), begun 2026-12-29. C# with Avalonia 12, compiled ahead of time, over the shared Swift core. Windows 10 (19041) and later, x64.
+Begun 2026-12-29; what each version holds: `versioning.md`. C# with Avalonia 12, compiled ahead of time, over the shared Swift core. Windows 10 (19041) and later, x64.
 
 ## What was checked where
 Three different things, never to be mixed up:
@@ -8,7 +8,7 @@ Three different things, never to be mixed up:
 2. **Run by a machine:** on the same server: the program's own checks, every page, the real window, the installer.
 3. **Seen:** pictures taken on that server, and the same interface on a Mac (`scripts/windows-app.sh`).
 
-**Nobody has used it on a physical Windows computer.** Touch, several screens, scaling, sleep, a real browser with the extension and a toast that appears are untested.
+**Nobody has used it on a physical Windows computer.** Touch, several screens, scaling, sleep and a reminder that appears are untested. The real Chrome and Edge with the extension are tested on that server (`browser-test.py`), without a window.
 
 ## How it is made
 
@@ -51,7 +51,18 @@ A server without a graphics chip is not a laptop: compare the rows with each oth
 - **School links** open in a chosen browser profile, read from the browser's own list of profiles; no cookies or passwords are touched.
 - **Tray, start with Windows, reminders** (scheduled with Windows, so they come while Nexus is closed), `nexus:` links, one running copy.
 - **Moving pictures** are played by Windows' own Media Foundation. A Windows "N" edition lacks it: pictures stand still there.
-- **Widgets:** the Widgets board takes only packaged programs (MSIX with a widget provider; read). Not begun: it needs the signing decision first.
+- **Widgets: decided against for now.** The Widgets board takes only packaged programs (MSIX) with a provider registered through COM (read). A package must be signed with a certificate the computer trusts, so a tester would have to install a certificate as administrator, or it has to come from the Store. The tray menu shows the class that is on and the next five things due.
+- **The extension comes with the program** (`Extension/` beside it) until it is in the store. The page "Chrome or Edge" shows how to load it. An update of Nexus replaces the folder; the browser takes the new files at its next start.
+- **Updating and removing:** the installer asks an open Nexus to end (`--quit`), replaces the program and touches nothing in `%LOCALAPPDATA%\Nexus`. `installer.ps1` does this in every CI run: install, update while open, remove while open.
+
+## The shared folder at home
+A Windows computer and an Android phone have no folder in common: OneDrive and Drive do not offer their folders to other Android apps. So the program can keep the folder itself and give it to the phone over the home network (`Platform/HomeServer.cs`).
+
+- **Off until switched on** (Settings, Devices, Keep it on this computer). Port 47615, or the next one.
+- It speaks the seven words of WebDAV that `WebDAVTransport` uses. It answers private addresses only, one folder per account, with a password of 160 random bits that nobody types: it travels inside the setup code. Names are letters, numbers, dots and hyphens, so there is no way out of the folder.
+- **The network sees sealed files and that password, unencrypted.** Someone on the same Wi-Fi who listens could delete or replace the files, not read or forge them. That is as far as it goes without a certificate, and why it is meant for a home and not for a school's network.
+- The code carries every address of the computer and its name. The phone uses the first that proves to be this computer (`HomeTransport`), without sending the password to a machine that only has the number now.
+- Windows asks once whether private networks may reach Nexus. Without that yes the phone finds nothing.
 
 ## Packages
 Kept in `beta-builds/` (not in Git), made by GitHub from commit `84dcae7`, run 52411258864. Not signed, not distributed.

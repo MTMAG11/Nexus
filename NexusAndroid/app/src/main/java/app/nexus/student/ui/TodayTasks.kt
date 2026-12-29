@@ -22,13 +22,14 @@ import app.nexus.student.core.J
     val t = n.answer("today") ?: return; val l = LocalLook.current; val line = t.obj("line"); val stops = line?.list("stops") ?: emptyList()
     val hero = stops.firstOrNull { it.flag("now") && it.has("course") } ?: stops.firstOrNull { !it.flag("past") && it.has("course") }
     val top: LazyListScope.() -> Unit = {
-        item { Title(t.text("title"), t.text("facts")) { IcoButton(Ic.Search, "Search") { n.open(Place.Search) }; IcoButton(Ic.Settings, "Settings") { n.open(Place.Settings) } } }
+        item { Title(t.text("title"), t.text("facts")) { if (n.school?.flag("signedIn") == true) IcoButton(Ic.Mail, "Inbox") { n.open(Place.Inbox) }; IcoButton(Ic.Search, "Search") { n.open(Place.Search) }; IcoButton(Ic.Settings, "Settings") { n.open(Place.Settings) } } }
+        item { FocusStrip(n); SchoolStrip(n); BreakQuestion(n) }
         if (hero != null) item { Hero(hero, n) }
         if (line?.has("note") == true) item { Column(Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) { Text(line.text("note"), style = MaterialTheme.typography.titleMedium); if (line.has("noteText")) Text(line.text("noteText"), color = l.quiet) } }
         for (a in line?.list("allDay") ?: emptyList()) item { Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(8.dp).background(hex(a.text("color")), l.controlShape)); Text(a.text("title"), Modifier.padding(start = 10.dp)) } }
     }
     val lists: LazyListScope.() -> Unit = {
-        if (t.has("nothing")) item { Nothing(t.text("nothing"), if (t.flag("empty")) "Add a task, or connect your computer in Settings." else "") }
+        if (t.has("nothing")) item { Nothing(t.text("nothing"), if (t.flag("empty") && n.school?.flag("signedIn") != true) "Add a task, or connect Schoology." else "") { if (t.flag("empty") && n.school?.flag("signedIn") != true) Button({ n.open(Place.SignIn(false)) }) { Text("Connect Schoology") } } }
         for (s in t.list("lists")) { item { Head(s.text("title"), s.int("count"), danger = s.text("kind") == "overdue") }; item { Panel { for (w in s.list("items")) key(w.text("ref")) { WorkRow(w, n) }; if (s.int("count") > s.list("items").size) TextButton({ n.go(Tab.Tasks) }, Modifier.padding(start = 8.dp)) { Text("All ${s.int("count")}") } } } }
         val g = t.list("grades"); if (g.isNotEmpty()) { item { Head("New grades") }; item { Panel { for (x in g) GradeRow(x) { n.open(Place.Course(x.text("course"))) } } } }
         item { Spacer(Modifier.height(96.dp)) }
@@ -85,7 +86,7 @@ private fun Color.compositeOver(b: Color) = androidx.compose.ui.graphics.lerp(b,
 @Composable fun TasksScreen(n: Nexus) {
     var filter by rememberSaveable("all"); val t = n.answer("tasks", "filter" to filter); val l = LocalLook.current
     Column {
-        Title("Tasks") { IcoButton(Ic.Search, "Search") { n.open(Place.Search) } }
+        Title("Tasks") { IcoButton(Ic.Clock, "Focus") { n.open(Place.Focus()) }; IcoButton(Ic.Folder, "Projects") { n.open(Place.Projects) }; IcoButton(Ic.Search, "Search") { n.open(Place.Search) } }
         Chips(t?.list("filters")?.map { it.text("id") to it.text("name") } ?: emptyList(), filter) { filter = it }
         val s = t?.list("sections") ?: return@Column
         LazyColumn(Modifier.fillMaxSize()) {
@@ -100,31 +101,46 @@ private fun Color.compositeOver(b: Color) = androidx.compose.ui.graphics.lerp(b,
 @Composable fun WorkScreen(ref: String, n: Nexus) {
     val a = n.answer("work", "ref" to ref) ?: return; val l = LocalLook.current; var menu by remember { mutableStateOf(false) }
     if (a.flag("gone")) { LaunchedEffect(Unit) { n.back() }; return }
-    val w = a.obj("work") ?: return; val done = w.flag("done"); val mine = w.flag("mine")
+    val w = a.obj("work") ?: return; val done = w.flag("done"); val mine = w.flag("mine"); val url = w.maybe("url"); val signed = n.school?.flag("signedIn") == true; val isTalk = url?.contains("/discussion/") == true
+    val live = n.live("assignment", "ref" to ref, on = signed && !mine && url != null && !isTalk); val p = live.page; val talk = if (signed && isTalk) n.live("discussion", "url" to url) else null
+    val mineFiles = p?.list("mine") ?: emptyList(); val newest = mineFiles.maxByOrNull { android.net.Uri.parse(it.text("url")).let { u -> if (u.isHierarchical) u.getQueryParameter("revision")?.toIntOrNull() ?: 0 else 0 } }?.text("url"); val said = if (newest != null && n.school?.flag("grades") == true) n.live("submission", "url" to newest) else null
+    DisposableEffect(w.has("cover")) { n.onPicture = w.has("cover"); onDispose { n.onPicture = false } }
     LazyColumn(Modifier.fillMaxSize().imePadding()) {
         item {
             Box { if (w.has("cover")) { Art(w.obj("cover"), Modifier.fillMaxWidth().height(148.dp)); Box(Modifier.fillMaxWidth().height(148.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .45f), Color.Transparent)))) }
-                Row(Modifier.statusBarsPadding().padding(4.dp)) { val c = if (w.has("cover")) Color.White else l.ink; IcoButton(Ic.Back, "Back", tint = c) { n.back() }; Spacer(Modifier.weight(1f)); if (mine) IcoButton(Ic.Edit, "Edit", tint = c) { n.sheet = Sheet.Task(ref) }; Box { IcoButton(Ic.More, "More", tint = c) { menu = true }; WorkMenu(w, n, menu) { menu = false } } } }
+                Row(Modifier.statusBarsPadding().padding(4.dp)) { val c = if (w.has("cover")) Color.White else l.ink; IcoButton(Ic.Back, "Back", tint = c) { n.back() }; Spacer(Modifier.weight(1f)); if (!done) IcoButton(Ic.Clock, "Focus on this", tint = c) { n.open(Place.Focus(ref)) }; if (mine) IcoButton(Ic.Edit, "Edit", tint = c) { n.sheet = Sheet.Task(ref) }; Box { IcoButton(Ic.More, "More", tint = c) { menu = true }; WorkMenu(w, n, menu) { menu = false } } } }
             Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (w.has("course")) Text(w.text("course"), Modifier.clickable { n.open(Place.Course(w.text("courseID"))) }, color = hex(w.text("color")), fontWeight = FontWeight.SemiBold)
+                if (w.has("course")) Text(w.text("course"), if (w.has("courseID")) Modifier.clickable { n.open(Place.Course(w.text("courseID"))) } else Modifier, color = hex(w.text("color")), fontWeight = FontWeight.SemiBold)
                 Text(w.text("title"), style = MaterialTheme.typography.headlineMedium)
                 Text(w.text("dueLong"), color = if (w.flag("late") || w.flag("missing")) l.danger else l.quiet)
                 val facts = listOfNotNull(w.maybe("score")?.let { "Score $it" }, w.maybe("handIn"), w.maybe("folder"), w.maybe("project"), w.maybe("repeats")?.let { "Repeats $it" }).filter { it.isNotEmpty() }; if (facts.isNotEmpty()) Small(facts.joinToString(" · "))
                 Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button({ n.act("done", "ref" to ref, "done" to !done) }, shape = l.controlShape, colors = if (done) ButtonDefaults.buttonColors(l.raised, l.ink) else ButtonDefaults.buttonColors(), modifier = Modifier.heightIn(min = 48.dp)) { Ico(Ic.Check, null, Modifier.padding(end = 8.dp).size(20.dp), if (done) l.ink else l.onAccent); Text(if (done) "Done" else "Mark done") }
-                    if (w.has("url")) FilledTonalButton({ n.web(w.text("url")) }, shape = l.controlShape, modifier = Modifier.heightIn(min = 48.dp)) { Ico(Ic.Open, null, Modifier.padding(end = 8.dp).size(18.dp)); Text("Schoology") }
+                    val hand = p?.maybe("submit")?.ifEmpty { null }
+                    if (hand != null) FilledTonalButton({ n.link(hand, w.text("title")) }, shape = l.controlShape, modifier = Modifier.heightIn(min = 48.dp)) { Ico(Ic.Open, null, Modifier.padding(end = 8.dp).size(18.dp)); Text(if (mineFiles.isEmpty()) "Hand in" else "Hand in again") }
+                    else if (url != null) FilledTonalButton({ n.link(url, w.text("title")) }, shape = l.controlShape, modifier = Modifier.heightIn(min = 48.dp)) { Ico(Ic.Open, null, Modifier.padding(end = 8.dp).size(18.dp)); Text("Schoology") }
                 }
             }
         }
-        if (w.has("text") && w.text("text").isNotBlank()) item { Panel { SelectionText(w.text("text")); if (w.flag("preview")) Small("  Only the beginning is known. The rest is on Schoology.") } }
-        val files = w.list("files"); if (files.isNotEmpty()) { item { Head("Materials", files.size) }; item { Panel { for (f in files) FileLine(f, n) } } }
+        // Lists show only the beginning of a long text; the page itself has the rest.
+        val whole = p?.text("text") ?: ""; val short = w.text("text"); val cut = w.flag("preview") || short.isBlank(); val words = if (cut && whole.length >= short.length) whole else short
+        if (words.isNotBlank()) item { Panel { androidx.compose.foundation.text.selection.SelectionContainer { Text(linked(words, l), Modifier.padding(16.dp, 10.dp), style = MaterialTheme.typography.bodyLarge) }
+            val pics = p?.int("pictures") ?: 0; if (words == short && w.flag("preview") && url != null) TextButton({ n.link(url, w.text("title")) }, Modifier.padding(start = 4.dp)) { Text("Read all on Schoology") } else if (pics > 0 && url != null) TextButton({ n.link(url, w.text("title")) }, Modifier.padding(start = 4.dp)) { Text(if (pics == 1) "1 picture on Schoology" else "$pics pictures on Schoology") } } }
+        val files = (w.list("files") + (p?.list("links") ?: emptyList())).distinctBy { it.text("url") }; if (files.isNotEmpty()) { item { Head("Attachments", files.size) }; item { Panel { for (f in files) FileLine(f, n) } } }
+        if (mineFiles.isNotEmpty()) { item { Head("Handed in", mineFiles.size) }; item { Panel { for (f in mineFiles) FileLine(f, n) } } }
+        val feedback = said?.items ?: emptyList(); if (feedback.isNotEmpty()) { item { Head("Feedback") }; item { TalkList(feedback, n) } }
+        val rubric = p?.list("criteria") ?: emptyList(); if (rubric.isNotEmpty()) { item { Head("Rubric") }; item { Panel { for (r in rubric) Column(Modifier.padding(16.dp, 8.dp)) { Text(r.text("title"), fontWeight = FontWeight.SemiBold); if (r.text("about").isNotEmpty()) Small(r.text("about")); for (x in r.list("levels")) Text(listOf(x.text("title"), x.text("about")).filter { it.isNotEmpty() }.joinToString(": "), Modifier.padding(top = 4.dp), color = l.quiet, style = MaterialTheme.typography.bodyMedium) } } } }
+        val talked = p?.list("talk") ?: emptyList(); if (talked.isNotEmpty()) { item { Head("Comments", talked.size) }; item { TalkList(talked, n) } }
+        talk?.page?.let { d -> item { TalkBody(d, url!!, w.text("title"), n) } }
+        if (live.a?.has("problem") == true || talk != null) item { LiveState(talk ?: live, n) }
+        val plans = w.list("plans"); item { Head("Time set aside") }
+        item { Panel { for (x in plans) Line(x.text("words"), icon = if (x.flag("done")) Ic.Check else Ic.Clock) { Row { if (!x.flag("done")) IcoButton(Ic.Check, "Done: ${x.text("words")}", tint = l.quiet) { n.act("plan.done", "id" to x.text("id")) }; IcoButton(Ic.Close, "Delete ${x.text("words")}", tint = l.quiet) { n.act("plan.delete", "id" to x.text("id")) } } }; if (!done) Line("Set time aside", icon = Ic.Plus, onClick = { n.sheet = Sheet.Plan(ref) }) } }
         item { Head(if (mine) "Notes" else "My notes") }
         item { Notes(w.text("notes")) { v -> if (mine) n.act("task.save", "id" to w.text("id"), "notes" to v) else n.act("work.save", "ref" to ref, "notes" to v) } }
         item { if (w.has("checked")) Small("      " + w.text("checked")); Spacer(Modifier.height(48.dp)) }
     }
 }
-@Composable private fun SelectionText(t: String) = androidx.compose.foundation.text.selection.SelectionContainer { Text(t, Modifier.padding(16.dp, 10.dp), style = MaterialTheme.typography.bodyLarge) }
-@Composable fun FileLine(f: J, n: Nexus) = Line(f.text("title"), f.maybe("of"), if (f.text("title").contains('.')) Ic.File else Ic.Link, { n.web(f.text("url")) }) { Ico(Ic.Open, null, Modifier.size(18.dp), LocalLook.current.quiet) }
+@Composable fun FileLine(f: J, n: Nexus) = Line(f.text("title"), f.maybe("of"), if (f.text("title").contains('.')) Ic.File else Ic.Link, { n.link(f.text("url"), f.text("title")) }) { Ico(Ic.Open, null, Modifier.size(18.dp), LocalLook.current.quiet) }
 @Composable private fun Notes(now: String, save: (String) -> Unit) {
     var t by remember(now) { mutableStateOf(now) }
     Column(Modifier.padding(horizontal = 12.dp)) { OutlinedTextField(t, { t = it }, Modifier.fillMaxWidth(), placeholder = { Text("Only for you") }, minLines = 2, shape = LocalLook.current.shape); if (t != now) TextButton({ save(t) }, Modifier.align(Alignment.End)) { Text("Save") } }
@@ -135,6 +151,6 @@ private fun Color.compositeOver(b: Color) = androidx.compose.ui.graphics.lerp(b,
     Column(Modifier.statusBarsPadding()) {
         Row(Modifier.padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) { IcoButton(Ic.Back, "Back") { n.back() }; TextField(q, { q = it }, Modifier.weight(1f).focusRequester(f), placeholder = { Text("Search everything") }, singleLine = true, colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent)) }
         LazyColumn { if (q.length > 1 && r.isEmpty()) item { Nothing("Nothing found") }
-            items(r) { x -> Line(x.text("title"), x.text("sub").take(120), when { x.has("course") -> Ic.Courses; x.has("ref") -> Ic.Tasks; else -> Ic.Calendar }, { when { x.has("ref") -> n.open(Place.Work(x.text("ref"))); x.has("course") -> n.open(Place.Course(x.text("course"))); else -> { n.go(Tab.Calendar) } } }) } }
+            items(r) { x -> Line(x.text("title"), x.text("sub").take(120), when { x.has("url") -> if (x.text("materialKind") == "folder") Ic.Folder else Ic.File; x.has("course") -> Ic.Courses; x.has("ref") -> Ic.Tasks; else -> Ic.Calendar }, { when { x.has("url") -> n.material(J(org.json.JSONObject().put("kind", x.text("materialKind")).put("url", x.text("url")).put("title", x.text("title")).apply { if (x.has("folder")) put("folder", x.text("folder")) }), x.text("in")); x.has("ref") -> n.open(Place.Work(x.text("ref"))); x.has("course") -> n.open(Place.Course(x.text("course"))); else -> { n.go(Tab.Calendar) } } }) } }
     }
 }

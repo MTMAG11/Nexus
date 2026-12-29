@@ -10,20 +10,24 @@ struct SyncState {
     var problem: String?
     /// The device this phone was set up from, once it has handed over the key.
     var partner: Device?
+    var usesServer = false
     var isOn: Bool { folderName != nil }
     /// Something it wrote has been read.
     var foundPartner: Bool { partner.map { p in report?.seen.contains { $0.replica == p.replica } == true } ?? false }
 
     private static func bookmarkKey(_ id: UUID) -> String { "syncFolder-\(id.uuidString)" }
-    static func forget(_ id: UUID) { UserDefaults.standard.removeObject(forKey: bookmarkKey(id)); UserDefaults.standard.removeObject(forKey: "syncLast-\(id.uuidString)"); UserDefaults.standard.removeObject(forKey: hintKey(id)) }
+    static func forget(_ id: UUID) { UserDefaults.standard.removeObject(forKey: bookmarkKey(id)); UserDefaults.standard.removeObject(forKey: "syncLast-\(id.uuidString)"); UserDefaults.standard.removeObject(forKey: hintKey(id)); try? Secrets.write(nil, .server, id) }
     /// What the Mac called the folder, for whoever picks it here.
     private static func hintKey(_ id: UUID) -> String { "syncHint-\(id.uuidString)" }
     static func hint(_ id: UUID) -> String? { UserDefaults.standard.string(forKey: hintKey(id)) }
     static func setHint(_ n: String?, _ id: UUID) { UserDefaults.standard.set(n, forKey: hintKey(id)) }
     mutating func load(_ a: PhoneAccount) {
         last = UserDefaults.standard.object(forKey: "syncLast-\(a.id.uuidString)") as? Date
-        folderName = Self.folder(a.id)?.lastPathComponent
+        let own = Self.server(a.id); usesServer = own != nil; folderName = own?.name ?? Self.folder(a.id)?.lastPathComponent
     }
+    /// A server of the student's own, in the folder's place.
+    static func server(_ id: UUID) -> SyncServer? { Secrets.read(.server, id).flatMap(SyncServer.init(kept:)) }
+    static func hasPlace(_ id: UUID) -> Bool { server(id) != nil || folder(id) != nil }
     static func folder(_ id: UUID) -> URL? {
         guard let b = UserDefaults.standard.data(forKey: bookmarkKey(id)) else { return nil }
         if let p = Launch.value("folder") { return URL(fileURLWithPath: p, isDirectory: true) }
@@ -32,7 +36,8 @@ struct SyncState {
         if stale, let fresh = try? u.bookmarkData() { UserDefaults.standard.set(fresh, forKey: bookmarkKey(id)) }
         return u
     }
-    static func remember(_ u: URL, _ id: UUID) throws { UserDefaults.standard.set(try u.bookmarkData(), forKey: bookmarkKey(id)) }
+    static func remember(_ u: URL, _ id: UUID) throws { let b = try u.bookmarkData(); try Secrets.write(nil, .server, id); UserDefaults.standard.set(b, forKey: bookmarkKey(id)) }
+    static func remember(_ s: SyncServer, _ id: UUID) throws { try Secrets.write(s.kept, .server, id); UserDefaults.standard.removeObject(forKey: bookmarkKey(id)) }
 }
 
 extension MobileModel {
@@ -46,12 +51,15 @@ extension MobileModel {
 
     /// The first device makes the key. A phone that is waiting for an answer to a setup code gets the key from the device that showed it, and shares
     /// nothing until then.
-    @discardableResult func startSync(folder: URL) -> Bool {
+    @discardableResult func startSync(folder: URL) -> Bool { startSync(folder.lastPathComponent) { try SyncState.remember(folder, $0) } }
+    /// The same through a server of the student's own. It is asked first, so a wrong password is not kept.
+    func startSync(server: SyncServer) async throws { try await server.check(); if !startSync(server.name, { try SyncState.remember(server, $0) }) { throw StoreError(sync.problem ?? "That could not be kept.") } }
+    private func startSync(_ name: String, _ remember: (UUID) throws -> Void) -> Bool {
         guard let id = book.currentID else { return false }
         do {
-            try SyncState.remember(folder, id)
+            try remember(id)
             if !isJoining, pairingKey == nil { do { try Secrets.write(PairingKey().text, .pairing, id) } catch { SyncState.forget(id); throw error } }
-            sync.folderName = folder.lastPathComponent; sync.problem = nil; watchJoining(); return true
+            sync.folderName = name; sync.usesServer = SyncState.server(id) != nil; sync.problem = nil; watchJoining(); return true
         } catch { sync.problem = "The folder could not be kept. \(error.localizedDescription)"; return false }
     }
     /// Stops here only, at once, and returns when an exchange that was running has really ended. What this phone put in the folder stays sealed
@@ -76,6 +84,7 @@ extension MobileModel {
         do { try Secrets.write(ask.text, .join, id) } catch { notice = Notice(text: "The code could not be kept. \(error.localizedDescription)"); return false }
         SyncState.setHint(c.folder, id); sync.partner = nil; sync.problem = nil; introductions.ask(ask)
         UserDefaults.standard.set(Array(((UserDefaults.standard.stringArray(forKey: "setupsUsed") ?? []) + [c.id.uuidString]).suffix(50)), forKey: "setupsUsed")
+        if let p = c.place { _ = startSync(c.folder ?? p.name) { try SyncState.remember(p, $0) } }          // a computer at home that keeps the folder itself
         watchJoining(); return true
     }
     /// The folder this phone uses is the one the code names, so there is nothing to choose.
@@ -102,6 +111,7 @@ extension MobileModel {
     }
     /// The folder outside this app, open for as long as `work` takes.
     private func inFolder<T>(_ id: UUID, _ work: @MainActor (SyncTransport) async throws -> T) async throws -> T {
+        if transport == nil, let s = SyncState.server(id) { return try await work(s.transport()) }
         guard let folder = SyncState.folder(id) else { throw StoreError("The folder was not found. Choose it again.") }
         let open = folder.startAccessingSecurityScopedResource(); defer { if open { folder.stopAccessingSecurityScopedResource() } }
         return try await work(transport ?? FolderTransport(folder: folder))
@@ -138,7 +148,7 @@ extension MobileModel {
     /// While the app is open: something the Mac wrote appears by itself, without closing and opening the app.
     func lookForNews() {
         guard let id = book.currentID, let store, sync.isOn, !exchange.isDue, pairingKey != nil, UIApplication.shared.applicationState == .active else { return }
-        watchFolder(SyncState.folder(id))
+        watchFolder(SyncState.server(id) == nil ? SyncState.folder(id) : nil)
         Task { if (try? await inFolder(id) { await self.watch.hasNews($0, mine: DeviceExchange.name(store.replica), anywayAfter: 60) }) == true, book.currentID == id, !exchange.isDue { await syncDevices() } }
     }
     /// Watched only while the app is open; nil ends it.
@@ -155,12 +165,12 @@ extension MobileModel {
         Task { await syncDevices(); over() }
     }
     func syncDevices() async {
-        guard let id = book.currentID, let store, let home, SyncState.folder(id) != nil, data.syncLink != nil else { return }
+        guard let id = book.currentID, let store, let home, SyncState.hasPlace(id), data.syncLink != nil else { return }
         guard pairingKey != nil else { if !isJoining { sync.problem = "This phone no longer has the key your devices share. Stop here, then set it up again." }; return }
         sync.isRunning = true
         let kinds = await reminders.kinds; if book.currentID == id { try? store.mutate(stamping: false) { DeviceSync.announce(kinds, in: &$0, replica: store.replica, now: Date()) } }
         await exchange.run({
-            guard let account = self.data.syncLink?.account, let key = self.pairingKey, SyncState.folder(id) != nil else { throw CancellationError() }
+            guard let account = self.data.syncLink?.account, let key = self.pairingKey, SyncState.hasPlace(id) else { throw CancellationError() }
             return try await self.inFolder(id) { await self.watch.begins($0, mine: DeviceExchange.name(store.replica)); return try await DeviceExchange(account: account, key: key, name: self.asDevice.name).run(store, via: $0, home: home) }
         }, done: { result in
             guard self.book.currentID == id else { return }

@@ -56,6 +56,17 @@ final class SchoolAndSetupTests: XCTestCase {
     }
 
     private let me = SyncAccount(host: "demo.schoology.com", userId: "4242"), now = Date(timeIntervalSince1970: 1_800_000_000)
+    /// A computer that keeps the folder itself puts the way there behind its code. A code without one is as it always was.
+    func testACodeCanSayWhereTheFolderIs() throws {
+        var c = SetupCode(account: .init(host: "test.schoology.com", userId: "7"), school: "Test", folder: "LAPTOP"); let plain = c.text; XCTAssertFalse(plain.contains("AT:")); XCTAssertNil(try SetupCode(text: plain).place)
+        let way = try SyncServer(address: "http://192.168.1.5:47615/a/ http://laptop.local:47615/a/", user: "a", password: "0123456789abcdef0123456789abcdef01234567"); c.place = way; let t = c.text; XCTAssertTrue(t.hasPrefix(plain))
+        let back = try SetupCode(text: t.replacingOccurrences(of: ":", with: ": \n")); XCTAssertEqual(back.place, way); XCTAssertEqual(back.secret, c.secret); XCTAssertEqual(way.name, "192.168.1.5"); XCTAssertTrue(try way.transport() is HomeTransport)
+        c.place = try SyncServer(address: "https://files.example.org/me/", user: "x", password: "y"); XCTAssertEqual(try SetupCode(text: c.text).place, c.place)
+        for bad in [String(t.dropLast(9)), plain + " NEXUS-AT:", plain + " NEXUS-AT:e30"] { XCTAssertEqual(problem(bad), .damaged, bad) }
+        for a in ["http://8.8.8.8/a/", "http://192.168.1.5/a/ http://evil.example/a/", "ftp://192.168.1.5/a/", ""] { XCTAssertThrowsError(try SyncServer(address: a, user: "a", password: "0123456789abcdef0123456789abcdef01234567"), a) }
+        XCTAssertThrowsError(try SyncServer(address: "http://10.0.0.1/a/ http://10.0.0.2/a/", user: "a", password: "short"), "a password somebody thought of")
+        XCTAssertEqual(HomeTransport.proof(user: "ada", password: "0123456789abcdef0123456789abcdef01234567").count, 64)
+    }
     private func problem(_ t: String, used: Set<UUID> = [], at: Date? = nil) -> SetupCode.Problem? { do { _ = try SetupCode(text: t, used: used, now: at ?? now); return nil } catch { return error as? SetupCode.Problem } }
     func testASetupCodeArrivesWhole() throws {
         let c = SetupCode(account: me, school: "Démo “High”", folder: "Nexus", now: now), back = try SetupCode(text: c.text, now: now); XCTAssertEqual(back, c); XCTAssertEqual(back.secret.count, 32); XCTAssertNotEqual(back.secret, SetupCode(account: me, school: "", folder: nil, now: now).secret)

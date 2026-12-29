@@ -19,13 +19,14 @@ public sealed class J(JsonElement e)
     public J? Obj(string k) => At(k) is { ValueKind: JsonValueKind.Object } v ? new J(v) : null;
     public J[] List(string k) => At(k) is { ValueKind: JsonValueKind.Array } v ? v.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Object).Select(x => new J(x)).ToArray() : [];
     public string[] Texts(string k) => At(k) is { ValueKind: JsonValueKind.Array } v ? v.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).ToArray() : [];
+    public double[] Numbers(string k) => At(k) is { ValueKind: JsonValueKind.Array } v ? v.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Number).Select(x => x.GetDouble()).ToArray() : [];
     public double[][] Pairs(string k) => At(k) is { ValueKind: JsonValueKind.Array } v ? v.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Array).Select(x => x.EnumerateArray().Select(y => y.GetDouble()).ToArray()).ToArray() : [];
     public override string ToString() => e.GetRawText();
 
     public static JsonNode? Node(object? v) => v switch
     {
         null => null, string s => JsonValue.Create(s), bool b => JsonValue.Create(b), int i => JsonValue.Create(i), long l => JsonValue.Create(l), double d => JsonValue.Create(d),
-        IEnumerable<string> l => new JsonArray(l.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()), _ => throw new ArgumentException(v.GetType().Name)
+        JsonNode n => n.DeepClone(), IEnumerable<string> l => new JsonArray(l.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()), _ => throw new ArgumentException(v.GetType().Name)
     };
 }
 /// <summary>The engine said no, in words for the student.</summary>

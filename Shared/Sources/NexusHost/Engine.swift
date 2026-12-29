@@ -10,9 +10,17 @@ import NexusCore
     var work: [WorkEntry] = [], filed: [WorkEntry] = [], day = DaySnapshot.make(AppData(), now: Date(), calendar: .current)
     var grades: [String: CourseGrade] = [:], gradesAt: Date?
     var scenes: [String: String] = [:]
+    var room = SchoolRoom()
+    var math: GradeMath?, presets: SchoolPresets?
+    /// The days last found in a school's calendar, until some of them are taken.
+    var foundDays: [SchoolCalendarDay] = [], foundLink: String?
+    /// Tests answer in the calendar link's place.
+    var feedFetch: (@Sendable (URL) async throws -> String)?
     /// Rises with every change to what is kept, whoever made it.
     var revision = 0
     var undoes: UndoChange?, notice: String?
+    /// What could not be done since the start, by the word that was asked and nothing else (`trouble`).
+    var refusals: [String: Int] = [:]
     /// The system's appearance, as the program last said.
     var dark = false
     var locale: Locale
@@ -34,7 +42,7 @@ import NexusCore
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true); FilePermissions.restrict(root)
         // Something that is there and cannot be read is not the same as nothing: it is never written over.
         if FileManager.default.fileExists(atPath: bookFile.path) { book = try JSONDecoder().decode(HostAccounts.self, from: Data(contentsOf: bookFile)) }
-        if let a = book.current { try open(a) }
+        if let a = book.current { try open(a); enterSchool() }
         derive()
     }
 
@@ -50,25 +58,26 @@ import NexusCore
         let s = try Store(url: h.appendingPathComponent("nexus.sqlite"))
         try FullRestore.recover(s, home: h)                  // a restore that was broken off is finished or undone before anything is shown
         try? DeviceExchange.settle(s, home: h)
-        store = s; home = h; undoes = nil; notice = nil; report = nil; sharingProblem = nil; partner = nil
+        store = s; home = h; undoes = nil; notice = nil; report = nil; sharingProblem = nil; partner = nil; foundDays = []; foundLink = nil
         scenes = (try? Data(contentsOf: h.appendingPathComponent("scenes.json"))).flatMap { try? JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
         introductions.clear(); introductions.ask(secret(.join, a.id).flatMap(JoinRequest.init(text:)))
         reload()
     }
     func add(_ a: HostAccount) async throws {
         await exchange.stop(); let old = book
-        do { try open(a); book.accounts.append(a); book.currentID = a.id; try saveBook() }
+        do { try open(a); book.accounts.append(a); book.currentID = a.id; try saveBook(); enterSchool() }
         catch { book = old; try? FileManager.default.removeItem(at: folder(of: a.id)); if let c = old.current { try open(c) } else { close() }; throw error }
     }
     func use(_ id: UUID) async throws {
         guard id != book.currentID, let a = book.accounts.first(where: { $0.id == id }) else { return }
         await exchange.stop(); let old = book.current
-        do { try open(a); book.currentID = id; try saveBook() } catch { if let old { try open(old) } else { close() }; throw error }
+        do { try open(a); book.currentID = id; try saveBook(); enterSchool() } catch { if let old { try open(old) } else { close() }; throw error }
     }
     func remove(_ id: UUID) async throws {
         guard book.accounts.contains(where: { $0.id == id }) else { return }
         await exchange.stop()
         if book.currentID == id { close(); book.currentID = nil }
+        if let s = book.accounts.first(where: { $0.id == id })?.session { let h = host; DispatchQueue.global(qos: .utility).async { _ = try? h.call("school.forget", s, Data()) } }
         for n in Secret.allCases { try keep(nil, n, id) }
         if FileManager.default.fileExists(atPath: folder(of: id).path) { try FileManager.default.removeItem(at: folder(of: id)) }
         book.accounts.removeAll { $0.id == id }; try saveBook()
@@ -76,7 +85,7 @@ import NexusCore
     }
     private func close() { store = nil; home = nil; AppPaths.home = nil; undoes = nil; grades = [:]; introductions.clear(); derive() }
 
-    enum Secret: String, CaseIterable { case pairing, join, folder }
+    enum Secret: String, CaseIterable { case pairing, join, folder, feed }
     /// Kept by the program around the engine, on every system: never in a keychain the engine finds by itself.
     private func place(_ n: Secret, _ id: UUID) -> String { "nexus.\(n.rawValue)-\(id.uuidString)" }
     func secret(_ n: Secret, _ id: UUID? = nil) -> String? { (id ?? book.currentID).flatMap { (try? host.secrets.read(place(n, $0))) ?? nil } }
@@ -127,12 +136,13 @@ import NexusCore
 
     /// One question, one answer, both JSON. An answer always has `ok`; a refusal says why in `error`, in words for the student.
     public func handle(_ message: Data) async -> Data {
-        var out: Answer
+        var out: Answer, asked = ""
         do {
             guard let o = try JSONSerialization.jsonObject(with: message) as? Answer, let what = o["do"] as? String else { throw StoreError("That could not be read.") }
+            asked = String(what.filter { $0.isASCII && ($0.isLetter || $0 == ".") }.prefix(24))
             if let d = Ask(o).flag("dark") { dark = d }
             tick(); out = try await reply(what, Ask(o)); out["ok"] = true
-        } catch { out = ["ok": false, "error": (error as? StoreError)?.message ?? Self.words(error)] }
+        } catch { if refusals.count < 40 || refusals[asked] != nil { refusals[asked, default: 0] += 1 }; out = ["ok": false, "error": (error as? StoreError)?.message ?? Self.words(error)] }
         out["revision"] = revision
         if let n = notice { out["notice"] = answer(["text": n, "undo": undoes != nil]); notice = nil }
         return (try? JSONSerialization.data(withJSONObject: out, options: [.sortedKeys, .withoutEscapingSlashes])) ?? Data(#"{"ok":false,"error":"The answer could not be written."}"#.utf8)

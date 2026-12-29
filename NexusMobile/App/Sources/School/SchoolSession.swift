@@ -237,19 +237,7 @@ struct WebSource: SchoolSource {
                 } }
                 try await s.arrive("home")
                 let o = try await s.run(soon ? "discover" : "full", wantsGrades: wantsGrades, known: known(), seconds: seconds, whole: Self.handsOver, report: wantsGrades ? said.report : nil)
-                if let r = o["report"] { said.report = r }
-                guard let id = o["user"] as? String, !id.isEmpty else { throw SchoolProblem.signedOut }
-                switch o["status"] as? String {
-                case "login": throw SchoolProblem.signedOut
-                case "no-courses": throw SchoolProblem.failed("No courses were found on this account.")
-                default: break
-                }
-                guard let p = o["payload"], !(p is NSNull) else { throw SchoolProblem.failed("The pages were not understood.") }
-                var r = SchoolReading(account: SyncAccount(host: site.host, userId: id), work: try ExtensionImport.decode(JSONSerialization.data(withJSONObject: p)))
-                r.more = o["more"] as? Bool == true; r.wait = o["slow"] as? Bool == true; r.gradesFailed = o["gradesFailed"] as? Bool == true
-                r.whole = o["whole"] as? [String: Any]; r.seen = o["seen"] as? [String: Any]
-                r.isPart = soon
-                if let g = o["grades"] { r.grades = try JSONDecoder().decode([String: SchoolReading.ReadGrade].self, from: JSONSerialization.data(withJSONObject: g)) }
+                let r = try SchoolReading(answer: o, host: site.host, isPart: soon); if let p = r.report { said.report = p }
                 return r
             }
             g.addTask { @MainActor in try await Task.sleep(for: .seconds(seconds + (atMost == nil ? 60 : 4))); s.giveUp(); throw SchoolProblem.failed("Schoology took too long to answer.") }

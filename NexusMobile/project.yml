@@ -49,10 +49,11 @@ targets:
         NSSupportsLiveActivities: true
         CFBundleURLTypes: [{ CFBundleURLName: app.nexus.places, CFBundleURLSchemes: [nexus] }]
         ITSAppUsesNonExemptEncryption: false
+        NSLocalNetworkUsageDescription: Only to share with a server of your own at home, if you set one up.
         NSCameraUsageDescription: Scan the setup code on your Mac, or the sign-in code your school gave you.
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [com.nexusdesk.mobile.refresh]
-        # Only for the invented school on this Mac (debug builds). Everything else must be https.
+        # For a server of the student's own at home (WebDAVTransport allows no other address without https), and the invented school of debug builds.
         NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
   # Widgets and Live Activities. They read what the app leaves for them (Glance) and never open the student's data.
   NexusWidgets:
@@ -121,6 +122,7 @@ targets:
         NSSupportsLiveActivities: true
         CFBundleURLTypes: [{ CFBundleURLName: app.nexus.places, CFBundleURLSchemes: [nexus] }]
         ITSAppUsesNonExemptEncryption: false
+        NSLocalNetworkUsageDescription: Only to share with a server of your own at home, if you set one up.
         NSCameraUsageDescription: Scan a setup or sign-in code, or take a picture to hand in with your work.
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [com.nexusdesk.mobile.refresh]

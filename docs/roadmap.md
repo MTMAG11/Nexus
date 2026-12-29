@@ -11,9 +11,15 @@ The agreed order of work. Nothing here is started until the owner says so; detai
 3. **Desk 1.5.0.** The sweep is done (build 65). A certificate and Apple's notarization, or a clear way to open it without; the store's extension ID.
 4. **Mobile in TestFlight, then the App Store.** A paid membership; **Schoology's terms** (`licensing.md`) and the reviewers' way in (`app-review.md`); a week of the owner's daily use; a second school. The iPad was only tried in the simulator.
 
+## Windows and Android (private beta since 2026-12-29)
+1. **A tester on both,** for a school week: a real school's sign-in on Android, a physical Windows computer, reminders, sleep, a second screen.
+2. What the tester finds. Then 0.9.0, when `versioning.md`'s condition is met.
+3. Overlap warnings and classes linked to courses, as the extension has them; bookmarks; dragging in Android's calendar.
+4. Before the public: a certificate for Windows, a Play account, and the same open questions about terms and the name as the others.
+
 ## After it
 - Historical grade reconstruction, letter-grade insights and multi-year GPA. Recorded grade history is never replaced by reconstructed values.
 
 ## Later, each only when the owner asks
-- Windows and Android: alphas exist (`windows.md`, `android.md`; what is missing: the table in `windows-and-android.md`). First the owner's laptop, then Schoology's sign-in on Android. Linux: the extension in Chrome; an app is not planned.
+- Linux: the extension in Chrome; an app is not planned.
 - iCloud's own database instead of a shared folder (needs a paid Apple membership).

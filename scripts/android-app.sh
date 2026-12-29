@@ -1,5 +1,5 @@
 #!/bin/bash
-# Nexus for Android: the Swift core as one library, then the app. usage: scripts/android-app.sh [core|debug|release|install|test]   (default: core and debug)
+# Nexus for Android: the Swift core as one library, then the app. usage: scripts/android-app.sh [core|debug|release|beta|install|test]   (default: core and debug)
 set -euo pipefail; cd "$(dirname "$0")/.."; eval "$(scripts/android-tools.sh env)"; unset DEVELOPER_DIR; what="${1:-debug}"
 core() {
   mkdir -p Shared/.build
@@ -14,7 +14,18 @@ case "$what" in
 core) core;;
 debug) core; g assembleDebug;;
 release) core; g assembleRelease lintRelease;;
+beta)      # the same, signed with the one key every beta has: only so an update keeps what the student has. The key is made once, outside the repository. Lost, no beta can be updated again.
+  keys="${NEXUS_KEYS:-$HOME/.nexus-signing}"; note="$keys/android-beta.properties"; want="$(sed -n 's/^signer=//p' NexusAndroid/version.properties)"; tool="$(command -v keytool || echo "$(/usr/libexec/java_home)/bin/keytool")"
+  if [ ! -f "$note" ]; then
+    [ -z "$want" ] || { echo "The key of the betas is not in $keys. Without it an update would lose the tester's data. Put it back; do not make another."; exit 1; }
+    umask 077; mkdir -p "$keys"; word="$(openssl rand -hex 24)"; "$tool" -genkeypair -keystore "$keys/android-beta.p12" -storetype PKCS12 -storepass "$word" -alias nexus-beta -keyalg RSA -keysize 4096 -validity 10950 -dname "CN=Nexus beta" 2>/dev/null; printf 'file=%s\npassword=%s\n' "$keys/android-beta.p12" "$word" > "$note"
+  fi
+  core; NEXUS_ANDROID_SIGNER="$note" g assembleRelease lintRelease; apk=NexusAndroid/app/build/outputs/apk/release/app-release.apk; is="$("$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)"
+  [ -n "$is" ] || { echo "not signed"; exit 1; }; if [ -z "$want" ]; then echo "signer=$is" >> NexusAndroid/version.properties; elif [ "$want" != "$is" ]; then echo "signed by $is and not by $want"; exit 1; fi
+  echo "$apk signed by $is";;
 install) core; g assembleDebug; adb install -r -g NexusAndroid/app/build/outputs/apk/debug/app-debug.apk | tail -1;;
-test) core; g connectedDebugAndroidTest;;
-*) echo "core, debug, release, install or test"; exit 1;;
+test) core   # with the invented school beside it, which only this run starts and stops
+  python3 -I -B NexusMobile/lab/server.py 8765 > "${TMPDIR:-/tmp}/nexus-lab.log" 2>&1 & lab=$!; trap 'kill $lab 2>/dev/null || true' EXIT; adb reverse tcp:8765 tcp:8765 > /dev/null
+  g connectedDebugAndroidTest ${2:+-Pandroid.testInstrumentationRunnerArguments.class=app.nexus.student.$2};;
+*) echo "core, debug, release, beta, install or test"; exit 1;;
 esac

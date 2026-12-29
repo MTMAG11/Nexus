@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,8 +31,8 @@ import java.time.temporal.TemporalAdjusters
 @Composable fun CoursesScreen(n: Nexus) {
     val a = n.answer("courses") ?: return; val all = a.list("courses"); val hidden = a.list("hidden"); val l = LocalLook.current
     LazyVerticalGrid(GridCells.Adaptive(if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 720) 230.dp else 160.dp), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 96.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item(span = { GridItemSpan(maxLineSpan) }) { Title("Courses", modifier = Modifier.padding(end = 0.dp)) { IcoButton(Ic.Look, "Appearance") { n.open(Place.Appearance) } } }
-        if (all.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Nothing("No courses yet", "They come from your computer or another device.") { FilledTonalButton({ n.open(Place.Sharing) }) { Text("Connect a device") } } }
+        item(span = { GridItemSpan(maxLineSpan) }) { Title("Courses", modifier = Modifier.layout { m, k -> val p = m.measure(k.copy(minWidth = 0, maxWidth = k.maxWidth + 24.dp.roundToPx())); layout(k.maxWidth, p.height) { p.place(-12.dp.roundToPx(), 0) } }) { TextButton({ n.open(Place.Grades) }) { Text("GPA") }; IcoButton(Ic.Look, "Appearance") { n.open(Place.Appearance) } } }
+        if (all.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Nothing("No courses yet", if (n.school?.flag("reading") == true) "Schoology is being read." else "They come from Schoology.") { if (n.school?.flag("reading") != true) Button({ n.open(Place.SignIn(false)) }) { Text("Connect Schoology") } } }
         items(all, { it.text("id") }) { c -> CourseCard(c, n) }
         if (hidden.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Column { Head("Hidden", hidden.size, Modifier.padding(horizontal = 0.dp)); for (h in hidden) Line(h.text("name"), end = { TextButton({ n.act("course.save", "id" to h.text("id"), "hidden" to false) }) { Text("Show") } }) } }
     }
@@ -51,33 +52,6 @@ import java.time.temporal.TemporalAdjusters
         }
     }
 }
-
-@Composable fun CourseScreen(id: String, n: Nexus) {
-    val a = n.answer("course", "id" to id) ?: return; val l = LocalLook.current; if (a.flag("gone")) { LaunchedEffect(Unit) { n.back() }; return }
-    val c = a.obj("course") ?: return; val folders = c.list("folders"); val changes = c.list("changes")
-    val parts = listOfNotNull("work" to "Work", if (folders.any { it.list("files").isNotEmpty() || it.text("name") != "Not in a folder" }) "materials" to "Materials" else null, if (c.has("percent") || c.has("letter") || changes.isNotEmpty()) "grades" to "Grades" else null)
-    var part by rememberSaveable("work")
-    LazyColumn(Modifier.fillMaxSize()) {
-        item {
-            Box(Modifier.fillMaxWidth().height(230.dp)) {
-                Art(c.obj("cover"), Modifier.fillMaxSize(), moves = true); Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = .4f), .35f to Color.Transparent, 1f to Color.Black.copy(alpha = .75f))))
-                Row(Modifier.statusBarsPadding().padding(4.dp)) { IcoButton(Ic.Back, "Back", tint = Color.White) { n.back() }; Spacer(Modifier.weight(1f)); if (c.has("url")) IcoButton(Ic.Open, "Open in Schoology", tint = Color.White) { n.web(c.text("url")) }; IcoButton(Ic.Look, "Change the picture and color", tint = Color.White) { n.sheet = Sheet.Course(c) } }
-                Row(Modifier.align(Alignment.BottomStart).padding(20.dp, 14.dp), verticalAlignment = Alignment.Bottom) { Text(c.text("name"), Modifier.weight(1f).semantics { heading() }, color = Color.White, style = MaterialTheme.typography.headlineMedium); if (c.has("percent") || c.has("letter")) Text(c.maybe("percent") ?: c.text("letter"), color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Light) }
-            }
-        }
-        if (parts.size > 1) item { Chips(parts, part, Modifier.padding(top = 14.dp)) { part = it } }
-        when (part) {
-            "materials" -> for (f in folders) { item { Head(f.text("name")) }; item { Panel { for (x in f.list("files")) FileLine(x, n); for (w in f.list("items")) key(w.text("ref")) { WorkRow(w, n, showsCourse = false) } } } }
-            "grades" -> {
-                item { Panel(Modifier.padding(top = 14.dp)) { Row(Modifier.padding(16.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(c.maybe("percent") ?: c.text("letter"), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Light); Small(listOf(c.text("letter"), c.text("period"), c.text("read")).filter { it.isNotEmpty() }.joinToString(" · ")) }; Spark(c.numbers("series"), hex(c.text("ink")), Modifier.width(120.dp).height(48.dp)) } } }
-                if (changes.isNotEmpty()) { item { Head("Changes") }; item { Panel { for (g in changes) GradeRow(g) } } }
-            }
-            else -> { val s = c.list("work"); if (s.isEmpty()) item { Nothing("No open work") }; for (x in s) { item { Head(x.text("title"), x.int("count"), danger = x.text("kind") == "overdue") }; item { Panel { for (w in x.list("items")) key(w.text("ref")) { WorkRow(w, n, showsCourse = false) } } } } }
-        }
-        item { Spacer(Modifier.height(48.dp)) }
-    }
-}
-@Composable private fun Spark(v: List<Double>, color: Color, modifier: Modifier) { if (v.size > 1) Canvas(modifier) { val lo = v.min(); val hi = maxOf(v.max(), lo + 1); val p = Path(); v.forEachIndexed { i, d -> val x = size.width * i / (v.size - 1); val y = size.height * (1 - ((d - lo) / (hi - lo)).toFloat()) * .85f + size.height * .07f; if (i == 0) p.moveTo(x, y) else p.lineTo(x, y); if (i == v.size - 1) drawCircle(color, 3.5.dp.toPx(), Offset(x, y)) }; drawPath(p, color, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) } }
 
 // MARK: Calendar
 
@@ -116,7 +90,7 @@ import java.time.temporal.TemporalAdjusters
         Row(Modifier.height(6.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) { for (x in things.take(3)) Box(Modifier.size(5.dp).background(hex(x.text("color")).copy(alpha = if (x.flag("done")) .4f else 1f), CircleShape)) }
     }
 }
-private fun openItem(x: J, d: J?, n: Nexus) { when { x.has("ref") -> n.open(Place.Work(x.text("ref"))); x.has("event") -> n.sheet = Sheet.Event(x.obj("event"), x.text("title"), LocalDate.parse(d?.text("day") ?: n.today.toString())); x.has("course") -> n.open(Place.Course(x.text("course"))) } }
+private fun openItem(x: J, d: J?, n: Nexus) { when { x.obj("plan")?.has("ref") == true -> n.open(Place.Work(x.obj("plan")!!.text("ref"))); x.has("project") -> n.open(Place.Project(x.text("project"))); x.has("ref") -> n.open(Place.Work(x.text("ref"))); x.has("event") -> n.sheet = Sheet.Event(x.obj("event"), x.text("title"), LocalDate.parse(d?.text("day") ?: n.today.toString())); x.has("course") -> n.open(Place.Course(x.text("course"))) } }
 @Composable private fun DayList(d: J?, n: Nexus) {
     val all = d?.list("items") ?: emptyList(); if (d != null && all.isEmpty()) Nothing(d.maybe("closed") ?: "Nothing on this day") else Panel { for (x in all) Row(Modifier.fillMaxWidth().clickable { openItem(x, d, n) }.padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(4.dp).height(34.dp).background(hex(x.text("color")), CircleShape)); Column(Modifier.padding(start = 12.dp).weight(1f)) { Text(x.text("title"), maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (x.flag("done")) LocalLook.current.quiet else LocalLook.current.ink); Small(x.text("sub")) }; Small(x.text("time")) } }

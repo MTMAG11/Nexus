@@ -56,6 +56,19 @@ final class Machine: @unchecked Sendable {
         let bad = await e.handle(Data("nonsense".utf8)); XCTAssertTrue(String(decoding: bad, as: UTF8.self).contains(#""ok":false"#))
     }
 
+    /// Several years of school. What is on a screen after every touch has to come at once; this debug build gets ten times what a person would notice. Prints the times.
+    func testEveryScreenOfAVeryLargeAccount() async throws {
+        let e = try engine(Machine()); try await ask(e, "account.local", ["name": "Large"]); let at = now
+        try e.store!.mutate(stamping: false) { d in d.courses = (0..<24).map { Course(name: "Course \($0)", colorHex: "#336699") }
+            d.assignments = (0..<6000).map { i in var a = Assignment(title: "Invented task \(i)", dueDate: at.addingTimeInterval(Double(i % 900 - 800) * 86_400), hasTime: i % 3 == 0); a.courseID = d.courses[i % 24].id; if i % 900 < 780 { a.completedAt = at }; return a }
+            d.tasks = (0..<1500).map { i in var t = TaskItem(title: "To-do \(i)"); t.dueDate = at.addingTimeInterval(Double(i % 300 - 250) * 86_400); if i % 300 < 240 { t.completedAt = at }; return t } }
+        e.reload(); let c = e.courses[0].id.uuidString, w = e.work[0].id.word
+        for (what, more) in [("state", [:]), ("today", [:]), ("tasks", [:]), ("tasks", ["filter": "done"]), ("courses", [:]), ("course", ["id": c]), ("days", ["from": "2026-11-01", "days": 42]), ("search", ["text": "task 59"]), ("glance", [:]), ("reminders", [:]), ("work", ["ref": w]), ("done", ["ref": w, "done": true])] as [(String, [String: Any])] {
+            let t = Date(), d = await e.handle(try JSONSerialization.data(withJSONObject: more.merging(["do": what]) { a, _ in a })), s = Date().timeIntervalSince(t)
+            print(String(format: "LARGE %-10@ %5.0f ms %6d KB", what as NSString, s * 1000, d.count / 1024)); XCTAssertLessThan(s, 2, what); XCTAssertLessThan(d.count, 3_000_000, what)
+        }
+    }
+
     func testTheScreensOfTheSampleStudent() async throws {
         let m = Machine(), e = try await sample(m)
         let t = try await ask(e, "today"); XCTAssertEqual(t["title"] as? String, "Tuesday"); XCTAssertTrue((t["facts"] as? String ?? "").hasPrefix("November 17"))

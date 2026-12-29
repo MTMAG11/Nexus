@@ -37,7 +37,7 @@ class FlowTests {
 
     @Before fun clean() { for (a in core("settings").list("accounts")) core("account.remove", "id" to a.text("id")) }
 
-    @Test fun aNewStudentIsWelcomedAndCanLookAround() { open(false).use { wait("Start here"); rule.onNodeWithText("Look around with a sample student").performClick(); wait("Tuesday"); wait("Algebra 2") } }
+    @Test fun aNewStudentIsWelcomedAndCanLookAround() { open(false).use { wait("Connect Schoology"); rule.onNodeWithText("Look around with a sample student").performClick(); wait("Tuesday"); wait("Algebra 2") } }
 
     @Test fun doneIsKeptAndCanBeUndone() {
         open().use {
@@ -75,7 +75,7 @@ class FlowTests {
     /** The other half of SharingTests.testAnotherMachineOnAnotherSystem: a computer elsewhere, a server between them, and this phone (scripts/meet.sh). */
     @Test fun meetsAComputerThroughAServer() {
         val a = androidx.test.platform.app.InstrumentationRegistry.getArguments(); val at = a.getString("meet"); Assume.assumeTrue(at != null)
-        core("sharing.join", "code" to a.getString("code")); core("sharing.begin", "folder" to at, "user" to "ada", "password" to "p:w ü", "name" to "Server")
+        core("sharing.join", "code" to a.getString("code")); if (!a.getString("code")!!.contains("NEXUS-AT:")) core("sharing.begin", "folder" to at, "user" to "ada", "password" to "p:w ü", "name" to "Server")
         fun until(what: String, ok: () -> Boolean) { for (i in 0 until 120) { if (ok()) return; try { core("sharing.round") } catch (_: Refused) { }; if (!core("sharing").flag("joining")) core("sharing.now"); Thread.sleep(400) }; fail(what) }
         fun ref(t: String) = core("tasks").list("sections").flatMap { it.list("items") }.firstOrNull { it.text("title") == t }?.text("ref")
         until("joined") { ref("Read chapter 4") != null }; assertEquals("Größe, 日本語, 👩‍🔬", core("work", "ref" to ref("Read chapter 4")).obj("work")!!.text("notes"))

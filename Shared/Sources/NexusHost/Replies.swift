@@ -3,6 +3,9 @@ import NexusCore
 
 extension Engine {
     func reply(_ what: String, _ q: Ask) async throws -> Answer {
+        if what == "school" || what.hasPrefix("school.") || what.hasPrefix("feed.") { return try await replySchool(what, q) }
+        if isTool(what) { return try await replyTool(what, q) }
+        if isSchedule(what) { return try await replySchedule(what, q) }
         switch what {
         // Looking
         case "state": return state()
@@ -23,6 +26,7 @@ extension Engine {
         case "zones": return ["zones": ZoneBook.search(q.text("text") ?? "", now: now).prefix(40).map { ["id": $0.id, "city": $0.city, "detail": $0.detail(now)] }]
         case "glance": return try glanceView()
         case "reminders": return remindersView()
+        case "trouble": return trouble(q)
 
         // Doing
         case "done": try setDone(q.refs, q.flag("done") ?? true)
@@ -64,7 +68,7 @@ extension Engine {
         case "sharing.now": try await shareNow()
         case "sharing.look": return ["news": await lookForNews()]
         case "sharing.join": try await join(q)
-        case "sharing.code": return try newCode()
+        case "sharing.code": return try newCode(q)
         case "sharing.round": return try await joiningRound()
         case "sharing.grades": guard let home else { break }; if let g = q.flag("give") { try DeviceExchange.shareGrades(g, home: home) }; if let t = q.flag("take") { try DeviceExchange.acceptGrades(t, home: home) }; reload()
         case "sharing.alone": try await shutOut()
@@ -112,7 +116,7 @@ extension Engine {
     private func capture(_ q: Ask) throws -> Answer {
         let text = (q.text("text") ?? "").trimmingCharacters(in: .whitespacesAndNewlines); guard !text.isEmpty else { return [:] }
         if q.flag("look") == true { return captureView(text) }
-        var made: UUID?; try change("Added") { made = QuickCaptureParser.add(text, to: &$0, now: now, calendar: calendar) }
+        var made: UUID?; try change("Added") { made = QuickCaptureParser.add(text, to: &$0, now: now, calendar: calendar); if let p = q.id("project"), let i = $0.tasks.firstIndex(where: { $0.id == made }) { $0.tasks[i].projectID = p } }
         return answer(["ref": made.map { WorkEntry.Ref.task($0).word }])
     }
     private func captureView(_ text: String) -> Answer {
@@ -129,7 +133,7 @@ extension Engine {
             else { t.dueDate = nil; t.hasTime = false }
         }
         if let p = q.int("priority").flatMap(Priority.init(rawValue:)) { t.priority = p }
-        if q.has("course") { t.courseID = q.id("course") }
+        if q.has("course") { t.courseID = q.id("course") }; if q.has("project") { t.projectID = q.id("project") }
         if let r = q.text("repeats") { let f = RecurrenceRule.Frequency(rawValue: r); if f != t.recurrence?.frequency { t.recurrence = f.map { RecurrenceRule(frequency: $0) } } }
         if old == nil { t.createdAt = now; t.modifiedAt = now }
         let base = old ?? t; try change(old == nil ? "Added" : "Saved") { d in if old == nil { d.tasks.append(t) } else { TaskActions.saveEdit(t, base: base, in: &d) } }

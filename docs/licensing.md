@@ -9,6 +9,7 @@ Reviewed 2026-12-28 for the first releases. Facts and options; the choices are t
 | 48 moving artworks, 55 pixel scenes, 40 icons, drawn patterns | drawn by code in this repository, with AI help. Nothing taken from elsewhere | the project's own | say so in the store forms if they ask about AI |
 | ical.js in Desk and the phone apps | Philipp Kewisch and contributors | Mozilla Public License 2.0, unchanged file, text included | named with its address in both apps' settings since build 65; the exact version is not known (`Shared/ThirdParty/ical.js.md`) |
 | 30 online library pictures (extension) | Wikimedia Commons, NASA | public domain or CC0, checked one by one | not packaged; each shows its author |
+| Windows and Android: Swift with Foundation, swift-crypto, QuickJS, SQLite, Avalonia, .NET, QRCoder, AndroidX, Kotlin, ZXing and others | their projects | Apache 2.0, MIT, BSD, public domain | `docs/beta/licences.txt` goes along with every package |
 | Fonts | the system's | none shipped | nothing |
 | Build tools: Xcode, XcodeGen | | not shipped | nothing |
 

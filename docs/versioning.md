@@ -1,6 +1,6 @@
 # Versioning
 
-**Windows and Android count for themselves** while they are alphas: `NexusWindows/version.props` (0.1.0, build 1) and `NexusAndroid/version.properties` (0.1.0, code 1). They join `version.json` when they are released beside the others.
+**Windows and Android count for themselves** until they are released beside the others: `NexusWindows/version.props` and `NexusAndroid/version.properties`, one number for both, each with a build number that only rises. The numbers are at the end of this page.
 
 Two tracks since 1.4.4 (owner, 2026-12-24). Everything is kept in [`version.json`](../version.json) and nowhere else; `scripts/version.py show` prints it.
 
@@ -87,3 +87,13 @@ of work held. **No package, tag or release of these existed**, and no commit was
 Desk had no milestones of its own: its work since 1.4.4 (exchange with a phone, the library, breaks, timer, widgets) is 1.5.0 in development, counted by builds from 23 on.
 
 Releases up to 1.4.4 were one number for everything; they are in `history` and in `NexusExtension/CHANGELOG.md`, as they were.
+
+## Windows and Android
+
+| Version | Held |
+|---|---|
+| 0.1.0 (1) | 2026-12-29. The first alphas: Today, tasks, calendar, courses, appearance, backup, sharing. Packages `Nexus-Windows-0.1.0-alpha*`, `Nexus-Android-0.1.0-alpha.apk` |
+| 0.2.0 (2) | Android reads Schoology itself, with course pages, grades and messages. Both: grade history, GPA and what-if, focus timer, projects and notes, class times, days off, quiet hours, later from a reminder. Windows: the extension comes with the program and is tested in the real Chrome and Edge. No package |
+| 0.3.0 (3) | A Windows computer keeps the shared folder for a phone at home; codes to scan; a report of a problem without private data; betas with one key. No package |
+
+0.9.0 is for the version that somebody has used on a physical Windows computer and an Android phone for a school week without losing or misreading anything.

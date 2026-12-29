@@ -7,6 +7,8 @@ import android.provider.DocumentsContract.Document
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import app.nexus.student.school.SchoolWeb
+import org.json.JSONObject
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -22,6 +24,9 @@ class Host(private val c: Context) {
             "secret.get" -> secret(n)
             "secret.set" -> { keep(n, data); empty }
             "secret.drop" -> { prefs.edit().remove(n).commit(); empty }
+            "school.run" -> SchoolWeb.run(c, n.substringBefore('\n'), n.substringAfter('\n'), JSONObject(String(data))).toString().toByteArray()
+            "school.page" -> SchoolWeb.page(c, n.substringBefore('\n'), n.substringAfter('\n'), JSONObject(String(data))).toString().toByteArray()
+            "school.forget" -> { android.os.Handler(android.os.Looper.getMainLooper()).post { SchoolWeb.forget(c, n) }; empty }
             else -> folder(String(op), n.substringBefore('\n'), n.substringAfter('\n'), data)
         }
     }

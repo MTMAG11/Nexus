@@ -23,16 +23,18 @@ if [ "${NOBUILD:-0}" != 1 ]; then
 fi
 udid() { xcrun simctl list devices available -j | python3 -I -c "import json,sys;print(next((d['udid'] for l in json.load(sys.stdin)['devices'].values() for d in l if d['name']==sys.argv[1]),''))" "$1"; }
 started=(); results=(); boot() { local u; u=$(udid "$1"); [ -n "$u" ] || { say "no simulator called $1"; exit 2; }; xcrun simctl list devices booted | grep -q "$u" || { xcrun simctl boot "$u" && started+=("$u"); }; }
-finish() { [ "${KEEP:-0}" = 1 ] || for r in ${results[@]+"${results[@]}"}; do rm -rf "$r"; done; for s in $(cat "out/servers.$$" 2>/dev/null); do kill "$s" 2>/dev/null; done; rm -f "out/servers.$$"; for u in ${started[@]+"${started[@]}"}; do xcrun simctl shutdown "$u" 2>/dev/null; done; ../scripts/storage.sh simulator-snapshots; }
+finish() { [ "${KEEP:-0}" = 1 ] || for r in ${results[@]+"${results[@]}"}; do rm -rf "$r"; done; for s in $(cat "out/servers.$$" 2>/dev/null); do kill "$s" 2>/dev/null; done; rm -rf "out/servers.$$" "out/dav.$$"; for u in ${started[@]+"${started[@]}"}; do xcrun simctl shutdown "$u" 2>/dev/null; done; ../scripts/storage.sh simulator-snapshots; }
 trap finish EXIT; trap "exit 130" INT; trap "exit 143" TERM HUP
 caffeinate -i -w $$ &
 # The invented school: LABPORT gives a run that shares the time with another its own, since each changes how the school behaves.
 export LABPORT="${LABPORT:-8765}"
 school() { nc -z 127.0.0.1 "$1" 2>/dev/null && return; python3 -I lab/server.py "$1" > "out/server-$1.log" 2>&1 & echo $! >> "out/servers.$$"; sleep 1; }
+# A folder over WebDAV, as a server of the student's own gives it: one port above the school, emptied with the run.
+dav() { nc -z 127.0.0.1 "$1" 2>/dev/null && return; python3 -I ../Shared/Tests/webdav.py "$1" "out/dav.$$" > /dev/null 2>&1 & echo $! >> "out/servers.$$"; }
 run() { # label, device, tests...
   local l=$1 d=$2 s=$SECONDS only=() rc; shift 2; for t in "$@"; do only+=("-only-testing:$UI/$t"); done
   case "$l" in unit) only=("-only-testing:NexusMobileTests");; unit-*) only=(); for t in "$@"; do only+=("-only-testing:NexusMobileTests/$t"); done;; esac
-  school "$LABPORT"
+  school "$LABPORT"; dav $((LABPORT + 1))
   # The prototype starts from nothing: what its extension kept goes with the app.
   case "$SCHEME" in EnhancedSchoology|NexusOne) for i in schoology one mobile; do xcrun simctl uninstall "$(udid "$d")" com.nexusdesk.$i; done;; esac 2>/dev/null      # each brings an extension to Safari, and a test must not meet the other one, nor what Nexus left for it
   # Safari keeps its tabs, and what an extension stored even when its app is gone. A test of it begins without either: an old tab of another invented

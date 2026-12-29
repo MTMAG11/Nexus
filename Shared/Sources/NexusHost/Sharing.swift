@@ -12,7 +12,7 @@ extension Engine {
         if f.hasPrefix("host:") { return HostTransport(host: host, folder: String(f.dropFirst(5))) }
         if f.hasPrefix("https://") || f.hasPrefix("http://") {
             let login = secret(.folder, a.id).map { $0.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false).map(String.init) } ?? []
-            return try WebDAVTransport(folder: f, user: login.first ?? "", password: login.count > 1 ? login[1] : "")
+            return try SyncServer(address: f, user: login.first ?? "", password: login.count > 1 ? login[1] : "").transport()
         }
         return FolderTransport(folder: URL(fileURLWithPath: f, isDirectory: true))
     }
@@ -26,7 +26,7 @@ extension Engine {
     func beginSharing(_ q: Ask) throws {
         guard let a = book.current, a.kind != .sample else { throw StoreError("The sample student has no other devices.") }
         guard let f = q.text("folder"), !f.isEmpty else { throw StoreError("Choose a folder.") }
-        if f.hasPrefix("http") { _ = try WebDAVTransport(folder: f, user: "", password: ""); try keep("\(q.text("user") ?? "")\n\(q.text("password") ?? "")", .folder, a.id) }
+        if f.hasPrefix("http") { _ = try SyncServer(address: f, user: q.text("user") ?? "", password: q.text("password") ?? ""); try keep("\(q.text("user") ?? "")\n\(q.text("password") ?? "")", .folder, a.id) }
         // The first device makes the key. One that waits for an answer to a setup code gets it from the device that showed the code, and shares nothing until then.
         if !isJoining, key == nil { try keep(PairingKey().text, .pairing, a.id) }
         try edit(a.id) { $0.folder = f; $0.folderName = q.text("name") ?? URL(fileURLWithPath: f).lastPathComponent }; sharingProblem = nil
@@ -34,7 +34,7 @@ extension Engine {
     func stopSharing() async throws {
         guard let id = book.currentID else { return }
         introductions.clear(); try edit(id) { $0.folder = nil; $0.folderName = nil; $0.last = nil }; await exchange.stop()
-        for s in Secret.allCases { try keep(nil, s, id) }; report = nil; sharingProblem = nil; partner = nil
+        for s in [Secret.pairing, .join, .folder] { try keep(nil, s, id) }; report = nil; sharingProblem = nil; partner = nil
     }
     func shareNow() async throws {
         guard let a = book.current, let store, let home, a.folder != nil else { return }
@@ -76,11 +76,14 @@ extension Engine {
         guard let id = book.currentID else { return }
         let r = JoinRequest(c, me: me, now: now); try keep(r.text, .join, id); introductions.ask(r); partner = nil; sharingProblem = nil
         book.usedCodes = Array((book.usedCodes + [c.id.uuidString]).suffix(50)); try saveBook()
+        if let p = c.place { try keep("\(p.user)\n\(p.password)", .folder, id); await exchange.stop(); try edit(id) { $0.folder = p.address; $0.folderName = c.folder ?? p.name }; return }
         if let f = c.folder, book.current?.folder == nil { try edit(id) { $0.folderName = f } }        // what the other device calls it, for whoever picks it here
     }
-    func newCode() throws -> Answer {
+    /// With `address`, `user` and `password` when this computer keeps the folder for the others: then they need nothing but the code.
+    func newCode(_ q: Ask) throws -> Answer {
         guard let account = data.syncLink?.account, let a = book.current, a.folder != nil, key != nil else { throw StoreError("Share with a folder first. Then another device can join.") }
-        let c = SetupCode(account: account, school: a.name, folder: a.folderName, now: now); introductions.show(c, now: now); return ["code": c.text, "until": c.until.timeIntervalSince1970]
+        var c = SetupCode(account: account, school: a.name, folder: a.folderName, now: now); if let at = q.text("address") { c.place = try SyncServer(address: at, user: q.text("user") ?? "", password: q.text("password") ?? "") }
+        introductions.show(c, now: now); return ["code": c.text, "until": c.until.timeIntervalSince1970]
     }
     /// One look for a device that asks, or for the answer to what was asked here. Called every few seconds while a code is on a screen.
     func joiningRound() async throws -> Answer {

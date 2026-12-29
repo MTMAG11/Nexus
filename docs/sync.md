@@ -264,6 +264,21 @@ Two more kinds travel only here, never to the extension (`DeviceValues.swift`):
 | `ws:<id>` | `session` | a planned or finished stretch of work: start, end, title, notes, `work` (schoolwork by its Schoology key, a task by id), done, minutes; null once deleted |
 | `al:<device>` | `kinds` | which reminders that device gives, so another need not give them too. Said again daily, believed for three days |
 
+## Where the folder can be
+
+The sealed files need a place all devices reach. Nobody has to have an account with Nexus, pay, or run a server.
+
+| Place | Good for | Transport |
+|---|---|---|
+| A folder a cloud program keeps (iCloud Drive, OneDrive, Dropbox, Syncthing) | Mac, iPhone, Windows | `FolderTransport` |
+| The Windows program itself (`windows.md`, "The shared folder at home") | an Android phone or iPhone at home | `HomeTransport` |
+| A server of one's own by WebDAV (Nextcloud, a NAS, Apache) | everything, everywhere | `WebDAVTransport` |
+
+- `SyncTransport` is the only thing the exchange knows; another place is another transport.
+- A server is asked for by https, or by http inside a private network only. Certificates are always checked. The password is kept where the system keeps secrets.
+- **The setup code can say where the folder is** (`SetupCode.place`), so the other device needs nothing typed. A Nexus from before 2026-12-29 calls such a code damaged.
+- Whoever runs the place sees file names made of random letters, sizes and times, and nothing else.
+
 ## The extension on a phone
 
 There is no Mac and no native host on a phone, so Nexus Mobile takes Desk's place, with Desk's code (`BridgeHost`) and the same requests. It is the only place the data is kept; no second engine and no second truth.
@@ -279,6 +294,5 @@ There is no Mac and no native host on a phone, so Nexus Mobile takes Desk's plac
 
 ## Not done in this version
 
-Sync works only while Chrome is running on the same Mac as Nexus Desk. Several Schoology accounts in one Desk, and any
-server are not built; the values, keys and rules above do not depend on the transport. Between a person's own devices the same values travel as sealed files:
+Sync works only while Chrome is running on the same computer as Nexus Desk. Several Schoology accounts in one Desk are not built; the values, keys and rules above do not depend on the transport. Between a person's own devices the same values travel as sealed files:
 [mobile.md](mobile.md), "Devices" (`DeviceExchange`, `tk:` values for tasks, which the extension is never sent).

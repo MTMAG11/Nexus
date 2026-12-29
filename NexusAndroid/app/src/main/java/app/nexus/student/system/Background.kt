@@ -29,7 +29,7 @@ object Background {
 }
 class Tidy(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) { override suspend fun doWork(): Result { withContext(Dispatchers.IO) { runCatching { Reminders.plan(applicationContext) }; runCatching { TodayWidget.draw(applicationContext) } }; return Result.success() } }
 class Exchange(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
-    override suspend fun doWork(): Result = withContext(Dispatchers.IO) { runCatching { if (Core.now(applicationContext, "sharing").flag("on")) Core.now(applicationContext, "sharing.now"); Reminders.plan(applicationContext); TodayWidget.draw(applicationContext) }; Result.success() }      // what failed is said in the app, and tried again next time
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) { runCatching { val s = Core.now(applicationContext, "state").obj("school"); if (s?.flag("due") == true && s.flag("signedIn")) Core.now(applicationContext, "school.read", "background" to true) }; runCatching { if (Core.now(applicationContext, "sharing").flag("on")) Core.now(applicationContext, "sharing.now"); Reminders.plan(applicationContext); TodayWidget.draw(applicationContext) }; Result.success() }      // what failed is said in the app, and tried again next time
 }
 
 object Reminders {
@@ -45,14 +45,28 @@ object Reminders {
     fun show(c: Context, i: Intent) {
         val m = c.getSystemService(NotificationManager::class.java); val silent = i.getBooleanExtra("silent", false); val ch = if (silent) "quiet" else "reminders"
         m.createNotificationChannel(NotificationChannel("reminders", "Reminders", NotificationManager.IMPORTANCE_DEFAULT)); m.createNotificationChannel(NotificationChannel("quiet", "Quiet reminders", NotificationManager.IMPORTANCE_LOW))
-        val ref = i.getStringExtra("ref"); val b = Notification.Builder(c, ch).setSmallIcon(R.drawable.note).setContentTitle(i.getStringExtra("title")).setContentText(i.getStringExtra("body")).setAutoCancel(true).setContentIntent(Background.open(c, ref)).setVisibility(Notification.VISIBILITY_PRIVATE)
+        val ref = i.getStringExtra("ref"); val b = Notification.Builder(c, ch).setSmallIcon(R.drawable.note).setContentTitle(i.getStringExtra("title")).setContentText(i.getStringExtra("body")).setAutoCancel(true).setContentIntent(Background.open(c, ref, i.getStringExtra("open"))).setVisibility(Notification.VISIBILITY_PRIVATE)
         if (ref != null) b.addAction(Notification.Action.Builder(null, "Done", PendingIntent.getBroadcast(c, 0, Intent(c, Remind::class.java).setAction("done/$ref").putExtra("done", ref).putExtra("tag", i.action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build())
+        if (i.getStringExtra("kind") != "focus") for ((what, name) in listOf("hour" to "In an hour", "tomorrow" to "Tomorrow")) b.addAction(Notification.Action.Builder(null, name, PendingIntent.getBroadcast(c, 0, Intent(c, Remind::class.java).setAction("snooze/$what/${i.action}").putExtras(i).putExtra("snooze", what).putExtra("tag", i.action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build())
         m.notify(i.action, 1, b.build())
+    }
+    /** The same reminder once more, in an hour or tomorrow morning. It is this device's own and survives the others being planned anew, not a restart. */
+    fun later(c: Context, i: Intent) {
+        val z = java.time.ZonedDateTime.now(); val at = if (i.getStringExtra("snooze") == "hour") z.plusHours(1) else z.plusDays(1).withHour(8).withMinute(0).withSecond(0); val again = Intent(c, Remind::class.java).setAction("later/${i.getStringExtra("tag")}"); for (k in listOf("title", "body", "ref", "kind")) again.putExtra(k, i.getStringExtra(k)); again.putExtra("silent", i.getBooleanExtra("silent", false))
+        c.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toInstant().toEpochMilli(), PendingIntent.getBroadcast(c, 0, again, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+    }
+}
+/** The one alert of the focus timer. Its hour is known from the start, so nothing has to run until then. */
+object FocusAlarm {
+    fun set(c: Context, t: J?) {
+        val alarms = c.getSystemService(AlarmManager::class.java); val i = Intent(c, Remind::class.java).setAction("focus-end"); val p = PendingIntent.getBroadcast(c, 0, i.putExtra("title", t?.text("alertTitle")).putExtra("body", t?.text("alertText")).putExtra("kind", "focus").putExtra("open", "focus"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        alarms.cancel(p); if (t == null || t.flag("paused") || t.flag("over")) return; c.getSystemService(NotificationManager::class.java).cancel("focus-end", 1); alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, (t.num("end") * 1000).toLong(), p)
     }
 }
 /** An alarm went off, or Done was pressed in a reminder or the widget. */
 class Remind : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
+        if (i.hasExtra("snooze")) { i.getStringExtra("tag")?.let { c.getSystemService(NotificationManager::class.java).cancel(it, 1) }; Reminders.later(c, i); return }
         val ref = i.getStringExtra("done")
         if (ref == null) { Reminders.show(c, i); return }
         i.getStringExtra("tag")?.let { c.getSystemService(NotificationManager::class.java).cancel(it, 1) }

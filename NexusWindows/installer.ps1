@@ -1,9 +1,18 @@
-# Makes the installer with Inno Setup, then installs, starts and removes it here to see that it does all three and that a student's work stays.
+# Makes the installer with Inno Setup, then on a test machine: installs, starts, updates over the running program and removes it, and looks each time whether a student's work is still what it was.
 $ErrorActionPreference = 'Stop'; $iscc = "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe"; if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Select-Object -Last 2 }
 $v = ([xml](Get-Content "$PSScriptRoot/version.props")).Project.PropertyGroup.Version; & $iscc /Qp "/DV=$v" "$PSScriptRoot/installer.iss"; if ($LASTEXITCODE) { exit 1 }
-$setup = "$PSScriptRoot/dist/Nexus-Windows-$v-alpha-setup.exe"; $at = "$env:LOCALAPPDATA/Programs/Nexus"; "{0:n1} MB installer" -f ((Get-Item $setup).Length / 1MB)
+$setup = "$PSScriptRoot/dist/Nexus-Windows-$v-setup.exe"; $at = "$env:LOCALAPPDATA/Programs/Nexus"; "{0:n1} MB installer" -f ((Get-Item $setup).Length / 1MB)
 if (-not $env:CI) { exit 0 }      # on somebody's own computer nothing is installed by a build
-Start-Process $setup '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait; if (-not (Test-Path "$at/Nexus.exe")) { 'not installed'; exit 1 }
-$p = Start-Process "$at/Nexus.exe" '--quiet' -PassThru; Start-Sleep 6; if ($p.HasExited) { 'the installed program ended'; exit 1 }; $p.Kill(); $p.WaitForExit(); if (-not (Test-Path "$env:LOCALAPPDATA/Nexus/accounts.json") -and -not (Test-Path "$env:LOCALAPPDATA/Nexus")) { 'nothing was kept'; exit 1 }
-Start-Process "$at/unins000.exe" '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait; Start-Sleep 3; if (Test-Path "$at/Nexus.exe") { 'not removed'; exit 1 }; if (-not (Test-Path "$env:LOCALAPPDATA/Nexus")) { 'the work was removed'; exit 1 }; if (Test-Path 'HKCU:/Software/Classes/nexus') { 'the registry was not cleaned'; exit 1 }
-'installed, started and removed; the work stayed'; Remove-Item "$env:LOCALAPPDATA/Nexus" -Recurse -Force
+$kept = "$env:LOCALAPPDATA/Nexus"; function Fail($t) { "FAILS $t"; exit 1 }
+function Install { $r = Start-Process $setup '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru; $null = $r.Handle; if (-not $r.WaitForExit(120000)) { $r.Kill(); Fail 'the installer did not end' }; if ($r.ExitCode) { Fail "the installer ended with $($r.ExitCode)" }; if (-not (Test-Path "$at/Nexus.exe")) { Fail 'not installed' } }
+function Work { (Get-Content "$kept/accounts.json" -Raw) + ((Get-ChildItem "$kept/Accounts" -Directory).Name -join ',') + (Get-FileHash (Get-ChildItem "$kept/Accounts/*/work.txt")).Hash }
+Install; $p = Start-Process "$at/Nexus.exe" '--quiet', '--start' -PassThru; $null = $p.Handle; Start-Sleep 6; if ($p.HasExited) { Fail "the installed program ended: $($p.ExitCode)" }; if (-not (Test-Path "$kept/accounts.json")) { Fail 'nothing was kept' }
+$run = 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Run'; foreach ($k in 'HKCU:/Software/Classes/nexus', 'HKCU:/Software/Google/Chrome/NativeMessagingHosts/com.nexusdesk.bridge', 'HKCU:/Software/Microsoft/Edge/NativeMessagingHosts/com.nexusdesk.bridge') { if (-not (Test-Path $k)) { Fail "not registered: $k" } }
+'written by a student' | Set-Content "$((Get-ChildItem "$kept/Accounts" -Directory)[0].FullName)/work.txt"; $was = Work; 'old' | Set-Content "$at/Extension/left-over.js"; New-ItemProperty $run -Name Nexus -Value "`"$at\Nexus.exe`" --quiet" -Force | Out-Null
+# An update while Nexus is open.
+Install; if (-not $p.HasExited) { Fail 'the old program still runs' }; "the open program ended with $($p.ExitCode)"; if ($p.ExitCode) { Fail 'it was not ended kindly' }; if (Test-Path "$at/Extension/left-over.js") { Fail 'an old part of the extension stayed' }; if ((Work) -ne $was) { Fail 'the work changed with the update' }; if (-not (Get-ItemProperty $run).Nexus) { Fail 'starting with Windows was forgotten' }
+$p = Start-Process "$at/Nexus.exe" '--quiet' -PassThru; $null = $p.Handle; Start-Sleep 6; if ($p.HasExited) { Fail 'the updated program ended' }; if ((Work) -ne $was) { Fail 'the updated program changed the work' }
+# Removed while it is open.
+Start-Process "$at/unins000.exe" '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait; $n = 0; while ((Test-Path "$at/Nexus.exe") -and $n++ -lt 30) { Start-Sleep 1 }; if (Test-Path "$at/Nexus.exe") { Fail 'not removed' }; if (-not $p.HasExited) { Fail 'it still runs' }; if ((Work) -ne $was) { Fail 'the work was touched' }
+foreach ($k in 'HKCU:/Software/Classes/nexus', 'HKCU:/Software/Google/Chrome/NativeMessagingHosts/com.nexusdesk.bridge') { if (Test-Path $k) { Fail "the registry was not cleaned: $k" } }; if ((Get-ItemProperty $run).PSObject.Properties['Nexus']) { Fail 'it would still start with Windows' }
+'installed, updated while open, and removed while open; the work stayed as it was'; Remove-Item $kept -Recurse -Force

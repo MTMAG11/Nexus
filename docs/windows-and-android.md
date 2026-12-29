@@ -1,25 +1,57 @@
 # Nexus on Windows and Android: what it would take
 
-**Since 2026-12-29 both exist as alphas: [windows.md](windows.md) and [android.md](android.md).** What was chosen differs from the recommendation below in one place: Windows got a program of its own instead of the extension's pages in a window, because it measured far lighter. The rest is kept as it was written before.
+**Since 2026-12-29 both exist: [windows.md](windows.md) and [android.md](android.md).** What was chosen differs from the recommendation below in one place: Windows got a program of its own instead of the extension's pages in a window, because it measured far lighter. The rest is kept as it was written before.
 
 ## What each product can do
 
-| | Desk (Mac) | Mobile (iPhone) | Windows alpha | Android alpha |
-|---|---|---|---|---|
-| Today, tasks, calendar, courses, search | yes | yes | yes | yes |
-| Adding by typing a sentence; repeats; events | yes | yes | yes | yes |
-| Assignment details, materials, grades | details | yes | what was received | what was received |
-| Grade history, what-if | no (the extension has them) | yes | no | no |
-| Reads Schoology itself | through the extension | yes | through the extension (unproven with a real browser) | **no** |
-| School pages and handing in inside the app | no | yes | in the browser | in the browser |
-| Themes, artwork, own pictures | yes | yes | yes | yes |
-| Backup and restore, same file | yes | yes | yes | yes |
-| Sharing: folder / WebDAV server | yes / no | yes / no | yes / yes | yes / yes |
-| Reminders | yes | yes | scheduled; never seen appear | yes |
-| Widget | yes | yes | no | Today |
-| Focus timer | yes | yes | no | no |
-| The system's other calendars; Schoology's calendar feed | yes | no | no | no |
-| Several accounts | yes | yes | yes | yes |
+Updated 2026-12-29, for Windows and Android 0.5.0. "Extension" in a cell: the browser extension does it, on the same computer.
+
+| | Extension | Desk (Mac) | Mobile (iPhone) | Windows | Android |
+|---|---|---|---|---|---|
+| **School** | | | | | |
+| Reads Schoology | yes, in the browser | through the extension | itself | through the extension | itself |
+| Ways to sign in | the browser's | the browser's | school's page, Google, single sign-on | the browser's | school's page, single sign-on; **Google unproven** |
+| Schoology's calendar link, without signing in | no | yes | no | yes | yes |
+| School search | not needed | not needed | yes | not needed | yes |
+| Assignment: text, files, links | yes | yes | yes | yes | yes |
+| What was handed in, feedback, rubric, comments | Schoology's page | no | yes | in the browser | yes |
+| Materials and nested folders | Schoology's page | no | yes | in the browser | yes |
+| Updates, messages, notifications, discussions | Schoology's page | no | yes | in the browser | yes |
+| Handing in, tests, posting | Schoology's page | in the browser | Schoology's page inside the app | in the browser | Schoology's page inside the app |
+| **Grades** | | | | | |
+| Course grade, history as a curve, list of changes | yes | no | yes | yes, received | yes |
+| Every score by category | yes | no | yes | extension | yes |
+| What-if for one assignment | yes | no | yes | extension | yes |
+| GPA with levels and credits, and trying a grade | yes | no | yes | yes | yes |
+| **Planning** | | | | | |
+| Today, tasks, calendar, courses, search | yes | yes | yes | yes | yes |
+| Adding by typing a sentence; repeats; events | yes | yes | yes | yes | yes |
+| Dragging in the calendar | yes | yes | yes | yes | day by sheet |
+| Class times, copied days, terms | yes | yes | yes | yes | yes |
+| Overlap warning, a class linked to its course, a school's ready timetable | yes | no | no | ready timetable | ready timetable |
+| Breaks, short days, a school's published calendar | yes | yes | yes | yes | yes |
+| Projects, notes, time set aside | no | yes | yes | yes | yes |
+| Focus timer | no | yes | yes | yes | yes |
+| Bookmarks | yes | no | no | extension | no |
+| **Reminders** | | | | | |
+| Due work, tasks, events, quiet hours | no | yes | yes | yes | yes |
+| Done and later from the reminder | no | yes | yes | yes | yes |
+| **Look** | | | | | |
+| Themes, artwork, favourites, own pictures and GIFs, accent, text size | yes | yes | yes | yes | yes |
+| App icon to choose | no | yes | yes | no | four |
+| **Data** | | | | | |
+| Backup and restore, one file for all but the extension's | own file | yes | yes | yes | yes |
+| Several accounts kept apart | yes | yes | yes | yes | yes |
+| Works offline | what was read | yes | yes | yes | yes |
+| Sharing through a folder | through Desk or iPhone | yes | yes | yes | yes |
+| Sharing through a server (WebDAV) | the same | yes | yes | yes | yes |
+| Keeps the shared folder itself, for a phone at home | no | no | no | **yes** | no |
+| **Outside the window** | | | | | |
+| Widget | no | yes | several | **no** | Today |
+| Beside the clock, starting with the system | no | yes | | yes | |
+| Report of a problem without private data | no | no | no | yes | yes |
+
+**Not proven by anybody:** everything on a physical Windows computer or Android phone; Google's sign-in on Android; a Windows reminder seen appearing.
 
 ## Before it was begun
 

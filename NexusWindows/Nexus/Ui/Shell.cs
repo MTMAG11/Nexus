@@ -14,7 +14,7 @@ sealed record Page(string Key, Func<Task<Control>> Build, bool Fixed = false);
 /// <summary>The window: places at the left, search on top, the page, and beside it the piece of work that was chosen.</summary>
 sealed class Shell : Window
 {
-    public static Shell? Here; public static Look Look = new(J.Empty); public static J? Account; public static string Today = DateTime.Now.ToString("yyyy-MM-dd"); public static int Due;
+    public static Shell? Here; public static Look Look = new(J.Empty); public static J? Account; public static string Today = DateTime.Now.ToString("yyyy-MM-dd"); public static int Due; public static J? Timer; public static bool Held;
     public static string? Shown; public static bool IsAwake; public static event Action? Awake; public static bool Quitting;
     static Page page = Pages.Today; static readonly Stack<Page> before = []; static int turn; static readonly Dictionary<string, Vector> scrolls = [];
     readonly Grid root = new(), body = new(); readonly ContentControl side = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch }, main = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch }, beside = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch }, notices = new(), back = new();
@@ -23,7 +23,7 @@ sealed class Shell : Window
 
     public Shell()
     {
-        Here = this; Title = "Nexus"; MinWidth = 640; MinHeight = 480; Width = Prefs.Num("width", 1180); Height = Prefs.Num("height", 780); WindowStartupLocation = WindowStartupLocation.CenterScreen; Content = root; ExtendClientAreaToDecorationsHint = true; ExtendClientAreaTitleBarHeightHint = 48;
+        Here = this; Title = "Nexus"; MinWidth = 640; MinHeight = 480; Width = Prefs.Num("width", 1180); Height = Prefs.Num("height", 780); WindowStartupLocation = Placed() ? WindowStartupLocation.Manual : WindowStartupLocation.CenterScreen; Content = root; ExtendClientAreaToDecorationsHint = true; ExtendClientAreaTitleBarHeightHint = 48;
         // The name stands in our own bar already, and Windows programs have no button for the full screen.
         Avalonia.Controls.Chrome.WindowDrawnDecorations.SetTitleBarDecorations(this, Avalonia.Controls.Chrome.TitleBarDecorations.MinimizeButton | Avalonia.Controls.Chrome.TitleBarDecorations.MaximizeButton | Avalonia.Controls.Chrome.TitleBarDecorations.CloseButton);
         try { Icon = new WindowIcon(Path.Combine(AppContext.BaseDirectory, "nexus.ico")); } catch (Exception) { }
@@ -34,13 +34,20 @@ sealed class Shell : Window
         find.KeyDown += (_, e) => { if (e.Key == Key.Escape) { find.Text = ""; e.Handled = true; } };
         Activated += (_, _) => Wake(true); Deactivated += (_, _) => Wake(false); PropertyChanged += (_, e) => { if (e.Property == WindowStateProperty) Wake(IsActive && WindowState != WindowState.Minimized); };
         // Never larger than the screen it opens on, whatever was remembered from another one.
-        if ((Screens.Primary ?? Screens.All.FirstOrDefault()) is { } screen) { Width = Math.Max(MinWidth, Math.Min(Width, screen.WorkingArea.Width / screen.Scaling - 24)); Height = Math.Max(MinHeight, Math.Min(Height, screen.WorkingArea.Height / screen.Scaling - 24)); }
+        if (((WindowStartupLocation == WindowStartupLocation.Manual ? Screens.ScreenFromPoint(Position + new PixelPoint(60, 20)) : null) ?? Screens.Primary ?? Screens.All.FirstOrDefault()) is { } screen) { Width = Math.Max(MinWidth, Math.Min(Width, screen.WorkingArea.Width / screen.Scaling - 24)); Height = Math.Max(MinHeight, Math.Min(Height, screen.WorkingArea.Height / screen.Scaling - 24)); }
         // Pages are laid out for the width they have: again when it has settled, at once where the form changes.
         var was = (false, false); var width = 0.0; var settle = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(90) }; settle.Tick += (_, _) => { settle.Stop(); if (Math.Abs(width - Bounds.Width) >= 1) { width = Bounds.Width; _ = Render(); } };
         SizeChanged += (_, _) => { if ((Narrow, Thin) != was) { was = (Narrow, Thin); width = Bounds.Width; Frame(); _ = Render(); } else { settle.Stop(); settle.Start(); } };
-        Closing += (_, e) => { if (WindowState == WindowState.Normal) { Prefs.Set("width", Bounds.Width); Prefs.Set("height", Bounds.Height); } if (!Quitting && Prefs.Flag("tray", true) && System_.Here) { e.Cancel = true; Hide(); } };
+        if (Prefs.Flag("large")) WindowState = WindowState.Maximized;
+        Closing += (_, e) => { Prefs.Set("large", WindowState == WindowState.Maximized); if (WindowState == WindowState.Normal) { Prefs.Set("width", Bounds.Width); Prefs.Set("height", Bounds.Height); Prefs.Set("x", (double)Position.X); Prefs.Set("y", (double)Position.Y); } if (!Quitting && e.CloseReason is not (WindowCloseReason.OSShutdown or WindowCloseReason.ApplicationShutdown) && Prefs.Flag("tray", true) && System_.Here) { e.Cancel = true; Hide(); } };
         AddHandler(KeyDownEvent, Keys, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         var minute = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) }; minute.Tick += (_, _) => _ = Live(); minute.Start();
+    }
+    /// <summary>Where it was, if that is still on a screen: one may have been unplugged since.</summary>
+    bool Placed()
+    {
+        if (!System_.Here || double.IsNaN(Prefs.Num("x", double.NaN)) || App.Args.Contains("--pictures")) return false; var p = new PixelPoint((int)Prefs.Num("x", 0), (int)Prefs.Num("y", 0));
+        if (!Screens.All.Any(s => s.WorkingArea.Contains(p + new PixelPoint(60, 20)))) return false; Position = p; return true;
     }
     void Wake(bool on) { if (on == IsAwake) return; IsAwake = on; Awake?.Invoke(); if (on) _ = Live(); }
 
@@ -55,11 +62,11 @@ sealed class Shell : Window
     /// <summary>Does something, then shows what is true now. Null when the engine refused; the reason has been said.</summary>
     public static async Task<J?> Act(string what, params (string, object?)[] more)
     {
-        try { var r = await Ask(what, more); await Refresh(); _ = Reminders.Plan(); if (!what.StartsWith("sharing")) Here?.Soon(); return r; } catch (Refused e) { Say(e.Message, bad: true); return null; }
+        try { var r = await Ask(what, more); if (what == "done" && more.Any(m => m is ("done", true)) && more.FirstOrDefault(m => m.Item1 == "ref").Item2 is string w) Reminders.Forget(w); await Refresh(); _ = Reminders.Plan(); if (!what.StartsWith("sharing")) Here?.Soon(); return r; } catch (Refused e) { Say(e.Message, bad: true); return null; }
     }
     public static async Task Refresh()
     {
-        var s = await Ask("state"); Look = new Look(s.Obj("look") ?? J.Empty); Account = s.Obj("account"); Today = s.Text("today"); Due = s.Int("due"); revision = s.Int("revision"); Tray.Update(); if (Here is { } h) { h.Frame(); await h.Render(); }
+        var s = await Ask("state"); Look = new Look(s.Obj("look") ?? J.Empty); Account = s.Obj("account"); Today = s.Text("today"); Due = s.Int("due"); HomeServer.Settle(Account?.Text("id")); Timer = s.Obj("focus"); revision = s.Int("revision"); Tray.Update(); if (Here is { } h) { h.Frame(); await h.Render(); }
     }
     void Soon() { sharing?.Cancel(); sharing = new(); var t = sharing.Token; _ = Task.Delay(3000, t).ContinueWith(_ => Dispatcher.UIThread.Post(() => _ = Share()), t, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default); }
     static async Task Share() { try { if ((await Engine.Ask("sharing")).Flag("on")) { await Engine.Ask("sharing.now"); await Refresh(); } } catch (Refused) { } }
@@ -69,11 +76,15 @@ sealed class Shell : Window
         try
         {
             if (Account == null) return; if (Directory.Exists(Path.Combine(Bridge.Home() ?? "", "Inbox"))) await Engine.Ask("inbox");
-            var s = await Engine.Ask("state"); if (s.Int("revision") != revision) { await Refresh(); _ = Reminders.Plan(); }
+            var s = await Engine.Ask("state"); if (s.Int("revision") != revision && !Occupied) { await Refresh(); _ = Reminders.Plan(); }
             if ((await Engine.Ask("sharing.look")).Flag("news")) await Share();
         }
         catch (Refused) { }
     }
+
+    /// <summary>Somebody is writing, choosing or dragging: the page waits with being built anew, or their words would go with it.</summary>
+    bool Occupied => Held || over.IsVisible || FocusManager?.GetFocusedElement() is { } f && (f is TextBox t && t != find || f is ComboBox { IsDropDownOpen: true });
+    public static bool Before => before.Count > 0;
 
     // MARK: Moving about
 
@@ -89,7 +100,7 @@ sealed class Shell : Window
         if (Account == null || over.IsVisible) return;
         if (e.Key == Key.F5) { _ = Act("sharing.now"); e.Handled = true; return; }
         if (e.KeyModifiers == KeyModifiers.Alt && e.Key == Key.Left) { Back(); e.Handled = true; return; }
-        if (!ctrl) return; var typing = FocusManager?.GetFocusedElement() is TextBox; var p = e.Key switch { Key.D1 => Pages.Today, Key.D2 => Pages.Tasks, Key.D3 => Pages.Calendar, Key.D4 => Pages.Courses, Key.OemComma => Pages.Settings, _ => null };
+        if (!ctrl) return; var typing = FocusManager?.GetFocusedElement() is TextBox; var p = e.Key switch { Key.D1 => Pages.Today, Key.D2 => Pages.Tasks, Key.D3 => Pages.Calendar, Key.D4 => Pages.Courses, Key.D5 => Pages.Projects, Key.D6 => Pages.Focus, Key.OemComma => Pages.Settings, _ => null };
         if (p != null) Go(p); else if (e.Key == Key.N) _ = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? Editors.Event(null, "", Today, 960) : Editors.Add(); else if (e.Key is Key.F or Key.K) find.Focus(); else if (e.Key == Key.Z && !typing) _ = Act("undo"); else return;
         e.Handled = true;
     }
@@ -117,8 +128,14 @@ sealed class Shell : Window
             var b = new Tap(l, c, () => Go(p), count > 0 ? $"{name}, {count} due" : name) { MinHeight = 38, Padding = new Thickness(5, 0, 10, 0) }.Tip($"{name} ({key})"); if (on) b.With(l.Selection == "inverse" ? l.SideInk : Look.Fade(l.SideInk, .13), l.Selection == "inverse" ? l.SideInk : Look.Fade(l.SideInk, .18)); AutomationProperties.SetItemStatus(b, on ? "current" : ""); return b;
         }
         var add = new Tap(l, Across(8, Ic.Plus.Draw(18, l.OnAccent), thin ? null : Text("New task", 14, l.OnAccent, FontWeight.SemiBold)), () => _ = Editors.Add(), "New task") { MinHeight = 38, Padding = new Thickness(13, 0), Margin = new Thickness(0, 0, 0, 10) }.Tip("New task (Ctrl+N)").With(l.Accent, Look.Fade(l.Accent, .85));
-        var places = Down(3, add, Place(Pages.Today, Ic.Today, "Today", "Ctrl+1"), Place(Pages.Tasks, Ic.Tasks, "Tasks", "Ctrl+2", Due), Place(Pages.Calendar, Ic.Calendar, "Calendar", "Ctrl+3"), Place(Pages.Courses, Ic.Courses, "Courses", "Ctrl+4"));
+        var places = Down(3, add, Place(Pages.Today, Ic.Today, "Today", "Ctrl+1"), Place(Pages.Tasks, Ic.Tasks, "Tasks", "Ctrl+2", Due), Place(Pages.Calendar, Ic.Calendar, "Calendar", "Ctrl+3"), Place(Pages.Courses, Ic.Courses, "Courses", "Ctrl+4"), Place(Pages.Projects, Ic.Folder, "Projects", "Ctrl+5"), Place(Pages.Focus, Ic.Play, "Focus", "Ctrl+6"), Running());
         var low = Down(3, Place(Pages.Appearance, Ic.Look, "Appearance", "themes and artwork"), Place(Pages.Settings, Ic.Settings, "Settings", "Ctrl+,")); var g2 = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Width = thin ? 46 : 192, Margin = new Thickness(10, 4, 10, 12) }; Grid.SetRow(low, 1); g2.Children.AddRange([places, low]); side.Content = g2; side.VerticalContentAlignment = VerticalAlignment.Stretch;
+    }
+    /// <summary>What is left of the focus session, wherever one is.</summary>
+    static Control? Running()
+    {
+        if (Timer is not { } t || page.Key == "focus") return null; var l = Look; var time = new Countdown(t, 0, false, l.Accent); var name = t.Flag("rest") ? "Break" : t.Text("title") is { Length: > 0 } n ? n : "Focus";
+        return new Tap(l, Thin ? time : Cols("*,Auto", Text(name, 13, l.SideInk), time.At(8, 0, 0)), () => Go(Pages.Focus), "Focus session: " + name) { MinHeight = 40, Padding = new Thickness(Thin ? 2 : 12, 6), Margin = new Thickness(0, 8, 0, 0) }.With(Look.Fade(l.Accent, .16), Look.Fade(l.Accent, .26));
     }
     static Control Mark(double s, Look l, IBrush ink) => new Viewbox { Width = s, Height = s, Child = new Canvas { Width = 24, Height = 24, Children = { new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse("M12 5L5 18H19Z"), Stroke = Look.Fade(ink, .5), StrokeThickness = 1.8, StrokeJoin = PenLineJoin.Round }, new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse("M5 18m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M19 18m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"), Fill = ink }, new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse("M12 5m-3.200 0a3.200 3.200 0 1 0 6.400 0a3.200 3.200 0 1 0 -6.400 0"), Fill = l.Accent } } } };
     /// <summary>What lies under everything: the theme's colour, and its picture or gradient if it has one.</summary>

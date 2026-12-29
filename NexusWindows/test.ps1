@@ -7,6 +7,8 @@ $env:PATH = "$env:windir/System32;$env:windir"; $now = '1794939600'
 function Start-Nexus([string[]]$a, $out) { $p = @{ FilePath = $exe; ArgumentList = $a; PassThru = $true }; if ($out) { $p.RedirectStandardOutput = $out; $p.RedirectStandardError = "$out.err" }; Start-Process @p }
 try {
   New-Item $tmp -ItemType Directory | Out-Null
+  # Two invented browser profiles, only on a machine made for tests and only where nobody has used Chrome.
+  $state = "$env:LOCALAPPDATA/Google/Chrome/User Data/Local State"; if ($env:CI -and -not (Test-Path $state)) { New-Item (Split-Path $state) -ItemType Directory -Force | Out-Null; '{"profile":{"info_cache":{"Default":{"name":"Home","gaia_id":"1"},"Profile 1":{"name":"School","gaia_id":"2","user_name":"student@school.example"}}}}' | Set-Content $state; $env:NEXUS_TEST_PROFILES = '1' }
   $p = Start-Nexus @('--check', '--home', "$tmp/check") "$tmp/check.txt"; $null = $p.Handle; if (-not $p.WaitForExit(60000)) { $p.Kill(); 'the checks did not end'; $bad++ }; Get-Content "$tmp/check.txt", "$tmp/check.txt.err"; if ($p.ExitCode -ne 0) { "checks ended with $($p.ExitCode) (0x$($p.ExitCode.ToString('X8')))"; $bad++; if ($dbg) { & $dbg.FullName -G -c 'sxd av; sxi ld; g; kn 40; q' $exe --check --home "$tmp/again" 2>&1 | Select-Object -Last 60 } else { 'no debugger here' } }
   $p = Start-Nexus @('--sample', '--now', $now, '--home', "$tmp/pictures", '--pictures', $shots); $null = $p.Handle; if (-not $p.WaitForExit(60000)) { $p.Kill(); 'the pictures did not end'; $bad++ }; "$((Get-ChildItem $shots -Filter *.png).Count) pictures, ended with $($p.ExitCode)"; if ((Get-ChildItem $shots -Filter *.png).Count -lt 14) { $bad++ }
   # The real window on the real screen, twice: the second start is a warm one.
@@ -23,5 +25,5 @@ try {
     "the picture moved in $other of 1600 places"; if ($other -lt 10) { 'the picture stands still'; $bad++ }; $y.Save("$shots/screen$i.png")
     $p.Kill(); $p.WaitForExit()
   }
-} finally { if (Get-Variable had -ErrorAction Ignore) { [void][Nx.Spi]::Put(0x1043, 0, [IntPtr]$had, 0) }; Get-Process Nexus -ErrorAction Ignore | Where-Object Path -eq (Resolve-Path $exe).Path | Stop-Process -Force; Remove-Item $tmp -Recurse -Force -ErrorAction Ignore }
+} finally { if ($env:NEXUS_TEST_PROFILES) { Remove-Item $state -Force -ErrorAction Ignore }; if (Get-Variable had -ErrorAction Ignore) { [void][Nx.Spi]::Put(0x1043, 0, [IntPtr]$had, 0) }; Get-Process Nexus -ErrorAction Ignore | Where-Object Path -eq (Resolve-Path $exe).Path | Stop-Process -Force; Remove-Item $tmp -Recurse -Force -ErrorAction Ignore }
 if ($bad) { "$bad failed"; exit 1 }

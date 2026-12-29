@@ -1,0 +1,29 @@
+Nexus for Windows and Nexus for Android contain work by others. Thank you.
+Everything else in them: all rights reserved by the makers of Nexus. This beta is for the person it was given to.
+
+BOTH
+  Swift runtime, Foundation, Dispatch     Apple Inc. and the Swift project authors     Apache License 2.0 with Runtime Library Exception
+  swift-crypto (with BoringSSL)           Apple Inc. and the SwiftCrypto authors; the BoringSSL and OpenSSL authors     Apache License 2.0; BoringSSL's licences
+  QuickJS                                 Fabrice Bellard, Charlie Gordon and contributors     MIT
+  ical.js                                 Philipp Kewisch and contributors     Mozilla Public License 2.0, unchanged: https://github.com/kewisch/ical.js
+  SQLite                                  public domain
+  curl, libxml2, zlib                     Daniel Stenberg; Daniel Veillard; Jean-loup Gailly and Mark Adler, and contributors     curl licence; MIT; zlib licence
+
+WINDOWS
+  Avalonia                                AvaloniaUI OU and contributors     MIT
+  Skia, SkiaSharp, HarfBuzz, HarfBuzzSharp, ANGLE     Google, Microsoft, the HarfBuzz and ANGLE authors     BSD 3-Clause; MIT
+  .NET                                    .NET Foundation and contributors     MIT
+  QRCoder                                 Raffael Herrmann, Shane Krueger     MIT
+
+ANDROID
+  AndroidX, Jetpack Compose, Kotlin, kotlinx.coroutines     Google, JetBrains and contributors     Apache License 2.0
+  ZXing, ZXing Android Embedded           ZXing authors, Journey Mobile     Apache License 2.0
+  OpenSSL                                 The OpenSSL Project     Apache License 2.0
+  libc++                                  LLVM project     Apache License 2.0 with LLVM exceptions
+
+MIT License
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
+Mozilla Public License 2.0: https://www.mozilla.org/MPL/2.0/

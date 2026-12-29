@@ -33,6 +33,10 @@ sealed class Ic(string d, bool filled = false)
     public static readonly Ic Person = new("M12 8m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M4.500 20c1-4 4-5.500 7.500-5.500s6.500 1.500 7.500 5.500");
     public static readonly Ic Shield = new("M12 3l7.500 3v5.500c0 4.500-3 8-7.500 9.500c-4.500-1.500-7.500-5-7.500-9.500V6z");
 
+    public static readonly Ic School = new("M3 9.500L12 5l9 4.500L12 14zM7 11.800V16c1.500 1.300 3.200 2 5 2s3.500-.7 5-2v-4.200M21 9.500V15");
+    public static readonly Ic Play = new("M8 5.500l10.500 6.500L8 18.500z");
+    public static readonly Ic Pause = new("M9 6v12M15 6v12");
+
     Geometry? shape;
     public Control Draw(double size, IBrush ink) => new Viewbox { Width = size, Height = size, Child = new Canvas { Width = 24, Height = 24, Children = { new Avalonia.Controls.Shapes.Path { Data = shape ??= Geometry.Parse(d), Stroke = ink, StrokeThickness = d.Contains("h.01") ? 2.2 : 1.7, Fill = filled ? ink : null, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round } } } };
 }

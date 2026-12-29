@@ -5,7 +5,7 @@ import NexusCore
 /// a path). Everything else the engine does itself.
 public struct HostCalls: Sendable {
     public enum Failure: Error { case missing, failed(String) }
-    /// `op` is secret.get, secret.set, secret.drop, or folder.names, folder.glance, folder.read, folder.write, folder.remove. Throws `missing` for what is not there.
+    /// `op` is secret.get, secret.set, secret.drop, folder.names, folder.glance, folder.read, folder.write, folder.remove, or school.run, school.page, school.forget (Schoology.swift). Throws `missing` for what is not there.
     public var call: @Sendable (_ op: String, _ name: String, _ data: Data) throws -> Data
     public init(_ call: @escaping @Sendable (String, String, Data) throws -> Data) { self.call = call }
 
@@ -37,16 +37,20 @@ struct HostTransport: SyncTransport {
 
 /// One person's data on this device: a folder, a database and secrets of its own, so nothing of one is reachable from another.
 struct HostAccount: Codable, Equatable {
-    enum Kind: String, Codable { case local, shared, sample }
+    enum Kind: String, Codable { case local, shared, sample, school }
     var id = UUID()
     var kind: Kind, name: String
     var school: SyncAccount?
     /// Where the devices of this account meet: a path, `host:<something the program knows>`, or an address of a WebDAV folder. Nil: this device shares with nobody.
     var folder: String?, folderName: String?, last: Date?
+    /// Signed in on this device: the program's name for the web session, whose cookies only it keeps. And whether grades may be read, and whether there is a calendar link.
+    var session: String?, readsGrades: Bool?, usesFeed: Bool?
     init(kind: Kind, name: String, school: SyncAccount? = nil) { self.kind = kind; self.name = name; self.school = school }
 }
 struct HostAccounts: Codable {
     var accounts: [HostAccount] = [], currentID: UUID?, usedCodes: [String] = []
+    /// The schools signed in to on this device, newest first.
+    var schools: [School]?
     var current: HostAccount? { accounts.first { $0.id == currentID } }
 }
 

@@ -10,7 +10,7 @@ static partial class Pages
 {
     // MARK: Appearance
 
-    static string part = "themes", group = "", wanted = ""; static string? trying, placing;
+    static string part = "themes", group = "", wanted = "";
     static async Task<Control> AppearancePage()
     {
         void Again() => _ = Shell.Here!.Render(); var themes = part == "themes"; var a = await Shell.Ask(themes ? "themes" : "art", ("text", wanted), ("collection", group == "" ? null : group));
@@ -51,31 +51,64 @@ static partial class Pages
     static async Task<Control> SettingsPage()
     {
         var s = await Shell.Ask("settings"); void Set(string k, object v) => _ = Shell.Act("setting", ("key", k), ("value", v)); void Again() => _ = Shell.Here!.Render(); var on = s.Flag("notifications");
-        var left = new List<Control> { Head("Reminders"), Panel(Down(0, Switch("Remind me", on, v => Set("notifications", v)), on ? Switch("Schoolwork", s.Flag("notifyAssignments"), v => Set("notifyAssignments", v), $"{s.Int("leadHours")} hours before") : null, on ? Switch("My tasks", s.Flag("notifyTasks"), v => Set("notifyTasks", v)) : null, on ? Switch("Events", s.Flag("notifyEvents"), v => Set("notifyEvents", v), $"{s.Int("eventLeadMinutes")} minutes before") : null, on ? Switch("Classes", s.Flag("notifyClasses"), v => Set("notifyClasses", v)) : null)) };
-        left.AddRange([Head("School"), Panel(Down(0, [Row("Time zone", s.Text("zoneName"), Ic.Clock, () => _ = Editors.Zone()), Row("Add a day off", null, Ic.Calendar, () => _ = Editors.DayOff()), .. s.List("daysOff").Take(8).Select(d => Row(d.Text("name"), d.Text("words"), end: Icon(Ic.Close, "Remove", () => _ = Shell.Act("dayoff.remove", ("ids", d.Texts("ids"))), L.Quiet, 15))), Switch("Handed in means done", s.Flag("completeWhenSubmitted"), v => Set("completeWhenSubmitted", v))]))]);
+        var hours = Enumerable.Range(0, 24).Select(h => (h, DateTime.Today.AddHours(h).ToString("t"))).ToList(); int from = s.Int("quietFrom"), until = s.Int("quietUntil"); void Quiet(int a, int b) => _ = Shell.Act("setting", ("key", "quiet"), ("from", a), ("until", b)); var c = (await Shell.Ask("state")).Obj("school") ?? J.Empty; var linked = (await Shell.Ask("sharing")).Flag("linked"); var left = new List<Control> { Head("Reminders"), Panel(Down(0, Switch("Remind me", on, v => Set("notifications", v)), on ? Switch("Schoolwork", s.Flag("notifyAssignments"), v => Set("notifyAssignments", v), $"{s.Int("leadHours")} hours before") : null, on ? Switch("My tasks", s.Flag("notifyTasks"), v => Set("notifyTasks", v)) : null, on ? Switch("Events", s.Flag("notifyEvents"), v => Set("notifyEvents", v), $"{s.Int("eventLeadMinutes")} minutes before") : null, on ? Switch("Classes", s.Flag("notifyClasses"), v => Set("notifyClasses", v)) : null, on ? Row("Quiet", end: Across(6, Pick("Quiet from", hours, from, h => { from = h; Quiet(from, until); }), Text("to", 13, L.Quiet), Pick("Quiet until", hours, until, h => { until = h; Quiet(from, until); }))) : null)) };
+        left.AddRange([Head("School"), Panel(Down(0, [Row("Chrome or Edge", linked ? "Connected" : "Reads your schoolwork while you browse", Ic.Link, () => Shell.Into(Browser)), c.Flag("canSignIn") ? Row("Calendar link", c.Flag("feed") ? c.Text("last", "Used") : "What is due, without the extension", Ic.Calendar, () => _ = Editors.Feed(c.Flag("feed"))) : new Panel(), Row("Time zone", s.Text("zoneName"), Ic.Devices, () => _ = Editors.Zone()), Row("Class times", null, Ic.Clock, () => Shell.Into(Times)), Row("Days off", s.List("daysOff") is { Length: > 0 } o ? $"{o[0].Text("name")}, {o[0].Text("words")}" : null, Ic.Calendar, () => Shell.Into(DaysOff)), Switch("Handed in means done", s.Flag("completeWhenSubmitted"), v => Set("completeWhenSubmitted", v))]))]);
         var profiles = await Browsers.All(); var chosen = Prefs.Text("browser") is { } b ? b + "|" + Prefs.Text("profile") : "";
         var right = new List<Control> { Head("This computer"), Panel(Down(0, Switch("Keep running in the tray", Prefs.Flag("tray", true), v => Prefs.Set("tray", v), "Closing the window leaves Nexus beside the clock"), System_.Here ? Switch("Start with Windows", System_.Autostart, v => System_.Autostart = v) : null, Switch("Moving pictures", Prefs.Flag("moving", true), v => { Prefs.Set("moving", v); Again(); }),
             profiles.Count > 0 ? Row("Open school links in", end: Pick("Open school links in", [("", "The usual browser"), .. profiles.Select(p => (p.Browser + "|" + p.Directory, p.Label))], chosen, id => { var p = profiles.FirstOrDefault(x => x.Browser + "|" + x.Directory == id); Prefs.Set("browser", p?.Browser); Prefs.Set("profile", p?.Directory); Prefs.Set("profileAccount", p?.Account); })) : null)),
             Head("Devices and backup"), Panel(Down(0, Row("Devices", null, Ic.Devices, () => Shell.Into(Devices)), Row("Save a backup", null, Ic.File, () => _ = Editors.Backup()), Row("Restore a backup", null, Ic.Repeat, () => _ = Editors.Restore()))),
             Head("Accounts"), Panel(Down(0, [.. s.List("accounts").Select(x => Row(x.Text("name"), x.Text("kind") == "sample" ? "Invented, to look around" : x.Maybe("school"), Ic.Person, () => { if (!x.Flag("current")) _ = Use(x); }, x.Flag("current") ? Ic.Check.Draw(17, L.Accent) : null)), Row("Add an account", null, Ic.Plus, () => _ = Shell.Act("account.local")), s.List("accounts").Any(x => x.Text("kind") == "sample") ? new Panel() : Row("Look around with a sample student", null, Ic.Search, () => _ = Shell.Act("account.sample")),
-                .. s.List("accounts").Where(x => x.Flag("current")).Select(x => Row("Remove this account from this computer", null, Ic.Trash, () => _ = Shell.Sure($"Remove “{x.Text("name")}”?", "Its tasks, notes and settings on this computer are deleted. This cannot be undone.", "Remove", () => Shell.Act("account.remove", ("id", x.Text("id")))), ink: L.Danger))])) };
-        return Down(0, Title("Settings"), Beside(left, right), Small($"Nexus for Windows {App.Version} · an alpha").At(4, 20));
+                .. s.List("accounts").Where(x => x.Flag("current")).Select(x => Row("Remove this account from this computer", null, Ic.Trash, () => _ = Shell.Sure($"Remove “{x.Text("name")}”?", "Its tasks, notes and settings on this computer are deleted. This cannot be undone.", "Remove", () => Forget(x.Text("id"))), ink: L.Danger))])) };
+        return Down(0, Title("Settings"), Beside(left, right), Across(16, Small($"Nexus for Windows {App.Version}"), Button("Report a problem", () => Shell.Into(Report))).At(4, 20));
     }
+    static async Task Forget(string id) { if (await Shell.Act("account.remove", ("id", id)) != null) HomeServer.Drop(id); }
     static async Task Use(J x) { Shell.Shown = null; await Shell.Act("account.use", ("id", x.Text("id"))); }
+
+    // MARK: Something went wrong
+
+    public static readonly Page Report = new("report", ReportPage); static string said = ""; static bool along = true;
+    /// <summary>One's own words, and what Nexus can say about itself, all of it to be read before it goes anywhere.</summary>
+    static async Task<Control> ReportPage()
+    {
+        var facts = await Trouble.Text(); var t = Field(said, "What happened, and what did you expect?", true); t.MinHeight = 120; t.TextChanged += (_, _) => said = t.Text ?? ""; var shown = new SelectableTextBlock { Text = facts, TextWrapping = TextWrapping.Wrap, FontFamily = L.Font, FontSize = 13 * L.Scale, Foreground = L.Quiet, IsVisible = along }.At(12, 0, 12, 12); string All() => string.Join("\n\n", new[] { said.Trim(), along ? facts : "" }.Where(x => x != ""));
+        return Short(Down(0, Title("Report a problem"), t, Across(8, Button("Copy the report", async () => { if (Shell.Here!.Clipboard is { } c) { await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(c, All()); Shell.Say("Copied. Paste it into a message."); } }, true, Ic.File)).At(0, 12, 0, 14),
+            Panel(Down(0, Switch("Add this", along, v => { along = v; shown.IsVisible = v; }, "Numbers and versions. No names, schoolwork or grades."), shown))), 720);
+    }
+
+    // MARK: The browser
+
+    public static readonly Page Browser = new("browser", BrowserPage);
+    /// <summary>The extension comes with the program, in a folder of its own. Until it is in the store, Chrome wants to be shown that folder once.</summary>
+    static async Task<Control> BrowserPage()
+    {
+        var s = await Shell.Ask("sharing"); var at = Path.Combine(AppContext.BaseDirectory, "Extension"); async Task Copied(string t) { if (Shell.Here!.Clipboard is { } c) { await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(c, t); Shell.Say("Copied"); } }
+        Control Step(int n, string words, params Control?[] more) => Cols("Auto,*", new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = L.Raised, VerticalAlignment = VerticalAlignment.Top, Child = Text($"{n}", 14, null, FontWeight.SemiBold).Centre(true) }, Down(8, [Text(words, 15, wrap: true).At(0, 5), .. more]).At(14)).At(16, 12);
+        return Short(Down(0, Title("Chrome or Edge", s.Flag("linked") ? "Connected to " + s.Text("school", "Schoology") : null), Panel(Down(0,
+            Step(1, "In Chrome, open the extensions page and switch on Developer mode at its top right.", Across(8, Button("Copy chrome://extensions", () => _ = Copied("chrome://extensions")), Button("Copy edge://extensions", () => _ = Copied("edge://extensions")))),
+            Step(2, "Press Load unpacked and choose this folder.", Across(8, Button("Copy the folder’s path", () => _ = Copied(at), true), System_.Here ? Button("Show it", () => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe") { ArgumentList = { at }, UseShellExecute = false }), icon: Ic.Folder) : null)),
+            Step(3, "Open Schoology there and sign in as always. In the Nexus panel, choose Nexus Desk under Settings.")))), 720);
+    }
 
     // MARK: Devices
 
     static async Task<Control> DevicesPage()
     {
-        var s = await Shell.Ask("sharing"); bool on = s.Flag("on"), joining = s.Flag("joining"), school = s.Flag("linked"); var state = Down(0);
-        if (on) state.Children.Add(Row(s.Text("folder", "Folder"), s.Has("last") ? "Last exchange " + s.Text("last") : joining ? "Waiting for the other device" : "Nothing exchanged yet", Ic.Folder, end: Button("Now", () => _ = Shell.Act("sharing.now"))));
-        else if (school || s.Flag("wantsFolder")) { state.Children.Add(Row("Choose a folder", s.Flag("wantsFolder") && s.Has("folder") ? $"The one your other device calls “{s.Text("folder")}”" : "In OneDrive, Google Drive, Dropbox or a shared drive", Ic.Folder, () => _ = Folder(joining))); state.Children.Add(Row("Use a server of mine", "WebDAV: Nextcloud, a NAS or a computer at home", Ic.Link, () => _ = Editors.Server())); }
+        var s = await Shell.Ask("sharing"); bool on = s.Flag("on"), joining = s.Flag("joining"), school = s.Flag("linked"); var state = Down(0); var id = Shell.Account?.Text("id") ?? ""; var home = on && HomeServer.IsHome(id); if (home && HomeServer.Problem is { } hp) state.Children.Add(Text(hp, 13, L.Danger, wrap: true).At(12, 4, 12, 8));
+        if (on) state.Children.Add(Row(home ? "Kept on this computer" : s.Text("folder", "Folder"), s.Has("last") ? "Last exchange " + s.Text("last") : joining ? "Waiting for the other device" : "Nothing exchanged yet", home ? Ic.Devices : Ic.Folder, end: Button("Now", () => _ = Shell.Act("sharing.now"))));
+        else if (school || s.Flag("wantsFolder")) { if (!joining && school) state.Children.Add(Row("Keep it on this computer", "Your phone finds it on the same Wi-Fi. Nothing goes to the internet.", Ic.Devices, () => _ = Home())); state.Children.Add(Row("Choose a folder", s.Flag("wantsFolder") && s.Has("folder") ? $"The one your other device calls “{s.Text("folder")}”" : "In OneDrive, Google Drive, Dropbox or a shared drive", Ic.Folder, () => _ = Folder(joining))); state.Children.Add(Row("Use a server of mine", "WebDAV: Nextcloud, a NAS or a computer at home", Ic.Link, () => _ = Editors.Server())); }
         if (s.Maybe("problem") is { } p) state.Children.Add(Text(p, 13, L.Danger, wrap: true).At(12, 4, 12, 8)); foreach (var d in s.Texts("devices")) state.Children.Add(Row(d == "" ? "A device" : d, null, Ic.Devices));
         if (on && joining) _ = Editors.Rounds(() => Shell.At == "devices");
         return Short(Down(0, Title("Devices"), state.Children.Count > 0 ? Panel(state) : null, Panel(Down(0, Row("Enter a setup code", "From Nexus on your phone or another computer", Ic.Link, () => _ = Editors.Code()), on && !joining ? Row("Add a device", null, Ic.Plus, () => _ = Editors.Show()) : null)).At(0, 14, 0, 0),
             on ? Down(0, Head("Grades"), Panel(Down(0, Switch("Show grades from my other devices", s.Flag("takes"), v => _ = Shell.Act("sharing.grades", ("take", v))), Switch("Give grades to my other devices", s.Flag("gives"), v => _ = Shell.Act("sharing.grades", ("give", v))))),
-                Panel(Down(0, Row("Remove all other devices", null, Ic.Shield, () => _ = Shell.Sure("Remove all other devices?", "They keep what they have and hear nothing new. To connect one again, add it here.", "Remove", () => Shell.Act("sharing.alone")), ink: L.Danger), Row("Stop sharing", null, Ic.Close, () => _ = Shell.Sure("Stop sharing?", "What is here stays here. The other devices keep what they have.", "Stop", () => Shell.Act("sharing.stop")), ink: L.Danger))).At(0, 14, 0, 0)) : null,
+                Panel(Down(0, Row("Remove all other devices", null, Ic.Shield, () => _ = Shell.Sure("Remove all other devices?", "They keep what they have and hear nothing new. To connect one again, add it here.", "Remove", () => Shell.Act("sharing.alone")), ink: L.Danger), Row("Stop sharing", null, Ic.Close, () => _ = Shell.Sure("Stop sharing?", "What is here stays here. The other devices keep what they have.", "Stop", async () => { if (await Shell.Act("sharing.stop") != null) HomeServer.Drop(id); }), ink: L.Danger))).At(0, 14, 0, 0)) : null,
+            home ? Text("If your phone does not find this computer, allow Nexus for private networks in Windows Security, Firewall. Both have to be on the same Wi-Fi, and this computer awake.", 13, L.Quiet, wrap: true).At(4, 14, 4, 0) : null,
             Text("The folder holds sealed files. Whoever runs it cannot read them, and your Schoology password is never in them.", 13, L.Quiet, wrap: true).At(4, 14)), 720);
+    }
+    /// <summary>This computer keeps the folder for the student's other devices, and the code to add one follows at once.</summary>
+    static async Task Home()
+    {
+        if (Shell.Account?.Text("id") is not { } id) return; string at; try { at = HomeServer.Make(id); } catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException) { Shell.Say("The folder could not be made here.", bad: true); return; }
+        if (await Shell.Act("sharing.begin", ("folder", at), ("name", Environment.MachineName)) == null) { HomeServer.Drop(id); return; } if (await Shell.Act("sharing.now") != null) await Editors.Show();
     }
     static async Task Folder(bool joining) { var f = await Shell.Here!.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Choose the folder your devices share" }); if (f.Count == 0 || f[0].TryGetLocalPath() is not { } at) return; if (await Shell.Act("sharing.begin", ("folder", at), ("name", Path.GetFileName(at.TrimEnd('\\', '/')))) != null && !joining) await Shell.Act("sharing.now"); }
 }

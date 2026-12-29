@@ -1,50 +1,6 @@
 import Foundation
 import NexusCore
 
-/// What one reading of Schoology found.
-struct SchoolReading {
-    /// Whose pages these were, as the pages themselves say. Nil for the calendar link, which names nobody.
-    var account: SyncAccount?
-    var work: ImportPayload?
-    var feed: ParsedFeed?
-    var grades: [String: ReadGrade] = [:]
-    /// Time ran out first: what is here is good, and there is more to read.
-    var more = false
-    /// The school asked for a pause. It is given one, and the rest is read another time.
-    var wait = false
-    /// The grades page did not answer or was not understood. The work is good.
-    var gradesFailed = false
-    /// The same reading as the extension itself keeps one, when the extension is part of this app.
-    var whole: [String: Any]?
-    /// The courses' own pages, met while reading.
-    var seen: [String: Any]?
-    /// Only some of what there is, on purpose: what comes up, or what a reading has found so far. Finding no work in it is no fault.
-    var isPart = false
-    struct ReadGrade: Decodable { var period: String; var letter: String; var pct: Double? }
-}
-
-/// Why nothing could be read, in the terms the screens use.
-enum SchoolProblem: Error, Equatable {
-    case signedOut, offline, otherAccount, failed(String)
-    var title: String {
-        switch self { case .signedOut: "Signed out of Schoology"; case .offline: "You’re offline"; case .otherAccount: "Signed in as someone else"; case .failed: "Schoology could not be read" }
-    }
-    var text: String {
-        switch self {
-        case .signedOut: "What was read before is still here. Sign in again to update it."
-        case .offline: "Showing what was read before. Your changes are saved on this phone."
-        case .otherAccount: "Nothing was changed. Sign in with the account this data belongs to, or add the other one in Settings."
-        case .failed(let why): why
-        }
-    }
-    init(_ e: Error) {
-        if let p = e as? SchoolProblem { self = p; return }
-        let n = e as NSError
-        let offline = [NSURLErrorNotConnectedToInternet, NSURLErrorNetworkConnectionLost, NSURLErrorCannotFindHost, NSURLErrorCannotConnectToHost, NSURLErrorTimedOut, NSURLErrorDataNotAllowed, NSURLErrorInternationalRoamingOff]
-        self = n.domain == NSURLErrorDomain && offline.contains(n.code) ? .offline : .failed("What was read before is still here. " + (e is StoreError ? e.localizedDescription : ""))
-    }
-}
-
 /// One way of getting schoolwork. The app does not know which it is using: a signed-in page, the calendar link, or invented data for tests. The
 /// official API would be another, if a school ever grants it.
 @MainActor protocol SchoolSource {
@@ -121,19 +77,16 @@ extension MobileModel {
 
     /// What was read before and when, for the reader to leave alone while it is fresh.
     private var known: [String: [String: Any]] {
-        let iso = ISO8601DateFormatter(); var out: [String: [String: Any]] = [:]
+        var out = SchoolReading.known(data)
         #if NEXUS_ONE
         let whole = home.map { Reading($0).readBy } ?? [:]             // moved here from elsewhere: the extension has never seen it, so it is read once more
-        #endif
-        for a in data.assignments { if let id = a.schoologyID, let at = a.school?.checkedAt {
-            #if NEXUS_ONE
-            guard let by = whole[id] else { continue }
+        for a in data.assignments { if let id = a.schoologyID, out[id] != nil {
+            guard let by = whole[id] else { out[id] = nil; continue }
             // An older backup put back holds less than has been read since: that page is read again, as if it had not been.
             let cut = ["…", "..."].contains { a.details.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix($0) }, older = a.details.count + 20 < by.description
-            out[id] = ["readBy": older ? 0 : by.by, "cut": cut || older]
-            #endif
-            out[id, default: [:]].merge(["schoologyId": id, "checkedAt": at.timeIntervalSince1970 * 1000, "due": a.dueDate.map(iso.string) ?? ""]) { $1 }
+            out[id]!["readBy"] = older ? 0 : by.by; out[id]!["cut"] = cut || older
         } }
+        #endif
         return out
     }
 
@@ -172,46 +125,12 @@ extension MobileModel {
         if let who = r.account, who != account.school { throw SchoolProblem.otherAccount }
         if r.feed != nil, !account.usesFeed { return }
         defer { reload(); syncSoon() }                              // also when only a part of it could be saved
-        if var work = r.work {
-            work.account = r.account
-            guard !work.assignments.isEmpty || (r.isPart || work.complete != true) && work.courses?.isEmpty == false else { throw SchoolProblem.failed("Schoology answered, but no schoolwork was found. What was read before is still here.") }
-            if !account.readsGrades {                                   // no new scores; what was kept stays as it is
-                for i in work.assignments.indices { work.assignments[i].grade = nil }
-            }
-            try store.mutate { d in
-                let runs = d.syncRuns; ExtensionImport.apply(work, to: &d, now: self.now, calendar: self.calendar)
-                if isGoingOn { d.syncRuns = runs }              // one reading, one line in the record
-            }
-        }
-        if let feed = r.feed { try store.mutate { d in FeedImporter.apply(feed, to: &d, now: self.now, calendar: self.calendar) } }
-        if account.readsGrades, !r.grades.isEmpty, let who = r.account { try keep(r.grades, account: who, in: home) }
+        try r.file(into: store, readsGrades: account.readsGrades, isGoingOn: isGoingOn, now: now, calendar: calendar)
+        if account.readsGrades, !r.grades.isEmpty, let who = r.account { try SchoolReading.record(r.grades, account: who, in: home, now: now) }
         if let s = r.seen, r.account != nil { CoursePages.file(s, in: home, grades: account.readsGrades, at: now); pagesVersion += 1 }
         #if NEXUS_ONE
         if let w = r.whole { try Reading(home).add(w, at: (now.timeIntervalSince1970 * 1000).rounded(), grades: account.readsGrades) }
         #endif
-    }
-
-    /// Adds this reading to what was recorded before. A course that is not in it keeps what it had.
-    private func keep(_ read: [String: SchoolReading.ReadGrade], account: SyncAccount, in home: URL) throws {
-        let folder = home.appendingPathComponent("Grades"), ms = (now.timeIntervalSince1970 * 1000).rounded()
-        let held = GradeShare.read(in: folder), file = folder.appendingPathComponent("grades.json")
-        if held == nil, FileManager.default.fileExists(atPath: file.path) {     // there, and not readable: set aside, never written over
-            try FileManager.default.moveItem(at: file, to: folder.appendingPathComponent("unreadable-\(Int(ms)).json"))
-        }
-        var snap = held ?? GradeSnapshot(v: 1, at: ms, courses: [:], account: account)
-        // The record first: every point drawn so far, then what is new now.
-        var record = (held?.courses ?? [:]).flatMap { id, c in c.series.compactMap { $0.count == 2 ? GradeReading(course: id, period: "", letter: "", pct: $0[1], at: $0[0]) : nil } }
-        let known = try GradeHistory.read(in: folder); if !known.isEmpty { record = [] }
-        for (id, g) in read where snap.courses[id].map({ $0.letter != g.letter.uppercased() || $0.pct != g.pct || $0.period != g.period }) ?? true { record.append(GradeReading(course: id, period: g.period, letter: g.letter, pct: g.pct, at: ms)) }
-        try GradeHistory.add(record, in: folder)
-        for (id, g) in read {
-            var series = snap.courses[id]?.series ?? []
-            if let p = g.pct, series.last?.last != p { series.append([ms, p]) }
-            snap.courses[id] = CourseGrade(period: g.period, letter: g.letter, pct: g.pct, at: ms, src: "schoology", series: series, changes: snap.courses[id]?.changes ?? [])
-        }
-        snap.at = ms; snap.account = account
-        let inbox = home.appendingPathComponent("Inbox")
-        guard GradeShare.stage(try JSONEncoder().encode(snap), account: account, inbox: inbox), GradeShare.drain(inbox: inbox, linked: account, into: folder) else { throw StoreError("The grades could not be saved.") }
     }
 
     /// After signing in: this phone's data, if it had no school yet, becomes that account's; another person's goes in its own place.

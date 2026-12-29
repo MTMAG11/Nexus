@@ -3,7 +3,7 @@ name: Nexus for Windows
 on:
   push:
     branches: [main]
-    paths: ['NexusWindows/**', 'Shared/Sources/**', 'Shared/Package.swift', 'NexusExtension/src/media/pixel/**', '.github/workflows/windows.yml']
+    paths: ['NexusWindows/**', 'NexusExtension/src/core/**', 'Shared/Sources/**', 'Shared/Package.swift', 'NexusExtension/src/media/pixel/**', '.github/workflows/windows.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -36,6 +36,10 @@ jobs:
       - name: Test on this Windows
         shell: pwsh
         run: ./NexusWindows/test.ps1
+      - name: With the real Chrome and Edge
+        if: success() || failure()
+        shell: pwsh
+        run: python NexusWindows/browser-test.py NexusWindows/dist/Nexus NexusWindows/dist/pictures
       - name: Installer
         shell: pwsh
         run: ./NexusWindows/installer.ps1

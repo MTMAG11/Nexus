@@ -41,6 +41,8 @@ static unsafe partial class Engine
         Directory.CreateDirectory(Root); nexus_begin(&Asked, null);
         var zone = TimeZoneInfo.Local.Id; if (TimeZoneInfo.TryConvertWindowsIdToIanaId(zone, out var iana)) zone = iana;
         Send("start", [("root", Root), ("device", Environment.MachineName), ("prefix", "win"), ("zone", zone), ("locale", System.Globalization.CultureInfo.CurrentCulture.Name.Replace('-', '_')), .. StoppedAt is { } t ? new (string, object?)[] { ("now", t) } : []]);
+        // The sums (letters, weights, GPA, what if, timetables) are the extension's own files, so every Nexus counts alike.
+        var sums = new JsonObject(); foreach (var f in new[] { "util", "grades", "gpa", "gradebook", "report", "whatif", "timetable" }) { var at = Path.Combine(AppContext.BaseDirectory, "Extension", "src", "core", f + ".js"); if (File.Exists(at)) sums[f] = File.ReadAllText(at); } Send("scripts", [("files", sums)]);
     });
     /// <summary>Always on another thread: the engine may look into a folder on a slow drive.</summary>
     public static Task<J> Ask(string what, params (string, object?)[] more) => Task.Run(() => Send(what, more));

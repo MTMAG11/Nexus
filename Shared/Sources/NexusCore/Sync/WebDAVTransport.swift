@@ -1,4 +1,9 @@
 import Foundation
+#if canImport(CryptoKit)
+import CryptoKit
+#else
+import Crypto
+#endif
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
@@ -31,6 +36,12 @@ public struct WebDAVTransport: SyncTransport {
         if code == 401 || code == 403 { throw StoreError("The server did not accept the name or password.") }
         guard d.count <= limit else { throw StoreError("The file is too large.") }
         return (code, d)
+    }
+    /// Asked without the password.
+    func proves(_ proof: String) async -> Bool {
+        var r = URLRequest(url: folder.appendingPathComponent(".nexus-place"), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 4); r.httpMethod = "GET"
+        let s = URLSession(configuration: .ephemeral, delegate: Stay(), delegateQueue: nil); defer { s.finishTasksAndInvalidate() }
+        return await withCheckedContinuation { done in s.dataTask(with: r) { d, a, _ in done.resume(returning: (a as? HTTPURLResponse)?.statusCode == 200 && d == Data(proof.utf8)) }.resume() }
     }
     private func file(_ name: String) throws -> URL {
         guard !name.isEmpty, !name.contains("/"), !name.contains("\\"), name != ".." else { throw StoreError("That is not the name of a file.") }
@@ -68,4 +79,48 @@ public struct WebDAVTransport: SyncTransport {
         let (c, _) = try await ask("PUT", to, type, data); guard (200..<300).contains(c) else { throw fail(c) }
     }
     public func remove(_ name: String) async throws { let (c, _) = try await ask("DELETE", file(name)); guard (200..<300).contains(c) || c == 404 else { throw fail(c) } }
+}
+
+/// One place with several addresses: a computer at home has another number tomorrow, and a name that not every network knows. The first address that proves to be the place is used.
+/// The proof needs the password and does not give it away, so nothing is sent to a machine that merely has the number now.
+public struct HomeTransport: SyncTransport {
+    let all: [WebDAVTransport], proof: String
+    /// Which address answered last, to be asked first.
+    private static let last = NSLock(); nonisolated(unsafe) private static var answered: [String: Int] = [:]
+    public static let awayText = "Your computer cannot be reached from here. Changes are kept and sent when it can."
+    public init(folders: [String], user: String, password: String) throws {
+        guard (1...8).contains(folders.count), password.count >= 20 else { throw StoreError("That is not the address of a folder.") }
+        all = try folders.map { try WebDAVTransport(folder: $0, user: user, password: password) }; proof = Self.proof(user: user, password: password)
+    }
+    public static func proof(user: String, password: String) -> String { SHA256.hash(data: Data("Nexus place\n\(user)\n\(password)".utf8)).map { String(format: "%02x", $0) }.joined() }
+    private func place() async throws -> WebDAVTransport {
+        let first = Self.last.withLock { Self.answered[proof] } ?? 0
+        for i in all.indices.sorted(by: { ($0 == first ? 0 : 1, $0) < ($1 == first ? 0 : 1, $1) }) where await all[i].proves(proof) { Self.last.withLock { Self.answered[proof] = i }; return all[i] }
+        throw StoreError(Self.awayText)
+    }
+    public func names() async throws -> [String] { try await place().names() }
+    public func read(_ name: String) async throws -> Data { try await place().read(name) }
+    public func write(_ name: String, _ data: Data) async throws { try await place().write(name, data) }
+    public func remove(_ name: String) async throws { try await place().remove(name) }
+    public func glance(except mine: String) async -> String? { await (try? await place())?.glance(except: mine) }
+}
+
+/// A server of the student's own in the folder's place, as a device keeps it: in the keychain, whole, because of the password.
+public struct SyncServer: Codable, Equatable, Sendable {
+    public let address: String, user: String, password: String
+    public init(address: String, user: String, password: String) throws {
+        self.address = address.trimmingCharacters(in: .whitespacesAndNewlines); self.user = user.trimmingCharacters(in: .whitespaces); self.password = password; _ = try transport()
+    }
+    public init?(kept: String) { guard let s = try? JSONDecoder().decode(SyncServer.self, from: Data(kept.utf8)) else { return nil }; self = s }
+    public var kept: String { (try? JSONEncoder().encode(self)).map { String(decoding: $0, as: UTF8.self) } ?? "" }
+    /// A computer at home that keeps the folder itself (Nexus for Windows): its addresses, one after the other.
+    var addresses: [String] { address.split(separator: " ").map(String.init) }
+    /// What it is called on the screen, and in a setup code. Never the name or the password.
+    public var name: String { URL(string: addresses.first ?? "")?.host ?? address }
+    public func transport() throws -> SyncTransport { addresses.count > 1 ? try HomeTransport(folders: addresses, user: user, password: password) : try WebDAVTransport(folder: address, user: user, password: password) }
+    /// Asked before it is kept: is the folder there, and may this person write in it?
+    public func check() async throws {
+        let t = try transport(), n = ".try-\(UUID().uuidString.prefix(8))", d = Data("Nexus".utf8); _ = try await t.names(); try await t.write(n, d)
+        let back = try? await t.read(n); try? await t.remove(n); guard back == d else { throw StoreError("The server did not give back what was put there.") }
+    }
 }

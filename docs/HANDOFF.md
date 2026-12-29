@@ -4,15 +4,16 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-29, morning, with extension 1.4.18, build 66 and the first alphas for Windows and Android (0.1.0), on `main`.
+Last updated: 2026-12-29, afternoon, with extension 1.4.18, build 67 (not on the phone, which has 66) and the private beta of Windows and Android, on `main`.
 
 ## State
 
 - **`main` is the only branch**, and holds everything (owner, 2026-12-28). `feature/mobile-alpha` was merged and deleted, its worktree removed. Work that must not reach the owner's daily extension half done gets a short-lived worktree.
 - **Nothing is published, tagged or distributed.** The first public release will be **Extension 1.5.0**, before Desk and Mobile and without waiting for them. The number is given when the owner says so, not before.
-- **Versions in development:** extension 1.4.18 (manifest 1.9.25); Desk 1.5.0 and Mobile 0.8.8, one build counter (66). Before a build goes on a device: `scripts/version.py build "why"` (installing on the phone ends its sign-in; one touch on the Google account brings it back). `docs/versioning.md`.
+- **Versions in development:** extension 1.4.18 (manifest 1.9.25); Desk 1.5.0 and Mobile 0.8.8, one build counter (67). Before a build goes on a device: `scripts/version.py build "why"` (installing on the phone ends its sign-in; one touch on the Google account brings it back). `docs/versioning.md`.
 - **School timetables to start from** live in `PRESETS` of `src/core/timetable.js`. UPrep's dates are those of 2026-27: ask for the next year's in summer 2027. **The owner will give the schedule of the January intensive** when school is back; until then January 4 to 22 (dates assumed) is a named break without classes. This change is newer than the 1.4.18 package.
-- **Windows and Android are alphas** (0.1.0 each, numbers of their own: `versioning.md`). Both draw what the shared engine `NexusHost` answers. Android was used in an emulator; Windows was run and photographed on GitHub's server only. Neither was on a physical device. **On Windows never make a `DateFormatter` except by `DateFormatter.on`** (`ZonedFormatter.swift`). The packages of 0.1.0 are in `beta-builds/`; an APK to keep is built on this Mac (its key stays the same, GitHub's does not).
+- **Windows and Android are in a private beta** (numbers of their own: `versioning.md`). Both draw what the shared engine `NexusHost` answers. Android reads Schoology itself; Windows reads it through the extension it brings along. Android was used in an emulator against an invented school; Windows ran on GitHub's server. **Neither was ever on a physical device, and nobody has signed in to a real school on Android.**
+  **On Windows never make a `DateFormatter` except by `DateFormatter.on`** (`ZonedFormatter.swift`). A package for a tester: raise both numbers, `scripts/android-app.sh beta`, push, wait for a green "Nexus for Windows", `scripts/beta.sh <run id>`. The key of the Android betas is in `~/.nexus-signing`, outside the repository: without it no beta can be updated.
 - **Before the store:** `NexusExtension/store/release-checklist.md` says what is done and what only the owner can do. The store gives its own extension ID; Desk answers exact IDs only (`BridgeHost.callers`).
 - **The owner's machines:** Chrome loads `NexusExtension/` of the main checkout every day: never ask to Remove it; Reload. The stable Desk is **1.4.3 (build 20)**; beside it Nexus Desk Dev with data of its own (`NexusDesk-Live`).
   On the phone: **one Nexus** (Nexus One Dev, build 66) and the official Schoology app; the two older ones were removed on 2026-12-28 with the owner's yes. Its signature ends on 2027-01-04: install again before. Private copies in `~/NexusBackups`.
@@ -34,7 +35,9 @@ Last updated: 2026-12-29, morning, with extension 1.4.18, build 66 and the first
 | What a student needs of Schoology: native, inside Nexus, or not here | `schoology-coverage.md` |
 | Which folders on this Mac are what, and what may be tidied | `workspace.md` |
 | Windows: how it is made, tested and installed | `windows.md` |
-| Android: the same, and why it does not sign in to Schoology | `android.md` |
+| Android: the same, and how it signs in to Schoology | `android.md` |
+| What a tester gets, and the guide in it | `beta/guide.md`, `scripts/beta.sh` |
+| A server of one's own, or a Windows computer that keeps the folder | `sync.md`, "Where the folder can be" |
 | What each product can and cannot do; what was thought before | `windows-and-android.md` |
 | The engine for other languages | `architecture.md`, "The other platforms" |
 | Defects found and fixed | `audit-mobile-alpha.md` |
@@ -127,8 +130,7 @@ Last updated: 2026-12-29, morning, with extension 1.4.18, build 66 and the first
 
 ## Waiting for the owner
 
-- **Windows:** try the installer on the laptop (steps: the end of `windows.md`). Then decide on signing; the Widgets board and a quiet SmartScreen depend on it.
-- **Android:** one sign-in in a plain web view on the school's own address, to learn whether the app can ever read Schoology itself.
+- **The beta for Windows and Android:** sending it. **A copy of `~/.nexus-signing`** somewhere safe. The first sign-in on a real Android phone tells whether a school that uses Google can be read there. Then signing for Windows; the Widgets board and a quiet SmartScreen depend on it.
 - **The phone:** the list at the end of `phone-session.md`; the passcode, once, for `scripts/device.sh home`.
 - **Before any store:** the name "Nexus", Schoology's terms and a licence for the repository (`licensing.md`); a support address, a statement on age and schools, a place for `Website/` (built, never deployed; `Website/build.py --release` refuses while something is missing).
 - Chrome Web Store: `NexusExtension/store/release-checklist.md`. App Store: a paid membership and what reviewers are shown (`app-review.md`).

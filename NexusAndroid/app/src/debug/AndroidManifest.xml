@@ -1,0 +1,1 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"><!-- only so that tests reach the invented school on the computer beside them --><application android:networkSecurityConfig="@xml/lab" /></manifest>

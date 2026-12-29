@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import android.provider.Settings
 import app.nexus.student.BuildConfig
+import app.nexus.student.system.Trouble
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -47,7 +48,7 @@ object Core {
 
     private fun send(what: String, args: Array<out Pair<String, Any?>>): J {
         val o = JSONObject().put("do", what)
-        for ((k, v) in args) o.put(k, when (v) { null -> JSONObject.NULL; is Collection<*> -> JSONArray(v); else -> v })
+        for ((k, v) in args) o.put(k, when (v) { null -> JSONObject.NULL; is J -> v.o; is Collection<*> -> JSONArray(v); is Map<*, *> -> JSONObject(v); else -> v })
         val a = Native.call(o.toString().toByteArray()) ?: throw Refused("Nexus did not answer.")
         val r = J(JSONObject(String(a)))
         if (!r.flag("ok")) throw Refused(r.text("error"))
@@ -56,10 +57,11 @@ object Core {
     /** Starts it once in the life of the process; a reminder or a widget may be the first to need it. */
     fun ready(c: Context) = synchronized(lock) {
         if (started) return@synchronized
-        val app = c.applicationContext; Native.begin(Host(app))
+        val app = c.applicationContext; Trouble.watch(app); Native.begin(Host(app))
         val name = Settings.Global.getString(app.contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL
         val now = if (BuildConfig.DEBUG) stoppedAt else null
         send("start", listOfNotNull("root" to File(app.filesDir, "nexus").path, "device" to name, "prefix" to "droid", "zone" to TimeZone.getDefault().id, "locale" to Locale.getDefault().toLanguageTag().replace('-', '_'), now?.let { "now" to it }).toTypedArray())
+        val files = listOf("util", "grades", "gpa", "gradebook", "report", "whatif", "timetable"); send("scripts", arrayOf("files" to JSONObject().apply { for (f in files) put(f, app.assets.open("readers/$f.js").use { it.readBytes().decodeToString() }) }))
         started = true
     }
     fun now(c: Context, what: String, vararg args: Pair<String, Any?>): J { ready(c); return send(what, args) }
