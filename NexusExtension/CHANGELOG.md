@@ -4,7 +4,11 @@ Beta packages are built locally, kept in `beta-builds/` (not in Git) and not pub
 
 ## 1.5.0, 2026-12-30 (manifest 1.10.0), beta package for private testing, not released
 
-The package is recorded here once it is built from this commit.
+Package: `beta-builds/Nexus-Extension-1.5.0-beta.zip` from commit `aeba5d8`, 11,211,726 bytes,
+SHA-256 `44984c615b767873323d4e9a6442b395d71dc0538defcb5f5f2a5a99cf9a023c`. Every file is the commit's. Manifest key kept, no new permission. Not published or distributed.
+Checked: the eight page suites (1,764 checks), `audit.py` (1,102 screens in 55 themes, 637 controls pressed, 0 findings), all fifteen real Chrome scripts,
+three of them with a Release build of Desk 1.5.0. Upgrades from all 37 earlier betas, 0 failures, each with a complete backup restored into a clean profile; those ran one commit earlier, and after the frame rate of the artwork was lowered
+again from 1.4.20 and 1.4.50. An open Home in a living theme takes 27 to 37 % of one core of a MacBook Air, in a film theme 23, with animation off 4. Not run: the owner's own Chrome, a real school's pages, battery over a school day.
 
 - **The approved design on every page:** Home, Courses, Assignments, Calendar, Grades, Search, Bookmarks, Settings, the first run, the popup, and Schoology's own pages. Lighter type, few boxes, names under the covers.
 - **Home says what is what:** "Today's schedule" above the line of the school day; "To do" with round ticks, stars, prioritized and overdue work and own tasks, and the week above it. The list can stand right, left, first or below.
