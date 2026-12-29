@@ -107,7 +107,7 @@ static class Ui
     public static ContextMenu Menu(J w)
     {
         var id = w.Text("ref"); var m = new ContextMenu(); void Add(string t, Action go) { var i = new MenuItem { Header = t }; i.Click += (_, _) => go(); m.Items.Add(i); }
-        Add(w.Flag("done") ? "Not done" : "Done", () => _ = Shell.Act("done", ("ref", id), ("done", !w.Flag("done")))); Add(w.Flag("starred") ? "Remove star" : "Star", () => _ = Shell.Act("star", ("ref", id), ("on", !w.Flag("starred"))));
+        Add(w.Flag("done") ? "Not done" : "Done", () => _ = Shell.Act("done", ("ref", id), ("done", !w.Flag("done")))); Add(w.Flag("starred") ? "Remove from Prioritized" : "Prioritize", () => _ = Shell.Act("star", ("ref", id), ("on", !w.Flag("starred"))));
         if (w.Flag("mine"))
         {
             m.Items.Add(new Separator()); var t = DateOnly.Parse(Shell.Today); foreach (var (n, d) in new[] { ("Move to today", t), ("Move to tomorrow", t.AddDays(1)), ("Move to next week", t.AddDays(7)) }) Add(n, () => _ = Shell.Act("move", ("ref", id), ("day", d.ToString("yyyy-MM-dd"))));

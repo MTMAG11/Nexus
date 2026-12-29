@@ -22,6 +22,8 @@ What it cannot show is the **Schoology tab**, which then says that the sample st
 
 ## Also to be answered in App Store Connect
 - **Privacy:** "Data not collected". Nothing leaves the device for us. `Config/PrivacyInfo.xcprivacy` says the same and is checked against the code by `scripts/check-privacy.py`.
+- **Apple Calendar** (since build 68): read only after the student switches it on, shown and never kept, sent or shared; an event is changed only in Apple's own editor. The question's text is in `project.yml`. It is no "collected data".
+- **Camera and microphone:** codes to scan, and a picture or video handed in on the school's own page. Without the microphone text iOS would close the app when a video is begun (added in build 68, reasoned, not seen: a simulator has no camera).
 - **Encryption:** standard algorithms only (`ITSAppUsesNonExemptEncryption` is false); confirm this against the live wording.
 - **Age:** it shows what classmates and teachers wrote in Schoology; read the questions about user content with that in mind. Not for the Kids category.
-- **Size:** about 150 MB on a phone, 92 of them the 40 app icons (Xcode stores each in three looks at full size). Fewer icons is the only real way to make it smaller: ten would save about 70 MB.
+- **Size:** about 150 MB on a phone, 92 of them the 40 app icons (Xcode stores each in three looks at full size). Fewer icons is the only real way to make it smaller: ten would save about 70 MB. Tried on 2026-12-29 with five icons: flat pictures in place of layered ones save a fifth and lose the glass; plain colors instead of gradients 1 to 6 %; asking for iOS 27 only, nothing. So all 40 stay unless the owner prefers a smaller app.

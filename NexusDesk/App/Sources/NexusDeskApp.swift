@@ -71,6 +71,7 @@ struct NexusDeskApp: App {
                     Button("New Assignment") { model.newAssignment() }.keyboardShortcut("a", modifiers: [.command, .shift])
                     Button("Quick Capture") { model.showQuickCapture() }.keyboardShortcut("k", modifiers: [.command, .shift])
                 }
+                CommandGroup(replacing: .help) { Button("Report a Problem…") { model.showReport = true } }
                 CommandMenu("Go") {
                     Button("Search…") { model.showSearch = true }.keyboardShortcut("k")
                     Divider()

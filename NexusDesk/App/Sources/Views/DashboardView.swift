@@ -22,13 +22,12 @@ struct DashboardView: View {
         let cal = model.schoolCalendar      // days are the school's, so counts, lists and the Tomorrow panel never disagree
         let now = model.now
         let today = cal.startOfDay(for: now)
-        let macToday = Calendar.current.startOfDay(for: now)      // a day picked as a priority is stamped on the Mac's day (see Rows)
         let tomorrow = cal.date(byAdding: .day, value: 1, to: today)!
         let weekEnd = cal.date(byAdding: .day, value: 8, to: today)!
         let tasks = model.data.tasks.filter { $0.deletedAt == nil && !$0.isCompleted }
         let work = model.data.assignments.filter { $0.deletedAt == nil && $0.isOpen }
-        let priorityTasks = model.data.tasks.filter { t in t.deletedAt == nil && t.priorityDay.map { Calendar.current.isDate($0, inSameDayAs: macToday) } == true }
-        let priorityWork = model.data.assignments.filter { a in a.deletedAt == nil && a.priorityDay.map { Calendar.current.isDate($0, inSameDayAs: macToday) } == true }
+        let priorityTasks = tasks.filter { model.isStarred($0.priorityDay) }.sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
+        let priorityWork = work.filter { model.isStarred($0.priorityDay) && !$0.isSettledBySchool }.sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
         // Each item is listed once: priorities lead, tomorrow belongs to the rail, and the rest are not repeated.
         let priorityIDs = Set(priorityTasks.map(\.id) + priorityWork.map(\.id))
         let overdueTasks = tasks.filter { $0.isOverdue(now: now, calendar: cal) && !priorityIDs.contains($0.id) }.sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }       // Missing work may have no date
@@ -74,7 +73,7 @@ struct DashboardView: View {
                 return nil
             case .priorities:
                 guard !priorityTasks.isEmpty || !priorityWork.isEmpty else { return nil }
-                return AnyView(FeedSection(title: "Focus today", tint: Theme.warm) {
+                return AnyView(FeedSection(title: "Prioritized", count: priorityTasks.count + priorityWork.count, tint: Theme.warm) {
                     ForEach(priorityWork) { AssignmentRow(assignment: $0) }
                     ForEach(priorityTasks) { TaskRow(task: $0) }
                 })

@@ -32,6 +32,7 @@ struct SettingsScreen: View {
                     NavigationLink { RemindersScreen() } label: { LabeledContent("Reminders", value: model.data.preferences.notificationsEnabled ? "On" : "Off") }.accessibilityIdentifier("reminders")
                     NavigationLink("Class times") { ClassTimesScreen() }.accessibilityIdentifier("class-times")
                     NavigationLink("Breaks and days off") { SchoolDaysScreen() }.accessibilityIdentifier("breaks")
+                    NavigationLink { AppleCalendarScreen() } label: { LabeledContent("Apple Calendar", value: model.apple.isAllowed && !model.apple.chosen.isEmpty ? "On" : "Off") }.accessibilityIdentifier("apple-calendar")
                     NavigationLink { SyncScreen() } label: { LabeledContent("Other devices", value: model.sync.isOn ? "On" : "Off") }.accessibilityIdentifier("devices")
                     NavigationLink { ZoneScreen() } label: { LabeledContent("School time zone", value: ZoneBook.find(model.schoolZone.identifier)?.short(model.now) ?? model.schoolZone.identifier) }
                 }
@@ -39,6 +40,7 @@ struct SettingsScreen: View {
                     NavigationLink("Backups") { BackupScreen() }.accessibilityIdentifier("backups")
                     Button("Remove this account from the phone", role: .destructive) { removing = true }.accessibilityIdentifier("remove-account")
                 }
+                Section { NavigationLink("Report a problem") { ReportScreen() }.accessibilityIdentifier("report") }
                 Section {} footer: { Text("Nexus \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "")), in development. Nothing is sent to a Nexus server; there is none.\n\nReads calendars with [ical.js](https://github.com/kewisch/ical.js), Mozilla Public License 2.0.") }
             }
             .formScreen(look).navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)

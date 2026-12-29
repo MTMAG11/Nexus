@@ -73,6 +73,7 @@ struct SidebarView: View {
                 row(.dashboard); row(.schedule); row(.calendar)
                 header("Work")
                 row(.tasks, count: counts.dueToday)
+                row(.grades)
                 row(.projects)
                 row(.inbox, count: attention, alert: counts.overdue > 0)
                 coursesHeader

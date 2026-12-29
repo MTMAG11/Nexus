@@ -70,6 +70,10 @@
     if (s.deskShare.grades === on && f.gradeHistory === on && (on || !f.grades) && (!on || f.grades || (await chrome.storage.local.get('nx:appGrades'))['nx:appGrades'] === true)) return;
     await settings.call(handlers, { patch: { features: { gradeHistory: on, grades: on }, deskShare: { grades: on } } }); await chrome.storage.local.set({ 'nx:appGrades': on });
   };
+  /** One eye for the whole app: grades covered in Nexus are covered here, and the other way round. */
+  const cover = async (s) => {
+    if (typeof hello.hidesGrades === 'boolean' && s.grades.hidden !== hello.hidesGrades) await settings.call(handlers, { patch: { grades: { hidden: hello.hidesGrades } } });
+  };
   /** What this extension keeps is part of the app's backup, and comes back with it. */
   const keep = async () => {
     const scope = await currentScope(); if (!scope || hello.hub !== scope) return;
@@ -83,6 +87,8 @@
   handlers.nxSettings = async function (m, ...rest) {
     const p = m && m.patch, said = p && [p.features && p.features.gradeHistory, p.features && p.features.grades === true ? true : undefined, p.deskShare && p.deskShare.grades].find((x) => typeof x === 'boolean');
     if (said !== undefined) { const h = await host(); if (h && h.reads) { await nativeCall({ type: 'consent', grades: said }); asked = null; soon(500); } }
+    const eye = p && p.grades && p.grades.hidden;
+    if (typeof eye === 'boolean') { const h = await host(); if (h && h.reads) { await nativeCall({ type: 'cover', on: eye }); asked = null; } }
     if (m && m.reset) soon(500);
     const d = m && m.patch && m.patch.features && m.patch.features.desk; if (typeof d === 'boolean') await choose(d); return settings.call(handlers, m, ...rest);
   };
@@ -107,7 +113,7 @@
       const s = await nx.getSettings();
       if (!s.features.desk) await nx.setSettings((x) => NexusSettings.merge(x, { features: { desk: true }, ...(x.onboarded ? {} : { onboarded: true, seenVersion: chrome.runtime.getManifest().version_name || '' }) }));      // Nexus has welcomed them already
       // Inside Nexus itself the student has answered about grades already; what they say there holds here.
-      if (hello.reads) { await locked(() => agree(s)); await locked(take); await locked(keep); }
+      if (hello.reads) { await locked(() => agree(s)); await cover(s); await locked(take); await locked(keep); }
       listen();
       if ((await nx.getData(scope)).shared.linked) return shareSoon(0);
       const r = await sync.call(handlers, { action: 'link' }); if (!r || !r.ok) return;

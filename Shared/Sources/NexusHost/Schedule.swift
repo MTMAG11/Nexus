@@ -104,9 +104,9 @@ extension Engine {
         guard let t = timetable else { return ["presets": offers, "kinds": Timetable.Starter.allCases.map { ["id": $0.rawValue, "name": $0.label] }] }
         let now = TimetableEngine.day(today, in: data.timetables, zone: zone)
         func block(_ b: TimetableBlock, _ all: [TimetableBlock]) -> Answer {
-            let c = t.schoolClass(b.classID ?? t.period(b.period)?.classID), clash = all.first { $0.id != b.id && $0.startMinute < b.endMinute && b.startMinute < $0.endMinute }
+            let c = t.schoolClass(b.classID ?? t.period(b.period)?.classID)
             return answer(["id": b.id.uuidString, "label": b.label, "kind": b.kind.rawValue, "kindName": b.kind.label, "start": b.startMinute, "end": b.endMinute, "times": "\(time(b.startMinute)) – \(time(b.endMinute))", "period": b.period, "class": c?.id.uuidString, "className": c?.name, "color": c.map { ink($0.colorHex) }, "room": c?.room,
-                           "clash": clash.map { "Overlaps with " + (t.schoolClass($0.classID ?? t.period($0.period)?.classID)?.name ?? $0.label) }])
+                           "clash": t.clash(b, in: all).map { "Overlaps with " + t.title($0) }])
         }
         return answer(["presets": offers, "table": answer(["id": t.id.uuidString, "name": t.name, "start": t.start.description, "end": t.end?.description, "term": t.end.map { span(t.start, $0) } ?? "From \(shortDay(t.start))", "rotates": t.pattern == .rotation && t.rotationDays.count > 1,
                        "rotation": t.rotationDays.map(\.label), "todayIs": now.label,

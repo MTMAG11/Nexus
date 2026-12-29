@@ -105,7 +105,7 @@ struct CourseScreen: View {
                     if let n = nextClass { Text(n).font(.subheadline).foregroundStyle(look.quiet) }
                 }
                 Spacer(minLength: 0)
-                if shown != "grades", let g = model.grade(c) {
+                if shown != "grades", !model.gradesHidden, let g = model.grade(c) {
                     Button { withAnimation(.snappy(duration: 0.2)) { shown = "grades" } } label: { Text(g.letter.isEmpty ? g.pct.map { $0.formatted(.number.precision(.fractionLength(0...1))) + "%" } ?? "" : g.letter).font(.title3.weight(.semibold)).monospacedDigit().foregroundStyle(look.ink).frame(minWidth: 44, minHeight: 44, alignment: .trailing) }.buttonStyle(.plain).accessibilityHint("Shows grades")
                 }
             }
@@ -283,12 +283,14 @@ struct CourseMaterials: View {
                 if let under { Text(under).font(.footnote).foregroundStyle(e?.isOverdue == true ? look.danger : look.quiet).lineLimit(1) }
             }
             Spacer(minLength: 4)
-            if let s = work(e) { Text(s).font(.subheadline).monospacedDigit().foregroundStyle(look.quiet) }
+            if model.isBookmarked(i, place) { Image(systemName: "bookmark.fill").font(.caption).foregroundStyle(look.accent).accessibilityLabel("Bookmarked") }
+            if let s = work(e), !model.gradesHidden { Text(s).font(.subheadline).monospacedDigit().foregroundStyle(look.quiet) }
             if finding == i.id { ProgressView() } else if i.locked == true { Image(systemName: "lock").font(.footnote).foregroundStyle(look.quiet).accessibilityLabel("Locked") }
             else { Image(systemName: i.kind == "link" ? "arrow.up.right" : "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(look.quiet).accessibilityHidden(true) }
         }
         .padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: 50).contentShape(Rectangle()).accessibilityElement(children: .combine)
         .accessibilityLabel([i.title, i.kind == "other" ? nil : i.kind, under].compactMap { $0 }.joined(separator: ", "))
+        .contextMenu { if !i.url.isEmpty || i.folder != nil { Button(model.isBookmarked(i, place) ? "Remove Bookmark" : "Bookmark", systemImage: model.isBookmarked(i, place) ? "bookmark.slash" : "bookmark") { model.toggleBookmark(i, place) } } }
     }
     private func work(_ e: WorkEntry?) -> String? { guard let e, case .assignment(let id) = e.id else { return nil }; return model.data.assignments.first { $0.id == id }?.school?.score }
     private func symbol(_ i: MaterialItem, _ e: WorkEntry?) -> String { e?.isDone == true || i.done == true ? "checkmark.circle" : Self.symbol(i) }

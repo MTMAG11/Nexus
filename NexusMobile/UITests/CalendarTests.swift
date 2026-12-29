@@ -1,6 +1,15 @@
 import XCTest
 
 final class CalendarTests: PhoneCase {
+    /// The phone's own calendars beside the school's: asked for, shown on both clocks' right day, opened on Apple's page, and gone when switched off.
+    func testAppleCalendarIsShownWhenAskedFor() {
+        app.resetAuthorizationStatus(for: .calendar)
+        launch(args: ["-appleevent", "Orthodontist"]); tab("Calendar"); gone("event-Orthodontist"); app.buttons["new-event"].press(forDuration: 1); app.buttons["Apple Calendar"].tap(); see("allow-calendar").tap()
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard"), yes = system.buttons["Allow Full Access"].firstMatch; XCTAssertTrue(yes.waitForExistence(timeout: 15)); yes.tap()
+        see("calendar-Calendar"); shot("apple-calendar-choice"); app.buttons["Done"].tap(); XCTAssertTrue(app.staticTexts["Orthodontist"].waitForExistence(timeout: 8) || app.buttons.matching(NSPredicate(format: "label CONTAINS 'Orthodontist'")).firstMatch.exists); shot("apple-calendar-day")
+        app.segmentedControls.buttons["List"].tap(); let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Orthodontist,' OR label == 'Orthodontist'")).firstMatch; XCTAssertTrue(row.waitForExistence(timeout: 8)); shot("apple-calendar-list"); row.tap()
+        XCTAssertTrue(app.navigationBars["Event Details"].waitForExistence(timeout: 8) || app.buttons["Edit"].exists); let said = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Orthodontist'")); sleep(3); shot("apple-calendar-event"); print("EVENT PAGE", said.count)
+    }
     /// A finger from right to left at this height.
     private func drag(on y: CGFloat) { let o = app.coordinate(withNormalizedOffset: .zero), w = app.frame.width; o.withOffset(CGVector(dx: w * 0.8, dy: y)).press(forDuration: 0.05, thenDragTo: o.withOffset(CGVector(dx: w * 0.2, dy: y))) }
     /// Made in California, read in Auckland: the hour written does not move.

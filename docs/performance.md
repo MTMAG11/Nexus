@@ -111,7 +111,7 @@ In the background the app keeps its memory until Android wants it; dropping the 
 A change on the Mac reaches an open phone in about 15 seconds, one from the phone reaches the Mac in up to 75 (real devices, iCloud Drive, 2026-12-25 and 28). iCloud decides most of that.
 
 ## What is left
-- **Mobile's size:** about 150 MB on a phone, 92 of them app icons (`app-review.md`).
+- **Mobile's size:** about 150 MB on a phone, 92 of them app icons. Every way to make them smaller but having fewer was tried (`app-review.md`).
 - **Extension on Schoology's home page:** the whole workspace is needed there, so little was gained.
 
 ## Not known yet

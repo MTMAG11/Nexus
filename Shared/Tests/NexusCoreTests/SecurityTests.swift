@@ -148,6 +148,18 @@ final class SecurityTests: XCTestCase {
         XCTAssertThrowsError(try Backup.read(file("deep.nexusbackup", String(repeating: "[", count: 5000))))
     }
 
+    /// Bookmarks come back as they were; an address that is no web page does not.
+    func testBookmarksInABackup() throws {
+        let store = try populated(), url = dir.appendingPathComponent("b.nexusbackup")
+        func mark(_ u: String, _ kind: String) -> Bookmark { Bookmark(id: Bookmark.id(u, folder: kind == "folder" ? "7" : nil, school: "1"), title: "T", url: u, kind: kind, courseID: nil, school: "1", folder: kind == "folder" ? "7" : nil, color: "blue", path: ["Unit 1"], addedAt: Date(timeIntervalSince1970: 1_800_000_000)) }
+        let good = [mark("https://school.example/page/1", "page"), mark("", "folder")]
+        try store.mutate { $0.preferences.bookmarks = good }
+        try Backup.export(store, to: url); XCTAssertEqual(try Backup.read(url).data.preferences.bookmarks, good)
+        try store.mutate { $0.preferences.bookmarks = nil }; _ = try Backup.restore(url, into: store, safetyDirectory: dir); XCTAssertEqual(store.data.preferences.bookmarks, good)
+        var file = try Backup.read(url); file.data.preferences.bookmarks = good + [mark("file:///etc/hosts", "page"), good[0]]
+        try JSONEncoder().encode(file).write(to: url); XCTAssertEqual(try Backup.read(url).data.preferences.bookmarks, good)
+    }
+
     func testRestoredSettingsAreBroughtIntoRange() throws {
         let store = try populated()
         let url = dir.appendingPathComponent("b.nexusbackup")

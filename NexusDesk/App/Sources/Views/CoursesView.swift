@@ -77,7 +77,7 @@ struct CourseCard: View {
                     if let n = facts.next, let due = n.dueDate {
                         Text("\(n.title), \(Format.due(due, hasTime: n.hasTime))").font(desk.font(12)).foregroundStyle(desk.muted).lineLimit(1)
                     } else { Text(" ").font(desk.font(12)) }
-                    if let grade, grade.series.count > 2 {
+                    if !model.gradesHidden, let grade, grade.series.count > 2 {
                         Sparkline(series: grade.series, color: color, showsEnd: false).frame(height: 22).padding(.top, 2)
                     } else { Color.clear.frame(height: 24) }
                 }
@@ -93,7 +93,7 @@ struct CourseCard: View {
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 }
-        .accessibilityLabel("\(model.courseLabel(course)), \(facts.line)\(grade.map { ", grade \($0.letter)" } ?? "")")
+        .accessibilityLabel("\(model.courseLabel(course)), \(facts.line)\(model.gradesHidden ? "" : grade.map { ", grade \($0.letter)" } ?? "")")
     }
 }
 
@@ -132,8 +132,12 @@ struct CourseHeader: View {
                     .padding(12)
                 }
             if let grade {
-                CourseGradePanel(grade: grade, color: color).padding(.horizontal, 20).padding(.vertical, 16)
-                    .frame(maxWidth: .infinity, alignment: .leading).background(desk.surface)
+                Group {
+                    if model.gradesHidden { HStack { Text("Grades are hidden").foregroundStyle(desk.muted); Spacer(); GradeEye() } }
+                    else { CourseGradePanel(grade: grade, color: color).overlay(alignment: .bottomTrailing) { GradeEye(words: false).offset(x: 10, y: 8) } }
+                }
+                .padding(.horizontal, 20).padding(.vertical, model.gradesHidden ? 10 : 16)
+                .frame(maxWidth: .infinity, alignment: .leading).background(desk.surface)
             }
         }
         .clipShape(shape)
@@ -193,6 +197,6 @@ struct CourseTile: View {
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 }
-        .accessibilityLabel("\(model.courseLabel(course)), \(facts.line)\(grade.map { ", grade \($0.letter)" } ?? "")")
+        .accessibilityLabel("\(model.courseLabel(course)), \(facts.line)\(model.gradesHidden ? "" : grade.map { ", grade \($0.letter)" } ?? "")")
     }
 }

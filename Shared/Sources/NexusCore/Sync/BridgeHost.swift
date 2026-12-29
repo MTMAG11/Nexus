@@ -69,6 +69,8 @@ public enum BridgeHost {
         public var agreed: Bool?
         /// Inside the app itself there is one answer to "may grades be read", and it is the app's.
         public var hubGrades: Bool?
+        /// Grades are covered on this device's screen. Only the extension inside Nexus goes by it.
+        public var hidesGrades: Bool?
     }
     static let pageSize = 1500
     /// A page is also limited by size, with room left for the rest of the reply under `maxReplyBytes`: a few large values (presets,

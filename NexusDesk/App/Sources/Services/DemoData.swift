@@ -245,6 +245,27 @@ enum DemoData {
                 }
                 model.section = .dashboard; try? await Task.sleep(for: .seconds(60)); NSApp.terminate(nil); return
             }
+            if env["NEXUSDESK_HIDEGRADES"] != nil { model.gradesHidden = true }
+            if env["NEXUSDESK_STARS"] != nil { for a in model.data.assignments.filter({ $0.completedAt == nil && $0.dueDate != nil }).prefix(2) { model.star([a.id], true) } }
+            if env["NEXUSDESK_SIDEBAR"] != nil {                       // the sidebar alone, wide and compact: inside the window it is glass, which cannot be drawn this way
+                for compact in [false, true] {
+                    let v = NSHostingView(rootView: SidebarView(compact: .constant(compact)).modifier(DeskThemed()).environment(model).frame(width: compact ? 64 : 220, height: 760))
+                    let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: compact ? 64 : 220, height: 760), styleMask: .borderless, backing: .buffered, defer: false); w.isReleasedWhenClosed = false; w.contentView = v; w.orderFront(nil)
+                    try? await Task.sleep(for: .seconds(1.5))
+                    if let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) { v.cacheDisplay(in: v.bounds, to: rep); try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/sidebar-\(compact ? "compact" : "wide").png")) }
+                    w.close()
+                }
+                NSApp.terminate(nil); return
+            }
+            if let sheets = env["NEXUSDESK_SHEETS"] {                  // sheets by name: setup, school, report
+                for n in sheets.split(separator: ",") {
+                    switch n { case "setup": model.timetableSheet = .setup; case "school": model.setupSchool = "uprep-us"; model.setupStep = 1; model.timetableSheet = .setup; default: model.showReport = true }
+                    try? await Task.sleep(for: .seconds(2))
+                    if let v = NSApp.windows.first(where: { $0.sheetParent != nil && $0.isVisible })?.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) { v.cacheDisplay(in: v.bounds, to: rep); try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/sheet-\(n).png")) }
+                    model.timetableSheet = nil; model.showReport = false; try? await Task.sleep(for: .seconds(1.5))
+                }
+                NSApp.terminate(nil); return
+            }
             if env["NEXUSDESK_SHOTALL"] != nil {                       // every screen once, at each size
                 for size in sizes { for sec in Section.allCases where sec != .settings {
                     model.section = sec

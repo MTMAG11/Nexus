@@ -189,8 +189,7 @@ struct AssignmentMenu: View {
 
     var body: some View {
         let chosen = model.data.assignments.filter { ids.contains($0.id) }
-        let today = Calendar.current.startOfDay(for: model.now)
-        let isPriority = !chosen.isEmpty && chosen.allSatisfy { a in a.priorityDay.map { Calendar.current.isDate($0, inSameDayAs: today) } ?? false }
+        let isPriority = !chosen.isEmpty && chosen.allSatisfy { model.isStarred($0.priorityDay) }
         if let one = chosen.first {
             if chosen.count == 1 {
                 Button("Open") { model.editor = .assignment(one, isNew: false) }
@@ -203,9 +202,7 @@ struct AssignmentMenu: View {
             if chosen.allSatisfy({ $0.isOverdue(now: model.now, calendar: model.schoolCalendar) }) {
                 Button("Move to Earlier") { model.bulk(.moveToEarlier, ids) }
             }
-            Button(isPriority ? "Remove from Today's Priorities" : "Make a Priority for Today") {
-                model.bulk(.priorityToday(isPriority ? nil : today), ids)
-            }
+            Button(isPriority ? "Remove from Prioritized" : "Prioritize") { model.star(ids, !isPriority) }
             CourseMenu(ids: ids)
             if chosen.count == 1 {
                 if one.icalUID != nil && one.source(.browserExtension) == nil {

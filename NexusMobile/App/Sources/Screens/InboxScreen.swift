@@ -96,7 +96,7 @@ struct InboxScreen: View {
                         HStack(alignment: .firstTextBaseline, spacing: 12) {
                             Image(systemName: n.symbol).foregroundStyle(look.quiet).frame(width: 24)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(plain ? n.text : title).multilineTextAlignment(.leading)
+                                Text(!plain ? title : n.isGrade && model.gradesHidden ? "A grade was posted" : n.text).multilineTextAlignment(.leading)
                                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                                     if !plain { if let c { Circle().fill(look.course(c.colorHex)).frame(width: 8, height: 8) }; Text(c.map { $0.nickname ?? $0.name } ?? ClassName.short(n.place ?? "")).lineLimit(1) }
                                     let rest = [plain || n.verb == "posted" ? "" : n.verb ?? "", ShortDate.time(n.when)].filter { !$0.isEmpty }.joined(separator: " · "); if !rest.isEmpty { Text((plain ? "" : "· ") + rest).layoutPriority(1) }

@@ -17,7 +17,7 @@ public enum AssignmentFilter: String, CaseIterable, Sendable {
 
 public struct AssignmentGroup: Identifiable, Equatable {
     public enum Kind: String, Sendable {
-        case review = "Needs review", overdue = "Overdue", today = "Today", tomorrow = "Tomorrow"
+        case review = "Needs review", starred = "Prioritized", overdue = "Overdue", today = "Today", tomorrow = "Tomorrow"
         case week = "Next 7 days", later = "Later", undated = "No due date"
         case unknown = "Check status", settled = "Handed in"
         case earlier = "Earlier", completed = "Completed"
@@ -43,7 +43,8 @@ public struct AssignmentGroup: Identifiable, Equatable {
             if filter == .completed { return .completed }
             if filter == .earlier { return .earlier }
             if !a.conflicts.isEmpty && filter == .open { return .review }
-            switch a.standing(now: now, calendar: calendar) { case .missing, .overdue: return .overdue; case .unknown: return .unknown; case .settled: return .settled; case .open, .done: break }
+            let standing = a.standing(now: now, calendar: calendar); if standing != .settled, standing != .done, Star.isOn(a.priorityDay, now: now, zone: calendar.timeZone) { return .starred }
+            switch standing { case .missing, .overdue: return .overdue; case .unknown: return .unknown; case .settled: return .settled; case .open, .done: break }
             guard let due = a.dueDate else { return .undated }
             let days = today.days(until: DueDate.day(due, hasTime: a.hasTime, calendar: calendar))
             if days <= 0 { return .today }
@@ -51,7 +52,7 @@ public struct AssignmentGroup: Identifiable, Equatable {
             return days < 8 ? .week : .later
         }
         let grouped = Dictionary(grouping: chosen, by: kind)
-        let order: [Kind] = [.review, .overdue, .today, .tomorrow, .week, .later, .undated, .unknown, .settled, .earlier, .completed]
+        let order: [Kind] = [.review, .starred, .overdue, .today, .tomorrow, .week, .later, .undated, .unknown, .settled, .earlier, .completed]
         return order.compactMap { key in
             guard let items = grouped[key] else { return nil }
             // What is coming is soonest first; what is past is most recent first.

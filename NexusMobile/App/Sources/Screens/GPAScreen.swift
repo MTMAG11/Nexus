@@ -31,6 +31,7 @@ struct GPAScreen: View {
         let rows = model.courses.map { c in let s = setup(c); return GPAEngine.Row(id: c.id.uuidString, letter: letter(c), level: s.level ?? "regular", credits: s.credits ?? 1, counts: s.leftOut != true) }, r = GPAEngine.calculate(rows)
         let weighted = rows.contains { $0.level != "regular" }
         ScrollView {
+            if model.gradesHidden { GradesCovered() } else {
             VStack(alignment: .leading, spacing: 20) {
                 Panel {
                     VStack(alignment: .leading, spacing: 4) {
@@ -43,7 +44,9 @@ struct GPAScreen: View {
                 }
                 Panel(padding: 0) { VStack(spacing: 0) { ForEach(model.courses) { c in row(c) } } }
             }.padding(16)
+            }
         }
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { GradeEye().foregroundStyle(look.ink) } }
         .overlay { if model.courses.isEmpty { EmptyNote(symbol: "books.vertical", title: "No courses yet", text: "They appear once Schoology has been read.") } }
         .screen(look).navigationTitle("GPA").navigationBarTitleDisplayMode(.inline)
     }

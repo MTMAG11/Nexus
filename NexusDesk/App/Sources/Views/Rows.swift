@@ -9,7 +9,7 @@ struct TaskRow: View {
 
     var body: some View {
         let today = Calendar.current.startOfDay(for: model.now)
-        let isPriority = task.priorityDay.map { Calendar.current.isDate($0, inSameDayAs: today) } ?? false
+        let isPriority = model.isStarred(task.priorityDay)
         HStack(spacing: 10) {
             CheckButton(done: task.isCompleted, color: Theme.priority(task.priority), label: task.title) { model.toggleTask(task.id) }
             VStack(alignment: .leading, spacing: 3) {
@@ -33,15 +33,13 @@ struct TaskRow: View {
                 .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
-            if isPriority { Image(systemName: "star.fill").foregroundStyle(Theme.warm).help("Priority for today") }
+            PrioritizeButton(on: isPriority, title: task.title) { model.star(task: task.id, !isPriority) }
         }
         .hoverRow()
         .rowAction(task.title) { model.editor = .task(task, isNew: false) }
         .contextMenu {
             if !task.isCompleted { Button("Focus on This") { model.focusOn(.task(task.id)) } }
-            Button(isPriority ? "Remove from Today's Priorities" : "Make a Priority for Today") {
-                model.perform("Change Priority") { d in if let i = d.tasks.firstIndex(where: { $0.id == task.id }) { d.tasks[i].priorityDay = isPriority ? nil : today } }
-            }
+            Button(isPriority ? "Remove from Prioritized" : "Prioritize") { model.star(task: task.id, !isPriority) }
             Menu("Reschedule") {
                 ForEach([("Today", 0), ("Tomorrow", 1), ("In 3 Days", 3), ("Next Week", 7)], id: \.0) { name, offset in
                     Button(name) {
@@ -60,6 +58,16 @@ struct TaskRow: View {
     }
 }
 
+/// The star at the end of a row: outlined until it is on. It stays out of the way until the pointer is over the row, except when it is on.
+struct PrioritizeButton: View {
+    @Environment(\.desk) private var desk
+    var on: Bool, title: String, press: () -> Void
+    var body: some View {
+        Button(action: press) { Image(systemName: on ? "star.fill" : "star").foregroundStyle(on ? AnyShapeStyle(Theme.warm) : AnyShapeStyle(.tertiary)).frame(width: 20, height: 20).contentShape(Rectangle()) }
+            .buttonStyle(.plain).help(on ? "Remove from Prioritized" : "Prioritize").accessibilityLabel((on ? "Remove from Prioritized: " : "Prioritize: ") + title)
+    }
+}
+
 struct AssignmentRow: View {
     @Environment(\.desk) private var desk
     @Environment(AppModel.self) private var model
@@ -68,8 +76,6 @@ struct AssignmentRow: View {
     var selectable = false
 
     var body: some View {
-        let today = Calendar.current.startOfDay(for: model.now)
-        let isPriority = assignment.priorityDay.map { Calendar.current.isDate($0, inSameDayAs: today) } ?? false
         let course = model.course(assignment.courseID)
         HStack(spacing: 10) {
             CheckButton(done: assignment.isCompleted, color: assignment.priority == .none ? Color(hex: course?.colorHex ?? "#8E8E93") : Theme.priority(assignment.priority), label: assignment.title) {
@@ -84,7 +90,7 @@ struct AssignmentRow: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
-            if isPriority { Image(systemName: "star.fill").foregroundStyle(Theme.warm) }
+            PrioritizeButton(on: model.isStarred(assignment.priorityDay), title: assignment.title) { model.star([assignment.id], !model.isStarred(assignment.priorityDay)) }
             if let link = TextNormalize.webURL(assignment.url), let url = URL(string: link) {
                 Link(destination: url) { Image(systemName: "arrow.up.right.square").imageScale(.small) }
                     .foregroundStyle(.secondary).help("Open in browser")
@@ -114,7 +120,7 @@ extension AssignmentRow {
         else if let words = assignment.school?.handInWords, !assignment.isCompleted, !assignment.isArchived {
             parts.append(Text(words).foregroundStyle(assignment.school?.submission == .submitted ? Color.green : .secondary))
         }
-        if let grade = assignment.school?.score { parts.append(Text(grade)) }
+        if let grade = assignment.school?.score { parts.append(Text(model.gradesHidden ? "Graded" : grade)) }
         if !assignment.conflicts.isEmpty { parts.append(Text("Needs review").foregroundStyle(Theme.warm)) }
         if assignment.isArchived { parts.append(Text("Earlier")) }
         if let updated = assignment.updatedBySyncAt, model.now.timeIntervalSince(updated) < 2 * 86400, !assignment.isArchived {

@@ -26,7 +26,7 @@ extension MobileModel {
         #endif
         let inbox = home.appendingPathComponent("Inbox", isDirectory: true)
         var r = BridgeHost.handle(raw, holding: store.data, beside: home.appendingPathComponent("nexus.sqlite"), inbox: inbox)
-        if message["type"] as? String == "ping" { r.hub = store.data.syncLink?.account.scope; r.hubGrades = book.current?.readsGrades == true }      // whoever is signed in there is the account that is open here
+        if message["type"] as? String == "ping" { r.hub = store.data.syncLink?.account.scope; r.hubGrades = book.current?.readsGrades == true; r.hidesGrades = gradesHidden }      // whoever is signed in there is the account that is open here
         if ExtensionShelf.file(from: inbox, into: store, home: home, grades: book.current?.readsGrades == true) { reload(); syncSoon() }
         guard let out = try? JSONEncoder().encode(r), var o = try? JSONSerialization.jsonObject(with: lab.said(out)) as? [String: Any] else { return none }
         #if NEXUS_ONE

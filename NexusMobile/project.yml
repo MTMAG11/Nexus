@@ -24,7 +24,7 @@ targets:
       - { path: App/Readers, buildPhase: resources }
       # The extension's own files, used as they are: one set of page readers, one set of artwork.
       - { path: ../NexusExtension/src/media/pixel, group: Shared from the extension, buildPhase: resources, includes: ["*.gif"] }
-      - { path: ../NexusExtension/src/core, group: Shared from the extension, buildPhase: resources, includes: [util.js, grades.js, gpa.js, gradebook.js, report.js, scope.js, assignments.js, whatif.js] }
+      - { path: ../NexusExtension/src/core, group: Shared from the extension, buildPhase: resources, includes: [util.js, grades.js, gpa.js, gradebook.js, timetable.js, report.js, scope.js, assignments.js, whatif.js] }
       - { path: ../NexusExtension/src/parser.js, group: Shared from the extension, buildPhase: resources }
       - { path: ../NexusExtension/src/scanner.js, group: Shared from the extension, buildPhase: resources }
       - { path: ../NexusExtension/src/shared.js, group: Shared from the extension, buildPhase: resources }
@@ -50,7 +50,9 @@ targets:
         CFBundleURLTypes: [{ CFBundleURLName: app.nexus.places, CFBundleURLSchemes: [nexus] }]
         ITSAppUsesNonExemptEncryption: false
         NSLocalNetworkUsageDescription: Only to share with a server of your own at home, if you set one up.
-        NSCameraUsageDescription: Scan the setup code on your Mac, or the sign-in code your school gave you.
+        NSCalendarsFullAccessUsageDescription: Shows the calendars you choose beside your classes and deadlines, on this phone only. An event changes only when you edit it.
+        NSCameraUsageDescription: Scan a setup or sign-in code, or take a picture to hand in with your work.
+        NSMicrophoneUsageDescription: Only for the sound of a video you record to hand in with your work.
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [com.nexusdesk.mobile.refresh]
         # For a server of the student's own at home (WebDAVTransport allows no other address without https), and the invented school of debug builds.
@@ -102,7 +104,7 @@ targets:
       - { path: App/Readers, buildPhase: resources }
       - { path: Enhanced/Built, type: folder, buildPhase: resources }      # the extension, run by the app itself
       - { path: ../NexusExtension/src/media/pixel, group: Shared from the extension, buildPhase: resources, includes: ["*.gif"] }
-      - { path: ../NexusExtension/src/core, group: Shared from the extension, buildPhase: resources, includes: [util.js, grades.js, gpa.js, gradebook.js, report.js, scope.js, assignments.js, whatif.js] }
+      - { path: ../NexusExtension/src/core, group: Shared from the extension, buildPhase: resources, includes: [util.js, grades.js, gpa.js, gradebook.js, timetable.js, report.js, scope.js, assignments.js, whatif.js] }
       - { path: ../NexusExtension/src/parser.js, group: Shared from the extension, buildPhase: resources }
       - { path: ../NexusExtension/src/scanner.js, group: Shared from the extension, buildPhase: resources }
       - { path: ../NexusExtension/src/shared.js, group: Shared from the extension, buildPhase: resources }
@@ -123,7 +125,9 @@ targets:
         CFBundleURLTypes: [{ CFBundleURLName: app.nexus.places, CFBundleURLSchemes: [nexus] }]
         ITSAppUsesNonExemptEncryption: false
         NSLocalNetworkUsageDescription: Only to share with a server of your own at home, if you set one up.
+        NSCalendarsFullAccessUsageDescription: Shows the calendars you choose beside your classes and deadlines, on this phone only. An event changes only when you edit it.
         NSCameraUsageDescription: Scan a setup or sign-in code, or take a picture to hand in with your work.
+        NSMicrophoneUsageDescription: Only for the sound of a video you record to hand in with your work.
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [com.nexusdesk.mobile.refresh]
         NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
@@ -152,6 +156,7 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         ITSAppUsesNonExemptEncryption: false
         NSCameraUsageDescription: Take a picture to hand in with your work, or scan the sign-in code your school gave you.
+        NSMicrophoneUsageDescription: Only for the sound of a video you record to hand in with your work.
         NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
   NexusSafari:
     type: app-extension

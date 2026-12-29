@@ -70,7 +70,7 @@ backups, logs or the repository.
 
 ## Distribution
 The app is ad-hoc signed and not notarized, so macOS asks you to approve it on first launch. Notarizing needs a
-paid Apple Developer account; nothing in 1.3 requires or purchases one.
+paid Apple Developer account. What is prepared for it: `docs/release.md`.
 
 ## Opening links in a Chrome profile
 With a profile chosen (Settings › Browser & Links), Desk reads Chrome's `Local State` file for the profile list only: folder, shown name, account

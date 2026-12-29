@@ -332,3 +332,28 @@ final class TimetableTests: XCTestCase {
         XCTAssertEqual(empty.rotationLength, 1)
     }
 }
+
+final class GivenTimetableTests: XCTestCase {
+    /// A period holds one course on every day that has it; the same course is one class however often it is chosen.
+    func testAPeriodIsGivenACourse() {
+        var t = Timetable(name: "T", start: LocalDate("2026-09-02")!); t.periods = [PeriodDef(label: "1"), PeriodDef(label: "2")]
+        let biology = Course(name: "Biology", colorHex: "#112233"), art = Course(name: "Art", colorHex: "#112233")
+        t.assign(biology, to: "1"); t.assign(biology, to: "2"); XCTAssertEqual(t.classes.count, 1); XCTAssertEqual(t.schoolClass(t.period("2")?.classID)?.courseID, biology.id)
+        t.assign(art, to: "2"); XCTAssertEqual(t.classes.count, 2); t.assign(nil, to: "1"); XCTAssertNil(t.period("1")?.classID); t.assign(art, to: "9"); XCTAssertEqual(t.classes.count, 2)
+        let a = TimetableBlock(label: "P1", startMinute: 480, endMinute: 530), b = TimetableBlock(label: "P2", startMinute: 530, endMinute: 580), c = TimetableBlock(label: "P3", startMinute: 520, endMinute: 540)
+        XCTAssertNil(t.clash(a, in: [a, b])); XCTAssertEqual(t.clash(a, in: [a, b, c])?.label, "P3"); XCTAssertEqual(t.title(a), "P1")
+    }
+    /// All-day events of a device's calendar keep their date on the school's clock.
+    func testAnAllDayEventKeepsItsDate() {
+        let delhi = TimeZone(identifier: "Asia/Kolkata")!, la = TimeZone(identifier: "America/Los_Angeles")!, d = LocalDate("2026-12-16")!
+        let e = ExternalEvent(id: "x", title: "Holiday", start: d.instant(minute: 0, in: delhi), end: d.adding(days: 1).instant(minute: 0, in: delhi), allDay: true).onClock(la, device: delhi)
+        XCTAssertEqual(LocalDate(e.start, zone: la), d); XCTAssertEqual(e.end, d.adding(days: 1).instant(minute: 0, in: la))
+        let timed = ExternalEvent(id: "y", title: "Call", start: Date(timeIntervalSince1970: 1), end: Date(timeIntervalSince1970: 2), allDay: false); XCTAssertEqual(timed.onClock(la, device: delhi), timed)
+    }
+    /// A report of a problem has nothing in it that a student wrote.
+    func testAReportSaysNothingPrivate() {
+        var d = AppData(); d.tasks = [TaskItem(title: "Secret plan")]; d.courses = [Course(name: "Hidden course", colorHex: "#112233")]
+        let t = TroubleText.make(app: "1 <b>é", system: "iOS", accounts: 1, kind: "school", data: d, store: nil, more: [TroubleText.theme("my own name")])
+        XCTAssertTrue(t.contains("1 tasks")); for w in ["Secret", "Hidden", "my own", "<", "é"] { XCTAssertFalse(t.contains(w), w) }
+    }
+}

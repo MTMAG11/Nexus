@@ -14,6 +14,9 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
     private(set) var day = DaySnapshot.make(AppData(), now: Date(), calendar: .current)
     private(set) var grades: [String: CourseGrade] = [:]
     private(set) var gradesAt: Date?
+    /// Covered on this phone's screen only (the eye).
+    var gradesHidden = UserDefaults.standard.bool(forKey: "gradesHidden") { didSet { UserDefaults.standard.set(gradesHidden, forKey: "gradesHidden") } }
+    let apple = AppleCalendar()
     private(set) var now = Launch.now ?? Date()
     private(set) var book = AccountBook()
     /// Set when saved data is there and cannot be opened. Nothing is written over it.
@@ -201,7 +204,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
     }
     func setStar(_ refs: Set<WorkEntry.Ref>, _ on: Bool) {
         let day = on ? today.instant(minute: 720, in: schoolZone) : nil
-        change(on ? several(refs.count, "Priorities:") : "Priorities changed") { d in
+        change(on ? several(refs.count, "Prioritized") : "Star removed") { d in
             for r in refs { switch r {
             case .task(let id): if let i = d.tasks.firstIndex(where: { $0.id == id }) { d.tasks[i].priorityDay = day }
             case .assignment(let id): if let i = d.assignments.firstIndex(where: { $0.id == id }) { d.assignments[i].priorityDay = day }
@@ -236,6 +239,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
         // The first alpha took the place where the phone was for the school's and did not say so. A zone that was chosen says when.
         if a.kind != .sample, s.data.preferences.schoolTimeZone != nil, s.data.preferences.schoolTimeZoneGuessed == nil, s.data.preferences.schoolTimeZoneAt == nil { try? s.mutate(stamping: false) { $0.preferences.schoolTimeZoneGuessed = true } }
         if !a.readsGrades { PageShelf(home).forgetGrades() }        // feedback was kept without permission until 0.8.1
+        apple.use(a.id.uuidString)
         store = s; self.home = home; let timer = focus; focus = FocusTimer.load(home); if another, timer != nil || focus != nil { FocusAlert.set(focus); let t = focus; Task { await Live.show(t) } }; showsLocalTime = false; notice = nil
         school = SchoolState(); school.lastRead = s.data.syncRuns.filter { $0.status != .failed }.map(\.date).max(); school.isUnfinished = SchoolState.wasBrokenOff(home); sync = SyncState(); sync.load(a); resumeJoining(a.id)
         reload(); if another { Task { await showClasses() } }         // the other one's day does not stay on the lock screen
@@ -290,7 +294,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
         guard let a = book.accounts.first(where: { $0.id == id }) else { return }
         if book.currentID == id { store = nil; home = nil; AppPaths.home = nil; data = AppData(); grades = [:]; focus = nil; FocusAlert.set(nil); derive(); reminders.clear(); leaveGlance(); await Live.show(nil as FocusTimer?); await showClasses() }
         for n in Secrets.Name.allCases { try? Secrets.write(nil, n, id) }
-        SyncState.forget(id); leaveSafari(a.school)
+        SyncState.forget(id); AppleCalendar.forget(id.uuidString); leaveSafari(a.school)
         // Said before it is done, so nothing opens it again meanwhile.
         if let w = a.webSession { if let i = book.accounts.firstIndex(where: { $0.id == id }) { book.accounts[i].webSession = nil; try? book.save() }; await SchoolSession.forget(w) }
         AccountBook.clearCopies()

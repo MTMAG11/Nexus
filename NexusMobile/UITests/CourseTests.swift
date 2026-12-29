@@ -3,6 +3,18 @@ import NexusCore
 
 /// The course as a place to work in: materials as the school arranges them, grades in full, and everything else a course has.
 final class CourseTests: PhoneCase {
+    /// Covered everywhere at once, still covered after a restart, and back with one touch: nothing was lost.
+    func testGradesAreCoveredEverywhereUntilShownAgain() {
+        launch(); tab("Courses"); see("grade-eye").tap(); expect("the eye says what it does next") { self.el("grade-eye").label == "Show grades" }; shot("covered-courses")
+        press("course-Biology 2"); press("section-grades"); see("show-grades"); gone("grade"); shot("covered-course")
+        again(); tab("Courses"); expect("still covered after a restart") { self.el("grade-eye").label == "Show grades" }
+        press("course-Biology 2"); press("section-grades"); press("show-grades"); see("grade")
+    }
+    /// The star on a row puts it on top, once, and takes it down again.
+    func testAStarOnARowPutsItInPrioritized() {
+        launch(); tab("Tasks"); let star = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'star-' AND label BEGINSWITH 'Prioritize: '")).firstMatch; XCTAssertTrue(star.waitForExistence(timeout: 8)); let id = star.identifier; star.tap()
+        text("Prioritized"); expect("it is there once") { self.app.buttons.matching(identifier: id).count == 1 && self.el(id).label.hasPrefix("Remove") }; shot("prioritized"); el(id).tap(); expect("taken down") { self.el(id).label.hasPrefix("Prioritize: ") }
+    }
     private func lab(_ path: String) { let e = expectation(description: path); URLSession.shared.dataTask(with: URL(string: Self.lab + path)!) { _, r, _ in if (r as? HTTPURLResponse)?.statusCode == 200 { e.fulfill() } }.resume(); wait(for: [e], timeout: 5) }
 
     func testMaterialsGradesAndSections() {
@@ -45,6 +57,25 @@ final class CourseTests: PhoneCase {
         app.buttons["section-more"].tap(); app.buttons["Assignments"].tap(); XCTAssertTrue(app.buttons["Arrange…"].waitForNonExistence(timeout: 4)); sleep(1); press("row-Read the chapter"); text("Answer the questions"); text("On time", 15); see("hand-in").tap(); XCTAssertTrue(app.webViews.staticTexts["Hand in"].waitForExistence(timeout: 15)); shot("hand-in"); app.buttons["Close"].firstMatch.tap(); shot("work")
         // Without a signal the pages that were read are still here, and it says so.
         lab("/lab/set?down=on"); again(["-schoolsearch", Self.lab]); tab("Courses"); press("course-World History"); see("folder-Unit 2: Rivers"); press("folder-Unit 2: Rivers"); see("material-Field trip photos"); lab("/lab/set?down=off")
+    }
+    /// Words and a file are handed in on the school's own page, inside Nexus, and arrive as they were given. The invented school only.
+    func testHandingInWordsAndAFile() {
+        lab("/lab/reset"); chooseSchool(); signIn(); press("read-now"); tab("Tasks"); see("row-Read the chapter", 40).tap(); text("Answer the questions"); press("hand-in")
+        let web = app.webViews.firstMatch, words = web.textViews["Your text"]; XCTAssertTrue(words.waitForExistence(timeout: 15)); words.tap(); words.typeText("The river floods twice a year.")
+        let done = app.toolbars.buttons["Done"]; if done.exists { done.tap() }
+        let file = web.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Your file' OR value CONTAINS 'no file' OR label CONTAINS 'no file'")); shot("hand-in-words")
+        file.allElementsBoundByIndex.last { $0.isHittable }?.tap(); let library = app.buttons["Photo Library"].firstMatch; XCTAssertTrue(library.waitForExistence(timeout: 8), "the page's file button asks where from"); shot("hand-in-choices"); library.tap()
+        let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'")).firstMatch; XCTAssertTrue(photo.waitForExistence(timeout: 20)); photo.tap()
+        for b in ["Add", "Done"] { let x = app.buttons[b].firstMatch; if x.waitForExistence(timeout: 2), x.isHittable { x.tap(); break } }
+        let send = web.buttons["Submit work"]; XCTAssertTrue(send.waitForExistence(timeout: 15)); expect("back on the page") { send.isHittable }; shot("hand-in-ready"); send.tap()
+        let got = { (t: String) in web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", t)).firstMatch }
+        XCTAssertTrue(got("The river floods twice a year.").waitForExistence(timeout: 20)); XCTAssertTrue(got("bytes").exists, "the file arrived"); shot("handed-in"); app.buttons["Close"].firstMatch.tap(); see("hand-in")
+    }
+    /// A file and a folder are kept, found again under Courses, still there after a restart, and let go.
+    func testBookmarks() {
+        launch(); tab("Courses"); press("course-Biology 2"); func mark(_ id: String, _ what: String) { see(id).press(forDuration: 0.9); let b = app.buttons[what]; XCTAssertTrue(b.waitForExistence(timeout: 5)); b.tap(); XCTAssertTrue(b.waitForNonExistence(timeout: 5)) }
+        mark("folder-Unit 5", "Bookmark"); press("folder-Unit 5"); mark("material-Notes, week 1.pdf", "Bookmark"); shot("bookmark-on-a-row"); again(); tab("Courses"); press("open-bookmarks"); see("bookmark-Notes, week 1.pdf"); shot("bookmarks")
+        press("bookmark-Unit 5"); mark("material-Notes, week 1.pdf", "Remove Bookmark"); back(); gone("bookmark-Notes, week 1.pdf"); see("bookmark-Unit 5")
     }
     /// What people wrote, found where a student looks for it.
     func testInboxDiscussionsAndFeedback() {

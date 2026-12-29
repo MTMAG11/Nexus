@@ -63,7 +63,7 @@ private fun Modifier.toggleable(on: Boolean, label: String, onClick: () -> Unit)
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
             Text(w.text("title"), style = MaterialTheme.typography.bodyLarge, color = if (done) l.quiet else l.ink, textDecoration = if (done) TextDecoration.LineThrough else null, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (w.flag("starred")) Ico(Ic.Starred, "Priority today", Modifier.size(13.dp), l.warning)
+                if (w.flag("starred")) Ico(Ic.Starred, "Prioritized", Modifier.size(13.dp), l.warning)
                 if (w.flag("missing")) Small("Missing", l.danger, true); if (w.flag("test")) Small("Test", l.ink, true); if (w.flag("high")) Small("High", l.danger, true)
                 if (showsCourse && w.has("course")) { Box(Modifier.size(7.dp).background(color, CircleShape)); Small(w.text("course")) } else if (showsCourse && w.flag("mine")) Small("My task")
             }
@@ -78,7 +78,7 @@ private fun Modifier.toggleable(on: Boolean, label: String, onClick: () -> Unit)
     val ref = w.text("ref"); val today = n.today
     DropdownMenu(open, close) {
         fun go(what: String, vararg a: Pair<String, Any?>) { close(); n.act(what, "ref" to ref, *a) }
-        Choice(if (w.flag("starred")) "Not today’s priority" else "Today’s priority", Ic.Star) { go("star", "on" to !w.flag("starred")) }
+        Choice(if (w.flag("starred")) "Remove from Prioritized" else "Prioritize", Ic.Star) { go("star", "on" to !w.flag("starred")) }
         if (w.flag("mine")) {
             Choice("Move to today", Ic.Calendar) { go("move", "day" to today.toString()) }; Choice("Move to tomorrow", Ic.Next) { go("move", "day" to today.plusDays(1).toString()) }; Choice("Edit", Ic.Edit) { close(); n.sheet = Sheet.Task(ref) }
             Choice("Delete", Ic.Trash, LocalLook.current.danger) { go("delete") }

@@ -9,7 +9,7 @@
   /lab/posts                      how many forms have arrived
   /lab/expire?<user>              that person's sign-in ends
 """
-import json, http.server, urllib.parse, os, sys, time
+import email, html, json, http.server, urllib.parse, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.dont_write_bytecode = True
 import course
 D = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pages.json')))
@@ -97,6 +97,10 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         if SET['down'] == 'on': return self.connection.close()
         posts.append(self.path)
+        if self.path == '/lab/handin':      # what a student hands in, as it arrived: the words, and a file's name and size
+            m = email.message_from_bytes(b'Content-Type: ' + self.headers.get('Content-Type', '').encode() + b'\r\n\r\n' + self.rfile.read(int(self.headers.get('Content-Length', 0)))); got = {}
+            for q in m.get_payload() if m.is_multipart() else []: n = q.get_param('name', header='content-disposition'); b = q.get_payload(decode=True) or b''; got[n] = f'{len(b)} bytes' if q.get_filename() and b else b.decode(errors='replace').strip()
+            words = html.escape(got.get('words', '')); return self.out(200, f'<html><head><title>Handed in</title></head><body><h1>Handed in</h1><p>Words: {words}</p><p>File: {got.get("file") or "none"}</p></body></html>')
         f = urllib.parse.parse_qs(self.rfile.read(int(self.headers.get('Content-Length', 0))).decode()); who = f.get('user', [''])[0]
         if self.path == '/discussion': return self.out(302, '', [('Location', '/discussion')])
         if self.path == '/idp' and who in USERS: return self.out(302, '', [('Location', '/idp?as=' + who), ('Set-Cookie', f'IDP={who}; Path=/; HttpOnly; Max-Age=8640000')])

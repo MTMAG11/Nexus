@@ -24,8 +24,9 @@ All in simulators with an invented school. On the owner's iPhone it is installed
 | One sign-in for both? | Yes. `WKWebExtension` runs in the web session the native screens read with | `testOneSignInAndOneSetOfMarks` |
 | One set of marks? | Yes, both ways, within seconds | the same |
 | Looks and presets? | Yes, both ways | `testLooksFollowInBothDirections` |
+| One eye for grades? | Yes: covered in Nexus is covered in the Schoology tab, and the other way round | `testGradesCoveredInBoth` |
 | Accounts kept apart? | Yes: the extension's storage and the session belong to one account; signing out closes both | `testTwoPeopleAndSigningOut` |
-| Schoology's own pages, handing in, messages? | The same web view as Enhanced Schoology, with the same ways in. Handing in was never tried and is not to be | Enhanced Schoology's tests |
+| Schoology's own pages, handing in, messages? | The same web view as Enhanced Schoology, with the same ways in. Handing in was tried at the invented school only, never at a real one | Enhanced Schoology's tests |
 | Does Safari's extension still work beside it? | Yes, and it shares with the app, with several tabs open too | `testSafariHearsAndTells`, `testSafariWithSeveralTabs` |
 
 ## Compared

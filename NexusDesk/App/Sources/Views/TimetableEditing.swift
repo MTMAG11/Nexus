@@ -158,8 +158,23 @@ struct TimetableSetupSheet: View {
         .frame(width: step >= 2 ? 1060 : 800, height: 700)
         .onAppear(perform: begin)
         .confirmationDialog("Discard this setup?", isPresented: $confirmDiscard) {
-            Button("Discard Setup", role: .destructive) { model.setupPlan = nil; model.setupStep = 0; dismiss() }
+            Button("Discard Setup", role: .destructive) { model.setupPlan = nil; model.setupSchool = nil; model.setupStep = 0; dismiss() }
         } message: { Text("Everything you entered here is thrown away.") }
+    }
+
+    private static let schools = SchoolPresets(Bundle.main.url(forResource: "timetable", withExtension: "js").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "")
+    private static let offers = schools.all
+    /// The school's own timetable: what is left to say is which class is in each period.
+    private func take(_ id: String) {
+        guard let t = Self.schools.make(id, today: model.schoolToday) else { return }
+        plan.wrappedValue.periods = t.periods; model.setupSchool = id; model.setupStep = 1
+    }
+    private func finishSchool() {
+        guard let id = model.setupSchool, var t = Self.schools.make(id, today: model.schoolToday) else { return }
+        t.classes = plan.wrappedValue.classes; t.periods = plan.wrappedValue.periods; t.createdAt = Date(); t.modifiedAt = Date()
+        if model.data.preferences.schoolTimeZone == nil { model.setSchoolTimeZone(zoneID) }
+        model.perform("Add Timetable", announce: "Timetable added") { $0.timetables.append(t) }
+        model.setupPlan = nil; model.setupStep = 0; model.setupSchool = nil; model.section = .schedule; dismiss()
     }
 
     private func begin() {
@@ -181,6 +196,7 @@ struct TimetableSetupSheet: View {
                 Spacer()
                 Text("Your progress is kept if you close this.").deskFont(.callout).foregroundStyle(.secondary)
             }
+            if model.setupSchool == nil {
             HStack(spacing: 6) {
                 ForEach(Array(Self.steps.enumerated()), id: \.offset) { i, name in
                     Button { model.setupStep = i } label: {
@@ -196,6 +212,7 @@ struct TimetableSetupSheet: View {
                     }.buttonStyle(.plain).accessibilityAddTraits(i == step ? .isSelected : [])
                 }
             }
+            }
         }.padding(14)
     }
 
@@ -206,8 +223,10 @@ struct TimetableSetupSheet: View {
             if step == 4, let first = errors.first { Label(first.message, systemImage: "xmark.octagon.fill").foregroundStyle(.red).deskFont(.callout) }
             Spacer()
             Button("Close") { dismiss() }.keyboardShortcut(.cancelAction).help("Closes this window and keeps what you entered")
-            if step > 0 { Button("Back") { model.setupStep = step - 1 } }
-            if step < 4 {
+            if step > 0 { Button("Back") { if model.setupSchool != nil { plan.wrappedValue.periods = SetupPlan.numberedPeriods(7); model.setupSchool = nil }; model.setupStep = step - 1 } }
+            if model.setupSchool != nil {
+                Button("Create Timetable", action: finishSchool).buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+            } else if step < 4 {
                 Button("Next") { model.setupStep = step + 1 }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).disabled(!canAdvance)
             } else {
                 Button("Create Timetable", action: finish).buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).disabled(!errors.isEmpty)
@@ -230,6 +249,11 @@ struct TimetableSetupSheet: View {
     private var basics: some View {
         let p = plan
         return VStack(alignment: .leading, spacing: 14) {
+            if !Self.offers.isEmpty {
+                EditorSection(title: "Is your school here?") {
+                    HStack { ForEach(Self.offers, id: \.id) { s in Button(s.name) { take(s.id) } } }
+                }
+            }
             EditorSection(title: "How do your school's days work?") {
                 Picker("Schedule type", selection: Binding(get: { p.wrappedValue.kind }, set: { p.wrappedValue.kind = $0; p.wrappedValue.resetDays(symbols: symbols) })) {
                     ForEach(Timetable.Starter.allCases, id: \.self) { Text($0.label).tag($0) }

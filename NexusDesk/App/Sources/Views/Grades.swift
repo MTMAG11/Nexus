@@ -35,15 +35,17 @@ struct Sparkline: View {
 /// "A-  91%" as a small mark.
 struct GradeMark: View {
     @Environment(\.desk) private var desk
+    @Environment(AppModel.self) private var model
     var grade: CourseGrade
     var size: CGFloat = 15
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
-            if !grade.letter.isEmpty { Text(grade.letter).font(.system(size: size, weight: .semibold, design: .rounded)).foregroundStyle(desk.text) }
-            if let p = grade.pct { Text(String(format: "%.0f%%", p)).font(.system(size: size * 0.78, weight: .medium)).monospacedDigit().foregroundStyle(desk.muted) }
+            if model.gradesHidden { Text("•••").font(.system(size: size, weight: .semibold)).foregroundStyle(desk.muted) }
+            else if !grade.letter.isEmpty { Text(grade.letter).font(.system(size: size, weight: .semibold, design: .rounded)).foregroundStyle(desk.text) }
+            if !model.gradesHidden, let p = grade.pct { Text(String(format: "%.0f%%", p)).font(.system(size: size * 0.78, weight: .medium)).monospacedDigit().foregroundStyle(desk.muted) }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Grade \(grade.letter) \(grade.pct.map { String(format: "%.0f percent", $0) } ?? "")")
+        .accessibilityLabel(model.gradesHidden ? "Grade hidden" : "Grade \(grade.letter) \(grade.pct.map { String(format: "%.0f percent", $0) } ?? "")")
     }
 }
 
@@ -90,8 +92,7 @@ struct CourseGradePanel: View {
                     ForEach(Array(grade.changes.suffix(3).reversed().enumerated()), id: \.offset) { _, c in
                         VStack(alignment: .leading, spacing: 1) {
                             Text(c.n.isEmpty ? c.t.capitalized : c.n).font(desk.font(13, .medium)).lineLimit(1)
-                            Text([c.t.capitalized, c.from.isEmpty && c.to.isEmpty ? nil : "\(c.from.isEmpty ? "—" : c.from) → \(c.to.isEmpty ? "—" : c.to)",
-                                  Date(timeIntervalSince1970: c.at / 1000).formatted(.dateTime.month(.abbreviated).day())].compactMap { $0 }.joined(separator: " · "))
+                            Text(c.line)
                                 .font(desk.font(11.5)).foregroundStyle(desk.muted).lineLimit(1)
                         }
                     }

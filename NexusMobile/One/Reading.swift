@@ -70,7 +70,7 @@ private extension Dictionary where Key == String, Value == [String: Any] {
 extension MobileModel {
     /// Answers what only this app can: nil when it is an ordinary request, which `BridgeHost` answers as on a Mac.
     func answerInside(_ m: [String: Any], who: SyncAccount?, home: URL) -> [String: Any]? {
-        guard let type = m["type"] as? String, ["read", "reading", "consent", "backup", "restoring", "restored"].contains(type) else { return nil }
+        guard let type = m["type"] as? String, ["read", "reading", "consent", "cover", "backup", "restoring", "restored"].contains(type) else { return nil }
         guard let who, let a = book.current, a.school == who else { return ["ok": false, "code": "other-account", "error": "Another account is open in Nexus."] }
         let kept = ExtensionKeeping(home)
         switch type {
@@ -83,6 +83,7 @@ extension MobileModel {
             if let p = school.problem { out["problem"] = p == .signedOut ? "login" : "failed" }
             return out
         case "consent": if let on = m["grades"] as? Bool, on != a.readsGrades { setGrades(on) }; return ["ok": true]
+        case "cover": if let on = m["on"] as? Bool, on != gradesHidden { gradesHidden = on }; return ["ok": true]
         case "backup": guard let t = m["text"] as? String, (try? kept.save(t, for: who)) != nil else { return ["ok": false] }; wantsExtensionBackup = false; return ["ok": true]
         case "restoring": guard let w = kept.waiting else { return ["ok": false] }; return ["ok": true, "text": w.text, "prefer": w.prefer, "id": w.id]
         default: if m["ok"] as? Bool == true { kept.done(m["id"] as? String ?? "") } else { kept.refused(m["id"] as? String ?? ""); notice = Notice(text: "The Schoology part of the backup could not be put back. " + (m["error"] as? String ?? "")) }; return ["ok": true]

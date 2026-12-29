@@ -65,6 +65,8 @@ def answer(path, query, D):
     if path == '/course/7100/members': return members()
     if path == '/course/7100/student_grades': return grades(D['grades'])
     if path == '/course/7100/materials/link/view/612': return '<html><body><div id="main-inner"><iframe src="https://example.org/rivers"></iframe></div></body></html>'
-    for p, t in (('/assignment/1/dropbox/', 'Hand in'), ('/page/', 'A page'), ('/album/', 'An album'), ('/course/7100/student_mastery', 'Mastery'), ('/apps/77/', 'Drawing Board'), ('/course/7100/updates', 'Updates'), ('/course/7100/external_tool/', 'Vocabulary practice'), ('/course/7100/message_user', 'New message'), ('/user/2', 'A person'),
+    if path.startswith('/assignment/1/dropbox/'): return ('<html><head><title>Hand in | Schoology</title></head><body>' + MENU + '<div id="main-inner" style="min-width:980px"><h1>Hand in</h1><form method=post enctype="multipart/form-data" action="/lab/handin">'
+        '<textarea aria-label="Your text" name=words rows=5 style="width:600px"></textarea><p><label>Your file <input aria-label="Your file" type=file name=file></label></p><button>Submit work</button></form></div></div></body></html>')
+    for p, t in (('/page/', 'A page'), ('/album/', 'An album'), ('/course/7100/student_mastery', 'Mastery'), ('/apps/77/', 'Drawing Board'), ('/course/7100/updates', 'Updates'), ('/course/7100/external_tool/', 'Vocabulary practice'), ('/course/7100/message_user', 'New message'), ('/user/2', 'A person'),
                  ('/groups', 'Groups'), ('/resources', 'Resources'), ('/calendar', 'Calendar')):
         if path.startswith(p): return f'<html><head><title>{t} | Schoology</title></head><body>{MENU}<div id="main-inner" style="min-width:980px"><h1>{t}</h1></div></div></body></html>'

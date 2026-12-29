@@ -19,20 +19,23 @@ Updated 2026-12-29, for Windows and Android 0.5.0. "Extension" in a cell: the br
 | Updates, messages, notifications, discussions | Schoology's page | no | yes | in the browser | yes |
 | Handing in, tests, posting | Schoology's page | in the browser | Schoology's page inside the app | in the browser | Schoology's page inside the app |
 | **Grades** | | | | | |
-| Course grade, history as a curve, list of changes | yes | no | yes | yes, received | yes |
-| Every score by category | yes | no | yes | extension | yes |
-| What-if for one assignment | yes | no | yes | extension | yes |
-| GPA with levels and credits, and trying a grade | yes | no | yes | yes | yes |
+| Course grade, history as a curve, list of changes | yes | yes, received | yes | yes, received | yes |
+| Every score by category | yes | extension | yes | extension | yes |
+| What-if for one assignment | yes | extension | yes | extension | yes |
+| GPA with levels and credits, and trying a grade | yes | yes | yes | yes | yes |
+| Hiding every grade on the screen, for a classroom | yes | yes | yes | no | no |
 | **Planning** | | | | | |
 | Today, tasks, calendar, courses, search | yes | yes | yes | yes | yes |
 | Adding by typing a sentence; repeats; events | yes | yes | yes | yes | yes |
 | Dragging in the calendar | yes | yes | yes | yes | day by sheet |
 | Class times, copied days, terms | yes | yes | yes | yes | yes |
-| Overlap warning, a class linked to its course, a school's ready timetable | yes | no | no | ready timetable | ready timetable |
+| Overlap warning, a class linked to its course, a school's ready timetable | yes | yes | yes | ready timetable | ready timetable |
 | Breaks, short days, a school's published calendar | yes | yes | yes | yes | yes |
 | Projects, notes, time set aside | no | yes | yes | yes | yes |
 | Focus timer | no | yes | yes | yes | yes |
-| Bookmarks | yes | no | no | extension | no |
+| Starred work first, under Prioritized; the star shared between devices | yes | yes | yes | yes | yes |
+| Apple's Calendar beside one's own | no | yes | yes | no | no |
+| Bookmarks | yes | extension | yes | extension | no |
 | **Reminders** | | | | | |
 | Due work, tasks, events, quiet hours | no | yes | yes | yes | yes |
 | Done and later from the reminder | no | yes | yes | yes | yes |
@@ -49,7 +52,7 @@ Updated 2026-12-29, for Windows and Android 0.5.0. "Extension" in a cell: the br
 | **Outside the window** | | | | | |
 | Widget | no | yes | several | **no** | Today |
 | Beside the clock, starting with the system | no | yes | | yes | |
-| Report of a problem without private data | no | no | no | yes | yes |
+| Report of a problem without private data | no | yes | yes | yes | yes |
 
 **Not proven by anybody:** everything on a physical Windows computer or Android phone; Google's sign-in on Android; a Windows reminder seen appearing; an iPhone reaching the folder a Windows computer keeps (the Android app did, against the same program running on a Mac; the iPhone only reached a server on its own machine).
 

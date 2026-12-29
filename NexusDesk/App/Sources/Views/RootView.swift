@@ -10,8 +10,6 @@ struct RootView: View {
     @State private var courseName = ""
     @AppStorage("sidebarCompact") private var compactSidebar = false
 
-    private static let groups: [[Section]] = [[.dashboard, .schedule, .calendar], [.tasks, .school, .projects], [.inbox]]
-
     /// Small text straight on the page needs a quieter picture than pages whose text is on cards do.
     private var veil: Double {
         switch model.section {
@@ -35,6 +33,7 @@ struct RootView: View {
                 case .calendar: CalendarView()
                 case .tasks: TasksView().frame(maxWidth: CGFloat(desk.style.contentWidth) * DeskFonts.boost)
                 case .school: SchoolView().frame(maxWidth: CGFloat(desk.style.contentWidth) * DeskFonts.boost)
+                case .grades: GradesView().frame(maxWidth: CGFloat(desk.style.contentWidth) * DeskFonts.boost)
                 case .projects: ProjectsView().frame(maxWidth: CGFloat(desk.style.contentWidth) * DeskFonts.boost)
                 case .inbox: InboxView().frame(maxWidth: CGFloat(desk.style.contentWidth) * DeskFonts.boost)
                 case .settings: EmptyView()
@@ -104,6 +103,7 @@ struct RootView: View {
             }.environment(model)
         }
         .sheet(isPresented: $model.showPlanning) { PlanningSheet().environment(model) }
+        .sheet(isPresented: $model.showReport) { ReportView().environment(model) }
         .sheet(isPresented: $model.showSearch) { SearchView().environment(model) }
         .sheet(isPresented: Binding(get: { !model.data.preferences.onboardingDone }, set: { _ in })) {
             OnboardingView().environment(model)

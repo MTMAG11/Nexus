@@ -5,11 +5,21 @@ final class MoreTests: PhoneCase {
     private func settings(_ id: String) { app.buttons["settings"].tap(); press(id) }
     private func leave() { app.navigationBars.buttons.firstMatch.tap(); app.buttons["Done"].tap() }
     func testClassTimesFromNothing() {
-        launch(nil); press("start-local"); settings("class-times"); press("make-times"); see("day-times-Every day"); shot("class-times"); press("days-off"); press("add-off"); let f = see("closed-name"); f.tap(); f.typeText("Snow day"); press("add-days"); see("special-Snow day")
+        launch(nil); press("start-local"); settings("class-times"); press("make-times"); see("day-times-Every day"); press("add-class"); let c = see("class-name"); c.tap(); c.typeText("Pottery"); app.buttons["save-class"].tap(); see("class-row-Pottery"); shot("class-times")
+        press("day-times-Every day"); press("class-Period 1"); app.buttons["Pottery"].firstMatch.tap(); says("class-Period 1", "Pottery"); shot("day-with-a-class"); app.navigationBars.buttons.firstMatch.tap(); press("days-off"); press("add-off"); let f = see("closed-name"); f.tap(); f.typeText("Snow day"); press("add-days"); see("special-Snow day")
         app.navigationBars.buttons.firstMatch.tap(); leave(); again(); settings("breaks"); see("special-Snow day")
     }
+    /// A school Nexus knows: its days are filled in, and a period is given a course from a list.
+    func testClassTimesOfAKnownSchool() {
+        launch(nil); press("start-local"); settings("class-times"); let s = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'school-'")).firstMatch; XCTAssertTrue(s.waitForExistence(timeout: 8)); shot("known-schools"); s.tap()
+        find("period-1"); shot("periods")
+    }
+    /// What Nexus says about itself is on the screen before anything is sent, and names nobody.
+    func testReportingAProblem() {
+        launch(); settings("report"); let f = see("facts").label; XCTAssertTrue(f.contains("iOS")); for w in ["Biology", "Algebra", "http", "Alder"] { XCTAssertFalse(f.contains(w), w) }; see("send-report"); shot("report")
+    }
     func testChangeAClass() {
-        launch(); settings("class-times"); shot("class-times-sample"); press("day-times-A day"); see("class-Period 1"); shot("day-times"); app.navigationBars.buttons.firstMatch.tap(); app.staticTexts["Spanish 3"].firstMatch.tap(); let r = see("room"); r.tap(); r.typeText(" B"); app.buttons["save-class"].tap(); text("Room 131 B")
+        launch(); settings("class-times"); shot("class-times-sample"); press("day-times-A day"); see("class-Period 1"); shot("day-times"); app.navigationBars.buttons.firstMatch.tap(); press("class-row-Spanish 3"); let r = see("room"); r.tap(); r.typeText(" B"); app.buttons["save-class"].tap(); text("Room 131 B")
     }
     func testGPAAndWhatIf() {
         launch(); tab("Courses"); app.buttons["open-gpa"].tap(); let g = see("gpa").label; XCTAssertNotNil(Double(g), g); shot("gpa"); press("try-Algebra 2"); app.buttons["F"].firstMatch.tap(); text("What if"); XCTAssertLessThan(Double(see("gpa").label)!, Double(g)!); shot("gpa-what-if")

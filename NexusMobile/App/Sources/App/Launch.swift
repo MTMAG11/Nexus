@@ -9,6 +9,7 @@ import Foundation
 ///   -folder <path>    a sync folder that needs no picking        -theme <id>
 ///   -show appearance  that screen alone, for pictures and measurements
 ///   -liveclass <minutes>  an invented class on the Lock Screen with so long to go
+///   -appleevent <title>  invented events in the simulator's own calendar, once access is given
 ///   -schoolsearch <URL>    where the school search asks               -signin-report   see SignInReport
 enum Launch {
     static func value(_ name: String) -> String? {

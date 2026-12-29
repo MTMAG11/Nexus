@@ -6,7 +6,7 @@ import NexusCore
 import NexusNativeMessaging
 
 enum Section: String, CaseIterable, Identifiable {
-    case dashboard = "Today", schedule = "Schedule", calendar = "Calendar", tasks = "Tasks", school = "Courses", projects = "Projects", inbox = "Needs attention", settings = "Settings"
+    case dashboard = "Today", schedule = "Schedule", calendar = "Calendar", tasks = "Tasks", school = "Courses", grades = "Grades", projects = "Projects", inbox = "Needs attention", settings = "Settings"
     var id: String { rawValue }
     var icon: String {
         switch self {
@@ -15,6 +15,7 @@ enum Section: String, CaseIterable, Identifiable {
         case .calendar: return "calendar"
         case .tasks: return "checklist"
         case .school: return "graduationcap"
+        case .grades: return "chart.xyaxis.line"
         case .projects: return "square.stack.3d.up"
         case .inbox: return "tray"
         case .settings: return "gearshape"
@@ -27,6 +28,7 @@ enum Section: String, CaseIterable, Identifiable {
         case .calendar: return .red
         case .tasks: return Theme.warm
         case .school: return Theme.accent
+        case .grades: return Theme.moss
         case .projects: return Theme.violet
         case .inbox: return Theme.rose
         case .settings: return .secondary
@@ -132,6 +134,8 @@ final class AppModel {
     /// Grades the student chose to show here from Nexus Extension: read only, kept apart from the database.
     var grades: GradeSnapshot?
     var gradesRevision = 0
+    /// Covered on this Mac's screen only (the eye). Nothing about reading, keeping or sharing them follows from it.
+    var gradesHidden = UserDefaults.standard.bool(forKey: "gradesHidden") { didSet { UserDefaults.standard.set(gradesHidden, forKey: "gradesHidden") } }
     var statusMessage: String?
     var calendarMode = CalendarMode.week
     var calendarDate = Date()
@@ -149,7 +153,10 @@ final class AppModel {
     var showPlanning = false
     /// A half-finished timetable setup, kept so closing the window does not lose it.
     var setupPlan: SetupPlan?
+    var showReport = false
     var setupStep = 0
+    /// The school whose timetable the setup starts from: its days and bells are known, so only the classes are asked for.
+    var setupSchool: String?
     var timetableSheet: TimetableSheet?
     var selectedProjectID: UUID?
     var selectedCourseID: UUID?
@@ -395,13 +402,7 @@ final class AppModel {
         var calendar = Calendar.current
         calendar.timeZone = zone ?? schoolZone
         let device = TimeZone.current, shown = calendar.timeZone
-        var external = externalEvents(from: from.addingTimeInterval(shown == device ? 0 : -86400), to: to.addingTimeInterval(shown == device ? 0 : 86400))
-        // Apple gives an all-day event as this Mac's midnights. It is a date, so it is the same date on any clock.
-        for i in external.indices where external[i].allDay {
-            let first = LocalDate(external[i].start, zone: device), last = LocalDate(max(external[i].start, external[i].end.addingTimeInterval(-1)), zone: device)
-            external[i].start = first.instant(minute: 0, in: shown)
-            external[i].end = last.adding(days: 1).instant(minute: 0, in: shown)
-        }
+        let external = externalEvents(from: from.addingTimeInterval(shown == device ? 0 : -86400), to: to.addingTimeInterval(shown == device ? 0 : 86400)).map { $0.onClock(shown, device: device) }
         return Agenda.items(data, external: external, from: from, to: to, calendar: calendar)
     }
 
@@ -465,6 +466,15 @@ final class AppModel {
         case .priorityToday: (name, message) = ("Change Priority", nil)
         }
         perform(name, announce: message) { AssignmentActions.apply(change, to: ids, in: &$0) }
+    }
+
+    // MARK: Prioritized
+    func isStarred(_ day: Date?) -> Bool { Star.isOn(day, now: now, zone: schoolZone) }
+    private var starDay: Date { LocalDate(now, zone: schoolZone).instant(minute: 12 * 60, in: schoolZone) }
+    func star(_ ids: Set<UUID>, _ on: Bool) { bulk(.priorityToday(on ? starDay : nil), ids) }
+    func star(task id: UUID, _ on: Bool) {
+        let day = on ? starDay : nil
+        perform("Change Priority") { d in if let i = d.tasks.firstIndex(where: { $0.id == id }) { d.tasks[i].priorityDay = day } }
     }
 
     /// The zone that matches the times Schoology itself has shown, while none is set.

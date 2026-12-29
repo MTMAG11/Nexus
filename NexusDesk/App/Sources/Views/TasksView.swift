@@ -62,6 +62,10 @@ struct TasksView: View {
 
     /// When an entry is due, in words a person uses: the groups of the list.
     private func bucket(_ e: Entry) -> (rank: Int, title: String) {
+        switch e {
+        case .task(let t): if !t.isCompleted, model.isStarred(t.priorityDay) { return (-1, "Prioritized") }
+        case .work(let a): if model.isStarred(a.priorityDay), ![.settled, .done].contains(a.standing(now: model.now, calendar: model.schoolCalendar)) { return (-1, "Prioritized") }
+        }
         if case .work(let a) = e { switch a.standing(now: model.now, calendar: model.schoolCalendar) { case .missing, .overdue: return (0, "Overdue"); case .unknown: return (7, "Check status"); case .settled: return (8, "Handed in"); case .open, .done: break } }
         guard let due = e.due else { return (6, "No date") }
         let overdue: Bool = { switch e { case .task(let t): return t.isOverdue(now: model.now, calendar: model.schoolCalendar); case .work(let a): return a.isOverdue(now: model.now, calendar: model.schoolCalendar) } }()

@@ -4,14 +4,17 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-29, afternoon, with extension 1.4.18, build 67 (not on the phone, which has 66) and the private beta of Windows and Android, on `main`.
+Last updated: 2026-12-29, evening, with extension 1.4.20, Mobile 0.9.0 and Desk 1.5.0 as build 68 (the phone still has 66), and the private beta of Windows and Android, on `main`.
 
 ## State
 
 - **`main` is the only branch**, and holds everything (owner, 2026-12-28). `feature/mobile-alpha` was merged and deleted, its worktree removed. Work that must not reach the owner's daily extension half done gets a short-lived worktree.
 - **Nothing is published, tagged or distributed.** The first public release will be **Extension 1.5.0**, before Desk and Mobile and without waiting for them. The number is given when the owner says so, not before.
-- **Versions in development:** extension 1.4.18 (manifest 1.9.25); Desk 1.5.0 and Mobile 0.8.8, one build counter (67). Before a build goes on a device: `scripts/version.py build "why"` (installing on the phone ends its sign-in; one touch on the Google account brings it back). `docs/versioning.md`.
-- **School timetables to start from** live in `PRESETS` of `src/core/timetable.js`. UPrep's dates are those of 2026-27: ask for the next year's in summer 2027. **The owner will give the schedule of the January intensive** when school is back; until then January 4 to 22 (dates assumed) is a named break without classes. This change is newer than the 1.4.18 package.
+- **Versions in development:** extension 1.4.20 (manifest 1.9.27); Desk 1.5.0 and Mobile 0.9.0, one build counter (68). Before a build goes on a device: `scripts/version.py build "why"` (installing on the phone ends its sign-in; one touch on the Google account brings it back). `docs/versioning.md`.
+- **School timetables to start from** live in `PRESETS` of `src/core/timetable.js`. UPrep's dates are those of 2026-27: ask for the next year's in summer 2027. **The owner will give the schedule of the January intensive** when school is back; until then January 4 to 22 (dates assumed) is a named break without classes.
+- **Extension 1.4.20 is the package for testers** (`beta-builds/`). 1.4.18 and 1.4.19 lose what is typed into the school schedule on Schoology's own page: do not hand them out.
+- **Grades hidden** is a matter of the screen and of one device (`settings.grades.hidden`; `gradesHidden` on Mac and phone): nothing read, kept or shared changes. **The star** is one thing everywhere (`star` in `sync.md`), shown as Prioritized.
+- **Apple's Calendar on the phone** is only shown (`AppleCalendar.swift`), chosen per account on this phone, never kept, shared or backed up. **Bookmarks** on the phone are in its data and backups, not shared with the extension's.
 - **Windows and Android are in a private beta** (numbers of their own: `versioning.md`). Both draw what the shared engine `NexusHost` answers. Android reads Schoology itself; Windows reads it through the extension it brings along. Android was used in an emulator against an invented school; Windows ran on GitHub's server. **Neither was ever on a physical device, and nobody has signed in to a real school on Android.**
   **On Windows never make a `DateFormatter` except by `DateFormatter.on`** (`ZonedFormatter.swift`). A package for a tester: raise both numbers, `scripts/android-app.sh beta`, push, wait for a green "Nexus for Windows", `scripts/beta.sh <run id>`. The key of the Android betas is in `~/.nexus-signing`, outside the repository: without it no beta can be updated.
 - **Before the store:** `NexusExtension/store/release-checklist.md` says what is done and what only the owner can do. The store gives its own extension ID; Desk answers exact IDs only (`BridgeHost.callers`).
@@ -57,13 +60,14 @@ Last updated: 2026-12-29, afternoon, with extension 1.4.18, build 67 (not on the
 - **Nexus One, seen 2026-12-28, build 66, after the consolidation:** sign-in in one touch, every tab, Schoology's pages, Appearance (all tabs, a theme tried), a dark icon, the Dynamic Island with a running timer, a reminder on time.
 - **Not seen:** a real school day's classes in the Dynamic Island (school is out), a medium widget and the Lock Screen ones, Siri by voice, a second real account, the camera, app icons on the Home Screen in Clear and Tinted (all 40 rendered with Apple's own tool, readable), offline on the phone (only in the simulator), background refresh, battery over a day, VoiceOver by ear.
   **What is left is one short list at the end of `phone-session.md`;** most of it waits for the owner's passcode (`scripts/device.sh home`).
-- **Never tried, on purpose:** handing in work, posting.
+- **Never tried on a real school, on purpose:** handing in work, posting. At the invented school words and a picture are handed in and arrive whole (`testHandingInWordsAndAFile`).
 - A Google school asks for one touch after the app was fully closed. Schoology's session is a cookie without a date; `WebStores` holds each account's store while the app runs. Never make a `WKWebsiteDataStore(forIdentifier:)` elsewhere: letting go of
   the last one signs the student out.
 - Over Wi-Fi the phone answers for about a minute at a time, while unlocked. Longer work: a cable.
 
 ## Rules that are easy to break
 
+- **In the extension take a field's value before waiting for anything.** On Schoology's page Nexus lives in a shadow root, and there an event forgets its field once it is handled. The extension's own page does not show it, so test forms on Schoology's page too.
 - **An ordinary Schoology page does not hold the workspace** (1.4.16). Code in `src/page/` that uses a screen calls `load('screens')` or `load('report')` first; what every page needs lives in `kit.js`, `picture.js`, `settings.js`. The lists are the manifest's own `content_scripts`; `page.js` stays last. `tests/e2e/parts.py`.
 - Waiting with a redraw (`NexusUtil.gather`) is never for a change of account: `accountMoved`.
 - Desk hears of files through `FolderNews`; there is no timer to fall back on except the slow one in `beat()`.
@@ -116,13 +120,13 @@ Last updated: 2026-12-29, afternoon, with extension 1.4.18, build 67 (not on the
   owner. The layout verifies itself at run time (`data-nx-wi-layout`) and pins the panel to the window if it is not beside the
   report.
 - Native card drag-and-drop cannot be driven by synthetic input in headless Chrome; covered by drop tests only.
-- Builds are ad-hoc signed (no hardened runtime or notarization); Web Store copy would need its own ID taught to the app
+- Builds are ad-hoc signed; the copy to give away is prepared by `NexusDesk/scripts/package.sh` and waits for a certificate (`NexusDesk/docs/release.md`); Web Store copy would need its own ID taught to the app
   (`docs/audit-1.4.1.md`, `NexusExtension/store/release-checklist.md`). `SWIFT_VERSION = 5.0`; Desk's large SwiftUI files
   and `AppModel` are unsplit.
 - Real Chrome plus a real Schoology account can only be exercised by the owner.
 - iPhone: a note edited on two devices while apart keeps the later text only. Sharing goes through a folder; iCloud's own database is not built (it needs a paid Apple membership).
 - In released builds only, fixed on the branch: Desk's Settings > General > "Text beside the icon" freezes Desk. Leave it at none until a Desk with the fix is installed.
-- iPhone icons cost about 2 MB each whatever is drawn (Apple stores flattened copies beside the layers): 40 make the app some 90 MB larger. The Mac shows a chosen icon only while Desk is open.
+- iPhone icons cost about 2 MB each whatever is drawn (Apple stores flattened copies beside the layers): 40 make the app some 90 MB larger. Flat pictures, plain colors and iOS 27 only were tried: no real gain (`app-review.md`). The Mac shows a chosen icon only while Desk is open.
 - A free Apple account's signature lasts seven days: what was installed on 2026-12-25 stops opening on 2027-01-01 until it is installed again. The data stays.
 - The phone accepts three apps of such an account, and the account ten new identities a week (`device.sh home` therefore reuses one).
 - Switching accounts drops what was snoozed in the first; its planned reminders come back with it.
@@ -131,7 +135,7 @@ Last updated: 2026-12-29, afternoon, with extension 1.4.18, build 67 (not on the
 ## Waiting for the owner
 
 - **The beta for Windows and Android:** sending it. **A copy of `~/.nexus-signing`** somewhere safe. The first sign-in on a real Android phone tells whether a school that uses Google can be read there. Then signing for Windows; the Widgets board and a quiet SmartScreen depend on it.
-- **The phone:** the list at the end of `phone-session.md`; the passcode, once, for `scripts/device.sh home`.
+- **The phone:** build 68, then the new things on it (`phone-session.md`, "New in build 68"); the list at the end of `phone-session.md`; the passcode, once, for `scripts/device.sh home`.
 - **Before any store:** the name "Nexus", Schoology's terms and a licence for the repository (`licensing.md`); a support address, a statement on age and schools, a place for `Website/` (built, never deployed; `Website/build.py --release` refuses while something is missing).
 - Chrome Web Store: `NexusExtension/store/release-checklist.md`. App Store: a paid membership and what reviewers are shown (`app-review.md`).
 - Tab-key navigation in Desk with System Settings > Keyboard > Keyboard navigation on.

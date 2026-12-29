@@ -71,6 +71,12 @@ final class OneTests: PhoneCase {
         XCTAssertEqual((c["gradeHistory"] as? [Any])?.count, 0, "erased in the app is erased here too")
     }
 
+    /// One eye for the whole app: what is covered in Nexus is covered in the Schoology tab, and shown again there it is shown in Nexus.
+    func testGradesCoveredInBoth() {
+        enter(); tab("Courses"); press("grade-eye"); XCTAssertEqual(el("grade-eye").label, "Show grades"); tab("Schoology"); web("World History", 25); more("Grades"); web("Show grades", 25); shot("covered-inside")
+        app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Show grades'")).firstMatch.tap(); web("Hide grades", 15); tab("Courses"); expect("shown again in Nexus too") { self.el("grade-eye").label == "Hide grades" }
+    }
+
     /// What Enhanced Schoology saved is brought in: every value of it, beside what is here already, once however often it is done.
     func testBringsInWhatEnhancedSaved() throws {
         let day = 1_760_000_000_000.0, letters = ["A", "A-", "B+", "B"]

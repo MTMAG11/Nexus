@@ -10,7 +10,7 @@ if [ ! -f App/Resources/AppIcon.icns ]; then
   iconutil -c icns build/AppIcon.iconset -o App/Resources/AppIcon.icns
 fi
 xcodebuild -workspace ../Nexus.xcworkspace -scheme NexusDesk -configuration Release \
-  -derivedDataPath build/DerivedData -destination 'platform=macOS' -quiet build
+  -derivedDataPath build/DerivedData -destination "${UNIVERSAL:+generic/}platform=macOS" -quiet build      # UNIVERSAL=1: for Macs with Intel too
 APP="build/DerivedData/Build/Products/Release/Nexus Desk.app"
 codesign --verify --deep --strict "$APP"
 echo "Built: $APP ($(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist"), build $(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Contents/Info.plist"))"

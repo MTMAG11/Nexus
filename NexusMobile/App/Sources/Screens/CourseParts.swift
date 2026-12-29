@@ -23,7 +23,7 @@ struct CourseGrades: View {
         let g = model.grade(course), report = live.page?.course
         if refused, g == nil {
             VStack(spacing: 10) { Text("Grades are not read on this phone.").foregroundStyle(look.quiet); Button("Read my grades") { model.setGrades(true); Task { await load(true) } }.buttonStyle(.bordered) }.frame(maxWidth: .infinity).padding(.vertical, 20)
-        } else {
+        } else if model.gradesHidden { GradesCovered() } else {
             VStack(alignment: .leading, spacing: 16) {
                 if g != nil || report?.grade.isEmpty == false { top(g, report) }
                 PageState(problem: live.problem, at: live.at, isLoading: live.isLoading, isEmpty: report == nil)
@@ -63,6 +63,7 @@ struct CourseGrades: View {
                         if !letter.isEmpty, pct != nil { Text(shown(pct)).monospacedDigit().foregroundStyle(look.quiet).accessibilityLabel("\(shown(pct).dropLast()) percent") }
                     }
                     if !type.isAccessibilitySize { Spacer() }
+                    GradeEye().foregroundStyle(look.quiet)
                     if report?.periods.contains(where: { !$0.categories.isEmpty || !$0.items.isEmpty }) == true {
                         Button(trying ? "Done" : "What if") { withAnimation(.snappy) { trying.toggle(); if !trying { entries = [:] } } }.buttonStyle(.bordered).tint(look.accent).accessibilityIdentifier("what-if")
                     }

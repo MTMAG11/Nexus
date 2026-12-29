@@ -68,6 +68,10 @@
 		843314B3E5AFC0F48C05C3C8 /* DeviceSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = C95B2961EDD18CAD0ADD60DC /* DeviceSync.swift */; };
 		8599A29D933C02D58A48CBDC /* SchoolDaysSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBA8474CAEBD0FC1267BD844 /* SchoolDaysSheet.swift */; };
 		A7A7000000000000000000A1 /* NexusArt in Frameworks */ = {isa = PBXBuildFile; productRef = A7A7000000000000000000A2 /* NexusArt */; };
+		A7A70000000000000000B001 /* util.js in Resources */ = {isa = PBXBuildFile; fileRef = A7A70000000000000000B000 /* util.js */; };
+		A7A70000000000000000B003 /* grades.js in Resources */ = {isa = PBXBuildFile; fileRef = A7A70000000000000000B002 /* grades.js */; };
+		A7A70000000000000000B005 /* gpa.js in Resources */ = {isa = PBXBuildFile; fileRef = A7A70000000000000000B004 /* gpa.js */; };
+		A7A70000000000000000B015 /* timetable.js in Resources */ = {isa = PBXBuildFile; fileRef = A7A70000000000000000B014 /* timetable.js */; };
 		A7A7000000000000000000A4 /* pixel in Resources */ = {isa = PBXBuildFile; fileRef = A7A7000000000000000000A3 /* pixel */; };
 		AA2460F6BFA3BB134EFBADC0 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3026E8ED606B8D5D96DC0D34 /* LibraryView.swift */; };
 		D5ED454A00D1135174746461 /* MacWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45BF584183207265D1943FB6 /* MacWidgets.swift */; };
@@ -79,6 +83,8 @@
 		F3E5D3F4B082D0D6AC42B744 /* DockIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5CD7A49546964C1535F0C7 /* DockIcon.swift */; };
 		17CF9FF004E5E3CAC63A8E9E /* IconGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72492F268034A3D12F6E05F4 /* IconGallery.swift */; };
 		C4E9F39D25CABB02A463990D /* ZonePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EA62D104345D2ECCDFEBF12 /* ZonePicker.swift */; };
+		A7ED8D039D0117695FEEC708 /* GradesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27B7997E9F57AEE5CF416FC4 /* GradesView.swift */; };
+		30300140E5AACF5300603CE8 /* ReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8F6C417F257742F02BFBEA2 /* ReportView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -185,6 +191,10 @@
 		F1A4AA215E13C969B38595F1 /* CalendarCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarCheck.swift; sourceTree = "<group>"; };
 		C95B2961EDD18CAD0ADD60DC /* DeviceSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceSync.swift; sourceTree = "<group>"; };
 		CBA8474CAEBD0FC1267BD844 /* SchoolDaysSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchoolDaysSheet.swift; sourceTree = "<group>"; };
+		A7A70000000000000000B000 /* util.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = util.js; path = ../NexusExtension/src/core/util.js; sourceTree = SOURCE_ROOT; };
+		A7A70000000000000000B002 /* grades.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = grades.js; path = ../NexusExtension/src/core/grades.js; sourceTree = SOURCE_ROOT; };
+		A7A70000000000000000B004 /* gpa.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = gpa.js; path = ../NexusExtension/src/core/gpa.js; sourceTree = SOURCE_ROOT; };
+		A7A70000000000000000B014 /* timetable.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = timetable.js; path = ../NexusExtension/src/core/timetable.js; sourceTree = SOURCE_ROOT; };
 		A7A7000000000000000000A3 /* pixel */ = {isa = PBXFileReference; lastKnownFileType = folder; name = pixel; path = ../NexusExtension/src/media/pixel; sourceTree = SOURCE_ROOT; };
 		3026E8ED606B8D5D96DC0D34 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
 		45BF584183207265D1943FB6 /* MacWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacWidgets.swift; sourceTree = "<group>"; };
@@ -197,6 +207,8 @@
 		7E5CD7A49546964C1535F0C7 /* DockIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DockIcon.swift; sourceTree = "<group>"; };
 		72492F268034A3D12F6E05F4 /* IconGallery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IconGallery.swift; sourceTree = "<group>"; };
 		6EA62D104345D2ECCDFEBF12 /* ZonePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZonePicker.swift; sourceTree = "<group>"; };
+		27B7997E9F57AEE5CF416FC4 /* GradesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GradesView.swift; sourceTree = "<group>"; };
+		A8F6C417F257742F02BFBEA2 /* ReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -272,6 +284,10 @@
 			isa = PBXGroup;
 			children = (
 				CA620C8DE4F3682E72272705 /* AppIcon.icns */,
+				A7A70000000000000000B000 /* util.js */,
+				A7A70000000000000000B002 /* grades.js */,
+				A7A70000000000000000B004 /* gpa.js */,
+				A7A70000000000000000B014 /* timetable.js */,
 				A7A7000000000000000000A3 /* pixel */,
 			);
 			name = Resources;
@@ -293,6 +309,8 @@
 		C49919BCB3EC4F95F5170381 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				A8F6C417F257742F02BFBEA2 /* ReportView.swift */,
+				27B7997E9F57AEE5CF416FC4 /* GradesView.swift */,
 				6EA62D104345D2ECCDFEBF12 /* ZonePicker.swift */,
 				72492F268034A3D12F6E05F4 /* IconGallery.swift */,
 				10B2E0A9FE9D7543FAA144F3 /* FocusView.swift */,
@@ -506,6 +524,10 @@
 			buildActionMask = 2147483647;
 			files = (
 				B5F30CD7A7F26DB13B5D40FD /* AppIcon.icns in Resources */,
+				A7A70000000000000000B001 /* util.js in Resources */,
+				A7A70000000000000000B003 /* grades.js in Resources */,
+				A7A70000000000000000B005 /* gpa.js in Resources */,
+				A7A70000000000000000B015 /* timetable.js in Resources */,
 				A7A7000000000000000000A4 /* pixel in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -554,6 +576,8 @@
 				F3E5D3F4B082D0D6AC42B744 /* DockIcon.swift in Sources */,
 				17CF9FF004E5E3CAC63A8E9E /* IconGallery.swift in Sources */,
 				C4E9F39D25CABB02A463990D /* ZonePicker.swift in Sources */,
+				A7ED8D039D0117695FEEC708 /* GradesView.swift in Sources */,
+				30300140E5AACF5300603CE8 /* ReportView.swift in Sources */,
 				340B0017472377F60183496E /* NexusDeskApp.swift in Sources */,
 				EFC9476AB7E2666D5B2F292A /* NotificationService.swift in Sources */,
 				A730C0F40FFAC0D227A06F8D /* OnboardingView.swift in Sources */,

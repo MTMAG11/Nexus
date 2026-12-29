@@ -37,6 +37,9 @@ final class WorkListTests: XCTestCase {
         let g = names(WorkList.groups(WorkList.items(d, now: later, calendar: calendar), now: later, calendar: calendar))
         XCTAssertEqual(g["Prioritized"], ["Lab"]); XCTAssertEqual(g["Handed in"], ["Handed"])
         XCTAssertEqual(g.values.flatMap { $0 }.filter { $0 == "Lab" }.count, 1, "listed once")
+        // Desk's list of a course's work says the same.
+        let desk = AssignmentGroup.make(d.assignments, filter: .open, now: later, calendar: calendar)
+        XCTAssertEqual(desk.first?.kind, .starred); XCTAssertEqual(desk.first?.items.map(\.title), ["Lab"]); XCTAssertEqual(desk.flatMap(\.items).filter { $0.title == "Lab" }.count, 1)
     }
     func testSearchFindsTheCourseByItsNickname() {
         let items = WorkList.items(data(), now: now, calendar: calendar)

@@ -215,6 +215,17 @@ public struct Timetable: Record {
     public func activity(_ id: UUID?) -> TimetableActivity? { id.flatMap { id in activities.first { $0.id == id } } }
     public func schoolClass(_ id: UUID?) -> SchoolClass? { id.flatMap { id in classes.first { $0.id == id } } }
     public var rotationLength: Int { max(1, rotationDays.count) }
+    /// The entry of the same day that shares time with this one.
+    public func clash(_ b: TimetableBlock, in day: [TimetableBlock]) -> TimetableBlock? { day.first { $0.id != b.id && $0.startMinute < b.endMinute && b.startMinute < $0.endMinute } }
+    /// What an entry is called: its class, or its period's, or itself.
+    public func title(_ b: TimetableBlock) -> String { schoolClass(b.classID ?? period(b.period)?.classID)?.name ?? b.label }
+    /// The course that meets in a period, on every day that has it. A class that already stands for the course is used again.
+    public mutating func assign(_ course: Course?, to label: String) {
+        guard let i = periods.firstIndex(where: { $0.label == label }) else { return }
+        guard let course else { periods[i].classID = nil; return }
+        if let c = classes.first(where: { $0.courseID == course.id }) { periods[i].classID = c.id; return }
+        var c = SchoolClass(name: course.nickname ?? course.name, colorHex: course.colorHex); c.courseID = course.id; classes.append(c); periods[i].classID = c.id
+    }
     public func contains(_ date: LocalDate) -> Bool { date >= start && (end.map { date <= $0 } ?? true) }
     public static func weeklyKey(week: Int, weekday: Int) -> String { "\(week)-\(weekday)" }
 }

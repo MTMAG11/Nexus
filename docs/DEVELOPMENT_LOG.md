@@ -1001,3 +1001,19 @@ Prompt: "I have a friend who uses both Windows and Android daily and is willing 
 - **Not on any physical Windows computer or Android phone, and no real school was signed in to on Android.** That, not a list of features, is why it is 0.5.0 and not 0.9.0.
 - **One iPhone unit test failed on GitHub** and had passed here: it waited 100 seconds for WebKit to take away a store that Nexus had already emptied. Seen on a busy machine on 2026-12-28 too. It now checks what Nexus promises: emptied at once, and gone or noted for the next launch.
 - Owner feedback: none recorded yet.
+
+### 2026-12-29, testers' feedback on the extension, then the Mac and iPhone   (agent: Claude Code, Claude Opus 5.6)
+Prompt: "Students don't necessarily want everyone around them in class seeing their grades on the homepage [...] star assignments [...] Prioritized [...] Schoology Plus [...] Keep this a focused update", then "close the remaining Apple app feature gaps and move both products toward release readiness, not introduce unnecessary features" (shortened)
+- **Extension 1.4.19:** one eye covers every grade on screen, a star puts work under Prioritized, panels can be moved from Home, the welcome names Schoology Plus. Covering is visual only: reading, history and sharing go on.
+- **Extension 1.4.20, a bug of 1.4.18 found by the audit:** what was typed into the school schedule on Schoology's own page was silently lost. Nexus lives in a shadow root there, and an event forgets its field while the change waits for storage. The test had only used the extension's own page. It now uses both, fails on the old code, and a static check refuses the pattern.
+- **Mac and iPhone:** grade history, GPA and what-if on the Mac; Apple Calendar shown on the iPhone; bookmarks; covering grades and Prioritized on both; school timetables to start from; reporting a problem. On the iPhone one eye serves Nexus and the extension inside it.
+- **Handing in** was tried only at the invented school: words and a picture arrive whole.
+- **Staying signed in:** nothing more can be done properly. The school decides how long a session lasts, and Schoology's ends when the app is closed for good.
+- **Camera and microphone:** the hand-in page can record a video, and iOS ends an app that asks for the microphone without saying why. The text was missing. Reasoned, not seen: a simulator has no camera.
+- **Icons:** three cheaper ways to store them were measured and none was worth it, so all 40 stay.
+- **Backups:** bookmarks in an altered backup were not checked before being restored. They are now.
+- **Class times on the iPhone:** a class was only copied in when the schedule was made, so a course that came later, or a class of a student without Schoology, could be put in no period. Both can be chosen or added now. Found by looking at a picture of a passing test.
+- **The Mac app can be packaged for others** by `NexusDesk/scripts/package.sh`, rehearsed without a certificate: there is none on this Mac.
+- **On the Mac, in simulators:** 692 shared tests and Desk's 5; the iPhone's 62 units and its screens in groups: looks 21 of 21, courses 13 of 13, work and settings 28 of 29, school and calendar 12 of 13. Both failures were the new work's: a test pressed the new list of periods instead of the class below it, and the label for VoiceOver had become "95 percent". Corrected, run again, passed. The app with Schoology inside: 13 of 13. The extension: 1,714 checks, 14 real-Chrome scripts, upgrades from 35 betas.
+- **Not on the owner's iPhone:** it was away. What to look at there is in `phone-session.md`.
+- Owner feedback: none recorded yet.

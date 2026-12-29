@@ -29,6 +29,7 @@ struct CoursesScreen: View {
                 if let host = model.data.syncLink?.account.host { HStack(spacing: 8) { ForEach([("Groups", "person.3", "groups"), ("Resources", "tray.full", "resources")], id: \.2) { t in
                     Button { if let u = URL(string: "https://\(host)/\(t.2)") { page = model.schoolLink(u, title: t.0) } } label: { Label(t.0, systemImage: t.1).font(.subheadline).foregroundStyle(look.quiet).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityIdentifier("open-\(t.2)")
                 } }.padding(.horizontal, 16) }
+                if !model.bookmarks.isEmpty { NavigationLink(value: BookmarksPlace()) { Label("Bookmarks", systemImage: "bookmark").font(.subheadline).foregroundStyle(look.quiet).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityIdentifier("open-bookmarks") }
                 let hidden = model.data.courses.filter { $0.hidden == true && !$0.archived }
                 if !hidden.isEmpty { Menu("\(hidden.count) hidden") { ForEach(hidden) { c in Button("Show \(c.nickname ?? c.name)") { withAnimation { edit(c) { $0.hidden = nil } } } } }.font(.footnote).frame(minHeight: 44) }
             }
@@ -38,7 +39,7 @@ struct CoursesScreen: View {
             .refreshable { await Task { await model.readSchoology() }.value }      // its own: leaving the page does not stop it
             .screen(look).navigationTitle("Courses").navigationBarTitleDisplayMode(.inline).workDestinations()
             .searchable(text: $query, prompt: "Find a file, link or folder")
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { NavigationLink("GPA") { GPAScreen() }.foregroundStyle(look.ink).accessibilityIdentifier("open-gpa") } }
+            .toolbar { if !model.grades.isEmpty { ToolbarItem(placement: .topBarTrailing) { GradeEye().foregroundStyle(look.ink) } }; ToolbarItem(placement: .topBarTrailing) { NavigationLink("GPA") { GPAScreen() }.foregroundStyle(look.ink).accessibilityIdentifier("open-gpa") } }
             // One course is not another: without an identity of its own, a course opened over a course kept the first one's folders (2026-12-27).
             .navigationDestination(for: UUID.self) { CourseScreen(id: $0).id($0) }
         }
@@ -63,7 +64,7 @@ private struct CourseCard: View {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text([course.icon, course.nickname ?? course.name].compactMap { $0 }.joined(separator: " ")).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
                         Spacer(minLength: 2)
-                        if let g = model.grade(course) { Text(g.letter.isEmpty ? g.pct.map { String(format: "%.0f%%", $0) } ?? "" : g.letter).font(.subheadline.weight(.semibold)).monospacedDigit() }
+                        if let g = model.grade(course) { Text(model.gradesHidden ? "•••" : g.letter.isEmpty ? g.pct.map { String(format: "%.0f%%", $0) } ?? "" : g.letter).accessibilityLabel(model.gradesHidden ? "grade hidden" : g.letter.isEmpty ? g.pct.map { String(format: "%.0f%%", $0) } ?? "" : g.letter).font(.subheadline.weight(.semibold)).monospacedDigit() }
                     }
                     if isBusy { Text(next.map { [$0.title, Due.text($0, today: model.today, clock: model.clock).lowercasedFirst].filter { !$0.isEmpty }.joined(separator: ", ") } ?? "Nothing due").font(.footnote).foregroundStyle(look.quiet).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading) }
                 }

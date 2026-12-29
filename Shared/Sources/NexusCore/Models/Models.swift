@@ -583,6 +583,19 @@ public struct CourseSections: Codable, Hashable, Sendable {
     public mutating func arrange(_ keys: [String]) { pinned = keys.filter(pinned.contains) + pinned.filter { !keys.contains($0) }; order = keys + order.filter { !keys.contains($0) } }
 }
 
+/// A file, link, page or folder of a course, kept at hand by the student.
+public struct Bookmark: Codable, Hashable, Identifiable, Sendable {
+    public static let limit = 600
+    public var id: String, title: String, url: String, kind: String, courseID: UUID?
+    /// The course's number at the school, and the folder's, where it is one.
+    public var school: String, folder: String?, color: String?, path: [String], addedAt: Date
+    public init(id: String, title: String, url: String, kind: String, courseID: UUID?, school: String, folder: String?, color: String?, path: [String], addedAt: Date) {
+        self.id = id; self.title = title; self.url = url; self.kind = kind; self.courseID = courseID; self.school = school; self.folder = folder; self.color = color; self.path = path; self.addedAt = addedAt
+    }
+    /// The same thing is one bookmark, wherever it was found.
+    public static func id(_ url: String, folder: String?, school: String) -> String { folder.map { "folder/\(school)/\($0)" } ?? url }
+}
+
 public struct Preferences: Record {
     public static let fixedID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
     public var id = Preferences.fixedID
@@ -594,6 +607,8 @@ public struct Preferences: Record {
     public var schoolTimeZoneGuessed: Bool?
     /// How the student arranged the sections of a course, the same in every course. Materials and Grades always come first.
     public var courseSections: CourseSections?
+    /// Course materials kept at hand, newest first.
+    public var bookmarks: [Bookmark]?
     /// Breaks the student was asked about and said no to, such as "Winter break 2026". Nil until then.
     public var breaksRefused: [String]?
     /// When the zone was chosen, so the last choice made on any of the student's devices counts.

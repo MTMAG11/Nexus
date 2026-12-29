@@ -4,7 +4,9 @@ Beta packages are built locally, kept in `beta-builds/` (not in Git) and not pub
 
 ## 1.4.20, 2026-12-29 (manifest 1.9.27), beta package, not released
 
-PACKAGE
+Package: `beta-builds/Nexus-Extension-1.4.20-beta.zip` from commit `9286f80`, 7,411,960 bytes,
+SHA-256 `07545f97588007a2b9673aa5fc675bc169b22938dfd391e12f685d7a3c0b761b`. Every file is the commit's. Manifest key kept, no new permission. Not published or distributed.
+On these files: the suite (1,714 checks), `audit.py` (969 screens, 635 controls pressed, 0 findings), all fourteen real Chrome scripts, three of them with a Release build of Desk 1.5.0 (68), and upgrades from all 35 earlier betas, 0 failures. Not run: the owner's own Chrome.
 
 - **What is typed into the school schedule is kept again.** In Settings opened on Schoology's own page, a class's name, room and colour, the schedule's name, its dates and the rule for days off were lost without a word in 1.4.18 and 1.4.19: the change waits for storage, and by then the browser had let go of the field. The extension's own page was not affected, which is why its test passed. `schedule_edit.py` now does the same on Schoology's page, and a static check refuses that way of writing it.
 - In the welcome, in Settings and in the backup's questions, a choice stands beside its words. Longer words had pushed the round buttons onto a line of their own, in the middle. Seen when the second step of the welcome was looked at with and without Schoology Plus.

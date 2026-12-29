@@ -66,8 +66,12 @@ struct WorkRow: View {
                 .accessibilityLabel(entry.isDone ? "Mark not done: \(entry.title)" : "Mark done: \(entry.title)").accessibilityIdentifier("tick-\(entry.title)")
             Group { if let beside { Button { beside(entry.id) } label: { label(course, color, due).contentShape(Rectangle()) } } else { NavigationLink(value: entry.id) { label(course, color, due).contentShape(Rectangle()) } } }      // the space between the words is part of the row
             .buttonStyle(.plain).accessibilityIdentifier("row-\(entry.title)")
+            if !entry.isDone, !entry.isSettled, !type.isAccessibilitySize {
+                Button { withAnimation(.snappy(duration: 0.24)) { model.setStar(entry.id, !entry.isStarred) } } label: { Image(systemName: entry.isStarred ? "star.fill" : "star").font(.footnote).foregroundStyle(entry.isStarred ? look.warning : look.quiet.opacity(0.55)).frame(width: 40, height: 44).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).accessibilityLabel(entry.isStarred ? "Remove from Prioritized: \(entry.title)" : "Prioritize: \(entry.title)").accessibilityIdentifier("star-\(entry.title)")
+            }
         }
-        .padding(.vertical, 5).padding(.trailing, 14).padding(.leading, 4)
+        .padding(.vertical, 5).padding(.trailing, entry.isDone || entry.isSettled || type.isAccessibilitySize ? 14 : 2).padding(.leading, 4)
         .contentShape(Rectangle())
         .contextMenu { WorkMenu(entry: entry) }
         }
@@ -76,7 +80,7 @@ struct WorkRow: View {
         let words = VStack(alignment: .leading, spacing: 2) {
             Text(entry.title).strikethrough(entry.isDone).foregroundStyle(entry.isDone ? look.quiet : look.ink).lineLimit(type.isAccessibilitySize ? 4 : 2).multilineTextAlignment(.leading)
             HStack(spacing: 5) {
-                if entry.isStarred { Image(systemName: "star.fill").foregroundStyle(look.warning).accessibilityLabel("Priority today") }
+                if entry.isStarred, type.isAccessibilitySize || chosen != nil { Image(systemName: "star.fill").foregroundStyle(look.warning).accessibilityLabel("Prioritized") }
                 if entry.isMissing { Text("Missing").fontWeight(.semibold).foregroundStyle(look.danger) }
                 if entry.isAssessment { Text("Test").fontWeight(.semibold) }
                 if showsCourse, let course { Circle().fill(color).frame(width: 7, height: 7).accessibilityHidden(true); Text(course.nickname ?? course.name).lineLimit(1) }
@@ -104,7 +108,7 @@ struct WorkMenu: View {
     var entry: WorkEntry
     var body: some View {
         Button(entry.isDone ? "Mark not done" : "Mark done", systemImage: entry.isDone ? "arrow.uturn.backward" : "checkmark") { model.setDone(entry.id, !entry.isDone) }
-        if !entry.isDone { Button(entry.isStarred ? "Remove from priorities" : "Make a priority today", systemImage: entry.isStarred ? "star.slash" : "star") { withAnimation { model.setStar(entry.id, !entry.isStarred) } } }
+        if !entry.isDone { Button(entry.isStarred ? "Remove from Prioritized" : "Prioritize", systemImage: entry.isStarred ? "star.slash" : "star") { withAnimation { model.setStar(entry.id, !entry.isStarred) } } }
         if !entry.isDone { Button("Focus on this", systemImage: "timer") { model.focusOn(FocusScreen.target(entry.id)) } }
         if case .task(let id) = entry.id {
             if !entry.isDone {

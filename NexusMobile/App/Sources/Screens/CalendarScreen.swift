@@ -10,6 +10,8 @@ struct CalendarScreen: View {
     @State private var draft: EventDraft?
     @State private var off: SchoolDayDraft?
     @State private var asking: Question?
+    @State private var apple: AppleEventPage.Shown?
+    @State private var choosing = false
     @State private var afterSheet: (() -> Void)?
     @State private var path = NavigationPath()
     @Environment(\.verticalSizeClass) private var tall
@@ -22,7 +24,8 @@ struct CalendarScreen: View {
     private func items(_ days: [LocalDate]) -> [AgendaItem] {
         let z = model.clock.zone; var cal = Calendar.current; cal.timeZone = z
         // A color means a course. A task that belongs to none is gray, not the shared code's blue, which would read as someone's class.
-        return Agenda.items(model.data, from: days[0].instant(minute: 0, in: z), to: days[days.count - 1].adding(days: 1).instant(minute: 0, in: z), calendar: cal).map { i in
+        let from = days[0].instant(minute: 0, in: z), to = days[days.count - 1].adding(days: 1).instant(minute: 0, in: z)
+        return Agenda.items(model.data, external: model.apple.events(from: from, to: to, zone: z), from: from, to: to, calendar: cal).map { i in
             var i = i; if i.colorHex == "#0090FF" || i.colorHex == "#5B5BD6" { i.colorHex = "#8B8D98" }; return i
         }
     }
@@ -51,6 +54,8 @@ struct CalendarScreen: View {
             }
         }
         .sheet(item: $off) { SchoolDayEditor(draft: $0) }
+        .sheet(item: $apple) { a in AppleEventPage(event: a.event) { apple = nil }.ignoresSafeArea() }
+        .sheet(isPresented: $choosing) { NavigationStack { AppleCalendarScreen().toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { choosing = false } } } } }
         .sheet(item: $draft, onDismiss: { let next = afterSheet; afterSheet = nil; next?() }) { d in
             EventEditor(draft: d) { e in afterSheet = { save(e, was: d) } } delete: { e in afterSheet = { delete(e) } }
         }
@@ -77,7 +82,7 @@ struct CalendarScreen: View {
             }
         }
         ToolbarItem(placement: .topBarTrailing) {
-            Menu { Button("New event", systemImage: "calendar.badge.plus") { draft = EventDraft(on: shown, clock: model.clock) }; Button("Break or day off", systemImage: "moon.zzz") { off = SchoolDayDraft(on: shown) } } label: { Image(systemName: "plus") } primaryAction: { draft = EventDraft(on: shown, clock: model.clock) }
+            Menu { Button("New event", systemImage: "calendar.badge.plus") { draft = EventDraft(on: shown, clock: model.clock) }; Button("Break or day off", systemImage: "moon.zzz") { off = SchoolDayDraft(on: shown) }; Button("Apple Calendar", systemImage: "calendar") { choosing = true } } label: { Image(systemName: "plus") } primaryAction: { draft = EventDraft(on: shown, clock: model.clock) }
                 .accessibilityLabel("New event").accessibilityIdentifier("new-event")
         }
     }
@@ -134,6 +139,7 @@ struct CalendarScreen: View {
             // The editor shows the clock on screen; an all-day event has only dates.
             let shown = e.allDay || model.clock.zone == model.schoolZone ? w : walls(i)
             draft = EventDraft(event: id, occurrence: i.occurrence, title: e.title, place: e.location, notes: e.notes, category: e.category, allDay: e.allDay, start: shown.start, end: shown.end, rule: e.recurrence, until: e.wall?.until, readOnly: !EventSeries.isMovable(e))
+        case .appleEvent(let id): if let e = model.apple.event(id, start: i.start) { apple = .init(event: e) }
         default: break
         }
     }

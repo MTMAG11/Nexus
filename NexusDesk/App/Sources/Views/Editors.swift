@@ -300,7 +300,7 @@ struct AssignmentEditor: View {
                     }
                 }
             }
-            if let grade = info.score { LabeledContent("Grade", value: grade) }
+            if let grade = info.score { LabeledContent("Grade", value: model.gradesHidden ? "Hidden" : grade) }
             if let checked = info.checkedAt { LabeledContent("Assignment page read", value: Format.stamp(checked)) }
         }
     }

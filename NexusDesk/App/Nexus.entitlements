@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Only for a copy that is given to others (scripts/package.sh): with the hardened runtime, Calendar and Reminders have to be asked for by name. -->
+	<key>com.apple.security.personal-information.calendars</key><true/>
+</dict>
+</plist>

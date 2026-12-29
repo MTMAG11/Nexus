@@ -9,6 +9,7 @@ extension View {
         }
         .navigationDestination(for: FolderPlace.self) { FolderScreen(place: $0).id($0) }
         .navigationDestination(for: DiscussionPlace.self) { DiscussionScreen(place: $0).id($0) }
+        .navigationDestination(for: BookmarksPlace.self) { _ in BookmarksScreen() }
         .navigationDestination(for: PlanPlace.self) { PlanDestination(place: $0) }
     }
 }
@@ -59,8 +60,8 @@ struct AssignmentScreen: View {
                         Panel { VStack(alignment: .leading, spacing: 4) {
                             if standing == .missing { LabeledContent("Grade report", value: "Missing") } else if standing == .unknown, s.submission == nil { Text("The due date has passed. Nexus has not seen whether it was handed in.").font(.subheadline) }
                             if let words = s.handInWords { LabeledContent("On Schoology", value: words) }
-                            if let g = s.score { LabeledContent("Score", value: g).monospacedDigit() }
-                            if let said = comment(a) { Text(said).font(.subheadline).foregroundStyle(look.quiet).textSelection(.enabled).padding(.leading, 10).overlay(alignment: .leading) { Rectangle().fill(look.course(course?.colorHex ?? "")).frame(width: 2) }.padding(.vertical, 4).accessibilityLabel("Teacher’s comment: \(said)").accessibilityIdentifier("grade-comment") }
+                            if let g = s.score { LabeledContent("Score", value: model.gradesHidden ? "•••" : g).monospacedDigit() }
+                            if !model.gradesHidden, let said = comment(a) { Text(said).font(.subheadline).foregroundStyle(look.quiet).textSelection(.enabled).padding(.leading, 10).overlay(alignment: .leading) { Rectangle().fill(look.course(course?.colorHex ?? "")).frame(width: 2) }.padding(.vertical, 4).accessibilityLabel("Teacher’s comment: \(said)").accessibilityIdentifier("grade-comment") }
                             if let at = s.checkedAt { Text("Read \(at.formatted(.relative(presentation: .named)))").font(.footnote).foregroundStyle(look.quiet) }
                         } }
                     }
@@ -87,7 +88,7 @@ struct AssignmentScreen: View {
                         } } }
                     }
                     // What the teacher wrote on what was handed in, then what was written under the assignment itself.
-                    if model.pages.mayReadGrades, let h = handed.page, !h.items.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "Feedback").padding(.horizontal, 4); TalkList(items: h.items) { open($0.absoluteString, title: $1) } page: { if let u = live.page?.newest { open(u, title: a.title) } } }.accessibilityElement(children: .contain).accessibilityIdentifier("feedback") }
+                    if model.pages.mayReadGrades, !model.gradesHidden, let h = handed.page, !h.items.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "Feedback").padding(.horizontal, 4); TalkList(items: h.items) { open($0.absoluteString, title: $1) } page: { if let u = live.page?.newest { open(u, title: a.title) } } }.accessibilityElement(children: .contain).accessibilityIdentifier("feedback") }
                     if let r = live.page?.criteria, !r.isEmpty { RubricPanel(rows: r) { if let u = a.url { open(u, title: a.title) } } }
                     if !a.notes.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "My notes").padding(.horizontal, 4); Panel { Text(a.notes).textSelection(.enabled) } } }
                     if let t = live.page?.talk, !t.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "Comments", count: t.count).padding(.horizontal, 4); TalkList(items: t, fold: 6) { open($0.absoluteString, title: $1) } page: { if let u = a.url { open(u, title: a.title) } } } }
@@ -98,7 +99,7 @@ struct AssignmentScreen: View {
             .screen(look).navigationTitle("").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button { withAnimation { model.setStar(e.id, !e.isStarred) } } label: { Image(systemName: e.isStarred ? "star.fill" : "star") }.accessibilityLabel(e.isStarred ? "Remove from priorities" : "Make a priority today")
+                    Button { withAnimation { model.setStar(e.id, !e.isStarred) } } label: { Image(systemName: e.isStarred ? "star.fill" : "star") }.accessibilityLabel(e.isStarred ? "Remove from Prioritized" : "Prioritize")
                     Button("Edit") { editing = true }.accessibilityIdentifier("edit")
                 }
             }
