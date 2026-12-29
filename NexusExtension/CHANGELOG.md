@@ -2,10 +2,18 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
-## After 1.4.17, 2026-12-29 (no number yet, no package)
+## 1.4.18, 2026-12-29 (manifest 1.9.25), beta package, not released
 
-Setting up a school schedule by hand (Settings, School schedule), from the owner's use of it:
+Package: `beta-builds/Nexus-Extension-1.4.18-beta.zip` from commit `3f5f313`, 7,406,939 bytes,
+SHA-256 `b67694e70f5d42046ae7bf164c1504a9480f35e6c8dc8c70bd901b04969bcf7f`. Manifest key kept. Not published or distributed.
+On these files: the suite (1,688 checks), all thirteen real Chrome scripts, three of them with Desk build 66, upgrades from all 33 earlier betas and over itself, 0 failures. Not run: `audit.py`; the owner's own Chrome.
 
+Setting up a school schedule (Settings, School schedule), from the owner's use of it:
+
+- **Classes are chosen from a list** of the student's courses, names typed before, or "Type a name…". A chosen course is linked: Home, Calendar and the schedule show its present name and colour, and a colour picked in the schedule is the course's. A name typed earlier becomes the course and keeps its room. The link is kept beside the schedule (`prefs.links` of the calendar, in backups), not sent to Nexus Desk.
+- **Times are chosen from a list** in steps of five minutes; an end says how long that makes it. "Another time…" takes any minute. Moving a start moves the end with it.
+- **Entries at the same time are marked,** with what overlaps and by how many minutes, and on the day's tab.
+- **A school's timetable to start from:** UPrep, Upper or Middle School, for a new schedule or over an existing one (classes and days off stay). Days, bells and first day are from the school's website; last day, winter break and start of the second semester from a student. The January intensive is one class all day with lunch at the usual time, because its hours are not published. After June 2027 only days and bells are filled in.
 - **A class keeps its colour when the next one is entered.** The page is not drawn again while someone types, and each change was made to the schedule on screen, so it undid the one before. Every change on this page is now made to the stored schedule, in turn.
 - A class given another name keeps its colour and room; a new class gets a colour no other class has.
 - **"Use these times on every day" copies the times, lunch and so on, and the periods carry on:** 1 2 3 4 5, then 6 7 1 2 3, then 4 5 6 7 1. A day with an order of its own keeps it. The question lists the result first.

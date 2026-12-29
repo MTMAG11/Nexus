@@ -4,14 +4,14 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-29, morning, with extension 1.4.17, build 66 and the first alphas for Windows and Android (0.1.0), on `main`.
+Last updated: 2026-12-29, morning, with extension 1.4.18, build 66 and the first alphas for Windows and Android (0.1.0), on `main`.
 
 ## State
 
 - **`main` is the only branch**, and holds everything (owner, 2026-12-28). `feature/mobile-alpha` was merged and deleted, its worktree removed. Work that must not reach the owner's daily extension half done gets a short-lived worktree.
 - **Nothing is published, tagged or distributed.** The first public release will be **Extension 1.5.0**, before Desk and Mobile and without waiting for them. The number is given when the owner says so, not before.
-- **Versions in development:** extension 1.4.17 (manifest 1.9.24); Desk 1.5.0 and Mobile 0.8.8, one build counter (66). Before a build goes on a device: `scripts/version.py build "why"` (installing on the phone ends its sign-in; one touch on the Google account brings it back). `docs/versioning.md`.
-- **The extension's source is ahead of 1.4.17** (timetable editor, 2026-12-29); it has no new number or package until the owner says so.
+- **Versions in development:** extension 1.4.18 (manifest 1.9.25); Desk 1.5.0 and Mobile 0.8.8, one build counter (66). Before a build goes on a device: `scripts/version.py build "why"` (installing on the phone ends its sign-in; one touch on the Google account brings it back). `docs/versioning.md`.
+- **School timetables to start from** live in `PRESETS` of `src/core/timetable.js`. UPrep's dates are those of 2026-27: ask for the next year's in summer 2027. The hours of its January intensive and the holiday in it (January 18) are assumptions.
 - **Windows and Android are alphas** (0.1.0 each, numbers of their own: `versioning.md`). Both draw what the shared engine `NexusHost` answers. Android was used in an emulator; Windows was run and photographed on GitHub's server only. Neither was on a physical device. **On Windows never make a `DateFormatter` except by `DateFormatter.on`** (`ZonedFormatter.swift`). The packages of 0.1.0 are in `beta-builds/`; an APK to keep is built on this Mac (its key stays the same, GitHub's does not).
 - **Before the store:** `NexusExtension/store/release-checklist.md` says what is done and what only the owner can do. The store gives its own extension ID; Desk answers exact IDs only (`BridgeHost.callers`).
 - **The owner's machines:** Chrome loads `NexusExtension/` of the main checkout every day: never ask to Remove it; Reload. The stable Desk is **1.4.3 (build 20)**; beside it Nexus Desk Dev with data of its own (`NexusDesk-Live`).

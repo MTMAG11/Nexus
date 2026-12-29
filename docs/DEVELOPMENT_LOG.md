@@ -967,3 +967,14 @@ Prompt: "a couple things with making the timetable: if i set a color to a class 
 - **Copying:** `NexusTimetable.copyTimes`. Periods that met least come first, going on from the day before; a day with the same number of periods in another order keeps its own. Schools differ, so the period of each entry can be chosen, which the owner had not asked for.
 - **Tests:** suite 1,677 checks, 0 failures; `schedule_edit.py` 11 of 11, and it fails on the code before in the owner's three points. Seen wide and narrow. Not run: the other real-Chrome scripts and the upgrades (no version made; stored data unchanged).
 - Owner feedback: none recorded yet.
+
+### 2026-12-29, extension 1.4.18: a schedule in a few choices   (agent: Claude Code, Claude Opus 5.6)
+Prompt: "make it easier to input like, like ik of a dropdown maybe? typing in the text is difficult and anooying. also add some sort of indicator to add if things are overlapping. another thing i want to add: like preset schedules, mainly just for students at my school [...] so it can autofill the times and stuff, they just havr to do classes. i also want the option to like link classes, [...] to the actual courses. add these 3 edits as a 3 point update like (for example) 1.7.3.x"
+- **Version:** read as leave to raise the third number: 1.4.18.
+- **Asked first:** bells, periods, dates, and whether the school may be named in public code. The owner chose "UPrep", gave 12345 / 67123 / 4567 Flex, and asked for the January intensive to be looked up and fitted.
+- **From the school's website:** the rotation chart agrees with the owner and shows lunch and Community Time swapped for Middle School, so there are two presets. The first day is September 2; the August 25 the owner had confirmed was only Nexus's own starting guess, so the school's date is used.
+- **Assumed, not found:** hours of the intensive (whole school day, usual lunch), its dates (January 4 to 22, between the break and the second semester the owner had set to January 25), and January 18 as a holiday.
+- **A special schedule over a range also covers weekends,** in every product (the engines agree by contract), so the intensive is three entries, one a week. Worth deciding some day.
+- **Links stay in the extension:** course numbers mean nothing in Desk's schedule, and an older Desk would drop an unknown field when it writes the class back.
+- **Checked:** On these files: the suite (1,688 checks), all thirteen real Chrome scripts, three of them with Desk build 66, upgrades from all 33 earlier betas and over itself, 0 failures. Not run: `audit.py`; the owner's own Chrome.
+- Owner feedback: none recorded yet.
