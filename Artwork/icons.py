@@ -49,16 +49,18 @@ def icon(id, name, shelf, light, dark, *groups, themes='', clear=.35, shadow=.45
     while len(groups) > 4: groups[-2:] = [[*groups[-2], *groups[-1]]]      # Icon Composer takes four at most: those at the back share one
     ICONS.append(dict(id=id, name=name, shelf=shelf, light=light, dark=dark, groups=[[x if isinstance(x, Layer) else Layer(x) for x in (q if isinstance(q, (list, tuple)) else [q])] for q in groups], themes=themes.split(), clear=clear, shadow=shadow, specular=specular))
 
-TOP, LEFT, RIGHT = (512, 306), (296, 690), (728, 690)
-def links(c='#ffffff', w=54): return line(f'M{TOP[0]} {TOP[1]}L{LEFT[0]} {LEFT[1]}H{RIGHT[0]}Z', c, w)
-def nodes(a='#ffffff', b='#ffffff', r=112, q=104): return [Layer(circle(*TOP, r, a)), Layer(circle(*LEFT, q, b) + circle(*RIGHT, q, b))]
+# The mark (mark.py has it as numbers too): two stems, the slant between them, the dot. Larger here, since iOS shows it alone.
+import importlib.util as _u; _m = _u.spec_from_file_location('mark_shapes', os.path.join(ROOT, 'Artwork/shapes.py')); M = _u.module_from_spec(_m); _m.loader.exec_module(M)
+STEMS, SLANT, DOT = M.shapes(1.2, 512 - 512 * 1.2)
+def nodes(a='#ffffff', b='#ffffff', da=None, db=None): return [Layer(path(DOT, a), dark=da and path(DOT, da)), Layer(path(STEMS, b), dark=db and path(STEMS, db))]
+def links(c='#ffffff'): return path(SLANT, c)
 
 # Classic
 icon('nexus', 'Nexus', 'Classic', ('#7a6cf5', '#4a3cc0'), ('#2a2360', '#100d2a'), nodes('#ffa04d', '#ffffff'), links('#cfc8ff'))
 icon('midnight', 'Midnight', 'Classic', ('#1d2750', '#090d22'), ('#111833', '#04060f'), nodes('#8fb4ff', '#5f7dff'), links('#3c4fa8'), flat(circle(210, 250, 9) + circle(790, 210, 12) + circle(860, 430, 8) + circle(160, 500, 8) + circle(330, 150, 7) + circle(512, 860, 8) + circle(880, 820, 10), opacity=.8))
-icon('daylight', 'Daylight', 'Classic', ('#ffffff', '#e6e4fb'), ('#3a3660', '#17152c'), [Layer(circle(*TOP, 112, '#ff8a3c')), Layer(circle(*LEFT, 104, '#6a5cf0') + circle(*RIGHT, 104, '#6a5cf0'), dark=circle(*LEFT, 104, '#a79dff') + circle(*RIGHT, 104, '#a79dff'))], links('#b9b1fa'))
+icon('daylight', 'Daylight', 'Classic', ('#ffffff', '#e6e4fb'), ('#3a3660', '#17152c'), nodes('#ff8a3c', '#6a5cf0', None, '#a79dff'), links('#b9b1fa'))
 icon('sunrise', 'Sunrise', 'Classic', ('#ffb45e', '#f2487b'), ('#5b2140', '#1d0b1d'), nodes('#fff3c4', '#ffffff'), links('#ffd9c9'))
-icon('aurora', 'Aurora', 'Classic', ('#0f8f9c', '#143a7a'), ('#0b3c4a', '#070f26'), nodes('#eafff6', '#eafff6'), links('#b9fbe6', 46), [Layer(path('M-60 620C180 380 330 760 560 520S900 330 1100 470V780C900 640 760 900 520 830S160 860 -60 960Z', '#38e0a4'), opacity=.65)], clear=.6)
+icon('aurora', 'Aurora', 'Classic', ('#0f8f9c', '#143a7a'), ('#0b3c4a', '#070f26'), nodes('#eafff6', '#eafff6'), links('#b9fbe6'), [Layer(path('M-60 620C180 380 330 760 560 520S900 330 1100 470V780C900 640 760 900 520 830S160 860 -60 960Z', '#38e0a4'), opacity=.65)], clear=.6)
 
 # School
 P = '#ffcf4a'
@@ -69,9 +71,8 @@ icon('flask', 'Flask', 'School', ('#8a7bff', '#5236c9'), ('#2c2168', '#0f0a28'),
 
 # Mono
 icon('ink', 'Ink', 'Mono', ('#2b2b2e', '#0c0c0e'), ('#19191b', '#000000'), nodes('#ffffff', '#ffffff'), links('#8c8c92'))
-icon('paper', 'Paper', 'Mono', ('#ffffff', '#ececef'), ('#4a4a50', '#1c1c20'), [Layer(circle(*TOP, 112, '#17171a'), dark=circle(*TOP, 112, '#ffffff')), Layer(circle(*LEFT, 104, '#17171a') + circle(*RIGHT, 104, '#17171a'), dark=circle(*LEFT, 104, '#ffffff') + circle(*RIGHT, 104, '#ffffff'))], Layer(links('#a5a5ad')))
-def ring(p, r=96): return circle(*p, r, 'none', stroke='#ffffff', stroke_width=34)
-icon('outline', 'Outline', 'Mono', ('#8d929c', '#4d525c'), ('#2e3138', '#0f1013'), ring(TOP) + ring(LEFT) + ring(RIGHT) + line('M458 402L350 594M566 402L674 594M412 690H612', '#ffffff', 34))
+icon('paper', 'Paper', 'Mono', ('#ffffff', '#ececef'), ('#4a4a50', '#1c1c20'), nodes('#17171a', '#17171a', '#ffffff', '#ffffff'), Layer(links('#a5a5ad')))
+icon('outline', 'Outline', 'Mono', ('#8d929c', '#4d525c'), ('#2e3138', '#0f1013'), ''.join(path(d, 'none', stroke='#ffffff', stroke_width=26, stroke_linejoin='round') for d in (DOT, STEMS)) + line('M424 330L586 548M438 476L600 694', '#ffffff', 26))
 # Colorful
 W = ['#ff5a5f', '#ff9f1c', '#ffd23f', '#3ddc84', '#29b6f6', '#7c5cff']
 def arc(r, c): return f'<path d="M{512 - r} 700A{r} {r} 0 0 1 {512 + r} 700" fill="none" stroke="{c}" stroke-width="66"/>'
@@ -161,7 +162,7 @@ def render(doc, out, look, size):
     if not os.path.exists(out): print('NOT RENDERED', doc, look, r.stdout[-300:], r.stderr[-300:])
 # Which icon goes with which theme, for "Match the theme". Checked by a test against the themes there are.
 THEMES = dict(p.split(':') for p in """nexus-light:daylight nexus-dark:nexus midnight:midnight rose:blossom forest:monstera ocean:aurora minimal:paper retro:floppy terminal:terminal
- paper:pencil lights-out:ink pastel:jelly y2k:jelly glass:aurora blueprint:outline brutalist:ink neon-alley:neon data-core:circuit wet-glass:skyline signal-tower:skyline sky-islands:rainbow
+ paper:pencil lights-out:ink pastel:jelly y2k:jelly glass:aurora blueprint:outline brutalist:ink neon-alley:neon after-hours:neon data-core:circuit wet-glass:skyline signal-tower:skyline sky-islands:rainbow
  crystal-cave:flask side-scroller:pixel-mushroom dungeon:pixel-sword event-horizon:eclipse ringed-giant:saturn ice-moon:moon star-nursery:rocket understory:monstera hanami:blossom dahlia:tulip
  meadow:sunflower chrome:outline vector-hills:sunset desktop-95:floppy mixtape:cassette rainy-sill:monstera hearth:maple knit:snowflake lanterns:sunrise cloud-sea:sun ridgelines:maple
  northern-lake:aurora last-dune:cactus cut-paper:confetti arcade:handheld silk:tulip zen-garden:blossom""".split())

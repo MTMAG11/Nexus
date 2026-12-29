@@ -1,6 +1,11 @@
 {"about": "The artwork of Nexus, drawn by Artwork/scenes and packed by Artwork/pack.py. Every product reads this list. An id is never reused or renamed: people's courses point at it.",
- "collections": [["cyberpunk", "Cyberpunk"], ["pixel", "Pixel Worlds"], ["cosmic", "Cosmic"], ["botanical", "Botanical"], ["retro", "Retro Computing"], ["cozy", "Cozy"], ["atmospheric", "Atmospheric"], ["minimal", "Minimal Studio"]],
+ "collections": [["afterhours", "After Hours"], ["cyberpunk", "Cyberpunk"], ["pixel", "Pixel Worlds"], ["cosmic", "Cosmic"], ["botanical", "Botanical"], ["retro", "Retro Computing"], ["cozy", "Cozy"], ["atmospheric", "Atmospheric"], ["minimal", "Minimal Studio"]],
  "art": [
+ ["noodle-bar", "Noodle bar", "afterhours", "rain night city food lanterns street pixel neon"],
+ ["rooftop", "Rooftop", "afterhours", "moon city cat headphones night pixel neon"],
+ ["last-train", "Last train", "afterhours", "rain railway station city umbrella pixel neon"],
+ ["arcade-row", "Arcade row", "afterhours", "games cabinets screens pixel neon"],
+ ["night-shift", "Night shift", "afterhours", "desk window computer cat rain study pixel neon"],
  ["neon-alley", "Neon alley", "cyberpunk", "city rain night street signs pink reflections"],
  ["sky-lanes", "Sky lanes", "cyberpunk", "city skyline traffic flying cars moon purple towers"],
  ["hologram", "Hologram", "cyberpunk", "projector rings globe blue sci-fi light"],

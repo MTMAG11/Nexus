@@ -12,9 +12,9 @@ public enum ThemeTokens {
         "tracking": [-0.02, 0.08, 0], "contentWidth": [880, 1800, 1180], "navWidth": [180, 320, 192], "cardMin": [200, 380, 250], "control": [0.85, 1.3, 1],
     ]
     public static let density = ["comfortable", "compact", "spacious"]
-    public static let skins = ["classic", "minimal", "retro", "terminal", "paper", "midnight", "pastel", "y2k", "glass", "blueprint", "brutalist"]
+    public static let skins = ["classic", "minimal", "retro", "terminal", "paper", "midnight", "pastel", "y2k", "glass", "blueprint", "brutalist", "neon"]
     public static let textures = ["none", "grain", "ruled", "grid", "dots", "stripes"]
-    public static let fonts = ["system", "humanist", "rounded", "serif", "mono", "grotesk", "geneva", "editorial", "geometric", "typewriter"]
+    public static let fonts = ["system", "humanist", "rounded", "serif", "mono", "grotesk", "geneva", "editorial", "geometric", "pixel", "display", "tech", "soft", "story", "typewriter"]
     public static let backgroundKinds = ["picture", "gradient", "color", "library"]
     public static let colors = ["accent", "bg", "surface", "surface2", "text", "textMuted", "border", "sidebar", "sidebarText", "positive", "warning", "danger", "link", "navActive"]
 
@@ -38,6 +38,7 @@ extension ThemeSpec {
         if !ThemeTokens.skins.contains(s.skin) { s.skin = "classic" }
         if !ThemeTokens.textures.contains(s.texture) { s.texture = "none" }
         if !ThemeTokens.density.contains(s.density) { s.density = "comfortable" }
+        if Worlds.family(s.covers) == nil { s.covers = "" }
         s.radius = ThemeTokens.clamp("radius", s.radius); s.cardRadius = ThemeTokens.clamp("cardRadius", s.cardRadius)
         s.borderWidth = ThemeTokens.clamp("borderWidth", s.borderWidth); s.shadow = ThemeTokens.clamp("shadow", s.shadow)
         s.surfaceAlpha = ThemeTokens.clamp("surfaceAlpha", s.surfaceAlpha); s.blur = ThemeTokens.clamp("blur", s.blur)

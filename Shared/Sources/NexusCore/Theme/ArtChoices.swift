@@ -28,8 +28,8 @@ public struct ArtFocus: Equatable, Sendable {
 }
 
 public extension ThemeSpec {
-    /// The artwork a theme is made with, if it is one of those.
-    var art: ArtItem? { background.enabled && background.kind == "library" ? ArtLibrary.find(background.media) : nil }
+    /// The artwork a theme is made with, if it is one of those. Whether it is also shown behind the pages is the student's choice (`background.enabled`).
+    var art: ArtItem? { background.kind == "library" ? ArtLibrary.find(background.media) : nil }
 }
 
 public extension ArtLibrary {
@@ -54,14 +54,6 @@ public extension ArtLibrary {
                 && matches("\(t.name) \(a.map { "\($0.title) \(collectionName($0.collection)) \($0.tags)" } ?? "nexus") \(t.base.rawValue)", query)
         }
     }
-    /// The pictures a theme gives to courses that have none of their own, all from its collection.
-    static func dress(_ theme: ThemeSpec, _ courses: [Course]) -> [UUID: String] {
-        guard let a = theme.art else { return [:] }
-        let set = all.filter { $0.collection == a.collection }, start = set.firstIndex(of: a) ?? 0
-        var out: [UUID: String] = [:]
-        for (i, c) in courses.filter({ $0.hidden != true && !$0.archived && ($0.cover ?? "").isEmpty }).enumerated() { out[c.id] = "lib:" + set[(start + 1 + i) % set.count].id }
-        return out
-    }
 }
 
 public extension LookState {
@@ -71,12 +63,10 @@ public extension LookState {
 
 public extension AppData {
     /// Puts a theme on. One made with artwork brings its own accent, so an accent chosen for every theme gives way to it.
-    mutating func wear(_ theme: ThemeSpec?, dressing covers: Bool = false) {
+    mutating func wear(_ theme: ThemeSpec?) {
         var l = preferences.look ?? LookState()
         l.theme = theme?.id ?? "system"; if theme?.art != nil { l.accent = nil }
         preferences.look = l
-        guard covers, let theme else { return }
-        for (id, ref) in dress(theme) { if let i = courses.firstIndex(where: { $0.id == id }) { courses[i].cover = ref; courses[i].coverArt = nil; courses[i].coverStyle = nil } }
     }
     /// The picture the extension's dashboard gives a course nobody chose one for, when it has told (stamped 0, see docs/sync.md).
     func usualCover(of c: Course) -> String? {
@@ -95,7 +85,6 @@ public extension AppData {
     /// Whether somebody chose this course's picture. The usual one is not a choice: a theme may bring another, and plain colours may replace it.
     func hasOwnCover(_ c: Course) -> Bool { guard let s = c.cover, !s.isEmpty else { return false }; return usualCover(of: c) != s }
     /// The pictures a theme would give to courses without one of their own.
-    func dress(_ theme: ThemeSpec) -> [UUID: String] { ArtLibrary.dress(theme, courses.map { c in var x = c; if !hasOwnCover(c) { x.cover = nil }; return x }) }
     /// Puts a picture (`lib:…` or `asset:…`) on courses and, if wanted, behind every page of the theme in use.
     mutating func place(_ ref: String, on ids: Set<UUID>, focus: ArtFocus = ArtFocus(), behindPages: Bool = false, systemIsDark: Bool = false) {
         for i in courses.indices where ids.contains(courses[i].id) { courses[i].cover = ref; courses[i].coverArt = nil; courses[i].coverStyle = focus.style() }
@@ -111,7 +100,7 @@ public extension AppData {
     mutating func keepPicture(_ p: OwnPicture) { var l = preferences.pictures ?? []; l.removeAll { $0.id == p.id }; l.insert(p, at: 0); preferences.pictures = l }
 }
 
-/// The scenes courses have before anybody chooses a picture: the same in the extension, on the phone and on the Mac.
+/// The small packaged scenes, to choose from. What a course wears before anybody chooses is its world's (`Worlds`).
 public enum CourseScenes {
     public static let groups: [(String, [(String, String)])] = [
         ("School", [("chalkboard", "Chalkboard"), ("lab-bench", "Lab bench"), ("school-bus", "School bus"), ("globe-desk", "Turning globe")]),
@@ -126,29 +115,5 @@ public enum CourseScenes {
     public static func search(_ query: String = "") -> [(ref: String, title: String)] {
         groups.flatMap { g in g.1.filter { ArtLibrary.matches($0.1 + " " + g.0 + " pixel scene", query) }.map { ("lib:px-" + $0.0, $0.1) } }
     }
-    /// The order the extension gives scenes to courses without a picture, so both start with the same; more for whoever has more courses.
-    public static let defaults = ["aurora", "koi-pond", "sunset-bridge", "snow-fox", "study-desk", "ringed-planet", "cherry-blossom", "whale", "lake-mirror", "school-bus", "autumn-path", "balloons", "ramen", "campfire", "globe-desk", "jellyfish", "rooftops", "windmill",
-                           "art-hanami", "art-event-horizon", "art-rainy-sill", "art-neon-alley", "art-northern-lake", "art-mixtape", "art-sky-islands", "art-understory", "art-cut-paper", "art-hearth", "art-ringed-giant", "art-vector-hills", "art-cloud-sea", "art-meadow"]
-
-    /// Remembered, so a course keeps its scene when others come and go.
-    public static func plan(_ courses: [Course], saved: [String: String]) -> [String: String] {
-        let ids = courses.map(key).sorted(); var used = Set(saved.values), plan = saved
-        for (i, id) in ids.enumerated() where plan[id] == nil {
-            let name = saved.isEmpty ? defaults[i % defaults.count] : defaults.first { !used.contains($0) } ?? defaults[i % defaults.count]
-            plan[id] = name; used.insert(name)
-        }
-        return plan
-    }
     public static func key(_ c: Course) -> String { c.schoologyIDs?.first ?? c.id.uuidString }
-}
-
-public extension AppData {
-    /// The scene of a course without a picture of its own, without `lib:px-`. What the extension's dashboard shows for it goes before one worked
-    /// out here, and is kept for when a picture of one's own is taken off again. `kept`: where this device remembers it, one place per account.
-    func scene(for c: Course, kept: String, in store: UserDefaults = .standard) -> String? {
-        let saved = store.dictionary(forKey: kept) as? [String: String] ?? [:], k = CourseScenes.key(c)
-        if let u = usualCover(of: c), u.hasPrefix("lib:px-") { let s = String(u.dropFirst(7)); if saved[k] != s { store.set(saved.merging([k: s]) { _, b in b }, forKey: kept) }; return s }
-        if let s = saved[k] { return s }
-        let plan = CourseScenes.plan(courses, saved: saved); store.set(plan, forKey: kept); return plan[k]
-    }
 }

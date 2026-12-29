@@ -25,7 +25,7 @@ extension Engine {
         return answer(["id": t.id, "name": t.name, "chosen": wanted, "dark": t.base == .dark, "ground": bg, "panel": top, "raised": t.color("surface2"), "ink": ink("text", 7), "quiet": ink("textMuted", 4.5), "line": t.color("border"),
                        "accent": accent, "onAccent": ThemeInk.contrast(accent, "#ffffff") >= ThemeInk.contrast(accent, "#111111") ? "#ffffff" : "#111111", "danger": ink("danger", 4.5), "warning": ink("warning", 4.5), "positive": ink("positive", 4.5),
                        "side": side, "sideInk": ThemeInk.readable(t.color("sidebarText"), on: [side], ratio: 4.5), "corner": s.panelCorner, "control": s.controlCorner, "border": s.line, "shadow": s.softShadow, "hardShadow": s.hardShadow, "panels": s.panel.rawValue,
-                       "titles": s.title.rawValue, "selection": s.selection.rawValue, "texture": s.texture, "font": t.font, "headingFont": t.headingFont, "heading": t.headingWeight, "body": t.bodyWeight, "scale": t.fontScale, "space": t.space, "back": back,
+                       "titles": s.title.rawValue, "selection": s.selection.rawValue, "texture": s.texture, "font": t.font, "headingFont": t.headingFont, "heading": t.headingWeight, "body": t.bodyWeight, "scale": t.fontScale, "space": t.space, "back": back, "art": t.art.flatMap { art($0.id) },
                        "ownAccent": data.preferences.look?.accent])
     }
 
@@ -38,21 +38,13 @@ extension Engine {
         if focus != ArtFocus() { o["x"] = focus.x; o["y"] = focus.y; o["zoom"] = focus.zoom }
         return o
     }
-    /// A course's picture: its own, or the scene it was given, the same one in every product.
+    /// A course's picture: its own, or the one its world gives it, the same in every product.
     func cover(_ c: Course) -> Answer {
         var o: Answer?
         if data.hasOwnCover(c) { let f = ArtFocus(c.coverStyle); o = c.cover.flatMap { art($0, f) } ?? c.coverArt.flatMap { art($0, f) } }
-        if o == nil, let s = scene(c) { o = art("lib:" + (s.hasPrefix("art-") ? s : "px-" + s)) }
+        if o == nil { o = art(data.scene(for: c, in: theme(nil))) }
         var out = o ?? ["kind": "drawn"]; out["color"] = c.colorHex; return out
     }
-    private func scene(_ c: Course) -> String? {
-        let k = CourseScenes.key(c); var new = scenes[k]
-        if let u = data.usualCover(of: c), u.hasPrefix("lib:px-") { new = String(u.dropFirst(7)) }
-        if new == nil { scenes = CourseScenes.plan(data.courses, saved: scenes); new = scenes[k] } else if scenes[k] == new { return new } else { scenes[k] = new }
-        if let home, let d = try? JSONEncoder().encode(scenes) { try? d.write(to: home.appendingPathComponent("scenes.json"), options: .atomic) }      // remembered, so a course keeps its scene
-        return new
-    }
-
     func themesView(_ q: Ask) -> Answer {
         let l = data.preferences.look, own = data.presets.filter { $0.deletedAt == nil }.map { theme($0.presetID) }
         let list = ArtLibrary.themes(q.text("text") ?? "", collection: q.text("collection"), dark: q.flag("darkOnly"))
@@ -67,11 +59,11 @@ extension Engine {
         let own = c == nil || c == "mine" ? (data.preferences.pictures ?? []).filter { ArtLibrary.matches($0.name, t) }.map { piece("asset:" + $0.id, $0.name, "") } : []
         return ["art": own + made + small, "collections": ArtLibrary.collections.map { ["id": $0.id, "name": $0.name] } + [["id": "scenes", "name": "Pixel scenes"], ["id": "mine", "name": "Mine"]]]
     }
-    /// Puts a theme on, and with `dress` gives its pictures to courses that have none of their own.
+    /// Puts a theme on. Courses without a picture of their own wear its family from then on.
     func wear(_ q: Ask) throws {
         let id = q.text("theme") ?? "system", t = theme(id)
         try change(id == "system" ? "Theme: Automatic" : "Theme: \(t.name)") { d in
-            if id == "system" { d.wear(nil) } else if Themes.builtin.contains(where: { $0.id == id }) { d.wear(t, dressing: q.flag("dress") ?? false) } else { var l = d.preferences.look ?? LookState(); l.theme = id; d.preferences.look = l }
+            if id == "system" { d.wear(nil) } else if Themes.builtin.contains(where: { $0.id == id }) { d.wear(t) } else { var l = d.preferences.look ?? LookState(); l.theme = id; d.preferences.look = l }
         }
     }
     func place(_ q: Ask) throws {

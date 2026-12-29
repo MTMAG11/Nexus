@@ -56,6 +56,8 @@ public struct ThemeStyle: Equatable, Sendable {
             panel = .card; title = .plain; selection = .pill; line = 0
         case "y2k":
             panel = .card; title = .plain; selection = .pill; hardShadow = 2
+        case "neon":
+            panel = .card; title = .plain; selection = .bar; line = max(1, s.borderWidth)
         case "glass":
             panel = .card; title = .plain; selection = .pill; blurred = true
         case "blueprint":

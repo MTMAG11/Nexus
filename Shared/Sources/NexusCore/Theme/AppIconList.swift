@@ -45,11 +45,12 @@ extension AppIcons {
     public static let themes: [String: String] = [
         "nexus-light": "daylight", "nexus-dark": "nexus", "midnight": "midnight", "rose": "blossom", "forest": "monstera", "ocean": "aurora",
         "minimal": "paper", "retro": "floppy", "terminal": "terminal", "paper": "pencil", "lights-out": "ink", "pastel": "jelly",
-        "y2k": "jelly", "glass": "aurora", "blueprint": "outline", "brutalist": "ink", "neon-alley": "neon", "data-core": "circuit",
-        "wet-glass": "skyline", "signal-tower": "skyline", "sky-islands": "rainbow", "crystal-cave": "flask", "side-scroller": "pixel-mushroom", "dungeon": "pixel-sword",
-        "event-horizon": "eclipse", "ringed-giant": "saturn", "ice-moon": "moon", "star-nursery": "rocket", "understory": "monstera", "hanami": "blossom",
-        "dahlia": "tulip", "meadow": "sunflower", "chrome": "outline", "vector-hills": "sunset", "desktop-95": "floppy", "mixtape": "cassette",
-        "rainy-sill": "monstera", "hearth": "maple", "knit": "snowflake", "lanterns": "sunrise", "cloud-sea": "sun", "ridgelines": "maple",
-        "northern-lake": "aurora", "last-dune": "cactus", "cut-paper": "confetti", "arcade": "handheld", "silk": "tulip", "zen-garden": "blossom"
+        "y2k": "jelly", "glass": "aurora", "blueprint": "outline", "brutalist": "ink", "neon-alley": "neon", "after-hours": "neon",
+        "data-core": "circuit", "wet-glass": "skyline", "signal-tower": "skyline", "sky-islands": "rainbow", "crystal-cave": "flask", "side-scroller": "pixel-mushroom",
+        "dungeon": "pixel-sword", "event-horizon": "eclipse", "ringed-giant": "saturn", "ice-moon": "moon", "star-nursery": "rocket", "understory": "monstera",
+        "hanami": "blossom", "dahlia": "tulip", "meadow": "sunflower", "chrome": "outline", "vector-hills": "sunset", "desktop-95": "floppy",
+        "mixtape": "cassette", "rainy-sill": "monstera", "hearth": "maple", "knit": "snowflake", "lanterns": "sunrise", "cloud-sea": "sun",
+        "ridgelines": "maple", "northern-lake": "aurora", "last-dune": "cactus", "cut-paper": "confetti", "arcade": "handheld", "silk": "tulip",
+        "zen-garden": "blossom"
     ]
 }

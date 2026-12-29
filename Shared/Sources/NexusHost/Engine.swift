@@ -9,7 +9,6 @@ import NexusCore
     var store: Store?, home: URL?
     var work: [WorkEntry] = [], filed: [WorkEntry] = [], day = DaySnapshot.make(AppData(), now: Date(), calendar: .current)
     var grades: [String: CourseGrade] = [:], gradesAt: Date?
-    var scenes: [String: String] = [:]
     var room = SchoolRoom()
     var math: GradeMath?, presets: SchoolPresets?
     /// The days last found in a school's calendar, until some of them are taken.
@@ -59,7 +58,6 @@ import NexusCore
         try FullRestore.recover(s, home: h)                  // a restore that was broken off is finished or undone before anything is shown
         try? DeviceExchange.settle(s, home: h)
         store = s; home = h; undoes = nil; notice = nil; report = nil; sharingProblem = nil; partner = nil; foundDays = []; foundLink = nil
-        scenes = (try? Data(contentsOf: h.appendingPathComponent("scenes.json"))).flatMap { try? JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
         introductions.clear(); introductions.ask(secret(.join, a.id).flatMap(JoinRequest.init(text:)))
         reload()
     }

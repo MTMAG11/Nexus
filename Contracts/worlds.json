@@ -1,0 +1,255 @@
+{
+ "about": "Which pictures a world’s courses wear when none was chosen (NexusExtension/src/core/worlds.js, Shared Worlds.swift). Both products run the examples.",
+ "families": {
+  "neon": {
+   "name": "Neon city",
+   "art": [
+    "noodle-bar",
+    "last-train",
+    "rooftop",
+    "arcade-row",
+    "night-shift",
+    "neon-alley",
+    "signal-tower",
+    "sky-lanes",
+    "wet-glass",
+    "hologram",
+    "data-core"
+   ],
+   "then": [
+    "space",
+    "retro"
+   ]
+  },
+  "pixel": {
+   "name": "Pixel places",
+   "art": [
+    "moon-village",
+    "sky-islands",
+    "galleon",
+    "crystal-cave",
+    "side-scroller",
+    "dungeon"
+   ],
+   "then": [
+    "neon",
+    "retro"
+   ]
+  },
+  "space": {
+   "name": "Deep space",
+   "art": [
+    "ringed-giant",
+    "spiral",
+    "ice-moon",
+    "event-horizon",
+    "star-nursery",
+    "totality"
+   ],
+   "then": [
+    "neon",
+    "horizon"
+   ]
+  },
+  "garden": {
+   "name": "Gardens",
+   "art": [
+    "lily-pond",
+    "hanami",
+    "meadow",
+    "cathedral-wood",
+    "dahlia",
+    "understory"
+   ],
+   "then": [
+    "horizon",
+    "studio"
+   ]
+  },
+  "horizon": {
+   "name": "Horizons",
+   "art": [
+    "cloud-sea",
+    "ridgelines",
+    "open-sea",
+    "last-dune",
+    "northern-lake",
+    "thunderhead"
+   ],
+   "then": [
+    "garden",
+    "studio"
+   ]
+  },
+  "cozy": {
+   "name": "Indoors",
+   "art": [
+    "rainy-sill",
+    "tea-time",
+    "hearth",
+    "snow-globe",
+    "knit",
+    "lanterns"
+   ],
+   "then": [
+    "garden",
+    "horizon"
+   ]
+  },
+  "retro": {
+   "name": "Old machines",
+   "art": [
+    "mixtape",
+    "chrome",
+    "desktop-95",
+    "vector-hills",
+    "bulb-wall",
+    "home-row"
+   ],
+   "then": [
+    "pixel",
+    "neon"
+   ]
+  },
+  "studio": {
+   "name": "Studio shapes",
+   "art": [
+    "still-life",
+    "silk",
+    "cut-paper",
+    "arcade",
+    "pendulums",
+    "zen-garden"
+   ],
+   "then": [
+    "horizon",
+    "garden"
+   ]
+  }
+ },
+ "wears": {
+  "nexus-light": "horizon",
+  "nexus-dark": "space",
+  "after-hours": "neon",
+  "midnight": "space",
+  "rose": "garden",
+  "forest": "garden",
+  "ocean": "horizon",
+  "minimal": "studio",
+  "retro": "pixel",
+  "terminal": "retro",
+  "paper": "cozy",
+  "lights-out": "space",
+  "pastel": "studio",
+  "y2k": "retro",
+  "glass": "horizon",
+  "blueprint": "retro",
+  "brutalist": "studio",
+  "neon-alley": "neon",
+  "data-core": "neon",
+  "wet-glass": "neon",
+  "signal-tower": "neon",
+  "sky-islands": "pixel",
+  "crystal-cave": "pixel",
+  "side-scroller": "pixel",
+  "dungeon": "pixel",
+  "event-horizon": "space",
+  "ringed-giant": "space",
+  "ice-moon": "space",
+  "star-nursery": "space",
+  "understory": "garden",
+  "hanami": "garden",
+  "dahlia": "garden",
+  "meadow": "garden",
+  "chrome": "retro",
+  "vector-hills": "retro",
+  "desktop-95": "retro",
+  "mixtape": "retro",
+  "rainy-sill": "cozy",
+  "hearth": "cozy",
+  "knit": "cozy",
+  "lanterns": "cozy",
+  "cloud-sea": "horizon",
+  "ridgelines": "horizon",
+  "northern-lake": "horizon",
+  "last-dune": "horizon",
+  "cut-paper": "studio",
+  "arcade": "studio",
+  "silk": "studio",
+  "zen-garden": "studio"
+ },
+ "examples": [
+  {
+   "theme": "nexus-dark",
+   "courses": [
+    "101",
+    "102",
+    "9",
+    "55"
+   ],
+   "taken": [
+    "art-spiral"
+   ],
+   "covers": {
+    "9": "art-star-nursery",
+    "55": "art-event-horizon",
+    "101": "art-ringed-giant",
+    "102": "art-ice-moon"
+   }
+  },
+  {
+   "theme": "after-hours",
+   "courses": [
+    "101",
+    "102",
+    "9",
+    "55"
+   ],
+   "taken": [
+    "art-spiral"
+   ],
+   "covers": {
+    "9": "art-arcade-row",
+    "55": "art-rooftop",
+    "101": "art-noodle-bar",
+    "102": "art-last-train"
+   }
+  },
+  {
+   "theme": "northern-lake",
+   "courses": [
+    "101",
+    "102",
+    "9",
+    "55"
+   ],
+   "taken": [
+    "art-spiral"
+   ],
+   "covers": {
+    "9": "art-open-sea",
+    "55": "art-ridgelines",
+    "101": "art-northern-lake",
+    "102": "art-cloud-sea"
+   }
+  },
+  {
+   "theme": "paper",
+   "courses": [
+    "101",
+    "102",
+    "9",
+    "55"
+   ],
+   "taken": [
+    "art-spiral"
+   ],
+   "covers": {
+    "9": "art-snow-globe",
+    "55": "art-hearth",
+    "101": "art-rainy-sill",
+    "102": "art-tea-time"
+   }
+  }
+ ]
+}

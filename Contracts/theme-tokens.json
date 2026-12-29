@@ -107,7 +107,8 @@
   "y2k",
   "glass",
   "blueprint",
-  "brutalist"
+  "brutalist",
+  "neon"
  ],
  "textures": [
   "none",
@@ -127,6 +128,11 @@
   "geneva",
   "editorial",
   "geometric",
+  "pixel",
+  "display",
+  "tech",
+  "soft",
+  "story",
   "typewriter"
  ],
  "background": {
@@ -144,5 +150,15 @@
    0,
    24
   ]
- }
+ },
+ "covers": [
+  "neon",
+  "pixel",
+  "space",
+  "garden",
+  "horizon",
+  "cozy",
+  "retro",
+  "studio"
+ ]
 }

@@ -41,7 +41,7 @@ if portable {
     package.products.append(.library(name: "NexusHost", type: .dynamic, targets: ["NexusHost"]))
 } else {
     // The moving artwork, and the one view that plays it on both the iPhone and the Mac. Made by Artwork/pack.py.
-    package.targets.append(.target(name: "NexusArt", dependencies: ["NexusCore"], resources: [.copy("Art")]))
+    package.targets.append(.target(name: "NexusArt", dependencies: ["NexusCore"], resources: [.copy("Art"), .copy("Type")]))
     package.targets.append(.testTarget(name: "NexusArtTests", dependencies: ["NexusArt"]))
     package.products.append(.library(name: "NexusArt", targets: ["NexusArt"]))
     // Only to look at the Windows app on a Mac (scripts/windows-app.sh).

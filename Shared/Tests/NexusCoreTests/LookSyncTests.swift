@@ -100,6 +100,24 @@ final class LookSyncTests: XCTestCase {
         XCTAssertEqual(d.courses[0].cover, "lib:px-ramen")
     }
 
+    /// A device that looks its own way: nothing of it leaves, nothing of the others' shows, and coming together uses the one that was asked for.
+    func testADeviceMayLookItsOwnWay() throws {
+        var d = linked(); d.preferences.look = { var l = LookState(); l.theme = "paper"; return l }(); d.courses[0].cover = "lib:art-hearth"; let key = "crs:\(host)/7100"; var newest: Stamp?
+        func edit(_ body: (inout AppData) -> Void) { let was = d; body(&d); LookSync.capture(before: was, after: &d, account: account.scope, replica: "desk-1", now: Date(), newest: &newest) }
+        func said(_ k: String, _ f: String) -> SharedValue? { d.sharedValues.first { $0.key == k && $0.field == f } }
+        edit { $0.lookApart(.theme); $0.lookApart(.art) }; XCTAssertEqual(d.preferences.look?.theme, "paper")
+        edit { $0.preferences.look?.theme = "rose"; $0.courses[0].cover = "lib:art-knit"; $0.courses[0].nickname = "Bio" }
+        XCTAssertNil(said("app:look", "theme")); XCTAssertNil(said(key, "cover")); XCTAssertEqual(said(key, "nickname")?.value, .string("Bio"), "a name still travels")
+        let ms = Int64(Date().timeIntervalSince1970 * 1000) + 5000
+        XCTAssertTrue(SharedSync.receive(SyncBatch(account: account, replica: "ext-1", link: false, values: [WireValue(key: "app:look", field: "theme", value: .string("hanami"), at: Stamp(ms: ms, by: "ext-1")), WireValue(key: key, field: "cover", value: .string("lib:art-galleon"), at: Stamp(ms: ms, by: "ext-1"))]), in: &d, replica: "desk-1", now: Date()))
+        XCTAssertEqual(d.preferences.look?.theme, "rose"); XCTAssertEqual(d.courses[0].cover, "lib:art-knit"); XCTAssertEqual(said("app:look", "theme")?.value, .string("hanami"), "kept, and passed on to other devices")
+        XCTAssertTrue(d.looksDiffer(.theme)); XCTAssertTrue(d.looksDiffer(.art))
+        newest = Stamp(ms: ms, by: "ext-1")
+        edit { $0.lookTogether(.theme, taking: true) }; XCTAssertEqual(d.preferences.look?.theme, "hanami"); XCTAssertEqual(said("app:look", "theme")?.at.ms, ms, "taking is not a new choice")
+        edit { $0.lookTogether(.art, taking: false) }; XCTAssertEqual(d.courses[0].cover, "lib:art-knit"); XCTAssertEqual(said(key, "cover")?.value, .string("lib:art-knit")); XCTAssertGreaterThan(said(key, "cover")?.at.ms ?? 0, 0)
+        XCTAssertFalse(d.looksDiffer(.theme)); XCTAssertFalse(d.looksDiffer(.art))
+    }
+
     /// The picture a course has anyway, chosen on purpose, was taken for nobody's choice: a theme replaced it, and no other device heard of it (review of 2026-12-28).
     func testChoosingTheUsualPictureIsAChoice() throws {
         var d = linked(); let usual = WireValue(key: "crs:\(host)/7100", field: "cover", value: .string("lib:px-aurora"), at: Stamp(ms: 0, by: "ext-1")), theme = Themes.builtin.first { $0.id == "hanami" }!
@@ -110,7 +128,7 @@ final class LookSyncTests: XCTestCase {
         let said = d.sharedValues.filter { $0.key == usual.key && $0.field == "cover" }
         XCTAssertEqual(said.map(\.value), [.string("lib:px-aurora")]); XCTAssertGreaterThan(said.first?.at.ms ?? 0, 0, "a real choice, told to the other devices")
         // The browser says again what is usual, with another picture by now, and a theme dresses the courses: neither touches it.
-        hear([WireValue(key: usual.key, field: "cover", value: .string("lib:px-whale"), at: Stamp(ms: 0, by: "ext-2"))], &d); d.wear(theme, dressing: true)
+        hear([WireValue(key: usual.key, field: "cover", value: .string("lib:px-whale"), at: Stamp(ms: 0, by: "ext-2"))], &d); d.wear(theme)
         XCTAssertEqual(d.courses[0].cover, "lib:px-aurora"); XCTAssertTrue(d.hasOwnCover(d.courses[0]))
         // Another device that only knew the usual one learns that it was chosen.
         var other = before; hear(said.map(\.wire), &other); XCTAssertTrue(other.hasOwnCover(other.courses[0]))
@@ -354,7 +372,7 @@ final class ThemeSpecTests: XCTestCase {
         let file = try String(contentsOf: url, encoding: .utf8)
         XCTAssertEqual(file.trimmingCharacters(in: .whitespacesAndNewlines), BuiltinThemeData.json.trimmingCharacters(in: .whitespacesAndNewlines), "run scripts/gen-builtin-themes.py")
         let ids = Themes.builtin.map(\.id)
-        XCTAssertEqual(ids.count, 48); XCTAssertEqual(Set(ids).count, 48)
+        XCTAssertEqual(ids.count, 49); XCTAssertEqual(Set(ids).count, 49)
         XCTAssertTrue(ids.contains("terminal") && ids.contains("paper") && ids.contains("nexus-dark"))
         for t in Themes.builtin {
             for k in ["accent", "bg", "surface", "text", "border", "sidebar"] { XCTAssertTrue(t.color(k).hasPrefix("#"), "\(t.id) \(k)") }

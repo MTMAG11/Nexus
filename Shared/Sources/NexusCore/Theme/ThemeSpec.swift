@@ -15,6 +15,8 @@ public struct ThemeSpec: Codable, Equatable, Sendable, Identifiable {
     public var fontScale: Double, headingWeight: Double, bodyWeight: Double, tracking: Double
     public var contentWidth: Double, navWidth: Double, cardMin: Double, control: Double
     public var font: String, headingFont: String, texture: String
+    /// The family of pictures its courses wear (`Worlds`), or empty for the one that belongs to the theme.
+    public var covers: String
     public var background: Background
 
     /// The picture, gradient or colour behind the pages. `media` names a library scene, which Desk draws from the picture the
@@ -49,7 +51,7 @@ public struct ThemeSpec: Codable, Equatable, Sendable, Identifiable {
 
     enum CodingKeys: String, CodingKey {
         case id, name, base, builtin, skin, colors, density, radius, cardRadius, borderWidth, shadow, surfaceAlpha, blur, fontScale
-        case headingWeight, bodyWeight, tracking, contentWidth, navWidth, cardMin, control, font, headingFont, texture, background
+        case headingWeight, bodyWeight, tracking, contentWidth, navWidth, cardMin, control, font, headingFont, texture, covers, background
     }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -68,6 +70,7 @@ public struct ThemeSpec: Codable, Equatable, Sendable, Identifiable {
         font = try c.decodeIfPresent(String.self, forKey: .font) ?? "system"
         headingFont = try c.decodeIfPresent(String.self, forKey: .headingFont) ?? font
         texture = try c.decodeIfPresent(String.self, forKey: .texture) ?? "none"
+        covers = try c.decodeIfPresent(String.self, forKey: .covers) ?? ""
         background = try c.decodeIfPresent(Background.self, forKey: .background) ?? Background()
     }
 
@@ -120,7 +123,7 @@ public enum Themes {
             o["colors"] = .object(merged)
         }
         for (k, range) in ThemeTokens.numbers { if case .number(let n)? = tw[k], n.isFinite, n >= range[0], n <= range[1] { o[k] = .number(n) } }
-        for (k, allowed) in [("density", ThemeTokens.density), ("font", ThemeTokens.fonts), ("headingFont", ThemeTokens.fonts), ("texture", ThemeTokens.textures)] {
+        for (k, allowed) in [("density", ThemeTokens.density), ("font", ThemeTokens.fonts), ("headingFont", ThemeTokens.fonts), ("texture", ThemeTokens.textures), ("covers", Worlds.families.map(\.id))] {
             if case .string(let v)? = tw[k], allowed.contains(v) { o[k] = .string(v) }
         }
         if case .object(let b)? = tw["background"] {

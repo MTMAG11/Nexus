@@ -4,8 +4,13 @@
 public struct ArtItem: Identifiable, Hashable, Sendable { public var name: String, title: String, collection: String, tags: String; public var id: String { "art-" + name }; public var isPixel: Bool { collection == "pixel" } }
 
 public enum ArtLibrary {
-    public static let collections: [(id: String, name: String)] = [("cyberpunk", "Cyberpunk"), ("pixel", "Pixel Worlds"), ("cosmic", "Cosmic"), ("botanical", "Botanical"), ("retro", "Retro Computing"), ("cozy", "Cozy"), ("atmospheric", "Atmospheric"), ("minimal", "Minimal Studio")]
+    public static let collections: [(id: String, name: String)] = [("afterhours", "After Hours"), ("cyberpunk", "Cyberpunk"), ("pixel", "Pixel Worlds"), ("cosmic", "Cosmic"), ("botanical", "Botanical"), ("retro", "Retro Computing"), ("cozy", "Cozy"), ("atmospheric", "Atmospheric"), ("minimal", "Minimal Studio")]
     public static let all: [ArtItem] = [
+        ArtItem(name: "noodle-bar", title: "Noodle bar", collection: "afterhours", tags: "rain night city food lanterns street pixel neon"),
+        ArtItem(name: "rooftop", title: "Rooftop", collection: "afterhours", tags: "moon city cat headphones night pixel neon"),
+        ArtItem(name: "last-train", title: "Last train", collection: "afterhours", tags: "rain railway station city umbrella pixel neon"),
+        ArtItem(name: "arcade-row", title: "Arcade row", collection: "afterhours", tags: "games cabinets screens pixel neon"),
+        ArtItem(name: "night-shift", title: "Night shift", collection: "afterhours", tags: "desk window computer cat rain study pixel neon"),
         ArtItem(name: "neon-alley", title: "Neon alley", collection: "cyberpunk", tags: "city rain night street signs pink reflections"),
         ArtItem(name: "sky-lanes", title: "Sky lanes", collection: "cyberpunk", tags: "city skyline traffic flying cars moon purple towers"),
         ArtItem(name: "hologram", title: "Hologram", collection: "cyberpunk", tags: "projector rings globe blue sci-fi light"),

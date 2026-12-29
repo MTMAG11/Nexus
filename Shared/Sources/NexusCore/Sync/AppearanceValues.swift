@@ -16,6 +16,17 @@ public enum LookSync {
     public static let lookKey = "app:look"
     static let courseFields = ["color", "nickname", "icon", "pinned", "hidden", "order", "cover", "coverStyle", "coverHeight", "coverArt"]
 
+    /// What a device can keep to itself: the theme with everything done to it, or the courses' pictures. What the others chose is still kept
+    /// while apart, only not shown, so taking it again later needs nothing sent.
+    public enum Part: CaseIterable, Sendable { case theme, art }
+    static func part(_ key: String, _ field: String) -> Part? {
+        switch kind(of: key) {
+        case .course?: return ["cover", "coverStyle", "coverHeight", "coverArt"].contains(field) ? .art : nil
+        case .look?: return ["theme", "accent", "density", "fontScale", "backgroundArt"].contains(field) || field.hasPrefix("tweaks:") ? .theme : nil
+        default: return nil
+        }
+    }
+
     public static func kind(of key: String) -> Kind? {
         key.hasPrefix("crs:") ? .course : key == lookKey ? .look : key.hasPrefix("pre:") ? .preset : nil
     }
@@ -165,7 +176,7 @@ public enum LookSync {
     public static func project(_ data: inout AppData, now: Date = Date()) {
         guard let link = data.syncLink else { return }
         var things: [String: [String: JSONValue]] = [:]
-        for v in registers(data, link.account.scope).values { things[v.key, default: [:]][v.field] = v.value }
+        for v in registers(data, link.account.scope).values where !data.preferences.isApart(part(v.key, v.field)) { things[v.key, default: [:]][v.field] = v.value }
         for (key, v) in things.sorted(by: { $0.key < $1.key }) {
             switch kind(of: key) {
             case .course?:
@@ -247,10 +258,12 @@ public enum LookSync {
         let values = registers(data, account)
         // The usual picture, chosen on purpose: the course looks as before, and only what is known about it has changed (see `choseCovers`).
         let chosen = Set(before.sharedValues.filter { $0.account == account && $0.field == "cover" && $0.at.ms == 0 && values["\($0.key)|cover"] == nil }.map(\.key))
-        guard changedCourses || changedLook || changedPresets || !chosen.isEmpty else { return }
+        // Together again: whatever still differs from what the others hold is a choice made now (see `AppData.lookTogether`).
+        let joined = Set(Part.allCases.filter { before.preferences.isApart($0) && !data.preferences.isApart($0) })
+        guard changedCourses || changedLook || changedPresets || !chosen.isEmpty || !joined.isEmpty else { return }
         var changed: [WireValue] = []
         func stamp(_ key: String, _ was: [String: JSONValue], _ now_: [String: JSONValue], isNew: Bool) {
-            for f in Set(was.keys).union(now_.keys).sorted() {
+            for f in Set(was.keys).union(now_.keys).sorted() where !data.preferences.isApart(part(key, f)) {
                 let old = was[f], new = now_[f] ?? .null
                 if !isNew, old == new || (old == nil && new == .null) { continue }
                 if isNew, new == .null { continue }
@@ -277,6 +290,15 @@ public enum LookSync {
             for f in was.keys where b[f] == nil { b[f] = .null }          // a tweak that was cleared
             stamp(lookKey, was, b, isNew: before.preferences.look == nil)
         }
+        if !joined.isEmpty {
+            func give(_ key: String, _ mine: [String: JSONValue]) {
+                let only = mine.filter { f, _ in part(key, f).map(joined.contains) == true && !changed.contains { $0.key == key && $0.field == f } }
+                var held: [String: JSONValue] = [:]; for v in values.values where v.key == key && part(key, v.field).map(joined.contains) == true && !changed.contains(where: { $0.key == key && $0.field == v.field }) { held[v.field] = v.value }
+                stamp(key, held, only, isNew: false)
+            }
+            if joined.contains(.theme) { give(lookKey, fields(data.preferences.look)) }
+            if joined.contains(.art) { for c in data.courses { if let n = number(of: c), let key = courseKey(host: host, number: n) { give(key, fields(c)) } } }
+        }
         if changedPresets {
             let had = Dictionary(before.presets.map { ($0.presetID, $0) }, uniquingKeysWith: { a, _ in a })
             for p in data.presets.sorted(by: { $0.presetID < $1.presetID }) {
@@ -300,7 +322,7 @@ public enum LookSync {
             let mine = fields(c), named = Set(usual.filter { $0.key == key }.map(\.field))
             if named.contains("color"), held["\(key)|color"] == nil, !madeUpColor(c), let v = mine["color"], v != .null { out.append(WireValue(key: key, field: "color", value: v, at: Stamp(ms: 1, by: replica))) }
             // A picture goes with the way it is cropped.
-            if named.contains("cover"), held["\(key)|cover"] == nil, let v = mine["cover"], v != .null {
+            if named.contains("cover"), !data.preferences.isApart(.art), held["\(key)|cover"] == nil, let v = mine["cover"], v != .null {
                 for f in ["cover", "coverStyle", "coverArt"] where held["\(key)|\(f)"] == nil { if let v = mine[f], v != .null { out.append(WireValue(key: key, field: f, value: v, at: Stamp(ms: 1, by: replica))) } }
             }
         }
@@ -315,11 +337,11 @@ public enum LookSync {
         var out: [WireValue] = []
         for c in data.courses {
             guard let n = number(of: c), let key = courseKey(host: host, number: n) else { continue }
-            for (f, v) in fields(c).sorted(by: { $0.key < $1.key }) where v != .null && v != .bool(false) && held["\(key)|\(f)"] == nil {
+            for (f, v) in fields(c).sorted(by: { $0.key < $1.key }) where v != .null && v != .bool(false) && !data.preferences.isApart(part(key, f)) && held["\(key)|\(f)"] == nil {
                 out.append(WireValue(key: key, field: f, value: v, at: f == "color" && madeUpColor(c) ? madeUp : chosen))
             }
         }
-        for (f, v) in fields(data.preferences.look).sorted(by: { $0.key < $1.key }) where v != .null && held["\(lookKey)|\(f)"] == nil { out.append(WireValue(key: lookKey, field: f, value: v, at: chosen)) }
+        for (f, v) in fields(data.preferences.look).sorted(by: { $0.key < $1.key }) where v != .null && !data.preferences.isApart(part(lookKey, f)) && held["\(lookKey)|\(f)"] == nil { out.append(WireValue(key: lookKey, field: f, value: v, at: chosen)) }
         SharedSync.merge(&data.sharedValues, out.filter { isValid($0, host: host) }, account: account)
     }
 
@@ -334,5 +356,23 @@ public enum LookSync {
             }
         }
         return out
+    }
+}
+
+public extension Preferences {
+    func isApart(_ p: LookSync.Part?) -> Bool { switch p { case .theme?: return themeApart == true; case .art?: return artApart == true; case nil: return false } }
+}
+public extension AppData {
+    /// From now on this device keeps its own; nothing changes here.
+    mutating func lookApart(_ p: LookSync.Part) { if p == .theme { preferences.themeApart = true } else { preferences.artApart = true } }
+    /// The same everywhere again: `taking` what the other devices have, or else giving them what is here. The change is stamped by `LookSync.capture`.
+    mutating func lookTogether(_ p: LookSync.Part, taking: Bool, now: Date = Date()) {
+        if p == .theme { preferences.themeApart = nil } else { preferences.artApart = nil }
+        if taking { LookSync.project(&self, now: now) }
+    }
+    /// Whether coming together would change something that can be seen, so that it has to be asked whose to use.
+    func looksDiffer(_ p: LookSync.Part) -> Bool {
+        var there = self; there.lookTogether(p, taking: true)
+        return p == .theme ? there.preferences.look?.theme != preferences.look?.theme || there.preferences.look?.accent != preferences.look?.accent || there.preferences.look?.tweaks != preferences.look?.tweaks : there.courses.map(\.cover) != courses.map(\.cover)
     }
 }

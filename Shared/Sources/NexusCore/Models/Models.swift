@@ -641,6 +641,9 @@ public struct Preferences: Record {
     public var hiddenCalendarCourses: [UUID]?
     /// The active theme, tweaks and accent, shared with the extension while linked (nil: never chosen).
     public var look: LookState?
+    /// This device looks its own way: its theme, or its courses' pictures, neither follow the other devices nor are followed. About this device, never shared.
+    public var themeApart: Bool?
+    public var artApart: Bool?
     /// Your own pictures, kept until you delete them, whether or not a course shows them.
     public var pictures: [OwnPicture]?
     /// The icon of Nexus Desk, on this Mac. Nil: the one it comes with.
