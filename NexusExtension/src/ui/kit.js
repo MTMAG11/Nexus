@@ -103,6 +103,15 @@
     return svg;
   }
 
+  // Nexus's mark (Artwork/shapes.py): the stems in the text's color, the slant between them quieter, the dot in the accent.
+  const MARK = [['M3.14 2.73L7.49 2.73L20.86 21.27L16.51 21.27z', 'slant'], ['M3.47 2.73h2.62a1.39 1.39 0 0 1 1.39 1.39v15.75a1.39 1.39 0 0 1-1.39 1.39h-2.62a1.39 1.39 0 0 1-1.39-1.39v-15.75a1.39 1.39 0 0 1 1.39-1.39zM17.91 10.2h2.62a1.39 1.39 0 0 1 1.39 1.39v8.29a1.39 1.39 0 0 1-1.39 1.39h-2.62a1.39 1.39 0 0 1-1.39-1.39v-8.29a1.39 1.39 0 0 1 1.39-1.39z', 'stems'], ['M15.86 5.11a3.36 3.36 0 1 0 6.73 0a3.36 3.36 0 1 0-6.73 0z', 'dot']];
+  function mark(doc, size = 18) {
+    const NS = 'http://www.w3.org/2000/svg', svg = doc.createElementNS(NS, 'svg');
+    for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', width: size, height: size, 'aria-hidden': 'true', focusable: 'false', class: 'nxmark' })) svg.setAttribute(k, String(v));
+    for (const [d, part] of MARK) { const p = doc.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('class', part); svg.append(p); }
+    return svg;
+  }
+
   // ---- the address of a Nexus view: /home#nexus/<view>?<json>. Works with back, forward, reload and bookmarks.
   const VIEW_NAMES = ['home', 'activity', 'courses', 'assignments', 'calendar', 'search', 'library', 'grades', 'gpa', 'settings'];
   function parseHash(hash) {
@@ -215,5 +224,5 @@
   const visibleNav = (features, settings) => NAV.filter(([, , , show]) => show(features))
     .map((n) => (n[0] === 'home' && settings && root.NexusSettings.homeLayout(settings) === 'courses' ? ['home', 'Home', n[2], n[3]] : n));
 
-  root.NexusKit = { NAV, visibleNav, syncState, problems, icon, ICONS, parseHash, formatHash, VIEW_NAMES, shrinkImage, make, dueLabel, dueShort, ago, pct };
+  root.NexusKit = { NAV, visibleNav, syncState, problems, icon, mark, ICONS, parseHash, formatHash, VIEW_NAMES, shrinkImage, make, dueLabel, dueShort, ago, pct };
 })(globalThis);

@@ -19,6 +19,13 @@
       h('div', { class: 'small muted' }, badge(TYPES[r.type] || r.type), ' ', r.extra || '', r.snippet ? ' · ' + r.snippet : '')));
   }
 
+  /** Before anything is typed: where most searches end up anyway. */
+  function jump(ctx, k) {
+    const { h } = k, go = (view, p) => (e) => { e.preventDefault(); ctx.act.go(view, p); }, dot = (c) => h('span', { class: 'dot', style: { background: c }, 'aria-hidden': 'true' });
+    const courses = ctx.courseViews.filter((c) => !c.hidden).slice(0, 9), recent = ctx.data.recent.filter((r) => U.isSchoologyUrl(r.url)).slice(0, 6);
+    return h('div', { class: 'stack' }, courses.length ? [h('h3', {}, 'Jump to a course'), h('div', { class: 'jump' }, courses.map((c) => h('a', { href: ctx.origin ? `${ctx.origin}/course/${c.id}/materials` : '#courses', ...(ctx.origin ? {} : { on: { click: go('courses') } }) }, dot(c.color), h('span', {}, c.name))))] : null,
+      recent.length ? [h('h3', {}, 'Where you were'), h('div', { class: 'jump' }, recent.map((r) => h('a', { href: r.url }, k.ico('page', 16), h('span', {}, r.title || r.url))))] : null);
+  }
   function search(ctx, params) {
     const k = make(ctx.doc); const { h, chip, field, empty } = k;
     const p = { q: '', types: [], ...(params || {}) };
@@ -30,7 +37,7 @@
       const { terms, results } = Q.query(index, input.value, { types: p.types, courseId: p.courseId, limit: 80 });
       U.setChildren(out, !terms.length
         ? h('div', {}, ctx.data.searches.length ? h('div', { class: 'stack' }, h('h3', {}, 'Recent searches'), h('div', { class: 'chips' }, ctx.data.searches.map((s) => chip(s, false, () => { input.value = s; draw(); }))),
-            h('button', { class: 'btn quiet', type: 'button', on: { click: () => ctx.act.op('clearSearches', {}) } }, 'Clear recent searches')) : null)
+            h('button', { class: 'btn quiet', type: 'button', on: { click: () => ctx.act.op('clearSearches', {}) } }, 'Clear recent searches')) : null, jump(ctx, k))
         : results.length ? h('ul', { class: 'list card' }, results.map((r) => resultLine(ctx, k, r, terms))) : empty('Nothing found. Search only covers what has already been collected: ' + cov.text + (cov.indexing ? ' ' + cov.indexing : '')));
     };
     let timer; input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(draw, 120); });

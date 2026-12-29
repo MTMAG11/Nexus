@@ -18,6 +18,14 @@
 
   const COURSE_FIELDS = ['color', 'nickname', 'icon', 'pinned', 'hidden', 'order', 'cover', 'coverStyle', 'coverHeight', 'coverArt'];
   const LOOK_SCALARS = ['theme', 'accent', 'density', 'fontScale', 'backgroundArt', 'starred', 'zone'];
+  /**
+   * What stays on a device that looks its own way (`settings.share`): the theme with everything done to it, or the courses' pictures. Values of
+   * the other devices are still kept while apart, only not shown, so taking them again later needs nothing sent.
+   */
+  const ART_FIELDS = ['cover', 'coverStyle', 'coverHeight', 'coverArt'], THEME_FIELDS = ['theme', 'accent', 'density', 'fontScale', 'backgroundArt'];
+  const isArt = (f) => ART_FIELDS.includes(f), isTheme = (f) => THEME_FIELDS.includes(f) || f.startsWith('tweaks:');
+  const without = (o, no) => Object.fromEntries(Object.entries(o).filter(([f]) => !no(f)));
+  const themeApart = (s) => !!(s && s.share && s.share.theme === false);
   const ID = /^[a-zA-Z0-9_-]{1,40}$/;
   const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
   const orNull = (v) => (v === '' || v === undefined ? null : v);
@@ -60,13 +68,13 @@
   const blankCourse = () => ({ nickname: '', color: '', icon: '', pinned: false, hidden: false, order: null, cover: '', coverStyle: root.NexusImages.sanitizeStyle(), coverHeight: null, coverArt: '', coverArtOf: '' });
 
   /** Stamps what changed in the courses' own looks. `before`/`after` are `data.courses`. Returns the stamped values. */
-  function captureCourses(store, host, before, after, replica, now) {
+  function captureCourses(store, host, before, after, replica, now, artApart = false) {
     const changed = [];
     for (const id of new Set([...Object.keys(before || {}), ...Object.keys(after || {})])) {
       const key = courseKey(host, id); if (!key) continue;
       const a = before && before[id], b = after && after[id];
       if (JSON.stringify(a) === JSON.stringify(b)) continue;
-      changed.push(...C.capture(S, store, key, a ? { ...a } : null, b ? { ...b } : null, courseFields, replica, now));
+      changed.push(...C.capture(S, store, key, a ? { ...a } : null, b ? { ...b } : null, artApart ? (c) => without(courseFields(c), isArt) : courseFields, replica, now));
     }
     return changed;
   }
@@ -77,6 +85,7 @@
       const cut = slot.lastIndexOf('|'), key = slot.slice(0, cut);
       if (kindOf(key) !== 'course') continue;
       const id = courseIdOf(key, host); if (!id || (only && !only.has(key))) continue;
+      if (data.artApart && isArt(slot.slice(cut + 1))) continue;
       (things[id] = things[id] || {})[slot.slice(cut + 1)] = e.v;
     }
     for (const [id, v] of Object.entries(things)) { const c = data.courses[id] || blankCourse(); data.courses[id] = applyCourse(c, v); }
@@ -100,7 +109,7 @@
   /** Stamps what changed between two states of the settings: the active look and every saved preset. */
   function captureSettings(store, before, after, replica, now, { keepPresets = false } = {}) {
     const changed = [];
-    changed.push(...C.capture(S, store, LOOK_KEY, before ? { ...before } : null, after ? { ...after } : null, lookFields, replica, now));
+    changed.push(...C.capture(S, store, LOOK_KEY, before ? { ...before } : null, after ? { ...after } : null, themeApart(before) || themeApart(after) ? (s) => without(lookFields(s), isTheme) : lookFields, replica, now));
     const had = new Map(((before && before.customThemes) || []).map((t) => [t.id, t])), has = new Map(((after && after.customThemes) || []).map((t) => [t.id, t]));
     for (const id of new Set([...had.keys(), ...has.keys()])) {
       const key = presetKey(id); if (!key) continue;
@@ -113,6 +122,18 @@
     }
     return changed;
   }
+  /** Together again, with this device's look for all of them: whatever differs from what the others hold is a choice made now. */
+  function give(store, key, fields, only, replica, now) {
+    const held = {}; for (const [slot, e] of Object.entries(store.values)) { const cut = slot.lastIndexOf('|'); if (slot.slice(0, cut) === key && only(slot.slice(cut + 1))) held[slot.slice(cut + 1)] = e.v; }
+    const mine = Object.fromEntries(Object.entries(fields).filter(([f]) => only(f)));
+    return C.capture(S, store, key, held, mine, (x) => x, replica, now);
+  }
+  const giveTheme = (store, settings, replica, now) => give(store, LOOK_KEY, lookFields(settings), isTheme, replica, now);
+  const giveArt = (store, host, courses, replica, now) => Object.entries(courses || {}).flatMap(([id, c]) => { const key = courseKey(host, id); return key ? give(store, key, courseFields(c), isArt, replica, now) : []; });
+  /** Whether the other devices look different, so that coming together again needs an answer. */
+  const differs = (values, key, fields, only) => Object.entries(values).some(([slot, e]) => { const cut = slot.lastIndexOf('|'), f = slot.slice(cut + 1); return slot.slice(0, cut) === key && only(f) && JSON.stringify(e.v) !== JSON.stringify(fields[f] === undefined ? null : fields[f]); });
+  const themeDiffers = (values, settings) => differs(values, LOOK_KEY, lookFields(settings), (f) => isTheme(f) && f !== 'backgroundArt');
+  const artDiffers = (values, host, courses) => Object.keys(values).some((slot) => { const key = slot.slice(0, slot.lastIndexOf('|')), id = courseIdOf(key, host); return !!id && slot.endsWith('|cover') && differs(values, key, courseFields((courses || {})[id] || blankCourse()), (f) => f === 'cover'); });
   /**
    * Saved themes that arrived from Nexus Desk and are not here only because the limit is reached: their ids and the value slots to
    * look at again once there is room. Nothing is dropped for good; the person is told how many are waiting.
@@ -137,7 +158,7 @@
     const out = clone(settings), look = {}, presets = {};
     for (const [slot, e] of Object.entries(values)) {
       const cut = slot.lastIndexOf('|'), key = slot.slice(0, cut), field = slot.slice(cut + 1), kind = kindOf(key);
-      if (kind === 'look') { if (!changed || changed.has(slot)) look[field] = e.v; }
+      if (kind === 'look') { if (themeApart(settings) && isTheme(field)) continue; if (!changed || changed.has(slot)) look[field] = e.v; }
       else if (kind === 'preset') { const p = presets[key.slice(4)] = presets[key.slice(4)] || {}; p[field] = e.v; if (changed && changed.has(slot)) p.__hit = true; }
     }
     if (typeof look.theme === 'string') out.themeId = look.theme;
@@ -165,10 +186,11 @@
   /** Stamps every course look and preset that is already here (the first connection), at their own times. */
   function enrolment(data, settings, host, replica, at) {
     const out = [], put = (key, f) => { for (const [field, value] of Object.entries(f)) if (value !== null && value !== false) out.push({ key, field, value, at: [at, 0, replica] }); };
-    for (const [id, c] of Object.entries(data.courses || {})) { const key = courseKey(host, id); if (key) put(key, courseFields(c)); }
+    for (const [id, c] of Object.entries(data.courses || {})) { const key = courseKey(host, id); if (key) put(key, data.artApart ? without(courseFields(c), isArt) : courseFields(c)); }
     if (settings) {
       // The theme everybody starts with was not chosen by anybody: it must not take the place of one chosen on the other side.
-      put(LOOK_KEY, { ...lookFields(settings), theme: settings.themeId === 'system' ? null : settings.themeId || null });
+      const f = { ...lookFields(settings), theme: settings.themeId === 'system' ? null : settings.themeId || null };
+      put(LOOK_KEY, themeApart(settings) ? without(f, isTheme) : f);
       for (const t of settings.customThemes || []) { const key = presetKey(t.id); if (key) put(key, presetFields(t)); }
     }
     return out;
@@ -258,5 +280,5 @@
   }
 
   root.NexusLookSync = { PROTOCOL: 3, COURSE_FIELDS, LOOK_SCALARS, LOOK_KEY, courseKey, courseIdOf, presetKey, kindOf, courseFields, applyCourse, blankCourse, captureCourses,
-    projectCourses, usualFrom, defaultValues, lookFields, presetFields, captureSettings, projectSettings, presetsWaiting, enrolment, isValid };
+    projectCourses, usualFrom, defaultValues, lookFields, presetFields, captureSettings, projectSettings, presetsWaiting, enrolment, isValid, giveTheme, giveArt, themeDiffers, artDiffers };
 })(globalThis);

@@ -89,6 +89,7 @@
       async requestPermission(name) { try { return await c.permissions.request({ permissions: [name] }); } catch (_) { return false; } },
       async dropPermission(name) { try { return await c.permissions.remove({ permissions: [name] }); } catch (_) { return false; } },
       pingDesk: () => send({ type: 'native', message: { type: 'ping' } }),
+      share: async (what, on, how) => { const r = await send({ type: 'nxShare', what, on, how }); return r || { ok: false }; },
       deskSync: (action) => send({ type: 'nxDeskSync', action }),
       nativeReady: () => send({ type: 'nxNativeReady' }),
       restart: (grades) => send({ type: 'nxRestart', grades }),
@@ -216,13 +217,16 @@
       const k = root.NexusKit.make(doc); const { h } = k;
       // A theme being tried on is shown on every page, with a bar to keep it or leave it.
       const studying = state.view === 'settings' && ((state.params || {}).tab || 'appearance') === 'appearance';      // Settings opens here
-      if (!studying && !(ctx.ui.studio && ctx.ui.studio.away)) ctx.ui.studio = null;
+      if (!studying && !ctx.ui.make && !(ctx.ui.studio && ctx.ui.studio.away)) ctx.ui.studio = null;
+      if ((state.params || {}).make) { const { make, ...rest } = state.params; state.params = rest; if (!ctx.ui.make) ctx.ui.make = { tab: 'worlds', past: [], next: [] }; }
       const unsaved = root.NexusViewsStudio.preview(ctx);
       const theme = unsaved ? root.NexusThemes.resolve(unsaved.settings, ctx.prefersDark, unsaved.draft) : root.NexusThemes.resolve(ctx.settings, ctx.prefersDark);
       root.NexusStyles.themeElement(host, theme);
       // The covers a tried-on theme would bring are shown too; nothing is saved until Apply.
       const covers = unsaved && ctx.ui.studio.covers ? root.NexusViewsLibrary.dress(ctx, theme) : {}, plain = ctx.courseViews;
       if (Object.keys(covers).length) ctx.courseViews = plain.map((v) => (covers[v.id] ? { ...v, cover: root.NexusMedia.url(covers[v.id], root.NexusViewsCover.animationOn(ctx.settings, doc.defaultView)), coverRef: 'lib:' + covers[v.id], coverKind: 'library' } : v));
+      // Layout choices waiting in the on-page studio are drawn like the saved ones; the settings themselves are put back below.
+      const kept = ctx.settings; if (unsaved && ctx.ui.studio.patch) ctx.settings = root.NexusSettings.merge(kept, ctx.ui.studio.patch);
       const features = ctx.settings.features;
       const nav = visibleNav(features, ctx.settings);
       if (!nav.some(([id]) => id === state.view)) state.view = 'home';   // a view whose feature was turned off falls back to the dashboard
@@ -237,30 +241,32 @@
       const layout = ctx.settings.nav.layout;
       const look = ctx.ui.lookOpen ? h('div', { class: 'lookpop', style: options.chrome === 'flow' ? { top: '64px', right: '20px' } : { left: layout === 'compact' ? '68px' : layout === 'hidden' ? '12px' : '232px', bottom: '16px' } },
         root.NexusViewsSettings.lookPanel(ctx, k, { close: k.btn(k.ico('close', 16), () => { ctx.ui.lookOpen = false; draw(); }, { kind: 'quiet', aria: 'Close appearance' }), link: k.btn('Everything in Settings', () => { ctx.ui.lookOpen = false; act.go('settings', { tab: 'appearance' }); }, { kind: 'quiet' }) })) : null;
-      ctx.courseViews = plain;
+      ctx.courseViews = plain; ctx.settings = kept;
+      const make = ctx.restricted || asking ? null : root.NexusViewsMake.panel(ctx, k);
       const coverModal = root.NexusViewsCover.editor(ctx, k) || root.NexusViewsLibrary.stage(ctx, k);
-      const bar = ctx.restricted ? null : root.NexusViewsLibrary.previewBar(ctx, k);
+      const bar = ctx.restricted || ctx.ui.make ? null : root.NexusViewsLibrary.previewBar(ctx, k);
       // Opening the workspace in Classic or Enhanced is a visit, and there is always a way back.
       if (ctx.settings.mode !== 'redesigned' && !ctx.restricted && options.leave) body = [h('div', { class: 'nx-visit' }, h('button', { type: 'button', class: 'btn quiet flush', on: { click: () => options.leave() } }, 'Back to Schoology')), body];
       if (ctx.legacy && !ctx.restricted && (state.view === 'home' || state.view === 'settings')) body = [legacyNotice(k), body];
       if (options.chrome === 'flow') {
-        U.setChildren(host, bgLayer, h('main', { class: 'page', id: 'nx-main', tabindex: '-1' }, body), look, coverModal, bar);
+        U.setChildren(host, bgLayer, h('main', { class: 'page', id: 'nx-main', tabindex: '-1' }, body), look, make, coverModal, bar);
       } else {
         const pinned = ctx.courseViews.filter((x) => x.pinned && !x.hidden);
         U.setChildren(host, bgLayer,
           h('div', { class: 'shell nav-' + layout + (ctx.ui.menuOpen ? ' menu-open' : ''), style: { position: 'relative' } },
             layout === 'hidden' ? h('button', { type: 'button', class: 'btn menutoggle', 'aria-expanded': String(!!ctx.ui.menuOpen), on: { click: () => { ctx.ui.menuOpen = !ctx.ui.menuOpen; draw(); } } }, ctx.ui.menuOpen ? '✕ Close' : '☰ Menu') : null,
             layout === 'hidden' && !ctx.ui.menuOpen ? null : h('nav', { class: 'side', 'aria-label': 'Nexus' },
-              h('div', { class: 'brand' }, h('span', { class: 'brandmark', 'aria-hidden': 'true' }), h('span', {}, 'Nexus')),
+              h('div', { class: 'brand' }, h('span', { class: 'brandmark' }, root.NexusKit.mark(doc, 18)), h('span', {}, 'Nexus')),
               sideLinks(ctx, k, nav),
               features.navigation && pinned.length ? [h('h3', {}, 'Pinned courses'), pinned.map((x) => h('a', { href: '#courses', title: 'Open assignments for ' + x.name, on: { click: (e) => { e.preventDefault(); ctx.ui.menuOpen = false; act.go('assignments', { courseId: x.id, view: 'all' }); } } }, k.dot(x.color), h('span', {}, x.name)))] : null,
-              h('div', { class: 'foot' }, h('button', { type: 'button', class: 'navbtn', 'aria-expanded': String(!!ctx.ui.lookOpen), on: { click: () => { ctx.ui.lookOpen = !ctx.ui.lookOpen; draw(); } } }, k.ico('palette', 16), h('span', {}, 'Appearance'))),
+              h('div', { class: 'foot' }, h('button', { type: 'button', class: 'navbtn', 'aria-expanded': String(!!ctx.ui.make), on: { click: () => (ctx.ui.make ? null : root.NexusViewsMake.open(ctx)) } }, k.ico('palette', 16), h('span', {}, 'Make it yours'))),
               options.sideExtra ? options.sideExtra(ctx) : null),
             h('main', { class: 'main', id: 'nx-main' }, body)),
-          look, coverModal, bar,
+          look, make, coverModal, bar,
           options.onboarding !== false && !ctx.settings.onboarded ? root.NexusViewsSettings.onboarding(ctx) : null);
       }
       if (coverModal) { const dlg = coverModal.querySelector('[role=dialog]'); if (dlg && !host.contains(host.getRootNode().activeElement || null)) dlg.focus({ preventScroll: true }); }
+      root.NexusViewsMake.wire(ctx, host);
       if (options.scroller) options.scroller.scrollTop = scrollTop;
       if (options.onTry) options.onTry(unsaved ? theme : null, ctx);
       if (options.afterDraw) options.afterDraw(ctx);

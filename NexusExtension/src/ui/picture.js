@@ -7,8 +7,8 @@
   /** First frames already painted, so that a redraw shows a held picture at once instead of loading it again. */
   const frames = new Map();
   const copyOf = (doc, cv) => { const n = doc.createElement('canvas'); n.width = cv.width; n.height = cv.height; n.getContext('2d').drawImage(cv, 0, 0); return n; };
-  /** On cards a picture waits for the pointer, unless it was asked to move always: a page of pictures all moving at once is hard to read. */
-  const waits = (settings) => !settings || !settings.images || settings.images.animate !== 'always';
+  /** Covers move while they can be seen. 'hover': only the one pointed at. */
+  const waits = (settings) => !settings || !settings.images || settings.images.animate === 'hover';
   /** May covers move? 'system' follows the operating system's reduced-motion setting. */
   function animationOn(settings, win) {
     const mode = settings && settings.images ? settings.images.animate : 'system';
@@ -42,7 +42,7 @@
   function moving(ctx, id, cls) {
     const img = ctx.doc.createElement('img'); img.alt = ''; img.decoding = 'async'; img.loading = 'lazy'; img.draggable = false; img.className = cls || '';
     img.src = root.NexusMedia.url(id, false); img.dataset.art = id; img.playable = animationOn(ctx.settings, ctx.doc.defaultView);
-    watch(ctx.doc, img, (on) => { const u = root.NexusMedia.url(id, on && img.playable); if (img.getAttribute('src') !== u) img.src = u; });
+    watch(ctx.doc, img, (on) => { const u = root.NexusMedia.card(id, on && img.playable); if (img.getAttribute('src') !== u) img.src = u; });
     return img;
   }
   const mayMove = (src) => /^data:image\/gif/.test(src) || /^https:/.test(src) && !/\.(png|jpe?g)(\?|$)/i.test(src);
@@ -59,12 +59,13 @@
    */
   function art(ctx, c, opts = {}) {
     const doc = ctx.doc, U = root.NexusUtil;
-    const given = opts.src !== undefined ? opts.src : c.cover;
+    let given = opts.src !== undefined ? opts.src : c.cover;
     if (!given) return [];
     // A card's picture is still until pointed at (opts.card). One of our own has a still version; any other is held on its first frame.
     const lib = opts.card && /^lib:/.test(c.coverRef || '') ? c.coverRef.slice(4) : '', moves = animationOn(ctx.settings, doc.defaultView), holds = !!opts.card && waits(ctx.settings) && moves;
     const always = lib && moves && !holds;      // "Always" means whenever it can be seen
     const src = (holds || always) && lib ? root.NexusMedia.url(lib, false) : given;
+    if (lib && moves) given = root.NexusMedia.card(lib, true);
     const st = I().sanitizeStyle(opts.style || c.coverStyle);
     const wrap = doc.createElement('div'); wrap.className = 'cimg'; wrap.setAttribute('aria-hidden', 'true');
     const place = (el) => styled(el, st);

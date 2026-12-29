@@ -6,7 +6,7 @@
   const CSS = `
 :host,.nx{all:initial}
 .nx,.nx *{box-sizing:border-box}
-.nx{display:block;font-family:var(--nx-font);font-weight:var(--nx-body-weight,400);letter-spacing:var(--nx-tracking,0);font-size:calc(14px*var(--nx-font-scale,1));line-height:1.45;color:var(--nx-text);background:var(--nx-bg);--s:var(--nx-space,1);position:relative}
+.nx{display:block;font-synthesis:style;font-family:var(--nx-font);font-weight:var(--nx-body-weight,400);letter-spacing:var(--nx-tracking,0);font-size:calc(14px*var(--nx-font-scale,1));line-height:1.45;color:var(--nx-text);background:var(--nx-bg);--s:var(--nx-space,1);position:relative}
 .nx h1,.nx h2,.nx h3,.nx p,.nx ul,.nx ol,.nx dl,.nx dd{margin:0;padding:0}
 .nx ul,.nx ol{list-style:none}
 .nx h1,.nx h2,.nx h3{font-family:var(--nx-head-font,var(--nx-font))}
@@ -44,7 +44,7 @@
 .nx input.switch:checked{background:var(--nx-accent)}.nx input.switch:checked::after{transform:translateX(15px)}
 .nx .side h3{font-size:.75em;text-transform:uppercase;letter-spacing:.06em;opacity:.7;margin:calc(14px*var(--s)) 10px 4px}
 .nx .brand{display:flex;gap:9px;align-items:center;padding:2px 10px 16px;font-weight:650;font-size:1.02em}
-.nx .brandmark{width:16px;height:12px;flex:none;border-top:2px solid currentColor;border-bottom:2px solid currentColor;position:relative}.nx .brandmark::after{content:"";position:absolute;left:9px;top:-4px;bottom:-4px;width:2px;background:currentColor}
+.nx .brandmark{display:inline-flex;flex:none}.nx .nxmark{display:block;fill:currentColor}.nx .nxmark .slant{opacity:.5}.nx .nxmark .dot{fill:var(--nx-accent)}.nx .rail .logo .dot{fill:currentColor}
 .nx .side .foot{margin-top:auto;padding-top:12px}
 .nx .main{padding:calc(32px*var(--s)) calc(48px*var(--s)) calc(56px*var(--s));max-width:var(--nx-content-w,1100px);width:100%;min-width:0}
 .nx .head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:calc(18px*var(--s));flex-wrap:wrap}
@@ -131,7 +131,7 @@
 .nx.rail{background:transparent;width:100%;height:100%}
 .nx .rail{display:flex;flex-direction:column;align-items:stretch;gap:2px;height:100%;padding:10px 8px;background:var(--nx-sidebar);color:var(--nx-sidebar-text);overflow-y:auto;overflow-x:hidden}
 .nx .rail .logo{width:36px;height:36px;margin:4px auto 10px;border-radius:var(--r);background:var(--nx-accent);color:var(--nx-on-accent,#fff);display:grid;place-items:center;font-weight:800;font-size:19px;text-decoration:none}
-.nx .rail .ritem{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:calc(var(--r) + 4px);color:inherit;text-decoration:none;background:none;border:0;cursor:pointer;font-size:11px;line-height:1.15;opacity:.82;text-align:center;width:100%}
+.nx .rail .ritem{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:calc(var(--r) + 4px);color:inherit;text-decoration:none;background:none;border:0;cursor:pointer;font-size:11px;line-height:1.15;opacity:.92;text-align:center;width:100%}
 .nx .rail .ritem:hover{opacity:1;background:color-mix(in srgb,var(--nx-sidebar-text) 12%,transparent)}
 .nx .rail .ritem[aria-current=page],.nx .rail .ritem[aria-pressed=true]{opacity:1;background:color-mix(in srgb,var(--nx-sidebar-text) 20%,transparent);font-weight:650;letter-spacing:-.02em}
 .nx .rail .grow{flex:1;min-height:8px}
@@ -324,20 +324,22 @@
 .nx .dayline{position:relative;height:calc(var(--nx-blk) + 64px);margin-bottom:0}
 .nx .dayline:not(:has(.duemark)){height:calc(var(--nx-blk) + 44px)}
 .nx .cicon{margin-right:6px}
-.nx .dayline .blk{position:absolute;overflow:hidden;border-radius:var(--r);background:color-mix(in srgb,var(--c) 12%,var(--nx-surface));box-shadow:inset 0 3px 0 var(--c);padding:10px 9px 8px;color:var(--nx-text);text-decoration:none;display:flex;flex-direction:column;gap:1px;container-type:inline-size}
+.nx .dayline .blk{z-index:1;position:absolute;overflow:hidden;border-radius:var(--r);background:color-mix(in srgb,var(--c) 12%,var(--nx-surface));box-shadow:inset 0 3px 0 var(--c);padding:10px 9px 8px;color:var(--nx-text);text-decoration:none;display:flex;flex-direction:column;gap:1px;container-type:inline-size}
 .nx .dayline .blk>b,.nx .dayline .blk>small{position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
 .nx .dayline .blk>b{font-size:.88em;font-weight:600;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.25}
 .nx .dayline .blk>small{font-size:.76em;color:color-mix(in srgb,var(--nx-text-muted) 60%,var(--nx-text))}
 .nx .dayline a.blk:hover{background:color-mix(in srgb,var(--c) 20%,var(--nx-surface))}
 .nx .dayline .blk.plain{background:none;box-shadow:none;border:1px dashed color-mix(in srgb,var(--nx-text-muted) 45%,transparent)}
 .nx .dayline .blk.plain.cur{background:var(--nx-surface2);border-style:solid}.nx .dayline .blk.plain.cur>i{top:0;background:color-mix(in srgb,var(--nx-text) 10%,transparent);border-right-color:var(--nx-text-muted)}
-.nx .dayline .blk.past{opacity:.6}
+.nx .dayline .blk.past{opacity:.72}
+/* the marker is a fine line with a head on the ground of the day; the block under way fills behind it */
+.nx .dayline .nowmark::after{content:"";position:absolute;left:-3px;top:-1px;width:8px;height:8px;border-radius:50%;background:inherit;box-shadow:0 0 0 3px color-mix(in srgb,var(--nx-text) 16%,transparent)}
 .nx .dayline .blk.cur{background:color-mix(in srgb,var(--c) 24%,var(--nx-surface));box-shadow:inset 0 3px 0 var(--c),0 8px 22px -12px var(--c)}
-.nx .dayline .blk.cur>i{position:absolute;left:0;top:3px;bottom:0;background:color-mix(in srgb,var(--c) 26%,transparent);border-right:1px solid var(--c);transition:width .6s linear}
+.nx .dayline .blk.cur>i{position:absolute;left:0;top:3px;bottom:0;background:color-mix(in srgb,var(--c) 26%,transparent);transition:width .6s linear}
 @container (max-width:44px){.nx .dayline .blk>b,.nx .dayline .blk>small{visibility:hidden}}
 .nx .dayline .hour{position:absolute;top:calc(var(--nx-blk) + 24px);transform:translateX(-50%);font-size:.76em;color:var(--nx-text-muted);font-variant-numeric:tabular-nums}
-.nx .dayline .nowmark{position:absolute;top:8px;height:calc(var(--nx-blk) + 16px);width:2px;margin-left:-1px;background:var(--nx-text);z-index:2;pointer-events:none;transition:left .6s linear}
-.nx .dayline .nowmark span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:var(--nx-text);color:var(--nx-bg);font-size:.72em;line-height:1;padding:3px 6px;border-radius:9px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.nx .dayline .nowmark{position:absolute;top:8px;height:calc(var(--nx-blk) + 16px);width:2px;margin-left:-1px;background:var(--nx-text);z-index:0;pointer-events:none;transition:left .6s linear}
+.nx .dayline .nowmark span{position:absolute;top:100%;left:50%;transform:translateX(-50%);background:var(--nx-text);color:var(--nx-bg);font-size:.72em;line-height:1;padding:3px 6px;border-radius:9px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .nx .dayline .duemark{position:absolute;top:calc(var(--nx-blk) + 40px);width:8px;height:8px;margin-left:-4px;border-radius:50%;background:var(--c);z-index:1}
 .nx .dayline .duemark span{position:absolute;top:-4px;left:14px;white-space:nowrap;font-size:.78em;color:var(--nx-text-muted)}
 /* to do */
@@ -352,7 +354,7 @@
 .nx .todo .grp>h3{font-size:.76em;font-weight:650;text-transform:uppercase;letter-spacing:.05em;color:var(--nx-text-muted);margin:calc(10px*var(--s)) 0 2px}
 .nx .todo .grp.hot>h3{color:var(--nx-accent)}.nx .todo .grp.bad>h3{color:var(--nx-danger)}
 .nx .todo ul{list-style:none;margin:0;padding:0}
-.nx .wrow{display:flex;gap:11px;align-items:flex-start;padding:calc(7px*var(--s)) 8px;margin:0 -8px;border-radius:var(--r);min-width:0;transition:background .12s}
+.nx .wrow{margin:0;display:flex;gap:11px;align-items:flex-start;padding:calc(7px*var(--s)) 8px;margin:0 -8px;border-radius:var(--r);min-width:0;transition:background .12s}
 .nx .wrow:hover{background:var(--nx-hover)}
 .nx .wrow .tick{margin-top:2px;align-self:flex-start}
 .nx .star{appearance:none;background:none;border:0;padding:3px;margin:-2px 0;border-radius:var(--r);cursor:pointer;color:var(--nx-text-muted);display:inline-grid;place-items:center;flex:none;opacity:.6;transition:color .12s,opacity .12s,transform .09s}
@@ -415,7 +417,7 @@
 .nx .coursestrip>.sechead h2{font-size:1.15em}
 .nx .dash{margin-bottom:calc(20px*var(--s))}
 .nx .dashside{display:flex;flex-direction:column;gap:calc(16px*var(--s));min-width:0}.nx .dashside>*+*{margin-top:0}
-.nx .ccard .cover.art{image-rendering:pixelated}
+.nx .ccard .cover.art{background-size:cover;background-position:center}.nx .ccard .cover.px{image-rendering:pixelated}
 .nx .ctitle{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
 .nx .ctitle h3{min-width:0;overflow-wrap:anywhere}
 .nx .gradepill{flex:none;font-size:.82em;font-weight:650;font-variant-numeric:tabular-nums;text-decoration:none;color:var(--nx-text);background:color-mix(in srgb,var(--nx-course,var(--nx-accent)) 22%,var(--nx-surface));border-radius:99px;padding:2px 9px;white-space:nowrap}
@@ -432,10 +434,41 @@
 .nx .cover .menubtn{opacity:0;transition:opacity .15s}
 .nx .ccard:hover .menubtn,.nx .ccard:focus-within .menubtn,.nx .cover .menubtn[aria-expanded=true]{opacity:1}
 @media (hover:none){.nx .cover .menubtn{opacity:1}}
+.nx .pagehead.talks{margin-bottom:calc(14px*var(--s));align-items:flex-start}.nx .pagehead.talks h1{font-size:clamp(1.9em,3.4vw,2.9em);line-height:1.08;text-wrap:balance}
+.nx .pagehead .kicker{color:var(--nx-text-muted);font-weight:600;margin-bottom:4px}.nx .headsay{min-width:0}.nx .headline{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;margin-bottom:4px;min-height:30px}.nx .headline .kicker{margin:0}.nx .headline .status{gap:4px 8px}.nx .headline .status .btn{border-color:transparent;background:none;color:var(--nx-text-muted);padding:4px}
+.nx .facts:empty{display:none}
+.nx .nowpanel .now{align-items:baseline;margin-bottom:0;gap:14px;justify-content:flex-start}.nx .nowpanel .now h2{font-size:1.15em;display:inline}.nx .nowpanel .now>div:first-child{display:flex;gap:4px 12px;align-items:baseline;flex-wrap:wrap}
+.nx .nowpanel .now .lead{border-left:0;padding-left:0}.nx .nowpanel .now .lead h2::before{content:"";display:inline-block;width:.62em;height:.62em;border-radius:50%;background:var(--c);margin-right:9px}
+.nx .nowpanel .now .sub{margin:0}.nx .nowpanel .now .left{display:flex;gap:6px;align-items:baseline;order:-1;text-align:left}.nx .nowpanel .now .left b{font-size:1.15em;font-weight:700;letter-spacing:0}.nx .nowpanel .now .left span{font-size:1em}
+/* cards: the picture, the name, the next thing. What you can do shows when you reach for it */
+.nx .ccard{position:relative}.nx .ccard .next{display:flex;gap:8px;justify-content:space-between;color:var(--nx-text-muted)}.nx .ccard .next a,.nx .ccard .next .t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--nx-text);text-decoration:none}.nx .ccard .next a:hover{text-decoration:underline}.nx .ccard .next .muted{flex:none}
+@media (hover:hover){.nx .daycols .cactions,.nx .dash .cactions{position:absolute;left:0;right:0;top:calc(var(--nx-cover-h,112px) - 34px);border:0;padding:0 8px;gap:6px;opacity:0;transform:translateY(4px);transition:opacity .14s,transform .14s}
+.nx .daycols .cactions a,.nx .dash .cactions a{flex:none;border:0;border-radius:99px;padding:4px 11px;background:rgba(8,8,16,.74);color:#fff}.nx .daycols .cactions a:hover,.nx .dash .cactions a:hover{background:rgba(8,8,16,.94);color:#fff}
+.nx .ccard:hover .cactions,.nx .ccard:focus-within .cactions{opacity:1;transform:none}.nx .daycols .ccard .cbody,.nx .dash .ccard .cbody{padding-bottom:calc(13px*var(--s))}}
+@media (prefers-reduced-motion:reduce){.nx .cactions{transition:none!important}}
+.nx{accent-color:var(--nx-accent)}.nx.making .daycols{grid-template-columns:minmax(0,1fr) minmax(210px,30%)}.nx.making .daycols .cgrid{grid-template-columns:repeat(auto-fill,minmax(min(var(--nx-card-min,170px),170px),1fr))}.nx.making .headacts{display:none}
+.nx .lpick .lt-frame{position:relative;display:block}.nx .lt-art{position:absolute;inset:0;background:center/cover;transition:transform .5s cubic-bezier(.2,.7,.2,1)}.nx .lpick:hover .lt-art{transform:scale(1.05)}
+.nx .lt-frame .mkside{position:absolute;left:0;bottom:0;width:18px;height:46px;padding:6px 5px}.nx .lt-frame .mkside i{width:8px;height:8px}
+.nx .lt-frame .mkin{position:absolute;left:18px;right:0;bottom:0;height:46px;padding:0 8px 0 10px;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;background:var(--nx-bg)}
+.nx .lt-frame .mkin b{font-size:1.12em;line-height:1.15;min-width:0;overflow:hidden;text-overflow:ellipsis}.nx .lt-frame .mkpics{flex:none;display:flex;gap:4px}.nx .lt-frame .mkpics i{flex:none;width:40px;height:28px;border-radius:min(4px,var(--nx-radius))!important}
+@media (prefers-reduced-motion:reduce){.nx .lt-art{transition:none}}
+.nx .lgrid.mini .lt-frame .mkin{height:32px}.nx .lgrid.mini .lt-frame .mkside{height:32px}.nx .lgrid.mini .lt-frame .mkin b{font-size:1em}.nx .lgrid.mini .mkpics{display:none}
+/* first run: the chosen world on the left, one question at a time on the right */
+.nx .palette[data-nx-onboarding]{background:rgba(6,6,14,.62)}
+.nx .welcome{width:min(980px,94vw);height:min(620px,94vh);display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);background:var(--nx-surface);color:var(--nx-text);border-radius:max(var(--rl),6px);overflow:hidden;box-shadow:0 30px 90px -20px rgba(0,0,0,.6)}
+.nx .wart{position:relative;background-size:cover;background-position:center;display:flex;align-items:flex-end;padding:30px;color:#fff}.nx .wart::before{content:"";position:absolute;inset:0;background:linear-gradient(transparent 35%,rgba(4,4,12,.78))}
+.nx .wart p{position:relative;font-family:var(--nx-head-font);font-weight:var(--nx-heading-weight,650);font-size:2.3em;line-height:1.05;letter-spacing:-.01em;text-wrap:balance;margin:0}.nx .wart .mark{position:absolute;top:26px;left:30px;font-weight:700;letter-spacing:.01em}
+.nx .wask{display:flex;flex-direction:column;min-height:0}.nx .wbody{flex:1;min-height:0;overflow:auto;padding:34px 34px 14px;display:flex;flex-direction:column;gap:14px}.nx .wbody>*{flex:none}.nx .wbody h1{font-size:1.75em;line-height:1.12}
+.nx .wfoot{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 34px 22px}.nx .wdots{display:flex;gap:7px;margin:0}.nx .wdots i{width:22px;height:4px;border-radius:4px;background:color-mix(in srgb,var(--nx-text) 18%,transparent)}.nx .wdots i.on{background:var(--nx-accent)}
+.nx .palette .wbody .list{margin:0}.nx .palette .wbody .list li{cursor:default;padding:7px 0}.nx .wworlds{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:4px}.nx .wworlds .lt-frame .mkin b{font-size:1.1em}
+.nx .palette .wbody .switch{width:38px;font-size:1em}.nx .wrow{margin:0;display:flex;gap:14px;justify-content:space-between;align-items:flex-start;padding:12px 0;border-top:1px solid var(--nx-border);cursor:pointer}.nx .wrow b{display:block}.nx .wrow .switch{flex:none;margin-top:2px}
+@media (max-width:760px){.nx .welcome{grid-template-columns:1fr;grid-template-rows:120px minmax(0,1fr)}.nx .wart{padding:18px}.nx .wart p{font-size:1.5em}.nx .wart .mark{display:none}.nx .wbody{padding:20px 20px 8px}.nx .wfoot{padding:12px 20px 16px}}
+.nx .jump{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}.nx .jump a{display:flex;gap:10px;align-items:center;padding:11px 12px;border-radius:var(--r);color:var(--nx-text);text-decoration:none;background:var(--nx-card,var(--nx-surface));border:1px solid var(--nx-border);min-width:0}.nx .jump a:hover{border-color:var(--nx-accent)}.nx .jump a span:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nx .studiocall{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
 @media (max-width:980px){.nx .daycols{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:640px){
 .nx .now{align-items:flex-start;flex-direction:column;gap:8px}.nx .now .left{text-align:left;display:flex;gap:8px;align-items:baseline}.nx .now .left b{font-size:2.4em}.nx .now h2{font-size:1.5em}
-.nx .dayline,.nx .dayline:not(:has(.duemark)){height:auto;display:flex;flex-direction:column;gap:4px}.nx .dayline .blk{flex:none;position:relative!important;left:0!important;top:0!important;width:auto!important;height:auto!important;min-height:52px}.nx .dayline .hour,.nx .dayline .nowmark,.nx .dayline .duemark{display:none}
+.nx .dayline,.nx .dayline:not(:has(.duemark)){height:auto;display:flex;flex-direction:column;gap:4px}.nx .dayline .blk{flex:none;position:relative!important;left:0!important;top:0!important;width:auto!important;height:auto!important;min-height:0;flex-direction:row;align-items:baseline;gap:10px;padding:9px 12px}.nx .dayline .blk>b{flex:1 1 auto;-webkit-line-clamp:1}.nx .dayline .blk>small+small{display:none}.nx .dayline .blk.past{display:none}.nx .dayline .hour,.nx .dayline .nowmark,.nx .dayline .duemark{display:none}
 }
 /* ---------- work, grades, calendar, settings */
 .nx .work .head{align-items:baseline;margin-bottom:14px}
@@ -501,6 +534,10 @@
 .nx .insights-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(14px*var(--s));align-items:start}
 /* Grade History */
 .nx .gchart{display:block;width:100%;height:auto}
+.nx .gcontrols{align-items:flex-end;gap:12px}.nx .gcontrols .seg{margin:0}
+.nx .glead{display:flex;align-items:baseline;gap:18px;flex-wrap:wrap}.nx .glead p{margin:0;flex:1 1 260px;color:var(--nx-text-muted);max-width:62ch}
+.nx .gnow{font-family:var(--nx-head-font);font-size:2.6em;line-height:1;letter-spacing:-.01em;border-bottom:4px solid var(--c);padding-bottom:6px}
+.nx .ghistoff{max-width:640px}.nx .gheld{opacity:.6}
 .nx .chart-readout{min-height:1.45em;color:var(--nx-text-muted);font-variant-numeric:tabular-nums}
 .nx .chart-readout.active{color:var(--nx-text)}
 .nx .readings td.grade-cell,.nx .readings td.num{white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -580,7 +617,7 @@
 .nx .calmonth .wd{font-size:.76em;color:var(--nx-text-muted);padding:8px 8px 6px;border-bottom:1px solid var(--nx-border);text-transform:uppercase;letter-spacing:.04em}
 .nx .calmonth .cell{min-height:max(104px,calc((100vh - 300px)/var(--rows,5)));padding:4px 5px 5px;border-right:1px solid color-mix(in srgb,var(--nx-border) 70%,transparent);border-bottom:1px solid color-mix(in srgb,var(--nx-border) 70%,transparent);min-width:0;cursor:pointer;display:flex;flex-direction:column}
 .nx .calmonth .cell:hover{background:color-mix(in srgb,var(--nx-text) 3.5%,transparent)}
-.nx .calmonth .cell.out{background:color-mix(in srgb,var(--nx-text) 2.5%,transparent)}.nx .calmonth .cell.out .num{color:var(--nx-text-muted);opacity:.7}
+.nx .calmonth .cell.out{background:color-mix(in srgb,var(--nx-text) 2.5%,transparent)}.nx .calmonth .cell.out .num{color:var(--nx-text-muted)}
 .nx .calmonth .cellhead{display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:24px}
 .nx .calmonth .num{font-size:.84em;color:var(--nx-text);width:24px;height:24px;display:grid;place-items:center;border-radius:50%;font-variant-numeric:tabular-nums;border:0;background:none;cursor:pointer}
 .nx .calmonth .num:hover{background:var(--nx-surface2)}
@@ -673,7 +710,7 @@
 @media (forced-colors:active){.nx .cal .ev{border:1px solid CanvasText}.nx .cal .due i{border-color:CanvasText}}
 `;
 
-  const ALL = () => CSS + ((root.NexusSkins && root.NexusSkins.CSS) || '') + ((root.NexusStudioStyles) || '') + ((root.NexusLibraryStyles) || '');
+  const ALL = () => CSS + ((root.NexusSkins && root.NexusSkins.CSS) || '') + ((root.NexusStudioStyles) || '') + ((root.NexusLibraryStyles) || '') + ((root.NexusMakeStyles) || '');
 
   /** One sheet for every panel of a page. It grows when the screens' own styles have arrived (see `load` in page.js). */
   const sheets = new WeakMap();
@@ -707,6 +744,7 @@
   function themeElement(el, theme) {
     const vars = root.NexusThemes.variables(theme);
     for (const [k, v] of Object.entries(vars)) el.style.setProperty(k, v);
+    if (root.NexusType) root.NexusType.need(el.ownerDocument, root.NexusThemes.FONTS[theme.font] + root.NexusThemes.FONTS[theme.headingFont]);
     el.style.setProperty('--nx-on-accent', root.NexusThemes.contrast('#ffffff', theme.colors.accent) >= 4.5 ? '#ffffff' : '#000000');
     el.style.setProperty('--nx-star', starColour(theme));
     el.style.colorScheme = theme.base;

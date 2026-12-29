@@ -2,7 +2,7 @@
 <meta charset="utf-8">
 <title>Look sync tests</title>
 <pre id="out">running</pre>
-<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/art-themes.js"></script><script src="../src/core/themes.js"></script><script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/art-list.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/looksync.js"></script><script src="../src/core/gradeshare.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script>
+<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/art-themes.js"></script><script src="../src/core/worlds.js"></script><script src="../src/core/themes.js"></script><script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/art-list.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/looksync.js"></script><script src="../src/core/gradeshare.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script>
 <script>
 (async () => {
   const lines = []; let checks = 0, failures = 0;
@@ -94,8 +94,17 @@
 
     const builtin = await (await fetch('../../Contracts/builtin-themes.json')).json();
     check('shared: Contracts/builtin-themes.json is exactly the built-in themes (run the generator when a theme changes)', canon(builtin) === canon(NexusThemes.BUILTIN));
+    {
+      const worlds = await (await fetch('../../Contracts/worlds.json')).json(), W = NexusWorlds;
+      check('worlds: the families are the contract’s, and every picture in them is packed', canon(worlds.families) === canon(W.COVERS) && Object.values(W.COVERS).every((f) => f.art.every((n) => NexusMedia.art('art-' + n))));
+      check('worlds: every built-in theme wears its contract family', canon(Object.fromEntries(NexusThemes.BUILTIN.map((t) => [t.id, W.familyOf(t)]))) === canon(worlds.wears));
+      for (const x of worlds.examples) check('worlds: the contract example for ' + x.theme, canon(W.dress(NexusThemes.builtin(x.theme), x.courses, x.taken)) === canon(x.covers));
+      const ids = Array.from({ length: 14 }, (_, i) => 'c' + i);
+      check('worlds: fourteen courses, no picture twice, in every theme', NexusThemes.BUILTIN.filter((t) => new Set(Object.values(W.dress(t, ids))).size !== 14).map((t) => t.id).join() === '');
+      check('worlds: no built-in theme brings a background picture by itself', NexusThemes.BUILTIN.every((t) => !t.background.enabled || t.background.kind === 'gradient'));
+    }
     // 1.4.17 gave two themes names of our own. Only the shown name changed: what people saved points at the ids.
-    for (const [id, name] of [['side-scroller', 'Fox Run'], ['desktop-95', 'Beige Box']]) {
+    for (const [id, name] of [['side-scroller', 'Hill Run'], ['desktop-95', 'Beige Box']]) {
       const t = NexusThemes.resolve({ themeId: id, overrides: {}, customThemes: [] }, false);
       check('a saved choice of the renamed theme ' + id + ' still finds it, under its new name', t.id === id && t.name === name, [t.id, t.name]);
       check('a course wearing the picture art-' + id + ' still has it', NexusMedia.isId('art-' + id) && !!NexusMedia.art('art-' + id));
@@ -159,6 +168,31 @@
     check('a library cover is stamped', (await a.store.getData(SCOPE)).shared.values['crs:' + HOST + '/7100|cover'].v === 'lib:ridge');
     await a.store.mutateData(SCOPE, (d) => { d.courses['7100'].cover = 'data:image/gif;base64,AAAA'; });
     check('a legacy inline picture is never sent, so the cover is withdrawn rather than corrupted', (await a.store.getData(SCOPE)).shared.values['crs:' + HOST + '/7100|cover'].v === null);
+
+    // ---- a device that looks its own way: nothing of it leaves, nothing of the others' shows, and coming together asks whose to use
+    {
+      const L = NexusLookSync, KEY = 'crs:' + HOST + '/7100|', on = async (id) => { const d = await device(id); await d.store.setSettings((s) => ({ ...s, features: { ...s.features, desk: true } })); await d.store.mutateData(SCOPE, (x) => { x.shared.linked = true; }, { quiet: true }); return d; };
+      const x = await on('ext-x'), y = await on('ext-y');
+      const pass = async (from, to) => {
+        const data = S.outgoing((await from.store.getData(SCOPE)).shared), look = S.outgoing(await from.store.getLook());
+        await to.store.mutateData(SCOPE, (d) => { S.absorb(d, HOST, data); }, { quiet: true }); await to.store.absorbLook(look);
+      };
+      const see = async (d) => { const st = await d.store.getSettings(), c = (await d.store.getData(SCOPE)).courses['7100'] || {}; return [st.themeId, c.cover || '', c.nickname || '']; };
+      await x.store.setSettings({ themeId: 'paper' }); await x.store.mutateData(SCOPE, (d) => { d.courses['7100'] = { ...L.blankCourse(), cover: 'lib:art-hearth', nickname: 'Bio' }; }); await pass(x, y);
+      check('apart: together at first', canon(await see(y)) === canon(['paper', 'lib:art-hearth', 'Bio']), await see(y));
+      await y.store.setShare(SCOPE, 'theme', false); await y.store.setShare(SCOPE, 'art', false);
+      check('apart: going apart changes nothing here', canon(await see(y)) === canon(['paper', 'lib:art-hearth', 'Bio']), await see(y));
+      await y.store.setSettings({ themeId: 'rose', themeTweaks: { rose: { radius: 3 } } }); await y.store.mutateData(SCOPE, (d) => { d.courses['7100'].cover = 'lib:art-knit'; d.courses['7100'].nickname = 'Biology'; }); await pass(y, x);
+      check('apart: its theme and pictures stay, a name still travels', canon(await see(x)) === canon(['paper', 'lib:art-hearth', 'Biology']), await see(x));
+      await x.store.setSettings({ themeId: 'hanami' }); await x.store.mutateData(SCOPE, (d) => { d.courses['7100'].cover = 'lib:art-galleon'; }); await pass(x, y);
+      check('apart: what the others change does not show here', canon(await see(y)) === canon(['rose', 'lib:art-knit', 'Biology']), await see(y));
+      const asked = [await y.store.setShare(SCOPE, 'theme', true), await y.store.setShare(SCOPE, 'art', true)];
+      check('together again: asks when they differ, and changes nothing until answered', asked.every((r) => r.differs) && (await y.store.getSettings()).share.theme === false && canon(await see(y)) === canon(['rose', 'lib:art-knit', 'Biology']), asked);
+      await y.store.setShare(SCOPE, 'theme', true, 'take'); await y.store.setShare(SCOPE, 'art', true, 'give'); await pass(y, x);
+      check('together again: the others’ theme taken, this one’s pictures given', canon([await see(y), await see(x)]) === canon([['hanami', 'lib:art-knit', 'Biology'], ['hanami', 'lib:art-knit', 'Biology']]), [await see(y), await see(x)]);
+      await x.store.setSettings({ themeId: 'ocean' }); await pass(x, y); check('together again: changes follow once more', (await see(y))[0] === 'ocean');
+      await y.store.setShare(SCOPE, 'theme', false); await y.store.setSettings({ themeId: 'forest' }); await y.store.setShare(SCOPE, 'theme', true, 'give'); await pass(y, x); check('together again: this one’s theme given', (await see(x))[0] === 'forest', await see(x));
+    }
 
     // ---- the active look and presets, through the settings
     const d1 = await device('ext-1'), d2 = await device('ext-2');

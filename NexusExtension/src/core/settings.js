@@ -31,15 +31,17 @@
     features: { navigation: true, courseAppearance: true, assignments: true, search: true, bookmarks: true, notes: true, grades: true,
       gradeHistory: false, notifications: false, desk: false },
     deskShare: { grades: false },     // what is shown to Nexus Desk beyond done marks and looks. Off until the student turns it on.
-    dashboard: { layout: '', order: SECTIONS, hidden: [], density: 'comfortable', coverHeight: 112, off: [], defaultArt: '', showCodes: false, showGpa: false, showPeriod: true, arrange: {} },   // arrange: { day | courses: [[wide], [narrow]] }, only once a panel was moved
+    dashboard: { layout: '', order: SECTIONS, hidden: [], density: 'comfortable', coverHeight: 112, off: [], defaultArt: '', showCodes: false, showGpa: false, showPeriod: true, cardDetail: 'next', arrange: {} },   // arrange: { day | courses: [[wide], [narrow]] }, only once a panel was moved
+    voice: 'friendly',        // friendly | plain: whether Home opens with a sentence or with the date
     nav: { hidden: [], layout: 'full' },          // layout: full | compact | hidden. It changes nothing about the look.
     notifications: { hideValues: true },
     gpa: { levels: { honors: 0.5, ap: 1 } },
     grades: { display: 'original', hidden: false, cards: true },    // display: original | percent | letter | both. hidden: covered on every Nexus screen; cards: shown on course cards. How grades look, nothing more: reading, history and sharing go on
     clashSeen: false,         // the note about another extension that also restyles Schoology was dismissed
+    share: { theme: true, art: true },   // whether this browser follows, and is followed in, its theme and its courses' pictures; about this browser, so it never travels
     sync: { auto: true, index: true, timeZone: '' },   // auto: look for courses and recent work when Schoology opens; index: slowly read older materials in the background
     images: { remote: false, animate: 'system', covers: 'everywhere' },   // remote: pictures from the internet are off until the student allows them
-    page: { rounded: true, zoom: 1, schoolLogo: false },   // how Schoology's own pages are dressed in Enhanced and Redesigned
+    page: { rounded: true, zoom: 1, schoolLogo: false, schoolBar: false },   // how Schoology's own pages are dressed in Enhanced and Redesigned
     graph: { course: '', range: 'all', from: '', to: '', axis: 'auto', hidden: [] },   // how the grade history chart was last set
     disabledPages: [],        // page kinds where the student turned the redesign off
   });
@@ -96,6 +98,7 @@
       out.media[k] = [...new Set(s.media[k].filter((x) => typeof x === 'string' && /^[a-z0-9-_]{1,60}$/i.test(x)))].slice(0, k === 'recent' ? 24 : 150);
     if (U.isObject(s.features)) for (const f of FEATURES) if (typeof s.features[f] === 'boolean') out.features[f] = s.features[f];
     if (U.isObject(s.deskShare) && typeof s.deskShare.grades === 'boolean') out.deskShare.grades = s.deskShare.grades;
+    if (U.isObject(s.share)) for (const k of ['theme', 'art']) out.share[k] = s.share[k] !== false;
     if (U.isObject(s.dashboard)) {
       if (['day', 'courses'].includes(s.dashboard.layout)) out.dashboard.layout = s.dashboard.layout;
       if (Array.isArray(s.dashboard.order)) {
@@ -112,8 +115,10 @@
       if (Number.isFinite(s.dashboard.coverHeight)) out.dashboard.coverHeight = Math.min(320, Math.max(60, Math.round(s.dashboard.coverHeight)));
       if (typeof s.dashboard.showCodes === 'boolean') out.dashboard.showCodes = s.dashboard.showCodes;
       if (typeof s.dashboard.showGpa === 'boolean') out.dashboard.showGpa = s.dashboard.showGpa;
+      if (['next', 'tasks', 'none'].includes(s.dashboard.cardDetail)) out.dashboard.cardDetail = s.dashboard.cardDetail;
       if (typeof s.dashboard.showPeriod === 'boolean') out.dashboard.showPeriod = s.dashboard.showPeriod;
     }
+    if (s.voice === 'plain') out.voice = 'plain';
     if (U.isObject(s.nav) && ['full', 'compact', 'hidden'].includes(s.nav.layout)) out.nav.layout = s.nav.layout;
     if (U.isObject(s.nav) && Array.isArray(s.nav.hidden)) out.nav.hidden = [...new Set(s.nav.hidden.filter((k) => typeof k === 'string' && /^[a-z0-9-]{1,30}$/.test(k)))].slice(0, 30);
     if (U.isObject(s.notifications)) out.notifications.hideValues = s.notifications.hideValues !== false;
@@ -141,11 +146,12 @@
     }
     if (U.isObject(s.images)) {
       out.images.remote = s.images.remote === true;
-      if (['system', 'always', 'never'].includes(s.images.animate)) out.images.animate = s.images.animate;
+      if (['system', 'always', 'hover', 'never'].includes(s.images.animate)) out.images.animate = s.images.animate;
       if (['everywhere', 'dashboard'].includes(s.images.covers)) out.images.covers = s.images.covers;
     }
     if (U.isObject(s.page)) {
       if (typeof s.page.rounded === 'boolean') out.page.rounded = s.page.rounded;
+      if (typeof s.page.schoolBar === 'boolean') out.page.schoolBar = s.page.schoolBar;
       if (typeof s.page.schoolLogo === 'boolean') out.page.schoolLogo = s.page.schoolLogo;
       if (U.num(s.page.zoom) !== null) out.page.zoom = U.clamp(Math.round(s.page.zoom * 20) / 20, 0.85, 1.3);
     }

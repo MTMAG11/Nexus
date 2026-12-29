@@ -5,7 +5,7 @@
 <script src="../src/core/util.js"></script>
 <script src="../src/core/grades.js"></script>
 <script src="../src/core/gpa.js"></script>
-<script src="../src/core/art-themes.js"></script><script src="../src/core/themes.js"></script>
+<script src="../src/core/art-themes.js"></script><script src="../src/core/worlds.js"></script><script src="../src/core/themes.js"></script>
 <script src="../src/core/settings.js"></script>
 <script src="../src/core/images.js"></script><script src="../src/core/art-list.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/looksync.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script><script src="../src/core/ops.js"></script>
 <script src="../src/core/backup.js"></script>
@@ -920,11 +920,12 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   const many = (from) => Array.from({ length: 12000 }, (_, i) => ({ c: '7', p: '', l: 'A', pct: 90, at: from + i, src: 'entered' }));
   check('more history together than can be kept: refused, nothing trimmed', !!B.combine(NexusStore.sanitizeData({ gradeHistory: many(0) }), NexusStore.sanitizeData({ gradeHistory: many(50000) }), 'here').why, true);
 }
+check('looking its own way is about this browser: a backup from elsewhere does not change it', NexusBackup.combineSettings(NexusSettings.sanitize({ share: { theme: false } }), NexusSettings.sanitize({ share: { art: false } })).share, { theme: false, art: true });
 // ---------- 1.3.6: theme engine, appearance settings, cover library
 {
   const M = NexusMedia, T = NexusThemes, S = NexusSettings;
   const base = (extra) => S.sanitize(extra || {});
-  check('every preset keeps a skin from the fixed list, and the six earlier ids are still there', [T.BUILTIN.every((t) => T.SKINS.includes(t.skin)), ['nexus-light', 'nexus-dark', 'midnight', 'rose', 'forest', 'ocean'].every((id) => T.builtin(id)), T.builtin('nexus-light').skin, T.BUILTIN.length], [true, true, 'classic', 16 + NexusArtThemes.length]);
+  check('every preset keeps a skin from the fixed list, and the six earlier ids are still there', [T.BUILTIN.every((t) => T.SKINS.includes(t.skin)), ['nexus-light', 'nexus-dark', 'midnight', 'rose', 'forest', 'ocean'].every((id) => T.builtin(id)), T.builtin('nexus-light').skin, T.BUILTIN.length], [true, true, 'classic', 17 + NexusArtThemes.length]);
   check('every theme made with artwork is valid, readable and has a picture of its own', NexusArtThemes.map(([id]) => T.builtin(id)).filter((t) => !T.validate({ ...t, builtin: undefined }).ok || T.warnings(t).length || !NexusMedia.art(t.background.media)).map((t) => t.id), []);
   check('no two artwork themes share a picture, a ground or a set of colours', [new Set(NexusArtThemes.map(([, , , c]) => c.bg)).size, new Set(NexusArtThemes.map(([, , , , m]) => m.background.media)).size], [NexusArtThemes.length, NexusArtThemes.length]);
   check('presets differ in more than colour', new Set(T.BUILTIN.map((t) => [t.skin, t.font, t.headingFont, t.radius, t.cardRadius, t.borderWidth, t.shadow, t.density].join())).size >= 11, true);
@@ -949,7 +950,7 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   check('animation off means reduced motion in the theme', T.resolve(once, false).motion, 'reduced');
   const full = T.validate({ ...T.builtin('y2k'), name: 'Round trip' });
   const back = T.importTheme(T.exportTheme(full.theme));
-  check('an exported look imports with its skin, type and shapes', [back.ok, back.theme.skin, back.theme.headingFont, back.theme.cardRadius, back.theme.shadow], [true, 'y2k', 'geometric', 14, 2]);
+  check('an exported look imports with its skin, type and shapes', [back.ok, back.theme.skin, back.theme.headingFont, back.theme.cardRadius, back.theme.shadow], [true, 'y2k', 'tech', 14, 2]);
   const file = (patch) => T.importTheme(JSON.stringify({ format: 'nexus-theme', version: 2, name: 'x', base: 'light', ...patch })).ok;
   check('theme files with unknown skins, textures, fonts or out-of-range numbers are refused', [file({}), file({ skin: 'x' }), file({ texture: 'url(x)' }), file({ headingFont: 'https://x' }), file({ surfaceAlpha: 0 }), file({ navWidth: 5000 }), file({ colors: { navActive: 'expression(1)' } })], [true, false, false, false, false, false, false]);
   const prefs = base({ palettes: [{ id: 'p1', name: '<b>Mine</b>', colors: { accent: '#123456', bg: 'nope' } }], media: { favorites: ['ridges-ember', 'ridges-ember', '../x'], recent: ['swell-ink'] }, graph: { course: 'all', range: 'custom', from: '2026-01-05', to: 'x', axis: 'letter', hidden: ['7', '<'] } });

@@ -1,5 +1,5 @@
 // What Nexus Desk needs that only the dashboard can work out, because it depends on how the extension itself resolves things:
-// the official grade shown for each course (Schoology's report first, then a grade you typed), the colour and default artwork a
+// the official grade shown for each course (Schoology's report first, then a grade you typed), the colour a
 // course has when you have not chosen one, and the school's time zone. Pure reading of the loaded view; nothing is stored here.
 (function (root) {
   'use strict';
@@ -15,13 +15,12 @@
     return out;
   }
 
-  /** Each course's own colour and, with no picture chosen, the pixel-art scene the dashboard gives it. */
+  /** Each course's own colour. What it wears without a picture of its own is its world's, which every product works out for itself (Contracts/worlds.json). */
   function defaults(ctx) {
-    const out = {}, plan = root.NexusViewsDashboard ? root.NexusViewsDashboard.artPlan(ctx) : {};
+    const out = {};
     for (const v of ctx.courseViews || []) {
       if (!/^\d{4,20}$/.test(String(v.id))) continue;
-      const art = !v.cover && ctx.settings.dashboard.defaultArt !== 'lines' && plan[v.id] ? 'px-' + plan[v.id] : '';
-      out[v.id] = { color: /^#[0-9a-fA-F]{6}$/.test(v.color || '') ? v.color.toLowerCase() : '', art: /^px-[a-z0-9-]{1,40}$/.test(art) ? art : '' };
+      out[v.id] = { color: /^#[0-9a-fA-F]{6}$/.test(v.color || '') ? v.color.toLowerCase() : '', art: '' };
     }
     return out;
   }

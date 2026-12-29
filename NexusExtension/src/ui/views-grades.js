@@ -515,12 +515,24 @@
   /** The letter a reading is drawn at: the one Schoology gave, else your own scale's, else none. */
   const letterOf = (p, cfg) => p.letter || (p.percent !== null && B.scaleIsYours(cfg) ? B.letterFor(p.percent, cfg.gradingScale) : '');
 
+  /** When the grade report last said the very grade a line ends on, or 0. That a grade has not changed is something Nexus saw, not something it fills in. */
+  function heldUntil(ctx, courseId, period, last) {
+    const rep = ctx.report, m = rep && rep.saved && rep.matched ? rep.matched[courseId] : null;
+    if (!m || !last || last.gap || last.src !== 'schoology' || !(rep.fetchedAt > last.at)) return 0;
+    const g = period ? ((m.periods || []).find((x) => x.name === period) || {}).grade : m.grade;
+    const pct = g && Number.isFinite(g.percent) ? Math.round(g.percent * 100) / 100 : null;
+    return g && String(g.letter || '').slice(0, 6) === last.letter && pct === last.percent ? rep.fetchedAt : 0;
+  }
+  const dayText = (at, now) => { const d = new Date(at), same = (x) => d.toDateString() === new Date(x).toDateString(); return same(now) ? 'today' : same(now - 86400000) ? 'yesterday' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(d.getFullYear() !== new Date(now).getFullYear() ? { year: 'numeric' } : {}) }); };
+  const timeText = (at, now) => dayText(at, now) + ' at ' + new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+
   function historyTab(ctx, k, courses, params) {
     const { h, btn, field, empty } = k;
     const on = !!ctx.settings.features.gradeHistory;
     const toggle = h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, on: { change: (e) => ctx.act.settings({ features: { gradeHistory: e.target.checked } }) } }),
       h('span', {}, h('b', {}, 'Keep grade history on this device'), h('br'), h('span', { class: 'small muted' }, 'Kept in this browser, separate for each account. It goes to Nexus Desk only if you share your grades with it.')));
-    if (!on) return h('div', { class: 'stack' }, h('div', { class: 'card stack' }, toggle), empty('History is off. Nothing is recorded.'));
+    if (!on) return h('div', { class: 'card stack ghistoff' }, h('h2', {}, 'See where a grade has been'),
+      h('p', {}, 'Schoology only shows today’s grade. With history on, Nexus writes down each new grade and the day it saw it, from now on. It cannot look back at what it never saw.'), toggle);
     // once it is on, the switch and clearing sit under the chart; the chart is what you came for
     const pref = ctx.settings.graph;
     const cfg = gpaState(ctx);
@@ -545,10 +557,10 @@
       const mine = stored.filter((e) => e.c === c.id && e.p === period);
       const read = mine.some((e) => e.src === 'schoology');
       const history = mine.filter((e) => !read || e.src === 'schoology');
-      const data = B.series(history, c.id, { from, to });
+      const data = B.series(history, c.id, { from, to }), last = data.points[data.points.length - 1], held = heldUntil(ctx, c.id, period, last);
       const color = colorFor(c), same = used.filter((x) => x === color).length;
       used.push(color);
-      return { course: c, color, dash: DASHES[same % DASHES.length], shape: SHAPES[courses.indexOf(c) % SHAPES.length], history, points: data.points, kind: data.kind, startedAt: data.startedAt };
+      return { course: c, color, dash: DASHES[same % DASHES.length], shape: SHAPES[courses.indexOf(c) % SHAPES.length], history, points: data.points, kind: data.kind, startedAt: data.startedAt, held: held && (!to || held <= to) ? held : 0 };
     }).filter((x) => x.kind !== 'empty');
     const hidden = new Set(everyCourse ? pref.hidden : []);
     const visible = series.filter((x) => !hidden.has(x.course.id));
@@ -558,9 +570,9 @@
     const left = visible.filter((x) => !drawable.includes(x));
 
     const dateField = (key, label) => field(label, h('input', { type: 'date', value: pref[key], 'aria-label': label, on: { change: (e) => save({ [key]: e.target.value }) } }));
-    const controls = h('div', { class: 'row' },
+    const controls = h('div', { class: 'row gcontrols' },
       field('Course', h('select', { 'aria-label': 'History course', on: { change: (e) => { save({ course: e.target.value }); pick({ courseId: e.target.value }); } } }, h('option', { value: 'all', selected: everyCourse }, 'All courses'), courses.map((c) => h('option', { value: c.id, selected: !everyCourse && c.id === course.id }, c.name)))),
-      field('Range', h('select', { 'aria-label': 'History range', on: { change: (e) => { save({ range: e.target.value }); pick({ range: e.target.value }); } } }, [['all', 'Everything recorded'], ['90', 'Last 90 days'], ['30', 'Last 30 days'], ['custom', 'Between two dates']].map(([v, t]) => h('option', { value: v, selected: v === range }, t)))),
+      field('Range', h('div', { class: 'seg', role: 'group', 'aria-label': 'History range' }, [['30', '30 days'], ['90', '90 days'], ['all', 'All'], ['custom', 'Dates']].map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(v === range), class: 'chip', on: { click: () => { save({ range: v }); pick({ range: v }); } } }, t)))),
       range === 'custom' ? [dateField('from', 'From'), dateField('to', 'To')] : null,
       periodNames.length > 1 ? field('Period', h('select', { 'aria-label': 'History period', on: { change: (e) => pick({ period: e.target.value }) } }, periodNames.map((p) => h('option', { value: p, selected: p === period }, p || 'Course total')))) : null,
       field('Show as', h('select', { 'aria-label': 'History scale', on: { change: (e) => save({ axis: e.target.value }) } }, [['percent', 'Percentages'], ['letter', 'Letters']].map(([v, t]) => h('option', { value: v, selected: v === axis }, t)))));
@@ -571,22 +583,29 @@
 
     const readings = series.reduce((n, x) => n + x.points.filter((p) => !p.gap).length, 0);
     const first = series.length ? Math.min(...series.map((x) => Math.min(...x.history.map((e) => e.at)))) : 0;
-    const readout = h('p', { class: 'small chart-readout', role: 'status' }, 'Point to or focus a reading to inspect it.');
+    const readout = h('p', { class: 'small chart-readout', role: 'status' }, '');
     const notes = [];
-    if (!everyCourse && series.length && series[0].points.length === 1) notes.push('Only one observation so far; a trend needs at least two.');
     if (axis === 'percent' && left.length) notes.push(`Not drawn, because Schoology gave letters only: ${left.map((x) => x.course.name).join(', ')}. No percentage is made up for a letter.`);
     if (axis === 'percent' && !everyCourse && series.length && series[0].kind === 'mixed') notes.push('This course has both percentages and letters. Only percentages are drawn; letters are listed below.');
     if (axis === 'letter') notes.push(B.scaleIsYours(cfg) ? 'Percentages are placed using your grading scale; recorded values are unchanged.' : 'Only letters Schoology gave are drawn. Confirm your scale under Scales to place percentages too.');
-    const chartMeta = series.length ? h('div', { class: 'row between small muted' },
+    // One course: the grade itself, large, and what is known about it in a sentence. A single reading is not an error; it means nothing has changed.
+    const lead = () => {
+      const x = series[0], real = x.points.filter((p) => !p.gap), last = real[real.length - 1], start = real[0], now = ctx.now, stamp = (p) => B.show({ letter: p.letter, percent: p.percent }, p.letter ? 'original' : 'both', cfg).text;
+      const say = real.length > 1 ? `${stamp(start)} ${dayText(start.at, now)}, ${stamp(last)} since ${dayText(last.at, now)}.` + (x.held ? ` Last checked ${timeText(x.held, now)}.` : '')
+        : x.held ? `First seen ${dayText(last.at, now)}, and still the same when Nexus last checked, ${timeText(x.held, now)}. The line moves when the grade does.`
+        : `First seen ${timeText(last.at, now)}. The line begins here and moves when the grade does.`;
+      return h('div', { class: 'glead', style: { '--c': x.color } }, h('b', { class: 'gnow' }, stamp(last)), h('p', {}, say));
+    };
+    const chartMeta = everyCourse && series.length ? h('div', { class: 'row between small muted' },
       h('span', {}, `Tracking began ${new Date(first).toLocaleDateString()}`, k.help('Each point is when Nexus saw the grade, not when your teacher changed it.')),
       h('span', {}, `${readings} reading${readings === 1 ? '' : 's'}`)) : null;
-    const chart = !series.length ? empty(everyCourse ? 'No grades recorded in this range.' : 'No grades recorded for this course in this range. Each change Nexus reads is kept from now on.')
-      : h('div', { class: 'card stack' }, drawable.length ? drawChart(ctx, drawable, cfg, axis, value, readout) : empty(hidden.size ? 'Every course is hidden. Tick one above.' : 'Nothing can be drawn in this form. The readings are listed below.'),
+    const chart = !series.length ? empty(everyCourse ? 'No grades recorded in this range.' : range === 'all' ? 'No grade for this course yet. The first one your teacher posts starts the line.' : 'Nothing changed in this range. Choose All to see everything recorded.')
+      : h('div', { class: 'card stack' }, everyCourse ? null : lead(), drawable.length && (everyCourse || series[0].held || series[0].points.length > 1) ? drawChart(ctx, drawable, cfg, axis, value, readout) : drawable.length ? null : empty(hidden.size ? 'Every course is hidden. Tick one below.' : 'Nothing can be drawn in this form. The readings are listed below.'),
         legend, readout, chartMeta, notes.map((t) => h('p', { class: 'small muted' }, t)));
 
     const rows = series.filter((x) => !hidden.has(x.course.id)).flatMap((x) => x.history.filter(inRange).map((e) => ({ ...e, name: x.course.name }))).sort((a, b) => b.at - a.at);
     const limit = ctx.ui.historyRows || 40;
-    const table = rows.length ? h('div', { class: 'card stack' }, h('h2', {}, 'Readings'), h('div', { class: 'tablewrap' }, h('table', { class: 'readings' },
+    const table = rows.length > (everyCourse ? 0 : 1) ? h('div', { class: 'card stack' }, h('h2', {}, 'Readings'), h('div', { class: 'tablewrap' }, h('table', { class: 'readings' },
       h('thead', {}, h('tr', {}, h('th', {}, 'Seen'), everyCourse ? h('th', {}, 'Course') : null, h('th', {}, 'Grade'), h('th', {}, 'Period'), h('th', {}, 'Source'))),
       h('tbody', {}, rows.slice(0, limit).map((e) => {
         const view = e.gap ? null : B.show({ letter: e.l, percent: e.pct }, e.l ? 'original' : 'both', cfg);
@@ -624,14 +643,14 @@
 
   /**
    * An SVG of the recorded readings only, one line for each course. A grade holds until the next reading (steps), a gap
-   * breaks the line, and nothing is drawn after the last reading.
+   * breaks the line. After the last reading it goes on, lightly, only as far as the grade report was seen to say the same.
    */
   function drawChart(ctx, series, cfg, axis, value, readout) {
     const doc = ctx.doc, W = 720, Hh = 264, L = 50, R = 18, T = 16, Bm = 32;
     const all = series.flatMap((x) => x.points.filter((p) => !p.gap && value(p) !== null));
     const svg = svgEl(doc, 'svg', { viewBox: `0 0 ${W} ${Hh}`, role: 'img', 'aria-label': `Grade history of ${series.length === 1 ? series[0].course.name : series.length + ' courses'}. The readings are listed below the chart.`, class: 'gchart', width: '100%' });
     let t0 = Infinity, t1 = -Infinity;
-    for (const x of series) for (const p of x.points) { if (p.at < t0) t0 = p.at; if (p.at > t1) t1 = p.at; }
+    for (const x of series) for (const p of x.points) { if (p.at < t0) t0 = p.at; if (p.at > t1) t1 = p.at; if (x.held > t1) t1 = x.held; }
     const span = Math.max(1, t1 - t0);
     const x = (at) => (t0 === t1 ? L + (W - L - R) / 2 : L + ((at - t0) / span) * (W - L - R));
     let y, ticks = [];
@@ -639,6 +658,7 @@
       let low = Infinity, high = -Infinity;
       for (const p of all) { if (p.percent < low) low = p.percent; if (p.percent > high) high = p.percent; }
       const lo = Math.floor(low / 5) * 5 - 5; let hi = Math.ceil(high / 5) * 5 + 5;
+      if (high <= 100 && hi > 100) hi = 100;        // no room above 100 unless a grade is up there
       if (hi - lo < 10) hi = lo + 10;
       y = (v) => T + (1 - (v - lo) / (hi - lo)) * (Hh - T - Bm);
       const step = hi - lo > 60 ? 20 : hi - lo > 30 ? 10 : 5; for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) ticks.push([v, v + '%']);
@@ -666,6 +686,12 @@
         d += pen ? `H${px}${py === lastY ? '' : 'V' + py}` : `M${px} ${py}`;
         pen = true; lastY = py; drawn.push(p);
       }
+      if (series.length === 1 && drawn.length && !line.points.some((p) => p.gap)) {
+        const id = 'nxg' + Math.random().toString(36).slice(2, 8), g = svgEl(doc, 'linearGradient', { id, x1: 0, x2: 0, y1: 0, y2: 1 }), end = line.held ? x(line.held).toFixed(1) : null;
+        g.append(svgEl(doc, 'stop', { offset: 0, 'stop-color': line.color, 'stop-opacity': '.26' }), svgEl(doc, 'stop', { offset: 1, 'stop-color': line.color, 'stop-opacity': '0' }));
+        svg.append(g, svgEl(doc, 'path', { d: `${d}${end ? 'H' + end : ''}V${Hh - Bm}H${x(drawn[0].at).toFixed(1)}Z`, fill: `url(#${id})` }));
+      }
+      if (line.held && drawn.length) svg.append(svgEl(doc, 'path', { class: 'gheld', d: `M${x(drawn[drawn.length - 1].at).toFixed(1)} ${lastY}H${x(line.held).toFixed(1)}`, stroke: line.color, 'stroke-width': 2.25, 'stroke-dasharray': '1 6', 'stroke-linecap': 'round', fill: 'none' }));
       svg.append(svgEl(doc, 'path', { class: 'gline', d, fill: 'none', stroke: line.color, 'stroke-width': 2.25, 'stroke-dasharray': line.dash, 'stroke-linejoin': 'round' }));
       const every = Math.max(1, Math.ceil(drawn.length / perSeries));
       drawn.forEach((p, i) => {

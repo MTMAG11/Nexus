@@ -206,7 +206,7 @@
       d.courses[courseId] = c;
       // 1) the new picture, 2) the course that points at it, 3) only then remove pictures nothing refers to.
       if (Object.keys(writes).length) await area.set(writes).catch(() => { throw new Error('Chrome could not save that picture (storage may be full).'); });
-      if (d.shared && d.shared.linked && root.NexusLookSync) root.NexusLookSync.captureCourses(d.shared, hostOf(scope), wasCourses, d.courses, await replicaName(), Date.now());
+      if (d.shared && d.shared.linked && root.NexusLookSync) root.NexusLookSync.captureCourses(d.shared, hostOf(scope), wasCourses, d.courses, await replicaName(), Date.now(), (await getSettings()).share.art === false);
       try { await area.set({ [K.data(scope)]: sanitizeData(d) }); }
       catch (e) { if (newKey && writes[newKey]) await area.remove(newKey).catch(() => {}); throw new Error('Chrome could not save that picture (storage may be full).'); }
       await sweepAssets(scope, d);
@@ -309,12 +309,34 @@
       await area.set({ [K.look]: look });
       return look;
     });
+    /**
+     * Whether this browser's theme, or its courses' pictures, are the same as on the other devices. Going apart changes nothing here. Coming
+     * together says whose to use: 'ask' answers { differs: true } and changes nothing when they are not the same; 'take' or 'give' settles it.
+     */
+    const setShare = (scope, what, on, how = 'ask') => locked(async () => {
+      if (what !== 'theme' && what !== 'art') return { ok: false };
+      const L = root.NexusLookSync, was = root.NexusSettings.sanitize(await get(K.settings)), next = root.NexusSettings.sanitize({ ...was, share: { ...was.share, [what]: on } }), at = Date.now();
+      if (was.share[what] === on) return { ok: true };
+      if (!on || !was.features.desk) { await area.set({ [K.settings]: next }); return { ok: true }; }
+      if (what === 'theme') {
+        const look = await getLook();
+        if (how === 'ask' && L.themeDiffers(look.values, was)) return { ok: true, differs: true };
+        const out = how === 'give' ? next : root.NexusSettings.sanitize(L.projectSettings(next, look.values));
+        L.giveTheme(look, out, await replicaName(), at);          // after taking theirs, that is only what they never heard of
+        await area.set({ [K.look]: look, [K.settings]: out }); return { ok: true };
+      }
+      const d = sanitizeData(await get(K.data(scope))), host = hostOf(scope);
+      if (how === 'ask' && L.artDiffers(d.shared.values, host, d.courses)) return { ok: true, differs: true };
+      if (d.shared.linked) { if (how !== 'give') L.projectCourses(d, d.shared.values, host); L.giveArt(d.shared, host, d.courses, await replicaName(), at); }
+      await area.set({ [K.data(scope)]: sanitizeData(d), [K.settings]: next }); return { ok: true };
+    });
     const getData = async (scope) => sanitizeData(await get(K.data(scope)));
     const replica = () => locked(replicaName);
     /** `quiet`: the change is not the person's doing now (taking in the other side's values, moving ids), so nothing is stamped. */
     const mutateData = (scope, change, { quiet = false } = {}) => locked(async () => {
       if (newer) throw new Error('This data was saved by a newer version of Nexus, so nothing was changed. Update the extension.');
       const d = sanitizeData(await get(K.data(scope)));
+      const artApart = (await getSettings()).share.art === false; Object.defineProperty(d, 'artApart', { value: artApart });      // known to the change, never stored
       const before = { completed: { ...d.completed }, starred: { ...d.starred } };
       const beforeCourses = JSON.parse(JSON.stringify(d.courses || {}));
       const r = change(d);
@@ -322,7 +344,7 @@
       if (!quiet && root.NexusSync && next.shared?.linked) {
         const host = hostOf(scope), by = await replicaName(), now = Date.now();
         root.NexusSync.capture(next, before, host, by, now);
-        if (root.NexusLookSync) root.NexusLookSync.captureCourses(next.shared, host, beforeCourses, next.courses, by, now);
+        if (root.NexusLookSync) root.NexusLookSync.captureCourses(next.shared, host, beforeCourses, next.courses, by, now, artApart);
       }
       next = sanitizeData(next);
       await area.set({ [K.data(scope)]: next });
@@ -387,7 +409,7 @@
     const getBackground = () => get(K.bg);
     const setBackground = (dataUrl) => locked(() => (dataUrl ? area.set({ [K.bg]: dataUrl }) : area.remove(K.bg)));
 
-    return { replica, init, restore, legacy, getAssets, setCover, addPicture, removePicture, putAsset, sweep, assetUsage, getSettings, setSettings, getLook, absorbLook, enrolLook, getData, mutateData, clearData, getScope, setScope, getBackground, setBackground };
+    return { replica, init, restore, legacy, getAssets, setCover, addPicture, removePicture, putAsset, sweep, assetUsage, getSettings, setSettings, setShare, getLook, absorbLook, enrolLook, getData, mutateData, clearData, getScope, setScope, getBackground, setBackground };
   }
 
   root.NexusStore = { SCHEMA, KEYS: K, LIMITS, emptyData, sanitizeData, create };

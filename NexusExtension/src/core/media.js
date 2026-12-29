@@ -204,6 +204,8 @@
     }
     return cache.get(key);
   }
+  /** The same on something the size of a card: a film with fewer points, since a browser keeps every frame of what plays. Drawn pixels are small as they are. */
+  const card = (id, animate) => { const a = animate && ART_ID.get(id); return a && !a.pixel ? artBase() + a.name + '-card.avif' : url(id, animate); };
   /** Entries matching a category ('' = all, or 'favorites' / 'recent' with `ids`) and every word of the search. */
   function find({ category = '', query = '', motion = '', ids } = {}) {
     const words = String(query).toLowerCase().split(/\s+/).filter(Boolean);
@@ -216,5 +218,5 @@
   /** The picture as it stands behind the pages: a still made for a whole window where there is one. */
   const wide = (id, animate) => (ART_ID.has(id) && !animate ? artBase() + ART_ID.get(id).name + '-wide.avif' : url(id, animate));
 
-  root.NexusMedia = { ART, entry, wide, art: (id) => ART_ID.get(id) || null, PIXEL, ONLINE, CATALOG, CATEGORIES, COLORWAYS, SOURCE, designs: DESIGNS.length, svg, url, find, isId };
+  root.NexusMedia = { ART, entry, wide, art: (id) => ART_ID.get(id) || null, PIXEL, ONLINE, CATALOG, CATEGORIES, COLORWAYS, SOURCE, designs: DESIGNS.length, svg, url, card, find, isId };
 })(globalThis);

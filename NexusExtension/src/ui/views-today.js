@@ -95,7 +95,7 @@
     const hours = [];
     for (let t = Math.ceil((start + clock.at(start)) / 3600000) * 3600000; t <= end + clock.at(end); t += 3600000) hours.push(h('span', { class: 'hour', style: { left: pos(t - clock.at(t)) + '%' }, 'aria-hidden': 'true' }, String(((new Date(t).getUTCHours() + 11) % 12) + 1)));
     const marker = live && now >= start && now <= end ? h('div', { class: 'nowmark', style: { left: pos(now) + '%' } }, h('span', {}, time(now, clock, true))) : null;
-    return h('div', { class: 'dayline', role: 'group', 'aria-label': 'Classes', 'data-from': String(start), 'data-to': String(end), style: { '--nx-blk': '96px' } }, blocks, hours, marks, marker);
+    return h('div', { class: 'dayline', role: 'group', 'aria-label': 'Classes', 'data-from': String(start), 'data-to': String(end), style: { '--nx-blk': '84px' } }, blocks, hours, marks, marker);
   }
   const pos2 = (now, p) => Math.min(100, Math.max(0, ((now - p.start) / (p.end - p.start)) * 100));
 
@@ -219,7 +219,7 @@
     const hl = headline(ctx, p, now);
     const live = p.today.length && !p.next;
     const list = live ? p.today : p.next ? p.next.periods : [];
-    return h('section', { class: 'panel nowpanel', 'aria-label': 'School day' },
+    return h('section', { class: 'nowpanel', 'aria-label': 'School day' },
       h('div', { class: 'now', 'data-nx-day': hl.key, style: hl.color ? { '--c': hl.color } : {} },
         h('div', { class: hl.color ? 'lead' : '' }, h('h2', {}, hl.title), h('p', { class: 'sub' }, hl.sub)),
         hl.big ? h('div', { class: 'left' }, h('b', {}, hl.big), h('span', {}, hl.unit)) : null),
@@ -255,12 +255,18 @@
       facts.unshift(h('span', { class: 'fact schoolclock', 'data-nx-clock-note': '1', title: 'Deadlines, the schedule and overdue work follow your school’s clock. Your own events are shown as you wrote them.' },
         `School time ${same ? t12(note.school.time) : day(note.school.date) + ', ' + t12(note.school.time)}`, same ? '' : ` · this device: ${day(note.device.date)}, ${t12(note.device.time)}`));
     }
-    return h('div', { class: 'pagehead' },
-      h('div', {}, h('h1', {}, dateOf(todayKey(ctx), { weekday: 'long', month: 'long', day: 'numeric' })), h('div', { class: 'facts' }, facts)),
+    const date = dateOf(today, { weekday: 'long', month: 'long', day: 'numeric' }), talks = ctx.settings.voice !== 'plain';
+    const doneToday = ctx.rows.some((r) => !r.courseHidden && r.completedLocal && r.due && r.due.date === today);
+    const dueTomorrow = upcoming.filter((r) => r.due && r.due.date === addDays(today, 1)).length;
+    // The sentence already says what is due; the facts under it are only what it leaves out.
+    const shown = talks ? facts.filter((f) => !/(due today|more this week)$/.test(f.textContent)) : facts;
+    return h('div', { class: 'pagehead' + (talks ? ' talks' : '') },
+      h('div', { class: 'headsay' }, h('div', { class: 'headline' }, talks ? h('p', { class: 'kicker' }, date) : null, root.NexusViewsDashboard.status(ctx, k, { quiet: true })),
+        h('h1', {}, talks ? root.NexusVoice.headline({ known: ctx.rows.length > 0, late: late.length, today: dueToday, tomorrow: dueTomorrow, week: dueWeek, doneToday }) : date), h('div', { class: 'facts' }, shown)),
       h('div', { class: 'headacts' },
         ctx.settings.features.grades && !ctx.restricted ? k.eye(ctx, true) : null,
-        ctx.settings.features.search ? btn([ico('search', 16), 'Search'], () => ctx.act.go('search'), { title: 'Courses, assignments, files, bookmarks and notes' }) : null,
-        btn([ico('palette', 16), 'Customize'], () => { if (ctx.env === 'page') { ctx.ui.lookOpen = !ctx.ui.lookOpen; ctx.act.rerender(); } else ctx.act.go('settings', { tab: 'appearance' }); }, { title: 'Look, home layout and panels' })));
+        ctx.settings.features.search ? btn([ico('search', 16), h('span', { class: 'lbl' }, 'Search')], () => ctx.act.go('search'), { title: 'Courses, assignments, files, bookmarks and notes' }) : null,
+        btn([ico('palette', 16), 'Make it yours'], () => { if (!ctx.ui.make) root.NexusViewsMake.open(ctx); }, { title: 'Worlds, covers, type, shape and layout, tried on this page' })));
   }
 
   const topline = (ctx, k) => k.h('div', { class: 'topline' }, root.NexusViewsDashboard.status(ctx, k, { quiet: true }));
@@ -276,9 +282,10 @@
   }
 
   /** The panels that are on, in the two columns and the order the student gave them. `courses` differs between the layouts. */
+  const named = (el, id) => { for (const x of [el].flat()) if (x && x.dataset && !x.dataset.panel) x.dataset.panel = id; return el; };
   function arranged(ctx, k, { courses }) {
     const draw = { todo: () => todoPanel(ctx, k), week: () => weekPanel(ctx, k), grades: () => gradePanel(ctx, k), courses };
-    return root.NexusSettings.arrangement(ctx.settings).map((col) => col.map((id) => (id === 'courses' || on(ctx, id) ? draw[id]() : null)).filter(Boolean));
+    return root.NexusSettings.arrangement(ctx.settings).map((col) => col.map((id) => (id === 'courses' || on(ctx, id) ? named(draw[id](), id) : null)).filter(Boolean));
   }
 
   /** Day Line: the school day leads, then what to do with your courses under it, and the week and grades alongside. */
@@ -292,7 +299,7 @@
     D.hiddenList(ctx, k, ctx.courseViews.filter((c) => c.hidden))].filter(Boolean);
     const [wide, narrow] = arranged(ctx, k, { courses });
     return h('div', { class: 'today' },
-      root.NexusViewsSettings.whatsNew(ctx, k), topline(ctx, k), header(ctx, k), now,
+      root.NexusViewsSettings.whatsNew(ctx, k), header(ctx, k), now,
       columns(h, wide, narrow));
   }
 

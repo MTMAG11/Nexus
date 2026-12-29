@@ -18,6 +18,7 @@ HEAD = '<html><head><style>body{font:14px Arial;color:#333;background:#fff;margi
 srv.extra = {'/course/%s/updates' % cid: HEAD + ''.join('<div class="wrap"><div class="row"><span><b>Post %d</b></span><div class="sub"><p>Some <a href="/x">words</a> to <em>read</em></p><p>and more of <span>them</span></p></div><button class="btn"><span>Like</span></button></div></div>' % i for i in range(700)) + '</div></div></body></html>',
              '/calendar': HEAD + '<h2>Calendar</h2></div></div></body></html>'}
 PAGES = [('home, the workspace', '/home'), ('an assignment', '/assignment/' + aid), ('a small page', '/calendar'), ('a long course feed (7,000 elements)', '/course/%s/updates' % cid)]
+PAGES = [x for x in PAGES if all(a[7:] in x[0] for a in sys.argv if a.startswith('--page='))]      # --page=feed: that one only, without the tabs
 sh = lambda *a: subprocess.run(a, capture_output=True, text=True).stdout
 med = lambda xs: round(statistics.median(xs), 1)
 def footprint(pids):
@@ -64,6 +65,7 @@ def measure(with_nexus):
                 if i: rows.append((m['TaskDuration'] * 1000, m['ScriptDuration'] * 1000, (m['RecalcStyleDuration'] + m['LayoutDuration']) * 1000, heap))
                 c.send('Target.closeTarget', {'targetId': t})
             out[name] = dict(zip(('work, ms', 'of it scripts', 'of it styles and layout', 'script memory, MB'), (med(x) for x in zip(*rows))), drawn=ok); print('%-9s %-38s %s' % ('Nexus' if with_nexus else 'without', name, out[name]), flush=True)
+        if any(a.startswith('--page=') for a in sys.argv): return out
         for i in range(8): c.send('Target.createTarget', {'url': BASE + PAGES[1 + i % 3][1]}); time.sleep(.4)
         time.sleep(8); procs = [p for p in c.send('SystemInfo.getProcessInfo')['processInfo'] if p['type'] == 'renderer']
         out['eight tabs, all page processes, MB'] = footprint([p['id'] for p in procs]); print('%-9s eight tabs: %s MB in %d processes' % ('Nexus' if with_nexus else 'without', out['eight tabs, all page processes, MB'], len(procs)), flush=True)

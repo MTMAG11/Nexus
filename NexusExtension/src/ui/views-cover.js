@@ -99,7 +99,7 @@
       const src = srcOf(d.source);
       // Without a picture of its own the course wears its scene, and that is what the preview has to show.
       const scene = src ? '' : root.NexusViewsDashboard.artFor(ctx, { ...c, cover: '' });
-      const cover = h('div', { class: 'cover' + (src ? ' img' : scene ? ' art' : ''), style: { 'background-color': d.color || c.color, ...(scene ? { 'background-image': `url("${root.NexusMedia.url(scene, moves)}")` } : {}) } },
+      const cover = h('div', { class: 'cover' + (src ? ' img' : scene ? ' art' : ''), style: { 'background-color': d.color || c.color, ...(scene ? { 'background-image': `url("${root.NexusMedia.card(scene, moves)}")` } : {}) } },
         art(ctx, c, { src, style: d.style }), c.icon && !src && !scene ? h('span', { class: 'glyph', 'aria-hidden': 'true' }, c.icon) : null);
       for (const [n, v] of src ? [['tabindex', '0'], ['role', 'group'], ['aria-label', 'Drag to move the picture; arrow keys work too']] : [['tabindex', '-1'], ['role', 'group'], ['aria-label', 'Preview']]) preview.setAttribute(n, v);
       preview.classList.toggle('can', !!src);

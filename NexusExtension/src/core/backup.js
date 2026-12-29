@@ -200,6 +200,7 @@
     next.features = { ...theirs.features, desk: mine.features.desk, notifications: mine.features.notifications, gradeHistory: mine.features.gradeHistory || theirs.features.gradeHistory };
     next.deskShare = { ...mine.deskShare };                   // whether grades may leave for Desk is answered here, never by an old file
     next.images = { ...theirs.images, remote: mine.images.remote };
+    next.share = { ...mine.share };                           // so is whether this browser looks like the other devices
     next.agreement = { ...mine.agreement };                   // so is whether Nexus may read here
     next.grades = { ...theirs.grades, hidden: mine.grades.hidden || theirs.grades.hidden };      // an old file never uncovers grades
     next.onboarded = mine.onboarded || theirs.onboarded;      // a tour already done here is not shown again

@@ -18,12 +18,17 @@
     geneva: 'Geneva, Tahoma, "DejaVu Sans", Verdana, sans-serif',
     editorial: '"Palatino", "Palatino Linotype", "Book Antiqua", "Iowan Old Style", Georgia, serif',
     geometric: 'Futura, "Century Gothic", "Avenir Next", Avenir, "Trebuchet MS", sans-serif',
+    pixel: '"Nexus Pixelify", ui-monospace, "SF Mono", Menlo, monospace',
+    display: '"Nexus Bricolage", system-ui, sans-serif',
+    tech: '"Nexus Grotesk", "Helvetica Neue", Arial, sans-serif',
+    soft: '"Nexus Nunito", ui-rounded, system-ui, sans-serif',
+    story: '"Nexus Fraunces", Georgia, serif',
     typewriter: '"American Typewriter", "Courier Prime", "Courier New", Courier, monospace',
   };
-  const FONT_NAMES = { system: 'System', humanist: 'Humanist', rounded: 'Rounded', serif: 'Book serif', mono: 'Monospace', grotesk: 'Grotesque', geneva: 'Classic desktop', editorial: 'Editorial serif', geometric: 'Geometric', typewriter: 'Typewriter' };
+  const FONT_NAMES = { system: 'System', humanist: 'Humanist', rounded: 'Rounded', serif: 'Book serif', mono: 'Monospace', grotesk: 'Grotesque', geneva: 'Classic desktop', editorial: 'Editorial serif', geometric: 'Geometric', typewriter: 'Typewriter', display: 'Nexus Display', tech: 'Technical', soft: 'Soft', story: 'Storybook', pixel: 'Pixel' };
   const DENSITY = { compact: 0.82, comfortable: 1, spacious: 1.2 };
   /** A skin is a set of rules in the one stylesheet (styles.js), chosen by name. A theme file cannot bring its own. */
-  const SKINS = ['classic', 'minimal', 'retro', 'terminal', 'paper', 'midnight', 'pastel', 'y2k', 'glass', 'blueprint', 'brutalist'];
+  const SKINS = ['classic', 'minimal', 'retro', 'terminal', 'paper', 'midnight', 'pastel', 'y2k', 'glass', 'blueprint', 'brutalist', 'neon'];
   const TEXTURES = ['none', 'grain', 'ruled', 'grid', 'dots', 'stripes'];
   /** Numeric tokens: [lowest, highest, default, label, step]. Out of range is refused, never quietly changed. */
   const NUMBERS = {
@@ -54,16 +59,19 @@
 
   // The first six are the look Nexus has had; their ids never change. The rest each have their own type, shapes and surfaces.
   const BUILTIN = [
-    make('nexus-light', 'Nexus Light', 'light', day),
-    make('nexus-dark', 'Nexus Dark', 'dark', night),
-    make('midnight', 'Nexus Midnight', 'dark', { bg: '#000000', surface: '#0a0a0e', surface2: '#14141b', border: '#24242e', sidebar: '#000000', accent: '#7dd3fc', text: '#f1f3fa', textMuted: '#a3a8bb' }),
+    make('nexus-light', 'Nexus Light', 'light', day, { headingFont: 'display', cardRadius: 12, radius: 8 }),
+    make('nexus-dark', 'Nexus Dark', 'dark', night, { headingFont: 'display', cardRadius: 12, radius: 8 }),
+    // One rainy city at night, drawn pixel by pixel (Artwork/afterhours.py).
+    make('after-hours', 'After Hours', 'dark', { accent: '#ff5fb0', bg: '#06041a', surface: '#0d0a2a', surface2: '#1a1444', text: '#f4efff', textMuted: '#aaa0d6', border: '#2b2160', sidebar: '#2a0a3a', sidebarText: '#f0dcff', navActive: '#5a1a68', link: '#7ad7ff', positive: '#5ff0b8', warning: '#ffc27a', danger: '#ff7f8f' },
+      { skin: 'neon', font: 'soft', headingFont: 'pixel', headingWeight: 500, radius: 4, cardRadius: 4, covers: 'neon', background: { ...noBackground(), kind: 'library', media: 'art-rooftop', opacity: 0.4 } }),
+    make('midnight', 'Nexus Midnight', 'dark', { bg: '#000000', surface: '#0a0a0e', surface2: '#14141b', border: '#24242e', sidebar: '#000000', accent: '#7dd3fc', text: '#f1f3fa', textMuted: '#a3a8bb' }, { headingFont: 'display' }),
     make('rose', 'Nexus Rose', 'light', { accent: '#be185d', bg: '#fff1f4', surface: '#ffffff', surface2: '#fde4ea', text: '#3a1522', textMuted: '#79465a', border: '#f0c4d1',
-      sidebar: '#4a0f29', sidebarText: '#ffe4ec', positive: '#166534', warning: '#8a4b00', danger: '#b91c1c' }),
-    make('forest', 'Forest', 'light', { accent: '#2f7d5b', bg: '#f1f6f2', surface: '#ffffff', surface2: '#e3eee7', border: '#c9dacf', sidebar: '#16382a', sidebarText: '#e4f1ea' }),
-    make('ocean', 'Ocean', 'dark', { accent: '#38bdf8', bg: '#0b1721', surface: '#112332', surface2: '#18304a', border: '#244661', sidebar: '#07101a', sidebarText: '#d4e9f7' }),
+      sidebar: '#4a0f29', sidebarText: '#ffe4ec', positive: '#166534', warning: '#8a4b00', danger: '#b91c1c' }, { headingFont: 'story' }),
+    make('forest', 'Forest', 'light', { accent: '#2f7d5b', bg: '#f1f6f2', surface: '#ffffff', surface2: '#e3eee7', border: '#c9dacf', sidebar: '#16382a', sidebarText: '#e4f1ea' }, { headingFont: 'story' }),
+    make('ocean', 'Ocean', 'dark', { accent: '#38bdf8', bg: '#0b1721', surface: '#112332', surface2: '#18304a', border: '#244661', sidebar: '#07101a', sidebarText: '#d4e9f7' }, { headingFont: 'display' }),
 
     make('minimal', 'Minimal', 'light', { accent: '#111111', bg: '#ffffff', surface: '#ffffff', surface2: '#f4f4f2', text: '#141414', textMuted: '#62625e', border: '#e4e4e0', sidebar: '#ffffff', sidebarText: '#1a1a1a' },
-      { skin: 'minimal', radius: 2, cardRadius: 0, headingWeight: 600, tracking: -0.005, font: 'grotesk', headingFont: 'grotesk', contentWidth: 1040, navWidth: 200 }),
+      { skin: 'minimal', radius: 2, cardRadius: 0, headingWeight: 600, tracking: -0.005, font: 'grotesk', headingFont: 'tech', contentWidth: 1040, navWidth: 200 }),
     make('retro', 'Retro', 'light', { accent: '#1f4e8c', bg: '#5f8f8b', surface: '#ece7da', surface2: '#dcd5c2', text: '#17150f', textMuted: '#2e2b22', border: '#3b382e', sidebar: '#d9d2bf', sidebarText: '#17150f', positive: '#1d5c33', warning: '#7a4300', danger: '#8f1f16' },
       { skin: 'retro', radius: 0, cardRadius: 0, borderWidth: 2, shadow: 2, font: 'geneva', headingFont: 'geneva', headingWeight: 700 }),
     make('terminal', 'Terminal', 'dark', { accent: '#5ee27a', bg: '#0a0f0a', surface: '#0d140d', surface2: '#142014', text: '#d3ead3', textMuted: '#86a886', border: '#28462c', sidebar: '#070b07', sidebarText: '#b7dcb7', positive: '#5ee27a', warning: '#f2c14e', danger: '#ff8270' },
@@ -71,19 +79,19 @@
     make('paper', 'Paper', 'light', { accent: '#8a3b1c', bg: '#f1e9d8', surface: '#fbf6ea', surface2: '#ece2cc', text: '#2b2418', textMuted: '#665a43', border: '#cfc0a0', sidebar: '#e8ddc4', sidebarText: '#2b2418', positive: '#3d6327', warning: '#855100', danger: '#9c2f1f' },
       { skin: 'paper', radius: 3, cardRadius: 2, font: 'editorial', headingFont: 'editorial', headingWeight: 600, fontScale: 1.05, texture: 'grain', contentWidth: 1040 }),
     make('lights-out', 'Midnight (OLED)', 'dark', { accent: '#c8b6ff', bg: '#000000', surface: '#000000', surface2: '#101012', text: '#ececee', textMuted: '#97979f', border: '#1f1f23', sidebar: '#000000', sidebarText: '#c9c9d0' },
-      { skin: 'midnight', radius: 8, cardRadius: 12, headingWeight: 500, tracking: -0.01 }),
+      { skin: 'midnight', radius: 8, cardRadius: 12, headingWeight: 500, tracking: -0.01 }, { headingFont: 'tech' }),
     make('pastel', 'Pastel', 'light', { accent: '#6b4bb8', bg: '#f6f0fb', surface: '#fffdfd', surface2: '#ece4f7', text: '#2c2340', textMuted: '#5f5478', border: '#ddd0ee', sidebar: '#dceee6', sidebarText: '#1f3a30', positive: '#1f6b4a', warning: '#855000', danger: '#a8324a', navActive: '#fbe3d0' },
-      { skin: 'pastel', radius: 12, cardRadius: 18, borderWidth: 0, font: 'rounded', headingFont: 'rounded', density: 'spacious' }),
+      { skin: 'pastel', radius: 12, cardRadius: 18, borderWidth: 0, font: 'rounded', headingFont: 'soft', density: 'spacious' }),
     make('y2k', 'Y2K', 'light', { accent: '#2b3fd6', bg: '#c9d3e6', surface: '#eef1f8', surface2: '#dce2f1', text: '#12163a', textMuted: '#464b74', border: '#8e99c4', sidebar: '#2a2f8f', sidebarText: '#eef0ff', positive: '#0f6b52', warning: '#7d4a00', danger: '#a5164f' },
-      { skin: 'y2k', radius: 14, cardRadius: 14, shadow: 2, font: 'geneva', headingFont: 'geometric', headingWeight: 700, tracking: 0.01 }),
+      { skin: 'y2k', radius: 14, cardRadius: 14, shadow: 2, font: 'geneva', headingFont: 'tech', headingWeight: 700, tracking: 0.01 }),
     make('glass', 'Glass', 'dark', { accent: '#8fd3ff', bg: '#1b2333', surface: '#25304a', surface2: '#313e5c', text: '#f2f5ff', textMuted: '#bcc6e0', border: '#5a6a92', sidebar: '#141b2b', sidebarText: '#e4eaff' },
-      { skin: 'glass', radius: 10, cardRadius: 16, surfaceAlpha: 0.7, blur: 10, shadow: 1, background: { ...noBackground(), enabled: true, kind: 'gradient', color: '#3d4f86', color2: '#1d5160', opacity: 1, angle: 140 } }),
+      { skin: 'glass', radius: 10, cardRadius: 16, surfaceAlpha: 0.7, blur: 10, shadow: 1, background: { ...noBackground(), enabled: true, kind: 'gradient', color: '#3d4f86', color2: '#1d5160', opacity: 1, angle: 140 } }, { headingFont: 'tech' }),
     make('blueprint', 'Blueprint', 'dark', { accent: '#ffd866', bg: '#143a66', surface: '#17427a', surface2: '#1d4d8c', text: '#eef6ff', textMuted: '#b7d0ee', border: '#6f9bd1', sidebar: '#0f2e54', sidebarText: '#dcebff', positive: '#8ff0b8', warning: '#ffd866', danger: '#ffb0a3' },
       { skin: 'blueprint', radius: 0, cardRadius: 0, font: 'grotesk', headingFont: 'geometric', headingWeight: 500, tracking: 0.02, texture: 'grid' }),
     make('brutalist', 'Brutalist', 'light', { accent: '#c22500', bg: '#e9e6df', surface: '#ffffff', surface2: '#f2ef3a', text: '#0a0a0a', textMuted: '#38383a', border: '#0a0a0a', sidebar: '#0a0a0a', sidebarText: '#ffffff' },
-      { skin: 'brutalist', radius: 0, cardRadius: 0, borderWidth: 3, shadow: 3, font: 'grotesk', headingFont: 'grotesk', headingWeight: 800, tracking: -0.01 }),
+      { skin: 'brutalist', radius: 0, cardRadius: 0, borderWidth: 3, shadow: 3, font: 'grotesk', headingFont: 'display', headingWeight: 800, tracking: -0.01 }),
     // Made with the artwork (Artwork/presets.py): each one stands on its own picture.
-    ...(root.NexusArtThemes || []).map(([id, name, base, colors, { background, ...more }]) => make(id, name, base, colors, { ...more, background: { ...noBackground(), ...background } })),
+    ...(root.NexusArtThemes || []).map(([id, name, base, colors, { background, ...more }]) => make(id, name, base, colors, { ...more, background: { ...noBackground(), ...background, enabled: false } })),
   ];
 
   /** Coordinated colour sets that can be put on any theme. Course colours are never part of one. */
@@ -127,6 +135,7 @@
     if (Object.prototype.hasOwnProperty.call(DENSITY, input.density)) out.density = input.density;
     for (const k of ['font', 'headingFont']) if (Object.prototype.hasOwnProperty.call(FONTS, input[k])) out[k] = input[k];
     if (TEXTURES.includes(input.texture)) out.texture = input.texture;
+    if (root.NexusWorlds && Object.prototype.hasOwnProperty.call(root.NexusWorlds.COVERS, input.covers)) out.covers = input.covers;
     if (U.isObject(input.background)) {
       const b = input.background, o = {};
       for (const k of ['enabled', 'animate']) if (typeof b[k] === 'boolean') o[k] = b[k];
@@ -253,7 +262,7 @@
   function exportTheme(theme) {
     const out = { format: 'nexus-theme', version: 2, name: theme.name, base: theme.base, skin: theme.skin, colors: theme.colors, density: theme.density };
     for (const k of Object.keys(NUMBERS)) out[k] = theme[k];
-    Object.assign(out, { font: theme.font, headingFont: theme.headingFont, texture: theme.texture,
+    Object.assign(out, { font: theme.font, headingFont: theme.headingFont, texture: theme.texture, ...(theme.covers ? { covers: theme.covers } : {}),
       background: { ...theme.background, enabled: theme.background.enabled && ['color', 'gradient', 'library'].includes(theme.background.kind) } });
     return JSON.stringify(out, null, 2);
   }

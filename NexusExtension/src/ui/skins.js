@@ -15,6 +15,12 @@
 & .main h1{font-size:1.5em}& .ccard{border-width:1px}& .btn{box-shadow:none}& .list.card{padding-top:0}`),
     cover('minimal', 'background-color:var(--nx-surface2)!important;box-shadow:inset 0 -4px 0 var(--nx-course,var(--nx-accent));' + ON_SURFACE),
 
+    // ---- Neon: the page is the night, the pictures are the only lamps; no boxes round anything
+    S('neon', `& .rail,& .side{background:linear-gradient(180deg,var(--nx-sidebar),var(--nx-bg) 85%) var(--nx-bg)!important;border-right:0}
+& .ccard{background:transparent;border:0;box-shadow:none;border-radius:var(--rl)}& .ccard .cover{border-radius:var(--rl)}& .ccard:hover{transform:none}& .ccard:hover .cover{box-shadow:0 0 0 1px color-mix(in srgb,var(--nx-accent) 70%,transparent),0 0 34px -6px var(--nx-accent)}
+& .ccard .cbody{padding-left:2px;padding-right:2px}& .ccard h3 a,& .ccard h3{color:color-mix(in srgb,var(--nx-course,var(--nx-accent)) 45%,#f3dcff)}
+& .panel,& .card{background:transparent;border-color:var(--nx-border);box-shadow:none}& .main h1,& .page h1{text-shadow:0 0 22px color-mix(in srgb,var(--nx-accent) 55%,transparent)}`),
+
     // ---- Retro: a desk with windows on it
     S('retro', `& .main,& .page{background:var(--nx-surface);border:2px solid var(--nx-border);box-shadow:4px 4px 0 rgba(0,0,0,.3);margin:14px;width:auto;align-self:start}
 & .shell{background-image:radial-gradient(rgba(0,0,0,.16) 1px,transparent 1px);background-size:4px 4px}
@@ -107,7 +113,7 @@
     S('paper', `& .now h1,& h1{font-weight:600;letter-spacing:-.005em}& .now h1{font-size:3em}& .now .left b{font-weight:400}
 & .now{border-bottom:3px double var(--nx-text-muted);padding-bottom:16px}& .kicker{font-style:italic}
 & .now .lead{border-left:0;padding-left:0}
-& .dayline .blk,& .weekline .wk{border-radius:0;background:repeating-linear-gradient(0deg,transparent 0 15px,color-mix(in srgb,var(--c) 22%,transparent) 15px 16px),color-mix(in srgb,var(--c) 7%,var(--nx-surface));box-shadow:inset 3px 0 0 var(--c)}
+& .dayline .blk,& .weekline .wk{border-radius:0;background:color-mix(in srgb,var(--c) 7%,var(--nx-surface));box-shadow:inset 3px 0 0 var(--c)}
 & .dayline .blk.cur{box-shadow:inset 3px 0 0 var(--c),0 0 0 1px var(--c)}
 & .sechead{border-bottom:3px double var(--nx-border)}& .sechead h2{font-variant:small-caps;letter-spacing:.08em;font-size:1.15em}
 & .ledger .grp,& .graderail li{border-bottom-style:dotted}& .ledger .grp>h3{font-style:italic}`),

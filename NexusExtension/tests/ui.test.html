@@ -16,12 +16,12 @@ const area = {
 window.chrome = { storage: { local: area, onChanged: { addListener: (f) => listeners.push(f), removeListener: (f) => listeners.splice(listeners.indexOf(f), 1) } },
   runtime: { getManifest: () => ({ version: '1.5.0', version_name: '1.0.0' }), getURL: (x) => new URL('../' + x, location.href).href }, permissions: { request: async () => true } };
 </script>
-<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/art-themes.js"></script><script src="../src/core/themes.js"></script>
+<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/art-themes.js"></script><script src="../src/core/worlds.js"></script><script src="../src/core/themes.js"></script>
 <script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/art-list.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/looksync.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script>
 <script src="../src/core/backup.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/zone-table.js"></script><script src="../src/core/zones.js"></script><script src="../src/core/search.js"></script>
 <script src="fixtures/grade-report.js"></script>
-<script src="../src/ui/styles.js"></script><script src="../src/ui/skins.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-calendar.js"></script><script src="../src/ui/views-schedule.js"></script><script src="../src/ui/colorpicker.js"></script><script src="../src/ui/picture.js"></script><script src="../src/ui/views-cover.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/views-today.js"></script><script src="../src/ui/views-tools.js"></script>
-<script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/views-library.js"></script><script src="../src/ui/views-studio.js"></script><script src="../src/ui/app-core.js"></script>
+<script src="../src/ui/type.js"></script><script src="../src/ui/styles.js"></script><script src="../src/ui/skins.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-calendar.js"></script><script src="../src/ui/views-schedule.js"></script><script src="../src/ui/colorpicker.js"></script><script src="../src/ui/picture.js"></script><script src="../src/ui/views-cover.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/voice.js"></script><script src="../src/ui/views-today.js"></script><script src="../src/ui/views-tools.js"></script>
+<script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/views-library.js"></script><script src="../src/ui/views-studio.js"></script><script src="../src/ui/views-make.js"></script><script src="../src/ui/app-core.js"></script>
 <script>
 (async () => {
 const results = []; let failures = 0;
@@ -118,7 +118,7 @@ check('the dashboard shows one card per visible course', all('article.ccard').le
   check('artwork is remembered through courses being added and removed', [grown['20'], grown['30'], shrunk['30'], new Set(Object.values(grown)).size], [before['20'], before['30'], before['30'], 4]);
 }
 { // Courses First once dropped from To do whatever a card already showed. Both must list it.
-  const onCards = all('article.ccard .ctasks li:not(.done) a').map((a) => a.textContent);
+  const onCards = all('article.ccard .next a').map((a) => a.textContent);
   const listed = find('aside.todo').textContent;
   check('work shown on a course card is still in the To do list', [onCards.length > 0, onCards.filter((t) => !listed.includes(t))], [true, []]);
   await app.state.ctx.act.settings({ dashboard: { ...app.state.ctx.settings.dashboard, off: ['todo', 'grades'] } }); await wait(300);
@@ -279,6 +279,8 @@ check('restoring brings the card back', all('article.ccard').length, 2);
   await app.state.ctx.act.op('setCourse', { id: id0, patch: { coverHeight: null } }); await wait(300);
   check('restoring the dashboard height removes the override', [data().courses[id0].coverHeight, Math.round(all('article.ccard')[0].querySelector('.cover').getBoundingClientRect().height)], [null, 168]);
   await app.state.ctx.act.settings({ dashboard: { ...app.state.ctx.settings.dashboard, coverHeight: 112 } }); await wait(300);
+  check('a card names the next thing, and only that', [all('article.ccard .ctasks').length, all('article.ccard .next').length > 0], [0, true]);
+  await app.state.ctx.act.settings({ dashboard: { ...app.state.ctx.settings.dashboard, cardDetail: 'tasks' } }); await wait(300);
   // tasks on cards
   const boxes = () => all('article.ccard .ctasks input[type=checkbox]');
   check('cards list upcoming assignments as links with checkboxes', [boxes().length > 0, all('article.ccard .ctasks a').length > 0], [true, true]);
@@ -317,7 +319,7 @@ click(buttonByText('Save')); await wait(400);
 const stored = data().courses[cid];
 check('Save stores the GIF as a separate asset, byte for byte', [/^asset:[a-f0-9]{24}$/.test(stored.cover), mem['nx:img:' + SCOPE + ':' + stored.cover.slice(6)]], [true, GIF]);
 check('the display adjustments are saved with the course', stored.coverStyle.zoom, 1.5);
-app.go('home'); await wait(200);
+await app.state.ctx.act.settings({ images: { animate: 'hover' } }); app.go('home'); await wait(300);
 const gifCard = find('article.ccard[data-course="' + cid + '"]'); check('the GIF is held on its first frame', !!gifCard.querySelector('.cimg canvas'), true);
 gifCard.dispatchEvent(new PointerEvent('pointerenter')); const shown = gifCard.querySelector('.cover .cimg img');
 check('and pointed at, it is the animated GIF itself', [!!shown, shown && shown.src === GIF], [true, true]);
@@ -428,11 +430,32 @@ const radios = all('input[name=mode]'); radios[0].checked = true; change(radios[
 check('switching to Classic is saved and loses nothing', [NexusSettings.sanitize(mem['nx:settings']).mode, Object.keys(data().notes).length, data().bookmarks.length], ['classic', 1, 1]);
 const safe = all('input[type=checkbox]').find((c) => c.parentElement.textContent.startsWith('Safe mode')); safe.checked = true; change(safe); await wait(300);
 check('safe mode is saved', NexusSettings.sanitize(mem['nx:settings']).safeMode, true); safe.checked = false; change(safe); await wait(300);
+// ---- the on-page studio: the page is the editor, nothing is written until Save, every step can be taken back
+{
+  const now = () => NexusSettings.sanitize(mem['nx:settings']), before = JSON.stringify(mem['nx:settings']), tab = (n) => all('.mk [role=tab]').find((b) => b.textContent === n), on = () => find('.mk [role=tab][aria-selected=true]').textContent;
+  app.go('home'); await wait(80); click(buttonByText('Make it yours')); await wait(80);
+  check('studio: it opens beside the page, on worlds', [!!find('.mk'), on(), !!find('article.ccard')], [true, 'Worlds', true]);
+  click(find('article.ccard .cover')); await wait(60); check('studio: clicking a cover brings up covers, and does not leave the page', [on(), app.state.view], ['Covers', 'home']);
+  click(find('h1')); await wait(60); check('studio: clicking the headline brings up type', on(), 'Type');
+  const link = find('article.ccard h3 a'); let went = false; const l = (e) => { went = went || !e.defaultPrevented; }; document.addEventListener('click', l); link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); document.removeEventListener('click', l); check('studio: links on the page do not open while it is being changed', went, false);
+  click(tab('Worlds')); await wait(60); click(all('.mkworld').find((b) => b.getAttribute('aria-label') === 'Paper')); await wait(80);
+  check('studio: a world is worn at once and not saved', [host.getAttribute('data-nx-skin'), JSON.stringify(mem['nx:settings']) === before], ['paper', true]);
+  click(tab('Shape')); await wait(60); click(all('.mkshape').find((b) => b.textContent === 'Round')); await wait(60); check('studio: shape follows', host.style.getPropertyValue('--nx-radius'), '16px');
+  click(buttonByText('Undo')); await wait(60); check('studio: undo takes back one step', [host.style.getPropertyValue('--nx-radius') === '16px', host.getAttribute('data-nx-skin')], [false, 'paper']);
+  click(buttonByText('Redo')); await wait(60); check('studio: redo brings it back', host.style.getPropertyValue('--nx-radius'), '16px');
+  click(tab('Layout')); await wait(60); click(all('.mk .chip').find((b) => b.textContent === 'Name only')); await wait(60); check('studio: layout is tried on the page too', [all('article.ccard .next').length + all('article.ccard .ctasks').length, now().dashboard.cardDetail === 'none'], [0, false]);
+  for (let i = 0; i < 8; i++) { click(buttonByText('Shuffle')); await wait(20); }
+  check('studio: a shuffled look is a valid theme', NexusThemes.validate({ ...NexusViewsStudio.current(app.state.ctx), id: 'x', name: 'x' }).ok, true);
+  for (let i = 0; i < 8; i++) { click(buttonByText('Undo')); await wait(20); }
+  click(all('.mk button').find((b) => b.textContent === 'Save')); await wait(400);
+  check('studio: save keeps the world, its changes and the layout together', [now().themeId, now().themeTweaks.paper.cardRadius, now().dashboard.cardDetail, !!find('.mk')], ['paper', 26, 'none', false]);
+  click(buttonByText('Undo')); await wait(400); check('studio: and one press takes all of it back', [now().themeId, now().dashboard.cardDetail, JSON.stringify(now().themeTweaks)], [NexusSettings.sanitize(JSON.parse(before)).themeId, NexusSettings.sanitize(JSON.parse(before)).dashboard.cardDetail, '{}']);
+}
 app.go('settings', { tab: 'appearance' }); await wait(60);
 const saved = () => NexusSettings.sanitize(mem['nx:settings']);
 const tileNamed = (n) => all('.applib .lpick').find((t) => t.getAttribute('aria-label') === 'Theme ' + n);
 const searchThemes = async (q) => { const i = find('input[aria-label="Search themes"]'); i.value = q; i.dispatchEvent(new Event('input', { bubbles: true })); await wait(60); };
-check('the library opens on themes, pictures first, and brings more as it is scrolled', [all('.applib .lpick').length >= 30, !!tileNamed('Neon Alley').querySelector('img')], [true, true]);
+check('the library opens on themes, pictures first, and brings more as it is scrolled', [all('.applib .lpick').length >= 30, !!tileNamed('Neon Alley').querySelector('.mkpics i')], [true, true]);
 while (find('.lmore')) { click(find('.lmore')); await wait(30); }
 check('every theme is there with a miniature of its own look', [all('.applib .lpick').length, tileNamed('Retro').querySelector('.lt-frame').getAttribute('data-nx-skin'), tileNamed('Terminal').querySelector('.lt-frame').style.getPropertyValue('--nx-font').includes('mono')], [NexusThemes.BUILTIN.length + 1, 'retro', true]);
 await searchThemes('cat rain'); check('themes are found by what their picture shows', all('.applib .lpick').map((t) => t.getAttribute('aria-label')), ['Theme Rainy Sill']);
@@ -564,7 +587,7 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   delete mem['nx:locked']; await area.set({ 'nx:scope': SCOPE }); await wait(400);
   // A redraw keeps the picture element it already has.
   mem['nx:data:' + SCOPE] = { ...NexusStore.emptyData(), courses: { 7100: { cover: 'data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==' } } };
-  await area.set({ lastScan: 1 }); await wait(500);
+  await area.set({ lastScan: 1, 'nx:settings': { ...NexusSettings.sanitize(mem['nx:settings']), images: { ...NexusSettings.sanitize(mem['nx:settings']).images, animate: 'hover' } } }); await wait(500);
   app.go('courses'); app.go('home');
   check('a held picture is there at once after a redraw', !!find('.cimg canvas'), true);
   const calmly = mem['nx:settings']; await area.set({ 'nx:settings': NexusSettings.sanitize({ ...calmly, images: { ...(calmly || {}).images, animate: 'always' } }) }); await wait(400);
@@ -589,7 +612,7 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   check('a renamed course gets its own grade by its Schoology name', rowOf('Shapes')?.textContent.includes('97%'), true);
   check('each course shows its own grade, not its neighbour’s', F.school.filter((c) => c.how).every((c) => rowOf(c.nav === '5100000013' ? 'Shapes' : c.name)?.textContent.includes(c.expect)), true);
   check('the look-alike is listed once as unresolved, with a reason and a choice', [all('[data-nx-unlinked]').map((e) => e.getAttribute('data-nx-unlinked')), /More than one course here/.test(text()), !!find('select[aria-label^="Course for Advisory"]')], [['ambiguous'], true, true]);
-  await area.set({ 'nx:settings': NexusSettings.sanitize({ onboarded: true, mode: 'redesigned', dashboard: { showGpa: true } }) }); await wait(400);
+  await area.set({ 'nx:settings': NexusSettings.sanitize({ onboarded: true, mode: 'redesigned', images: { animate: 'hover' }, dashboard: { showGpa: true } }) }); await wait(400);
   app.go('gpa'); await wait(100);
   const onScreen = find('.card .big').textContent;
   app.go('home'); await wait(300);
@@ -621,7 +644,7 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   await layout('hidden');
   check('hidden navigation leaves one Menu button', [!!find('nav.side'), find('.menutoggle')?.getAttribute('aria-expanded')], [false, 'false']);
   click(find('.menutoggle')); await wait(100);
-  check('the Menu button opens everything', [all('nav.side a').length >= NexusApp.NAV.length, !!buttonByText('Appearance')], [true, true]);
+  check('the Menu button opens everything', [all('nav.side a').length >= NexusApp.NAV.length, !!buttonByText('Make it yours')], [true, true]);
   click(all('nav.side a').find((a) => a.textContent === 'Settings')); await wait(200);
   check('choosing a screen closes the menu', [!!find('nav.side'), /Settings/.test(find('h1').textContent)], [false, true]);
   app.go('settings', { tab: 'appearance' }); await wait(200);
@@ -666,7 +689,7 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   check('as letters, only letters Schoology gave are drawn without a confirmed scale', [lines().length, lines()[0].getAttribute('stroke'), /Only letters Schoology gave are drawn/.test(text())], [1, '#7c3aed', true]);
   await store.mutateData(SCOPE, (d) => { d.gpaConfig = { scaleConfirmed: true }; }); await wait(600);
   check('with your scale confirmed, percentages are placed at their letters and the recorded readings are unchanged', [lines().length, mem['nx:data:' + SCOPE].gradeHistory.map((e) => [e.pct, e.l]).slice(0, 2)], [2, [[90, ''], [93, '']]]);
-  change(find('select[aria-label="History range"]'), 'custom'); await wait(300);
+  click(all('[aria-label="History range"] button').find((b) => b.textContent === 'Dates')); await wait(300);
   change(find('input[aria-label="From"]'), '2026-01-09'); await wait(500);
   check('a date range keeps only the readings inside it', all('.readings tbody tr').length, 1);
   await store.mutateData(SCOPE, (d) => { d.courses['3'].color = '#112233'; }); await wait(600);
@@ -675,7 +698,11 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   await NexusStore.create(area).setCover(SCOPE, '1', { kind: 'library', id: 'swell-ink' }); await wait(500);
   app.go('home'); await wait(300);
   const img = () => find('.ccard .cimg img');
-  check('a library cover is drawn from the extension itself, and stored only as its id', [mem['nx:data:' + SCOPE].courses['1'].cover, img().getAttribute('src').startsWith('data:image/svg+xml,'), img().getAttribute('src').includes('animate')], ['lib:swell-ink', true, false]);
+  check('a library cover is drawn from the extension itself, and stored only as its id', [mem['nx:data:' + SCOPE].courses['1'].cover, img().getAttribute('src').startsWith('data:image/svg+xml,')], ['lib:swell-ink', true]);
+  // The browser says when a cover comes into view, in its own time: said here instead, so the answer does not hang on how busy the Mac is.
+  const seen = (on) => { img().__show(on); return img().getAttribute('src').includes('animate'); };
+  check('it moves while it can be seen and rests when it is out of view', [seen(true), seen(false)], [true, false]);
+  await app.state.ctx.act.settings({ images: { animate: 'hover' } }); await wait(300);
   const point = (type) => img().closest('.ccard').dispatchEvent(new PointerEvent(type));
   point('pointerenter'); const plays = img().getAttribute('src').includes('animate'); point('pointerleave');
   img().closest('.ccard').dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'touch' }));
@@ -728,11 +755,10 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   await area.set({ 'nx:settings': { ...now(), themeId: 'nexus-light' } }); await wait(500);
   app.go('settings', { tab: 'appearance' }); await wait(100); click(buttonByText('Themes')); await wait(150);
   await searchThemes('horizon'); click(all('.applib .lpick').find((t) => t.getAttribute('aria-label') === 'Theme Event Horizon')); await wait(150);
-  const box2 = all('.trybar input[type=checkbox]')[0]; box2.checked = true; change(box2); await wait(150);
-  const before3 = JSON.stringify(mem['nx:data:' + SCOPE].courses); click(buttonByText('Apply')); await wait(900);
-  check('a theme can dress the courses that have no picture, and leaves the others alone', [now().themeId, art().startsWith('lib:art-'), mem['nx:data:' + SCOPE].courses['1'].cover, mem['nx:data:' + SCOPE].courses['2'].cover], ['event-horizon', true, 'lib:swell-ink', 'lib:lighthouse-ink']);
-  click(buttonByText('Undo')); await wait(900);
-  check('undo takes the covers off again', [now().themeId, art(), JSON.stringify(mem['nx:data:' + SCOPE].courses) === before3], ['nexus-light', '', true]);
+  const before3 = JSON.stringify(mem['nx:data:' + SCOPE].courses); click(buttonByText('Apply')); await wait(600);
+  check('a world dresses the courses that have no picture without writing it down, and leaves the chosen ones alone', [now().themeId, JSON.stringify(mem['nx:data:' + SCOPE].courses) === before3], ['event-horizon', true]);
+  app.go('home'); await wait(300); const worn = (set) => NexusWorlds.pictures(set).slice(0, 8).some((n) => find('article.ccard[data-course="3"] .cover').style.backgroundImage.includes('/' + n + '-still')); check('and the course wears one of its pictures', worn('space'), true);
+  await area.set({ 'nx:settings': { ...now(), themeId: 'hearth' } }); await wait(500); check('another world, another picture', worn('cozy'), true);
   Object.keys(mem).forEach((k) => delete mem[k]); Object.assign(mem, JSON.parse(keep));
 }
 
@@ -745,7 +771,7 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
     await send({ type: 'nxSettings', patch: { sync: { timeZone: zone } } }); await wait(200);
     const schoolDay = Number(inZone(zone, { day: 'numeric' }));
     app.go('home'); await wait(250);
-    const head = find('h1').textContent, hasDay = new RegExp('\\b' + schoolDay + '\\b').test(head);
+    const head = find('.pagehead .kicker').textContent, hasDay = new RegExp('\\b' + schoolDay + '\\b').test(head);
     const pip = all('.weekline .wk.today b').map((b) => Number(b.textContent));
     app.go('calendar'); await wait(250);
     const calToday = all('.cal [aria-current=date], .cal .today').map((e) => e.textContent).join(' ');

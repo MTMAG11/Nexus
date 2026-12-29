@@ -170,7 +170,9 @@ try:
     dcover = storage(datakey)['courses']['101']['cover']
     asset = storage(imgkeys[0]) if imgkeys else ''
     check('the account data holds only a short reference; the picture is its own key, byte for byte', len(imgkeys) == 1 and dcover.startswith('asset:') and asset.startswith('data:image/gif;base64,') and base64.b64decode(asset.split(',')[1]) == ANIM, (imgkeys, dcover[:20]))
-    still = len(set(frames())); check('on the card the picture waits on its first frame', still == 1 and wsq("return !!R.querySelector('article.ccard .cover .cimg canvas')"), still)
+    check('on the card it plays by itself', len(set(frames())) >= 2)
+    c.ev(ps, "chrome.runtime.sendMessage({type:'nxSettings', patch:{images:{animate:'hover'}}}).then(r=>JSON.stringify(r))"); time.sleep(2)
+    still = len(set(frames())); check('asked to wait, on the card the picture waits on its first frame', still == 1 and wsq("return !!R.querySelector('article.ccard .cover .cimg canvas')"), still)
     wsq("const k=R.querySelector('article.ccard .cover .cimg').closest('.ccard');k.dispatchEvent(new PointerEvent('pointerenter'));return true"); time.sleep(0.6)
     check('pointed at, the card shows the picture as an <img> with no referrer policy leak', wsq("const i=R.querySelector('article.ccard .cover .cimg img');return !!i && i.naturalWidth>0 && i.getAttribute('referrerpolicy')==='no-referrer'"))
     fr = frames(); distinct = len(set(fr))

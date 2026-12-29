@@ -84,10 +84,16 @@
     });
     return plan;
   }
+  /** What courses without a picture of their own wear in this world. Worked out, never stored, so a change of world changes it and a chosen cover is never touched. */
+  function wardrobe(ctx) {
+    const now = root.NexusViewsStudio ? root.NexusViewsStudio.current(ctx) : root.NexusThemes.resolve(ctx.settings, ctx.prefersDark);
+    const taken = ctx.courseViews.map((v) => v.coverRef || '').filter((r) => /^lib:art-/.test(r)).map((r) => r.slice(4)), key = [now.id, now.covers, taken.join(), ctx.courseViews.map((v) => v.id).join()].join('|');
+    if (!ctx.ui || ctx.ui.wardrobeKey !== key) { const w = root.NexusWorlds.dress(now, ctx.courseViews.map((v) => v.id), taken); if (!ctx.ui) return w; ctx.ui.wardrobeKey = key; ctx.ui.wardrobe = w; }
+    return ctx.ui.wardrobe;
+  }
   function artFor(ctx, c) {
     if (c.cover || ctx.settings.dashboard.defaultArt === 'lines') return '';
-    const name = artPlan(ctx)[c.id];
-    return name ? 'px-' + name : '';
+    return wardrobe(ctx)[c.id] || '';
   }
   function coverStyle(ctx, c) {
     const art = artFor(ctx, c);
@@ -110,6 +116,14 @@
       open.length ? h('ul', { class: 'ctasks', 'aria-label': 'Next up in ' + c.name }, open.map((r) => line(r, false))) : h('p', { class: 'next' }, h('span', { class: 'muted' }, 'Nothing due soon')),
       last ? h('p', { class: 'small', role: 'status' }, `Marked “${last.title}” done. `, k.btn('Undo', () => { ctx.ui.lastDone = null; ctx.act.op('toggleComplete', { id: last.id, done: false }); }, { kind: 'quiet' })) : null,
       done.length ? h('details', { class: 'cdone' }, h('summary', {}, `Marked done (${done.length})`), h('ul', { class: 'ctasks' }, done.map((r) => line(r, true)))) : null);
+  }
+  /** What a card says about its work. The To do list has everything, so a card names only the next thing unless the student asked for the list. */
+  function cardLine(ctx, k, c, nd) {
+    const how = ctx.settings.dashboard.cardDetail;
+    if (how === 'tasks') return cardTasks(ctx, k, c);
+    if (how === 'none') return null;
+    const r = nd.next; if (!r) return k.h('p', { class: 'next small muted' }, 'All clear');
+    return k.h('p', { class: 'next small' }, r.url ? k.h('a', { href: r.url, title: r.title }, r.title) : k.h('span', { class: 't' }, r.title), k.h('span', { class: 'muted' }, root.NexusViewsToday.whenText(ctx, r).replace(/^\w+, (?=\w{3} \d)/, '')));
   }
   const editCover = (ctx, c, file) => root.NexusViewsCover.open(ctx, c, file);
 
@@ -139,12 +153,12 @@
     const mats = courseUrl(ctx, c.id, 'materials');
     const grade = ctx.settings.features.grades && ctx.settings.grades.cards && !ctx.restricted ? root.NexusViewsGrades.brief(ctx, c.id) : null;
     const art = artFor(ctx, c), pictured = !!(c.cover || art);      // the icon never sits on a picture
-    const always = ctx.settings.images.animate === 'always';
+    const always = ctx.settings.images.animate !== 'hover';
     const play = (on) => {
       const own = card.querySelector('.cimg'); if (own && own.__play) own.__play(on);
       if (!art || !root.NexusViewsCover.animationOn(ctx.settings, ctx.doc.defaultView)) return;
       const cover = card.querySelector('.cover');
-      if (cover) cover.style.backgroundImage = `url("${root.NexusMedia.url(art, on)}")`;
+      if (cover) cover.style.backgroundImage = `url("${root.NexusMedia.card(art, on)}")`;
     };
     const card = h('article', { class: 'ccard', draggable: 'true', 'data-course': c.id, 'aria-label': c.name,
       on: {
@@ -165,7 +179,7 @@
           ctx.act.op('reorderCourses', { ids: o });
         },
       } },
-      h('div', { class: 'cover' + (c.cover ? ' img' : artFor(ctx, c) ? ' art' : ''), style: coverStyle(ctx, c), title: root.NexusViewsCover.note(c) || null },
+      h('div', { class: 'cover' + (c.cover ? ' img' : artFor(ctx, c) ? ' art' + ((root.NexusMedia.art(art) || {}).pixel ? ' px' : '') : ''), style: coverStyle(ctx, c), title: root.NexusViewsCover.note(c) || null },
         root.NexusViewsCover.art(ctx, c, { card: true }),
         c.pinned ? h('span', { class: 'pinned' }, 'Pinned') : null,
         h('button', { type: 'button', class: 'menubtn photobtn', title: 'Edit the cover picture', 'aria-label': 'Edit cover for ' + c.name, on: { click: () => editCover(ctx, c) } }, ico('camera', 18)),
@@ -175,7 +189,7 @@
         h('div', { class: 'ctitle' }, h('h3', {}, c.icon && pictured ? h('span', { class: 'cicon', 'aria-hidden': 'true' }, c.icon) : null, mats ? h('a', { href: mats }, c.name) : c.name),
           grade && grade.text !== '—' ? h('a', { class: 'gradepill' + (grade.derived ? ' derived' : '') + (grade.covered ? ' covered' : ''), href: hrefFor(ctx, 'grades', { courseId: c.id }), title: grade.title || 'Grade' }, grade.text) : null),
         c.nickname ? h('p', { class: 'small muted' }, 'Schoology: ' + c.original) : (c.section && ctx.settings.dashboard.showCodes ? h('p', { class: 'small muted' }, c.section) : null),
-        manage ? h('p', { class: 'next small muted' }, nd.next ? `${nd.next.title} · ${dueLabel(nd.next.due)}` : 'Nothing due') : cardTasks(ctx, k, c),
+        manage ? h('p', { class: 'next small muted' }, nd.next ? `${nd.next.title} · ${dueLabel(nd.next.due)}` : 'Nothing due') : cardLine(ctx, k, c, nd),
         nd.week > (manage ? 1 : 2) || nd.past ? h('div', { class: 'row' }, nd.week > (manage ? 1 : 2) ? badge(`${nd.week} due this week`) : null, nd.past ? badge(`${nd.past} past due`, 'bad') : null) : null),
       open ? cardMenu(ctx, k, c, ids) : null,
       h('div', { class: 'cactions' },
@@ -219,7 +233,7 @@
     const k = make(ctx.doc); const { h } = k;
     const [wide, narrow] = T.arranged(ctx, k, { courses: () => h('div', { class: 'stack' }, courseGrid(ctx, k, false), hiddenList(ctx, k, ctx.courseViews.filter((c) => c.hidden))) });
     const side = [gpaPanel(ctx, k), ...narrow].filter(Boolean);
-    return h('div', { class: 'coursesfirst' }, root.NexusViewsSettings.whatsNew(ctx, k), T.topline(ctx, k), T.header(ctx, k),
+    return h('div', { class: 'coursesfirst' }, root.NexusViewsSettings.whatsNew(ctx, k), T.header(ctx, k),
       T.on(ctx, 'week') ? T.nowPanel(ctx, k) : null,
       h('div', { class: 'dash' + (side.length ? '' : ' wide') },
         h('div', { class: 'stack' }, wide),

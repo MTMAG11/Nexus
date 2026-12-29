@@ -27,11 +27,11 @@ window.chrome = { storage: { local: area, onChanged: { addListener: (f) => liste
     cb && cb({ ok: true }); } } };
 globalThis.__nexusTestHost = 'school.schoology.com';
 </script>
-<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/art-themes.js"></script><script src="../src/core/themes.js"></script>
+<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/art-themes.js"></script><script src="../src/core/worlds.js"></script><script src="../src/core/themes.js"></script>
 <script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/art-list.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/looksync.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script>
 <script src="../src/core/backup.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/zone-table.js"></script><script src="../src/core/zones.js"></script><script src="../src/core/search.js"></script>
-<script src="../src/ui/styles.js"></script><script src="../src/ui/skins.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-calendar.js"></script><script src="../src/ui/views-schedule.js"></script><script src="../src/ui/colorpicker.js"></script><script src="../src/ui/picture.js"></script><script src="../src/ui/views-cover.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/views-today.js"></script><script src="../src/ui/views-tools.js"></script>
-<script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/views-library.js"></script><script src="../src/ui/views-studio.js"></script><script src="../src/ui/app-core.js"></script><script src="../src/page/recolor.js"></script>
+<script src="../src/ui/type.js"></script><script src="../src/ui/styles.js"></script><script src="../src/ui/skins.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-calendar.js"></script><script src="../src/ui/views-schedule.js"></script><script src="../src/ui/colorpicker.js"></script><script src="../src/ui/picture.js"></script><script src="../src/ui/views-cover.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/voice.js"></script><script src="../src/ui/views-today.js"></script><script src="../src/ui/views-tools.js"></script>
+<script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/views-library.js"></script><script src="../src/ui/views-studio.js"></script><script src="../src/ui/views-make.js"></script><script src="../src/ui/app-core.js"></script><script src="../src/page/recolor.js"></script>
 <script>
 // Synthetic data only. ?theme=midnight&mode=redesigned&shot=home|course|native|onboarding
 const q = new URLSearchParams(location.search);
@@ -44,7 +44,7 @@ const titles = ['Cell structure lab', 'Essay draft', 'Problem set 7', 'Chapter 1
 mem.items = {}; titles.forEach((t, i) => { const c = courses[i % 6]; mem.items[1000 + i] = { schoologyId: String(1000 + i), title: t, courseId: c[0], courseName: c[1], due: day(i - 1), url: 'https://school.schoology.com/assignment/' + (1000 + i), seenAt: i }; });
 const dataKey = 'nx:data:school.schoology.com|1';
 mem[dataKey] = { courses: Object.fromEntries(courses.map(([id, , color, icon], i) => [id, { color, icon, order: i }])) };
-mem['nx:settings'] = { onboarded: q.get('shot') !== 'onboarding', onboardingStep: q.get('shot') === 'onboarding' ? 2 : 0, mode: q.get('mode') || 'redesigned', themeId: q.get('theme') || 'nexus-light' };
+mem['nx:settings'] = { onboarded: q.get('shot') !== 'onboarding', onboardingStep: q.get('shot') === 'onboarding' ? Number(q.get('step') || 0) : 0, mode: q.get('mode') || 'redesigned', themeId: q.get('theme') || 'nexus-light' };
 if (q.get('grades')) {   // made-up grade report: a percentage with its letter, a letter only, a percentage only (letter from the scale)
   const g = (percent, letter) => ({ percent, percentShown: percent === null ? '' : percent + '%', letter: letter || '' });
   const rep = [['101', g(97, 'A')], ['102', g(null, 'B+')], ['103', g(93.9, '')], ['104', g(90, 'A-')], ['105', g(84.25, '')], ['106', g(null, '')]];
@@ -74,6 +74,11 @@ if (q.get('cal')) {   // made-up personal events and a made-up school schedule, 
   mem['nx:cal:school.schoology.com|1'] = { v: 1, events: Object.fromEntries(evs), timetables: { [t.id]: t }, prefs: { view: q.get('calview') || 'month' }, shared: { on: false, values: {} } };
 }
 if (q.get('star')) mem[dataKey].starred = Object.fromEntries(q.get('star').split(',').map((id) => [id, 1]));      // ?star=1000,1003&hide=1&layout=courses&splus=1&tab=workspace
+if (q.get('hist')) {   // made-up history: one course that moved, one seen once and unchanged since, one seen only now
+  const day = 86400000, at = (d) => Date.now() - d * day, e = (c, l, pct, d) => ({ c, p: '', l, pct, at: at(d), src: 'schoology' });
+  const D = 'nx:data:school.schoology.com|1'; mem[D] = { ...(mem[D] || NexusStore.emptyData()), gradeHistory: [e('101', 'A-', 91, 41), e('101', 'B+', 88.5, 33), e('101', 'A-', 92.4, 20), e('101', 'A', 95.1, 9), e('101', 'A', 97, 3), e('103', 'A', 93.9, 18), e('104', 'A-', 90, 12)] };
+  mem['nx:settings'] = { ...mem['nx:settings'], features: { ...(mem['nx:settings'].features || {}), gradeHistory: true }, graph: { course: q.get('hist') } };
+}
 if (q.get('hide')) mem['nx:settings'].grades = { ...mem['nx:settings'].grades, hidden: true };
 if (q.get('layout')) mem['nx:settings'].dashboard = { layout: q.get('layout'), showGpa: true };
 if (q.get('splus')) document.body.append(Object.assign(document.createElement('div'), { id: 'splus-settings' }));

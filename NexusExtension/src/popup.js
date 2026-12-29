@@ -48,7 +48,7 @@
           themes.map((t) => h('button', { type: 'button', class: 'themedot', title: t.name, 'aria-label': 'Theme ' + t.name, 'aria-pressed': String(s.themeId === t.id), style: { background: t.colors.bg }, on: { click: async () => { await patch({ themeId: t.id }); draw(); } } },
             h('i', { style: { background: t.colors.accent } }))))),
         h('div', { class: 'row' }, running ? btn('Cancel', () => send({ type: 'cancelSync' })) : btn('Refresh', async () => { const r = await send({ type: 'startSync', mode: 'quick' }); if (!r || !r.ok) alert((r && r.error) || 'Could not start.'); }, { kind: 'primary', disabled: !raw.origin }),
-          btn('Open Nexus', () => open('app/app.html'))),
+          btn('Open Nexus', () => open('app/app.html')), raw.origin ? null : btn('Find my school', () => chrome.tabs.create({ url: 'https://app.schoology.com/login' }).then(() => window.close()), { kind: 'primary' })),
         h('p', { class: 'small muted', role: 'status' }, running ? NexusUI.progressText(raw.sync.progress) : raw.lastSync ? `${count} assignment${count === 1 ? '' : 's'} · refreshed ${NexusKit.ago(raw.lastSync.at)}${Date.now() - raw.lastSync.at > 86400000 ? ' (may be out of date)' : ''}` : `${count} assignments collected so far`),
         !NexusUtil.agreed(s) ? h('div', { class: 'notice small row between' }, h('span', {}, 'Nexus is not reading your Schoology yet.'), btn('See what it reads', () => open('app/app.html'))) : null,
         raw.needsLogin ? h('p', { class: 'notice small' }, 'Sign in to Schoology, then refresh.') : null,

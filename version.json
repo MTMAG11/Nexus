@@ -1,13 +1,13 @@
 {
   "extension": {
-    "public": "1.4.20",
-    "manifest": "1.9.27",
+    "public": "1.4.50",
+    "manifest": "1.9.50",
     "stage": "development"
   },
   "native": {
     "target": "1.5.0",
-    "mobile": "0.9.0",
-    "build": 69,
+    "mobile": "0.10.0",
+    "build": 70,
     "stage": "development"
   },
   "milestones": {
@@ -155,6 +155,11 @@
         "version": "0.9.0",
         "date": "2026-12-29",
         "note": "grades hidden with one touch, Prioritized, Apple's Calendar beside one's own, bookmarks, a school's ready timetable, a report of a problem"
+      },
+      {
+        "version": "0.10.0",
+        "date": "2026-12-29",
+        "note": "worlds, their typefaces and course pictures; each device may look its own way; the new mark"
       }
     ],
     "extension": [
@@ -271,6 +276,12 @@
         "date": "2026-12-29",
         "manifest": "1.9.27",
         "note": "the welcome's choices stand beside their buttons"
+      },
+      {
+        "version": "1.4.50",
+        "date": "2026-12-29",
+        "manifest": "1.9.50",
+        "note": "worlds: themes with pictures, type and shapes of their own; Make it yours on the page; a new Home and first run; each device may look its own way; a new mark"
       }
     ]
   },
@@ -509,6 +520,11 @@
       "build": 69,
       "date": "2026-12-29",
       "note": "semesters made in the browser arrive on the Mac and the phone; before, they were dropped without a word"
+    },
+    {
+      "build": 70,
+      "date": "2026-12-29",
+      "note": "worlds in Desk and Mobile: typefaces, course pictures, looks that may differ between devices, the new mark; extension 1.4.50 inside"
     }
   ],
   "history": [

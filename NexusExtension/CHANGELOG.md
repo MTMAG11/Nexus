@@ -2,6 +2,22 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## 1.4.50, 2026-12-29 (manifest 1.9.50), beta package, not released
+
+PACKAGE
+
+- **Worlds.** A theme has its own pictures, typeface, shapes and material. Every course wears a different picture of it; another world brings others; a cover the student chose stays. New: After Hours, a pixel city at night with six pictures of its own.
+- **Make it yours**, beside the page and not in Settings: worlds, covers, colour, type, shape, layout, backdrop, each seen on one's own Home at once, with Undo, Redo, Shuffle, Discard and Save.
+- **Home** opens with one honest sentence about today, then the day, the courses and what is due.
+- **Course pictures play while they are in sight**; Reduce Motion, "When pointed at" and "Never" are kept. Card-sized copies of the films: the default Home takes 346 MB in Chrome where the large ones took 591.
+- **First run** shows six worlds to pick from and says what is read, and that grade history begins with the agreement and where to stop it. Sending grades to other devices stays a question of its own, off.
+- **Grade history** in steps, dotted to the last time it was checked, with a range, the course's colour and a word when there is only one reading.
+- **Schoology's own pages:** the top bar takes the world's navigation colours (its words were nearly invisible in some), labels in grey-blue are readable on dark.
+- **Backgrounds** no longer come with a theme; they are a switch.
+- **Each device its own look**, theme and course pictures apart (Settings, Appearance, with Nexus Desk connected).
+- **A new mark**, the same in every product.
+- Kept: Classic, Enhanced, Redesigned and the original page; every theme, saved theme and choice of the student's.
+
 ## 1.4.20, 2026-12-29 (manifest 1.9.27), beta package, not released
 
 Package: `beta-builds/Nexus-Extension-1.4.20-beta.zip` from commit `9286f80`, 7,411,960 bytes,

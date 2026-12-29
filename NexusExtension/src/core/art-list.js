@@ -1,7 +1,12 @@
 // Made by Artwork/pack.py from Artwork/catalog.json. Change that, not this.
 (function (root) {
-  root.NexusArtList = { collections: [["cyberpunk", "Cyberpunk"], ["pixel", "Pixel Worlds"], ["cosmic", "Cosmic"], ["botanical", "Botanical"], ["retro", "Retro Computing"], ["cozy", "Cozy"], ["atmospheric", "Atmospheric"], ["minimal", "Minimal Studio"]],
+  root.NexusArtList = { collections: [["afterhours", "After Hours"], ["cyberpunk", "Cyberpunk"], ["pixel", "Pixel Worlds"], ["cosmic", "Cosmic"], ["botanical", "Botanical"], ["retro", "Retro Computing"], ["cozy", "Cozy"], ["atmospheric", "Atmospheric"], ["minimal", "Minimal Studio"]],
     art: [
+      {"id": "art-noodle-bar", "name": "noodle-bar", "title": "Noodle bar", "category": "After Hours", "collection": "afterhours", "tags": "rain night city food lanterns street pixel neon", "pixel": true},
+      {"id": "art-rooftop", "name": "rooftop", "title": "Rooftop", "category": "After Hours", "collection": "afterhours", "tags": "moon city cat headphones night pixel neon", "pixel": true},
+      {"id": "art-last-train", "name": "last-train", "title": "Last train", "category": "After Hours", "collection": "afterhours", "tags": "rain railway station city umbrella pixel neon", "pixel": true},
+      {"id": "art-arcade-row", "name": "arcade-row", "title": "Arcade row", "category": "After Hours", "collection": "afterhours", "tags": "games cabinets screens pixel neon", "pixel": true},
+      {"id": "art-night-shift", "name": "night-shift", "title": "Night shift", "category": "After Hours", "collection": "afterhours", "tags": "desk window computer cat rain study pixel neon", "pixel": true},
       {"id": "art-neon-alley", "name": "neon-alley", "title": "Neon alley", "category": "Cyberpunk", "collection": "cyberpunk", "tags": "city rain night street signs pink reflections"},
       {"id": "art-sky-lanes", "name": "sky-lanes", "title": "Sky lanes", "category": "Cyberpunk", "collection": "cyberpunk", "tags": "city skyline traffic flying cars moon purple towers"},
       {"id": "art-hologram", "name": "hologram", "title": "Hologram", "category": "Cyberpunk", "collection": "cyberpunk", "tags": "projector rings globe blue sci-fi light"},

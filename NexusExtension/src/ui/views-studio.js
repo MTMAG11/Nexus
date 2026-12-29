@@ -24,8 +24,9 @@
   function preview(ctx) {
     const st = ctx.ui.studio;
     // Nothing to preview when the theme was applied or changed somewhere else since this screen was opened.
-    if (!st || (!st.tweaks && (st.themeId === ctx.settings.themeId || st.base !== ctx.settings.themeId))) return null;
-    return { settings: { ...ctx.settings, themeId: st.themeId, overrides: overridesFor(ctx, st.themeId) }, draft: st.tweaks || undefined };
+    if (!st || (!st.tweaks && !st.patch && (st.themeId === ctx.settings.themeId || st.base !== ctx.settings.themeId))) return null;
+    const base = st.patch ? root.NexusSettings.merge(ctx.settings, st.patch) : ctx.settings;
+    return { settings: { ...base, themeId: st.themeId, overrides: overridesFor(ctx, st.themeId) }, draft: st.tweaks || undefined };
   }
   /** The theme as it would look now, preview included. */
   function current(ctx) {
@@ -46,13 +47,17 @@
     for (const x of [host, host.querySelector('.themeprev')]) if (x) root.NexusStyles.themeElement(x, theme);
   }
   function change(ctx, el, key, value, done) {
+    remember(ctx, done);
     const d = draft(ctx);
     if (key.startsWith('colors.')) d.colors = { ...d.colors, [key.slice(7)]: value };
     else if (key.startsWith('background.')) d.background = { ...d.background, [key.slice(11)]: value };
     else d[key] = value;
     if (done) ctx.act.rerender(); else paint(el, ctx);
   }
+  /** In the on-page studio one drag of a slider is one step back, however many values it passed. */
+  function remember(ctx, done) { const m = ctx.ui.make; if (!m) return; if (!m.held) root.NexusViewsMake.step(ctx); m.held = !done; }
   function reset(ctx, keys) {
+    remember(ctx, true);
     const d = draft(ctx);
     for (const key of keys) {
       if (key.startsWith('colors.')) { if (d.colors) delete d.colors[key.slice(7)]; } else delete d[key];
@@ -61,12 +66,13 @@
   }
   async function apply(ctx) {
     const st = state(ctx), id = targetId(ctx);
-    ctx.ui.studioUndo = { themeId: ctx.settings.themeId, themeTweaks: ctx.settings.themeTweaks, overrides: ctx.settings.overrides };
+    const patch = st.patch || {}, was = Object.fromEntries(Object.keys(patch).map((key) => [key, copy(ctx.settings[key])]));
+    ctx.ui.studioUndo = { ...was, themeId: ctx.settings.themeId, themeTweaks: ctx.settings.themeTweaks, overrides: ctx.settings.overrides };
     const tweaks = { ...ctx.settings.themeTweaks };
     if (st.tweaks) { const kept = T().tweaks(st.tweaks); if (Object.keys(kept).length) tweaks[id] = kept; else delete tweaks[id]; }
     const overrides = overridesFor(ctx, st.themeId), covers = st.covers ? root.NexusViewsLibrary.dress(ctx, current(ctx)) : {};
     ctx.ui.studio = null;
-    await ctx.act.settings({ themeId: st.themeId, themeTweaks: tweaks, overrides });
+    await ctx.act.settings({ ...patch, themeId: st.themeId, themeTweaks: tweaks, overrides });
     for (const [course, art] of Object.entries(covers)) await ctx.act.cover(course, { kind: 'library', id: art });
     ctx.ui.studioUndo.covers = Object.keys(covers);
   }
@@ -157,17 +163,18 @@
     return root.NexusKit.shrinkImage(doc, file, 1600, 1_400_000);
   }
 
-  function background(ctx, k, theme) {
+  const background = (ctx, k, theme) => section(ctx, k, 'background', 'Background', backgroundBody(ctx, k, theme), ['background']);
+  function backgroundBody(ctx, k, theme) {
     const { h, btn, chip } = k; const b = theme.background;
     const kind = b.enabled ? b.kind : 'none';
-    const pick = (v) => { const d = draft(ctx); d.background = { ...d.background, enabled: v !== 'none', ...(v === 'none' ? {} : { kind: v }) }; if (v !== 'none' && b.opacity === 0.25 && (v === 'color' || v === 'gradient')) d.background.opacity = 1; ctx.act.rerender(); };
+    const pick = (v) => { remember(ctx, true); const d = draft(ctx); d.background = { ...d.background, enabled: v !== 'none', ...(v === 'none' ? {} : { kind: v }) }; if (v !== 'none' && b.opacity === 0.25 && (v === 'color' || v === 'gradient')) d.background.opacity = 1; ctx.act.rerender(); };
     const color = (key, label) => h('label', { class: 'row' }, h('input', { type: 'color', value: b[key], 'aria-label': label, on: { change: (e) => change(ctx, e.target, 'background.' + key, e.target.value, true) } }), h('span', {}, label));
     const range = (key, label, lo, hi, step, show) => slider(ctx, k, label, 'background.' + key, b[key], [lo, hi, 0, label, step], show);
     const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', 'aria-label': 'Background picture', on: { change: async (e) => {
       const f = e.target.files[0]; if (!f) return;
       try { const url = await shrink(ctx.doc, f); const r = await ctx.act.setBackground(url); if (!r || !r.ok) return ctx.act.toast((r && r.error) || 'The picture was not saved.'); pick('picture'); } catch (err) { ctx.act.toast(err.message); }
     } } });
-    const body = [h('div', { class: 'chips', role: 'group', 'aria-label': 'Background' }, [['none', 'Theme default'], ['color', 'One colour'], ['gradient', 'Gradient'], ['picture', 'My picture'], ['library', 'From the library']].map(([v, t]) => chip(t, v === 'none' ? !b.enabled : kind === v, () => pick(v))))];
+    const body = [h('div', { class: 'chips', role: 'group', 'aria-label': 'Background' }, [['none', 'None'], ['library', 'Artwork'], ['picture', 'My picture'], ['gradient', 'Gradient'], ['color', 'One colour']].map(([v, t]) => chip(t, v === 'none' ? !b.enabled : kind === v, () => pick(v))))];
     if (kind === 'color') body.push(color('color', 'Colour'));
     if (kind === 'gradient') body.push(h('div', { class: 'row' }, color('color', 'From'), color('color2', 'To')), range('angle', 'Direction', 0, 360, 5, (v) => v + '°'));
     if (kind === 'picture') body.push(h('div', { class: 'row' }, file, ctx.background ? btn('Remove picture', async () => { await ctx.act.setBackground(''); pick('none'); }, { kind: 'quiet' }) : h('span', { class: 'small muted' }, 'No picture chosen yet.')));
@@ -175,11 +182,12 @@
       root.NexusViewsLibrary.library(ctx, k, { key: 'bgLib', scrolls: true, selected: b.media, onPick: (id) => change(ctx, ctx.doc.body || ctx.doc.documentElement, 'background.media', id, true) }));
     if (kind !== 'none') body.push(range('opacity', 'Strength', 0, 1, 0.05, percent), range('blur', 'Blur', 0, 24, 1, px));
     if (kind === 'picture' || kind === 'library') body.push(h('div', { class: 'row' }, select(ctx, k, 'Fit', 'background.fit', b.fit, [['cover', 'Fill'], ['contain', 'Whole picture']]), select(ctx, k, 'Position', 'background.position', b.position, ['center', 'top', 'bottom', 'left', 'right'].map((p) => [p, p[0].toUpperCase() + p.slice(1)]))));
-    return section(ctx, k, 'background', 'Background', body, ['background']);
+    return body;
   }
 
   // ---------- your themes
-  function mine(ctx, k, theme) {
+  const mine = (ctx, k, theme) => section(ctx, k, 'mine', 'Save, share and import', mineBody(ctx, k, theme));
+  function mineBody(ctx, k, theme) {
     const { h, btn } = k; const s = ctx.settings;
     const own = s.customThemes.find((t) => t.id === state(ctx).themeId);
     const name = h('input', { type: 'text', maxlength: 40, value: own ? own.name : theme.name + ' (mine)', 'aria-label': 'Theme name' });
@@ -190,8 +198,8 @@
       if (s.customThemes.length >= NexusThemes.MAX_CUSTOM) return say('You already have ' + NexusThemes.MAX_CUSTOM + ' saved themes. Delete one first.');
       const v = T().validate({ ...stored(), id, name: title });
       if (!v.ok) return say(v.errors.join(' '));
-      ctx.ui.studio = null; ctx.ui.studioMsg = 'Saved “' + v.theme.name + '”.';
-      await ctx.act.settings({ customThemes: [...s.customThemes, v.theme], themeId: v.theme.id });
+      const patch = state(ctx).patch || {}; ctx.ui.studio = null; ctx.ui.studioMsg = 'Saved “' + v.theme.name + '”.';
+      await ctx.act.settings({ ...patch, customThemes: [...s.customThemes, v.theme], themeId: v.theme.id });
     };
     const importer = h('input', { type: 'file', accept: '.json,application/json', 'aria-label': 'Import a theme file', on: { change: async (e) => {
       const f = e.target.files[0]; if (!f) return;
@@ -210,12 +218,12 @@
       ctx.act.settings({ customThemes: s.customThemes.filter((t) => t.id !== own.id), themeId: 'system', themeTweaks: tweaks });
     };
     const save = async () => { const v = T().validate({ ...stored(), id: own.id, name: own.name }); if (!v.ok) return say(v.errors.join(' ')); const tweaks = { ...s.themeTweaks }; delete tweaks[own.id]; ctx.ui.studio = null; ctx.ui.studioMsg = 'Saved into “' + own.name + '”.'; await ctx.act.settings({ customThemes: s.customThemes.map((t) => (t.id === own.id ? v.theme : t)), themeId: own.id, themeTweaks: tweaks }); };
-    return section(ctx, k, 'mine', 'Save, share and import', [
+    return [
       h('div', { class: 'row' }, name, btn('Save as a new theme', () => add(U.uid('theme'), name.value), { kind: 'primary' }), own ? btn('Rename', rename) : null),
       own ? h('div', { class: 'row' }, btn('Save changes into this theme', save), btn('Duplicate', () => add(U.uid('theme'), own.name + ' copy')), btn('Delete theme', remove, { kind: 'danger' })) : null,
       h('div', { class: 'row' }, btn('Export this look as a file', () => download(ctx.doc, (theme.name || 'theme').replace(/[^\w-]+/g, '-') + '.nexus-theme.json', T().exportTheme(theme))), h('span', {}, 'Import: '), importer),
       msg,
-    ]);
+    ];
   }
   function download(doc, filename, text) {
     const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
@@ -248,5 +256,5 @@
 .nx .adv>.stack{margin-top:10px}
 `;
 
-  root.NexusViewsStudio = { studio, preview, current, change, apply, cancel, choose, chosen, undo };
+  root.NexusViewsStudio = {studio, preview, current, change, apply, cancel, choose, chosen, undo, state, draft, colorRow, slider, select, section, backgroundBody, mineBody };
 })(globalThis);

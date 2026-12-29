@@ -27,17 +27,14 @@
   }
   function themeTile(ctx, k, t, opts) {
     const { h } = k, s = ctx.settings;
-    const theme = T().resolve({ ...s, overrides: {}, themeId: t.id }, ctx.prefersDark), a = artOf(theme);
-    const line = (w) => h('i', { style: { width: w } });
-    const frame = h('div', { class: 'lt-frame', 'aria-hidden': 'true' });
+    const theme = T().resolve({ ...s, overrides: {}, themeId: t.id }, ctx.prefersDark), frame = h('div', { class: 'lt-frame', 'aria-hidden': 'true' });
     root.NexusStyles.themeElement(frame, theme);
-    if (a) frame.append(moving(ctx, a.id, 'lt-pic'));
-    frame.append(h('div', { class: 'lt-ui' }, h('div', { class: 'lt-side' }, h('b'), h('b'), h('b')),
-      h('div', { class: 'lt-main' }, h('strong', {}, 'Today'), h('div', { class: 'lt-card' }, line('70%'), line('45%')), a ? h('div', { class: 'lt-card' }, line('60%'), h('em')) : [h('div', { class: 'lt-two' }, ['#2f7d5b', '#c2410c', '#4338ca'].map((c) => h('span', { style: { '--c': c } }, h('u'), line('70%')))), h('div', { class: 'lt-card' }, line('60%'), h('em'))])));
-    if (!a) frame.classList.add('plain');
+    const [side, page] = root.NexusViewsMake.scene(ctx, k, theme, t.name), first = page.querySelector('.mkpics i');
+    if (first) first.remove();                               // the world's first picture is the tile; its page lies on it
+    U.setChildren(frame, [first && h('span', { class: 'lt-art', style: { 'background-image': first.style.backgroundImage } }), side, page]);
     const fav = (s.media.themes || []).includes(t.id);
     return h('div', { class: 'lcell' },
-      h('button', { type: 'button', class: 'lpick', 'aria-pressed': String(opts.selected === t.id), 'aria-label': 'Theme ' + t.name, on: { click: () => opts.choose(t.id) } }, frame, h('span', { class: 'lname' }, t.name)),
+      h('button', { type: 'button', class: 'lpick', 'aria-pressed': String(opts.selected === t.id), 'aria-label': 'Theme ' + t.name, on: { click: () => opts.choose(t.id) } }, frame),
       t.system || opts.plain ? null : star(ctx, k, fav, t.name, () => { const themes = fav ? s.media.themes.filter((x) => x !== t.id) : [t.id, ...(s.media.themes || [])]; return ctx.act.settings({ media: { ...s.media, themes } }); }));
   }
 
@@ -220,12 +217,9 @@
       const undo = ctx.ui.studioUndo ? S.undo : ctx.ui.artUndo ? undoArt : null;
       return undo ? h('div', { class: 'trybar done', role: 'region', 'aria-label': 'Appearance changed' }, h('span', { role: 'status' }, 'Applied'), btn('Undo', () => undo(ctx)), btn(k.ico('close', 14), () => { ctx.ui.studioUndo = null; ctx.ui.artUndo = null; ctx.act.rerender(); }, { kind: 'quiet', aria: 'Dismiss' })) : null;
     }
-    const theme = S.current(ctx), a = artOf(theme), can = Object.keys(dress(ctx, theme)).length;
-    const toggle = (label, on, act) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, on: { change: act } }), h('span', {}, label));
+    const theme = S.current(ctx);
     return h('div', { class: 'trybar', role: 'region', 'aria-label': 'Trying a theme' },
       h('span', { role: 'status', class: 'grow' }, 'Trying ', h('b', {}, theme.name)),
-      a && can ? toggle('Course covers too', !!ctx.ui.studio.covers, (e) => { ctx.ui.studio.covers = e.target.checked; ctx.act.rerender(); }) : null,
-      a ? toggle('Moving', theme.background.animate, (e) => S.change(ctx, e.target, 'background.animate', e.target.checked, true)) : null,
       ctx.ui.studio.away ? btn('Back to the library', () => { ctx.ui.studio.away = false; ctx.act.go('settings', { tab: 'appearance' }); }, { kind: 'quiet' }) : btn('See it on Home', () => { ctx.ui.studio.away = true; ctx.act.go('home'); }, { kind: 'quiet' }),
       btn('Leave it', () => S.cancel(ctx)), btn('Apply', () => S.apply(ctx), { kind: 'primary' }));
   }
