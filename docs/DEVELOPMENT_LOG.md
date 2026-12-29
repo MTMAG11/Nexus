@@ -1049,4 +1049,13 @@ Prompt: "Nexus — Major UI, UX and Customization Overhaul" (long brief), then "
 - **Found by measuring:** a typeface joining after the page had loaded restyled everything (long feed 15 % slower, now about 3 %), so it is added with the theme; Chrome keeps every decoded frame, so cards got small copies of the films (591 to 346 MB on the default Home). Numbers in `performance.md`.
 - **Checked:** the extension's eight suites, `audit.py`, fourteen real-Chrome scripts, three against a Release Desk 70; upgrades from all 36 packages; 653 shared Swift tests; Windows' self-check on this Mac (not Windows); the iPhone's appearance and accessibility tests in a simulator. Looked at: the extension in many themes and widths, Desk, iPhone (simulator), Android (emulator), Windows' interface (drawn on this Mac), the website at two widths.
 - **Not checked:** 1.4.50 in the owner's own Chrome, build 70 on the owner's Mac or iPhone, any physical Windows or Android device, the remaining iPhone screen tests and Android's own tests after this change. Editing and deleting events between Desk and Chrome is proven with test copies, not on the owner's own calendar.
+- Owner feedback: "I'm not satisfied with 1.4.50. [...] it still feels like an engineering project rather than a polished consumer product." Not distributed.
+
+### 2026-12-29, night, the design again from the start: a preview   (agent: Claude Code, Claude Opus 5.6)
+Prompt: "Change your approach completely: Work exclusively on the extension for now. Design an outstanding default dashboard and one genuinely beautiful alternative theme before expanding further. [...] Stop for my visual approval" (shortened)
+- **Studied:** BetterCampus's public site, its gallery and the Pixels theme. What makes them hold together: one idea per theme, art by one hand in one palette, an interface that steps back behind it, and choosing by picture. Nothing of theirs was copied or kept.
+- **Why 1.4.50 looked finished to us and not to the owner:** the invented account had short names and a busy day. The preview has long names, a break and a first day.
+- **Made:** `design/next/`, outside every product. A default whose courses wear covers drawn for their subject in overprinted inks; Nocturne, eight pictures of one night garden; customising under the live page. No picture files: all of it is drawn by 26 KB of script.
+- **Checked:** used by hand in a browser; undo, redo, cancel, save, own pictures and every control pressed; text contrast at least 4.5 to 1 on the default's day bar and lists in six ink sets on three grounds; 1470, 1024 and 700 px wide.
+- **Not made:** the other pages, real data, the change from old looks to new ones. No product was changed.
 - Owner feedback: none recorded yet.

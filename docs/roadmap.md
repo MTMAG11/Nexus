@@ -7,7 +7,7 @@ The agreed order of work. Nothing here is started until the owner says so; detai
 
 ## To the first release (order proposed 2026-12-28, for the owner to confirm)
 1. **One app on the owner's phone.** Done on 2026-12-28. What only the owner can still try there: the end of `phone-session.md`. A free account's apps stop opening after seven days (next: 2027-01-05).
-2. **Extension 1.5.0 in the Chrome Web Store.** 1.4.50 is the current package for testers (`performance.md`). What is left is the owner's: `NexusExtension/store/release-checklist.md`, the name and the licence in `licensing.md`, a public address for the privacy policy (`Website/`, built, not deployed).
+2. **Extension 1.5.0 in the Chrome Web Store.** Its look is being designed again (`HANDOFF.md`); 1.4.50 goes to no tester. What is left is the owner's: `NexusExtension/store/release-checklist.md`, the name and the licence in `licensing.md`, a public address for the privacy policy (`Website/`, built, not deployed).
 3. **Desk 1.5.0.** The sweep is done (build 65). `NexusDesk/scripts/package.sh` makes the copy to give away and was rehearsed without a certificate (`NexusDesk/docs/release.md`). Missing: a paid membership with a Developer ID certificate, Apple's notarization, the store's extension ID. There is no way to update itself yet: a new version is downloaded by hand.
 4. **Mobile in TestFlight, then the App Store.** A paid membership; **Schoology's terms** (`licensing.md`) and the reviewers' way in (`app-review.md`); a week of the owner's daily use; a second school. The iPad was only tried in the simulator.
 
