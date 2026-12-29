@@ -84,6 +84,9 @@ home) UI=OneUITests UI_SCHEME=NexusOne; SIGN+=(NEXUS_RUNNER_AS=mobile);      # a
 test) tests test "${LIMIT:-1500}" TourTests WorkTests CalendarTests AccessTests MoreTests; exit $?;;
 esac
 xcodebuild build -project NexusMobile.xcodeproj -scheme $S -destination "${DEST:-id=$PHONE}" -derivedDataPath $DD -allowProvisioningUpdates "${SIGN[@]}" -quiet > out/device-build.log 2>&1 || { problems out/device-build.log; note FAILED "NexusMobile/out/device-build.log"; exit 1; }
+# The date that counts is the profile's inside the app: Xcode goes on using one it made days ago, and the app stops opening with it.
+until=$(security cms -D -i "$DD/Build/Products/Debug-iphoneos/$S.app/embedded.mobileprovision" 2>/dev/null | plutil -extract ExpirationDate raw - 2>/dev/null) || until=""
+note until "${until:-unknown}: the app stops opening then. For a full week, first move this app's profiles out of ~/Library/Developer/Xcode/UserData/Provisioning Profiles (docs/mobile.md)"
 [ -z "${ONLY_BUILD:-}" ] || { note built "$S, signed for this phone"; exit 0; }
 xcrun devicectl device install app --device "$PHONE" "$DD/Build/Products/Debug-iphoneos/$S.app" > out/device-install.log 2>&1 || { problems out/device-install.log; full out/device-install.log; note FAILED "installing: NexusMobile/out/device-install.log"; exit 1; }
 case $S in NexusMobile) b=$ID.mobile; n="Nexus$MARK";; NexusOne) b=$ID.one; n="Nexus One$MARK";; *) b=$ID.schoology; n="Nexus for Schoology$MARK";; esac; a=(); [ "$what" != sample ] || a=(-reset -sample busy)

@@ -122,7 +122,7 @@ The phone holds one Nexus and the official Schoology app. Private copies: `~/Nex
 | 5 | If wanted: airplane mode on, look around, add a task, off again | owner's own hand | Everything read is there; it goes on by itself |
 | 6 | On the first school day: the class in the Dynamic Island | owner | Right class, right end |
 | 7 | A day of ordinary use without a cable, then Settings > Battery | owner | Nexus is not among the first |
-| 8 | Before 2027-01-04: install again (`GROUPS_ON=1 scripts/device.sh one`), because a free account's signature lasts seven days | agent, phone at hand | It opens, data in place |
+| 8 | Before 2027-01-05, 13:18 UTC: install again (`GROUPS_ON=1 scripts/device.sh one`), because a free account's signature lasts seven days | agent, phone at hand | It opens, data in place |
 
 Background refresh could not be forced: Apple's debugger crashes when it attaches to this phone (twice, 2026-12-28; it wants to copy the phone's system files first). Whether iOS wakes Nexus is iOS's own decision and never a promise.
 
@@ -130,8 +130,8 @@ Background refresh could not be forced: Apple's debugger crashes when it attache
 
 | | What | Who | Right when |
 |---|---|---|---|
-| 1 | The eye on Courses, then the app closed and opened | either | No grade anywhere, also in the Schoology tab's Nexus screens; one touch brings them back |
-| 2 | A star on a row, then the Mac and the browser | either | Prioritized on all three |
-| 3 | Settings > Apple Calendar | owner: iOS asks | Only the chosen calendars, on this phone only |
+| ✓ 1 | The eye on Courses, then the app closed and opened | either | No grade anywhere, also in the Schoology tab's Nexus screens; one touch brings them back |
+| (✓) 2 | A star on a row, then the Mac and the browser | either | Prioritized on all three (✓ in the app and its Schoology tab, 2026-12-29; not the Mac) |
+| 3 | Settings > Apple Calendar > Show my calendars (the page was seen, not switched on) | owner: iOS asks | Only the chosen calendars, on this phone only |
 | 4 | An assignment's hand-in page, **up to the choice of a file and no further** | owner | Photo Library, Camera and Files are offered |
 | 5 | There, "Take Photo or Video", switched to video, then Cancel | owner: iOS asks | The app stays open. Hand nothing in |

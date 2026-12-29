@@ -86,7 +86,7 @@ Passwords, trust and Apple's prompts are the owner's. `make mobile-check` says a
 4. `make mobile-phone`. If iOS will not open it the first time: Settings › General › VPN & Device Management › trust yourself.
 
 Your copy is called **Nexus Dev**. **Nexus Test** is another app beside it, for invented data and tests; only that one is ever erased. Each has its own identity, so a later real Nexus never
-meets their data. Installing again keeps data; deleting the app erases it. On a free account an app stops opening after 7 days until it is installed again, and three fit on a phone at once, the
+meets their data. Installing again keeps data; deleting the app erases it. On a free account an app stops opening 7 days after Xcode made its profile, until it is installed again (Xcode reuses a profile: move the three of this app aside first for a full week, `device.sh` prints the date), and three fit on a phone at once, the
 test runner included: `scripts/device.sh clean` removes Nexus Test and the runners.
 
 The next session on the phone, in order: [phone-session.md](phone-session.md).

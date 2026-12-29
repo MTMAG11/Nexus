@@ -4,7 +4,7 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-29, evening, with extension 1.4.20, Mobile 0.9.0 and Desk 1.5.0 as build 68 (the phone still has 66), and the private beta of Windows and Android, on `main`.
+Last updated: 2026-12-29, evening, with extension 1.4.20, Mobile 0.9.0 and Desk 1.5.0 as build 68 (on the owner's phone too), and the private beta of Windows and Android, on `main`.
 
 ## State
 
@@ -19,7 +19,7 @@ Last updated: 2026-12-29, evening, with extension 1.4.20, Mobile 0.9.0 and Desk 
   **On Windows never make a `DateFormatter` except by `DateFormatter.on`** (`ZonedFormatter.swift`). A package for a tester: raise both numbers, `scripts/android-app.sh beta`, push, wait for a green "Nexus for Windows", `scripts/beta.sh <run id>`. The key of the Android betas is in `~/.nexus-signing`, outside the repository: without it no beta can be updated.
 - **Before the store:** `NexusExtension/store/release-checklist.md` says what is done and what only the owner can do. The store gives its own extension ID; Desk answers exact IDs only (`BridgeHost.callers`).
 - **The owner's machines:** Chrome loads `NexusExtension/` of the main checkout every day: never ask to Remove it; Reload. The stable Desk is **1.4.3 (build 20)**; beside it Nexus Desk Dev with data of its own (`NexusDesk-Live`).
-  On the phone: **one Nexus** (Nexus One Dev, build 66) and the official Schoology app; the two older ones were removed on 2026-12-28 with the owner's yes. Its signature ends on 2027-01-04: install again before. Private copies in `~/NexusBackups`.
+  On the phone: **one Nexus** (Nexus One Dev, build 68 since 2026-12-29) and the official Schoology app; the two older ones were removed on 2026-12-28 with the owner's yes. Its signature ends on **2027-01-05, 13:18 UTC**: install again before. Private copies in `~/NexusBackups`.
 - **Stash:** `stash@{0}` (retired `feature/v1.4.2`) is not ours to drop. `beta-builds/` holds every package from 1.0.2.
 
 ## What is where
@@ -58,6 +58,8 @@ Last updated: 2026-12-29, evening, with extension 1.4.20, Mobile 0.9.0 and Desk 
   tasks and settings after restarts and reinstalling; nested folders, scores, a teacher's comment, what was handed in, attachments; grades by category; Inbox, Updates, classmates' comments, Groups, Resources; a file found by searching and opened; a task from the phone on the Mac in about 75 seconds and its tick written back; graded work no longer overdue on the Mac.
 - **Nexus One, seen 2026-12-28, builds 58 to 62:** a discussion with posts; rubrics and the levels of one; the small widget; an invented class in the Dynamic Island; a reminder and both its buttons with the app not running; one task edited on phone and Mac at once.
 - **Nexus One, seen 2026-12-28, build 66, after the consolidation:** sign-in in one touch, every tab, Schoology's pages, Appearance (all tabs, a theme tried), a dark icon, the Dynamic Island with a running timer, a reminder on time.
+- **Nexus One, seen 2026-12-29, build 68, over 66 on the real school:** every stored file kept and all grade readings the same; grades covered, still covered after a restart, covered and shown again in the Schoology tab; a star in Prioritized in both places, taken off again; sign-in in one touch.
+- **Chrome does not reach the phone on the owner's Mac:** it talks to the installed Desk 1.4.3, which cannot share with a phone, and the phone is joined to Nexus Desk Dev. A schedule made on the web therefore stays there. When both meet, the schedule that began last wins (`TimetableEngine.active`): the phone's old one, from 2026-12-15, has to go first.
 - **Not seen:** a real school day's classes in the Dynamic Island (school is out), a medium widget and the Lock Screen ones, Siri by voice, a second real account, the camera, app icons on the Home Screen in Clear and Tinted (all 40 rendered with Apple's own tool, readable), offline on the phone (only in the simulator), background refresh, battery over a day, VoiceOver by ear.
   **What is left is one short list at the end of `phone-session.md`;** most of it waits for the owner's passcode (`scripts/device.sh home`).
 - **Never tried on a real school, on purpose:** handing in work, posting. At the invented school words and a picture are handed in and arrive whole (`testHandingInWordsAndAFile`).
@@ -127,7 +129,7 @@ Last updated: 2026-12-29, evening, with extension 1.4.20, Mobile 0.9.0 and Desk 
 - iPhone: a note edited on two devices while apart keeps the later text only. Sharing goes through a folder; iCloud's own database is not built (it needs a paid Apple membership).
 - In released builds only, fixed on the branch: Desk's Settings > General > "Text beside the icon" freezes Desk. Leave it at none until a Desk with the fix is installed.
 - iPhone icons cost about 2 MB each whatever is drawn (Apple stores flattened copies beside the layers): 40 make the app some 90 MB larger. Flat pictures, plain colors and iOS 27 only were tried: no real gain (`app-review.md`). The Mac shows a chosen icon only while Desk is open.
-- A free Apple account's signature lasts seven days: what was installed on 2026-12-25 stops opening on 2027-01-01 until it is installed again. The data stays.
+- A free Apple account's signature lasts seven days: counted from the day Xcode made the profile, not from the installing: build 66, put on the phone on 2026-12-28, would have ended on 2027-01-01. `device.sh` prints the date in the app. The data stays.
 - The phone accepts three apps of such an account, and the account ten new identities a week (`device.sh home` therefore reuses one).
 - Switching accounts drops what was snoozed in the first; its planned reminders come back with it.
 - An open browser tab is not reused; the extension drops themes beyond 60 and takes moving pictures up to 2 MB (its storage is 10 MB); a deadline saved before 1.4.3.1 as local midnight is read on the Mac's zone.

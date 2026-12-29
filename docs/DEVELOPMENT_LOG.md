@@ -1020,3 +1020,12 @@ Prompt: "Students don't necessarily want everyone around them in class seeing th
 - **GitHub:** Windows, Android, the extension and the portable core passed. Desk passed on a second try, the first having found no Mac free. Mobile found none twice, then one unit test failed there: it also timed WebKit's emptying on a busy Mac, and counted the tries of an earlier test still going on behind. The app was right. The test now measures only its own store, with that disturbance made on purpose.
 - **Not on the owner's iPhone:** it was away. What to look at there is in `phone-session.md`.
 - Owner feedback: none recorded yet.
+
+### 2026-12-29, build 68 on the owner's iPhone   (agent: Claude Code, Claude Opus 5.6)
+Prompt: "Phone is ready", then "i put in my schedule and winter break on my computer on the website, it should sync over to the phone right?"
+- **Installed over build 66** after a private copy: 150 files before and after, 605 records, three of them different only in their times, 19 of 19 grade readings the same.
+- **A wrong date found:** the documents said the app would open until January 4. That was a test runner's profile; the app's own ended on January 1, and installing again would have kept that. New profiles were made, the old ones kept. It runs until January 5 now, and `device.sh` prints the date.
+- **Seen on the phone, touched through Device Hub, on the real school:** the eye in Nexus and in the Schoology tab, also after a restart; the star in both; the one-touch sign-in. Nothing handed in, no schoolwork or setting changed.
+- **The schedule does not come over** as the owner's machines are set up: see `HANDOFF.md`, "Seen on real devices".
+- **Left to the owner:** iOS's question for Apple Calendar, the hand-in page's pictures and video.
+- Owner feedback: none recorded yet.
