@@ -37,6 +37,12 @@ Old and new measured on the same Mac, by the same script, with the same invented
 | Memory of eight Schoology tabs | 493 MB | 461 MB | (229 to 264) |
 | Nexus's code on an ordinary page | 1.0 MB, 50 files | 0.57 MB, 31 files | |
 
+**1.4.50 beside 1.4.20** (same script, 2026-12-29, processor slowed six times): Schoology home 342 and 325 ms, an assignment 157 and 149, a small page 170 and 162, the feed 704 to 712 and 685; eight tabs 479 and 457 MB.
+A typeface that joined a page after loading had the whole feed styled again (787 ms): it joins together with the theme now (`type.js`).
+
+**Moving covers on Home** (six in sight, 1280 x 1000 at double density, this MacBook Air): 6 to 7 % of one core for the page and 3 % for the graphics process; 0.2 % with "Never" and when they are scrolled away.
+Chrome keeps every decoded frame, so the size of a film decides the memory: the page in the default world took 591 MB with films of 800 x 320 and takes 346 with card copies of 560 x 224; After Hours, drawn in few points, 174 to 215.
+
 A large account (4,000 assignments, `tests/perf/large.py`): home 65 to 70 ms, every other screen under 70, search 2 to 3. Themes with glass or blur (7 of 48) cost the processor no more than the others.
 
 **Desk, build 64 → 65** (Release, 400 assignments)

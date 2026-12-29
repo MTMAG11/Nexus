@@ -200,9 +200,13 @@ window) and only agree on these. Contract: `Contracts/look-sync-vectors.json`, r
   A refused request changes nothing. A stale tab or another account cannot overwrite or leak the current account's data.
 - **Facts the page works out** (official grades, default colours and covers, school time zone) are stored per account scope
   (`nx:deskFacts`); the page sends its own scope and the background rejects a mismatch.
-- **Defaults** (a course's colour, library cover and drawn art) are sent as ordinary values at stamp 0,
-  so a choice made anywhere beats them. The snapshot file and live sync use the same resolver (`NexusLookSync.defaultValues`). The page that works them out is the dashboard, on Schoology's page as well as on the extension's own.
-  In the apps such a picture stands in `Course.cover` and is still nobody's choice: ask `AppData.hasOwnCover`, not whether `cover` is empty. Another copy of the extension takes over the one that won (`usualFrom`).
+- **Defaults** (a course's colour) are sent as ordinary values at stamp 0, so a choice made anywhere beats them. The snapshot file and live sync use the same resolver
+  (`NexusLookSync.defaultValues`). **Pictures nobody chose are not sent any more** (extension 1.4.50, build 70): every device works them out from its world. One that an older version sent
+  still stands in `Course.cover` and is still nobody's choice: ask `AppData.hasOwnCover`, not whether `cover` is empty.
+- **Each device its own look.** Two switches on every device: theme (`theme`, `accent`, `density`, `fontScale`, `backgroundArt`, `tweaks:*`) and course pictures (`cover`, `coverStyle`,
+  `coverHeight`). Switched off, a device still stores and passes on what the others say, does not show it, and stamps nothing of its own in that part. Switched on again, it asks whose look counts
+  only when they differ: *take* shows what the others have, *give* stamps this device's look as a new choice. The switch is the device's own: never sent, and a backup from elsewhere does not change it.
+  Extension: `settings.share`, message `nxShare`; Shared: `Preferences.themeApart`, `artApart`, `AppData.lookTogether(taking:)`.
 - **`backgroundArt`** (`asset:<24 hex>`) is the extension's own page background (a picture, or a packaged scene read from the
   extension's files so it stays animated). Desk draws it behind its pages with the theme's opacity, blur, fit and position and never
   sends it back. It is **not** a stamp-0 default: it travels with a real, strictly rising stamp (the time it changed) so replacing it,

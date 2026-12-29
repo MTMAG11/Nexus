@@ -24,7 +24,7 @@ Platform/                 the browser's bridge, registry, reminders, browser pro
 | Test what was built (Windows) | `NexusWindows/test.ps1` |
 | Installer (Windows, Inno Setup) | `NexusWindows/installer.ps1` |
 | Look at the interface on a Mac | `scripts/windows-app.sh run`, `check`, `pictures folder` |
-| Artwork and icon | `Artwork/windows.swift`, `Artwork/windows-icon.swift` |
+| Artwork and icon | `Artwork/windows.swift`, `Artwork/mark.py` |
 
 **The core on Windows** is tested by `portable.yml` (`scripts/core-tests-by-class.sh`). Peculiar to Windows, and handled in `Shared/Sources/NexusCore/Platform`: no `inet_aton` (`OldAddress`), `NSTimeZone.default` may not be set (`SystemZone`), and a `DateFormatter` given one of 115 time zones ends the program, so the core makes them all in `ZonedFormatter`. `experiments/swift-on-windows` asks Swift there a small question in five minutes.
 

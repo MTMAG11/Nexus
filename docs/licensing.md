@@ -6,19 +6,19 @@ Reviewed 2026-12-28 for the first releases. Facts and options; the choices are t
 | Material | Origin | Licence | To do |
 |---|---|---|---|
 | Code | the owner, with AI help (README) | none stated, see below | choose |
-| 48 moving artworks, 55 pixel scenes, 40 icons, drawn patterns | drawn by code in this repository, with AI help. Nothing taken from elsewhere | the project's own | say so in the store forms if they ask about AI |
+| 53 moving artworks, 55 pixel scenes, 40 icons, drawn patterns | drawn by code in this repository, with AI help. Nothing taken from elsewhere | the project's own | say so in the store forms if they ask about AI |
 | ical.js in Desk and the phone apps | Philipp Kewisch and contributors | Mozilla Public License 2.0, unchanged file, text included | named with its address in both apps' settings since build 65; the exact version is not known (`Shared/ThirdParty/ical.js.md`) |
 | 30 online library pictures (extension) | Wikimedia Commons, NASA | public domain or CC0, checked one by one | not packaged; each shows its author |
 | Windows and Android: Swift with Foundation, swift-crypto, QuickJS, SQLite, Avalonia, .NET, QRCoder, AndroidX, Kotlin, ZXing and others | their projects | Apache 2.0, MIT, BSD, public domain | `docs/beta/licences.txt` goes along with every package |
-| Fonts | the system's | none shipped | nothing |
+| Fonts | the system's, and five packaged: Bricolage Grotesque, Nunito, Fraunces, Space Grotesk, Pixelify Sans (one letter changed); fixed weights of them under names of our own for Windows and Android (`Artwork/type.py`) | SIL Open Font License 1.1, text beside every copy (`OFL.txt`) and in `docs/beta/licences.txt` | keep the text with the files |
 | Build tools: Xcode, XcodeGen | | not shipped | nothing |
 
-The extension contains no third-party code. How far purely AI-made pictures are protected by copyright differs by country and is unsettled: others may be free to copy them.
+The extension contains no third-party code, only the fonts. How far purely AI-made pictures are protected by copyright differs by country and is unsettled: others may be free to copy them.
 
 ## Names
 | Name | Concern | Suggestion |
 |---|---|---|
-| Theme once named after a famous first level | the picture is original (a fox, a signpost, hills) | **"Fox Run" since extension 1.4.17 and build 66** |
+| Theme once named after a famous first level | the picture is original (a signpost, hills, a small runner) | **"Hill Run" since extension 1.5 beta; "Fox Run" from 1.4.17 and build 66** |
 | Theme and picture once named after a 1995 computer desktop | no logo or copied icon in it | **"Beige Box" since then** |
 | "Y2K", "Arcade", "Dungeon", "Mainframe" and the rest | ordinary words | keep |
 | "Schoology" | PowerSchool's trademark | only to say what Nexus works with, never first in a name or in an icon, always with the sentence that Nexus is independent. "Enhanced Schoology" and "Nexus for Schoology" must not become public product names |

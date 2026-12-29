@@ -10,7 +10,7 @@ Versions: [versioning.md](versioning.md).
 | `NexusDesk/` | Mac app (`NexusDesk.xcodeproj`) and the Chrome bridge | Xcode |
 | `NexusExtension/` | Chrome extension (Manifest V3, plain JavaScript) | Chrome; no build step |
 | `Contracts/` | test vectors both languages run | none |
-| `NexusMobile/`, `Website/` | **not started**; created when the work begins | |
+| `Website/` | the website, `python3 -I -B Website/build.py`; not published | |
 
 ## In Xcode
 

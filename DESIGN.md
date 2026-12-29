@@ -46,6 +46,28 @@ everywhere; explanations standing in for design; skins that were finishes; a lib
 Borrow single strengths from the others (restraint, keyboard work, course art and large previews). Do not build four
 layouts.
 
+## Worlds: the direction since 2026-12-29 (this wins over everything below)
+The owner: Nexus had function and no personality, felt generic, and seemed made for people who like settings. Simple is not the same as having character, and easy is not the
+same as having little to change. A new student should enjoy it without touching anything; somebody else should be able to spend an hour on it.
+
+**Nexus turns the school day into a place, and the student decides what kind of place it is.**
+
+- **A theme is a world:** its own family of pictures, its own typeface, shapes and materials. A theme that only changes colours is not finished.
+- **Every course wears a picture of the world, each a different one.** It is worked out on every device (`NexusWorlds`, `Worlds` in Shared, examples in `Contracts/worlds.json`) and never
+  stored or sent. Another world brings other pictures; a cover the student chose always stays.
+- **Finished first.** Every world is complete when it is picked. "Make it yours" is beside the page, not in Settings: worlds, covers, colour, type, shape, layout and backdrop, each change
+  seen on the student's own page at once, with Undo, Redo, Discard and Save.
+- **One honest sentence** opens Home: what today asks and nothing else ("One thing today, then you're free."). No praise, no scolding, no exclamation marks, never a fact Nexus has not read.
+- **The Day Line stays the signature.** The mark is an N whose right stem is the pin on that line, with its dot at now (`Artwork/shapes.py`; the same in every product, on the website, in every app icon of the Classic and Mono shelves).
+- **No mascot, no companions, no points, streaks or rewards** (owner, 2026-12-29). Character comes from the pictures, the type, the words, the motion and the care in small things. It may be
+  looked at again much later, if it makes sense then.
+- **Course pictures play while they are in sight** (owner, 2026-12-29), and rest scrolled away, in a hidden tab, with Reduce Motion or with "Never". "When pointed at" remains a choice.
+- **A background never comes with a theme.** It is a choice of its own, off until switched on.
+- **Devices may look different.** Theme and course pictures each have a switch "same on all my devices"; brought together again, Nexus asks whose look to keep, and only if they differ (`docs/sync.md`).
+- Five typefaces travel with Nexus, all under the SIL Open Font License: Bricolage Grotesque, Nunito, Fraunces, Space Grotesk, Pixelify Sans. They are for titles and worlds; long text
+  stays in a face made for reading. Nothing is fetched.
+- The website is the same place: picking a world there changes the page.
+
 ## Principles added in V1.3.8 (these win over anything older below)
 The owner used 1.3.7 and found it looked like a wireframe and had become less useful. Vorssaint (a macOS utility app)
 was studied for how depth and polish can coexist; ideas only, none of its code, art or wording.
@@ -62,7 +84,7 @@ was studied for how depth and polish can coexist; ideas only, none of its code, 
 - **Interaction counts as much as the screenshot.** Hover, press and completion respond; controls sit where the thing is.
 - **Sparse data is a real state.** A quiet week, one assignment, no timetable or no grades must still look finished.
 - Columns flow on their own. Nothing in one column may push content in the other down.
-- What Nexus picks for a student stays picked: a course's default scene does not change when other courses do.
+- What the student picked stays picked. What Nexus picks follows the world (see Worlds).
 - One product: the same panel, row and card look and behave the same on every screen and in both layouts.
 
 ## 2. The signature: the Day Line
@@ -93,7 +115,7 @@ imported timetable; widths are durations; dashed blocks are lunch and breaks.
 - Command or Control K opens Search.
 
 ## 4. Type, space, colour
-- System sans (no remote fonts). Page title about 1.85em; panel titles 1em semibold; body 14px; meta .82em, muted.
+- System sans for reading, a world's own face for titles (packaged, no remote fonts). Page title about 1.85em; panel titles 1em semibold; body 14px; meta .82em, muted.
 - One large light-weight number where time or standing matters (time left, GPA), tabular.
 - Tabular numerals for every time and grade.
 - Space steps: 4, 8, 12, 16, 24, 36, 56px.
@@ -106,13 +128,14 @@ imported timetable; widths are durations; dashed blocks are lunch and breaks.
 - **Panel** (`.panel` with `.sechead`), **fact chip** (`.fact`), **task row** (`li.wrow`: tick, title, course, when),
   **day strip** (`.dayline`), **seven days** (`.weekline`), **grade row** (name, sparkline, official value).
 - **Course card** (`.ccard`): cover, name, grade, up to two next tasks on one line each, Materials, Work, Grades.
-  Without a picture of the student's it shows a packaged pixel scene, moving while pointed at; "colour lines" is the
-  other choice. The scene a course is given is remembered and backed up.
+  Without a picture of the student's it shows one from the world, a different one for each course, moving while in sight; "colour lines" is the
+  other choice.
 - **Switch row** (`.toolrow`) in Workspace.
 - **Popover menu** for course options; **dialog** for the cover editor; Undo after completion.
 - **Gallery** (themes, artwork; owner, 2026-12-28): the pictures are the screen. One bar above them: search, one row of filters that slides, shuffle. No
   second row of filters, no counts, no "show the library" step. A theme is always shown as a miniature of itself, never as an accent colour with a name.
-- **Quick Appearance panel**: the same theme gallery, small, and under it only what is changed often, one line each: accent, when covers move, menu, size.
+- **Grade history**: steps, not slopes, since a grade holds until the next reading; dotted from the last change to the last time it was checked. Nothing is drawn where nothing was read.
+- **Quick Appearance panel** (on Schoology's own pages): the same theme gallery, small, and under it only what is changed often, one line each: accent, when covers move, menu, size.
 - **Cover picker**: the gallery fills the dialog; beside it the course's own card, playing, moved by dragging it. Uploads stand in the same gallery ("Mine").
 
 ## 6. Motion and feedback
@@ -155,8 +178,7 @@ navigation treatment, spacing and composition; it never changes what data is sho
   A new media host, key, account or payment needs the owner's decision first.
 - **Where pictures are chosen, every one in sight plays** (owner, 2026-12-28); scrolled away, in a hidden tab, behind another app, with Reduce Motion or "Never" it
   is a still. A device plays only as many films as it can decode; the rest wait as stills.
-- Elsewhere **one picture moves at a time** (owner, 2026-12-26: less animation): on a page of cards a picture is still until pointed at, a
-  student's own GIF too; on the page or class it leads, it plays. "Always" (Appearance panel) plays the cards in sight. The file itself is never changed.
+- Cards play while in sight, a student's own GIF too (see Worlds; the rule "one picture at a time" of 2026-12-26 is gone). The file itself is never changed.
 - Nothing sits on a picture that could sit beside it: a course's icon stands by its name. A picture opens its card, with nothing above it.
 - The focus timer is not on Today. It is reached from work, a link, a Shortcut or the menu, and its moving background is off until chosen.
 - A long list of choices is searched, not scrolled (time zones: a few likely ones, then city, state, country, abbreviation or offset).
