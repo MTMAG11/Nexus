@@ -271,9 +271,13 @@ import NexusCore
     }
     /// WebKit may take very long to remove a store, and signing out or in again waited for all of it: seven minutes on GitHub's Mac (2026-12-27).
     func testRemovingASessionDoesNotKeepAnybodyWaiting() async throws {
-        let real = WebStores.erase, patience = WebStores.patience; defer { WebStores.erase = real; WebStores.patience = patience }
-        var tries = 0; WebStores.erase = { _ in tries += 1; try await Task.sleep(for: .seconds(3)); throw StoreError("held") }; WebStores.patience = .milliseconds(500)
-        let t = Date(), done = await WebStores.remove(UUID()); XCTAssertFalse(done); XCTAssertEqual(tries, 1); XCTAssertLessThan(Date().timeIntervalSince(t), 3)
+        let real = WebStores.erase, patience = WebStores.patience, empty = WebStores.empty; defer { WebStores.erase = real; WebStores.patience = patience; WebStores.empty = empty }
+        // Only the waiting for the removal is measured: emptying is WebKit's work and took four seconds on a busy Mac (GitHub, 2026-12-29). Stores of other
+        // tests are still being tried behind, as one is here on purpose, so only this one's tries count.
+        let id = UUID(), other = UUID(); var tries: [UUID: Int] = [:]; WebStores.empty = { _ in }; WebStores.patience = .milliseconds(500)
+        WebStores.erase = { tries[$0, default: 0] += 1; if $0 == id { try await Task.sleep(for: .seconds(3)) }; throw StoreError("held") }
+        await WebStores.remove(other); XCTAssertGreaterThan(tries[other] ?? 0, 0)
+        let t = Date(), done = await WebStores.remove(id); XCTAssertFalse(done); XCTAssertEqual(tries[id], 1); XCTAssertLessThan(Date().timeIntervalSince(t), 3)
         WebStores.erase = { _ in }; let quick = await WebStores.remove(UUID()); XCTAssertTrue(quick)
     }
     /// WebKit refused twenty times within four seconds, and the empty store stayed on the phone for good (GitHub's Mac, 2026-12-28).
@@ -288,8 +292,9 @@ import NexusCore
     /// Opened again while it was being emptied, a session lost its store, and with it the new sign-in; the next start would have removed it too (review of 2026-12-28).
     func testASessionOpenedAgainWhileItIsEmptiedStays() async throws {
         let real = WebStores.erase, empty = WebStores.empty; defer { WebStores.erase = real; WebStores.empty = empty }
-        let id = UUID(), before = WebStores.count; var erased: [UUID] = [], going = false, goOn = false
-        WebStores.erase = { erased.append($0) }; WebStores.empty = { await empty($0); going = true; while !goOn { try? await Task.sleep(for: .milliseconds(10)) } }
+        let id = UUID(), before = WebStores.count; var erased: [UUID] = [], going = false      // of this store: those of other tests may still be tried behind
+        var goOn = false
+        WebStores.erase = { if $0 == id { erased.append($0) } }; WebStores.empty = { await empty($0); going = true; while !goOn { try? await Task.sleep(for: .milliseconds(10)) } }
         let removing = Task { await WebStores.remove(id) }; await until(10, "emptied") { going }
         let again = WebStores.open(id); await again.httpCookieStore.setCookie(HTTPCookie(properties: [.name: "SESSinvented", .value: "new", .domain: "example.schoology.com", .path: "/"])!)
         goOn = true; let gone = await removing.value; XCTAssertFalse(gone); XCTAssertEqual(erased, []); XCTAssertTrue(WebStores.open(id) === again); XCTAssertEqual(WebStores.count, before + 1)
