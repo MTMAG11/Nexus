@@ -1,10 +1,10 @@
-// What makes the presets look different beyond colour: shapes, surfaces, type treatments and how a course without a
+// What makes the presets look different beyond color: shapes, surfaces, type treatments and how a course without a
 // picture is drawn. One stylesheet, chosen by the data-nx-skin name on the themed element; a theme file picks a name and
-// cannot add rules. Only theme variables and course colours are used, so what you change still applies.
+// cannot add rules. Only theme variables and course colors are used, so what you change still applies.
 (function (root) {
   'use strict';
   const S = (name, rules) => rules.replace(/&/g, `.nx[data-nx-skin=${name}]`);
-  // Course cards, the course header and the miniature previews all share these treatments of the course colour.
+  // Course cards, the course header and the miniature previews all share these treatments of the course color.
   const cover = (name, style, extra = '') => `.nx[data-nx-skin=${name}] .cover:not(.img):not(.art),.nx[data-nx-skin=${name}] .cheader .banner:not(.img),.nx [data-nx-skin=${name}] .m-cover{${style}}${extra.replace(/&/g, `.nx[data-nx-skin=${name}]`)}`;
   const ON_SURFACE = 'color:var(--nx-text)!important';
 
@@ -30,7 +30,7 @@
 & .card>h2:first-child{margin:calc(-16px*var(--s)) calc(-16px*var(--s)) 10px;padding:3px 10px;border-bottom:2px solid var(--nx-border);background:repeating-linear-gradient(0deg,var(--nx-surface2) 0 2px,var(--nx-surface) 2px 4px);font-size:.95em}
 & .btn,& .chip{box-shadow:inset 1px 1px 0 #fff,inset -1px -1px 0 rgba(0,0,0,.4);background:var(--nx-surface2);border-color:var(--nx-border)}
 & .btn:active:not(:disabled){box-shadow:inset -1px -1px 0 #fff,inset 1px 1px 0 rgba(0,0,0,.4)}
-& .btn.quiet{box-shadow:none;background:none;text-decoration:underline}& .btn.primary,& .chip[aria-pressed=true]{background:var(--nx-accent)}
+& .btn.quiet{box-shadow:none;background:none;text-decoration:underline}& .views button[aria-pressed=true]{background:var(--nx-accent);color:var(--nx-on-accent)}& .views button[aria-pressed=true] .n{color:inherit}& .btn.primary,& .chip[aria-pressed=true]{background:var(--nx-accent);color:var(--nx-on-accent)}
 & input,& select,& textarea{box-shadow:inset 2px 2px 0 rgba(0,0,0,.2);background:#fffdf6}
 &[data-nx-base=dark] :is(input,select,textarea){background-color:var(--nx-bg)}&[data-nx-base=dark] :is(.btn,.chip):not(:active){box-shadow:inset 1px 1px 0 rgba(255,255,255,.28),inset -1px -1px 0 rgba(0,0,0,.5)}&[data-nx-base=dark] :is(.card,.ccard,.modal){box-shadow:3px 3px 0 rgba(0,0,0,.4)}
 & .tabs{border-bottom:2px solid var(--nx-border);gap:2px}& .tabs button{border:2px solid var(--nx-border);border-bottom:0;background:var(--nx-surface2);margin-bottom:0}
@@ -49,15 +49,15 @@
 & .coursestrip{padding:8px 12px}
 & .sechead{margin:0 -12px 4px;padding:3px 10px;border-bottom:2px solid var(--nx-border);background:repeating-linear-gradient(0deg,var(--nx-surface2) 0 2px,var(--nx-surface) 2px 4px)}
 & .sechead h2{background:var(--nx-surface);padding:0 8px;font-size:.95em}& .sechead .btn{background:var(--nx-surface);text-decoration:underline}
-& .dayline .blk,& .weekline .wk{border-radius:0;box-shadow:inset 0 0 0 2px var(--nx-border),inset 0 9px 0 var(--c);padding-top:13px}
-& .dayline .blk.plain{border:2px solid var(--nx-border);box-shadow:none}& .dayline .nowmark span{border-radius:0}
+& .weekline .wk{border-radius:0;box-shadow:inset 0 0 0 2px var(--nx-border),inset 0 9px 0 var(--c);padding-top:13px}
+& .dayline .nowmark span{border-radius:0}
 & .tick{border-radius:0;border:2px solid var(--nx-border);background:#fffdf6}&[data-nx-base=dark] .tick:not(:checked){background:var(--nx-bg)}
 & .settings .card,& .overview .card{background:var(--nx-surface);border:2px solid var(--nx-border);padding:16px}& .now .lead{border-left-width:10px}`),
     cover('retro', 'background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.22) 0 2px,transparent 2px 6px)!important;border-bottom:2px solid var(--nx-border)'),
 
     // ---- Terminal: a character-cell screen. One typeface everywhere (controls and navigation included), square corners, a
     // single line weight, panes titled in their top rule, [bracketed] controls, inverse video for selection and focus, a
-    // block cursor. Only theme variables and course colours are used, so what you change still applies.
+    // block cursor. Only theme variables and course colors are used, so what you change still applies.
     S('terminal', `&,& *{font-family:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace!important;font-variant-ligatures:none;border-radius:0!important;text-shadow:none!important}
 & input,& select,& textarea,& button{font:inherit;letter-spacing:inherit}
 & ::selection{background:var(--nx-accent);color:var(--nx-on-accent)}
@@ -95,8 +95,8 @@
 @media (prefers-reduced-motion:no-preference){& h1::after{animation:nxblink 1.1s steps(1) infinite}@keyframes nxblink{50%{opacity:0}}}`),
     S('terminal', `& .main h1,& .now h1,& h1{font-size:1.7em;font-weight:600}& .now .lead{border-left:0;padding-left:0}& .now .left b{font-weight:400}
 & .now{border-bottom:1px solid var(--nx-border);padding-bottom:12px}
-& .dayline .blk,& .weekline .wk{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 70%,transparent);background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 14%,transparent) 0 4px,transparent 4px 8px)}
-& .dayline .blk.cur{box-shadow:inset 0 0 0 2px var(--c);background:color-mix(in srgb,var(--c) 30%,transparent)}
+& .weekline .wk{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 70%,transparent);background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 14%,transparent) 0 4px,transparent 4px 8px)}
+
 & .sechead h2{text-transform:uppercase;letter-spacing:.14em;font-size:.82em}& .sechead,& .ledger .grp,& .graderail li{border-bottom:1px dashed var(--nx-border)}& .coursestrip{border-top:1px dashed var(--nx-border)}
 & .dot,& .wrow .meta .dot{border-radius:0;width:1ch;height:1em}
 & .cal .ev,& .cal .due{border-left-width:1ch}`),
@@ -113,8 +113,8 @@
     S('paper', `& .now h1,& h1{font-weight:600;letter-spacing:-.005em}& .now h1{font-size:3em}& .now .left b{font-weight:400}
 & .now{border-bottom:3px double var(--nx-text-muted);padding-bottom:16px}& .kicker{font-style:italic}
 & .now .lead{border-left:0;padding-left:0}
-& .dayline .blk,& .weekline .wk{border-radius:0;background:color-mix(in srgb,var(--c) 7%,var(--nx-surface));box-shadow:inset 3px 0 0 var(--c)}
-& .dayline .blk.cur{box-shadow:inset 3px 0 0 var(--c),0 0 0 1px var(--c)}
+& .weekline .wk{border-radius:0;background:color-mix(in srgb,var(--c) 7%,var(--nx-surface));box-shadow:inset 3px 0 0 var(--c)}
+
 & .sechead{border-bottom:3px double var(--nx-border)}& .sechead h2{font-variant:small-caps;letter-spacing:.08em;font-size:1.15em}
 & .ledger .grp,& .graderail li{border-bottom-style:dotted}& .ledger .grp>h3{font-style:italic}`),
     cover('paper', 'background-image:linear-gradient(rgba(251,246,234,.28),rgba(251,246,234,.28)),repeating-linear-gradient(0deg,transparent 0 17px,rgba(43,36,24,.22) 17px 18px)!important'),
@@ -126,8 +126,8 @@
 & .btn:not(.primary):not(.quiet){background:var(--nx-surface2);border-color:transparent}`),
     S('midnight', `& .main h1,& .now h1,& h1{font-weight:250;letter-spacing:-.02em}& .now h1{font-size:3.1em}& .now .left b{font-weight:200}
 & .now .lead{border-left-width:2px}
-& .dayline .blk,& .weekline .wk{background:none;box-shadow:inset 0 0 0 1px var(--nx-border),inset 0 2px 0 var(--c);border-radius:6px}
-& .dayline .blk.cur{box-shadow:inset 0 0 0 1px var(--c)}& .dayline .blk.plain{border-color:var(--nx-border)}
+& .weekline .wk{background:none;box-shadow:inset 0 0 0 1px var(--nx-border),inset 0 2px 0 var(--c);border-radius:6px}
+
 & .graderail .v{font-weight:400}& .sechead h2{font-weight:500;color:var(--nx-text-muted)}`),
     cover('midnight', 'background-color:var(--nx-bg)!important;background-image:linear-gradient(180deg,transparent 30%,color-mix(in srgb,var(--nx-course,var(--nx-accent)) 60%,var(--nx-bg)))!important;box-shadow:inset 0 -2px 0 var(--nx-course,var(--nx-accent))'),
 
@@ -166,7 +166,7 @@
 & .card>h2:first-child{border-bottom:1px solid var(--nx-border);padding-bottom:6px}
 & .side{border-right:1px solid var(--nx-border)}& .side a,& .side .navbtn{border-radius:0}
 & .side a[aria-current=page]{background:none;outline:1px solid var(--nx-accent);outline-offset:-3px;color:var(--nx-accent)}
-& .btn,& .chip{background:transparent;border-color:var(--nx-border)}& .btn.primary,& .chip[aria-pressed=true]{background:var(--nx-accent)}& .btn.quiet{border-color:transparent}
+& .btn,& .chip{background:transparent;border-color:var(--nx-border)}& .btn.primary,& .chip[aria-pressed=true]{background:var(--nx-accent);color:var(--nx-on-accent)}& .btn.quiet{border-color:transparent}
 & .list>li{border-top-style:dotted}& .ccard{border-color:var(--nx-border)}`),
     cover('blueprint', 'background-image:linear-gradient(rgba(255,255,255,.22) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.22) 1px,transparent 1px)!important;background-size:16px 16px!important;border-bottom:1px solid var(--nx-border)'),
 

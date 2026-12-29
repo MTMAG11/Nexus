@@ -9,13 +9,14 @@
   const SECTIONS = ['upcoming', 'overdue', 'recentGrades', 'courses', 'bookmarks', 'recent'];
   const PANELS = ['todo', 'week', 'grades', 'courses'];
   // Where the panels stand until the student moves one: [wide column, narrow column]. Courses First keeps the courses in the wide one.
-  const ARRANGED = { day: [['todo', 'courses'], ['week', 'grades']], courses: [['courses'], ['todo', 'week', 'grades']] };
+  const ARRANGED = { day: [['courses'], ['todo', 'week', 'grades']], courses: [['courses'], ['todo', 'week', 'grades']] };
 
   const DEFAULTS = Object.freeze({
     v: 1,
     onboarded: false,
     agreement: { v: 0, at: 0 },   // the explanation of what Nexus reads that was agreed to. 0: nothing is read (NexusUtil.agreement)
     modeChangedAt: 0,         // set whenever the student picks a mode, so a pick always takes effect, even after "Show original"
+    design: 15,               // which design the standard sizes belong to: 1.5.0 made the standard cover taller, and a standard one from before follows
     seenVersion: '',          // the version whose "What's new" the student has seen or dismissed (empty: not yet)
     onboardingStep: 0,        // where the welcome tour is; kept so changing a theme never restarts it
     enabled: true,            // master switch: off leaves Schoology exactly as the school made it
@@ -31,7 +32,7 @@
     features: { navigation: true, courseAppearance: true, assignments: true, search: true, bookmarks: true, notes: true, grades: true,
       gradeHistory: false, notifications: false, desk: false },
     deskShare: { grades: false },     // what is shown to Nexus Desk beyond done marks and looks. Off until the student turns it on.
-    dashboard: { layout: '', order: SECTIONS, hidden: [], density: 'comfortable', coverHeight: 112, off: [], defaultArt: '', showCodes: false, showGpa: false, showPeriod: true, cardDetail: 'next', arrange: {} },   // arrange: { day | courses: [[wide], [narrow]] }, only once a panel was moved
+    dashboard: { layout: '', order: SECTIONS, hidden: [], density: 'comfortable', coverHeight: 132, flip: false, off: [], defaultArt: '', showCodes: false, showGpa: false, showPeriod: true, cardDetail: 'next', arrange: {} },   // arrange: { day | courses: [[wide], [narrow]] }, only once a panel was moved
     voice: 'friendly',        // friendly | plain: whether Home opens with a sentence or with the date
     nav: { hidden: [], layout: 'full' },          // layout: full | compact | hidden. It changes nothing about the look.
     notifications: { hideValues: true },
@@ -40,7 +41,7 @@
     clashSeen: false,         // the note about another extension that also restyles Schoology was dismissed
     share: { theme: true, art: true },   // whether this browser follows, and is followed in, its theme and its courses' pictures; about this browser, so it never travels
     sync: { auto: true, index: true, timeZone: '' },   // auto: look for courses and recent work when Schoology opens; index: slowly read older materials in the background
-    images: { remote: false, animate: 'system', covers: 'everywhere' },   // remote: pictures from the internet are off until the student allows them
+    images: { speed: 1, remote: false, animate: 'system', covers: 'everywhere' },   // remote: pictures from the internet are off until the student allows them
     page: { rounded: true, zoom: 1, schoolLogo: false, schoolBar: false },   // how Schoology's own pages are dressed in Enhanced and Redesigned
     graph: { course: '', range: 'all', from: '', to: '', axis: 'auto', hidden: [] },   // how the grade history chart was last set
     disabledPages: [],        // page kinds where the student turned the redesign off
@@ -110,9 +111,10 @@
       // home panels you have switched off, and whether courses without a picture get artwork ('') or colour lines
       if (Array.isArray(s.dashboard.off)) out.dashboard.off = [...new Set(s.dashboard.off.filter((x) => PANELS.includes(x)))];
       if (U.isObject(s.dashboard.arrange)) for (const l of Object.keys(ARRANGED)) { const a = arranged(s.dashboard.arrange[l], l); if (a && JSON.stringify(a) !== JSON.stringify(ARRANGED[l])) out.dashboard.arrange[l] = a; }
+      if (s.dashboard.flip === true) out.dashboard.flip = true;
       if (s.dashboard.defaultArt === 'lines') out.dashboard.defaultArt = 'lines';
       if (['compact', 'comfortable'].includes(s.dashboard.density)) out.dashboard.density = s.dashboard.density;
-      if (Number.isFinite(s.dashboard.coverHeight)) out.dashboard.coverHeight = Math.min(320, Math.max(60, Math.round(s.dashboard.coverHeight)));
+      if (Number.isFinite(s.dashboard.coverHeight) && !(s.design !== 15 && s.dashboard.coverHeight === 112)) out.dashboard.coverHeight = Math.min(320, Math.max(60, Math.round(s.dashboard.coverHeight)));
       if (typeof s.dashboard.showCodes === 'boolean') out.dashboard.showCodes = s.dashboard.showCodes;
       if (typeof s.dashboard.showGpa === 'boolean') out.dashboard.showGpa = s.dashboard.showGpa;
       if (['next', 'tasks', 'none'].includes(s.dashboard.cardDetail)) out.dashboard.cardDetail = s.dashboard.cardDetail;
@@ -145,7 +147,7 @@
       if (typeof s.sync.timeZone === 'string' && /^[A-Za-z_]+(\/[A-Za-z0-9_+\-]+){1,2}$/.test(s.sync.timeZone)) { try { new Intl.DateTimeFormat('en-US', { timeZone: s.sync.timeZone }); out.sync.timeZone = s.sync.timeZone; } catch (_) { /* unknown zone */ } }
     }
     if (U.isObject(s.images)) {
-      out.images.remote = s.images.remote === true;
+      out.images.remote = s.images.remote === true; if ([0.5, 1.6].includes(s.images.speed)) out.images.speed = s.images.speed;
       if (['system', 'always', 'hover', 'never'].includes(s.images.animate)) out.images.animate = s.images.animate;
       if (['everywhere', 'dashboard'].includes(s.images.covers)) out.images.covers = s.images.covers;
     }

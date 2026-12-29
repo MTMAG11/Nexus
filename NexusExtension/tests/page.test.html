@@ -18,10 +18,10 @@ window.chrome = { storage: { local: area, onChanged: { addListener: (f) => liste
   runtime: { onMessage: { addListener: (f) => msgListeners.push(f), removeListener: (f) => { const i = msgListeners.indexOf(f); if (i >= 0) msgListeners.splice(i, 1); } }, getManifest: () => ({}), sendMessage: (message, cb) => { sent.push(message); if (message.type === 'nxSettings' && message.patch) setTimeout(() => area.set({ 'nx:settings': NexusSettings.merge(NexusSettings.sanitize(mem['nx:settings']), 'mode' in message.patch ? { ...message.patch, modeChangedAt: Date.now() } : message.patch) }), 0); cb && cb({ ok: true }); } } };
 globalThis.__nexusTestHost = 'school.schoology.com';
 </script>
-<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/art-themes.js"></script><script src="../src/core/worlds.js"></script><script src="../src/core/themes.js"></script>
+<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/art-themes.js"></script><script src="../src/core/live.js"></script><script src="../src/core/worlds.js"></script><script src="../src/core/themes.js"></script>
 <script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/art-list.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/looksync.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/zone-table.js"></script><script src="../src/core/zones.js"></script><script src="../src/core/search.js"></script>
-<script src="../src/ui/type.js"></script><script src="../src/ui/styles.js"></script><script src="../src/ui/skins.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-calendar.js"></script><script src="../src/ui/views-schedule.js"></script><script src="../src/ui/colorpicker.js"></script><script src="../src/ui/picture.js"></script><script src="../src/ui/views-cover.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/voice.js"></script><script src="../src/ui/views-today.js"></script><script src="../src/ui/views-tools.js"></script>
-<script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/views-library.js"></script><script src="../src/ui/views-studio.js"></script><script src="../src/ui/views-make.js"></script><script src="../src/ui/app-core.js"></script><script src="../src/page/recolor.js"></script><script src="../src/page/whatif.js"></script><script src="fixtures/grade-report.js"></script>
+<script src="../src/ui/type.js"></script><script src="../src/ui/styles.js"></script><script src="../src/ui/skins.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-calendar.js"></script><script src="../src/ui/views-schedule.js"></script><script src="../src/ui/colorpicker.js"></script><script src="../src/ui/picture.js"></script><script src="../src/ui/stage.js"></script><script src="../src/ui/art-popup.js"></script><script src="../src/ui/art-garden.js"></script><script src="../src/ui/art-glass.js"></script><script src="../src/ui/art-chart.js"></script><script src="../src/ui/art-print.js"></script><script src="../src/ui/art-marble.js"></script><script src="../src/ui/views-cover.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/voice.js"></script><script src="../src/ui/views-today.js"></script><script src="../src/ui/views-tools.js"></script>
+<script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/views-library.js"></script><script src="../src/ui/views-studio.js"></script><script src="../src/core/gallery.js"></script><script src="../src/ui/views-make.js"></script><script src="../src/ui/app-core.js"></script><script src="../src/page/recolor.js"></script><script src="../src/page/whatif.js"></script><script src="fixtures/grade-report.js"></script>
 <script>
 (async () => {
 const results = []; window.__results = results; let failures = 0;
@@ -122,13 +122,13 @@ for (const mode of ['classic', 'enhanced', 'redesigned']) {
   mem['nx:settings'] = NexusSettings.sanitize({ onboarded: false, mode }); globalThis.__nexusTestPath = '/course/20/materials'; await fresh();
   check(`${mode}: the welcome tour appears`, [ours().includes('nexus-ext-welcome'), /Welcome to Nexus/.test(shadowText('nexus-ext-welcome'))], [true, true]);
   byText(sroot('nexus-ext-welcome'), 'Agree and continue').click(); await wait(500);
-  check(`${mode}: progress is saved`, [NexusSettings.sanitize(mem['nx:settings']).onboardingStep, NexusSettings.sanitize(mem['nx:settings']).features.gradeHistory, /Choose your world/.test(shadowText('nexus-ext-welcome'))], [1, true, true]);
+  check(`${mode}: progress is saved`, [NexusSettings.sanitize(mem['nx:settings']).onboardingStep, NexusSettings.sanitize(mem['nx:settings']).features.gradeHistory, /Choose a theme/.test(shadowText('nexus-ext-welcome'))], [1, true, true]);
   const tiles = [...sroot('nexus-ext-welcome').querySelectorAll('button.lpick')];
   tiles.find((t) => /Hanami/.test(t.textContent)).click(); await wait(800);
-  check(`${mode}: choosing a theme keeps you on the same step`, [/Choose your world/.test(shadowText('nexus-ext-welcome')), NexusSettings.sanitize(mem['nx:settings']).themeId, NexusSettings.sanitize(mem['nx:settings']).onboardingStep], [true, 'hanami', 1]);
+  check(`${mode}: choosing a theme keeps you on the same step`, [/Choose a theme/.test(shadowText('nexus-ext-welcome')), NexusSettings.sanitize(mem['nx:settings']).themeId, NexusSettings.sanitize(mem['nx:settings']).onboardingStep], [true, 'hanami', 1]);
   check(`${mode}: the tour keeps being drawn in the chosen theme`, getComputedStyle(sroot('nexus-ext-welcome').querySelector('.nx')).getPropertyValue('--nx-bg').trim(), '#eaf3fa');
   await fresh();
-  check(`${mode}: reloading the page resumes the tour at the same step`, /Choose your world/.test(shadowText('nexus-ext-welcome')), true);
+  check(`${mode}: reloading the page resumes the tour at the same step`, /Choose a theme/.test(shadowText('nexus-ext-welcome')), true);
   byText(sroot('nexus-ext-welcome'), 'Skip').click(); await wait(600);
   check(`${mode}: skipping ends it for good`, [ours().includes('nexus-ext-welcome'), NexusSettings.sanitize(mem['nx:settings']).onboarded], [false, true]);
   await fresh();
@@ -184,19 +184,19 @@ check('Dark and Midnight are dark and are different from each other', [seen['nex
 check('the page body takes the theme background', [seen.midnight.body, seen['nexus-light'].body], ['rgb(0, 0, 0)', 'rgb(242, 242, 239)']);
 check('native white cards take the theme surface in a dark theme, and stay readable', [seen.midnight.card, seen['nexus-light'].card], ['rgb(10, 10, 14)', 'rgb(255, 255, 255)']);
 settings({ mode: 'enhanced', themeId: 'midnight' }); await apply();
-check('images are never recoloured or filtered', [getComputedStyle(document.getElementById('pic')).filter, document.getElementById('pic').hasAttribute('data-nx-bg')], ['none', false]);
+check('images are never recolored or filtered', [getComputedStyle(document.getElementById('pic')).filter, document.getElementById('pic').hasAttribute('data-nx-bg')], ['none', false]);
 check('Schoology’s own markup was not edited (only reversible attributes were added)', document.getElementById('schoology-content').outerHTML.replace(/ data-nx-(bg|fg|bd|flat|ink)="[^"]*"/g, '') === nativeBefore, true);
-const colourOf = (id) => getComputedStyle(document.getElementById(id)).color, dressed = (id) => { const c = getComputedStyle(document.getElementById(id)); return [c.backgroundColor, c.backgroundImage]; };
+const colorOf = (id) => getComputedStyle(document.getElementById(id)).color, dressed = (id) => { const c = getComputedStyle(document.getElementById(id)); return [c.backgroundColor, c.backgroundImage]; };
 // Seen on a real school, 2026-12-27: a column's hairline is a picture behind the whole page, so every post in a group stayed dark on dark.
-check('words beside a decorative hairline are readable', NexusRecolor.lum(NexusRecolor.parseColor(colourOf('post'))) > 0.5, true);
-check('a light band with shading takes the theme, and its title is readable', [...dressed('band'), NexusRecolor.lum(NexusRecolor.parseColor(colourOf('band-title'))) > 0.5], ['rgb(20, 20, 27)', 'none', true]);
-check('a shaded tab and the lower line of a row take the theme', [...dressed('tab'), NexusRecolor.lum(NexusRecolor.parseColor(colourOf('tab'))) > 0.5, NexusRecolor.lum(NexusRecolor.parseColor(getComputedStyle(document.getElementById('row')).borderBottomColor)) < 0.2], ['rgb(20, 20, 27)', 'none', true, true]);
-check('words on a photograph, and the photograph, stay as they are', [colourOf('on-photo'), dressed('photo')[1].startsWith('url(')], ['rgb(34, 34, 34)', true]);
+check('words beside a decorative hairline are readable', NexusRecolor.lum(NexusRecolor.parseColor(colorOf('post'))) > 0.5, true);
+check('a light band with shading takes the theme, and its title is readable', [...dressed('band'), NexusRecolor.lum(NexusRecolor.parseColor(colorOf('band-title'))) > 0.5], ['rgb(20, 20, 27)', 'none', true]);
+check('a shaded tab and the lower line of a row take the theme', [...dressed('tab'), NexusRecolor.lum(NexusRecolor.parseColor(colorOf('tab'))) > 0.5, NexusRecolor.lum(NexusRecolor.parseColor(getComputedStyle(document.getElementById('row')).borderBottomColor)) < 0.2], ['rgb(20, 20, 27)', 'none', true, true]);
+check('words on a photograph, and the photograph, stay as they are', [colorOf('on-photo'), dressed('photo')[1].startsWith('url(')], ['rgb(34, 34, 34)', true]);
 // Seen on a real school, 2026-12-27: the envelope and the bell in Schoology's header were dark grey on dark.
 const inked = (id, k = 'fill') => { const c = NexusRecolor.parseColor(getComputedStyle(document.getElementById(id))[k]); return !!c && NexusRecolor.lum(c) > 0.3; };
 check('the dark lines of a small icon are drawn in light', [inked('ink-dark'), inked('ink-line', 'stroke'), getComputedStyle(document.getElementById('ink-line')).fill], [true, true, 'none']);
 check('so is a drawing kept once and pointed at, which is how Schoology does it', [inked('ink-kept'), getComputedStyle(document.getElementById('ink-kept-blue')).fill], [true, 'rgb(6, 119, 186)']);
-check('an icon keeps its colours; masks and drawings are left alone', [getComputedStyle(document.getElementById('ink-blue')).fill, inked('ink-cut'), inked('ink-drawing')], ['rgb(6, 119, 186)', false, false]);
+check('an icon keeps its colors; masks and drawings are left alone', [getComputedStyle(document.getElementById('ink-blue')).fill, inked('ink-cut'), inked('ink-drawing')], ['rgb(6, 119, 186)', false, false]);
 settings({ mode: 'enhanced', themeId: 'nexus-light' }); await apply();
 check('on a light theme an icon stays dark', getComputedStyle(document.getElementById('ink-dark')).fill, 'rgb(51, 51, 51)');
 settings({ mode: 'enhanced', themeId: 'midnight' }); await apply();
@@ -238,18 +238,18 @@ check('quiz/test pages keep Schoology’s own screen untouched', [ours()], [[]])
 // ---- 8b. The side rail, the Activity tab and the quick appearance panel
 settings({ mode: 'redesigned', themeId: 'nexus-light' }); globalThis.__nexusTestPath = '/home'; await fresh();
 const rail = () => sroot('nexus-ext-rail');
-check('redesigned: a side rail with Activity, Make it yours and Original is shown, and the page makes room for it', [!!byText(rail(), 'Activity'), !!byText(rail(), 'Make it yours'), !!byText(rail(), 'Original'), html.hasAttribute('data-nexus-rail')], [true, true, true, true]);
+check('redesigned: a side rail with Activity, Customize and Original is shown, and the page makes room for it', [!!byText(rail(), 'Activity'), !!byText(rail(), 'Customize'), !!byText(rail(), 'Original'), html.hasAttribute('data-nexus-rail')], [true, true, true, true]);
 byText(rail(), 'Activity').click(); await wait(700);
 check('Activity shows Schoology’s own feed under the rail (workspace gone, nothing hidden)', [ours().includes('nexus-ext-workspace'), ours().includes('nexus-ext-rail'), hiddenCount(), location.hash.startsWith('#nexus/activity'), rail().querySelector('[aria-current=page]').textContent], [false, true, 0, true, 'Activity']);
 byText(rail(), 'Home').click(); await wait(700);
 check('the Home tab brings the home screen back', [ours().includes('nexus-ext-workspace'), hiddenCount() > 0], [true, true]);
 byText(rail(), 'Assignments').click(); await wait(500);
 check('the rail changes the open screen', [/Assignments/.test(shadowText('nexus-ext-workspace')), rail().querySelector('[aria-current=page]').textContent], [true, 'Assignments']);
-byText(rail(), 'Make it yours').click(); await wait(600);
-check('Make it yours opens the studio beside the screen you are on', [!!sroot('nexus-ext-workspace').querySelector('.mk'), /Assignments/.test(shadowText('nexus-ext-workspace'))], [true, true]);
-byText(sroot('nexus-ext-workspace').querySelector('.mk'), 'Close').click(); await wait(200);
+byText(rail(), 'Customize').click(); await wait(600);
+check('Customize opens under the screen you are on', [!!sroot('nexus-ext-workspace').querySelector('.mk'), /Assignments/.test(shadowText('nexus-ext-workspace'))], [true, true]);
+byText(sroot('nexus-ext-workspace').querySelector('.mk'), 'Cancel').click(); await wait(200);
 globalThis.__nexusTestPath = '/course/20/materials'; history.replaceState(null, '', location.pathname + location.search); await fresh();
-byText(rail(), 'Make it yours').click(); await wait(300);
+byText(rail(), 'Customize').click(); await wait(300);
 check('on one of Schoology’s own pages it opens a panel with the look and the worlds', [!!rail().querySelector('.lookpanel'), rail().querySelectorAll('.lpick .lt-frame').length >= 30, !!byText(rail().querySelector('.lookpanel'), 'Enhanced')], [true, true, true]);
 { const g = rail().querySelector('.lgrid.mini'); check('the theme that is on is in sight when the panel opens', (() => { const a = g.querySelector('[aria-pressed=true]').getBoundingClientRect(), b = g.getBoundingClientRect(); return a.top >= b.top - 2 && a.bottom <= b.bottom + 2; })(), true); globalThis.__top = g.scrollTop; }
 rail().querySelector('.lpick[aria-label="Theme Nexus Midnight"]').click(); await wait(800);
@@ -262,11 +262,11 @@ settings({ mode: 'redesigned' }); globalThis.__nexusTestPath = '/home'; await fr
 const bar = () => document.getElementById('nexus-ext-rail');
 const layout = async (v) => { settings({ mode: 'redesigned', nav: { layout: v } }); await apply(); };
 await layout('compact');
-check('compact rail: narrower, with every destination still named', [bar().style.width, html.getAttribute('data-nexus-rail'), !!byText(rail(), 'Assignments'), !!byText(rail(), 'Make it yours')], ['52px', 'compact', true, true]);
+check('compact rail: narrower, with every destination still named', [bar().style.width, html.getAttribute('data-nexus-rail'), !!byText(rail(), 'Assignments'), !!byText(rail(), 'Customize')], ['52px', 'compact', true, true]);
 await layout('hidden');
 check('hidden rail: no page margin, one Nexus menu button', [html.hasAttribute('data-nexus-rail'), rail().querySelectorAll('button,a').length, !!byText(rail(), '☰ Nexus'), ours().includes('nexus-ext-workspace')], [false, 1, true, true]);
 byText(rail(), '☰ Nexus').click(); await wait(200);
-check('the button opens every destination', ['Home', 'Assignments', 'Grades', 'Calendar', 'Settings', 'Make it yours', 'Original'].every((t) => !!byText(rail(), t)), true);
+check('the button opens every destination', ['Home', 'Assignments', 'Grades', 'Calendar', 'Settings', 'Customize', 'Original'].every((t) => !!byText(rail(), t)), true);
 window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await wait(200);
 check('Escape closes it again', rail().querySelectorAll('button,a').length, 1);
 await layout('full');
@@ -339,7 +339,7 @@ check('every data-changing message names the account of this tab', sent.filter((
   const wrap = document.createElement('div'); wrap.id = 'wi-report'; wrap.innerHTML = GradeReportFixture.page().replace(/^[\s\S]*?(<div class="gradebook-container">)/, '$1');
   host.append(wrap);
   const rows = () => [...wrap.querySelectorAll('tr.report-row')];
-  const snap = () => { const c = wrap.cloneNode(true); c.querySelectorAll('[data-nx-wi=bar],[data-nx-wi=inspector]').forEach((n) => n.remove()); return c.innerHTML.replace(/ data-nx-(?:fg|bg|bd)="[^"]*"/g, ''); };   // the theme's own recolouring marks are not what-if's
+  const snap = () => { const c = wrap.cloneNode(true); c.querySelectorAll('[data-nx-wi=bar],[data-nx-wi=inspector]').forEach((n) => n.remove()); return c.innerHTML.replace(/ data-nx-(?:fg|bg|bd)="[^"]*"/g, ''); };   // the theme's own recoloring marks are not what-if's
   const before = snap();
   const q = (sel) => wrap.querySelector(sel);
   const typeIn = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };

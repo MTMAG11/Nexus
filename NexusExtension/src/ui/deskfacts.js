@@ -1,5 +1,5 @@
 // What Nexus Desk needs that only the dashboard can work out, because it depends on how the extension itself resolves things:
-// the official grade shown for each course (Schoology's report first, then a grade you typed), the colour a
+// the official grade shown for each course (Schoology's report first, then a grade you typed), the color a
 // course has when you have not chosen one, and the school's time zone. Pure reading of the loaded view; nothing is stored here.
 (function (root) {
   'use strict';
@@ -15,7 +15,7 @@
     return out;
   }
 
-  /** Each course's own colour. What it wears without a picture of its own is its world's, which every product works out for itself (Contracts/worlds.json). */
+  /** Each course's own color. What it wears without a picture of its own is its world's, which every product works out for itself (Contracts/worlds.json). */
   function defaults(ctx) {
     const out = {};
     for (const v of ctx.courseViews || []) {

@@ -2,6 +2,19 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## 1.5.0, 2026-12-30 (manifest 1.10.0), beta package for private testing, not released
+
+The package is recorded here once it is built from this commit.
+
+- **The approved design on every page:** Home, Courses, Assignments, Calendar, Grades, Search, Bookmarks, Settings, the first run, the popup, and Schoology's own pages. Lighter type, few boxes, names under the covers.
+- **Home says what is what:** "Today's schedule" above the line of the school day; "To do" with round ticks, stars, prioritized and overdue work and own tasks, and the week above it. The list can stand right, left, first or below.
+- **Customize** is a drawer under the page with nine parts: Themes, Colors, Fonts, Covers, Backgrounds, Cards, Navigation, Layout, Motion. Pointing at a theme shows it on the whole dashboard; undo, redo, surprise me, cancel and save.
+- **Six themes with living artwork**, 48 pictures drawn by the browser, no film files: Pop-up, Nocturne, Marbled, and new Overprint, Observatory and Stained Glass. They play while in sight; a pause button, speed, "when pointed at", "never" and Reduce Motion stop or slow them.
+- **The theme browser** shows pictures first, with search, filters and favorites, and loads as it is scrolled. It can take a second source of themes later; there is no server and nothing is fetched.
+- **Everything 1.4.50 could do is kept:** `docs/parity-1.5.0.md`, checked with the new `tests/e2e/parity.py`. Renamed: Make it yours is Customize, worlds are themes. An upgraded install keeps its theme, covers, layout and all data.
+- Fixed on the way: Grades could not be moved above the week; pressed buttons in Retro were hard to read; the cover editor showed animated covers as still.
+- Known: Desk and the phone do not know the six living themes and show Light in their place; the choice itself is not lost.
+
 ## 1.4.50, 2026-12-29 (manifest 1.9.50), beta package, not released
 
 Package: `beta-builds/Nexus-Extension-1.4.50-beta.zip` from commit `0b9c9e3`, 11,136,839 bytes (7.4 MB before: typefaces, new artwork, small copies of the films),

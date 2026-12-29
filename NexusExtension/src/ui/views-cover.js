@@ -99,11 +99,12 @@
       const src = srcOf(d.source);
       // Without a picture of its own the course wears its scene, and that is what the preview has to show.
       const scene = src ? '' : root.NexusViewsDashboard.artFor(ctx, { ...c, cover: '' });
-      const cover = h('div', { class: 'cover' + (src ? ' img' : scene ? ' art' : ''), style: { 'background-color': d.color || c.color, ...(scene ? { 'background-image': `url("${root.NexusMedia.card(scene, moves)}")` } : {}) } },
-        art(ctx, c, { src, style: d.style }), c.icon && !src && !scene ? h('span', { class: 'glyph', 'aria-hidden': 'true' }, c.icon) : null);
+      const ref = d.source.kind === 'library' ? d.source.id : d.source.kind === 'keep' ? (c.coverRef || '').replace(/^lib:/, '') : '', isLive = root.NexusPicture.isLive, live = isLive(ref) ? ref : isLive(scene) ? scene : '';
+      const cover = h('div', { class: 'cover' + (src ? ' img' : scene ? ' art' : ''), style: { 'background-color': d.color || c.color, ...(scene && !live ? { 'background-image': `url("${root.NexusMedia.card(scene, moves)}")` } : {}) } },
+        art(ctx, c, { src, live, style: d.style }), c.icon && !src && !scene ? h('span', { class: 'glyph', 'aria-hidden': 'true' }, c.icon) : null);
       for (const [n, v] of src ? [['tabindex', '0'], ['role', 'group'], ['aria-label', 'Drag to move the picture; arrow keys work too']] : [['tabindex', '-1'], ['role', 'group'], ['aria-label', 'Preview']]) preview.setAttribute(n, v);
       preview.classList.toggle('can', !!src);
-      root.NexusUtil.setChildren(preview, h('article', { class: 'ccard', style: { '--nx-course': d.color || c.color }, 'aria-label': 'Preview of ' + c.name }, cover, h('div', { class: 'cbody' }, h('h3', {}, c.name))));
+      root.NexusUtil.setChildren(preview, h('article', { class: 'ccard', style: { '--nx-course': d.color || c.color }, 'aria-label': 'Preview of ' + c.name }, cover, h('div', { class: 'cbody' }, h('h3', {}, c.name)))); if (root.NexusStage) root.NexusStage.adopt(preview);
     };
     const slide = (key, label, min, max, step) => h('label', { class: 'cslide' }, h('span', {}, label), h('input', { type: 'range', min, max, step, value: d.style[key], 'aria-label': label, on: { input: (e) => set({ [key]: Number(e.target.value) }) } }));
     const fileInput = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', style: { display: 'none' }, 'aria-label': 'Choose a picture file', on: { change: (e) => { const f = e.target.files[0]; if (f) loadFile(ctx, f); e.target.value = ''; } } });
@@ -128,8 +129,8 @@
       root.NexusUtil.setChildren(controls,
         has ? h('div', { class: 'cadjust' }, h('div', { class: 'seg', role: 'group', 'aria-label': 'How the picture fits' }, [['cover', 'Fill'], ['contain', 'Whole picture']].map(([f, t]) => k.chip(t, d.style.fit === f, () => { set({ fit: f }); refresh(); }))),
           slide('zoom', 'Zoom', 1, 3, 0.05), slide('brightness', 'Brightness', 0.4, 1.6, 0.05), slide('overlay', 'Shade', 0, 0.7, 0.05)) : null,
-        h('div', { class: 'swatches', role: 'group', 'aria-label': 'Course colour' }, COLORS.map((col) => h('button', { type: 'button', class: 'swatch-btn', style: { background: col }, 'aria-label': 'Colour ' + col, 'aria-pressed': String(d.color === col), on: { click: () => { d.color = col; refresh(); } } })),
-          root.NexusColorPicker.field(k, { value: COLORS.includes(d.color) ? '' : d.color, fallback: c.color, label: 'Custom course colour', presets: COLORS, recent: (ctx.settings.courseColors || {}).recent || [],
+        h('div', { class: 'swatches', role: 'group', 'aria-label': 'Course color' }, COLORS.map((col) => h('button', { type: 'button', class: 'swatch-btn', style: { background: col }, 'aria-label': 'Color ' + col, 'aria-pressed': String(d.color === col), on: { click: () => { d.color = col; refresh(); } } })),
+          root.NexusColorPicker.field(k, { value: COLORS.includes(d.color) ? '' : d.color, fallback: c.color, label: 'Custom course color', presets: COLORS, recent: (ctx.settings.courseColors || {}).recent || [],
             onLive: (hex) => { if (hex) { d.color = hex; drawPreview(); } }, onApply: (hex) => { d.color = hex; refresh(); }, onReset: () => { d.color = ''; refresh(); },
             onRemember: (list) => ctx.act.settings({ courseColors: { recent: list } }) })),
         d.status ? h('p', { class: 'small', role: 'status' }, d.status) : null,
@@ -137,7 +138,7 @@
         d.source.kind === 'keep' && c.coverBlocked ? h('p', { class: 'small muted' }, note(c)) : null);
       root.NexusUtil.setChildren(foot,
         h('div', { class: 'row' }, has ? btn('Remove picture', () => { d.source = { kind: 'clear' }; d.error = ''; d.status = ''; refresh(); }, { kind: 'quiet' }) : null,
-          btn('Reset', () => { d.source = { kind: 'clear' }; d.style = I().sanitizeStyle(); d.color = ''; d.error = ''; d.status = ''; refresh(); }, { kind: 'quiet', aria: 'Reset: no picture, no adjustments, the default colour' })),
+          btn('Reset', () => { d.source = { kind: 'clear' }; d.style = I().sanitizeStyle(); d.color = ''; d.error = ''; d.status = ''; refresh(); }, { kind: 'quiet', aria: 'Reset: no picture, no adjustments, the default color' })),
         h('div', { class: 'row' }, btn('Cancel', () => close(ctx)), btn(d.applying ? 'Saving…' : 'Save', () => save(ctx, c), { kind: 'primary', disabled: d.applying || d.busy })));
     };
     const choose = (source) => { d.token++; d.busy = false; d.source = source; d.error = ''; d.help = ''; d.status = ''; refresh(); };

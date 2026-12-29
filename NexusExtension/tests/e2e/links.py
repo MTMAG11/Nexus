@@ -94,8 +94,8 @@ try:
     check('the dashboard panel shows the same GPA', gpa and gpa != '—' and gpa in panel(app), (gpa, panel(app)))
     for width, name in ((1440, 'wide'), (900, 'narrow')):
         c.send('Emulation.setDeviceMetricsOverride', {'width': width, 'height': 900, 'deviceScaleFactor': 1, 'mobile': False}, app); time.sleep(0.8)
-        box = json.loads(c.ev(app, "(()=>{const p=document.querySelector('.gpapanel').getBoundingClientRect(),g=document.querySelector('.cgrid').getBoundingClientRect(),t=document.querySelector('.todo').getBoundingClientRect();return JSON.stringify({clear:p.right<=g.left||p.left>=g.right||p.top>=g.bottom||p.bottom<=g.top,todo:p.bottom<=t.top,fits:p.right<=innerWidth})})()"))
-        check('at %d wide the panel sits above To do, clear of the course cards' % width, box['clear'] and box['todo'] and box['fits'], box)
+        box = json.loads(c.ev(app, "(()=>{const p=document.querySelector('.gpapanel').getBoundingClientRect(),g=document.querySelector('.cgrid').getBoundingClientRect(),t=document.querySelector('.todo').getBoundingClientRect();return JSON.stringify({clear:p.right<=g.left||p.left>=g.right||p.top>=g.bottom||p.bottom<=g.top,todo:p.top>=t.bottom,fits:p.right<=innerWidth})})()"))
+        check('at %d wide the panel stands after To do, clear of the course cards' % width, box['clear'] and box['todo'] and box['fits'], box)
         c.shot(app, '%s/dashboard-gpa-%s.png' % (OUT, name))
 finally:
     c.close(); srv.shutdown()

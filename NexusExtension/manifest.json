@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Nexus Extension",
   "description": "Grades, assignments, notes and a customizable look for Schoology. Kept in your browser; shared only with devices you connect.",
-  "version": "1.9.50",
-  "version_name": "1.4.50",
+  "version": "1.10.0",
+  "version_name": "1.5.0",
   "minimum_chrome_version": "116",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAt19w0GkYM5qWOZ3x/tHzt/fLWergmZt+GiXMMGEDdYAP3fb3rjgX1TlliDOqeiDhosTSxcKxyQf3vLGxSGUfFnO9qvW7ldoHfW+ENx0Mp2DjB6r4N5FIR+tcnAUiNnQvz7DVKqoTfjsMqdDRnMe59LARIWn8Vl4BrIFj+xxnRjJlrPfFz0X38djzbXW3EUKSfE4ZHdPZFoy9yOREDCGHacyqNrDsXlWWdzyI/sHiDXRaW2qyYEn2y1SnEPprDhO3mFQh2122p+BY4q+P/KrIR5izvF5Q+yulynW38Uv2+QRAkoUlTP7t/u5KFtNvDyRwqpiBbIuk7kVau9OmE29jnQIDAQAB",
   "permissions": [
@@ -45,6 +45,7 @@
       "js": [
         "src/core/grades.js",
         "src/core/art-themes.js",
+        "src/core/live.js",
         "src/core/worlds.js",
         "src/core/themes.js",
         "src/core/settings.js",
@@ -79,6 +80,22 @@
         "https://*.schoology.com/home*"
       ],
       "js": [
+        "src/ui/stage.js",
+        "src/ui/art-popup.js",
+        "src/ui/art-garden.js",
+        "src/ui/art-glass.js",
+        "src/ui/art-chart.js",
+        "src/ui/art-print.js",
+        "src/ui/art-marble.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.schoology.com/",
+        "https://*.schoology.com/home*"
+      ],
+      "js": [
         "src/core/gpa.js",
         "src/core/insights.js",
         "src/core/zone-table.js",
@@ -98,7 +115,7 @@
         "src/ui/views-settings.js",
         "src/ui/views-library.js",
         "src/ui/views-studio.js",
-        "src/ui/views-make.js",
+        "src/core/gallery.js", "src/ui/views-make.js",
         "src/ui/app-core.js"
       ],
       "run_at": "document_idle"

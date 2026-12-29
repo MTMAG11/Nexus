@@ -77,6 +77,7 @@ PRESS = r"""(async (views) => {
       await wait(12);
       const w = document.getElementById('nexus-ext-workspace'); const at = view + (params.tab ? '/' + params.tab : '') + ' › ' + name;
       if (errors.length) out.push([innerWidth, at, 'press error', errors.join(' | ').slice(0, 300)]);
+      if (!w && /Turn all Schoology changes off/.test(e.parentElement?.textContent || '')) { await back(); for (let n = 0; n < 60 && !document.getElementById('nexus-ext-workspace'); n++) await wait(25); continue; }      // what that switch is for
       if (!w) { out.push([innerWidth, at, 'press lost the screen', '']); return { out, pressed }; }
       if (/This screen could not be drawn/.test(root().textContent)) out.push([innerWidth, at, 'press error box', root().querySelector('.errorbox').textContent.slice(0, 200)]);
     }

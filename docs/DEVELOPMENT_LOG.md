@@ -1067,4 +1067,13 @@ Prompt: "I want genuinely beautiful, detailed, smoothly animated artwork with pe
 - **Customize:** Themes, Colors, Fonts, Covers, Backgrounds, Cards, Navigation, Layout, Motion, each changeable alone; drawer resizes; search, filters, favorites; pointing at a card shows it on the page.
 - **Checked:** 60 frames a second in headless Chrome with the real graphics chip for the three themes; undo and redo through every kind of change, cancel, save, search, favorites, uploads; contrast at least 4.5 to 1 in nine colour sets on plain grounds; 1470, 1024 and 640 px; reduced motion starts paused.
 - **Not checked or made:** battery use over a school day, older computers, contrast over a student's own picture or colours, other pages, real data. No product was changed.
+- Owner feedback: "Approved. This is the visual direction I want for Nexus. Preserve it and begin integrating it into the actual extension."
+
+### 2026-12-30, Extension 1.5.0 beta: the approved design on every page   (agent: Claude Code, Claude Opus 5.6)
+Prompt: "Approved. [...] begin integrating it into the actual extension. [...] Don't sacrifice existing functionality to achieve a cleaner interface. [...] Full feature parity is mandatory." (shortened)
+- **Made:** the design on every page, the Customize drawer, the gallery, six themes with living artwork (three new), a parity checklist written first and a script that compares every control of two versions.
+- **Found by looking and measuring:** a first Home in Nocturne took 6.4 s to draw, longer than the page waits, so Schoology showed instead; blur is now done once on a finished picture (about 0.1 s). Living pictures were blank in the cover picker. Contrast of quiet buttons was 4.2 to 1 in fourteen themes. All fixed.
+- **Learned:** Desk and `kit.js` recognize a problem by its sentence ("no list Nexus recognises"): never change the spelling of a stored message.
+- **Decided:** interface words in American English. The four older arrangements became one choice, where To do stands. Native products unchanged; living themes left out of `Contracts/`.
+- **Not checked:** the owner's own Chrome and data, a real school's pages, battery over a school day, older computers.
 - Owner feedback: none recorded yet.

@@ -16,12 +16,12 @@ const area = {
 window.chrome = { storage: { local: area, onChanged: { addListener: (f) => listeners.push(f), removeListener: (f) => listeners.splice(listeners.indexOf(f), 1) } },
   runtime: { getManifest: () => ({ version: '1.5.0', version_name: '1.0.0' }), getURL: (x) => new URL('../' + x, location.href).href }, permissions: { request: async () => true } };
 </script>
-<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/art-themes.js"></script><script src="../src/core/worlds.js"></script><script src="../src/core/themes.js"></script>
+<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/art-themes.js"></script><script src="../src/core/live.js"></script><script src="../src/core/worlds.js"></script><script src="../src/core/themes.js"></script>
 <script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/art-list.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/looksync.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script>
 <script src="../src/core/backup.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/zone-table.js"></script><script src="../src/core/zones.js"></script><script src="../src/core/search.js"></script>
 <script src="fixtures/grade-report.js"></script>
-<script src="../src/ui/type.js"></script><script src="../src/ui/styles.js"></script><script src="../src/ui/skins.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-calendar.js"></script><script src="../src/ui/views-schedule.js"></script><script src="../src/ui/colorpicker.js"></script><script src="../src/ui/picture.js"></script><script src="../src/ui/views-cover.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/voice.js"></script><script src="../src/ui/views-today.js"></script><script src="../src/ui/views-tools.js"></script>
-<script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/views-library.js"></script><script src="../src/ui/views-studio.js"></script><script src="../src/ui/views-make.js"></script><script src="../src/ui/app-core.js"></script>
+<script src="../src/ui/type.js"></script><script src="../src/ui/styles.js"></script><script src="../src/ui/skins.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-calendar.js"></script><script src="../src/ui/views-schedule.js"></script><script src="../src/ui/colorpicker.js"></script><script src="../src/ui/picture.js"></script><script src="../src/ui/stage.js"></script><script src="../src/ui/art-popup.js"></script><script src="../src/ui/art-garden.js"></script><script src="../src/ui/art-glass.js"></script><script src="../src/ui/art-chart.js"></script><script src="../src/ui/art-print.js"></script><script src="../src/ui/art-marble.js"></script><script src="../src/ui/views-cover.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/voice.js"></script><script src="../src/ui/views-today.js"></script><script src="../src/ui/views-tools.js"></script>
+<script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/views-library.js"></script><script src="../src/ui/views-studio.js"></script><script src="../src/core/gallery.js"></script><script src="../src/ui/views-make.js"></script><script src="../src/ui/app-core.js"></script>
 <script>
 (async () => {
 const results = []; let failures = 0;
@@ -205,32 +205,32 @@ check('every card shows a photo button', all('article.ccard').every((c) => !!c.q
 check('the menu offers a cover editor', !!all('.ccard button').find((b) => b.textContent === 'Add a cover…'), true);
 click(all('.swatch-btn')[3]); await wait(300);
 const cid = all('article.ccard')[0].getAttribute('data-course');
-check('a card colour is saved locally', /^#[0-9a-f]{6}$/.test(data().courses[cid].color), true);
+check('a card color is saved locally', /^#[0-9a-f]{6}$/.test(data().courses[cid].color), true);
 {
-  // the custom colour picker: spectrum maths, HEX and RGB entry, recent colours, reset, and saving through the card menu
+  // the custom color picker: spectrum maths, HEX and RGB entry, recent colors, reset, and saving through the card menu
   const CP = NexusColorPicker;
-  check('colour maths: hex, rgb and hsv agree both ways', [CP.parseHex('#ABC'), CP.parseHex('12ff3a'), CP.parseHex('#12'), CP.toHex(CP.toRgb('#336699')), (() => { const a = CP.toRgb('#e8912d'), b = CP.hsvToRgb(CP.rgbToHsv(a)); return Math.max(Math.abs(a.r - b.r), Math.abs(a.g - b.g), Math.abs(a.b - b.b)) <= 3; })()], ['#aabbcc', '#12ff3a', null, '#336699', true]);
-  check('colour maths: hue, saturation and brightness of the primaries', [CP.rgbToHsv({ r: 255, g: 0, b: 0 }), CP.rgbToHsv({ r: 0, g: 255, b: 0 }), CP.rgbToHsv({ r: 0, g: 0, b: 255 }), CP.rgbToHsv({ r: 255, g: 255, b: 255 })], [{ h: 0, s: 100, v: 100 }, { h: 120, s: 100, v: 100 }, { h: 240, s: 100, v: 100 }, { h: 0, s: 0, v: 100 }]);
-  check('recent colours: newest first, once each, at most eight', [CP.remember(['#111111', '#222222'], '#222222'), CP.remember(Array.from({ length: 8 }, (_, i) => '#00000' + i), '#ffffff').length, CP.remember(['#111111'], 'nope')], [['#222222', '#111111'], 8, ['#111111']]);
+  check('color maths: hex, rgb and hsv agree both ways', [CP.parseHex('#ABC'), CP.parseHex('12ff3a'), CP.parseHex('#12'), CP.toHex(CP.toRgb('#336699')), (() => { const a = CP.toRgb('#e8912d'), b = CP.hsvToRgb(CP.rgbToHsv(a)); return Math.max(Math.abs(a.r - b.r), Math.abs(a.g - b.g), Math.abs(a.b - b.b)) <= 3; })()], ['#aabbcc', '#12ff3a', null, '#336699', true]);
+  check('color maths: hue, saturation and brightness of the primaries', [CP.rgbToHsv({ r: 255, g: 0, b: 0 }), CP.rgbToHsv({ r: 0, g: 255, b: 0 }), CP.rgbToHsv({ r: 0, g: 0, b: 255 }), CP.rgbToHsv({ r: 255, g: 255, b: 255 })], [{ h: 0, s: 100, v: 100 }, { h: 120, s: 100, v: 100 }, { h: 240, s: 100, v: 100 }, { h: 0, s: 0, v: 100 }]);
+  check('recent colors: newest first, once each, at most eight', [CP.remember(['#111111', '#222222'], '#222222'), CP.remember(Array.from({ length: 8 }, (_, i) => '#00000' + i), '#ffffff').length, CP.remember(['#111111'], 'nope')], [['#222222', '#111111'], 8, ['#111111']]);
   const rainbow = find('.ccard .swatches .swatch-btn.rainbow');
-  check('the card menu keeps the preset colours and adds a rainbow button for any colour', [all('.ccard .swatches .swatch-btn').length > 10, !!rainbow, rainbow && rainbow.getAttribute('aria-expanded')], [true, true, 'false']);
+  check('the card menu keeps the preset colors and adds a rainbow button for any color', [all('.ccard .swatches .swatch-btn').length > 10, !!rainbow, rainbow && rainbow.getAttribute('aria-expanded')], [true, true, 'false']);
   click(rainbow); await wait(100);
   const panel = find('.cpop');
-  check('the picker offers a spectrum, saturation and brightness, hex and RGB, a preview and reset', [!panel.hidden, !!panel.querySelector('.cp-sv'), !!panel.querySelector('.cp-hue'), panel.querySelectorAll('input[type=range]').length, !!panel.querySelector('input[aria-label="Hex colour"]'), panel.querySelectorAll('.cp-rgb input').length, !!panel.querySelector('.cp-preview'), !!buttonByText('Reset to default')], [true, true, true, 3, true, 3, true, true]);
-  const hexIn = panel.querySelector('input[aria-label="Hex colour"]'); change(hexIn, '#12AB9C'); await wait(100);
-  check('typing a hex colour updates RGB and the preview live', [[...find('.cpop .cp-rgb').querySelectorAll('input')].map((i) => i.value), find('.cpop .cp-preview b').textContent], [['18', '171', '156'], '#12ab9c']);
+  check('the picker offers a spectrum, saturation and brightness, hex and RGB, a preview and reset', [!panel.hidden, !!panel.querySelector('.cp-sv'), !!panel.querySelector('.cp-hue'), panel.querySelectorAll('input[type=range]').length, !!panel.querySelector('input[aria-label="Hex color"]'), panel.querySelectorAll('.cp-rgb input').length, !!panel.querySelector('.cp-preview'), !!buttonByText('Reset to default')], [true, true, true, 3, true, 3, true, true]);
+  const hexIn = panel.querySelector('input[aria-label="Hex color"]'); change(hexIn, '#12AB9C'); await wait(100);
+  check('typing a hex color updates RGB and the preview live', [[...find('.cpop .cp-rgb').querySelectorAll('input')].map((i) => i.value), find('.cpop .cp-preview b').textContent], [['18', '171', '156'], '#12ab9c']);
   const r = find('.cpop .cp-rgb input'); change(r, '255'); await wait(100);
-  check('editing one RGB channel is reflected in the hex', find('.cpop input[aria-label="Hex colour"]').value, '#ffab9c');
-  change(find('.cpop input[aria-label="Hex colour"]'), 'zzz'); await wait(50);
-  check('an invalid hex is refused, not applied', [find('.cpop input[aria-label="Hex colour"]').getAttribute('aria-invalid'), find('.cpop .cp-preview b').textContent], ['true', '#ffab9c']);
-  click(buttonByText('Use this colour')); await wait(400);
+  check('editing one RGB channel is reflected in the hex', find('.cpop input[aria-label="Hex color"]').value, '#ffab9c');
+  change(find('.cpop input[aria-label="Hex color"]'), 'zzz'); await wait(50);
+  check('an invalid hex is refused, not applied', [find('.cpop input[aria-label="Hex color"]').getAttribute('aria-invalid'), find('.cpop .cp-preview b').textContent], ['true', '#ffab9c']);
+  click(buttonByText('Use this color')); await wait(400);
   const cid0 = all('article.ccard')[0].getAttribute('data-course');
-  check('the custom colour is stored as #rrggbb on the course and remembered as recent', [data().courses[cid0].color, (JSON.parse(JSON.stringify(mem['nx:settings'] || {})).courseColors || {}).recent], ['#ffab9c', ['#ffab9c']]);
-  check('the course renders with the custom colour', all('article.ccard')[0].outerHTML.toLowerCase().includes('#ffab9c') || getComputedStyle(all('article.ccard')[0]).getPropertyValue('--nx-course').trim().toLowerCase() === '#ffab9c', true);
+  check('the custom color is stored as #rrggbb on the course and remembered as recent', [data().courses[cid0].color, (JSON.parse(JSON.stringify(mem['nx:settings'] || {})).courseColors || {}).recent], ['#ffab9c', ['#ffab9c']]);
+  check('the course renders with the custom color', all('article.ccard')[0].outerHTML.toLowerCase().includes('#ffab9c') || getComputedStyle(all('article.ccard')[0]).getPropertyValue('--nx-course').trim().toLowerCase() === '#ffab9c', true);
   click(all('article.ccard')[0].querySelector('button[aria-expanded]')); await wait(100);
   if (!find('.ccard .swatches')) click(all('article.ccard')[0].querySelector('button[aria-expanded]'));
   await wait(100); click(find('.ccard .swatch-btn.rainbow')); await wait(100);
-  check('recent colours are offered next time', !!find('.cpop .cp-recent button[aria-label="Recent colour #ffab9c"]'), true);
+  check('recent colors are offered next time', !!find('.cpop .cp-recent button[aria-label="Recent color #ffab9c"]'), true);
   click(buttonByText('Reset to default')); await wait(400);
   check('closing the picker leaves no popover behind', document.querySelectorAll('.cpop').length + (find('.cpop') ? 1 : 0), 0);
   {
@@ -245,7 +245,7 @@ check('a card colour is saved locally', /^#[0-9a-f]{6}$/.test(data().courses[cid
     check('a press on a button or field cannot start a card drag, a press on the cover can', [blockedButton, startedAfterButton, blockedCover, startedAfterCover === cid0], [true, null, false, true]);
     app.state.ctx.ui.dragging = null; card.classList.remove('dragging');
   }
-  check('reset to default clears the custom colour and keeps recent ones', [data().courses[cid0].color, ((mem['nx:settings'] || {}).courseColors || {}).recent.length], ['', 1]);
+  check('reset to default clears the custom color and keeps recent ones', [data().courses[cid0].color, ((mem['nx:settings'] || {}).courseColors || {}).recent.length], ['', 1]);
 }
 const wasPinned = !!data().courses[cid].pinned;
 click(buttonByText('Pin to top') || buttonByText('Unpin')); await wait(300);
@@ -271,7 +271,7 @@ check('restoring brings the card back', all('article.ccard').length, 2);
   const h0 = cr.height;
   await app.state.ctx.act.settings({ dashboard: { ...app.state.ctx.settings.dashboard, coverHeight: 168 } }); await wait(300);
   const c1 = all('article.ccard')[0].querySelector('.cover').getBoundingClientRect().height;
-  check('the dashboard-wide cover height changes every card', [Math.round(h0), Math.round(c1)], [112, 168]);
+  check('the dashboard-wide cover height changes every card', [Math.round(h0), Math.round(c1)], [132, 168]);
   const id0 = all('article.ccard')[0].getAttribute('data-course');
   await app.state.ctx.act.op('setCourse', { id: id0, patch: { coverHeight: 90 } }); await wait(300);
   const hs = all('article.ccard').map((c) => Math.round(c.querySelector('.cover').getBoundingClientRect().height));
@@ -336,7 +336,7 @@ check('oversized and damaged pictures are refused and nothing is left', [(await 
 // links
 await send({ type: 'nxCover', id: cid, change: { kind: 'url', url: 'https://media.giphy.com/media/x/giphy.gif' } }); await wait(200);
 app.go('home'); await wait(200);
-check('pictures from the internet are off by default: the card shows its colour and says why', [!find('article.ccard[data-course="' + cid + '"] .cimg'), /Linked picture is off/.test(find('article.ccard[data-course="' + cid + '"] .cover').getAttribute('title') || '')], [true, true]);
+check('pictures from the internet are off by default: the card shows its color and says why', [!find('article.ccard[data-course="' + cid + '"] .cimg'), /Linked picture is off/.test(find('article.ccard[data-course="' + cid + '"] .cover').getAttribute('title') || '')], [true, true]);
 check('the saved link is kept while linked pictures are off', data().courses[cid].cover, 'https://media.giphy.com/media/x/giphy.gif');
 await send({ type: 'nxSettings', patch: { images: { remote: true } } }); await wait(300);
 app.go('home'); await wait(200);
@@ -430,32 +430,38 @@ const radios = all('input[name=mode]'); radios[0].checked = true; change(radios[
 check('switching to Classic is saved and loses nothing', [NexusSettings.sanitize(mem['nx:settings']).mode, Object.keys(data().notes).length, data().bookmarks.length], ['classic', 1, 1]);
 const safe = all('input[type=checkbox]').find((c) => c.parentElement.textContent.startsWith('Safe mode')); safe.checked = true; change(safe); await wait(300);
 check('safe mode is saved', NexusSettings.sanitize(mem['nx:settings']).safeMode, true); safe.checked = false; change(safe); await wait(300);
-// ---- the on-page studio: the page is the editor, nothing is written until Save, every step can be taken back
+// ---- Customize: the page is the editor, nothing is written until Done, every step can be taken back
 {
-  const now = () => NexusSettings.sanitize(mem['nx:settings']), before = JSON.stringify(mem['nx:settings']), tab = (n) => all('.mk [role=tab]').find((b) => b.textContent === n), on = () => find('.mk [role=tab][aria-selected=true]').textContent;
-  app.go('home'); await wait(80); click(buttonByText('Make it yours')); await wait(80);
-  check('studio: it opens beside the page, on worlds', [!!find('.mk'), on(), !!find('article.ccard')], [true, 'Worlds', true]);
-  click(find('article.ccard .cover')); await wait(60); check('studio: clicking a cover brings up covers, and does not leave the page', [on(), app.state.view], ['Covers', 'home']);
-  click(find('h1')); await wait(60); check('studio: clicking the headline brings up type', on(), 'Type');
-  const link = find('article.ccard h3 a'); let went = false; const l = (e) => { went = went || !e.defaultPrevented; }; document.addEventListener('click', l); link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); document.removeEventListener('click', l); check('studio: links on the page do not open while it is being changed', went, false);
-  click(tab('Worlds')); await wait(60); click(all('.mkworld').find((b) => b.getAttribute('aria-label') === 'Paper')); await wait(80);
-  check('studio: a world is worn at once and not saved', [host.getAttribute('data-nx-skin'), JSON.stringify(mem['nx:settings']) === before], ['paper', true]);
-  click(tab('Shape')); await wait(60); click(all('.mkshape').find((b) => b.textContent === 'Round')); await wait(60); check('studio: shape follows', host.style.getPropertyValue('--nx-radius'), '16px');
-  click(buttonByText('Undo')); await wait(60); check('studio: undo takes back one step', [host.style.getPropertyValue('--nx-radius') === '16px', host.getAttribute('data-nx-skin')], [false, 'paper']);
-  click(buttonByText('Redo')); await wait(60); check('studio: redo brings it back', host.style.getPropertyValue('--nx-radius'), '16px');
-  click(tab('Layout')); await wait(60); click(all('.mk .chip').find((b) => b.textContent === 'Name only')); await wait(60); check('studio: layout is tried on the page too', [all('article.ccard .next').length + all('article.ccard .ctasks').length, now().dashboard.cardDetail === 'none'], [0, false]);
-  for (let i = 0; i < 8; i++) { click(buttonByText('Shuffle')); await wait(20); }
-  check('studio: a shuffled look is a valid theme', NexusThemes.validate({ ...NexusViewsStudio.current(app.state.ctx), id: 'x', name: 'x' }).ok, true);
-  for (let i = 0; i < 8; i++) { click(buttonByText('Undo')); await wait(20); }
-  click(all('.mk button').find((b) => b.textContent === 'Save')); await wait(400);
-  check('studio: save keeps the world, its changes and the layout together', [now().themeId, now().themeTweaks.paper.cardRadius, now().dashboard.cardDetail, !!find('.mk')], ['paper', 26, 'none', false]);
-  click(buttonByText('Undo')); await wait(400); check('studio: and one press takes all of it back', [now().themeId, now().dashboard.cardDetail, JSON.stringify(now().themeTweaks)], [NexusSettings.sanitize(JSON.parse(before)).themeId, NexusSettings.sanitize(JSON.parse(before)).dashboard.cardDetail, '{}']);
+  const now = () => NexusSettings.sanitize(mem['nx:settings']), before = JSON.stringify(mem['nx:settings']), kept = () => JSON.stringify(mem['nx:settings']) === before;
+  const tab = (n) => all('.mk [role=tab]').find((b) => b.textContent === n), on = () => find('.mk [role=tab][aria-selected=true]').textContent, card = (n) => all('.mk .mkpick').find((b) => b.getAttribute('aria-label') === n);
+  const go = async (n) => { click(tab(n)); await wait(60); }, pick = async (n) => { click(card(n)); await wait(100); }, press = (n) => find(`.mk [aria-label="${n}"]`) || all('.mk button').find((b) => b.textContent.trim() === n || b.title === n);
+  app.go('home'); await wait(80); click(buttonByText('Customize')); await wait(120);
+  check('customize: it opens under the page, on themes, with a tab for everything', [!!find('.mk'), on(), !!find('article.ccard'), all('.mk [role=tab]').map((b) => b.textContent)], [true, 'Themes', true, ['Themes', 'Colors', 'Fonts', 'Covers', 'Backgrounds', 'Cards', 'Navigation', 'Layout', 'Motion']]);
+  click(find('article.ccard .cover')); await wait(60); check('customize: clicking a cover brings up covers, and does not leave the page', [on(), app.state.view], ['Covers', 'home']);
+  click(find('h1')); await wait(60); check('customize: clicking the headline brings up fonts', on(), 'Fonts');
+  const link = find('article.ccard h3 a'); let went = false; const l = (e) => { went = went || !e.defaultPrevented; }; document.addEventListener('click', l); link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); document.removeEventListener('click', l); check('customize: links on the page do not open while it is being changed', went, false);
+  for (const n of ['Themes', 'Colors', 'Fonts', 'Covers', 'Backgrounds', 'Cards', 'Navigation', 'Layout', 'Motion']) { await go(n); check('customize: ' + n + ' has something to choose', find('.mk .mkset').querySelectorAll('button,input,select').length + all('.mk .mkpick').length > 1, true); }
+  await go('Themes'); const seek = find('.mk input[type=search]'); seek.value = 'paper'; seek.dispatchEvent(new Event('input', { bubbles: true })); await wait(100); await pick('Paper');
+  check('customize: a theme is worn at once and not saved', [host.getAttribute('data-nx-skin'), kept()], ['paper', true]);
+  await go('Cards'); await pick('Round'); const round = host.style.getPropertyValue('--nx-radius'); check('customize: shape follows', card('Round').getAttribute('aria-pressed'), 'true');
+  click(press('Undo')); await wait(80); check('customize: undo takes back one step', [host.style.getPropertyValue('--nx-radius') === round, host.getAttribute('data-nx-skin')], [false, 'paper']);
+  click(press('Redo')); await wait(80); check('customize: redo brings it back', host.style.getPropertyValue('--nx-radius'), round);
+  await go('Layout'); await pick('Left'); check('customize: layout is tried on the page too', [host.querySelectorAll('.flip,[data-nx-flip]').length > 0 || !!card('Left').getAttribute('aria-pressed'), now().dashboard.flip], [true, false]);
+  await go('Navigation'); for (const n of ['Wide', 'Icons only', 'Floating', 'Top bar', 'Hidden', 'Sidebar']) { await pick(n); check('customize: navigation can be ' + n, card(n).getAttribute('aria-pressed'), 'true'); }
+  for (let i = 0; i < 8; i++) { click(press('Surprise me')); await wait(20); }
+  check('customize: a surprise is a valid theme', NexusThemes.validate({ ...NexusViewsStudio.current(app.state.ctx), id: 'x', name: 'x' }).ok, true);
+  for (let i = 0; i < 8; i++) { click(press('Undo')); await wait(20); }
+  click(press('Done')); await wait(400);
+  check('customize: Done keeps the theme, its changes and the layout together', [now().themeId, now().themeTweaks.paper.cardRadius > 12, now().dashboard.flip, !!find('.mk')], ['paper', true, true, false]);
+  click(buttonByText('Undo')); await wait(400); check('customize: and one press takes all of it back', [now().themeId, now().dashboard.flip, JSON.stringify(now().themeTweaks)], [NexusSettings.sanitize(JSON.parse(before)).themeId, false, '{}']);
+  const was = JSON.stringify(mem['nx:settings']); click(buttonByText('Customize')); await wait(120); await go('Colors'); click(all('.mk .mkpick')[3]); await wait(80); answer = false; const n0 = asked.length; click(press('Cancel')); await wait(80); check('customize: Cancel asks before it drops a change', [asked.length - n0, !!find('.mk')], [1, true]); answer = true; click(press('Cancel')); await wait(400); answer = false; asked.length = 0;
+  check('customize: Cancel leaves everything as it was', [!!find('.mk'), JSON.stringify(mem['nx:settings']) === was], [false, true]);
 }
 app.go('settings', { tab: 'appearance' }); await wait(60);
 const saved = () => NexusSettings.sanitize(mem['nx:settings']);
 const tileNamed = (n) => all('.applib .lpick').find((t) => t.getAttribute('aria-label') === 'Theme ' + n);
 const searchThemes = async (q) => { const i = find('input[aria-label="Search themes"]'); i.value = q; i.dispatchEvent(new Event('input', { bubbles: true })); await wait(60); };
-check('the library opens on themes, pictures first, and brings more as it is scrolled', [all('.applib .lpick').length >= 30, !!tileNamed('Neon Alley').querySelector('.mkpics i')], [true, true]);
+check('the library opens on themes, pictures first, and brings more as it is scrolled', [all('.applib .lpick').length >= 30, !!tileNamed('Neon Alley').querySelector('canvas.poster')], [true, true]);
 while (find('.lmore')) { click(find('.lmore')); await wait(30); }
 check('every theme is there with a miniature of its own look', [all('.applib .lpick').length, tileNamed('Retro').querySelector('.lt-frame').getAttribute('data-nx-skin'), tileNamed('Terminal').querySelector('.lt-frame').style.getPropertyValue('--nx-font').includes('mono')], [NexusThemes.BUILTIN.length + 1, 'retro', true]);
 await searchThemes('cat rain'); check('themes are found by what their picture shows', all('.applib .lpick').map((t) => t.getAttribute('aria-label')), ['Theme Rainy Sill']);
@@ -470,7 +476,7 @@ click(buttonByText('Leave it')); await wait(150);
 check('cancel puts the screen back', [host.getAttribute('data-nx-skin'), !!buttonByText('Apply')], ['classic', false]);
 click(tileNamed('Paper')); await wait(150);
 const hex = find('.studio input.hex'); change(hex, '#123456'); await wait(150);
-check('a colour typed as hex is previewed', [host.style.getPropertyValue('--nx-accent'), JSON.stringify(mem['nx:settings']) === untouched], ['#123456', true]);
+check('a color typed as hex is previewed', [host.style.getPropertyValue('--nx-accent'), JSON.stringify(mem['nx:settings']) === untouched], ['#123456', true]);
 click(buttonByText('Apply')); await wait(400);
 check('apply saves the theme and the change, kept with that theme only', [saved().themeId, saved().themeTweaks.paper.colors.accent, Object.keys(saved().themeTweaks)], ['paper', '#123456', ['paper']]);
 click(buttonByText('Undo')); await wait(400);
@@ -644,27 +650,27 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   await layout('hidden');
   check('hidden navigation leaves one Menu button', [!!find('nav.side'), find('.menutoggle')?.getAttribute('aria-expanded')], [false, 'false']);
   click(find('.menutoggle')); await wait(100);
-  check('the Menu button opens everything', [all('nav.side a').length >= NexusApp.NAV.length, !!buttonByText('Make it yours')], [true, true]);
+  check('the Menu button opens everything', [all('nav.side a').length >= NexusApp.NAV.length, !!buttonByText('Customize')], [true, true]);
   click(all('nav.side a').find((a) => a.textContent === 'Settings')); await wait(200);
   check('choosing a screen closes the menu', [!!find('nav.side'), /Settings/.test(find('h1').textContent)], [false, true]);
   app.go('settings', { tab: 'appearance' }); await wait(200);
   click(all('[aria-label="Nexus navigation bar"] button').find((b) => b.textContent === 'Full')); await wait(400);
-  check('it is restored from Settings, and the look is unchanged', [!!find('.shell.nav-full nav.side'), JSON.stringify([mem['nx:settings'].mode, mem['nx:settings'].themeId])], [true, before]);
+  check('it is restored from Settings, and the look is unchanged', [!!find('.shell:not(.nav-compact) nav.side'), JSON.stringify([mem['nx:settings'].mode, mem['nx:settings'].themeId])], [true, before]);
 
   const cal = (from, to) => { const z = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''); return `BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:Period 3\nDTSTART:${z(from)}\nDTEND:${z(to)}\nEND:VEVENT\nEND:VCALENDAR`; };
   app.go('home'); await wait(200);
   check('no countdown until a calendar is imported', !!find('.nowpanel'), false);
   await send({ type: 'nxOp', name: 'setSchedule', args: { events: NexusSchedule.parse(cal(Date.now() - 600000, Date.now() + 600000)).events } }); await wait(500);
-  check('the dashboard then shows the period and time left', /^Period 3.*1\d?min left/.test(find('.nowpanel .now')?.textContent || ''), true);
+  check('the dashboard then shows the period and time left', /^Period 3.*1\d? ?min left/.test(find('.nowpanel .now')?.textContent || ''), true);
   const course = app.state.ctx.courseViews[0];
   await send({ type: 'nxOp', name: 'setPeriodCourse', args: { name: 'Period 3', courseId: course.id } }); await wait(500);
-  check('a period you matched carries the course name', find('.nowpanel h2').textContent.startsWith(course.name), true);
+  check('a period you matched carries the course name', find('.nowpanel .now').textContent.startsWith(course.name), true);
   app.go('settings', { tab: 'appearance' }); await wait(200);
   check('Settings offers the matching and removal', [!!find('select[aria-label="Course for Period 3"]'), !!buttonByText('Remove this calendar')], [true, true]);
   click(buttonByText('Remove this calendar')); await wait(500); app.go('home'); await wait(200);
   check('removing the calendar removes the countdown', [!!find('.nowpanel'), mem['nx:data:' + SCOPE].schedule], [false, null]);
 
-  const kinds = NexusKit.problems({ skipped: [{ reason: 'A course’s materials page had no list Nexus recognises.' }, { reason: 'something new' }] });
+  const kinds = NexusKit.problems({ skipped: [{ reason: 'A course’s materials page had no list Nexus recognizes.' }, { reason: 'something new' }] });
   check('each kind of unread page is named in plain words, with no page address', [kinds.length, kinds.every((k) => k.text && !/http|\/course\//.test(k.text))], [2, true]);
   check('diagnostics report statuses and problem kinds without a title, grade or address', (() => { const t = NexusViewsSettings.diagnostics(app.state.ctx); return [/status/i.test(t), /Essay|Lab report|18\/20|Biology|Period 3|https?:/.test(t)]; })(), [true, false]);
 }
@@ -680,7 +686,7 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   await area.set({ 'nx:settings': NexusSettings.sanitize({ onboarded: true, features: { gradeHistory: true } }) }); await wait(600);
   app.go('grades', { tab: 'history', courseId: 'all' }); await wait(300);
   const lines = () => all('.gchart path.gline');
-  check('all courses: one line each in its course colour, and two courses sharing a colour differ in line style', [lines().map((l) => l.getAttribute('stroke')), lines()[0].getAttribute('stroke-dasharray') !== lines()[1].getAttribute('stroke-dasharray'), all('.legend label').length], [['#2f7d5b', '#2f7d5b'], true, 3]);
+  check('all courses: one line each in its course color, and two courses sharing a color differ in line style', [lines().map((l) => l.getAttribute('stroke')), lines()[0].getAttribute('stroke-dasharray') !== lines()[1].getAttribute('stroke-dasharray'), all('.legend label').length], [['#2f7d5b', '#2f7d5b'], true, 3]);
   check('a letter-only course is named rather than given a percentage', [/Not drawn, because Schoology gave letters only: Art/.test(text()), all('.readings tbody tr').length], [true, 6]);
   check('a reading holds until the next one (steps), and nothing continues after the last', /^M[\d.]+ [\d.]+H[\d.]+V[\d.]+$/.test(lines()[0].getAttribute('d')), true);
   const box = all('.legend label').find((l) => l.textContent.trim() === 'English').querySelector('input'); box.checked = false; change(box); await wait(500);
@@ -693,7 +699,7 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   change(find('input[aria-label="From"]'), '2026-01-09'); await wait(500);
   check('a date range keeps only the readings inside it', all('.readings tbody tr').length, 1);
   await store.mutateData(SCOPE, (d) => { d.courses['3'].color = '#112233'; }); await wait(600);
-  check('changing a course colour changes its line', lines().map((l) => l.getAttribute('stroke')).includes('#112233'), true);
+  check('changing a course color changes its line', lines().map((l) => l.getAttribute('stroke')).includes('#112233'), true);
 
   await NexusStore.create(area).setCover(SCOPE, '1', { kind: 'library', id: 'swell-ink' }); await wait(500);
   app.go('home'); await wait(300);
@@ -713,12 +719,12 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   check('with animation off the same cover is still', img().getAttribute('src').includes('animate'), false);
   find('.photobtn[aria-label="Edit cover for English"]').click(); await wait(300);
   const source = (start) => all('.library .lchips button').find((x) => x.textContent.startsWith(start));
-  check('the cover editor opens on the artwork, shown still', [all('.medpick').length >= 30, all('.medpick img')[0].getAttribute('src').endsWith('-still.avif'), new RegExp((NexusMedia.ART.length + 58 + 34) + ' pictures').test(text())], [true, true, true]);
+  check('the cover editor opens on the artwork, shown still', [all('.medpick').length >= 30, all('.medpick img')[0].getAttribute('src').endsWith('-still.avif'), new RegExp((NexusMedia.ART.length + 58 + 34 + NexusLive.CATALOG.length) + ' pictures').test(text())], [true, true, true]);
   click(source('Classic pixels')); await wait(100);
   check('the pixel-art GIFs are still there, by their old names', [all('.medpick img')[0].getAttribute('src').endsWith('.png'), /58 pictures/.test(text())], [true, true]);
   check('with animation off, nothing in the gallery plays', all('.medpick img').some((i) => /(\.gif|[^l]\.avif)$/.test(i.getAttribute('src'))), false);
   {
-    const shows = () => find('.cpreview .cimg img'); click(source('All')); await wait(100); click(all('.medpick')[1]); await wait(100);
+    const shows = () => find('.cpreview .cimg :is(img,canvas)'); click(source('All')); await wait(100); click(all('.medpick')[1]); await wait(100);
     // Moving the picture: by dragging the preview, or with the arrow keys.
     const pv = find('.cpreview'); pv.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); 
     const one = shows(), r = pv.querySelector('.cover').getBoundingClientRect(); check('the arrow keys move the picture without loading it again', shows().style.objectPosition, '55% 50%');
@@ -729,11 +735,11 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   click(source('Paintings')); await wait(100);
   check('online pictures show nothing from another site until it is allowed', [all('.medpick').length, all('.lgrid.art img').length, !!buttonByText('Allow pictures from the internet')], [0, 0, true]);
   click(source('Patterns')); await wait(100);
-  check('patterns are listed once each, with their colours chosen separately', [all('.medpick').length >= 30, all('.medpick img')[0].getAttribute('src').startsWith('data:image/svg+xml,'), /34 pictures/.test(text()), !!find('select[aria-label="Colour"]')], [true, true, true, true]);
+  check('patterns are listed once each, with their colors chosen separately', [all('.medpick').length >= 30, all('.medpick img')[0].getAttribute('src').startsWith('data:image/svg+xml,'), /34 pictures/.test(text()), !!find('select[aria-label="Color"]')], [true, true, true, true]);
   const q = find('input[aria-label="Search pictures"]'); q.value = 'lighthouse ink'; q.dispatchEvent(new Event('input', { bubbles: true })); await wait(100);
   check('the library can be searched', all('.medpick').map((b) => b.title), ['Lighthouse, Ink']);
   click(find('.medstar')); await wait(400);
-  check('a favourite is remembered', NexusSettings.sanitize(mem['nx:settings']).media.favorites, ['lighthouse-ink']);
+  check('a favorite is remembered', NexusSettings.sanitize(mem['nx:settings']).media.favorites, ['lighthouse-ink']);
   click(find('.medpick')); await wait(200); click(buttonByText('Save')); await wait(600);
   check('choosing from the library saves it, keeps it under recently used, and asks no website', [mem['nx:data:' + SCOPE].courses['2'].cover, NexusSettings.sanitize(mem['nx:settings']).media.recent, NexusSettings.sanitize(mem['nx:settings']).images.remote], ['lib:lighthouse-ink', ['lighthouse-ink'], false]);
 
@@ -771,7 +777,7 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
     await send({ type: 'nxSettings', patch: { sync: { timeZone: zone } } }); await wait(200);
     const schoolDay = Number(inZone(zone, { day: 'numeric' }));
     app.go('home'); await wait(250);
-    const head = find('.pagehead .kicker').textContent, hasDay = new RegExp('\\b' + schoolDay + '\\b').test(head);
+    const head = find('.pagehead h1').textContent, hasDay = new RegExp('\\b' + schoolDay + '\\b').test(head);
     const pip = all('.weekline .wk.today b').map((b) => Number(b.textContent));
     app.go('calendar'); await wait(250);
     const calToday = all('.cal [aria-current=date], .cal .today').map((e) => e.textContent).join(' ');

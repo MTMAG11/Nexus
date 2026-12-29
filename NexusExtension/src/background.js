@@ -1,5 +1,5 @@
 // The only writer of the collected list, and the only code that talks to the Mac app.
-importScripts('shared.js', 'core/util.js', 'core/grades.js', 'core/art-themes.js', 'core/worlds.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/art-list.js', 'core/media.js', 'core/gradebook.js', 'core/report.js', 'core/whatif.js', 'core/insights.js', 'core/schedule.js', 'core/sync.js', 'core/timetable.js', 'core/events.js', 'core/calsync.js', 'core/looksync.js', 'core/gradeshare.js', 'core/calstore.js', 'core/store.js', 'core/scope.js', 'core/assignments.js', 'core/ops.js', 'core/backup.js');
+importScripts('shared.js', 'core/util.js', 'core/grades.js', 'core/art-themes.js', 'core/live.js', 'core/worlds.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/art-list.js', 'core/media.js', 'core/gradebook.js', 'core/report.js', 'core/whatif.js', 'core/insights.js', 'core/schedule.js', 'core/sync.js', 'core/timetable.js', 'core/events.js', 'core/calsync.js', 'core/looksync.js', 'core/gradeshare.js', 'core/calstore.js', 'core/store.js', 'core/scope.js', 'core/assignments.js', 'core/ops.js', 'core/backup.js');
 const HOST = 'com.nexusdesk.bridge';
 let queue = Promise.resolve();
 
@@ -792,7 +792,7 @@ const NOT_AGREED = { ok: false, why: 'agreement', error: 'Nexus reads nothing un
  * Files of the extension that not every page loads: the workspace's screens, the grade report's panel. The manifest says which they are and where they belong;
  * a page elsewhere that needs them gets the same files, in the order of the manifest. Only the page that asks, and only by these names.
  */
-const PARTS = { screens: 'src/ui/app-core.js', report: 'src/page/whatif.js' };
+const PARTS = { screens: 'src/ui/app-core.js', report: 'src/page/whatif.js', art: 'src/ui/art-marble.js' };
 async function putParts(name, sender) {
   const last = Object.hasOwn(PARTS, name) && PARTS[name], tabId = sender.tab?.id;
   const set = last && chrome.runtime.getManifest().content_scripts.find((c) => c.js.includes(last));

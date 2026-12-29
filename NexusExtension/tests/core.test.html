@@ -5,7 +5,7 @@
 <script src="../src/core/util.js"></script>
 <script src="../src/core/grades.js"></script>
 <script src="../src/core/gpa.js"></script>
-<script src="../src/core/art-themes.js"></script><script src="../src/core/worlds.js"></script><script src="../src/core/themes.js"></script>
+<script src="../src/core/art-themes.js"></script><script src="../src/core/live.js"></script><script src="../src/core/worlds.js"></script><script src="../src/core/themes.js"></script>
 <script src="../src/core/settings.js"></script>
 <script src="../src/core/images.js"></script><script src="../src/core/art-list.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/looksync.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script><script src="../src/core/ops.js"></script>
 <script src="../src/core/backup.js"></script>
@@ -186,11 +186,14 @@ check('settings updates are validated', (await s1.setSettings({ mode: 'bogus', t
 check('home panel switches and default art are validated', (await s1.setSettings({ dashboard: { off: ['week', 'week', 'nonsense', 7], defaultArt: 'javascript:x' } })).dashboard, NexusSettings.sanitize({ dashboard: { off: ['week'] } }).dashboard);
 await s1.setSettings({ dashboard: { off: [], defaultArt: '' } });
 { const S = NexusSettings, day = (arrange) => S.sanitize({ dashboard: { layout: 'day', arrange } });
-  check('Home panels stand where they always did until one is moved', [S.arrangement(day({})), S.arrangement(S.sanitize({ dashboard: { layout: 'courses' } }))], [[['todo', 'courses'], ['week', 'grades']], [['courses'], ['todo', 'week', 'grades']]]);
+  check('courses and what is due stand side by side until a panel is moved', [S.arrangement(day({})), S.arrangement(S.sanitize({ dashboard: { layout: 'courses' } }))], [[['courses'], ['todo', 'week', 'grades']], [['courses'], ['todo', 'week', 'grades']]]);
+  check('an order from an earlier version stays as it was left', S.arrangement(day({ day: [['todo', 'courses'], ['grades', 'week']] })), [['todo', 'courses'], ['grades', 'week']]);
+  check('the old standard cover height follows the new one once; a chosen one stays', [S.sanitize({ dashboard: { coverHeight: 112 } }).dashboard.coverHeight, S.sanitize({ design: 15, dashboard: { coverHeight: 112 } }).dashboard.coverHeight, S.sanitize({ dashboard: { coverHeight: 180 } }).dashboard.coverHeight, S.sanitize(S.sanitize({ dashboard: { coverHeight: 180 } })).dashboard.coverHeight], [132, 112, 180, 180]);
+  check('the side of the due list and the speed of the artwork are kept, and only known ones', [S.sanitize({ dashboard: { flip: true }, images: { speed: 1.6 } }), S.sanitize({ dashboard: { flip: 'x' }, images: { speed: 9 } })].map((s) => [s.dashboard.flip, s.images.speed]), [[true, 1.6], [false, 1]]);
   const moved = S.movePanel(day({}), 'grades', 'up'), across = S.movePanel(day({ day: moved }), 'grades', 'across');
-  check('a panel goes up, and to the other column', [moved, across], [[['todo', 'courses'], ['grades', 'week']], [['todo', 'courses', 'grades'], ['week']]]);
-  check('the first cannot go further up', S.movePanel(day({}), 'todo', 'up')[0], ['todo', 'courses']);
-  check('a damaged arrangement still has every panel once', [S.arrangement(day({ day: [['grades', 'grades', 'x'], []] })), day({ day: 'x' }).dashboard.arrange], [[['grades', 'todo', 'courses'], ['week']], {}]);
+  check('a panel goes up, and to the other column', [moved, across], [[['courses'], ['todo', 'grades', 'week']], [['courses', 'grades'], ['todo', 'week']]]);
+  check('the first cannot go further up', S.movePanel(day({}), 'todo', 'up')[1], ['todo', 'week', 'grades']);
+  check('a damaged arrangement still has every panel once', [S.arrangement(day({ day: [['grades', 'grades', 'x'], []] })), day({ day: 'x' }).dashboard.arrange], [[['grades', 'courses'], ['todo', 'week']], {}]);
   check('grades are shown until hidden, and hiding is remembered as asked', [S.sanitize({}).grades, S.sanitize({ grades: { hidden: true, cards: false, display: 'letter' } }).grades], [{ display: 'original', hidden: false, cards: true }, { display: 'letter', hidden: true, cards: false }]);
   check('hiding grades changes nothing about reading, history or sharing', (() => { const a = S.sanitize({ features: { gradeHistory: true, desk: true }, deskShare: { grades: true } }), b = S.merge(a, { grades: { hidden: true } }); return [b.features, b.deskShare, b.sync]; })(), (() => { const a = S.sanitize({ features: { gradeHistory: true, desk: true }, deskShare: { grades: true } }); return [a.features, a.deskShare, a.sync]; })());
 }
@@ -324,7 +327,7 @@ const GIF1 = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAAB
 check('a real GIF passes the check; a GIF claiming to be PNG, and a non-image, do not', [IM.checkDataUrl(GIF1).ok, IM.checkDataUrl(GIF1.replace('image/gif', 'image/png')).ok, IM.checkDataUrl('data:image/png;base64,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA').ok, IM.checkDataUrl('data:text/html;base64,PGI+').ok, IM.checkDataUrl('data:image/gif;base64,@@@').ok], [true, false, false, false, false]);
 check('GIFs up to 2 MB fit; larger ones are refused with a size reason', [IM.checkDataUrl('data:image/gif;base64,R0lGODlh' + 'A'.repeat(2.9e6)).tooLarge, IM.checkDataUrl('data:image/gif;base64,R0lGODlh' + 'A'.repeat(2.6e6)).ok], [true, true]);
 check('the display adjustments are clamped', IM.sanitizeStyle({ fit: 'x', x: -5, y: 500, zoom: 99, brightness: 0, overlay: 4 }), { fit: 'cover', x: 0, y: 100, zoom: 3, brightness: 0.4, overlay: 0.7 });
-check('pictures from the internet are off by default and animation follows the system', [S.sanitize({}).images, S.sanitize({ images: { remote: 'yes', animate: 'x', covers: 5 } }).images], [{ remote: false, animate: 'system', covers: 'everywhere' }, { remote: false, animate: 'system', covers: 'everywhere' }]);
+check('pictures from the internet are off by default and animation follows the system', [S.sanitize({}).images, S.sanitize({ images: { remote: 'yes', animate: 'x', covers: 5 } }).images], [{ speed: 1, remote: false, animate: 'system', covers: 'everywhere' }, { speed: 1, remote: false, animate: 'system', covers: 'everywhere' }]);
 check('automatic discovery and background indexing are on by default and only accept true or false', [S.sanitize({}).sync, S.sanitize({ sync: { auto: false, index: 'no' } }).sync], [{ auto: true, index: true, timeZone: '' }, { auto: false, index: true, timeZone: '' }]);
 check('stored covers: asset ids and https links survive, anything else is dropped', ['asset:' + 'a'.repeat(24), 'asset:zz', 'https://a.org/p.gif', 'http://a.org/p.gif', 'javascript:1', 'https://a.org/x"y'].map((c) => NexusStore.sanitizeData({ courses: { 1: { cover: c } } }).courses[1].cover), ['asset:' + 'a'.repeat(24), '', 'https://a.org/p.gif', '', '', '']);
 
@@ -925,7 +928,7 @@ check('looking its own way is about this browser: a backup from elsewhere does n
 {
   const M = NexusMedia, T = NexusThemes, S = NexusSettings;
   const base = (extra) => S.sanitize(extra || {});
-  check('every preset keeps a skin from the fixed list, and the six earlier ids are still there', [T.BUILTIN.every((t) => T.SKINS.includes(t.skin)), ['nexus-light', 'nexus-dark', 'midnight', 'rose', 'forest', 'ocean'].every((id) => T.builtin(id)), T.builtin('nexus-light').skin, T.BUILTIN.length], [true, true, 'classic', 17 + NexusArtThemes.length]);
+  check('every preset keeps a skin from the fixed list, and the six earlier ids are still there', [T.BUILTIN.every((t) => T.SKINS.includes(t.skin)), ['nexus-light', 'nexus-dark', 'midnight', 'rose', 'forest', 'ocean'].every((id) => T.builtin(id)), T.builtin('nexus-light').skin, T.BUILTIN.length], [true, true, 'classic', 17 + NexusLive.THEMES.length + NexusArtThemes.length]);
   check('every theme made with artwork is valid, readable and has a picture of its own', NexusArtThemes.map(([id]) => T.builtin(id)).filter((t) => !T.validate({ ...t, builtin: undefined }).ok || T.warnings(t).length || !NexusMedia.art(t.background.media)).map((t) => t.id), []);
   check('no two artwork themes share a picture, a ground or a set of colours', [new Set(NexusArtThemes.map(([, , , c]) => c.bg)).size, new Set(NexusArtThemes.map(([, , , , m]) => m.background.media)).size], [NexusArtThemes.length, NexusArtThemes.length]);
   check('presets differ in more than colour', new Set(T.BUILTIN.map((t) => [t.skin, t.font, t.headingFont, t.radius, t.cardRadius, t.borderWidth, t.shadow, t.density].join())).size >= 11, true);

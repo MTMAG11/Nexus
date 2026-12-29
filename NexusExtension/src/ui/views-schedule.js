@@ -51,7 +51,7 @@
       ui.id = sel.id;
       out.append(h('div', { class: 'row between' },
         roots.length > 1 ? h('select', { 'aria-label': 'Schedule', on: { change: (e) => { ui.id = e.target.value; ctx.act.redraw(); } } }, roots.map((t) => h('option', { value: t.id, selected: t.id === sel.id }, t.name)))
-          : h('span', { class: 'small muted' }, 'Drives Home’s Day Line and Calendar on this device.', k.help('Set up your periods, times and days off once. Everything stays on this device and nothing is sent to Schoology.')),
+          : h('span', { class: 'small muted' }, 'Shown on Home and in Calendar.', k.help('Set up your periods, times and days off once. Everything stays on this device and nothing is sent to Schoology.')),
         btn('Add another schedule', () => { ui.creating = true; ctx.act.redraw(); }, { kind: 'quiet' })));
       out.append(overview(ctx, k, sel, live, change), periodsCard(ctx, k, sel, change), timesCard(ctx, k, sel, change), offCard(ctx, k, sel, change), termsCard(ctx, k, sel, live, save, change), removeCard(ctx, k, sel));
     }
@@ -130,7 +130,7 @@
     const courses = (ctx.courseViews || []).filter((c) => !c.hidden || Object.values(links).includes(String(c.id)));
     const courseText = (c) => (c.section && courses.some((x) => x !== c && x.name === c.name) ? `${c.name} (${c.section})` : c.name);
     const elsewhere = (c, p, cls, l) => c.periods.some((x) => x !== p && low(x.classID) === low(cls.id)) || (c.templates || []).some((d) => (d.blocks || []).some((b) => low(b.classID) === low(cls.id))) || cls.courseID || l[low(cls.id)];
-    /** The period is one of the student's courses: name and colour come from it. A name typed before becomes that course and keeps its room. */
+    /** The period is one of the student's courses: name and color come from it. A name typed before becomes that course and keeps its room. */
     const setCourse = (c, l, label, co) => {
       const p = c.periods.find((x) => x.label === label); if (!p) return;
       const id = String(co.id), mine = c.classes.find((x) => low(x.id) === low(p.classID));
@@ -146,7 +146,7 @@
       if (!name) { delete p.classID; return; }
       let cls = c.classes.find((x) => low(x.name) === low(name));            // the same class in several periods is one class
       const mine = c.classes.find((x) => low(x.id) === low(p.classID));
-      if (!cls && mine && !elsewhere(c, p, mine, l)) { mine.name = name; return; }      // a new name for the same class keeps its colour and room
+      if (!cls && mine && !elsewhere(c, p, mine, l)) { mine.name = name; return; }      // a new name for the same class keeps its color and room
       if (!cls) { cls = { id: T.uuid(), name, colorHex: PALETTE.find((q) => !c.classes.some((x) => low(x.colorHex) === q)) || PALETTE[c.classes.length % PALETTE.length], room: '', teacher: '', notes: '' }; c.classes.push(cls); }
       p.classID = cls.id;
     };
@@ -170,7 +170,7 @@
       return h('li', { class: 'perrow' },
         h('span', { class: 'perlabel' }, periodName(p)),
         classPick(p, cls),
-        cls ? h('input', { type: 'color', value: hex(cls), 'aria-label': `Colour for ${cls.name}`, on: { change: ({ target: { value } }) => { const co = courses.find((x) => String(x.id) === linkOf(cls)); if (co) ctx.act.op('setCourse', { id: co.id, patch: { color: value } }); else edit((c) => { const x = c.classes.find((q) => q.id === cls.id); if (x) x.colorHex = value; }); } } }) : h('span'),
+        cls ? h('input', { type: 'color', value: hex(cls), 'aria-label': `Color for ${cls.name}`, on: { change: ({ target: { value } }) => { const co = courses.find((x) => String(x.id) === linkOf(cls)); if (co) ctx.act.op('setCourse', { id: co.id, patch: { color: value } }); else edit((c) => { const x = c.classes.find((q) => q.id === cls.id); if (x) x.colorHex = value; }); } } }) : h('span'),
         cls ? h('input', { type: 'text', class: 'perroom', value: cls.room || '', placeholder: 'Room', maxlength: 40, 'aria-label': `Room for ${cls.name}`, on: { change: ({ target: { value } }) => edit((c) => { const x = c.classes.find((q) => q.id === cls.id); if (x) x.room = value.trim(); }) } }) : h('span'),
         h('span', { class: 'row nogap' },
           btn('↑', () => edit((c) => { if (i > 0) { const a = c.periods[i - 1].classID, b = c.periods[i].classID; if (b) c.periods[i - 1].classID = b; else delete c.periods[i - 1].classID; if (a) c.periods[i].classID = a; else delete c.periods[i].classID; } }), { kind: 'quiet', aria: `Swap period ${p.label} with the one before`, disabled: i === 0 }),
@@ -179,11 +179,11 @@
     const paste = h('textarea', { rows: 4, placeholder: 'One class per line, in period order', 'aria-label': 'Classes in order' });
     const fillOrder = () => { const lines = paste.value.split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 14); if (!lines.length) return; edit((c, l) => { lines.forEach((name, i) => { if (c.periods[i]) setClass(c, l, c.periods[i].label, name); }); }); };
     const fromCourses = () => edit((c, l) => { const list = T.everydayPeriods(c); courses.filter((x) => !x.hidden).slice(0, list.length).forEach((co, i) => setCourse(c, l, list[i].label, co)); });
-    return h('div', { class: 'card stack' }, h('h2', {}, 'Periods and classes', k.help('Set each period once; every day that uses it follows. A course you choose keeps its own name and colour.')),
+    return h('div', { class: 'card stack' }, h('h2', {}, 'Periods and classes', k.help('Set each period once; every day that uses it follows. A course you choose keeps its own name and color.')),
       periods.length ? h('ul', { class: 'perlist' }, rows) : h('p', { class: 'muted' }, 'This schedule has no periods yet.'),
       h('div', { class: 'row' },
         btn('Add a period', () => edit((c) => addPeriod(c)), { kind: 'quiet' }), periods.length > 1 ? btn(`Remove ${periodName(periods[periods.length - 1])}`, () => edit((c) => removeLastPeriod(c)), { kind: 'quiet' }) : null,
-        courses.length ? btn('Fill from my courses, in order', fromCourses, { kind: 'quiet', title: 'Copies course names and colours into the periods. You can still change them.' }) : null),
+        courses.length ? btn('Fill from my courses, in order', fromCourses, { kind: 'quiet', title: 'Copies course names and colors into the periods. You can still change them.' }) : null),
       h('details', { class: 'fillbox' }, h('summary', {}, 'Type or paste several at once'), h('div', { class: 'stack' }, paste, h('div', { class: 'row' }, btn('Fill periods in order', fillOrder)))));
   }
   const periodName = (p) => p.name || (String(p.label).length <= 2 ? 'Period ' + p.label : p.label);

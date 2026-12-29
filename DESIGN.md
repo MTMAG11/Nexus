@@ -46,7 +46,19 @@ everywhere; explanations standing in for design; skins that were finishes; a lib
 Borrow single strengths from the others (restraint, keyboard work, course art and large previews). Do not build four
 layouts.
 
-## Worlds: the direction since 2026-12-29 (this wins over everything below)
+## The approved design, since Extension 1.5.0 (2026-12-30; this wins over everything below)
+Approved by the owner as a preview (`design/next/`) and then carried to every page of the extension. The native apps keep their design until real students have used it.
+
+- **Calm page, vivid pictures.** Text weights 400 and 500, few boxes, course names under their covers, a quiet side bar. The pictures carry the character.
+- **Home names its parts.** "Today's schedule" stands above the thin line of the school day; "To do" is a list with round ticks, stars, Overdue, own tasks and a week of days. A cleaner page never costs a function.
+- **A theme is an artistic direction with artwork of its own**, never shared with another theme. Six are drawn live by the browser: Pop-up, Nocturne, Marbled, Overprint, Observatory and Stained Glass.
+  No film files; they play while in sight, and stop for Reduce Motion, a hidden tab, the pause button or the student's choice. A new theme needs its own drawing, not new colours on an old one. Three good ones before fifty mediocre ones.
+- **Customize** is a drawer under the page: Themes, Colors, Fonts, Covers, Backgrounds, Cards, Navigation, Layout, Motion. Pointing at a theme shows it on the whole page; every part can be changed by itself. Plain words, not Inks or Backdrop.
+- **The gallery is image first** (`core/gallery.js`): search, filters, favorites, loaded as it is scrolled, made for hundreds. A source of themes by others can be added there; a theme is data, never code.
+- **Every old function stays.** `NexusExtension/docs/parity-1.5.0.md` is the list; `tests/e2e/parity.py` compares every control of two versions. A redesign does the same again.
+- On a student's screen the extension writes American English (Colors, Favorites).
+
+## Worlds: the direction of 2026-12-29 (the approved design above wins where they differ)
 The owner: Nexus had function and no personality, felt generic, and seemed made for people who like settings. Simple is not the same as having character, and easy is not the
 same as having little to change. A new student should enjoy it without touching anything; somebody else should be able to spend an hour on it.
 

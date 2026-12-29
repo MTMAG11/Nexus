@@ -7,7 +7,7 @@
   const MODE_INFO = S.MODE_INFO;
   const FEATURE_INFO = {
     navigation: ['Course rail and quick navigation', 'Pinned and recent courses beside Schoology pages.'],
-    courseAppearance: ['Course nicknames and colours', 'Applied on this device only.'],
+    courseAppearance: ['Course nicknames and colors', 'Applied on this device only.'],
     assignments: ['Assignment dashboard', 'Views, filters and the “done by me” tick.'],
     search: ['Search and command palette', 'Searches what is already collected. Press Ctrl+K (⌘K on Mac) on Schoology pages.'],
     bookmarks: ['Bookmarks', 'Saved Schoology pages.'],
@@ -36,7 +36,7 @@
   }
 
   const PANEL_INFO = [['todo', 'To do list', 'Every unfinished assignment, grouped by when it is due.', 'assignments'], ['week', 'Week and school day', 'The next seven days, and the live day when you have a timetable.', 'calendar'],
-    ['grades', 'Grades at a glance', 'Current grades and their direction.', 'grades'], ['courses', 'Course cards', 'Your courses with their pictures. Courses First always shows them.', 'courses']];
+    ['grades', 'Grades at a glance', 'Current grades and their direction.', 'grades'], ['courses', 'Course cards', 'Your courses with their pictures.', 'courses']];
   const FEATURE_ICONS = { navigation: 'courses', courseAppearance: 'palette', assignments: 'assignments', search: 'search', bookmarks: 'bookmark', notes: 'materials', grades: 'grades', gradeHistory: 'activity', notifications: 'info', desk: 'refresh' };
 
   /** Each panel of Home: on or off, up, down, and to the other column. */
@@ -95,9 +95,10 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
-    ['1.4.50', ['Themes are worlds now: each has its own pictures, type and shapes, and every course wears a different picture from it. Covers you chose stay.', 'Make it yours changes your page while you look at it: worlds, covers, colour, type, shape, layout and backdrop, with Undo.', 'Course pictures play while you can see them. Settings, Appearance has When pointed at and Never.', 'Your theme and course pictures can differ between your devices.']],
+    ['1.5.0', ['A calmer Nexus on every page. Home opens with today’s schedule, your courses and your to-do list.', 'Six new themes with artwork that moves: Pop-up, Nocturne, Marbled, Stained glass, Observatory and Overprint. Your own theme, covers and settings stay as they are.', 'Customize opens a drawer under your page: point at a theme, color, font, cover or layout to see it on your own Home, then press Done.']],
+    ['1.4.50', ['Themes are worlds now: each has its own pictures, type and shapes, and every course wears a different picture from it. Covers you chose stay.', 'Make it yours changes your page while you look at it: worlds, covers, color, type, shape, layout and backdrop, with Undo.', 'Course pictures play while you can see them. Settings, Appearance has When pointed at and Never.', 'Your theme and course pictures can differ between your devices.']],
     ['1.4.19', ['The eye on Home and Grades hides every grade. Star an assignment to put it first in To do. Home’s panels can be moved in Settings, Workspace.']],
-    ['1.4.18', ['Your school schedule is quicker to set up: choose your courses and times from lists, start from UPrep’s timetable, and see which entries overlap. A colour no longer resets when you add another class, and copied times let the periods carry on.']],
+    ['1.4.18', ['Your school schedule is quicker to set up: choose your courses and times from lists, start from UPrep’s timetable, and see which entries overlap. A color no longer resets when you add another class, and copied times let the periods carry on.']],
     ['1.4.16', ['Schoology’s own pages open faster with Nexus, most of all on a slower computer. Tabs in the background rest until you look at them.']],
     ['1.4.15', ['Themes show what they look like before you pick one, right in the Appearance panel. Choosing a course picture is one large gallery that moves, with your own pictures in it; drag the preview to place it.']],
     ['1.4.14.1', ['Every class of the day shows in a narrow window.']],
@@ -113,13 +114,13 @@
     ['1.4.2.3', ['What-if on the grade report is now a workspace: the report on the left and a sticky panel on the right showing, per changed course, the recorded grade, the projected grade and letter, the point difference, affected categories and changed assignments, with Undo and resets. On small windows the panel collapses.',
       'Quieter wording across Nexus: explanations moved into small help tooltips, fewer repeated labels, a compact grade status line, and percentage plus letter shown together by default.',
       'When Nexus’s calculation differs from the grade Schoology records, the what-if panel measures why (rubric items without points, Missing work, categories already off) instead of guessing.',
-      'The colour picker’s buttons stay visible in short windows.']],
+      'The color picker’s buttons stay visible in short windows.']],
     ['1.4.2.2', ['What-if mode on the grade report is redesigned: the what-if score sits beside the real one, a known maximum stays out of the way, and a summary shows each course’s current grade, projected grade and the difference in points.',
-      'The custom colour picker is now a roomy floating panel with a large spectrum, hex and RGB entry, recent and preset colours, and it no longer resizes your course cards or drags them when you use its sliders.',
+      'The custom color picker is now a roomy floating panel with a large spectrum, hex and RGB entry, recent and preset colors, and it no longer resizes your course cards or drags them when you use its sliders.',
       'Letter grades appear beside percentages on the dashboard even if you have not set up a grading scale yet; they use a standard scale (shown dotted) until you set yours.',
       'On an assignment page, Nexus’s summary, completion mark and notes now sit below Schoology’s own content, and private notes start collapsed.']],
     ['1.4.2.1', ['What-if mode on Schoology’s own grade report: turn it on at the top of the Grades page, type hypothetical scores (and a maximum for work that has none), exclude assignments, and see the category, period and course grades change. Nothing is sent to Schoology, saved or added to grade history, and one tap resets it.',
-      'Pick any colour for a course: a rainbow button next to the swatches opens a spectrum with saturation and brightness, hex and RGB entry, a preview, recent colours and Reset to default.',
+      'Pick any color for a course: a rainbow button next to the swatches opens a spectrum with saturation and brightness, hex and RGB entry, a preview, recent colors and Reset to default.',
       'Grades now show the percentage and the letter together (97% – A). A letter worked out from your grading scale is marked as derived.',
       'Home, the calendar and Next 7 days now always agree on today, even when you travel; when the school’s clock differs from this device a small note says so.']],
     ['1.4.2', ['Your calendar now belongs to the Schoology account that made it, so two students sharing one Chrome profile no longer see each other’s events. Events saved before this version are not assumed to be anyone’s: the calendar offers to add them to your account, and they stay where they are either way.',
@@ -132,14 +133,14 @@
       'To do lists every unfinished assignment on both home screens, even ones a course card also shows.',
       'Course cards are smaller, show the grade and next tasks, and have pixel-art scenes until you add your own picture.',
       '12 new pixel-art GIFs (school, animals and more). Command or Control K opens Search.']],
-    ['1.3.7', ['A new home screen, the Day Line: your school day as one line in your course colours, with the time left and what is due. Without a school calendar file it shows your week. Prefer cards? Settings, Appearance, Courses First.',
+    ['1.3.7', ['A new home screen, the Day Line: your school day as one line in your course colors, with the time left and what is due. Without a school calendar file it shows your week. Prefer cards? Settings, Appearance, Courses First.',
       'Courses, assignments, grades, the calendar and settings have been redrawn to match, and the six featured themes have their own character. Every theme you had is still there.',
       '46 new pixel-art GIFs for course covers and backgrounds, plus public-domain space footage and paintings shown only if you allow pictures from the internet.',
-      'Your grades, history, pictures, notes, colours and themes are unchanged.']],
-    ['1.3.6', ['Sixteen themes with their own type, shapes and surfaces. Preview one before you apply it, then adjust colours, fonts, layout, corners and background (Settings, Appearance).',
+      'Your grades, history, pictures, notes, colors and themes are unchanged.']],
+    ['1.3.6', ['Sixteen themes with their own type, shapes and surfaces. Preview one before you apply it, then adjust colors, fonts, layout, corners and background (Settings, Appearance).',
       '170 original course pictures, many of them animated, stored on this device. Nothing is downloaded.',
-      'Grade history can show all courses on one chart, in your course colours. Letters no longer carry “(converted)” beside every grade.',
-      'Your current look, colours, pictures and history are unchanged.']],
+      'Grade history can show all courses on one chart, in your course colors. Letters no longer carry “(converted)” beside every grade.',
+      'Your current look, colors, pictures and history are unchanged.']],
     ['1.3.5', ['Your Schoology grades are used for GPA ahead of estimates an earlier version saved. “Use Schoology grade” hands back one you entered.',
       'Settings › Data and privacy can export a complete backup, including grade history and pictures, and restore it. Restoring never deletes.',
       'A discussion and an assignment with the same number can no longer share ticks or notes.',
@@ -150,7 +151,7 @@
       'One GPA everywhere, using your credits, levels and exclusions.',
       'A grade report entry listed under two courses is no longer used, and the countdown refuses time zones it does not know.']],
     ['1.3.3', ['A passed deadline alone no longer counts as overdue. Only missing or confirmed unfinished work does; older unconfirmed work is listed separately to check.',
-      'Submitted, waiting-for-grade, graded and exempt work is recognised from your grade report.',
+      'Submitted, waiting-for-grade, graded and exempt work is recognized from your grade report.',
       'Unread pages are explained by kind, and diagnostic information is easier to find.',
       'Navigation can be full, icons only or hidden (Settings, Appearance). Calmer course covers, corners and type.',
       'Optional class countdown from a school calendar file you import.']],
@@ -272,7 +273,7 @@
     const seg = (key, items) => h('div', { class: 'seg', role: 'group' }, items.map(([v, label]) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(s.images[key] === v), on: { click: () => set({ [key]: v }) } }, label)));
     return h('div', { class: 'card stack' }, h('h2', {}, 'Course pictures', k.help('Covers belong to your account on this device and are never part of a shared theme. Browsers pause or slow GIFs in background tabs.')),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.images.remote, on: { change: (e) => set({ remote: e.target.checked }) } }),
-        h('span', {}, h('b', {}, 'Allow pictures from the internet'), h('br'), h('span', { class: 'small muted' }, 'Needed for linked covers. Your browser contacts the hosting site directly, which can see your internet address; no Schoology information or referrer is sent. Off: linked covers show your course colour while keeping the link.'))),
+        h('span', {}, h('b', {}, 'Allow pictures from the internet'), h('br'), h('span', { class: 'small muted' }, 'Needed for linked covers. Your browser contacts the hosting site directly, which can see your internet address; no Schoology information or referrer is sent. Off: linked covers show your course color while keeping the link.'))),
       h('div', {}, h('div', { class: 'small muted' }, 'Animated covers'), seg('animate', MOTION)),
       h('div', {}, h('div', { class: 'small muted' }, 'Show cover pictures'), seg('covers', [['everywhere', 'Dashboard and course pages'], ['dashboard', 'Dashboard only']])),
       h('div', { class: 'row between' }, h('span', { class: 'small muted' }, 'Storage used: ', usage), btn('Remove unused pictures', async () => { const r = await ctx.act.sweepImages(); ctx.act.toast(r && r.ok ? (r.removed ? r.removed + ' unused picture' + (r.removed === 1 ? '' : 's') + ' removed.' : 'Nothing unused to remove.') : 'Could not check.'); }, { kind: 'quiet' })));
@@ -358,7 +359,7 @@
         h('details', {}, h('summary', {}, 'How it is kept'), h('ul', { class: 'bullets small' },
           h('li', {}, 'Everything is stored on this computer, in Chrome extension storage, and is not encrypted: anyone with access to this browser profile could read it. No accounts, ads or analytics.'),
           h('li', {}, 'Nothing leaves this browser except to the Nexus Desk app on this Mac, if you connect it, and from there to the devices you pair with it. Grades go only if you choose, one way: Desk shows them and can never change them or anything in Schoology.'),
-          h('li', {}, 'What-if scores, themes and pictures never change Schoology or your real record. Theme files hold only colours, fonts, sizes and shapes.'),
+          h('li', {}, 'What-if scores, themes and pictures never change Schoology or your real record. Theme files hold only colors, fonts, sizes and shapes.'),
           h('li', {}, 'A linked picture is loaded by your browser from the website that hosts it, which can see your internet address. Nexus sends it nothing about you or your school.'),
           h('li', {}, 'Pictures stay on this device and are in your complete backup, not in exported themes. Restoring a backup adds what is missing and never deletes.'))),
         h('div', { class: 'row between' },
@@ -517,7 +518,7 @@
   function settings(ctx, params) {
     const k = make(ctx.doc); const { h, tabs } = k;
     const tab = (params && params.tab) || 'appearance';
-    const panes = { workspace, schedule: (c, kk) => root.NexusViewsSchedule.pane(c, kk), general, appearance: (c, kk) => kk.h('div', { class: 'stack' }, kk.h('div', { class: 'card studiocall' }, kk.h('div', {}, kk.h('h2', {}, 'Make it yours'), kk.h('p', { class: 'small muted' }, 'Worlds, covers, colour, type, shape and layout, changed right on your Home.')), kk.btn('Open the studio', () => { c.ui.studio = null; c.act.go('home', { make: 1 }); }, { kind: 'primary' })), root.NexusViewsLibrary.page(c, kk), togetherCard(c, kk), kk.h('details', { class: 'card advanced', open: c.ui.advanced ? true : null, on: { toggle: (e) => { if (e.target.classList.contains('advanced')) c.ui.advanced = e.target.open; } } }, kk.h('summary', {}, kk.h('h2', {}, 'Fine-tune')), kk.h('div', { class: 'stack' }, root.NexusViewsStudio.studio(c, kk), homeCard(c, kk), navCard(c, kk), cards(c, kk), pictures(c, kk), scheduleCard(c, kk)))), data, desk: (c, kk) => desk(c, kk), about };
+    const panes = { workspace, schedule: (c, kk) => root.NexusViewsSchedule.pane(c, kk), general, appearance: (c, kk) => kk.h('div', { class: 'stack' }, kk.h('div', { class: 'card studiocall' }, kk.h('div', {}, kk.h('h2', {}, 'Customize'), kk.h('p', { class: 'small muted' }, 'Themes, colors, fonts, covers, cards and layout, changed right on your Home.')), kk.btn('Customize Home', () => { c.ui.studio = null; c.act.go('home', { make: 1 }); }, { kind: 'primary' })), root.NexusViewsLibrary.page(c, kk), togetherCard(c, kk), kk.h('details', { class: 'card advanced', open: c.ui.advanced ? true : null, on: { toggle: (e) => { if (e.target.classList.contains('advanced')) c.ui.advanced = e.target.open; } } }, kk.h('summary', {}, kk.h('h2', {}, 'Fine-tune')), kk.h('div', { class: 'stack' }, root.NexusViewsStudio.studio(c, kk), homeCard(c, kk), navCard(c, kk), cards(c, kk), pictures(c, kk), scheduleCard(c, kk)))), data, desk: (c, kk) => desk(c, kk), about };
     return h('div', { class: 'stack settings' }, h('div', { class: 'head' }, h('h1', {}, 'Settings')),
       tabs([['appearance', 'Appearance'], ['workspace', 'Workspace'], ['schedule', 'School schedule'], ['general', 'General'], ['data', 'Data and privacy'], ['desk', 'Nexus Desk'], ['about', 'About']], tab, (t) => ctx.act.go('settings', { tab: t }), 'Settings sections'),
       h('div', {}, panes[tab](ctx, k)),
@@ -526,13 +527,13 @@
 
   /** Which home screen: a choice of its own, whatever the theme. */
   function homeCard(ctx, k) {
-    const { h } = k; const now = root.NexusSettings.homeLayout(ctx.settings);
-    const pick = (id, name, line) => h('button', { type: 'button', class: 'layoutpick', 'aria-pressed': String(now === id), on: { click: () => ctx.act.settings({ dashboard: { layout: id } }) } }, h('b', {}, name), h('small', {}, line));
+    const { h } = k, s = ctx.settings, at = JSON.stringify(root.NexusSettings.arrangement(s)), all = root.NexusViewsMake.ARRANGE;
+    const pick = (id, name, line) => { const [, , order, flip] = all.find((a) => a[1] === id); return h('button', { type: 'button', class: 'layoutpick', 'aria-pressed': String(at === JSON.stringify(order) && !!s.dashboard.flip === flip), on: { click: () => ctx.act.settings({ dashboard: { arrange: { ...s.dashboard.arrange, [root.NexusSettings.homeLayout(s)]: order }, flip } }) } }, h('b', {}, name), h('small', {}, line)); };
     return h('div', { class: 'card stack' }, h('h2', {}, 'Home screen'), h('div', { class: 'layoutpicks', role: 'group', 'aria-label': 'Home screen' },
-      pick('day', 'Day Line', 'Your school day and to-do list lead, courses follow.'), pick('courses', 'Courses First', 'Your courses lead, with the to-do list beside them.')),
+      pick('right', 'To do on the right', 'Beside your courses.'), pick('left', 'To do on the left', 'Before your courses.'), pick('first', 'To do first', 'Work leads, courses follow.'), pick('under', 'To do below', 'Courses lead, work follows.')),
       h('div', { class: 'row between' },
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: ctx.settings.dashboard.defaultArt !== 'lines', on: { change: (e) => ctx.act.settings({ dashboard: { defaultArt: e.target.checked ? '' : 'lines' } }) } }),
-          h('span', {}, 'Pictures from your world on courses without one')),
+          h('span', {}, 'Pictures from your theme on courses without one')),
         h('button', { type: 'button', class: 'btn quiet', on: { click: () => ctx.act.go('settings', { tab: 'workspace' }) } }, 'Choose and move Home’s panels')));
   }
 
@@ -630,7 +631,7 @@
       nav.layout === 'hidden' ? h('p', { class: 'small muted' }, 'A Menu button stays in the corner and opens everything.') : null);
   }
   const MOTION = [['system', 'Always'], ['hover', 'On hover'], ['never', 'Still']];
-  /** On one of Schoology's own pages there is no Home to try things on: the look, the worlds, the size, and the way to the studio. */
+  /** On one of Schoology's own pages there is no Home to try things on: the look, the themes, the size, and the way to Customize. */
   function lookPanel(ctx, k, more) {
     const { h, chip } = k, s = ctx.settings, set = (patch) => ctx.act.settings(patch);
     const seg = (label, items, now, pick) => h('div', { class: 'seg', role: 'group', 'aria-label': label }, items.map(([v, t]) => chip(t, now === v, () => pick(v))));
@@ -642,7 +643,9 @@
       more ? more.link : null);
   }
 
-  const FIRST_LOOKS = ['system', 'after-hours', 'hanami', 'ringed-giant', 'sky-islands', 'hearth', 'cut-paper', 'northern-lake', 'mixtape', 'paper', 'silk', 'terminal'];
+  const FIRST_LOOKS = ['popup', 'nocturne', 'marbled', 'system', 'after-hours', 'hanami', 'sky-islands', 'hearth', 'northern-lake', 'paper', 'mixtape', 'terminal'];
+  /** What someone new starts with, unless they had already picked a theme. */
+  const firstLook = (ctx) => (ctx.settings.themeId === 'system' ? { themeId: ctx.prefersDark ? 'nocturne' : 'popup' } : {});
   const STEPS = 4;
   /** What Nexus reads, why, and where it goes. Shown before anything is read; changing what it says raises NexusUtil.TERMS. */
   const terms = ({ h, ico }) => h('ul', { class: 'list', 'data-nx-terms': String(U.TERMS) }, [
@@ -677,30 +680,30 @@
     const go = (n) => ctx.act.settings({ onboardingStep: n });
     const finish = () => ctx.act.settings({ onboarded: true, onboardingStep: 0, seenVersion: versionName() });
     const theme = T.resolve(ctx.settings, ctx.prefersDark), art = Object.values(root.NexusWorlds.dress(theme, ['a']))[0];
-    const row = (title, words, on, change) => h('label', { class: 'wrow' }, h('span', {}, h('b', {}, title), h('span', { class: 'small muted' }, words)), h('input', { type: 'checkbox', class: 'switch', checked: on, on: { change: (e) => change(e.target.checked) } }));
+    const row = (title, words, on, change) => h('label', { class: 'wopt' }, h('span', {}, h('b', {}, title), h('span', { class: 'small muted' }, words)), h('input', { type: 'checkbox', class: 'switch', checked: on, on: { change: (e) => change(e.target.checked) } }));
     const pages = [
       ['School, but it feels like yours.', () => [h('h1', {}, 'Welcome to Nexus'), h('p', {}, 'Your classes, what’s due and your grades, all in one calm place on top of Schoology. To do that, Nexus reads:'), terms(k),
         ctx.clash ? clashNote(ctx, k) : null, yes ? null : h('p', { class: 'small muted' }, 'It also starts a private history of your grades, so you can see them move. You can switch that off in a moment.')]],
-      ['Pick somewhere you’d like to be.', () => [h('h1', {}, 'Choose your world'), h('p', { class: 'muted' }, 'Everything follows it: pictures, type, shapes. Change it whenever you like, or build your own.'),
+      ['Pick somewhere you’d like to be.', () => [h('h1', {}, 'Choose a theme'), h('p', { class: 'muted' }, 'Pictures, colors and fonts come with it. Every part can be changed later.'),
         h('div', { class: 'wworlds' }, FIRST_LOOKS.map((id) => T.builtin(id) || { id: 'system', name: 'Match my system', system: true }).map((t) => root.NexusViewsLibrary.themeTile(ctx, k, t, { plain: true, selected: ctx.settings.themeId, choose: (id) => ctx.act.settings({ themeId: id }) })))]],
       ['Your grades stay your business.', () => [h('h1', {}, 'You decide what it keeps'),
         row('Show my grades', 'On your course cards and the Grades page.', f.grades, (on) => ctx.act.settings({ features: { grades: on } })),
         f.grades ? row('Keep a grade history', 'Whenever a grade changes, Nexus writes down the new one and the date. It stays in this browser. Sending it to another device is a separate choice that is off.', f.gradeHistory, (on) => ctx.act.settings({ features: { gradeHistory: on } })) : null,
-        h('div', { class: 'wrow', style: { cursor: 'default' } }, h('span', {}, h('b', {}, 'How much of Schoology should change?'), h('span', { class: 'small muted' }, MODE_INFO[ctx.settings.mode][1]))),
+        h('div', { class: 'wopt', style: { cursor: 'default' } }, h('span', {}, h('b', {}, 'How much of Schoology should change?'), h('span', { class: 'small muted' }, MODE_INFO[ctx.settings.mode][1]))),
         h('div', { class: 'seg', role: 'group', 'aria-label': 'Look on Schoology' }, S.MODES.map((m) => k.chip(MODE_INFO[m][0], ctx.settings.mode === m, () => ctx.act.settings({ mode: m }))))]],
       ['That’s it. Go have a look.', () => [h('h1', {}, 'You’re ready'),
         ctx.origin || ctx.env !== 'app' ? h('p', {}, 'Your courses fill in as Nexus reads them, usually within a minute.') : h('div', { class: 'stack' }, h('p', {}, 'Next, open Schoology and sign in the way you always do. Nexus takes it from there.'), h('div', {}, k.link('Find my school on Schoology', 'https://app.schoology.com/login', { same: false }))),
-        h('ul', { class: 'list' }, [['calendar', 'Add your class times', 'and Home shows what’s on now and what’s next. Settings, School schedule.'], ['palette', 'Make it yours', 'is in the side bar. Click anything on the page to change it.'], ['page', 'Original', 'brings back plain Schoology at any time.'], ['desk', 'Nexus Desk', 'shows the same things on your computer and phone. Optional; Settings, Nexus Desk.']]
+        h('ul', { class: 'list' }, [['calendar', 'Add your class times', 'and Home shows what’s on now and what’s next. Settings, School schedule.'], ['brush', 'Customize', 'is at the top of Home. Point at anything to try it on, or click a part of the page to change it.'], ['page', 'Original', 'brings back plain Schoology at any time.'], ['desk', 'Nexus Desk', 'shows the same things on your computer and phone. Optional; Settings, Nexus Desk.']]
           .map(([icon, name, words]) => h('li', {}, k.ico(icon, 16), h('span', {}, h('b', {}, name + ' '), words)))),
         ctx.act.go ? h('div', {}, btn('Add my class times now', async () => { await finish(); ctx.act.go('settings', { tab: 'schedule' }); })) : null]],
     ];
     const [line, page] = pages[step];
     return h('div', { class: 'palette', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Welcome to Nexus', 'data-nx-onboarding': String(step) },
-      h('div', { class: 'welcome' }, h('div', { class: 'wart', style: { 'background-image': `url("${root.NexusMedia.wide(art, false)}")` } }, h('span', { class: 'mark' }, 'Nexus'), h('p', {}, line)),
+      h('div', { class: 'welcome' }, h('div', { class: 'wart' }, root.NexusPicture.moving(ctx, art, 'wpic'), h('span', { class: 'mark' }, 'Nexus'), h('p', {}, line)),
         h('div', { class: 'wask' }, h('div', { class: 'wbody' }, page()),
           h('div', { class: 'wfoot' }, h('p', { class: 'wdots', role: 'img', 'aria-label': `Step ${step + 1} of ${STEPS}` }, Array.from({ length: STEPS }, (_, i) => h('i', { class: i <= step ? 'on' : '' }))),
             h('span', { class: 'row' }, step > 0 ? btn('Back', () => go(step - 1), { kind: 'quiet' }) : null, step < STEPS - 1 ? btn(step === 0 && !yes ? 'Not now' : 'Skip', finish, { kind: 'quiet' }) : null,
-              step === 0 && !yes ? btn('Agree and continue', () => agree(ctx, { onboardingStep: 1, features: { gradeHistory: true } }), { kind: 'primary' }) : step < STEPS - 1 ? btn('Next', () => go(step + 1), { kind: 'primary' }) : btn('Finish', finish, { kind: 'primary' }))))));
+              step === 0 && !yes ? btn('Agree and continue', () => agree(ctx, { onboardingStep: 1, ...firstLook(ctx), features: { gradeHistory: true } }), { kind: 'primary' }) : step < STEPS - 1 ? btn('Next', () => go(step + 1), { kind: 'primary' }) : btn('Finish', finish, { kind: 'primary' }))))));
   }
 
   root.NexusViewsSettings = { settings, onboarding, clashNote, askToRead, lookPanel, MODE_INFO, whatsNew, diagnostics, CHANGES };

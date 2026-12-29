@@ -39,19 +39,19 @@ try:
         js("const b=all('button').find((x)=>/chedule/.test(x.textContent));b&&b.click()")
     check('the schedule opens in Settings', until("return all('.perclass').length===7"))
     tt = lambda: list(json.loads(c.ev(sw, "chrome.storage.local.get(%s).then((r)=>JSON.stringify(r[%s].timetables))" % (json.dumps(KEY), json.dumps(KEY)))).values())[0]
-    colours = lambda: {x['name']: x['colorHex'] for x in tt()['classes']}
+    colors = lambda: {x['name']: x['colorHex'] for x in tt()['classes']}
     def field(i): js("const e=all('.perclass')[%d];e.focus();e.select()" % i)
     def typed(t): c.send('Input.insertText', {'text': t}, s)
     def key(k, code): [c.send('Input.dispatchKeyEvent', {'type': t, 'key': k, 'code': k, 'windowsVirtualKeyCode': code, **({'text': '\r'} if t == 'keyDown' else {})}, s) for t in ('keyDown', 'keyUp')]
-    def colour(i, v): js("const e=all('.perrow')[%d].querySelector('input[type=color]');e.value='%s';e.dispatchEvent(new Event('change',{bubbles:true}))" % (i, v))
+    def color(i, v): js("const e=all('.perrow')[%d].querySelector('input[type=color]');e.value='%s';e.dispatchEvent(new Event('change',{bubbles:true}))" % (i, v))
     field(0); typed('English'); key('Enter', 13); js("document.activeElement.blur();const a=all('.perclass')[0].getRootNode().activeElement;a&&a.blur()")
     check('a class is entered', until("return all('.perrow')[0].querySelector('input[type=color]')!==null"))
-    # The colour window closes because the next box was clicked: its colour is chosen while the cursor is already there.
-    field(1); colour(0, '#12ab34'); time.sleep(.6); typed('Math'); key('Enter', 13); time.sleep(.8)
-    check('a colour stays when the next class is entered', colours().get('English'), '#12ab34'); check('and that class is there', 'Math' in colours())
+    # The color window closes because the next box was clicked: its color is chosen while the cursor is already there.
+    field(1); color(0, '#12ab34'); time.sleep(.6); typed('Math'); key('Enter', 13); time.sleep(.8)
+    check('a color stays when the next class is entered', colors().get('English'), '#12ab34'); check('and that class is there', 'Math' in colors())
     js("const a=all('.perclass')[0].getRootNode().activeElement;a&&a.blur()"); time.sleep(.5)
     field(0); typed('English 10'); key('Enter', 13); time.sleep(.6)
-    check('a class given another name keeps its colour, and is still one class', (colours().get('English 10'), len(colours())), ('#12ab34', 2))
+    check('a class given another name keeps its color, and is still one class', (colors().get('English 10'), len(colors())), ('#12ab34', 2))
     js("const a=all('.perclass')[0].getRootNode().activeElement;a&&a.blur()"); time.sleep(.5)
     # Day 1: periods 6 and 7 go, lunch comes; then the same times everywhere.
     for n in (7, 6): js("all('button[aria-label=\"Remove Period %d\"]')[0].click()" % n); time.sleep(.5)
@@ -77,7 +77,7 @@ try:
     pick('.blkrow:last-child select[data-time]', 0, '800'); time.sleep(.6)
     check('two entries at the same time say so', js("return [all('.clash').map((x)=>x.textContent),all('[role=tab]').some((x)=>x.textContent==='Day 2 · overlap')]"), [['Overlaps Lunch by 10 min', 'Overlaps Period 3 by 10 min'], True])
     if OUT: js("all('.blklist')[0].scrollIntoView({block:'center'})"); time.sleep(.3); c.shot(s, os.path.join(OUT, 'schedule-overlap.png'))
-    # Real courses: chosen from a list, linked, with their own colour.
+    # Real courses: chosen from a list, linked, with their own color.
     c.ev(sw, 'chrome.storage.local.set(%s).then(()=>1)' % json.dumps({'courses': [{'id': '1010', 'name': 'English 9', 'listed': True}, {'id': '2020', 'name': 'Biology', 'listed': True}]}))
     check('with courses, a class is chosen from a list', until("return all('select.perclass').length===7"))
     check('the list has the courses, the names typed before, and typing', js("return [...all('select.perclass')[0].options].map((o)=>o.textContent)"), ['No class', 'Biology', 'English 9', 'English 10', 'Math', 'Type a name…'])
@@ -86,7 +86,7 @@ try:
     linked = {p['label']: cal['prefs']['links'].get((p.get('classID') or '').lower()) for p in t['periods']}
     check('two courses chosen in a row are both linked, and no class is left over', (linked['1'], linked['2'], linked['3'], sorted(x['name'] for x in t['classes'])), ('1010', None, '2020', ['Biology', 'English 9', 'Math']))
     js("const e=all('.perrow')[0].querySelector('input[type=color]');e.value='#0a7f5a';e.dispatchEvent(new Event('change',{bubbles:true}))"); time.sleep(.7)
-    check('a colour chosen here is the course\'s colour', c.ev(sw, "chrome.storage.local.get(null).then((r)=>r['nx:data:%s'].courses['1010'].color)" % SCOPE), '#0a7f5a')
+    check('a color chosen here is the course\'s color', c.ev(sw, "chrome.storage.local.get(null).then((r)=>r['nx:data:%s'].courses['1010'].color)" % SCOPE), '#0a7f5a')
     # A school's own timetable over this one.
     js("window.confirm=()=>true;const e=all('select').find((x)=>[...x.options].some((o)=>o.value==='uprep-us'));e.value='uprep-us';e.dispatchEvent(new Event('change',{bubbles:true}))"); time.sleep(.9)
     check('a school fills in days and bells; the classes stay', js("return [all('.perlabel').map((x)=>x.textContent).pop(),all('.perclass').slice(0,3).map((x)=>x.selectedOptions[0].textContent),all('[role=tab]').map((x)=>x.textContent).filter((x)=>/Day|Intensive|overlap/.test(x))]"), ['Period 7', ['English 9', 'Math', 'Biology'], ['Day 1', 'Day 2', 'Day 3']])
@@ -98,7 +98,7 @@ try:
     js("all('button').find((b)=>b.textContent==='Create schedule').click()"); time.sleep(.9)
     made = json.loads(c.ev(sw, 'chrome.storage.local.get(%s).then((r)=>JSON.stringify(r[%s].timetables))' % (json.dumps(KEY), json.dumps(KEY))))
     check('a new schedule starts from a school in two steps', sorted(len(x['templates']) for x in made.values()), [3, 3])
-    # Home and Calendar show a linked class as its course, by the name and colour the student gave that course.
+    # Home and Calendar show a linked class as its course, by the name and color the student gave that course.
     c.ev(s, '''(async()=>{const S=(m)=>chrome.runtime.sendMessage(m),K=%s;const cal=(await chrome.storage.local.get(K))[K];for(const id of Object.keys(cal.timetables))await S({type:'nxCal',op:'removeTimetable',args:{id}});
       const t=NexusTimetable.starter({kind:'fixedDaily',name:'All day',start:'2020-01-01',end:'2099-01-01',periods:1,firstStart:0,periodMinutes:1435,schoolWeekdays:[1,2,3,4,5,6,7]});t.classes=[{id:'k1',name:'Typed long ago',colorHex:'#111111'}];t.periods[0].classID='k1';
       await S({type:'nxCal',op:'saveTimetable',args:{timetable:t,links:{k1:'2020'}}});await S({type:'nxOp',name:'setCourse',args:{id:'2020',patch:{nickname:'Life science'}}});return 1})()''' % json.dumps(KEY))
@@ -117,8 +117,8 @@ try:
     def put(find, v): js("const e=%s;if(!e)return;e.value='%s';e.dispatchEvent(new Event('change',{bubbles:true}))" % (find, v)); time.sleep(.6)
     label = lambda t: "all('[aria-label]').find((x)=>x.getAttribute('aria-label')==='%s')" % t
     under = lambda t: "all('label.field').find((x)=>x.querySelector('span')?.textContent.startsWith('%s')).querySelector('input,select')" % t
-    put("all('input.perclass')[0]", 'Pottery'); put(label('Room for Pottery'), 'B12'); put(label('Colour for Pottery'), '#12ab34'); put(under('Name'), 'Second year'); put(under('First day'), '2026-08-26'); put(under('Last day'), '2027-06-10'); put(under('A day with no school'), 'keep')
-    t = tt(); check('on Schoology\'s page a class, its room and its colour are kept', [(x['name'], x.get('room'), x['colorHex']) for x in t['classes']], [('Pottery', 'B12', '#12ab34')])
+    put("all('input.perclass')[0]", 'Pottery'); put(label('Room for Pottery'), 'B12'); put(label('Color for Pottery'), '#12ab34'); put(under('Name'), 'Second year'); put(under('First day'), '2026-08-26'); put(under('Last day'), '2027-06-10'); put(under('A day with no school'), 'keep')
+    t = tt(); check('on Schoology\'s page a class, its room and its color are kept', [(x['name'], x.get('room'), x['colorHex']) for x in t['classes']], [('Pottery', 'B12', '#12ab34')])
     check('and the schedule\'s name, dates and rule', (t['name'], t['start'], t['end'], t['defaultClosure']), ('Second year', '2026-08-26', '2027-06-10', 'keep'))
 finally: c.close(); srv and srv.stop()
 print('RESULT: %d checks, %d failures' % (checks, failures)); sys.exit(1 if failures else 0)

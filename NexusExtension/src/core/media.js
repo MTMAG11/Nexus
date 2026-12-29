@@ -191,6 +191,7 @@
   }
   /** The picture as an address an <img> can show. Made once and kept. */
   function url(id, animate) {
+    if (/^live-/.test(id)) return root.NexusStage ? root.NexusStage.still(id) : '';      // drawn here, once, by the page that shows it
     const art = ART_ID.get(id);
     if (art) return artBase() + art.name + (animate ? '.avif' : '-still.avif');
     const px = PIXEL_ID.get(id);
@@ -213,8 +214,9 @@
     return from.filter((e) => (!category || e.category === category) && (!motion || e.animated === (motion === 'animated'))
       && words.every((w) => `${e.title} ${e.category} ${e.tags}`.toLowerCase().includes(w)));
   }
-  const isId = (id) => ART_ID.has(id) || BY_ID.has(id) || PIXEL_ID.has(id);
-  const entry = (id) => ART_ID.get(id) || PIXEL_ID.get(id) || BY_ID.get(id) || null;
+  const live = (id) => (root.NexusLive ? root.NexusLive.CATALOG.find((e) => id === e.id || String(id).startsWith(e.id + '-')) : null);
+  const isId = (id) => (/^live-/.test(id) ? !!(root.NexusLive && root.NexusLive.parse(id)) : ART_ID.has(id) || BY_ID.has(id) || PIXEL_ID.has(id));
+  const entry = (id) => (/^live-/.test(id) ? live(id) : null) || ART_ID.get(id) || PIXEL_ID.get(id) || BY_ID.get(id) || null;
   /** The picture as it stands behind the pages: a still made for a whole window where there is one. */
   const wide = (id, animate) => (ART_ID.has(id) && !animate ? artBase() + ART_ID.get(id).name + '-wide.avif' : url(id, animate));
 

@@ -25,7 +25,7 @@
     const mine = own && own.length ? root.NexusTimetable.dayPlan(own, now, clockOf(ctx)) : null;
     return mine || (ctx.data.schedule ? S().dayPlan(ctx.data.schedule, now, clockOf(ctx)) : null);
   };
-  /** The course a period is: one you chose, one with exactly the period's name, or (from your own schedule) the class with its own colour. */
+  /** The course a period is: one you chose, one with exactly the period's name, or (from your own schedule) the class with its own color. */
   const courseOf = (ctx, period) => {
     const linked = period.scheduled && period.classId && ctx.cal ? ctx.cal.prefs.links[period.classId.toLowerCase()] : '', co = linked && ctx.courseViews.find((x) => String(x.id) === linked);
     if (co) return co;
@@ -70,32 +70,26 @@
   }
 
   // ---------- the line
+  /** One colored line per class, as wide as the class is long (within reason, so every name has room); the one that is on fills up. */
   function strip(ctx, k, list, now, live) {
     const { h } = k; const clock = clockOf(ctx);
     const start = Math.min(...list.map((p) => p.start)), end = Math.max(...list.map((p) => p.end));
-    const pos = (t) => ((t - start) / (end - start || 1)) * 100;
-    // Periods that overlap share the height.
-    const lanes = [];
-    const laid = list.map((p) => { let i = lanes.findIndex((e) => e <= p.start); if (i < 0) i = lanes.push(0) - 1; lanes[i] = p.end; return [p, i]; });
-    const n = lanes.length;
-    const blocks = laid.map(([p, lane]) => {
-      const c = courseOf(ctx, p);
+    const long = list.map((p) => p.end - p.start).sort((a, b) => a - b)[Math.floor(list.length / 2)] || 1;
+    // A deadline is marked on the line only when its own time falls inside the school day.
+    const marks = live ? openWork(ctx).upcoming.filter((r) => r.instant && r.due && r.due.time && r.instant > start && r.instant < end) : [];
+    const on = live ? list.find((p) => p.start <= now && now < p.end) : null, waits = live && !on ? list.find((p) => p.start > now) : null;
+    const blocks = list.map((p, i) => {
+      const c = courseOf(ctx, p), next = list[i + 1];
       const current = live && p.start <= now && now < p.end, past = live && p.end <= now;
       const url = c && c.id && ctx.origin ? `${ctx.origin}/course/${c.id}/materials` : '';
-      const name = c ? c.name : p.name, when = `${time(p.start, clock, true)}–${time(p.end, clock, true)}`;
-      return h(url ? 'a' : 'div', { class: 'blk' + (current ? ' cur' : '') + (past ? ' past' : '') + (c ? '' : ' plain'), href: url || null, title: `${name}, ${when}${p.room ? ', ' + p.room : ''}`,
-        'data-start': String(p.start), 'data-end': String(p.end),
-        style: { left: pos(p.start) + '%', width: `calc(${pos(p.end) - pos(p.start)}% - 3px)`, top: `calc(18px + ${lane} * var(--nx-blk) / ${n})`, height: `calc(var(--nx-blk) / ${n} - ${n > 1 ? 2 : 0}px)`, '--c': c ? c.color : 'var(--nx-text-muted)' } },
-        current ? h('i', { style: { width: pos2(now, p) + '%' } }) : null,
-        h('b', {}, name), h('small', {}, when), p.room && n === 1 ? h('small', {}, p.room) : null);
+      const name = c ? c.name : p.name, from = time(p.start, clock, true), when = `${from}–${time(p.end, clock, true)}`, own = marks.filter((r) => r.instant >= p.start && r.instant < (next ? next.start : p.end + 1));
+      return h('li', { class: 'blk' + (current ? ' cur' : '') + (past ? ' past' : '') + (c ? '' : ' plain'), title: `${name}, ${when}${p.room ? ', ' + p.room : ''}`, 'data-start': String(p.start), 'data-end': String(p.end), 'aria-current': current ? 'time' : null,
+        style: { '--c': c ? c.color : 'var(--nx-text-muted)', '--w': (Math.min(1.5, Math.max(0.6, (p.end - p.start) / long)) * (current ? 1.6 : 1)).toFixed(2), '--done': (current ? pos2(now, p) : 0) + '%' } },
+        h('b', {}, url ? h('a', { href: url }, name) : name), h('small', {}, current ? `${when}${p.room ? ' · ' + p.room : ''}` : from),
+        own.map((r) => h('span', { class: 'duemark', style: { '--c': r.courseColor }, title: `${r.title}, ${dueLabel(r.due)}` }, `${r.title} due ${time(r.instant, clock)}`)),
+        p === on || (p === waits && now > start) ? h('span', { class: 'nowmark', title: time(now, clock) }) : null);
     });
-    // A deadline is marked on the line only when its own time falls inside the school day.
-    const marks = live ? openWork(ctx).upcoming.filter((r) => r.instant && r.due && r.due.time && r.instant > start && r.instant < end)
-      .map((r) => h('div', { class: 'duemark', style: { left: pos(r.instant) + '%', '--c': r.courseColor }, title: `${r.title}, ${dueLabel(r.due)}` }, h('span', {}, `${r.title} due ${time(r.instant, clock)}`))) : [];
-    const hours = [];
-    for (let t = Math.ceil((start + clock.at(start)) / 3600000) * 3600000; t <= end + clock.at(end); t += 3600000) hours.push(h('span', { class: 'hour', style: { left: pos(t - clock.at(t)) + '%' }, 'aria-hidden': 'true' }, String(((new Date(t).getUTCHours() + 11) % 12) + 1)));
-    const marker = live && now >= start && now <= end ? h('div', { class: 'nowmark', style: { left: pos(now) + '%' } }, h('span', {}, time(now, clock, true))) : null;
-    return h('div', { class: 'dayline', role: 'group', 'aria-label': 'Classes', 'data-from': String(start), 'data-to': String(end), style: { '--nx-blk': '84px' } }, blocks, hours, marks, marker);
+    return h('ol', { class: 'dayline', 'aria-label': live ? 'Today’s classes' : 'Classes that day', 'data-from': String(start), 'data-to': String(end) }, blocks);
   }
   const pos2 = (now, p) => Math.min(100, Math.max(0, ((now - p.start) / (p.end - p.start)) * 100));
 
@@ -133,7 +127,7 @@
 
   const ROOM = 14;    // rows the To Do panel shows before it sends you to Assignments
   /** Every unfinished thing, by when it is due. Course cards repeating some of it is intended: they answer "for this course". */
-  function todoPanel(ctx, k) {
+  function todoPanel(ctx, k, withWeek) {
     const { h, btn, ico } = k; const today = todayKey(ctx);
     const work = openWork(ctx), rest = (r) => !r.priority;
     // What the student prioritized stands first, whenever it is due, and is not repeated under its day.
@@ -161,9 +155,10 @@
     const hidden = groups.reduce((n, g) => n + g.more, 0);
     return h('aside', { class: 'panel todo ledger', 'aria-label': 'To do' },
       h('div', { class: 'sechead' }, h('h2', {}, 'To do', open ? h('span', { class: 'count' }, String(open)) : null), btn('All assignments', () => ctx.act.go('assignments', { view: 'upcoming' }), { kind: 'quiet' })),
-      gold.length ? h('div', { class: 'grp gold' }, h('h3', {}, h('span', { class: 'starred', 'aria-hidden': 'true' }, ico('star', 12)), 'Prioritized'), h('ul', {}, gold.map((r) => workRow(ctx, k, r, false, '', true)))) : null,
-      groups.filter((g) => g.list.length).map((g) => h('div', { class: 'grp' + (g.tone ? ' ' + g.tone : '') }, h('h3', {}, g.tone === 'bad' ? `${g.name} (${g.list.length + g.more})` : g.name),
-        h('ul', {}, g.list.map((r) => workRow(ctx, k, r, false, g.name))))),
+      withWeek ? weekDays(ctx, k) : null,
+      h('div', { class: 'grps' }, gold.length ? h('div', { class: 'grp gold' }, h('h3', {}, h('span', { class: 'starred', 'aria-hidden': 'true' }, ico('star', 12)), 'Prioritized'), h('ul', {}, gold.map((r) => workRow(ctx, k, r, false, '', true)))) : null,
+      groups.filter((g) => g.list.length).map((g) => h('div', { class: 'grp' + (g.tone ? ' ' + g.tone : ''), 'data-nx-group': g.name }, h('h3', {}, g.tone === 'bad' ? `${g.name} (${g.list.length + g.more})` : g.name),
+        h('ul', {}, g.list.map((r) => workRow(ctx, k, r, false, g.name)))))),
       hidden > 0 ? h('p', { class: 'quietline' }, btn(`${hidden} more in Assignments`, () => ctx.act.go('assignments', { view: late.length > 4 && hidden <= late.length - 4 ? 'overdue' : 'upcoming' }), { kind: 'quiet' })) : null,
       !open ? h('div', { class: 'clear' }, h('span', { class: 'clearmark', 'aria-hidden': 'true' }, ico('check', 22)),
         h('div', {}, h('b', {}, ctx.rows.length ? 'You’re clear' : 'Nothing collected yet'),
@@ -176,14 +171,19 @@
 
   /** Seven days at a glance: where the deadlines fall. The names are in To do, so this stays small however busy it gets. */
   function weekPanel(ctx, k) {
-    const { h, btn } = k; const today = todayKey(ctx);
-    const { upcoming } = openWork(ctx);
-    const days = [...Array(7)].map((_, i) => addDays(today, i));
-    const inWeek = upcoming.filter((r) => r.due && r.due.date >= today && r.due.date <= days[6]);
-    const after = upcoming.find((r) => r.due && r.due.date > days[6]);
-    return h('section', { class: 'panel weekline', 'aria-label': 'The next seven days' },
-      h('div', { class: 'sechead' }, h('h2', {}, 'Next 7 days', inWeek.length ? h('span', { class: 'count' }, String(inWeek.length)) : null),
-        ctx.settings.features.assignments ? btn('Calendar', () => ctx.act.go('calendar'), { kind: 'quiet' }) : null),
+    const { h, btn } = k, n = weekWork(ctx).inWeek.length;
+    return h('section', { class: 'panel', 'aria-label': 'The next seven days' },
+      h('div', { class: 'sechead' }, h('h2', {}, 'Next 7 days', n ? h('span', { class: 'count' }, String(n)) : null),
+        ctx.settings.features.assignments ? btn('Calendar', () => ctx.act.go('calendar'), { kind: 'quiet' }) : null), weekDays(ctx, k));
+  }
+  function weekWork(ctx) {
+    const today = todayKey(ctx), { upcoming } = openWork(ctx), days = [...Array(7)].map((_, i) => addDays(today, i));
+    return { days, inWeek: upcoming.filter((r) => r.due && r.due.date >= today && r.due.date <= days[6]), after: upcoming.find((r) => r.due && r.due.date > days[6]) };
+  }
+  function weekDays(ctx, k) {
+    const { h } = k; const today = todayKey(ctx);
+    const { days, inWeek, after } = weekWork(ctx);
+    return h('div', { class: 'weekline' },
       h('div', { class: 'days' }, days.map((date) => {
         const list = inWeek.filter((r) => r.due.date === date);
         const [y, m, d] = date.split('-').map(Number); const wd = new Date(y, m - 1, d).getDay();
@@ -213,17 +213,27 @@
 
   /** The live school day, or null when there is no readable timetable for it. */
   function nowPanel(ctx, k) {
-    const { h } = k; const now = Date.now();
+    const { h, btn } = k; const now = Date.now();
     const p = plan(ctx, now);
     if (!p || ['unreadable', 'ended'].includes(p.state.kind)) return null;
     const hl = headline(ctx, p, now);
-    const live = p.today.length && !p.next;
-    const list = live ? p.today : p.next ? p.next.periods : [];
-    return h('section', { class: 'nowpanel', 'aria-label': 'School day' },
+    const live = p.today.length && !p.next, list = live ? p.today : p.next ? p.next.periods : [];
+    const which = live || !p.next ? 'Today’s' : p.next.inDays === 1 ? 'Tomorrow’s' : dayName(p.next.wall, { weekday: 'long' }) + '’s';
+    const date = !live && p.next && p.next.inDays > 1 ? h('span', { class: 'count' }, dayName(p.next.wall, { month: 'long', day: 'numeric' })) : null;
+    return h('section', { class: 'nowpanel', 'aria-label': which + ' schedule' },
+      h('div', { class: 'sechead' }, h('h2', {}, which + ' schedule', date), h('span', { class: 'acts' }, btn('Calendar', () => ctx.act.go('calendar'), { kind: 'quiet', aria: 'Open the calendar' }), btn('Edit', () => ctx.act.go('settings', { tab: 'schedule' }), { kind: 'quiet', aria: 'Edit your school schedule' }))),
       h('div', { class: 'now', 'data-nx-day': hl.key, style: hl.color ? { '--c': hl.color } : {} },
-        h('div', { class: hl.color ? 'lead' : '' }, h('h2', {}, hl.title), h('p', { class: 'sub' }, hl.sub)),
-        hl.big ? h('div', { class: 'left' }, h('b', {}, hl.big), h('span', {}, hl.unit)) : null),
-      list.length ? [!live ? h('p', { class: 'upnext' }, p.next.inDays === 1 ? 'Tomorrow' : dayName(p.next.wall, { weekday: 'long', month: 'short', day: 'numeric' })) : null, strip(ctx, k, list, now, live)] : null);
+        h('b', { class: 'lead' }, hl.title), hl.big ? h('span', { class: 'left' }, h('b', {}, hl.big), ' ', h('span', {}, hl.unit)) : null, h('span', { class: 'sub' }, hl.sub)),
+      !live && p.state.span ? breakLine(ctx, k, p.state) : null,
+      list.length ? strip(ctx, k, list, now, live) : null);
+  }
+  /** A break as a row of its days, with today marked. */
+  function breakLine(ctx, k, state) {
+    const { h } = k, [a, b] = state.span, today = todayKey(ctx), days = []; for (let d = a; d <= b && days.length < 60; d = addDays(d, 1)) days.push(d);
+    if (days.length < 3) return null;
+    const left = days.filter((d) => d > today).length, short = { month: 'short', day: 'numeric' };
+    return h('div', { class: 'rest', role: 'img', 'aria-label': `${state.reason}, ${dateOf(a, short)} to ${dateOf(b, short)}. ${left ? plural(left, 'day') + ' left' : 'Last day'}.`, style: { margin: '0 0 16px' } },
+      h('small', {}, dateOf(a, short)), days.map((d) => h('i', { class: d === today ? 'on' : d < today ? 'gone' : '' })), h('small', {}, dateOf(b, short)));
   }
 
   /** The date, what matters today in a line of facts, and the two things you reach for. */
@@ -260,13 +270,15 @@
     const dueTomorrow = upcoming.filter((r) => r.due && r.due.date === addDays(today, 1)).length;
     // The sentence already says what is due; the facts under it are only what it leaves out.
     const shown = talks ? facts.filter((f) => !/(due today|more this week)$/.test(f.textContent)) : facts;
+    const said = talks ? root.NexusVoice.headline({ known: ctx.rows.length > 0, late: late.length, today: dueToday, tomorrow: dueTomorrow, week: dueWeek, doneToday }) : '';
+    const plays = root.NexusPicture.animationOn(ctx.settings, ctx.doc.defaultView), still = plays ? 'Pause artwork' : 'Play artwork';
     return h('div', { class: 'pagehead' + (talks ? ' talks' : '') },
-      h('div', { class: 'headsay' }, h('div', { class: 'headline' }, talks ? h('p', { class: 'kicker' }, date) : null, root.NexusViewsDashboard.status(ctx, k, { quiet: true })),
-        h('h1', {}, talks ? root.NexusVoice.headline({ known: ctx.rows.length > 0, late: late.length, today: dueToday, tomorrow: dueTomorrow, week: dueWeek, doneToday }) : date), h('div', { class: 'facts' }, shown)),
+      h('div', { class: 'headsay' }, h('h1', {}, date), h('div', { class: 'headline' }, said ? h('p', { class: 'say' }, said) : null, h('div', { class: 'facts' }, shown), root.NexusViewsDashboard.status(ctx, k, { quiet: true }))),
       h('div', { class: 'headacts' },
-        ctx.settings.features.grades && !ctx.restricted ? k.eye(ctx, true) : null,
-        ctx.settings.features.search ? btn([ico('search', 16), h('span', { class: 'lbl' }, 'Search')], () => ctx.act.go('search'), { title: 'Courses, assignments, files, bookmarks and notes' }) : null,
-        btn([ico('palette', 16), 'Make it yours'], () => { if (!ctx.ui.make) root.NexusViewsMake.open(ctx); }, { title: 'Worlds, covers, type, shape and layout, tried on this page' })));
+        ctx.settings.features.search ? btn([ico('search', 17), h('span', { class: 'lbl' }, 'Search')], () => ctx.act.go('search'), { kind: 'find', aria: 'Search', title: 'Courses, assignments, files, bookmarks and notes' }) : null,
+        ctx.settings.features.grades && !ctx.restricted ? k.eye(ctx) : null,
+        btn(ico(plays ? 'pause' : 'play', 17), () => ctx.act.settings({ images: { animate: plays ? 'never' : 'always' } }), { kind: 'icon playart', aria: still, title: still }),
+        btn([ico('brush', 17), 'Customize'], () => { if (!ctx.ui.make) root.NexusViewsMake.open(ctx); }, { kind: 'primary make', title: 'Themes, colors, fonts, covers, backgrounds and layout, tried on this page' })));
   }
 
   const topline = (ctx, k) => k.h('div', { class: 'topline' }, root.NexusViewsDashboard.status(ctx, k, { quiet: true }));
@@ -275,9 +287,9 @@
    * Two columns that each run at their own length, so a tall Grades panel never pushes the courses down. Narrow windows
    * stack them: to do, courses, then the week and grades.
    */
-  function columns(h, main, side) {
+  function columns(h, main, side, flip) {
     const a = main.filter(Boolean), b = side.filter(Boolean);
-    return h('div', { class: 'daycols' + (a.length && b.length ? '' : ' one') },
+    return h('div', { class: 'daycols' + (a.length && b.length ? '' : ' one') + (flip ? ' flip' : '') },
       a.length ? h('div', { class: 'maincol' }, a) : null, b.length ? h('div', { class: 'aside' }, b) : null);
   }
 
@@ -285,22 +297,17 @@
   const named = (el, id) => { for (const x of [el].flat()) if (x && x.dataset && !x.dataset.panel) x.dataset.panel = id; return el; };
   function arranged(ctx, k, { courses }) {
     const draw = { todo: () => todoPanel(ctx, k), week: () => weekPanel(ctx, k), grades: () => gradePanel(ctx, k), courses };
-    return root.NexusSettings.arrangement(ctx.settings).map((col) => col.map((id) => (id === 'courses' || on(ctx, id) ? named(draw[id](), id) : null)).filter(Boolean));
+    return root.NexusSettings.arrangement(ctx.settings).map((col) => { const shown = col.filter((id) => on(ctx, id)), both = shown.includes('todo') && shown[shown.indexOf('todo') + 1] === 'week';   // one panel only while they stand together
+      return col.map((id) => (id === 'courses' || on(ctx, id) ? named(id === 'todo' && both ? todoPanel(ctx, k, true) : id === 'week' && both ? null : draw[id](), id) : null)).filter(Boolean); });
   }
 
-  /** Day Line: the school day leads, then what to do with your courses under it, and the week and grades alongside. */
+  /** Home: the school day, then the courses and what is due, in the places the student gave them. */
   function today(ctx) {
     const k = make(ctx.doc); const { h } = k; const D = root.NexusViewsDashboard;
     const visible = ctx.courseViews.filter((c) => !c.hidden);
-    const now = on(ctx, 'week') ? nowPanel(ctx, k) : null;
-    const courses = () => [on(ctx, 'courses') || !visible.length ? h('section', { class: 'coursestrip', 'aria-label': 'Your courses' },
-      h('div', { class: 'sechead' }, h('h2', {}, 'Courses'), k.btn('Manage', () => ctx.act.go('courses'), { kind: 'quiet' })),
-      D.courseGrid(ctx, k, false)) : null,
-    D.hiddenList(ctx, k, ctx.courseViews.filter((c) => c.hidden))].filter(Boolean);
+    const courses = () => [on(ctx, 'courses') || !visible.length ? h('section', { class: 'coursestrip', 'aria-label': 'Your courses' }, D.courseGrid(ctx, k, false)) : null, D.hiddenList(ctx, k, ctx.courseViews.filter((c) => c.hidden))].filter(Boolean);
     const [wide, narrow] = arranged(ctx, k, { courses });
-    return h('div', { class: 'today' },
-      root.NexusViewsSettings.whatsNew(ctx, k), header(ctx, k), now,
-      columns(h, wide, narrow));
+    return h('div', { class: 'today' }, root.NexusViewsSettings.whatsNew(ctx, k), header(ctx, k), on(ctx, 'week') ? nowPanel(ctx, k) : null, columns(h, wide, [...narrow, D.gpaPanel(ctx, k)], ctx.settings.dashboard.flip));
   }
 
   /**
@@ -319,13 +326,10 @@
     set(node.querySelector('.left b'), hl.big);
     const line = host.querySelector('.dayline');
     if (!line) return true;
-    const from = Number(line.dataset.from), to = Number(line.dataset.to);
-    const mark = line.querySelector('.nowmark');
-    if (mark) { mark.style.left = ((now - from) / (to - from)) * 100 + '%'; set(mark.firstChild, time(now, clockOf(ctx), true)); }
-    const cur = line.querySelector('.blk.cur i');
-    if (cur) cur.style.width = pos2(now, { start: Number(cur.parentNode.dataset.start), end: Number(cur.parentNode.dataset.end) }) + '%';
+    const cur = line.querySelector('.blk.cur');
+    if (cur) cur.style.setProperty('--done', pos2(now, { start: Number(cur.dataset.start), end: Number(cur.dataset.end) }) + '%');
     return true;
   }
 
-  root.NexusViewsToday = { arranged, today, tick, header, topline, on, todoPanel, weekPanel, gradePanel, nowPanel, openWork, whenText, workRow, addDays, dateOf };
+  root.NexusViewsToday = { columns, arranged, today, tick, header, topline, on, todoPanel, weekPanel, gradePanel, nowPanel, openWork, whenText, workRow, addDays, dateOf };
 })(globalThis);

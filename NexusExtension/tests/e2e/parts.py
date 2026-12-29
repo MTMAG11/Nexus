@@ -40,8 +40,8 @@ try:
         r = c.send('Runtime.evaluate', {'expression': '[typeof NexusApp,typeof NexusViewsSettings,typeof NexusWhatIfPage,typeof NexusKit].map((x)=>x==="object")', 'contextId': ids[-1], 'returnByValue': True}, s); return r['result'].get('value')
     IN = "const L=document.getElementById('nexus-ext-launcher')?.shadowRoot,R=document.getElementById('nexus-ext-rail')?.shadowRoot,by=(r,t)=>[...r.querySelectorAll('button')].find((b)=>b.textContent.includes(t));"
     s = open_('/calendar'); check('an ordinary page has no screens and no what-if panel', holds(s), [False, False, False, True])
-    check('its button and side rail are drawn', c.ev(s, "(()=>{%sreturn [!!by(L,'Nexus'),!!by(R,'Make it yours')]})()" % IN), [True, True])
-    c.ev(s, "(()=>{%sby(R,'Make it yours').click()})()" % IN); check('Appearance opens there, with every theme', until(s, "(()=>{%sreturn R.querySelectorAll('.lookpop .lgrid.mini button').length>=48})()" % IN))
+    check('its button and side rail are drawn', c.ev(s, "(()=>{%sreturn [!!by(L,'Nexus'),!!by(R,'Customize')]})()" % IN), [True, True])
+    c.ev(s, "(()=>{%sby(R,'Customize').click()})()" % IN); check('Appearance opens there, with every theme', until(s, "(()=>{%sreturn R.querySelectorAll('.lookpop .lgrid.mini button').length>=48})()" % IN))
     check('its styles came too: the themes stand in columns', c.ev(s, "(()=>{%sconst g=getComputedStyle(R.querySelector('.lookpop .lgrid.mini'));return g.display+' '+(g.gridTemplateColumns.split(' ').length>1)})()" % IN), 'grid true')
     if OUT: time.sleep(.6); c.shot(s, os.path.join(OUT, 'parts-appearance.png'))
     s = open_('/course/%s/updates' % cid, '#nexus-ext-chrome'); check('a course page has its header and no screens', [c.ev(s, "!!document.getElementById('nexus-ext-chrome').shadowRoot.querySelector('.cheader h1')"), holds(s)[0]], [True, False])

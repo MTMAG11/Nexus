@@ -38,6 +38,16 @@
     tracking: [-0.02, 0.08, 0, 'Letter spacing', 0.005], contentWidth: [880, 1800, 1180, 'Content width', 20], navWidth: [180, 320, 192, 'Sidebar width', 4],
     cardMin: [200, 380, 250, 'Course card width', 10], control: [0.85, 1.3, 1, 'Control size', 0.05],
   };
+  /** Choices a theme may leave open ('' or absent: the skin decides). What each does is in styles.js. */
+  const CHOICES = {
+    names: ['below', 'on', 'boxed'], cardShape: ['plain', 'arch'], nav: ['side', 'wide', 'slim', 'float', 'top'], tone: ['quiet', 'art'], schedule: ['line', 'blocks'],
+    paint: Object.keys((root.NexusLive || { COLORS: {} }).COLORS),
+  };
+  /** The choices a theme wears, each settled. A theme with a material of its own keeps the boxed cards and the wide bar it was drawn for. */
+  function choices(theme) {
+    const own = theme.skin && theme.skin !== 'classic', set = root.NexusWorlds && root.NexusWorlds.LIVE[theme.covers] ? theme.covers : '';
+    return { names: theme.names || (own ? 'boxed' : 'below'), cardShape: theme.cardShape || 'plain', nav: theme.nav || (own ? 'wide' : 'side'), tone: theme.tone || 'quiet', schedule: theme.schedule || 'line', set };
+  }
   const BG_KINDS = ['picture', 'gradient', 'color', 'library'];
   const POSITIONS = ['center', 'top', 'bottom', 'left', 'right'];
   const MEDIA_ID = /^[a-z0-9-]{1,60}$/;
@@ -91,6 +101,8 @@
     make('brutalist', 'Brutalist', 'light', { accent: '#c22500', bg: '#e9e6df', surface: '#ffffff', surface2: '#f2ef3a', text: '#0a0a0a', textMuted: '#38383a', border: '#0a0a0a', sidebar: '#0a0a0a', sidebarText: '#ffffff' },
       { skin: 'brutalist', radius: 0, cardRadius: 0, borderWidth: 3, shadow: 3, font: 'grotesk', headingFont: 'display', headingWeight: 800, tracking: -0.01 }),
     // Made with the artwork (Artwork/presets.py): each one stands on its own picture.
+    ...(root.NexusLive ? root.NexusLive.THEMES : []).map(([id, name, about, tags, paint, covers, more]) => make(id, name, root.NexusLive.COLORS[paint].dark ? 'dark' : 'light', root.NexusLive.COLORS[paint].theme,
+      { about, tags, paint, covers, names: 'below', headingWeight: 500, radius: 9, cardRadius: 12, contentWidth: 1520, ...more })),
     ...(root.NexusArtThemes || []).map(([id, name, base, colors, { background, ...more }]) => make(id, name, base, colors, { ...more, background: { ...noBackground(), ...background, enabled: false } })),
   ];
 
@@ -135,7 +147,8 @@
     if (Object.prototype.hasOwnProperty.call(DENSITY, input.density)) out.density = input.density;
     for (const k of ['font', 'headingFont']) if (Object.prototype.hasOwnProperty.call(FONTS, input[k])) out[k] = input[k];
     if (TEXTURES.includes(input.texture)) out.texture = input.texture;
-    if (root.NexusWorlds && Object.prototype.hasOwnProperty.call(root.NexusWorlds.COVERS, input.covers)) out.covers = input.covers;
+    if (root.NexusWorlds && root.NexusWorlds.has(input.covers)) out.covers = input.covers;
+    for (const k of Object.keys(CHOICES)) if (CHOICES[k].includes(input[k])) out[k] = input[k];
     if (U.isObject(input.background)) {
       const b = input.background, o = {};
       for (const k of ['enabled', 'animate']) if (typeof b[k] === 'boolean') o[k] = b[k];
@@ -167,7 +180,7 @@
     if (!name) errors.push('The theme needs a name.');
     if (input.colors !== undefined && !U.isObject(input.colors)) errors.push('colors must be an object.');
     const given = U.isObject(input.colors) ? input.colors : {};
-    for (const k of [...COLOR_KEYS, ...EXTRA_COLORS]) if (Object.prototype.hasOwnProperty.call(given, k) && !normaliseColor(given[k])) errors.push(`${k} is not a colour (use #rrggbb).`);
+    for (const k of [...COLOR_KEYS, ...EXTRA_COLORS]) if (Object.prototype.hasOwnProperty.call(given, k) && !normaliseColor(given[k])) errors.push(`${k} is not a color (use #rrggbb).`);
     for (const k of Object.keys(NUMBERS)) if (input[k] !== undefined && !numberIn(k, input[k])) errors.push(`${k} must be a number from ${NUMBERS[k][0]} to ${NUMBERS[k][1]}.`);
     for (const [k, allowed] of [['density', Object.keys(DENSITY)], ['font', Object.keys(FONTS)], ['headingFont', Object.keys(FONTS)], ['texture', TEXTURES], ['skin', SKINS]])
       if (input[k] !== undefined && !allowed.includes(input[k])) errors.push(`${k} is not one of: ${allowed.join(', ')}.`);
@@ -192,7 +205,7 @@
     need('text', 'surface', 4.5, 'Text on cards');
     need('textMuted', 'surface', 3, 'Secondary text on cards');
     need('sidebarText', 'sidebar', 4.5, 'Text in the sidebar');
-    need('accent', 'surface', 3, 'The accent colour on cards');
+    need('accent', 'surface', 3, 'The accent color on cards');
     if (c.link) need('link', 'surface', 4.5, 'Links on cards');
     return out;
   }
@@ -211,6 +224,8 @@
     const all = allThemes(settings.customThemes);
     let t = id === 'system' ? all.find((x) => x.id === (prefersDark ? 'nexus-dark' : 'nexus-light')) : all.find((x) => x.id === id);
     t = t || BUILTIN[0];
+    // The heavy headings of the earlier look are quiet now. A weight the student set, or that belongs to a theme's character, stays.
+    if (t.builtin && t.headingWeight === NUMBERS.headingWeight[2] && t.skin === 'classic') t = { ...t, headingWeight: 500 };
     const o = U.isObject(settings.overrides) ? settings.overrides : {};
     const everywhere = tweaks({ density: o.density, fontScale: o.fontScale, colors: { accent: o.accent } });
     const mine = draft !== undefined ? draft : (settings.themeTweaks || {})[t.id];
@@ -262,7 +277,7 @@
   function exportTheme(theme) {
     const out = { format: 'nexus-theme', version: 2, name: theme.name, base: theme.base, skin: theme.skin, colors: theme.colors, density: theme.density };
     for (const k of Object.keys(NUMBERS)) out[k] = theme[k];
-    Object.assign(out, { font: theme.font, headingFont: theme.headingFont, texture: theme.texture, ...(theme.covers ? { covers: theme.covers } : {}),
+    Object.assign(out, { font: theme.font, headingFont: theme.headingFont, texture: theme.texture, ...Object.fromEntries(['covers', ...Object.keys(CHOICES)].filter((k) => theme[k]).map((k) => [k, theme[k]])),
       background: { ...theme.background, enabled: theme.background.enabled && ['color', 'gradient', 'library'].includes(theme.background.kind) } });
     return JSON.stringify(out, null, 2);
   }
@@ -277,5 +292,5 @@
   /** The most custom themes kept (Contracts/theme-tokens.json: both products accept what the other sends). */
   const MAX_CUSTOM = 60;
 
-  root.NexusThemes = { MAX_CUSTOM, EXTRA_COLORS, FONT_NAMES, SKINS, TEXTURES, NUMBERS, BG_KINDS, PALETTES, builtin, tweaks, layer, COLOR_KEYS, FONTS, DENSITY, BUILTIN, allThemes, validate, warnings, contrast, normaliseColor, resolve, variables, cssText, exportTheme, importTheme };
+  root.NexusThemes = { CHOICES, choices, MAX_CUSTOM, EXTRA_COLORS, FONT_NAMES, SKINS, TEXTURES, NUMBERS, BG_KINDS, PALETTES, builtin, tweaks, layer, COLOR_KEYS, FONTS, DENSITY, BUILTIN, allThemes, validate, warnings, contrast, normaliseColor, resolve, variables, cssText, exportTheme, importTheme };
 })(globalThis);

@@ -38,8 +38,12 @@
     }
     io.observe(el);
   }
+  const isLive = (id) => /^live-/.test(id || '');
+  /** A picture drawn here as it moves (stage.js). Without the stage (a page that has not loaded it) there is nothing to show yet. */
+  const living = (ctx, id, o = {}) => (root.NexusStage && root.NexusStage.picture(ctx.doc, id, o)) || ctx.doc.createElement('span');
   /** One of our own pictures: a still that plays while it is seen. `playable` can change under it (a setting) without a new element. */
   function moving(ctx, id, cls) {
+    if (isLive(id)) return living(ctx, id, { cls });
     const img = ctx.doc.createElement('img'); img.alt = ''; img.decoding = 'async'; img.loading = 'lazy'; img.draggable = false; img.className = cls || '';
     img.src = root.NexusMedia.url(id, false); img.dataset.art = id; img.playable = animationOn(ctx.settings, ctx.doc.defaultView);
     watch(ctx.doc, img, (on) => { const u = root.NexusMedia.card(id, on && img.playable); if (img.getAttribute('src') !== u) img.src = u; });
@@ -48,6 +52,7 @@
   const mayMove = (src) => /^data:image\/gif/.test(src) || /^https:/.test(src) && !/\.(png|jpe?g)(\?|$)/i.test(src);
 
   const styled = (el, st) => {
+    el.__at = st.x === 50 && st.y === 50 ? null : [st.x / 100, st.y / 100];      // a living picture crops itself (stage.js)
     el.style.objectFit = st.fit; el.style.objectPosition = st.x + '% ' + st.y + '%';
     el.style.transformOrigin = st.x + '% ' + st.y + '%'; el.style.transform = st.zoom === 1 ? '' : 'scale(' + st.zoom + ')';
     el.style.filter = st.brightness === 1 ? '' : 'brightness(' + st.brightness + ')';
@@ -58,9 +63,12 @@
    * paused, so nothing is "paused" here, the still version is shown instead.
    */
   function art(ctx, c, opts = {}) {
-    const doc = ctx.doc, U = root.NexusUtil;
+    const doc = ctx.doc;
     let given = opts.src !== undefined ? opts.src : c.cover;
-    if (!given) return [];
+    if (!given && !opts.live && !/^lib:live-/.test(c.coverRef || '')) return [];
+    const shaded = () => { const s = doc.createElement('div'); s.className = 'cshade'; s.setAttribute('aria-hidden', 'true'); s.style.background = 'rgba(0,0,0,' + I().sanitizeStyle(opts.style || c.coverStyle).overlay + ')'; return s; };
+    const drawn = opts.live || (/^lib:live-/.test(c.coverRef || '') && opts.src === undefined ? c.coverRef.slice(4) : '');
+    if (drawn) { const w = doc.createElement('div'), cv = living(ctx, drawn); w.className = 'cimg'; w.setAttribute('aria-hidden', 'true'); styled(cv, I().sanitizeStyle(opts.style || c.coverStyle)); w.append(cv); return [w, shaded()]; }
     // A card's picture is still until pointed at (opts.card). One of our own has a still version; any other is held on its first frame.
     const lib = opts.card && /^lib:/.test(c.coverRef || '') ? c.coverRef.slice(4) : '', moves = animationOn(ctx.settings, doc.defaultView), holds = !!opts.card && waits(ctx.settings) && moves;
     const always = lib && moves && !holds;      // "Always" means whenever it can be seen
@@ -91,11 +99,14 @@
     });
     if (holds && !lib && frames.has(src)) { held = copyOf(doc, frames.get(src)); place(held); wrap.append(held); wrap.dataset.state = 'still'; img.src = src; } else { img.src = src; wrap.append(img); }
     if (always) { img.dataset.art = lib; img.playable = true; watch(doc, img, (yes) => { const u = yes && img.playable ? given : src; if (img.getAttribute('src') !== u) img.src = u; }); }
-    const shade = doc.createElement('div'); shade.className = 'cshade'; shade.setAttribute('aria-hidden', 'true');
-    shade.style.background = 'rgba(0,0,0,' + st.overlay + ')';
-    void U;
-    return [wrap, shade];
+    return [wrap, shaded()];
   }
 
-  root.NexusPicture = { art, watch, moving, animationOn, styled };
+  /** A quiet scene for the navigation, from the theme's own pictures. */
+  function behind(ctx, theme) {
+    const W = root.NexusWorlds, id = W.pic(W.pictures(W.familyOf(theme))[0]); if (isLive(id)) return living(ctx, id, { cls: 'behind', dpr: 1.5 });
+    const img = moving(ctx, id, 'behind'); img.style.objectFit = 'cover'; return img;
+  }
+
+  root.NexusPicture = { behind, isLive, living, art, watch, moving, animationOn, styled };
 })(globalThis);

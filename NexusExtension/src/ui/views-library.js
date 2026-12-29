@@ -10,12 +10,12 @@
 
   // ---------- themes
   const artOf = (t) => (t.background && t.background.kind === 'library' ? M().art(t.background.media) : null);
-  const groupOf = (t) => { const a = artOf(t); return a ? a.collection : t.builtin ? 'nexus' : 'mine'; };
+  const groupOf = (t) => { if (root.NexusWorlds.LIVE[t.covers]) return t.covers; const a = artOf(t); return a ? a.collection : t.builtin ? 'nexus' : 'mine'; };
   const HINTS = { paper: 'cream serif book', terminal: 'green mono code', retro: 'windows 90s teal', minimal: 'white simple plain', midnight: 'black blue', rose: 'pink', forest: 'green', ocean: 'blue sea', 'lights-out': 'black oled', pastel: 'soft purple mint', y2k: 'gloss blue chrome',
     glass: 'translucent blue', blueprint: 'blue grid engineering', brutalist: 'bold black yellow', 'nexus-light': 'white plain', 'nexus-dark': 'grey plain' };
   function themeList(ctx, ui) {
     const s = ctx.settings, all = T().allThemes(s.customThemes), fav = s.media.themes || [];
-    const list = [...all.filter(artOf), ...all.filter((t) => !artOf(t))];
+    const now = (t) => (root.NexusWorlds.LIVE[t.covers] ? 0 : artOf(t) ? 1 : 2), list = [0, 1, 2].flatMap((n) => all.filter((t) => now(t) === n));
     const system = { id: 'system', name: 'Match my system', system: true, builtin: true };
     return [system, ...list].filter((t) => {
       const a = t.system ? null : artOf(t), g = t.system ? 'nexus' : groupOf(t);
@@ -29,18 +29,16 @@
     const { h } = k, s = ctx.settings;
     const theme = T().resolve({ ...s, overrides: {}, themeId: t.id }, ctx.prefersDark), frame = h('div', { class: 'lt-frame', 'aria-hidden': 'true' });
     root.NexusStyles.themeElement(frame, theme);
-    const [side, page] = root.NexusViewsMake.scene(ctx, k, theme, t.name), first = page.querySelector('.mkpics i');
-    if (first) first.remove();                               // the world's first picture is the tile; its page lies on it
-    U.setChildren(frame, [first && h('span', { class: 'lt-art', style: { 'background-image': first.style.backgroundImage } }), side, page]);
+    frame.append(root.NexusViewsMake.poster(ctx, theme));
     const fav = (s.media.themes || []).includes(t.id);
     return h('div', { class: 'lcell' },
-      h('button', { type: 'button', class: 'lpick', 'aria-pressed': String(opts.selected === t.id), 'aria-label': 'Theme ' + t.name, on: { click: () => opts.choose(t.id) } }, frame),
+      h('button', { type: 'button', class: 'lpick', 'aria-pressed': String(opts.selected === t.id), 'aria-label': 'Theme ' + t.name, on: { click: () => opts.choose(t.id) } }, frame, h('span', { class: 'lname' }, t.name)),
       t.system || opts.plain ? null : star(ctx, k, fav, t.name, () => { const themes = fav ? s.media.themes.filter((x) => x !== t.id) : [t.id, ...(s.media.themes || [])]; return ctx.act.settings({ media: { ...s.media, themes } }); }));
   }
 
   // ---------- pictures
   const moving = (ctx, id, cls) => C().moving(ctx, id, cls);      // plays while it is on screen
-  const star = (ctx, k, on, name, act) => k.h('button', { type: 'button', class: 'medstar', 'aria-pressed': String(on), 'aria-label': (on ? 'Remove from favourites: ' : 'Add to favourites: ') + name, on: { click: act } }, on ? '★' : '☆');
+  const star = (ctx, k, on, name, act) => k.h('button', { type: 'button', class: 'medstar', 'aria-pressed': String(on), 'aria-label': (on ? 'Remove from favorites: ' : 'Add to favorites: ') + name, on: { click: act } }, on ? '★' : '☆');
 
   function pictures(ctx, ui, spec) {
     const media = ctx.settings.media, m = M();
@@ -49,7 +47,7 @@
     const ways = Object.entries(m.COLORWAYS), asked = ways.find(([, w]) => words(ui.query).includes(w.name.toLowerCase())), way = asked ? asked[0] : ui.way || ways[0][0];
     const patterns = () => m.CATALOG.filter((e) => e.colorway === way);
     const online = () => m.ONLINE.filter((e) => !spec.still || !e.animated);
-    const from = ui.group === 'classic' ? m.PIXEL : ui.group === 'pattern' ? patterns() : ui.group === 'online' ? online() : ui.group ? m.ART.filter((e) => e.collection === ui.group) : [...m.ART, ...m.PIXEL, ...patterns()];
+    const from = ui.group === 'classic' ? m.PIXEL : ui.group === 'pattern' ? patterns() : ui.group === 'online' ? online() : ui.group ? [...root.NexusLive.CATALOG, ...m.ART].filter((e) => e.collection === ui.group) : [...root.NexusLive.CATALOG, ...m.ART, ...m.PIXEL, ...patterns()];
     return from.filter((e) => (!ui.kind || !!e.animated === (ui.kind === 'moving')) && has(`${e.title} ${e.category} ${e.tags || ''} ${e.credit || ''}`, ui.query));
   }
   const picked = (spec) => (typeof spec.selected === 'function' ? spec.selected() : spec.selected);
@@ -89,18 +87,19 @@
   /** Fills a grid as it is scrolled, so a long gallery opens at once. What was shown and how far it was scrolled is kept in `ui`, so a redraw goes unnoticed. */
   function fill(ctx, k, grid, list, draw, empty, ui, scrolls) {
     const back = ui.shown || 0, top = ui.top || 0; let n = 0; U.setChildren(grid);
-    const more = () => { for (const e of list.slice(n, n + CHUNK)) grid.append(draw(e)); n += CHUNK; ui.shown = n; if (n >= list.length) end.remove(); else grid.append(end); };
+    const more = () => { for (const e of list.slice(n, n + CHUNK)) grid.append(draw(e)); n += CHUNK; ui.shown = n; if (n >= list.length) end.remove(); else { grid.append(end); if (io) { io.unobserve(end); io.observe(end); } } if (root.NexusStage) Promise.resolve().then(() => root.NexusStage.adopt(grid)); };   // watched anew: it may still be in sight
+    let io = null;
     const end = k.h('button', { type: 'button', class: 'btn lmore', on: { click: more } }, 'More');
     if (!list.length) { grid.append(k.h('p', { class: 'muted' }, empty)); return; }
     do more(); while (n < back && n < list.length);
     const W = ctx.doc.defaultView;
-    if (list.length > n && W && W.IntersectionObserver) { const io = new W.IntersectionObserver((es) => { if (!end.isConnected && n >= list.length) io.disconnect(); else if (es.some((e) => e.isIntersecting)) more(); }, { root: scrolls ? grid : null, rootMargin: '600px' }); io.observe(end); }
+    if (list.length > n && W && W.IntersectionObserver) { io = new W.IntersectionObserver((es) => { if (!end.isConnected && n >= list.length) io.disconnect(); else if (es.some((e) => e.isIntersecting)) more(); }, { root: scrolls ? grid : null, rootMargin: '600px' }); io.observe(end); }
     if (scrolls) { grid.onscroll = () => { ui.top = grid.scrollTop; }; Promise.resolve().then(() => { grid.scrollTop = top; }); }
   }
   const afresh = (ui) => { ui.shown = 0; ui.top = 0; };
   const searchBox = (k, ui, label, draw) => k.h('input', { type: 'search', class: 'lsearch', value: ui.query, placeholder: 'Search', 'aria-label': label, on: { input: (e) => { ui.query = e.target.value; afresh(ui); draw(); } } });
   const shuffleButton = (k, act) => k.btn(k.ico('refresh', 16), act, { kind: 'quiet', aria: 'Shuffle: show me one' });
-  const collections = () => A().collections.map(([id, name]) => [id, name]);
+  const collections = () => [...Object.entries(root.NexusLive.SETS).map(([id, s]) => [id, s.name]), ...A().collections.map(([id, name]) => [id, name])];
   /** Filters over `ui`: a collection is one of many, a kind can be added to it; pressing one again lets it go. */
   const filters = (ui, draw) => ({ group: ([v, name, aria]) => [name, () => ui.group === v, () => { ui.group = ui.group === v ? '' : v; afresh(ui); draw(); }, aria], kind: ([v, name]) => [name, () => ui.kind === v, () => { ui.kind = ui.kind === v ? '' : v; afresh(ui); draw(); }] });
   const all = (ui, draw) => ['All', () => !ui.group && !ui.kind, () => { ui.group = ''; ui.kind = ''; afresh(ui); draw(); }];
@@ -110,7 +109,7 @@
     const { h, btn } = k;
     const ui = ctx.ui[spec.key] = ctx.ui[spec.key] || { group: '', query: '', kind: '', way: '' };
     const grid = h('div', { class: 'lgrid art' + (spec.scrolls ? ' scrolls' : ''), role: 'group', 'aria-label': 'Pictures' }), count = h('span', { class: 'sr', role: 'status' });
-    const way = h('select', { 'aria-label': 'Colour', on: { change: (e) => { ui.way = e.target.value; draw(); } } }, Object.entries(M().COLORWAYS).map(([v, w]) => h('option', { value: v, selected: v === ui.way }, w.name)));
+    const way = h('select', { 'aria-label': 'Color', on: { change: (e) => { ui.way = e.target.value; draw(); } } }, Object.entries(M().COLORWAYS).map(([v, w]) => h('option', { value: v, selected: v === ui.way }, w.name)));
     function draw() {
       way.hidden = ui.group !== 'pattern';
       const say = (n) => { count.textContent = `${n} picture${n === 1 ? '' : 's'}`; };
@@ -130,7 +129,7 @@
     }
     const f = filters(ui, draw);
     const box = h('div', { class: 'stack library' }, h('div', { class: 'lbar' }, searchBox(k, ui, 'Search pictures', draw),
-      strip(ctx, k, 'Filters', [[all(ui, draw), ...[['favorites', '★', 'Favourites'], ['recent', 'Recent'], ...(spec.onOwn ? [['own', 'Mine']] : [])].map(f.group)], [...collections(), ['classic', 'Classic pixels'], ['pattern', 'Patterns'], ...(spec.onRemote ? [['online', 'Paintings and space']] : [])].map(f.group), [['moving', 'Moving'], ['still', 'Still']].map(f.kind)]),
+      strip(ctx, k, 'Filters', [[all(ui, draw), ...[['favorites', '★', 'Favorites'], ['recent', 'Recent'], ...(spec.onOwn ? [['own', 'Mine']] : [])].map(f.group)], [...collections(), ['classic', 'Classic pixels'], ['pattern', 'Patterns'], ...(spec.onRemote ? [['online', 'Paintings and space']] : [])].map(f.group), [['moving', 'Moving'], ['still', 'Still']].map(f.kind)]),
       way, shuffleButton(k, () => { const l = pictures(ctx, ui, spec).filter((e) => !e.url); if (l.length) spec.onPick(l[Math.floor(Math.random() * l.length)].id); }), count), grid);
     draw();
     return box;
@@ -146,7 +145,7 @@
     draw();
     if (first) Promise.resolve().then(() => Promise.resolve()).then(() => { const on = grid.querySelector('[aria-pressed=true]'); if (on) { const a = on.getBoundingClientRect(), b = grid.getBoundingClientRect(); grid.scrollTop += a.top - b.top - 6; } quick.top = grid.scrollTop; });
     const f = filters(quick, draw);
-    return k.h('div', { class: 'stack quickthemes' }, strip(ctx, k, 'Which themes', [[all(quick, draw), f.group(['favorites', '★', 'Favourites']), f.kind(['light', 'Light']), f.kind(['dark', 'Dark'])], [...collections(), ['nexus', 'Plain']].map(f.group)]), grid);
+    return k.h('div', { class: 'stack quickthemes' }, strip(ctx, k, 'Which themes', [[all(quick, draw), f.group(['favorites', '★', 'Favorites']), f.kind(['light', 'Light']), f.kind(['dark', 'Dark'])], [...collections(), ['nexus', 'Plain']].map(f.group)]), grid);
   }
   const used = (ctx, id) => ctx.act.settings({ media: { ...ctx.settings.media, recent: [id, ...ctx.settings.media.recent.filter((x) => x !== id)].slice(0, 24) } });
 
@@ -195,9 +194,13 @@
           h('button', { type: 'button', 'aria-pressed': String(d.pages), on: { click: () => { d.pages = !d.pages; ctx.act.rerender(); } } }, k.ico('grid', 13), 'Behind the pages')),
         h('div', { class: 'row between' }, btn('Close', close, { kind: 'quiet' }), btn(d.busy ? 'Saving…' : 'Apply', apply, { kind: 'primary', disabled: !n || d.busy }))));
   }
+  /** Gives courses the covers they had: [{ id, ref, style }]. */
+  async function putBack(ctx, list) {
+    for (const c of list) await ctx.act.cover(c.id, c.ref.startsWith('lib:') ? { kind: 'library', id: c.ref.slice(4), style: c.style } : c.ref.startsWith('asset:') ? { kind: 'picture', id: c.ref.slice(6), style: c.style } : c.ref ? { kind: 'url', url: c.ref, style: c.style } : { kind: 'clear', style: c.style });
+  }
   async function undoArt(ctx) {
     const u = ctx.ui.artUndo; ctx.ui.artUndo = null; if (!u) return;
-    for (const c of u.courses) await ctx.act.cover(c.id, c.ref.startsWith('lib:') ? { kind: 'library', id: c.ref.slice(4), style: c.style } : c.ref.startsWith('asset:') ? { kind: 'picture', id: c.ref.slice(6), style: c.style } : c.ref ? { kind: 'url', url: c.ref, style: c.style } : { kind: 'clear', style: c.style });
+    await putBack(ctx, u.courses);
     if (u.settings) await ctx.act.settings(u.settings);
     ctx.act.rerender();
   }
@@ -235,7 +238,7 @@
       const grid = h('div', { class: 'lgrid', role: 'group', 'aria-label': 'Themes' });
       const draw = () => fill(ctx, k, grid, themeList(ctx, ui), (t) => themeTile(ctx, k, t, { selected, choose: pickTheme }), 'Nothing found. Try another word.', ui), f = filters(ui, draw);
       body.append(h('div', { class: 'lbar' }, searchBox(k, ui, 'Search themes', draw),
-        strip(ctx, k, 'Filters', [[all(ui, draw), f.group(['favorites', '★', 'Favourites']), f.kind(['light', 'Light']), f.kind(['dark', 'Dark'])], [...collections(), ['nexus', 'Plain']].map(f.group)]),
+        strip(ctx, k, 'Filters', [[all(ui, draw), f.group(['favorites', '★', 'Favorites']), f.kind(['light', 'Light']), f.kind(['dark', 'Dark'])], [...collections(), ['nexus', 'Plain']].map(f.group)]),
         shuffleButton(k, () => { const l = themeList(ctx, ui).filter((t) => t.id !== selected && !t.system); if (l.length) pickTheme(l[Math.floor(Math.random() * l.length)].id); })), grid);
       draw();
     } else if (ui.tab === 'artwork') body.append(library(ctx, k, { key: 'artLib', onPick: (id) => openStage(ctx, { id }), onRemote: (e) => root.NexusViewsLibrary.remote(ctx, e) }));
@@ -319,7 +322,7 @@
 .nx .lname{display:block;padding:7px 2px 0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nx .lname.over{position:absolute;inset:auto 0 0 0;padding:20px 12px 9px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.68));opacity:0;transition:opacity .15s}
 .nx .lpick:hover .lname.over,.nx .lpick:focus-visible .lname.over,.nx .lpick[aria-pressed=true] .lname.over{opacity:1}
-.nx .medpick img{display:block;width:100%;aspect-ratio:5/2;object-fit:cover;background:var(--nx-surface2)}
+.nx .medpick :is(img,canvas){display:block;width:100%;aspect-ratio:5/2;object-fit:cover;background:var(--nx-surface2)}
 .nx .medstar{position:absolute;right:8px;top:8px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;cursor:pointer;font-size:15px;line-height:1;opacity:0;transition:opacity .15s}
 .nx .lcell:hover .medstar,.nx .medstar:focus-visible,.nx .medstar[aria-pressed=true]{opacity:1}
 @media (hover:none){.nx .lname.over,.nx .medstar{opacity:1}}
@@ -335,5 +338,5 @@
 .nx img[src*="/media/art/"][data-px],.nx .bglayer[data-px]{image-rendering:pixelated}
 @media (prefers-reduced-motion:reduce){.nx .lt-frame,.nx .medpick{transition:none}.nx .lpick:hover .lt-frame,.nx .medpick:hover{transform:none}}
 `;
-  root.NexusViewsLibrary = { themeTile, quickThemes, page, library, stage, openStage, previewBar, dress, used, remote, artOf, themeList, pictures };
+  root.NexusViewsLibrary = { putBack, themeTile, quickThemes, page, library, stage, openStage, previewBar, dress, used, remote, artOf, themeList, pictures };
 })(globalThis);

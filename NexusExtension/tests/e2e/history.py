@@ -105,7 +105,7 @@ try:
     for layout in ('compact', 'hidden'):
         setting({'nav': {'layout': layout}})
         width = c.ev(app, "(document.querySelector('nav.side')||{}).offsetWidth||0")
-        check('%s navigation takes less room' % layout, width == (56 if layout == 'compact' else 0), width)
+        check('%s navigation takes less room' % layout, width == (60 if layout == 'compact' else 0), width)
         c.shot(app, OUT + '/dashboard-%s.png' % layout)
         rail = c.ev(home, "(()=>{const h=document.getElementById('nexus-ext-rail');return h?[h.getBoundingClientRect().width,getComputedStyle(document.body).marginLeft]:null})()")
         check('%s rail on the Schoology page' % layout, rail and (rail == [52, '52px'] if layout == 'compact' else rail[0] < 160 and rail[1] != '84px'), rail)

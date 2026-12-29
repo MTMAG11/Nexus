@@ -1,7 +1,7 @@
 {
   "extension": {
-    "public": "1.4.50",
-    "manifest": "1.9.50",
+    "public": "1.5.0",
+    "manifest": "1.10.0",
     "stage": "development"
   },
   "native": {
@@ -282,6 +282,12 @@
         "date": "2026-12-29",
         "manifest": "1.9.50",
         "note": "worlds: themes with pictures, type and shapes of their own; Make it yours on the page; a new Home and first run; each device may look its own way; a new mark"
+      },
+      {
+        "version": "1.5.0",
+        "date": "2026-12-30",
+        "manifest": "1.10.0",
+        "note": "the approved design on every page; a Customize drawer with whole previews; six themes with living artwork drawn in the browser; the gallery ready for themes by others"
       }
     ]
   },

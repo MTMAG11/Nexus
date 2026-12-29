@@ -13,7 +13,7 @@
   const S = () => root.NexusSettings;
 
   /** Collected pages, the grade report and sync state are not here: Schoology gives them again. */
-  const INCLUDES = ['grade history and grade changes', 'grades you entered, GPA setup, grade scales and what-ifs', 'completion marks, notes and bookmarks', 'course names, colours, order and pictures', 'school calendar and period choices', 'your own calendar events and school schedules', 'grading periods and courses that have rolled off Schoology’s grade report', 'settings, themes and background picture'];
+  const INCLUDES = ['grade history and grade changes', 'grades you entered, GPA setup, grade scales and what-ifs', 'completion marks, notes and bookmarks', 'course names, colors, order and pictures', 'school calendar and period choices', 'your own calendar events and school schedules', 'grading periods and courses that have rolled off Schoology’s grade report', 'settings, themes and background picture'];
 
   /**
    * `all` is everything in extension storage. `scope` is the confirmed account; `everyAccount` adds the others saved in

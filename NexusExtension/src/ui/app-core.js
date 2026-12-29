@@ -188,26 +188,35 @@
 
     /** A picture that stays on screen keeps its element, so a redraw does not start a GIF again. */
     function keepImages(render) {
-      const pool = new Map(), keyOf = (img) => (img.dataset.art ? 'art:' + img.dataset.art : img.getAttribute('src'));      // artwork is the same picture, still or moving
-      for (const img of host.querySelectorAll('img')) { const key = keyOf(img); if (!pool.has(key)) pool.set(key, []); pool.get(key).push(img); }
+      const ALL = 'img,canvas[data-live]', pool = new Map(), keyOf = (img) => (img.dataset.live ? ['live', img.dataset.live, img.dataset.paint, 'hover' in img.dataset, 'still' in img.dataset].join(':') : img.dataset.art ? 'art:' + img.dataset.art : img.getAttribute('src'));      // artwork is the same picture, still or moving
+      for (const img of host.querySelectorAll(ALL)) { if (img.closest('.mk')) continue; const key = keyOf(img); if (!pool.has(key)) pool.set(key, []); pool.get(key).push(img); }
       render();
-      for (const img of host.querySelectorAll('img')) {
+      for (const img of host.querySelectorAll(ALL)) {
+        if (img.closest('.mk')) continue;
         const old = (pool.get(keyOf(img)) || []).shift();
         if (!old || old === img || old.className !== img.className) continue;
-        for (const a of img.getAttributeNames()) if (a !== 'src' && old.getAttribute(a) !== img.getAttribute(a)) old.setAttribute(a, img.getAttribute(a));
+        for (const a of img.getAttributeNames()) if (a !== 'src' && !(img.dataset.live && (a === 'width' || a === 'height')) && old.getAttribute(a) !== img.getAttribute(a)) old.setAttribute(a, img.getAttribute(a));
         for (const a of old.getAttributeNames()) if (!img.hasAttribute(a)) old.removeAttribute(a);
-        old.playable = img.playable; if (img.dataset.art && old.__show) old.__show(!!old.__seen);
+        if (!img.dataset.live) old.playable = img.playable; if (img.dataset.art && old.__show) old.__show(!!old.__seen);
         img.replaceWith(old);
       }
     }
 
     function draw() {
       keepImages(render);
+      if (root.NexusStage) { const c2 = state.ctx; if (c2 && state.worn) root.NexusStage.set({ motion: state.moves.animate, speed: state.moves.speed, paint: root.NexusLive.paintOf(state.worn) }); root.NexusStage.adopt(host); }
       // A row of choices that slides keeps the chosen one in sight.
       for (const row of host.querySelectorAll('.tabs,.views,.ltabs,.lchips')) {
         const on = row.scrollWidth > row.clientWidth + 1 && row.querySelector('[aria-selected=true],[aria-pressed=true]');
         if (on) row.scrollLeft = on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
       }
+    }
+
+    /** Puts the screen in, without lifting the Customize drawer out of the page: it keeps its scroll, its focus and what is being pointed at. */
+    function place(host, stay, kids) {
+      if (!stay || stay.parentNode !== host) { const bye = host.querySelector(':scope>.mk.bye'); U.setChildren(host, kids); if (bye) host.append(bye); return; }
+      for (const c of [...host.childNodes]) if (c !== stay) c.remove();
+      const at = kids.indexOf(stay); kids.forEach((c, i) => { if (i < at) host.insertBefore(c, stay); else if (i > at) host.append(c); });
     }
 
     function render() {
@@ -218,15 +227,18 @@
       // A theme being tried on is shown on every page, with a bar to keep it or leave it.
       const studying = state.view === 'settings' && ((state.params || {}).tab || 'appearance') === 'appearance';      // Settings opens here
       if (!studying && !ctx.ui.make && !(ctx.ui.studio && ctx.ui.studio.away)) ctx.ui.studio = null;
-      if ((state.params || {}).make) { const { make, ...rest } = state.params; state.params = rest; if (!ctx.ui.make) ctx.ui.make = { tab: 'worlds', past: [], next: [] }; }
+      if ((state.params || {}).make) { const { make, ...rest } = state.params; state.params = rest; if (!ctx.ui.make) ctx.ui.make = { tab: typeof make === 'string' ? make : 'themes' }; }
       const unsaved = root.NexusViewsStudio.preview(ctx);
       const theme = unsaved ? root.NexusThemes.resolve(unsaved.settings, ctx.prefersDark, unsaved.draft) : root.NexusThemes.resolve(ctx.settings, ctx.prefersDark);
-      root.NexusStyles.themeElement(host, theme);
+      root.NexusStyles.themeElement(host, theme); state.worn = theme;
       // The covers a tried-on theme would bring are shown too; nothing is saved until Apply.
-      const covers = unsaved && ctx.ui.studio.covers ? root.NexusViewsLibrary.dress(ctx, theme) : {}, plain = ctx.courseViews;
-      if (Object.keys(covers).length) ctx.courseViews = plain.map((v) => (covers[v.id] ? { ...v, cover: root.NexusMedia.url(covers[v.id], root.NexusViewsCover.animationOn(ctx.settings, doc.defaultView)), coverRef: 'lib:' + covers[v.id], coverKind: 'library' } : v));
+      const plain = ctx.courseViews; ctx.courseViews = root.NexusLive.tint(theme, plain, ctx.data.courses);
+      const covers = { ...(unsaved && ctx.ui.studio.covers ? root.NexusViewsLibrary.dress(ctx, theme) : {}), ...(unsaved && ctx.ui.studio.picks) };
+      if (Object.keys(covers).length) ctx.courseViews = ctx.courseViews.map((v) => (covers[v.id] === '' ? { ...v, cover: '', coverRef: '', coverKind: '' } : covers[v.id] ? { ...v, cover: (root.NexusPicture.isLive(covers[v.id]) ? 'live' : root.NexusMedia.url(covers[v.id], root.NexusViewsCover.animationOn(ctx.settings, doc.defaultView))), coverRef: 'lib:' + covers[v.id], coverKind: 'library' } : v));
       // Layout choices waiting in the on-page studio are drawn like the saved ones; the settings themselves are put back below.
       const kept = ctx.settings; if (unsaved && ctx.ui.studio.patch) ctx.settings = root.NexusSettings.merge(kept, ctx.ui.studio.patch);
+      state.moves = ctx.settings.images;
+      const hue = new Map(ctx.courseViews.map((v) => [v.id, v.color])); for (const r of ctx.rows) if (hue.has(r.courseId)) r.courseColor = hue.get(r.courseId);      // a course has one color, wherever it is met
       const features = ctx.settings.features;
       const nav = visibleNav(features, ctx.settings);
       if (!nav.some(([id]) => id === state.view)) state.view = 'home';   // a view whose feature was turned off falls back to the dashboard
@@ -238,7 +250,7 @@
       else if (ctx.restricted) body = restricted(k, ctx);
       else try { body = root[ns][fn](ctx, state.params); } catch (error) { body = h('div', { class: 'errorbox' }, h('p', {}, 'This screen could not be drawn: ' + String(error.message || error)), h('p', { class: 'small' }, 'Your data is safe. Try another screen, or show the original Schoology page.')); }
       const bgLayer = backgroundLayer(ctx, theme, h);
-      const layout = ctx.settings.nav.layout;
+      const wish = root.NexusThemes.choices(theme), layout = ctx.settings.nav.layout, bar_ = layout === 'full' ? wish.nav.replace('slim', 'compact') : layout;
       const look = ctx.ui.lookOpen ? h('div', { class: 'lookpop', style: options.chrome === 'flow' ? { top: '64px', right: '20px' } : { left: layout === 'compact' ? '68px' : layout === 'hidden' ? '12px' : '232px', bottom: '16px' } },
         root.NexusViewsSettings.lookPanel(ctx, k, { close: k.btn(k.ico('close', 16), () => { ctx.ui.lookOpen = false; draw(); }, { kind: 'quiet', aria: 'Close appearance' }), link: k.btn('Everything in Settings', () => { ctx.ui.lookOpen = false; act.go('settings', { tab: 'appearance' }); }, { kind: 'quiet' }) })) : null;
       ctx.courseViews = plain; ctx.settings = kept;
@@ -248,18 +260,19 @@
       // Opening the workspace in Classic or Enhanced is a visit, and there is always a way back.
       if (ctx.settings.mode !== 'redesigned' && !ctx.restricted && options.leave) body = [h('div', { class: 'nx-visit' }, h('button', { type: 'button', class: 'btn quiet flush', on: { click: () => options.leave() } }, 'Back to Schoology')), body];
       if (ctx.legacy && !ctx.restricted && (state.view === 'home' || state.view === 'settings')) body = [legacyNotice(k), body];
+      const put = (...kids) => place(host, make, U.kids(kids));
       if (options.chrome === 'flow') {
-        U.setChildren(host, bgLayer, h('main', { class: 'page', id: 'nx-main', tabindex: '-1' }, body), look, make, coverModal, bar);
+        put( bgLayer, h('main', { class: 'page', id: 'nx-main', tabindex: '-1' }, body), look, make, coverModal, bar);
       } else {
         const pinned = ctx.courseViews.filter((x) => x.pinned && !x.hidden);
-        U.setChildren(host, bgLayer,
-          h('div', { class: 'shell nav-' + layout + (ctx.ui.menuOpen ? ' menu-open' : ''), style: { position: 'relative' } },
+        put(bgLayer,
+          h('div', { class: 'shell nav-' + bar_ + (ctx.ui.menuOpen ? ' menu-open' : ''), style: { position: 'relative' } },
             layout === 'hidden' ? h('button', { type: 'button', class: 'btn menutoggle', 'aria-expanded': String(!!ctx.ui.menuOpen), on: { click: () => { ctx.ui.menuOpen = !ctx.ui.menuOpen; draw(); } } }, ctx.ui.menuOpen ? '✕ Close' : '☰ Menu') : null,
-            layout === 'hidden' && !ctx.ui.menuOpen ? null : h('nav', { class: 'side', 'aria-label': 'Nexus' },
-              h('div', { class: 'brand' }, h('span', { class: 'brandmark' }, root.NexusKit.mark(doc, 18)), h('span', {}, 'Nexus')),
+            layout === 'hidden' && !ctx.ui.menuOpen ? null : h('nav', { class: 'side', 'aria-label': 'Nexus' }, wish.tone === 'art' ? root.NexusPicture.behind(ctx, theme) : null,
+              h('div', { class: 'brand' }, h('span', { class: 'brandmark' }, root.NexusKit.mark(doc, 25)), h('span', {}, 'Nexus')),
               sideLinks(ctx, k, nav),
-              features.navigation && pinned.length ? [h('h3', {}, 'Pinned courses'), pinned.map((x) => h('a', { href: '#courses', title: 'Open assignments for ' + x.name, on: { click: (e) => { e.preventDefault(); ctx.ui.menuOpen = false; act.go('assignments', { courseId: x.id, view: 'all' }); } } }, k.dot(x.color), h('span', {}, x.name)))] : null,
-              h('div', { class: 'foot' }, h('button', { type: 'button', class: 'navbtn', 'aria-expanded': String(!!ctx.ui.make), on: { click: () => (ctx.ui.make ? null : root.NexusViewsMake.open(ctx)) } }, k.ico('palette', 16), h('span', {}, 'Make it yours'))),
+              features.navigation && pinned.length ? [h('h3', {}, 'Pinned courses'), pinned.map((x) => h('a', { href: '#courses', title: 'Open assignments for ' + x.name, on: { click: (e) => { e.preventDefault(); ctx.ui.menuOpen = false; act.go('assignments', { courseId: x.id, view: 'all' }); } } }, h('span', { class: 'ni', 'aria-hidden': 'true' }, k.dot(x.color)), h('span', {}, x.name)))] : null,
+              h('div', { class: 'foot' }, h('button', { type: 'button', class: 'navbtn', 'aria-expanded': String(!!ctx.ui.make), on: { click: () => (ctx.ui.make ? null : root.NexusViewsMake.open(ctx)) } }, h('span', { class: 'ni', 'aria-hidden': 'true' }, k.ico('brush', 19)), h('span', {}, 'Customize'))),
               options.sideExtra ? options.sideExtra(ctx) : null),
             h('main', { class: 'main', id: 'nx-main' }, body)),
           look, make, coverModal, bar,
@@ -274,11 +287,11 @@
 
     /** The sidebar in groups, with the number of unfinished things beside Assignments. */
     function sideLinks(ctx, k, nav) {
-      const { h } = k; const layout = ctx.settings.nav.layout;
+      const { h } = k;
       const work = ctx.restricted || !root.NexusViewsToday ? null : root.NexusViewsToday.openWork(ctx);
       const open = work ? work.late.length + work.upcoming.length : 0;
-      const link = ([id, label, icon]) => h('a', { href: '#' + id, title: layout === 'compact' ? label : null, 'aria-current': id === state.view ? 'page' : null, on: { click: (e) => { e.preventDefault(); ctx.ui.menuOpen = false; act.go(id); } } },
-        h('span', { class: 'ni', 'aria-hidden': 'true' }, k.ico(icon, 15)), h('span', {}, label), id === 'assignments' && open ? h('em', { class: 'navcount', title: open + ' unfinished' }, String(open)) : null);
+      const link = ([id, label, icon]) => h('a', { href: '#' + id, title: label, 'aria-current': id === state.view ? 'page' : null, on: { click: (e) => { e.preventDefault(); ctx.ui.menuOpen = false; act.go(id); } } },
+        h('span', { class: 'ni', 'aria-hidden': 'true' }, k.ico(icon, 19)), h('span', {}, label), id === 'assignments' && open ? h('em', { class: 'navcount', title: open + ' unfinished' }, String(open)) : null);
       const group = (name, ids) => {
         const list = nav.filter(([id]) => ids.includes(id));
         return list.length ? [name ? h('h3', {}, name) : null, list.map(link)] : null;
@@ -286,7 +299,7 @@
       return [group('', ['home']), group('Academics', ['courses', 'assignments', 'calendar', 'grades']), group('Tools', ['search', 'library']), group('Nexus', ['settings'])];
     }
 
-    /** The picture, colour or gradient behind everything, when the theme asks for one. */
+    /** The picture, color or gradient behind everything, when the theme asks for one. */
     function backgroundLayer(ctx, theme, h) {
       const b = theme.background;
       if (!b.enabled) return null;
@@ -294,6 +307,7 @@
       if (b.kind === 'color') style['background-color'] = b.color;
       else if (b.kind === 'gradient') style['background-image'] = `linear-gradient(${b.angle}deg, ${b.color}, ${b.color2})`;
       else if (b.kind === 'library') {
+        if (root.NexusPicture.isLive(b.media)) return h('div', { class: 'bgwrap', 'aria-hidden': 'true' }, h('div', { class: 'bglayer' }, root.NexusPicture.living(ctx, b.media, { cls: 'pic', dpr: 1, still: !b.animate })));
         const moving = b.animate && root.NexusViewsCover.animationOn(ctx.settings, doc.defaultView);
         const src = b.media && root.NexusMedia.wide(b.media, moving);
         if (!src) return null;

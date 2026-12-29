@@ -634,7 +634,7 @@
     const d = shape === 'square' ? `M${cx - r} ${cy - r}h${2 * r}v${2 * r}h${-2 * r}z` : shape === 'diamond' ? `M${cx} ${cy - r - 1}L${cx + r + 1} ${cy}L${cx} ${cy + r + 1}L${cx - r - 1} ${cy}z` : `M${cx} ${cy - r - 1}L${cx + r + 1} ${cy + r}H${cx - r - 1}z`;
     return svgEl(doc, 'path', { d, fill, ...base });
   }
-  /** The line style and marker of a course, so lines are told apart without relying on colour. */
+  /** The line style and marker of a course, so lines are told apart without relying on color. */
   function key(doc, x) {
     const svg = svgEl(doc, 'svg', { viewBox: '0 0 30 10', width: 30, height: 10, 'aria-hidden': 'true' });
     svg.append(svgEl(doc, 'line', { x1: 0, x2: 30, y1: 5, y2: 5, stroke: x.color, 'stroke-width': 2, 'stroke-dasharray': x.dash }), marker(doc, x.shape, 15, 5, x.color, 3.5));

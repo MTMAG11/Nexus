@@ -80,7 +80,7 @@ try:
         seed['nx:data:' + scope]['officialGrades'] = {'102': {'letter': 'B+', 'percent': 88, 'period': '', 'at': 1, 'src': 'schoology'}}
         seed['nx:data:' + scope]['gpaCourses'].append({'id': 'g2', 'courseId': '102', 'name': 'English 10', 'letter': 'A', 'percent': None, 'credits': 1, 'level': 'regular', 'include': True, 'calculated': True})
     SCHEDULE = {'events': [{'n': 'AP Biology', 's': 1000000, 'e': 4000000, 'z': '', 'x': [], 'r': {'f': 'WEEKLY', 'i': 1, 'until': 0, 'count': 0, 'days': [1, 3], 'w': 0}}], 'map': {'AP Biology': '101'}, 'at': 1760000000000}
-    if SINCE >= (1, 8, 6):      # what 1.3.6 and later could have saved: a library cover, favourites, a palette, a timetable
+    if SINCE >= (1, 8, 6):      # what 1.3.6 and later could have saved: a library cover, favorites, a palette, a timetable
         seed['courses'].append({'id': '103', 'name': 'World History', 'listed': True})
         seed['nx:data:' + scope]['courses']['103'] = {'nickname': '', 'color': '#123456', 'icon': '', 'pinned': False, 'hidden': False, 'order': 2, 'cover': 'lib:lighthouse-ink'}
         seed['nx:data:' + scope]['schedule'] = SCHEDULE
@@ -123,7 +123,7 @@ try:
           [mine_theme.get('id'), mine_theme.get('colors', {}).get('accent'), mine_theme.get('colors', {}).get('bg'), mine_theme.get('radius'), mine_theme.get('font'), mine_theme.get('background', {}).get('position'), st['nav']['layout'], st['dashboard']['coverHeight'], st['images']['animate'], allv.get('nx:bg') == PNG_URL]
           == ['mine', '#ff00aa', '#101418', 12, 'serif', 'top', 'compact', 200, 'never', True], (mine_theme, st.get('nav'), st.get('dashboard'), st.get('images')))
     check('cover position, zoom and per-course cover height are unchanged', [d['courses']['101'].get('coverStyle'), d['courses']['101'].get('coverHeight')] == [STYLE, 180], d['courses']['101'])
-    check('course names, colours, pinning and order are preserved', [d['courses']['101'][k] for k in ('nickname', 'color', 'pinned', 'order')] == ['Bio', '#b91c1c', True, 0], d['courses']['101'])
+    check('course names, colors, pinning and order are preserved', [d['courses']['101'][k] for k in ('nickname', 'color', 'pinned', 'order')] == ['Bio', '#b91c1c', True, 0], d['courses']['101'])
     check('notes, bookmarks, completion and what-if scenarios are preserved', d['notes']['a:9001']['text'] == 'bring goggles' and d['bookmarks'][0]['title'] == 'Syllabus' and d['completed'] == {'9001': 123, 'd9002': 456} and d['notes']['a:d9002']['text'] == 'reply to two posts' and 'a:9002' not in d['notes'] and sorted(allv['items']) == ['9001', 'd9002'] and d['sims']['101'][0]['name'] == 'What if')
     ids = [d['courses'][k]['cover'] for k in ('101', '102')]
     assets = {k: v for k, v in allv.items() if k.startswith('nx:img:')}
@@ -136,7 +136,7 @@ try:
         check('V1.2.0: the saved cover height stays, the newer dashboard settings have their defaults and no grade history is switched on', [st.get('dashboard', {}).get('coverHeight', 112), st.get('dashboard', {}).get('showCodes', False), st['features'].get('gradeHistory', False)] == [200, False, False], st.get('dashboard'))
     if SINCE >= (1, 8, 6):
         d3 = d['courses']['103']
-        check('V1.3.6: a library cover, its course colour, favourites, recent pictures and palettes are unchanged', [d3['cover'], d3['color'], st.get('media'), st.get('palettes')] == ['lib:lighthouse-ink', '#123456', {**kept.get('media'), 'themes': []}, kept.get('palettes')], [d3, st.get('media'), st.get('palettes')])
+        check('V1.3.6: a library cover, its course color, favorites, recent pictures and palettes are unchanged', [d3['cover'], d3['color'], st.get('media'), st.get('palettes')] == ['lib:lighthouse-ink', '#123456', {**kept.get('media'), 'themes': []}, kept.get('palettes')], [d3, st.get('media'), st.get('palettes')])
         check('V1.3.6: the imported timetable and its course links are unchanged', (d.get('schedule') or {}).get('map') == SCHEDULE['map'] and [e['n'] for e in d['schedule']['events']] == ['AP Biology'] and d['schedule']['events'][0]['r']['days'] == [1, 3], d.get('schedule'))
         want = ('day',) if SINCE >= (1, 8, 7) else ('', 'courses')
         check('an existing student keeps the home screen they had', st.get('dashboard', {}).get('layout', '') in want, st.get('dashboard'))

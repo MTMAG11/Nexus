@@ -39,13 +39,14 @@
         const id = cover.slice(4);
         if (!M || !M.isId(id)) return '';
         // a packaged GIF is copied byte for byte by the background, so it keeps moving; this page only draws its still frame
+        if (/^live-/.test(id)) { const u = root.NexusStage ? root.NexusStage.still(id) : ''; return u && I.checkDataUrl(u).ok ? u : u ? still(await load(u, false)) : ''; }
         if (/^art-/.test(id)) return still(await load(opts.wide ? M.wide(id, false) : M.url(id, false)));
         if (/^px-/.test(id)) return opts.still ? still(await load(M.url(id, false))) : '';
         const e = M.svg(id, false);
         return e ? still(await load('data:image/svg+xml,' + encodeURIComponent(M.svg(id, false)), false)) : '';
       }
       if (/^https:\/\//.test(cover) && opts.remote === true && I.validStoredUrl(cover)) return still(await load(cover, true));
-    } catch (_) { /* not copied; Desk draws the course colour instead */ }
+    } catch (_) { /* not copied; Desk draws the course color instead */ }
     return '';
   }
 

@@ -133,7 +133,7 @@
       manage ? h('div', { class: 'stack', style: { 'margin-top': '10px' } },
         h('div', { class: 'row' },
           field('Nickname (only here)', h('input', { type: 'text', value: c.nickname, maxlength: 60, placeholder: c.original, on: { change: (e) => ctx.act.op('setCourse', { id: c.id, patch: { nickname: e.target.value.trim() } }) } })),
-          field('Colour', h('input', { type: 'color', value: c.color, on: { change: (e) => ctx.act.op('setCourse', { id: c.id, patch: { color: e.target.value } }) } })),
+          field('Color', h('input', { type: 'color', value: c.color, on: { change: (e) => ctx.act.op('setCourse', { id: c.id, patch: { color: e.target.value } }) } })),
           field('Icon', h('input', { type: 'text', value: c.icon, maxlength: 2, size: 3, placeholder: '📘', on: { change: (e) => ctx.act.op('setCourse', { id: c.id, patch: { icon: e.target.value.trim() } }) } }))),
         h('div', { class: 'row' }, btn(c.pinned ? 'Unpin' : 'Pin', () => ctx.act.op('setCourse', { id: c.id, patch: { pinned: !c.pinned } })),
           btn(c.hidden ? 'Show' : 'Hide', () => ctx.act.op('setCourse', { id: c.id, patch: { hidden: !c.hidden } }), { title: 'Hides it here only. Schoology is unchanged.' }),
@@ -144,7 +144,7 @@
     const k = make(ctx.doc); const { h, empty } = k;
     const D = root.NexusViewsDashboard;
     return h('div', { class: 'courses' },
-      h('div', { class: 'head' }, h('div', {}, h('p', { class: 'kicker' }, `${ctx.courseViews.filter((c) => !c.hidden).length} courses`), h('h1', {}, 'Courses', k.help('Names, colours, pictures and order are yours and stay on this device. Schoology never changes.')))),
+      h('div', { class: 'head' }, h('div', { class: 'row' }, h('h1', {}, 'Courses', k.help('Names, colors, pictures and order are yours and stay on this device. Schoology never changes.')), h('span', { class: 'muted', role: 'note' }, `${ctx.courseViews.filter((c) => !c.hidden).length} courses`))),
       ctx.courseViews.length ? D.courseGrid(ctx, k, true) : empty('No courses have been read yet. Open your Schoology home page, then refresh.'),
       D.hiddenList(ctx, k, ctx.courseViews.filter((c) => c.hidden)),
       null);

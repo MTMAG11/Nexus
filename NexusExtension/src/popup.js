@@ -31,7 +31,7 @@
     const patch = (p) => send({ type: 'nxSettings', patch: p });
     const host = raw.origin ? new URL(raw.origin).host : '';
     const original = !!(tab && tab.original);
-    const themes = [{ id: 'system', name: 'Match my system', colors: NexusThemes.resolve({ ...s, themeId: 'system' }, dark).colors }, ...NexusThemes.allThemes(s.customThemes)];
+    const themes = [{ id: 'system', name: 'Match my system', colors: NexusThemes.resolve({ ...s, themeId: 'system' }, dark).colors }, ...NexusThemes.allThemes(s.customThemes).sort((a, b) => !!NexusWorlds.LIVE[b.covers] - !!NexusWorlds.LIVE[a.covers])];
     NexusUtil.setChildren(root,
       h('div', { class: 'row between' },
         h('div', { class: 'hero' }, h('img', { src: chrome.runtime.getURL('icons/icon48.png'), width: 40, height: 40, alt: '' }), h('div', {}, h('b', {}, 'Nexus'), h('div', { class: 'small muted' }, host || 'Open Schoology once'))),

@@ -83,6 +83,11 @@
 
   // ---- icons: small stroke icons drawn with SVG elements (no markup strings)
   const ICONS = {
+    undo: 'M9 5L4 10l5 5M4 10h10a5 5 0 0 1 0 10h-4',
+    heart: 'M12 20S3.500 14.800 3.500 8.900A4.400 4.400 0 0 1 12 7.200a4.400 4.400 0 0 1 8.500 1.700C20.500 14.800 12 20 12 20z',
+    brush: 'M20.500 3.500c-1.300-1.300-8 3.600-10.400 6l4.400 4.400c2.400-2.400 7.300-9.100 6-10.400zM8.500 11.500c-2.600.300-3.300 2-3.500 4-.200 1.700-.700 2.500-1.700 3.200 3 1.900 8.700 1.300 9.300-3.100',
+    play: 'M7 5l12 7-12 7z',
+    pause: 'M8 5v14M16 5v14',
     eye: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', eyeOff: 'M10 5.2A9.6 9.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.7 3.5M6.2 6.7C3.5 8.500 2 12 2 12s3.6 7 10 7a9.8 9.8 0 0 0 4.5-1.1M3 3l18 18',
     page: 'M4 4h16v16H4zM4 9h16M7 6.5h.01', star: 'M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.400 2.900 1.1-6.1-4.5-4.2 6.1-.8z', up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', across: 'M4 9h15l-4-4M20 15H5l4 4',
     home: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z', courses: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
@@ -216,13 +221,11 @@
 
   // [view, label, icon, shown?]
   const NAV = [
-    ['home', 'Today', 'home', () => true], ['courses', 'Courses', 'courses', (f) => f.courseAppearance || f.navigation], ['calendar', 'Calendar', 'calendar', () => true],
+    ['home', 'Home', 'home', () => true], ['courses', 'Courses', 'courses', (f) => f.courseAppearance || f.navigation], ['calendar', 'Calendar', 'calendar', () => true],
     ['assignments', 'Assignments', 'assignments', (f) => f.assignments], ['grades', 'Grades', 'grades', (f) => f.grades], ['search', 'Search', 'search', (f) => f.search],
     ['library', 'Bookmarks', 'bookmark', (f) => f.bookmarks || f.notes], ['settings', 'Settings', 'settings', () => true],
   ];
-  // The home screen is called Today on Day Line and Home on Courses First.
-  const visibleNav = (features, settings) => NAV.filter(([, , , show]) => show(features))
-    .map((n) => (n[0] === 'home' && settings && root.NexusSettings.homeLayout(settings) === 'courses' ? ['home', 'Home', n[2], n[3]] : n));
+  const visibleNav = (features) => NAV.filter(([, , , show]) => show(features));
 
   root.NexusKit = { NAV, visibleNav, syncState, problems, icon, mark, ICONS, parseHash, formatHash, VIEW_NAMES, shrinkImage, make, dueLabel, dueShort, ago, pct };
 })(globalThis);

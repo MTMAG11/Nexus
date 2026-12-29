@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Real Chrome, the real bridge and the real Nexus Desk app, all on throwaway folders, sharing appearance both ways:
-course names and colours, the look, saved themes, the page background, offline edits, reconnection, another account, deletion.
+course names and colors, the look, saved themes, the page background, offline edits, reconnection, another account, deletion.
 
 Needs: macOS, Google Chrome, and a built app (NexusDesk/scripts/build.sh). Chrome runs with a temporary profile that
 holds its own native host registration, so the registration your daily Chrome uses is never read or written. The app
@@ -114,12 +114,12 @@ try:
     # 1. extension -> Desk
     setcourse({'nickname': 'Bio', 'color': '#aa5500', 'pinned': True}); sync()
     dc = desk_course('7100123456')
-    check('a course name, colour and pin made in Chrome reach the app', dc.get('nickname') == 'Bio' and dc.get('colorHex', '').lower() == '#aa5500' and dc.get('pinned') is True, dc)
+    check('a course name, color and pin made in Chrome reach the app', dc.get('nickname') == 'Bio' and dc.get('colorHex', '').lower() == '#aa5500' and dc.get('pinned') is True, dc)
 
     # 2. Desk -> extension
     desk_edit('course:7100123456:nickname:Biology'); sync()
     check('a course name made in the app reaches Chrome', course().get('nickname') == 'Biology', course())
-    check('the colour made in Chrome is untouched by it', (course().get('color') or '').lower() == '#aa5500', course())
+    check('the color made in Chrome is untouched by it', (course().get('color') or '').lower() == '#aa5500', course())
 
     # 3. the look, both ways
     set_settings(lambda st: st.setdefault('overrides', {}).update({'accent': '#118899', 'density': 'compact'})); sync()

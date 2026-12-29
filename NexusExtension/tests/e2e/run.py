@@ -110,7 +110,7 @@ try:
     p = json.loads(parts(s))
     check('page switches to the Redesigned workspace with the side rail and no launcher', p == ['nexus-ext-rail', 'nexus-ext-workspace'], p)
     home = c.ev(s, "(()=>{const R=document.getElementById('nexus-ext-workspace').shadowRoot;return [!!R.querySelector('.today'), R.querySelectorAll('.coursestrip article.ccard').length]})()")
-    check('a new install opens on the Day Line with both courses', home == [True, 2], home)
+    check('a new install opens on Home with both courses', home == [True, 2], home)
     c.shot(s, OUT + '/e2e-3a-dayline.png')
     cur = storage('nx:settings'); cur['dashboard'] = {**cur['dashboard'], 'layout': 'courses'}
     c.ev(s_sw, "chrome.storage.local.set({'nx:settings': %s}).then(()=>1)" % json.dumps(cur)); time.sleep(1.5)
@@ -146,7 +146,7 @@ try:
     def frames(n=14, gap=0.06, i=0):
         c.send('Target.activateTarget', {'targetId': tid}); time.sleep(0.4)
         r = card_rect(i); out = []
-        # Compare the inside of the cover: the rounded edge is anti-aliased and can differ by one colour level between captures when the card
+        # Compare the inside of the cover: the rounded edge is anti-aliased and can differ by one color level between captures when the card
         # sits on a fractional pixel, which is rendering noise, while an animated picture changes the whole inside.
         r = {'x': r['x'] + 12, 'y': r['y'] + 12, 'width': r['width'] - 24, 'height': r['height'] - 24}
         for _ in range(n):
@@ -218,7 +218,7 @@ try:
     # restore the picture as a local GIF for the rest of the run
     wsq("R.querySelector('article.ccard .photobtn').click();return true"); time.sleep(0.8)
     setfile(animpath); time.sleep(1.2); press('Save', "R.querySelector('[role=dialog]')"); time.sleep(1.5)
-    # a page whose own security policy forbids outside pictures: the card must fall back to its colour, not break
+    # a page whose own security policy forbids outside pictures: the card must fall back to its color, not break
     cur = storage(datakey); cur['courses']['101']['cover'] = IMG
     c.ev(s_sw, "chrome.storage.local.set({%s: %s}).then(()=>1)" % (json.dumps(datakey), json.dumps(cur))); time.sleep(1)
     ctid, cs = page(BASE + '/home?csp=1'); time.sleep(2)

@@ -2,7 +2,7 @@
 <meta charset="utf-8">
 <title>Look sync tests</title>
 <pre id="out">running</pre>
-<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/art-themes.js"></script><script src="../src/core/worlds.js"></script><script src="../src/core/themes.js"></script><script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/art-list.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/looksync.js"></script><script src="../src/core/gradeshare.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script>
+<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/art-themes.js"></script><script src="../src/core/live.js"></script><script src="../src/core/worlds.js"></script><script src="../src/core/themes.js"></script><script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/art-list.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/looksync.js"></script><script src="../src/core/gradeshare.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script>
 <script>
 (async () => {
   const lines = []; let checks = 0, failures = 0;
@@ -93,11 +93,11 @@
     }
 
     const builtin = await (await fetch('../../Contracts/builtin-themes.json')).json();
-    check('shared: Contracts/builtin-themes.json is exactly the built-in themes (run the generator when a theme changes)', canon(builtin) === canon(NexusThemes.BUILTIN));
+    check('shared: Contracts/builtin-themes.json is exactly the built-in themes (run the generator when a theme changes)', canon(builtin) === canon(NexusThemes.BUILTIN.filter((t) => !NexusWorlds.LIVE[t.covers])));      // living themes are the browser's own for now
     {
       const worlds = await (await fetch('../../Contracts/worlds.json')).json(), W = NexusWorlds;
       check('worlds: the families are the contract’s, and every picture in them is packed', canon(worlds.families) === canon(W.COVERS) && Object.values(W.COVERS).every((f) => f.art.every((n) => NexusMedia.art('art-' + n))));
-      check('worlds: every built-in theme wears its contract family', canon(Object.fromEntries(NexusThemes.BUILTIN.map((t) => [t.id, W.familyOf(t)]))) === canon(worlds.wears));
+      check('worlds: every built-in theme wears its contract family', canon(Object.fromEntries(NexusThemes.BUILTIN.filter((t) => !W.LIVE[t.covers]).map((t) => [t.id, W.familyOf(t)]))) === canon(worlds.wears));
       for (const x of worlds.examples) check('worlds: the contract example for ' + x.theme, canon(W.dress(NexusThemes.builtin(x.theme), x.courses, x.taken)) === canon(x.covers));
       const ids = Array.from({ length: 14 }, (_, i) => 'c' + i);
       check('worlds: fourteen courses, no picture twice, in every theme', NexusThemes.BUILTIN.filter((t) => new Set(Object.values(W.dress(t, ids))).size !== 14).map((t) => t.id).join() === '');

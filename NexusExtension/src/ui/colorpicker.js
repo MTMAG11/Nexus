@@ -1,5 +1,5 @@
-// A colour picker for course colours: a rainbow button opens a spectrum (hue strip plus a saturation and brightness
-// square), HEX and RGB entry, a live preview, recently used colours and a way back to the default. Colours are stored as
+// A color picker for course colors: a rainbow button opens a spectrum (hue strip plus a saturation and brightness
+// square), HEX and RGB entry, a live preview, recently used colors and a way back to the default. Colors are stored as
 // lowercase "#rrggbb" and nothing else, the same form themes use, so they can travel with a shared appearance.
 (function (root) {
   'use strict';
@@ -34,20 +34,20 @@
 
   /**
    * The button and its panel. opts: { value, fallback, label, recent, onApply(hex), onReset(), onRemember(list) }.
-   * `value` is the chosen colour ('' when the course uses its default), `fallback` what the default looks like.
+   * `value` is the chosen color ('' when the course uses its default), `fallback` what the default looks like.
    */
   function field(k, opts) {
     const { h } = k;
     const start = parseHex(opts.value) || parseHex(opts.fallback) || '#4338ca';
-    // The hex is the truth: typing a colour keeps its exact value; only the spectrum controls derive one from hue, saturation and brightness.
+    // The hex is the truth: typing a color keeps its exact value; only the spectrum controls derive one from hue, saturation and brightness.
     let hsv = rgbToHsv(toRgb(start)), cur = start, open = false;
     const hexNow = () => cur;
     const fromHsv = (next) => { hsv = next; cur = toHex(hsvToRgb(hsv)); };
     const fromHex = (hex) => { cur = parseHex(hex) || cur; hsv = rgbToHsv(toRgb(cur)); };
 
-    const button = h('button', { type: 'button', class: 'swatch-btn rainbow', 'aria-label': opts.label || 'Custom colour', 'aria-expanded': 'false', title: 'Choose any colour',
+    const button = h('button', { type: 'button', class: 'swatch-btn rainbow', 'aria-label': opts.label || 'Custom color', 'aria-expanded': 'false', title: 'Choose any color',
       on: { click: () => toggle() } });
-    const panel = h('div', { class: 'cpop', role: 'dialog', 'aria-label': 'Choose a colour', hidden: true });
+    const panel = h('div', { class: 'cpop', role: 'dialog', 'aria-label': 'Choose a color', hidden: true });
     // Nothing inside the panel may start a drag of whatever card or list it was opened from, or be taken for a click outside it.
     for (const t of ['pointerdown', 'mousedown', 'dragstart', 'click']) panel.addEventListener(t, (e) => { e.stopPropagation(); if (t === 'dragstart') e.preventDefault(); });
     let off = null;
@@ -90,25 +90,25 @@
         fromHsv({ ...hsv, s: clamp(hsv.s + d[0] * (e.shiftKey ? 10 : 1), 0, 100), v: clamp(hsv.v + d[1] * (e.shiftKey ? 10 : 1), 0, 100) }); live(true);
       });
       const slider = (label, key, max, extra) => h('label', { class: 'cp-row' }, h('span', {}, label), h('input', { type: 'range', min: 0, max, value: hsv[key], class: extra || '', 'aria-label': label, on: { input: (e) => { fromHsv({ ...hsv, [key]: Number(e.target.value) }); live(true); } } }), h('output', {}, key === 'h' ? hsv.h + '°' : hsv[key] + '%'));
-      const hexIn = h('input', { type: 'text', value: hex, maxlength: 7, size: 8, spellcheck: 'false', 'aria-label': 'Hex colour', on: { change: (e) => {
+      const hexIn = h('input', { type: 'text', value: hex, maxlength: 7, size: 8, spellcheck: 'false', 'aria-label': 'Hex color', on: { change: (e) => {
         const c = parseHex(e.target.value); if (!c) { e.target.setAttribute('aria-invalid', 'true'); return; } fromHex(c); live(); } } });
       const num = (key) => h('input', { type: 'number', min: 0, max: 255, value: Math.round(rgb[key]), 'aria-label': key.toUpperCase() === 'R' ? 'Red' : key === 'g' ? 'Green' : 'Blue', class: 'tiny',
         on: { change: (e) => { fromHex(toHex({ ...toRgb(hexNow()), [key]: clamp(Number(e.target.value) || 0, 0, 255) })); live(); } } });
       const recent = (opts.recent || []).filter((c) => parseHex(c));
       const presets = (opts.presets || []).filter((c) => parseHex(c));
       U.setChildren(panel,
-        h('div', { class: 'cpop-head' }, h('h3', {}, 'Custom colour'), k.btn('Close', () => { if (opts.onLive) opts.onLive(null); toggle(false); button.focus(); }, { kind: 'quiet' })),
+        h('div', { class: 'cpop-head' }, h('h3', {}, 'Custom color'), k.btn('Close', () => { if (opts.onLive) opts.onLive(null); toggle(false); button.focus(); }, { kind: 'quiet' })),
         sv,
         slider('Hue', 'h', 359, 'cp-hue'), slider('Saturation', 's', 100), slider('Brightness', 'v', 100),
         h('div', { class: 'cp-row' }, h('span', {}, 'Hex'), hexIn),
         h('div', { class: 'cp-row' }, h('span', {}, 'RGB'), h('span', { class: 'cp-rgb' }, num('r'), num('g'), num('b'))),
         h('div', { class: 'cp-preview', 'aria-label': 'Preview' }, h('span', { class: 'cp-old', style: { background: parseHex(opts.value) || parseHex(opts.fallback) || start }, title: 'Current' }, 'Current'), h('span', { class: 'cp-new', style: { background: hex }, title: 'New' }, 'New'), h('b', {}, hex)),
-        recent.length ? h('div', { class: 'cp-recent' }, h('span', { class: 'small muted' }, 'Recent'), recent.map((c) => h('button', { type: 'button', class: 'swatch-btn', style: { background: c }, 'aria-label': 'Recent colour ' + c, title: c, on: { click: () => { fromHex(c); live(); } } }))) : null,
-        presets.length ? h('div', { class: 'cp-presets' }, h('span', { class: 'small muted' }, 'Preset colours'), presets.map((c) => h('button', { type: 'button', class: 'swatch-btn', style: { background: c }, 'aria-label': 'Preset colour ' + c, title: c, on: { click: () => { fromHex(c); live(); } } }))) : null,
+        recent.length ? h('div', { class: 'cp-recent' }, h('span', { class: 'small muted' }, 'Recent'), recent.map((c) => h('button', { type: 'button', class: 'swatch-btn', style: { background: c }, 'aria-label': 'Recent color ' + c, title: c, on: { click: () => { fromHex(c); live(); } } }))) : null,
+        presets.length ? h('div', { class: 'cp-presets' }, h('span', { class: 'small muted' }, 'Preset colors'), presets.map((c) => h('button', { type: 'button', class: 'swatch-btn', style: { background: c }, 'aria-label': 'Preset color ' + c, title: c, on: { click: () => { fromHex(c); live(); } } }))) : null,
         h('div', { class: 'cp-actions' },
-          k.btn('Use this colour', () => { const c = hexNow(); const list = remember(opts.recent, c); opts.recent = list; if (opts.onRemember) opts.onRemember(list); opts.value = c; opts.onApply(c); toggle(false); }, { kind: 'primary' }),
+          k.btn('Use this color', () => { const c = hexNow(); const list = remember(opts.recent, c); opts.recent = list; if (opts.onRemember) opts.onRemember(list); opts.value = c; opts.onApply(c); toggle(false); }, { kind: 'primary' }),
           k.btn('Cancel', () => { if (opts.onLive) opts.onLive(null); toggle(false); }, { kind: 'quiet' }),
-          opts.onReset ? k.btn('Reset to default', () => { opts.value = ''; opts.onReset(); toggle(false); }, { kind: 'quiet', title: 'Go back to the colour Nexus picks for this course' }) : null));
+          opts.onReset ? k.btn('Reset to default', () => { opts.value = ''; opts.onReset(); toggle(false); }, { kind: 'quiet', title: 'Go back to the color Nexus picks for this course' }) : null));
     }
     // Redrawing the panel while a slider is dragged would drop it: only the values around it are refreshed then.
     function live(fromSlider) {
@@ -119,7 +119,7 @@
         if (svEl) svEl.style.background = `linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,hsl(${hsv.h} 100% 50%))`;
         const rngs = panel.querySelectorAll('input[type=range]'); if (rngs.length === 3) { rngs[0].value = hsv.h; rngs[1].value = hsv.s; rngs[2].value = hsv.v; }
         const outs = panel.querySelectorAll('output'); if (outs[0]) outs[0].textContent = hsv.h + '°'; if (outs[1]) outs[1].textContent = hsv.s + '%'; if (outs[2]) outs[2].textContent = hsv.v + '%';
-        const hx = q('input[aria-label="Hex colour"]'); if (hx) hx.value = hex;
+        const hx = q('input[aria-label="Hex color"]'); if (hx) hx.value = hex;
         const nums = panel.querySelectorAll('.cp-rgb input'); if (nums.length === 3) { nums[0].value = Math.round(rgb.r); nums[1].value = Math.round(rgb.g); nums[2].value = Math.round(rgb.b); }
         const nw = q('.cp-new'); if (nw) nw.style.background = hex; const hp = q('.cp-hex'); if (hp) hp.textContent = hex; const pb = q('.cp-preview b'); if (pb) pb.textContent = hex;
       } else draw();

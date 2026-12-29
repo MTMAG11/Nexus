@@ -115,7 +115,7 @@
     if (!contains(t, n)) return day;
     const e = exceptionOn(t, n);
     day.timetableId = t.id;
-    if (e && e.kind === 'closed') { day.state = 'closed'; day.exceptionName = e.name; return day; }
+    if (e && e.kind === 'closed') { day.state = 'closed'; day.exceptionName = e.name; day.span = [e.start, e.end || e.start]; return day; }
     if ((!e || e.kind === 'positionOverride') && !heldNormally(t, n)) return day;
     day.state = 'school'; day.exceptionName = e && e.kind === 'special' ? e.name : null;
     let chosen = null;
@@ -192,7 +192,7 @@
     if (current.length) state = { kind: 'class', current, next, ends: Math.min(...current.map((p) => p.end)) };
     else if (next) { const done = t.periods.filter((p) => p.end <= now); state = { kind: done.length ? 'between' : 'before', current: [], next, gap: next.start - Math.max(...done.map((p) => p.end), now) }; }
     else state = { kind: t.periods.length ? 'after' : 'none', current: [], next: null };
-    if (state.kind === 'none' && t.r.state === 'closed') state.reason = t.r.exceptionName || 'No school today';
+    if (state.kind === 'none' && t.r.state === 'closed') { state.reason = t.r.exceptionName || 'No school today'; state.span = t.r.span; }
     let after = null;
     if (state.kind === 'after' || state.kind === 'none') for (let i = 1; i <= 110 && !after; i++) { const n = of(today + i); if (n.periods.length) after = { inDays: i, wall: (today + i) * DAY, periods: n.periods }; }
     return { state, today: t.periods, next: after, source: 'schedule' };
