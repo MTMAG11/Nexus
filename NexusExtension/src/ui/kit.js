@@ -56,7 +56,7 @@
       } } }, ico('star', 16), label ? h('span', {}, r.starred ? 'Prioritized' : 'Prioritize') : null);
       return b;
     };
-    return { h, btn, chip, field, dot, badge, empty, link, tabs, ico, help, eye, star };
+    return { doc, h, btn, chip, field, dot, badge, empty, link, tabs, ico, help, eye, star };
   };
 
   /** "Tue, Dec 16 at 1:00 PM" from a parsed due ({date,time}); never converts time zones. */
@@ -83,7 +83,7 @@
 
   // ---- icons: small stroke icons drawn with SVG elements (no markup strings)
   const ICONS = {
-    undo: 'M9 5L4 10l5 5M4 10h10a5 5 0 0 1 0 10h-4',
+    undo: 'M9 5L4 10l5 5M4 10h10a5 5 0 0 1 0 10h-4', expand: 'M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7', shrink: 'M20 10h-6V4M4 14h6v6M14 10l6-6M10 14l-6 6',
     heart: 'M12 20S3.500 14.800 3.500 8.900A4.400 4.400 0 0 1 12 7.200a4.400 4.400 0 0 1 8.500 1.700C20.500 14.800 12 20 12 20z',
     brush: 'M20.500 3.500c-1.300-1.300-8 3.600-10.400 6l4.400 4.400c2.400-2.400 7.300-9.100 6-10.400zM8.500 11.500c-2.600.300-3.300 2-3.500 4-.200 1.700-.700 2.500-1.700 3.200 3 1.900 8.700 1.300 9.300-3.100',
     play: 'M7 5l12 7-12 7z',
@@ -226,6 +226,28 @@
     ['library', 'Bookmarks', 'bookmark', (f) => f.bookmarks || f.notes], ['settings', 'Settings', 'settings', () => true],
   ];
   const visibleNav = (features) => NAV.filter(([, , , show]) => show(features));
+  /** The side bar as the student arranged it: what stands in it, and what waits under More. `feed`: Schoology's own feed is a place too, on Schoology's pages. */
+  function navPlan(settings, feed) {
+    const all = [...visibleNav(settings.features), ...(feed ? [['activity', 'Activity', 'activity']] : [])], order = root.NexusSettings.placeOrder(settings);
+    const mine = order.map((id) => all.find((n) => n[0] === id)).filter(Boolean), away = (n) => settings.nav.hidden.includes(n[0]);
+    return { home: all.find((n) => n[0] === 'home'), settings: all.find((n) => n[0] === 'settings'), shown: mine.filter((n) => !away(n)), more: mine.filter(away) };
+  }
+  /** The courses that stand in the bar as shortcuts. */
+  const shortcuts = (ctx) => (!ctx.settings.features.navigation || ctx.settings.nav.courses === 'none' ? [] : ctx.courseViews.filter((c) => !c.hidden && (ctx.settings.nav.courses === 'all' || c.pinned)));
 
-  root.NexusKit = { NAV, visibleNav, syncState, problems, icon, mark, ICONS, parseHash, formatHash, VIEW_NAMES, shrinkImage, make, dueLabel, dueShort, ago, pct };
+  /**
+   * The bar beside Schoology's pages. `o`: { layout, cur, more, onMore, home, go(event, id), href(id), course(c), art, close, foot }.
+   * A place under More shows while you are in it, so that the bar always says where you are.
+   */
+  function rail(k, ctx, o) {
+    const { h, ico } = k, plan = navPlan(ctx.settings, true), pins = shortcuts(ctx);
+    const item = ([id, label, icon2]) => h('a', { class: 'ritem', 'data-nx-place': id, href: o.href(id), title: label, 'aria-current': id === o.cur ? 'page' : null, on: { click: (e) => o.go(e, id) } }, ico(icon2, 22), h('span', {}, label));
+    return h('nav', { class: 'rail' + (o.layout === 'full' ? '' : ' ' + o.layout) + (ctx.settings.nav.tight ? ' tight' : ''), 'aria-label': 'Nexus' }, o.art, o.close,
+      h('a', { class: 'logo', href: o.href('home'), 'aria-label': 'Nexus dashboard', on: { click: (e) => o.go(e, 'home') } }, mark(k.doc, 20)), item(plan.home), plan.shown.map(item), plan.more.filter((n) => o.more || n[0] === o.cur).map(item),
+      plan.more.length ? h('button', { type: 'button', class: 'ritem morebtn', 'aria-expanded': String(!!o.more), title: o.more ? 'Show less' : plan.more.map((n) => n[1]).join(', '), on: { click: () => o.onMore() } }, ico(o.more ? 'up' : 'more', 22), h('span', {}, o.more ? 'Less' : 'More')) : null,
+      pins.length && !o.more ? h('div', { class: 'rpins', role: 'group', 'aria-label': 'Courses' }, pins.map((c) => h('a', { class: 'ritem', href: o.course(c), title: c.name }, k.dot(c.color), h('span', {}, c.name)))) : null,
+      h('div', { class: 'grow' }), o.foot);
+  }
+
+  root.NexusKit = { NAV, visibleNav, navPlan, shortcuts, rail, syncState, problems, icon, mark, ICONS, parseHash, formatHash, VIEW_NAMES, shrinkImage, make, dueLabel, dueShort, ago, pct };
 })(globalThis);

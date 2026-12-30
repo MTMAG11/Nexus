@@ -21,7 +21,7 @@ window.chrome = { storage: { local: area, onChanged: { addListener: (f) => liste
 <script src="../src/core/backup.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/zone-table.js"></script><script src="../src/core/zones.js"></script><script src="../src/core/search.js"></script>
 <script src="fixtures/grade-report.js"></script>
 <script src="../src/ui/type.js"></script><script src="../src/ui/styles.js"></script><script src="../src/ui/skins.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-calendar.js"></script><script src="../src/ui/views-schedule.js"></script><script src="../src/ui/colorpicker.js"></script><script src="../src/ui/picture.js"></script><script src="../src/ui/stage.js"></script><script src="../src/ui/art-popup.js"></script><script src="../src/ui/art-garden.js"></script><script src="../src/ui/art-glass.js"></script><script src="../src/ui/art-chart.js"></script><script src="../src/ui/art-print.js"></script><script src="../src/ui/art-marble.js"></script><script src="../src/ui/views-cover.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/voice.js"></script><script src="../src/ui/views-today.js"></script><script src="../src/ui/views-tools.js"></script>
-<script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/views-library.js"></script><script src="../src/ui/views-studio.js"></script><script src="../src/core/gallery.js"></script><script src="../src/ui/views-make.js"></script><script src="../src/ui/app-core.js"></script>
+<script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/views-library.js"></script><script src="../src/ui/views-studio.js"></script><script src="../src/core/gallery.js"></script><script src="../src/ui/views-parts.js"></script><script src="../src/ui/views-make.js"></script><script src="../src/ui/app-core.js"></script>
 <script>
 (async () => {
 const results = []; let failures = 0;
@@ -125,12 +125,12 @@ check('the dashboard shows one card per visible course', all('article.ccard').le
   check('a panel switched off is hidden and the rest stay', [!!find('aside.todo'), !!find('.graderail'), !!find('.weekline'), all('article.ccard').length], [false, false, true, 2]);
   await app.state.ctx.act.settings({ dashboard: { ...app.state.ctx.settings.dashboard, off: [] } }); await wait(300);
   app.go('settings', { tab: 'workspace' }); await wait(100);
-  check('Workspace offers a switch for every panel and tool, and two for grade privacy', all('input.switch').length, 4 + 2 + NexusSettings.FEATURES.length);
+  check('Workspace offers a switch for every part of Home, every place in the bar and every tool, and two for grade privacy', all('input.switch').length, 6 + NexusSettings.PLACES.length + 2 + NexusSettings.FEATURES.length);
   find('[data-nx-panel=grades] [aria-label^="Move up"]').click(); await wait(300);
   app.go('home'); await wait(150);
   const order = () => all('aside.todo, .weekline, .graderail').map((e) => (e.matches('.todo') ? 'todo' : e.matches('.weekline') ? 'week' : 'grades'));
   check('Grades moved above the week on Home', order(), ['todo', 'grades', 'week']);
-  app.go('settings', { tab: 'workspace' }); await wait(100); all('button').find((b) => b.textContent === 'Standard places').click(); await wait(300);
+  app.go('settings', { tab: 'workspace' }); await wait(100); all('button').find((b) => b.textContent === 'Back to the recommended Home').click(); await wait(300);
   app.go('home'); await wait(150); check('and back to its standard place', order(), ['todo', 'week', 'grades']);
   app.go('home'); await wait(100);
 }
@@ -436,18 +436,18 @@ check('safe mode is saved', NexusSettings.sanitize(mem['nx:settings']).safeMode,
   const tab = (n) => all('.mk [role=tab]').find((b) => b.textContent === n), on = () => find('.mk [role=tab][aria-selected=true]').textContent, card = (n) => all('.mk .mkpick').find((b) => b.getAttribute('aria-label') === n);
   const go = async (n) => { click(tab(n)); await wait(60); }, pick = async (n) => { click(card(n)); await wait(100); }, press = (n) => find(`.mk [aria-label="${n}"]`) || all('.mk button').find((b) => b.textContent.trim() === n || b.title === n);
   app.go('home'); await wait(80); click(buttonByText('Customize')); await wait(120);
-  check('customize: it opens under the page, on themes, with a tab for everything', [!!find('.mk'), on(), !!find('article.ccard'), all('.mk [role=tab]').map((b) => b.textContent)], [true, 'Themes', true, ['Themes', 'Colors', 'Fonts', 'Covers', 'Backgrounds', 'Cards', 'Navigation', 'Layout', 'Motion']]);
+  check('customize: it opens under the page, on themes, with a tab for everything', [!!find('.mk'), on(), !!find('article.ccard'), all('.mk [role=tab]').map((b) => b.textContent)], [true, 'Themes', true, ['Themes', 'Colors', 'Fonts', 'Covers', 'Backgrounds', 'Motion', 'Home', 'Cards', 'Side bar']]);
   click(find('article.ccard .cover')); await wait(60); check('customize: clicking a cover brings up covers, and does not leave the page', [on(), app.state.view], ['Covers', 'home']);
-  click(find('h1')); await wait(60); check('customize: clicking the headline brings up fonts', on(), 'Fonts');
+  click(find('h1')); await wait(60); check('customize: clicking the headline brings up its own options on Home', on(), 'Home');
   const link = find('article.ccard h3 a'); let went = false; const l = (e) => { went = went || !e.defaultPrevented; }; document.addEventListener('click', l); link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); document.removeEventListener('click', l); check('customize: links on the page do not open while it is being changed', went, false);
-  for (const n of ['Themes', 'Colors', 'Fonts', 'Covers', 'Backgrounds', 'Cards', 'Navigation', 'Layout', 'Motion']) { await go(n); check('customize: ' + n + ' has something to choose', find('.mk .mkset').querySelectorAll('button,input,select').length + all('.mk .mkpick').length > 1, true); }
+  for (const n of ['Themes', 'Colors', 'Fonts', 'Covers', 'Backgrounds', 'Motion', 'Home', 'Cards', 'Side bar']) { await go(n); check('customize: ' + n + ' has something to choose', find('.mk .mkset').querySelectorAll('button,input,select').length + all('.mk .mkpick').length > 1, true); }
   await go('Themes'); const seek = find('.mk input[type=search]'); seek.value = 'paper'; seek.dispatchEvent(new Event('input', { bubbles: true })); await wait(100); await pick('Paper');
   check('customize: a theme is worn at once and not saved', [host.getAttribute('data-nx-skin'), kept()], ['paper', true]);
   await go('Cards'); await pick('Round'); const round = host.style.getPropertyValue('--nx-radius'); check('customize: shape follows', card('Round').getAttribute('aria-pressed'), 'true');
   click(press('Undo')); await wait(80); check('customize: undo takes back one step', [host.style.getPropertyValue('--nx-radius') === round, host.getAttribute('data-nx-skin')], [false, 'paper']);
   click(press('Redo')); await wait(80); check('customize: redo brings it back', host.style.getPropertyValue('--nx-radius'), round);
-  await go('Layout'); await pick('Left'); check('customize: layout is tried on the page too', [host.querySelectorAll('.flip,[data-nx-flip]').length > 0 || !!card('Left').getAttribute('aria-pressed'), now().dashboard.flip], [true, false]);
-  await go('Navigation'); for (const n of ['Wide', 'Icons only', 'Floating', 'Top bar', 'Hidden', 'Sidebar']) { await pick(n); check('customize: navigation can be ' + n, card(n).getAttribute('aria-pressed'), 'true'); }
+  await go('Home'); await pick('Left'); check('customize: layout is tried on the page too', [host.querySelectorAll('.flip,[data-nx-flip]').length > 0 || !!card('Left').getAttribute('aria-pressed'), now().dashboard.flip], [true, false]);
+  await go('Side bar'); for (const n of ['Wide', 'Icons only', 'Floating', 'Top bar', 'Hidden', 'Sidebar']) { await pick(n); check('customize: navigation can be ' + n, card(n).getAttribute('aria-pressed'), 'true'); }
   for (let i = 0; i < 8; i++) { click(press('Surprise me')); await wait(20); }
   check('customize: a surprise is a valid theme', NexusThemes.validate({ ...NexusViewsStudio.current(app.state.ctx), id: 'x', name: 'x' }).ok, true);
   for (let i = 0; i < 8; i++) { click(press('Undo')); await wait(20); }
@@ -456,6 +456,55 @@ check('safe mode is saved', NexusSettings.sanitize(mem['nx:settings']).safeMode,
   click(buttonByText('Undo')); await wait(400); check('customize: and one press takes all of it back', [now().themeId, now().dashboard.flip, JSON.stringify(now().themeTweaks)], [NexusSettings.sanitize(JSON.parse(before)).themeId, false, '{}']);
   const was = JSON.stringify(mem['nx:settings']); click(buttonByText('Customize')); await wait(120); await go('Colors'); click(all('.mk .mkpick')[3]); await wait(80); answer = false; const n0 = asked.length; click(press('Cancel')); await wait(80); check('customize: Cancel asks before it drops a change', [asked.length - n0, !!find('.mk')], [1, true]); answer = true; click(press('Cancel')); await wait(400); answer = false; asked.length = 0;
   check('customize: Cancel leaves everything as it was', [!!find('.mk'), JSON.stringify(mem['nx:settings']) === was], [false, true]);
+}
+// ---- Home and the side bar belong to the student: menus on the page, More, Studio
+{ const S = NexusSettings; const plan = (nav) => { const p = NexusKit.navPlan(S.sanitize({ design: 16, nav }), true); return [p.home[0], p.shown.map((n) => n[0]), p.more.map((n) => n[0]), p.settings[0]]; };
+    check('Home and Settings can never be put away', plan({ hidden: [...S.PLACES, 'home', 'settings'] }), ['home', [], S.PLACES, 'settings']);
+  const now = () => S.sanitize(mem['nx:settings']), start = JSON.parse(JSON.stringify(now())), one = (t, r = host) => [...r.querySelectorAll('button')].find((b) => b.textContent.trim() === t), wide = innerWidth;
+  await app.state.ctx.act.settings({ grades: { ...start.grades, hidden: false }, dashboard: { ...start.dashboard, off: [], arrange: {} } }); await wait(200); app.go('home'); await wait(120);
+  const menu = async (sel) => { click(find(sel + ' .partbtn')); await wait(80); };
+  await menu('aside.todo'); check('part menu: opens on the part, with its options and where it can go', [find('aside.todo .partbtn').getAttribute('aria-expanded'), ['Group by', 'Length', 'Hide from Home', 'Customize Home'].every((t) => find('.partmenu').textContent.includes(t))], ['true', true]);
+  host.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true })); await wait(80); check('part menu: Escape closes it', find('aside.todo .partbtn').getAttribute('aria-expanded'), 'false');
+  await menu('aside.todo'); await menu('.graderail'); check('part menu: opening another takes one press and closes the first', [find('aside.todo .partbtn'), find('.graderail .partbtn')].map((b) => b.getAttribute('aria-expanded')), ['false', 'true']); click(find('h1')); await wait(80);
+  await menu('aside.todo'); click(one('Course', find('.partmenu'))); await wait(250); check('part menu: an option is saved at once', now().dashboard.todo.by, 'course');
+  if (find('aside.todo .partbtn').getAttribute('aria-expanded') !== 'true') await menu('aside.todo'); click(one('Hide from Home', find('.partmenu'))); await wait(250);
+  check('part menu: a hidden part leaves Home, and the message can bring it back', [!!find('aside.todo'), now().dashboard.off, !!one('Undo')], [false, ['todo'], true]);
+  click(one('Undo')); await wait(300); check('part menu: Undo brings it back', [!!find('aside.todo'), now().dashboard.off, now().dashboard.todo.by], [true, [], 'course']);
+  await app.state.ctx.act.settings({ dashboard: { ...now().dashboard, off: [...S.PANELS] } }); await wait(250);
+  check('an empty Home says so and offers the way back', [!!find('article.ccard'), !!one('Bring the parts back')], [false, true]);
+  click(one('Bring the parts back')); await wait(300); check('and the way back works', !!find('article.ccard') && !!find('aside.todo'), true);
+  const placed = () => find('.toprow') && [...find('.toprow').querySelectorAll('[data-panel]')].map((e) => e.getAttribute('data-panel'));
+  await app.state.ctx.act.settings({ dashboard: S.merge(now(), { dashboard: { form: 'list', ...{ arrange: { courses: [['courses'], ['schedule', 'week'], ['todo', 'grades', 'gpa']] } } } }).dashboard }); await wait(250);
+  check('parts stand where they were put, courses as a list', [placed(), find('.today').getAttribute('data-nx-form')], [['todo', 'grades'], 'list']);
+  // the side bar
+  await app.state.ctx.act.settings({ nav: { ...now().nav, hidden: ['grades', 'activity'], order: ['assignments', 'courses'] } }); await wait(250);
+  const items = () => [...(find('.side') || find('nav')).querySelectorAll('a')].map((a) => a.textContent.trim());
+  check('side bar: hidden places leave it, Home, Settings and More stay', [items().includes('Grades'), items().includes('Home'), items().includes('Settings'), !!one('More')], [false, true, true, true]);
+  click(one('More')); await wait(100); check('side bar: More holds what was hidden', items().includes('Grades'), true);
+  click(one('More') || one('Less')); await wait(80);
+  // Studio
+  if (wide >= 1000) {
+    const saved = JSON.stringify(mem['nx:settings']); NexusViewsMake.open(app.state.ctx, 'themes', '', true); await wait(250);
+    check('Studio: opens full, with the page beside it', [!!find('.mk.full'), !!find('.stg article.ccard'), all('.mk.full [role=tab]').length], [true, true, 9]);
+    const q = find('.mk input[type=search]'); q.value = 'paper'; q.dispatchEvent(new Event('input', { bubbles: true })); await wait(120); click(all('.mk .mkpick').find((b) => b.getAttribute('aria-label') === 'Paper')); await wait(200);
+    const skin = () => find('.stg .nx').getAttribute('data-nx-skin');
+    check('Studio: the page on the stage wears the try, the tools do not, nothing is saved', [skin(), host.getAttribute('data-nx-skin') === 'paper', JSON.stringify(mem['nx:settings']) === saved], ['paper', false, true]);
+    click(one('Before')); await wait(150); const b4 = skin(); click(one('After')); await wait(150); check('Studio: Before shows the saved look, After the try', [b4 === 'paper', skin()], [false, 'paper']);
+    click(one('Drawer')); await wait(200); check('Studio: back to the drawer with the same draft', [!!find('.mk.full'), !!find('.mk'), host.getAttribute('data-nx-skin')], [false, true, 'paper']);
+    click(one('Done')); await wait(400); check('Studio: Done saves, and the look before it is kept', [now().themeId, now().looks.length > 0], ['paper', true]);
+    // what one can take back, and what stays through a change of theme
+    const make = async (t) => { NexusViewsMake.open(app.state.ctx, t, '', true); await wait(200); }, named = (n) => all('.mk .mkpick').find((b) => b.getAttribute('aria-label') === n), done = async () => { click(one('Done')); await wait(400); };
+    const at = now().looks[0].themeId; await make('cards'); click(named('Outline')); await wait(120); const tried = find('.stg .nx').getAttribute('data-nx-skin'); await done();
+    check('customize: a material is worn, saved and drawn (in 1.5.0 it was dropped)', [!!tried && tried !== 'paper', now().themeTweaks.paper.skin === tried, host.getAttribute('data-nx-skin')], [true, true, tried]);
+    await app.state.ctx.act.settings({ keep: ['cards'] }); await make('themes'); click(named('Nocturne')); await wait(150); check('customize: what was asked to stay comes along to another theme', NexusViewsStudio.current(app.state.ctx).skin, tried); click(one('Cancel')); await wait(400);
+    await make('themes'); click(find('.mk [aria-label="Undo: Material"]')); await wait(150); check('customize: one change to a theme is undone by itself', find('.stg .nx').getAttribute('data-nx-skin'), 'paper');
+    click(all('.mk .mkpast button').at(-1)); await wait(150); await done(); check('customize: an earlier look is worn again', now().themeId, at);
+    // a part is dragged to another place on the stage
+    await make('layout'); const dt = new DataTransfer(), drag = (type, el, y) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, composed: true, dataTransfer: dt, clientY: y })), from = find('.stg [data-panel=grades]'), to = find('.stg [data-panel=todo]'), box = to && to.getBoundingClientRect();
+    if (from && to) { drag('dragstart', from, 0); drag('dragover', to, box.top + 2); drag('drop', to, box.top + 2); await wait(150); const a = S.arrangement(S.sanitize(S.merge(now(), app.state.ctx.ui.studio.patch || {}))), c = a.find((x) => x.includes('grades')); check('Studio: a part dragged onto another stands before it, and nothing is saved yet', [c.indexOf('grades') === c.indexOf('todo') - 1, now().dashboard.arrange], [true, now().dashboard.arrange]); } else check('Studio: the parts to drag are on the stage', [!!from, !!to], [true, true]);
+    answer = true; click(one('Cancel')); await wait(400); answer = false; asked.length = 0;
+  }
+  await app.state.ctx.act.settings(start); await wait(300);
 }
 app.go('settings', { tab: 'appearance' }); await wait(60);
 const saved = () => NexusSettings.sanitize(mem['nx:settings']);

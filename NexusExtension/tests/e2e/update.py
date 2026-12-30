@@ -12,6 +12,7 @@ from cdp import CDP
 
 OLD, NEW, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 OLD_VERSION = sys.argv[4] if len(sys.argv) > 4 else '1.5.2'      # the technical version of OLD (1.5.2 is the 1.0.2 beta; 1.6.0 is the 1.1.0 beta)
+MOVABLE = (1, 9, 26)      # 1.4.19
 SCHEMA2 = OLD_VERSION != '1.5.2'
 SINCE = tuple(int(x) for x in OLD_VERSION.split('.'))      # compared, never listed: a list left every later version unchecked
 HISTORY = SINCE >= (1, 8)      # versions from 1.3.0 on keep grade history: it must come through untouched
@@ -88,6 +89,9 @@ try:
         cur['palettes'] = [{'id': 'p1', 'name': 'Mine', 'colors': {'accent': '#aa3355'}}]
     if SINCE >= (1, 8, 7):      # 1.3.7 on: the chosen home screen
         cur.setdefault('dashboard', {})['layout'] = 'day'
+    ARRANGED = SINCE >= MOVABLE      # panels could be moved and hidden; a list of hidden places could be stored but did nothing
+    if ARRANGED:
+        cur['dashboard'].update({'arrange': {'day': [['courses', 'grades'], ['todo', 'week']]}, 'flip': True, 'off': ['week']}); cur['nav']['hidden'] = ['library']
     c.ev(s, 'chrome.storage.local.set(%s).then(()=>1)' % json.dumps(seed))
     kept = json.loads(c.ev(s, "chrome.storage.local.get('nx:settings').then(r=>JSON.stringify(r['nx:settings']))"))
     before = json.loads(c.ev(s, "chrome.storage.local.get(null).then(r=>JSON.stringify(Object.keys(r).sort()))"))
@@ -134,13 +138,16 @@ try:
     elif SCHEMA2:
         check('V1.2.0: an official grade, a GPA row with a level and the legacy fields survive; new grade data starts empty', [d['official'], d['gpaCourses'][0]['level'], d.get('gradeHistory', []), d.get('officialGrades', {}), d.get('gpaConfig')] == [{'101': 91.5}, 'ap', [], {}, None], [d.get('official'), d.get('gpaCourses'), d.get('gradeHistory'), d.get('officialGrades'), d.get('gpaConfig')])
         check('V1.2.0: the saved cover height stays, the newer dashboard settings have their defaults and no grade history is switched on', [st.get('dashboard', {}).get('coverHeight', 112), st.get('dashboard', {}).get('showCodes', False), st['features'].get('gradeHistory', False)] == [200, False, False], st.get('dashboard'))
+    if ARRANGED:
+        dash = st['dashboard']
+        check('a Home arranged in the old version is arranged the same, nothing switches back on, and the bar still holds every place', [[[x for x in col if x in ('courses', 'grades', 'todo', 'week')] for col in dash['arrange']['day']][:2], dash['flip'], dash['off'], dash['showPeriod'], st['nav']['hidden']] == [[['courses', 'grades'], ['todo', 'week']], True, ['week'], False, []], [dash, st['nav']])
     if SINCE >= (1, 8, 6):
         d3 = d['courses']['103']
         check('V1.3.6: a library cover, its course color, favorites, recent pictures and palettes are unchanged', [d3['cover'], d3['color'], st.get('media'), st.get('palettes')] == ['lib:lighthouse-ink', '#123456', {**kept.get('media'), 'themes': []}, kept.get('palettes')], [d3, st.get('media'), st.get('palettes')])
         check('V1.3.6: the imported timetable and its course links are unchanged', (d.get('schedule') or {}).get('map') == SCHEDULE['map'] and [e['n'] for e in d['schedule']['events']] == ['AP Biology'] and d['schedule']['events'][0]['r']['days'] == [1, 3], d.get('schedule'))
         want = ('day',) if SINCE >= (1, 8, 7) else ('', 'courses')
         check('an existing student keeps the home screen they had', st.get('dashboard', {}).get('layout', '') in want, st.get('dashboard'))
-        check('the new workspace choices start with everything on', [st.get('dashboard', {}).get('off', []), st.get('dashboard', {}).get('defaultArt', '')] == [[], ''], st.get('dashboard'))
+        check('the new workspace choices start with everything on', [st.get('dashboard', {}).get('off', []), st.get('dashboard', {}).get('defaultArt', '')] == [['week'] if ARRANGED else [], ''], st.get('dashboard'))
     check('sharing done marks starts off: nothing is stamped or sent for marks that were already here', d.get('shared') == {'linked': False, 'confirmed': False, 'values': {}}, d.get('shared'))
     check('collected assignments and the account scope are untouched', allv['items']['9001']['title'] == 'Cell lab' and allv['nx:scope'] == scope)
     # open Nexus (the extension's own page): no welcome tour, the card shows the picture, What's new appears once

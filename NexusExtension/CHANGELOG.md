@@ -2,9 +2,32 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
-## After the 1.5.0 beta package, not packaged yet
+## 1.6.0, 2026-12-30 (manifest 1.11.0), beta package for private testing, not released
 
-From the owner's first use:
+Package, checks and what was not run: recorded with the package, in the commit after this version’s.
+
+**Why:** 1.5.0 looked right and was rigid. A student could dress Nexus but not arrange it: the parts of Home were on or off, the side bar was fixed, and
+customizing was sorted by property and not by the place one was looking at. The principles this answers to are now in `DESIGN.md`.
+
+- **Home is arranged by the student.** Six parts (today's schedule, courses, to-do, next 7 days, grades, GPA) stand across the top, in the main column or at the side, in any order, by menu, by list or by dragging. A small ⋯ beside each holds its options, where it can go, and Hide, with Undo in the message. An empty Home says how to bring the parts back.
+- **More to choose, out of the way until wanted:** courses as cards or as a list, what stands under a course's name, a narrow or wide side column, the length and grouping of the to-do list and whether it shows overdue, later and finished work, and which buttons stand beside the date.
+- **Recommended, Simple and Planner** are three Homes to start from, also in the welcome tour. Choosing one never touches the theme.
+- **The side bar is in the student's order.** Places can be put under More; Home, Settings, Customize and Original always stay. Course shortcuts: none, pinned or all. Standard or tight spacing.
+- **Studio** is the Customize drawer grown to the whole window: subjects, options and the real page side by side, five screens to look at, whole page or actual size, before and after. The same draft goes back and forth between the two sizes, and nothing is kept until Done.
+- **Pressing a part of the page opens that part's options.**
+- **Changing one's mind:** each change to a theme can be undone by itself, "Keep when I change theme" carries fonts, colors or covers along, and the last eight looks are kept.
+- **Theme files say where they come from** (maker, original, terms, version), and one that needs a newer Nexus is refused with that sentence. Format and the interfaces of a later gallery: `docs/theme-format.md`. No server, no request.
+- Settings: lists are no longer as wide as the window; Workspace has the same lists as Customize.
+
+Fixed on the way:
+
+- Customize, Cards, Material did nothing in 1.5.0: the choice was dropped before it was used.
+- Hiding "Next 7 days" also hid today's schedule. They are two switches now; whoever had hidden both still sees neither.
+- With many course shortcuts or a low window, Customize and Settings were pushed out of the bar.
+
+Data: settings gain a few fields; the step from any earlier version is done once and changes nothing a student chose. All of it is in the complete backup. After a restore, the look worn before it is among the earlier looks.
+
+Also in this version, from the owner's first use of 1.5.0:
 
 - **The Customize drawer stands beside the side bar.** On Schoology's own page its left edge, with the Themes tab, was under the bar. The bar's width is now said once (`--nx-rail-at`) and used by both.
 - **It stays closed once closed.** The address kept asking for it, so nearly any press opened it again. It also no longer follows to another page unless something in it is not kept yet.

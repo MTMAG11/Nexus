@@ -38,7 +38,7 @@ if [ -x "$CHROME" ]; then
     case " $FAST " in *" $0 "*)
       mkdir -p "$WORK/$0.profile"
       # shellcheck disable=SC2086
-      perl -e "alarm 300; exec @ARGV" "$CHROME" --headless=new --disable-gpu --no-first-run --allow-file-access-from-files $CHROME_FLAGS --virtual-time-budget=600000 --user-data-dir="$WORK/$0.profile" --dump-dom "file://$PWD/tests/$0.test.html" > "$WORK/$0.html" 2>/dev/null
+      perl -e "alarm 300; exec @ARGV" "$CHROME" --headless=new --disable-gpu --no-first-run --allow-file-access-from-files $CHROME_FLAGS --window-size=1280,900 --virtual-time-budget=600000 --user-data-dir="$WORK/$0.profile" --dump-dom "file://$PWD/tests/$0.test.html" > "$WORK/$0.html" 2>/dev/null
       rm -rf "$WORK/$0.profile"
       grep -qE "(^|<pre id=\"out\">)RESULT: [0-9]+ checks" "$WORK/$0.html" && exit 0
       echo "$0: the fast clock ran out first. In real time, about a minute and a half." ;;

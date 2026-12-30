@@ -1085,3 +1085,13 @@ Prompt: "when i hover over stained glass, it spazzes [...] only have it preview 
 - **Tried and dropped:** starting the films together (no change), three interleaved rhythms (more moments, more cost), GIF, WebP, WebM, a CSS sheet of frames.
 - **Learned:** Chrome's fast test clock never delivers an animation frame: tests must not wait for one.
 - **Checked:** page suites 1,770, audit 1,102 screens and 637 controls with 0 findings, eleven real-Chrome scripts. Not run: the three Desk sync scripts and the upgrades (nothing stored changed, no package made).
+
+### 2026-12-30, night, Extension 1.6.0 beta: the student's own workspace   (agent: Claude Code, Claude Opus 5.6)
+Prompt: "Nexus currently feels like it imposes the developer's vision of the perfect school experience onto its users. [...] I do not want Nexus to become a BetterCampus clone. I want to understand why its experience feels natural, intuitive, personal and enjoyable, and apply those principles through an original Nexus design." (a long brief, shortened)
+- **What was wrong with 1.5.0:** it could be dressed, not arranged. Parts of Home were on or off, the side bar was fixed, the drawer hid half of the page being arranged, and customizing was sorted by property and not by place. One control did nothing at all (Cards, Material) and no test had noticed.
+- **What was learned from BetterCampus' public page:** each thing carries its own small control where one looks at it, the choice shows on the real page, and leaving keeps the old. Nothing of it was copied.
+- **Made:** product principles in `DESIGN.md`; Home and the side bar arranged by the student; ⋯ menus with Undo; three Homes to start from; Studio; keep when changing theme; earlier looks; origin and version rules in theme files; `docs/theme-format.md`.
+- **Decided against:** a free grid (nobody wants to be a layout engineer, and it breaks at small widths); hiding Home, Settings, Customize or Original (a way out must stay); a second editor for Studio (it is the drawer, grown); more generated artwork; anything of a server.
+- **Found by looking and by the wider audit:** Done cut off in Studio below 1,240 px; shortcuts pushing Customize out of a low window; drawer text hard to read in Retro; a menu that swallowed the next press; the selected place in the bar just under 4.5 to 1 in two themes, hidden until then because colors were measured while they faded.
+- **Tests:** the audit now also opens Customize and Studio in every theme and presses their controls; the upgrade test arranges a Home in the old version first; the page tests run in a window wide enough for Studio.
+- **Not checked:** the owner's own Chrome and data, a real school's pages, a slow computer, a student who is not the owner.

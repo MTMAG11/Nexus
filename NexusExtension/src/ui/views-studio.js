@@ -42,7 +42,8 @@
   }
   /** Repaints the variables without redrawing the screen, so an open color picker or a slider being dragged stays. */
   function paint(el, ctx) {
-    const host = el.closest('.nx'); if (!host) return;
+    let host = el.closest('.nx'); if (!host) return;
+    const root2 = host.getRootNode(), stage = root2.querySelector && root2.querySelector('.stg>.nx'); if (stage) host = stage;      // in Studio the page wears the theme, not the tools
     const theme = current(ctx);
     for (const x of [host, host.querySelector('.themeprev')]) if (x) root.NexusStyles.themeElement(x, theme);
   }
@@ -64,6 +65,7 @@
     }
     ctx.act.rerender();
   }
+  const earlier = (ctx) => root.NexusSettings.rememberLook(ctx.settings, ctx.prefersDark);
   async function apply(ctx) {
     const st = state(ctx), id = targetId(ctx);
     const patch = st.patch || {}, was = Object.fromEntries(Object.keys(patch).map((key) => [key, copy(ctx.settings[key])]));
@@ -73,7 +75,7 @@
     const overrides = overridesFor(ctx, st.themeId), covers = st.covers ? root.NexusViewsLibrary.dress(ctx, current(ctx)) : {};
     const picks = Object.entries(st.picks || {}).map(([id, art]) => [id, art, ctx.courseViews.find((c) => c.id === id)]).filter((x) => x[2] && (x[2].coverRef || '') !== (x[1] ? 'lib:' + x[1] : ''));
     ctx.ui.studio = null;
-    await ctx.act.settings({ ...patch, themeId: st.themeId, themeTweaks: tweaks, overrides });
+    await ctx.act.settings({ ...patch, themeId: st.themeId, themeTweaks: tweaks, overrides, looks: earlier(ctx) });
     for (const [course, art] of Object.entries(covers)) await ctx.act.cover(course, { kind: 'library', id: art });
     for (const [id, art] of picks) await ctx.act.cover(id, art ? { kind: 'library', id: art } : { kind: 'clear' });
     ctx.ui.studioUndo.covers = Object.keys(covers); ctx.ui.studioUndo.was = picks.map(([id, , c]) => ({ id, ref: c.coverRef || '', style: c.coverStyle }));
@@ -201,10 +203,10 @@
     const stored = () => { const t = copy(theme); delete t.builtin; delete t.motion; return t; };
     const add = async (id, title) => {
       if (s.customThemes.length >= NexusThemes.MAX_CUSTOM) return say('You already have ' + NexusThemes.MAX_CUSTOM + ' saved themes. Delete one first.');
-      const v = T().validate({ ...stored(), id, name: title });
+      const made = theme.about && theme.about.by ? theme.about : { from: theme.builtin ? theme.name : (theme.about || {}).from || theme.name }, v = T().validate({ ...stored(), id, name: title, about: made });
       if (!v.ok) return say(v.errors.join(' '));
       const patch = state(ctx).patch || {}; ctx.ui.studio = null; ctx.ui.studioMsg = 'Saved “' + v.theme.name + '”.';
-      await ctx.act.settings({ ...patch, customThemes: [...s.customThemes, v.theme], themeId: v.theme.id });
+      await ctx.act.settings({ ...patch, customThemes: [...s.customThemes, v.theme], themeId: v.theme.id, looks: earlier(ctx) });
     };
     const importer = h('input', { type: 'file', accept: '.json,application/json', 'aria-label': 'Import a theme file', on: { change: async (e) => {
       const f = e.target.files[0]; if (!f) return;
@@ -213,7 +215,7 @@
       if (!r.ok) return say('Not imported: ' + r.errors.join(' '));
       if (s.customThemes.length >= NexusThemes.MAX_CUSTOM) return say('You already have ' + NexusThemes.MAX_CUSTOM + ' saved themes. Delete one first.');
       ctx.ui.studio = null; ctx.ui.studioMsg = 'Imported “' + r.theme.name + '”.';
-      await ctx.act.settings({ customThemes: [...s.customThemes, r.theme], themeId: r.theme.id });
+      await ctx.act.settings({ customThemes: [...s.customThemes, r.theme], themeId: r.theme.id, looks: earlier(ctx) });
     } } });
     const rename = () => { const v = T().validate({ ...own, name: name.value }); if (!v.ok) return say(v.errors.join(' ')); ctx.ui.studioMsg = 'Renamed.'; ctx.act.settings({ customThemes: s.customThemes.map((t) => (t.id === own.id ? v.theme : t)) }); };
     const remove = () => {
@@ -226,7 +228,7 @@
     return [
       h('div', { class: 'row' }, name, btn('Save as a new theme', () => add(U.uid('theme'), name.value), { kind: 'primary' }), own ? btn('Rename', rename) : null),
       own ? h('div', { class: 'row' }, btn('Save changes into this theme', save), btn('Duplicate', () => add(U.uid('theme'), own.name + ' copy')), btn('Delete theme', remove, { kind: 'danger' })) : null,
-      h('div', { class: 'row' }, btn('Export', () => download(ctx.doc, (theme.name || 'theme').replace(/[^\w-]+/g, '-') + '.nexus-theme.json', T().exportTheme(theme)), { title: 'Save this look as a file' }), h('label', { class: 'mkup', title: 'Bring in a theme file' }, 'Import', importer)),
+      h('div', { class: 'row' }, btn('Export', () => download(ctx.doc, (theme.name || 'theme').replace(/[^\w-]+/g, '-') + '.nexus-theme.json', T().exportTheme(theme, root.NexusViewsSettings.version())), { title: 'Save this look as a file' }), h('label', { class: 'mkup', title: 'Bring in a theme file' }, 'Import', importer)),
       msg,
     ];
   }
@@ -261,5 +263,5 @@
 .nx .adv>.stack{margin-top:10px}
 `;
 
-  root.NexusViewsStudio = { ownBackground, studio, preview, current, change, apply, cancel, choose, chosen, undo, state, draft, colorRow, slider, select, section, backgroundBody, mineBody };
+  root.NexusViewsStudio = { reset, targetId, COLOR_NAMES, ownBackground, studio, preview, current, change, apply, cancel, choose, chosen, undo, state, draft, colorRow, slider, select, section, backgroundBody, mineBody };
 })(globalThis);

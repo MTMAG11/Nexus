@@ -22,7 +22,7 @@
 & .panel,& .card{background:transparent;border-color:var(--nx-border);box-shadow:none}& .main h1,& .page h1{text-shadow:0 0 22px color-mix(in srgb,var(--nx-accent) 55%,transparent)}`),
 
     // ---- Retro: a desk with windows on it
-    S('retro', `& .main,& .page{background:var(--nx-surface);border:2px solid var(--nx-border);box-shadow:4px 4px 0 rgba(0,0,0,.3);margin:14px;width:auto;align-self:start}
+    S('retro', `& .mk{background:var(--nx-surface);--nx-line:color-mix(in srgb,var(--nx-surface) 86%,var(--nx-text))}& .main,& .page{background:var(--nx-surface);border:2px solid var(--nx-border);box-shadow:4px 4px 0 rgba(0,0,0,.3);margin:14px;width:auto;align-self:start}
 & .shell{background-image:radial-gradient(rgba(0,0,0,.16) 1px,transparent 1px);background-size:4px 4px}
 & .side{border-right:2px solid var(--nx-border)}& .side a,& .side .navbtn{border-radius:0}
 & .side a[aria-current=page]{background:var(--nx-text);color:var(--nx-surface)}

@@ -11,7 +11,7 @@ settings are stored with the course, per account, and no theme changes them.
 | Stored choices (`themeId`, `themeTweaks`, `customThemes`, `palettes`, `media`, `graph`) | `src/core/settings.js` |
 | Shared stylesheet, which reads only `--nx-*` variables | `src/ui/styles.js` |
 | What a preset looks like beyond colour (one "skin" each) | `src/ui/skins.js` |
-| Appearance Studio and library browser | `src/ui/views-studio.js` |
+| Saving, sliders and files of a theme | `src/ui/views-studio.js` |
 | Built-in pictures | `src/core/media.js` |
 
 A new screen takes the theme by using those variables and the shared classes (`card`, `btn`, `list`, `tabs`).
@@ -35,6 +35,15 @@ Six themes (Pop-up, Nocturne, Marbled, Overprint, Observatory, Stained Glass) we
 - `core/gallery.js` is where themes come from. A second source (a community service) would be registered there; a theme stays data, checked by the same import rules.
 - Not in `Contracts/`: Desk and the phone show Light while such a theme is worn, and keep the choice.
 
+## Customize and Studio (1.6.0)
+One editor, `src/ui/views-make.js`, in two sizes. The draft is `ctx.ui.studio` (`themeId`, `tweaks`, `patch` for settings, `picks` and `covers`); the state of the
+editor is `ctx.ui.make` (`tab`, `part`, `full`, `before`, undo and redo). `NexusViewsMake.open(ctx, tab, part, full)` opens it; an address opens it with `make: 'studio'` or the name of a tab.
+- **Drawer:** the page itself wears the draft. **Studio:** from 1,000 px on, the page stands on a stage (`.stg > .stgpage`), scaled, and the tools wear plain Nexus (`neutral`). Narrower windows get the drawer.
+- **By place:** `PARTS` says which subject a press on the page opens. `src/ui/views-parts.js` draws the parts of Home and the places of the bar: the same lists in Studio, the drawer and Settings.
+- **Arrangement:** only through the functions of `src/core/settings.js`. Three columns, always; every part exactly once; what is hidden keeps its place.
+- **Way back:** undo, Cancel, one chip for each change to a theme, and `settings.looks`, the last eight looks (`rememberLook`), written when a look is replaced.
+- **Keep when I change theme:** `settings.keep`, groups of tweak keys in `KEEPS`.
+
 ## Picture library (1.3.8)
 Three collections, each labelled for what it is. A course stores `lib:<id>` or an https address; ids are permanent.
 
@@ -53,3 +62,4 @@ layout rules: [DESIGN.md](../../DESIGN.md).
 
 ## Theme files
 `{"format":"nexus-theme","version":2,...}`. Version 1 files still import. A file holds appearance only.
+Fields, origin and rules: [theme-format.md](../../docs/theme-format.md).

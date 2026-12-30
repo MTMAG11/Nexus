@@ -15,10 +15,10 @@ Not affiliated with, endorsed by or sponsored by Schoology or PowerSchool.
 
 | Area | Notes |
 |---|---|
-| Home | Today's schedule as one line with the class that is on and the time left; To do with ticks, stars and overdue work; courses, grades and, if wanted, GPA. Without a timetable, the week. The parts can be moved or switched off. See [../DESIGN.md](../DESIGN.md). |
+| Home | Today's schedule as one line with the class that is on and the time left; To do with ticks, stars and overdue work; courses, grades and, if wanted, GPA. Without a timetable, the week. The student moves, hides and configures every part, and orders the side bar. See [../DESIGN.md](../DESIGN.md). |
 | Appearance modes | **Classic** (Schoology unchanged, plus a Nexus button), **Enhanced** (your theme and fonts applied to the page, a side menu of pinned and recent courses), **Redesigned** (the Schoology home page is replaced by the Nexus dashboard, drawn on top, one click from the original). Switching never deletes data. |
 | Safety | Master off switch, safe mode, "show original" per tab, per-page-kind off. Native content is never removed or edited. |
-| Themes | 55 themes, six of them with living artwork drawn by the browser. **Customize** changes themes, colors, fonts, covers, backgrounds, cards, navigation, layout and motion on the page itself; saved themes and palettes, contrast warnings and data-only theme files. See [docs/appearance.md](docs/appearance.md). |
+| Themes | 55 themes, six of them with living artwork drawn by the browser. **Customize** changes themes, colors, fonts, covers, backgrounds, motion, Home, cards and the side bar on the page itself, as a drawer or as **Studio**, the whole window with the page beside the tools; earlier looks are kept; saved themes and palettes, contrast warnings and data-only theme files. See [docs/appearance.md](docs/appearance.md). |
 | Covers | 193 pictures packaged or drawn by the extension: living scenes, animated films, pixel art and patterns; public-domain works online (only with your permission), or your own file or link. |
 | Assignments | Upcoming, due today, missing or overdue (confirmed only), check status (old and unconfirmed), submitted (as Schoology reports it), "done by me" (a private local tick, never shown as submitted), graded, no due date, all; filters, sort, agenda, calendar month. |
 | Courses | Local nicknames, colours, icons, order, pin, hide. Schoology is not changed. |

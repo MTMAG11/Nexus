@@ -1,5 +1,30 @@
 # Performance
 
+## 2026-12-30: Extension 1.6.0 against the living artwork of 1.5.0
+
+Same script and window as below. The Mac was **not quiet**: a game was being played on it, so every figure is less certain than those below, and only runs of both versions one after
+the other are compared. "Before" is commit `dde614b`.
+
+| Share of one core | Baseline (quiet Mac) | 1.6.0 |
+|---|---|---|
+| Plain, still; Pop-up, still | 0.4; 0.9 | 0.4; 1.0 |
+| Pop-up, Nocturne, Marbled | 17.2, 15.7, 13.8 | 18.3, 16.7, 11.1 |
+| Overprint, Observatory, Stained glass, Neon Alley | 15.9, 14.9, 10.6, 17.9 | 14.5, 14.0, 10.4, 19.5 |
+| Pop-up with 4, 8, 16 courses | 14.8, 17.6, 27.9 | 11.2, 13.7, 22.7 |
+| Hidden tab; still and untouched for 20 s | 2.2; 0.4 | 2.6; 1.2, no layout, no request |
+
+| Before and after in turn, on the busy Mac | Before | 1.6.0 |
+|---|---|---|
+| Home drawn, ms (plain, Neon Alley, Pop-up, Nocturne) | 166, 165, 199, 386 | 161, 170, 185, 397 |
+| Drawer open on Themes | 20.1 | 22.8 |
+| Studio open on Themes; on Home | none | 21.0 and 28.0; 18.3 and 16.1 |
+| Drawer grows to Studio | none | 57 and 143 ms |
+
+Memory after the same round of screens and themes: 5.4 MB of script, 512 MB in the graphics process (5.2 to 5.7 and 494 to 654 before). Studio costs about what the drawer costs:
+the page on its stage is the only page there is, not a second one.
+
+**A trap:** the first pair of runs said that Home had become three to six times slower. Repeated in turn, both versions were equally slow. Never compare a run with one from another hour.
+
 ## 2026-12-30: the living artwork of Extension 1.5.0, before and after
 
 MacBook Air (M5, 10 cores, 16 GB), Chrome 159, a window of 1470 by 800 at double density, seven invented courses, `NexusExtension/tests/perf/live.py`, one part at a time.

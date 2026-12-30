@@ -65,6 +65,10 @@ try:
         c.send('Input.dispatchMouseEvent', {'type': 'mouseMoved', 'x': 500, 'y': 600}, session=s)
         note('scrolling the drawer, frames ms', c.ev(s, "(()=>{const e=%s.querySelector('.mkcards');let n=0;const i=setInterval(()=>{e.scrollTop+=30;if(++n>150)clearInterval(i)},16);return %s})()" % (W, FRAMES)))
         c.ev(s, "%s.querySelector('.mktabs [data-tab=covers]').click()" % W); time.sleep(3); note('popup, drawer open on Covers', cost())
+        if not c.ev(s, "!!%s.querySelector('.mkgrow')" % W): sys.exit(0)      # a version before Studio
+        c.ev(s, "%s.querySelector('.mktabs [data-tab=themes]').click()" % W); time.sleep(.5)
+        note('drawer grows to Studio, ms', c.ev(s, "(async()=>{const r=%s,t=performance.now();r.querySelector('.mkgrow').click();while(!r.querySelector('.stg .ccard'))await new Promise(z=>setTimeout(z,4));await new Promise(z=>requestAnimationFrame(()=>setTimeout(z)));return Math.round(performance.now()-t)})()" % W))
+        time.sleep(3); note('popup, Studio open on Themes', cost()); c.ev(s, "%s.querySelector('.mktabs [data-tab=layout]').click()" % W); time.sleep(3); note('popup, Studio open on Home', cost())
         c.ev(s, "[...%s.querySelectorAll('.mkhead button')].find(b=>b.textContent==='Cancel').click()" % W)
     if 'courses' in PARTS:
         c.send('Emulation.setDeviceMetricsOverride', {'width': 1470, 'height': 1600, 'deviceScaleFactor': 2, 'mobile': False}, session=s); keep = c.ev(app, "chrome.storage.local.get('courses').then(r=>r.courses)")

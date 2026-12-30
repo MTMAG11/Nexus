@@ -103,7 +103,7 @@
     for (const [id, tw] of Object.entries(s.themeTweaks || {})) f['tweaks:' + id] = clone(tw);
     return f;
   }
-  const presetTheme = (t) => { const o = JSON.parse(T.exportTheme ? T.exportTheme(t) : '{}'); delete o.name; return o; };
+  const presetTheme = (t) => { const o = JSON.parse(T.exportTheme ? T.exportTheme(t) : '{}'); delete o.name; delete o.about; return o; };      // where a theme came from stays with this browser's copy
   const presetFields = (t) => ({ name: t.name, theme: presetTheme(t), deleted: false });
 
   /** Stamps what changed between two states of the settings: the active look and every saved preset. */
@@ -177,7 +177,7 @@
       if (typeof v.name !== 'string' || !U.isObject(v.theme)) continue;
       const r = T.validate({ ...v.theme, format: 'nexus-theme', version: 2, id, name: v.name });
       if (!r.ok) continue;
-      if (at >= 0) list[at] = r.theme; else if (list.length < T.MAX_CUSTOM) list.push(r.theme);
+      if (at >= 0) list[at] = list[at].about ? { ...r.theme, about: list[at].about } : r.theme; else if (list.length < T.MAX_CUSTOM) list.push(r.theme);
     }
     out.customThemes = list;
     return out;

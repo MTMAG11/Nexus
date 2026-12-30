@@ -6,6 +6,22 @@ Read this before changing anything a student sees. It records what was decided, 
 into. It was written for the Extension (V1.3.7, revised for V1.3.8); the principles carry to Nexus Desk and later clients, the pixel values
 need not. When a change conflicts with this document, change the change, or agree a new decision and record it here.
 
+## Product principles: the student's own workspace (owner, 2026-12-30; permanent, for every feature)
+Nexus had come to impose one person's idea of a good school day. BetterCampus was studied for *why* it feels natural, never for how it looks: its controls sit where a student is already
+looking, a hidden thing can be brought back from the place it left, a choice shows on the real page and leaving keeps the old one. Those reasons are taken; nothing else is.
+
+1. **Ownership.** The student decides what stands where, how much of it there is, and what is not there at all.
+2. **Excellent defaults.** Nexus is complete for somebody who never opens a setting. No setup is ever required.
+3. **Progressive disclosure.** The common change is one press away, where the thing itself is. The rest waits in Studio.
+4. **Personalization without punishment.** Nothing a student may choose makes Nexus slow, unreadable or unreliable. What cannot be offered safely is not offered.
+5. **Originality.** Learn from products, copy none.
+6. **Clarity over decoration.** A line, box, sentence or animation that does not help is taken out.
+7. **Every feature can be put away**, and putting it away keeps what it saved. Its screen stays reachable, and the way back is named.
+8. **Never pressure.** No nagging, no feature that must be switched on, no choice undone by an update. A new default is for new students.
+
+Tests of a change: Can somebody who wants a plain Schoology ignore it? Can it be hidden, moved and brought back without reading anything? Is what it hides still reachable? Does Undo work?
+Settings, Customize and Original can never be hidden: they are the way out of every arrangement.
+
 ## 1. Where it comes from
 
 ### Principles from the reference video
@@ -53,7 +69,9 @@ Approved by the owner as a preview (`design/next/`) and then carried to every pa
 - **Home names its parts.** "Today's schedule" stands above the thin line of the school day; "To do" is a list with round ticks, stars, Overdue, own tasks and a week of days. A cleaner page never costs a function.
 - **A theme is an artistic direction with artwork of its own**, never shared with another theme. Six are drawn live by the browser: Pop-up, Nocturne, Marbled, Overprint, Observatory and Stained Glass.
   No film files; they play while in sight, and stop for Reduce Motion, a hidden tab, the pause button or the student's choice. A new theme needs its own drawing, not new colours on an old one. Three good ones before fifty mediocre ones.
-- **Customize** is a drawer under the page: Themes, Colors, Fonts, Covers, Backgrounds, Cards, Navigation, Layout, Motion. Pressing a theme shows it on the whole page, pointing at one never does (owner, 2026-12-30: a page that changes under the pointer flickers); gallery pictures are still until pointed at; every part can be changed by itself. Plain words, not Inks or Backdrop.
+- **Customize** is one editor in two sizes. The drawer under the page is for a quick change; **Studio** is the same unsaved draft in the whole window, with the subjects at the left, their options beside them and the student's real page at the right, whole or in actual size, before or after. Its tools always wear the plain Nexus look, so that a loud theme never makes them hard to read. Subjects: Themes, Colors, Fonts, Covers, Backgrounds, Motion; then the places: Home, Cards, Side bar. Pressing a part of the page opens that part's options.
+- **Parts of Home** carry a small ⋯ with their own options, where they can stand, and Hide, which can be undone from its message. What a student hides is never lost: it stays listed, switched off, in Customize and in Settings, Workspace.
+- In Customize, pressing a theme shows it on the whole page, pointing at one never does (owner, 2026-12-30: a page that changes under the pointer flickers); gallery pictures are still until pointed at; every part can be changed by itself. Plain words, not Inks or Backdrop.
 - **The gallery is image first** (`core/gallery.js`): search, filters, favorites, loaded as it is scrolled, made for hundreds. A source of themes by others can be added there; a theme is data, never code.
 - **Every old function stays.** `NexusExtension/docs/parity-1.5.0.md` is the list; `tests/e2e/parity.py` compares every control of two versions. A redesign does the same again.
 - On a student's screen the extension writes American English (Colors, Favorites).

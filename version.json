@@ -1,7 +1,7 @@
 {
   "extension": {
-    "public": "1.5.0",
-    "manifest": "1.10.0",
+    "public": "1.6.0",
+    "manifest": "1.11.0",
     "stage": "development"
   },
   "native": {
@@ -288,6 +288,12 @@
         "date": "2026-12-30",
         "manifest": "1.10.0",
         "note": "the approved design on every page; a Customize drawer with whole previews; six themes with living artwork drawn in the browser; the gallery ready for themes by others"
+      },
+      {
+        "version": "1.6.0",
+        "date": "2026-12-30",
+        "manifest": "1.11.0",
+        "note": "the student arranges Nexus: every part of Home moves, hides and has options of its own; the side bar in one's own order; Studio, the whole page beside the tools; earlier looks; theme files that say where they come from"
       }
     ]
   },

@@ -148,6 +148,7 @@
     for (const k of ['font', 'headingFont']) if (Object.prototype.hasOwnProperty.call(FONTS, input[k])) out[k] = input[k];
     if (TEXTURES.includes(input.texture)) out.texture = input.texture;
     if (root.NexusWorlds && root.NexusWorlds.has(input.covers)) out.covers = input.covers;
+    if (SKINS.includes(input.skin)) out.skin = input.skin;      // the material: chosen under Cards. Nexus Desk leaves it out
     for (const k of Object.keys(CHOICES)) if (CHOICES[k].includes(input[k])) out[k] = input[k];
     if (U.isObject(input.background)) {
       const b = input.background, o = {};
@@ -169,11 +170,24 @@
    * unknown ones are dropped, and wrong or out-of-range values are refused rather than quietly changed.
    * Version 1 themes (before 1.3.6) are read and keep looking as they did.
    */
+  /** What a file may ask of the Nexus that opens it. A theme that needs more than this is refused whole, never worn in part. */
+  const KNOWS = ['live-covers', 'home-type'];
+  const LICENSES = ['CC0', 'CC BY', 'CC BY-SA', 'CC BY-NC', 'All rights reserved'];
+  /** Where a theme comes from: who made it, from what, under which terms and with which Nexus. Words only; nothing here is ever opened as an address. */
+  function about(input) {
+    if (!U.isObject(input)) return null;
+    const words = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n) : ''), out = {};
+    for (const [key, n] of [['by', 40], ['from', 60], ['source', 120]]) { const v = words(input[key], n); if (v) out[key] = v; }
+    if (LICENSES.includes(input.license)) out.license = input.license;
+    if (/^\d{1,3}(\.\d{1,3}){1,3}$/.test(input.made || '')) out.made = input.made;
+    return Object.keys(out).length ? out : null;
+  }
   function validate(input, fallbackBase) {
     const errors = [];
     if (!U.isObject(input)) return { ok: false, errors: ['Not a theme file.'] };
     if (input.format !== 'nexus-theme') errors.push('This is not a Nexus theme file.');
-    if (input.version !== 1 && input.version !== 2) errors.push('Unsupported theme version.');
+    if (input.version !== 1 && input.version !== 2) errors.push(input.version > 2 ? 'This theme was made with a newer Nexus. Update Nexus to use it.' : 'Unsupported theme version.');
+    if (input.needs !== undefined && !(Array.isArray(input.needs) && input.needs.every((x) => KNOWS.includes(x)))) errors.push('This theme was made with a newer Nexus. Update Nexus to use it.');
     const base = input.base === 'dark' ? 'dark' : input.base === 'light' ? 'light' : (fallbackBase || 'light');
     if (input.base !== undefined && input.base !== 'dark' && input.base !== 'light') errors.push('base must be "light" or "dark".');
     const name = typeof input.name === 'string' ? input.name.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 60) : '';
@@ -194,6 +208,7 @@
     if (input.version === 1) start.cardRadius = Math.min(28, (numberIn('radius', input.radius) ? input.radius : start.radius) + 2);
     const theme = layer(start, tweaks(input));
     theme.skin = SKINS.includes(input.skin) ? input.skin : 'classic';
+    const origin = about(input.about); if (origin) theme.about = origin; else delete theme.about;
     return { ok: errors.length === 0, theme, errors };
   }
 
@@ -241,7 +256,7 @@
     for (const k of COLOR_KEYS) v['--nx-' + k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase())] = c[k];
     // Derived tokens, so every component states hover, selection, links and inputs the same way.
     v['--nx-link'] = c.link || 'var(--nx-accent)';
-    v['--nx-nav-active'] = c.navActive || 'color-mix(in srgb, var(--nx-sidebar-text) 20%, transparent)';
+    v['--nx-nav-active'] = c.navActive || 'color-mix(in srgb, var(--nx-sidebar-text) 16%, transparent)';
     v['--nx-hover'] = 'color-mix(in srgb, var(--nx-text) 8%, transparent)';
     v['--nx-selected'] = 'color-mix(in srgb, var(--nx-accent) 16%, transparent)';
     const alpha = Math.round(theme.surfaceAlpha * 100);
@@ -274,11 +289,12 @@
   const cssText = (theme, selector) => `${selector}{${Object.entries(variables(theme)).map(([k, v]) => `${k}:${v};`).join('')}color-scheme:${theme.base};}`;
 
   /** The file a student shares: appearance only. The background picture itself is not included. */
-  function exportTheme(theme) {
+  function exportTheme(theme, made) {
     const out = { format: 'nexus-theme', version: 2, name: theme.name, base: theme.base, skin: theme.skin, colors: theme.colors, density: theme.density };
     for (const k of Object.keys(NUMBERS)) out[k] = theme[k];
     Object.assign(out, { font: theme.font, headingFont: theme.headingFont, texture: theme.texture, ...Object.fromEntries(['covers', ...Object.keys(CHOICES)].filter((k) => theme[k]).map((k) => [k, theme[k]])),
       background: { ...theme.background, enabled: theme.background.enabled && ['color', 'gradient', 'library'].includes(theme.background.kind) } });
+    const origin = about({ ...theme.about, made: made || (theme.about || {}).made }); if (origin) out.about = origin;
     return JSON.stringify(out, null, 2);
   }
 
@@ -292,5 +308,5 @@
   /** The most custom themes kept (Contracts/theme-tokens.json: both products accept what the other sends). */
   const MAX_CUSTOM = 60;
 
-  root.NexusThemes = { CHOICES, choices, MAX_CUSTOM, EXTRA_COLORS, FONT_NAMES, SKINS, TEXTURES, NUMBERS, BG_KINDS, PALETTES, builtin, tweaks, layer, COLOR_KEYS, FONTS, DENSITY, BUILTIN, allThemes, validate, warnings, contrast, normaliseColor, resolve, variables, cssText, exportTheme, importTheme };
+  root.NexusThemes = { about, LICENSES, KNOWS, CHOICES, choices, MAX_CUSTOM, EXTRA_COLORS, FONT_NAMES, SKINS, TEXTURES, NUMBERS, BG_KINDS, PALETTES, builtin, tweaks, layer, COLOR_KEYS, FONTS, DENSITY, BUILTIN, allThemes, validate, warnings, contrast, normaliseColor, resolve, variables, cssText, exportTheme, importTheme };
 })(globalThis);

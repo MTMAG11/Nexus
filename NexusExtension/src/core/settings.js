@@ -7,16 +7,26 @@
   const MODES = ['classic', 'enhanced', 'redesigned'];
   const FEATURES = ['navigation', 'courseAppearance', 'assignments', 'search', 'bookmarks', 'notes', 'grades', 'gradeHistory', 'notifications', 'desk'];
   const SECTIONS = ['upcoming', 'overdue', 'recentGrades', 'courses', 'bookmarks', 'recent'];
-  const PANELS = ['todo', 'week', 'grades', 'courses'];
-  // Where the panels stand until the student moves one: [wide column, narrow column]. Courses First keeps the courses in the wide one.
-  const ARRANGED = { day: [['courses'], ['todo', 'week', 'grades']], courses: [['courses'], ['todo', 'week', 'grades']] };
+  const PANELS = ['schedule', 'todo', 'week', 'grades', 'gpa', 'courses'];
+  // Where the panels stand until the student moves one: [wide column, narrow column, across the top].
+  const standard = () => [['courses'], ['todo', 'week', 'grades', 'gpa'], ['schedule']];
+  const ARRANGED = { day: standard(), courses: standard() };
+  const DESIGN = 16;
+  /** The places a student can go. The rest (Home, Settings, Customize, Original) is the way out of every arrangement and cannot be put away. */
+  const PLACES = ['activity', 'courses', 'calendar', 'assignments', 'grades', 'search', 'library'];
+  const HEAD = ['search', 'eye', 'art'];           // the buttons at the top of Home that can be put away
+  const TODO = Object.freeze({ rows: 14, late: true, later: true, done: true, by: 'day' });
+  const LOOKS = 8;                                  // how many earlier looks are kept
+  /** What changing the theme can leave as it is, and the parts of a theme each of them means. */
+  const KEEPS = { colors: ['colors', 'paint'], fonts: ['font', 'headingFont', 'fontScale', 'headingWeight', 'bodyWeight', 'tracking'], covers: ['covers'], background: ['background', 'texture'],
+    cards: ['radius', 'cardRadius', 'cardShape', 'names', 'cardMin', 'borderWidth', 'shadow', 'surfaceAlpha', 'blur', 'control', 'skin'], nav: ['nav', 'tone', 'navWidth'], spacing: ['density', 'contentWidth', 'schedule'] };
 
   const DEFAULTS = Object.freeze({
     v: 1,
     onboarded: false,
     agreement: { v: 0, at: 0 },   // the explanation of what Nexus reads that was agreed to. 0: nothing is read (NexusUtil.agreement)
     modeChangedAt: 0,         // set whenever the student picks a mode, so a pick always takes effect, even after "Show original"
-    design: 15,               // which design the standard sizes belong to: 1.5.0 made the standard cover taller, and a standard one from before follows
+    design: DESIGN,           // which design the stored choices belong to: 1.5.0 (15) made the standard cover taller, 1.6.0 (16) made today's schedule a panel of its own
     seenVersion: '',          // the version whose "What's new" the student has seen or dismissed (empty: not yet)
     onboardingStep: 0,        // where the welcome tour is; kept so changing a theme never restarts it
     enabled: true,            // master switch: off leaves Schoology exactly as the school made it
@@ -32,9 +42,12 @@
     features: { navigation: true, courseAppearance: true, assignments: true, search: true, bookmarks: true, notes: true, grades: true,
       gradeHistory: false, notifications: false, desk: false },
     deskShare: { grades: false },     // what is shown to Nexus Desk beyond done marks and looks. Off until the student turns it on.
-    dashboard: { layout: '', order: SECTIONS, hidden: [], density: 'comfortable', coverHeight: 132, flip: false, off: [], defaultArt: '', showCodes: false, showGpa: false, showPeriod: true, cardDetail: 'next', arrange: {} },   // arrange: { day | courses: [[wide], [narrow]] }, only once a panel was moved
+    dashboard: { layout: '', order: SECTIONS, hidden: [], density: 'comfortable', coverHeight: 132, flip: false, off: [], defaultArt: '', showCodes: false, showGpa: false, showPeriod: true, cardDetail: 'next', arrange: {},   // arrange: { day | courses: [[wide], [narrow], [top]] }, only once a panel was moved
+      side: 'normal', form: 'cards', head: [], todo: TODO },   // form: courses as cards or as a list; side: how wide the narrow column is; head: buttons put away; todo: what the To do list shows
     voice: 'friendly',        // friendly | plain: whether Home opens with a sentence or with the date
-    nav: { hidden: [], layout: 'full' },          // layout: full | compact | hidden. It changes nothing about the look.
+    nav: { hidden: [], order: [], layout: 'full', courses: 'pinned', tight: false },   // layout: full | compact | hidden. hidden: places kept under More; courses: none | pinned | all, as shortcuts
+    keep: [],                 // what stays as it is when another theme is picked (KEEPS)
+    looks: [],                // the looks before this one, newest first: { at, themeId, tweaks, dashboard, nav }
     notifications: { hideValues: true },
     gpa: { levels: { honors: 0.5, ap: 1 } },
     grades: { display: 'original', hidden: false, cards: true },    // display: original | percent | letter | both. hidden: covered on every Nexus screen; cards: shown on course cards. How grades look, nothing more: reading, history and sharing go on
@@ -51,21 +64,51 @@
 
   /** A stored arrangement with every panel in it exactly once, or null. A panel it does not know of stands where it always did. */
   function arranged(input, layout) {
-    if (!Array.isArray(input) || input.length !== 2 || !input.every(Array.isArray)) return null;
-    const seen = new Set(), out = input.map((col) => col.filter((id) => PANELS.includes(id) && !seen.has(id) && seen.add(id)));
+    if (!Array.isArray(input) || (input.length !== 2 && input.length !== 3) || !input.every(Array.isArray)) return null;
+    const seen = new Set(), out = [...input, ...(input.length === 2 ? [[]] : [])].map((col) => col.filter((id) => PANELS.includes(id) && !seen.has(id) && seen.add(id)));
     ARRANGED[layout].forEach((col, i) => { for (const id of col) if (!seen.has(id)) { seen.add(id); out[i].push(id); } });
     return out;
   }
   /** The Home panels in their two columns, as the student left them. */
   const arrangement = (settings) => { const l = homeLayout(settings); return (settings.dashboard.arrange[l] || ARRANGED[l]).map((col) => [...col]); };
-  /** The arrangement after one panel went up, down or to the other column. */
+  /** The arrangement after one panel went up, down, to the other column, or to a place: 'main', 'side' or 'top'. */
   function movePanel(settings, id, how) {
-    const a = arrangement(settings), c = a[0].includes(id) ? 0 : 1, at = a[c].indexOf(id);
+    const a = arrangement(settings), c = a.findIndex((col) => col.includes(id)), at = c < 0 ? -1 : a[c].indexOf(id);
     if (at < 0) return a;
+    const to = { across: c === 0 ? 1 : 0, main: 0, side: 1, top: 2 }[how];
+    if (to === c) return a;
     a[c].splice(at, 1);
-    if (how === 'across') a[1 - c].push(id); else a[c].splice(U.clamp(at + (how === 'up' ? -1 : 1), 0, a[c].length), 0, id);
+    if (to !== undefined) a[to].push(id); else {
+      // Past the panels that are switched off, so that one press is always one visible step.
+      let i = at; const by = how === 'up' ? -1 : 1; do i += by; while (i >= 0 && i < a[c].length && !shows(settings, a[c][by < 0 ? i : i - 1]));
+      a[c].splice(U.clamp(i, 0, a[c].length), 0, id);
+    }
     return a;
   }
+  /** Is this part of Home switched on? Today's schedule and GPA kept the switches they always had. */
+  const shows = (settings, id) => (id === 'schedule' ? settings.dashboard.showPeriod : id === 'gpa' ? settings.dashboard.showGpa : !settings.dashboard.off.includes(id));
+  /** The change of `dashboard` that puts a part away or brings it back. */
+  const showPanel = (settings, id, on) => (id === 'schedule' ? { showPeriod: on } : id === 'gpa' ? { showGpa: on } : { off: on ? settings.dashboard.off.filter((x) => x !== id) : [...settings.dashboard.off.filter((x) => x !== id), id] });
+  /** The change of `dashboard` that keeps an arrangement, for the layout in use. */
+  const arrangePatch = (settings, a) => ({ arrange: { ...settings.dashboard.arrange, [homeLayout(settings)]: a } });
+
+  /** Whole Homes to start from. They change what stands where and nothing else: no theme, no picture, no tool. */
+  const HOMES = {
+    recommended: { off: [], showPeriod: true, showGpa: false, flip: false, side: 'normal', form: 'cards', head: [], cardDetail: 'next', coverHeight: 132, arrange: null, todo: { ...TODO } },
+    simple: { off: ['week', 'grades'], showPeriod: true, showGpa: false, flip: false, side: 'normal', form: 'list', head: ['art', 'eye'], cardDetail: 'next', coverHeight: 132, arrange: null, todo: { ...TODO, later: false } },
+    planner: { off: ['grades'], showPeriod: true, showGpa: false, flip: false, side: 'normal', form: 'list', head: ['art'], cardDetail: 'none', coverHeight: 132, arrange: [['todo'], ['week', 'courses', 'grades', 'gpa'], ['schedule']], todo: { ...TODO, rows: 40 } },
+  };
+  function homePatch(settings, id) { const { arrange, ...rest } = clone(HOMES[id]), l = homeLayout(settings), all = { ...settings.dashboard.arrange }; if (arrange) all[l] = arrange; else delete all[l]; return { ...rest, arrange: all }; }
+  /** Which of them is on now, or ''. */
+  const homeNow = (settings) => Object.keys(HOMES).find((id) => { const p = homePatch(settings, id), d = settings.dashboard, l = homeLayout(settings); return Object.keys(p).every((k) => (k === 'arrange' ? JSON.stringify(p.arrange[l] || ARRANGED[l]) === JSON.stringify(arrangement(settings)) : k === 'off' || k === 'head' ? String([...p[k]].sort()) === String([...d[k]].sort()) : JSON.stringify(p[k]) === JSON.stringify(d[k]))); }) || '';
+
+  /** The places in the student's order. Ones the order does not know yet stand where they always did. */
+  function placeOrder(settings) {
+    const out = settings.nav.order.filter((id) => PLACES.includes(id));
+    PLACES.forEach((id, i) => { if (out.includes(id)) return; const before = PLACES.slice(0, i).reverse().find((x) => out.includes(x)); out.splice(before ? out.indexOf(before) + 1 : 0, 0, id); });
+    return out;
+  }
+  function movePlace(settings, id, by) { const o = placeOrder(settings), i = o.indexOf(id); if (i < 0) return o; o.splice(i, 1); o.splice(U.clamp(i + by, 0, o.length), 0, id); return o; }
 
   function sanitize(input) {
     const s = U.isObject(input) ? input : {};
@@ -109,20 +152,35 @@
       }
       if (Array.isArray(s.dashboard.hidden)) out.dashboard.hidden = [...new Set(s.dashboard.hidden.filter((k) => SECTIONS.includes(k)))];
       // home panels you have switched off, and whether courses without a picture get artwork ('') or colour lines
-      if (Array.isArray(s.dashboard.off)) out.dashboard.off = [...new Set(s.dashboard.off.filter((x) => PANELS.includes(x)))];
+      if (Array.isArray(s.dashboard.off)) out.dashboard.off = [...new Set(s.dashboard.off.filter((x) => PANELS.includes(x) && x !== 'schedule' && x !== 'gpa'))];
       if (U.isObject(s.dashboard.arrange)) for (const l of Object.keys(ARRANGED)) { const a = arranged(s.dashboard.arrange[l], l); if (a && JSON.stringify(a) !== JSON.stringify(ARRANGED[l])) out.dashboard.arrange[l] = a; }
       if (s.dashboard.flip === true) out.dashboard.flip = true;
       if (s.dashboard.defaultArt === 'lines') out.dashboard.defaultArt = 'lines';
       if (['compact', 'comfortable'].includes(s.dashboard.density)) out.dashboard.density = s.dashboard.density;
-      if (Number.isFinite(s.dashboard.coverHeight) && !(s.design !== 15 && s.dashboard.coverHeight === 112)) out.dashboard.coverHeight = Math.min(320, Math.max(60, Math.round(s.dashboard.coverHeight)));
+      if (Number.isFinite(s.dashboard.coverHeight) && !(!(s.design >= 15) && s.dashboard.coverHeight === 112)) out.dashboard.coverHeight = Math.min(320, Math.max(60, Math.round(s.dashboard.coverHeight)));
       if (typeof s.dashboard.showCodes === 'boolean') out.dashboard.showCodes = s.dashboard.showCodes;
       if (typeof s.dashboard.showGpa === 'boolean') out.dashboard.showGpa = s.dashboard.showGpa;
       if (['next', 'tasks', 'none'].includes(s.dashboard.cardDetail)) out.dashboard.cardDetail = s.dashboard.cardDetail;
       if (typeof s.dashboard.showPeriod === 'boolean') out.dashboard.showPeriod = s.dashboard.showPeriod;
+      // Until 1.6.0 one switch covered the week and today's schedule. Whoever had put both away still has both away.
+      if (!(s.design >= 16) && out.dashboard.off.includes('week')) out.dashboard.showPeriod = false;
+      if (['narrow', 'wide'].includes(s.dashboard.side)) out.dashboard.side = s.dashboard.side;
+      if (s.dashboard.form === 'list') out.dashboard.form = 'list';
+      if (Array.isArray(s.dashboard.head)) out.dashboard.head = HEAD.filter((x) => s.dashboard.head.includes(x));
+      if (U.isObject(s.dashboard.todo)) { const t = s.dashboard.todo, o = out.dashboard.todo; if ([6, 14, 40].includes(t.rows)) o.rows = t.rows; for (const k of ['late', 'later', 'done']) if (typeof t[k] === 'boolean') o[k] = t[k]; if (t.by === 'course') o.by = 'course'; }
     }
     if (s.voice === 'plain') out.voice = 'plain';
     if (U.isObject(s.nav) && ['full', 'compact', 'hidden'].includes(s.nav.layout)) out.nav.layout = s.nav.layout;
-    if (U.isObject(s.nav) && Array.isArray(s.nav.hidden)) out.nav.hidden = [...new Set(s.nav.hidden.filter((k) => typeof k === 'string' && /^[a-z0-9-]{1,30}$/.test(k)))].slice(0, 30);
+    // A list of hidden places was stored before 1.6.0 but never did anything, so it starts to count only with a choice made since.
+    if (U.isObject(s.nav) && s.design >= 16) {
+      for (const k of ['hidden', 'order']) if (Array.isArray(s.nav[k])) out.nav[k] = [...new Set(s.nav[k].filter((x) => PLACES.includes(x)))];
+      if (['none', 'all'].includes(s.nav.courses)) out.nav.courses = s.nav.courses;
+      out.nav.tight = s.nav.tight === true;
+    }
+    if (Array.isArray(s.keep)) out.keep = Object.keys(KEEPS).filter((k) => s.keep.includes(k));
+    if (Array.isArray(s.looks) && T) out.looks = s.looks.filter((l) => U.isObject(l) && typeof l.themeId === 'string' && /^[a-z0-9-_]{1,40}$/i.test(l.themeId) && Number.isFinite(l.at)).slice(0, LOOKS).map((l) => {
+      const own = sanitize({ design: DESIGN, onboarded: s.onboarded, dashboard: l.dashboard, nav: l.nav }); return { at: l.at, themeId: l.themeId, tweaks: T.tweaks(l.tweaks), dashboard: own.dashboard, nav: own.nav };
+    });
     if (U.isObject(s.notifications)) out.notifications.hideValues = s.notifications.hideValues !== false;
     if (U.isObject(s.gpa) && U.isObject(s.gpa.levels)) {
       for (const [k, v] of Object.entries(s.gpa.levels)) if (/^[a-z0-9]{1,12}$/i.test(k) && U.num(v) !== null) out.gpa.levels[k] = U.clamp(v, 0, 2);
@@ -191,5 +249,13 @@
     redesigned: ['Redesigned', 'Nexus adds a navigation bar and a course-card dashboard, and a header on course and assignment pages. Schoology’s own pages stay underneath, and the original is one click away.'],
   };
 
-  root.NexusSettings = { MODES, MODE_INFO, FEATURES, SECTIONS, DEFAULTS, sanitize, merge, active, homeLayout, arrangement, movePanel };
+  const lookKey = (l) => JSON.stringify([l.themeId, l.tweaks, l.dashboard, l.nav]);
+  /** The look that is about to be replaced, put before the ones already kept, so that a change of mind days later is one press. */
+  function rememberLook(s, dark) {
+    const id = s.themeId === 'system' ? (dark ? 'nexus-dark' : 'nexus-light') : s.themeId, now = clone({ themeId: s.themeId, tweaks: s.themeTweaks[id] || {}, dashboard: s.dashboard, nav: s.nav });
+    const key = lookKey;
+    return [{ at: Date.now(), ...now }, ...s.looks.filter((l) => key(l) !== key(now))].slice(0, LOOKS);
+  }
+
+  root.NexusSettings = { rememberLook, lookKey, MODES, MODE_INFO, FEATURES, SECTIONS, DEFAULTS, sanitize, merge, active, homeLayout, arrangement, movePanel, arrangePatch, shows, showPanel, PANELS, PLACES, HEAD, HOMES, homePatch, homeNow, placeOrder, movePlace, KEEPS, LOOKS };
 })(globalThis);

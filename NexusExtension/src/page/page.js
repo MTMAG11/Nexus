@@ -314,7 +314,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
       leave: () => { clearRoute(); reconcile(); if (pageKind() === 'home' && ctl.settings.mode === 'redesigned') showOriginal(true); },
       onRoute: (view, params, replace) => { writeRoute(view, params, replace); const rail = ctl.parts.get('rail'); if (rail) rail.draw(); },
       // A theme being tried on in the workspace is worn by the whole page, so what is seen is what Apply keeps.
-      onTry: (theme, ctx) => { if (!theme && !ctl.trying) return; ctl.trying = theme; const page = ctl.parts.get('theme'), rail = ctl.parts.get('rail'); if (page) page.update(ctx, ctl.settings); if (rail) rail.draw(); },
+      onTry: (theme, ctx, tried) => { if (!theme && !ctl.trying) return; ctl.trying = theme; ctl.tried = tried; const page = ctl.parts.get('theme'), rail = ctl.parts.get('rail'); if (page) page.update(ctx, ctl.settings); if (rail) rail.draw(); },
       refreshButton: (ctx, k) => k.btn('Refresh', () => send({ type: 'nxRefresh' })),
       afterDraw: () => { if (!drawn && !dead) { drawn = true; hideNative(host); inner.style.minHeight = `calc(100vh - ${Math.max(0, Math.round(host.getBoundingClientRect().top + window.scrollY))}px)`; host.setAttribute('role', 'region'); host.setAttribute('aria-label', 'Nexus'); } },
     });
@@ -352,10 +352,10 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
     ensureSheet();
     const life = U.life();
     const k = NexusKit.make(document); const { h, ico, btn } = k;
-    let ctx = ctx0, open = false, menu = false;
+    let ctx = ctx0, open = false, menu = false, more = false;
     const worn = () => ctl.trying || T.resolve(ctx.settings, ctx.prefersDark);
     // The theme's own way of navigating, unless the settings ask for a narrow bar or none.
-    const layoutOf = () => { const l = ctx.settings.nav.layout, n = T.choices(worn()).nav; return l !== 'full' ? l : n === 'slim' ? 'compact' : n === 'side' ? 'full' : n; };
+    const layoutOf = () => { const l = (ctl.tried || ctx.settings).nav.layout, n = T.choices(worn()).nav; return l !== 'full' ? l : n === 'slim' ? 'compact' : n === 'side' ? 'full' : n; };
     // The room the bar takes: all of it, a narrow strip, or (hidden) just the Menu button until it is opened.
     const place = () => {
       const layout = layoutOf(), shut = layout === 'hidden' && !menu;
@@ -365,11 +365,6 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
       if (layout === 'hidden') document.documentElement.removeAttribute('data-nexus-rail'); else document.documentElement.setAttribute('data-nexus-rail', layout);
     };
     const base = location.origin + '/home';
-    const items = () => {
-      const out = [];
-      for (const n of NexusKit.visibleNav(ctx.settings.features, ctx.settings)) { if (n[0] === 'settings') continue; out.push(n); if (n[0] === 'home') out.push(['activity', 'Activity', 'activity']); }
-      return out;
-    };
     const current = () => { const r = route(); if (r) return r.view; return pageKind() === 'home' ? 'home' : null; };
     const plain = (e) => !(e.ctrlKey || e.metaKey || e.shiftKey || e.button);
     const draw = () => {
@@ -383,15 +378,14 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
       const link = (id, label, icon, params) => h('a', { class: 'ritem', href: base + NexusKit.formatHash(id, params), title: label, 'aria-current': id === cur ? 'page' : null,
         on: { click: (e) => { if (plain(e)) { e.preventDefault(); open = false; menu = false; openNexus(id, params || {}); draw(); } } } }, ico(icon, 22), h('span', {}, label));
       const lctx = Object.assign({}, ctx, { doc: document, act: { settings: (patch) => send({ type: 'nxSettings', patch }) } });
+      const worn2 = ctl.tried ? { ...ctx, settings: ctl.tried } : ctx;      // an order being tried in Customize shows here before it is kept
       U.setChildren(inner,
-        h('nav', { class: 'rail' + (layoutOf() === 'full' ? '' : ' ' + layoutOf()), 'aria-label': 'Nexus' }, art ? NexusPicture.behind(lctx, theme) : null,
-          layoutOf() === 'hidden' ? h('button', { type: 'button', class: 'ritem', title: 'Close menu', on: { click: () => { menu = false; open = false; draw(); } } }, ico('close', 22), h('span', {}, 'Close')) : null,
-          h('a', { class: 'logo', href: base + NexusKit.formatHash('home'), 'aria-label': 'Nexus dashboard', on: { click: (e) => { if (plain(e)) { e.preventDefault(); open = false; openNexus('home'); draw(); } } } }, NexusKit.mark(document, 20)),
-          items().map(([id, label, icon]) => link(id, label, icon)),
-          h('div', { class: 'grow' }),
-          h('button', { type: 'button', class: 'ritem', title: 'Themes, colors, fonts, covers, cards and layout', 'aria-pressed': String(open), on: { click: async () => { if (ctl.parts.get('workspace')) return openNexus(cur && cur !== 'settings' && cur !== 'activity' ? cur : 'home', { ...((route() || {}).params || {}), make: 1 }); if (!open && !(await screens())) return; open = !open; draw(); } } }, ico('brush', 22), h('span', {}, 'Customize')),
+        NexusKit.rail(k, worn2, { layout: layoutOf(), cur, more, onMore: () => { more = !more; draw(); }, href: (id) => base + NexusKit.formatHash(id), course: (c) => `${location.origin}/course/${c.id}/materials`,
+          go: (e, id) => { if (plain(e)) { e.preventDefault(); open = false; menu = false; openNexus(id, {}); draw(); } }, art: art ? NexusPicture.behind(lctx, theme) : null,
+          close: layoutOf() === 'hidden' ? h('button', { type: 'button', class: 'ritem', title: 'Close menu', on: { click: () => { menu = false; open = false; draw(); } } }, ico('close', 22), h('span', {}, 'Close')) : null,
+          foot: [h('button', { type: 'button', class: 'ritem', title: 'Themes, colors, fonts, covers, cards and layout', 'aria-pressed': String(open), on: { click: async () => { if (ctl.parts.get('workspace')) return openNexus(cur && cur !== 'settings' && cur !== 'activity' ? cur : 'home', { ...((route() || {}).params || {}), make: 1 }); if (!open && !(await screens())) return; open = !open; draw(); } } }, ico('brush', 22), h('span', {}, 'Customize')),
           link('settings', 'Settings', 'settings'),
-          h('button', { type: 'button', class: 'ritem', title: 'See Schoology exactly as your school made it, on this tab', on: { click: () => showOriginal(true) } }, ico('page', 22), h('span', {}, 'Original'))),
+          h('button', { type: 'button', class: 'ritem', title: 'See Schoology exactly as your school made it, on this tab', on: { click: () => showOriginal(true) } }, ico('page', 22), h('span', {}, 'Original'))] }),
         open ? h('div', { class: 'lookpop', style: { left: layoutOf() === 'top' ? 'auto' : inner.clientWidth + 8 + 'px', right: layoutOf() === 'top' ? '12px' : 'auto', bottom: layoutOf() === 'top' ? 'auto' : '12px', top: layoutOf() === 'top' ? '64px' : 'auto' } }, NexusViewsSettings.lookPanel(lctx, k, {
           close: btn(ico('close', 16), () => { open = false; draw(); }, { kind: 'quiet', aria: 'Close appearance' }),
           link: btn('Customize everything', () => { open = false; openNexus('home', { make: 1 }); draw(); }, { kind: 'primary' }) })) : null);

@@ -94,7 +94,7 @@
   const pos2 = (now, p) => Math.min(100, Math.max(0, ((now - p.start) / (p.end - p.start)) * 100));
 
   // ---------- panels: Home is made of these, in both layouts, so a thing looks and behaves the same wherever it is
-  const on = (ctx, id) => !ctx.settings.dashboard.off.includes(id);
+  const on = (ctx, id) => root.NexusSettings.shows(ctx.settings, id), dots = (ctx, k, id) => root.NexusViewsParts.menu(ctx, k, id);
   const toggle = (ctx, r, done) => { ctx.ui.lastDone = done ? { id: r.id, title: r.title } : null; return ctx.act.op('toggleComplete', { id: r.id, done }); };
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
 
@@ -108,7 +108,7 @@
     return t ? `${day}, ${t}` : day;
   }
 
-  function workRow(ctx, k, r, full, group, flag) {
+  function workRow(ctx, k, r, full, group, flag, bare) {
     const { h } = k;
     // Under a heading that names the day, the day is already said; only a time is left to add.
     const said = whenText(ctx, r);
@@ -117,7 +117,7 @@
       h('input', { type: 'checkbox', class: 'tick', checked: r.completedLocal, 'aria-label': `Mark "${r.title}" done`, title: 'Your own mark. This does not submit anything to Schoology.', on: { change: (e) => toggle(ctx, r, e.target.checked) } }),
       h('div', { class: 'what' },
         h('span', { class: 't' }, r.url ? h('a', { href: new URL(r.url, ctx.origin || 'https://x.invalid').href }, r.title) : r.title),
-        h('span', { class: 'meta' }, h('span', { class: 'cname' }, h('span', { class: 'dot', 'aria-hidden': 'true' }), r.courseName), when ? h('span', {}, when) : null,
+        h('span', { class: 'meta' }, bare ? null : h('span', { class: 'cname' }, h('span', { class: 'dot', 'aria-hidden': 'true' }), r.courseName), when ? h('span', {}, when) : null,
           full ? [r.submission === 'submitted' ? k.badge('Submitted (Schoology)', 'ok') : null, r.submission === 'late' ? k.badge('Submitted late (Schoology)', 'warn') : null,
             A.labels(r, ctx.settings.grades.hidden).map(([t, kind]) => k.badge(t, kind)), ctx.data.notes[r.key] ? k.badge('Has note') : null]
             : [r.official === 'missing' ? k.badge('Missing', 'bad') : flag && r.pastDue ? k.badge('Overdue', 'bad') : null, r.discrepancy ? h('span', { class: 'badge warn', title: A.why(r) }, 'Check date') : null,
@@ -125,17 +125,16 @@
       r.priority || r.starred || !(r.completedLocal || A.isFinished(r)) ? k.star(r, ctx.act.op) : null);
   }
 
-  const ROOM = 14;    // rows the To Do panel shows before it sends you to Assignments
   /** Every unfinished thing, by when it is due. Course cards repeating some of it is intended: they answer "for this course". */
   function todoPanel(ctx, k, withWeek) {
-    const { h, btn, ico } = k; const today = todayKey(ctx);
+    const { h, btn, ico } = k, today = todayKey(ctx), wish = ctx.settings.dashboard.todo, ROOM = wish.rows;      // rows it shows before it sends you to Assignments
     const work = openWork(ctx), rest = (r) => !r.priority;
     // What the student prioritized stands first, whenever it is due, and is not repeated under its day.
     const gold = ctx.rows.filter((r) => !r.courseHidden && r.priority).sort(A.SORTS.due);
-    const late = work.late.filter(rest), upcoming = work.upcoming.filter(rest);
     const week = addDays(today, 7), tomorrow = addDays(today, 1);
+    const late = wish.late ? work.late.filter(rest) : [], upcoming = work.upcoming.filter((r) => rest(r) && (wish.later || !r.due || r.due.date < week));
     const groups = [];
-    let room = Math.max(6, ROOM - gold.length);
+    let room = Math.max(4, ROOM - gold.length);
     const add = (name, list, opts = {}) => {
       if (!list.length) return;
       const shown = list.slice(0, Math.max(0, Math.min(room, opts.max || ROOM)));
@@ -143,22 +142,25 @@
       groups.push({ name, list: shown, more: list.length - shown.length, ...opts });
     };
     add('Missing or overdue', late.slice().reverse(), { max: 4, to: 'overdue', tone: 'bad' });
+    if (wish.by === 'course') for (const id of new Set(upcoming.map((r) => r.courseId))) { const list = upcoming.filter((r) => r.courseId === id); add(list[0].courseName || 'Other', list, { to: 'upcoming', course: true }); }
+    else {
     add('Today', upcoming.filter((r) => r.due && r.due.date === today), { to: 'upcoming', tone: 'hot' });
     add('Tomorrow', upcoming.filter((r) => r.due && r.due.date === tomorrow), { to: 'upcoming' });
     add('This week', upcoming.filter((r) => r.due && r.due.date > tomorrow && r.due.date < week), { to: 'upcoming' });
     add('Later', upcoming.filter((r) => r.due && r.due.date >= week), { to: 'upcoming' });
     add('No due date', upcoming.filter((r) => !r.due), { to: 'upcoming' });
-    const done = ctx.rows.filter((r) => !r.courseHidden && r.completedLocal && !r.pastDue).sort(A.SORTS.due);
+    }
+    const done = wish.done ? ctx.rows.filter((r) => !r.courseHidden && r.completedLocal && !r.pastDue).sort(A.SORTS.due) : [];
     const unsure = ctx.rows.filter((r) => !r.courseHidden && (r.state === 'unverified' || r.state === 'review')).length;
     const last = ctx.ui.lastDone && !ctx.ui.lastDone.courseId ? ctx.ui.lastDone : null;
     const open = gold.length + late.length + upcoming.length;
     const hidden = groups.reduce((n, g) => n + g.more, 0);
     return h('aside', { class: 'panel todo ledger', 'aria-label': 'To do' },
-      h('div', { class: 'sechead' }, h('h2', {}, 'To do', open ? h('span', { class: 'count' }, String(open)) : null), btn('All assignments', () => ctx.act.go('assignments', { view: 'upcoming' }), { kind: 'quiet' })),
+      h('div', { class: 'sechead' }, h('h2', {}, 'To do', open ? h('span', { class: 'count' }, String(open)) : null), h('span', { class: 'acts' }, btn('All assignments', () => ctx.act.go('assignments', { view: 'upcoming' }), { kind: 'quiet' }), dots(ctx, k, 'todo'))),
       withWeek ? weekDays(ctx, k) : null,
       h('div', { class: 'grps' }, gold.length ? h('div', { class: 'grp gold' }, h('h3', {}, h('span', { class: 'starred', 'aria-hidden': 'true' }, ico('star', 12)), 'Prioritized'), h('ul', {}, gold.map((r) => workRow(ctx, k, r, false, '', true)))) : null,
       groups.filter((g) => g.list.length).map((g) => h('div', { class: 'grp' + (g.tone ? ' ' + g.tone : ''), 'data-nx-group': g.name }, h('h3', {}, g.tone === 'bad' ? `${g.name} (${g.list.length + g.more})` : g.name),
-        h('ul', {}, g.list.map((r) => workRow(ctx, k, r, false, g.name)))))),
+        h('ul', {}, g.list.map((r) => workRow(ctx, k, r, false, g.course ? '' : g.name, false, g.course)))))),
       hidden > 0 ? h('p', { class: 'quietline' }, btn(`${hidden} more in Assignments`, () => ctx.act.go('assignments', { view: late.length > 4 && hidden <= late.length - 4 ? 'overdue' : 'upcoming' }), { kind: 'quiet' })) : null,
       !open ? h('div', { class: 'clear' }, h('span', { class: 'clearmark', 'aria-hidden': 'true' }, ico('check', 22)),
         h('div', {}, h('b', {}, ctx.rows.length ? 'You’re clear' : 'Nothing collected yet'),
@@ -174,7 +176,7 @@
     const { h, btn } = k, n = weekWork(ctx).inWeek.length;
     return h('section', { class: 'panel', 'aria-label': 'The next seven days' },
       h('div', { class: 'sechead' }, h('h2', {}, 'Next 7 days', n ? h('span', { class: 'count' }, String(n)) : null),
-        ctx.settings.features.assignments ? btn('Calendar', () => ctx.act.go('calendar'), { kind: 'quiet' }) : null), weekDays(ctx, k));
+        h('span', { class: 'acts' }, ctx.settings.features.assignments ? btn('Calendar', () => ctx.act.go('calendar'), { kind: 'quiet' }) : null, dots(ctx, k, 'week'))), weekDays(ctx, k));
   }
   function weekWork(ctx) {
     const today = todayKey(ctx), { upcoming } = openWork(ctx), days = [...Array(7)].map((_, i) => addDays(today, i));
@@ -203,7 +205,7 @@
     const rows = courses.map((c) => ({ c, g: G.brief(ctx, c.id) }));
     const known = rows.filter((x) => x.g.text !== '—'), unknown = rows.length - known.length;
     return h('section', { class: 'panel graderail', 'aria-label': 'Grades' },
-      h('div', { class: 'sechead' }, h('h2', {}, 'Grades'), h('span', { class: 'acts' }, k.eye(ctx), btn('All grades', () => ctx.act.go('grades'), { kind: 'quiet' }))),
+      h('div', { class: 'sechead' }, h('h2', {}, 'Grades'), h('span', { class: 'acts' }, k.eye(ctx), btn('All grades', () => ctx.act.go('grades'), { kind: 'quiet' }), dots(ctx, k, 'grades'))),
       known.length ? h('ul', {}, known.map(({ c, g }) => h('li', { style: { '--c': c.color } }, h('button', { type: 'button', on: { click: () => ctx.act.go('grades', { courseId: c.id }) } },
         h('span', { class: 'dot', 'aria-hidden': 'true' }), h('span', { class: 'n' }, c.name), G.spark(ctx, c, 56, 16), h('span', { class: 'v' + (g.derived ? ' derived' : '') + (g.covered ? ' covered' : ''), title: g.title }, g.text)))))
         : h('p', { class: 'weeknote' }, 'No grades yet. They appear after Nexus has read your grade report.'),
@@ -221,7 +223,7 @@
     const which = live || !p.next ? 'Today’s' : p.next.inDays === 1 ? 'Tomorrow’s' : dayName(p.next.wall, { weekday: 'long' }) + '’s';
     const date = !live && p.next && p.next.inDays > 1 ? h('span', { class: 'count' }, dayName(p.next.wall, { month: 'long', day: 'numeric' })) : null;
     return h('section', { class: 'nowpanel', 'aria-label': which + ' schedule' },
-      h('div', { class: 'sechead' }, h('h2', {}, which + ' schedule', date), h('span', { class: 'acts' }, btn('Calendar', () => ctx.act.go('calendar'), { kind: 'quiet', aria: 'Open the calendar' }), btn('Edit', () => ctx.act.go('settings', { tab: 'schedule' }), { kind: 'quiet', aria: 'Edit your school schedule' }))),
+      h('div', { class: 'sechead' }, h('h2', {}, which + ' schedule', date), h('span', { class: 'acts' }, btn('Calendar', () => ctx.act.go('calendar'), { kind: 'quiet', aria: 'Open the calendar' }), btn('Edit', () => ctx.act.go('settings', { tab: 'schedule' }), { kind: 'quiet', aria: 'Edit your school schedule' }), dots(ctx, k, 'schedule'))),
       h('div', { class: 'now', 'data-nx-day': hl.key, style: hl.color ? { '--c': hl.color } : {} },
         h('b', { class: 'lead' }, hl.title), hl.big ? h('span', { class: 'left' }, h('b', {}, hl.big), ' ', h('span', {}, hl.unit)) : null, h('span', { class: 'sub' }, hl.sub)),
       !live && p.state.span ? breakLine(ctx, k, p.state) : null,
@@ -271,13 +273,13 @@
     // The sentence already says what is due; the facts under it are only what it leaves out.
     const shown = talks ? facts.filter((f) => !/(due today|more this week)$/.test(f.textContent)) : facts;
     const said = talks ? root.NexusVoice.headline({ known: ctx.rows.length > 0, late: late.length, today: dueToday, tomorrow: dueTomorrow, week: dueWeek, doneToday }) : '';
-    const plays = root.NexusPicture.animationOn(ctx.settings, ctx.doc.defaultView), still = plays ? 'Pause artwork' : 'Play artwork';
+    const shownHead = (id) => !ctx.settings.dashboard.head.includes(id), plays = root.NexusPicture.animationOn(ctx.settings, ctx.doc.defaultView), still = plays ? 'Pause artwork' : 'Play artwork';
     return h('div', { class: 'pagehead' + (talks ? ' talks' : '') },
       h('div', { class: 'headsay' }, h('h1', {}, date), h('div', { class: 'headline' }, said ? h('p', { class: 'say' }, said) : null, h('div', { class: 'facts' }, shown), root.NexusViewsDashboard.status(ctx, k, { quiet: true }))),
       h('div', { class: 'headacts' },
-        ctx.settings.features.search ? btn([ico('search', 17), h('span', { class: 'lbl' }, 'Search')], () => ctx.act.go('search'), { kind: 'find', aria: 'Search', title: 'Courses, assignments, files, bookmarks and notes' }) : null,
-        ctx.settings.features.grades && !ctx.restricted ? k.eye(ctx) : null,
-        btn(ico(plays ? 'pause' : 'play', 17), () => ctx.act.settings({ images: { animate: plays ? 'never' : 'always' } }), { kind: 'icon playart', aria: still, title: still }),
+        ctx.settings.features.search && shownHead('search') ? btn([ico('search', 17), h('span', { class: 'lbl' }, 'Search')], () => ctx.act.go('search'), { kind: 'find', aria: 'Search', title: 'Courses, assignments, files, bookmarks and notes' }) : null,
+        ctx.settings.features.grades && !ctx.restricted && (shownHead('eye') || ctx.settings.grades.hidden) ? k.eye(ctx) : null,
+        !shownHead('art') ? null : btn(ico(plays ? 'pause' : 'play', 17), () => ctx.act.settings({ images: { animate: plays ? 'never' : 'always' } }), { kind: 'icon playart', aria: still, title: still }),
         btn([ico('brush', 17), 'Customize'], () => { if (!ctx.ui.make) root.NexusViewsMake.open(ctx); }, { kind: 'primary make', title: 'Themes, colors, fonts, covers, backgrounds and layout, tried on this page' })));
   }
 
@@ -293,21 +295,23 @@
       a.length ? h('div', { class: 'maincol' }, a) : null, b.length ? h('div', { class: 'aside' }, b) : null);
   }
 
-  /** The panels that are on, in the two columns and the order the student gave them. `courses` differs between the layouts. */
+  /** The parts that are on, in the places and the order the student gave them: [main column, side column, across the top]. */
   const named = (el, id) => { for (const x of [el].flat()) if (x && x.dataset && !x.dataset.panel) x.dataset.panel = id; return el; };
   function arranged(ctx, k, { courses }) {
-    const draw = { todo: () => todoPanel(ctx, k), week: () => weekPanel(ctx, k), grades: () => gradePanel(ctx, k), courses };
+    const draw = { schedule: () => nowPanel(ctx, k), todo: () => todoPanel(ctx, k), week: () => weekPanel(ctx, k), grades: () => gradePanel(ctx, k), gpa: () => root.NexusViewsDashboard.gpaPanel(ctx, k), courses };
     return root.NexusSettings.arrangement(ctx.settings).map((col) => { const shown = col.filter((id) => on(ctx, id)), both = shown.includes('todo') && shown[shown.indexOf('todo') + 1] === 'week';   // one panel only while they stand together
-      return col.map((id) => (id === 'courses' || on(ctx, id) ? named(id === 'todo' && both ? todoPanel(ctx, k, true) : id === 'week' && both ? null : draw[id](), id) : null)).filter(Boolean); });
+      return col.map((id) => (id === 'courses' || on(ctx, id) ? named(id === 'todo' && both ? todoPanel(ctx, k, true) : id === 'week' && both ? null : draw[id](), id) : null)).flat().filter(Boolean); });
   }
 
-  /** Home: the school day, then the courses and what is due, in the places the student gave them. */
+  /** Home: every part in the place the student gave it. */
   function today(ctx) {
-    const k = make(ctx.doc); const { h } = k; const D = root.NexusViewsDashboard;
-    const visible = ctx.courseViews.filter((c) => !c.hidden);
-    const courses = () => [on(ctx, 'courses') || !visible.length ? h('section', { class: 'coursestrip', 'aria-label': 'Your courses' }, D.courseGrid(ctx, k, false)) : null, D.hiddenList(ctx, k, ctx.courseViews.filter((c) => c.hidden))].filter(Boolean);
-    const [wide, narrow] = arranged(ctx, k, { courses });
-    return h('div', { class: 'today' }, root.NexusViewsSettings.whatsNew(ctx, k), header(ctx, k), on(ctx, 'week') ? nowPanel(ctx, k) : null, columns(h, wide, [...narrow, D.gpaPanel(ctx, k)], ctx.settings.dashboard.flip));
+    const k = make(ctx.doc); const { h, btn } = k; const D = root.NexusViewsDashboard;
+    const visible = ctx.courseViews.filter((c) => !c.hidden), shown = on(ctx, 'courses');
+    const courses = () => [shown || !visible.length ? h('section', { class: 'coursestrip', 'aria-label': 'Your courses' }, D.courseGrid(ctx, k, false)) : null, shown ? D.hiddenList(ctx, k, ctx.courseViews.filter((c) => c.hidden)) : null].filter(Boolean);
+    const [wide, narrow, top] = arranged(ctx, k, { courses }), d = ctx.settings.dashboard;
+    const bare = !wide.length && !narrow.length && !top.length;
+    return h('div', { class: 'today', 'data-nx-side': d.side, 'data-nx-form': d.form }, root.NexusViewsSettings.whatsNew(ctx, k), named(header(ctx, k), 'head'), top.length ? h('div', { class: 'toprow' }, top) : null, columns(h, wide, narrow, d.flip),
+      bare && !ctx.restricted ? h('div', { class: 'bare' }, h('p', { class: 'muted' }, 'Your Home is empty, and that’s fine. Everything is still in the side bar.'), btn('Bring the parts back', () => ctx.act.settings({ dashboard: root.NexusSettings.homePatch(ctx.settings, 'recommended') }), { kind: 'quiet' })) : null);
   }
 
   /**

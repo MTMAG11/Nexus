@@ -12,7 +12,8 @@ class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H); threading.Thread(target=srv.serve_forever, daemon=True).start()
 VIEWS = [['home', {}], ['courses', {}], ['assignments', {'view': 'all'}], ['calendar', {}], *[['grades', {'tab': t}] for t in ('overview', 'course', 'insights', 'gpa', 'history', 'scales')],
-         ['search', {'q': 'lab'}], ['library', {}], *[['settings', {'tab': t}] for t in ('appearance', 'workspace', 'schedule', 'general', 'data', 'desk', 'about')]]
+         ['search', {'q': 'lab'}], ['library', {}], *[['settings', {'tab': t}] for t in ('appearance', 'workspace', 'schedule', 'general', 'data', 'desk', 'about')],
+         ['home', {'make': 'layout'}], ['home', {'make': 'nav'}], ['home', {'make': 'studio'}]]
 JS = r"""(async (views, themes) => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), out = [];
   const rgb = (s) => { const m = /rgba?\(([^)]+)\)/.exec(s), c = /color\(srgb ([^)]+)\)/.exec(s); if (m) { const p = m[1].split(/[ ,/]+/).map(Number); return [p[0], p[1], p[2], p[3] === undefined ? 1 : p[3]]; } if (c) { const p = c[1].split(/[ /]+/).map(Number); return [p[0] * 255, p[1] * 255, p[2] * 255, p[3] === undefined ? 1 : p[3]]; } return null; };
@@ -24,8 +25,9 @@ JS = r"""(async (views, themes) => {
   for (const theme of themes) {
     if (theme) { await chrome.storage.local.set({ 'nx:settings': { ...(await chrome.storage.local.get('nx:settings'))['nx:settings'], themeId: theme } }); await wait(120); }
     for (const [view, params] of views) {
-      const at = [theme, view + (params.tab ? '/' + params.tab : '')].join(' '); errors.length = 0;
+      const at = [theme, view + (params.tab || params.make ? '/' + (params.tab || 'customize-' + params.make) : '')].join(' '); errors.length = 0;
       history.replaceState(null, '', location.pathname + location.search + NexusKit.formatHash(view, params)); window.dispatchEvent(new Event('hashchange')); await wait(theme ? 60 : 220);
+      for (const x of root().querySelectorAll('.nx *')) for (const y of x.getAnimations()) if (y instanceof CSSTransition) y.finish();      // a color on its way is not what a person reads
       const r = root(), text = r.querySelector('.nx').innerText || '';
       const say = (what, detail) => out.push([innerWidth, at, what, String(detail).slice(0, 160)]);
       if (errors.length) say('error', errors.join(' | '));
@@ -37,7 +39,7 @@ JS = r"""(async (views, themes) => {
       const seen = new Set();
       for (const e of r.querySelectorAll('button,a[href],input,select,textarea,[role=button]')) { if (!e.offsetParent || e.type === 'hidden') continue; const n = (e.getAttribute('aria-label') || e.title || e.innerText || e.textContent || e.placeholder || (e.labels && [...e.labels].map((l) => l.textContent).join(' ')) || '').trim(); if (!n) { const k = e.outerHTML.slice(0, 120); if (!seen.has(k)) { seen.add(k); say('no name', k); } } }
       for (const e of r.querySelectorAll('*')) {
-        const own = [...e.childNodes].filter((x) => x.nodeType === 3 && x.nodeValue.trim()).map((x) => x.nodeValue.trim()).join(' '); if (!own || !e.offsetParent || e.closest('[aria-hidden=true],[disabled],.cover,.banner,.lpick,.medpick,option,style')) continue;
+        const own = [...e.childNodes].filter((x) => x.nodeType === 3 && x.nodeValue.trim()).map((x) => x.nodeValue.trim()).join(' '); if (!own || !e.offsetParent || e.closest('[aria-hidden=true],[disabled],.bye,.cover,.banner,.lpick,.medpick,option,style')) continue;
         const s = getComputedStyle(e), c = rgb(s.color), g = ground(e); if (!c || !g || +s.opacity < 1) continue;
         const a = lum(over(c, g)), b = lum(g), ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05), px = parseFloat(s.fontSize), big = px >= 24 || (px >= 18.66 && +s.fontWeight >= 700);
         if (ratio < (big ? 3 : 4.5) - .05) { const k = theme + e.className + s.color; if (!seen.has(k)) { seen.add(k); say('contrast ' + ratio.toFixed(2), e.tagName + '.' + e.className + ' ' + own.slice(0, 40)); } }
@@ -50,11 +52,11 @@ JS = r"""(async (views, themes) => {
 PRESS = r"""(async (views) => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), out = [], errors = []; let pressed = 0;
   window.addEventListener('error', (e) => errors.push(e.message)); window.addEventListener('unhandledrejection', (e) => errors.push(String(e.reason && e.reason.stack || e.reason)));
-  window.confirm = () => false; window.alert = () => {}; window.prompt = () => null; window.open = () => null; globalThis.__nexusNavigate = () => {}; HTMLInputElement.prototype.showPicker = () => {};
+  window.confirm = (m) => /without keeping these changes/.test(m); window.alert = () => {}; window.prompt = () => null; window.open = () => null; globalThis.__nexusNavigate = () => {}; HTMLInputElement.prototype.showPicker = () => {};
   document.addEventListener('click', (e) => { const a = e.composedPath().find((x) => x.tagName === 'A'); if (a) e.preventDefault(); if (e.composedPath()[0].type === 'file') e.preventDefault(); }, true);
   const root = () => document.getElementById('nexus-ext-workspace').shadowRoot;
-  const go = async (view, params) => { history.replaceState(null, '', location.pathname + location.search + NexusKit.formatHash('search', {})); window.dispatchEvent(new Event('hashchange')); await wait(8); history.replaceState(null, '', location.pathname + location.search + NexusKit.formatHash(view, params)); window.dispatchEvent(new Event('hashchange')); await wait(25); };
-  const SEL = 'main button,main select,main input,main textarea,main summary';
+  const go = async (view, params) => { const open = [...root().querySelectorAll('.mk button')].find((b) => b.textContent.trim() === 'Cancel'); if (open) { open.click(); await wait(300); } history.replaceState(null, '', location.pathname + location.search + NexusKit.formatHash('search', {})); window.dispatchEvent(new Event('hashchange')); await wait(8); history.replaceState(null, '', location.pathname + location.search + NexusKit.formatHash(view, params)); window.dispatchEvent(new Event('hashchange')); await wait(25); };
+  const SEL = views.some((v) => v[1].make) ? '.mk button,.mk select,.mk input,.mk summary' : 'main button,main select,main input,main textarea,main summary';
   // Every press starts from the same stored data: a control pressed earlier must not change what is there to press.
   const kept = JSON.parse(JSON.stringify(await chrome.storage.local.get(null))), was = JSON.stringify(kept);
   const back = async () => { const now = await chrome.storage.local.get(null); if (JSON.stringify(now) === was) return; const extra = Object.keys(now).filter((k) => !(k in kept)); if (extra.length) await chrome.storage.local.remove(extra); await chrome.storage.local.set(JSON.parse(was)); await wait(40); };
@@ -75,7 +77,7 @@ PRESS = r"""(async (views) => {
       else if (/^(text|search|number|date|time|url|color|range)$/.test(e.type) || e.tagName === 'TEXTAREA') { e.value = { number: '3', date: '2027-02-11', time: '10:30', color: '#336699', range: e.max || '1' }[e.type] || 'x'; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }
       else e.click();
       await wait(12);
-      const w = document.getElementById('nexus-ext-workspace'); const at = view + (params.tab ? '/' + params.tab : '') + ' › ' + name;
+      const w = document.getElementById('nexus-ext-workspace'); const at = view + (params.tab || params.make ? '/' + (params.tab || 'customize-' + params.make) : '') + ' › ' + name;
       if (errors.length) out.push([innerWidth, at, 'press error', errors.join(' | ').slice(0, 300)]);
       if (!w && /Turn all Schoology changes off/.test(e.parentElement?.textContent || '')) { await back(); for (let n = 0; n < 60 && !document.getElementById('nexus-ext-workspace'); n++) await wait(25); continue; }      // what that switch is for
       if (!w) { out.push([innerWidth, at, 'press lost the screen', '']); return { out, pressed }; }
@@ -116,7 +118,8 @@ if __name__ == '__main__' and '--job' in sys.argv:
 if __name__ == '__main__':
     src = CDP(tempfile.mkdtemp()); s = src.attach(src.send('Target.createTarget', {'url': 'http://127.0.0.1:%d/tests/visual.html' % srv.server_port})['targetId']); time.sleep(1.5)
     themes = src.ev(s, "NexusThemes.allThemes([]).map(t=>t.id)"); src.close(); print(len(themes), 'themes,', len(VIEWS), 'screens', flush=True)
-    draw = [(w, [''], VIEWS) for w in (1280, 760, 420)] + [(1280, themes[i::3], VIEWS) for i in range(3)]; press = [(1280, None, VIEWS[i::5]) for i in range(5)]
+    draw = [(w, [''], VIEWS) for w in (1280, 760, 420)] + [(1280, themes[i::3], VIEWS) for i in range(3)]; PLAIN = [v for v in VIEWS if 'make' not in v[1]]; TOOLS = [['home', {'make': t}] for t in ('studio', 'colors', 'fonts', 'covers', 'backgrounds', 'motion', 'layout', 'cards', 'nav')]
+    press = [(1280, None, PLAIN[i::5]) for i in range(5)] + [(1280, None, TOOLS[i::3]) for i in range(3)]
     found, pressed = [], 0
     with ThreadPoolExecutor(int(os.environ.get('JOBS', 1))) as pool:
         for j, (out, n) in zip(press + draw, pool.map(job, press + draw)): found.extend(out); pressed += n; print(' ', 'pressed %d' % n if j[1] is None else 'drew %d at %d' % (len(j[1]) * len(j[2]), j[0]), 'findings', len(out), flush=True)

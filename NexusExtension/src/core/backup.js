@@ -207,6 +207,9 @@
     next.seenVersion = mine.seenVersion || theirs.seenVersion;
     next.customThemes = union(theirs.customThemes, mine.customThemes, (t) => t.id);
     next.themeTweaks = { ...mine.themeTweaks, ...theirs.themeTweaks };
+    // What this browser wore until now stays one press away, unless the file wears the same.
+    const seen = new Set(), was = S().rememberLook({ ...mine, looks: [] })[0], worn = S().rememberLook({ ...theirs, looks: [] })[0], kept = [...mine.looks, ...theirs.looks].sort((a, b) => b.at - a.at);
+    next.looks = [...(S().lookKey(was) === S().lookKey(worn) ? [] : [was]), ...kept].filter((l) => { const key = S().lookKey(l); return !seen.has(key) && seen.add(key); }).slice(0, S().LOOKS);
     next.palettes = union(theirs.palettes, mine.palettes, (p) => p.id);
     next.media = { favorites: [...new Set([...theirs.media.favorites, ...mine.media.favorites])], recent: [...new Set([...theirs.media.recent, ...mine.media.recent])], themes: [...new Set([...theirs.media.themes, ...mine.media.themes])] };
     return S().sanitize(next);

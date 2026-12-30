@@ -104,7 +104,7 @@
 .nx .tabs{display:flex;gap:2px;margin:0 0 calc(20px*var(--s)) -11px;flex-wrap:wrap}
 .nx .tabs button,.nx .views button{background:none;border:0;padding:7px 11px;border-radius:var(--r);cursor:pointer;color:color-mix(in srgb,var(--nx-text-muted) 78%,var(--nx-text))}.nx :is(.tabs,.views) button:hover{background:var(--nx-raise);color:var(--nx-text)}
 .nx .tabs button[aria-selected=true],.nx .views button[aria-pressed=true]{color:var(--nx-text);background:var(--nx-line)}
-.nx .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--nx-text);color:var(--nx-bg);padding:8px 16px;border-radius:var(--nx-radius);z-index:10}
+.nx .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--nx-text);color:var(--nx-bg);padding:8px 16px;border-radius:var(--nx-radius);z-index:2147482600;display:flex;gap:14px;align-items:center}.nx .toast button{border:0;background:none;padding:0;color:inherit;font-weight:500;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .nx .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .nx .swatch{display:inline-grid;grid-template-columns:repeat(4,12px);gap:0;border:1px solid var(--nx-border);border-radius:5px;overflow:hidden;height:12px}
 .nx .palette{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;justify-content:center;align-items:flex-start;padding-top:12vh;z-index:2147483000}
@@ -143,13 +143,17 @@
 .nx .rail .ritem{display:flex;flex:none;flex-direction:column;align-items:center;gap:5px;width:74px;padding:8px 0 6px;border-radius:var(--r);color:inherit;text-decoration:none;background:none;border:0;cursor:pointer;font-size:11.5px;line-height:1.2;opacity:.9;text-align:center;transition:opacity .15s,background .15s}
 .nx .rail .ritem:hover{opacity:1;background:color-mix(in srgb,var(--nx-sidebar-text) 9%,transparent)}
 .nx .rail .ritem[aria-current=page],.nx .rail .ritem[aria-pressed=true]{opacity:1;background:var(--nx-nav-active)}.nx .rail .ritem[aria-current=page] svg{color:var(--nx-mark,var(--nx-accent))}
-.nx .rail .grow{flex:1;min-height:8px}.nx .rail.float{height:auto;max-height:100%;border-radius:max(min(var(--rl),26px),4px);box-shadow:0 8px 26px -10px rgba(0,0,0,.4),0 0 0 1px var(--nx-border)}
+.nx .rail .grow{flex:1;min-height:8px}.nx .rpins{display:flex;flex-direction:column;align-items:center;gap:1px;margin-top:6px;padding-top:7px;border-top:1px solid color-mix(in srgb,var(--nx-sidebar-text) 16%,transparent);flex:none}.nx .rail .rpins .ritem{gap:4px}.nx .rail .rpins .ritem span:last-child{max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nx .rail.wide .rpins{align-items:stretch}.nx .rail.wide .rpins .ritem span:last-child{max-width:none}.nx .rail.wide .rpins .dot{margin:0 6px}.nx .rail.top .rpins{flex-direction:row;margin:0;padding:0 0 0 6px;border:0;border-left:1px solid color-mix(in srgb,var(--nx-sidebar-text) 16%,transparent)}
+.nx .rail:not(.top) .rpins{flex:0 1 auto;min-height:96px;justify-content:flex-start;overflow:hidden auto;scrollbar-width:none}.nx .shell:not(.nav-top) .side .pins{flex:0 1 auto;min-height:96px;overflow:hidden auto;scrollbar-width:none}
+@media (max-height:740px){.nx .rail:not(.top):not(.wide) .ritem{padding-top:5px;padding-bottom:4px;gap:3px}.nx .rail:not(.top){gap:1px}}
+.nx .rail.tight .ritem{padding-top:5px;padding-bottom:4px;gap:3px}.nx .rail.tight{gap:0}.nx .side.tight :is(a,.navbtn){padding-top:5px!important;padding-bottom:4px!important;gap:3px}.nx .side.tight{gap:0}.nx .nav-wide .side.tight :is(a,.navbtn){gap:11px}.nx .rail.wide.tight .ritem{gap:11px}
+.nx .rail.float{height:auto;max-height:100%;border-radius:max(min(var(--rl),26px),4px);box-shadow:0 8px 26px -10px rgba(0,0,0,.4),0 0 0 1px var(--nx-border)}
 .nx .rail.wide{align-items:stretch;padding:16px 12px 12px}.nx .rail.wide .ritem{width:100%;flex-direction:row;gap:11px;padding:9px 11px;font-size:14px;text-align:left}.nx .rail.wide .logo{margin-left:4px}
 .nx .rail.float{margin:12px 0 12px 14px;width:58px;max-height:calc(100% - 24px);padding:12px 0}
 .nx .rail.top{flex-direction:row;height:56px;padding:0 24px;gap:2px;overflow:auto hidden}.nx .rail.top .logo{margin:0 10px 0 0}.nx .rail.top .ritem{width:auto;flex-direction:row;gap:7px;padding:8px 11px;font-size:13.5px;white-space:nowrap}.nx .rail.top .behind{-webkit-mask-image:linear-gradient(90deg,#0003,#0003 60%,#000);mask-image:linear-gradient(90deg,#0003,#0003 60%,#000)}
-@media (max-width:1080px){.nx .rail.top .ritem span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}@media (max-width:900px){.nx .rail.wide{padding:12px 0}.nx .rail.wide .ritem{width:42px;margin:0 auto;padding:10px 0;justify-content:center}.nx .rail.wide .ritem span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
-.nx .rail:is(.compact,.float) .ritem{width:42px;padding:10px 0}.nx .rail:is(.compact,.float) .ritem span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-@media (max-width:760px){.nx .rail .ritem{width:42px;padding:10px 0}.nx .rail .ritem span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
+@media (max-width:1080px){.nx .rail.top .ritem span:not(.dot){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}@media (max-width:900px){.nx .rail.wide{padding:12px 0}.nx .rail.wide .ritem{width:42px;margin:0 auto;padding:10px 0;justify-content:center}.nx .rail.wide .ritem span:not(.dot){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
+.nx .rail:is(.compact,.float) .ritem{width:42px;padding:10px 0}.nx .rail:is(.compact,.float) .ritem span:not(.dot){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (max-width:760px){.nx .rail .ritem{width:42px;padding:10px 0}.nx .rail .ritem span:not(.dot){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
 
 .nx.flow{background:transparent}
 .nx .page{max-width:calc(var(--nx-content-w,1100px) + 180px);margin:0 auto;padding:calc(22px*var(--s)) calc(28px*var(--s)) calc(48px*var(--s))}
@@ -293,12 +297,13 @@
 .nx .sechead h2{display:flex;align-items:baseline;gap:8px}
 .nx .sechead .btn{padding:0 0 0 6px;font-size:.94em}.nx .sechead .btn.quiet:hover:not(:disabled){background:none;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
 .nx .count{font-family:var(--nx-font);font-size:.8em;font-weight:400;color:var(--nx-text-muted);font-variant-numeric:tabular-nums}
-.nx .daycols{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:calc(34px*var(--s)) calc(52px*var(--s));align-items:start}
-.nx .daycols.flip{grid-template-columns:300px minmax(0,1fr)}.nx .daycols.flip>.aside{order:-1}
+.nx .today{--side:300px}.nx .today[data-nx-side=narrow]{--side:248px}.nx .today[data-nx-side=wide]{--side:390px}.nx .toprow{display:flex;flex-direction:column;gap:calc(28px*var(--s));margin-bottom:calc(32px*var(--s))}.nx .toprow .nowpanel,.nx .daycols .nowpanel{margin-bottom:0}.nx .bare{padding:40px 0;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.nx .daycols{display:grid;grid-template-columns:minmax(0,1fr) var(--side,300px);gap:calc(34px*var(--s)) calc(52px*var(--s));align-items:start}
+.nx .daycols.flip{grid-template-columns:var(--side,300px) minmax(0,1fr)}.nx .daycols.flip>.aside{order:-1}
 .nx .daycols.one{grid-template-columns:minmax(0,1fr)}
 .nx .daycols>.aside,.nx .daycols>.maincol{display:flex;flex-direction:column;gap:calc(30px*var(--s));min-width:0}
 .nx .hiddenlist{margin-top:22px}.nx .hiddenlist summary{cursor:pointer;color:var(--nx-text-muted)}
-.nx .maincol .todo .grps{columns:2 300px;column-gap:52px}.nx .maincol .todo .wrow,.nx .maincol .todo h3{break-inside:avoid}.nx .maincol .todo h3{break-after:avoid}
+.nx :is(.maincol,.toprow) .todo .grps{columns:2 300px;column-gap:52px}.nx :is(.maincol,.toprow) .todo .wrow,.nx :is(.maincol,.toprow) .todo h3{break-inside:avoid}.nx :is(.maincol,.toprow) .todo h3{break-after:avoid}.nx :is(.maincol,.toprow) .graderail ul{columns:2 260px;column-gap:52px}.nx :is(.maincol,.toprow) .graderail li{break-inside:avoid}.nx :is(.maincol,.toprow) .weekline{max-width:640px}
 /* the school day: a line, not a row of boxes */
 .nx .nowpanel{margin-bottom:calc(32px*var(--s))}
 .nx .now{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline;margin-bottom:12px}.nx .now .sub{color:var(--nx-text-muted)}.nx .now .left{color:var(--nx-text);font-variant-numeric:tabular-nums}.nx .now .left b{font-weight:500}
@@ -320,10 +325,17 @@
 .nx .dayline a{color:inherit;text-decoration:none}.nx .dayline .blk:hover a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}.nx .todo .weekline+.grps{margin-top:14px}
 .nx .rest small{color:var(--nx-text-muted);margin:0 6px;white-space:nowrap}.nx .rest i.gone{opacity:.45}.nx .rest{display:flex;gap:5px;align-items:center;height:20px;max-width:760px}.nx .rest i{flex:1;height:5px;border-radius:9px;background:var(--nx-line)}.nx .rest i.on{background:var(--nx-accent);height:11px}
 .nx .cicon{margin-right:6px}
-@media (max-width:1120px){.nx .daycols{gap:calc(28px*var(--s)) 34px;grid-template-columns:minmax(0,1fr) 264px}.nx .daycols.flip{grid-template-columns:264px minmax(0,1fr)}.nx .headacts .find{min-width:0}.nx .headacts .find .lbl{display:none}.nx .cgrid{--w:clamp(130px,calc(var(--nx-card-min,232px) - 72px),380px)}}
+@media (max-width:1120px){.nx .daycols{gap:calc(28px*var(--s)) 34px;grid-template-columns:minmax(0,1fr) min(264px,var(--side,264px))}.nx .daycols.flip{grid-template-columns:min(264px,var(--side,264px)) minmax(0,1fr)}.nx .headacts .find{min-width:0}.nx .headacts .find .lbl{display:none}.nx .cgrid{--w:clamp(130px,calc(var(--nx-card-min,232px) - 72px),380px)}}
 @media (max-width:860px){.nx .daycols,.nx .daycols.flip{grid-template-columns:minmax(0,1fr)}.nx .daycols>.aside:has(.todo){order:-1}.nx .pagehead{flex-wrap:wrap}.nx .headsay{flex:1 0 100%}}
 @media (max-width:760px){.nx .shell:not(.nav-hidden){grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}.nx .shell:not(.nav-hidden) .side{position:sticky;top:0;margin:0;width:auto;height:auto;border-radius:0;flex-direction:row;justify-content:flex-start;padding:6px 10px;gap:2px;overflow:auto hidden}.nx .shell:not(.nav-hidden) .side :is(a,.navbtn){width:42px;padding:10px 0}.nx .shell:not(.nav-hidden) .side :is(a,.navbtn)>span:not(.ni):not(.dot){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.nx .shell:not(.nav-hidden) .brand{margin:0 8px 0 4px}.nx .shell:not(.nav-hidden) .brand>span:last-child{display:none}.nx .shell:not(.nav-hidden) .side .foot{margin:0 0 0 auto;padding:0;flex-direction:row}.nx .shell:not(.nav-hidden) .side .pins{flex-direction:row;margin:0;padding:0;border:0}
 .nx .main{padding:16px 18px 40px}.nx .dayline{flex-direction:column;gap:9px}.nx .dayline .blk{flex:none;display:flex;gap:10px;align-items:baseline;padding:1px 0 1px 15px}.nx .dayline .blk::before{top:2px;bottom:2px;right:auto;width:5px;height:auto}.nx .dayline .blk>b{flex:1}.nx .dayline .blk.past{display:none}.nx .dayline .nowmark{left:2.5px;top:var(--done)}.nx .dayline .blk.cur::before{background:linear-gradient(var(--c) var(--done),color-mix(in srgb,var(--c) 30%,var(--nx-bg)) var(--done))}}
+/* courses as a list: a small picture, the name, the grade */
+.nx.nx .today[data-nx-form=list] .cgrid{grid-template-columns:repeat(auto-fill,minmax(min(270px,100%),1fr));gap:4px 34px}
+.nx.nx .today[data-nx-form=list] .ccard{display:grid;grid-template-columns:58px minmax(0,1fr);gap:0 13px;align-items:center;padding:7px 0;border:0;background:none;box-shadow:none;border-radius:0;overflow:visible;transform:none}
+.nx.nx .today[data-nx-form=list] .cover{width:58px;height:40px;min-height:0;border-radius:min(var(--r),9px)}.nx.nx .today[data-nx-form=list] .cover :is(.photobtn,.pinned,.glyph){display:none}.nx.nx .today[data-nx-form=list] .cover .menubtn{inset:0;margin:auto}
+.nx.nx .today[data-nx-form=list] .cbody{position:static;translate:none;max-width:none;opacity:1;pointer-events:auto;padding:0;background:none;min-width:0}.nx.nx .today[data-nx-form=list] .cbody .next{display:flex}.nx.nx .today[data-nx-form=list] .cactions{display:none}.nx.nx .today[data-nx-form=list] .cardmenu{grid-column:1/-1}
+/* the school day standing in the side column: its classes under each other */
+.nx .daycols:not(.one)>.aside .dayline{flex-direction:column;gap:9px}.nx .daycols:not(.one)>.aside .dayline .blk{flex:none;display:flex;gap:10px;align-items:baseline;padding:1px 0 1px 15px}.nx .daycols:not(.one)>.aside .dayline .blk::before{top:2px;bottom:2px;right:auto;width:5px;height:auto}.nx .daycols:not(.one)>.aside .dayline .blk>b{flex:1}.nx .daycols:not(.one)>.aside .dayline .nowmark{left:2.5px;top:var(--done)}.nx .daycols:not(.one)>.aside .dayline .blk.cur::before{background:linear-gradient(var(--c) var(--done),color-mix(in srgb,var(--c) 30%,var(--nx-bg)) var(--done))}
 /* to do */
 .nx .todo .grp>h3{font-family:var(--nx-font);font-weight:var(--nx-body-weight,400);font-size:.9em;color:var(--nx-text-muted);margin:calc(15px*var(--s)) 0 3px;border-radius:4px}.nx .todo .grp:first-of-type>h3{margin-top:2px}
 .nx .todo .grp.bad>h3{color:var(--nx-danger)}.nx .todo .grp>h3.hit{animation:nxhit .9s}@keyframes nxhit{30%{color:var(--nx-accent)}}
@@ -420,6 +432,7 @@
 .nx .wask{display:flex;flex-direction:column;min-height:0}.nx .wbody{flex:1;min-height:0;overflow:auto;padding:34px 34px 14px;display:flex;flex-direction:column;gap:14px}.nx .wbody>*{flex:none}.nx .wbody h1{font-size:1.75em;line-height:1.12}
 .nx .wfoot{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 34px 22px}.nx .wdots{display:flex;gap:7px;margin:0}.nx .wdots i{width:22px;height:4px;border-radius:4px;background:color-mix(in srgb,var(--nx-text) 18%,transparent)}.nx .wdots i.on{background:var(--nx-accent)}
 .nx .palette .wbody .list{margin:0}.nx .palette .wbody .list li{cursor:default;padding:7px 0}.nx .wworlds{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:4px}.nx .wworlds .lt-frame .mkin b{font-size:1.1em}
+.nx .whomes{display:grid;grid-template-columns:auto auto 1fr;gap:4px 14px;align-items:center}.nx .whomes .small{grid-column:2/-1}.nx .whomes .seg{margin:0;width:max-content}
 .nx .palette .wbody .switch{width:38px;font-size:1em}.nx .wopt{display:flex;gap:14px;justify-content:space-between;align-items:flex-start;padding:12px 0;border-top:1px solid var(--nx-line);cursor:pointer}.nx .wopt b{display:block}.nx .wopt .switch{flex:none;margin-top:2px}
 @media (max-width:760px){.nx .welcome{grid-template-columns:1fr;grid-template-rows:120px minmax(0,1fr)}.nx .wart{padding:18px}.nx .wart p{font-size:1.5em}.nx .wart .mark{display:none}.nx .wbody{padding:20px 20px 8px}.nx .wfoot{padding:12px 20px 16px}}
 .nx .jump{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}.nx .jump a{display:flex;gap:10px;align-items:center;padding:11px 12px;border-radius:var(--r);color:var(--nx-text);text-decoration:none;background:var(--nx-card,var(--nx-surface));border:1px solid var(--nx-border);min-width:0}.nx .jump a:hover{border-color:var(--nx-accent)}.nx .jump a span:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -498,6 +511,7 @@
 .nx .settings .card h2,.nx .ruled-sec h2{font-size:1.02em}
 .nx .settings .stack>.field>select,.nx .settings .stack>.field>input[type=text]{max-width:420px}
 .nx .settings .field.sl{max-width:520px}
+.nx .settings>div>.stack>:is(.panel,.card:not(.studiocall)):not(:has(.applib,canvas,.lgrid)){max-width:860px}
 .nx .settings-foot{padding-top:calc(14px*var(--s));border-top:1px solid var(--nx-border)}
 .nx .datatable td:last-child{text-align:right;width:1%}
 @media (max-width:860px){.nx .insights-grid{grid-template-columns:minmax(0,1fr)}}
@@ -676,7 +690,7 @@
 @media (max-width:760px){.nx[data-nx-schedule=blocks] .dayline .blk{padding:9px 12px 9px 15px}.nx[data-nx-schedule=blocks] .dayline .blk::before{width:4px;height:auto}}
 `;
 
-  const ALL = () => CSS + ((root.NexusSkins && root.NexusSkins.CSS) || '') + CHOICES + ((root.NexusStudioStyles) || '') + ((root.NexusLibraryStyles) || '') + ((root.NexusMakeStyles) || '');
+  const ALL = () => CSS + ((root.NexusSkins && root.NexusSkins.CSS) || '') + CHOICES + ((root.NexusStudioStyles) || '') + ((root.NexusLibraryStyles) || '') + ((root.NexusPartsStyles) || '') + ((root.NexusMakeStyles) || '');
 
   /** One sheet for every panel of a page. It grows when the screens' own styles have arrived (see `load` in page.js). */
   const sheets = new WeakMap();

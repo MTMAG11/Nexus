@@ -35,27 +35,11 @@
     return ctx.act.settings({ features: { desk: on } });
   }
 
-  const PANEL_INFO = [['todo', 'To do list', 'Every unfinished assignment, grouped by when it is due.', 'assignments'], ['week', 'Week and school day', 'The next seven days, and the live day when you have a timetable.', 'calendar'],
-    ['grades', 'Grades at a glance', 'Current grades and their direction.', 'grades'], ['courses', 'Course cards', 'Your courses with their pictures.', 'courses']];
   const FEATURE_ICONS = { navigation: 'courses', courseAppearance: 'palette', assignments: 'assignments', search: 'search', bookmarks: 'bookmark', notes: 'materials', grades: 'grades', gradeHistory: 'activity', notifications: 'info', desk: 'refresh' };
-
-  /** Each panel of Home: on or off, up, down, and to the other column. */
-  function homePanels(ctx, k, row) {
-    const { h, btn, ico } = k, s = ctx.settings, off = s.dashboard.off, layout = S.homeLayout(s), cols = S.arrangement(s);
-    const move = (id, how) => ctx.act.settings({ dashboard: { arrange: { ...s.dashboard.arrange, [layout]: S.movePanel(s, id, how) } } });
-    const line = (id, i, col) => {
-      const [, name, text, icon] = PANEL_INFO.find((p) => p[0] === id), always = id === 'courses' && layout === 'courses';
-      const say = (icon2, how, label, dead) => btn(ico(icon2, 16), () => move(id, how), { kind: 'quiet', aria: `${label}: ${name}`, title: label, disabled: dead });
-      return h('div', { class: 'panelrow', 'data-nx-panel': id }, row(icon, name, text, !off.includes(id), (on) => ctx.act.settings({ dashboard: { off: on ? off.filter((x) => x !== id) : [...off, id] } })),
-        h('div', { class: 'moves' }, say('up', 'up', 'Move up', i === 0), say('down', 'down', 'Move down', i === col.length - 1), say('across', 'across', 'Move to the other column', always)));
-    };
-    return [cols.map((col, c) => [h('h3', { class: 'colname' }, c ? 'Side column' : 'Main column'), col.length ? col.map((id, i) => line(id, i, col)) : h('p', { class: 'small muted' }, 'Empty')]),
-      s.dashboard.arrange[layout] ? h('div', { class: 'row' }, btn('Standard places', () => { const arrange = { ...s.dashboard.arrange }; delete arrange[layout]; ctx.act.settings({ dashboard: { arrange } }); }, { kind: 'quiet' })) : null];
-  }
 
   /** Which tools make up your workspace. Switching one off hides it and keeps everything it saved. */
   function workspace(ctx, k) {
-    const { h } = k; const s = ctx.settings; const off = s.dashboard.off;
+    const { h } = k; const s = ctx.settings;
     const patchFeature = async (f, on) => {
       if (f === 'notifications' && on) {
         const granted = await ctx.act.requestPermission('notifications');
@@ -68,7 +52,10 @@
       h('span', { class: 'tx' }, h('b', {}, name), h('small', {}, line)), h('input', { type: 'checkbox', class: 'switch', checked: on, on: { change: (e) => change(e.target.checked) } }));
     const card = (title, note, on, total, rows) => h('div', { class: 'panel' }, h('div', { class: 'sechead' }, h('h2', {}, title), h('span', { class: 'count' }, `${on} of ${total} on`)), h('p', { class: 'small muted' }, note), rows);
     return h('div', { class: 'stack' },
-      card('Home panels', 'What your home screen is made of, and where each part stands.', PANEL_INFO.filter(([id]) => !off.includes(id)).length, PANEL_INFO.length, homePanels(ctx, k, row)),
+      h('div', { class: 'panel' }, h('div', { class: 'sechead' }, h('h2', {}, 'Home'), h('span', { class: 'acts' }, k.btn('Open Studio', () => root.NexusViewsMake.open(ctx, 'layout', '', true), { kind: 'quiet', title: 'The same, with your page beside it' }))),
+        root.NexusViewsParts.homeList(k, s, (p) => ctx.act.settings(p), { open: ctx.ui.partOpen, onOpen: (id) => { ctx.ui.partOpen = id; ctx.act.rerender(); } }),
+        S.homeNow(s) === 'recommended' ? null : h('div', { class: 'row' }, k.btn('Back to the recommended Home', () => { const was = s.dashboard; ctx.act.settings({ dashboard: S.homePatch(s, 'recommended') }); ctx.act.toast('Your Home is back to the recommended one.', ['Undo', () => ctx.act.settings({ dashboard: was })]); }, { kind: 'quiet flush' }))),
+      h('div', { class: 'panel' }, h('div', { class: 'sechead' }, h('h2', {}, 'Side bar')), root.NexusViewsParts.navList(k, s, (p) => ctx.act.settings(p)), h('div', { class: 'ptopts' }, root.NexusViewsParts.navOptions(k, s, (p) => ctx.act.settings(p)))),
       s.features.grades ? h('div', { class: 'panel', 'data-nx-privacy': '1' }, h('div', { class: 'sechead' }, h('h2', {}, 'Grade privacy')), h('p', { class: 'small muted' }, 'For when others can see your screen. Grades are still read, and your history is kept.'),
         row('eyeOff', 'Hide all grades', 'Covers every grade and GPA in Nexus, not on Schoology’s own pages. The eye on Home and Grades does the same.', s.grades.hidden, (on) => ctx.act.settings({ grades: { hidden: on } })),
         row('courses', 'Grades on course cards', 'The small grade beside a course’s name.', s.grades.cards, (on) => ctx.act.settings({ grades: { cards: on } }))) : null,
@@ -95,7 +82,8 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
-    ['1.5.0', ['A calmer Nexus on every page. Home opens with today’s schedule, your courses and your to-do list.', 'Six new themes with artwork that moves: Pop-up, Nocturne, Marbled, Stained glass, Observatory and Overprint. Your own theme, covers and settings stay as they are.', 'Customize opens a drawer under your page: point at a theme, color, font, cover or layout to see it on your own Home, then press Done.']],
+    ['1.6.0', ['Home is yours to arrange. The ⋯ beside each part moves it, hides it or changes what it shows. Start again from Recommended, Simple or Planner whenever you like.', 'The side bar holds the places you use, in your order. The rest wait under More.', 'Studio: press Customize, then Studio, for your whole page beside every theme, color, font and layout, with before and after. Your last looks are kept there.', 'Nothing of yours has changed: your theme, covers, layout and grades are as you left them.']],
+    ['1.5.0', ['A calmer Nexus on every page. Home opens with today’s schedule, your courses and your to-do list.', 'Six new themes with artwork that moves: Pop-up, Nocturne, Marbled, Stained glass, Observatory and Overprint. Your own theme, covers and settings stay as they are.', 'Customize opens a drawer under your page: press a theme, color, font, cover or layout to see it on your own Home, then press Done.']],
     ['1.4.50', ['Themes are worlds now: each has its own pictures, type and shapes, and every course wears a different picture from it. Covers you chose stay.', 'Make it yours changes your page while you look at it: worlds, covers, color, type, shape, layout and backdrop, with Undo.', 'Course pictures play while you can see them. Settings, Appearance has When pointed at and Never.', 'Your theme and course pictures can differ between your devices.']],
     ['1.4.19', ['The eye on Home and Grades hides every grade. Star an assignment to put it first in To do. Home’s panels can be moved in Settings, Workspace.']],
     ['1.4.18', ['Your school schedule is quicker to set up: choose your courses and times from lists, start from UPrep’s timetable, and see which entries overlap. A color no longer resets when you add another class, and copied times let the periods carry on.']],
@@ -518,19 +506,21 @@
   function settings(ctx, params) {
     const k = make(ctx.doc); const { h, tabs } = k;
     const tab = (params && params.tab) || 'appearance';
-    const panes = { workspace, schedule: (c, kk) => root.NexusViewsSchedule.pane(c, kk), general, appearance: (c, kk) => kk.h('div', { class: 'stack' }, kk.h('div', { class: 'card studiocall' }, kk.h('div', {}, kk.h('h2', {}, 'Customize'), kk.h('p', { class: 'small muted' }, 'Themes, colors, fonts, covers, cards and layout, changed right on your Home.')), kk.btn('Customize Home', () => { c.ui.studio = null; c.act.go('home', { make: 1 }); }, { kind: 'primary' })), root.NexusViewsLibrary.page(c, kk), togetherCard(c, kk), kk.h('details', { class: 'card advanced', open: c.ui.advanced ? true : null, on: { toggle: (e) => { if (e.target.classList.contains('advanced')) c.ui.advanced = e.target.open; } } }, kk.h('summary', {}, kk.h('h2', {}, 'Fine-tune')), kk.h('div', { class: 'stack' }, root.NexusViewsStudio.studio(c, kk), homeCard(c, kk), navCard(c, kk), cards(c, kk), pictures(c, kk), scheduleCard(c, kk)))), data, desk: (c, kk) => desk(c, kk), about };
+    const panes = { workspace, schedule: (c, kk) => root.NexusViewsSchedule.pane(c, kk), general, appearance: (c, kk) => kk.h('div', { class: 'stack' }, kk.h('div', { class: 'card studiocall' }, kk.h('div', {}, kk.h('h2', {}, 'Customize'), kk.h('p', { class: 'small muted' }, 'Themes, colors, fonts, covers, layout and the side bar, tried on your own page.')), kk.btn('Open Studio', () => { c.ui.studio = null; c.act.go('home', { make: 'studio' }); }, { kind: 'primary' })), root.NexusViewsLibrary.page(c, kk), togetherCard(c, kk), kk.h('details', { class: 'card advanced', open: c.ui.advanced ? true : null, on: { toggle: (e) => { if (e.target.classList.contains('advanced')) c.ui.advanced = e.target.open; } } }, kk.h('summary', {}, kk.h('h2', {}, 'Fine-tune')), kk.h('div', { class: 'stack' }, root.NexusViewsStudio.studio(c, kk), homeCard(c, kk), navCard(c, kk), cards(c, kk), pictures(c, kk), scheduleCard(c, kk)))), data, desk: (c, kk) => desk(c, kk), about };
     return h('div', { class: 'stack settings' }, h('div', { class: 'head' }, h('h1', {}, 'Settings')),
       tabs([['appearance', 'Appearance'], ['workspace', 'Workspace'], ['schedule', 'School schedule'], ['general', 'General'], ['data', 'Data and privacy'], ['desk', 'Nexus Desk'], ['about', 'About']], tab, (t) => ctx.act.go('settings', { tab: t }), 'Settings sections'),
       h('div', {}, panes[tab](ctx, k)),
       tab === 'general' ? h('div', { class: 'settings-foot row' }, k.btn('Reset all settings', () => { if (ctx.act.confirm('Reset every setting to its default? Your notes and bookmarks are kept.')) ctx.act.resetSettings(); }, { kind: 'danger' })) : null);
   }
 
+  /** The ready-made Homes, wherever one is offered. Each says what it is for; the theme and everything else stay. */
+  const HOME_WORDS = { recommended: ['Recommended', 'Your classes, then what’s due.'], simple: ['Simple', 'A short list of each. Nothing else.'], planner: ['Planner', 'What’s due comes first.'] };
+  const homes = (ctx, k) => k.h('div', { class: 'layoutpicks', role: 'group', 'aria-label': 'What Home shows' }, Object.keys(HOME_WORDS).map((id) => k.h('button', { type: 'button', class: 'layoutpick', 'aria-pressed': String(S.homeNow(ctx.settings) === id), on: { click: () => ctx.act.settings({ dashboard: S.homePatch(ctx.settings, id) }) } }, k.h('b', {}, HOME_WORDS[id][0]), k.h('small', {}, HOME_WORDS[id][1]))));
+
   /** Which home screen: a choice of its own, whatever the theme. */
   function homeCard(ctx, k) {
-    const { h } = k, s = ctx.settings, at = JSON.stringify(root.NexusSettings.arrangement(s)), all = root.NexusViewsMake.ARRANGE;
-    const pick = (id, name, line) => { const [, , order, flip] = all.find((a) => a[1] === id); return h('button', { type: 'button', class: 'layoutpick', 'aria-pressed': String(at === JSON.stringify(order) && !!s.dashboard.flip === flip), on: { click: () => ctx.act.settings({ dashboard: { arrange: { ...s.dashboard.arrange, [root.NexusSettings.homeLayout(s)]: order }, flip } }) } }, h('b', {}, name), h('small', {}, line)); };
-    return h('div', { class: 'card stack' }, h('h2', {}, 'Home screen'), h('div', { class: 'layoutpicks', role: 'group', 'aria-label': 'Home screen' },
-      pick('right', 'To do on the right', 'Beside your courses.'), pick('left', 'To do on the left', 'Before your courses.'), pick('first', 'To do first', 'Work leads, courses follow.'), pick('under', 'To do below', 'Courses lead, work follows.')),
+    const { h } = k;
+    return h('div', { class: 'card stack' }, h('h2', {}, 'Home screen'), homes(ctx, k),
       h('div', { class: 'row between' },
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: ctx.settings.dashboard.defaultArt !== 'lines', on: { change: (e) => ctx.act.settings({ dashboard: { defaultArt: e.target.checked ? '' : 'lines' } }) } }),
           h('span', {}, 'Pictures from your theme on courses without one')),
@@ -684,7 +674,7 @@
     const pages = [
       ['School, but it feels like yours.', () => [h('h1', {}, 'Welcome to Nexus'), h('p', {}, 'Your classes, what’s due and your grades, all in one calm place on top of Schoology. To do that, Nexus reads:'), terms(k),
         ctx.clash ? clashNote(ctx, k) : null, yes ? null : h('p', { class: 'small muted' }, 'It also starts a private history of your grades, so you can see them move. You can switch that off in a moment.')]],
-      ['Pick somewhere you’d like to be.', () => [h('h1', {}, 'Choose a theme'), h('p', { class: 'muted' }, 'Pictures, colors and fonts come with it. Every part can be changed later.'),
+      ['Pick somewhere you’d like to be.', () => [h('h1', {}, 'Choose a theme'), h('p', { class: 'muted' }, 'Pictures, colors and fonts come with it. Every part can be changed later.'), h('div', { class: 'whomes' }, h('b', {}, 'Home shows'), h('div', { class: 'seg', role: 'group', 'aria-label': 'What Home shows' }, Object.keys(HOME_WORDS).map((id) => k.chip(HOME_WORDS[id][0], S.homeNow(ctx.settings) === id, () => ctx.act.settings({ dashboard: S.homePatch(ctx.settings, id) })))), h('span', { class: 'small muted' }, (HOME_WORDS[S.homeNow(ctx.settings)] || ['', ''])[1])),
         h('div', { class: 'wworlds' }, FIRST_LOOKS.map((id) => T.builtin(id) || { id: 'system', name: 'Match my system', system: true }).map((t) => root.NexusViewsLibrary.themeTile(ctx, k, t, { plain: true, selected: ctx.settings.themeId, choose: (id) => ctx.act.settings({ themeId: id }) })))]],
       ['Your grades stay your business.', () => [h('h1', {}, 'You decide what it keeps'),
         row('Show my grades', 'On your course cards and the Grades page.', f.grades, (on) => ctx.act.settings({ features: { grades: on } })),
@@ -693,7 +683,7 @@
         h('div', { class: 'seg', role: 'group', 'aria-label': 'Look on Schoology' }, S.MODES.map((m) => k.chip(MODE_INFO[m][0], ctx.settings.mode === m, () => ctx.act.settings({ mode: m }))))]],
       ['That’s it. Go have a look.', () => [h('h1', {}, 'You’re ready'),
         ctx.origin || ctx.env !== 'app' ? h('p', {}, 'Your courses fill in as Nexus reads them, usually within a minute.') : h('div', { class: 'stack' }, h('p', {}, 'Next, open Schoology and sign in the way you always do. Nexus takes it from there.'), h('div', {}, k.link('Find my school on Schoology', 'https://app.schoology.com/login', { same: false }))),
-        h('ul', { class: 'list' }, [['calendar', 'Add your class times', 'and Home shows what’s on now and what’s next. Settings, School schedule.'], ['brush', 'Customize', 'is at the top of Home. Point at anything to try it on, or click a part of the page to change it.'], ['page', 'Original', 'brings back plain Schoology at any time.'], ['desk', 'Nexus Desk', 'shows the same things on your computer and phone. Optional; Settings, Nexus Desk.']]
+        h('ul', { class: 'list' }, [['calendar', 'Add your class times', 'and Home shows what’s on now and what’s next. Settings, School schedule.'], ['brush', 'Customize', 'is at the top of Home. Try anything on, press a part of the page to change it, and keep it only if you press Done. The ⋯ beside a part moves or hides it.'], ['page', 'Original', 'brings back plain Schoology at any time.'], ['desk', 'Nexus Desk', 'shows the same things on your computer and phone. Optional; Settings, Nexus Desk.']]
           .map(([icon, name, words]) => h('li', {}, k.ico(icon, 16), h('span', {}, h('b', {}, name + ' '), words)))),
         ctx.act.go ? h('div', {}, btn('Add my class times now', async () => { await finish(); ctx.act.go('settings', { tab: 'schedule' }); })) : null]],
     ];
@@ -706,5 +696,5 @@
               step === 0 && !yes ? btn('Agree and continue', () => agree(ctx, { onboardingStep: 1, ...firstLook(ctx), features: { gradeHistory: true } }), { kind: 'primary' }) : step < STEPS - 1 ? btn('Next', () => go(step + 1), { kind: 'primary' }) : btn('Finish', finish, { kind: 'primary' }))))));
   }
 
-  root.NexusViewsSettings = { settings, onboarding, clashNote, askToRead, lookPanel, MODE_INFO, whatsNew, diagnostics, CHANGES };
+  root.NexusViewsSettings = { settings, onboarding, clashNote, askToRead, lookPanel, MODE_INFO, whatsNew, diagnostics, CHANGES, version: versionName };
 })(globalThis);

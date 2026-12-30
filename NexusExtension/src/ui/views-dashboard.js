@@ -132,7 +132,8 @@
     const set = (patch) => ctx.act.op('setCourse', { id: c.id, patch });
     const move = (d) => { const o = [...ids]; const i = o.indexOf(c.id); const j = i + d; if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; ctx.act.op('reorderCourses', { ids: o }); };
     const msg = h('p', { class: 'small', role: 'status' });
-    return h('div', { class: 'stack', style: { padding: '12px 14px', 'border-top': '1px solid var(--nx-border)' } },
+    return h('div', { class: 'stack cardmenu', style: { padding: '12px 14px', 'border-top': '1px solid var(--nx-border)' } },
+      ctx.settings.dashboard.form === 'list' ? h('div', { class: 'row' }, courseUrl(ctx, c.id, 'materials') ? h('a', { href: courseUrl(ctx, c.id, 'materials') }, 'Materials') : null, h('a', { href: hrefFor(ctx, 'assignments', { courseId: c.id, view: 'all' }) }, 'Work'), h('a', { href: hrefFor(ctx, 'grades', { courseId: c.id }) }, 'Grades')) : null,
       h('div', { class: 'swatches', role: 'group', 'aria-label': 'Color' }, COVER_COLORS.map((col) => h('button', { type: 'button', class: 'swatch-btn', style: { background: col }, 'aria-label': 'Color ' + col, 'aria-pressed': String(c.color === col), on: { click: () => set({ color: col }) } })),
         root.NexusColorPicker.field(k, { value: COVER_COLORS.includes(c.color) ? '' : c.color, fallback: c.color, label: 'Custom color for ' + c.name, presets: COVER_COLORS, recent: (ctx.settings.courseColors || {}).recent || [],
           onApply: (hex) => set({ color: hex }), onReset: () => set({ color: '' }), onRemember: (list) => ctx.act.settings({ courseColors: { recent: list } }) })),
@@ -142,7 +143,7 @@
       h('div', { class: 'row' }, field('Cover height (this course)', h('input', { type: 'range', min: 60, max: 320, step: 4, value: coverHeight(ctx, c), 'aria-label': 'Cover height for ' + c.name, on: { change: (e) => set({ coverHeight: Number(e.target.value) }) } })),
         btn('Use the dashboard height', () => set({ coverHeight: null }), { disabled: !Number.isFinite(c.coverHeight), title: 'Remove this course’s own height' })),
       h('div', { class: 'row' }, btn(c.pinned ? 'Unpin' : 'Pin to top', () => set({ pinned: !c.pinned })), btn('Hide', () => set({ hidden: true }), { title: 'Hides it here only. You can restore it below the courses.' }),
-        btn('Earlier', () => move(-1)), btn('Later', () => move(1)), btn('Done', () => { ctx.ui.cardMenu = null; ctx.act.rerender(); })), msg);
+        btn('Earlier', () => move(-1)), btn('Later', () => move(1)), btn('All cards…', () => { ctx.ui.cardMenu = null; root.NexusViewsMake.open(ctx, 'layout', 'courses'); }, { title: 'What every card shows, and its size and shape' }), btn('Done', () => { ctx.ui.cardMenu = null; ctx.act.rerender(); })), msg);
   }
 
   /** `manage` draws the card for the Courses screen: what the course is, not its task list. */
@@ -203,13 +204,13 @@
   // ---------- GPA (off unless chosen): the same numbers as Grades > GPA
   function gpaPanel(ctx, k) {
     const { h, btn } = k;
-    if (!ctx.settings.dashboard.showGpa || !ctx.settings.features.grades || ctx.restricted) return null;
+    if (!ctx.settings.features.grades || ctx.restricted) return null;
     const { cfg, calc } = root.NexusViewsGrades.gpaSummary(ctx, ctx.courseViews.filter((c) => !c.hidden));
     const value = (n) => (n === null ? '—' : ctx.settings.grades.hidden ? '•••' : n.toFixed(2));
     const unlinked = (ctx.report && ctx.report.unmatched.length) || 0;
     const figure = (label, n) => h('div', {}, h('div', { class: 'big' }, value(n)), h('div', { class: 'small muted' }, label));
     return h('aside', { class: 'panel gpapanel', 'aria-label': 'GPA' },
-      h('div', { class: 'sechead' }, h('h2', {}, 'GPA'), h('span', { class: 'acts' }, btn('Details', () => ctx.act.go('grades', { tab: 'gpa' }), { kind: 'quiet', aria: 'Open the GPA calculator' }))),
+      h('div', { class: 'sechead' }, h('h2', {}, 'GPA'), h('span', { class: 'acts' }, btn('Details', () => ctx.act.go('grades', { tab: 'gpa' }), { kind: 'quiet', aria: 'Open the GPA calculator' }), root.NexusViewsParts.menu(ctx, k, 'gpa'))),
       h('div', { class: 'row' }, figure(cfg.weighted ? 'Unweighted' : 'Calculated by Nexus', calc.unweighted), cfg.weighted ? figure('Weighted', calc.weighted) : null),
       h('p', { class: 'small muted' }, calc.unweighted === null ? 'No course has a grade to count yet.'
         : `${cfg.period || 'All courses'} · ${calc.counted} of ${calc.eligible} courses counted${cfg.weighted ? ' · calculated by Nexus' : ''}`),
