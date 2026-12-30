@@ -88,7 +88,7 @@
   function wardrobe(ctx) {
     const now = root.NexusViewsStudio ? root.NexusViewsStudio.current(ctx) : root.NexusThemes.resolve(ctx.settings, ctx.prefersDark);
     const taken = ctx.courseViews.map((v) => v.coverRef || '').filter((r) => /^lib:(art|live)-/.test(r)).map((r) => r.slice(4)), key = [now.id, now.covers, taken.join(), ctx.courseViews.map((v) => v.id).join()].join('|');
-    if (!ctx.ui || ctx.ui.wardrobeKey !== key) { const w = root.NexusWorlds.dress(now, ctx.courseViews.map((v) => v.id), taken); if (!ctx.ui) return w; ctx.ui.wardrobeKey = key; ctx.ui.wardrobe = w; }
+    if (!ctx.ui || ctx.ui.wardrobeKey !== key) { const w = root.NexusWorlds.wear(now, ctx.courseViews.map((v) => v.id), taken); if (!ctx.ui) return w; ctx.ui.wardrobeKey = key; ctx.ui.wardrobe = w; }
     return ctx.ui.wardrobe;
   }
   function artFor(ctx, c) {
@@ -227,7 +227,7 @@
     const { cfg, calc } = root.NexusViewsGrades.gpaSummary(ctx, list), say = (n) => (ctx.settings.grades.hidden ? '•••' : n === null ? '—' : n.toFixed(2)), main = say(cfg.weighted ? calc.weighted : calc.unweighted);
     const step = 43 / list.length, rings = list.map((c, i) => `${c.color} ${(9 + i * step).toFixed(1)}% ${(9 + (i + 0.72) * step).toFixed(1)}%, transparent ${(9 + (i + 0.72) * step).toFixed(1)}% ${(9 + (i + 1) * step).toFixed(1)}%`).join(',');
     return h('article', { class: 'ccard gpacard', 'aria-label': 'GPA ' + main, title: `Calculated by Nexus from ${calc.counted} of ${calc.eligible} courses. Not an official GPA.` },
-      h('a', { class: 'cover', href: hrefFor(ctx, 'grades', { tab: 'gpa' }), 'aria-label': 'Open the GPA calculator', style: { '--nx-cover-h': ctx.settings.dashboard.coverHeight + 'px', 'background-image': `radial-gradient(circle at 100% 100%, transparent 9%, ${rings}, transparent 52%)` } }, h('b', { class: 'gpanum' }, main)),
+      h('a', { class: 'cover', href: hrefFor(ctx, 'grades', { tab: 'gpa' }), 'aria-label': 'Open the GPA calculator', style: { '--nx-cover-h': ctx.settings.dashboard.coverHeight + 'px', '--gpa': `radial-gradient(circle at 100% 100%, transparent 9%, ${rings}, transparent 52%)` } }, h('b', { class: 'gpanum' }, main)),
       h('div', { class: 'cbody' }, h('div', { class: 'ctitle' }, h('h3', {}, 'GPA'), ctx.settings.dashboard.form === 'list' ? h('span', { class: 'gradepill' }, main) : null), cfg.weighted ? h('p', { class: 'next small' }, `Unweighted ${say(calc.unweighted)}`) : null));
   }
 

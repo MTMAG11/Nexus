@@ -223,7 +223,7 @@
       h('div', { class: 'sechead' }, h('h2', {}, 'To-do list'), h('span', { class: 'acts' }, btn('All assignments', () => ctx.act.go('assignments', { view: 'upcoming' }), { kind: 'quiet' }), dots(ctx, k, 'todo'))),
       wish.done ? h('div', { class: 'todotabs', role: 'tablist', 'aria-label': 'To-do list' }, pick('open', 'assignments', 'To do', open), pick('done', 'check', 'Done', done.length)) : null,
       tab === 'done' ? [h('p', { class: 'tally' }, h('b', {}, String(done.length)), 'Done lately'), h('ul', { class: 'donelist' }, done.slice(0, 12).map((r) => card(ctx, k, r))), h('p', { class: 'quietline' }, btn('All finished work', () => ctx.act.go('assignments', { view: 'completed' }), { kind: 'quiet' }))]
-        : [open ? null : h('p', { class: 'tally' }, h('b', {}, '0'), ctx.rows.length ? 'Nothing to do' : 'Nothing collected yet'),
+        : [open ? null : h('p', { class: 'calm' }, ico('check', 16), ctx.rows.length ? 'Nothing to do' : 'Nothing collected yet'),
           h('div', { class: 'grps' }, gold.length ? group('Prioritized', 'Prioritized', gold, 'gold', true) : null, groups.filter((g) => g.list.length).map((g) => group(g.name, g.tone === 'bad' ? `${g.name} (${g.list.length + g.more})` : g.name, g.list, g.tone))),
           hidden > 0 ? h('p', { class: 'quietline' }, btn(`${hidden} more in Assignments`, () => ctx.act.go('assignments', { view: late.length > 4 && hidden <= late.length - 4 ? 'overdue' : 'upcoming' }), { kind: 'quiet' })) : null,
           unsure ? h('p', { class: 'quietline' }, btn(`${unsure} past item${unsure === 1 ? '' : 's'} with status to check`, () => ctx.act.go('assignments', { view: 'review' }), { kind: 'quiet' })) : null],
@@ -286,6 +286,13 @@
     const live = p.today.length && !p.next, list = live ? p.today : p.next ? p.next.periods : [];
     const which = live || !p.next ? 'Today’s' : p.next.inDays === 1 ? 'Tomorrow’s' : dayName(p.next.wall, { weekday: 'long' }) + '’s';
     const date = !live && p.next && p.next.inDays > 1 ? h('span', { class: 'count' }, dayName(p.next.wall, { month: 'long', day: 'numeric' })) : null;
+    // On a break the next school day is far off: one line says so, and its classes wait behind its name.
+    if (!live && (!p.next || p.next.inDays > 1)) {
+      const day = p.next && dayName(p.next.wall, { weekday: 'long' }), open = !!ctx.ui.nextDay;
+      return h('section', { class: 'nowpanel away', 'aria-label': 'School schedule' },
+        h('div', { class: 'now', 'data-nx-day': hl.key }, h('b', { class: 'lead' }, hl.title), h('span', { class: 'sub' }, hl.sub), h('span', { class: 'acts' }, day && list.length ? h('button', { type: 'button', class: 'btn quiet', 'aria-expanded': String(open), 'aria-label': `${day}’s schedule`, on: { click: () => { ctx.ui.nextDay = !open; ctx.act.rerender(); } } }, day, k.ico('down', 14)) : null, btn('Edit', () => ctx.act.go('settings', { tab: 'schedule' }), { kind: 'quiet', aria: 'Edit your school schedule' }), dots(ctx, k, 'schedule'))),
+        p.state.span ? breakLine(ctx, k, p.state) : null, open && list.length ? strip(ctx, k, list, now, live) : null);
+    }
     return h('section', { class: 'nowpanel', 'aria-label': which + ' schedule' },
       h('div', { class: 'sechead' }, h('h2', {}, which + ' schedule', date), h('span', { class: 'acts' }, btn('Calendar', () => ctx.act.go('calendar'), { kind: 'quiet', aria: 'Open the calendar' }), btn('Edit', () => ctx.act.go('settings', { tab: 'schedule' }), { kind: 'quiet', aria: 'Edit your school schedule' }), dots(ctx, k, 'schedule'))),
       h('div', { class: 'now', 'data-nx-day': hl.key, style: hl.color ? { '--c': hl.color } : {} },
@@ -339,7 +346,7 @@
     const said = talks ? root.NexusVoice.headline({ known: ctx.rows.length > 0, late: late.length, today: dueToday, tomorrow: dueTomorrow, week: dueWeek, doneToday }) : '';
     const shownHead = (id) => !ctx.settings.dashboard.head.includes(id), plays = root.NexusPicture.animationOn(ctx.settings, ctx.doc.defaultView), still = plays ? 'Pause artwork' : 'Play artwork';
     return h('div', { class: 'pagehead' + (talks ? ' talks' : '') },
-      h('div', { class: 'headsay' }, said ? h('p', { class: 'dateline' }, date) : null, h('h1', {}, said || date), h('div', { class: 'headline' }, h('div', { class: 'facts' }, shown), root.NexusViewsDashboard.status(ctx, k, { quiet: true }))),
+      h('div', { class: 'headsay' }, h('div', { class: 'headline' }, said ? h('p', { class: 'dateline' }, date) : null, h('div', { class: 'facts' }, shown), root.NexusViewsDashboard.status(ctx, k, { quiet: true })), h('h1', {}, said || date)),
       h('div', { class: 'headacts' },
         ctx.settings.features.search && shownHead('search') ? btn([ico('search', 17), h('span', { class: 'lbl' }, 'Search')], () => ctx.act.go('search'), { kind: 'find', aria: 'Search', title: 'Courses, assignments, files, bookmarks and notes' }) : null,
         ctx.settings.features.grades && !ctx.restricted && (shownHead('eye') || ctx.settings.grades.hidden) ? k.eye(ctx) : null,
@@ -368,7 +375,7 @@
   }
 
   /** What stands at the right of Home stands beside the other lists too, without what that page already says. */
-  const SAID = { courses: ['courses'], assignments: ['todo', 'week'], grades: ['grades', 'gpa'], search: [], library: [] };
+  const SAID = { courses: ['courses'], assignments: ['todo', 'week'], search: [], library: [] };
   function beside(ctx, view, body) {
     if (!SAID[view]) return body;
     const k = make(ctx.doc), { h, btn, ico } = k, s = ctx.settings, open = s.dashboard.bar, cols = root.NexusSettings.arrangement(s), fit = (id) => id !== 'courses' && !SAID[view].includes(id) && on(ctx, id);
@@ -378,14 +385,19 @@
     return h('div', { class: 'withbar' + (open ? '' : ' shut'), 'data-nx-side': s.dashboard.side }, btn(ico('down', 17), () => ctx.act.settings({ dashboard: { bar: !open } }), { kind: 'quiet icon barfold', aria: say, title: say }), columns(h, [body], side, s.dashboard.flip));
   }
 
+  /** Where the page's light stands: it crosses from left to right between six and six, and rests in the middle at night. */
+  function sunAt(ctx) { const h = +A.nowKey(ctx.now, ctx.offset).slice(11, 13); return h < 6 || h >= 18 ? '50%' : Math.round(40 + (h - 6) * 1.7) + '%'; }
+
   /** Home: every part in the place the student gave it. */
   function today(ctx) {
     const k = make(ctx.doc); const { h, btn } = k; const D = root.NexusViewsDashboard;
     const visible = ctx.courseViews.filter((c) => !c.hidden), shown = on(ctx, 'courses');
     const courses = () => [shown || !visible.length ? h('section', { class: 'coursestrip', 'aria-label': 'Your courses' }, D.courseGrid(ctx, k, false)) : null, shown ? D.hiddenList(ctx, k, ctx.courseViews.filter((c) => c.hidden)) : null].filter(Boolean);
-    const [wide, narrow, top] = arranged(ctx, k, { courses }), d = ctx.settings.dashboard;
+    const [wide, narrow, top] = arranged(ctx, k, { courses }), d = ctx.settings.dashboard, head = named(header(ctx, k), 'head');
+    // With nothing across the top the side column begins beside the headline, so no row is spent on the headline alone.
+    const calm = top.length === 1 && top[0].classList.contains('away'), level = (!top.length || calm) && wide.length && narrow.length;
     const bare = !wide.length && !narrow.length && !top.length;
-    return h('div', { class: 'today', 'data-nx-side': d.side, 'data-nx-form': d.form }, root.NexusViewsSettings.whatsNew(ctx, k), named(header(ctx, k), 'head'), top.length ? h('div', { class: 'toprow' }, top) : null, columns(h, wide, narrow, d.flip),
+    return h('div', { class: 'today', 'data-nx-side': d.side, 'data-nx-form': d.form, style: { '--sun': sunAt(ctx) } }, root.NexusViewsSettings.whatsNew(ctx, k), level ? null : head, top.length && !level ? h('div', { class: 'toprow' }, top) : null, columns(h, level ? [head, ...top, ...wide] : wide, narrow, d.flip),
       bare && !ctx.restricted ? h('div', { class: 'bare' }, h('p', { class: 'muted' }, 'Your Home is empty, and that’s fine. Everything is still in the side bar.'), btn('Bring the parts back', () => ctx.act.settings({ dashboard: root.NexusSettings.homePatch(ctx.settings, 'recommended') }), { kind: 'quiet' })) : null);
   }
 

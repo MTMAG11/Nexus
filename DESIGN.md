@@ -20,7 +20,7 @@ looking, a hidden thing can be brought back from the place it left, a choice sho
 8. **Never pressure.** No nagging, no feature that must be switched on, no choice undone by an update. A new default is for new students.
 
 **Fun to use (owner, 2026-12-31).** Nexus should be enjoyed, not only useful; feel comes before another feature. In practice: a class's color is on everything that belongs to it, what can be pressed looks and moves like it, finishing something is satisfying, and the page opens with one sentence and not with labels.
-What is needed only sometimes waits in the one dropdown (`k.fold`), never in a paragraph. The side column stands beside every list, unless the student keeps it to Home. Still no mascot, no streaks.
+What is needed only sometimes waits in the one dropdown (`k.fold`), never in a paragraph. The side column stands beside every list except Grades, whose side belongs to the what-if (owner, 2026-12-31), unless the student keeps it to Home. Plain themes wear one collection, One valley, in their own colors: covers on a page are one set, never a mix of styles. The page has one light, in the accent color, and moves once when a screen opens; no glowing borders, no glass, nothing that keeps moving besides the artwork. Still no mascot, no streaks.
 
 Tests of a change: Can somebody who wants a plain Schoology ignore it? Can it be hidden, moved and brought back without reading anything? Is what it hides still reachable? Does Undo work?
 Settings, Customize and Original can never be hidden: they are the way out of every arrangement.

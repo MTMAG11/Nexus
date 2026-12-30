@@ -67,6 +67,8 @@ reach; choice by users as a theme; no AI used; credit line wanted or not; and, s
 
 ## Added on 2026-12-30: the Floating World collection
 
+One valley (`NexusExtension/src/ui/art-valley.js`, 2026-12-31) is original: drawn by code written for Nexus with AI assistance, no outside picture in it.
+
 The owner allowed public-domain prints. Eight were taken from [The Cleveland Museum of Art's open access collection](https://www.clevelandart.org/open-access), whose
 API states the licence of every work; all eight say CC0. CC0 asks for nothing and allows changing and passing on, also in a gallery and for money. We show the credit anyway.
 `Artwork/prints.json` holds artist, date, accession number and the hash of the scan for each; `Artwork/prints.py` fetches the scans (not in the repository) and moves them.

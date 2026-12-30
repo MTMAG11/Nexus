@@ -98,6 +98,7 @@
     const key = `${days.from}|${days.to}|${w.span}`, shown = ctx.ui.ringShown, snap = { key, done: Object.fromEntries(m.courses.map((c) => [c.id, c.done])), total: Object.fromEntries(m.courses.map((c) => [c.id, c.total])) };
     const news = offset ? null : handedIn(ctx, m, days);
     if (news) ctx.ui.ringMove = { key, ...news.was };
+    else if (!shown && m.done && !ctx.ui.make) ctx.ui.ringMove = { key, done: Object.fromEntries(m.courses.map((c) => [c.id, 0])), total: snap.total, at: Date.now(), whole: false };      // the first time it is seen, it fills
     else if (shown && shown.key === key && !ctx.ui.make && JSON.stringify(shown.done) !== JSON.stringify(snap.done)) ctx.ui.ringMove = { ...shown, at: Date.now(), whole: Date.now() - (ctx.ui.wholeAt || 0) < 4000 };
     if (!ctx.ui.make) ctx.ui.ringShown = snap;
     const move = ctx.ui.ringMove && ctx.ui.ringMove.key === key ? ctx.ui.ringMove : null, go = (by) => { ctx.ui.progressAt = by ? Math.max(-26, Math.min(26, offset + by)) : 0; ctx.act.rerender(); };
@@ -109,7 +110,7 @@
       h('div', { class: 'sechead' }, h('h2', {}, 'Progress'), h('span', { class: 'acts' }, root.NexusViewsParts.menu(ctx, k, 'progress'))),
       h('div', { class: 'span' }, span, h('div', { class: 'when' }, btn(ico('arrow', 16), () => go(-1), { kind: 'quiet icon back', aria: 'Earlier' }),
         h('button', { type: 'button', class: 'days', disabled: !offset, 'aria-live': 'polite', title: offset ? 'Back to now' : name, on: { click: () => go(0) } }, range), btn(ico('arrow', 16), () => go(1), { kind: 'quiet icon', aria: 'Later' }))),
-      !m.total ? h('p', { class: 'weeknote' }, ctx.rows.length ? `Nothing ${days.to < today(ctx) ? 'was' : 'is'} due in these days.` + (next && offset >= 0 ? ` Next: ${next.title}, ${T.dateOf(next.due.date, { weekday: 'short', month: 'short', day: 'numeric' })}.` : '') : 'Your progress appears here after the first refresh.')
+      !m.total ? [ctx.rows.length && w.ring !== 'off' ? h('div', { class: 'ringbox rest' }, ring(ctx, { total: 0, done: 0, courses: ctx.courseViews.filter((c) => !c.hidden).slice(0, 8).map((c) => ({ id: c.id, name: c.name, color: c.color, done: 0, total: 1 })) }, w.ring === 'half', null), h('div', { class: 'ringsay' }, ico('check', 22), h('span', {}, 'Nothing due'))) : null, ctx.rows.length && w.ring !== 'off' && !(next && offset >= 0) ? null : h('p', { class: 'weeknote' }, ctx.rows.length ? (w.ring === 'off' ? `Nothing ${days.to < today(ctx) ? 'was' : 'is'} due in these days. ` : '') + (next && offset >= 0 ? `Next: ${next.title}, ${T.dateOf(next.due.date, { weekday: 'short', month: 'short', day: 'numeric' })}.` : '') : 'Your progress appears here after the first refresh.')]
         : [h('div', { class: 'ringbox' }, w.ring === 'off' ? null : ring(ctx, m, w.ring === 'half', move), count),
           list.length ? [h('ul', { class: 'ringkey' }, list.map((c) => h('li', { style: { '--c': c.color } }, h('button', { type: 'button', on: { click: () => view(c.id, 'all') } }, h('i', { 'aria-hidden': 'true' }), h('span', { class: 'n' }, c.name), h('span', { class: 'v' + (c.done === c.total ? ' full' : '') }, `${c.done}/${c.total}`)))),
             m.courses.length > list.length ? h('li', { class: 'muted small' }, `and ${plural(m.courses.length - list.length, 'more class', 'more classes')}`) : null), h('p', { class: 'ringsum' }, said)] : null]);
@@ -128,7 +129,7 @@
       h('div', { class: 'sechead' }, h('h2', {}, 'Recent feedback'), h('span', { class: 'acts' }, btn('Grades', () => ctx.act.go('grades'), { kind: 'quiet' }), root.NexusViewsParts.menu(ctx, k, 'feedback'))),
       list.length ? h('ul', {}, list.map((e) => { const c = by.get(e.c), bad = e.t === 'missing'; return h('li', {}, h('button', { type: 'button', title: covered ? e.n : root.NexusInsights.sentence(e), on: { click: () => ctx.act.go('grades', { courseId: c.id }) } }, h('i', { class: bad ? 'bad' : '', 'aria-hidden': 'true' }, ico(bad ? 'info' : 'check', 15)),
         h('span', { class: 'what' }, h('span', { class: 't' }, e.n), h('span', { class: 'meta' }, c.name), h('b', { class: bad ? 'bad' : '' }, bad ? 'Missing' : covered ? 'Graded' : out(e.to)), h('span', { class: 'meta' }, [e.t === 'rescored' ? 'Score changed' : '', root.NexusKit.ago(e.at)].filter(Boolean).join(' · '))))); }))
-        : h('p', { class: 'weeknote' }, ctx.settings.features.gradeHistory ? 'Nothing new yet. Grades appear here when your grade report changes.' : 'This needs grade history, which is off. Turn it on under Grades, History.'));
+        : h('p', { class: 'weeknote' }, ctx.settings.features.gradeHistory ? 'Nothing new yet.' : 'This needs grade history, which is off. Turn it on under Grades, History.'));
   }
 
   root.NexusProgressStyles = `

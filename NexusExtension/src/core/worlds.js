@@ -15,7 +15,7 @@
     woodblock: { name: 'Floating world', art: ['red-fuji', 'night-rain', 'evening-snow', 'moon-bridge', 'whirlpools', 'white-sails', 'storm-below', 'sudden-shower'], then: ['horizon', 'garden'] },
   };
   /** Living collections (core/live.js): the browser draws them, the apps carry films of them (Artwork/living.py). The night garden goes by its own name, since Gardens is a family too. */
-  const LIVE = Object.fromEntries(Object.entries((root.NexusLive || { SETS: {} }).SETS).map(([set, s]) => [set === 'garden' ? 'nocturne' : set, { name: s.name, art: Object.keys(s.scenes).map((x) => `live-${set}-${x}`), also: s.also || [] }]));
+  const LIVE = Object.fromEntries(Object.entries((root.NexusLive || { SETS: {} }).SETS).filter(([, s]) => !s.web).map(([set, s]) => [set === 'garden' ? 'nocturne' : set, { name: s.name, art: Object.keys(s.scenes).map((x) => `live-${set}-${x}`), also: s.also || [] }]));
   const has = (name) => typeof name === 'string' && (Object.prototype.hasOwnProperty.call(COVERS, name) || Object.prototype.hasOwnProperty.call(LIVE, name));
   const pic = (n) => (n.startsWith('live-') ? n : 'art-' + n);
   const WEARS = { neon: 'after-hours neon-alley data-core wet-glass signal-tower', pixel: 'sky-islands crystal-cave side-scroller dungeon retro', space: 'event-horizon ringed-giant ice-moon star-nursery midnight lights-out nexus-dark',
@@ -37,5 +37,17 @@
     [...ids].sort().forEach((id, i) => { out[id] = pic((list.length ? list : all)[i % (list.length || all.length)]); });
     return out;
   }
-  root.NexusWorlds = { COVERS, LIVE, has, pic, familyOf, pictures, dress };
+  // One valley (ui/art-valley.js) is painted in the colors of the page, so it is what plain themes wear, and themes students made, unless a collection was chosen.
+  // The apps have no films of it yet: there these themes keep the family above, which is the one in the contract.
+  const PLAIN = new Set('nexus-light nexus-dark midnight lights-out ocean forest rose glass minimal pastel'.split(' '));
+  function valley(theme) {
+    const s = root.NexusLive && root.NexusLive.SETS.valley; if (!s || has(theme.covers) || (OF.has(theme.id) && !PLAIN.has(theme.id))) return null;
+    const own = Object.keys(s.scenes).map((x) => 'live-valley-' + x); return [...own, ...s.also.flatMap((c) => own.map((n) => n + '-' + c))];
+  }
+  /** What a browser hands out: like `dress`, with the valley where it belongs. */
+  function wear(theme, ids, taken = []) {
+    const all = valley(theme); if (!all) return dress(theme, ids, taken);
+    const list = all.filter((n) => !taken.includes(n)), out = {}; [...ids].sort().forEach((id, i) => { out[id] = list[i % list.length]; }); return out;
+  }
+  root.NexusWorlds = { wear, COVERS, LIVE, has, pic, familyOf, pictures, dress };
 })(globalThis);

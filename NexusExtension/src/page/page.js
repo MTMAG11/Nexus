@@ -439,7 +439,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
       const dash = `${location.origin}/home`;
       const style = { 'background-color': c.color };
       const theme = T.resolve(ctx.settings, ctx.prefersDark), showArt = ctx.settings.images.covers === 'everywhere', own = c.cover || /^lib:live-/.test(c.coverRef || '');
-      const worn = own || ctx.settings.dashboard.defaultArt === 'lines' ? '' : NexusWorlds.dress(theme, ctx.courseViews.filter((x) => !x.hidden).map((x) => x.id), ctx.courseViews.filter((x) => /^lib:/.test(x.coverRef || '')).map((x) => x.coverRef.slice(4)))[id] || '';
+      const worn = own || ctx.settings.dashboard.defaultArt === 'lines' ? '' : NexusWorlds.wear(theme, ctx.courseViews.filter((x) => !x.hidden).map((x) => x.id), ctx.courseViews.filter((x) => /^lib:/.test(x.coverRef || '')).map((x) => x.coverRef.slice(4)))[id] || '';
       const live = /^live-/.test(worn) || /^lib:live-/.test(c.coverRef || ''), ready = showArt && (!live || staged(ctx, theme, draw));
       return h('section', { class: 'page', 'aria-label': 'Course ' + c.name, style: { 'padding-bottom': '0' } },
         h('p', { class: 'small muted' }, h('a', { href: dash + NexusKit.formatHash('home') }, 'Home'), ' › ', h('a', { href: dash + NexusKit.formatHash('courses') }, 'Courses'), ' › ', c.name),

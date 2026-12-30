@@ -1,6 +1,6 @@
 <!doctype html><meta charset="utf-8"><title>Artwork sheet</title><style>body{margin:12px;background:#777;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;font:12px system-ui}canvas{width:100%;aspect-ratio:16/10;border-radius:8px;display:block}</style>
 <!-- Every scene of one collection: ?set=glass&paint=vesper&t=40 -->
-<script src="../src/core/util.js"></script><script src="../src/core/live.js"></script><script src="../src/ui/stage.js"></script><script src="../src/ui/art-popup.js"></script><script src="../src/ui/art-garden.js"></script><script src="../src/ui/art-glass.js"></script><script src="../src/ui/art-chart.js"></script><script src="../src/ui/art-print.js"></script><script src="../src/ui/art-marble.js"></script>
+<script src="../src/core/util.js"></script><script src="../src/core/live.js"></script><script src="../src/ui/stage.js"></script><script src="../src/ui/art-popup.js"></script><script src="../src/ui/art-garden.js"></script><script src="../src/ui/art-glass.js"></script><script src="../src/ui/art-chart.js"></script><script src="../src/ui/art-print.js"></script><script src="../src/ui/art-valley.js"></script><script src="../src/ui/art-marble.js"></script>
 <body><script>
 const q = new URLSearchParams(location.search), set = q.get('set') || 'glass';
 for (const s of Object.keys(NexusLive.SETS[set].scenes)) { const c = document.createElement('canvas'); c.dataset.live = 'live-' + set + '-' + s; document.body.append(c); }

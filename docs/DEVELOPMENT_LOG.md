@@ -1155,3 +1155,11 @@ Request: too much text, dropdowns, the right column missing outside Home, the GP
 - Found on the way: the side bar kept Home lit after changing screen; a switch inside a `.check` label was squashed to a dot.
 - Tests: page suites `ui`, `core`, `page`, `look`, and one upgrade from 2026-12-30-f48a581. Not run, by the owner's wish: the other Chrome scripts and the other upgrades. Scripts in `tests/e2e` that press things on Grades (`links.py`, `audit.py`, `parity.py`) may need new selectors.
 Owner feedback and approval: asked for the direction; the result not yet seen by them.
+
+## 2026-12-31: One valley, the what-if back, a Home that is alive (extension 1.5.0, same number)
+
+Request: the what-if panel in Grades instead of the progress column, less empty space atop Home, cohesive looping covers, the atmosphere of BetterCampus.
+- The owner's "bar on the right" of the pass before was the what-if on Schoology's own report. It is now in Nexus's Grades too.
+- The dark themes wore a mix of painted, photographic and drawn space pictures. One valley replaces that for plain themes. Seven cards on one page: 10.5 % of one core, Nocturne 15.5 %, reduced motion 0 (headless Chrome on the owner's Mac).
+- Judged from rendered pages in Midnight, Nexus dark and light, and Nocturne, wide and at 820 px. Tests: `ui`, `core`, `page`, `look`, one upgrade from 2026-12-31-3b455f2.
+Owner feedback and approval: not yet seen by them.

@@ -675,7 +675,7 @@
     const step = Math.min(Math.max(ctx.settings.onboardingStep || 0, 0), STEPS - 1), f = ctx.settings.features, yes = U.agreed(ctx.settings);
     const go = (n) => ctx.act.settings({ onboardingStep: n });
     const finish = () => ctx.act.settings({ onboarded: true, onboardingStep: 0, seenVersion: newsId() });
-    const theme = T.resolve(ctx.settings, ctx.prefersDark), art = Object.values(root.NexusWorlds.dress(theme, ['a']))[0];
+    const theme = T.resolve(ctx.settings, ctx.prefersDark), art = Object.values(root.NexusWorlds.wear(theme, ['a']))[0];
     const row = (title, words, on, change) => h('label', { class: 'wopt' }, h('span', {}, h('b', {}, title), h('span', { class: 'small muted' }, words)), h('input', { type: 'checkbox', class: 'switch', checked: on, on: { change: (e) => change(e.target.checked) } }));
     const pages = [
       ['School, but it feels like yours.', () => [h('h1', {}, 'Welcome to Nexus'), h('p', {}, 'Your classes, what’s due and your grades, all in one calm place on top of Schoology. To do that, Nexus reads:'), terms(k),

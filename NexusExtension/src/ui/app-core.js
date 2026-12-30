@@ -261,6 +261,8 @@
       const nav = visibleNav(features, ctx.settings);
       if (!nav.some(([id]) => id === state.view)) state.view = 'home';   // a view whose feature was turned off falls back to the dashboard
       const [ns, fn] = VIEWS[state.view];
+      // Opening a screen lets it settle in, once. Drawing it again for new data does not.
+      const screen = state.view + ':' + ((state.params || {}).tab || ''), come = state.shown !== screen && !ctx.ui.make && ctx.settings.images.animate !== 'never' ? ' arrive' : ''; state.shown = screen;
       const scrollTop = options.scroller ? options.scroller.scrollTop : 0;
       let body;
       const asking = !U.agreed(ctx.settings) && state.view !== 'settings';      // before anything about an account: nothing was read yet
@@ -278,7 +280,7 @@
       if (ctx.legacy && !ctx.restricted && (state.view === 'home' || state.view === 'settings')) body = [legacyNotice(k), body];
       const put = (...kids) => { let l = U.kids(kids); if (big) { const tools = l.filter((x) => x === make || x === coverModal); root.NexusViewsMake.stage(big, l.filter((x) => !tools.includes(x))); l = [...tools.slice(0, 1), big.el, ...tools.slice(1)]; } place(host, [make, big && big.el], l); };
       if (options.chrome === 'flow') {
-        const main = h('main', { class: 'page', id: 'nx-main', tabindex: '-1' }, body);
+        const main = h('main', { class: 'page' + come, id: 'nx-main', tabindex: '-1' }, body);
         put(bgLayer, big ? root.NexusViewsMake.beside(ctx, k, theme, tried, main, state.view) : main, make, coverModal, bar);
       } else {
         const pinned = root.NexusKit.shortcuts({ ...ctx, settings: tried });
@@ -291,7 +293,7 @@
               pinned.length ? h('div', { class: 'pins', role: 'group', 'aria-label': 'Courses' }, pinned.map((x) => h('a', { href: '#courses', title: 'Open assignments for ' + x.name, on: { click: (e) => { e.preventDefault(); ctx.ui.menuOpen = false; act.go('assignments', { courseId: x.id, view: 'all' }); } } }, h('span', { class: 'ni', 'aria-hidden': 'true' }, k.dot(x.color)), h('span', {}, x.name)))) : null,
               h('div', { class: 'foot' }, h('button', { type: 'button', class: 'navbtn', 'aria-expanded': String(!!ctx.ui.make), on: { click: () => (ctx.ui.make ? null : root.NexusViewsMake.open(ctx)) } }, h('span', { class: 'ni', 'aria-hidden': 'true' }, k.ico('brush', 19)), h('span', {}, 'Customize'))),
               options.sideExtra ? options.sideExtra(ctx) : null),
-            h('main', { class: 'main', id: 'nx-main' }, body)),
+            h('main', { class: 'main' + come, id: 'nx-main' }, body)),
           make, coverModal, bar,
           options.onboarding !== false && !ctx.settings.onboarded ? root.NexusViewsSettings.onboarding(ctx) : null);
       }

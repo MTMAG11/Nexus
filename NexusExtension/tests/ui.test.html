@@ -20,7 +20,7 @@ window.chrome = { storage: { local: area, onChanged: { addListener: (f) => liste
 <script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/art-list.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/progress.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/looksync.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script>
 <script src="../src/core/backup.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/zone-table.js"></script><script src="../src/core/zones.js"></script><script src="../src/core/search.js"></script>
 <script src="fixtures/grade-report.js"></script>
-<script src="../src/ui/type.js"></script><script src="../src/ui/styles.js"></script><script src="../src/ui/skins.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-calendar.js"></script><script src="../src/ui/views-schedule.js"></script><script src="../src/ui/colorpicker.js"></script><script src="../src/ui/picture.js"></script><script src="../src/ui/stage.js"></script><script src="../src/ui/art-popup.js"></script><script src="../src/ui/art-garden.js"></script><script src="../src/ui/art-glass.js"></script><script src="../src/ui/art-chart.js"></script><script src="../src/ui/art-print.js"></script><script src="../src/ui/art-marble.js"></script><script src="../src/ui/views-cover.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/voice.js"></script><script src="../src/ui/views-today.js"></script><script src="../src/ui/views-tools.js"></script>
+<script src="../src/ui/type.js"></script><script src="../src/ui/styles.js"></script><script src="../src/ui/skins.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-calendar.js"></script><script src="../src/ui/views-schedule.js"></script><script src="../src/ui/colorpicker.js"></script><script src="../src/ui/picture.js"></script><script src="../src/ui/stage.js"></script><script src="../src/ui/art-popup.js"></script><script src="../src/ui/art-garden.js"></script><script src="../src/ui/art-glass.js"></script><script src="../src/ui/art-chart.js"></script><script src="../src/ui/art-print.js"></script><script src="../src/ui/art-valley.js"></script><script src="../src/ui/art-marble.js"></script><script src="../src/ui/views-cover.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/voice.js"></script><script src="../src/ui/views-today.js"></script><script src="../src/ui/views-tools.js"></script>
 <script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/views-library.js"></script><script src="../src/ui/views-studio.js"></script><script src="../src/core/service.js"></script><script src="../src/core/schoolplan.js"></script><script src="../src/core/gallery.js"></script><script src="../src/ui/views-service.js"></script><script src="../src/ui/views-parts.js"></script><script src="../src/ui/views-progress.js"></script><script src="../src/ui/views-make.js"></script><script src="../src/ui/app-core.js"></script>
 <script>
 (async () => {
@@ -176,7 +176,7 @@ check('the dashboard shows one card per visible course', all('article.ccard').le
   await set({ ring: 'off', classes: true }); check('progress: the ring can be off with the counts kept', [!!find('.progress .ring'), say(), all('.ringkey li').length], [false, '100%4/4', 1]);
   await set({ ring: 'half', span: 'month' }); check('progress: half a ring, a month', [find('.progress .ring').getAttribute('viewBox'), find('.progress select').value], ['0 0 120 63', 'month']);
   await set({ ring: 'full', span: 'week' }); click(find('.progress [aria-label=Later]')); await wait(60); click(find('.progress [aria-label=Later]')); await wait(60);
-  check('progress: an empty period says so, is not “all done”, and there is a way back', [!!find('.progress .ring'), /Nothing is due in these days/.test(find('.progress').textContent), !find('.progress .days').disabled], [false, true, true]);
+  check('progress: an empty period says so, is not “all done”, and there is a way back', [!!find('.progress .rest .ring'), !find('.progress .ringkey'), /Nothing due/.test(find('.progress').textContent), !find('.progress .days').disabled], [true, true, true, true]);
   click(find('.progress .days')); await wait(60); check('progress: back to this week', say(), '100%4/4');
   check('progress: the counts are readable without the ring', find('.progress .ring').getAttribute('aria-label'), '4 of 4 done');
   // A task of one's own: made, counted, changed, ticked, deleted.
@@ -389,7 +389,7 @@ check('oversized and damaged pictures are refused and nothing is left', [(await 
 // links
 await send({ type: 'nxCover', id: cid, change: { kind: 'url', url: 'https://media.giphy.com/media/x/giphy.gif' } }); await wait(200);
 app.go('home'); await wait(200);
-check('pictures from the internet are off by default: the card shows its color and says why', [!find('article.ccard[data-course="' + cid + '"] .cimg'), /Linked picture is off/.test(find('article.ccard[data-course="' + cid + '"] .cover').getAttribute('title') || '')], [true, true]);
+check('pictures from the internet are off by default: the card shows its color and says why', [!find('article.ccard[data-course="' + cid + '"] .cimg img'), /Linked picture is off/.test(find('article.ccard[data-course="' + cid + '"] .cover').getAttribute('title') || '')], [true, true]);
 check('the saved link is kept while linked pictures are off', data().courses[cid].cover, 'https://media.giphy.com/media/x/giphy.gif');
 await send({ type: 'nxSettings', patch: { images: { remote: true } } }); await wait(300);
 app.go('home'); await wait(200);
@@ -676,7 +676,8 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
     await send({ type: 'nxSettings', patch: { grades: { hidden: false } } }); await dash({ gpaCard: 'last' }); await wait(300);
     check('the GPA card can come last', all('.cgrid .ccard').pop().classList.contains('gpacard'), true);
     await dash({ gpaCard: '' }); await wait(200);
-    for (const v of ['courses', 'assignments', 'grades']) { app.go(v); await wait(200); check('the side column stands beside ' + v, [!!find('.withbar .aside'), !!find('.barfold')], [true, true]); }
+    for (const v of ['courses', 'assignments']) { app.go(v); await wait(200); check('the side column stands beside ' + v, [!!find('.withbar .aside'), !!find('.barfold')], [true, true]); }
+    app.go('grades'); await wait(200); check('Grades keeps its own room: no progress column', !!find('.withbar'), false);
     const fold = find('details.fold'); fold.querySelector('summary').click(); await wait(60); const now = fold.open; app.state.ctx.act.rerender(); await wait(120);
     check('a dropdown stays as it was left when the page is drawn again', find('details.fold').open, now);
     await dash({ bar: false }); await wait(300); check('the side column can be kept to Home', !!find('.withbar .aside'), false); await dash({ bar: true }); await wait(200);
@@ -706,6 +707,16 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
   app.go('grades', { courseId: '7100' }); await wait(100);
   check('a course page shows the official grade without a competing estimate or an entry form', [text().includes('95.39%'), !!find('.calcbig'), !!buttonByText('Save official grade')], [true, false, false]);
   check('real categories and weights are listed, and no comment text', [/Quizzes/.test(text()), /30%/.test(text()), /private comment/.test(text())], [true, true, false]);
+  {
+    // The what-if beside the scores: it follows the typing, keeps the field, and gives every score back.
+    const f = all('.whatedit > input[aria-label^="What-if score for"]').find((i) => i.value !== ''), was = f.value, type = async (v) => { f.value = v; f.dispatchEvent(new Event('input', { bubbles: true })); await wait(30); };
+    check('the what-if stands beside the scores, untouched at first', [!!find('.whatif'), !!find('.whatbig.sim'), find('.whatbig').textContent.includes('95.39%')], [true, false, true]);
+    f.focus(); await type('0');
+    check('typing over a score answers at once, in place', [!!find('.whatbig.sim'), f.isConnected, find('.whatdiff').dataset.dir, /hypothetical/.test(find('.whatnow').textContent)], [true, true, 'down', true]);
+    await type(was); check('the recorded score typed back is no what-if', !!find('.whatbig.sim'), false);
+    await type('0'); click(all('.whatlist button').find((b) => b.textContent === 'Undo')); await wait(80);
+    check('undo gives the score back', [!!find('.whatbig.sim'), all('.whatedit > input').find((i) => i.getAttribute('aria-label') === f.getAttribute('aria-label')).value], [false, was]);
+  }
   const q = find('input[aria-label="What-if percentage for Quizzes"]'); q.value = '100'; q.dispatchEvent(new Event('input', { bubbles: true })); await wait(50);
   check('a category what-if is labelled hypothetical and leaves the official grade', [/would come to about 100%/.test(text()), /hypothetical/.test(text()), text().includes('95.39%')], [true, true, true]);
   app.go('grades', { courseId: '7200' }); await wait(100);

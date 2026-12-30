@@ -2,10 +2,23 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## 1.5.0, second build of 2026-12-31: One valley, and the what-if back (private beta, not released)
+
+Package: PACKAGE_LINE
+Checked: the page suites `ui`, `core`, `page` and `look`, the upgrade from `2026-12-31-3b455f2`, and what the moving covers cost. Not checked: the other Chrome scripts and older upgrades, a real school's page.
+
+Asked for by the owner: the what-if panel in Grades instead of the progress column, less empty space atop Home, covers that belong together, and a page that feels alive.
+
+- **Grades, Courses:** scores are typed over where they stand, and the what-if beside them follows every key: the grade it would come to, the difference, categories before and after, each change with Undo. Made-up scores, a needed score, whole categories and saved what-ifs are in the same panel. The progress column no longer stands in Grades.
+- **Home:** date and last check share one line above the headline, and the side column begins beside it. On a break the schedule is one line and the break's days; the next school day's classes open from its name.
+- **Covers:** a new original collection, One valley: eight scenes of the same hills, drawn by code in the theme's own colors. Plain themes (Nexus, Midnight, Ocean, Forest and others) and themes a student made wear it. Chosen covers and themes with a collection of their own are untouched; Deep space and the others can still be chosen. The apps have no films of it yet and keep the covers they had.
+- **Atmosphere:** a soft light in the theme's color over Home, parts that settle in once when a screen is opened, rings that fill the first time, a card's shadow in its class's color, resting rings and one short line where nothing is due. None of it moves with reduced motion or paused artwork.
+- **Fixed:** the GPA card lost its rings in the Midnight and other skins.
+
 ## 1.5.0, build of 2026-12-31: less text, more color (private beta, not released)
 
 Package: `beta-builds/2026-12-31-3b455f2/Nexus-Extension-1.5.0-beta.zip` from commit `3b455f2`, 14,564,013 bytes,
-SHA-256 `096480b9cd41e17f95b4ebd98f8f47aa3d3c676ee0fef5da3b67010f7e38e886`. Manifest key kept, no new permission. Not published or distributed. **This is the one to hand out.**
+SHA-256 `096480b9cd41e17f95b4ebd98f8f47aa3d3c676ee0fef5da3b67010f7e38e886`. Manifest key kept, no new permission. Not published or distributed.
 Checked: the page suites `ui`, `core`, `page` and `look`, and the upgrade from `2026-12-30-f48a581`. Not checked: the other Chrome scripts and older upgrades, a real school's page.
 
 Asked for by the owner: too much text everywhere, "what happened to the bar on the right?", the GPA as a card, and the fun back.

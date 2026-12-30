@@ -53,7 +53,7 @@
         is && can ? h('div', { class: 'ptopts' }, options(k, id, s, set, more)) : null);
     };
     return h('div', { class: 'ptlist' }, COLUMNS.map(([c, , title]) => { const list = cols[c].filter((id) => offered(s, id)), live = list.filter((id) => S().shows(s, id)); return [h('h4', {}, title), list.length ? list.map((id) => row(id, c, live, live.indexOf(id))) : h('p', { class: 'small muted' }, 'Nothing here.'),
-      c === 1 ? sw(k, 'Beside Courses, Assignments and Grades too', s.dashboard.bar, (v) => set({ dashboard: { bar: v } })) : null]; }));
+      c === 1 ? sw(k, 'Beside Courses and Assignments too', s.dashboard.bar, (v) => set({ dashboard: { bar: v } })) : null]; }));
   }
 
   /** The side bar: the order of its places, and which of them wait under More. */

@@ -86,6 +86,7 @@
         "src/ui/art-glass.js",
         "src/ui/art-chart.js",
         "src/ui/art-print.js",
+        "src/ui/art-valley.js",
         "src/ui/art-marble.js"
       ],
       "run_at": "document_idle"

@@ -165,7 +165,7 @@
       const mine = m.own.map((p) => ({ key: 'asset:' + p.id, name: p.name || 'Your picture', tags: 'mine yours upload', pic: (x) => { const i = x.doc.createElement('img'); i.alt = ''; i.className = 'mkpic'; i.src = p.url; return i; }, on: (x) => worn(x) === 'asset:' + p.id, do: (x) => setPick(x, c.id, 'asset:' + p.id) }));
       if (m.chip.covers === 'own') return mine;
       const ways = Object.keys(M().COLORWAYS), list = m.chip.covers === 'recent' ? entries(ctx.settings.media.recent) : m.chip.covers === 'fav' ? entries(ctx.settings.media.favorites) : m.chip.covers === 'pattern' ? M().CATALOG : [...art(), ...M().CATALOG.filter((e) => e.colorway === ways[0])];
-      return [{ key: 'theme', name: 'From the theme', sub: 'Changes with it', pic: (x) => { const id = W().dress(now(x), [m.course])[m.course]; return root.NexusPicture.moving(x, id, 'mkpic', true); }, on: (x) => !worn(x), do: (x) => setPick(x, m.course, ''), tags: 'default' }, ...(m.chip.covers ? [] : mine), ...pictures(list, (x, id) => worn(x) === id, (x, id) => setPick(x, c.id, id))];
+      return [{ key: 'theme', name: 'From the theme', sub: 'Changes with it', pic: (x) => { const id = W().wear(now(x), x.courseViews.map((v) => v.id), x.courseViews.map((v) => v.coverRef || '').filter((r) => /^lib:(art|live)-/.test(r)).map((r) => r.slice(4)))[m.course]; return root.NexusPicture.moving(x, id, 'mkpic', true); }, on: (x) => !worn(x), do: (x) => setPick(x, m.course, ''), tags: 'default' }, ...(m.chip.covers ? [] : mine), ...pictures(list, (x, id) => worn(x) === id, (x, id) => setPick(x, c.id, id))];
     },
     backgrounds: (ctx) => {
       const { h } = root.NexusKit.make(ctx.doc), b0 = (x) => now(x).background, off = (x) => !b0(x).enabled;
