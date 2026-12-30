@@ -71,7 +71,7 @@
 .nx .btn.quiet.flush:hover:not(:disabled){background:none;text-decoration:underline}
 .nx .btn.link{border:0;background:none;padding:0;color:var(--nx-link,var(--nx-accent));text-decoration:underline;text-underline-offset:2px}
 .nx .btn:disabled{opacity:.5;cursor:default}
-.nx input[type=text],.nx input[type=url],.nx input[type=search],.nx input[type=number],.nx input[type=date],.nx select,.nx textarea{padding:calc(6px*var(--s)*var(--nx-control,1)) 10px;border:1px solid var(--nx-border);border-radius:calc(var(--r) + 2px);background:var(--nx-surface);min-width:0}
+.nx input[type=text],.nx input[type=url],.nx input[type=search],.nx input[type=number],.nx input[type=date],.nx input[type=time],.nx select,.nx textarea{padding:calc(6px*var(--s)*var(--nx-control,1)) 10px;border:1px solid var(--nx-border);border-radius:calc(var(--r) + 2px);background:var(--nx-surface);min-width:0}
 .nx input[type=file]{font-size:.9em;color:var(--nx-text-muted);max-width:100%}
 .nx input[type=file]::file-selector-button{font:inherit;color:var(--nx-text);background:var(--nx-surface);border:var(--nx-border-w,1px) solid var(--nx-border);border-radius:var(--r);padding:calc(5px*var(--s)) 11px;margin-right:10px;cursor:pointer}
 .nx input[type=file]::file-selector-button:hover{background:var(--nx-surface2)}

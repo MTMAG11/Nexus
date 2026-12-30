@@ -144,11 +144,19 @@
       r.priority || r.starred || !(r.completedLocal || A.isFinished(r)) ? k.star(r, ctx.act.op) : null);
   }
 
+  /** A class's color as text on this theme's cards: moved toward black or white only as far as it takes to be read. */
+  let ground = { of: null };
+  function inkOf(ctx, color) {
+    if (ground.of !== ctx.settings || ground.dark !== ctx.prefersDark) ground = { of: ctx.settings, dark: ctx.prefersDark, colors: root.NexusThemes.resolve(ctx.settings, ctx.prefersDark).colors, inks: {} };
+    const hex = /^#[0-9a-f]{6}$/i; if (!hex.test(color || '')) return 'var(--nx-text)';
+    return ground.inks[color] || (ground.inks[color] = hex.test(ground.colors.surface || '') ? root.NexusLive.readable(color, ground.colors.surface, 4.8) : 'var(--nx-text)');
+  }
+
   /** One thing in the to-do list: a card with its class's color along the edge, the class, the name, when it is due, and the circle that marks it done. */
   function card(ctx, k, r, flag) {
     const { h, btn, ico } = k, by = A.isFinished(r) && !r.completedLocal, d = r.due, time = d && d.time ? new Date(2000, 0, 1, ...d.time.split(':').map(Number)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
     const when = d ? `${dateOf(d.date, { month: 'short', day: 'numeric' })}${time && !(r.task && d.time === '23:59') ? ' at ' + time : ''}` : 'No due date';
-    return h('li', { class: 'wrow card', 'data-id': r.id, style: { '--c': r.courseColor } },
+    return h('li', { class: 'wrow card', 'data-id': r.id, style: { '--c': r.courseColor, '--ink': inkOf(ctx, r.courseColor) } },
       h('div', { class: 'what' }, h('span', { class: 'cname', title: r.courseName }, r.courseName), h('span', { class: 't', title: r.title }, r.url ? h('a', { href: new URL(r.url, ctx.origin || 'https://x.invalid').href }, r.title) : r.title),
         h('span', { class: 'meta' }, h('span', {}, d ? h('b', {}, 'Due ') : null, when), by ? k.badge('Schoology: handed in', 'ok') : r.official === 'missing' ? k.badge('Missing', 'bad') : flag && r.pastDue ? k.badge('Overdue', 'bad') : null,
           r.discrepancy ? h('span', { class: 'badge warn', title: A.why(r) }, 'Check date') : null, ctx.data.notes[r.key] ? k.badge('Has note') : null)),

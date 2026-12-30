@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Walks every Nexus screen with invented data, in every built-in theme and at three widths, and reports what a person would trip over: an error box,
 a stray undefined/null/NaN, sideways scrolling, a control without a name, text that is hard to read against a plain background.
-Usage: tests/e2e/audit.py [output.json]"""
+Usage: tests/e2e/audit.py [output.json]     JOBS=3 walks three parts at once; DRAW=1 draws every screen and presses nothing."""
 import http.server, json, os, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
@@ -120,6 +120,7 @@ if __name__ == '__main__':
     themes = src.ev(s, "NexusThemes.allThemes([]).map(t=>t.id)"); src.close(); print(len(themes), 'themes,', len(VIEWS), 'screens', flush=True)
     draw = [(w, [''], VIEWS) for w in (1280, 760, 420)] + [(1280, themes[i::3], VIEWS) for i in range(3)]; PLAIN = [v for v in VIEWS if 'make' not in v[1]]; TOOLS = [['home', {'make': t}] for t in ('studio', 'colors', 'fonts', 'covers', 'backgrounds', 'motion', 'layout', 'cards', 'nav')]
     press = [(1280, None, PLAIN[i::5]) for i in range(5)] + [(1280, None, TOOLS[i::3]) for i in range(3)]
+    if os.environ.get('DRAW'): press = []
     found, pressed = [], 0
     with ThreadPoolExecutor(int(os.environ.get('JOBS', 1))) as pool:
         for j, (out, n) in zip(press + draw, pool.map(job, press + draw)): found.extend(out); pressed += n; print(' ', 'pressed %d' % n if j[1] is None else 'drew %d at %d' % (len(j[1]) * len(j[2]), j[0]), 'findings', len(out), flush=True)

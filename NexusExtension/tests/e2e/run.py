@@ -195,7 +195,7 @@ try:
     check('after consent the link loads and the preview shows it', 'Loaded from images.cdn-nexus-test.com' in wsq("return R.querySelector('[role=dialog]').textContent"), wsq("return R.querySelector('[role=dialog]').textContent.slice(0,400)"))
     check('the image host saw the request without a Referer header', SEEN and all(x[2] is None for x in SEEN if 'images.cdn' in x[0]) and any('images.cdn' in x[0] for x in SEEN), SEEN)
     press('Save', "R.querySelector('[role=dialog]')"); time.sleep(1.5)
-    check('the link is saved as the cover (only the address is stored) and the old picture file was removed', storage(datakey)['courses']['101']['cover'] == IMG and not [k for k in json.loads(c.ev(s_sw, "chrome.storage.local.get(null).then(r=>JSON.stringify(Object.keys(r)))")) if k.startswith('nx:img:')])
+    check('the link is saved as the cover (only the address is stored) and the uploaded picture it replaced is kept, in Your pictures', storage(datakey)['courses']['101']['cover'] == IMG and len(storage(datakey)['pictures']) == 1 and len([k for k in json.loads(c.ev(s_sw, "chrome.storage.local.get(null).then(r=>JSON.stringify(Object.keys(r)))")) if k.startswith('nx:img:')]) == 1)
     check('the linked picture is displayed and animating', wsq("const i=R.querySelector('article.ccard .cover .cimg img');return !!i && i.naturalWidth>0") and len(set(frames())) >= 2)
     c.shot(s, OUT + '/e2e-4c-linked-cover.png')
     n_before = len(SEEN)

@@ -76,7 +76,7 @@
     if (mins < 1) return 'just now';
     if (mins < 60) return mins + ' min ago';
     if (mins < 1440) return Math.round(mins / 60) + ' h ago';
-    return Math.round(mins / 1440) + ' days ago';
+    const days = Math.round(mins / 1440); return days === 1 ? 'yesterday' : days + ' days ago';
   };
   const pct = (v, d = 1) => (v === null || v === undefined || !Number.isFinite(v) ? '—' : (Math.round(v * 10 ** d) / 10 ** d) + '%');
 
