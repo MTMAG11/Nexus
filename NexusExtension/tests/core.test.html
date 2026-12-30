@@ -166,6 +166,7 @@ check('a custom theme is selectable', T.resolve({ themeId: 'mine', customThemes:
 // ---------- settings
 check('defaults are valid and complete', S.sanitize(undefined).mode, 'enhanced');
 check('garbage settings fall back to defaults', S.sanitize({ mode: 'weird', enabled: 'x', features: { search: 'yes' }, dashboard: { order: 'no' } }).features.search, true);
+check('the GPA card is off, first or last, and the side column is on unless turned off', [{}, { gpaCard: 'first', bar: false }, { gpaCard: 'middle', bar: 'no' }].map((d) => { const x = S.sanitize({ dashboard: d }).dashboard; return [x.gpaCard, x.bar]; }), [['', true], ['first', false], ['', true]]);
 check('feature flags are only booleans', S.sanitize({ features: { desk: true, search: false, bogus: true } }).features, { ...S.DEFAULTS.features, desk: true, search: false });
 check('the dashboard order keeps every section exactly once', S.sanitize({ dashboard: { order: ['recent', 'recent', 'zzz', 'upcoming'] } }).dashboard.order, ['recent', 'upcoming', 'overdue', 'recentGrades', 'courses', 'bookmarks']);
 check('safe mode and disabling switch the interface off', [S.active({ enabled: true, safeMode: false, disabledPages: [] }, 'home'), S.active({ enabled: true, safeMode: true, disabledPages: [] }, 'home'), S.active({ enabled: false, safeMode: false, disabledPages: [] }, 'home'), S.active({ enabled: true, safeMode: false, disabledPages: ['home'] }, 'home')], [true, false, false, false]);

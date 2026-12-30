@@ -56,7 +56,17 @@
       } } }, ico('star', 16), label ? h('span', {}, r.starred ? 'Prioritized' : 'Prioritize') : null);
       return b;
     };
-    return { doc, h, btn, chip, field, dot, badge, empty, link, tabs, ico, help, eye, star };
+    /** The one dropdown of Nexus: a line with a name, what it comes to, and the rest under it. Open or shut is remembered while the page is open. */
+    const fold = (ctx, id, title, body, { note, open = false, cls = '', about, lead } = {}) => {
+      const was = ctx.ui.folds = ctx.ui.folds || {}, on = was[id] === undefined ? !!open : was[id];
+      const d = h('details', { class: ('fold ' + cls).trim(), 'data-nx-fold': id, open: on ? true : null },
+        h('summary', { on: { click: (e) => { if (!e.defaultPrevented) was[id] = !d.open; } } }, lead || null, h('span', { class: 'ftitle' }, title, about ? help(about) : null), note === undefined || note === null ? null : h('span', { class: 'fnote' }, note), ico('down', 15)), h('div', { class: 'fbody' }, body));
+      return d;
+    };
+    /** A small panel behind one button, for choices that are made once. Shuts when what is chosen lies elsewhere. */
+    const popup = (icon2, label, body) => { const d = h('details', { class: 'popmenu', on: { focusout: (e) => { if (!d.contains(e.relatedTarget)) d.open = false; }, keydown: (e) => { if (e.key === 'Escape' && d.open) { e.stopPropagation(); d.open = false; d.firstChild.focus(); } } } },
+      h('summary', { class: 'btn quiet icon', 'aria-label': label, title: label }, ico(icon2, 17)), h('div', { class: 'partpop', tabindex: '-1' }, body)); return d; };
+    return { doc, h, btn, chip, field, dot, badge, empty, link, tabs, ico, help, eye, star, fold, popup };
   };
 
   /** "Tue, Dec 16 at 1:00 PM" from a parsed due ({date,time}); never converts time zones. */

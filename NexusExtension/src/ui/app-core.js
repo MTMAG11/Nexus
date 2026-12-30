@@ -266,7 +266,7 @@
       const asking = !U.agreed(ctx.settings) && state.view !== 'settings';      // before anything about an account: nothing was read yet
       if (asking) body = root.NexusViewsSettings.askToRead(ctx, k);
       else if (ctx.restricted) body = restricted(k, ctx);
-      else try { body = root[ns][fn](ctx, state.params); } catch (error) { body = h('div', { class: 'errorbox' }, h('p', {}, 'This screen could not be drawn: ' + String(error.message || error)), h('p', { class: 'small' }, 'Your data is safe. Try another screen, or show the original Schoology page.')); }
+      else try { body = root[ns][fn](ctx, state.params); body = root.NexusViewsToday.beside(ctx, state.view, body); } catch (error) { body = h('div', { class: 'errorbox' }, h('p', {}, 'This screen could not be drawn: ' + String(error.message || error)), h('p', { class: 'small' }, 'Your data is safe. Try another screen, or show the original Schoology page.')); }
       const bgLayer = backgroundLayer(ctx, theme, h);
       const wish = root.NexusThemes.choices(theme), layout = ctx.settings.nav.layout, bar_ = layout === 'full' ? wish.nav.replace('slim', 'compact') : layout;
       ctx.courseViews = plain; ctx.settings = kept;

@@ -2,6 +2,17 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## 1.5.0, build of 2026-12-31: less text, more color (private beta, not released)
+
+Package: recorded in the next commit.
+Asked for by the owner: too much text everywhere, "what happened to the bar on the right?", the GPA as a card, and the fun back.
+
+- **Home:** the sentence about your day is the headline, the date stands above it. A class is known by its color: name, tick, count. The next thing on a card can be ticked off right there, the grade sits on the cover, and Materials, Work and Grades are icons with this week's count.
+- **GPA card:** one number on rings in your classes' colors, first or last among the courses, off until chosen (Grades, or the ⋯ menu of Courses). Hidden grades hide it. Pressing it opens the GPA tab.
+- **The side column** (progress, to-do, grades) stands beside Courses, Assignments, Grades, Search and Bookmarks too; it was only ever on Home. An arrow folds it, a switch in Side column keeps it to Home.
+- **Dropdowns** for what is only sometimes needed: a class's categories and scores, what-ifs, weighting, history, an assignment's details and note, days of work, and the parts of Settings. They stay as you left them.
+- **Fixed:** the side bar kept Home lit after going to another screen.
+
 ## 1.5.0, late build of 2026-12-30: Floating World, tasks that travel, the optional service prepared (private beta, not released)
 
 Package: `beta-builds/2026-12-30-f48a581/Nexus-Extension-1.5.0-beta.zip` from commit `f48a581`, 14,559,634 bytes,

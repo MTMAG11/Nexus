@@ -74,7 +74,7 @@ for (const [id] of NexusApp.NAV) {
   check('screen draws: ' + id, [!!find('h1'), !!find('.notice.bad')], [true, false]);
 }
 app.go('settings', { tab: 'appearance' }); await wait(60); check('settings: appearance draws', !!find('.card'), true);
-for (const tab of ['data', 'desk', 'about']) { app.go('settings', { tab }); await wait(60); check('settings tab draws: ' + tab, !!find('.card') && !find('.notice.bad'), true); }
+for (const tab of ['data', 'desk', 'about']) { app.go('settings', { tab }); await wait(60); check('settings tab draws: ' + tab, !!find('.card,.setfold') && !find('.notice.bad'), true); }
 check('no title was ever treated as markup (injected image did not load or run)', [all('img[src="x"]').length, window.__xss], [0, undefined]);
 app.go('home'); await wait(60);
 check('home shows the title as text', text().includes('<img src=x onerror=window.__xss=1>'), true);
@@ -125,7 +125,7 @@ check('the dashboard shows one card per visible course', all('article.ccard').le
   check('a panel switched off is hidden and the rest stay', [!!find('aside.todo'), !!find('.graderail'), !!find('.weekline'), all('article.ccard').length], [false, false, true, 2]);
   await app.state.ctx.act.settings({ dashboard: { ...app.state.ctx.settings.dashboard, off: [] } }); await wait(300);
   app.go('settings', { tab: 'workspace' }); await wait(100);
-  check('Workspace offers a switch for every part of Home, every place in the bar and every tool, and two for grade privacy', all('input.switch').length, NexusSettings.PANELS.length + NexusSettings.PLACES.length + 2 + NexusSettings.FEATURES.length);
+  check('Workspace offers a switch for every part of Home, every place in the bar and every tool, the side column on other pages, and two for grade privacy', all('input.switch').length, NexusSettings.PANELS.length + NexusSettings.PLACES.length + 3 + NexusSettings.FEATURES.length);
   find('[data-nx-panel=grades] [aria-label^="Move up"]').click(); await wait(300);
   app.go('home'); await wait(150);
   const order = () => all('aside.todo, .weekline, .graderail').map((e) => (e.matches('.todo') ? 'todo' : e.matches('.weekline') ? 'week' : 'grades'));
@@ -464,7 +464,7 @@ check('an official grade that differs is explained, not hidden', /points below S
 
 // ---- GPA (inside Grades; weighting is optional and off by default)
 app.go('gpa'); await wait(80);
-check('the old GPA address lands in Grades, GPA section', [/Grades/.test(text()), /Not an official GPA/.test(text()), all('select[aria-label^="Course level"]').length], [true, true, 0]);
+check('the old GPA address lands in Grades, GPA section', [/Grades/.test(text()), all('.help').some((b) => /Not an official GPA/.test(b.getAttribute('aria-label'))), all('select[aria-label^="Course level"]').length], [true, true, 0]);
 check('GPA is not a primary navigation item any more', all('nav a, nav button').some((n) => n.textContent.trim() === 'GPA'), false);
 check('weighted GPA is off by default: one tile, no level pickers', [/Weighted GPA \(calculated\)/.test(text()), /Unweighted/.test(text())], [false, false]);
 check('a recorded grade counts without a repeated label, and is not called an estimate', [/Official grade/.test(text()), /Estimated from scores|estimates from scores/.test(text())], [false, false]);
@@ -664,9 +664,26 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
     check('editing a row of the scale says it is a custom scale', shown()[0], 'Custom scale');
     app.go('grades'); await wait(300);
   }
+  // The GPA as a card among the courses, the side column beside other pages, and the one dropdown.
+  {
+    const dash = (p) => app.state.ctx.act.settings({ dashboard: { ...app.state.ctx.settings.dashboard, ...p } });
+    app.go('home'); await wait(250); check('no GPA card unless it is asked for', all('.gpacard').length, 0);
+    await dash({ gpaCard: 'first' }); await wait(300);
+    const calc = NexusViewsGrades.gpaSummary(app.state.ctx, app.state.ctx.courseViews.filter((c) => !c.hidden)).calc;
+    check('the GPA card comes first and says the GPA, or a dash when there is none', [all('.cgrid .ccard')[0].classList.contains('gpacard'), find('.gpanum').textContent], [true, calc.unweighted === null ? '—' : calc.unweighted.toFixed(2)]);
+    await send({ type: 'nxSettings', patch: { grades: { hidden: true } } }); await wait(300);
+    check('hidden grades hide the card’s number, its label too', [find('.gpanum').textContent, /\d/.test(find('.gpacard').getAttribute('aria-label'))], ['•••', false]);
+    await send({ type: 'nxSettings', patch: { grades: { hidden: false } } }); await dash({ gpaCard: 'last' }); await wait(300);
+    check('the GPA card can come last', all('.cgrid .ccard').pop().classList.contains('gpacard'), true);
+    await dash({ gpaCard: '' }); await wait(200);
+    for (const v of ['courses', 'assignments', 'grades']) { app.go(v); await wait(200); check('the side column stands beside ' + v, [!!find('.withbar .aside'), !!find('.barfold')], [true, true]); }
+    const fold = find('details.fold'); fold.querySelector('summary').click(); await wait(60); const now = fold.open; app.state.ctx.act.rerender(); await wait(120);
+    check('a dropdown stays as it was left when the page is drawn again', find('details.fold').open, now);
+    await dash({ bar: false }); await wait(300); check('the side column can be kept to Home', !!find('.withbar .aside'), false); await dash({ bar: true }); await wait(200);
+  }
   // One GPA on every screen, with your credits and exclusions, whatever form the grades are shown in.
   {
-    const overviewGpa = () => (/GPA, calculated by Nexus[^0-9]*(\d\.\d\d)/.exec(text()) || [])[1];
+    const overviewGpa = () => (/(\d\.\d\d)/.exec((find('.gpahero') || {}).textContent) || [])[1];
     const plain = overviewGpa();
     await store.mutateData(SCOPE, (d) => { d.gpaCourses = [{ id: 'g1', courseId: '7100', name: 'x', letter: '', percent: null, credits: 3, level: 'regular', period: '', include: true }, { id: 'g2', courseId: '', name: 'By hand', letter: 'C', percent: null, credits: 1, level: 'regular', period: '', include: true }]; d.gpaConfig = { creditsOn: true }; });
     await wait(500); app.go('grades'); await wait(300);
@@ -902,7 +919,7 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
     await send({ type: 'nxSettings', patch: { sync: { timeZone: zone } } }); await wait(200);
     const schoolDay = Number(inZone(zone, { day: 'numeric' }));
     app.go('home'); await wait(250);
-    const head = find('.pagehead h1').textContent, hasDay = new RegExp('\\b' + schoolDay + '\\b').test(head);
+    const head = find('.pagehead .dateline').textContent, hasDay = new RegExp('\\b' + schoolDay + '\\b').test(head);
     const pip = all('.weekline .wk.today b').map((b) => Number(b.textContent));
     app.go('calendar'); await wait(250);
     const calToday = all('.cal [aria-current=date], .cal .today').map((e) => e.textContent).join(' ');

@@ -1147,3 +1147,11 @@ Prompt: "begin the next major Nexus development milestone [...] make Nexus feel 
 - **Not explained:** once, with three browsers and a build beside it, `testEveryScreenOfAVeryLargeAccount` took 257 s where it takes 0.5. The process wrote nothing to the system's log in that time; four runs and the whole suite afterwards were normal.
 - **Updates tried:** 0.5.0 to 0.7.0 on the Android emulator (tasks, a finished one and the theme kept); the Windows installer over a running Nexus, which opened again by itself with the work as it was (on GitHub's Windows).
 Owner feedback and approval: none recorded for this session.
+
+## 2026-12-31: less text, more color (extension 1.5.0, same number)
+
+Request: too much text, dropdowns, the right column missing outside Home, the GPA as a course card, the feel of BetterCampus, and smaller tests.
+- Looked at BetterCampus's public page (nothing of theirs copied): color per class, few words, things that look pressable. Home, course cards, Grades, Assignments and Settings changed to match that; details in the extension's changelog.
+- Found on the way: the side bar kept Home lit after changing screen; a switch inside a `.check` label was squashed to a dot.
+- Tests: page suites `ui`, `core`, `page`, `look`, and one upgrade from 2026-12-30-f48a581. Not run, by the owner's wish: the other Chrome scripts and the other upgrades. Scripts in `tests/e2e` that press things on Grades (`links.py`, `audit.py`, `parity.py`) may need new selectors.
+Owner feedback and approval: asked for the direction; the result not yet seen by them.

@@ -336,8 +336,8 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
     // A page that was only busy gets one more moment to finish what it began.
     const late = () => { if (!drawn && !dead) { dead = true; ctl.failedWorkspace = true; reconcile(); } };
     life.timeout(() => { if (!drawn) life.timeout(late, 1500); }, 6000);
-    life.listen(window, 'hashchange', () => { const r = route(); if (r) app.act.go(r.view, r.params, false, true); else reconcile(); });
-    life.listen(window, 'popstate', () => { const r = route(); if (r) app.act.go(r.view, r.params, false, true); else reconcile(); });
+    const follow = () => { const r = route(), rail = ctl.parts.get('rail'); if (!r) { reconcile(); return; } app.act.go(r.view, r.params, false, true); if (rail) rail.draw(); };      // Back, Forward and plain links: the side bar goes along
+    life.listen(window, 'hashchange', follow); life.listen(window, 'popstate', follow);
     return {
       app,
       update() {      // the app listens to storage itself; here it only follows the address (the side rail changes it from outside)

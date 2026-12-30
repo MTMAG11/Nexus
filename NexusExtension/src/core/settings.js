@@ -45,7 +45,7 @@
       gradeHistory: false, notifications: false, desk: false },
     deskShare: { grades: false },     // what is shown to Nexus Desk beyond done marks and looks. Off until the student turns it on.
     dashboard: { layout: '', order: SECTIONS, hidden: [], density: 'comfortable', coverHeight: 132, flip: false, off: [], defaultArt: '', showCodes: false, showGpa: false, showFeedback: true, showPeriod: true, cardDetail: 'next', arrange: {},   // arrange: { day | courses: [[wide], [narrow], [top]] }, only once a panel was moved
-      side: 'normal', form: 'cards', head: [], todo: TODO, progress: PROGRESS, soon: SOON },   // form: courses as cards or as a list; side: how wide the narrow column is; head: buttons put away; todo: what the To do list shows
+      side: 'normal', bar: true, gpaCard: '', form: 'cards', head: [], todo: TODO, progress: PROGRESS, soon: SOON },   // form: courses as cards or as a list; side: how wide the narrow column is; head: buttons put away; todo: what the To do list shows
     voice: 'friendly',        // friendly | plain: whether Home opens with a sentence or with the date
     nav: { hidden: [], order: [], layout: 'full', courses: 'pinned', tight: false },   // layout: full | compact | hidden. hidden: places kept under More; courses: none | pinned | all, as shortcuts
     keep: [],                 // what stays as it is when another theme is picked (KEEPS)
@@ -165,6 +165,8 @@
       if (s.dashboard.progress === undefined && out.dashboard.off.includes('todo')) out.dashboard.off = [...new Set([...out.dashboard.off, 'progress'])];
       if (U.isObject(s.dashboard.arrange)) for (const l of Object.keys(ARRANGED)) { const a = arranged(s.dashboard.arrange[l], l); if (a && JSON.stringify(a) !== JSON.stringify(ARRANGED[l])) out.dashboard.arrange[l] = a; }
       if (s.dashboard.flip === true) out.dashboard.flip = true;
+      if (['first', 'last'].includes(s.dashboard.gpaCard)) out.dashboard.gpaCard = s.dashboard.gpaCard;      // the GPA as a card among the courses
+      if (s.dashboard.bar === false) out.dashboard.bar = false;      // the side column beside the other pages, folded away
       if (s.dashboard.defaultArt === 'lines') out.dashboard.defaultArt = 'lines';
       if (['compact', 'comfortable'].includes(s.dashboard.density)) out.dashboard.density = s.dashboard.density;
       if (Number.isFinite(s.dashboard.coverHeight) && !(!(s.design >= 15) && s.dashboard.coverHeight === 112)) out.dashboard.coverHeight = Math.min(320, Math.max(60, Math.round(s.dashboard.coverHeight)));

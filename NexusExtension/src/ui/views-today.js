@@ -141,7 +141,17 @@
             A.labels(r, ctx.settings.grades.hidden).map(([t, kind]) => k.badge(t, kind)), ctx.data.notes[r.key] ? k.badge('Has note') : null]
             : [r.official === 'missing' ? k.badge('Missing', 'bad') : flag && r.pastDue ? k.badge('Overdue', 'bad') : null, r.discrepancy ? h('span', { class: 'badge warn', title: A.why(r) }, 'Check date') : null,
               ctx.data.notes[r.key] ? k.badge('Has note') : null])),
-      r.priority || r.starred || !(r.completedLocal || A.isFinished(r)) ? k.star(r, ctx.act.op) : null);
+      r.priority || r.starred || !(r.completedLocal || A.isFinished(r)) ? k.star(r, ctx.act.op) : null, full ? more(ctx, k, r) : null);
+  }
+
+  /** The rest of one assignment, under its row: when it is due in full, why it stands where it does, the student's note, and the way to it. */
+  function more(ctx, k, r) {
+    const { h, btn, ico } = k, folds = ctx.ui.folds = ctx.ui.folds || {}, id = 'row:' + r.id, open = !!folds[id], why = A.why(r), note = (ctx.data.notes[r.key] || {}).text || '';
+    return [h('button', { type: 'button', class: 'rowfold', 'aria-expanded': String(open), 'aria-label': `Details: ${r.title}`, title: 'Details', on: { click: () => { folds[id] = !open; ctx.act.rerender(); } } }, ico('down', 15)),
+      open ? h('div', { class: 'wmore' }, h('p', {}, root.NexusKit.dueLabel(r.due), why ? h('span', { class: 'muted' }, ' · ' + why) : null),
+        ctx.settings.features.notes ? h('textarea', { rows: 2, value: note, placeholder: 'Your private note', 'aria-label': 'Note for ' + r.title, on: { change: (e) => { if (e.target.value !== note) ctx.act.op('setNote', { key: r.key, text: e.target.value }); } } }, note) : null,
+        h('div', { class: 'row' }, r.url ? h('a', { class: 'btn', href: new URL(r.url, ctx.origin || 'https://x.invalid').href }, 'Open in Schoology') : null,
+          ctx.settings.features.grades && !ctx.settings.grades.hidden && r.courseId ? btn('Course grade', () => ctx.act.go('grades', { tab: 'course', courseId: r.courseId }), { kind: 'quiet' }) : null)) : null];
   }
 
   /** A class's color as text on this theme's cards: moved toward black or white only as far as it takes to be read. */
@@ -318,8 +328,8 @@
       const t12 = (hm) => new Date(2000, 0, 1, +hm.slice(0, 2), +hm.slice(3, 5)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
       const day = (d) => dateOf(d, { weekday: 'short', month: 'short', day: 'numeric' });
       const same = note.school.date === note.device.date;
-      facts.unshift(h('span', { class: 'fact schoolclock', 'data-nx-clock-note': '1', title: 'Deadlines, the schedule and overdue work follow your school’s clock. Your own events are shown as you wrote them.' },
-        `School time ${same ? t12(note.school.time) : day(note.school.date) + ', ' + t12(note.school.time)}`, same ? '' : ` · this device: ${day(note.device.date)}, ${t12(note.device.time)}`));
+      facts.unshift(h('span', { class: 'fact schoolclock', 'data-nx-clock-note': '1', title: `Deadlines, the schedule and overdue work follow your school’s clock. Your own events are shown as you wrote them. This device: ${day(note.device.date)}, ${t12(note.device.time)}.` },
+        `${t12(note.school.time)} at school`));
     }
     const date = dateOf(today, { weekday: 'long', month: 'long', day: 'numeric' }), talks = ctx.settings.voice !== 'plain';
     const doneToday = ctx.rows.some((r) => !r.courseHidden && r.completedLocal && r.due && r.due.date === today);
@@ -329,7 +339,7 @@
     const said = talks ? root.NexusVoice.headline({ known: ctx.rows.length > 0, late: late.length, today: dueToday, tomorrow: dueTomorrow, week: dueWeek, doneToday }) : '';
     const shownHead = (id) => !ctx.settings.dashboard.head.includes(id), plays = root.NexusPicture.animationOn(ctx.settings, ctx.doc.defaultView), still = plays ? 'Pause artwork' : 'Play artwork';
     return h('div', { class: 'pagehead' + (talks ? ' talks' : '') },
-      h('div', { class: 'headsay' }, h('h1', {}, date), h('div', { class: 'headline' }, said ? h('p', { class: 'say' }, said) : null, h('div', { class: 'facts' }, shown), root.NexusViewsDashboard.status(ctx, k, { quiet: true }))),
+      h('div', { class: 'headsay' }, said ? h('p', { class: 'dateline' }, date) : null, h('h1', {}, said || date), h('div', { class: 'headline' }, h('div', { class: 'facts' }, shown), root.NexusViewsDashboard.status(ctx, k, { quiet: true }))),
       h('div', { class: 'headacts' },
         ctx.settings.features.search && shownHead('search') ? btn([ico('search', 17), h('span', { class: 'lbl' }, 'Search')], () => ctx.act.go('search'), { kind: 'find', aria: 'Search', title: 'Courses, assignments, files, bookmarks and notes' }) : null,
         ctx.settings.features.grades && !ctx.restricted && (shownHead('eye') || ctx.settings.grades.hidden) ? k.eye(ctx) : null,
@@ -351,9 +361,21 @@
 
   /** The parts that are on, in the places and the order the student gave them: [main column, side column, across the top]. */
   const named = (el, id) => { for (const x of [el].flat()) if (x && x.dataset && !x.dataset.panel) x.dataset.panel = id; return el; };
+  const parts = (ctx, k) => ({ schedule: () => nowPanel(ctx, k), progress: () => root.NexusViewsProgress.progressPanel(ctx, k), feedback: () => root.NexusViewsProgress.feedbackPanel(ctx, k), todo: () => todoPanel(ctx, k), week: () => weekPanel(ctx, k), grades: () => gradePanel(ctx, k), gpa: () => root.NexusViewsDashboard.gpaPanel(ctx, k) });
   function arranged(ctx, k, { courses }) {
-    const draw = { schedule: () => nowPanel(ctx, k), progress: () => root.NexusViewsProgress.progressPanel(ctx, k), feedback: () => root.NexusViewsProgress.feedbackPanel(ctx, k), todo: () => todoPanel(ctx, k), week: () => weekPanel(ctx, k), grades: () => gradePanel(ctx, k), gpa: () => root.NexusViewsDashboard.gpaPanel(ctx, k), courses };
+    const draw = { ...parts(ctx, k), courses };
     return root.NexusSettings.arrangement(ctx.settings).map((col) => col.map((id) => (id === 'courses' || on(ctx, id) ? named(draw[id](), id) : null)).flat().filter(Boolean));
+  }
+
+  /** What stands at the right of Home stands beside the other lists too, without what that page already says. */
+  const SAID = { courses: ['courses'], assignments: ['todo', 'week'], grades: ['grades', 'gpa'], search: [], library: [] };
+  function beside(ctx, view, body) {
+    if (!SAID[view]) return body;
+    const k = make(ctx.doc), { h, btn, ico } = k, s = ctx.settings, open = s.dashboard.bar, cols = root.NexusSettings.arrangement(s), fit = (id) => id !== 'courses' && !SAID[view].includes(id) && on(ctx, id);
+    const own = cols[1].filter(fit), ids = own.length ? own : ['progress', 'todo'].filter(fit), draw = parts(ctx, k), side = open ? ids.map((id) => named(draw[id](), id)).flat().filter(Boolean) : [];
+    if (!ids.length || (open && !side.length)) return body;
+    const say = open ? 'Hide the side column' : 'Show the side column';
+    return h('div', { class: 'withbar' + (open ? '' : ' shut'), 'data-nx-side': s.dashboard.side }, btn(ico('down', 17), () => ctx.act.settings({ dashboard: { bar: !open } }), { kind: 'quiet icon barfold', aria: say, title: say }), columns(h, [body], side, s.dashboard.flip));
   }
 
   /** Home: every part in the place the student gave it. */
@@ -388,5 +410,5 @@
     return true;
   }
 
-  root.NexusViewsToday = { columns, arranged, today, tick, header, topline, on, todoPanel, weekPanel, gradePanel, myTasks, nowPanel, openWork, whenText, workRow, finish, addDays, dateOf };
+  root.NexusViewsToday = { inkOf, beside, columns, arranged, today, tick, header, topline, on, todoPanel, weekPanel, gradePanel, myTasks, nowPanel, openWork, whenText, workRow, finish, addDays, dateOf };
 })(globalThis);

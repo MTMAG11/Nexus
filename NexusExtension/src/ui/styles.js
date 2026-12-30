@@ -163,7 +163,7 @@
 .nx .cimg.failed{display:none}
 .nx .cshade{position:absolute;inset:0;pointer-events:none}
 .nx .cover>*:not(.cimg):not(.cshade):not(.menubtn):not(.pinned),.nx .cheader .banner>*:not(.cimg):not(.cshade){position:relative}
-.nx .cover .menubtn,.nx .cover .pinned{position:absolute}
+.nx .cover .menubtn{position:absolute}
 .nx .modalback{position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center;z-index:2147483000;padding:16px}
 .nx .modal{background:var(--nx-surface);color:var(--nx-text);border-radius:calc(var(--rl) + 4px);box-shadow:0 24px 64px rgba(0,0,0,.4);width:min(860px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:18px 20px;display:flex;flex-direction:column;gap:14px;outline:0}
 .nx .covermodal{width:min(1160px,100%);height:min(860px,calc(100vh - 32px));overflow:hidden}
@@ -194,7 +194,7 @@
 .nx .ctasks a{color:var(--nx-text)}
 .nx .ctasks .done a{text-decoration:line-through;color:var(--nx-muted)}
 .nx .cdone summary{cursor:pointer;font-size:.85em;color:var(--nx-muted)}
-.nx .cover .pinned{position:absolute;top:10px;left:12px;background:rgba(0,0,0,.45);border-radius:var(--r);padding:2px 7px;font-size:.78em;z-index:1}
+.nx .cchips{position:absolute!important;top:9px;left:9px;right:52px;display:flex;gap:6px;align-items:center;z-index:1}.nx .cover .cchips .pinned{position:static;background:rgba(0,0,0,.45);border-radius:var(--r);padding:2px 7px;font-size:.78em;z-index:1}
 .nx .cbody{padding:9px 2px 0;flex:1;display:flex;flex-direction:column;gap:2px}
 .nx .cbody h3{font-size:1.08em;line-height:1.25;margin:0;text-wrap:pretty}.nx .cbody h3 a{color:var(--nx-text);text-decoration:none}.nx .cbody h3 a:hover{text-decoration:underline}
 .nx .cbody .next{font-size:.88em}
@@ -292,7 +292,7 @@
 .nx .sechead h2{display:flex;align-items:baseline;gap:8px}
 .nx .sechead .btn{padding:0 0 0 6px;font-size:.94em}.nx .sechead .btn.quiet:hover:not(:disabled){background:none;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
 .nx .count{font-family:var(--nx-font);font-size:.8em;font-weight:400;color:var(--nx-text-muted);font-variant-numeric:tabular-nums}
-.nx .today{--side:300px}.nx .today[data-nx-side=narrow]{--side:248px}.nx .today[data-nx-side=wide]{--side:390px}.nx .toprow{display:flex;flex-direction:column;gap:calc(28px*var(--s));margin-bottom:calc(32px*var(--s))}.nx .toprow .nowpanel,.nx .daycols .nowpanel{margin-bottom:0}.nx .bare{padding:40px 0;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.nx :is(.today,.withbar){--side:300px}.nx :is(.today,.withbar)[data-nx-side=narrow]{--side:248px}.nx :is(.today,.withbar)[data-nx-side=wide]{--side:390px}.nx .toprow{display:flex;flex-direction:column;gap:calc(28px*var(--s));margin-bottom:calc(32px*var(--s))}.nx .toprow .nowpanel,.nx .daycols .nowpanel{margin-bottom:0}.nx .bare{padding:40px 0;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
 .nx .daycols{display:grid;grid-template-columns:minmax(0,1fr) var(--side,300px);gap:calc(34px*var(--s)) calc(52px*var(--s));align-items:start}
 .nx .daycols.flip{grid-template-columns:var(--side,300px) minmax(0,1fr)}.nx .daycols.flip>.aside{order:-1}
 .nx .daycols.one{grid-template-columns:minmax(0,1fr)}
@@ -321,7 +321,7 @@
 .nx .rest small{color:var(--nx-text-muted);margin:0 6px;white-space:nowrap}.nx .rest i.gone{opacity:.45}.nx .rest{display:flex;gap:5px;align-items:center;height:20px;max-width:760px}.nx .rest i{flex:1;height:5px;border-radius:9px;background:var(--nx-line)}.nx .rest i.on{background:var(--nx-accent);height:11px}
 .nx .cicon{margin-right:6px}
 @media (max-width:1120px){.nx .daycols{gap:calc(28px*var(--s)) 34px;grid-template-columns:minmax(0,1fr) min(264px,var(--side,264px))}.nx .daycols.flip{grid-template-columns:min(264px,var(--side,264px)) minmax(0,1fr)}.nx .headacts .find{min-width:0}.nx .headacts .find .lbl{display:none}.nx .cgrid{--w:clamp(130px,calc(var(--nx-card-min,232px) - 72px),380px)}}
-@media (max-width:860px){.nx .daycols,.nx .daycols.flip{grid-template-columns:minmax(0,1fr)}.nx .daycols>.aside:has(.todo){order:-1}.nx .pagehead{flex-wrap:wrap}.nx .headsay{flex:1 0 100%}}
+@media (max-width:860px){.nx .daycols,.nx .daycols.flip{grid-template-columns:minmax(0,1fr)}.nx .today .daycols>.aside:has(.todo){order:-1}.nx .barfold{right:0}.nx .pagehead{flex-wrap:wrap}.nx .headsay{flex:1 0 100%}}
 @media (max-width:760px){.nx .shell:not(.nav-hidden){grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}.nx .shell:not(.nav-hidden) .side{position:sticky;top:0;margin:0;width:auto;height:auto;border-radius:0;flex-direction:row;justify-content:flex-start;padding:6px 10px;gap:2px;overflow:auto hidden}.nx .shell:not(.nav-hidden) .side :is(a,.navbtn){width:42px;padding:10px 0}.nx .shell:not(.nav-hidden) .side :is(a,.navbtn)>span:not(.ni):not(.dot){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.nx .shell:not(.nav-hidden) .brand{margin:0 8px 0 4px}.nx .shell:not(.nav-hidden) .brand>span:last-child{display:none}.nx .shell:not(.nav-hidden) .side .foot{margin:0 0 0 auto;padding:0;flex-direction:row}.nx .shell:not(.nav-hidden) .side .pins{flex-direction:row;margin:0;padding:0;border:0}
 .nx .main{padding:16px 18px 40px}.nx .dayline{flex-direction:column;gap:9px}.nx .dayline .blk{flex:none;display:flex;gap:10px;align-items:baseline;padding:1px 0 1px 15px}.nx .dayline .blk::before{top:2px;bottom:2px;right:auto;width:5px;height:auto}.nx .dayline .blk>b{flex:1}.nx .dayline .blk.past{display:none}.nx .dayline .nowmark{left:2.5px;top:var(--done)}.nx .dayline .blk.cur::before{background:linear-gradient(var(--c) var(--done),color-mix(in srgb,var(--c) 30%,var(--nx-bg)) var(--done))}}
 /* courses as a list: a small picture, the name, the grade */
@@ -409,8 +409,18 @@
 @media (hover:none){.nx .cover .menubtn{opacity:1}}
 .nx .ccard .next{display:flex;gap:8px;justify-content:space-between;color:var(--nx-text-muted)}.nx .ccard .next a,.nx .ccard .next .t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit;text-decoration:none}.nx .ccard .next a:hover{text-decoration:underline;color:var(--nx-text)}.nx .ccard .next .muted{flex:none}
 /* what you can do with a course shows when you reach for it */
-@media (hover:hover){.nx .today .cactions{position:absolute;left:6px;right:6px;top:calc(var(--nx-cover-h,132px) - 38px);margin:0;height:32px;justify-content:space-around;align-items:center;background:color-mix(in srgb,var(--nx-bg) 94%,transparent);border-radius:max(calc(min(var(--rl),18px) - 4px),0px);opacity:0;transform:translateY(5px);transition:opacity .16s,transform .22s cubic-bezier(.2,.8,.2,1)}
-.nx .today .cactions{flex-wrap:nowrap;gap:0}.nx .today .cactions a{color:var(--nx-text);padding:4px 5px}.nx .today .cactions svg{display:none}.nx .today .cactions a:hover{background:none;color:var(--nx-accent)}.nx .today .ccard:hover .cactions,.nx .today .ccard:focus-within .cactions{opacity:1;transform:none}}
+@media (hover:hover){.nx[data-nx-names=on] .today .cactions{position:absolute;left:6px;right:6px;top:calc(var(--nx-cover-h,132px) - 38px);margin:0;height:32px;justify-content:space-around;align-items:center;background:color-mix(in srgb,var(--nx-bg) 94%,transparent);border-radius:max(calc(min(var(--rl),18px) - 4px),0px);opacity:0;transform:translateY(5px);transition:opacity .16s,transform .22s cubic-bezier(.2,.8,.2,1)}
+.nx[data-nx-names=on] .today .ccard:hover .cactions,.nx[data-nx-names=on] .today .ccard:focus-within .cactions{opacity:1;transform:none}}
+/* A class is known by its color: its name, its tick, its count. What can be pressed looks it. */
+.nx .cgrid .cactions{flex-wrap:nowrap;gap:4px;margin:7px 0 0 -7px}.nx .cgrid .cactions a{position:relative;padding:6px 9px}.nx .cgrid .cactions a>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.nx .cgrid .cactions a:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 14%,transparent)}.nx .cgrid .cactions .ico{width:18px;height:18px;transition:scale .16s}.nx .cgrid .cactions a:hover .ico{scale:1.14}
+.nx .cactions .num{min-width:16px;height:16px;padding:0 4px;border-radius:9px;background:var(--ink);color:var(--nx-bg);font-size:.72rem;line-height:16px;text-align:center;font-weight:700}.nx .today .cactions .num{position:absolute;left:21px;top:0}
+.nx:not([data-nx-names=on]) .ccard .cbody h3,.nx:not([data-nx-names=on]) .ccard .cbody h3 a{color:var(--ink,var(--nx-text));font-weight:max(600,var(--nx-head-weight,600))}
+.nx .cover .gradepill{padding:3px 9px;border-radius:99px;background:#fff;color:#16161a;font-weight:700;font-size:.88em;text-decoration:none;box-shadow:0 1px 5px rgba(0,0,0,.28);transition:scale .16s}.nx .cover .gradepill:hover{color:#16161a;scale:1.07}
+.nx .ccard .next{align-items:center}.nx .ccard .next>a,.nx .ccard .next>.t{flex:1}.nx .ccard .next .tick{flex:none;width:16px;height:16px;margin:0;border-width:1.5px}.nx .ccard .next.clear{justify-content:flex-start;gap:5px;color:var(--ink)}
+.nx .today .ccard{transition:transform .2s cubic-bezier(.2,.8,.2,1)}@media (hover:hover) and (prefers-reduced-motion:no-preference){.nx .today .ccard:hover{transform:translateY(-3px)}}
+.nx .gpahero .check{align-self:center;white-space:nowrap}.nx.nx .check input.switch{width:36px;height:21px}.nx .gpacard .cover{background-color:var(--nx-raise);color:var(--nx-text);text-decoration:none;align-items:flex-start}.nx .gpacard .gpanum{font-family:var(--nx-head-font,var(--nx-font));font-size:clamp(34px,calc(var(--nx-cover-h,132px)*.36),64px);line-height:1;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}.nx.nx .today[data-nx-form=list] .gpanum{display:none}
+.nx .today .sechead h2,.nx .withbar .sechead h2{color:var(--nx-text);font-weight:max(600,var(--nx-head-weight,600))}.nx .pagehead h1{font-size:2.05em;font-weight:max(650,var(--nx-head-weight,650));letter-spacing:-.025em}.nx .pagehead .dateline{font-weight:600;color:var(--nx-accent);font-size:.95em}
+.nx :is(.btn.primary,.btn.addtask){box-shadow:inset 0 -3px 0 rgba(0,0,0,.2);font-weight:650;transition:transform .08s,filter .12s}.nx :is(.btn.primary,.btn.addtask):active:not(:disabled){transform:translateY(2px);box-shadow:inset 0 -1px 0 rgba(0,0,0,.2)}
 .nx .cover>.pic,.nx .cover .cimg canvas,.nx .cover .cimg img{transition:scale .8s cubic-bezier(.2,.7,.2,1)}@media (hover:hover){.nx .ccard:hover :is(.cover>.pic,.cimg canvas,.cimg img){scale:1.045}}
 .nx .pic{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 @media (prefers-reduced-motion:reduce){.nx *,.nx *::before,.nx *::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
@@ -437,6 +447,17 @@
 /* ---------- work, grades, calendar, settings */
 .nx .work .head{align-items:baseline;margin-bottom:14px}
 .nx .views{display:flex;flex-wrap:wrap;gap:2px;margin:0 0 14px -11px;align-items:center}
+.nx .fold{border-top:1px solid var(--nx-line)}.nx .folds>.fold:last-child,.nx .gradeRow .fold:last-child{border-bottom:0}.nx .folds{min-width:0}
+.nx .fold>summary{display:flex;align-items:center;gap:12px;min-height:calc(46px*var(--s));padding:6px 4px;cursor:pointer;list-style:none;border-radius:var(--r)}.nx .fold>summary::-webkit-details-marker,.nx .popmenu>summary::-webkit-details-marker{display:none}.nx .fold>summary:hover{background:var(--nx-raise)}
+.nx .fold>summary>.ftitle{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;font-weight:500;overflow-wrap:anywhere}.nx .fold>summary>.fnote{display:flex;align-items:center;gap:16px;color:var(--nx-text-muted);font-variant-numeric:tabular-nums}.nx .fnote b{color:var(--nx-text);font-weight:500;min-width:76px;text-align:right}
+.nx .fold>summary>.ico,.nx .rowfold .ico,.nx .work .grp>h3 .ico{flex:none;color:var(--nx-text-muted);transition:transform .16s}.nx .fold[open]>summary>.ico,.nx .rowfold[aria-expanded=true] .ico,.nx .work .grp>h3 [aria-expanded=true] .ico{transform:rotate(180deg)}
+.nx .fold>.fbody{padding:4px 4px calc(18px*var(--s))}.nx .cats .fold>.fbody{padding-left:16px}.nx .cats .fold>.fbody .list>li{padding:6px 0;border:0}.nx .gradeRow{display:block!important;padding:0!important}.nx .gradeRow>.fold{border:0}.nx .gradeRow .cats{margin:0 0 6px 20px}.nx .gradeRow>.fold>.fbody>.row{margin-left:24px}
+.nx .popmenu{position:relative}.nx .popmenu>summary{list-style:none}.nx .popmenu>.partpop{right:0;top:36px;width:240px;outline:0}
+.nx .coursegrade .pickcourse{font-size:1.1em;font-weight:500;field-sizing:content;max-width:min(100%,420px)}.nx .coursegrade>div>.big{display:flex;align-items:center;gap:8px;font-size:2.6em;line-height:1.15;font-weight:400}.nx .out .ico{transform:rotate(-45deg)}
+.nx .withbar{position:relative}.nx .withbar .maincol>*{max-width:none}.nx .barfold{position:absolute;right:-26px;top:3px;width:24px;height:28px;padding:0;color:var(--nx-text-muted);z-index:2}.nx .barfold .ico{transform:rotate(-90deg)}.nx .withbar.shut .barfold .ico{transform:rotate(90deg)}
+.nx .rowfold{flex:none;width:26px;height:22px;align-self:flex-start;display:grid;place-items:center;padding:0;border:0;border-radius:7px;background:none;color:inherit;cursor:pointer}.nx .rowfold:hover{background:var(--nx-line)}.nx .wrow:has(>.wmore){flex-wrap:wrap}.nx .wmore{flex:1 0 100%;display:flex;flex-direction:column;gap:9px;padding:4px 0 8px 32px}.nx .wmore p{margin:0;font-size:.94em}.nx .wmore textarea{width:100%;max-width:560px;resize:vertical}
+.nx .workbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 18px;margin-bottom:12px}.nx .workbar :is(.views,.filters){margin-bottom:0}.nx .workbar .filters{flex-wrap:nowrap;gap:6px}.nx .workbar .filters input{flex:0 1 130px;min-width:90px}.nx .workbar .filters select{max-width:128px}.nx .workbar .views button{padding:7px 9px}
+.nx .work .grp>h3 button{display:flex;align-items:center;gap:7px;padding:2px 0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}.nx .work .grp>h3 .n{opacity:.75;font-variant-numeric:tabular-nums}.nx .work .ledger .grp.shut{min-height:44px}
 .nx .views .n{color:color-mix(in srgb,var(--nx-text-muted) 78%,var(--nx-text));font-variant-numeric:tabular-nums;font-size:.9em}
 .nx .views select.moreviews{border:0;background:transparent;width:auto;field-sizing:content;flex:none;color:var(--nx-text-muted);padding:7px 6px}
 .nx .views select.moreviews.on{color:var(--nx-text);background:var(--nx-line)}
@@ -461,7 +482,7 @@
 .nx .gpafig .figure{font-size:3.2em;font-weight:300;line-height:1.05;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .nx .figure{font-size:4.6em;font-weight:300;line-height:1.05;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .nx .overview>ul.list{border-top:1px solid var(--nx-border);border-bottom:1px solid var(--nx-border);margin-bottom:12px}
-.nx .overview{max-width:880px}.nx .gradeRow{align-items:center!important}
+.nx .gradeRow{align-items:center!important}
 /* the dated list, the month and the course grades sit on the same surface as Home's panels */
 .nx .overview>ul.list{border-color:var(--nx-line)}
 .nx .work .ledger .grp:last-child,.nx .overview>ul.list>li:last-child{border-bottom:0}
@@ -678,12 +699,12 @@
 .nx[data-nx-names=on] .cgrid .cbody{position:absolute;left:8px;top:calc(var(--nx-cover-h,132px) - 8px);translate:0 -100%;max-width:calc(100% - 16px);padding:6px 11px 7px;background:var(--nx-bg);border-radius:max(calc(min(var(--rl),18px) - 4px),0px);transition:opacity .15s;flex:none}.nx[data-nx-names=on] .cgrid .cbody :is(.next,p,.row){display:none}
 @media (hover:hover){.nx[data-nx-names=on] .today .ccard:is(:hover,:focus-within) .cbody{opacity:0;pointer-events:none}}
 .nx[data-nx-names=boxed] .ccard{background:var(--nx-card,var(--nx-surface));border:var(--nx-border-w,1px) solid var(--nx-border);box-shadow:var(--shadow);overflow:hidden;transition:transform .16s,box-shadow .16s}.nx[data-nx-names=boxed] .ccard:hover{transform:translateY(-2px);box-shadow:0 10px 24px -14px rgba(0,0,0,.45)}
-.nx[data-nx-names=boxed] .ccard .cover{border-radius:0}.nx[data-nx-names=boxed] .ccard .cbody{padding:10px 13px 13px}.nx[data-nx-names=boxed] .ccard .cactions{margin-left:6px;margin-bottom:8px}.nx[data-nx-names=boxed] .today .cactions{margin:0}
+.nx[data-nx-names=boxed] .ccard .cover{border-radius:0}.nx[data-nx-names=boxed] .ccard .cbody{padding:10px 13px 13px}.nx[data-nx-names=boxed] .ccard .cactions{margin-left:6px;margin-bottom:8px}.nx[data-nx-names=boxed] .cgrid .cactions{margin:0 6px 7px}
 .nx[data-nx-cardshape=arch] .cgrid .cover{border-radius:50% 50% min(var(--rl),12px) min(var(--rl),12px)/78% 78% min(var(--rl),12px) min(var(--rl),12px)}.nx[data-nx-cardshape=arch][data-nx-names=boxed] .ccard{border-radius:min(calc(var(--nx-cover-h,132px)*.78),50%) min(calc(var(--nx-cover-h,132px)*.78),50%) 12px 12px}
-.nx[data-nx-cardshape=arch] .cover .menubtn{top:auto;bottom:8px}.nx[data-nx-cardshape=arch] .cover .pinned{left:50%;translate:-50%;top:14px}
+.nx[data-nx-cardshape=arch] .cover .menubtn{top:auto;bottom:8px}.nx[data-nx-cardshape=arch] .cover .cchips{left:50%;right:auto;translate:-50%;top:16px}
 .nx[data-nx-schedule=blocks] .dayline .blk{padding:12px 10px 9px;border-radius:var(--r);background:color-mix(in srgb,var(--c) 11%,var(--nx-bg));overflow:hidden}.nx[data-nx-schedule=blocks] .dayline .blk.plain{background:none;box-shadow:inset 0 0 0 1px var(--nx-line)}.nx[data-nx-schedule=blocks] .dayline .blk::before{height:4px;border-radius:0}.nx[data-nx-schedule=blocks] .dayline .blk.cur{background:linear-gradient(90deg,color-mix(in srgb,var(--c) 34%,var(--nx-bg)) var(--done),color-mix(in srgb,var(--c) 18%,var(--nx-bg)) var(--done))}.nx[data-nx-schedule=blocks] .dayline .nowmark{display:none}.nx[data-nx-schedule=blocks] .dayline .blk.past{opacity:.75}
 /* words on a strong picture get a page of their own to stand on */
-.nx[data-nx-backed='1'] :is(.pagehead,.nowpanel,.today .panel,.coursestrip,.cal,.work,.overview,.settings){background:color-mix(in srgb,var(--nx-bg) 88%,transparent);border-radius:max(var(--rl),8px);padding:14px 18px}
+.nx[data-nx-backed='1'] :is(.pagehead,.nowpanel,.today .panel,.withbar .panel,.coursestrip,.cal,.work,.overview,.settings){background:color-mix(in srgb,var(--nx-bg) 88%,transparent);border-radius:max(var(--rl),8px);padding:14px 18px}
 @media (max-width:760px){.nx[data-nx-schedule=blocks] .dayline .blk{padding:9px 12px 9px 15px}.nx[data-nx-schedule=blocks] .dayline .blk::before{width:4px;height:auto}}
 `;
 

@@ -120,8 +120,8 @@
     const how = ctx.settings.dashboard.cardDetail;
     if (how === 'tasks') return cardTasks(ctx, k, c);
     if (how === 'none') return null;
-    const r = nd.next; if (!r) return k.h('p', { class: 'next small muted' }, 'All clear');
-    return k.h('p', { class: 'next small' }, r.url ? k.h('a', { href: r.url, title: r.title }, r.title) : k.h('span', { class: 't' }, r.title), k.h('span', { class: 'muted' }, root.NexusViewsToday.whenText(ctx, r).replace(/^\w+, (?=\w{3} \d)/, '')));
+    const r = nd.next; if (!r) return k.h('p', { class: 'next small clear' }, k.ico('check', 14), 'All clear');
+    return k.h('p', { class: 'next small', style: { '--c': c.color } }, k.h('input', { type: 'checkbox', class: 'tick', checked: false, 'aria-label': `Mark "${r.title}" done`, title: 'Mark done, only in Nexus. This does not submit it.', on: { change: (e) => root.NexusViewsToday.finish(ctx, [r], e.target.checked, e.target) } }), r.url ? k.h('a', { href: r.url, title: r.title }, r.title) : k.h('span', { class: 't' }, r.title), k.h('span', { class: 'muted' }, root.NexusViewsToday.whenText(ctx, r).replace(/^\w+, (?=\w{3} \d)/, '')));
   }
   const editCover = (ctx, c, file) => root.NexusViewsCover.open(ctx, c, file);
 
@@ -160,7 +160,8 @@
       const film = root.NexusMedia.art(art), show = (go) => { cover.style.backgroundImage = `url("${root.NexusMedia.card(art, go)}")`; };
       if (cover && film && !film.pixel) root.NexusPicture.seat(cover, on, show); else if (cover) show(on);
     };
-    const card = h('article', { class: 'ccard', draggable: 'true', 'data-course': c.id, 'aria-label': c.name,
+    const pill = grade && grade.text !== '—' ? h('a', { class: 'gradepill' + (grade.derived ? ' derived' : '') + (grade.covered ? ' covered' : ''), href: hrefFor(ctx, 'grades', { courseId: c.id }), title: grade.title || 'Grade' }, grade.text) : null, listed = !manage && ctx.settings.dashboard.form === 'list';
+    const card = h('article', { class: 'ccard', draggable: 'true', style: { '--ink': root.NexusViewsToday.inkOf(ctx, c.color) }, 'data-course': c.id, 'aria-label': c.name,
       on: {
         // A finger does not point: iOS takes a touch that changes the page for pointing, and the press is lost.
         pointerenter: (e) => { if (e.pointerType !== 'touch' && !always) play(true); }, pointerleave: (e) => { if (e.pointerType !== 'touch' && !always) play(false); },
@@ -181,20 +182,20 @@
       } },
       h('div', { class: 'cover' + (c.cover ? ' img' : wears ? ' art' + ((root.NexusMedia.art(art) || {}).pixel ? ' px' : '') : ''), style: coverStyle(ctx, c), title: root.NexusViewsCover.note(c) || null },
         living ? h('div', { class: 'cimg', 'aria-hidden': 'true' }, root.NexusPicture.living(ctx, wears)) : root.NexusViewsCover.art(ctx, c, { card: true }),
-        c.pinned ? h('span', { class: 'pinned' }, 'Pinned') : null,
+        c.pinned || (pill && !listed) ? h('div', { class: 'cchips' }, listed ? null : pill, c.pinned ? h('span', { class: 'pinned' }, 'Pinned') : null) : null,
         h('button', { type: 'button', class: 'menubtn photobtn', title: 'Edit the cover picture', 'aria-label': 'Edit cover for ' + c.name, on: { click: () => editCover(ctx, c) } }, ico('camera', 18)),
         h('button', { type: 'button', class: 'menubtn', 'aria-label': 'Customize ' + c.name, 'aria-expanded': String(open), on: { click: () => { ctx.ui.cardMenu = open ? null : c.id; ctx.act.rerender(); } } }, ico('more', 18)),
         c.icon && !pictured ? h('span', { class: 'glyph', 'aria-hidden': 'true' }, c.icon) : null),
       h('div', { class: 'cbody' },
         h('div', { class: 'ctitle' }, h('h3', {}, c.icon && pictured ? h('span', { class: 'cicon', 'aria-hidden': 'true' }, c.icon) : null, mats ? h('a', { href: mats, title: c.name }, c.name) : c.name),
-          grade && grade.text !== '—' ? h('a', { class: 'gradepill' + (grade.derived ? ' derived' : '') + (grade.covered ? ' covered' : ''), href: hrefFor(ctx, 'grades', { courseId: c.id }), title: grade.title || 'Grade' }, grade.text) : null),
+          listed ? pill : null),
         c.nickname ? h('p', { class: 'small muted' }, 'Schoology: ' + c.original) : (c.section && ctx.settings.dashboard.showCodes ? h('p', { class: 'small muted' }, c.section) : null),
         manage ? h('p', { class: 'next small muted' }, nd.next ? `${nd.next.title} · ${dueLabel(nd.next.due)}` : 'Nothing due') : cardLine(ctx, k, c, nd),
-        nd.week > (manage ? 1 : 2) || nd.past ? h('div', { class: 'row' }, nd.week > (manage ? 1 : 2) ? badge(`${nd.week} due this week`) : null, nd.past ? badge(`${nd.past} past due`, 'bad') : null) : null),
+        nd.past ? h('div', { class: 'row' }, nd.past ? badge(`${nd.past} past due`, 'bad') : null) : null),
       open ? cardMenu(ctx, k, c, ids) : null,
       h('div', { class: 'cactions' },
         mats ? h('a', { href: mats, title: 'Course materials' }, ico('materials', 16), h('span', {}, 'Materials')) : null,
-        h('a', { href: hrefFor(ctx, 'assignments', { courseId: c.id, view: 'all' }), title: 'Assignments in this course' }, ico('assignments', 16), h('span', {}, 'Work')),
+        h('a', { href: hrefFor(ctx, 'assignments', { courseId: c.id, view: 'all' }), title: 'Assignments in this course' }, ico('assignments', 16), h('span', {}, 'Work'), nd.week ? h('b', { class: 'num', title: `${nd.week} due this week` }, String(nd.week)) : null),
         h('a', { href: hrefFor(ctx, 'grades', { courseId: c.id }), title: 'Grades for this course' }, ico('grades', 16), h('span', {}, 'Grades'))));
     if (art && always) root.NexusViewsCover.watch(ctx.doc, card.querySelector('.cover'), play);
     return card;
@@ -219,10 +220,23 @@
   // ---------- the home screen
   const hiddenList = (ctx, k, hidden) => (hidden.length ? k.h('details', { class: 'hiddenlist' }, k.h('summary', {}, `Hidden courses (${hidden.length})`), k.h('ul', { class: 'list' }, hidden.map((c) => k.h('li', {}, k.h('div', { class: 'grow' }, c.name), k.btn('Restore', () => ctx.act.op('setCourse', { id: c.id, patch: { hidden: false } })))))) : null);
 
+  /** The GPA as a card among the courses: one number on rings in the courses' own colors. */
+  function gpaCard(ctx, k) {
+    const { h } = k, list = ctx.courseViews.filter((c) => !c.hidden);
+    if (!ctx.settings.dashboard.gpaCard || !ctx.settings.features.grades || ctx.restricted || !list.length) return null;
+    const { cfg, calc } = root.NexusViewsGrades.gpaSummary(ctx, list), say = (n) => (ctx.settings.grades.hidden ? '•••' : n === null ? '—' : n.toFixed(2)), main = say(cfg.weighted ? calc.weighted : calc.unweighted);
+    const step = 43 / list.length, rings = list.map((c, i) => `${c.color} ${(9 + i * step).toFixed(1)}% ${(9 + (i + 0.72) * step).toFixed(1)}%, transparent ${(9 + (i + 0.72) * step).toFixed(1)}% ${(9 + (i + 1) * step).toFixed(1)}%`).join(',');
+    return h('article', { class: 'ccard gpacard', 'aria-label': 'GPA ' + main, title: `Calculated by Nexus from ${calc.counted} of ${calc.eligible} courses. Not an official GPA.` },
+      h('a', { class: 'cover', href: hrefFor(ctx, 'grades', { tab: 'gpa' }), 'aria-label': 'Open the GPA calculator', style: { '--nx-cover-h': ctx.settings.dashboard.coverHeight + 'px', 'background-image': `radial-gradient(circle at 100% 100%, transparent 9%, ${rings}, transparent 52%)` } }, h('b', { class: 'gpanum' }, main)),
+      h('div', { class: 'cbody' }, h('div', { class: 'ctitle' }, h('h3', {}, 'GPA'), ctx.settings.dashboard.form === 'list' ? h('span', { class: 'gradepill' }, main) : null), cfg.weighted ? h('p', { class: 'next small' }, `Unweighted ${say(calc.unweighted)}`) : null));
+  }
+
   function courseGrid(ctx, k, manage) {
     const visible = ctx.courseViews.filter((c) => !c.hidden);
     const ids = visible.map((c) => c.id);
-    return visible.length ? k.h('div', { class: 'cgrid', role: 'list' }, visible.map((c) => k.h('div', { role: 'listitem', style: { display: 'contents' } }, courseCard(ctx, k, c, ids, manage))))
+    const own = manage ? null : gpaCard(ctx, k), cell = (x) => k.h('div', { role: 'listitem', style: { display: 'contents' } }, x), cards = visible.map((c) => cell(courseCard(ctx, k, c, ids, manage)));
+    if (own) cards[ctx.settings.dashboard.gpaCard === 'first' ? 'unshift' : 'push'](cell(own));
+    return visible.length ? k.h('div', { class: 'cgrid', role: 'list' }, cards)
       : ctx.restricted ? null : k.empty(ctx.courses.length ? 'All courses are hidden. Restore them below.' : 'Your courses appear here after the first refresh. Open your Schoology home page, then press refresh.');
   }
 

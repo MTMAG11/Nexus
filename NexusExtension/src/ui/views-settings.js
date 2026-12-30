@@ -509,13 +509,25 @@
     return h('div', { class: 'stack' }, doneSync(ctx, k, (linked) => { extras.hidden = !linked; }), extras, advanced);
   }
 
+  /** The long panes as a list of names: each part opens where it stands, the first one already. */
+  const FOLDED = ['workspace', 'general', 'data', 'about'];
+  function shelve(ctx, k, tab, pane) {
+    [...pane.children].filter((el) => el.matches('.card,.panel')).forEach((el, i) => {
+      const head = el.firstElementChild, h2 = head && (head.matches('h2') ? head : head.matches('.sechead') ? head.querySelector('h2') : null); if (!h2) return;
+      const count = head.querySelector(':scope>.count'), note = count ? count.textContent : null; if (count) count.remove();
+      h2.remove(); if (!head.childElementCount) head.remove();
+      const fold = k.fold(ctx, 'set:' + tab + ':' + i, h2, [...el.childNodes], { open: !i, note, cls: 'setfold' }); Object.assign(fold.dataset, el.dataset); fold.querySelector('.fbody').classList.add('stack'); el.replaceWith(fold);
+    });
+    pane.classList.add('folds'); pane.classList.remove('stack'); return pane;
+  }
+
   function settings(ctx, params) {
     const k = make(ctx.doc); const { h, tabs } = k;
     const tab = (params && params.tab) || 'appearance';
     const panes = { workspace, devices: (c, kk) => root.NexusViewsService.devices(c, kk), schedule: (c, kk) => root.NexusViewsSchedule.pane(c, kk), general, appearance: (c, kk) => kk.h('div', { class: 'stack' }, kk.h('div', { class: 'card studiocall' }, kk.h('div', {}, kk.h('h2', {}, 'Customize'), kk.h('p', { class: 'small muted' }, 'Themes, colors, fonts, covers, layout and the side bar, tried on your own page.')), kk.btn('Open Studio', () => { root.NexusViewsMake.open(c); }, { kind: 'primary' })), root.NexusViewsLibrary.page(c, kk), togetherCard(c, kk), kk.h('details', { class: 'card advanced', open: c.ui.advanced ? true : null, on: { toggle: (e) => { if (e.target.classList.contains('advanced')) c.ui.advanced = e.target.open; } } }, kk.h('summary', {}, kk.h('h2', {}, 'Fine-tune')), kk.h('div', { class: 'stack' }, root.NexusViewsStudio.studio(c, kk), homeCard(c, kk), navCard(c, kk), cards(c, kk), pictures(c, kk), scheduleCard(c, kk)))), data, desk: (c, kk) => desk(c, kk), about };
     return h('div', { class: 'stack settings' }, h('div', { class: 'head' }, h('h1', {}, 'Settings')),
       tabs([['appearance', 'Appearance'], ['workspace', 'Workspace'], ['schedule', 'School schedule'], ['general', 'General'], ['data', 'Data and privacy'], ['desk', 'Nexus Desk'], ...(ctx.service || tab === 'devices' ? [['devices', 'Devices']] : []), ['about', 'About']], tab, (t) => ctx.act.go('settings', { tab: t }), 'Settings sections'),
-      h('div', {}, panes[tab](ctx, k)),
+      h('div', {}, FOLDED.includes(tab) ? shelve(ctx, k, tab, panes[tab](ctx, k)) : panes[tab](ctx, k)),
       tab === 'general' ? h('div', { class: 'settings-foot row' }, k.btn('Reset all settings', () => { if (ctx.act.confirm('Reset every setting to its default? Your notes and bookmarks are kept.')) ctx.act.resetSettings(); }, { kind: 'danger' })) : null);
   }
 
