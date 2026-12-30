@@ -1,5 +1,6 @@
 import SwiftUI
 import NexusCore
+import NexusArt
 
 struct TodayScreen: View {
     @Environment(MobileModel.self) private var model
@@ -20,8 +21,8 @@ struct TodayScreen: View {
                     ZoneQuestion()
                     if !model.asksForZone { BreakQuestion() }
                     if width == .regular {
-                        HStack(alignment: .top, spacing: 22) { DayLineView().frame(maxWidth: 400); VStack(alignment: .leading, spacing: 22) { lists(sections, groups, soon) }.frame(maxWidth: .infinity) }
-                    } else { DayLineView(); lists(sections, groups, soon) }
+                        HStack(alignment: .top, spacing: 22) { VStack(alignment: .leading, spacing: 22) { DayLineView(); WeekProgress() }.frame(maxWidth: 400); VStack(alignment: .leading, spacing: 22) { lists(sections, groups, soon) }.frame(maxWidth: .infinity) }
+                    } else { DayLineView(); lists(sections, groups, soon); WeekProgress() }
                 }
                 .padding(.horizontal, 16).padding(.bottom, 12).frame(maxWidth: 1100).frame(maxWidth: .infinity)
             }
@@ -52,6 +53,38 @@ struct TodayScreen: View {
         let due = (g[.today] ?? []).count + (g[.starred] ?? []).filter { $0.day == model.today }.count
         return [model.clock.text(model.today, .dateTime.month(.wide).day()), model.day.day.label, due > 0 ? "\(due) due today" : nil, model.travelling && !model.showsLocalTime ? "school time" : nil].compactMap { $0 }.joined(separator: " · ")
     }
+}
+
+/// The week's work as rings. Held, it can be put away; Settings brings it back.
+private struct WeekProgress: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    @Environment(\.dynamicTypeSize) private var type
+    var body: some View {
+        let p = WorkProgress.week(model.data, today: model.today, now: model.now, calendar: model.calendar, firstWeekday: Calendar.current.firstWeekday)
+        if p.total > 0, !DashboardLayout.hidden(model.data.preferences).contains(.progress) {
+            VStack(alignment: .leading, spacing: 8) {
+                SectionTitle(text: "This week").padding(.horizontal, 4)
+                Panel {
+                    let l = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(spacing: 20))
+                    l {
+                        ProgressRings(p, size: 132) { color($0) }
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(p.rings.prefix(8)) { r in
+                                Button { if let c = r.course { model.courseToOpen = c; model.tab = .courses } else { model.tab = .tasks } } label: {
+                                    HStack(spacing: 8) { Circle().fill(color(r)).frame(width: 8, height: 8); Text(r.name).lineLimit(1); Spacer(minLength: 4); Text("\(r.done)/\(r.total)").monospacedDigit().foregroundStyle(look.quiet) }.font(.subheadline).frame(minHeight: 30).contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityLabel("\(r.name), \(r.done) of \(r.total) done")
+                            }
+                        }
+                    }
+                }
+                .contextMenu { Button("Hide from Today", systemImage: "eye.slash") { model.change { DashboardLayout.setHidden(&$0.preferences, .progress, true) } } }
+            }
+            .accessibilityIdentifier("week-progress")
+        }
+    }
+    private func color(_ r: WorkProgress.Ring) -> Color { r.course == nil ? look.accent : look.course(r.colorHex) }
 }
 
 /// Scores that have just come in, each leading to its course's grades.

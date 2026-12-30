@@ -111,6 +111,6 @@
     wake();
   }
   function set(o) { if (o.motion) motion = o.motion === 'system' ? (quiet.matches ? 'off' : 'on') : o.motion === 'always' ? 'on' : o.motion === 'never' ? 'off' : o.motion; if (o.speed) speed = o.speed; if (o.paint) page = o.paint; wake(); }
-  root.NexusStage = { front, add: (id, s) => { sets[id] = s; }, sets, act, mount, drop, point, thumb, still, picture, adopt, canvas, rnd, set, wake, reduced: () => quiet.matches, playing: () => motion, shows: (el) => { const i = byEl.get(el); return !!i && plays(i) && seen.has(el) && !behind.has(i) && looked(document); },
+  root.NexusStage = { front, render, add: (id, s) => { sets[id] = s; }, sets, act, mount, drop, point, thumb, still, picture, adopt, canvas, rnd, set, wake, reduced: () => quiet.matches, playing: () => motion, shows: (el) => { const i = byEl.get(el); return !!i && plays(i) && seen.has(el) && !behind.has(i) && looked(document); },
     stats: () => ({ cost: +cost.toFixed(2), half, running, playing: showing().length, draws: Math.round(showing().reduce((n, i) => n + 32 / every(i), 0)), kept: made.size, mb: Math.round(held / 1e6) }) };
 })(globalThis);

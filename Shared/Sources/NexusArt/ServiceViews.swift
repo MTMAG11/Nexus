@@ -71,6 +71,15 @@ public extension View {
     }
 }
 
+/// What everybody should know now, such as sync being slow for an hour. Nothing nearly always.
+struct ServiceNotices: View {
+    var product: String
+    @State private var all: [ServiceNotice] = []
+    var body: some View {
+        Section { ForEach(all) { n in Label { VStack(alignment: .leading, spacing: 2) { Text(n.title); if !n.text.isEmpty { Text(n.text).font(.footnote).foregroundStyle(.secondary) } } } icon: { Image(systemName: n.level == "info" ? "info.circle" : "exclamationmark.triangle") } } }
+            .task { if let s = ServicePlace.service { all = (try? await ServiceNotice.now(at: s, product: product == "mac" ? "desk" : ["iphone", "ipad"].contains(product) ? "mobile" : product)) ?? [] } }
+    }
+}
 /// The parts of a form for the Nexus account: nothing yet, or the devices in it.
 public struct AccountSections: View {
     var door: AccountDoor, cards: AccountCards
@@ -86,7 +95,7 @@ public struct AccountSections: View {
     @State private var switching: (() -> Void)?
     private enum Ask: Identifiable { case remove(NexusAccount.Member), renew, leave, erase; var id: String { switch self { case .remove(let m): m.id; case .renew: "renew"; case .leave: "leave"; case .erase: "erase" } } }
     public init(_ door: AccountDoor, cards: AccountCards) { self.door = door; self.cards = cards }
-    public var body: some View { if let a = door.account { inside(a) } else { outside } }
+    public var body: some View { ServiceNotices(product: door.kind); if let a = door.account { inside(a) } else { outside } }
     private func run(_ work: @escaping () async throws -> Void) { problem = nil; busy = true; Task { do { try await work() } catch { problem = ServicePlace.say(error) }; busy = false } }
 
     @ViewBuilder private var outside: some View {
@@ -239,6 +248,7 @@ public struct FeedbackForm: View {
     public init(_ note: Feedback, home: URL) { _note = State(initialValue: note); self.home = home }
     public var body: some View {
         Form {
+            ServiceNotices(product: note.product)
             Section {
                 Picker("About", selection: $note.kind) { ForEach(Feedback.Kind.allCases) { Text($0.title).tag($0) } }
                 TextField("What happened, or what would you like?", text: $note.text, axis: .vertical).lineLimit(4...12).focused($writing).accessibilityIdentifier("feedback-text")

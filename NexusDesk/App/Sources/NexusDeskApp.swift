@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         openedAtLogin = (e?.eventID == kAEOpenApplication && e?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem) || CommandLine.arguments.contains("--as-login-item")
     }
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Task { await DeskUpdates.shared.begin(AppPaths.root) }
         guard openedAtLogin, Self.opensQuietly else { return }
         // Its first window has to appear once, since that starts the sync; hiding the app takes it and the focus away again.
         NSApp.hide(nil)
@@ -85,6 +86,7 @@ struct NexusDeskApp: App {
                     Button("New Assignment") { model.newAssignment() }.keyboardShortcut("a", modifiers: [.command, .shift])
                     Button("Quick Capture") { model.showQuickCapture() }.keyboardShortcut("k", modifiers: [.command, .shift])
                 }
+                CommandGroup(after: .appInfo) { UpdatesItem() }
                 CommandGroup(replacing: .help) { Button(ServicePlace.service == nil ? "Report a Problem…" : "Send Feedback…") { model.showReport = true } }
                 CommandMenu("Go") {
                     Button("Search…") { model.showSearch = true }.keyboardShortcut("k")
@@ -167,3 +169,12 @@ private struct Unpictured: NSViewRepresentable {
     func updateNSView(_ v: NSView, context: Context) {}
 }
 extension View { func unpictured() -> some View { background(Unpictured().frame(width: 0, height: 0).accessibilityHidden(true)) } }
+
+/// "Check for Updates…" under the app's own menu, once there is somewhere to ask. The question once a day starts here too.
+private struct UpdatesItem: View {
+    @Environment(\.openSettings) private var openSettings
+    @AppStorage("settingsTab") private var tab = SettingsView.Tab.general
+    var body: some View {
+        if DeskUpdates.shared.isOpen { Button(DeskUpdates.shared.release.map { "Update to \($0.version)…" } ?? "Check for Updates…") { tab = .general; openSettings(); Task { await DeskUpdates.shared.look() } } }
+    }
+}

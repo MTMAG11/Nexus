@@ -32,10 +32,16 @@ Type: filesandordirs; Name: "{app}\Extension"
 Name: "{userprograms}\Nexus"; Filename: "{app}\Nexus.exe"; AppUserModelID: "Nexus.Student"
 [Run]
 Filename: "{app}\Nexus.exe"; Description: "Open Nexus"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Nexus.exe"; Flags: nowait; Check: Again
 [UninstallRun]
 Filename: "{app}\Nexus.exe"; Parameters: "--quit"; RunOnceId: "quit"; Flags: runhidden
 Filename: "{app}\Nexus.exe"; Parameters: "--leave"; RunOnceId: "leave"; Flags: runhidden
 [Code]
+{ An update started from Nexus opens it again. }
+function Again: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:AGAIN|0}') = '1');
+end;
 { A Nexus that is open, perhaps only beside the clock, is asked to end: it finishes what it was writing. }
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var R: Integer;

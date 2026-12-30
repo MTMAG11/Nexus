@@ -7,6 +7,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.nexus.student.BuildConfig
 import app.nexus.student.core.Core
 import app.nexus.student.core.J
 import app.nexus.student.core.Refused
@@ -74,7 +75,9 @@ class Nexus(private val app: Application) : AndroidViewModel(app) {
     private suspend fun share() { try { if (ask("sharing").flag("on")) { ask("sharing.now"); refresh() } } catch (_: Refused) { } }
 
     /** While the app is in front: the minute turns, and other devices may have left something. */
-    suspend fun live() { SchoolWeb.sweep(app); if (school?.flag("due") == true) readSchool(); share(); while (true) { delay(15_000); val before = revision; refresh(); try { if (ask("sharing.look").flag("news")) share() } catch (_: Refused) { }; if (revision != before) Background.changed(app) } }
+    /** Once a day at most, and only when there is a service. What is found stands in Settings. */
+    private suspend fun lookForUpdate() { val me = arrayOf<Pair<String, Any?>>("build" to BuildConfig.VERSION_CODE, "system" to android.os.Build.VERSION.RELEASE); try { val u = ask("updates", *me); if (u.flag("open") && u.flag("due")) ask("updates.check", *me) } catch (_: Refused) { } }
+    suspend fun live() { SchoolWeb.sweep(app); lookForUpdate(); if (school?.flag("due") == true) readSchool(); share(); while (true) { delay(15_000); val before = revision; refresh(); try { if (ask("sharing.look").flag("news")) share() } catch (_: Refused) { }; if (revision != before) Background.changed(app) } }
 
     // MARK: Schoology
 

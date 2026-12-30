@@ -14,8 +14,8 @@
     studio: { name: 'Studio shapes', art: ['still-life', 'silk', 'cut-paper', 'arcade', 'pendulums', 'zen-garden'], then: ['horizon', 'garden'] },
     woodblock: { name: 'Floating world', art: ['red-fuji', 'night-rain', 'evening-snow', 'moon-bridge', 'whirlpools', 'white-sails', 'storm-below', 'sudden-shower'], then: ['horizon', 'garden'] },
   };
-  /** Living collections (core/live.js). Kept apart from the families every product has (Contracts/worlds.json), since only the browser draws them. */
-  const LIVE = Object.fromEntries(Object.entries((root.NexusLive || { SETS: {} }).SETS).map(([set, s]) => [set, { name: s.name, art: Object.keys(s.scenes).map((x) => `live-${set}-${x}`) }]));
+  /** Living collections (core/live.js): the browser draws them, the apps carry films of them (Artwork/living.py). The night garden goes by its own name, since Gardens is a family too. */
+  const LIVE = Object.fromEntries(Object.entries((root.NexusLive || { SETS: {} }).SETS).map(([set, s]) => [set === 'garden' ? 'nocturne' : set, { name: s.name, art: Object.keys(s.scenes).map((x) => `live-${set}-${x}`), also: s.also || [] }]));
   const has = (name) => typeof name === 'string' && (Object.prototype.hasOwnProperty.call(COVERS, name) || Object.prototype.hasOwnProperty.call(LIVE, name));
   const pic = (n) => (n.startsWith('live-') ? n : 'art-' + n);
   const WEARS = { neon: 'after-hours neon-alley data-core wet-glass signal-tower', pixel: 'sky-islands crystal-cave side-scroller dungeon retro', space: 'event-horizon ringed-giant ice-moon star-nursery midnight lights-out nexus-dark',
@@ -26,7 +26,7 @@
   const familyOf = (theme) => (has(theme.covers) ? theme.covers : OF.get(theme.id) || (theme.base === 'dark' ? 'space' : 'horizon'));
   /** Every picture of a family in the order it is handed out, each once. */
   function pictures(set) {
-    if (LIVE[set]) { const l = Object.values(LIVE), at = l.indexOf(LIVE[set]); const other = ((root.NexusLive.SETS[set] || {}).also || []).flatMap((c) => l[at].art.map((n) => n + '-' + c)); return [...l[at].art, ...other, ...l.slice(at + 1).concat(l.slice(0, at)).flatMap((s) => s.art)]; }
+    if (LIVE[set]) { const l = Object.values(LIVE), at = l.indexOf(LIVE[set]); const other = LIVE[set].also.flatMap((c) => l[at].art.map((n) => n + '-' + c)); return [...l[at].art, ...other, ...l.slice(at + 1).concat(l.slice(0, at)).flatMap((s) => s.art)]; }
     const out = [], seen = new Set(), go = (name) => { if (seen.has(name) || !COVERS[name]) return; seen.add(name); out.push(...COVERS[name].art); };
     go(set); for (const n of COVERS[set].then) go(n); for (const n of Object.keys(COVERS)) go(n);
     return [...new Set(out)];

@@ -93,12 +93,14 @@
     }
 
     const builtin = await (await fetch('../../Contracts/builtin-themes.json')).json();
-    check('shared: Contracts/builtin-themes.json is exactly the built-in themes (run the generator when a theme changes)', canon(builtin) === canon(NexusThemes.BUILTIN.filter((t) => !NexusWorlds.LIVE[t.covers])));      // living themes are the browser's own for now
+    check('shared: Contracts/builtin-themes.json is exactly the built-in themes (run the generator when a theme changes)', canon(builtin) === canon(NexusThemes.BUILTIN));
     {
       const worlds = await (await fetch('../../Contracts/worlds.json')).json(), W = NexusWorlds;
-      check('worlds: the families are the contract’s, and every picture in them is packed', canon(worlds.families) === canon(W.COVERS) && Object.values(W.COVERS).every((f) => f.art.every((n) => NexusMedia.art('art-' + n))));
-      check('worlds: every built-in theme wears its contract family', canon(Object.fromEntries(NexusThemes.BUILTIN.filter((t) => !W.LIVE[t.covers]).map((t) => [t.id, W.familyOf(t)]))) === canon(worlds.wears));
+      check('worlds: the families are the contract’s, and every picture in them is packed', canon(worlds.families) === canon(W.COVERS) && canon(worlds.living) === canon(Object.fromEntries(Object.entries(W.LIVE).map(([k, f]) => [k, { name: f.name, art: f.art }]))) && Object.values(W.COVERS).every((f) => f.art.every((n) => NexusMedia.art('art-' + n))));
+      check('worlds: every built-in theme wears its contract family', canon(Object.fromEntries(NexusThemes.BUILTIN.map((t) => [t.id, W.familyOf(t)]))) === canon(worlds.wears));
       for (const x of worlds.examples) check('worlds: the contract example for ' + x.theme, canon(W.dress(NexusThemes.builtin(x.theme), x.courses, x.taken)) === canon(x.covers));
+      check('worlds: the night garden has a name of its own, so Gardens hands out gardens', W.pictures('garden')[0] === 'lily-pond' && W.pictures('nocturne')[0] === 'live-garden-mushrooms' && W.familyOf(NexusThemes.builtin('nocturne')) === 'nocturne');
+      check('worlds: a theme saved while the two shared a name keeps the night garden', NexusThemes.validate({ format: 'nexus-theme', version: 2, name: 'x', covers: 'garden', paint: 'plum' }).theme.covers === 'nocturne' && NexusThemes.validate({ format: 'nexus-theme', version: 2, name: 'x', covers: 'garden' }).theme.covers === 'garden');
       const ids = Array.from({ length: 14 }, (_, i) => 'c' + i);
       check('worlds: fourteen courses, no picture twice, in every theme', NexusThemes.BUILTIN.filter((t) => new Set(Object.values(W.dress(t, ids))).size !== 14).map((t) => t.id).join() === '');
       check('worlds: no built-in theme brings a background picture by itself', NexusThemes.BUILTIN.every((t) => !t.background.enabled || t.background.kind === 'gradient'));

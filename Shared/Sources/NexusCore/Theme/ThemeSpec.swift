@@ -92,7 +92,7 @@ public enum Themes {
     public static let fallback = "nexus-light"
 
     /// The theme to draw: the saved preset or built-in, then what was chosen everywhere (accent, density, text size), then the
-    /// changes made on this theme. Same order as the extension's `NexusThemes.resolve`. `systemIsDark` resolves "system".
+    /// changes made on this theme. A theme this version does not have is not swapped for a light one at night. Same order as the extension's `NexusThemes.resolve`. `systemIsDark` resolves "system".
     public static func resolve(look: LookState?, presets: [ThemePreset], systemIsDark: Bool) -> ThemeSpec {
         let wanted = look?.theme ?? "system"
         let custom = presets.filter { $0.deletedAt == nil }.compactMap { p -> ThemeSpec? in
@@ -102,7 +102,7 @@ public enum Themes {
             return (try? JSONDecoder().decode(ThemeSpec.self, from: data))?.clamped()
         }
         let all = builtin + custom
-        let id = wanted == "system" ? (systemIsDark ? "nexus-dark" : "nexus-light") : wanted
+        let id = wanted == "system" || !all.contains { $0.id == wanted } ? (systemIsDark ? "nexus-dark" : "nexus-light") : wanted
         var t = all.first { $0.id == id } ?? builtin.first ?? all[0]
         if let a = look?.accent, a.range(of: "^#[0-9a-fA-F]{6}$", options: .regularExpression) != nil { t.colors["accent"] = a.lowercased() }
         if let d = look?.density, ["compact", "comfortable", "spacious"].contains(d) { t.density = d }

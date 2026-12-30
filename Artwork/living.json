@@ -1,0 +1,318 @@
+{
+ "collections": [
+  [
+   "popup",
+   "Pop-up"
+  ],
+  [
+   "nocturne",
+   "Nocturne"
+  ],
+  [
+   "marble",
+   "Marbled"
+  ],
+  [
+   "glass",
+   "Stained glass"
+  ],
+  [
+   "chart",
+   "Observatory"
+  ],
+  [
+   "print",
+   "Overprint"
+  ]
+ ],
+ "art": [
+  [
+   "live-popup-harbour",
+   "Harbour",
+   "popup",
+   "sea lighthouse boat ocean calm"
+  ],
+  [
+   "live-popup-balloons",
+   "Balloons",
+   "popup",
+   "sky travel morning clouds happy"
+  ],
+  [
+   "live-popup-whale",
+   "Whale",
+   "popup",
+   "ocean sea deep blue animal calm"
+  ],
+  [
+   "live-popup-viaduct",
+   "Night train",
+   "popup",
+   "train travel mountains bridge journey"
+  ],
+  [
+   "live-popup-planets",
+   "Planets",
+   "popup",
+   "space stars night solar system orbit"
+  ],
+  [
+   "live-popup-rooftops",
+   "Rooftops",
+   "popup",
+   "city town evening cat window cozy"
+  ],
+  [
+   "live-popup-jungle",
+   "Jungle",
+   "popup",
+   "leaves plants toucan bird tropical green"
+  ],
+  [
+   "live-popup-peaks",
+   "Cable car",
+   "popup",
+   "mountains snow winter trees ski"
+  ],
+  [
+   "live-garden-mushrooms",
+   "Toadstools",
+   "nocturne",
+   "mushroom forest cottage red"
+  ],
+  [
+   "live-garden-moonflower",
+   "Moonflower",
+   "nocturne",
+   "flowers white vine bloom"
+  ],
+  [
+   "live-garden-moth",
+   "Luna moth",
+   "nocturne",
+   "moth butterfly night insect wings"
+  ],
+  [
+   "live-garden-moon",
+   "Moonrise",
+   "nocturne",
+   "moon owl branch sky stars"
+  ],
+  [
+   "live-garden-poppies",
+   "Poppies",
+   "nocturne",
+   "flowers red poppy wind"
+  ],
+  [
+   "live-garden-ferns",
+   "Fireflies",
+   "nocturne",
+   "fireflies fern green light"
+  ],
+  [
+   "live-garden-foxgloves",
+   "Foxgloves",
+   "nocturne",
+   "flowers pink bells bee"
+  ],
+  [
+   "live-garden-pond",
+   "Water lily",
+   "nocturne",
+   "water lily pond koi fish"
+  ],
+  [
+   "live-marble-peacock",
+   "Peacock comb",
+   "marble",
+   "marble paper swirl feather"
+  ],
+  [
+   "live-marble-curl",
+   "French curl",
+   "marble",
+   "marble spiral swirl"
+  ],
+  [
+   "live-marble-nonpareil",
+   "Nonpareil",
+   "marble",
+   "marble comb fine classic"
+  ],
+  [
+   "live-marble-stone",
+   "Stone",
+   "marble",
+   "marble pebble drops"
+  ],
+  [
+   "live-marble-bouquet",
+   "Bouquet",
+   "marble",
+   "marble fan shell scallop"
+  ],
+  [
+   "live-marble-water",
+   "Ink on water",
+   "marble",
+   "marble rings suminagashi calm"
+  ],
+  [
+   "live-marble-chevron",
+   "Chevron",
+   "marble",
+   "marble zigzag feather"
+  ],
+  [
+   "live-marble-wave",
+   "Spanish wave",
+   "marble",
+   "marble ripple folds"
+  ],
+  [
+   "live-glass-rose",
+   "Rose window",
+   "glass",
+   "cathedral round pattern"
+  ],
+  [
+   "live-glass-koi",
+   "Two koi",
+   "glass",
+   "fish water pond animal"
+  ],
+  [
+   "live-glass-dawn",
+   "First light",
+   "glass",
+   "sunrise hills river morning"
+  ],
+  [
+   "live-glass-dragonfly",
+   "Dragonfly",
+   "glass",
+   "insect wings reeds"
+  ],
+  [
+   "live-glass-tulips",
+   "Tulips",
+   "glass",
+   "flowers spring garden"
+  ],
+  [
+   "live-glass-sail",
+   "Night sail",
+   "glass",
+   "boat ocean moon waves"
+  ],
+  [
+   "live-glass-ginkgo",
+   "Ginkgo",
+   "glass",
+   "leaves autumn branch gold"
+  ],
+  [
+   "live-glass-feathers",
+   "Peacock",
+   "glass",
+   "feathers bird pattern"
+  ],
+  [
+   "live-chart-orrery",
+   "Orrery",
+   "chart",
+   "planets solar system brass"
+  ],
+  [
+   "live-chart-phases",
+   "Moon dial",
+   "chart",
+   "moon phases month"
+  ],
+  [
+   "live-chart-astrolabe",
+   "Astrolabe",
+   "chart",
+   "instrument clock brass"
+  ],
+  [
+   "live-chart-stars",
+   "Star chart",
+   "chart",
+   "constellations night sky"
+  ],
+  [
+   "live-chart-armillary",
+   "Armillary",
+   "chart",
+   "sphere globe rings"
+  ],
+  [
+   "live-chart-sun",
+   "Brass sun",
+   "chart",
+   "sun rays gold"
+  ],
+  [
+   "live-chart-comet",
+   "Comet",
+   "chart",
+   "space tail night"
+  ],
+  [
+   "live-chart-eclipse",
+   "Eclipse",
+   "chart",
+   "sun moon corona"
+  ],
+  [
+   "live-print-tiles",
+   "Quarter turns",
+   "print",
+   "geometric pattern shapes"
+  ],
+  [
+   "live-print-meadow",
+   "Meadow",
+   "print",
+   "flowers sun garden"
+  ],
+  [
+   "live-print-flock",
+   "Flock",
+   "print",
+   "birds sky sun"
+  ],
+  [
+   "live-print-citrus",
+   "Citrus",
+   "print",
+   "orange lemon fruit slices"
+  ],
+  [
+   "live-print-arches",
+   "Arches",
+   "print",
+   "rainbow geometric shapes"
+  ],
+  [
+   "live-print-mobile",
+   "Mobile",
+   "print",
+   "hanging sculpture balance"
+  ],
+  [
+   "live-print-dusk",
+   "Palm beach",
+   "print",
+   "sunset sea palm waves"
+  ],
+  [
+   "live-print-ripple",
+   "Halftone",
+   "print",
+   "dots circles pattern"
+  ]
+ ]
+}

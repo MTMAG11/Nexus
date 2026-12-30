@@ -1,0 +1,27 @@
+import SwiftUI
+import NexusCore
+
+/// A ring for each course, one inside the other, filled as its work for the week is finished, with the whole in the middle. It moves once when a count changes.
+public struct ProgressRings: View {
+    var progress: WorkProgress, size: Double, color: (WorkProgress.Ring) -> Color
+    @Environment(\.accessibilityReduceMotion) private var still
+    public init(_ progress: WorkProgress, size: Double, color: @escaping (WorkProgress.Ring) -> Color) { self.progress = progress; self.size = size; self.color = color }
+    public var body: some View {
+        // However many courses there are, the numbers in the middle keep their room.
+        let n = Double(max(1, progress.rings.count)), step = min(size * 0.062, size * 0.235 / n), wide = min(size * 0.042, step * 0.68)
+        ZStack {
+            if progress.rings.isEmpty { Circle().inset(by: wide / 2).stroke(.quaternary, lineWidth: wide) }
+            ForEach(Array(progress.rings.enumerated()), id: \.element.id) { i, r in
+                let c = color(r), inset = wide / 2 + Double(i) * step
+                Circle().inset(by: inset).stroke(c.opacity(0.24), lineWidth: wide)
+                Circle().inset(by: inset).trim(from: 0, to: r.part).stroke(c, style: StrokeStyle(lineWidth: wide, lineCap: .round)).rotationEffect(.degrees(-90)).opacity(r.done == 0 ? 0 : 1)
+            }
+            VStack(spacing: 0) {
+                Text("\(progress.percent)%").font(.system(size: size * 0.155, weight: .bold)).contentTransition(.numericText())
+                Text("\(progress.done)/\(progress.total)").font(.system(size: size * 0.085, weight: .medium))
+            }.monospacedDigit()
+        }
+        .frame(width: size, height: size).animation(still ? nil : .timingCurve(0.3, 0.9, 0.3, 1, duration: 0.9), value: progress)
+        .accessibilityElement(children: .ignore).accessibilityLabel("Progress this week").accessibilityValue("\(progress.done) of \(progress.total) done" + (progress.words.isEmpty ? "" : ". " + progress.words))
+    }
+}

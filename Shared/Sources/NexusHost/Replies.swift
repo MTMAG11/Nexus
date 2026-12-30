@@ -220,7 +220,7 @@ extension Engine {
         let p = data.preferences
         return answer(["zone": zone.identifier, "zoneName": ZoneBook.find(zone.identifier)?.short(now) ?? zone.identifier, "zoneGuessed": p.schoolTimeZoneGuessed == true || p.schoolTimeZone == nil, "notifications": p.notificationsEnabled,
                        "notifyAssignments": p.notifyAssignments, "notifyTasks": p.notifyTasks, "notifyEvents": p.notifyEvents, "notifyClasses": p.notifyClasses ?? false, "leadHours": p.leadHours, "eventLeadMinutes": p.eventLeadMinutes,
-                       "morningHour": p.morningHour, "quietFrom": p.quietFrom, "quietUntil": p.quietUntil, "completeWhenSubmitted": p.completeWhenSubmitted ?? false,
+                       "morningHour": p.morningHour, "quietFrom": p.quietFrom, "quietUntil": p.quietUntil, "completeWhenSubmitted": p.completeWhenSubmitted ?? false, "progress": !DashboardLayout.hidden(p).contains(.progress),
                        "daysOff": SchoolDays.ahead(data, from: today, zone: zone).map { s in ["name": s.name, "from": s.start.description, "words": span(s.start, s.end), "ids": s.exceptions.map(\.uuidString)] as Answer },
                        "accounts": book.accounts.map(accountView), "version": Self.version])
     }
@@ -239,6 +239,7 @@ extension Engine {
             case "morningHour": d.preferences.morningHour = min(23, max(0, n ?? 8))
             case "quiet": d.preferences.quietFrom = q.int("from"); d.preferences.quietUntil = q.int("until")
             case "completeWhenSubmitted": d.preferences.completeWhenSubmitted = f
+            case "progress": DashboardLayout.setHidden(&d.preferences, .progress, !f)
             default: throw StoreError("There is no such setting.")
             }
         }

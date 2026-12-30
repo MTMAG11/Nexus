@@ -60,8 +60,14 @@ extension Engine {
         let from = now.timeIntervalSince1970 * 1000 - 3 * 86_400_000
         let new = courses.flatMap { c in (grade(c)?.changes ?? []).filter { $0.at > from && $0.at <= now.timeIntervalSince1970 * 1000 }.map { (c, $0) } }.sorted { $0.1.at > $1.1.at }
         return answer(["title": weekday(today), "facts": [text(today, .dateTime.month(.wide).day()), day.day.label, dueToday > 0 ? "\(dueToday) due today" : nil].compactMap { $0 }.joined(separator: " · "),
-                       "line": line(), "lists": lists, "nothing": nothing, "empty": work.isEmpty,
+                       "line": line(), "progress": progress(), "lists": lists, "nothing": nothing, "empty": work.isEmpty,
                        "grades": new.prefix(4).map { c, g in answer(["course": c.id.uuidString, "name": name(c), "color": ink(c.colorHex), "title": g.n, "from": g.from.isEmpty ? nil : g.from, "to": g.to]) }])
+    }
+    /// The week's work as rings; nothing when none is due or the student put it away.
+    func progress() -> Answer? {
+        guard !DashboardLayout.hidden(data.preferences).contains(.progress) else { return nil }
+        let p = WorkProgress.week(data, today: today, now: now, calendar: calendar, firstWeekday: weekStart); guard p.total > 0 else { return nil }
+        return answer(["done": p.done, "total": p.total, "percent": p.percent, "words": p.words, "rings": p.rings.map { r in answer(["name": r.name, "color": r.course == nil ? nil : ink(r.colorHex), "done": r.done, "total": r.total, "part": r.part, "course": r.course?.uuidString]) }])
     }
     /// The Day Line: classes and the student's own events from morning to evening.
     private func line() -> Answer {

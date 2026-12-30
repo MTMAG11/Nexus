@@ -29,14 +29,16 @@ public struct ArtFocus: Equatable, Sendable {
 
 public extension ThemeSpec {
     /// The artwork a theme is made with, if it is one of those. Whether it is also shown behind the pages is the student's choice (`background.enabled`).
-    var art: ArtItem? { background.kind == "library" ? ArtLibrary.find(background.media) : nil }
+    var art: ArtItem? { background.kind == "library" ? ArtLibrary.find(background.media) : Worlds.living.first { $0.id == covers }.flatMap { ArtLibrary.find($0.art.first) } }
 }
 
 public extension ArtLibrary {
     /// By library id: `art-neon-alley`, with or without `lib:`.
     static func find(_ ref: String?) -> ArtItem? {
         guard let ref else { return nil }; let id = ref.hasPrefix("lib:") ? String(ref.dropFirst(4)) : ref
-        return byID[id]
+        if let known = byID[id] { return known }
+        // A living picture in colours of its own (`live-popup-whale-bluehour`): the film there is of it.
+        let p = id.split(separator: "-"); return p.count == 4 && p[0] == "live" ? byID[p[0...2].joined(separator: "-")] : nil
     }
     private static let byID = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
     static func collectionName(_ id: String) -> String { collections.first { $0.id == id }?.name ?? "" }

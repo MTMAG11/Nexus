@@ -165,7 +165,7 @@ THEMES = dict(p.split(':') for p in """nexus-light:daylight nexus-dark:nexus mid
  paper:pencil lights-out:ink pastel:jelly y2k:jelly glass:aurora blueprint:outline brutalist:ink neon-alley:neon after-hours:neon data-core:circuit wet-glass:skyline signal-tower:skyline sky-islands:rainbow
  crystal-cave:flask side-scroller:pixel-mushroom dungeon:pixel-sword event-horizon:eclipse ringed-giant:saturn ice-moon:moon star-nursery:rocket understory:monstera hanami:blossom dahlia:tulip
  meadow:sunflower chrome:outline vector-hills:sunset desktop-95:floppy mixtape:cassette rainy-sill:monstera hearth:maple knit:snowflake lanterns:sunrise cloud-sea:sun ridgelines:maple
- northern-lake:aurora last-dune:cactus cut-paper:confetti arcade:handheld silk:tulip zen-garden:blossom red-fuji:sunrise moon-bridge:moon""".split())
+ northern-lake:aurora last-dune:cactus cut-paper:confetti arcade:handheld silk:tulip zen-garden:blossom red-fuji:sunrise moon-bridge:moon popup:confetti nocturne:moon marbled:pencil stained:tulip observatory:saturn overprint:jelly""".split())
 SHELVES = ['Classic', 'School', 'Mono', 'Colorful', 'Retro', 'Pixel', 'Cyberpunk', 'Botanical', 'Cosmic', 'Seasonal']
 def swift():
     ids = [i['id'] for i in ICONS]; assert len(ids) == len(set(ids)) and set(THEMES.values()) <= set(ids) and {i['shelf'] for i in ICONS} == set(SHELVES)

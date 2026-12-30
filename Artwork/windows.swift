@@ -9,7 +9,7 @@ func film(_ a: URL, _ b: URL) async throws {
     let asset = AVURLAsset(url: a), track = try await asset.loadTracks(withMediaType: .video)[0], size = try await track.load(.naturalSize); try? fm.removeItem(at: b)
     let r = try AVAssetReader(asset: asset), o = AVAssetReaderTrackOutput(track: track, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange]); r.add(o)
     let w = try AVAssetWriter(outputURL: b, fileType: .mp4); w.shouldOptimizeForNetworkUse = true
-    let i = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: Int(size.width), AVVideoHeightKey: Int(size.height), AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 520_000, AVVideoProfileLevelKey: AVVideoProfileLevelH264MainAutoLevel, AVVideoMaxKeyFrameIntervalKey: 240]]); w.add(i)
+    let i = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: Int(size.width), AVVideoHeightKey: Int(size.height), AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: b.lastPathComponent.hasPrefix("live-") ? 270_000 : 520_000, AVVideoProfileLevelKey: AVVideoProfileLevelH264MainAutoLevel, AVVideoMaxKeyFrameIntervalKey: 240]]); w.add(i)
     r.startReading(); w.startWriting(); w.startSession(atSourceTime: .zero)
     while let s = o.copyNextSampleBuffer() { while !i.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(2)) }; i.append(s) }
     i.markAsFinished(); await w.finishWriting(); guard w.status == .completed else { throw w.error! }
@@ -17,7 +17,7 @@ func film(_ a: URL, _ b: URL) async throws {
 var n = 0
 for case let u as URL in fm.enumerator(at: from, includingPropertiesForKeys: nil)! {
     let name = u.deletingPathExtension().lastPathComponent
-    if u.pathExtension == "avif", name.hasSuffix("-still") || name.hasSuffix("-wide") { let b = to.appendingPathComponent(name + ".jpg"); if date(b) < date(u) { jpeg(u, b, name.hasSuffix("-wide") ? 0.66 : 0.78); n += 1 } }
+    if u.pathExtension == "avif", name.hasSuffix("-still") || name.hasSuffix("-wide") { let b = to.appendingPathComponent(name + ".jpg"); if date(b) < date(u) { jpeg(u, b, name.hasPrefix("live-") ? 0.6 : name.hasSuffix("-wide") ? 0.66 : 0.78); n += 1 } }
     if u.pathExtension == "mp4" { let b = to.appendingPathComponent(name + ".mp4"); if date(b) < date(u) { try await film(u, b); n += 1 } }
 }
 print("\(n) files written")

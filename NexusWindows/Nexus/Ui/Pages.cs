@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
@@ -31,7 +32,28 @@ static partial class Pages
         if (stops.Length > 0) all.Children.Add(DayBand(stops));
         if (t.Has("nothing")) all.Children.Add(Nothing(t.Text("nothing"), t.Flag("empty") ? "Add a task, or connect another device in Settings." : null));
         var right = Sections(later).ToList(); if (t.List("grades") is { Length: > 0 } g) right.Add(Down(0, Head("New grades"), Panel(Down(0, g.Select(Grade).ToArray()))));
+        if (t.Obj("progress") is { } p) right.Insert(0, Down(0, Head("This week"), Panel(Cols("Auto,*", new Rings(p), Down(0, p.List("rings").Take(7).Select(Ring).ToArray()).At(18, 0, 0, 0)), new Thickness(16, 14))));
         all.Children.Add(Beside(Sections(near).ToList(), right)); return all;
+    }
+    static IBrush RingInk(J r) => r.Has("color") ? Look.Brush(r.Text("color")) : L.Accent;
+    static Control Ring(J r) => new Tap(L, Cols("Auto,*,Auto", new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Background = RingInk(r), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) }, Text(r.Text("name"), 13), Small($"{r.Int("done")}/{r.Int("total")}")), () => { if (r.Maybe("course") is { } c) Shell.Into(Course(c)); else Shell.Go(Tasks); }, $"{r.Text("name")}, {r.Int("done")} of {r.Int("total")} done") { Padding = new Thickness(6, 4) };
+    /// <summary>A ring for each course, one inside the other, filled as its work for the week is finished.</summary>
+    sealed class Rings : Control
+    {
+        readonly J[] rings; readonly string big, small;
+        public Rings(J p) { rings = p.List("rings"); big = p.Int("percent") + "%"; small = $"{p.Int("done")}/{p.Int("total")}"; Width = Height = 132; VerticalAlignment = VerticalAlignment.Top; AutomationProperties.SetName(this, $"{p.Int("done")} of {p.Int("total")} done this week. {p.Text("words")}"); ToolTip.SetTip(this, p.Text("words")); }
+        public override void Render(DrawingContext c)
+        {
+            double size = Width, step = Math.Min(size * .062, size * .235 / Math.Max(1, rings.Length)), wide = Math.Min(size * .042, step * .68), mid = size / 2;
+            for (var i = 0; i < rings.Length; i++)
+            {
+                var ink = RingInk(rings[i]); double r = mid - wide / 2 - i * step, part = Math.Clamp(rings[i].Num("part"), 0, 1); c.DrawEllipse(null, new Pen(Look.Fade(ink, .24), wide), new Point(mid, mid), r, r); if (part <= 0) continue;
+                var pen = new Pen(ink, wide, lineCap: PenLineCap.Round); if (part >= 1) { c.DrawEllipse(null, pen, new Point(mid, mid), r, r); continue; }
+                var end = part * 2 * Math.PI - Math.PI / 2; var g = new StreamGeometry(); using (var s = g.Open()) { s.BeginFigure(new Point(mid, mid - r), false); s.ArcTo(new Point(mid + r * Math.Cos(end), mid + r * Math.Sin(end)), new Size(r, r), 0, part > .5, SweepDirection.Clockwise); s.EndFigure(false); } c.DrawGeometry(null, pen, g);
+            }
+            void Say(string t, double at, double y, FontWeight w) { var f = new FormattedText(t, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(FontFamily.Default, weight: w), at, L.Ink); c.DrawText(f, new Point(mid - f.Width / 2, y)); }
+            Say(big, 21, mid - 20, FontWeight.Bold); Say(small, 12, mid + 5, FontWeight.Medium);
+        }
     }
     /// <summary>What is on now, large over its picture, and under it the whole day to scale: a lesson twice as long is twice as wide, and a free hour is a gap.</summary>
     static Control DayBand(J[] stops)

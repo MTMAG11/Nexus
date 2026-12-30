@@ -1,11 +1,59 @@
-// Made by Artwork/pack.py from Artwork/catalog.json. Change that, not this.
+// Made by Artwork/pack.py from Artwork/catalog.json and living.json. Change those, not this.
 
-/// One picture of the library: `lib:art-<name>` on a course.
-public struct ArtItem: Identifiable, Hashable, Sendable { public var name: String, title: String, collection: String, tags: String; public var id: String { "art-" + name }; public var isPixel: Bool { collection == "pixel" } }
+/// One picture of the library: `lib:art-<name>` on a course, or `lib:live-<set>-<scene>` for a film of a living one.
+public struct ArtItem: Identifiable, Hashable, Sendable { public var name: String, title: String, collection: String, tags: String; public var id: String { Self.id(name) }; public static func id(_ name: String) -> String { name.hasPrefix("live-") ? name : "art-" + name }; public var isPixel: Bool { collection == "pixel" } }
 
 public enum ArtLibrary {
-    public static let collections: [(id: String, name: String)] = [("afterhours", "After Hours"), ("cyberpunk", "Cyberpunk"), ("pixel", "Pixel Worlds"), ("cosmic", "Cosmic"), ("botanical", "Botanical"), ("retro", "Retro Computing"), ("cozy", "Cozy"), ("atmospheric", "Atmospheric"), ("minimal", "Minimal Studio"), ("woodblock", "Floating World")]
+    public static let collections: [(id: String, name: String)] = [("popup", "Pop-up"), ("nocturne", "Nocturne"), ("marble", "Marbled"), ("glass", "Stained glass"), ("chart", "Observatory"), ("print", "Overprint"), ("afterhours", "After Hours"), ("cyberpunk", "Cyberpunk"), ("pixel", "Pixel Worlds"), ("cosmic", "Cosmic"), ("botanical", "Botanical"), ("retro", "Retro Computing"), ("cozy", "Cozy"), ("atmospheric", "Atmospheric"), ("minimal", "Minimal Studio"), ("woodblock", "Floating World")]
     public static let all: [ArtItem] = [
+        ArtItem(name: "live-popup-harbour", title: "Harbour", collection: "popup", tags: "sea lighthouse boat ocean calm"),
+        ArtItem(name: "live-popup-balloons", title: "Balloons", collection: "popup", tags: "sky travel morning clouds happy"),
+        ArtItem(name: "live-popup-whale", title: "Whale", collection: "popup", tags: "ocean sea deep blue animal calm"),
+        ArtItem(name: "live-popup-viaduct", title: "Night train", collection: "popup", tags: "train travel mountains bridge journey"),
+        ArtItem(name: "live-popup-planets", title: "Planets", collection: "popup", tags: "space stars night solar system orbit"),
+        ArtItem(name: "live-popup-rooftops", title: "Rooftops", collection: "popup", tags: "city town evening cat window cozy"),
+        ArtItem(name: "live-popup-jungle", title: "Jungle", collection: "popup", tags: "leaves plants toucan bird tropical green"),
+        ArtItem(name: "live-popup-peaks", title: "Cable car", collection: "popup", tags: "mountains snow winter trees ski"),
+        ArtItem(name: "live-garden-mushrooms", title: "Toadstools", collection: "nocturne", tags: "mushroom forest cottage red"),
+        ArtItem(name: "live-garden-moonflower", title: "Moonflower", collection: "nocturne", tags: "flowers white vine bloom"),
+        ArtItem(name: "live-garden-moth", title: "Luna moth", collection: "nocturne", tags: "moth butterfly night insect wings"),
+        ArtItem(name: "live-garden-moon", title: "Moonrise", collection: "nocturne", tags: "moon owl branch sky stars"),
+        ArtItem(name: "live-garden-poppies", title: "Poppies", collection: "nocturne", tags: "flowers red poppy wind"),
+        ArtItem(name: "live-garden-ferns", title: "Fireflies", collection: "nocturne", tags: "fireflies fern green light"),
+        ArtItem(name: "live-garden-foxgloves", title: "Foxgloves", collection: "nocturne", tags: "flowers pink bells bee"),
+        ArtItem(name: "live-garden-pond", title: "Water lily", collection: "nocturne", tags: "water lily pond koi fish"),
+        ArtItem(name: "live-marble-peacock", title: "Peacock comb", collection: "marble", tags: "marble paper swirl feather"),
+        ArtItem(name: "live-marble-curl", title: "French curl", collection: "marble", tags: "marble spiral swirl"),
+        ArtItem(name: "live-marble-nonpareil", title: "Nonpareil", collection: "marble", tags: "marble comb fine classic"),
+        ArtItem(name: "live-marble-stone", title: "Stone", collection: "marble", tags: "marble pebble drops"),
+        ArtItem(name: "live-marble-bouquet", title: "Bouquet", collection: "marble", tags: "marble fan shell scallop"),
+        ArtItem(name: "live-marble-water", title: "Ink on water", collection: "marble", tags: "marble rings suminagashi calm"),
+        ArtItem(name: "live-marble-chevron", title: "Chevron", collection: "marble", tags: "marble zigzag feather"),
+        ArtItem(name: "live-marble-wave", title: "Spanish wave", collection: "marble", tags: "marble ripple folds"),
+        ArtItem(name: "live-glass-rose", title: "Rose window", collection: "glass", tags: "cathedral round pattern"),
+        ArtItem(name: "live-glass-koi", title: "Two koi", collection: "glass", tags: "fish water pond animal"),
+        ArtItem(name: "live-glass-dawn", title: "First light", collection: "glass", tags: "sunrise hills river morning"),
+        ArtItem(name: "live-glass-dragonfly", title: "Dragonfly", collection: "glass", tags: "insect wings reeds"),
+        ArtItem(name: "live-glass-tulips", title: "Tulips", collection: "glass", tags: "flowers spring garden"),
+        ArtItem(name: "live-glass-sail", title: "Night sail", collection: "glass", tags: "boat ocean moon waves"),
+        ArtItem(name: "live-glass-ginkgo", title: "Ginkgo", collection: "glass", tags: "leaves autumn branch gold"),
+        ArtItem(name: "live-glass-feathers", title: "Peacock", collection: "glass", tags: "feathers bird pattern"),
+        ArtItem(name: "live-chart-orrery", title: "Orrery", collection: "chart", tags: "planets solar system brass"),
+        ArtItem(name: "live-chart-phases", title: "Moon dial", collection: "chart", tags: "moon phases month"),
+        ArtItem(name: "live-chart-astrolabe", title: "Astrolabe", collection: "chart", tags: "instrument clock brass"),
+        ArtItem(name: "live-chart-stars", title: "Star chart", collection: "chart", tags: "constellations night sky"),
+        ArtItem(name: "live-chart-armillary", title: "Armillary", collection: "chart", tags: "sphere globe rings"),
+        ArtItem(name: "live-chart-sun", title: "Brass sun", collection: "chart", tags: "sun rays gold"),
+        ArtItem(name: "live-chart-comet", title: "Comet", collection: "chart", tags: "space tail night"),
+        ArtItem(name: "live-chart-eclipse", title: "Eclipse", collection: "chart", tags: "sun moon corona"),
+        ArtItem(name: "live-print-tiles", title: "Quarter turns", collection: "print", tags: "geometric pattern shapes"),
+        ArtItem(name: "live-print-meadow", title: "Meadow", collection: "print", tags: "flowers sun garden"),
+        ArtItem(name: "live-print-flock", title: "Flock", collection: "print", tags: "birds sky sun"),
+        ArtItem(name: "live-print-citrus", title: "Citrus", collection: "print", tags: "orange lemon fruit slices"),
+        ArtItem(name: "live-print-arches", title: "Arches", collection: "print", tags: "rainbow geometric shapes"),
+        ArtItem(name: "live-print-mobile", title: "Mobile", collection: "print", tags: "hanging sculpture balance"),
+        ArtItem(name: "live-print-dusk", title: "Palm beach", collection: "print", tags: "sunset sea palm waves"),
+        ArtItem(name: "live-print-ripple", title: "Halftone", collection: "print", tags: "dots circles pattern"),
         ArtItem(name: "noodle-bar", title: "Noodle bar", collection: "afterhours", tags: "rain night city food lanterns street pixel neon"),
         ArtItem(name: "rooftop", title: "Rooftop", collection: "afterhours", tags: "moon city cat headphones night pixel neon"),
         ArtItem(name: "last-train", title: "Last train", collection: "afterhours", tags: "rain railway station city umbrella pixel neon"),

@@ -104,6 +104,8 @@ Object.assign(handlers, {
   async nxFeedback({ action, item, id }, sender) {
     const base = await NexusService.base(area), mine = async () => (await area.get(FEEDBACK))[FEEDBACK] || [], keep = (l) => area.set({ [FEEDBACK]: l.slice(0, 40) });
     if (action === 'list') return { ok: true, open: !!base, items: sender.tab && !(sender.url || '').startsWith(chrome.runtime.getURL('')) ? [] : (await mine()).map(({ receipt, ...x }) => x) };
+    // What the people who make Nexus want everybody to know. Asked only where somebody would look for it.
+    if (action === 'notices') { try { const r = base ? await NexusService.call(base, '/v1/status') : {}; return { ok: true, items: (r.notices || []).filter((n) => !n.products.length || n.products.includes('extension')).map((n) => ({ title: words(n.title, 120), text: words(n.text, 600) })) }; } catch (_) { return { ok: true, items: [] }; } }
     if (!base) return { ok: false, error: 'Feedback cannot be sent from here yet.' };
     try {
       if (action === 'send') {

@@ -122,6 +122,7 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var general: some View {
+        UpdateSection()
         SwiftUI.Section("Quick capture") {
             Toggle("Global shortcut ⌃⌥Space", isOn: Binding(get: { model.data.preferences.quickCaptureEnabled }, set: { on in
                 model.edit { $0.preferences.quickCaptureEnabled = on }

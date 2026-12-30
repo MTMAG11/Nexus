@@ -12,6 +12,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,11 +33,32 @@ import app.nexus.student.core.J
     val lists: LazyListScope.() -> Unit = {
         if (t.has("nothing")) item { Nothing(t.text("nothing"), if (t.flag("empty") && n.school?.flag("signedIn") != true) "Add a task, or connect Schoology." else "") { if (t.flag("empty") && n.school?.flag("signedIn") != true) Button({ n.open(Place.SignIn(false)) }) { Text("Connect Schoology") } } }
         for (s in t.list("lists")) { item { Head(s.text("title"), s.int("count"), danger = s.text("kind") == "overdue") }; item { Panel { for (w in s.list("items")) key(w.text("ref")) { WorkRow(w, n) }; if (s.int("count") > s.list("items").size) TextButton({ n.go(Tab.Tasks) }, Modifier.padding(start = 8.dp)) { Text("All ${s.int("count")}") } } } }
+        t.obj("progress")?.let { p -> item { Head("This week") }; item { Panel { WeekRings(p, n) } } }
         val g = t.list("grades"); if (g.isNotEmpty()) { item { Head("New grades") }; item { Panel { for (x in g) GradeRow(x) { n.open(Place.Course(x.text("course"))) } } } }
         item { Spacer(Modifier.height(96.dp)) }
     }
     if (wide) Row { LazyColumn(Modifier.weight(1f)) { top(); if (stops.isNotEmpty()) { item { Head("Your day") }; item { Panel { for (s in stops) StopRow(s, n) } } }; item { Spacer(Modifier.height(96.dp)) } }; LazyColumn(Modifier.weight(1.1f).padding(top = 52.dp)) { lists() } }
     else LazyColumn(Modifier.fillMaxSize()) { top(); if (stops.isNotEmpty()) item { DayLine(stops, n) }; lists() }
+}
+
+/** A ring for each course, one inside the other, filled as its work for the week is finished. */
+@Composable private fun WeekRings(p: J, n: Nexus) {
+    val l = LocalLook.current; val rings = p.list("rings"); val ink = { r: J -> if (r.has("color")) hex(r.text("color")) else l.accent }
+    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(132.dp).semantics(mergeDescendants = true) { contentDescription = "${p.int("done")} of ${p.int("total")} done this week. ${p.text("words")}" }, contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                val step = minOf(size.width * .062f, size.width * .235f / maxOf(1, rings.size)); val wide = minOf(size.width * .042f, step * .68f)
+                rings.forEachIndexed { i, r -> val at = wide / 2 + i * step; val box = androidx.compose.ui.geometry.Size(size.width - 2 * at, size.height - 2 * at); val stroke = androidx.compose.ui.graphics.drawscope.Stroke(wide, cap = androidx.compose.ui.graphics.StrokeCap.Round); val o = androidx.compose.ui.geometry.Offset(at, at)
+                    drawArc(ink(r).copy(alpha = .24f), 0f, 360f, false, o, box, style = stroke); if (r.num("part") > 0) drawArc(ink(r), -90f, (r.num("part") * 360).toFloat(), false, o, box, style = stroke) }
+            }
+            Column(Modifier.clearAndSetSemantics {}, horizontalAlignment = Alignment.CenterHorizontally) { Text("${p.int("percent")}%", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Small("${p.int("done")}/${p.int("total")}", l.ink) }
+        }
+        Column(Modifier.padding(start = 16.dp).weight(1f)) {
+            for (r in rings.take(8)) Row(Modifier.fillMaxWidth().clip(l.controlShape).clickable { if (r.has("course")) n.open(Place.Course(r.text("course"))) }.heightIn(min = 32.dp).padding(horizontal = 4.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(8.dp).background(ink(r), androidx.compose.foundation.shape.CircleShape)); Text(r.text("name"), Modifier.padding(horizontal = 8.dp).weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis); Small("${r.int("done")}/${r.int("total")}")
+            }
+        }
+    }
 }
 
 /** The class that is on, or the next one: its picture, and how long. */

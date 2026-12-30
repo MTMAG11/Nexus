@@ -1,5 +1,5 @@
 {
- "about": "Which pictures a world’s courses wear when none was chosen (NexusExtension/src/core/worlds.js, Shared Worlds.swift). Both products run the examples.",
+ "about": "Which pictures a world’s courses wear when none was chosen (NexusExtension/src/core/worlds.js, Shared Worlds.swift). Both products run the examples. The living ones are drawn by the browser and are films in the apps.",
  "families": {
   "neon": {
    "name": "Neon city",
@@ -144,10 +144,92 @@
    ]
   }
  },
+ "living": {
+  "popup": {
+   "name": "Pop-up",
+   "art": [
+    "live-popup-harbour",
+    "live-popup-balloons",
+    "live-popup-whale",
+    "live-popup-viaduct",
+    "live-popup-planets",
+    "live-popup-rooftops",
+    "live-popup-jungle",
+    "live-popup-peaks"
+   ]
+  },
+  "nocturne": {
+   "name": "Nocturne",
+   "art": [
+    "live-garden-mushrooms",
+    "live-garden-moonflower",
+    "live-garden-moth",
+    "live-garden-moon",
+    "live-garden-poppies",
+    "live-garden-ferns",
+    "live-garden-foxgloves",
+    "live-garden-pond"
+   ]
+  },
+  "marble": {
+   "name": "Marbled",
+   "art": [
+    "live-marble-peacock",
+    "live-marble-curl",
+    "live-marble-nonpareil",
+    "live-marble-stone",
+    "live-marble-bouquet",
+    "live-marble-water",
+    "live-marble-chevron",
+    "live-marble-wave"
+   ]
+  },
+  "glass": {
+   "name": "Stained glass",
+   "art": [
+    "live-glass-rose",
+    "live-glass-koi",
+    "live-glass-dawn",
+    "live-glass-dragonfly",
+    "live-glass-tulips",
+    "live-glass-sail",
+    "live-glass-ginkgo",
+    "live-glass-feathers"
+   ]
+  },
+  "chart": {
+   "name": "Observatory",
+   "art": [
+    "live-chart-orrery",
+    "live-chart-phases",
+    "live-chart-astrolabe",
+    "live-chart-stars",
+    "live-chart-armillary",
+    "live-chart-sun",
+    "live-chart-comet",
+    "live-chart-eclipse"
+   ]
+  },
+  "print": {
+   "name": "Overprint",
+   "art": [
+    "live-print-tiles",
+    "live-print-meadow",
+    "live-print-flock",
+    "live-print-citrus",
+    "live-print-arches",
+    "live-print-mobile",
+    "live-print-dusk",
+    "live-print-ripple"
+   ]
+  }
+ },
  "wears": {
   "nexus-light": "horizon",
   "nexus-dark": "space",
   "after-hours": "neon",
+  "red-fuji": "woodblock",
+  "moon-bridge": "woodblock",
   "midnight": "space",
   "rose": "garden",
   "forest": "garden",
@@ -162,6 +244,12 @@
   "glass": "horizon",
   "blueprint": "retro",
   "brutalist": "studio",
+  "popup": "popup",
+  "nocturne": "nocturne",
+  "marbled": "marble",
+  "stained": "glass",
+  "observatory": "chart",
+  "overprint": "print",
   "neon-alley": "neon",
   "data-core": "neon",
   "wet-glass": "neon",
@@ -193,9 +281,7 @@
   "cut-paper": "studio",
   "arcade": "studio",
   "silk": "studio",
-  "zen-garden": "studio",
-  "red-fuji": "woodblock",
-  "moon-bridge": "woodblock"
+  "zen-garden": "studio"
  },
  "examples": [
   {
@@ -282,6 +368,60 @@
     "11": "art-moon-bridge",
     "12": "art-red-fuji",
     "13": "art-night-rain"
+   }
+  },
+  {
+   "theme": "hanami",
+   "courses": [
+    "101",
+    "102",
+    "9",
+    "55"
+   ],
+   "taken": [
+    "art-spiral"
+   ],
+   "covers": {
+    "9": "art-cathedral-wood",
+    "55": "art-meadow",
+    "101": "art-hanami",
+    "102": "art-lily-pond"
+   }
+  },
+  {
+   "theme": "nocturne",
+   "courses": [
+    "101",
+    "102",
+    "9",
+    "55"
+   ],
+   "taken": [
+    "art-spiral"
+   ],
+   "covers": {
+    "9": "live-garden-moon",
+    "55": "live-garden-moth",
+    "101": "live-garden-mushrooms",
+    "102": "live-garden-moonflower"
+   }
+  },
+  {
+   "theme": "popup",
+   "courses": [
+    "101",
+    "102",
+    "9",
+    "55"
+   ],
+   "taken": [
+    "art-spiral"
+   ],
+   "covers": {
+    "9": "live-popup-viaduct",
+    "55": "live-popup-whale",
+    "101": "live-popup-harbour",
+    "102": "live-popup-balloons"
    }
   }
  ]

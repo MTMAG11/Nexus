@@ -211,7 +211,7 @@ extension SettingsView {
         #endif
         @ViewBuilder private var setup: some View {
             SwiftUI.Section("Join devices that share already") {
-                TextField("Setup code", text: $typed, prompt: Text("Paste it from the other device")).font(.system(.body, design: .monospaced))
+                LabeledContent("Setup code") { TextField("Setup code", text: $typed, prompt: Text("Paste it from the other device")).labelsHidden().multilineTextAlignment(.trailing).font(.system(.body, design: .monospaced)) }
                 LabeledContent("The folder they use") { HStack { Button("Use My Server…") { asking = true }; Button("Choose the Same Folder…") { join() } }.disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty) }
                     .sheet(isPresented: $asking) { ServerCard { s in try await sync.start(s, code: SetupCode(text: typed), model: model); typed = "" } }
                 Hint("On an iPhone: Settings, Other devices, Add a device. On a Mac: Settings, Other Devices, Set Up an iPhone.")

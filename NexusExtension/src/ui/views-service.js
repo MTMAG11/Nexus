@@ -17,6 +17,11 @@
   const random = (n) => crypto.getRandomValues(new Uint8Array(n));
   const busy = async (b, work) => { b.disabled = true; try { return await work(); } finally { b.disabled = false; } };
 
+  /** What everybody should know now, such as sync being slow for an hour. Empty nearly always. */
+  function notices(ctx, k) {
+    const at = k.h('div', { class: 'stack', role: 'status', hidden: true }); ask(ctx, 'nxFeedback', { action: 'notices' }).then((r) => { const l = (r && r.items) || []; at.hidden = !l.length; U.setChildren(at, l.map((n) => k.h('p', { class: 'notice small' }, k.h('b', {}, n.title), n.text ? ' ' + n.text : ''))); }); return at;
+  }
+
   // ---------- your devices
   /** A code to keep. It is shown once: Nexus does not have it afterwards. */
   function codeBox(ctx, k, code, done) {
@@ -35,7 +40,7 @@
     const draw = async () => {
       s = await go('status'); if (!s.ok || (!s.open && !s.signedIn)) { U.setChildren(pane, U.kids([h('div', { class: 'card stack' }, h('h2', {}, 'Your devices'), h('p', { class: 'small' }, 'Nexus accounts are not open yet. Until then, Nexus Desk keeps this browser and your other devices the same.'))])); return; }
       const st = s.state || {}; if (st.state === 'removed' && !s.signedIn) say.textContent = 'This browser was taken off the account on another device. Everything in it stayed.';
-      U.setChildren(pane, U.kids(s.signedIn ? inside(st) : outside()));
+      U.setChildren(pane, U.kids([notices(ctx, k), ...(s.signedIn ? inside(st) : outside())]));
     };
     const outside = () => {
       const code = h('textarea', { rows: 3, spellcheck: 'false', autocomplete: 'off', placeholder: 'NEXUS-LINK:… or your recovery code' });
@@ -91,7 +96,7 @@
     const send = btn('Send', () => busy(send, async () => {
       if (d.text.trim().length < 5) { say.textContent = 'Write a few words first.'; text.focus(); return; } say.textContent = 'Sending…'; d.id = d.id || [...random(16)].map((x) => x.toString(16).padStart(2, '0')).join(''); d.receipt = d.receipt || btoa(String.fromCharCode(...random(32))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
       const r = await ask(ctx, 'nxFeedback', { action: 'send', item: { id: d.id, receipt: d.receipt, kind: d.kind, text: d.text.trim(), contact: d.contact.trim(), pictures: d.pictures, ...(d.facts ? f : {}) } }); if (!r.ok) { say.textContent = r.error; return; } ctx.ui.feedback = null; b.close(); ctx.act.toast('Sent. Thank you.'); const list = ctx.ui['svc-sent']; if (list && list.isConnected) list.__more(); }), { kind: 'primary' });
-    show(); b.body.append(h('div', { class: 'seg', role: 'group', 'aria-label': 'About' }, KINDS.map(([id, name]) => { const c = k.chip(name, d.kind === id, () => { d.kind = id; for (const x of c.parentElement.children) x.setAttribute('aria-pressed', String(x === c)); }); return c; })), field('Your message', text), pics, field('How to reach you (optional)', contact, 'Only if you want an answer there. The answer also appears in Settings, About.'),
+    show(); b.body.append(notices(ctx, k), h('div', { class: 'seg', role: 'group', 'aria-label': 'About' }, KINDS.map(([id, name]) => { const c = k.chip(name, d.kind === id, () => { d.kind = id; for (const x of c.parentElement.children) x.setAttribute('aria-pressed', String(x === c)); }); return c; })), field('Your message', text), pics, field('How to reach you (optional)', contact, 'Only if you want an answer there. The answer also appears in Settings, About.'),
       h('details', { class: 'fillbox' }, h('summary', {}, 'Sent with it'), h('div', { class: 'stack' }, h('ul', { class: 'bullets small muted' }, h('li', {}, 'Nexus Extension ' + (root.chrome && chrome.runtime && chrome.runtime.getManifest ? chrome.runtime.getManifest().version : '')), [['platform', f.platform], ...Object.entries(f.about)].filter(([, v]) => v).map(([n, v]) => h('li', {}, `${names[n]}: ${v}`))), h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: d.facts, on: { change: (e) => { d.facts = e.target.checked; } } }), h('span', {}, 'Send these too')))),
       h('p', { class: 'small muted' }, 'No courses, grades, schoolwork, messages or account numbers are sent.'), say, h('div', { class: 'row' }, send, btn('Cancel', b.close, { kind: 'quiet' }))); b.ready();
   }

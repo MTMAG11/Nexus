@@ -36,7 +36,7 @@ struct ClassTimesScreen: View {
                     NavigationLink("Add a class") { ClassEditor(table: t.id, base: SchoolClass(name: "", colorHex: Palette.colors[t.classes.count % Palette.colors.count])) }.foregroundStyle(look.accent).accessibilityIdentifier("add-class") }
                 Section { NavigationLink("Days off and special days") { SchoolDaysScreen() }.accessibilityIdentifier("days-off"); if ServicePlace.service != nil { Button("Share your school’s schedule") { sharing = true }.accessibilityIdentifier("share-school") } }
             }
-            .formScreen(look).navigationTitle("Class times").sheet(isPresented: $sharing) { ShareSchoolForm(t, account: model.nexusAccount) }
+            .formScreen(look).navigationTitle("Class times").sheet(isPresented: $sharing) { ShareSchoolForm(t, account: model.nexusAccount).formScreen(look) }
         } else { NewTimes() }
     }
 }
@@ -68,7 +68,7 @@ private struct NewTimes: View {
             Section { Button("Continue") { make() }.accessibilityIdentifier("make-times") } footer: { Text("Is your timetable on your Mac already? It comes with Other Devices, in Settings.") }
         }
         .formScreen(look).navigationTitle("Class times").onAppear { offers = schools.all }
-        .sheet(isPresented: $finding) { SchoolFinder { p in var t = p.timetable(today: model.today); t.name = "Class times"; t.createdAt = model.now; model.save(t, "Class times added") } }
+        .sheet(isPresented: $finding) { SchoolFinder { p in var t = p.timetable(today: model.today); t.name = "Class times"; t.createdAt = model.now; model.save(t, "Class times added") }.formScreen(look) }
     }
     private func make() {
         var t = Timetable.starter(kind, name: "Class times", start: model.today, rotationLength: cycle, periods: count, firstStartMinute: first, periodMinutes: length, gapMinutes: gap)

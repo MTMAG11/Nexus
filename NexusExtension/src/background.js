@@ -805,7 +805,7 @@ async function putParts(name, sender) {
 
 const PAGE_MESSAGES = new Set(['nxParts', 'scanned', 'signedOut', 'nxGrades', 'nxAdoptLegacy', 'nxClearCollected', 'nxOp', 'nxCal', 'nxCover', 'nxPicture', 'nxCoverArt', 'nxSnapshot', 'nxFacts', 'nxBackgroundArt', 'nxSweepImages', 'nxSettings', 'nxShare', 'openPage', 'nxRefresh', 'nxCancel', 'nxEnsure', 'nxIndex', 'nxFeedback', 'nxCommunity']);
 /** Of these, what a Schoology tab may ask for. The rest (what was sent, publishing) belongs to Nexus's own pages. */
-const PAGE_ACTIONS = { nxFeedback: ['list', 'send'], nxCommunity: ['find', 'report'] };
+const PAGE_ACTIONS = { nxFeedback: ['list', 'send', 'notices'], nxCommunity: ['find', 'report'] };
 const OWN_PAGES = new Set(['app/app.html', 'manage.html', 'desk.html']);
 
 const handlers = {

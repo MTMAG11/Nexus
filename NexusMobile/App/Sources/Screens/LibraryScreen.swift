@@ -538,6 +538,9 @@ struct FineTuneScreen: View {
             }
             Section("Course pictures") {
                 Toggle("Move", isOn: $moving)
+            }
+            Section("Today") {
+                Toggle("Progress this week", isOn: Binding { !DashboardLayout.hidden(model.data.preferences).contains(.progress) } set: { v in model.change { DashboardLayout.setHidden(&$0.preferences, .progress, !v) } }).accessibilityIdentifier("progress-shown")
                 Picker("Without one of your own", selection: $coverStyle) { Text("Artwork").tag("scenes"); Text("Color lines").tag("lines") }
             }
             if model.data.syncLink != nil {

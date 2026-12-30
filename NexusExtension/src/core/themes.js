@@ -152,7 +152,7 @@
     if (Object.prototype.hasOwnProperty.call(DENSITY, input.density)) out.density = input.density;
     for (const k of ['font', 'headingFont']) if (Object.prototype.hasOwnProperty.call(FONTS, input[k])) out[k] = input[k];
     if (TEXTURES.includes(input.texture)) out.texture = input.texture;
-    if (root.NexusWorlds && root.NexusWorlds.has(input.covers)) out.covers = input.covers;
+    if (root.NexusWorlds && root.NexusWorlds.has(input.covers)) out.covers = input.covers === 'garden' && CHOICES.paint.includes(input.paint) ? 'nocturne' : input.covers;      // the night garden shared a name with Gardens until December 30, 2026
     if (SKINS.includes(input.skin)) out.skin = input.skin;      // the material: chosen under Cards. Nexus Desk leaves it out
     for (const k of Object.keys(CHOICES)) if (CHOICES[k].includes(input[k])) out[k] = input[k];
     if (U.isObject(input.background)) {

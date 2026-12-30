@@ -1,5 +1,6 @@
 import SwiftUI
 import NexusCore
+import NexusArt
 
 struct DashboardView: View {
     @Environment(AppModel.self) private var model
@@ -69,7 +70,7 @@ struct DashboardView: View {
                     }
                     .buttonStyle(.link).font(desk.font(12.5)).padding(.leading, 8)
                 })
-            case .classes:
+            case .classes, .progress:      // the line at the top, and the ring beside the lists
                 return nil
             case .priorities:
                 guard !priorityTasks.isEmpty || !priorityWork.isEmpty else { return nil }
@@ -133,7 +134,7 @@ struct DashboardView: View {
         let heroShown = model.hasTimetable && !DashboardLayout.hidden(model.data.preferences).contains(.classes)
         let heroBlock = snap.current ?? snap.next
         let ambient = Color(hex: heroBlock?.colorHex ?? "#8E8E93")
-        let shown = DashboardLayout.visible(model.data.preferences) { $0 != .classes && cards($0) != nil }
+        let shown = DashboardLayout.visible(model.data.preferences) { $0 != .classes && $0 != .progress && cards($0) != nil }
         let laterHero = TodayHero.showsLater(snap)
 
         let feed = VStack(alignment: .leading, spacing: 34) {
@@ -153,6 +154,7 @@ struct DashboardView: View {
             }
         }
         let rail = VStack(alignment: .leading, spacing: 18) {
+            if !DashboardLayout.hidden(model.data.preferences).contains(.progress) { ProgressGlance().contextMenu { Button("Hide Progress") { model.edit { DashboardLayout.setHidden(&$0.preferences, .progress, true) } } } }
             TomorrowGlance(workOnly: laterHero).deskSurface(padding: 14)
             WeekStrip().deskSurface(padding: 12)
             CoursesGlance()
@@ -340,4 +342,44 @@ struct ClearDay: View {
         .frame(maxWidth: .infinity)
         .deskSurface(padding: 36)
     }
+}
+
+/// The week's work as rings, one for each course, with the week before and after an arrow away.
+struct ProgressGlance: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.desk) private var desk
+    @State private var offset = 0
+    var body: some View {
+        let p = WorkProgress.week(model.data, today: model.schoolToday, now: model.now, calendar: model.schoolCalendar, offset: offset)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 4) {
+                SectionTitle("Progress"); Spacer()
+                arrow("chevron.left", "Week before") { offset -= 1 }.disabled(offset < -25)
+                Button { offset = 0 } label: { Text(days(p)).font(desk.font(12)).monospacedDigit().foregroundStyle(desk.muted) }.buttonStyle(.plain).disabled(offset == 0).help(offset == 0 ? "This week" : "Back to this week")
+                arrow("chevron.right", "Week after") { offset += 1 }.disabled(offset > 25)
+            }
+            if p.total == 0 { Text(offset < 0 ? "Nothing was due." : "Nothing is due.").font(desk.font(13)).foregroundStyle(desk.muted) }
+            else {
+                HStack(spacing: 18) {
+                    ProgressRings(p, size: 132) { color($0) }.help(p.words)
+                    VStack(alignment: .leading, spacing: 7) {
+                        ForEach(p.rings.prefix(7)) { r in
+                            HStack(spacing: 7) {
+                                Circle().fill(color(r)).frame(width: 7, height: 7)
+                                Text(r.name).lineLimit(1); Spacer(minLength: 4)
+                                Text("\(r.done)/\(r.total)").monospacedDigit().foregroundStyle(desk.muted)
+                            }
+                            .font(desk.font(12)).contentShape(Rectangle())
+                            .onTapGesture { if let c = r.course { model.selectedCourseID = c; model.section = .school } else { model.section = .tasks } }
+                            .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
+                        }
+                    }
+                }
+            }
+        }
+        .deskSurface(padding: 14)
+    }
+    private func color(_ r: WorkProgress.Ring) -> Color { r.course == nil ? desk.accent : Color(hex: r.colorHex) }
+    private func days(_ p: WorkProgress) -> String { let f = { (d: LocalDate) in model.date(d).formatted(.dateTime.month(.abbreviated).day()) }; return "\(f(p.from)) – \(f(p.to))" }
+    private func arrow(_ symbol: String, _ name: String, _ go: @escaping () -> Void) -> some View { Button(action: go) { Image(systemName: symbol).font(.system(size: 10, weight: .semibold)).frame(width: 22, height: 22).contentShape(Rectangle()) }.buttonStyle(.plain).foregroundStyle(desk.muted).accessibilityLabel(name) }
 }

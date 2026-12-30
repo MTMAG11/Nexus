@@ -55,13 +55,17 @@ final class ArtChoicesTests: XCTestCase {
     }
     /// The same pictures on the phone, on the Mac and in the extension: all run the contract's examples.
     func testWorldsAreTheContracts() throws {
-        struct Contract: Decodable { struct F: Decodable { var name: String, art: [String], then: [String] }; struct E: Decodable { var theme: String, courses: [String], taken: [String], covers: [String: String] }; var families: [String: F], wears: [String: String], examples: [E] }
+        struct Contract: Decodable { struct F: Decodable { var name: String, art: [String], then: [String] }; struct L: Decodable { var name: String, art: [String] }; struct E: Decodable { var theme: String, courses: [String], taken: [String], covers: [String: String] }; var families: [String: F], living: [String: L], wears: [String: String], examples: [E] }
         let url = URL(fileURLWithPath: here(#filePath)).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Contracts/worlds.json")
         let c = try JSONDecoder().decode(Contract.self, from: Data(contentsOf: url))
-        XCTAssertEqual(Set(Worlds.families.map(\.id)), Set(c.families.keys)); for f in Worlds.families { XCTAssertEqual(f.name, c.families[f.id]?.name); XCTAssertEqual(f.art, c.families[f.id]?.art); XCTAssertEqual(f.then, c.families[f.id]?.then) }
+        XCTAssertEqual(Set(Worlds.still.map(\.id)), Set(c.families.keys)); XCTAssertEqual(Set(Worlds.living.map(\.id)), Set(c.living.keys)); for f in Worlds.living { XCTAssertEqual(f.name, c.living[f.id]?.name); XCTAssertEqual(f.art, c.living[f.id]?.art) }; for f in Worlds.still { XCTAssertEqual(f.name, c.families[f.id]?.name); XCTAssertEqual(f.art, c.families[f.id]?.art); XCTAssertEqual(f.then, c.families[f.id]?.then) }
         for t in Themes.builtin { XCTAssertEqual(Worlds.familyOf(t), c.wears[t.id], t.id); XCTAssertEqual(Set(Worlds.dress(t, (0..<14).map { "c\($0)" }).values).count, 14, t.id) }
         for x in c.examples { XCTAssertEqual(Worlds.dress(Themes.builtin.first { $0.id == x.theme }!, x.courses, taken: Set(x.taken)), x.covers, x.theme) }
-        for f in Worlds.families { for a in f.art { XCTAssertNotNil(ArtLibrary.find("art-" + a), a) } }
+        for f in Worlds.families { for a in f.art { XCTAssertNotNil(ArtLibrary.find(ArtItem.id(a)), a) } }
+        // Living pictures are films here: one in colours of its own is shown by the film there is, and one nobody made is no picture.
+        XCTAssertEqual(ArtLibrary.find("lib:live-popup-whale-bluehour")?.name, "live-popup-whale"); XCTAssertNil(ArtLibrary.find("live-popup-dragon")); XCTAssertEqual(Themes.builtin.first { $0.id == "nocturne" }?.art?.collection, "nocturne")
+        // A theme from a newer version is not swapped for a light page at night.
+        var newer = LookState(); newer.theme = "next-year"; XCTAssertEqual(Themes.resolve(look: newer, presets: [], systemIsDark: true).id, "nexus-dark"); XCTAssertEqual(Themes.resolve(look: newer, presets: [], systemIsDark: false).id, "nexus-light")
         // A family chosen in the studio crosses as a change to the theme, and an unknown one is left out.
         var l = LookState(); l.theme = "paper"; l.tweaks["paper"] = .object(["covers": .string("neon"), "headingFont": .string("pixel")])
         let t = Themes.resolve(look: l, presets: [], systemIsDark: false); XCTAssertEqual(t.covers, "neon"); XCTAssertEqual(t.headingFont, "pixel"); XCTAssertEqual(Worlds.familyOf(t), "neon")

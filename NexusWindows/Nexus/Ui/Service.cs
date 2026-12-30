@@ -15,11 +15,14 @@ static partial class Pages
         try { return await Shell.Ask(what, more); } catch (Refused e) { into.Add(Panel(Row(e.Message, null, Ic.Devices, end: Button("Try again", () => _ = Shell.Here!.Render())))); return null; }
     }
 
+    /// <summary>What everybody should know now, such as sync being slow for an hour. Nothing nearly always.</summary>
+    static async Task Notices(List<Control> into) { try { foreach (var x in (await Shell.Ask("notices")).List("notices")) into.Add(Panel(Row(x.Text("title"), x.Maybe("text"), Ic.Bell)).At(0, 0, 0, 12)); } catch (Refused) { } }
+
     public static readonly Page Account = new("nexus", AccountPage);
     static async Task<Control> AccountPage()
     {
         var all = new List<Control> { Title("Nexus account") }; if (await Reach("nexus", all) is not { } a) return Short(Down(0, [.. all]), 720);
-        if (a.Maybe("problem") is { } p) all.Add(Text(p, 13, L.Danger, wrap: true).At(4, 0, 4, 12));
+        await Notices(all); if (a.Maybe("problem") is { } p) all.Add(Text(p, 13, L.Danger, wrap: true).At(4, 0, 4, 12));
         if (!a.Flag("on"))
         {
             if (a.Maybe("first") is { } f) all.Add(Text(f, 14, L.Quiet, wrap: true).At(4, 0));
@@ -37,13 +40,42 @@ static partial class Pages
         all.Add(Text("What is shared is sealed on your devices first. The Nexus service cannot read it, and your Schoology password is never in it.", 13, L.Quiet, wrap: true).At(4, 14)); return Short(Down(0, [.. all]), 720);
     }
 
+    // MARK: Updates
+
+    static (string, object?)[] Me => [("build", typeof(App).Assembly.GetName().Version?.Revision ?? 0), ("system", Environment.OSVersion.Version.ToString(3))];
+    /// <summary>Asked once a day at most, and only when there is a service and a key it is signed with. Nothing is loaded or installed by itself.</summary>
+    public static async Task LookForUpdate()
+    {
+        try { var u = await Engine.Ask("updates", Me); if (!u.Flag("open") || !u.Flag("due")) return; u = await Engine.Ask("updates.check", Me); if (u.Maybe("version") is { } v) Shell.Say($"Nexus {v} is here. It is in Settings."); }
+        catch (Refused) { }      // the student did not ask, so there is nothing to say
+    }
+    static async Task<Control[]?> Updates()
+    {
+        var u = await Shell.Ask("updates", Me); if (!u.Flag("open")) return null; var rows = new List<Control?>();
+        if (u.Maybe("version") is { } v)
+        {
+            rows.Add(Row($"Nexus {v}", $"{u.Int("size") / 1048576.0:0} MB", Ic.Repeat, end: Button("Update", () => _ = Shell.Sure($"Update to Nexus {v}?", "It is loaded, checked, and put in place of this one. Nexus closes and opens again. Your work stays as it is.", "Update", Update))));
+            if (u.Texts("notes") is { Length: > 0 } notes) rows.Add(Text(string.Join("\n", notes.Select(n => "• " + n)), 13, L.Quiet, wrap: true).At(16, 0, 16, 10));
+        }
+        else rows.Add(Row(u.Flag("held") ? "This version was taken back" : "Nexus is up to date", u.Flag("held") ? "A repaired one is on its way" : null, Ic.Check, end: Button("Look again", async () => { if (await Shell.Act("updates.check", Me) != null) await Shell.Refresh(); })));
+        rows.Add(Switch("Look once a day", u.Flag("automatic"), x => _ = Shell.Act("updates.set", ("automatic", x)))); rows.Add(Switch("Try new versions early", u.Flag("beta"), x => _ = Shell.Act("updates.set", ("beta", x)), "They may have mistakes"));
+        return [Head("Updates"), Panel(Down(0, [.. rows]))];
+    }
+    /// <summary>The installer is Nexus' own, tested to update a program that is open. It asks this one to end, and opens the new one.</summary>
+    static async Task Update()
+    {
+        Shell.Say("Loading the update…"); if ((await Shell.Act("updates.load", Me))?.Maybe("path") is not { } path) return;
+        if (!System_.Here || !path.EndsWith("-setup.exe", StringComparison.OrdinalIgnoreCase)) { Shell.Say("The update is not an installer for this computer.", bad: true); return; }
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /AGAIN=1") { UseShellExecute = false }); } catch (System.ComponentModel.Win32Exception) { Shell.Say("Windows did not open the update.", bad: true); }
+    }
+
     // MARK: Feedback
 
     static string about = "bug", reach = ""; static readonly List<string> shots = [];
     static async Task<Control> FeedbackPage()
     {
         var all = new List<Control> { Title("Send feedback") }; (string, object?)[] facts = [("version", App.Version), ("system", Trouble.Words_())]; if (await Reach("feedback", all, facts) is not { } a) return Short(Down(0, [.. all]), 720);
-        var t = Field(said, "What happened, or what would you like?", true); t.MinHeight = 120; t.TextChanged += (_, _) => said = t.Text ?? ""; var r = Field(reach, "How to reach you (optional)"); r.TextChanged += (_, _) => reach = r.Text ?? "";
+        await Notices(all); var t = Field(said, "What happened, or what would you like?", true); t.MinHeight = 120; t.TextChanged += (_, _) => said = t.Text ?? ""; var r = Field(reach, "How to reach you (optional)"); r.TextChanged += (_, _) => reach = r.Text ?? "";
         var pictures = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 }; void Draw() { pictures.Children.Clear(); foreach (var x in shots.ToArray()) pictures.Children.Add(Down(4, new Image { Source = new Avalonia.Media.Imaging.Bitmap(new MemoryStream(Convert.FromBase64String(x))), Height = 110 }.Named("The picture that is sent"), Button("Remove", () => { shots.Remove(x); Draw(); }))); if (shots.Count < 3) pictures.Children.Add(Button("Add a picture", async () => { if (await Picture() is { } d) { shots.Add(d.Data); Draw(); } }, icon: Ic.Plus)); }
         Draw(); var shown = new SelectableTextBlock { Text = string.Join("\n", a.Texts("facts")), TextWrapping = TextWrapping.Wrap, FontFamily = L.Font, FontSize = 13 * L.Scale, Foreground = L.Quiet, IsVisible = along }.At(12, 0, 12, 12);
         all.AddRange([Pick("About", a.List("kinds").Select(k => (k.Text("id"), k.Text("name"))).ToList(), about, x => about = x).At(0, 0, 0, 12), t, r.At(0, 12), pictures, Small(a.Text("warning"), wrap: true).At(4, 8), Panel(Down(0, Switch("Add this", along, v => { along = v; shown.IsVisible = v; }), shown)), Small(a.Text("promise"), wrap: true).At(4, 8),

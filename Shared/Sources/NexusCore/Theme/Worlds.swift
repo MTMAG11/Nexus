@@ -9,7 +9,13 @@ public enum Worlds {
         let then: [String]
         init(_ id: String, _ name: String, _ art: [String], then: [String]) { self.id = id; self.name = name; self.art = art; self.then = then }
     }
-    public static let families: [Family] = [
+    /// The living collections come after the families every product shares, so what those hand out stays the same everywhere.
+    public static let families: [Family] = still + living
+    static let living: [Family] = {
+        let sets = ["popup", "nocturne", "marble", "glass", "chart", "print"]
+        return sets.enumerated().map { n, s in .init(s, ArtLibrary.collectionName(s), ArtLibrary.all.filter { $0.collection == s }.map(\.name), then: Array(sets[(n + 1)...] + sets[..<n])) }
+    }()
+    static let still: [Family] = [
         .init("neon", "Neon city", ["noodle-bar", "last-train", "rooftop", "arcade-row", "night-shift", "neon-alley", "signal-tower", "sky-lanes", "wet-glass", "hologram", "data-core"], then: ["space", "retro"]),
         .init("pixel", "Pixel places", ["moon-village", "sky-islands", "galleon", "crystal-cave", "side-scroller", "dungeon"], then: ["neon", "retro"]),
         .init("space", "Deep space", ["ringed-giant", "spiral", "ice-moon", "event-horizon", "star-nursery", "totality"], then: ["neon", "horizon"]),
@@ -47,9 +53,9 @@ public enum Worlds {
     /// somewhere is not handed out again. Worked out every time, never stored, so another world means other pictures.
     public static func dress(_ t: ThemeSpec, _ ids: [String], taken: Set<String> = []) -> [String: String] {
         let set = pictures(familyOf(t)), all = set.contains(t.id) ? [t.id] + set.filter { $0 != t.id } : set
-        let free = all.filter { !taken.contains("art-" + $0) }, list = free.isEmpty ? all : free
+        let free = all.filter { !taken.contains(ArtItem.id($0)) }, list = free.isEmpty ? all : free
         var out: [String: String] = [:]
-        for (i, id) in ids.sorted().enumerated() { out[id] = "art-" + list[i % list.count] }
+        for (i, id) in ids.sorted().enumerated() { out[id] = ArtItem.id(list[i % list.count]) }
         return out
     }
 }
@@ -58,10 +64,10 @@ public extension AppData {
     /// The pictures this theme gives the courses nobody chose one for, by course.
     func dress(_ theme: ThemeSpec) -> [UUID: String] {
         let shown = courses.filter { $0.hidden != true && !$0.archived }
-        let taken = Set(shown.compactMap { c in hasOwnCover(c) ? c.cover : nil }.filter { $0.hasPrefix("lib:art-") }.map { String($0.dropFirst(4)) })
+        let taken = Set(shown.compactMap { c in hasOwnCover(c) ? c.cover : nil }.filter { $0.hasPrefix("lib:art-") || $0.hasPrefix("lib:live-") }.map { String($0.dropFirst(4)) })
         let worn = Worlds.dress(theme, shown.map(CourseScenes.key), taken: taken)
         return Dictionary(shown.filter { !hasOwnCover($0) }.compactMap { c in worn[CourseScenes.key(c)].map { (c.id, "lib:" + $0) } }) { a, _ in a }
     }
     /// The picture of a course without one of its own, as a library id. A hidden or archived course has the world's first.
-    func scene(for c: Course, in theme: ThemeSpec) -> String { dress(theme)[c.id] ?? "lib:art-" + (Worlds.pictures(Worlds.familyOf(theme)).first ?? "") }
+    func scene(for c: Course, in theme: ThemeSpec) -> String { dress(theme)[c.id] ?? "lib:" + ArtItem.id(Worlds.pictures(Worlds.familyOf(theme)).first ?? "") }
 }

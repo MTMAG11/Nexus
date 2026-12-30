@@ -39,6 +39,9 @@ import kotlinx.coroutines.withContext
 private fun copy(c: android.content.Context, t: String) = c.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Nexus", t).apply { description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) } })
 @Composable private fun Quiet(t: String) = Text(t, Modifier.padding(20.dp, 10.dp), color = LocalLook.current.quiet, style = MaterialTheme.typography.bodyMedium)
 
+/** What everybody should know now, such as sync being slow for an hour. Nothing nearly always. */
+@Composable private fun Notices(n: Nexus) { val (a, _) = n.reach("notices"); for (x in a?.list("notices").orEmpty()) Panel(Modifier.padding(bottom = 12.dp)) { Line(x.text("title"), x.text("text").ifEmpty { null }, Ic.Devices) } }
+
 @Composable fun AccountScreen(n: Nexus) {
     var again by remember { mutableIntStateOf(0) }; val (a, wrong) = n.reach("nexus", again = again); val l = LocalLook.current; val c = LocalContext.current
     var make by remember { mutableStateOf(false) }; var enter by remember { mutableStateOf(false) }; var key by rememberSaveable { mutableStateOf<String?>(null) }; var link by remember { mutableStateOf<String?>(null) }; var device by remember { mutableStateOf<J?>(null) }; var sure by remember { mutableStateOf("") }; var down by remember { mutableStateOf<J?>(null) }
@@ -46,7 +49,7 @@ private fun copy(c: android.content.Context, t: String) = c.getSystemService(and
     fun code(t: String) { act("nexus.enter", "code" to t) }
     val scan = rememberLauncherForActivityResult(com.journeyapps.barcodescanner.ScanContract()) { r -> r.contents?.let(::code) }
     LazyColumn(Modifier.statusBarsPadding()) {
-        item { Title("Nexus account") { IcoButton(Ic.Close, "Close") { n.back() } } }
+        item { Title("Nexus account") { IcoButton(Ic.Close, "Close") { n.back() } } }; item { Notices(n) }
         if (wrong != null) item { Trouble(wrong) { again++ } }
         a?.maybe("problem")?.let { item { Text(it, Modifier.padding(20.dp, 6.dp), color = l.danger) } }
         if (a == null) { if (wrong == null) item { Box(Modifier.fillMaxWidth().padding(40.dp), androidx.compose.ui.Alignment.Center) { CircularProgressIndicator() } } }
@@ -77,7 +80,7 @@ private fun copy(c: android.content.Context, t: String) = c.getSystemService(and
     var kind by rememberSaveable { mutableStateOf("bug") }; var said by rememberSaveable { mutableStateOf("") }; var reach by rememberSaveable { mutableStateOf("") }; var along by rememberSaveable { mutableStateOf(true) }; val shots = remember { mutableStateListOf<String>() }; var busy by remember { mutableStateOf(false) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> if (u != null) scope.launch { val d = withContext(Dispatchers.IO) { runCatching { small(c, u) }.getOrNull() }; if (d == null) n.say("That picture cannot be used.", bad = true) else shots.add(d) } }
     LazyColumn(Modifier.statusBarsPadding().imePadding()) {
-        item { Title("Send feedback") { IcoButton(Ic.Close, "Close") { n.back() } } }; if (wrong != null) item { Trouble(wrong) { again++ } }; if (a == null) return@LazyColumn
+        item { Title("Send feedback") { IcoButton(Ic.Close, "Close") { n.back() } } }; item { Notices(n) }; if (wrong != null) item { Trouble(wrong) { again++ } }; if (a == null) return@LazyColumn
         item { Chips(a.list("kinds").map { it.text("id") to it.text("name") }, kind, Modifier.padding(bottom = 10.dp)) { kind = it } }
         item { Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(said, { said = it }, Modifier.fillMaxWidth().testTag("said"), label = { Text("What happened, or what would you like?") }, minLines = 5, shape = l.controlShape); OutlinedTextField(reach, { reach = it }, Modifier.fillMaxWidth(), label = { Text("How to reach you (optional)") }, singleLine = true, shape = l.controlShape)

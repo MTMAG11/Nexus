@@ -13,6 +13,11 @@ extension Engine {
     private var plainName: String { AppPaths.replicaPrefix == "win" ? "Windows PC" : "Android" }
     private func place() -> URL { home ?? root }
 
+    private func updatesView(_ q: Ask, _ b: UpdateBook) -> Answer {
+        let new = b.release.flatMap { $0.build > Int(q.number("build") ?? 0) ? $0 : nil }
+        return answer(["open": service != nil && !Updates.key(for: service).isEmpty, "automatic": b.automatic, "beta": b.beta, "due": b.isDue(), "checked": b.checked?.timeIntervalSince1970, "held": b.isHeld,
+                       "version": new?.version, "url": new?.url, "size": new.map { $0.size }, "notes": new?.notes ?? []])
+    }
     /// Nil: not one of these.
     func serviceAnswer(_ what: String, _ q: Ask) async throws -> Answer? {
         switch what {
@@ -48,6 +53,15 @@ extension Engine {
             f.kind = q.text("kind").flatMap(Feedback.Kind.init) ?? .bug; f.text = q.text("text") ?? ""; f.contact = q.text("contact") ?? ""; f.pictures = q.texts("pictures").prefix(3).compactMap { Data(base64Encoded: $0) }; draft = f
             try await f.send(to: open(), facts: q.flag("facts") ?? true, home: place()); draft = nil
         case "feedback.back": if let x = Feedback.sent(place()).first(where: { $0.id == q.text("id") }) { try await Feedback.takeBack(x, at: open(), home: place()) }
+
+        // Newer versions. The program says which build it is and what it runs on; that stays here, the service is only asked for the list.
+        case "updates": return updatesView(q, UpdateBook.read(root))
+        case "updates.set": var b = UpdateBook.read(root); if let on = q.flag("automatic") { b.automatic = on }; if let on = q.flag("beta") { b.beta = on; b.release = nil; b.checked = nil }; try b.save(root); return updatesView(q, b)
+        case "updates.check": return updatesView(q, try await Updates.check(at: open(), product: kind, build: Int(q.number("build") ?? 0), system: q.text("system") ?? "0", home: root))
+        case "updates.load":
+            guard let r = UpdateBook.read(root).release, r.build > Int(q.number("build") ?? 0) else { throw StoreError("There is no newer version.") }
+            return ["path": try await Updates.load(r, to: root.appendingPathComponent("Update")).path]
+        case "notices": return ["notices": (try? await ServiceNotice.now(at: open(), product: kind))?.map { ["title": $0.title, "text": $0.text, "level": $0.level] } ?? []]
 
         // From others
         case "community.themes":
@@ -88,7 +102,7 @@ extension Engine {
         try keep(a.kept, .account, id); try keep(p.key.text, .pairing, id); try edit(id) { $0.folder = p.server.address; $0.folderName = "Nexus account" }; sharingProblem = nil
     }
     private func accountView() async throws -> Answer {
-        guard let a = nexusAccount else { return answer(["open": service != nil, "on": false, "first": data.syncLink == nil ? "Sign in to Schoology first, so Nexus knows whose work this is." : nil, "other": book.current?.folderName]) }
+        guard let a = nexusAccount else { return answer(["open": service != nil, "on": false, "first": data.syncLink == nil || (book.current?.kind == .sample && ProcessInfo.processInfo.environment["NEXUS_SERVICE"] == nil) ? "Sign in to Schoology first, so Nexus knows whose work this is." : nil, "other": book.current?.folderName]) }
         do {
             let r = try await a.members(), own = (try? await Community.mine(a)) ?? []
             return answer(["open": true, "on": true, "room": "\(max(1, r.bytes * 10 / 1_000_000)) of \(r.limit * 10 / 1_000_000)", "devices": r.devices.sorted { $0.isMe && !$1.isMe }.map { ["id": $0.id, "name": $0.name, "kind": $0.kind, "seen": LocalDate($0.seen).map(shortDay) ?? "", "me": $0.isMe] },
