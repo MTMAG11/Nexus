@@ -64,17 +64,19 @@ Durable Objects work without them. Before R2 is switched on: a limit on upload s
 | Matter | State |
 |---|---|
 | Cloudflare plugin for Claude Code | Installed (1.0.4), its skills load |
-| Its connection to the account (`mcp.cloudflare.com`) | **Not signed in.** Only the owner can: `/mcp`, then cloudflare |
-| The account itself: plan, existing Workers, buckets, domains | **Not looked at yet**, for that reason |
-| Cloudflare's GitHub app on `MTMAG11/Nexus` | Installed: it receives every push (a waiting entry "Cloudflare Workers and Pages" on each commit). No build has ever run on the two commits looked at |
+| Its connection to the account (`mcp.cloudflare.com`) | Signed in by the owner. It reads the account; billing is outside what it was granted, so the plan was not confirmed |
+| The account | One, made 2026-12-29 and empty: no Workers, Pages, D1, KV, Durable Objects, queues, Turnstile widgets, tunnels, zones or registered domains. Its workers.dev name is `nexusdesk-dev` |
+| R2; Zero Trust Access | Neither is switched on |
+| Two-step sign-in | Not enforced for the account. Whether the owner's own sign-in has it cannot be seen from here |
+| Cloudflare's GitHub app on `MTMAG11/Nexus` | Installed: it receives every push (a waiting entry "Cloudflare Workers and Pages" on each commit). No build has ever run on the two commits looked at. From Cloudflare's side the repository is "not found" and there is no build token: GitHub's half is there, but that Cloudflare can build from it is **not proven** until a first Worker is connected |
 | Configuration in the repository | None, on purpose |
 | Command line (`wrangler` or `cf`) | Not installed; there is no Node on this Mac. Needed for local work, not before |
 
 **Do not connect the repository to a Worker yet.** Connected, every push to `main` is published by itself. When it is time: watch only `Website/` (and later the service's folder), and keep the address behind Access or off until the owner says it is public.
 
 ## What is missing, and whose it is
-1. **Owner:** sign in to the Cloudflare tools (above). Then the account is read, nothing else.
-2. **Owner, before anything public:** the domain (cookies, passkeys, update addresses and the extension's permission all hang on it; changing it later is expensive), the five open places of the website, a licence, the terms and a privacy policy for a service used by minors.
+1. **Owner, now:** two-step sign-in on the Cloudflare account, if it is not on. It will hold the updates of every program.
+2. **Owner, before anything public:** the domain (cookies, passkeys, update addresses and the extension's permission all hang on it; changing it later is expensive), the five open places of the website, a licence, the terms, a workers.dev name if `nexusdesk-dev` should not be seen by testers, and a privacy policy for a service used by minors.
 3. **Owner, before downloads and the dashboard:** a payment method for R2 and Access, if wanted.
 4. **Next session:** Node and the command line; a folder `Cloud/` with local tests only.
 5. **Extension:** a permission for the service's address, optional and asked for when a student first uses it, with a new `TERMS` and privacy policy.

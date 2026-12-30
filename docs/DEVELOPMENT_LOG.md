@@ -1108,4 +1108,4 @@ Prompt (with a screenshot of Studio on the school's page): "hold off on artwork 
 ### 2026-12-30, Cloudflare prepared   (agent: Claude Code, Claude Opus 5.6)
 Prompt: "Let's finish setting up Cloudflare for Nexus [...] keep this session focused on infrastructure preparation. [...] Do not begin substantial backend implementation, publish anything, purchase a domain, enable paid services or deploy publicly."
 - **Made:** `docs/cloudflare.md`. **Decided:** sync over Cloudflare is one more transport for the sealed files that exist; accounts without passwords or addresses; website and service apart; accounts last.
-- **Found:** the GitHub app is installed; the tools are not signed in, so the account was not read. R2 and Access ask for a payment method even when free.
+- **Found:** the GitHub app is installed; the owner then signed the tools in, and the account is empty. From Cloudflare's side the repository is not found yet. R2 and Access ask for a payment method even when free.

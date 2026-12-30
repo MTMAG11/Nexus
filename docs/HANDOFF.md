@@ -19,7 +19,7 @@ Last updated: 2026-12-30 (night), with extension 1.6.1 (beta), Mobile 0.10.0 and
 - **Theme files:** `theme-format.md`, with the interfaces a gallery would need. No service is built.
 - **New artwork:** `docs/artwork-sources.md` recommends sources; nothing is chosen, bought or added. On hold (owner, 2026-12-30).
 - **Living artwork:** `core/live.js` (the catalog), `ui/stage.js` (one clock, only what is in sight, each picture at its measured pace), `ui/art-*.js` (one file for each theme). `NexusStage.adopt(host)` after canvases are inserted. `tests/artwork.html` shows them alone.
-- **Cloudflare** is the one provider for everything online (owner, 2026-12-30): `cloudflare.md` has the architecture, limits, state of the setup and order. Nothing is deployed; the repository must not be connected to a Worker yet, since that publishes every push. The account is not read yet: the owner signs in through `/mcp`.
+- **Cloudflare** is the one provider for everything online (owner, 2026-12-30): `cloudflare.md` has the architecture, limits, state of the setup and order. Nothing is deployed; the repository must not be connected to a Worker yet, since that publishes every push. The account was read on 2026-12-30: empty, R2 and Access off.
 - **Community gallery:** `core/gallery.js` takes sources; only the built-in one exists. No server is built or chosen in code.
 - **The direction before that was Worlds** (owner, 2026-12-29): read the first section of `DESIGN.md` before changing anything a student sees. No mascot, no gamification.
 - **Appearance in code:** `worlds.js` / `Worlds.swift` (which picture a course wears; never stored), `views-make.js` (the Customize drawer), `voice.js` (the sentence on Home), `type.js` / `TypeFaces.swift` (typefaces),
