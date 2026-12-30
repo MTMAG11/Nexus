@@ -4,7 +4,10 @@ Beta packages are built locally, kept in `beta-builds/` (not in Git) and not pub
 
 ## 1.5.0, build of 2026-12-31: less text, more color (private beta, not released)
 
-Package: recorded in the next commit.
+Package: `beta-builds/2026-12-31-3b455f2/Nexus-Extension-1.5.0-beta.zip` from commit `3b455f2`, 14,564,013 bytes,
+SHA-256 `096480b9cd41e17f95b4ebd98f8f47aa3d3c676ee0fef5da3b67010f7e38e886`. Manifest key kept, no new permission. Not published or distributed. **This is the one to hand out.**
+Checked: the page suites `ui`, `core`, `page` and `look`, and the upgrade from `2026-12-30-f48a581`. Not checked: the other Chrome scripts and older upgrades, a real school's page.
+
 Asked for by the owner: too much text everywhere, "what happened to the bar on the right?", the GPA as a card, and the fun back.
 
 - **Home:** the sentence about your day is the headline, the date stands above it. A class is known by its color: name, tick, count. The next thing on a card can be ticked off right there, the grade sits on the cover, and Materials, Work and Grades are icons with this week's count.
@@ -16,7 +19,7 @@ Asked for by the owner: too much text everywhere, "what happened to the bar on t
 ## 1.5.0, late build of 2026-12-30: Floating World, tasks that travel, the optional service prepared (private beta, not released)
 
 Package: `beta-builds/2026-12-30-f48a581/Nexus-Extension-1.5.0-beta.zip` from commit `f48a581`, 14,559,634 bytes,
-SHA-256 `fbbdb38e405cb4e3b2c2d5cfcb3689bf4396eacbb1efed844a2944919b9cf588`. Manifest key kept, no new permission. Not published or distributed. **This is the one to hand out.**
+SHA-256 `fbbdb38e405cb4e3b2c2d5cfcb3689bf4396eacbb1efed844a2944919b9cf588`. Manifest key kept, no new permission. Not published or distributed.
 Two of the same evening, kept for the record: `2026-12-30-504ef79` (15,301,097 bytes, SHA-256 `b24eaf94b211122836ffa9dc1e1d54443596dbfca9941f57a3592415bf3f5b37`), without the cheaper covers, and `2026-12-30-8eec685` (15,300,888 bytes,
 SHA-256 `b3517a8581995c2d198a7843ecf6deca5c04718bf3bef633922a053d911553ca`), also without the look for news when Nexus is opened.
 Checked: upgrades from all 45 earlier packages with a complete backup restored into a clean profile, eleven real Chrome scripts, the eight page suites (1,881 checks). Not checked: a real school's page, the owner's own Chrome and data.
