@@ -4,11 +4,12 @@ Beta packages are built locally, kept in `beta-builds/` (not in Git) and not pub
 
 ## 1.5.0, late build of 2026-12-30: Floating World, tasks that travel, the optional service prepared (private beta, not released)
 
-Package: `beta-builds/2026-12-30-504ef79/Nexus-Extension-1.5.0-beta.zip` from commit `504ef79`, 15,301,097 bytes,
-SHA-256 `b24eaf94b211122836ffa9dc1e1d54443596dbfca9941f57a3592415bf3f5b37`. Manifest key kept, no new permission. Not published or distributed. **This is the one to hand out.**
-`2026-12-30-8eec685` (15,300,888 bytes, SHA-256 `b3517a8581995c2d198a7843ecf6deca5c04718bf3bef633922a053d911553ca`) is the same without the look for news when Nexus is opened, which only matters with an account.
-Checked: upgrades from all 44 earlier packages with a complete backup restored into a clean profile, eleven real Chrome scripts, the eight page suites (1,880 checks). Not checked: a real school's page, the owner's own Chrome and data.
-4 MB more than before: the films of the eight prints.
+Package: `beta-builds/2026-12-30-f48a581/Nexus-Extension-1.5.0-beta.zip` from commit `f48a581`, 14,559,634 bytes,
+SHA-256 `fbbdb38e405cb4e3b2c2d5cfcb3689bf4396eacbb1efed844a2944919b9cf588`. Manifest key kept, no new permission. Not published or distributed. **This is the one to hand out.**
+Two of the same evening, kept for the record: `2026-12-30-504ef79` (15,301,097 bytes, SHA-256 `b24eaf94b211122836ffa9dc1e1d54443596dbfca9941f57a3592415bf3f5b37`), without the cheaper covers, and `2026-12-30-8eec685` (15,300,888 bytes,
+SHA-256 `b3517a8581995c2d198a7843ecf6deca5c04718bf3bef633922a053d911553ca`), also without the look for news when Nexus is opened.
+Checked: upgrades from all 45 earlier packages with a complete backup restored into a clean profile, eleven real Chrome scripts, the eight page suites (1,881 checks). Not checked: a real school's page, the owner's own Chrome and data.
+3 MB more than before: the films of the eight prints.
 
 - **Covers:** the collection Floating World, eight moving woodblock prints by Hokusai and Hiroshige, with the themes Floating World and Moonlit Road. Sources and rights: `docs/artwork-sources.md`.
 - **Fixed:** the collections "Gardens" and Nocturne's night gardens had the same name inside, so Gardens, Hanami, Forest, Rose and others wore Nocturne's pictures. Covers a student chose were never touched. Saved looks made from Nocturne keep Nocturne's pictures.

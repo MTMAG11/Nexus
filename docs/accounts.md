@@ -39,7 +39,7 @@ To the shared core the account is one more WebDAV folder (`<base>/dav/<place>/`,
 - Tasks of the student's own are shared since protocol 4 (`sync.md`), with the account and with Nexus Desk.
 
 ## Checked
-`Cloud/test/*.test.mjs` (the service, and several whole extension workers against it: offline changes, conflicts, deletions, interruption, removal, recovery, account change), `NexusAccountTests` and `ExtensionTaskTests` in Shared, `Cloud/test/cross.mjs` (a browser and the shared core in one account), `NexusExtension/tests/e2e/service.py` (two real Chromes through every screen).
+`Cloud/test/*.test.mjs` (the service, and several whole extension workers against it: offline changes, conflicts, deletions, interruption, removal, recovery, account change), `NexusAccountTests` and `ExtensionTaskTests` in Shared, `Cloud/test/apps.mjs` (a browser and the shared core in one account), `NexusExtension/tests/e2e/service.py` (two real Chromes through every screen).
 
 Not checked: a real network, real load, a review by somebody else. **A security review by a person who did not write it comes before the service is opened.**
 

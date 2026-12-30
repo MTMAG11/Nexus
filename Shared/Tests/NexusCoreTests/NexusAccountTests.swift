@@ -57,7 +57,7 @@ final class ExtensionTaskTests: XCTestCase {
         var e = linked(); XCTAssertTrue(SharedSync.receive(SyncBatch(account: me, replica: "desk-1234abcd", link: false, values: d.sharedValues.map(\.wire)), in: &e, replica: "ios-1234abcd", now: now)); XCTAssertEqual(Set(e.tasks.map(\.id)), Set(d.tasks.map(\.id)))
         let had = e; e.tasks.removeAll { $0.id == next.id }; SharedSync.capture(before: had, after: &e, replica: "ios-1234abcd", now: now.addingTimeInterval(5)); XCTAssertFalse(TaskSync.continueRepeats(&e, now: now)); XCTAssertEqual(e.tasks.count, 1)
     }
-    /// Run by Cloud/test/cross.mjs, which has a browser on the other side.
+    /// Run by Cloud/test/apps.mjs, which has a browser on the other side.
     @CoreActor func testWithABrowserOnTheOtherSide() async throws {
         guard let f = ProcessInfo.processInfo.environment["NEXUS_CROSS"] else { throw XCTSkip("no browser here") }
         let a = try await NexusAccount.join(String(contentsOfFile: f, encoding: .utf8), name: "Mac", kind: "mac"), schools = try await a.schools(); XCTAssertEqual(schools, [me]); let p = try a.place(for: me)

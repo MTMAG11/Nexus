@@ -33,6 +33,9 @@ if command -v swift >/dev/null; then
       *) record "$name" FAILED "${count:-did not build or run}" ;;
     esac
   done
+  # The same core against the real service, started for this and thrown away (Cloud/README.md: npm ci once).
+  if command -v node >/dev/null && [ -d ../Cloud/node_modules ]; then out="$(node ../Cloud/test/apps.mjs 2>&1)" && record "Swift + service" PASSED "$(printf '%s' "$out" | tail -1)" || { printf '%s\n' "$out" | tail -40; record "Swift + service" FAILED ""; }
+  else record "Swift + service" "NOT RUN" "needs Node and: cd Cloud && npm ci"; fi
 else
   record "Swift tests" "NOT RUN" "swift not found"
 fi
