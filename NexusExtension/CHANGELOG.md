@@ -4,7 +4,8 @@ Beta packages are built locally, kept in `beta-builds/` (not in Git) and not pub
 
 ## 1.5.0, second build of 2026-12-31: One valley, and the what-if back (private beta, not released)
 
-Package: PACKAGE_LINE
+Package: `beta-builds/2026-12-31-e8229a3/Nexus-Extension-1.5.0-beta.zip` from commit `e8229a3`, 14,574,353 bytes,
+SHA-256 `d247c2eb5f53b90d8e0fc4e30cf5a0c8e4f4af6f54c69657a8de90c7a2b6c362`. Manifest key kept, no new permission. Not published or distributed. **This is the one to hand out.**
 Checked: the page suites `ui`, `core`, `page` and `look`, the upgrade from `2026-12-31-3b455f2`, and what the moving covers cost. Not checked: the other Chrome scripts and older upgrades, a real school's page.
 
 Asked for by the owner: the what-if panel in Grades instead of the progress column, less empty space atop Home, covers that belong together, and a page that feels alive.
