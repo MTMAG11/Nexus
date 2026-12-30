@@ -38,6 +38,18 @@
     }
     io.observe(el);
   }
+  /**
+   * Chrome keeps the frames of what plays, and once they no longer fit it decodes every one again at each step: four times the work for one picture more
+   * (docs/performance.md). So eight films play at once; one more waits as a still until another is out of sight.
+   */
+  const FILMS = 8, playing = new Set(), waiting = new Map();
+  function seat(el, on, show) {
+    for (const x of playing) if (!x.isConnected) playing.delete(x);
+    waiting.delete(el);
+    if (!on) playing.delete(el); else if (playing.has(el) || playing.size < FILMS) playing.add(el); else { waiting.set(el, show); on = false; }
+    show(on);
+    for (const [x, go] of waiting) { if (playing.size >= FILMS) break; waiting.delete(x); if (x.isConnected) { playing.add(x); go(true); } }
+  }
   const isLive = (id) => /^live-/.test(id || '');
   /** A picture drawn here as it moves (stage.js). Without the stage (a page that has not loaded it) there is nothing to show yet. */
   const living = (ctx, id, o = {}) => (root.NexusStage && root.NexusStage.picture(ctx.doc, id, o)) || ctx.doc.createElement('span');
@@ -108,5 +120,5 @@
     const img = moving(ctx, id, 'behind'); img.style.objectFit = 'cover'; return img;
   }
 
-  root.NexusPicture = { behind, isLive, living, art, watch, moving, animationOn, styled };
+  root.NexusPicture = { behind, isLive, living, art, watch, seat, moving, animationOn, styled };
 })(globalThis);

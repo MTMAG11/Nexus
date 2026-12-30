@@ -171,8 +171,8 @@ def desk():
         for p in pids(): os.kill(p, 15)
         shutil.rmtree(home, ignore_errors=True)
 def wake(pid, seconds=10):
-    out = sh('top', '-l', '2', '-s', str(seconds), '-pid', str(pid), '-stats', 'pid,idlew').strip().splitlines(); n = out[-1].split()
-    return round(int(re.sub(r'\D', '', n[1]) or 0) / seconds, 1) if len(n) > 1 else None
+    out = sh('top', '-l', '2', '-s', str(seconds), '-pid', str(pid), '-stats', 'pid,idlew').strip().splitlines(); n = [int(re.sub(r'\D', '', l.split()[1]) or 0) for l in out if re.match(rf'\s*{pid}\W', l)]      # top counts from the start of the program
+    return round((n[-1] - n[0]) / seconds, 1) if len(n) > 1 else None
 
 def mobile():
     name, ident = os.environ.get('DEVICE', 'iPhone 18 Pro'), 'com.nexusdesk.mobile'; app = REPO + '/NexusMobile/DD/Build/Products/Debug-iphonesimulator/NexusMobile.app'

@@ -49,11 +49,12 @@ def native(want):
         for s in ('-still.avif', '-wide.avif'):
             if not want or i in want: shutil.copyfile(os.path.join(OUT, i + s), os.path.join(to, i + s))
 def card(i):
-    # Chrome keeps every frame of a film it plays, as large as the file: 60 MB each at 800 x 320. A card is never that wide. Drawn pixels are small already.
+    # Chrome keeps every frame of a film it plays, as large as the file, until its store is full; then it decodes all of them again at every step. At 560 x 224 the seventh
+    # course did that (7 % of a core became 26), at 480 x 192 eight fit (picture.js lets no more play). The shape stays the still's, so nothing jumps when it begins to move.
     p = os.path.join(OUT, i); film = Image.open(p + '.avif')
     if film.width < 700: return
     fr, ms = [], []
-    for k in range(film.n_frames): film.seek(k); fr.append(film.convert('RGB').resize((560, 224), Image.LANCZOS)); ms.append(film.info.get('duration') or MS)
+    for k in range(film.n_frames): film.seek(k); fr.append(film.convert('RGB').resize((480, 192), Image.LANCZOS)); ms.append(film.info.get('duration') or MS)
     fr[0].save(p + '-card.avif', save_all=True, append_images=fr[1:], duration=ms, loop=0, quality=54, speed=4); print(f"{i:16} card {os.path.getsize(p + '-card.avif') // 1024} KB", flush=True)
 def cards(want):
     with ThreadPoolExecutor(3) as pool: list(pool.map(card, [i for i, *_ in C['art'] if not want or i in want]))

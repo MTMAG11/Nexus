@@ -4,7 +4,7 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-31, with extension 1.5.0 (beta, held at that number), Mobile 0.10.0 and Desk 1.5.0 (build 70; the owner's phone and Mac still have build 69), Windows and Android 0.7.0, on `main`.
+Last updated: 2026-12-31, with extension 1.5.0 (beta, held at that number), Mobile 0.10.0 and Desk 1.5.0 (build 70; the owner's phone and Mac still have build 69), Windows and Android 0.7.1, on `main`.
 
 ## State
 

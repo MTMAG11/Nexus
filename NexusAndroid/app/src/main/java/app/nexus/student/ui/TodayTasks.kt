@@ -156,8 +156,8 @@ private fun Color.compositeOver(b: Color) = androidx.compose.ui.graphics.lerp(b,
         val talked = p?.list("talk") ?: emptyList(); if (talked.isNotEmpty()) { item { Head("Comments", talked.size) }; item { TalkList(talked, n) } }
         talk?.page?.let { d -> item { TalkBody(d, url!!, w.text("title"), n) } }
         if (live.a?.has("problem") == true || talk != null) item { LiveState(talk ?: live, n) }
-        val plans = w.list("plans"); item { Head("Time set aside") }
-        item { Panel { for (x in plans) Line(x.text("words"), icon = if (x.flag("done")) Ic.Check else Ic.Clock) { Row { if (!x.flag("done")) IcoButton(Ic.Check, "Done: ${x.text("words")}", tint = l.quiet) { n.act("plan.done", "id" to x.text("id")) }; IcoButton(Ic.Close, "Delete ${x.text("words")}", tint = l.quiet) { n.act("plan.delete", "id" to x.text("id")) } } }; if (!done) Line("Set time aside", icon = Ic.Plus, onClick = { n.sheet = Sheet.Plan(ref) }) } }
+        val plans = w.list("plans"); if (plans.isNotEmpty() || !done) item { Head("Time set aside") }
+        if (plans.isNotEmpty() || !done) item { Panel { for (x in plans) Line(x.text("words"), icon = if (x.flag("done")) Ic.Check else Ic.Clock) { Row { if (!x.flag("done")) IcoButton(Ic.Check, "Done: ${x.text("words")}", tint = l.quiet) { n.act("plan.done", "id" to x.text("id")) }; IcoButton(Ic.Close, "Delete ${x.text("words")}", tint = l.quiet) { n.act("plan.delete", "id" to x.text("id")) } } }; if (!done) Line("Set time aside", icon = Ic.Plus, onClick = { n.sheet = Sheet.Plan(ref) }) } }
         item { Head(if (mine) "Notes" else "My notes") }
         item { Notes(w.text("notes")) { v -> if (mine) n.act("task.save", "id" to w.text("id"), "notes" to v) else n.act("work.save", "ref" to ref, "notes" to v) } }
         item { if (w.has("checked")) Small("      " + w.text("checked")); Spacer(Modifier.height(48.dp)) }

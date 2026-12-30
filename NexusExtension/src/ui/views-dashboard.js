@@ -157,7 +157,8 @@
       const own = card.querySelector('.cimg'); if (own && own.__play) own.__play(on);
       if (!art || !root.NexusViewsCover.animationOn(ctx.settings, ctx.doc.defaultView)) return;
       const cover = card.querySelector('.cover');
-      if (cover) cover.style.backgroundImage = `url("${root.NexusMedia.card(art, on)}")`;
+      const film = root.NexusMedia.art(art), show = (go) => { cover.style.backgroundImage = `url("${root.NexusMedia.card(art, go)}")`; };
+      if (cover && film && !film.pixel) root.NexusPicture.seat(cover, on, show); else if (cover) show(on);
     };
     const card = h('article', { class: 'ccard', draggable: 'true', 'data-course': c.id, 'aria-label': c.name,
       on: {

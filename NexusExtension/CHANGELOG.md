@@ -12,6 +12,7 @@ Checked: upgrades from all 44 earlier packages with a complete backup restored i
 
 - **Covers:** the collection Floating World, eight moving woodblock prints by Hokusai and Hiroshige, with the themes Floating World and Moonlit Road. Sources and rights: `docs/artwork-sources.md`.
 - **Fixed:** the collections "Gardens" and Nocturne's night gardens had the same name inside, so Gardens, Hanami, Forest, Rose and others wore Nocturne's pictures. Covers a student chose were never touched. Saved looks made from Nocturne keep Nocturne's pictures.
+- **Fixed:** with seven courses or more, the moving painted covers took three times the processor time of six. Seven now take 8 % of one core instead of 22 to 28; at most eight play at once.
 - **The student's own tasks** are shared with Nexus Desk and through it with the phone (sharing protocol 4): new, changed, done and deleted, both ways, with repeats and what Desk alone knows kept. They were kept in this browser only.
 - **Prepared and shown nowhere:** the optional Nexus account with sealed sharing, feedback with pictures, themes and school schedules by others, notices. All of it waits for an address in `NexusService.BASE`, which is empty, and `check.sh` refuses an address
   before the agreement's text says so.

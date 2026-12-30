@@ -1,5 +1,36 @@
 # Performance
 
+## 2026-12-30, late: painted covers, and the figures of this milestone
+
+**A cliff at the seventh course, found and removed.** With the painted covers a new student has, seven courses took 22 to 28 % of one core for as long as Home was in sight; six took 7 %. Chrome keeps the frames of
+what plays, and seven films of 60 frames at 560 x 224 (211 MB) no longer fit: it decoded all of them again at every step (525 decoded frames in five seconds against 98, read from a trace). 1.4.50 just stayed under it; every
+build since the first 1.5.0 did not. The films are now 480 x 192, and at most eight play at once (`seat` in `ui/picture.js`); a ninth waits as a still. `tests/perf/live.py <package> out.json films`, `COURSES=16` for more:
+
+| Share of one core, Home in sight | Before | After |
+|---|---|---|
+| 7 courses | 22 to 28 % | 8.2 % |
+| 8 courses / 16 courses, 12 in sight | not measured | 8.9 % / 10.1 % |
+| Covers still, or the tab hidden | 0.3 % / 0.8 % | the same |
+
+Where the store ends on a computer with less memory was not measured. "Under 10 % with moving covers" (below) is met for painted covers up to eight courses, not for the drawn ones of the living themes.
+
+**The rest** (`scripts/perf-baseline.py`, this MacBook Air, the owner's Chrome running beside it):
+
+| | |
+|---|---|
+| Extension: 7 courses shown / everything due soon, new student | 1.8 s / 2.9 s |
+| Workspace drawn after a page is opened; search | 22 ms; 1 ms, once 13 |
+| The page's script memory; left after 320 changes of screen | 3.4 MB; 0.3 MB |
+| A tick with ring and confetti | 60 frames a second, worst frame 27 ms; nothing runs three seconds later |
+| Desk: start with 400 assignments; import; memory | 1.2 s; 0.1 s; 53 to 91 MB |
+| Desk at rest | 0.25 % of a core, 0.35 wake-ups a second (the script gave the total since the start instead, 4.9; corrected) |
+| Desk app / extension package / iPhone and Mac's shared pictures | 67 MB / 15 MB / 23 MB |
+| Android 0.7.1 / Windows installer | 103 MB (0.5.0: 89) / 104 MB (64) |
+| Service on this computer: a question with no news / 200 KB up / 5 MB up | 0.6 / 2.6 / 27 ms, without a network between |
+
+A change reaches the other device after: 4 s until it is sent, then up to 5 min on an open computer app at rest (1 min in use), at once when its window is opened; up to 15 min in Chrome, at once when Nexus is opened (at most one look a minute).
+Not measured: the iPhone and Android on real hardware, sharing over a real network, a computer with little memory.
+
 ## 2026-12-30: the Covers gallery, Extension 1.7.0
 
 The cause of the increase noted below: pointing at a collection played its three pictures, each at twice the page's rate, and the earlier measurement had its pointer there. The gallery at rest was never the problem.

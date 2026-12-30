@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """What the extension costs while it is simply open, in a real Chrome with the graphics chip on, one condition after the other with invented data.
-Usage: tests/perf/live.py <package.zip or folder> <out.json> [part ...]     parts: themes pages courses hidden start slow grow covers progress (default: all but covers; run one part per call to stay short)
+Usage: tests/perf/live.py <package.zip or folder> <out.json> [part ...]     parts: themes pages courses hidden start slow grow films covers progress (default: all but films, covers and progress; run one part per call to stay short)
 SHOW=1 uses a visible window; ONLY=popup,stained limits the themes. Figures: share of ONE core per kind of process, the Mac's whole graphics chip less what it did before, and frames. Only on a quiet Mac."""
 import json, os, re, shutil, statistics, subprocess, sys, tempfile, time, zipfile
 sys.dont_write_bytecode = True
@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.join(
 os.environ.setdefault('NEXUS_TEST_DEADLINE', '280')
 import cdp, synth
 SRC, OUT, PARTS = sys.argv[1], sys.argv[2], sys.argv[3:] or ['themes', 'pages', 'courses', 'hidden', 'start', 'slow', 'grow']
-SECS = float(os.environ.get('SECS', 6)); PORT = int(os.environ.get('NEXUS_E2E_PORT', 8477)); res = json.load(open(OUT)) if os.path.exists(OUT) else {}
+COURSES = int(os.environ.get('COURSES', 16 if PARTS == ['courses'] else 7)); SECS = float(os.environ.get('SECS', 6)); PORT = int(os.environ.get('NEXUS_E2E_PORT', 8477)); res = json.load(open(OUT)) if os.path.exists(OUT) else {}
 def gpu():
     m = re.search(r'"Device Utilization %"=(\d+)', subprocess.run(['ioreg', '-r', '-c', 'IOAccelerator', '-d', '1'], capture_output=True, text=True).stdout); return int(m[1]) if m else 0
 pkg = tempfile.mkdtemp()
@@ -17,7 +17,7 @@ else: zipfile.ZipFile(SRC).extractall(pkg)
 real = subprocess.Popen
 drop = {'--disable-gpu'} | ({'--headless=new'} if os.environ.get('SHOW') else set())
 subprocess.Popen = lambda a, **k: real([x for x in a if x not in drop], **k); c = cdp.CDP(tempfile.mkdtemp()); subprocess.Popen = real
-srv = synth.Site(synth.build(courses=16 if PARTS == ['courses'] else 7, top=1, depth=1, per_folder=3), latency=.01, port=PORT); base = 'https://test.schoology.com:%d' % PORT
+srv = synth.Site(synth.build(courses=COURSES, top=1, depth=1, per_folder=3), latency=.01, port=PORT); base = 'https://test.schoology.com:%d' % PORT
 W = "document.getElementById('nexus-ext-workspace').shadowRoot"
 def note(k, v): res[k] = v; print('%-44s %s' % (k, json.dumps(v)), flush=True); json.dump(res, open(OUT, 'w'), indent=1)
 def procs(): return {p['id']: (p['type'], p['cpuTime']) for p in c.send('SystemInfo.getProcessInfo')['processInfo']}
@@ -65,6 +65,8 @@ try:
         note('scrolling the themes, frames ms', c.ev(s, "(()=>{const e=%s.querySelector('.mkcards');let n=0;const i=setInterval(()=>{e.scrollTop+=30;if(++n>150)clearInterval(i)},16);return %s})()" % (W, FRAMES)))
         for t2 in ('covers', 'layout'): c.ev(s, "%s.querySelector('.mktabs [data-tab=%s]').click()" % (W, t2)); time.sleep(3); note('popup, Studio open on ' + t2, cost())
         c.ev(s, "[...%s.querySelectorAll('.mkhead button')].find(b=>b.textContent==='Cancel').click()" % W)
+    if 'films' in PARTS:      # the painted covers a new student has. Once their frames no longer fit in Chrome's store this triples: COURSES=16
+        wear('nexus-light'); time.sleep(8); v = cost(); v['cards'] = counts(); note('painted covers, %d courses' % COURSES, v)
     if 'progress' in PARTS:      # a tick with its ring and its paper, and that nothing of it runs on afterwards
         put({'dashboard': {'progress': {'ring': 'full', 'confetti': True, 'span': 'month', 'classes': False}}}); wear('nexus-light', 'never'); note('Home at rest', cost())
         note('one tick, frames ms', c.ev(s, "(()=>{%s.querySelector('aside.todo .grps .tick').click();return %s})()" % (W, FRAMES))); time.sleep(3)
