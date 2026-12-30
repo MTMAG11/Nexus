@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """What the extension costs while it is simply open, in a real Chrome with the graphics chip on, one condition after the other with invented data.
-Usage: tests/perf/live.py <package.zip or folder> <out.json> [part ...]     parts: themes pages courses hidden start slow grow (default: all; run one part per call to stay short)
+Usage: tests/perf/live.py <package.zip or folder> <out.json> [part ...]     parts: themes pages courses hidden start slow grow covers (default: all but covers; run one part per call to stay short)
 SHOW=1 uses a visible window; ONLY=popup,stained limits the themes. Figures: share of ONE core per kind of process, the Mac's whole graphics chip less what it did before, and frames. Only on a quiet Mac."""
 import json, os, re, shutil, statistics, subprocess, sys, tempfile, time, zipfile
 sys.dont_write_bytecode = True
@@ -70,6 +70,10 @@ try:
         note('drawer grows to Studio, ms', c.ev(s, "(async()=>{const r=%s,t=performance.now();r.querySelector('.mkgrow').click();while(!r.querySelector('.stg .ccard'))await new Promise(z=>setTimeout(z,4));await new Promise(z=>requestAnimationFrame(()=>setTimeout(z)));return Math.round(performance.now()-t)})()" % W))
         time.sleep(3); note('popup, Studio open on Themes', cost()); c.ev(s, "%s.querySelector('.mktabs [data-tab=layout]').click()" % W); time.sleep(3); note('popup, Studio open on Home', cost())
         c.ev(s, "[...%s.querySelectorAll('.mkhead button')].find(b=>b.textContent==='Cancel').click()" % W)
+    if 'covers' in PARTS:      # what the picture gallery adds, with the pointer away from it and on it
+        at = lambda x, y: c.send('Input.dispatchMouseEvent', {'type': 'mouseMoved', 'x': x, 'y': y}, session=s); tab = lambda n: (c.ev(s, "%s.querySelector('.mktabs [data-tab=%s]').click()" % (W, n)), time.sleep(2))
+        wear('popup'); at(700, 20); note('popup, no drawer', cost()); c.ev(s, "[...document.getElementById('nexus-ext-rail').shadowRoot.querySelectorAll('button')].find(x=>/Customize/.test(x.textContent)).click()"); time.sleep(3)
+        note('Themes, just opened', cost()); note('Themes, pointer away', cost()); tab('covers'); note('Covers, pointer away', cost()); at(330, 640); time.sleep(.6); note('Covers, pointed at', cost()); at(700, 20)
     if 'courses' in PARTS:
         c.send('Emulation.setDeviceMetricsOverride', {'width': 1470, 'height': 1600, 'deviceScaleFactor': 2, 'mobile': False}, session=s); keep = c.ev(app, "chrome.storage.local.get('courses').then(r=>r.courses)")
         for n in (4, 8, 16): c.ev(app, "chrome.storage.local.set({courses:%s}).then(()=>1)" % json.dumps(keep[:n])); wear('popup'); note('popup, %d courses' % n, {**cost(), 'cards': counts()})

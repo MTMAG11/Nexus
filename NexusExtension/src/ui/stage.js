@@ -59,7 +59,7 @@
   // moment at which the screen has to be put together again, half a percent of a processor core for each one a second. So the pictures move at the same moments:
   // lively ones 16 times a second, the others 8, and one that fills the page twice as often, because there a step is larger.
   const LIVELY = new Set('chart-armillary chart-sun garden-moth marble-stone popup-peaks popup-planets popup-viaduct popup-whale print-flock print-meadow print-mobile print-tiles'.split(' ')), CALM = new Set('chart-astrolabe chart-orrery chart-phases garden-foxgloves garden-moonflower garden-poppies marble-bouquet marble-chevron marble-curl marble-nonpareil marble-peacock marble-water marble-wave popup-balloons popup-harbour print-arches print-citrus print-ripple'.split(' ')), BEAT = 1000 / 32;
-  const every = (it) => { const k = it.a.set + '-' + it.a.scene, big = it.el.width * it.el.height > 1.2e6; return (it.over || (LIVELY.has(k) && it.el.clientWidth >= 200) ? 2 : big && CALM.has(k) ? 2 : 4) / (big && LIVELY.has(k) ? 2 : 1); };
+  const every = (it) => { const k = it.a.set + '-' + it.a.scene, big = it.el.width * it.el.height > 1.2e6; return ((it.over && !it.hover) || (LIVELY.has(k) && it.el.clientWidth >= 200) ? 2 : big && CALM.has(k) ? 2 : 4) / (big && LIVELY.has(k) ? 2 : 1); };
   let live = [], motion = 'on', speed = 1, clock = 40, cost = 0, half = false, beat = 0, asked = false, curtain = null, behind = new Set(), looks = 0, running = false, page = 'daybreak'; const seen = new WeakSet(), byEl = new WeakMap();
   const quiet = root.matchMedia ? root.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false, addEventListener() {} };
   const looked = (doc) => !doc.hidden && !doc.documentElement.hasAttribute('data-nexus-away');

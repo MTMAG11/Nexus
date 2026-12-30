@@ -107,14 +107,12 @@
     const mine = ctx.rows.filter((r) => r.courseId === c.id && !r.pastDue);
     const open = mine.filter((r) => r.state === 'upcoming').sort((a, b) => b.priority - a.priority || A.SORTS.due(a, b)).slice(0, 2);
     const done = mine.filter((r) => r.completedLocal).sort(A.SORTS.due).slice(0, 8);
-    const set = (r, v) => { ctx.ui.lastDone = v ? { id: r.id, courseId: c.id, title: r.title } : null; return ctx.act.op('toggleComplete', { id: r.id, done: v }); };
+    const set = (r, v) => root.NexusViewsToday.finish(ctx, [r], v);
     const line = (r, isDone) => h('li', { class: isDone ? 'done' : '' },
       h('input', { type: 'checkbox', checked: isDone, 'aria-label': (isDone ? 'Mark not done: ' : 'Mark done: ') + r.title, title: 'Your own mark. This does not submit anything to Schoology.', on: { change: (e) => set(r, e.target.checked) } }), r.priority ? h('span', { class: 'starred', title: 'Prioritized' }, k.ico('star', 13)) : null,
       h('span', { class: 't' }, r.url ? h('a', { href: r.url, title: r.title }, r.title) : r.title), h('span', { class: 'when' }, root.NexusViewsToday.whenText(ctx, r).replace(/^\w+, (?=\w{3} \d)/, '')));
-    const last = ctx.ui.lastDone && ctx.ui.lastDone.courseId === c.id ? ctx.ui.lastDone : null;
     return h('div', { class: 'stack', style: { gap: '4px' } },
       open.length ? h('ul', { class: 'ctasks', 'aria-label': 'Next up in ' + c.name }, open.map((r) => line(r, false))) : h('p', { class: 'next' }, h('span', { class: 'muted' }, 'Nothing due soon')),
-      last ? h('p', { class: 'small', role: 'status' }, `Marked “${last.title}” done. `, k.btn('Undo', () => { ctx.ui.lastDone = null; ctx.act.op('toggleComplete', { id: last.id, done: false }); }, { kind: 'quiet' })) : null,
       done.length ? h('details', { class: 'cdone' }, h('summary', {}, `Marked done (${done.length})`), h('ul', { class: 'ctasks' }, done.map((r) => line(r, true)))) : null);
   }
   /** What a card says about its work. The To do list has everything, so a card names only the next thing unless the student asked for the list. */

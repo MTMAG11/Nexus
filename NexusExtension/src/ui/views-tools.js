@@ -61,7 +61,7 @@
           const safe = U.safeUrl(url.value);
           if (!safe || !U.isSchoologyUrl(safe)) { msg.textContent = 'Enter a full https address on schoology.com.'; return; }
           ctx.act.op('addBookmark', { title: title.value.trim() || safe, url: safe });
-        }), msg),
+        }, { kind: 'primary' }), msg),
         ctx.data.bookmarks.length ? h('ul', { class: 'list card' }, ctx.data.bookmarks.map((b) => h('li', {}, h('div', { class: 'grow' }, h('div', { class: 'title' }, link(b.title, b.url)), h('div', { class: 'small muted' }, b.url)),
           h('input', { type: 'text', value: b.label, placeholder: 'Label', size: 10, maxlength: 40, 'aria-label': 'Label for ' + b.title, on: { change: (e) => ctx.act.op('setBookmarkLabel', { id: b.id, label: e.target.value }) } }),
           btn('Remove', () => ctx.act.op('removeBookmark', { id: b.id }), { kind: 'quiet' })))) : empty('No bookmarks yet. On any Schoology page, press Bookmark, or Ctrl/⌘ K.'));

@@ -290,8 +290,12 @@ check('restoring brings the card back', all('article.ccard').length, 2);
   check('ticking a card task saves one local completion and shows an undo', [Object.keys(data().completed).length, /Undo/.test(text())], [compl0 + 1, true]);
   check('the same task is now done in the To do list too', !all('aside.todo li').some((li) => li.textContent.includes(label) && li.querySelector('input') && !li.querySelector('input').checked), true);
   check('and Schoology data was not touched', JSON.stringify(mem.items), itemsBefore);
+  check('it says that Schoology was told nothing', /Nothing was sent to Schoology/.test(find('.toast').textContent), true);
   click(buttonByText('Undo')); await wait(300);
   check('undo restores it', Object.keys(data().completed).length, compl0);
+  { const row = find('aside.todo .wrow'), id = row.dataset.id, box = row.querySelector('.tick'); box.checked = true; change(box); await wait(300);
+    check('To do: a ticked row leaves the list, waits under Marked done and is not touched on Schoology', [!!all('aside.todo .grps .wrow').find((r) => r.dataset.id === id), !!all('aside.todo .donelist .wrow').find((r) => r.dataset.id === id), JSON.stringify(mem.items) === itemsBefore], [false, true, true]);
+    click(buttonByText('Undo')); await wait(300); check('To do: Undo puts it back', !!all('aside.todo .grps .wrow').find((r) => r.dataset.id === id), true); }
   check('course codes are hidden by default', all('article.ccard').some((c) => c.querySelector('.small.muted') && /section/i.test(c.textContent)), false);
 }
 
@@ -448,6 +452,9 @@ check('safe mode is saved', NexusSettings.sanitize(mem['nx:settings']).safeMode,
   click(press('Redo')); await wait(80); check('customize: redo brings it back', host.style.getPropertyValue('--nx-radius'), round);
   await go('Home'); await pick('Left'); check('customize: layout is tried on the page too', [host.querySelectorAll('.flip,[data-nx-flip]').length > 0 || !!card('Left').getAttribute('aria-pressed'), now().dashboard.flip], [true, false]);
   await go('Side bar'); for (const n of ['Wide', 'Icons only', 'Floating', 'Top bar', 'Hidden', 'Sidebar']) { await pick(n); check('customize: navigation can be ' + n, card(n).getAttribute('aria-pressed'), 'true'); }
+  await go('Themes'); check('customize: saving and sharing stay folded away until asked for', [getComputedStyle(find('.mk .mkset')).display, find('.mklook').getAttribute('aria-expanded')], ['none', 'false']);
+  click(find('.mklook')); await wait(80); check('customize: one press shows them', [getComputedStyle(find('.mk .mkset')).display !== 'none', !!press('Save as a new theme'), !!press('Export')], [true, true, true]); click(find('.mklook')); await wait(80);
+  { const c = find('.mk [aria-label=Collection]'), n = all('.mkcard').length; c.value = c.options[1].value; change(c); await wait(100); check('customize: a collection is chosen from a list', [all('.mkcard').length > 0, all('.mkcard').length < n, find('.mk [aria-label=Collection]').value === c.options[1].value], [true, true, true]); const d = find('.mk [aria-label=Collection]'); d.value = ''; change(d); await wait(100); }
   for (let i = 0; i < 8; i++) { click(press('Surprise me')); await wait(20); }
   check('customize: a surprise is a valid theme', NexusThemes.validate({ ...NexusViewsStudio.current(app.state.ctx), id: 'x', name: 'x' }).ok, true);
   for (let i = 0; i < 8; i++) { click(press('Undo')); await wait(20); }

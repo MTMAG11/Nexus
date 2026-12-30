@@ -1,7 +1,7 @@
 {
   "extension": {
-    "public": "1.6.1",
-    "manifest": "1.11.1",
+    "public": "1.7.0",
+    "manifest": "1.12.0",
     "stage": "development"
   },
   "native": {
@@ -302,6 +302,12 @@
         "manifest": "1.11.1",
         "note": "the side bar no longer covers Studio, dialogs or the corner of the drawer on Schoology's page",
         "commit": "268735e"
+      },
+      {
+        "version": "1.7.0",
+        "date": "2026-12-30",
+        "manifest": "1.12.0",
+        "note": "refinement: Studio with room to browse, finishing work with Undo, long names and small lists tidied, a lighter Covers gallery"
       }
     ]
   },

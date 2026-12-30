@@ -104,7 +104,7 @@
 .nx .tabs{display:flex;gap:2px;margin:0 0 calc(20px*var(--s)) -11px;flex-wrap:wrap}
 .nx .tabs button,.nx .views button{background:none;border:0;padding:7px 11px;border-radius:var(--r);cursor:pointer;color:color-mix(in srgb,var(--nx-text-muted) 78%,var(--nx-text))}.nx :is(.tabs,.views) button:hover{background:var(--nx-raise);color:var(--nx-text)}
 .nx .tabs button[aria-selected=true],.nx .views button[aria-pressed=true]{color:var(--nx-text);background:var(--nx-line)}
-.nx .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--nx-text);color:var(--nx-bg);padding:8px 16px;border-radius:var(--nx-radius);z-index:2147482600;display:flex;gap:14px;align-items:center}.nx .toast button{border:0;background:none;padding:0;color:inherit;font-weight:500;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.nx .toast{animation:nx-toast .28s cubic-bezier(.2,.9,.3,1);max-width:min(92vw,620px);box-shadow:0 12px 34px -12px rgba(0,0,0,.45);position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--nx-text);color:var(--nx-bg);padding:8px 16px;border-radius:var(--nx-radius);z-index:2147482600;display:flex;gap:14px;align-items:center}.nx .toast button{border:0;background:none;padding:0;color:inherit;font-weight:500;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .nx .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .nx .swatch{display:inline-grid;grid-template-columns:repeat(4,12px);gap:0;border:1px solid var(--nx-border);border-radius:5px;overflow:hidden;height:12px}
 .nx .palette{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;justify-content:center;align-items:flex-start;padding-top:12vh;z-index:2147483000}
@@ -201,7 +201,7 @@
 .nx .cdone summary{cursor:pointer;font-size:.85em;color:var(--nx-muted)}
 .nx .cover .pinned{position:absolute;top:10px;left:12px;background:rgba(0,0,0,.45);border-radius:var(--r);padding:2px 7px;font-size:.78em;z-index:1}
 .nx .cbody{padding:9px 2px 0;flex:1;display:flex;flex-direction:column;gap:2px}
-.nx .cbody h3{font-size:1.08em;line-height:1.25;margin:0;text-wrap:balance}.nx .cbody h3 a{color:var(--nx-text);text-decoration:none}.nx .cbody h3 a:hover{text-decoration:underline}
+.nx .cbody h3{font-size:1.08em;line-height:1.25;margin:0;text-wrap:pretty}.nx .cbody h3 a{color:var(--nx-text);text-decoration:none}.nx .cbody h3 a:hover{text-decoration:underline}
 .nx .cbody .next{font-size:.88em}
 .nx .cactions{display:flex;gap:2px;margin:6px 0 0 -7px}
 .nx .cactions a{display:flex;gap:6px;justify-content:center;align-items:center;padding:4px 7px;border-radius:var(--r);color:var(--nx-text-muted);text-decoration:none;font-size:.9em}.nx .cactions a:hover{background:var(--nx-raise);color:var(--nx-text)}
@@ -360,8 +360,8 @@
 .nx .wrow .t{overflow-wrap:anywhere;font-size:1.03em;line-height:1.35}
 .nx .wrow .t a{color:var(--nx-text);text-decoration:none}.nx .wrow .t a:hover{text-decoration:underline}
 .nx .wrow .meta{display:flex;flex-wrap:wrap;gap:0 10px;align-items:center;font-size:.9em;color:var(--nx-text-muted)}
-.nx .wrow .cname{display:inline-flex;gap:5px;align-items:center}
-.nx .wrow .dot{display:none}.nx .graderail .dot{background:var(--c)}
+.nx .todo .wrow .meta:not(:has(.badge)){flex-wrap:nowrap}.nx .todo .wrow .meta>:not(.cname){flex:none}.nx .wrow .cname{display:block;min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nx .graderail .dot{background:var(--c)}
 .nx .todo .donelist{margin-top:10px}.nx .todo .donelist>summary{cursor:pointer;color:var(--nx-text-muted);font-size:.86em}
 .nx .todo .donelist .t{text-decoration:line-through;color:var(--nx-text-muted);font-weight:400}
 .nx .clear{display:flex;gap:14px;align-items:center;padding:calc(14px*var(--s)) 0}
@@ -371,8 +371,10 @@
 .nx .tick::before{content:"";position:absolute;inset:-9px}
 .nx .tick:hover{background:color-mix(in srgb,var(--c,var(--nx-accent)) 45%,transparent)}.nx .tick:active{transform:scale(.88)}
 .nx .tick:checked{background:var(--c,var(--nx-accent));animation:nxpop .35s cubic-bezier(.3,1.7,.5,1)}@keyframes nxpop{40%{transform:scale(1.2)}}
-.nx .tick:checked::after{content:"";width:8px;height:4px;border-left:2px solid var(--nx-bg);border-bottom:2px solid var(--nx-bg);transform:rotate(-45deg) translate(1px,-1px)}
-.nx .undo{font-size:.88em;padding-top:8px}
+.nx .tick::after{content:"";opacity:0;width:8px;height:4px;border-left:2px solid var(--c,var(--nx-text-muted));border-bottom:2px solid var(--c,var(--nx-text-muted));transform:rotate(-45deg) translate(1px,-1px);transition:opacity .15s}.nx .wrow:hover .tick:not(:checked)::after{opacity:.6}.nx .wrow .tick:not(:checked):hover::after,.nx .tick:focus-visible::after{opacity:1}
+@keyframes nx-toast{from{opacity:0;transform:translate(-50%,14px)}}
+.nx .bulk{padding:2px 0 10px}
+.nx .tick:checked::after{opacity:1;content:"";width:8px;height:4px;border-left:2px solid var(--nx-bg);border-bottom:2px solid var(--nx-bg);transform:rotate(-45deg) translate(1px,-1px)}
 .nx .quietline{padding-top:8px;font-size:.88em}.nx .quietline .btn{padding-left:0}
 /* seven days */
 .nx .weekline .days{display:flex}
@@ -397,7 +399,7 @@
 /* courses */
 .nx .ccard .cover.art{background-size:cover;background-position:center}.nx .ccard .cover.px{image-rendering:pixelated}
 .nx .ctitle{display:flex;gap:10px;align-items:baseline;justify-content:space-between}
-.nx .ctitle h3{min-width:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.nx .ctitle h3{min-width:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .nx .gradepill{flex:none;font-size:.96em;font-variant-numeric:tabular-nums;text-decoration:none;color:var(--nx-text-muted);white-space:nowrap}.nx .gradepill:hover{color:var(--nx-text);text-decoration:underline}
 .nx .ccard .ctasks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
 .nx .ccard .ctasks li{display:flex;gap:8px;align-items:center;min-width:0;font-size:.9em}
@@ -464,7 +466,7 @@
 .nx .gpafig .figure{font-size:3.2em;font-weight:300;line-height:1.05;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .nx .figure{font-size:4.6em;font-weight:300;line-height:1.05;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .nx .overview>ul.list{border-top:1px solid var(--nx-border);border-bottom:1px solid var(--nx-border);margin-bottom:12px}
-.nx .gradeRow{align-items:center!important}
+.nx .overview{max-width:880px}.nx .gradeRow{align-items:center!important}
 /* the dated list, the month and the course grades sit on the same surface as Home's panels */
 .nx .overview>ul.list{border-color:var(--nx-line)}
 .nx .work .ledger .grp:last-child,.nx .overview>ul.list>li:last-child{border-bottom:0}
