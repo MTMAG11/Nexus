@@ -35,4 +35,4 @@ Order: 1. upload the store package as a draft, without submitting; 2. copy the i
 5. Uploading the draft, then submitting. Each is a separate decision.
 
 ## At each release
-Public version and manifest version set in `version.json` (`docs/versioning.md`); the manifest version only rises. All of `scripts/test.sh` and `tests/e2e/all.sh` on the committed source. If what is read or shared changed: raise `NexusUtil.TERMS`, change the policy first.
+The version set in `version.json` (`docs/versioning.md`): one number, which only rises, and in the store can never go back. All of `scripts/test.sh` and `tests/e2e/all.sh` on the committed source. If what is read or shared changed: raise `NexusUtil.TERMS`, change the policy first.

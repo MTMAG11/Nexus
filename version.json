@@ -1,7 +1,6 @@
 {
   "extension": {
-    "public": "1.7.0",
-    "manifest": "1.12.0",
+    "public": "1.5.0",
     "stage": "development"
   },
   "native": {
@@ -309,6 +308,12 @@
         "manifest": "1.12.0",
         "note": "refinement: Studio with room to browse, finishing work with Undo, long names and small lists tidied, a lighter Covers gallery",
         "commit": "eda002b"
+      },
+      {
+        "version": "1.5.0",
+        "date": "2026-12-30",
+        "restart": true,
+        "note": "the code of 1.7.0 under one number, for the wider beta (owner): public and manifest number are the same from here on, and count up from 1.5.0. Not the 1.5.0 of the same day further up (manifest 1.10.0, commit in the changelog)"
       }
     ]
   },

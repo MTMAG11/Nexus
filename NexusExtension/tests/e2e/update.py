@@ -14,8 +14,10 @@ OLD, NEW, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 OLD_VERSION = sys.argv[4] if len(sys.argv) > 4 else '1.5.2'      # the technical version of OLD (1.5.2 is the 1.0.2 beta; 1.6.0 is the 1.1.0 beta)
 MOVABLE = (1, 9, 26)      # 1.4.19
 OWN = (1, 11, 0)          # 1.6.0: today's schedule has a switch of its own and places put under More count, so both stay exactly as they were chosen
-SCHEMA2 = OLD_VERSION != '1.5.2'
-SINCE = tuple(int(x) for x in OLD_VERSION.split('.'))      # compared, never listed: a list left every later version unchecked
+_m = json.load(zipfile.ZipFile(OLD).open('manifest.json'))
+# Until 2026-12-30 the technical number ran ahead of the public one (1.5.2 to 1.12.0); since then both are the same and began again at 1.5.0. A package with one number is later than every one with two.
+SINCE = ((2,) if _m['version'] == _m['version_name'] else ()) + tuple(int(x) for x in _m['version'].split('.'))      # compared, never listed: a list left every later version unchecked
+SCHEMA2 = SINCE != (1, 5, 2)
 HISTORY = SINCE >= (1, 8)      # versions from 1.3.0 on keep grade history: it must come through untouched
 OBSERVATIONS = [{'c': '101', 'p': '', 'l': 'B+', 'pct': 88.2, 'at': 1757000000000, 'src': 'schoology'},
                 {'c': '101', 'p': '', 'l': 'A-', 'pct': 90.55, 'at': 1759000000000, 'src': 'schoology'},
@@ -113,7 +115,7 @@ try:
         print('   (page not an extension page yet:', c.ev(s2, 'location.href')[:60], ')'); c.send('Target.closeTarget', {'targetId': wake}); time.sleep(2)
     c.ev(s2, "chrome.runtime.sendMessage({type:'nxSettings', patch:{}}).then(r=>JSON.stringify(r))")
     man = json.loads(c.ev(s2, 'JSON.stringify([chrome.runtime.id, chrome.runtime.getManifest().version, chrome.runtime.getManifest().version_name])'))
-    check('after replacing the files and reloading, it is the version in version.json with the same extension id', man == [ext, VER['extension']['manifest'], VER['extension']['public']], man)
+    check('after replacing the files and reloading, it is the version in version.json with the same extension id', man == [ext, VER['extension']['public'], VER['extension']['public']], man)
     for _ in range(15):
         if json.loads(c.ev(s2, "chrome.storage.local.get('nx:schema').then(r=>JSON.stringify(r['nx:schema']||0))")) == 2: break
         time.sleep(1)

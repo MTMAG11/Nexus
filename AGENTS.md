@@ -47,7 +47,7 @@ only ever rise. Never bump a version, tag, release or publish without the owner'
 documentation or maintenance is not a release.
 
 Every completed, versioned extension build gets a beta ZIP made from the committed source into `beta-builds/` (ignored by Git),
-named `Nexus-Extension-<version>-beta.zip`. Never overwrite or delete one. Record version, manifest version, commit, size,
+named `Nexus-Extension-<version>-beta.zip` (since the numbers began again on 2026-12-30: into `beta-builds/wider-beta/`). Never overwrite or delete one. Record version, commit, size,
 SHA-256 and path in `NexusExtension/CHANGELOG.md` in a separate commit. Steps: "Beta packages" in
 [docs/development.md](docs/development.md). Intermediate builds get none. Do not write user or tester guides unless asked.
 

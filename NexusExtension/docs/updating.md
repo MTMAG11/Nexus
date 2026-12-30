@@ -1,14 +1,9 @@
 # Updating an unpacked install
 
-If Schoology Plus or another extension that changes how Schoology looks is on, turn it off in `chrome://extensions`.
-Nexus says so when it sees Schoology Plus; it never switches another extension off.
+The steps a tester follows are in [beta-install.txt](beta-install.txt), which is in every beta ZIP as `INSTALL.txt`. What stands behind them, tried in a real Chrome (`tests/e2e/restart.py`, `tests/e2e/update.py`):
 
-1. In Nexus, open Settings › Data and privacy and **Export complete backup**.
-2. Extract the new ZIP.
-3. Copy the new files over the files in the folder Chrome already loads (`chrome://extensions`, Details, shows where),
-   so `manifest.json` stays directly inside it.
-4. Press the reload arrow on the Nexus card in `chrome://extensions`.
-5. Check that the version is the new one and your grade history is there.
-
-Never press **Remove**: it erases everything Nexus saved. Loading the new files from another folder is a move, not an
-update: export a backup first. The `key` in `manifest.json` keeps the extension's identity and must not change.
+- **Files replaced in the same folder, then Reload:** everything stays. The `key` in `manifest.json` keeps the extension's identity and must not change.
+- **Load unpacked from another folder:** everything stays as well, for the same reason. The new folder is then the one Chrome needs.
+- **A lower version number** makes no difference to either: Chrome compares numbers for extensions from the store, not for unpacked ones.
+- **Developer mode must stay on.** With it off, Chrome switches unpacked extensions off, whatever their number. Nothing is erased; switching it on again brings Nexus back.
+- **Remove** erases everything. Only a complete backup brings it back.

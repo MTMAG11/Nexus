@@ -5,8 +5,7 @@ notes and bookmarks, grade and GPA calculators, and a customizable look, with th
 its own, on any computer that runs Chrome. It reads nothing before you agree, and keeps what it reads in your browser; there is no
 Nexus server. Linking it to the [Nexus Desk](../NexusDesk/README.md) Mac app is optional and shares data with that app and the devices you pair with it.
 
-**Version:** see [../version.json](../version.json): the public version (`version_name`) and the technical manifest version, which
-Chrome requires to keep increasing, are separate numbers. See [../docs/versioning.md](../docs/versioning.md).
+**Version:** see [../version.json](../version.json): one number, for people and for Chrome. See [../docs/versioning.md](../docs/versioning.md).
 
 **Status:** in development on the `main` branch, **not published**, not submitted to the Chrome Web Store.
 Not affiliated with, endorsed by or sponsored by Schoology or PowerSchool.

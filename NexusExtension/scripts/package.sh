@@ -13,8 +13,8 @@ mkdir -p build
 rm -f "$OUT"
 STAGE="$(mktemp -d)"; trap 'rm -rf "$STAGE"' EXIT
 cp -R src icons "$STAGE/"; rm -f "$STAGE/icons/source.svg"; find "$STAGE" -name '.DS_Store' -delete
-if [ $STORE = 1 ]; then python3 -I -c "import json;m=json.load(open('manifest.json'));m.pop('key',None);json.dump(m,open('$STAGE/manifest.json','w'),indent=2)"; else cp manifest.json "$STAGE/"; fi
-( cd "$STAGE" && zip -qr "$OLDPWD/$OUT" manifest.json src icons )
+if [ $STORE = 1 ]; then python3 -I -c "import json;m=json.load(open('manifest.json'));m.pop('key',None);json.dump(m,open('$STAGE/manifest.json','w'),indent=2)"; else cp manifest.json "$STAGE/"; cp docs/beta-install.txt "$STAGE/INSTALL.txt"; fi      # testers get the steps with the files; the store upload does not need them
+( cd "$STAGE" && zip -qr "$OLDPWD/$OUT" manifest.json src icons $([ $STORE = 1 ] || echo INSTALL.txt) )
 LIST="$(unzip -Z1 "$OUT")"
 for need in manifest.json src/background.js src/content.js src/parser.js src/page/page.js src/app/app.html icons/icon128.png; do
   echo "$LIST" | grep -qx "$need" || { echo "FAIL: $need is missing from the package"; exit 1; }

@@ -14,12 +14,16 @@ def case(name, change, want, *cmd):
 fails = lambda w: lambda r, t: r.returncode == 1 and w in r.stdout
 S = [('sync',)]
 case('as it is', lambda v: None, lambda r, t: r.returncode == 0)
-case('a manifest that does not rise', lambda v: v['extension'].update(manifest='1.9.10'), fails('must be above the last release'), *S)
+case('a second number for Chrome', lambda v: v['extension'].update(manifest='1.12.1'), fails('one number'), *S)
+case('a number below the last release', lambda v: (v['extension'].update(public='1.4.3'), v['milestones']['extension'].append({'version': '1.4.3'})), fails('must be above the last release'), *S)
+case('a number that goes back again', lambda v: (v['extension'].update(public='1.4.9'), v['milestones']['extension'].append({'version': '1.4.9'})), fails('milestones must rise'), *S)
+case('a second restart', lambda v: (v['extension'].update(public='1.4.9'), v['milestones']['extension'].append({'version': '1.4.9', 'restart': True})), fails('restarted once'), *S)
+case('the next number reaches Chrome whole', lambda v: (v['extension'].update(public='1.5.0.1'), v['milestones']['extension'].append({'version': '1.5.0.1'})), lambda r, t: r.returncode == 0 and [json.load(open(t + '/' + FILES[1]))[k] for k in ('version', 'version_name')] == ['1.5.0.1'] * 2, *S)
 case('a build that goes back', lambda v: v['native'].update(build=22), fails('never reset'), *S)
 case('a build nobody listed', lambda v: v['native'].update(build=99), fails('not the last one listed'), *S)
 case('Mobile past the shared number', lambda v: (v['native'].update(mobile='1.6.0'), v['milestones']['mobile'].append({'version': '1.6.0'})), fails('past the native target'), *S)
 case('a native release under two numbers', lambda v: v['native'].update(stage='release'), fails('one number'), *S)
-case('a stale file', lambda v: v['extension'].update(manifest='1.9.99'), fails('out of date'))
+case('a stale file', lambda v: (v['extension'].update(public='1.5.9'), v['milestones']['extension'].append({'version': '1.5.9'})), fails('out of date'))
 case('four parts are a public update', lambda v: (v['native'].update(target='1.5.0.1'), v['extension'].update(public='.'.join(v['extension']['public'].split('.')[:3]) + '.99'), v['milestones']['extension'].append({'version': v['extension']['public']})),
      lambda r, t: r.returncode == 0 and 'MARKETING_VERSION = 1.5.0\n' in open(t + '/NexusDesk/Config/Version.xcconfig').read(), *S)
 n = json.load(open(root + '/version.json'))['native']['build'] + 1
