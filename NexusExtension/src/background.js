@@ -1552,6 +1552,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   // Pages may only report what they saw and make the small requests the in-page interface needs, and only from Schoology.
   if (!ownPage && !(PAGE_MESSAGES.has(message.type) && NexusUtil.isSchoologyUrl(sender.url || sender.tab?.url || ''))) return;
   if (!ownPage && PAGE_ACTIONS[message.type] && !PAGE_ACTIONS[message.type].includes(message.action)) return;
+  if (message.type !== 'nxAccount' && message.target !== 'worker') cloudGlance().catch(() => {});
   if (message.target === 'worker') {
     if (message.type === 'tabFetch') { tabFetch(message.url).then(reply); return true; }
     if (!Object.hasOwn(fromSync, message.type)) return;

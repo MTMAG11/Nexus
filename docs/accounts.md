@@ -31,7 +31,7 @@ Cloudflare, like any host, sees the internet address of whoever connects.
 - **Leaving or deleting** never removes anything from a device. Deleting removes the sealed files and everything published.
 
 ## How it fits what was there
-To the shared core the account is one more WebDAV folder (`<base>/dav/<place>/`, `NexusAccount.place(for:)`) with a `PairingKey` of its own, so `DeviceExchange`, its merge and its tests are unchanged. The extension is now a device of its own (`core/devices.js`) with the same merge as before (`core/sync.js`). A quiet round is one request that answers "nothing new"; the extension looks every 15 minutes and 4 seconds after a change, the apps once a minute while they are open, and down to every five minutes when nothing moves.
+To the shared core the account is one more WebDAV folder (`<base>/dav/<place>/`, `NexusAccount.place(for:)`) with a `PairingKey` of its own, so `DeviceExchange`, its merge and its tests are unchanged. The extension is now a device of its own (`core/devices.js`) with the same merge as before (`core/sync.js`). A quiet round is one request that answers "nothing new"; the extension looks every 15 minutes, 4 seconds after a change, and when somebody opens Nexus (once a minute at most), the apps once a minute while they are open, and down to every five minutes when nothing moves.
 
 - A browser joins for each Schoology account separately (`scopes`): somebody else who signs in on the same computer is not mixed in.
 - A browser with a look of its own keeps it when it joins, until the student says otherwise. One without takes the account's.

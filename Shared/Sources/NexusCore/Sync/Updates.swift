@@ -68,9 +68,9 @@ public enum Updates {
     }
 
     static func isWhole(_ u: URL, _ r: Release) -> Bool {
-        guard (try? FileManager.default.attributesOfItem(atPath: u.path)[.size] as? NSNumber)?.intValue == r.size, let f = try? FileHandle(forReadingFrom: u) else { return false }; defer { try? f.close() }
-        var h = SHA256(); while let d = try? f.read(upToCount: 1 << 20), !d.isEmpty { h.update(data: d) }
-        return h.finalize().map { String(format: "%02x", $0) }.joined() == r.sha256.lowercased()
+        guard let f = try? FileHandle(forReadingFrom: u) else { return false }; defer { try? f.close() }
+        var h = SHA256(), n = 0; while let d = try? f.read(upToCount: 1 << 20), !d.isEmpty { n += d.count; if n > r.size { return false }; h.update(data: d) }
+        return n == r.size && h.finalize().map { String(format: "%02x", $0) }.joined() == r.sha256.lowercased()
     }
     /// Loads the file into `folder` and hands it over only when it is, to the last byte, the one that was signed. What an earlier update left there goes.
     public static func load(_ r: Release, to folder: URL) async throws -> URL {

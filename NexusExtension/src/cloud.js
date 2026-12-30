@@ -7,6 +7,11 @@ let cloudQueue = Promise.resolve(), cloudTimer = null;
 /** One round after another, beside the queue the rest of the worker uses: a slow connection holds up nobody's note. */
 const cloudRound = () => (cloudQueue = cloudQueue.then(oneRound, oneRound).catch((e) => ({ ok: false, error: e.message })));
 function cloudSoon(delay = 4000) { clearTimeout(cloudTimer); cloudTimer = setTimeout(async () => { if (await heldAccount()) cloudRound(); }, delay); }
+/** Somebody is looking at Nexus: what another device did should be here in a moment, not at the next quarter of an hour. At most one look a minute, and none without an account. */
+let glanced = 0;
+async function cloudGlance(now = Date.now()) {
+  if (now - glanced < 60000) return false; glanced = now; if (!(await heldAccount())) return false; const at = ((await area.get(CLOUD))[CLOUD] || {}).at || 0; if (now - at < 60000 && now >= at) return false; cloudSoon(300); return true;
+}
 async function cloudAlarm(on) { if (!on) return chrome.alarms?.clear('nexus-cloud'); if (!(await chrome.alarms?.get('nexus-cloud'))) chrome.alarms?.create('nexus-cloud', { periodInMinutes: 15 }); }
 /** Tells the account this browser is gone. Never waited for: what is erased here is erased whether or not it answers. */
 function leaveQuietly(a) { if (a) NexusAccount.drop(a, a.device).catch(() => {}); }
