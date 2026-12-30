@@ -4,7 +4,9 @@ Beta packages are built locally, kept in `beta-builds/` (not in Git) and not pub
 
 ## 1.5.0, build of 2026-12-30: progress, tasks, Studio only (private beta, not released)
 
-PACKAGE
+Package: `beta-builds/2026-12-30-91a7518/Nexus-Extension-1.5.0-beta.zip` from commit `91a7518`, 11,248,674 bytes,
+SHA-256 `dc6850b1b0196ca68966cf74efa3d88a543f6f676c5050bb1dbbf370c087bddb`. Manifest key kept, no new permission. Not published or distributed. **This is the one to hand out.**
+Checked on it: upgrades from all 42 earlier packages, a real Reload over 1.7.0, `parts.py`, the page suites on GitHub's server.
 
 An earlier build of the same evening, with one fault: the confetti for a hand-in could be lost when Home was drawn twice in a row, as on a slow computer.
 Package: `beta-builds/2026-12-30-5c329a5/Nexus-Extension-1.5.0-beta.zip` from commit `5c329a5`, 11,248,666 bytes,
