@@ -38,4 +38,8 @@ final class AccessTests: PhoneCase {
     func testLargestText() {
         launch(args: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]); see("today-facts"); shot("big-1-today"); app.swipeUp(); shot("big-2-today"); tab("Tasks"); shot("big-3-tasks"); tab("Calendar"); shot("big-4-calendar"); tab("Courses"); shot("big-5-courses"); press("course-Biology 2"); shot("big-6-course"); find("section-grades"); press("section-grades"); shot("big-7-grades"); app.swipeUp(); shot("big-8-grades")
     }
+    /// The day at the top of Today is drawn in the theme's own typeface, which VoiceOver was not told of.
+    func testTheDayIsSaid() {
+        launch(); let e = see("today-facts"); XCTAssertTrue(e.label.hasPrefix("Wednesday, December 16"), e.label)
+    }
 }

@@ -15,7 +15,9 @@ struct TodayScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(subtitle(groups)).font(.subheadline).foregroundStyle(look.quiet).padding(.horizontal, 4).accessibilityIdentifier("today-facts")
+                        Text(subtitle(groups)).font(.subheadline).foregroundStyle(look.quiet).padding(.horizontal, 4)
+                            // VoiceOver is not told of a title drawn in a typeface of our own (iOS 27.3), so the day is said with its date.
+                            .accessibilityLabel(model.clock.text(model.today, .dateTime.weekday(.wide)) + ", " + subtitle(groups)).accessibilityAddTraits(.isHeader).accessibilityIdentifier("today-facts")
                         ConnectionLine()
                     }
                     ZoneQuestion()
