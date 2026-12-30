@@ -4,7 +4,8 @@ Beta packages are built locally, kept in `beta-builds/` (not in Git) and not pub
 
 ## 1.5.0, third build of 2026-12-31: motion, theme colors, one way in (private beta, not released)
 
-Package: PACKAGE
+Package: `beta-builds/2026-12-31-cb2b7fe/Nexus-Extension-1.5.0-beta.zip` from commit `cb2b7fe`, 14,578,702 bytes,
+SHA-256 `1b5af9c53570ba81b5056ada0bafb1c456ad0e63e775a56ca753665b9d2d1195`. Manifest key kept, no new permission. Not published or distributed. **This is the one to hand out.**
 Checked: the page suites `ui`, `core`, `page` and `look`, two real Chrome scripts (`parts`, `marks`), the upgrade from `2026-12-31-e8229a3`, and what the moving covers cost. Not checked: the other Chrome scripts and older upgrades, a real school's page.
 
 Asked for by the owner: a last polish before the package. Same layout, more life in small things.
