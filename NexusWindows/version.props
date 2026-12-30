@@ -1,4 +1,4 @@
 <Project>
   <!-- Nexus for Windows has a version of its own until it joins the others (docs/versioning.md). Build only ever rises. -->
-  <PropertyGroup><Version>0.6.0</Version><Build>5</Build><AssemblyVersion>0.6.0.5</AssemblyVersion><FileVersion>0.6.0.5</FileVersion><InformationalVersion>0.6.0 (5)</InformationalVersion><IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion><Product>Nexus</Product><Company>Nexus</Company></PropertyGroup>
+  <PropertyGroup><Version>0.7.0</Version><Build>6</Build><AssemblyVersion>0.7.0.6</AssemblyVersion><FileVersion>0.7.0.6</FileVersion><InformationalVersion>0.7.0 (6)</InformationalVersion><IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion><Product>Nexus</Product><Company>Nexus</Company></PropertyGroup>
 </Project>

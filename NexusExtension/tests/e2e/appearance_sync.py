@@ -105,7 +105,7 @@ try:
         patch = {k: v for k, v in st.items() if v != before.get(k)}
         r = ask({'type': 'nxSettings', 'patch': patch}); time.sleep(0.5); return r
 
-    check('Chrome reaches the test bridge', ask({'type': 'native', 'message': {'type': 'ping'}}).get('protocols') == {'sync': 3})
+    check('Chrome reaches the test bridge', ask({'type': 'native', 'message': {'type': 'ping'}}).get('protocols') == {'sync': 4})
     ask({'type': 'send', 'ids': ['9001'], 'parserVersion': '1', 'complete': True, 'warnings': []}); time.sleep(7)
     check('the course arrives in the app', bool(desk_course('7100123456')), records('course'))
     ask({'type': 'nxDeskSync', 'action': 'preview'}); ask({'type': 'nxDeskSync', 'action': 'link'}); time.sleep(8); sync()

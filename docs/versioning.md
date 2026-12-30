@@ -111,5 +111,6 @@ Releases up to 1.4.4 were one number for everything; they are in `history` and i
 | 0.3.0 (3) | A Windows computer keeps the shared folder for a phone at home; codes to scan; a report of a problem without private data; betas with one key. No package |
 | 0.5.0 (4) | The private beta: what a sheet could not save stays in it; very large text; the test in the real browsers complete. Package `Nexus-Beta-0.5.0` |
 | 0.6.0 (5) | Worlds: their pictures, typefaces and course covers; themes shown by their picture; the new mark. Not packaged for testers yet |
+| 0.7.0 (6) | Progress rings; eight moving woodblock prints, the six living themes and two new ones; an unknown theme falls back quietly. The optional service (account, feedback, community, updates) is inside and shown nowhere. Package `Nexus-Beta-0.7.0` |
 
 0.9.0 is for the version that somebody has used on a physical Windows computer and an Android phone for a school week without losing or misreading anything.

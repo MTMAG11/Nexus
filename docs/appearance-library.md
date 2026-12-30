@@ -9,8 +9,12 @@ One library in all products: **Themes**, **Artwork**, **My Library**. Settings t
 - A course nobody chose a picture for gets the same one in Courses, on Today, on Desk and in the redesigned Schoology. One somebody chose always wins and is shared.
 
 ## Where the artwork comes from
-Every piece is original: a Metal shader in `Artwork/scenes/`, written for Nexus with AI assistance (see the README's disclosure) and rendered by
-`Artwork/render.swift`. No picture, model, texture or footage from anywhere else is used, so nothing needs a licence or a credit.
+**Floating World** is the exception: eight prints by Hokusai and Hiroshige, public domain, from the Cleveland Museum of Art's open collection, set in motion by us. Each source and its terms: `artwork-sources.md`.
+**The living sets** (Pop-up, Nocturne, Marbled, Stained glass, Observatory, Overprint; 48 scenes) are drawn by the browser in the extension (`src/ui/art-*.js`). The apps carry films of them, eight seconds long at 15 frames,
+made by `Artwork/living.py` from the same drawings: run it again after changing one. A course beyond the eighth wears another scene of the set in an app than in the browser, because there the browser draws one more in other colors.
+
+Every other piece is original: a Metal shader in `Artwork/scenes/`, written for Nexus with AI assistance (see the README's disclosure) and rendered by
+`Artwork/render.swift`. No picture, model, texture or footage from anywhere else is used in those, so they need no licence or credit.
 `Artwork/catalog.json` names them, `Artwork/presets.py` makes the themes and refuses one whose text would read worse than 6:1 over its picture.
 
 | Command | Makes |

@@ -31,9 +31,10 @@ Rules that must keep holding:
 
 `find({ query, base, cursor })` gives `{ items, next }`, 24 at a time; `next` is `null` at the end. An item is
 `{ id, rev, theme, by, license, tags }`, and every item passes `NexusGallery.check`, which runs the theme through the same validation as a file.
-Today's source is an empty list, and the tab says that the gallery is not open yet.
+The sources are an empty list and, once it has an address, the Nexus service (`Cloud/src/community.js`), which runs the same check on its side. Until then the tab says that the gallery is not open yet.
+The covers id `garden` means the painted gardens; `nocturne` the living night gardens. A file with `garden` and a `paint`, made before 2026-12-30, is read as `nocturne`.
 
-## What a service would add, and must not change
+## What the service adds, and must not change
 | Matter | Intended interface |
 | --- | --- |
 | Listing | `GET /themes?query=&base=&tag=&cursor=` gives `{ items, next }` as above. Reading needs no account and sends nothing about the student. |

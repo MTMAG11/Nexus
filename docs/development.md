@@ -102,7 +102,7 @@ Every completed extension build that is worth testing gets an installable beta Z
 1. Commit the finished source, then run `cd NexusExtension && ./scripts/test.sh` from a clean tree.
 2. `./scripts/archive.sh` keeps the package as `beta-builds/<date>-<commit>/Nexus-Extension-1.5.0-beta.zip`. The folder is ignored by Git and is not
    part of any package or Xcode target. Never overwrite or delete one.
-3. Check the packaged extension in a real Chrome (`tests/e2e/`).
+3. Check the packaged extension in a real Chrome (`tests/e2e/`). `service.py` starts the service itself (`Cloud/`, port 8787) and walks two browsers through account, feedback, gallery and schools.
 4. Record commit, date, size, SHA-256 and path in `NexusExtension/CHANGELOG.md`.
 
 Building a ZIP is not permission to distribute it. Uploads, sending it to testers,

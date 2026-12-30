@@ -46,4 +46,5 @@ Not checked: a real network, real load, a review by somebody else. **A security 
 ## Before it is opened to the public
 1. `NexusUtil.TERMS` goes up and the agreement's text says what leaves the device (`check.sh` refuses a built-in address without it). The store pages and the site's privacy page say the same.
 2. The test address and `localhost` leave the extension's policy (`manifest.json`, `scripts/check.sh`).
-3. The outside review, and the owner's yes.
+3. `README.md` ("no account, server"), the site's front page and the store texts stop saying that there is no service, and say that it is optional.
+4. The outside review, and the owner's yes.
