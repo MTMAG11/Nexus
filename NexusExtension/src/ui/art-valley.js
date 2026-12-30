@@ -61,5 +61,5 @@
     };
     return { draw: S[scene]() };
   }
-  root.NexusStage.add('valley', { make, focus: { giant: [.5, .7], cabin: [.5, .75], tide: [.5, .55], lake: [.5, .5], flight: [.5, .4], pines: [.5, .6] } });
+  root.NexusStage.add('valley', { make, focus: { moonrise: [.6, .42], aurora: [.5, .6], giant: [.5, .7], cabin: [.5, .75], tide: [.5, .55], lake: [.5, .5], flight: [.5, .4], pines: [.5, .6] } });
 })(globalThis);

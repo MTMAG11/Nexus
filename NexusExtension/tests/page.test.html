@@ -33,6 +33,7 @@ const ours = () => IDS.filter((id) => document.getElementById(id));
 const varsSet = () => [...html.style].filter((k) => k.startsWith('--nx-')).length;
 const settings = (patch) => { mem['nx:settings'] = NexusSettings.sanitize({ onboarded: true, ...patch }); };
 const apply = async () => { await area.set({ 'nx:settings': mem['nx:settings'] }); await wait(700); };
+const hex = (c) => { const m = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(c); return m ? '#' + m.slice(1).map((n) => (+n).toString(16).padStart(2, '0')).join('') : c; };      // a color the browser can blend reads back as rgb()
 const nativeBefore = document.getElementById('schoology-content').outerHTML;
 const hiddenCount = () => document.querySelectorAll('[data-nx-hidden]').length;
 const shadowText = (id) => { const h = document.getElementById(id); return h ? h.shadowRoot.textContent : ''; };
@@ -56,8 +57,17 @@ check('classic: the page body gained no loose elements', document.body.querySele
 // ---- 2. Open Nexus works in every mode (it really is clicked)
 for (const mode of ['classic', 'enhanced', 'redesigned']) {
   settings({ mode }); globalThis.__nexusTestPath = '/course/20/materials'; await fresh(); navigations.length = 0;
-  sroot('nexus-ext-launcher').querySelector('button[aria-label="Nexus menu"]').click(); await wait(100);
-  byText(sroot('nexus-ext-launcher'), 'Open Nexus').click(); await wait(200);
+  if (mode === 'redesigned') {
+    const rail = sroot('nexus-ext-rail'), item = (t) => [...rail.querySelectorAll('.ritem')].find((x) => x.textContent === t), pop = () => rail.querySelector('[role=dialog]');
+    check('with the side bar there, no second button floats in the corner', ours().includes('nexus-ext-launcher'), false);
+    item('This page').click(); await wait(80); check('what the button could do with a page is in the bar', [/Bookmark this page/.test(pop().textContent), /Hide grades/.test(pop().textContent), /Classic/.test(pop().textContent)], [true, true, true]);
+    const n = sent.length; byText(pop(), 'Bookmark this page').click(); await wait(50); check('the bookmark there is the one for this page', sent.slice(n).filter((m) => m.name === 'addBookmark').map((m) => [m.args.url === location.href.split('#')[0], m.args.courseId]), [[true, '20']]);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await wait(50); check('Escape closes it', !!pop(), false);
+    item('Home').click(); await wait(200);
+  } else {
+    sroot('nexus-ext-launcher').querySelector('button[aria-label="Nexus menu"]').click(); await wait(100);
+    byText(sroot('nexus-ext-launcher'), 'Open Nexus').click(); await wait(200);
+  }
   check(`${mode}: Open Nexus on a course page goes to the Nexus dashboard`, navigations, ['' + location.origin + '/home#nexus/home']);
   settings({ mode }); globalThis.__nexusTestPath = '/home'; await fresh();
   if (mode !== 'redesigned') {
@@ -67,7 +77,7 @@ for (const mode of ['classic', 'enhanced', 'redesigned']) {
   const ws = document.getElementById('nexus-ext-workspace');
   check(`${mode}: Open Nexus on the home page shows the workspace`, [!!ws, mode === 'redesigned' ? true : location.hash === '#nexus/home'], [true, true]);
   if (mode === 'redesigned') globalThis.__nexusController.openNexus('home'); await wait(300);
-  check(`${mode}: the workspace is part of the page flow, not a fixed layer`, [getComputedStyle(ws).position, getComputedStyle(ws).overflow], ['static', 'visible']);
+  check(`${mode}: the workspace is part of the page flow, not a fixed layer`, [/^(static|relative)$/.test(getComputedStyle(ws).position), getComputedStyle(ws).overflow], [true, 'visible']);
   check(`${mode}: only one thing scrolls (no inner scroll container)`, [...sroot('nexus-ext-workspace').querySelectorAll('*')].filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1).length, 0);
   check(`${mode}: Schoology's header stays, other native content is hidden reversibly`, [document.getElementById('header').hasAttribute('data-nx-hidden'), document.getElementById('body').hasAttribute('data-nx-hidden'), document.getElementById('msgs') !== null], [false, true, true]);
   check(`${mode}: the workspace shows course cards and no literal null`, [sroot('nexus-ext-workspace').querySelectorAll('article.ccard').length, /\bnull\b|\bundefined\b/.test(shadowText('nexus-ext-workspace'))], [2, false]);
@@ -131,7 +141,7 @@ for (const mode of ['classic', 'enhanced', 'redesigned']) {
   const tiles = [...sroot('nexus-ext-welcome').querySelectorAll('button.lpick')];
   tiles.find((t) => /Hanami/.test(t.textContent)).click(); await wait(800);
   check(`${mode}: choosing a theme keeps you on the same step`, [/Choose a theme/.test(shadowText('nexus-ext-welcome')), NexusSettings.sanitize(mem['nx:settings']).themeId, NexusSettings.sanitize(mem['nx:settings']).onboardingStep], [true, 'hanami', 1]);
-  check(`${mode}: the tour keeps being drawn in the chosen theme`, getComputedStyle(sroot('nexus-ext-welcome').querySelector('.nx')).getPropertyValue('--nx-bg').trim(), '#eaf3fa');
+  check(`${mode}: the tour keeps being drawn in the chosen theme`, hex(getComputedStyle(sroot('nexus-ext-welcome').querySelector('.nx')).getPropertyValue('--nx-bg').trim()), '#eaf3fa');
   await fresh();
   check(`${mode}: reloading the page resumes the tour at the same step`, /Choose a theme/.test(shadowText('nexus-ext-welcome')), true);
   byText(sroot('nexus-ext-welcome'), 'Skip').click(); await wait(600);
@@ -214,7 +224,7 @@ globalThis.__nexusController.openNexus('assignments', { view: 'all' }); await wa
 const route0 = location.hash;
 settings({ mode: 'enhanced', themeId: 'rose' }); await apply();
 check('a theme change redraws in place: same screen, same address, one workspace', [location.hash === route0, document.querySelectorAll('#nexus-ext-workspace').length, /Assignments/.test(shadowText('nexus-ext-workspace'))], [true, 1, true]);
-check('the workspace is now Rose', getComputedStyle(sroot('nexus-ext-workspace').querySelector('.nx')).getPropertyValue('--nx-accent').trim(), '#be185d');
+check('the workspace is now Rose', hex(getComputedStyle(sroot('nexus-ext-workspace').querySelector('.nx')).getPropertyValue('--nx-accent').trim()), '#be185d');
 
 // ---- 7. Lifecycle: repeated changes do not leak listeners or duplicate parts
 const base = listeners.length;
@@ -405,7 +415,7 @@ check('every data-changing message names the account of this tab', sent.filter((
   check('what-if: resetting one assignment brings it back', [rowOf('8002').classList.contains('nx-wi-excluded'), ins().querySelector('.nx-wi-count').textContent], [false, '1 change']);
   // a weighted what-if on a course with letter grades only is not invented: English shows an estimate note, no number from nothing
   const english = [...wrap.querySelectorAll('.gradebook-course')][1];
-  check('what-if: a course with only letters is not given an invented percentage', [english.querySelectorAll('.nx-wi-out').length, !!ins().querySelector('[data-nx-wi-course="English 10: Section 4"] .nx-wi-proj')], [0, false]);
+  check('what-if: a course with only letters is not given an invented percentage', [english.querySelectorAll('.nx-wi-out').length, [...ins().querySelectorAll('[data-nx-wi-course]')].some((x) => /^English 10/.test(x.querySelector('h3 span').textContent) && x.querySelector('.nx-wi-proj'))], [0, false]);
   {
     // the redesign: a known maximum is not an input until asked for; reset shows only when changed; the change is spelled out
     const map = rowOf('8001');
@@ -429,12 +439,14 @@ check('every data-changing message names the account of this tab', sent.filter((
   check('what-if: no network request or form was created by the fields', [document.querySelectorAll('#wi-report form').length, document.querySelectorAll('#wi-report .nx-wi-edit input').length > 0], [0, true]);
   {
     const gr = [...wrap.querySelectorAll('.gradebook-course-grades')];
-    const names = () => [...ins().querySelectorAll('[data-nx-wi-course]')].map((x) => x.getAttribute('data-nx-wi-course'));
+    const names = () => [...ins().querySelectorAll('[data-nx-wi-course]')].map((x) => x.querySelector('h3 span').textContent);
+    check('what-if: courses go by the names Home uses, with no section code and no “Course” behind them', names().filter((n) => /:|Course$|Section/.test(n)), []);
+    check('what-if: which course it is stays exact', [...ins().querySelectorAll('[data-nx-wi-course]')].every((x) => /^[\w:-]*\d+$/.test(x.getAttribute('data-nx-wi-course'))), true);
     check('what-if: with every course open the panel lists them all', names().length, 2);
     gr[1].style.display = 'none'; await wait(700);
-    check('what-if: once a course is collapsed the panel speaks only of the open one', names(), ['World History: Section 1']);
+    check('what-if: once a course is collapsed the panel speaks only of the open one', names(), ['World History']);
     gr[1].style.display = ''; gr[0].style.display = 'none'; await wait(700);
-    check('what-if: and only of the other when that one alone is open', names(), ['English 10: Section 4']);
+    check('what-if: and only of the other when that one alone is open', names(), ['English 10']);
     gr[0].style.display = ''; gr[1].removeAttribute('style'); await wait(700);
     check('what-if: with all open again every course is listed', names().length, 2);
     gr.forEach((g) => { if (g.getAttribute('style') === '') g.removeAttribute('style'); });   // the empty attribute is only the test's own trace

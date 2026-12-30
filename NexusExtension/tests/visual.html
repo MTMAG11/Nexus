@@ -51,6 +51,7 @@ if (q.get('many')) for (let i = 0; i < 8; i++) { courses.push([String(107 + i), 
 if (q.get('free')) mem.items = Object.fromEntries(Object.entries(mem.items).slice(0, 1).map(([k, x]) => [k, { ...x, due: day(-9), submission: 'submitted', submissionAt: 1 }]));      // a break: nothing ahead
 const dataKey = 'nx:data:school.schoology.com|1';
 mem[dataKey] = { courses: Object.fromEntries(courses.map(([id, , color, icon], i) => [id, { color, icon, order: i }])) };
+if (q.get('nocolor')) for (const c of Object.values(mem[dataKey].courses)) c.color = '';      // a student who never picked a color
 mem['nx:settings'] = { onboarded: q.get('shot') !== 'onboarding', onboardingStep: q.get('shot') === 'onboarding' ? Number(q.get('step') || 0) : 0, mode: q.get('mode') || 'redesigned', themeId: q.get('theme') || 'nexus-light' };
 if (q.get('grades')) {   // made-up grade report: a percentage with its letter, a letter only, a percentage only (letter from the scale)
   const g = (percent, letter) => ({ percent, percentShown: percent === null ? '' : percent + '%', letter: letter || '' });

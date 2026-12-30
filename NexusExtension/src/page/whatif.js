@@ -9,6 +9,8 @@
   const W = () => root.NexusWhatIf, R = () => root.NexusReport, B = () => root.NexusGradebook, U = () => root.NexusUtil;
   const STYLE_ID = 'nexus-whatif-style';
   const CSS = `
+html:not([data-nexus-mode]){--nx-text:#1f2937;--nx-accent:#2563eb;--nx-border:#c9d1dc;--nx-surface:#fff;--nx-surface2:#f3f5f8;--nx-text-muted:#475569}
+.nx-wi-course h3 small{display:block;margin-top:2px;font-weight:400;font-size:11.5px;color:var(--nx-text-muted)}
 .nx-wi-bar{display:none;align-items:center;gap:12px;margin:0 0 14px;color:var(--nx-text,#1f2937);font:13px/1.4 system-ui,sans-serif}
 .nx-wi-btn:focus-visible,.nx-wi-edit button:focus-visible,.nx-wi-aside button:focus-visible,.nx-wi-aside summary:focus-visible{outline:2px solid var(--nx-accent,#2563eb);outline-offset:2px}
 .nx-wi-ws{display:block}
@@ -70,6 +72,19 @@ html[data-nexus-dark] .nx-wi-delta[data-dir=up]{color:#4ade80}html[data-nexus-da
     const style = d.createElement('style'); style.id = STYLE_ID; style.textContent = CSS;
     let on = true;
     let courses = [];                  // [{ el, report, periods: [{ id, name, weight, base }], entries: {} }]
+    /** The name Home gives a course. Which course it is comes from the same matching the grades use (report.js), never from the name shown. */
+    let named = new Map();
+    function nameCourses() {
+      const c = cur.ctx, views = new Map((c.courseViews || []).map((v) => [v.id, v])), at = new Map(); named = new Map();
+      const how = R().match({ courses: courses.map((x) => x.report) }, { courses: c.courses, items: Object.values(c.items || {}), links: c.data && c.data.reportLinks }).how;
+      for (const [id, m] of Object.entries(how)) if (views.has(id)) at.set(m.reportId, views.get(id));
+      for (const x of courses) {
+        const v = at.get(x.report.id), a = x.el.querySelector('.gradebook-course-title a') || x.el.querySelector('.gradebook-course-title'), t = a ? a.cloneNode(true) : null; if (t) for (const e of t.querySelectorAll('.visually-hidden')) e.remove();
+        const said = ((t && t.textContent) || '').replace(/\s+/g, ' ').trim() || 'Course', cut = said.match(/^(.+?)\s*:\s*([^:]*\d[^:]*)$/);      // "Biology: BIO 101-2" when it is a course Nexus does not know
+        named.set(x, v ? { name: v.name, part: v.section } : cut ? { name: cut[1], part: cut[2] } : { name: said, part: '' });
+      }
+      const all = [...named.values()]; for (const n of all) n.twin = all.filter((m) => m.name === n.name).length > 1;      // two of the same name: the section tells them apart
+    }
     let bar = null, tries = 0, timer = 0, dead = false;
 
     const cfg = () => B().gpaConfig(cur.ctx.data && cur.ctx.data.gpaConfig, cur.ctx.data && cur.ctx.data.gpaCourses, cur.ctx.settings && cur.ctx.settings.gpa && cur.ctx.settings.gpa.levels);
@@ -90,6 +105,7 @@ html[data-nexus-dark] .nx-wi-delta[data-dir=up]{color:#4ade80}html[data-nexus-da
       rebase();
     }
     function rebase() {
+      nameCourses();
       for (const c of courses) for (const p of c.periods) p.base = W().baseOf(p.period, { decimals: 2, missingPolicy: 'ignore', scale: scale() });
     }
 
@@ -202,16 +218,19 @@ html[data-nexus-dark] .nx-wi-delta[data-dir=up]{color:#4ade80}html[data-nexus-da
           }
           const rec = c.report.grade;
           const diag = W().diagnose(c.periods.map((p) => ({ id: p.id, name: p.name, weight: p.weight, base: p.base })), rec);
-          summary.push({ c, name: ((c.el.querySelector('.gradebook-course-title a') || c.el.querySelector('.gradebook-course-title') || {}).textContent || 'Course').trim(), recorded: R().hasGrade(rec) ? B().pair(rec, 'original', cfg()).text : '', recordedPct: rec && typeof rec.percent === 'number' ? rec.percent : null,
+          summary.push({ c, key: c.report.id, name: (named.get(c) || {}).name || 'Course', part: (named.get(c) || {}).twin ? named.get(c).part : '', recorded: R().hasGrade(rec) ? B().pair(rec, 'original', cfg()).text : '', recordedPct: rec && typeof rec.percent === 'number' ? rec.percent : null,
             baseline: o ? show(o.baseline) : '', projected: o ? show(o.result) : '', a: o ? o.result.percent : null, b: o ? o.baseline.percent : null, cats, items, diag, hasTotal: !!o, changed: ev.applied > 0, open: isOpen(c) });
         }
       }
-      updateBar(summary, total);
+      updateBar(summary, total); rolled();
     }
 
     // ---- the inspector: what changed, per course
     let aside = null, collapsed = null, ws = null, main = null, wideEls = [], held = null;
     const undoItem = (c, id) => { c.entries[id] = blank(); build(); refresh(); };
+    const shown = new Map();
+    /** The projected grade rolls when it changes. */
+    function rolled() { for (const el of aside ? aside.querySelectorAll('[data-nx-wi-course] .nx-wi-num') : []) { const id = el.closest('[data-nx-wi-course]').getAttribute('data-nx-wi-course'), now = parseFloat(el.textContent), was = shown.get(id); if (was !== undefined && was !== now) root.NexusKit.roll(el, now > was); shown.set(id, now); } }
     function updateBar(summary, total) {
       if (!bar) return;
       if (!aside) return;
@@ -226,16 +245,16 @@ html[data-nexus-dark] .nx-wi-delta[data-dir=up]{color:#4ade80}html[data-nexus-da
       const all = aside.querySelector('.nx-wi-resetall'); all.hidden = !total;
       const num2 = (v) => (v === null || v === undefined ? '' : `${r2(v)}%`);
       U().setChildren(body, !summary.length ? h('p', { class: 'nx-wi-empty' }, 'No courses found on this page.') : [total ? null : h('p', { class: 'nx-wi-empty' }, 'Change a score beside any assignment to see the grade update.'), ...(summary.some((g) => g.open) ? summary.filter((g) => g.open) : summary).map((g) => {
-        if (!g.changed) return h('section', { class: 'nx-wi-course nx-wi-idle', 'data-nx-wi-course': g.name }, h('h3', {}, h('span', {}, g.name), h('strong', { class: 'nx-wi-big' }, g.recorded || g.baseline || '—')));
+        if (!g.changed) return h('section', { class: 'nx-wi-course nx-wi-idle', 'data-nx-wi-course': g.key }, h('h3', {}, h('span', {}, g.name, g.part ? h('small', {}, g.part) : null), h('strong', { class: 'nx-wi-big' }, g.recorded || g.baseline || '—')));
         const dv = g.a !== null && g.b !== null ? r2(g.a - g.b) : null;
         const gap = g.diag && Number.isFinite(g.diag.gap) ? g.diag.gap : null;
         const differs = g.recorded && gap !== null && Math.abs(gap) > 0.5;
-        return h('section', { class: 'nx-wi-course', 'data-nx-wi-course': g.name },
-          h('h3', {}, h('span', {}, g.name), h('button', { type: 'button', class: 'nx-wi-btn', on: { click: () => { g.c.entries = {}; build(); refresh(); } }, 'aria-label': `Reset what-if for ${g.name}` }, 'Reset')),
+        return h('section', { class: 'nx-wi-course', 'data-nx-wi-course': g.key },
+          h('h3', {}, h('span', {}, g.name, g.part ? h('small', {}, g.part) : null), h('button', { type: 'button', class: 'nx-wi-btn', on: { click: () => { g.c.entries = {}; build(); refresh(); } }, 'aria-label': `Reset what-if for ${g.name}` }, 'Reset')),
           h('dl', { class: 'nx-wi-grades' },
             g.recorded ? [h('dt', {}, 'Recorded'), h('dd', {}, g.recorded)] : null,
             g.hasTotal && g.baseline && (differs || !g.recorded || g.recordedPct === null) ? [h('dt', {}, 'Calculated'), h('dd', {}, g.baseline || '—')] : null),
-          g.hasTotal ? h('div', { class: 'nx-wi-proj' }, h('strong', {}, g.projected || '—'), delta(g.a, g.b)) : h('p', { class: 'nx-wi-empty' }, 'Several grading periods without weights: see each period in the report.'),
+          g.hasTotal ? h('div', { class: 'nx-wi-proj' }, h('strong', { class: 'nx-wi-num' }, g.projected || '—'), delta(g.a, g.b)) : h('p', { class: 'nx-wi-empty' }, 'Several grading periods without weights: see each period in the report.'),
           g.cats.length ? [h('p', { class: 'nx-wi-sub' }, 'Categories'), h('ul', { class: 'nx-wi-list nx-wi-cats' }, g.cats.map((k) => h('li', {}, h('span', {}, k.name), h('em', {}, num2(k.before) || '—'), '→', h('b', {}, num2(k.after) || '—'))))] : null,
           g.items.length ? [h('p', { class: 'nx-wi-sub' }, 'Assignments'), h('ul', { class: 'nx-wi-list' }, g.items.map((x) => h('li', {}, h('span', {}, x.name), h('em', {}, x.from), '→', h('b', {}, x.to), h('button', { type: 'button', on: { click: () => undoItem(g.c, x.id) }, 'aria-label': `Undo what-if for ${x.name}` }, 'Undo'))))] : null);
       })]);

@@ -36,7 +36,7 @@
       sw(k, 'Missing and overdue', d.todo.late, (v) => todo({ late: v })), sw(k, 'Later than this week', d.todo.later, (v) => todo({ later: v })), sw(k, 'Marked done', d.todo.done, (v) => todo({ done: v }))];
     if (id === 'grades') return [seg(k, 'Written as', [['original', 'As posted'], ['percent', '%'], ['letter', 'Letter'], ['both', 'Both']], s.grades.display, (v) => set({ grades: { display: v } })), sw(k, 'Hide all grades', s.grades.hidden, (v) => set({ grades: { hidden: v } }))];
     if (id === 'courses') return [seg(k, 'Shown as', [['cards', 'Cards'], ['list', 'List']], d.form, (v) => set({ dashboard: { form: v } })), seg(k, 'Under the name', [['next', 'Next thing'], ['tasks', 'Checklist'], ['none', 'Nothing']], d.cardDetail, (v) => set({ dashboard: { cardDetail: v } })), s.features.grades ? sw(k, 'Grades on cards', s.grades.cards, (v) => set({ grades: { cards: v } })) : null, s.features.grades ? seg(k, 'GPA card', [['', 'Off'], ['first', 'First'], ['last', 'Last']], d.gpaCard, (v) => set({ dashboard: { gpaCard: v } })) : null,
-      sw(k, 'Course codes', d.showCodes, (v) => set({ dashboard: { showCodes: v } })), goTo ? k.btn('Size, shape and names', () => goTo('cards'), { kind: 'quiet flush' }) : null];
+      sw(k, 'Colors that match the theme', d.tint, (v) => set({ dashboard: { tint: v } })), sw(k, 'Course codes', d.showCodes, (v) => set({ dashboard: { showCodes: v } })), goTo ? k.btn('Size, shape and names', () => goTo('cards'), { kind: 'quiet flush' }) : null];
     return [];
   }
 

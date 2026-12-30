@@ -261,5 +261,35 @@
       h('div', { class: 'grow' }), o.foot);
   }
 
-  root.NexusKit = { NAV, visibleNav, navPlan, shortcuts, rail, syncState, problems, icon, mark, ICONS, parseHash, formatHash, VIEW_NAMES, shrinkImage, make, dueLabel, dueShort, ago, pct };
+  /** Whether small movements are off: the system asks for less motion, the theme does, or the artwork is paused. */
+  const still = (el) => { const w = el.ownerDocument.defaultView, S = root.NexusStage; return !el.animate || !w || (w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches) || !!el.closest('[data-nx-motion=reduced]') || !!(S && S.playing() === 'off'); };
+  /**
+   * What is chosen slides to its new place, in the side bar and in every row of choices. Screens are drawn anew each time, so the place is remembered
+   * here, and a drawing in the middle of it carries on where the last one was. The new choice works from the first moment; only its background travels.
+   */
+  function glider() {
+    const last = new Map(), TIME = 220;
+    return (host) => {
+      if (!host.isConnected) return; const seen = new Set(), now = Date.now(), stay = still(host), todo = [];
+      for (const row of host.querySelectorAll('.side,.rail,.tabs,.views,.seg,.todotabs')) {
+        if (row.closest('.mk')) continue; const on = row.querySelector('[aria-current=page],[aria-selected=true],[aria-pressed=true]'), key = row.className + '|' + (row.getAttribute('aria-label') || ''); if (!on || seen.has(key)) continue;
+        seen.add(key); const a = row.getBoundingClientRect(), b = on.getBoundingClientRect(); todo.push([row, on, key, { x: b.left - a.left + row.scrollLeft - row.clientLeft, y: b.top - a.top + row.scrollTop - row.clientTop, w: b.width, h: b.height, id: on.title || on.textContent }]);
+      }
+      for (const [row, on, key, to] of todo) {
+        const was = last.get(key); let from = null, at = 0;
+        if (was && was.id !== to.id) { from = was; at = now; } else if (was && was.from && now - was.at < TIME) { from = was.from; at = was.at; }
+        last.set(key, { ...to, from, at }); if (!from || stay || !to.w || !from.w) continue;
+        const look = on.ownerDocument.defaultView.getComputedStyle(on), bar = on.ownerDocument.createElement('i'), t = { duration: TIME, delay: at - now, easing: 'cubic-bezier(.3,.9,.3,1)' };
+        if (/^(transparent|rgba\(.*, 0\))$/.test(look.backgroundColor)) continue;
+        bar.className = 'glide'; bar.setAttribute('aria-hidden', 'true'); Object.assign(bar.style, { left: to.x + 'px', top: to.y + 'px', width: to.w + 'px', height: to.h + 'px', background: look.backgroundColor, borderRadius: look.borderRadius, boxShadow: look.boxShadow });
+        row.append(bar); on.animate([{ backgroundColor: 'transparent', boxShadow: 'none' }, { backgroundColor: 'transparent', boxShadow: 'none' }], { duration: Math.max(0, TIME - (now - at)) });
+        bar.animate([{ transform: `translate(${from.x - to.x}px,${from.y - to.y}px)`, width: from.w + 'px', height: from.h + 'px' }, { transform: 'none', width: to.w + 'px', height: to.h + 'px' }], t).finished.then(() => bar.remove(), () => bar.remove());
+      }
+      for (const key of last.keys()) if (!seen.has(key)) last.delete(key);
+    };
+  }
+  /** A number that has just changed rolls in, from below when it went up. The text is right from the first moment. */
+  function roll(el, up) { if (el && !still(el)) el.animate([{ opacity: 0.25, transform: `translateY(${up ? 9 : -9}px)` }, { opacity: 1, transform: 'none' }], { duration: 190, easing: 'cubic-bezier(.2,.8,.2,1)' }); }
+
+  root.NexusKit = { still, glider, roll, NAV, visibleNav, navPlan, shortcuts, rail, syncState, problems, icon, mark, ICONS, parseHash, formatHash, VIEW_NAMES, shrinkImage, make, dueLabel, dueShort, ago, pct };
 })(globalThis);

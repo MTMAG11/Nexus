@@ -2,10 +2,25 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## 1.5.0, third build of 2026-12-31: motion, theme colors, one way in (private beta, not released)
+
+Package: PACKAGE
+Checked: the page suites `ui`, `core`, `page` and `look`, two real Chrome scripts (`parts`, `marks`), the upgrade from `2026-12-31-e8229a3`, and what the moving covers cost. Not checked: the other Chrome scripts and older upgrades, a real school's page.
+
+Asked for by the owner: a last polish before the package. Same layout, more life in small things.
+
+- **No floating button beside the side bar.** What it could do with a page (bookmark, mark done, star, note, hide grades, recent pages, look) is in the bar under This page. Classic and Enhanced have no bar and keep the button; Original keeps its way back.
+- **What-if on Schoology's report** uses the course names Home uses, without codes or "Course" behind them. Two courses of one name show their section. Which course it is still comes from the report's own number.
+- **Small animations,** all under 0.3 seconds, none of them waited for: the chosen place slides in the side bar and in tabs, a finished task leaves its list, a what-if grade rolls up or down, one theme runs into the next, dropdowns and icons answer. None with reduced motion or paused artwork.
+- **Class colors that match the theme,** for classes without a color of their own. A picked color never changes. Off in the ⋯ menu of Courses: Colors that match the theme.
+- **Grade badges** wear the theme's surface with a little of the class's color, instead of white on every theme.
+- **Schoology's top bar** is one frame with the side bar: same color and type, no line beneath, the page set into it with a rounded corner. Its links are untouched, and Schoology's own bar can still be chosen.
+- **GPA card:** one poster, with number, count of classes and rings, instead of a cover over an empty half.
+
 ## 1.5.0, second build of 2026-12-31: One valley, and the what-if back (private beta, not released)
 
 Package: `beta-builds/2026-12-31-e8229a3/Nexus-Extension-1.5.0-beta.zip` from commit `e8229a3`, 14,574,353 bytes,
-SHA-256 `d247c2eb5f53b90d8e0fc4e30cf5a0c8e4f4af6f54c69657a8de90c7a2b6c362`. Manifest key kept, no new permission. Not published or distributed. **This is the one to hand out.**
+SHA-256 `d247c2eb5f53b90d8e0fc4e30cf5a0c8e4f4af6f54c69657a8de90c7a2b6c362`. Manifest key kept, no new permission. Not published or distributed.
 Checked: the page suites `ui`, `core`, `page` and `look`, the upgrade from `2026-12-31-3b455f2`, and what the moving covers cost. Not checked: the other Chrome scripts and older upgrades, a real school's page.
 
 Asked for by the owner: the what-if panel in Grades instead of the progress column, less empty space atop Home, covers that belong together, and a page that feels alive.

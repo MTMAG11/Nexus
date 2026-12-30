@@ -217,8 +217,9 @@
       }
     }
 
+    const glide = root.NexusKit.glider();
     function draw() {
-      keepImages(render);
+      keepImages(render); glide(host);
       if (root.NexusStage) { const c2 = state.ctx; if (c2 && state.worn) root.NexusStage.set({ motion: state.moves.animate, speed: state.moves.speed, paint: root.NexusLive.paintOf(state.worn) }); root.NexusStage.adopt(host); }
       // A row of choices that slides keeps the chosen one in sight.
       for (const row of host.querySelectorAll('.tabs,.views,.ltabs,.lchips')) {
@@ -250,7 +251,7 @@
       const big = root.NexusViewsMake.big(ctx, k);       // Studio: the page stands on a stage and wears the theme there, so that the tools around it stay as they are
       root.NexusStyles.themeElement(host, big ? root.NexusViewsMake.neutral(ctx) : theme); if (big) root.NexusStyles.themeElement(big.page, theme); state.worn = theme;
       // The covers a tried-on theme would bring are shown too; nothing is saved until Apply.
-      const plain = ctx.courseViews; ctx.courseViews = root.NexusLive.tint(theme, plain, ctx.data.courses);
+      const plain = ctx.courseViews; if ((unsaved ? unsaved.settings : ctx.settings).dashboard.tint) ctx.courseViews = root.NexusLive.tint(theme, plain, ctx.data.courses);
       const covers = { ...(unsaved && ctx.ui.studio.covers ? root.NexusViewsLibrary.dress(ctx, theme) : {}), ...(unsaved && ctx.ui.studio.picks) };
       if (Object.keys(covers).length) ctx.courseViews = ctx.courseViews.map((v) => (covers[v.id] === '' ? { ...v, coverStyle: root.NexusImages.sanitizeStyle(), cover: '', coverRef: '', coverKind: '' } : covers[v.id] ? { ...v, coverStyle: root.NexusImages.sanitizeStyle(), cover: (/^asset:/.test(covers[v.id]) ? ((ctx.ui.make && ctx.ui.make.own || []).find((p) => 'asset:' + p.id === covers[v.id]) || {}).url || '' : root.NexusPicture.isLive(covers[v.id]) ? 'live' : root.NexusMedia.url(covers[v.id], root.NexusViewsCover.animationOn(ctx.settings, doc.defaultView))), coverRef: (/^asset:/.test(covers[v.id]) ? '' : 'lib:') + covers[v.id], coverKind: /^asset:/.test(covers[v.id]) ? 'local' : 'library' } : v));
       // Layout choices waiting in the on-page studio are drawn like the saved ones; the settings themselves are put back below.

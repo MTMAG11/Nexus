@@ -107,10 +107,13 @@
   }
   /** The rows below a finished one slide up into its place instead of jumping there. */
   function closeUp(from) {
-    const W = from.ownerDocument.defaultView, host = from.closest('.nx'); if (!host || !W.MutationObserver || !from.animate || (root.NexusStage && (root.NexusStage.reduced() || root.NexusStage.playing() === 'off'))) return;
+    const W = from.ownerDocument.defaultView, host = from.closest('.nx'); if (!host || !W.MutationObserver || root.NexusKit.still(from)) return;
+    const box = from.getBoundingClientRect(), leaf = from.cloneNode(true); leaf.removeAttribute('data-id'); leaf.setAttribute('aria-hidden', 'true'); leaf.inert = true; leaf.classList.add('leaf'); Object.assign(leaf.style, { left: box.left + 'px', top: box.top + 'px', width: box.width + 'px', height: box.height + 'px' });
+    const room = ['.todo', '.work'].find((x) => from.closest(x));      // it leaves from where it stood, and looks as it did
     const rows = () => [...host.querySelectorAll('.wrow[data-id]')], was = new Map(rows().map((el) => [el.dataset.id, el.getBoundingClientRect().top])), id = from.dataset.id;
     const seen = new W.MutationObserver(() => {
       const now = rows(); if (now.length === was.size && now.some((el) => el.dataset.id === id && !el.closest('details'))) return; stop();
+      if (box.width && !now.some((el) => el.dataset.id === id)) { ((room && host.querySelector(room)) || host).append(leaf); leaf.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(26px)' }], { duration: 230, easing: 'cubic-bezier(.4,0,.8,.4)', fill: 'forwards' }).finished.then(() => leaf.remove(), () => leaf.remove()); }
       for (const el of now) { const by = was.get(el.dataset.id) - el.getBoundingClientRect().top; if (Math.abs(by) > 1 && Math.abs(by) < 400) el.animate([{ transform: `translateY(${by}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }); }
     }), stop = () => { seen.disconnect(); W.clearTimeout(late); }, late = W.setTimeout(() => stop(), 1500);
     seen.observe(host, { childList: true, subtree: true });

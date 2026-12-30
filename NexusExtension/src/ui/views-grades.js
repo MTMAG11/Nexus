@@ -261,7 +261,9 @@
     const byId = new Map(base.assignments.map((a) => [a.id, a])), figure = (r) => (r.percent === null ? '—' : pct(r.rounded ?? r.percent, base.rounding.decimals)), was = (a) => (a.score !== null ? `${a.score}/${a.max}` : a.gradeText || 'no score');
     const live = h('div', { class: 'whatnow', role: 'status' });
     const undo = (name, go) => btn('Undo', () => { go(); rerender(); }, { kind: 'quiet', aria: 'Undo what-if for ' + name });
-    function paint() {
+    let said;
+    function paint() { draw(); const now = parseFloat((live.querySelector('.whatbig') || {}).textContent); if (said !== undefined && now !== said && !Number.isNaN(now)) root.NexusKit.roll(live.querySelector('.whatbig b') || live.querySelector('.whatbig'), now > said); said = Number.isNaN(now) ? undefined : now; }
+    function draw() {
       if (!dirty(sim)) { U.setChildren(live, h('div', { class: 'whatbig' }, official ? conv.text : figure(result)), h('p', { class: 'small muted' }, base.assignments.length ? 'Type over any score to see what it does.' : 'Add a made-up score to see what it does.')); return; }
       const now = G.compute(G.simulate(base, scenarioOf(sim))), diff = now.percent !== null && result.percent !== null ? Math.round((now.percent - result.percent) * 100) / 100 : null, then = new Map((now.categories || []).map((c) => [c.id, c]));
       const cats = (result.categories || []).map((c) => [c, then.get(c.id)]).filter(([c, n]) => n && n.percent !== c.percent), show = (c) => (c.percent === null || c.percent === undefined ? '—' : pct(c.percent, base.rounding.decimals));

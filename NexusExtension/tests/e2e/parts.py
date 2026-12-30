@@ -24,7 +24,7 @@ try:
     put = lambda v: c.ev(sw, 'chrome.storage.local.set(%s).then(()=>1)' % json.dumps(v))
     look = lambda **k: put({'nx:settings': {'onboarded': True, 'agreement': {'v': 1, 'at': now}, 'mode': 'redesigned', 'themeId': 'midnight', **k}})
     put(seed); look()
-    def open_(path, wait='#nexus-ext-launcher'):
+    def open_(path, wait='#nexus-ext-rail,#nexus-ext-launcher'):
         s = c.attach(c.send('Target.createTarget', {'url': 'about:blank'})['targetId']); c.send('Page.enable', session=s); c.events.clear(); c.send('Runtime.enable', session=s); c.send('Page.navigate', {'url': BASE + path}, session=s)
         until(s, "!!document.querySelector('%s')" % wait); return s
     def until(s, js, limit=8):
@@ -40,7 +40,7 @@ try:
         r = c.send('Runtime.evaluate', {'expression': '[typeof NexusApp,typeof NexusViewsSettings,typeof NexusWhatIfPage,typeof NexusKit].map((x)=>x==="object")', 'contextId': ids[-1], 'returnByValue': True}, s); return r['result'].get('value')
     IN = "const L=document.getElementById('nexus-ext-launcher')?.shadowRoot,R=document.getElementById('nexus-ext-rail')?.shadowRoot,by=(r,t)=>[...r.querySelectorAll('button')].find((b)=>b.textContent.includes(t));"
     s = open_('/calendar'); check('an ordinary page has no screens and no what-if panel', holds(s), [False, False, False, True])
-    check('its button and side rail are drawn', c.ev(s, "(()=>{%sreturn [!!by(L,'Nexus'),!!by(R,'Customize')]})()" % IN), [True, True])
+    check('its side bar is drawn, with no second button', c.ev(s, "(()=>{%sreturn [!L,!!by(R,'This page'),!!by(R,'Customize')]})()" % IN), [True, True, True])
     STU = "document.getElementById('nexus-ext-workspace')?.shadowRoot"
     c.ev(s, "scrollTo(0,40)"); c.ev(s, "(()=>{%sby(R,'Customize').click()})()" % IN); check('Customize goes straight to Studio, with every theme and the page beside it', until(s, "(()=>{const r=%s;return !!r&&r.querySelectorAll('.mk.full .mkpick').length>=20&&!!r.querySelector('.stg .ccard')})()" % STU))
     if OUT: time.sleep(.6); c.shot(s, os.path.join(OUT, 'parts-studio.png'))

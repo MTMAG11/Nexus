@@ -147,6 +147,13 @@ html[data-nexus-rail="top"] body{margin-top:56px!important}
 html[data-nexus-over="studio"] #nexus-ext-rail{display:none!important}
 html[data-nexus-over="dialog"] #nexus-ext-rail{z-index:-1!important}
 [${HIDDEN}]{display:none!important}
+/* Schoology's bar is the top edge of the same frame as the side bar: one color, the theme's type, the same touch under the pointer, and a page with a rounded corner set into it. */
+html[data-nexus-bar] #header :is(a,button)[data-nx-barink]{font-family:var(--nx-font)!important;border-radius:min(var(--nx-radius),12px);transition:background-color .15s,opacity .15s}
+@media (hover:hover){html[data-nexus-bar] #header :is(a,button)[data-nx-barink]:hover{background-color:color-mix(in srgb,var(--nx-sidebar-text) 10%,transparent)!important}}
+html[data-nexus-bar] #header :is(a,button):focus-visible{outline:2px solid var(--nx-accent)!important;outline-offset:-2px}
+html[data-nexus-bar]:is([data-nexus-rail="full"],[data-nexus-rail="compact"],[data-nexus-rail="wide"]) #header+:is(#nexus-ext-workspace,#nexus-ext-chrome){position:relative!important}
+html[data-nexus-bar]:is([data-nexus-rail="full"],[data-nexus-rail="compact"],[data-nexus-rail="wide"]) #header+:is(#nexus-ext-workspace,#nexus-ext-chrome)::before{content:"";position:absolute;z-index:2;left:0;top:0;width:var(--in);height:var(--in);--in:min(calc(var(--nx-radius)*1.6),18px);pointer-events:none;background:radial-gradient(circle at 100% 100%,transparent calc(var(--in) - .5px),var(--nx-sidebar) var(--in))}
+html[data-nexus-bar] #header[data-nx-bar],html[data-nexus-bar] #header>[data-nx-bar]{border-bottom-color:transparent!important;box-shadow:none!important}
 html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
   function ensureSheet() {
     try {
@@ -170,7 +177,9 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
         const sig = JSON.stringify([theme, s.mode, s.page]);
         if (sig === last) return;
         last = sig;
+        if (ctl.parts.has('workspace')) NexusStyles.shift(html, theme); else html.__nxWorn = theme.id;      // Schoology's page is put away then: only its bar is there to change color
         for (const [k, v] of Object.entries(T.variables(theme))) html.style.setProperty(k, v);
+        html.toggleAttribute('data-nexus-bar', s.mode === 'redesigned' && !s.page.schoolBar);
         html.setAttribute('data-nexus-mode', s.mode);
         html.setAttribute('data-nexus-theme', theme.id);
         if (dark) html.setAttribute('data-nexus-dark', ''); else html.removeAttribute('data-nexus-dark');
@@ -182,7 +191,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
       destroy() {
         recolor.stop();
         for (const k of [...html.style]) if (k.startsWith('--nx-')) html.style.removeProperty(k);
-        for (const a of ['data-nexus-mode', 'data-nexus-theme', 'data-nexus-dark', 'data-nexus-rounded', 'data-nexus-zoom']) html.removeAttribute(a);
+        for (const a of ['data-nexus-mode', 'data-nexus-theme', 'data-nexus-dark', 'data-nexus-rounded', 'data-nexus-zoom', 'data-nexus-bar']) html.removeAttribute(a);
         ctl.parts.delete('theme'); dropSheet();
       },
     };
@@ -253,36 +262,36 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
     return send({ type: 'nxOp', ...(saved ? { name: 'removeBookmark', args: { id: saved.id } } : { name: 'addBookmark', args: { title: document.title.slice(0, 200) || url, url, courseId: courseId() || '' } }) });
   }
 
+  /** What Nexus can do with the page you are on. `bar`: opened from the side bar, which has the places, Customize, Settings and Original already. */
+  function quickPanel(k, ctx, close, style, bar) {
+    const { h, btn, chip } = k, f = ctx.settings.features, aid = assignmentId(), row = aid ? ctx.rows.find((r) => r.id === aid) : null, saved = !!bookmarkHere(ctx), kind = pageKind();
+    const pinned = bar ? [] : ctx.courseViews.filter((c) => c.pinned && !c.hidden).slice(0, 6), small = (t) => h('div', { class: 'small muted' }, t);
+    return h('div', { class: 'stack pagepop' + (bar ? ' bar' : ''), style, role: 'dialog', 'aria-label': bar ? 'This page' : 'Nexus' },
+      h('div', { class: 'row between' }, h('b', {}, bar ? 'This page' : 'Nexus'), btn('Close', close, { kind: 'quiet' })),
+      h('div', { class: 'stack' },
+        bar ? null : btn('Open Nexus', () => { close(); openNexus('home'); }, { kind: 'primary' }),
+        !bar && f.search ? btn('Search  (Ctrl/⌘ K)', () => { close(); openPalette(); }) : null,
+        f.bookmarks && kind !== 'home' ? btn(saved ? 'Bookmarked ✓ (remove)' : 'Bookmark this page', () => toggleBookmark(ctx)) : null,
+        row && f.assignments ? btn(row.completedLocal ? 'Marked done ✓ (undo)' : 'Mark done', () => send({ type: 'nxOp', name: 'toggleComplete', args: { id: row.id, done: !row.completedLocal } }), { title: 'This does not submit anything to Schoology.' }) : null,
+        row && f.assignments ? k.star(row, (name, args) => send({ type: 'nxOp', name, args }), true) : null,
+        row && f.notes ? noteBox(k, ctx, row) : null,
+        f.grades ? btn(ctx.settings.grades.hidden ? 'Show grades' : 'Hide grades', () => send({ type: 'nxSettings', patch: { grades: { hidden: !ctx.settings.grades.hidden } } }), { title: 'Everywhere in Nexus. They are still read and kept.' }) : null,
+        bar ? null : [btn('Customize', () => { close(); openStudio(); }), btn('Settings', () => send({ type: 'openPage', path: 'app/app.html#settings' }))]),
+      f.navigation && pinned.length ? h('div', {}, small('Pinned courses'), pinned.map((c) => h('div', {}, h('a', { href: `${location.origin}/course/${c.id}/materials` }, c.name)))) : null,
+      f.navigation && ctx.data.recent.length ? h('div', {}, small('Recently opened'), ctx.data.recent.slice(0, 4).map((r) => h('div', {}, h('a', { href: r.url }, r.title || r.url)))) : null,
+      h('div', {}, small('Look'), h('div', { class: 'chips' }, S.MODES.map((m) => chip(S.MODE_INFO[m][0], ctx.settings.mode === m, () => send({ type: 'nxSettings', patch: { mode: m } }))))),
+      bar ? null : h('div', { class: 'row' }, btn('Show original Schoology', () => showOriginal(true), { title: 'Removes every Nexus change from this tab until you turn Nexus on again' })));
+  }
+
   function launcherPart(ctx0) {
     const { host, shadow, inner } = fixedHost('nexus-ext-launcher', 'position:fixed;right:16px;bottom:16px;z-index:2147483000;');
     let ctx = ctx0, open = false;
-    const k = NexusKit.make(document); const { h, btn, chip, ico } = k;
+    const k = NexusKit.make(document); const { h, ico } = k;
     const draw = () => {
       NexusStyles.themeElement(inner, T.resolve(ctx.settings, ctx.prefersDark));
       const mark = NexusKit.mark(document, 14); mark.style.cssText = 'display:inline-block;vertical-align:-2px;margin-right:7px'; mark.lastChild.style.fill = 'currentColor';
-      const f = ctx.settings.features;
-      const pinned = ctx.courseViews.filter((c) => c.pinned && !c.hidden).slice(0, 6);
-      const aid = assignmentId();
-      const row = aid ? ctx.rows.find((r) => r.id === aid) : null;
-      const bookmarked = !!bookmarkHere(ctx);
       U.setChildren(inner,
-        open ? h('div', { class: 'card stack', style: { width: '280px', 'margin-bottom': '8px', 'box-shadow': '0 8px 28px rgba(0,0,0,.3)', 'max-height': '70vh', overflow: 'auto' }, role: 'dialog', 'aria-label': 'Nexus' },
-          h('div', { class: 'row between' }, h('b', {}, 'Nexus'), btn('Close', () => { open = false; draw(); }, { kind: 'quiet' })),
-          h('div', { class: 'stack' },
-            btn('Open Nexus', () => { open = false; draw(); openNexus('home'); }, { kind: 'primary' }),
-            f.search ? btn('Search  (Ctrl/⌘ K)', () => { open = false; draw(); openPalette(); }) : null,
-            f.bookmarks ? btn(bookmarked ? 'Bookmarked ✓ (remove)' : 'Bookmark this page', () => toggleBookmark(ctx)) : null,
-            row && f.assignments ? btn(row.completedLocal ? 'Marked done ✓ (undo)' : 'Mark done', () => send({ type: 'nxOp', name: 'toggleComplete', args: { id: row.id, done: !row.completedLocal } }), { title: 'This does not submit anything to Schoology.' }) : null,
-            row && f.assignments ? k.star(row, (name, args) => send({ type: 'nxOp', name, args }), true) : null,
-            row && f.notes ? noteBox(k, ctx, row) : null,
-            f.grades ? btn(ctx.settings.grades.hidden ? 'Show grades' : 'Hide grades', () => send({ type: 'nxSettings', patch: { grades: { hidden: !ctx.settings.grades.hidden } } }), { title: 'Everywhere in Nexus. They are still read and kept.' }) : null,
-            btn('Customize', () => { open = false; draw(); openStudio(); }),
-            btn('Settings', () => send({ type: 'openPage', path: 'app/app.html#settings' }))),
-          f.navigation && pinned.length ? h('div', {}, h('div', { class: 'small muted' }, 'Pinned courses'), pinned.map((c) => h('div', {}, h('a', { href: `${location.origin}/course/${c.id}/materials` }, c.name)))) : null,
-          f.navigation && ctx.data.recent.length ? h('div', {}, h('div', { class: 'small muted' }, 'Recently opened'), ctx.data.recent.slice(0, 4).map((r) => h('div', {}, h('a', { href: r.url }, r.title || r.url)))) : null,
-          h('div', {}, h('div', { class: 'small muted' }, 'Look'), h('div', { class: 'chips' }, S.MODES.map((m) => chip(S.MODE_INFO[m][0], ctx.settings.mode === m, () => send({ type: 'nxSettings', patch: { mode: m } }))))),
-          h('div', { class: 'row' }, btn('Show original Schoology', () => showOriginal(true), { title: 'Removes every Nexus change from this tab until you turn Nexus on again' })))
-          : null,
+        open ? quickPanel(k, ctx, () => { open = false; draw(); }, { 'margin-bottom': '8px' }) : null,
         h('div', { class: 'row', style: { 'justify-content': 'flex-end' } },
           ctx.settings.mode === 'enhanced' ? h('button', { type: 'button', class: 'btn', 'aria-label': 'Customize', title: 'Themes, colors, covers and layout', style: { 'border-radius': '999px', 'box-shadow': '0 2px 10px rgba(0,0,0,.3)' }, on: { click: openStudio } }, ico('brush', 18)) : null,
           h('button', { type: 'button', class: 'btn primary', 'aria-label': 'Nexus menu', 'aria-expanded': String(open), style: { 'border-radius': '999px', 'box-shadow': '0 2px 10px rgba(0,0,0,.3)' }, on: { click: () => { open = !open; draw(); } } }, mark, 'Nexus')));
@@ -366,7 +375,8 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
     ensureSheet();
     const life = U.life();
     const k = NexusKit.make(document); const { h, ico, btn } = k;
-    let ctx = ctx0, menu = false, more = false;
+    let ctx = ctx0, menu = false, more = false, quick = false;
+    const glide = NexusKit.glider();
     const worn = () => ctl.trying || T.resolve(ctx.settings, ctx.prefersDark);
     // The theme's own way of navigating, unless the settings ask for a narrow bar or none.
     const layoutOf = () => { const l = (ctl.tried || ctx.settings).nav.layout, n = T.choices(worn()).nav; return l !== 'full' ? l : n === 'slim' ? 'compact' : n === 'side' ? 'full' : n; };
@@ -388,7 +398,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
         U.setChildren(inner, h('button', { type: 'button', class: 'btn menutoggle floating', 'aria-label': 'Nexus menu', 'aria-expanded': 'false', on: { click: () => { menu = true; draw(); } } }, '☰ Nexus'));
         return;
       }
-      const cur = current();
+      const cur = current(), bare = !ctl.parts.has('workspace') && !route(); if (!bare) quick = false;
       const link = (id, label, icon, params) => h('a', { class: 'ritem', href: base + NexusKit.formatHash(id, params), title: label, 'aria-current': id === cur ? 'page' : null,
         on: { click: (e) => { if (plain(e)) { e.preventDefault(); menu = false; openNexus(id, params || {}); draw(); } } } }, ico(icon, 22), h('span', {}, label));
       const lctx = Object.assign({}, ctx, { doc: document, act: { settings: (patch) => send({ type: 'nxSettings', patch }) } });
@@ -397,22 +407,27 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
         NexusKit.rail(k, worn2, { layout: layoutOf(), cur, more, onMore: () => { more = !more; draw(); }, href: (id) => base + NexusKit.formatHash(id), course: (c) => `${location.origin}/course/${c.id}/materials`,
           go: (e, id) => { if (plain(e)) { e.preventDefault(); menu = false; openNexus(id, {}); draw(); } }, art: art ? NexusPicture.behind(lctx, theme) : null,
           close: layoutOf() === 'hidden' ? h('button', { type: 'button', class: 'ritem', title: 'Close menu', on: { click: () => { menu = false; draw(); } } }, ico('close', 22), h('span', {}, 'Close')) : null,
-          foot: [h('button', { type: 'button', class: 'ritem', title: 'Themes, colors, fonts, covers, cards and layout', on: { click: () => { menu = false; draw(); openStudio(); } } }, ico('brush', 22), h('span', {}, 'Customize')),
+          foot: [bare && !ctx.restricted ? h('button', { type: 'button', class: 'ritem', title: 'Bookmark, hide grades and more for the page you are on', 'aria-haspopup': 'dialog', 'aria-expanded': String(quick), on: { click: () => { quick = !quick; draw(); } } }, ico('more', 22), h('span', {}, 'This page')) : null,
+            h('button', { type: 'button', class: 'ritem', title: 'Themes, colors, fonts, covers, cards and layout', on: { click: () => { menu = false; draw(); openStudio(); } } }, ico('brush', 22), h('span', {}, 'Customize')),
           link('settings', 'Settings', 'settings'),
-          h('button', { type: 'button', class: 'ritem', title: 'See Schoology exactly as your school made it, on this tab', on: { click: () => showOriginal(true) } }, ico('page', 22), h('span', {}, 'Original'))] }));
+          h('button', { type: 'button', class: 'ritem', title: 'See Schoology exactly as your school made it, on this tab', on: { click: () => showOriginal(true) } }, ico('page', 22), h('span', {}, 'Original'))] }),
+        quick ? quickPanel(k, ctx, () => { quick = false; draw(); }, null, true) : null);
+      glide(inner);
       if (globalThis.NexusStage) NexusStage.adopt(inner);
     };
-    life.listen(document, 'mousedown', (e) => { if (menu && !e.composedPath().includes(host)) { menu = false; draw(); } }, true);
-    life.listen(window, 'keydown', (e) => { if (menu && e.key === 'Escape') { menu = false; draw(); } }, true);
+    life.listen(document, 'mousedown', (e) => { if ((menu || quick) && !e.composedPath().includes(host)) { menu = quick = false; draw(); } }, true);
+    life.listen(window, 'keydown', (e) => { if ((menu || quick) && e.key === 'Escape') { menu = quick = false; draw(); } }, true);
     draw();
     return {
-      draw,
-      update(next) { Object.assign(next, { doc: document }); ctx = next; draw(); },
+      draw, busy: () => quick,
+      update(next) { Object.assign(next, { doc: document }); ctx = next; const at = inner.getRootNode().activeElement; if (!(at && at.tagName === 'TEXTAREA')) draw(); },
       destroy() { life.dispose(); host.remove(); document.documentElement.removeAttribute('data-nexus-rail'); document.documentElement.style.removeProperty('--nx-rail-w'); ctl.parts.delete('rail'); dropSheet(); },
     };
   }
 
   // ---- page chrome in redesigned mode on pages that are not the dashboard: the navigation bar and a course / assignment header
+  /** Courses in the colors Home gives them. */
+  const tinted = (ctx, theme) => { if (!ctx.settings.dashboard.tint) return; ctx.courseViews = NexusLive.tint(theme, ctx.courseViews, ctx.data.courses); const hue = new Map(ctx.courseViews.map((v) => [v.id, v.color])); for (const r of ctx.rows) if (hue.has(r.courseId)) r.courseColor = hue.get(r.courseId); };
   function chromePart(ctx0, settings) {
     const { host, shadow, inner } = shadowHost('nexus-ext-chrome', 'display:block;');
     // A course page keeps its header at the top. An assignment's Nexus summary, completion mark and notes go BELOW Schoology's own
@@ -477,6 +492,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
       NexusStyles.themeElement(inner, T.resolve(ctx.settings, ctx.prefersDark));
       const kind = pageKind();
       if (ctx.restricted) { U.setChildren(inner); return; }
+      tinted(ctx, T.resolve(ctx.settings, ctx.prefersDark));
       U.setChildren(inner,
         kind === 'course' ? courseHeader() : null, kind === 'assignment' ? assignmentHeader() : null);
       if (globalThis.NexusStage) NexusStage.adopt(inner);
@@ -583,8 +599,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
     if (settings.mode !== 'classic') out.add('theme');
     if (redesigned && !settings.page.schoolLogo) out.add('logo');
     if (ws) out.add('workspace');
-    else out.add('launcher');
-    if (redesigned || ws) out.add('rail');
+    if (redesigned || ws) out.add('rail'); else out.add('launcher');      // one way in: the side bar, or the button where there is none
     if (redesigned && !ws && (kind === 'course' || kind === 'assignment')) out.add('chrome');
     if (!settings.onboarded) out.add('onboarding'); else if (ctl.clash && !settings.clashSeen && settings.mode !== 'classic') out.add('clash');
     if (kind === 'gradereport' && settings.features.grades && U.agreed(settings)) out.add('whatif');
@@ -649,7 +664,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
 
   // One storage listener for the whole script: settings changes reconcile; data changes refresh the parts that show data.
   const catchUp = U.gather(document, async () => {      // quiet for 0.4 s, but never later than 1.5 s after the first change
-    const live = [...ctl.parts].filter(([n]) => n === 'launcher' || n === 'chrome' || n === 'onboarding');
+    const live = [...ctl.parts].filter(([n, p]) => (n === 'rail' && p.busy()) || n === 'launcher' || n === 'chrome' || n === 'onboarding');
     if (!live.length || ctl.busy) return;
     const ctx = await NexusModel.load(chrome.storage.local, Date.now(), identity());
     for (const [, p] of live) p.update(ctx, ctl.settings);

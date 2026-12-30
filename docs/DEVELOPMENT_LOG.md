@@ -1163,3 +1163,11 @@ Request: the what-if panel in Grades instead of the progress column, less empty 
 - The dark themes wore a mix of painted, photographic and drawn space pictures. One valley replaces that for plain themes. Seven cards on one page: 10.5 % of one core, Nocturne 15.5 %, reduced motion 0 (headless Chrome on the owner's Mac).
 - Judged from rendered pages in Midnight, Nexus dark and light, and Nocturne, wide and at 820 px. Tests: `ui`, `core`, `page`, `look`, one upgrade from 2026-12-31-3b455f2.
 Owner feedback and approval: not yet seen by them.
+
+## 2026-12-31: Motion, theme colors, one way in (extension 1.5.0, same number)
+
+Request: one polish pass before the package: small animations, class colors and badges that suit the theme, Schoology's top bar as part of Nexus, a better GPA card, no floating button beside the side bar, clean course names in the what-if.
+- Judged from rendered pages in Midnight, Nexus light, Ocean and Red Fuji, a course page, the what-if panel, 820 px, and frames taken in the middle of each movement. That showed a finished row losing its look as it left, the GPA text running into its rings, and the new panel wearing the calendar's `.quick` class. A test found that the new course names were never filled in.
+- Cost of Home with seven moving covers: valley 7.9 % of one core, Nocturne 12.7 %, reduced motion 0 (headless Chrome, the owner's Mac). Longest frame in a theme change: 17 ms.
+- Tests: `ui`, `core`, `page`, `look`, `parts.py`, `marks.py`, one upgrade from 2026-12-31-e8229a3. A real Schoology header was not available: the top bar was judged on a simple stand-in.
+Owner feedback and approval: not yet seen by them.

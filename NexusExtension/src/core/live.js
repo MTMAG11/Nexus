@@ -68,8 +68,7 @@
   const paintOf = (theme) => (COLORS[theme.paint] ? theme.paint : nearest(theme.colors, theme.base));
   /** Courses without a colour of their own take one that belongs to the page. What a student chose is never touched. */
   function tint(theme, views, chosen) {
-    if (!COLORS[theme.paint]) return views;
-    const hues = COLORS[theme.paint].hues, order = views.map((v) => v.id).sort();
+    const hues = COLORS[paintOf(theme)].hues, order = views.map((v) => v.id).sort();
     return views.map((v) => (chosen[v.id] && chosen[v.id].color ? v : { ...v, color: hues[order.indexOf(v.id) % hues.length] }));
   }
   /** Themes: complete starting points. [id, name, about, tags, colours, collection, more] */

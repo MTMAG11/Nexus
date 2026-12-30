@@ -676,6 +676,13 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
     await send({ type: 'nxSettings', patch: { grades: { hidden: false } } }); await dash({ gpaCard: 'last' }); await wait(300);
     check('the GPA card can come last', all('.cgrid .ccard').pop().classList.contains('gpacard'), true);
     await dash({ gpaCard: '' }); await wait(200);
+    // Colors that belong to the theme: only for courses nobody gave a color, only while wanted, and nothing of it is stored.
+    const cards = () => Object.fromEntries(all('article.ccard[data-course]').map((c) => [c.dataset.course, c.querySelector('.cover').style.getPropertyValue('--nx-course')])), D = app.state.ctx.data.courses, own = Object.keys(D).filter((id) => D[id].color), before = JSON.stringify(D), on = cards();
+    await dash({ tint: false }); await wait(250); const off = cards(), free = Object.keys(on).filter((id) => !own.includes(id));
+    check('a color a student picked is the same with and without theme colors', own.filter((id) => on[id] !== off[id]), []);
+    check('the others take the theme’s and give them back', free.every((id) => on[id] !== off[id] && off[id] === NexusAssignments.defaultColor(id)), true);
+    check('nothing of it is written down', JSON.stringify(app.state.ctx.data.courses), before);
+    await dash({ tint: true }); await wait(200);
     for (const v of ['courses', 'assignments']) { app.go(v); await wait(200); check('the side column stands beside ' + v, [!!find('.withbar .aside'), !!find('.barfold')], [true, true]); }
     app.go('grades'); await wait(200); check('Grades keeps its own room: no progress column', !!find('.withbar'), false);
     const fold = find('details.fold'); fold.querySelector('summary').click(); await wait(60); const now = fold.open; app.state.ctx.act.rerender(); await wait(120);

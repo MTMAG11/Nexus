@@ -82,6 +82,12 @@ Approved by the owner as a preview (`design/next/`) and then carried to every pa
 - **Every old function stays.** `NexusExtension/docs/parity-1.5.0.md` is the list; `tests/e2e/parity.py` compares every control of two versions. A redesign does the same again.
 - On a student's screen the extension writes American English (Colors, Favorites).
 
+**Motion, artwork and atmosphere are part of what Nexus is** (owner, 2026-12-31), not decoration on top of it. The rules that keep them good:
+- A movement answers something the student did, or is artwork. It takes under 0.3 seconds and nothing waits for it: the new state is there and usable from the first moment.
+- One movement for one act. No movement with reduced motion or paused artwork. It may not raise what an idle page costs.
+- Class colors follow the theme only where the student picked none, and that can be switched off.
+- One way in: where the side bar stands, no other Nexus button floats over Schoology.
+
 ## Worlds: the direction of 2026-12-29 (the approved design above wins where they differ)
 The owner: Nexus had function and no personality, felt generic, and seemed made for people who like settings. Simple is not the same as having character, and easy is not the
 same as having little to change. A new student should enjoy it without touching anything; somebody else should be able to spend an hour on it.

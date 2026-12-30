@@ -225,10 +225,10 @@
     const { h } = k, list = ctx.courseViews.filter((c) => !c.hidden);
     if (!ctx.settings.dashboard.gpaCard || !ctx.settings.features.grades || ctx.restricted || !list.length) return null;
     const { cfg, calc } = root.NexusViewsGrades.gpaSummary(ctx, list), say = (n) => (ctx.settings.grades.hidden ? '•••' : n === null ? '—' : n.toFixed(2)), main = say(cfg.weighted ? calc.weighted : calc.unweighted);
-    const step = 43 / list.length, rings = list.map((c, i) => `${c.color} ${(9 + i * step).toFixed(1)}% ${(9 + (i + 0.72) * step).toFixed(1)}%, transparent ${(9 + (i + 0.72) * step).toFixed(1)}% ${(9 + (i + 1) * step).toFixed(1)}%`).join(',');
+    const small = ctx.settings.dashboard.form === 'list', step = 35 / list.length, rings = list.map((c, i) => `${c.color} ${(9 + i * step).toFixed(1)}% ${(9 + (i + 0.72) * step).toFixed(1)}%, transparent ${(9 + (i + 0.72) * step).toFixed(1)}% ${(9 + (i + 1) * step).toFixed(1)}%`).join(',');
     return h('article', { class: 'ccard gpacard', 'aria-label': 'GPA ' + main, title: `Calculated by Nexus from ${calc.counted} of ${calc.eligible} courses. Not an official GPA.` },
-      h('a', { class: 'cover', href: hrefFor(ctx, 'grades', { tab: 'gpa' }), 'aria-label': 'Open the GPA calculator', style: { '--nx-cover-h': ctx.settings.dashboard.coverHeight + 'px', '--gpa': `radial-gradient(circle at 100% 100%, transparent 9%, ${rings}, transparent 52%)` } }, h('b', { class: 'gpanum' }, main)),
-      h('div', { class: 'cbody' }, h('div', { class: 'ctitle' }, h('h3', {}, 'GPA'), ctx.settings.dashboard.form === 'list' ? h('span', { class: 'gradepill' }, main) : null), cfg.weighted ? h('p', { class: 'next small' }, `Unweighted ${say(calc.unweighted)}`) : null));
+      h('a', { class: 'cover', href: hrefFor(ctx, 'grades', { tab: 'gpa' }), 'aria-label': 'GPA ' + main + '. Open the GPA calculator', style: { '--nx-cover-h': ctx.settings.dashboard.coverHeight + 'px', '--gpa': `radial-gradient(circle at 100% 100%, transparent 9%, ${rings}, transparent 45%)` } }, small ? null : [h('span', { class: 'gpaname' }, 'GPA'), h('b', { class: 'gpanum' }, main), h('span', { class: 'gpafoot' }, cfg.weighted ? h('span', {}, `${say(calc.unweighted)} unweighted`) : null, h('span', {}, calc.counted ? `${calc.counted} of ${calc.eligible} classes` : 'No grades yet'))]),
+      small ? h('div', { class: 'cbody' }, h('div', { class: 'ctitle' }, h('h3', {}, 'GPA'), h('span', { class: 'gradepill' }, main))) : null);
   }
 
   function courseGrid(ctx, k, manage) {
