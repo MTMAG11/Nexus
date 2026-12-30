@@ -14,6 +14,10 @@ rm -f "$OUT"
 STAGE="$(mktemp -d)"; trap 'rm -rf "$STAGE"' EXIT
 cp -R src icons "$STAGE/"; rm -f "$STAGE/icons/source.svg"; find "$STAGE" -name '.DS_Store' -delete
 if [ $STORE = 1 ]; then python3 -I -c "import json;m=json.load(open('manifest.json'));m.pop('key',None);json.dump(m,open('$STAGE/manifest.json','w'),indent=2)"; else cp manifest.json "$STAGE/"; cp docs/beta-install.txt "$STAGE/INSTALL.txt"; fi      # testers get the steps with the files; the store upload does not need them
+# The number stays the same from build to build, so the package says which one it is: date and commit, with a + when the source had uncommitted changes.
+BUILD="$(date +%F) $(git rev-parse --short=7 HEAD)$([ -z "$(git status --porcelain -- .)" ] || echo +)"
+sed -i.bak "s/^  const BUILD = '';/  const BUILD = '$BUILD';/" "$STAGE/src/ui/views-settings.js"; rm "$STAGE/src/ui/views-settings.js.bak"
+grep -q "const BUILD = '$BUILD'" "$STAGE/src/ui/views-settings.js" || { echo "FAIL: the build could not be written into the package"; exit 1; }
 ( cd "$STAGE" && zip -qr "$OLDPWD/$OUT" manifest.json src icons $([ $STORE = 1 ] || echo INSTALL.txt) )
 LIST="$(unzip -Z1 "$OUT")"
 for need in manifest.json src/background.js src/content.js src/parser.js src/page/page.js src/app/app.html icons/icon128.png; do

@@ -17,11 +17,11 @@ window.chrome = { storage: { local: area, onChanged: { addListener: (f) => liste
   runtime: { getManifest: () => ({ version: '1.5.0', version_name: '1.0.0' }), getURL: (x) => new URL('../' + x, location.href).href }, permissions: { request: async () => true } };
 </script>
 <script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/art-themes.js"></script><script src="../src/core/live.js"></script><script src="../src/core/worlds.js"></script><script src="../src/core/themes.js"></script>
-<script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/art-list.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/looksync.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script>
+<script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/art-list.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/progress.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/looksync.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script>
 <script src="../src/core/backup.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/zone-table.js"></script><script src="../src/core/zones.js"></script><script src="../src/core/search.js"></script>
 <script src="fixtures/grade-report.js"></script>
 <script src="../src/ui/type.js"></script><script src="../src/ui/styles.js"></script><script src="../src/ui/skins.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-calendar.js"></script><script src="../src/ui/views-schedule.js"></script><script src="../src/ui/colorpicker.js"></script><script src="../src/ui/picture.js"></script><script src="../src/ui/stage.js"></script><script src="../src/ui/art-popup.js"></script><script src="../src/ui/art-garden.js"></script><script src="../src/ui/art-glass.js"></script><script src="../src/ui/art-chart.js"></script><script src="../src/ui/art-print.js"></script><script src="../src/ui/art-marble.js"></script><script src="../src/ui/views-cover.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/voice.js"></script><script src="../src/ui/views-today.js"></script><script src="../src/ui/views-tools.js"></script>
-<script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/views-library.js"></script><script src="../src/ui/views-studio.js"></script><script src="../src/core/gallery.js"></script><script src="../src/ui/views-parts.js"></script><script src="../src/ui/views-make.js"></script><script src="../src/ui/app-core.js"></script>
+<script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/views-library.js"></script><script src="../src/ui/views-studio.js"></script><script src="../src/core/gallery.js"></script><script src="../src/ui/views-parts.js"></script><script src="../src/ui/views-progress.js"></script><script src="../src/ui/views-make.js"></script><script src="../src/ui/app-core.js"></script>
 <script>
 (async () => {
 const results = []; let failures = 0;
@@ -125,7 +125,7 @@ check('the dashboard shows one card per visible course', all('article.ccard').le
   check('a panel switched off is hidden and the rest stay', [!!find('aside.todo'), !!find('.graderail'), !!find('.weekline'), all('article.ccard').length], [false, false, true, 2]);
   await app.state.ctx.act.settings({ dashboard: { ...app.state.ctx.settings.dashboard, off: [] } }); await wait(300);
   app.go('settings', { tab: 'workspace' }); await wait(100);
-  check('Workspace offers a switch for every part of Home, every place in the bar and every tool, and two for grade privacy', all('input.switch').length, 6 + NexusSettings.PLACES.length + 2 + NexusSettings.FEATURES.length);
+  check('Workspace offers a switch for every part of Home, every place in the bar and every tool, and two for grade privacy', all('input.switch').length, NexusSettings.PANELS.length + NexusSettings.PLACES.length + 2 + NexusSettings.FEATURES.length);
   find('[data-nx-panel=grades] [aria-label^="Move up"]').click(); await wait(300);
   app.go('home'); await wait(150);
   const order = () => all('aside.todo, .weekline, .graderail').map((e) => (e.matches('.todo') ? 'todo' : e.matches('.weekline') ? 'week' : 'grades'));
@@ -146,9 +146,48 @@ check('the dashboard shows one card per visible course', all('article.ccard').le
   await area.set({ ['nx:data:' + SCOPE]: kept }); await wait(300);
   function aside() { return find('aside.todo').textContent; }
 }
+{ // Assignment progress on Home: what it counts, how it moves, and when it celebrates.
+  const S = NexusSettings, now = () => S.sanitize(mem['nx:settings']), set = async (p) => { await app.state.ctx.act.settings({ dashboard: { progress: { ...now().dashboard.progress, ...p } } }); await wait(250); };
+  const kept = structuredClone(mem.items), data = structuredClone(mem['nx:data:' + SCOPE]), old = structuredClone(mem['nx:settings']), paper = () => all('canvas.nxpaper').length + host.getRootNode().querySelectorAll('canvas.nxpaper').length + document.querySelectorAll('canvas.nxpaper').length, thrown = [], V = NexusViewsProgress;
+  const seen = new MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) if (n.className === 'nxpaper') thrown.push(1); }); seen.observe(host.getRootNode() === document ? document.body : host.getRootNode(), { childList: true, subtree: true });
+  const today = NexusAssignments.nowKey(app.state.ctx.now, app.state.ctx.offset).slice(0, 10), item = (n, o = {}) => ({ schoologyId: 'p' + n, title: 'Progress piece ' + n, courseId: '10', courseName: 'x', due: today + 'T23:59', seenAt: 1, submission: 'missing', submissionAt: 1, ...o }), say = () => find('.progress .ringsay') && find('.progress .ringsay').textContent;
+  app.state.ctx.ui.cheered = new Set(); app.state.ctx.ui.progressAt = 0; const one = (t, r = host) => [...r.querySelectorAll('button')].find((b) => b.textContent.trim() === t), tick = (id) => all('aside.todo .grps .wrow').find((r) => r.dataset.id === id).querySelector('.tick');
+  await area.set({ items: { p1: item(1), p2: item(2), p3: item(3, { submission: 'submitted' }) } }); app.go('home'); await wait(400);
+  check('progress: Schoology’s hand-ins count, and an import celebrates nothing', [say(), all('.progress .ring .fill').length, thrown.length, +mem['nx:cheered'][SCOPE] > 0], ['33%1/3', 1, 0, true]);
+  tick('p1').click(); await wait(500); check('progress: a tick fills the ring, throws paper once, and is called what it is', [say(), thrown.length, find('.ringsay').title], ['66%2/3', 1, '1 confirmed by Schoology, 1 marked done by you']);
+  one('Undo').click(); await wait(400); check('progress: Undo takes it back without a celebration', [say(), thrown.length], ['33%1/3', 1]);
+  tick('p1').click(); await wait(400); check('progress: ticked again, it counts again and is not celebrated again', [say(), thrown.length], ['66%2/3', 1]);
+  // Schoology shows a hand-in: the drop box was empty before, and now it is not.
+  await area.set({ items: { ...mem.items, p2: { ...item(2), submission: 'submitted', submissionAt: Date.now() + 5, handedAt: Date.now() + 5 } } }); await wait(600);
+  check('progress: a hand-in Nexus saw happen completes the ring and is celebrated once', [say(), thrown.length], ['100%3/3', 2]);
+  await area.set({ items: structuredClone(mem.items) }); await wait(300); app.go('grades'); await wait(150); app.go('home'); await wait(300); check('progress: a refresh, or coming back to Home, celebrates nothing', [say(), thrown.length], ['100%3/3', 2]);
+  await area.set({ items: { ...mem.items, p4: item(4, { submission: 'submitted' }), p5: item(5, { due: '2020-01-01T10:00', overdueAt: 1 }) } }); await wait(400); check('progress: work first met already handed in is counted, not celebrated', [say(), thrown.length], ['100%4/4', 2]);
+  await area.set({ items: { ...mem.items, p2: { ...item(2), submissionAt: Date.now() + 9 } } }); await wait(400); check('progress: a hand-in that is opened again is open again', [say(), thrown.length], ['75%3/4', 2]);
+  await set({ confetti: false }); tick('p2').click(); await wait(400); check('progress: with confetti off the ring still fills', [say(), thrown.length, !!find('.progress .ring')], ['100%4/4', 2, true]);
+  await set({ ring: 'off', classes: true }); check('progress: the ring can be off with the counts kept', [!!find('.progress .ring'), say(), all('.ringkey li').length], [false, '100%4/4', 1]);
+  await set({ ring: 'half', span: 'month' }); check('progress: half a ring, a month', [find('.progress .ring').getAttribute('viewBox'), find('.progress select').value], ['0 0 120 63', 'month']);
+  await set({ ring: 'full', span: 'week' }); click(find('.progress [aria-label=Later]')); await wait(60); click(find('.progress [aria-label=Later]')); await wait(60);
+  check('progress: an empty period says so, is not “all done”, and there is a way back', [!!find('.progress .ring'), /Nothing is due in these days/.test(find('.progress').textContent), !find('.progress .days').disabled], [false, true, true]);
+  click(find('.progress .days')); await wait(60); check('progress: back to this week', say(), '100%4/4');
+  check('progress: the counts are readable without the ring', find('.progress .ring').getAttribute('aria-label'), '4 of 4 done');
+  // A task of one's own: made, counted, changed, ticked, deleted.
+  click(find('.addtask')); await wait(80); { const form = find('.taskform'); form.querySelector('[aria-label=Task]').value = 'Sharpen pencils'; click(form.querySelector('[type=submit]')); await wait(400); }
+  const mine = () => all('aside.todo .grps .wrow').find((r) => /Sharpen pencils/.test(r.textContent)), kept1 = () => Object.values(mem['nx:data:' + SCOPE].tasks);
+  check('own task: it stands in the list, counts in the ring and is stored as a task, not as an assignment', [!!mine(), say(), kept1().map((x) => [x.title, x.date]), Object.keys(mem.items).length], [true, '80%4/5', [['Sharpen pencils', today]], 5]);
+  click(mine().querySelector('[aria-label^=Edit]')); await wait(80); { const f = find('.taskform'); f.querySelector('[aria-label=Class]').value = '10'; click(f.querySelector('[type=submit]')); await wait(400); } check('own task: it can be given a class', kept1()[0].courseId, '10');
+  mine().querySelector('.tick').click(); await wait(400); check('own task: ticked, it is done, and Schoology is not mentioned', [say(), !!mine(), /Schoology/.test(find('.toast').textContent), kept1()[0].doneAt > 0], ['100%5/5', false, false, true]);
+  click(all('.todotabs button')[1]); await wait(100); check('to-do: the second tab holds what is done, Schoology’s hand-ins fixed and one’s own marks not', [all('.donelist .wrow').length >= 4, all('.donelist .tick:disabled').length > 0, all('.donelist .tick:not(:disabled)').length > 0], [true, true, true]);
+  click(all('.donelist .wrow').find((r) => /Sharpen/.test(r.textContent)).querySelector('.tick')); await wait(400); click(all('.todotabs button')[0]); await wait(100); click(mine().querySelector('[aria-label^=Edit]')); await wait(80); click(one('Delete', find('.taskform'))); await wait(400);
+  check('own task: deleted, with a way back', [kept1().length, !!one('Undo')], [0, true]); click(one('Undo')); await wait(400); check('own task: and back', kept1().length, 1);
+  { const g = find('aside.todo .grp h3 button'); click(g); await wait(80); const n = find('aside.todo .grp ul'); click(find('aside.todo .grp h3 button')); await wait(80); check('to-do: a group folds and opens', [!!n, !!find('aside.todo .grp ul')], [all('aside.todo .grp').length > 1, true]); }
+  // The other parts of the column stand on their own.
+  await app.state.ctx.act.settings({ features: { ...now().features, gradeHistory: true }, dashboard: { showFeedback: true, soon: { days: 14, as: 'list' }, off: ['progress'] } }); await wait(300);
+  check('each part of the column has its own heading and menu, and can be hidden alone', [!!find('.progress'), ['.todo', '.feedback', '[aria-label="Upcoming deadlines"]'].map((x) => !!find(x + ' .partbtn') && !!find(x + ' h2')), find('.todo h2').firstChild.textContent], [false, [true, true, true], 'To-do list']);
+  seen.disconnect(); all('.toast').forEach((x) => x.remove()); await area.set({ items: kept, ['nx:data:' + SCOPE]: data, 'nx:settings': old }); await wait(350);
+}
 { // The eye covers every grade; nothing stored changes.
   const data = JSON.stringify(mem['nx:data:' + SCOPE]);
-  const seen = () => /\d+(\.\d+)?%|\d+ ?\/ ?\d+/.test((find('main') || host).textContent);
+  const seen = () => /\d+(\.\d+)?%|\d+ ?\/ ?\d+/.test((() => { const c = (find('main') || host).cloneNode(true); c.querySelectorAll('.progress').forEach((x) => x.remove()); return c.textContent; })());      // the ring counts work, not grades
   find('.headacts .eye').click(); await wait(400);
   const screens = [];
   for (const [v, p] of [['home', {}], ['grades', {}], ['grades', { courseId: '20' }], ['grades', { tab: 'gpa' }], ['grades', { tab: 'history' }], ['grades', { tab: 'insights' }], ['assignments', { view: 'graded' }], ['courses', {}]]) { app.go(v, p); await wait(120); if (seen()) screens.push(v + JSON.stringify(p)); }
@@ -294,7 +333,8 @@ check('restoring brings the card back', all('article.ccard').length, 2);
   click(buttonByText('Undo')); await wait(300);
   check('undo restores it', Object.keys(data().completed).length, compl0);
   { const row = find('aside.todo .wrow'), id = row.dataset.id, box = row.querySelector('.tick'); box.checked = true; change(box); await wait(300);
-    check('To do: a ticked row leaves the list, waits under Marked done and is not touched on Schoology', [!!all('aside.todo .grps .wrow').find((r) => r.dataset.id === id), !!all('aside.todo .donelist .wrow').find((r) => r.dataset.id === id), JSON.stringify(mem.items) === itemsBefore], [false, true, true]);
+    click(all('.todotabs button')[1]); await wait(80); { const inDone = !!all('aside.todo .donelist .wrow').find((r) => r.dataset.id === id); click(all('.todotabs button')[0]); await wait(80); globalThis.__inDone = inDone; }
+    check('To do: a ticked row leaves the list, waits under Marked done and is not touched on Schoology', [!!all('aside.todo .grps .wrow').find((r) => r.dataset.id === id), __inDone, JSON.stringify(mem.items) === itemsBefore], [false, true, true]);
     click(buttonByText('Undo')); await wait(300); check('To do: Undo puts it back', !!all('aside.todo .grps .wrow').find((r) => r.dataset.id === id), true); }
   check('course codes are hidden by default', all('article.ccard').some((c) => c.querySelector('.small.muted') && /section/i.test(c.textContent)), false);
 }
@@ -360,7 +400,7 @@ await send({ type: 'nxSettings', patch: { seenVersion: '' } }); await wait(300);
 app.go('home'); await wait(200);
 check('after an update a small What’s new notice appears on the dashboard', !!find('[aria-label="What is new"]'), true);
 click(find('[aria-label="What is new"] button')); await wait(300);
-check('dismissing it is remembered and the welcome tour does not restart', [!!find('[aria-label="What is new"]'), (await store.getSettings()).seenVersion, (await store.getSettings()).onboarded], [false, '1.0.0', true]);
+check('dismissing it is remembered and the welcome tour does not restart', [!!find('[aria-label="What is new"]'), (await store.getSettings()).seenVersion, (await store.getSettings()).onboarded], [false, '1.0.0-2026-12-30', true]);
 app.go('settings', { tab: 'about' }); await wait(200);
 check('About lists the version history and a diagnostic copy button', [/Version 1\.0\.3/.test(text()), !!buttonByText('Copy diagnostic information')], [true, true]);
 const diag = NexusViewsSettings.diagnostics(app.state.ctx);
@@ -440,16 +480,16 @@ check('safe mode is saved', NexusSettings.sanitize(mem['nx:settings']).safeMode,
   const tab = (n) => all('.mk [role=tab]').find((b) => b.textContent === n), on = () => find('.mk [role=tab][aria-selected=true]').textContent, card = (n) => all('.mk .mkpick').find((b) => b.getAttribute('aria-label') === n);
   const go = async (n) => { click(tab(n)); await wait(60); }, pick = async (n) => { click(card(n)); await wait(100); }, press = (n) => find(`.mk [aria-label="${n}"]`) || all('.mk button').find((b) => b.textContent.trim() === n || b.title === n);
   app.go('home'); await wait(80); click(buttonByText('Customize')); await wait(120);
-  check('customize: it opens under the page, on themes, with a tab for everything', [!!find('.mk'), on(), !!find('article.ccard'), all('.mk [role=tab]').map((b) => b.textContent)], [true, 'Themes', true, ['Themes', 'Colors', 'Fonts', 'Covers', 'Backgrounds', 'Motion', 'Home', 'Cards', 'Side bar']]);
+  check('customize: it opens straight into Studio, on themes, with a tab for everything', [!!find('.mk'), on(), !!find('.stg article.ccard'), all('.mk [role=tab]').map((b) => b.textContent)], [true, 'Themes', true, ['Themes', 'Colors', 'Fonts', 'Covers', 'Backgrounds', 'Motion', 'Home', 'Cards', 'Side bar']]);
   click(find('article.ccard .cover')); await wait(60); check('customize: clicking a cover brings up covers, and does not leave the page', [on(), app.state.view], ['Covers', 'home']);
   click(find('h1')); await wait(60); check('customize: clicking the headline brings up its own options on Home', on(), 'Home');
   const link = find('article.ccard h3 a'); let went = false; const l = (e) => { went = went || !e.defaultPrevented; }; document.addEventListener('click', l); link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); document.removeEventListener('click', l); check('customize: links on the page do not open while it is being changed', went, false);
   for (const n of ['Themes', 'Colors', 'Fonts', 'Covers', 'Backgrounds', 'Motion', 'Home', 'Cards', 'Side bar']) { await go(n); check('customize: ' + n + ' has something to choose', find('.mk .mkset').querySelectorAll('button,input,select').length + all('.mk .mkpick').length > 1, true); }
   await go('Themes'); const seek = find('.mk input[type=search]'); seek.value = 'paper'; seek.dispatchEvent(new Event('input', { bubbles: true })); await wait(100); await pick('Paper');
-  check('customize: a theme is worn at once and not saved', [host.getAttribute('data-nx-skin'), kept()], ['paper', true]);
-  await go('Cards'); await pick('Round'); const round = host.style.getPropertyValue('--nx-radius'); check('customize: shape follows', card('Round').getAttribute('aria-pressed'), 'true');
-  click(press('Undo')); await wait(80); check('customize: undo takes back one step', [host.style.getPropertyValue('--nx-radius') === round, host.getAttribute('data-nx-skin')], [false, 'paper']);
-  click(press('Redo')); await wait(80); check('customize: redo brings it back', host.style.getPropertyValue('--nx-radius'), round);
+  check('customize: a theme is worn at once and not saved', [find('.stg>.nx').getAttribute('data-nx-skin'), kept()], ['paper', true]);
+  await go('Cards'); await pick('Round'); const page = () => find('.stg>.nx'), round = page().style.getPropertyValue('--nx-radius'); check('customize: shape follows', card('Round').getAttribute('aria-pressed'), 'true');
+  click(press('Undo')); await wait(80); check('customize: undo takes back one step', [page().style.getPropertyValue('--nx-radius') === round, page().getAttribute('data-nx-skin')], [false, 'paper']);
+  click(press('Redo')); await wait(80); check('customize: redo brings it back', page().style.getPropertyValue('--nx-radius'), round);
   await go('Home'); await pick('Left'); check('customize: layout is tried on the page too', [host.querySelectorAll('.flip,[data-nx-flip]').length > 0 || !!card('Left').getAttribute('aria-pressed'), now().dashboard.flip], [true, false]);
   await go('Side bar'); for (const n of ['Wide', 'Icons only', 'Floating', 'Top bar', 'Hidden', 'Sidebar']) { await pick(n); check('customize: navigation can be ' + n, card(n).getAttribute('aria-pressed'), 'true'); }
   await go('Themes'); check('customize: saving and sharing stay folded away until asked for', [getComputedStyle(find('.mk .mkset')).display, find('.mklook').getAttribute('aria-expanded')], ['none', 'false']);
@@ -470,11 +510,11 @@ check('safe mode is saved', NexusSettings.sanitize(mem['nx:settings']).safeMode,
   const now = () => S.sanitize(mem['nx:settings']), start = JSON.parse(JSON.stringify(now())), one = (t, r = host) => [...r.querySelectorAll('button')].find((b) => b.textContent.trim() === t), wide = innerWidth;
   await app.state.ctx.act.settings({ grades: { ...start.grades, hidden: false }, dashboard: { ...start.dashboard, off: [], arrange: {} } }); await wait(200); app.go('home'); await wait(120);
   const menu = async (sel) => { click(find(sel + ' .partbtn')); await wait(80); };
-  await menu('aside.todo'); check('part menu: opens on the part, with its options and where it can go', [find('aside.todo .partbtn').getAttribute('aria-expanded'), ['Group by', 'Length', 'Hide from Home', 'Customize Home'].every((t) => find('.partmenu').textContent.includes(t))], ['true', true]);
+  await menu('aside.todo'); check('part menu: opens on the part, with its options and where it can go', [find('aside.todo .partbtn').getAttribute('aria-expanded'), ['Group by', 'Length', 'Hide from Home', 'Customize Home'].every((t) => find('aside.todo .partmenu').textContent.includes(t))], ['true', true]);
   host.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true })); await wait(80); check('part menu: Escape closes it', find('aside.todo .partbtn').getAttribute('aria-expanded'), 'false');
   await menu('aside.todo'); await menu('.graderail'); check('part menu: opening another takes one press and closes the first', [find('aside.todo .partbtn'), find('.graderail .partbtn')].map((b) => b.getAttribute('aria-expanded')), ['false', 'true']); click(find('h1')); await wait(80);
-  await menu('aside.todo'); click(one('Course', find('.partmenu'))); await wait(250); check('part menu: an option is saved at once', now().dashboard.todo.by, 'course');
-  if (find('aside.todo .partbtn').getAttribute('aria-expanded') !== 'true') await menu('aside.todo'); click(one('Hide from Home', find('.partmenu'))); await wait(250);
+  await menu('aside.todo'); click(one('Course', find('aside.todo .partmenu'))); await wait(250); check('part menu: an option is saved at once', now().dashboard.todo.by, 'course');
+  if (find('aside.todo .partbtn').getAttribute('aria-expanded') !== 'true') await menu('aside.todo'); click(one('Hide from Home', find('aside.todo .partmenu'))); await wait(250);
   check('part menu: a hidden part leaves Home, and the message can bring it back', [!!find('aside.todo'), now().dashboard.off, !!one('Undo')], [false, ['todo'], true]);
   click(one('Undo')); await wait(300); check('part menu: Undo brings it back', [!!find('aside.todo'), now().dashboard.off, now().dashboard.todo.by], [true, [], 'course']);
   await app.state.ctx.act.settings({ dashboard: { ...now().dashboard, off: [...S.PANELS] } }); await wait(250);
@@ -490,26 +530,46 @@ check('safe mode is saved', NexusSettings.sanitize(mem['nx:settings']).safeMode,
   click(one('More')); await wait(100); check('side bar: More holds what was hidden', items().includes('Grades'), true);
   click(one('More') || one('Less')); await wait(80);
   // Studio
-  if (wide >= 1000) {
-    const saved = JSON.stringify(mem['nx:settings']); NexusViewsMake.open(app.state.ctx, 'themes', '', true); await wait(250);
+  {
+    const saved = JSON.stringify(mem['nx:settings']); NexusViewsMake.open(app.state.ctx, 'themes'); await wait(250);
     check('Studio: opens full, with the page beside it', [!!find('.mk.full'), !!find('.stg article.ccard'), all('.mk.full [role=tab]').length], [true, true, 9]);
     const q = find('.mk input[type=search]'); q.value = 'paper'; q.dispatchEvent(new Event('input', { bubbles: true })); await wait(120); click(all('.mk .mkpick').find((b) => b.getAttribute('aria-label') === 'Paper')); await wait(200);
     const skin = () => find('.stg .nx').getAttribute('data-nx-skin');
     check('Studio: the page on the stage wears the try, the tools do not, nothing is saved', [skin(), host.getAttribute('data-nx-skin') === 'paper', JSON.stringify(mem['nx:settings']) === saved], ['paper', false, true]);
     click(one('Before')); await wait(150); const b4 = skin(); click(one('After')); await wait(150); check('Studio: Before shows the saved look, After the try', [b4 === 'paper', skin()], [false, 'paper']);
-    click(one('Drawer')); await wait(200); check('Studio: back to the drawer with the same draft', [!!find('.mk.full'), !!find('.mk'), host.getAttribute('data-nx-skin')], [false, true, 'paper']);
+    check('Studio: there is no other size of it, and nothing that offers one', [!!one('Drawer'), !!find('.mkgrip,.mkgrow')], [false, false]);
     click(one('Done')); await wait(400); check('Studio: Done saves, and the look before it is kept', [now().themeId, now().looks.length > 0], ['paper', true]);
     // what one can take back, and what stays through a change of theme
-    const make = async (t) => { NexusViewsMake.open(app.state.ctx, t, '', true); await wait(200); }, named = (n) => all('.mk .mkpick').find((b) => b.getAttribute('aria-label') === n), done = async () => { click(one('Done')); await wait(400); };
+    const make = async (t) => { NexusViewsMake.open(app.state.ctx, t); await wait(200); }, named = (n) => all('.mk .mkpick').find((b) => b.getAttribute('aria-label') === n), done = async () => { click(one('Done')); await wait(400); };
     const at = now().looks[0].themeId; await make('cards'); click(named('Outline')); await wait(120); const tried = find('.stg .nx').getAttribute('data-nx-skin'); await done();
     check('customize: a material is worn, saved and drawn (in 1.5.0 it was dropped)', [!!tried && tried !== 'paper', now().themeTweaks.paper.skin === tried, host.getAttribute('data-nx-skin')], [true, true, tried]);
-    await app.state.ctx.act.settings({ keep: ['cards'] }); await make('themes'); click(named('Nocturne')); await wait(150); check('customize: what was asked to stay comes along to another theme', NexusViewsStudio.current(app.state.ctx).skin, tried); click(one('Cancel')); await wait(400);
+    await app.state.ctx.act.settings({ keep: ['cards'] }); await make('themes'); click(named('Nocturne')); await wait(150); check('customize: what was asked to stay comes along to another theme', NexusViewsStudio.current(app.state.ctx).skin, tried); answer = true; click(one('Cancel')); await wait(400); answer = false;
     await make('themes'); click(find('.mk [aria-label="Undo: Material"]')); await wait(150); check('customize: one change to a theme is undone by itself', find('.stg .nx').getAttribute('data-nx-skin'), 'paper');
     click(all('.mk .mkpast button').at(-1)); await wait(150); await done(); check('customize: an earlier look is worn again', now().themeId, at);
     // a part is dragged to another place on the stage
     await make('layout'); const dt = new DataTransfer(), drag = (type, el, y) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, composed: true, dataTransfer: dt, clientY: y })), from = find('.stg [data-panel=grades]'), to = find('.stg [data-panel=todo]'), box = to && to.getBoundingClientRect();
     if (from && to) { drag('dragstart', from, 0); drag('dragover', to, box.top + 2); drag('drop', to, box.top + 2); await wait(150); const a = S.arrangement(S.sanitize(S.merge(now(), app.state.ctx.ui.studio.patch || {}))), c = a.find((x) => x.includes('grades')); check('Studio: a part dragged onto another stands before it, and nothing is saved yet', [c.indexOf('grades') === c.indexOf('todo') - 1, now().dashboard.arrange], [true, now().dashboard.arrange]); } else check('Studio: the parts to drag are on the stage', [!!from, !!to], [true, true]);
     answer = true; click(one('Cancel')); await wait(400); answer = false; asked.length = 0;
+    // covers: a collection reaches every class without a cover of its own, says who is left out, and reaches them at one press; an uploaded picture is never lost
+    const st = NexusStore.create(area), GIF = 'data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==', ref = async (id) => ((await st.getData(SCOPE)).courses[id] || {}).cover || '';
+    await st.setCover(SCOPE, '10', { kind: 'data', dataUrl: GIF, style: { zoom: 2 } }); await st.setCover(SCOPE, '20', { kind: 'library', id: 'live-print-flock' }); await wait(500);
+    const upload = await ref('10'), live = (id) => { const x = find(`.stg .ccard[data-course="${id}"] .cover canvas[data-live]`); return x ? x.dataset.live.split('-')[1] : ''; }, note = () => (find('.mknote') || {}).textContent || '';
+    await make('covers'); check('covers: the classes with a cover of their own are named and marked before anything is chosen', [/Every class has a cover of its own/.test(note()), all('.stg .ccard.ownc').length], [true, 2]);
+    click(named('Marbled')); await wait(200); check('covers: a collection leaves them alone, and says so', [live('20'), /changes nothing yet/.test(note())], ['print', true]);
+    click(one('Use the collection for every class')); await wait(200); check('covers: one press and every class wears it, on the page at once and unsaved', [live('10'), live('20'), all('.stg .ccard.ownc').length, await ref('20')], ['marble', 'marble', 0, 'lib:live-print-flock']);
+    click(named('Observatory')); await wait(200); check('covers: the next collection reaches everyone too', [live('10'), live('20')], ['chart', 'chart']);
+    click(find('.mk [aria-label=Undo]')); await wait(150); check('covers: undo goes back one collection', live('20'), 'marble'); click(find('.mk [aria-label=Undo]')); await wait(150); check('covers: and then to their own covers', [live('20'), all('.stg .ccard.ownc').length], ['print', 2]);
+    click(find('.mk [aria-label=Redo]')); await wait(150); click(one('Put back their own covers')); await wait(150); check('covers: their own covers can be put back by name as well', all('.stg .ccard.ownc').length, 2);
+    answer = true; click(one('Cancel')); await wait(400); answer = false; asked.length = 0; check('covers: Cancel saves nothing', [await ref('10'), await ref('20')], [upload, 'lib:live-print-flock']);
+    await make('covers'); click(named('Marbled')); await wait(150); click(one('Use the collection for every class')); await wait(150); await done(); await wait(500);
+    check('covers: Done saves it, and the uploaded picture is kept among Your pictures with its file', [await ref('10'), await ref('20'), (await st.getData(SCOPE)).pictures.map((p) => 'asset:' + p.id), Object.keys(await st.getAssets(SCOPE, [upload.slice(6)])).length], ['', '', [upload], 1]);
+    await NexusViewsStudio.undo(app.state.ctx); await wait(500); check('covers: the change can be undone after saving, uploaded picture included', [await ref('10'), await ref('20'), (await st.getData(SCOPE)).courses['10'].coverStyle.zoom], [upload, 'lib:live-print-flock', 2]);
+    await app.state.ctx.act.cover('10', { kind: 'clear' }); await app.state.ctx.act.cover('20', { kind: 'clear' }); await wait(400);
+    await make('covers'); const forWhom = find('.mk select[aria-label="Which class"]'); forWhom.value = '10'; forWhom.dispatchEvent(new Event('change', { bubbles: true })); await wait(200); click(one('Yours')); await wait(150); const yours = all('.mk .mkpick'); click(yours[0]); await wait(150);
+    check('covers: an uploaded picture is offered for one class, and seen there', [yours.length, !!find('.stg .ccard[data-course="10"] .cover .cimg'), live('10')], [1, true, '']); await done(); await wait(300); check('covers: and saved', await ref('10'), upload);
+    await app.state.ctx.act.cover('10', { kind: 'clear' }); await st.removePicture(SCOPE, upload.slice(6)); await wait(400);
+    // Studio opened from a screen that is not on its stage goes back there
+    app.go('settings', { tab: 'general' }); await wait(150); await make('layout'); check('Studio: from Settings it shows Home', [!!find('.stg .today'), app.state.view], [true, 'home']); click(one('Cancel')); await wait(300); check('Studio: and gives Settings back, on the same tab', [app.state.view, app.state.params.tab, !!find('.mk:not(.bye)')], ['settings', 'general', false]); app.go('home'); await wait(150);
   }
   await app.state.ctx.act.settings(start); await wait(300);
 }

@@ -155,7 +155,7 @@
 & .side{background:color-mix(in srgb,var(--nx-sidebar) 68%,transparent);border-right:1px solid rgba(255,255,255,.12)}
 & .btn:not(.primary){background:color-mix(in srgb,var(--nx-text) 7%,transparent);border-color:color-mix(in srgb,var(--nx-text) 18%,transparent)}& .btn.quiet{background:none;border-color:transparent}
 & input,& select,& textarea{background-color:color-mix(in srgb,var(--nx-bg) 55%,transparent);border-color:color-mix(in srgb,var(--nx-text) 24%,transparent)}& .tick:not(:checked){background:transparent;border-color:color-mix(in srgb,var(--nx-text) 55%,transparent)}& select option{background:var(--nx-surface)}
-& .modal,& .lookpop,& .palette .box{background:var(--nx-surface)}
+& .modal,& .palette .box{background:var(--nx-surface)}
 @supports not (backdrop-filter:blur(1px)){& .card,& .ccard,& .side{background:var(--nx-surface)}}
 @media (prefers-reduced-transparency:reduce){& .card,& .ccard,& .side{background:var(--nx-surface);backdrop-filter:none}}`),
     cover('glass', 'background-color:color-mix(in srgb,var(--nx-course,var(--nx-accent)) 62%,transparent)!important;background-image:linear-gradient(115deg,rgba(255,255,255,.28),rgba(255,255,255,0) 55%)!important'),

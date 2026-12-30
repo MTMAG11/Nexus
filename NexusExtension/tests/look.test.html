@@ -191,6 +191,7 @@
       await y.store.setShare(SCOPE, 'theme', true, 'take'); await y.store.setShare(SCOPE, 'art', true, 'give'); await pass(y, x);
       check('together again: the others’ theme taken, this one’s pictures given', canon([await see(y), await see(x)]) === canon([['hanami', 'lib:art-knit', 'Biology'], ['hanami', 'lib:art-knit', 'Biology']]), [await see(y), await see(x)]);
       await x.store.setSettings({ themeId: 'ocean' }); await pass(x, y); check('together again: changes follow once more', (await see(y))[0] === 'ocean');
+      await x.store.mutateData(SCOPE, (d) => { d.courses['7100'].cover = ''; }); await pass(x, y); check('a class that gives up its own cover, to wear the collection, does so on the other device too', (await see(y))[1] === '' && (await see(x))[1] === '', [await see(x), await see(y)]);
       await y.store.setShare(SCOPE, 'theme', false); await y.store.setSettings({ themeId: 'forest' }); await y.store.setShare(SCOPE, 'theme', true, 'give'); await pass(y, x); check('together again: this one’s theme given', (await see(x))[0] === 'forest', await see(x));
     }
 

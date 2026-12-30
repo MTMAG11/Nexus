@@ -41,16 +41,17 @@ try:
     IN = "const L=document.getElementById('nexus-ext-launcher')?.shadowRoot,R=document.getElementById('nexus-ext-rail')?.shadowRoot,by=(r,t)=>[...r.querySelectorAll('button')].find((b)=>b.textContent.includes(t));"
     s = open_('/calendar'); check('an ordinary page has no screens and no what-if panel', holds(s), [False, False, False, True])
     check('its button and side rail are drawn', c.ev(s, "(()=>{%sreturn [!!by(L,'Nexus'),!!by(R,'Customize')]})()" % IN), [True, True])
-    c.ev(s, "(()=>{%sby(R,'Customize').click()})()" % IN); check('Appearance opens there, with every theme', until(s, "(()=>{%sreturn R.querySelectorAll('.lookpop .lgrid.mini button').length>=48})()" % IN))
-    check('its styles came too: the themes stand in columns', c.ev(s, "(()=>{%sconst g=getComputedStyle(R.querySelector('.lookpop .lgrid.mini'));return g.display+' '+(g.gridTemplateColumns.split(' ').length>1)})()" % IN), 'grid true')
-    if OUT: time.sleep(.6); c.shot(s, os.path.join(OUT, 'parts-appearance.png'))
+    STU = "document.getElementById('nexus-ext-workspace')?.shadowRoot"
+    c.ev(s, "scrollTo(0,40)"); c.ev(s, "(()=>{%sby(R,'Customize').click()})()" % IN); check('Customize goes straight to Studio, with every theme and the page beside it', until(s, "(()=>{const r=%s;return !!r&&r.querySelectorAll('.mk.full .mkpick').length>=20&&!!r.querySelector('.stg .ccard')})()" % STU))
+    if OUT: time.sleep(.6); c.shot(s, os.path.join(OUT, 'parts-studio.png'))
+    c.ev(s, "[...%s.querySelectorAll('.mk button')].find(b=>b.textContent==='Cancel').click()" % STU); check('and leaving Studio goes back to the page it was opened from', until(s, "location.pathname==='/calendar'&&!!document.getElementById('nexus-ext-rail')?.shadowRoot"))
     s = open_('/course/%s/updates' % cid, '#nexus-ext-chrome'); check('a course page has its header and no screens', [c.ev(s, "!!document.getElementById('nexus-ext-chrome').shadowRoot.querySelector('.cheader h1')"), holds(s)[0]], [True, False])
     c.ev(s, "window.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true}))"); check('Ctrl+K opens the palette there', until(s, "!!document.getElementById('nexus-ext-palette')?.shadowRoot.querySelector('input[type=search]')"))
     c.ev(s, "(()=>{const i=document.getElementById('nexus-ext-palette').shadowRoot.querySelector('input');i.value='Task';i.dispatchEvent(new Event('input'))})()"); check('and finds assignments', c.ev(s, "document.getElementById('nexus-ext-palette').shadowRoot.querySelectorAll('[role=option]').length>=5"))
     s = open_('/home', '#nexus-ext-workspace'); check('the home page has the screens from the start', holds(s)[:2], [True, True])
     s = open_('/calendar'); c.ev(s, "history.pushState(null,'','/home')"); check('Schoology going to its home page without a reload brings the workspace', until(s, "!!document.getElementById('nexus-ext-workspace')?.shadowRoot.querySelector('main h1')"))
     s = open_('/grades/grades'); check('the grade report has its panel and no screens', holds(s)[:3], [False, False, True])
-    look(mode='enhanced'); s = open_('/user/12345/info'); c.ev(s, "(()=>{%sL.querySelector('[aria-label=Appearance]').click()})()" % IN); check('Enhanced: Appearance opens from the corner', until(s, "(()=>{%sreturn !!L.querySelector('.lookpop')})()" % IN))
+    look(mode='enhanced'); s = open_('/user/12345/info'); c.ev(s, "(()=>{%sL.querySelector('[aria-label=Customize]').click()})()" % IN); check('Enhanced: Customize in the corner opens Studio too', until(s, "!!(%s)?.querySelector('.mk.full')" % STU))
     look(onboarded=False, onboardingStep=0); s = open_('/calendar', '#nexus-ext-welcome'); check('the welcome is drawn on any page', until(s, "document.getElementById('nexus-ext-welcome')?.shadowRoot.textContent.length>100"))
     look(); check('and goes when it is finished', until(s, "!document.getElementById('nexus-ext-welcome')"))
     # a tab nobody looks at

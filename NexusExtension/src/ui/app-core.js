@@ -43,7 +43,7 @@
       settings: (patch) => send({ type: 'nxSettings', patch }),
       resetSettings: () => send({ type: 'nxSettings', reset: true }),
       eraseAll: () => send({ type: 'nxEraseAll' }).then(() => reload()),
-      cover: (id, change) => send({ type: 'nxCover', id, change, userId: options.userId ? options.userId() : undefined }),
+      cover: (id, change) => send({ type: 'nxCover', id, change: { keep: true, ...change }, userId: options.userId ? options.userId() : undefined }),
       snapshot: async (grades) => {
         const ctx = state.ctx, F = root.NexusDeskFacts;
         if (!ctx || !F) return send({ type: 'nxSnapshot', grades, scope: ctx && ctx.scope, facts: null });
@@ -67,18 +67,24 @@
       },
       sweepImages: () => send({ type: 'nxSweepImages', userId: options.userId ? options.userId() : undefined }),
       setBackground: (dataUrl) => send({ type: 'nxBackground', dataUrl }),
+      /** Where the student is, so that Studio can put it back: the screen, what it was showing and how far it was scrolled. */
+      here: () => ({ view: state.view, params: { ...(state.params || {}) }, y: options.scroller ? options.scroller.scrollTop : 0 }),
+      comeBack({ view, params, y }) {
+        if (view !== state.view) act.go(view, params, true); else draw();
+        if (options.scroller) options.scroller.scrollTop = y;
+      },
       go(view, params, replace, silent) {
         if (state.ctx && view !== state.view) state.ctx.ui.cardMenu = null;      // an open card menu does not follow you
         const arriving = view !== state.view;
-        // The Customize drawer follows to another page only while it holds something not kept yet.
         if (state.ctx && arriving) state.ctx.ui.partMenu = null;
-        if (arriving && state.ctx && state.ctx.ui.make && !state.ctx.ui.make.full && !(params || {}).make && !root.NexusViewsStudio.preview(state.ctx)) state.ctx.ui.make = null;
         state.view = view; state.params = params || {};
         if (options.onRoute && !silent) options.onRoute(view, state.params, !!replace);
         draw();
         if (arriving && view === 'search') { const i = host.querySelector('.searchfield'); if (i) i.focus({ preventScroll: true }); }   // ready to type
       },
       rerender: () => draw(),
+      /** Up to when hand-ins on Schoology were celebrated on this browser, for each account. Bookkeeping of this browser: not a setting, not in a backup. */
+      cheered: async (at) => { const s = state.ctx && state.ctx.scope; if (!s) return; const all = (await area.get('nx:cheered'))['nx:cheered'] || {}; if (!(all[s] >= at)) await area.set({ 'nx:cheered': { ...all, [s]: at } }); },
       /** Ask for Schoology's grade report. The background decides whether one is actually needed. */
       grades: (force) => send({ type: 'nxGrades', force: !!force, userId: options.userId ? options.userId() : undefined }),
       legacy: (action) => send({ type: 'nxAdoptLegacy', action, userId: options.userId ? options.userId() : undefined }),
@@ -216,7 +222,7 @@
       }
     }
 
-    /** Puts the screen in, without lifting the Customize drawer out of the page: it keeps its scroll, its focus and what is being pointed at. */
+    /** Puts the screen in, without lifting Studio out of the page: it keeps its scroll, its focus and what is being pointed at. */
     function place(host, stay, kids) {
       const here = stay.filter((x) => x && x.parentNode === host && kids.includes(x)), toast = host.querySelector(':scope>.toast');
       if (!here.length) { const bye = host.querySelector(':scope>.mk.bye'); U.setChildren(host, kids); if (bye) host.append(bye); if (toast) host.append(toast); return; }
@@ -232,7 +238,8 @@
       // A theme being tried on is shown on every page, with a bar to keep it or leave it.
       const studying = state.view === 'settings' && ((state.params || {}).tab || 'appearance') === 'appearance';      // Settings opens here
       if (!studying && !ctx.ui.make && !(ctx.ui.studio && ctx.ui.studio.away)) ctx.ui.studio = null;
-      if ((state.params || {}).make) { const { make, ...rest } = state.params; state.params = rest; const to = typeof make === 'string' && make !== 'studio' ? make : ''; if (!ctx.ui.make) ctx.ui.make = { tab: to || 'themes', full: make === 'studio' }; else if (typeof make === 'string') { ctx.ui.make.full = make === 'studio'; if (to) ctx.ui.make.tab = to; } if (options.onRoute) options.onRoute(state.view, rest, true); }      // said once: left in the address, it would open the drawer again and again
+      // Said once: left in the address, it would open Studio again and again. One of Schoology's own pages that asked for it is gone back to afterwards.
+      if ((state.params || {}).make) { const { make, ...rest } = state.params, from = options.cameFrom ? options.cameFrom() : null; state.params = rest; if (!ctx.ui.make) ctx.ui.make = { tab: typeof make === 'string' && make !== 'studio' ? make : 'themes', back: from ? { leave: from } : null }; if (options.onRoute) options.onRoute(state.view, rest, true); }
       const unsaved = ctx.ui.make && ctx.ui.make.before ? null : root.NexusViewsStudio.preview(ctx);      // "Before" in Studio: the page as it is kept
       const theme = unsaved ? root.NexusThemes.resolve(unsaved.settings, ctx.prefersDark, unsaved.draft) : root.NexusThemes.resolve(ctx.settings, ctx.prefersDark);
       const big = root.NexusViewsMake.big(ctx, k);       // Studio: the page stands on a stage and wears the theme there, so that the tools around it stay as they are
@@ -240,7 +247,7 @@
       // The covers a tried-on theme would bring are shown too; nothing is saved until Apply.
       const plain = ctx.courseViews; ctx.courseViews = root.NexusLive.tint(theme, plain, ctx.data.courses);
       const covers = { ...(unsaved && ctx.ui.studio.covers ? root.NexusViewsLibrary.dress(ctx, theme) : {}), ...(unsaved && ctx.ui.studio.picks) };
-      if (Object.keys(covers).length) ctx.courseViews = ctx.courseViews.map((v) => (covers[v.id] === '' ? { ...v, cover: '', coverRef: '', coverKind: '' } : covers[v.id] ? { ...v, cover: (root.NexusPicture.isLive(covers[v.id]) ? 'live' : root.NexusMedia.url(covers[v.id], root.NexusViewsCover.animationOn(ctx.settings, doc.defaultView))), coverRef: 'lib:' + covers[v.id], coverKind: 'library' } : v));
+      if (Object.keys(covers).length) ctx.courseViews = ctx.courseViews.map((v) => (covers[v.id] === '' ? { ...v, coverStyle: root.NexusImages.sanitizeStyle(), cover: '', coverRef: '', coverKind: '' } : covers[v.id] ? { ...v, coverStyle: root.NexusImages.sanitizeStyle(), cover: (/^asset:/.test(covers[v.id]) ? ((ctx.ui.make && ctx.ui.make.own || []).find((p) => 'asset:' + p.id === covers[v.id]) || {}).url || '' : root.NexusPicture.isLive(covers[v.id]) ? 'live' : root.NexusMedia.url(covers[v.id], root.NexusViewsCover.animationOn(ctx.settings, doc.defaultView))), coverRef: (/^asset:/.test(covers[v.id]) ? '' : 'lib:') + covers[v.id], coverKind: /^asset:/.test(covers[v.id]) ? 'local' : 'library' } : v));
       // Layout choices waiting in the on-page studio are drawn like the saved ones; the settings themselves are put back below.
       const kept = ctx.settings; if (unsaved && ctx.ui.studio.patch) ctx.settings = root.NexusSettings.merge(kept, ctx.ui.studio.patch);
       state.moves = ctx.settings.images; const tried = ctx.settings;
@@ -257,8 +264,6 @@
       else try { body = root[ns][fn](ctx, state.params); } catch (error) { body = h('div', { class: 'errorbox' }, h('p', {}, 'This screen could not be drawn: ' + String(error.message || error)), h('p', { class: 'small' }, 'Your data is safe. Try another screen, or show the original Schoology page.')); }
       const bgLayer = backgroundLayer(ctx, theme, h);
       const wish = root.NexusThemes.choices(theme), layout = ctx.settings.nav.layout, bar_ = layout === 'full' ? wish.nav.replace('slim', 'compact') : layout;
-      const look = ctx.ui.lookOpen ? h('div', { class: 'lookpop', style: options.chrome === 'flow' ? { top: '64px', right: '20px' } : { left: layout === 'compact' ? '68px' : layout === 'hidden' ? '12px' : '232px', bottom: '16px' } },
-        root.NexusViewsSettings.lookPanel(ctx, k, { close: k.btn(k.ico('close', 16), () => { ctx.ui.lookOpen = false; draw(); }, { kind: 'quiet', aria: 'Close appearance' }), link: k.btn('Everything in Settings', () => { ctx.ui.lookOpen = false; act.go('settings', { tab: 'appearance' }); }, { kind: 'quiet' }) })) : null;
       ctx.courseViews = plain; ctx.settings = kept;
       const make = ctx.restricted || asking ? null : root.NexusViewsMake.panel(ctx, k);
       const coverModal = root.NexusViewsCover.editor(ctx, k) || root.NexusViewsLibrary.stage(ctx, k);
@@ -269,7 +274,7 @@
       const put = (...kids) => { let l = U.kids(kids); if (big) { const tools = l.filter((x) => x === make || x === coverModal); root.NexusViewsMake.stage(big, l.filter((x) => !tools.includes(x))); l = [...tools.slice(0, 1), big.el, ...tools.slice(1)]; } place(host, [make, big && big.el], l); };
       if (options.chrome === 'flow') {
         const main = h('main', { class: 'page', id: 'nx-main', tabindex: '-1' }, body);
-        put(bgLayer, big ? root.NexusViewsMake.beside(ctx, k, theme, tried, main, state.view) : main, look, make, coverModal, bar);
+        put(bgLayer, big ? root.NexusViewsMake.beside(ctx, k, theme, tried, main, state.view) : main, make, coverModal, bar);
       } else {
         const pinned = root.NexusKit.shortcuts({ ...ctx, settings: tried });
         put(bgLayer,
@@ -282,7 +287,7 @@
               h('div', { class: 'foot' }, h('button', { type: 'button', class: 'navbtn', 'aria-expanded': String(!!ctx.ui.make), on: { click: () => (ctx.ui.make ? null : root.NexusViewsMake.open(ctx)) } }, h('span', { class: 'ni', 'aria-hidden': 'true' }, k.ico('brush', 19)), h('span', {}, 'Customize'))),
               options.sideExtra ? options.sideExtra(ctx) : null),
             h('main', { class: 'main', id: 'nx-main' }, body)),
-          look, make, coverModal, bar,
+          make, coverModal, bar,
           options.onboarding !== false && !ctx.settings.onboarded ? root.NexusViewsSettings.onboarding(ctx) : null);
       }
       if (coverModal) { const dlg = coverModal.querySelector('[role=dialog]'); if (dlg && !host.contains(host.getRootNode().activeElement || null)) dlg.focus({ preventScroll: true }); }
@@ -354,7 +359,7 @@
       if (areaName !== 'local' || state.destroyed) return;
       const keys = Object.keys(changes || {});
       // Bookkeeping that no screen shows, and grade-report progress while you are elsewhere, redraw nothing.
-      if (keys.length && keys.every((key) => key === 'nx:gen' || (key === 'nx:gradesState' && state.view !== 'grades'))) return;
+      if (keys.length && keys.every((key) => key === 'nx:gen' || key === 'nx:cheered' || (key === 'nx:gradesState' && state.view !== 'grades'))) return;
       if (!keys.every((key) => LIGHT.has(key))) burstLight = false;
       if (U.accountMoved(changes)) { state.pending = false; reload(); return; }      // also while someone is typing: it is no longer theirs
       catchUp.soon();
@@ -375,7 +380,7 @@
     life.listen(host, 'focusout', () => { if (state.pending) { state.pending = false; life.timeout(reload, 50); } });
     reload();
     return {
-      reload, go: act.go, state, act,
+      reload, go: act.go, state, act, customize: () => { if (state.ctx && !state.ctx.restricted) root.NexusViewsMake.open(state.ctx); },
       destroy() { state.destroyed = true; state.token++; life.dispose(); U.setChildren(host); host.classList.remove('flow'); },
     };
   }

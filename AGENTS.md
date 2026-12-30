@@ -42,12 +42,12 @@ How to build and run each product, and what CI does: [docs/development.md](docs/
 
 ## Versioning and beta packages
 
-Two tracks, the extension and the native apps, in `version.json`; development milestones and builds are listed apart from releases: [docs/versioning.md](docs/versioning.md). Manifest and build numbers
-only ever rise. Never bump a version, tag, release or publish without the owner's explicit authorization; a task that is only
+Two tracks, the extension and the native apps, in `version.json`; development milestones and builds are listed apart from releases: [docs/versioning.md](docs/versioning.md). Build numbers
+only ever rise. **Until the owner explicitly approves a public release, every Nexus Extension build stays 1.5.0, inside and outside (owner, 2026-12-30): never raise it for a session, a fix or a beta. Commits and dated archive folders tell builds apart.** Never bump a version, tag, release or publish without the owner's explicit authorization; a task that is only
 documentation or maintenance is not a release.
 
-Every completed, versioned extension build gets a beta ZIP made from the committed source into `beta-builds/` (ignored by Git),
-named `Nexus-Extension-<version>-beta.zip` (since the numbers began again on 2026-12-30: into `beta-builds/wider-beta/`). Never overwrite or delete one. Record version, commit, size,
+Every completed extension build gets a beta ZIP made from the committed source: `NexusExtension/scripts/archive.sh` puts it into `beta-builds/<date>-<commit>/` (ignored by Git)
+as `Nexus-Extension-1.5.0-beta.zip`. Never overwrite or delete one. Record commit, size,
 SHA-256 and path in `NexusExtension/CHANGELOG.md` in a separate commit. Steps: "Beta packages" in
 [docs/development.md](docs/development.md). Intermediate builds get none. Do not write user or tester guides unless asked.
 

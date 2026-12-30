@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """What the extension costs while it is simply open, in a real Chrome with the graphics chip on, one condition after the other with invented data.
-Usage: tests/perf/live.py <package.zip or folder> <out.json> [part ...]     parts: themes pages courses hidden start slow grow covers (default: all but covers; run one part per call to stay short)
+Usage: tests/perf/live.py <package.zip or folder> <out.json> [part ...]     parts: themes pages courses hidden start slow grow covers progress (default: all but covers; run one part per call to stay short)
 SHOW=1 uses a visible window; ONLY=popup,stained limits the themes. Figures: share of ONE core per kind of process, the Mac's whole graphics chip less what it did before, and frames. Only on a quiet Mac."""
 import json, os, re, shutil, statistics, subprocess, sys, tempfile, time, zipfile
 sys.dont_write_bytecode = True
@@ -59,17 +59,16 @@ try:
     if 'pages' in PARTS:
         wear('popup'); c.ev(s, "scrollTo(0,1e5)"); time.sleep(1.5); note('popup, covers scrolled away', {**cost(), 'cards': counts()})
         for v in ('assignments', 'grades', 'calendar', 'settings'): c.ev(s, "scrollTo(0,0);location.hash='#nexus/%s'" % v); time.sleep(float(os.environ.get('SETTLE', 2))); note('popup, ' + v, cost(4))
-        home(); note('drawer opens, ms', c.ev(s, """(async()=>{const r=document.getElementById('nexus-ext-rail').shadowRoot,b=[...r.querySelectorAll('button')].find(x=>/Customize/.test(x.textContent)),t=performance.now();b.click();
-          while(!%s.querySelector('.mk .mkpick *'))await new Promise(z=>setTimeout(z,4));await new Promise(z=>requestAnimationFrame(()=>setTimeout(z)));return Math.round(performance.now()-t)})()""" % W)); time.sleep(2.5)
-        note('popup, drawer open on Themes', cost()); m = lambda: c.ev(s, "%s.querySelector('.mkcards')" % W + "!=null")
-        c.send('Input.dispatchMouseEvent', {'type': 'mouseMoved', 'x': 500, 'y': 600}, session=s)
-        note('scrolling the drawer, frames ms', c.ev(s, "(()=>{const e=%s.querySelector('.mkcards');let n=0;const i=setInterval(()=>{e.scrollTop+=30;if(++n>150)clearInterval(i)},16);return %s})()" % (W, FRAMES)))
-        c.ev(s, "%s.querySelector('.mktabs [data-tab=covers]').click()" % W); time.sleep(3); note('popup, drawer open on Covers', cost())
-        if not c.ev(s, "!!%s.querySelector('.mkgrow')" % W): sys.exit(0)      # a version before Studio
-        c.ev(s, "%s.querySelector('.mktabs [data-tab=themes]').click()" % W); time.sleep(.5)
-        note('drawer grows to Studio, ms', c.ev(s, "(async()=>{const r=%s,t=performance.now();r.querySelector('.mkgrow').click();while(!r.querySelector('.stg .ccard'))await new Promise(z=>setTimeout(z,4));await new Promise(z=>requestAnimationFrame(()=>setTimeout(z)));return Math.round(performance.now()-t)})()" % W))
-        time.sleep(3); note('popup, Studio open on Themes', cost()); c.ev(s, "%s.querySelector('.mktabs [data-tab=layout]').click()" % W); time.sleep(3); note('popup, Studio open on Home', cost())
+        home(); note('Studio opens, ms', c.ev(s, """(async()=>{const r=document.getElementById('nexus-ext-rail').shadowRoot,b=[...r.querySelectorAll('button')].find(x=>/Customize/.test(x.textContent)),t=performance.now();b.click();
+          while(!%s.querySelector('.stg .ccard')||!%s.querySelector('.mk .mkpick *'))await new Promise(z=>setTimeout(z,4));await new Promise(z=>requestAnimationFrame(()=>setTimeout(z)));return Math.round(performance.now()-t)})()""" % (W, W))); time.sleep(3)
+        note('popup, Studio open on Themes', cost()); c.send('Input.dispatchMouseEvent', {'type': 'mouseMoved', 'x': 300, 'y': 600}, session=s)
+        note('scrolling the themes, frames ms', c.ev(s, "(()=>{const e=%s.querySelector('.mkcards');let n=0;const i=setInterval(()=>{e.scrollTop+=30;if(++n>150)clearInterval(i)},16);return %s})()" % (W, FRAMES)))
+        for t2 in ('covers', 'layout'): c.ev(s, "%s.querySelector('.mktabs [data-tab=%s]').click()" % (W, t2)); time.sleep(3); note('popup, Studio open on ' + t2, cost())
         c.ev(s, "[...%s.querySelectorAll('.mkhead button')].find(b=>b.textContent==='Cancel').click()" % W)
+    if 'progress' in PARTS:      # a tick with its ring and its paper, and that nothing of it runs on afterwards
+        put({'dashboard': {'progress': {'ring': 'full', 'confetti': True, 'span': 'month', 'classes': False}}}); wear('nexus-light', 'never'); note('Home at rest', cost())
+        note('one tick, frames ms', c.ev(s, "(()=>{%s.querySelector('aside.todo .grps .tick').click();return %s})()" % (W, FRAMES))); time.sleep(3)
+        note('three seconds after the tick', cost()); note('canvases left', c.ev(s, "%s.querySelectorAll('canvas.nxpaper').length" % W))
     if 'covers' in PARTS:      # what the picture gallery adds, with the pointer away from it and on it
         at = lambda x, y: c.send('Input.dispatchMouseEvent', {'type': 'mouseMoved', 'x': x, 'y': y}, session=s); tab = lambda n: (c.ev(s, "%s.querySelector('.mktabs [data-tab=%s]').click()" % (W, n)), time.sleep(2))
         wear('popup'); at(700, 20); note('popup, no drawer', cost()); c.ev(s, "[...document.getElementById('nexus-ext-rail').shadowRoot.querySelectorAll('button')].find(x=>/Customize/.test(x.textContent)).click()"); time.sleep(3)

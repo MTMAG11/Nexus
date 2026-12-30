@@ -1,5 +1,5 @@
-// Customize: the page itself is the editor. A drawer of pictures stands under your real Home; a look at something shows it on the page, a press
-// keeps it, and every step can be taken back. Nothing is written until Done. Beside the pictures stand the fine controls of the same subject.
+// Studio, which every Customize button opens: your own page stands on a stage and the pictures and fine controls of one subject stand beside it. A press
+// shows a choice on the page, every step can be taken back, and nothing is written until Done. Leaving it puts back the page it was opened from.
 (function (root) {
   'use strict';
   const U = root.NexusUtil, T = () => root.NexusThemes, S = () => root.NexusViewsStudio, W = () => root.NexusWorlds, M = () => root.NexusMedia, L = () => root.NexusLive, copy = (v) => JSON.parse(JSON.stringify(v));
@@ -9,8 +9,11 @@
   const partName = (id) => (id === 'head' ? 'Top of Home' : (P().PARTS[id] || [''])[0]);
 
   // ---------- the draft
-  const open = (ctx, tab, part = '', full = false) => { ctx.ui.lookOpen = false; ctx.ui.partMenu = null; ctx.ui.studio = null; ctx.ui.make = { ...fresh(tab), part, full }; ctx.act.rerender(); };
-  const fresh = (tab) => ({ tab: TABS.some((t) => t[0] === tab) ? tab : 'themes', past: [], next: [], q: '', chip: {}, from: 'nexus', course: '', role: '', n: 24 });
+  const open = (ctx, tab, part = '') => {
+    if (ctx.ui.make) return; const back = ctx.act.here && ctx.act.here(); ctx.ui.partMenu = null; ctx.ui.studio = null; ctx.ui.make = { ...fresh(tab), part, back };
+    if (back && !VIEWS.some((v) => v[0] === back.view)) ctx.act.go('home', {}, true); else ctx.act.rerender();      // Settings is no page to try a look on
+  };
+  const fresh = (tab) => ({ tab: TABS.some((t) => t[0] === tab) ? tab : 'themes', past: [], next: [], q: '', chip: {}, from: 'nexus', course: '', role: '', n: 24, own: [] });
   const snap = (ctx) => copy(ctx.ui.studio || { themeId: ctx.settings.themeId, tweaks: null, base: ctx.settings.themeId });
   /** Remembers how things stood, so that this step can be taken back. */
   function step(ctx) { const m = ctx.ui.make; if (!m) return; const now = snap(ctx); if (JSON.stringify(m.past[m.past.length - 1]) !== JSON.stringify(now)) m.past.push(now); if (m.past.length > 60) m.past.shift(); m.next = []; }
@@ -26,10 +29,28 @@
     ctx.ui.studio = { themeId: id, tweaks, base: ctx.settings.themeId, patch: was && was.patch, picks: was && was.picks };
   };
   const setPick = (ctx, course, id) => { const st = S().state(ctx); st.picks = { ...st.picks, [course]: id }; };
+  // Covers. A collection dresses every class that has no cover of its own; one that has keeps it until the student says otherwise.
+  const coverNow = (ctx, c) => { const p = (ctx.ui.studio || {}).picks; return p && c.id in p ? p[c.id] : (c.coverRef || '').replace(/^lib:/, ''); };
+  const classes = (ctx) => ctx.courseViews.filter((c) => !c.hidden), ownCovers = (ctx) => classes(ctx).filter((c) => coverNow(ctx, c)), letGo = (ctx) => classes(ctx).filter((c) => c.coverRef && !coverNow(ctx, c));
+  const allFollow = ((f) => (ctx) => { step(ctx); f(ctx); ctx.act.rerender(); })((ctx) => { for (const c of ownCovers(ctx)) setPick(ctx, c.id, ''); }), ownAgain = ((f) => (ctx) => { step(ctx); f(ctx); ctx.act.rerender(); })((ctx) => { const st = S().state(ctx), p = { ...st.picks }; for (const c of letGo(ctx)) delete p[c.id]; st.picks = p; });
+  /** Says whom a collection reaches, right where one is chosen, with the one press that makes it everybody. */
+  function coverNote(ctx, k) {
+    const { h, btn } = k, m = ctx.ui.make, own = ownCovers(ctx), gone = letGo(ctx), all = classes(ctx).length; if (m.course || !all || (!own.length && !gone.length)) return null;
+    const some = (n) => `${n} of your ${all} classes`, kept = gone.some((c) => /^asset:/.test(c.coverRef));
+    return h('div', { class: 'mknote' + (m.nudge && own.length ? ' nudge' : ''), role: 'status' }, own.length
+      ? [h('p', {}, h('b', {}, own.length === all ? (all === 1 ? 'Your class has a cover of its own' : 'Every class has a cover of its own') : own.length === 1 ? own[0].name + ' has a cover of its own' : some(own.length) + ' have a cover of their own'), own.length === all ? ', so a collection changes nothing yet.' : ' and will keep it.'), btn('Use the collection for every class', () => { m.nudge = false; allFollow(ctx); }, { kind: 'primary' })]
+      : [h('p', {}, h('b', {}, 'Every class wears the collection.'), kept ? ' Pictures you uploaded are kept: choose a class, then Yours.' : ''), btn('Put back their own covers', () => ownAgain(ctx), { kind: 'quiet' })]);
+  }
   const doing = (f) => (ctx, ...a) => { step(ctx); f(ctx, ...a); ctx.act.rerender(); };
   const patch = doing(setPatch), tweak = doing(setTweak), world = doing(setWorld);
   async function save(ctx) { if (touched(ctx)) { await S().apply(ctx); ctx.act.toast('Saved. This is your Nexus now.'); } close(ctx); }
-  function close(ctx) { const m = ctx.ui.make; ctx.ui.make = null; if (m && m.el) { ctx.doc.defaultView.removeEventListener('resize', m.onresize); m.el.classList.add('bye'); m.el.inert = true; const el = m.el; setTimeout(() => { el.remove(); }, 260); clearTimeout(emptied); emptied = setTimeout(() => { if (!ctx.ui.make) { posters.clear(); stills.clear(); } }, 30e3); } ctx.act.rerender(); }
+  /** Studio fades off the page it was opened from: another of Nexus's screens, scrolled as it was, or one of Schoology's own. */
+  function close(ctx) {
+    const m = ctx.ui.make, back = m && m.back; ctx.ui.make = null; if (!m) return;
+    if (m.el) { ctx.doc.defaultView.removeEventListener('resize', m.onresize); m.el.classList.add('bye'); m.el.inert = true; const el = m.el; setTimeout(() => el.remove(), 260); clearTimeout(emptied); emptied = setTimeout(() => { if (!ctx.ui.make) { posters.clear(); stills.clear(); } }, 30e3); }
+    if (back && back.leave) { ctx.act.rerender(); back.leave(); return; }
+    if (back) ctx.act.comeBack(back); else ctx.act.rerender();
+  }
   function leave(ctx) { if (touched(ctx) && !ctx.act.confirm('Leave without keeping these changes?')) return; ctx.ui.studio = null; close(ctx); }
 
   const SHAPES = [['Square', { radius: 0, cardRadius: 0, cardShape: 'plain' }, 'square'], ['Crisp', { radius: 4, cardRadius: 6, cardShape: 'plain' }, 'crisp'], ['Soft', { radius: 9, cardRadius: 12, cardShape: 'plain' }, 'soft'], ['Round', { radius: 18, cardRadius: 26, cardShape: 'plain' }, 'round'], ['Arch', { radius: 9, cardRadius: 12, cardShape: 'arch' }, 'arch']];
@@ -47,7 +68,7 @@
   const now = (ctx) => S().current(ctx), wears = (ctx) => T().choices(now(ctx));
 
   // ---------- a whole Home as a picture: one drawing, cheap enough for a gallery of hundreds
-  let emptied = 0; const stills = new Map(), posters = new Map();      // let go a while after the drawer closes
+  let emptied = 0; const stills = new Map(), posters = new Map();      // let go a while after Studio closes
   /** A small still of any packaged or living picture; `then` is called when one that had to be loaded is here. */
   function small(doc, id, paint, then) {
     if (/^live-/.test(id)) { const a = root.NexusStage && root.NexusStage.act(id, paint); return a ? root.NexusStage.thumb(a, 240, 150) : null; }
@@ -113,7 +134,7 @@
   const art = () => [...L().CATALOG, ...M().ART, ...M().PIXEL], entries = (ids) => ids.map((id) => M().entry(id) && { ...M().entry(id), id }).filter(Boolean);
   /** Where the To do list can stand. Only it and its week move; what else the student arranged stays. */
   const ARRANGE = [['Right', 'right', 1, 0, false], ['Left', 'left', 1, 0, true], ['First', 'first', 0, 0, false], ['Below', 'under', 0, 1, false]];
-  const withTodo = (s, col, end) => { const a = CFG().arrangement(s).map((c) => c.filter((x) => x !== 'todo' && x !== 'week')); a[col].splice(end ? a[col].length : 0, 0, 'todo', 'week'); return a; };
+  const withTodo = (s, col, end) => { const a = CFG().arrangement(s).map((c) => c.filter((x) => x !== 'todo' && x !== 'week')); a[col].splice(end ? a[col].length : a[col][0] === 'progress' ? 1 : 0, 0, 'todo', 'week'); return a; };
   const setArrange = (ctx, [, , col, end, flip]) => { const s = shown(ctx); setPatch(ctx, { dashboard: { ...CFG().arrangePatch(s, withTodo(s, col, end)), ...CFG().showPanel(s, 'todo', true), flip } }); };
   const OFFERS = {
     themes: (ctx) => {
@@ -137,10 +158,12 @@
     },
     covers: (ctx) => {
       const m = ctx.ui.make;
-      if (!m.course) return Object.entries(families()).map(([id, f]) => ({ key: 'set-' + id, name: f.name, sub: f.art.length + ' pictures', tags: f.art.join(' '), pic: (x) => { const { h } = root.NexusKit.make(x.doc); return h('span', { class: 'mktrio' }, f.art.slice(0, 3).map((n, i) => { const p = root.NexusPicture.moving(x, W().pic(n), 'mkpic', true); if (i) { p.__point = null; if (p.dataset.live) p.dataset.still = ''; } return p; })); }, on: (x) => shown(x).dashboard.defaultArt !== 'lines' && W().familyOf(now(x)) === id, do: (x) => { if (shown(x).dashboard.defaultArt === 'lines') setPatch(x, { dashboard: { defaultArt: '' } }); setTweak(x, { covers: id }); } }));
-      const c = ctx.courseViews.find((x) => x.id === m.course), worn = (x) => { const st = x.ui.studio, p = st && st.picks && m.course in st.picks ? st.picks[m.course] : null; return p !== null ? p : (x.courseViews.find((y) => y.id === m.course) || {}).coverRef ? x.courseViews.find((y) => y.id === m.course).coverRef.replace(/^lib:/, '') : ''; };
+      if (!m.course) return Object.entries(families()).map(([id, f]) => ({ key: 'set-' + id, name: f.name, sub: f.art.length + ' pictures', tags: f.art.join(' '), pic: (x) => { const { h } = root.NexusKit.make(x.doc); return h('span', { class: 'mktrio' }, f.art.slice(0, 3).map((n, i) => { const p = root.NexusPicture.moving(x, W().pic(n), 'mkpic', true); if (i) { p.__point = null; if (p.dataset.live) p.dataset.still = ''; } return p; })); }, on: (x) => shown(x).dashboard.defaultArt !== 'lines' && W().familyOf(now(x)) === id, do: (x) => { if (shown(x).dashboard.defaultArt === 'lines') setPatch(x, { dashboard: { defaultArt: '' } }); setTweak(x, { covers: id }); x.ui.make.nudge = true; } }));
+      const c = ctx.courseViews.find((x) => x.id === m.course), worn = (x) => coverNow(x, x.courseViews.find((y) => y.id === m.course) || {});
+      const mine = m.own.map((p) => ({ key: 'asset:' + p.id, name: p.name || 'Your picture', tags: 'mine yours upload', pic: (x) => { const i = x.doc.createElement('img'); i.alt = ''; i.className = 'mkpic'; i.src = p.url; return i; }, on: (x) => worn(x) === 'asset:' + p.id, do: (x) => setPick(x, c.id, 'asset:' + p.id) }));
+      if (m.chip.covers === 'own') return mine;
       const ways = Object.keys(M().COLORWAYS), list = m.chip.covers === 'recent' ? entries(ctx.settings.media.recent) : m.chip.covers === 'fav' ? entries(ctx.settings.media.favorites) : m.chip.covers === 'pattern' ? M().CATALOG : [...art(), ...M().CATALOG.filter((e) => e.colorway === ways[0])];
-      return [{ key: 'theme', name: 'From the theme', sub: 'Changes with it', pic: (x) => { const id = W().dress(now(x), [m.course])[m.course]; return root.NexusPicture.moving(x, id, 'mkpic', true); }, on: (x) => !worn(x), do: (x) => setPick(x, m.course, ''), tags: 'default' }, ...pictures(list, (x, id) => worn(x) === id, (x, id) => setPick(x, c.id, id))];
+      return [{ key: 'theme', name: 'From the theme', sub: 'Changes with it', pic: (x) => { const id = W().dress(now(x), [m.course])[m.course]; return root.NexusPicture.moving(x, id, 'mkpic', true); }, on: (x) => !worn(x), do: (x) => setPick(x, m.course, ''), tags: 'default' }, ...(m.chip.covers ? [] : mine), ...pictures(list, (x, id) => worn(x) === id, (x, id) => setPick(x, c.id, id))];
     },
     backgrounds: (ctx) => {
       const { h } = root.NexusKit.make(ctx.doc), b0 = (x) => now(x).background, off = (x) => !b0(x).enabled;
@@ -165,7 +188,7 @@
     layout: () => {
       const day = (x) => (shown(x).dashboard.showPeriod ? wears(x).schedule : 'none');
       return [...[['recommended', 'Recommended', 'right'], ['simple', 'Simple', 'plainer'], ['planner', 'Planner', 'planner']].map(([id, name, d], i) => ({ head: i ? '' : 'Start from', key: 'home-' + id, name, pic: (x) => dia(x.doc, d), on: (x) => CFG().homeNow(shown(x)) === id, do: (x) => setPatch(x, { dashboard: CFG().homePatch(shown(x), id) }) })),
-        ...ARRANGE.map((a, i) => ({ head: i ? '' : 'To do list', key: 'at-' + a[1], name: a[0], pic: (x) => dia(x.doc, a[1]), on: (x) => { const s = shown(x); return CFG().shows(s, 'todo') && !!s.dashboard.flip === a[4] && JSON.stringify(CFG().arrangement(s)) === JSON.stringify(withTodo(s, a[2], a[3])); }, do: (x) => setArrange(x, a) })),
+        ...ARRANGE.map((a, i) => ({ head: i ? '' : 'To-do list', key: 'at-' + a[1], name: a[0], pic: (x) => dia(x.doc, a[1]), on: (x) => { const s = shown(x); return CFG().shows(s, 'todo') && !!s.dashboard.flip === a[4] && JSON.stringify(CFG().arrangement(s)) === JSON.stringify(withTodo(s, a[2], a[3])); }, do: (x) => setArrange(x, a) })),
         ...[['line', 'Lines'], ['blocks', 'Blocks'], ['none', 'Hidden']].map(([id, name], i) => ({ head: i ? '' : 'Today’s schedule', key: 'day-' + id, name, pic: (x) => dia(x.doc, id), on: (x) => day(x) === id, do: (x) => { setPatch(x, { dashboard: { showPeriod: id !== 'none' } }); if (id !== 'none') setTweak(x, { schedule: id }); } })),
         ...[['compact', 'Tight', 'tight'], ['comfortable', 'Standard', 'usual'], ['spacious', 'Airy', 'airy']].map(([id, name, d], i) => ({ head: i ? '' : 'Spacing', key: 'air-' + id, name, pic: (x) => dia(x.doc, d), on: (x) => now(x).density === id, do: (x) => setTweak(x, { density: id }) }))];
     },
@@ -210,7 +233,7 @@
     covers: (ctx, k) => {
       const { h, btn } = k, m = ctx.ui.make, s = shown(ctx), c = ctx.courseViews.find((x) => x.id === m.course), d = s.dashboard;
       if (c) return [h('h3', {}, c.name), h('p', { class: 'small muted' }, 'Use your own picture or GIF, paste a link, or move and brighten the picture that is there.'), btn([k.ico('camera', 16), 'Upload or adjust'], () => root.NexusViewsCover.open(ctx, c)), h('p', { class: 'small muted' }, 'Color, icon and name of a course are in its ⋯ menu.')];
-      return [h('h3', {}, 'All covers'), slide(ctx, k, 'Height', d.coverHeight, 60, 320, 4, (v) => ({ dashboard: { coverHeight: v } }), '--nx-cover-h'), sw(k, 'Plain color covers instead', d.defaultArt === 'lines', (v) => patch(ctx, { dashboard: { defaultArt: v ? 'lines' : '' } })), h('p', { class: 'small muted' }, 'A cover you chose yourself always stays. Pick a class above to change only that one.')];
+      return [h('h3', {}, 'All covers'), slide(ctx, k, 'Height', d.coverHeight, 60, 320, 4, (v) => ({ dashboard: { coverHeight: v } }), '--nx-cover-h'), sw(k, 'Plain color covers instead', d.defaultArt === 'lines', (v) => patch(ctx, { dashboard: { defaultArt: v ? 'lines' : '' } })), h('p', { class: 'small muted' }, 'Choose a class above to change only that one.')];
     },
     backgrounds: (ctx, k, t) => [k.h('h3', {}, 'Background'), S().backgroundBody(ctx, k, t, true)],
     cards: (ctx, k, t) => {
@@ -219,7 +242,7 @@
         s.features.grades ? sw(k, 'Grades on cards', s.grades.cards, (v) => patch(ctx, { grades: { cards: v } })) : null, sw(k, 'Course codes', d.showCodes, (v) => patch(ctx, { dashboard: { showCodes: v } })),
         n('cardMin', px), n('cardRadius', px), n('radius', px), n('borderWidth', px), n('shadow', (v) => ['None', 'Soft', 'Medium', 'Strong'][v]), n('surfaceAlpha', pc), n('blur', px), n('control', pc)];
     },
-    nav: (ctx, k, t) => { const s = shown(ctx), n = num(ctx, k, t); const set = (p) => patch(ctx, p); return [k.h('h3', {}, 'In the bar'), P().navList(k, s, set), P().navOptions(k, s, set), n('navWidth', px), k.h('h3', {}, 'On Schoology’s own pages'), seg(k, 'Page size', [0.9, 1, 1.1, 1.2].map((z) => [z, pc(z)]), s.page.zoom, (v) => patch(ctx, { page: { zoom: v } })), sw(k, 'Rounded corners', s.page.rounded, (v) => patch(ctx, { page: { rounded: v } })), sw(k, 'School logo', s.page.schoolLogo, (v) => patch(ctx, { page: { schoolLogo: v } })), sw(k, 'School’s own colors on the top bar', s.page.schoolBar, (v) => patch(ctx, { page: { schoolBar: v } }))]; },
+    nav: (ctx, k, t) => { const s = shown(ctx), n = num(ctx, k, t); const set = (p) => patch(ctx, p); return [k.h('h3', {}, 'In the bar'), P().navList(k, s, set), P().navOptions(k, s, set), n('navWidth', px), k.h('h3', {}, 'On Schoology’s own pages'), seg(k, 'Look', CFG().MODES.map((v) => [v, CFG().MODE_INFO[v][0]]), s.mode, (v) => patch(ctx, { mode: v })), seg(k, 'Page size', [0.9, 1, 1.1, 1.2].map((z) => [z, pc(z)]), s.page.zoom, (v) => patch(ctx, { page: { zoom: v } })), sw(k, 'Rounded corners', s.page.rounded, (v) => patch(ctx, { page: { rounded: v } })), sw(k, 'School logo', s.page.schoolLogo, (v) => patch(ctx, { page: { schoolLogo: v } })), sw(k, 'School’s own colors on the top bar', s.page.schoolBar, (v) => patch(ctx, { page: { schoolBar: v } }))]; },
     layout: (ctx, k, t) => {
       const { h } = k, s = shown(ctx), d = s.dashboard, n = num(ctx, k, t), m = ctx.ui.make, set = (p) => patch(ctx, p), pick = (id) => { m.part = id; ctx.act.rerender(); }, more = { tweak: (v) => tweak(ctx, v), theme: t, goTo: (id) => goTab(ctx, id) }, top = m.part === 'head';
       return [h('h3', {}, 'What stands where'), h('div', { class: 'ptlist' }, h('div', { class: 'ptrow' + (top ? ' open' : '') }, h('div', { class: 'ptline' }, h('button', { type: 'button', class: 'ptname', 'aria-expanded': String(top), on: { click: () => pick(top ? '' : 'head') } }, k.ico('home', 16), h('span', {}, 'Date, sentence and buttons'))), top ? h('div', { class: 'ptopts' }, P().options(k, 'head', s, set)) : null)),
@@ -228,9 +251,9 @@
     motion: (ctx, k) => { const i = shown(ctx).images; return [k.h('h3', {}, 'Animated artwork'), seg(k, 'Plays', [['system', 'Always'], ['hover', 'Under the pointer'], ['never', 'Paused']], i.animate === 'always' ? 'system' : i.animate, (v) => patch(ctx, { images: { animate: v === 'system' && root.NexusStage && root.NexusStage.reduced() ? 'always' : v } })), seg(k, 'Speed', [[0.5, 'Slow'], [1, 'Normal'], [1.6, 'Lively']], i.speed, (v) => patch(ctx, { images: { speed: v } })), k.h('p', { class: 'small muted' }, root.NexusStage && root.NexusStage.reduced() && i.animate === 'system' ? 'Your computer asks for less motion, so artwork is paused. “Always” plays it anyway.' : 'Artwork rests when it is off screen or the tab is hidden. The pause button on Home stops it too.')]; },
   };
 
-  // ---------- the drawer
+  // ---------- the tools
   const PLAIN = [['', 'All'], ['fav', 'Favorites'], ['light', 'Light'], ['dark', 'Dark']], sets = () => Object.entries(families()).map(([id, f]) => [id, f.name]);
-  const CHIPS = { themes: () => PLAIN, colors: () => PLAIN, covers: (m) => (m.course ? [['', 'All'], ['fav', 'Favorites'], ['recent', 'Recent'], ['pattern', 'Patterns']] : null), backgrounds: () => [['', 'All'], ['fav', 'Favorites'], ['plain', 'Simple']] };
+  const CHIPS = { themes: () => PLAIN, colors: () => PLAIN, covers: (m) => (m.course ? [['', 'All'], ['fav', 'Favorites'], ['own', 'Yours'], ['recent', 'Recent'], ['pattern', 'Patterns']] : null), backgrounds: () => [['', 'All'], ['fav', 'Favorites'], ['plain', 'Simple']] };
   /** The collections stand in a list of their own: a row of a dozen names runs off the edge of any window. */
   const SETS = { themes: (m) => m.from === 'nexus', covers: (m) => !!m.course, backgrounds: () => true };
   const LOVES = { themes: 'themes', colors: 'favorites', covers: 'favorites', backgrounds: 'favorites' };
@@ -243,20 +266,18 @@
   function list(ctx) {
     const m = ctx.ui.make, chip = m.chip[m.tab] || '', words = m.q.toLowerCase().split(/\s+/).filter(Boolean);
     return OFFERS[m.tab](ctx).filter((o) => { const all = `${o.name} ${o.sub || ''} ${o.tags || ''}`.toLowerCase(); if (!words.every((w) => all.includes(w))) return false;
-      if (!chip || !CHIPS[m.tab] || ['recent', 'pattern'].includes(chip)) return true; if (chip === 'fav') return loved(ctx, o); if (chip === 'light') return !o.dark; if (chip === 'dark') return !!o.dark; return inFamily(o, chip); });
+      if (!chip || !CHIPS[m.tab] || ['recent', 'pattern', 'own'].includes(chip)) return true; if (chip === 'fav') return loved(ctx, o); if (chip === 'light') return !o.dark; if (chip === 'dark') return !!o.dark; return inFamily(o, chip); });
   }
-  const minH = 250, maxH = (W0) => Math.max(minH, W0.innerHeight - 96), heightOf = (W0, m) => Math.min(maxH(W0), Math.max(minH, m.tall || Math.max(370, Math.round(W0.innerHeight * 0.44))));
-  let tall = 0;                                       // the height the student gave the drawer, while this page is open
-
   function panel(ctx, k) {
-    const m = ctx.ui.make; if (!m) return null; if (!m.past) Object.assign(m, fresh(m.tab), m); m.ctx = ctx; m.tall = m.tall || tall;
-    if (!m.el) build(ctx, k, m); m.el.classList.toggle('full', !!big(ctx, k)); refresh(ctx, k, m); return m.el;
+    const m = ctx.ui.make; if (!m) return null; if (!m.past) Object.assign(m, fresh(m.tab), m); m.ctx = ctx; if (!m.back && ctx.act.here) m.back = ctx.act.here();
+    if (!m.el) { build(ctx, k, m); if (ctx.act.pictures) ctx.act.pictures().then((l) => { m.own = l; if (l.length && ctx.ui.make === m && m.tab === 'covers') C(m).act.rerender(); }).catch(() => {}); }
+    refresh(ctx, k, m); return m.el;
   }
 
-  // ---------- Studio: the same editor with the whole window. The page stands on a stage, every screen of it, and the tools stand beside it.
-  const ROOMY = 1000, HINT = 'Press any part of your page to change it', VIEWS = [['home', 'Home'], ['courses', 'Courses'], ['assignments', 'Assignments'], ['calendar', 'Calendar'], ['grades', 'Grades']];
+  // ---------- the stage: the page as it would be, every screen of it, beside the tools, or above them where there is no room beside
+  const HINT = 'Press any part of your page to change it', VIEWS = [['home', 'Home'], ['courses', 'Courses'], ['assignments', 'Assignments'], ['calendar', 'Calendar'], ['grades', 'Grades']];
   function big(ctx, k) {
-    const m = ctx.ui.make; if (!m || !m.full || ctx.restricted || ctx.doc.defaultView.innerWidth < ROOMY) return null;
+    const m = ctx.ui.make; if (!m || ctx.restricted) return null;
     if (!m.stage) { const page = k.h('div', { class: 'nx stgpage making' }); m.stage = { page, el: k.h('div', { class: 'stg', role: 'region', 'aria-label': 'Your page' }, page) }; }
     return m.stage;
   }
@@ -270,42 +291,39 @@
     return h('div', { class: 'stgcols ' + layout }, root.NexusKit.rail(k, { ...ctx, settings }, { layout, cur: view, more: false, onMore: () => {}, go: () => {}, href: () => '#', course: () => '#', art: T().choices(theme).tone === 'art' ? root.NexusPicture.behind(ctx, theme) : null, foot: [sign('brush', 'Customize'), sign('settings', 'Settings'), sign('page', 'Original')] }), main);
   }
   function fit(m, W0) {
-    const w = W0.innerWidth, H = W0.innerHeight, col = Math.round(Math.max(352, Math.min(460, w * 0.3))), TOOLS = 144 + col, wide = w - TOOLS - 40, tall2 = H - 52 - 52, z = m.actual ? 1 : wide / w, { el, page } = m.stage;
-    m.el.style.setProperty('--col', col + 'px'); Object.assign(el.style, { left: TOOLS + 20 + 'px', top: '68px', width: wide + 'px', height: tall2 + 'px' }); Object.assign(page.style, { width: w + 'px', height: Math.round(tall2 / z) + 'px', transform: z === 1 ? 'none' : `scale(${z})` }); page.style.setProperty('--stgh', Math.round(tall2 / z) + 'px'); el.classList.toggle('actual', !!m.actual);
+    const w = W0.innerWidth, H = W0.innerHeight, stacked = w < 700, slim = w < 1000, col = Math.round(slim ? Math.max(270, Math.min(340, w * 0.4)) : Math.max(352, Math.min(460, w * 0.3))), left = stacked ? 0 : (slim ? 54 : 144) + col, gap = slim ? 12 : 20, { el, page } = m.stage;
+    const wide = w - left - 2 * gap, tall = stacked ? Math.round(H * 0.38) : H - 104, pw = Math.max(w, stacked ? 900 : 0), z = m.actual ? 1 : wide / pw;      // under 900 px the page itself would fold into its phone shape
+    m.el.classList.toggle('slim', slim && !stacked); m.el.classList.toggle('stacked', stacked); m.el.style.setProperty('--col', col + 'px'); m.el.style.setProperty('--stage', tall + 24 + 'px');
+    Object.assign(el.style, { left: left + gap + 'px', top: stacked ? '64px' : '68px', width: wide + 'px', height: tall + 'px' }); Object.assign(page.style, { width: pw + 'px', height: Math.round(tall / z) + 'px', transform: z === 1 ? 'none' : `scale(${z})` }); page.style.setProperty('--stgh', Math.round(tall / z) + 'px'); el.classList.toggle('actual', !!m.actual);
   }
   const C = (m) => m.ctx;
   function build(ctx, k, m) {
-    const { h, btn, ico } = k, W0 = ctx.doc.defaultView, set = (v) => { m.tall = tall = Math.min(maxH(W0), Math.max(minH, v)); size(); }, size = () => { if (m.el.classList.contains('full')) { m.el.style.height = ''; fit(m, W0); if (root.NexusStage) root.NexusStage.front(null); return; } const x = heightOf(W0, m); m.el.style.height = x + 'px'; if (root.NexusStage) root.NexusStage.front(m.el); const host = m.el.parentNode; if (host && host.style) { host.style.setProperty('--mk', x + 'px'); const side = host.querySelector('.shell:not(.nav-hidden):not(.nav-top)>.side'), r = side && side.getBoundingClientRect(); if (side) host.style.setProperty('--nx-rail-at', (r.height > W0.innerHeight / 2 ? r.right : 0) + 'px'); else host.style.removeProperty('--nx-rail-at'); } grip.setAttribute('aria-valuenow', String(Math.round(x))); };
-    let from = null;
-    const grip = h('div', { class: 'mkgrip', role: 'separator', tabindex: '0', 'aria-orientation': 'horizontal', 'aria-label': 'Height of the drawer', 'aria-valuemin': String(minH), 'aria-valuemax': String(maxH(W0)), title: 'Drag to resize', on: {
-      pointerdown: (e) => { from = { y: e.clientY, h: heightOf(W0, m) }; grip.setPointerCapture(e.pointerId); }, pointermove: (e) => { if (from) set(from.h + from.y - e.clientY); }, pointerup: () => { from = null; }, pointercancel: () => { from = null; }, dblclick: () => set(heightOf(W0, m) > W0.innerHeight * 0.6 ? W0.innerHeight * 0.44 : maxH(W0)),
-      keydown: (e) => { const by = { ArrowUp: 40, ArrowDown: -40 }[e.key]; if (by) { e.preventDefault(); set(heightOf(W0, m) + by); } } } });
+    const { h, btn, ico } = k, W0 = ctx.doc.defaultView;
+    m.size = () => { if (m.stage && m.el.isConnected && !m.el.classList.contains('bye')) { fit(m, W0); if (root.NexusStage) root.NexusStage.front(null); } };
     m.undo = btn(ico('undo', 16), () => travel(C(m), 'past', 'next'), { kind: 'quiet icon', aria: 'Undo', title: 'Undo' }); m.redo = btn(ico('undo', 16), () => travel(C(m), 'next', 'past'), { kind: 'quiet icon flip', aria: 'Redo', title: 'Redo' });
-    m.tabs = h('div', { class: 'mktabs', role: 'tablist', 'aria-label': 'What to change' }, TABS.map(([id, name, sign]) => h('button', { type: 'button', role: 'tab', class: id === 'layout' ? 'mkbreak' : '', 'data-tab': id, on: { click: () => goTab(C(m), id) } }, ico(sign, 17), name)));
-    m.grow = btn(null, () => { m.full = !m.full; m.before = false; C(m).act.rerender(); }, { kind: 'quiet mkgrow' }); m.bar = h('span', { class: 'mkbar' });
+    m.tabs = h('div', { class: 'mktabs', role: 'tablist', 'aria-label': 'What to change' }, TABS.map(([id, name, sign]) => h('button', { type: 'button', role: 'tab', class: id === 'layout' ? 'mkbreak' : '', 'data-tab': id, title: name, 'aria-label': name, on: { click: () => goTab(C(m), id) } }, ico(sign, 17), h('span', {}, name))));
+    m.bar = h('span', { class: 'mkbar' });
     m.onresize = () => { clearTimeout(m.later); m.later = setTimeout(() => { if (m.el.isConnected) C(m).act.rerender(); else W0.removeEventListener('resize', m.onresize); }, 120); }; W0.addEventListener('resize', m.onresize);
     m.tools = h('div', { class: 'mktools' }); m.cards = h('div', { class: 'mkcards', role: 'tabpanel' }); m.fine = h('div', { class: 'mkset' });
-    m.el = h('aside', { class: 'mk', role: 'region', 'aria-label': 'Customize', on: { keydown: (e) => {
+    m.el = h('aside', { class: 'mk full', role: 'region', 'aria-label': 'Studio', on: { keydown: (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !/^(text|number|search)$/.test(e.target.type || '')) { e.preventDefault(); travel(C(m), ...(e.shiftKey ? ['next', 'past'] : ['past', 'next'])); }
       if (e.key === 'Escape') { e.stopPropagation(); leave(C(m)); }
       if (/^Arrow(Left|Right)$/.test(e.key) && e.target.getAttribute('role') === 'tab') { const i = TABS.findIndex((x) => x[0] === m.tab), n = TABS[(i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length][0]; goTab(C(m), n); m.tabs.querySelector(`[data-tab=${n}]`).focus(); } } } },
-    grip, h('div', { class: 'mkhead' }, m.tabs, h('span', { class: 'mkhint' }, HINT), h('span', { class: 'acts' }, h('b', { class: 'mktitle' }, 'Studio'), m.bar, m.undo, m.redo, m.grow, btn('Cancel', () => leave(C(m)), { kind: 'quiet' }), btn('Done', () => save(C(m)), { kind: 'primary' }))), m.tools, h('div', { class: 'mkmain' }, m.cards, m.fine));
-    m.size = size;
+    h('div', { class: 'mkhead' }, m.tabs, h('span', { class: 'mkhint' }, HINT), h('span', { class: 'acts' }, h('b', { class: 'mktitle' }, 'Studio'), m.bar, m.undo, m.redo, btn('Cancel', () => leave(C(m)), { kind: 'quiet' }), btn('Done', () => save(C(m)), { kind: 'primary' }))), m.tools, h('div', { class: 'mkmain' }, m.cards, m.fine));
   }
   /** The bar over the stage: which screen stands on it, how large, and the page as it is kept. */
   function overStage(ctx, k, m) {
-    const { h, chip } = k, full = m.el.classList.contains('full'), again = () => ctx.act.rerender(), can = root.NexusKit.visibleNav(ctx.settings.features).map((n) => n[0]);
-    U.setChildren(m.grow, k.ico(full ? 'shrink' : 'expand', 16), full ? 'Drawer' : 'Studio'); m.grow.title = full ? 'Back to the small drawer. Nothing is lost' : 'The whole window, with your page beside the tools'; m.bar.hidden = !full; if (!full) return;
+    const { h, chip } = k, again = () => ctx.act.rerender(), can = root.NexusKit.visibleNav(ctx.settings.features).map((n) => n[0]);
     const view = (ctx.doc.defaultView && root.NexusKit.parseHash(ctx.doc.defaultView.location.hash) || {}).view || m.view || 'home';
     U.setChildren(m.bar, h('select', { 'aria-label': 'Which screen to look at', on: { change: (e) => { m.view = e.target.value; C(m).act.go(e.target.value, {}); } } }, VIEWS.filter((v) => can.includes(v[0])).map(([id, name]) => h('option', { value: id, selected: id === view }, name))),
-      h('div', { class: 'seg', role: 'group', 'aria-label': 'Size of the page' }, chip('Whole page', !m.actual, () => { m.actual = false; again(); }), chip('Actual size', !!m.actual, () => { m.actual = true; again(); })),
+      h('div', { class: 'seg mksize', role: 'group', 'aria-label': 'Size of the page' }, chip('Whole page', !m.actual, () => { m.actual = false; again(); }), chip('Actual size', !!m.actual, () => { m.actual = true; again(); })),
       h('div', { class: 'seg', role: 'group', 'aria-label': 'Compare' }, chip('Before', !!m.before, () => { m.before = true; again(); }), chip('After', !m.before, () => { m.before = false; again(); })));
   }
   function goTab(ctx, id, course, part) { const m = ctx.ui.make; m.before = false; if (part !== undefined) m.part = part; if (m.tab !== id) m.q = ''; m.tab = id; if (course !== undefined) m.course = course; m.n = 24; ctx.act.rerender(); }
   function refresh(ctx, k, m) {
     Promise.resolve().then(() => m.size()); overStage(ctx, k, m); m.undo.disabled = !m.past.length; m.redo.disabled = !m.next.length;
     for (const b of m.tabs.children) { const on = b.dataset.tab === m.tab; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
-    const t = now(ctx), key = [m.tab, m.from, m.course, m.role, m.chip[m.tab], m.tab === 'themes' ? m.look + '/' + changed(ctx).length : '', ctx.settings.customThemes.map((x) => x.id + x.name).join(), ctx.settings.palettes.length, ctx.background ? ctx.background.length : 0, m.chip[m.tab] === 'fav' ? ctx.settings.media.favorites.length + ctx.settings.media.themes.length : ''].join('|');
+    const t = now(ctx), key = [m.tab, m.from, m.course, m.role, m.chip[m.tab], m.tab === 'themes' ? m.look + '/' + changed(ctx).length : '', ctx.settings.customThemes.map((x) => x.id + x.name).join(), ctx.settings.palettes.length, ctx.background ? ctx.background.length : 0, m.tab === 'covers' ? [t.covers, m.nudge, m.own.length, classes(ctx).map((c) => coverNow(ctx, c) ? 1 : c.coverRef ? 2 : 0).join('')].join() : '', m.chip[m.tab] === 'fav' ? ctx.settings.media.favorites.length + ctx.settings.media.themes.length : ''].join('|');
     m.el.classList.toggle('nolook', m.tab === 'themes' && !m.look);
     if (key !== m.key) { const y = m.was === m.tab + m.from + m.chip[m.tab] ? m.cards.scrollTop : 0; m.was = m.tab + m.from + m.chip[m.tab]; m.key = key; m.el.dataset.tab = m.tab; tools(ctx, k, m); cards(ctx, k, m); m.cards.scrollTop = y; } else { const tone = [t.colors.bg, t.colors.accent, t.colors.sidebar, t.headingFont, t.covers, t.paint, t.texture].join(); if (tone !== m.tone && ['backgrounds', 'cards', 'nav', 'covers', 'fonts'].includes(m.tab) && !m.held) { const y = m.cards.scrollTop; cards(ctx, k, m); m.cards.scrollTop = y; } m.tone = tone; }
     for (const [o, b] of m.shown) b.setAttribute('aria-pressed', String(!!o.on(ctx)));
@@ -316,12 +334,13 @@
     if (CHIPS[m.tab]) kids.push(h('label', { class: 'mkseek' }, ico('search', 14), h('input', { type: 'search', value: m.q, placeholder: 'Search ' + m.tab, 'aria-label': 'Search ' + m.tab, on: { input: (e) => { m.q = e.target.value; m.n = 24; cards(C(m), k, m); } } })));
     if (m.tab === 'themes') kids.push(h('div', { class: 'seg', role: 'group', 'aria-label': 'Made by' }, [['nexus', 'By Nexus'], ['mine', 'Yours'], ['community', 'Community']].map(([id, name]) => k.chip(name, m.from === id, () => { m.from = id; again(); }))));
     if (m.tab === 'fonts') kids.push(h('div', { class: 'seg', role: 'group', 'aria-label': 'Use for' }, [['', 'Everything'], ['head', 'Headings'], ['text', 'Text']].map(([id, name]) => k.chip(name, m.role === id, () => { m.role = id; again(); }))));
-    if (m.tab === 'covers') kids.push(h('label', { class: 'mkfor' }, 'For ', h('select', { 'aria-label': 'Which class', on: { change: (e) => { m.course = e.target.value; again(); } } }, h('option', { value: '', selected: !m.course }, 'all classes'), ctx.courseViews.filter((c) => !c.hidden).map((c) => h('option', { value: c.id, selected: c.id === m.course }, c.name)))));
+    if (m.tab === 'covers') kids.push(h('label', { class: 'mkfor' }, 'For ', h('select', { 'aria-label': 'Which class', on: { change: (e) => { m.course = e.target.value; again(); } } }, h('option', { value: '', selected: !m.course }, 'all classes'), ctx.courseViews.filter((c) => !c.hidden).map((c) => h('option', { value: c.id, selected: c.id === m.course }, c.name + (coverNow(ctx, c) ? ' (own cover)' : ''))))));
+    if (m.tab === 'covers') kids.push(coverNote(ctx, k));
     if (m.tab === 'backgrounds') { const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', 'aria-label': 'Background picture', on: { change: (e) => S().ownBackground(C(m), e.target.files[0]) } }); kids.push(h('label', { class: 'mkup' }, ico('camera', 15), 'Upload', file)); }
     if (chips) kids.push(h('div', { class: 'mkchips', role: 'group', 'aria-label': 'Show' }, chips.map(([id, name]) => h('button', { type: 'button', 'aria-pressed': String((m.chip[m.tab] || '') === id), on: { click: () => { m.chip[m.tab] = id; m.n = 24; again(); } } }, id === 'fav' ? ico('heart', 13) : null, name))));
     if (SETS[m.tab] && SETS[m.tab](m)) { const at = m.chip[m.tab] || '', all = sets(), mine = all.some((x) => x[0] === at); kids.push(h('select', { class: 'mkset1' + (mine ? ' on' : ''), 'aria-label': 'Collection', on: { change: (e) => { m.chip[m.tab] = e.target.value; m.n = 24; again(); } } }, h('option', { value: '', selected: !mine }, 'All collections'), all.map(([id, name]) => h('option', { value: id, selected: id === at }, name)))); }
     if (m.tab === 'themes') { const n = changed(ctx).length; kids.push(h('div', { class: 'mkend' }, k.btn('Surprise me', () => shuffle(C(m)), { kind: 'quiet mklucky', title: 'A combination you have not seen' }), h('button', { type: 'button', class: 'mklook', 'aria-expanded': String(!!m.look), on: { click: () => { m.look = !m.look; again(); } } }, 'Save or share', n ? h('span', { class: 'count' }, String(n)) : null, ico(m.look ? 'close' : 'more', 14)))); }
-    m.tools.hidden = !kids.length; U.setChildren(m.tools, kids);
+    m.tools.hidden = !kids.length; U.setChildren(m.tools, U.kids(kids));
   }
   function cards(ctx, k, m) {
     const { h, ico } = k, all = list(ctx), W0 = ctx.doc.defaultView; m.shown = []; if (m.io) m.io.disconnect(); if (m.more) m.more.disconnect();
@@ -340,10 +359,11 @@
   }
   function fillCard(m, el) { if (el.__fill) { const f = el.__fill; el.__fill = null; f(); } }
 
-  /** While the drawer is open the page answers to being pointed at instead of being used. Set up once for each host. */
+  /** While Studio is open the page answers to being pointed at instead of being used. Set up once for each host. */
   function wire(ctx, host) {
     host.classList.toggle('making', !!ctx.ui.make); host.__make = ctx;
-    if (ctx.ui.make) { for (const el of host.querySelectorAll('[data-panel]')) { el.draggable = el.dataset.panel !== 'head'; el.classList.toggle('picked', ctx.ui.make.tab === 'layout' && ctx.ui.make.part === el.dataset.panel); } const c = ctx.ui.make.tab === 'covers' && ctx.ui.make.course && [...host.querySelectorAll('.ccard')].find((x) => x.dataset.course === ctx.ui.make.course); if (c) c.classList.add('picked'); }
+    if (ctx.ui.make) { for (const el of host.querySelectorAll('[data-panel]')) { el.draggable = el.dataset.panel !== 'head'; el.classList.toggle('picked', ctx.ui.make.tab === 'layout' && ctx.ui.make.part === el.dataset.panel); } const c = ctx.ui.make.tab === 'covers' && ctx.ui.make.course && [...host.querySelectorAll('.ccard')].find((x) => x.dataset.course === ctx.ui.make.course); if (c) c.classList.add('picked');
+      if (ctx.ui.make.tab === 'covers') { const own = new Set(ownCovers(ctx).map((x) => x.id)); for (const x of host.querySelectorAll('.stg .ccard')) x.classList.toggle('ownc', own.has(x.dataset.course)); } }
     if (host.__wired) return; host.__wired = true;
     // The small menus of Home close when something else is pressed.
     host.addEventListener('click', (e) => { const c = host.__make; if (c && c.ui.partMenu && !(e.target.closest && e.target.closest(`[data-panel=${c.ui.partMenu}] .partmenu`))) { c.ui.partMenu = null; setTimeout(() => c.act.rerender(), 0); } }, true);
@@ -366,18 +386,16 @@
     });
   }
   root.NexusMakeStyles = `
-.nx .mk{position:fixed;left:var(--nx-rail-at,0px);right:0;bottom:0;height:390px;z-index:2147482500;display:flex;flex-direction:column;background:color-mix(in srgb,var(--nx-bg) 97%,var(--nx-text));color:var(--nx-text);border-radius:18px 18px 0 0;box-shadow:0 -1px 0 var(--nx-line),0 -18px 50px -18px rgba(0,0,0,.42);animation:nx-mk .42s cubic-bezier(.2,.9,.25,1)}
-@keyframes nx-mk{from{transform:translateY(105%)}}.nx .mk.bye{transform:translateY(105%);transition:transform .25s cubic-bezier(.5,0,.8,.4);animation:none}
-.nx.making .page,.nx.making .main{padding-bottom:calc(var(--mk,390px) + 30px);cursor:default}
-.nx .mkgrip{height:16px;flex:none;cursor:ns-resize;touch-action:none;position:relative}.nx .mkgrip::after{content:"";position:absolute;left:50%;top:7px;width:44px;height:4px;margin-left:-22px;border-radius:4px;background:color-mix(in srgb,var(--nx-text) 24%,transparent);transition:width .2s,margin .2s}.nx .mkgrip:hover::after{width:64px;margin-left:-32px}
-.nx .mkhead{display:flex;align-items:center;gap:10px;padding:0 18px;flex:none}.nx .mkhead .acts{display:flex;white-space:nowrap;gap:2px;margin-left:auto;align-items:center}.nx .mkhead .acts .primary{margin-left:8px;min-width:68px;padding:5px 14px}.nx .mk .btn.icon{width:34px;height:34px;padding:0}.nx .mk .btn.icon:disabled{opacity:.3}.nx .mk .flip svg{transform:scaleX(-1)}
-.nx .mktabs{display:flex;gap:2px;margin-left:-11px;overflow:auto hidden;scrollbar-width:none}.nx .mktabs button .ico{display:none}.nx .mktabs button{flex:none;background:none;border:0;padding:5px 10px;border-radius:9px;cursor:pointer;color:var(--nx-text-muted)}.nx .mktabs button:hover{color:var(--nx-text);background:var(--nx-raise)}.nx .mktabs button[aria-selected=true]{color:var(--nx-text);background:var(--nx-line)}
-.nx .mktools{display:flex;align-items:center;gap:10px;padding:8px 18px 2px;flex:none;min-width:0}.nx .mktools[hidden]{display:none}.nx .mktools>*{flex:none}.nx .mktools .mkseek{flex:0 1 150px}.nx .mk:not(.full) .mktools{flex-wrap:wrap;gap:6px 10px}.nx .mktools .seg{margin:0}
+.nx .mk{position:fixed;inset:0;z-index:2147482500;color:var(--nx-text);background:color-mix(in srgb,var(--nx-bg) 94%,var(--nx-text));display:grid;grid-template-columns:144px var(--col,368px) minmax(0,1fr);grid-template-rows:52px auto minmax(0,1fr);animation:nx-in .2s ease-out}@keyframes nx-in{from{opacity:0}}.nx .mk.bye{opacity:0;transition:opacity .22s ease-in;animation:none}
+.nx.making .page,.nx.making .main{cursor:default}
+.nx .mkhead .acts{display:flex;white-space:nowrap;align-items:center}.nx .mkhead .acts .primary{margin-left:8px;min-width:68px;padding:5px 14px}.nx .mk .btn.icon{width:34px;height:34px;padding:0}.nx .mk .btn.icon:disabled{opacity:.3}.nx .mk .flip svg{transform:scaleX(-1)}
+.nx .mktabs{display:flex;scrollbar-width:none}.nx .mktabs button{flex:none;background:none;border:0;padding:5px 10px;border-radius:9px;cursor:pointer;color:var(--nx-text-muted)}.nx .mktabs button:hover{color:var(--nx-text);background:var(--nx-raise)}.nx .mktabs button[aria-selected=true]{color:var(--nx-text);background:var(--nx-line)}
+.nx .mktools{display:flex;align-items:center;gap:10px;padding:8px 18px 2px;flex:none;min-width:0}.nx .mktools[hidden]{display:none}.nx .mktools>*{flex:none}.nx .mktools .mkseek{flex:0 1 150px}.nx .mktools .seg{margin:0}
 .nx .mkseek{display:flex;align-items:center;gap:8px;height:29px;width:150px;padding:0 12px;min-width:104px;border-radius:10px;background:var(--nx-line);color:var(--nx-text-muted)}.nx .mkseek input{flex:1;width:100%;min-width:0;border:0;background:none;outline:0;padding:0;box-shadow:none;color:var(--nx-text)}.nx .mkseek input::placeholder{color:var(--nx-text-muted)}.nx .mkseek:focus-within{box-shadow:0 0 0 2px var(--nx-accent)}
 .nx .mktools .mkchips{display:flex;flex-wrap:wrap;gap:2px}.nx .mkchips button{flex:none;display:flex;gap:5px;align-items:center;padding:4px 9px;border:0;border-radius:20px;background:none;color:var(--nx-text-muted);cursor:pointer;white-space:nowrap}.nx .mkchips button:hover{background:var(--nx-raise);color:var(--nx-text)}.nx .mkchips button[aria-pressed=true]{background:var(--nx-text);color:var(--nx-bg)}
 .nx .mktools .mkset1{height:29px;border:0;border-radius:9px;background:var(--nx-line);color:var(--nx-text);max-width:170px;cursor:pointer}.nx .mktools .mkset1.on{background:var(--nx-text);color:var(--nx-bg)}
 .nx .mkend{display:flex;gap:4px;margin-left:auto}.nx .mklucky{padding:4px 10px}.nx .mklook{display:flex;align-items:center;gap:7px;height:29px;padding:0 11px;border:0;border-radius:9px;background:none;color:var(--nx-text);cursor:pointer;box-shadow:inset 0 0 0 1px var(--nx-line);transition:background .15s}.nx .mklook:hover,.nx .mklook[aria-expanded=true]{background:var(--nx-line)}.nx .mklook .count{min-width:17px;padding:0 5px;border-radius:9px;background:var(--nx-accent);color:var(--nx-on-accent);font-size:.8em;line-height:17px;text-align:center}
-.nx .mk.nolook .mkset{display:none}.nx .mk.nolook:not(.full) .mkmain{grid-template-columns:minmax(0,1fr)}
+.nx .mk.nolook .mkset{display:none}
 .nx .mkhint{margin:0 auto;color:var(--nx-text-muted);font-size:.92em;white-space:nowrap}
 .nx .mktag{position:fixed;z-index:2147482502;padding:2px 8px;border-radius:7px;background:var(--nx-accent);color:var(--nx-on-accent);font-size:12px;line-height:18px;pointer-events:none;animation:nx-in .12s}
 .nx .mkfor{color:var(--nx-text-muted)}.nx .mkfor select{border:0;background:var(--nx-line);color:var(--nx-text);height:29px;border-radius:9px;max-width:220px;margin-left:5px}
@@ -401,9 +419,8 @@
 .nx .mkset .colorrow input.hex{width:82px}.nx .mkset .resetgap{display:none}.nx .mkset .field.sl{display:grid;grid-template-columns:1fr auto;gap:2px 8px}.nx .mkset .field.sl input{grid-column:1/-1;width:100%;order:3}
 .nx.making [data-mk]{outline:2px solid var(--nx-accent);outline-offset:4px;border-radius:min(var(--rl),12px);cursor:pointer}.nx.making .side[data-mk]{outline-offset:-3px}.nx.making :is(.ccard,[data-panel]).picked{outline:2px solid var(--nx-accent);outline-offset:6px;border-radius:min(var(--rl),12px)}.nx.making [data-panel]{cursor:grab}.nx.making :is(.page,.main,.side) :is(a,button){cursor:pointer}.nx.making .today .cactions,.nx.making .headacts .make,.nx.making .menubtn{visibility:hidden}
 /* Studio */
-.nx :is(.mktitle,.mkbar){display:none}.nx .mkgrow{gap:7px;padding:5px 10px}.nx .mkpast{display:flex;flex-direction:column}.nx .mkpast .btn{justify-content:space-between;padding:7px 0}.nx .mk .chip .ico{margin-left:6px;opacity:.6}.nx .mkset .adv .stack{display:flex;flex-direction:column;gap:9px}.nx .mkset .adv .stack>*{margin:0}
-.nx .mk.full{inset:0;height:auto;border-radius:0;animation:nx-in .16s;display:grid;grid-template-columns:144px var(--col,368px) minmax(0,1fr);grid-template-rows:52px auto minmax(0,1fr);background:color-mix(in srgb,var(--nx-bg) 94%,var(--nx-text))}@keyframes nx-in{from{opacity:0}}
-.nx .full .mkgrip{display:none}.nx .full .mkhead{display:contents}.nx .full .mkhead .acts{grid-area:1/1/2/4;margin:0;padding:0 20px 0 18px;gap:4px;background:var(--nx-bg);box-shadow:0 1px 0 var(--nx-line)}.nx .full .mktitle{display:block;width:126px;font-size:1.1em}.nx .full .mkbar:not([hidden]){display:flex;gap:10px;align-items:center;margin:0 auto 0 calc(var(--col,368px) + 20px)}.nx .mkbar select{height:30px;border:0;border-radius:8px;background:var(--nx-line);color:inherit;padding:0 8px}.nx .mkbar .seg{margin:0;flex-wrap:nowrap}
+.nx .mkpast{display:flex;flex-direction:column}.nx .mkpast .btn{justify-content:space-between;padding:7px 0}.nx .mk .chip .ico{margin-left:6px;opacity:.6}.nx .mkset .adv .stack{display:flex;flex-direction:column;gap:9px}.nx .mkset .adv .stack>*{margin:0}
+.nx .full .mkhead{display:contents}.nx .full .mkhead .acts{grid-area:1/1/2/4;margin:0;padding:0 20px 0 18px;gap:4px;background:var(--nx-bg);box-shadow:0 1px 0 var(--nx-line)}.nx .full .mktitle{display:block;width:126px;font-size:1.1em}.nx .full .mkbar:not([hidden]){display:flex;gap:10px;align-items:center;margin:0 auto 0 calc(var(--col,368px) + 20px)}.nx .mkbar select{height:30px;border:0;border-radius:8px;background:var(--nx-line);color:inherit;padding:0 8px}.nx .mkbar .seg{margin:0;flex-wrap:nowrap}
 .nx .full .mktabs{grid-area:2/1/4/2;flex-direction:column;align-items:stretch;gap:1px;margin:0;padding:14px 8px;overflow:hidden auto}.nx .full .mktabs button{text-align:left;padding:8px 10px;display:flex;gap:10px;align-items:center}.nx .full .mktabs button .ico{display:block;flex:none;opacity:.75}.nx .full .mktabs button[aria-selected=true]{background:var(--nx-bg);box-shadow:0 0 0 1px var(--nx-line);font-weight:500}.nx .full .mktabs button[aria-selected=true] .ico{color:var(--nx-accent);opacity:1}
 .nx .full .mkhint{position:fixed;bottom:9px;left:calc(144px + var(--col,368px));right:0;text-align:center}.nx .full .mktabs .mkbreak{margin-top:17px}.nx .full .mktabs .mkbreak::before{content:"";position:absolute;left:10px;right:10px;top:-9px;height:1px;background:var(--nx-line)}.nx .full .mktabs button{position:relative}
 .nx .full .mktools{grid-area:2/2/3/3;padding:14px 16px 8px;flex-wrap:wrap;gap:9px 8px;background:var(--nx-bg);border-left:1px solid var(--nx-line)}.nx .full .mktools[hidden]{display:none}.nx .full .mktools .mkseek{flex:1 1 130px;order:-2}.nx .full .mktools .mkset1{order:-1;max-width:150px}.nx .full .mktools .mkchips{flex:1 0 100%;margin-left:-4px}.nx .full .mkend{position:fixed;left:145px;width:calc(var(--col,368px) - 2px);bottom:0;height:48px;margin:0;padding:0 16px;align-items:center;justify-content:space-between;background:var(--nx-bg);border-top:1px solid var(--nx-line);z-index:1}.nx .full .mkend .mklucky{margin-left:-10px}.nx .mk.full[data-tab=themes] .mkmain{padding-bottom:48px}
@@ -413,10 +430,12 @@
 .nx .stg{position:fixed;z-index:2147482501;overflow:hidden;border-radius:10px;box-shadow:0 0 0 1px var(--nx-line),0 26px 60px -30px rgba(0,0,0,.55)}.nx .stg.actual{overflow:auto}.nx .stgpage{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden auto;scrollbar-width:thin;border-radius:0}.nx .actual .stgpage{overflow:visible auto}
 .nx .stgcols{display:grid;grid-template-columns:84px minmax(0,1fr);min-height:100%}.nx .stgcols.compact{grid-template-columns:52px minmax(0,1fr)}.nx .stgcols.wide{grid-template-columns:var(--nx-nav-w,192px) minmax(0,1fr)}.nx .stgcols.top{display:block}.nx .stgcols>.rail{position:sticky;top:0;height:var(--stgh);z-index:3}.nx .stgcols.top>.rail{height:56px}.nx .stgcols.float>.rail{height:auto;max-height:calc(var(--stgh) - 24px);align-self:start;top:12px}.nx .stgcols>.page{width:100%}
 .nx .stg .shell{min-height:var(--stgh)}.nx .stg .side{height:var(--stgh)}.nx .stg .nav-top .side{height:auto}.nx .stg .nav-float .side{height:min(calc(var(--stgh) - 32px),680px)}.nx.making .stg :is(.page,.main){padding-bottom:48px}
-@media (max-width:999px){.nx .mkgrow{display:none}}@media (max-width:1439px){.nx .mk:not(.full) .mkhint{display:none}}@media (max-width:1240px){.nx .mk:not(.full) .mktabs button{padding:5px 8px}}@media (max-width:1240px){.nx .full .mkbar:not([hidden]){margin:0 0 0 auto}.nx .full .mkgrow{font-size:0;gap:0}}
-@media (max-width:980px){.nx .mkhead{flex-wrap:wrap;padding:0 14px}.nx .mkhead .acts{order:-1;width:100%;justify-content:flex-end}.nx .mktabs{margin:0;max-width:100%}.nx .mktools{padding:8px 14px 2px;flex-wrap:wrap}.nx .mkmain{grid-template-columns:minmax(0,1fr) 236px}.nx .mkcards{padding:8px 14px 24px}}
-@media (max-width:700px){.nx .mkmain,.nx .mk[data-tab=motion] .mkmain{display:block;overflow:hidden auto}.nx .mkcards,.nx .mkset{overflow:visible}.nx .mkset{border:0;padding:6px 14px 30px}.nx .mkgrid{--c:130px}.nx .mk[data-tab=themes] .mkgrid{--c:160px}}
-@media (prefers-reduced-motion:reduce){.nx .mk{animation:none}.nx .mkcard:hover .mkpick{transform:none}}
+.nx .mktools .mknote{flex:1 0 100%;order:9;display:grid;gap:9px;padding:11px 12px;border-radius:10px;background:color-mix(in srgb,var(--nx-accent) 10%,var(--nx-bg));line-height:1.4}.nx .mknote p{margin:0}.nx .mknote b{font-weight:500}.nx .mknote .btn{justify-self:start}.nx .mknote .btn.quiet{padding-left:0}.nx .mknote.nudge{animation:nx-nudge .5s ease-out}@keyframes nx-nudge{30%{box-shadow:0 0 0 3px var(--nx-accent)}}
+.nx.making .stg .ccard.ownc{position:relative}.nx.making .stg .ccard.ownc::after{content:"Own cover";position:absolute;left:8px;top:8px;z-index:3;padding:3px 9px;border-radius:8px;background:var(--nx-bg);color:var(--nx-text);font:500 13px/18px var(--nx-font);box-shadow:0 1px 5px rgba(0,0,0,.35);pointer-events:none}
+@media (max-width:1240px){.nx .full .mkbar:not([hidden]){margin:0 0 0 auto}}@media (max-width:1100px){.nx .mkbar .mksize{display:none}}
+.nx .mk.slim{grid-template-columns:54px var(--col) minmax(0,1fr)}.nx .slim .mktitle{width:auto}.nx .slim .mktabs{padding:12px 7px}.nx .slim .mktabs button{justify-content:center;padding:10px 0}.nx .slim .mktabs button span,.nx .stacked .mktabs button .ico{display:none}.nx .slim .mkhint,.nx .stacked .mkhint{display:none}.nx .slim .mkend{left:55px}.nx .slim .mkhead .acts{padding:0 12px}
+.nx .mk.stacked{grid-template-columns:minmax(0,1fr);grid-template-rows:52px var(--stage) auto auto minmax(0,1fr)}.nx .stacked .mkhead .acts{grid-area:1/1/2/2;padding:0 10px}.nx .stacked .mktitle,.nx .stacked .mkbar select{display:none}.nx .stacked .mktabs{grid-area:3/1/4/2;flex-direction:row;padding:6px 10px;overflow:auto hidden;background:var(--nx-bg)}.nx .stacked .mktabs button{flex:none}.nx .stacked .mktabs .mkbreak{margin:0}.nx .stacked .mktabs .mkbreak::before{display:none}.nx .stacked .mktools{grid-area:4/1/5/2;padding:8px 12px;border:0}.nx .mk.stacked .mkmain{grid-area:5/1/6/2;border:0;display:flex;flex-direction:column;overflow:hidden auto}.nx .mk.stacked :is(.mkcards,.mkset){flex:none;overflow:visible;max-height:none}.nx .stacked .mktools[hidden]+.mkmain{grid-row:4/6}.nx .stacked .mkend{position:static;width:auto;height:auto;border:0;padding:0}
+@media (prefers-reduced-motion:reduce){.nx .mk,.nx .mknote.nudge{animation:none}.nx .mkcard:hover .mkpick{transform:none}}
 `;
   root.NexusViewsMake = { big, neutral, stage, beside, ARRANGE, open, step, panel, wire, shuffle, poster, posterOf, patch, tweak, TABS };
 })(globalThis);

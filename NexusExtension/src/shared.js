@@ -35,6 +35,9 @@
     }
     // A whole assignment page with its grading line and no grade: the grade shown before has been taken back.
     if (item.gradeRemoved && !item.grade) delete merged.grade;
+    // Seen to happen: the drop box was empty the last time Nexus looked, and now there is something in it. Only that is news (progress.js).
+    if (old && old.submission === 'missing' && (item.submission === 'submitted' || item.submission === 'late')) merged.handedAt = now;
+    else if (item.submission === 'missing') delete merged.handedAt;
     if (item.submission) { merged.submissionAt = now; delete merged.submissionUnseen; }
     // A whole page with no drop box and no hand-in. An empty box seen earlier no longer says anything; a hand-in seen
     // earlier is kept, and marked as no longer shown, because a missing part of a page is not proof it was withdrawn.

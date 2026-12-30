@@ -16,6 +16,13 @@
       if (!ID.test(String(id))) return;
       if (on) d.starred[id] = d.starred[id] || Date.now(); else delete d.starred[id];
     },
+    /** A task of the student's own: made, changed (only what is given), ticked, or deleted with `gone`. */
+    setTask(d, { id, patch, gone }) {
+      if (!/^t[\w-]{1,39}$/.test(String(id))) return;
+      if (gone) { delete d.tasks[id]; return; }
+      if (!U.isObject(patch) || (!d.tasks[id] && Object.keys(d.tasks).length >= root.NexusStore.LIMITS.tasks)) return;
+      const next = root.NexusStore.task({ at: Date.now(), ...d.tasks[id], ...patch }); if (next) d.tasks[id] = next;
+    },
     setNote(d, { key, text }) {
       if (!itemKey(key)) return;
       const t = String(text ?? '').slice(0, root.NexusStore.LIMITS.noteChars);
@@ -127,6 +134,7 @@
     clearSims(d) { d.sims = {}; },
     clearCompleted(d) { d.completed = {}; },
     clearStarred(d) { d.starred = {}; },
+    clearTasks(d) { d.tasks = {}; },
     clearAll(d) { Object.assign(d, root.NexusStore.emptyData()); },
     recordChanges(d, { found }) { if (Array.isArray(found)) d.gradeChanges = root.NexusInsights.record(d.gradeChanges, found); },
     /** Moves what you made about an item to the id it has now. Never writes over something already there. */

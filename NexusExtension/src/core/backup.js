@@ -78,7 +78,7 @@
   }
 
   const size = (v) => (Array.isArray(v) ? v.length : U.isObject(v) ? Object.keys(v).length : 0);
-  const COUNTED = ['gradeHistory', 'gradeChanges', 'setAside', 'notes', 'bookmarks', 'completed', 'starred', 'courses', 'sims', 'gradeConfig', 'gpaCourses', 'officialGrades'];
+  const COUNTED = ['gradeHistory', 'gradeChanges', 'setAside', 'notes', 'bookmarks', 'completed', 'starred', 'tasks', 'courses', 'sims', 'gradeConfig', 'gpaCourses', 'officialGrades'];
   const countsOf = (d) => Object.fromEntries(COUNTED.map((f) => [f, f === 'setAside' ? (Array.isArray(d && d.setAside) ? d.setAside : []).reduce((n, g) => n + size(g && g.history), 0) : size(d && d[f])]));
 
   const background = (v) => (typeof v === 'string' && v.length <= 1_500_000 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : null);
@@ -145,7 +145,7 @@
     out.gradeHistory = byTime(union(mine.gradeHistory, theirs.gradeHistory, historyKey));
     out.gradeChanges = byTime(union(mine.gradeChanges, theirs.gradeChanges, (e) => JSON.stringify([e.c, e.p, e.t, e.n, e.from, e.to, e.at])));
     if (out.gradeHistory.length > HISTORY_MAX || out.gradeChanges.length > CHANGES_MAX) return { why: 'Together there is more grade history than Nexus can keep, so nothing was restored. Nothing was removed.' };
-    for (const f of ['completed', 'starred', 'courses', 'sims', 'official', 'gradeConfig', 'seenGrades', 'reportLinks']) out[f] = table(mine[f], theirs[f], prefer);
+    for (const f of ['completed', 'starred', 'tasks', 'courses', 'sims', 'official', 'gradeConfig', 'seenGrades', 'reportLinks']) out[f] = table(mine[f], theirs[f], prefer);
     // The backup's artwork wins: a fresh profile has only just picked its own.
     out.art = { ...mine.art, ...theirs.art };
     // A scenario is one of a list per course: both sides' scenarios stay.
@@ -175,7 +175,7 @@
     out.shared = mine.shared;
     const data = store().sanitizeData(out);
     // Nothing that was here may be pushed out by a limit.
-    for (const f of ['notes', 'bookmarks', 'completed', 'starred', 'gradeHistory', 'gradeChanges', 'courses', 'gpaCourses']) if (size(data[f]) < size(mine[f])) return { why: 'Together there are more records than Nexus can keep, so nothing was restored.' };
+    for (const f of ['notes', 'bookmarks', 'completed', 'starred', 'tasks', 'gradeHistory', 'gradeChanges', 'courses', 'gpaCourses']) if (size(data[f]) < size(mine[f])) return { why: 'Together there are more records than Nexus can keep, so nothing was restored.' };
     return { data };
   }
 

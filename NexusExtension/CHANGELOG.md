@@ -2,6 +2,21 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## 1.5.0, build of 2026-12-30: progress, tasks, Studio only (private beta, not released)
+
+PACKAGE
+
+The number stays 1.5.0 until the owner approves a public release (`docs/versioning.md`); date and commit tell builds apart, and Settings, About shows them.
+1.5.0 is newer than 1.7.0. The numbers were counted again in `40842d6`, without any other change; that commit has no package of its own.
+
+- **Progress on Home:** a ring for each class, one inside the other, with percent and count in the middle; circle, half or off; a week, two weeks or a month, and the arrows go to other periods. The look follows BetterCampus at the owner's
+  wish (2026-12-30); code, icons and drawing are ours. Schoology's hand-ins and the student's own marks both count and are told apart when pointed at. Work Schoology calls Missing never counts as done, whatever was ticked.
+- **Confetti**, a switch of its own: a little for one thing, more when a period is finished. Only when work is ticked here, or when Nexus saw a drop box empty before and filled after. Not on a refresh, a first reading, a sync, an Undo or a second tick. None with reduced motion.
+- **To-do list:** cards with the class's color, groups that fold, a Done tab. **Add task:** the student's own tasks, with class, day and time; new stored data (`tasks`), in the backup and restore. They stay in this browser: Desk and Mobile do not know them yet.
+- **The right column is made of parts** that stand, move and hide alone: Progress, To-do list, Upcoming deadlines (7 or 14 days, strip or list), Grades, Recent feedback, GPA. Recent feedback shows new grades and corrections; Nexus does not read teachers' written comments.
+- **Customize opens Studio**, everywhere; the drawer is gone. Leaving goes back to the page it was opened from.
+- **Cover collections:** choosing one seemed to do nothing when every class had a cover of its own (older versions had stored automatic covers as if chosen). Covers now says so and offers to use the collection for every class, with a way back. An uploaded picture that is replaced is kept under Your pictures; before, its file was deleted.
+
 ## 1.7.0, 2026-12-30 (manifest 1.12.0), beta package for private testing, not released
 
 Package: `beta-builds/Nexus-Extension-1.7.0-beta.zip` from commit `eda002b`, 11,231,418 bytes,

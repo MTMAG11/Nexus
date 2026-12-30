@@ -10,6 +10,9 @@
   version.py build "note"   the next native build number, for a build that is tried on a device or handed to somebody; writes the files
   version.py get NAME       extension | manifest | desk | mobile | marketing | build | zip   (for scripts)
 
+`extension.hold` pins the extension: until the owner approves a public release every build is that number, and builds are told apart by commit and by the
+dated folder their package is kept in (NexusExtension/scripts/archive.sh). Take `hold` out only with that approval.
+
 Public numbers have two to four parts: 1.x, 1.x.x (feature), 1.x.x.x (small public update). Not every platform takes four:
   Chrome manifest "version"         1-4 integers up to 65535: the public number itself. It had one of its own, always ahead, until the restart of 2026-12-30.
   Apple CFBundleShortVersionString  at most three, so the first three; the build number carries the fourth (1.5.0.1 is 1.5.0, a higher build).
@@ -46,6 +49,8 @@ def problems():
     if 'manifest' in e: p.append('the extension has one number: remove extension.manifest')
     man, build = e['public'], n['build']
     if not re.fullmatch(r'\d+(\.\d+){0,3}', man) or any(int(x) > 65535 for x in man.split('.')): p.append('manifest version %r is not valid for Chrome' % man)
+    if e.get('hold') and e['public'] != e['hold']: p.append('the extension stays %s until the owner approves a public release (extension.hold, docs/versioning.md); it says %s' % (e['hold'], e['public']))
+    if e['stage'] == 'development' and not e.get('hold'): p.append('extension.hold is missing: an unreleased extension keeps one number')
     if tup(e['public']) <= tup(last['ecosystem']): p.append('extension version %s must be above the last release (%s)' % (e['public'], last['ecosystem']))
     if tup(n['mobile']) > tup(n['target']): p.append('mobile %s is past the native target %s' % (n['mobile'], n['target']))
     if n['stage'] == 'release' and n['mobile'] != n['target']: p.append('a native release has one number: mobile is %s, the target %s' % (n['mobile'], n['target']))

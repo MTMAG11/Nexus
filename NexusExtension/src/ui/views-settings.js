@@ -52,7 +52,7 @@
       h('span', { class: 'tx' }, h('b', {}, name), h('small', {}, line)), h('input', { type: 'checkbox', class: 'switch', checked: on, on: { change: (e) => change(e.target.checked) } }));
     const card = (title, note, on, total, rows) => h('div', { class: 'panel' }, h('div', { class: 'sechead' }, h('h2', {}, title), h('span', { class: 'count' }, `${on} of ${total} on`)), h('p', { class: 'small muted' }, note), rows);
     return h('div', { class: 'stack' },
-      h('div', { class: 'panel' }, h('div', { class: 'sechead' }, h('h2', {}, 'Home'), h('span', { class: 'acts' }, k.btn('Open Studio', () => root.NexusViewsMake.open(ctx, 'layout', '', true), { kind: 'quiet', title: 'The same, with your page beside it' }))),
+      h('div', { class: 'panel' }, h('div', { class: 'sechead' }, h('h2', {}, 'Home'), h('span', { class: 'acts' }, k.btn('Open Studio', () => root.NexusViewsMake.open(ctx, 'layout'), { kind: 'quiet', title: 'The same, with your page beside it' }))),
         root.NexusViewsParts.homeList(k, s, (p) => ctx.act.settings(p), { open: ctx.ui.partOpen, onOpen: (id) => { ctx.ui.partOpen = id; ctx.act.rerender(); } }),
         S.homeNow(s) === 'recommended' ? null : h('div', { class: 'row' }, k.btn('Back to the recommended Home', () => { const was = s.dashboard; ctx.act.settings({ dashboard: S.homePatch(s, 'recommended') }); ctx.act.toast('Your Home is back to the recommended one.', ['Undo', () => ctx.act.settings({ dashboard: was })]); }, { kind: 'quiet flush' }))),
       h('div', { class: 'panel' }, h('div', { class: 'sechead' }, h('h2', {}, 'Side bar')), root.NexusViewsParts.navList(k, s, (p) => ctx.act.settings(p)), h('div', { class: 'ptopts' }, root.NexusViewsParts.navOptions(k, s, (p) => ctx.act.settings(p)))),
@@ -79,10 +79,13 @@
 
   const manifest = () => ((root.chrome && chrome.runtime && chrome.runtime.getManifest) ? chrome.runtime.getManifest() : {});
   const versionName = () => manifest().version_name || manifest().version || '';
+  const BUILD = '';      // date and commit, written into the package by scripts/package.sh: the number stays the same from build to build
+  /** What the student has seen of What's new: the number, and the date of its newest entry. */
+  const newsId = () => (versionName() ? versionName() + (CHANGES[0][2] ? '-' + CHANGES[0][2] : '') : '');
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
-    ['1.5.0', ['Version numbers start again at 1.5.0 for the wider beta. This is newer than 1.7.0, and everything you saved is still here.']],
+    ['1.5.0, December 30, 2026', ['Home shows your progress: a ring for each class, for a week, two weeks or a month, with confetti when you finish something. Turn either off with the ⋯ beside it.', 'The to-do list has cards, a Done tab and Add task, for things that are not on Schoology.', 'Customize always opens Studio. Choosing a cover collection now offers to use it for every class, and keeps the pictures you uploaded.', 'Version numbers start again at 1.5.0 for the beta. This is newer than 1.7.0, and everything you saved is still here.'], '2026-12-30'],
     ['1.7.0 (earlier beta)', ['Finished something? Press the circle beside it. It leaves the list, the next thing moves up, and Undo waits in the message. This is your own mark: nothing is sent to Schoology.', 'Studio has more room: themes fill the whole column, their descriptions can be read, and collections are chosen from a list. Saving, sharing and your earlier looks are under Save or share.', 'Point at any part of your page while customizing and it says what it is. Press it to change it.', 'Past work that Schoology never confirmed can be marked done all at once, in Assignments under Check status.']],
     ['1.6.1 (earlier beta)', ['The side bar no longer covers Studio, or lies in front of a dialog.']],
     ['1.6.0 (earlier beta)', ['Home is yours to arrange. The ⋯ beside each part moves it, hides it or changes what it shows. Start again from Recommended, Simple or Planner whenever you like.', 'The side bar holds the places you use, in your order. The rest wait under More.', 'Studio: press Customize, then Studio, for your whole page beside every theme, color, font and layout, with before and after. Your last looks are kept there.', 'Nothing of yours has changed: your theme, covers, layout and grades are as you left them.']],
@@ -176,11 +179,11 @@
 
   /** A small dismissible notice after an update. Never shown during the welcome tour or to someone who has seen it. */
   function whatsNew(ctx, k) {
-    const v = versionName();
+    const v = newsId();
     if (!v || !ctx.settings.onboarded || ctx.settings.seenVersion === v) return null;
     const { h, btn } = k; const first = CHANGES[0];
     return h('div', { class: 'newline', role: 'region', 'aria-label': 'What is new' },
-      h('span', {}, h('strong', {}, 'Nexus ' + v + ' — what’s new: '), first[1][0]),
+      h('span', {}, h('strong', {}, 'What’s new in Nexus: '), first[1][0]),
       btn('See everything', () => { ctx.act.settings({ seenVersion: v }); ctx.act.go('settings', { tab: 'about' }); }, { kind: 'quiet' }),
       btn('Dismiss', () => ctx.act.settings({ seenVersion: v }), { kind: 'quiet' }));
   }
@@ -190,7 +193,7 @@
     const m = manifest(); const s = ctx.settings;
     const chromeVer = (/Chrome\/([\d.]+)/.exec((ctx.doc.defaultView.navigator || {}).userAgent || '') || [])[1] || 'unknown';
     const builtin = T.BUILTIN.some((t) => t.id === s.themeId) || s.themeId === 'system';
-    return ['Nexus Extension ' + (m.version_name || m.version || ''), 'Chrome ' + chromeVer, 'Mode: ' + s.mode, 'Theme: ' + (builtin ? s.themeId : 'custom'),
+    return ['Nexus Extension ' + (m.version_name || m.version || '') + ' (' + (BUILD || 'from source') + ')', 'Chrome ' + chromeVer, 'Mode: ' + s.mode, 'Theme: ' + (builtin ? s.themeId : 'custom'),
       'On: ' + S.FEATURES.filter((f) => s.features[f]).join(', '), 'Pictures from the internet: ' + (s.images.remote ? 'allowed' : 'off') + '; animation: ' + s.images.animate + '; covers: ' + s.images.covers,
       'Page: rounded ' + s.page.rounded + ', zoom ' + s.page.zoom, 'Welcome tour finished: ' + s.onboarded, ...syncDiagnostics(ctx)].join('\n');
   }
@@ -288,7 +291,7 @@
       say(`Backup saved to your downloads. Keep it somewhere safe: it holds your private notes and grades.${r.others && !everyone.checked ? ` ${r.others} other account saved in this browser is not in it.` : ''}`);
       return r;
     };
-    const names = { setAside: 'set-aside history readings', gradeHistory: 'grade history readings', gradeChanges: 'recorded grade changes', notes: 'notes', bookmarks: 'bookmarks', completed: 'completion marks', starred: 'prioritized assignments', courses: 'customised courses', sims: 'courses with what-ifs', gradeConfig: 'courses with grade setups', gpaCourses: 'GPA entries', officialGrades: 'entered official grades' };
+    const names = { setAside: 'set-aside history readings', gradeHistory: 'grade history readings', gradeChanges: 'recorded grade changes', notes: 'notes', bookmarks: 'bookmarks', completed: 'completion marks', tasks: 'tasks of your own', starred: 'prioritized assignments', courses: 'customised courses', sims: 'courses with what-ifs', gradeConfig: 'courses with grade setups', gpaCourses: 'GPA entries', officialGrades: 'entered official grades' };
     const show = (text, s) => {
       const withSettings = h('input', { type: 'checkbox', checked: true });
       const prefer = h('select', { 'aria-label': 'Where this device and the backup differ' }, h('option', { value: 'here' }, 'keep what is on this device'), h('option', { value: 'file' }, 'use what is in the backup'));
@@ -333,7 +336,7 @@
   function data(ctx, k) {
     const { h, btn } = k; const d = ctx.data;
     const counts = [['Assignments collected from Schoology', Object.keys(ctx.items).length, null], ['Courses collected', ctx.courses.length, null], ['Notes', Object.keys(d.notes).length, 'clearNotes'],
-      ['Bookmarks', d.bookmarks.length, 'clearBookmarks'], ['Assignments marked done by me', Object.keys(d.completed).length, 'clearCompleted'], ['Prioritized assignments', Object.keys(d.starred).length, 'clearStarred'], ['What-if scenarios', Object.values(d.sims).reduce((n, l) => n + l.length, 0), 'clearSims'],
+      ['Bookmarks', d.bookmarks.length, 'clearBookmarks'], ['Assignments marked done by me', Object.keys(d.completed).length, 'clearCompleted'], ['Prioritized assignments', Object.keys(d.starred).length, 'clearStarred'], ['My own tasks', Object.keys(d.tasks).length, 'clearTasks'], ['What-if scenarios', Object.values(d.sims).reduce((n, l) => n + l.length, 0), 'clearSims'],
       ['Remembered grade changes', d.history.length, 'clearHistory'], ['Recent searches and pages', d.searches.length + d.recent.length, 'clearSearches']];
     const bytes = h('span', {}, '…');
     const mb = (n) => (n / 1048576).toFixed(2) + ' MB';
@@ -509,7 +512,7 @@
   function settings(ctx, params) {
     const k = make(ctx.doc); const { h, tabs } = k;
     const tab = (params && params.tab) || 'appearance';
-    const panes = { workspace, schedule: (c, kk) => root.NexusViewsSchedule.pane(c, kk), general, appearance: (c, kk) => kk.h('div', { class: 'stack' }, kk.h('div', { class: 'card studiocall' }, kk.h('div', {}, kk.h('h2', {}, 'Customize'), kk.h('p', { class: 'small muted' }, 'Themes, colors, fonts, covers, layout and the side bar, tried on your own page.')), kk.btn('Open Studio', () => { c.ui.studio = null; c.act.go('home', { make: 'studio' }); }, { kind: 'primary' })), root.NexusViewsLibrary.page(c, kk), togetherCard(c, kk), kk.h('details', { class: 'card advanced', open: c.ui.advanced ? true : null, on: { toggle: (e) => { if (e.target.classList.contains('advanced')) c.ui.advanced = e.target.open; } } }, kk.h('summary', {}, kk.h('h2', {}, 'Fine-tune')), kk.h('div', { class: 'stack' }, root.NexusViewsStudio.studio(c, kk), homeCard(c, kk), navCard(c, kk), cards(c, kk), pictures(c, kk), scheduleCard(c, kk)))), data, desk: (c, kk) => desk(c, kk), about };
+    const panes = { workspace, schedule: (c, kk) => root.NexusViewsSchedule.pane(c, kk), general, appearance: (c, kk) => kk.h('div', { class: 'stack' }, kk.h('div', { class: 'card studiocall' }, kk.h('div', {}, kk.h('h2', {}, 'Customize'), kk.h('p', { class: 'small muted' }, 'Themes, colors, fonts, covers, layout and the side bar, tried on your own page.')), kk.btn('Open Studio', () => { root.NexusViewsMake.open(c); }, { kind: 'primary' })), root.NexusViewsLibrary.page(c, kk), togetherCard(c, kk), kk.h('details', { class: 'card advanced', open: c.ui.advanced ? true : null, on: { toggle: (e) => { if (e.target.classList.contains('advanced')) c.ui.advanced = e.target.open; } } }, kk.h('summary', {}, kk.h('h2', {}, 'Fine-tune')), kk.h('div', { class: 'stack' }, root.NexusViewsStudio.studio(c, kk), homeCard(c, kk), navCard(c, kk), cards(c, kk), pictures(c, kk), scheduleCard(c, kk)))), data, desk: (c, kk) => desk(c, kk), about };
     return h('div', { class: 'stack settings' }, h('div', { class: 'head' }, h('h1', {}, 'Settings')),
       tabs([['appearance', 'Appearance'], ['workspace', 'Workspace'], ['schedule', 'School schedule'], ['general', 'General'], ['data', 'Data and privacy'], ['desk', 'Nexus Desk'], ['about', 'About']], tab, (t) => ctx.act.go('settings', { tab: t }), 'Settings sections'),
       h('div', {}, panes[tab](ctx, k)),
@@ -596,7 +599,7 @@
     return h('div', { class: 'stack' },
       h('div', { class: 'card stack' }, h('h2', {}, 'Troubleshooting', k.help('Copies extension and browser versions, enabled features, and counts of read/missed items. Contains no names, grades, notes, account ids or web addresses, and sends nothing.')),
         h('div', { class: 'row' }, k.btn('Copy diagnostic information', async () => { try { await ctx.doc.defaultView.navigator.clipboard.writeText(diagnostics(ctx)); diag.textContent = 'Copied. Check it, then paste it where you are reporting the problem.'; } catch (_) { diag.textContent = diagnostics(ctx); } })), diag),
-      h('div', { class: 'card stack' }, h('h2', {}, 'Nexus Extension ' + (m.version_name || m.version || '')),
+      h('div', { class: 'card stack' }, h('h2', {}, 'Nexus Extension ' + (m.version_name || m.version || '')), h('p', { class: 'small muted' }, BUILD ? 'Private beta, build ' + BUILD : 'Private beta, run from source'),
         h('p', { class: 'small muted' }, 'Independent of Nexus Desk · Not affiliated with or endorsed by Schoology or PowerSchool.'),
         h('h3', {}, 'Known limits'), h('ul', { class: 'bullets small muted' },
           h('li', {}, 'It only knows what Schoology has shown it; unseen courses and scores are not searched or counted.'),
@@ -624,18 +627,6 @@
       nav.layout === 'hidden' ? h('p', { class: 'small muted' }, 'A Menu button stays in the corner and opens everything.') : null);
   }
   const MOTION = [['system', 'Always'], ['hover', 'On hover'], ['never', 'Still']];
-  /** On one of Schoology's own pages there is no Home to try things on: the look, the themes, the size, and the way to Customize. */
-  function lookPanel(ctx, k, more) {
-    const { h, chip } = k, s = ctx.settings, set = (patch) => ctx.act.settings(patch);
-    const seg = (label, items, now, pick) => h('div', { class: 'seg', role: 'group', 'aria-label': label }, items.map(([v, t]) => chip(t, now === v, () => pick(v))));
-    return h('div', { class: 'stack lookpanel', role: 'dialog', 'aria-label': 'Appearance' },
-      h('div', { class: 'row between' }, h('h2', {}, 'Appearance'), more ? more.close : null),
-      seg('Look on Schoology', S.MODES.map((m) => [m, MODE_INFO[m][0]]), s.mode, (mode) => set({ mode })),
-      root.NexusViewsLibrary.quickThemes(ctx, k, (themeId) => set({ themeId })),
-      s.mode === 'classic' ? null : h('div', { class: 'lkline' }, h('span', { 'aria-hidden': 'true' }, 'Page size'), seg('Page size', [0.9, 1, 1.1, 1.2].map((z) => [z, Math.round(z * 100) + '%']), s.page.zoom, (zoom) => set({ page: { zoom } }))),
-      more ? more.link : null);
-  }
-
   const FIRST_LOOKS = ['popup', 'nocturne', 'marbled', 'system', 'after-hours', 'hanami', 'sky-islands', 'hearth', 'northern-lake', 'paper', 'mixtape', 'terminal'];
   /** What someone new starts with, unless they had already picked a theme. */
   const firstLook = (ctx) => (ctx.settings.themeId === 'system' ? { themeId: ctx.prefersDark ? 'nocturne' : 'popup' } : {});
@@ -671,7 +662,7 @@
     const k = make(ctx.doc); const { h, btn } = k;
     const step = Math.min(Math.max(ctx.settings.onboardingStep || 0, 0), STEPS - 1), f = ctx.settings.features, yes = U.agreed(ctx.settings);
     const go = (n) => ctx.act.settings({ onboardingStep: n });
-    const finish = () => ctx.act.settings({ onboarded: true, onboardingStep: 0, seenVersion: versionName() });
+    const finish = () => ctx.act.settings({ onboarded: true, onboardingStep: 0, seenVersion: newsId() });
     const theme = T.resolve(ctx.settings, ctx.prefersDark), art = Object.values(root.NexusWorlds.dress(theme, ['a']))[0];
     const row = (title, words, on, change) => h('label', { class: 'wopt' }, h('span', {}, h('b', {}, title), h('span', { class: 'small muted' }, words)), h('input', { type: 'checkbox', class: 'switch', checked: on, on: { change: (e) => change(e.target.checked) } }));
     const pages = [
@@ -699,5 +690,5 @@
               step === 0 && !yes ? btn('Agree and continue', () => agree(ctx, { onboardingStep: 1, ...firstLook(ctx), features: { gradeHistory: true } }), { kind: 'primary' }) : step < STEPS - 1 ? btn('Next', () => go(step + 1), { kind: 'primary' }) : btn('Finish', finish, { kind: 'primary' }))))));
   }
 
-  root.NexusViewsSettings = { settings, onboarding, clashNote, askToRead, lookPanel, MODE_INFO, whatsNew, diagnostics, CHANGES, version: versionName };
+  root.NexusViewsSettings = { settings, onboarding, clashNote, askToRead, MODE_INFO, whatsNew, diagnostics, CHANGES, version: versionName, newsId };
 })(globalThis);

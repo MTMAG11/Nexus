@@ -73,11 +73,11 @@
     const tweaks = { ...ctx.settings.themeTweaks };
     if (st.tweaks) { const kept = T().tweaks(st.tweaks); if (Object.keys(kept).length) tweaks[id] = kept; else delete tweaks[id]; }
     const overrides = overridesFor(ctx, st.themeId), covers = st.covers ? root.NexusViewsLibrary.dress(ctx, current(ctx)) : {};
-    const picks = Object.entries(st.picks || {}).map(([id, art]) => [id, art, ctx.courseViews.find((c) => c.id === id)]).filter((x) => x[2] && (x[2].coverRef || '') !== (x[1] ? 'lib:' + x[1] : ''));
+    const picks = Object.entries(st.picks || {}).map(([id, art]) => [id, art, ctx.courseViews.find((c) => c.id === id)]).filter((x) => x[2] && (x[2].coverRef || '') !== (!x[1] || /^asset:/.test(x[1]) ? x[1] : 'lib:' + x[1]));
     ctx.ui.studio = null;
     await ctx.act.settings({ ...patch, themeId: st.themeId, themeTweaks: tweaks, overrides, looks: earlier(ctx) });
     for (const [course, art] of Object.entries(covers)) await ctx.act.cover(course, { kind: 'library', id: art });
-    for (const [id, art] of picks) await ctx.act.cover(id, art ? { kind: 'library', id: art } : { kind: 'clear' });
+    for (const [id, art] of picks) await ctx.act.cover(id, /^asset:/.test(art) ? { kind: 'picture', id: art.slice(6), style: {} } : art ? { kind: 'library', id: art, style: {} } : { kind: 'clear', style: {} });      // how the old picture was cropped is not how the new one should be
     ctx.ui.studioUndo.covers = Object.keys(covers); ctx.ui.studioUndo.was = picks.map(([id, , c]) => ({ id, ref: c.coverRef || '', style: c.coverStyle }));
   }
   /** Tries a theme on. Nothing is saved. */

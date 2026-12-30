@@ -1117,3 +1117,11 @@ Prompt: "this is by far the closest we've gotten to what I want. However, it sti
 - **Decided:** collections in a list and not a row of chips; no second completion control; no new artwork, themes or native work.
 - **Checked:** Checked on that commit: the eight page suites (1,828 checks), `audit.py` (1,276 screens, 1,177 controls pressed, 0 findings), eleven real Chrome scripts, upgrades from all 40 earlier betas with a complete backup restored into a clean profile, 0 failures. Not checked: the Desk scripts, a real school's page, the owner's own Chrome and data.
 - **Not checked:** the owner's own Chrome and data, a real school's page, the Desk scripts.
+
+### 2026-12-30, Extension 1.5.0 again: the number held; progress, tasks, Studio only   (agent: Claude Code, Claude Opus 5.6)
+Prompts (shortened): "Reset both the internal and public extension version to 1.5.0 [...]"; "[...] every Nexus Extension update must remain version 1.5.0 [...] Add assignment completion progress [...] Fix course cover switching [...]"; "clicking Customize anywhere in Nexus should take the user directly into the full Studio interface"; then, on seeing the first ring: "oh fuck no copy the exact style of better campus, that looks nothing like it"
+- **Made:** what `NexusExtension/CHANGELOG.md` lists for this build.
+- **The first ring was thrown away:** one ring cut into classes, a design of our own as the brief had asked. The owner wanted BetterCampus's: rebuilt from its public demo and film, by eye, with own code. Left out: streak (excluded by the owner before), their calendar sync button, the announcements tab (Nexus reads no announcements).
+- **Lower number:** Chrome takes it with Reload; the upgrade battery to the reset build passed from all 41 earlier packages, with a real Reload besides.
+- **Artwork:** researched, nothing downloaded: `artwork-sources.md`.
+CHECKED

@@ -122,12 +122,7 @@
 .nx .seg{display:flex;background:var(--nx-line);border-radius:calc(var(--r) + 2px);padding:2px;gap:0;margin-top:4px}
 .nx .seg .chip{flex:1;border:0;background:none;text-align:center;border-radius:var(--r);padding:6px 10px;white-space:nowrap}
 .nx .seg .chip,.nx .seg button:not([aria-pressed=true]):not([aria-selected=true]){color:color-mix(in srgb,var(--nx-text-muted) 78%,var(--nx-text))}.nx .seg .chip[aria-pressed=true]{background:var(--nx-bg);color:var(--nx-text);box-shadow:0 1px 3px rgba(0,0,0,.14)}
-.nx .lookpanel{gap:12px}.nx .lookpanel h2{margin:0}
-.nx .lkline{display:grid;grid-template-columns:86px minmax(0,1fr);align-items:center;gap:4px 10px}.nx .lkline>span{font-size:.88em;color:var(--nx-text-muted)}.nx .lkline .seg{margin:0}
-.nx .lkline .seg .chip{padding:5px 4px;font-size:.88em}.nx .lkline .swatches{margin:0;gap:7px}.nx .lkline .swatch-btn{width:22px;height:22px}
-.nx .lkchecks{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.92em}
 .nx .list a{text-decoration:none}.nx .list a:hover{text-decoration:underline}
-.nx .lookpop{position:fixed;z-index:2147483300;width:min(410px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;background:var(--nx-surface);color:var(--nx-text);border:1px solid var(--nx-border);border-radius:calc(var(--rl) + 4px);padding:16px;box-shadow:0 18px 50px rgba(0,0,0,.32)}
 .nx .themedots{display:flex;gap:8px;flex-wrap:wrap;padding-top:6px}
 .nx .themedot{width:26px;height:26px;border-radius:50%;border:2px solid var(--nx-border);cursor:pointer;padding:0;position:relative;overflow:hidden}
 .nx .themedot[aria-pressed=true]{outline:2px solid var(--nx-accent);outline-offset:2px}
@@ -692,7 +687,7 @@
 @media (max-width:760px){.nx[data-nx-schedule=blocks] .dayline .blk{padding:9px 12px 9px 15px}.nx[data-nx-schedule=blocks] .dayline .blk::before{width:4px;height:auto}}
 `;
 
-  const ALL = () => CSS + ((root.NexusSkins && root.NexusSkins.CSS) || '') + CHOICES + ((root.NexusStudioStyles) || '') + ((root.NexusLibraryStyles) || '') + ((root.NexusPartsStyles) || '') + ((root.NexusMakeStyles) || '');
+  const ALL = () => CSS + ((root.NexusSkins && root.NexusSkins.CSS) || '') + CHOICES + ((root.NexusStudioStyles) || '') + ((root.NexusLibraryStyles) || '') + ((root.NexusPartsStyles) || '') + ((root.NexusProgressStyles) || '') + ((root.NexusMakeStyles) || '');
 
   /** One sheet for every panel of a page. It grows when the screens' own styles have arrived (see `load` in page.js). */
   const sheets = new WeakMap();

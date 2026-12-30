@@ -7,13 +7,19 @@
 
   const SCHEMA = 2;   // 2: course pictures live in separate asset keys (see images.js)
   const K = { schema: 'nx:schema', settings: 'nx:settings', scope: 'nx:scope', bg: 'nx:bg', look: 'nx:look', replica: 'nx:replica', data: (scope) => 'nx:data:' + scope, asset: (scope, id) => 'nx:img:' + scope + ':' + id, assetPrefix: (scope) => 'nx:img:' + scope + ':', grades: (scope) => 'nx:grades:' + scope };
-  const LIMITS = { noteChars: 5000, notes: 1500, bookmarks: 600, history: 600, recent: 30, searches: 10, sims: 30 };
+  const LIMITS = { noteChars: 5000, notes: 1500, bookmarks: 600, history: 600, recent: 30, searches: 10, sims: 30, tasks: 1000 };
 
-  const emptyData = () => ({ v: 1, notes: {}, bookmarks: [], completed: {}, starred: {}, courses: {}, art: {}, pictures: [], sims: {}, official: {}, gradeConfig: {}, gpaCourses: [], officialGrades: {}, reportLinks: {}, schedule: null, shared: { linked: false, confirmed: false, values: {} }, gradeHistory: [], gradeChanges: [], setAside: [], gpaConfig: null, history: [], recent: [], searches: [], seenGrades: {} });
+  const emptyData = () => ({ v: 1, notes: {}, bookmarks: [], completed: {}, starred: {}, tasks: {}, courses: {}, art: {}, pictures: [], sims: {}, official: {}, gradeConfig: {}, gpaCourses: [], officialGrades: {}, reportLinks: {}, schedule: null, shared: { linked: false, confirmed: false, values: {} }, gradeHistory: [], gradeChanges: [], setAside: [], gpaConfig: null, history: [], recent: [], searches: [], seenGrades: {} });
 
 
   const ID_RE = /^[\w-]{1,40}$/;
   const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+  /** One of the student's own tasks as it may be kept, or null. */
+  function task(v) {
+    const title = U.isObject(v) ? str(v.title, 200).trim() : ''; if (!title) return null;
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(v.date) ? v.date : '';
+    return { title, date, time: date && /^([01]\d|2[0-3]):[0-5]\d$/.test(v.time) ? v.time : '', courseId: ID_RE.test(String(v.courseId || '')) ? String(v.courseId) : '', at: U.num(v.at) || 0, doneAt: U.num(v.doneAt) || 0 };
+  }
   const numOr = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 
   function sanitizeGradeConfig(c) {
@@ -64,6 +70,8 @@
       .slice(0, LIMITS.bookmarks).map((b) => ({ id: typeof b.id === 'string' ? b.id.slice(0, 40) : U.uid('b'), key: typeof b.key === 'string' ? b.key.slice(0, 80) : '',
         title: b.title.slice(0, 200), url: String(b.url).slice(0, 2000), courseId: typeof b.courseId === 'string' ? b.courseId.slice(0, 40) : '', label: typeof b.label === 'string' ? b.label.slice(0, 40) : '', at: U.num(b.at, 0) }));
     if (U.isObject(s.completed)) for (const [k, v] of Object.entries(s.completed)) if (/^[\w-]{1,40}$/.test(k) && U.num(v) !== null) d.completed[k] = v;
+    // The student's own tasks. They are not assignments, and Schoology knows nothing of them.
+    if (U.isObject(s.tasks)) for (const [k, v] of Object.entries(s.tasks).slice(0, LIMITS.tasks)) { const t = task(v); if (/^t[\w-]{1,39}$/.test(k) && t) d.tasks[k] = t; }
     if (U.isObject(s.starred)) for (const [k, v] of Object.entries(s.starred)) if (/^[\w-]{1,40}$/.test(k) && U.num(v) !== null) d.starred[k] = v;      // prioritized, and since when
     if (U.isObject(s.courses)) for (const [id, c] of Object.entries(s.courses)) {
       if (!/^[\w-]{1,40}$/.test(id) || !U.isObject(c)) continue;
@@ -185,7 +193,7 @@
         newKey = K.asset(scope, id);
         const keys = Object.keys(await area.get(null)).filter((k) => k.startsWith(K.assetPrefix(scope)));
         if (!keys.includes(newKey)) {
-          const others = new Set([...Object.entries(d.courses).filter(([k]) => k !== courseId).map(([, c]) => c.cover), ...d.pictures.map((p) => 'asset:' + p.id)]);
+          const others = new Set([...Object.entries(d.courses).filter(([k]) => k !== courseId || change.keep).map(([, c]) => c.cover), ...d.pictures.map((p) => 'asset:' + p.id)]);
           const stored = keys.length ? await area.get(keys) : {};
           let used = 0;
           for (const k of keys) if (others.has('asset:' + k.slice(K.assetPrefix(scope).length))) used += (stored[k] || '').length;
@@ -199,6 +207,12 @@
         }
         cover = 'asset:' + id;
       } else throw new Error('Unknown change.');
+      // A picture of the student's own that leaves its class is kept among Your pictures. Only Delete there removes one.
+      const left = /^asset:/.test(before) && cover !== before && change.keep ? before.slice(6) : '';
+      if (left && !d.pictures.some((p) => p.id === left) && !Object.entries(d.courses).some(([k, x]) => k !== courseId && x.cover === before)) {
+        if (d.pictures.length >= PICTURES) throw new Error('You already keep ' + PICTURES + ' pictures, so the one on this class would have been lost. Delete one under Your pictures first.');
+        d.pictures.unshift({ id: left, name: 'Earlier cover', at: Date.now() });
+      }
       const c = d.courses[courseId] || { nickname: '', color: '', icon: '', pinned: false, hidden: false, order: null, cover: '', coverStyle: I.sanitizeStyle() };
       c.cover = cover;
       if (change.style) c.coverStyle = I.sanitizeStyle(change.style);
@@ -360,7 +374,7 @@
       if (action === 'adopt') {
         const mine = sanitizeData(await get(K.data(scope))), was = sanitizeData(await get(K.data(old)));
         // What this account already has always wins.
-        for (const f of ['notes', 'completed', 'starred', 'courses', 'sims', 'official', 'gradeConfig', 'officialGrades', 'seenGrades']) mine[f] = { ...was[f], ...mine[f] };
+        for (const f of ['notes', 'completed', 'starred', 'tasks', 'courses', 'sims', 'official', 'gradeConfig', 'officialGrades', 'seenGrades']) mine[f] = { ...was[f], ...mine[f] };
         const urls = new Set(mine.bookmarks.map((b) => b.url));
         mine.bookmarks = [...mine.bookmarks, ...was.bookmarks.filter((b) => !urls.has(b.url))];
         if (!mine.gpaCourses.length) mine.gpaCourses = was.gpaCourses;
@@ -412,5 +426,5 @@
     return { replica, init, restore, legacy, getAssets, setCover, addPicture, removePicture, putAsset, sweep, assetUsage, getSettings, setSettings, setShare, getLook, absorbLook, enrolLook, getData, mutateData, clearData, getScope, setScope, getBackground, setBackground };
   }
 
-  root.NexusStore = { SCHEMA, KEYS: K, LIMITS, emptyData, sanitizeData, create };
+  root.NexusStore = { task, SCHEMA, KEYS: K, LIMITS, emptyData, sanitizeData, create };
 })(globalThis);

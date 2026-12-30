@@ -4,12 +4,12 @@
   'use strict';
   const S = () => root.NexusSettings;
   const PARTS = {
-    schedule: ['Today’s schedule', 'calendar', 'The school day as one line, once you have a timetable.'], todo: ['To do list', 'assignments', 'Every unfinished assignment, grouped by when it is due.'],
-    week: ['Next 7 days', 'calendar', 'Where the next seven days have deadlines.'], grades: ['Grades at a glance', 'grades', 'Current grades and their direction.'], gpa: ['GPA', 'grades', 'The same numbers as Grades, GPA.'], courses: ['Course cards', 'courses', 'Your courses with their pictures.'],
+    schedule: ['Today’s schedule', 'calendar', 'The school day as one line, once you have a timetable.'], progress: ['Assignment progress', 'check', 'How much of what is due is done, for each class.'], todo: ['To-do list', 'assignments', 'Every unfinished assignment, grouped by when it is due.'],
+    week: ['Upcoming deadlines', 'calendar', 'The days ahead and what is due on them.'], grades: ['Grades', 'grades', 'Current grades and their direction.'], feedback: ['Recent feedback', 'grades', 'New grades and corrections. Teachers’ written comments are not read.'], gpa: ['GPA', 'grades', 'The same numbers as Grades, GPA.'], courses: ['Course cards', 'courses', 'Your courses with their pictures.'],
   };
   const COLUMNS = [[2, 'top', 'Across the top'], [0, 'main', 'Main column'], [1, 'side', 'Side column']];
   /** A part that belongs to a tool which is off is not offered. */
-  const offered = (s, id) => !((id === 'grades' || id === 'gpa') && !s.features.grades);
+  const offered = (s, id) => !((id === 'grades' || id === 'gpa' || id === 'feedback') && !s.features.grades);
 
   // ---------- small controls
   const seg = (k, label, items, on, pick) => k.h('div', { class: 'mkrow' }, k.h('span', { class: 'mklabel' }, label), k.h('div', { class: 'seg', role: 'group', 'aria-label': label }, items.map(([v, t]) => k.chip(t, on === v, () => pick(v)))));
@@ -24,6 +24,14 @@
     if (id === 'head') return [seg(k, 'Under the date', [['friendly', 'A sentence'], ['plain', 'Numbers']], s.voice, (v) => set({ voice: v })),
       s.features.search ? sw(k, 'Search', !d.head.includes('search'), (v) => head('search', v)) : null, s.features.grades ? sw(k, 'Hide grades', !d.head.includes('eye'), (v) => head('eye', v)) : null, sw(k, 'Pause artwork', !d.head.includes('art'), (v) => head('art', v))];
     if (id === 'schedule') return tweak ? [seg(k, 'Drawn as', [['line', 'Lines'], ['blocks', 'Blocks']], root.NexusThemes.choices(theme).schedule, (v) => tweak({ schedule: v }))] : [];
+    if (id === 'progress') {
+      const p = d.progress, put = (x) => set({ dashboard: { progress: { ...p, ...x } } }), V = root.NexusViewsProgress;
+      // Switching confetti on shows it once, so that it can be judged. No work is touched by that.
+      const paper = sw(k, 'Confetti', p.confetti, (v) => { if (v) V.throwPaper(paper, V.middle(paper.querySelector('input')), ['#e4572e', '#f3a712', '#2e86ab', '#4c9f70', '#a0669e']); put({ confetti: v }); });
+      return [seg(k, 'Ring', [['full', 'Circle'], ['half', 'Half'], ['off', 'Off']], p.ring, (v) => put({ ring: v })), seg(k, 'Timeframe', [['week', 'Week'], ['two', '2 weeks'], ['month', 'Month']], p.span, (v) => put({ span: v })),
+        sw(k, 'List the classes', p.classes, (v) => put({ classes: v })), paper, p.confetti && V.quiet() ? k.h('p', { class: 'small muted' }, 'Your computer asks for less motion, so none is shown.') : null];
+    }
+    if (id === 'week') return [seg(k, 'Shown as', [['days', 'Days'], ['list', 'List']], d.soon.as, (v) => set({ dashboard: { soon: { ...d.soon, as: v } } })), seg(k, 'Timeframe', [[7, '7 days'], [14, '14 days']], d.soon.days, (v) => set({ dashboard: { soon: { ...d.soon, days: v } } }))];
     if (id === 'todo') return [seg(k, 'Group by', [['day', 'Day'], ['course', 'Course']], d.todo.by, (v) => todo({ by: v })), seg(k, 'Length', [[6, 'Short'], [14, 'Standard'], [40, 'Long']], d.todo.rows, (v) => todo({ rows: v })),
       sw(k, 'Missing and overdue', d.todo.late, (v) => todo({ late: v })), sw(k, 'Later than this week', d.todo.later, (v) => todo({ later: v })), sw(k, 'Marked done', d.todo.done, (v) => todo({ done: v }))];
     if (id === 'grades') return [seg(k, 'Written as', [['original', 'As posted'], ['percent', '%'], ['letter', 'Letter'], ['both', 'Both']], s.grades.display, (v) => set({ grades: { display: v } })), sw(k, 'Hide all grades', s.grades.hidden, (v) => set({ grades: { hidden: v } }))];
@@ -66,7 +74,7 @@
     if (ctx.ui.make) return null;
     const { h, btn, ico } = k, s = ctx.settings, open = ctx.ui.partMenu === id, name = PARTS[id][0], cols = S().arrangement(s), c = cols.findIndex((x) => x.includes(id)), live = cols[c].filter((x) => offered(s, x) && S().shows(s, x)), i = live.indexOf(id);
     const shut = () => { ctx.ui.partMenu = null; }, move = (how) => ctx.act.settings({ dashboard: S().arrangePatch(s, S().movePanel(s, id, how)) }), go = (icon, text, run, dead) => btn([ico(icon, 15), text], run, { kind: 'quiet', disabled: dead });
-    const hide = () => { shut(); const was = { off: s.dashboard.off, showPeriod: s.dashboard.showPeriod, showGpa: s.dashboard.showGpa }; ctx.act.settings({ dashboard: S().showPanel(s, id, false) }); ctx.act.toast(`${name} is off your Home.`, ['Undo', () => ctx.act.settings({ dashboard: was })]); };
+    const hide = () => { shut(); const was = { off: s.dashboard.off, showPeriod: s.dashboard.showPeriod, showGpa: s.dashboard.showGpa, showFeedback: s.dashboard.showFeedback }; ctx.act.settings({ dashboard: S().showPanel(s, id, false) }); ctx.act.toast(`${name} is off your Home.`, ['Undo', () => ctx.act.settings({ dashboard: was })]); };
     return h('span', { class: 'partmenu' }, h('button', { type: 'button', class: 'btn quiet icon partbtn', 'aria-label': 'Options for ' + name, title: 'Options', 'aria-expanded': String(open), on: { click: () => { ctx.ui.partMenu = open ? null : id; ctx.act.rerender(); } } }, ico('more', 16)),
       open ? h('div', { class: 'partpop', role: 'dialog', 'aria-label': name }, options(k, id, s, (p) => ctx.act.settings(p)),
         h('div', { class: 'partgo' }, go('up', 'Move up', () => move('up'), i <= 0), go('down', 'Move down', () => move('down'), i === live.length - 1), COLUMNS.filter((x) => x[0] !== c).map(([, v, t]) => go('across', { top: 'Move across the top', main: 'Move to the main column', side: 'Move to the side column' }[v], () => move(v))),

@@ -7,15 +7,17 @@
   const MODES = ['classic', 'enhanced', 'redesigned'];
   const FEATURES = ['navigation', 'courseAppearance', 'assignments', 'search', 'bookmarks', 'notes', 'grades', 'gradeHistory', 'notifications', 'desk'];
   const SECTIONS = ['upcoming', 'overdue', 'recentGrades', 'courses', 'bookmarks', 'recent'];
-  const PANELS = ['schedule', 'todo', 'week', 'grades', 'gpa', 'courses'];
+  const PANELS = ['schedule', 'progress', 'todo', 'week', 'grades', 'feedback', 'gpa', 'courses'];
   // Where the panels stand until the student moves one: [wide column, narrow column, across the top].
-  const standard = () => [['courses'], ['todo', 'week', 'grades', 'gpa'], ['schedule']];
+  const standard = () => [['courses'], ['progress', 'todo', 'week', 'grades', 'feedback', 'gpa'], ['schedule']];
   const ARRANGED = { day: standard(), courses: standard() };
   const DESIGN = 16;
   /** The places a student can go. The rest (Home, Settings, Customize, Original) is the way out of every arrangement and cannot be put away. */
   const PLACES = ['activity', 'courses', 'calendar', 'assignments', 'grades', 'search', 'library'];
   const HEAD = ['search', 'eye', 'art'];           // the buttons at the top of Home that can be put away
   const TODO = Object.freeze({ rows: 14, late: true, later: true, done: true, by: 'day' });
+  const PROGRESS = Object.freeze({ ring: 'full', confetti: true, span: 'week', classes: false });      // ring: full | half | off; span: week | two | month (progress.js); classes: the classes listed with their counts
+  const SOON = Object.freeze({ days: 7, as: 'days' });      // Upcoming deadlines: 7 or 14 days, as days | list
   const LOOKS = 8;                                  // how many earlier looks are kept
   /** What changing the theme can leave as it is, and the parts of a theme each of them means. */
   const KEEPS = { colors: ['colors', 'paint'], fonts: ['font', 'headingFont', 'fontScale', 'headingWeight', 'bodyWeight', 'tracking'], covers: ['covers'], background: ['background', 'texture'],
@@ -42,8 +44,8 @@
     features: { navigation: true, courseAppearance: true, assignments: true, search: true, bookmarks: true, notes: true, grades: true,
       gradeHistory: false, notifications: false, desk: false },
     deskShare: { grades: false },     // what is shown to Nexus Desk beyond done marks and looks. Off until the student turns it on.
-    dashboard: { layout: '', order: SECTIONS, hidden: [], density: 'comfortable', coverHeight: 132, flip: false, off: [], defaultArt: '', showCodes: false, showGpa: false, showPeriod: true, cardDetail: 'next', arrange: {},   // arrange: { day | courses: [[wide], [narrow], [top]] }, only once a panel was moved
-      side: 'normal', form: 'cards', head: [], todo: TODO },   // form: courses as cards or as a list; side: how wide the narrow column is; head: buttons put away; todo: what the To do list shows
+    dashboard: { layout: '', order: SECTIONS, hidden: [], density: 'comfortable', coverHeight: 132, flip: false, off: [], defaultArt: '', showCodes: false, showGpa: false, showFeedback: true, showPeriod: true, cardDetail: 'next', arrange: {},   // arrange: { day | courses: [[wide], [narrow], [top]] }, only once a panel was moved
+      side: 'normal', form: 'cards', head: [], todo: TODO, progress: PROGRESS, soon: SOON },   // form: courses as cards or as a list; side: how wide the narrow column is; head: buttons put away; todo: what the To do list shows
     voice: 'friendly',        // friendly | plain: whether Home opens with a sentence or with the date
     nav: { hidden: [], order: [], layout: 'full', courses: 'pinned', tight: false },   // layout: full | compact | hidden. hidden: places kept under More; courses: none | pinned | all, as shortcuts
     keep: [],                 // what stays as it is when another theme is picked (KEEPS)
@@ -62,11 +64,17 @@
 
   const clone = (v) => JSON.parse(JSON.stringify(v));
 
+  /** Its usual column when anything stands there, otherwise wherever its neighbors went: a new part never opens a column the student had emptied. */
+  function place(out, col, id, n, i) {
+    const near = [...col.slice(0, n).reverse().map((x) => [x, 1]), ...col.slice(n + 1).map((x) => [x, 0])], at = (cols) => { for (const [x, after] of near) for (const c of cols) if (c.includes(x)) { c.splice(c.indexOf(x) + after, 0, id); return true; } return false; };
+    if (!n && out[i].length) out[i].unshift(id); else if (!(out[i].length ? at([out[i]]) : at(out))) out[i].push(id);
+  }
   /** A stored arrangement with every panel in it exactly once, or null. A panel it does not know of stands where it always did. */
   function arranged(input, layout) {
     if (!Array.isArray(input) || (input.length !== 2 && input.length !== 3) || !input.every(Array.isArray)) return null;
     const seen = new Set(), out = [...input, ...(input.length === 2 ? [[]] : [])].map((col) => col.filter((id) => PANELS.includes(id) && !seen.has(id) && seen.add(id)));
-    ARRANGED[layout].forEach((col, i) => { for (const id of col) if (!seen.has(id)) { seen.add(id); out[i].push(id); } });
+    const late = ['progress', 'feedback'];      // parts later than the oldest stored arrangement: an arrangement without them is older than they are, not damaged
+    for (const isLate of [false, true]) ARRANGED[layout].forEach((col, i) => col.forEach((id, n) => { if (seen.has(id) || late.includes(id) !== isLate) return; seen.add(id); if (isLate) place(out, col, id, n, i); else out[i].push(id); }));
     return out;
   }
   /** The Home panels in their two columns, as the student left them. */
@@ -85,18 +93,18 @@
     }
     return a;
   }
-  /** Is this part of Home switched on? Today's schedule and GPA kept the switches they always had. */
-  const shows = (settings, id) => (id === 'schedule' ? settings.dashboard.showPeriod : id === 'gpa' ? settings.dashboard.showGpa : !settings.dashboard.off.includes(id));
+  /** Is this part of Home switched on? Today's schedule, GPA and Recently graded have switches of their own, because they are not simply on for everybody. */
+  const shows = (settings, id) => (id === 'schedule' ? settings.dashboard.showPeriod : id === 'gpa' ? settings.dashboard.showGpa : id === 'feedback' ? settings.dashboard.showFeedback : !settings.dashboard.off.includes(id));
   /** The change of `dashboard` that puts a part away or brings it back. */
-  const showPanel = (settings, id, on) => (id === 'schedule' ? { showPeriod: on } : id === 'gpa' ? { showGpa: on } : { off: on ? settings.dashboard.off.filter((x) => x !== id) : [...settings.dashboard.off.filter((x) => x !== id), id] });
+  const showPanel = (settings, id, on) => (id === 'schedule' ? { showPeriod: on } : id === 'gpa' ? { showGpa: on } : id === 'feedback' ? { showFeedback: on } : { off: on ? settings.dashboard.off.filter((x) => x !== id) : [...settings.dashboard.off.filter((x) => x !== id), id] });
   /** The change of `dashboard` that keeps an arrangement, for the layout in use. */
   const arrangePatch = (settings, a) => ({ arrange: { ...settings.dashboard.arrange, [homeLayout(settings)]: a } });
 
   /** Whole Homes to start from. They change what stands where and nothing else: no theme, no picture, no tool. */
   const HOMES = {
-    recommended: { off: [], showPeriod: true, showGpa: false, flip: false, side: 'normal', form: 'cards', head: [], cardDetail: 'next', coverHeight: 132, arrange: null, todo: { ...TODO } },
-    simple: { off: ['week', 'grades'], showPeriod: true, showGpa: false, flip: false, side: 'normal', form: 'list', head: ['art', 'eye'], cardDetail: 'next', coverHeight: 132, arrange: null, todo: { ...TODO, later: false } },
-    planner: { off: ['grades'], showPeriod: true, showGpa: false, flip: false, side: 'normal', form: 'list', head: ['art'], cardDetail: 'none', coverHeight: 132, arrange: [['todo'], ['week', 'courses', 'grades', 'gpa'], ['schedule']], todo: { ...TODO, rows: 40 } },
+    recommended: { off: [], showPeriod: true, showGpa: false, showFeedback: true, flip: false, side: 'normal', form: 'cards', head: [], cardDetail: 'next', coverHeight: 132, arrange: null, todo: { ...TODO } },
+    simple: { off: ['week', 'grades'], showPeriod: true, showGpa: false, showFeedback: false, flip: false, side: 'normal', form: 'list', head: ['art', 'eye'], cardDetail: 'next', coverHeight: 132, arrange: null, todo: { ...TODO, later: false } },
+    planner: { off: ['grades'], showPeriod: true, showGpa: false, showFeedback: false, flip: false, side: 'normal', form: 'list', head: ['art'], cardDetail: 'none', coverHeight: 132, arrange: [['todo'], ['progress', 'week', 'courses', 'grades', 'feedback', 'gpa'], ['schedule']], todo: { ...TODO, rows: 40 } },
   };
   function homePatch(settings, id) { const { arrange, ...rest } = clone(HOMES[id]), l = homeLayout(settings), all = { ...settings.dashboard.arrange }; if (arrange) all[l] = arrange; else delete all[l]; return { ...rest, arrange: all }; }
   /** Which of them is on now, or ''. */
@@ -152,7 +160,9 @@
       }
       if (Array.isArray(s.dashboard.hidden)) out.dashboard.hidden = [...new Set(s.dashboard.hidden.filter((k) => SECTIONS.includes(k)))];
       // home panels you have switched off, and whether courses without a picture get artwork ('') or colour lines
-      if (Array.isArray(s.dashboard.off)) out.dashboard.off = [...new Set(s.dashboard.off.filter((x) => PANELS.includes(x) && x !== 'schedule' && x !== 'gpa'))];
+      if (Array.isArray(s.dashboard.off)) out.dashboard.off = [...new Set(s.dashboard.off.filter((x) => PANELS.includes(x) && !['schedule', 'gpa', 'feedback'].includes(x)))];
+      // Whoever keeps no to-do list on Home is not given a progress ring either; it is there to be switched on.
+      if (s.dashboard.progress === undefined && out.dashboard.off.includes('todo')) out.dashboard.off = [...new Set([...out.dashboard.off, 'progress'])];
       if (U.isObject(s.dashboard.arrange)) for (const l of Object.keys(ARRANGED)) { const a = arranged(s.dashboard.arrange[l], l); if (a && JSON.stringify(a) !== JSON.stringify(ARRANGED[l])) out.dashboard.arrange[l] = a; }
       if (s.dashboard.flip === true) out.dashboard.flip = true;
       if (s.dashboard.defaultArt === 'lines') out.dashboard.defaultArt = 'lines';
@@ -160,6 +170,9 @@
       if (Number.isFinite(s.dashboard.coverHeight) && !(!(s.design >= 15) && s.dashboard.coverHeight === 112)) out.dashboard.coverHeight = Math.min(320, Math.max(60, Math.round(s.dashboard.coverHeight)));
       if (typeof s.dashboard.showCodes === 'boolean') out.dashboard.showCodes = s.dashboard.showCodes;
       if (typeof s.dashboard.showGpa === 'boolean') out.dashboard.showGpa = s.dashboard.showGpa;
+      out.dashboard.showFeedback = typeof s.dashboard.showFeedback === 'boolean' ? s.dashboard.showFeedback : !out.dashboard.off.includes('grades');      // never decided: with the grades, or away with them
+      if (U.isObject(s.dashboard.progress)) { const p = s.dashboard.progress, o = out.dashboard.progress; if (['half', 'off'].includes(p.ring)) o.ring = p.ring; if (['two', 'month'].includes(p.span)) o.span = p.span; for (const k of ['confetti', 'classes']) if (typeof p[k] === 'boolean') o[k] = p[k]; }
+      if (U.isObject(s.dashboard.soon)) { if (s.dashboard.soon.days === 14) out.dashboard.soon.days = 14; if (s.dashboard.soon.as === 'list') out.dashboard.soon.as = 'list'; }
       if (['next', 'tasks', 'none'].includes(s.dashboard.cardDetail)) out.dashboard.cardDetail = s.dashboard.cardDetail;
       if (typeof s.dashboard.showPeriod === 'boolean') out.dashboard.showPeriod = s.dashboard.showPeriod;
       // Until 1.6.0 one switch covered the week and today's schedule. Whoever had put both away still has both away.

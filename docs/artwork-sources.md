@@ -55,3 +55,12 @@ reach; choice by users as a theme; no AI used; credit line wanted or not; and, s
 - **Gallery later, on Cloudflare**: a signed list plus picture files under names made from their contents, so they can be cached for ever and checked after download. A gallery
   theme is data only (colors, fonts, picture ids), never code. It needs a moderation step, an origin statement from the uploader and a takedown route before it opens.
 - **Nothing existing changes**: today's pictures and themes stay, and no chosen or uploaded cover is replaced.
+
+## Read again on 2026-12-30: what can start now, free
+
+- **Art Institute of Chicago:** images marked "CC0 Public Domain Designation" may be used for any purpose, also commercially, without asking ([image licensing](https://www.artic.edu/image-licensing)); a caption is asked for, not required.
+- **Smithsonian:** the same for items marked CC0 ([FAQ](https://dashboard.si.edu/openaccess/faq)); other rights (people, trademarks) stay the user's to check. **The Met:** public-domain works are CC0 ([open access](https://www.metmuseum.org/openaccess)).
+- **Rijksmuseum and National Gallery of Art:** not confirmed. Do not use before their own pages are read.
+- **Advice:** one collection first, not several: Japanese landscape prints (Hiroshige, Hokusai). They are made of flat layers, so rain, water, snow and mist can move the way the print suggests, eight different scenes belong together, and a class is told from another at a glance.
+- **How to move them:** the drawing done once into layers, and only the moving layer drawn again, on the one clock `ui/stage.js` already has. No good comparison of many small films against this was found, so the choice rests on our own measurements (`performance.md`).
+- **Not done:** nothing was downloaded. That needs the owner's yes, picture by picture with source and size.

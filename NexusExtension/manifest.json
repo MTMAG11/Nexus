@@ -98,6 +98,7 @@
       "js": [
         "src/core/gpa.js",
         "src/core/insights.js",
+        "src/core/progress.js",
         "src/core/zone-table.js",
         "src/core/zones.js",
         "src/core/search.js",
@@ -115,7 +116,8 @@
         "src/ui/views-settings.js",
         "src/ui/views-library.js",
         "src/ui/views-studio.js",
-        "src/core/gallery.js", "src/ui/views-parts.js", "src/ui/views-make.js",
+        "src/core/gallery.js", "src/ui/views-parts.js",
+        "src/ui/views-progress.js", "src/ui/views-make.js",
         "src/ui/app-core.js"
       ],
       "run_at": "document_idle"

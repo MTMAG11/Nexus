@@ -83,6 +83,7 @@
 
   // ---- icons: small stroke icons drawn with SVG elements (no markup strings)
   const ICONS = {
+    arrow: 'M4 12h15M13 6l6 6-6 6', edit: 'M4 20l1-4L16.500 4.500l3 3L8 19zM14 7l3 3',
     type: 'M5 7V4.5h14V7M12 4.500V19.500M9 19.500h6', image: 'M4 5h16v14H4zM4 16l5-5 4 4 2.500-2.500L20 17M15.500 9h.010', layers: 'M12 3.500l9 4.800-9 4.800-9-4.800zM3 13l9 4.800 9-4.800', sidebar: 'M4 5h16v14H4zM9.500 5v14',
     undo: 'M9 5L4 10l5 5M4 10h10a5 5 0 0 1 0 10h-4', expand: 'M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7', shrink: 'M20 10h-6V4M4 14h6v6M14 10l6-6M10 14l-6 6',
     heart: 'M12 20S3.500 14.800 3.500 8.900A4.400 4.400 0 0 1 12 7.200a4.400 4.400 0 0 1 8.500 1.700C20.500 14.800 12 20 12 20z',

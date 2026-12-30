@@ -135,18 +135,6 @@
     return box;
   }
 
-  // ---------- the quick panel's themes: the same miniatures as the library, every one of them, worn at a press
-  const quick = { group: '', query: '', kind: '', on: null };
-  function quickThemes(ctx, k, choose) {
-    const s = ctx.settings, grid = k.h('div', { class: 'lgrid mini', role: 'group', 'aria-label': 'Themes' }), first = quick.on !== s.themeId;
-    // The theme that is on is there when the panel opens, wherever it stands in the list.
-    if (first) { quick.on = s.themeId; quick.group = quick.kind = ''; quick.shown = themeList(ctx, quick).findIndex((t) => t.id === s.themeId) + 5; }
-    const draw = () => fill(ctx, k, grid, themeList(ctx, quick), (t) => themeTile(ctx, k, t, { selected: s.themeId, choose: (id) => { quick.on = id; choose(id); }, plain: true }), quick.group ? 'Star a theme in the library and it is here.' : 'Nothing found.', quick, true);
-    draw();
-    if (first) Promise.resolve().then(() => Promise.resolve()).then(() => { const on = grid.querySelector('[aria-pressed=true]'); if (on) { const a = on.getBoundingClientRect(), b = grid.getBoundingClientRect(); grid.scrollTop += a.top - b.top - 6; } quick.top = grid.scrollTop; });
-    const f = filters(quick, draw);
-    return k.h('div', { class: 'stack quickthemes' }, strip(ctx, k, 'Which themes', [[all(quick, draw), f.group(['favorites', '★', 'Favorites']), f.kind(['light', 'Light']), f.kind(['dark', 'Dark'])], [...collections(), ['nexus', 'Plain']].map(f.group)]), grid);
-  }
   const used = (ctx, id) => ctx.act.settings({ media: { ...ctx.settings.media, recent: [id, ...ctx.settings.media.recent.filter((x) => x !== id)].slice(0, 24) } });
 
   // ---------- one picture, large
@@ -338,5 +326,5 @@
 .nx img[src*="/media/art/"][data-px],.nx .bglayer[data-px]{image-rendering:pixelated}
 @media (prefers-reduced-motion:reduce){.nx .lt-frame,.nx .medpick{transition:none}.nx .lpick:hover .lt-frame,.nx .medpick:hover{transform:none}}
 `;
-  root.NexusViewsLibrary = { putBack, themeTile, quickThemes, page, library, stage, openStage, previewBar, dress, used, remote, artOf, themeList, pictures };
+  root.NexusViewsLibrary = { putBack, themeTile, page, library, stage, openStage, previewBar, dress, used, remote, artOf, themeList, pictures };
 })(globalThis);

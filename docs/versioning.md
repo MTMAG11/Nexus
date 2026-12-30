@@ -12,14 +12,20 @@ Two tracks since 1.4.4 (owner, 2026-12-24). Everything is kept in [`version.json
 **A development version is not a release.** `stage` says which it is, `milestones` and `builds` list what was made on the way, and `history` only what was completed under a release number. The last of those is 1.4.4.
 Nothing has ever been published in a store.
 
-## The extension counts again from 1.5.0
+## The extension stays 1.5.0 until a public release
 
-On 2026-12-30 the owner set the extension back from 1.7.0 (manifest 1.12.0) to **1.5.0**, with **one number**: `version` and `version_name` in the manifest are the same, and `extension.manifest` is gone from `version.json`. Only the number went back. The code is that of 1.7.0, and the next one is above 1.5.0.
+**Standing instruction from the owner, 2026-12-30.** Until the owner explicitly approves a public release, **every Nexus Extension build is 1.5.0**, in the manifest and everywhere people see it. No development session, fix or beta raises it. `version.json` holds it (`extension.hold`) and `scripts/version.py check` refuses any other number.
 
-- **It is possible because nothing was ever in a store.** Chrome refuses a lower number only there. Once a version is in the store, the number can never go back again; `version.py` allows this one restart and no second.
-- **1.5.0 exists twice.** The first (manifest 1.10.0, commit `aeba5d8`, SHA-256 in the changelog) is `beta-builds/Nexus-Extension-1.5.0-beta.zip` and stays there. The one for the wider beta is `beta-builds/wider-beta/Nexus-Extension-1.5.0-beta.zip`. Packages from now on go to `wider-beta/`, so that no later number meets an old one either.
-- **Telling them apart:** Settings, About says "Version numbers start again" at the top of What's new, and only the new ZIP has `INSTALL.txt`.
-- A tester of the first 1.5.0 who dismissed its What's new note does not see the new one: the note is remembered by number. Nothing else in the extension looks at the number, and no stored format, Desk or sync message depends on it.
+What tells builds apart:
+
+- **The Git commit.** `package.sh` stamps date and commit into the package; Settings, About and the diagnostic information show them. Run from source, they say "from source".
+- **The dated folder.** `NexusExtension/scripts/archive.sh` puts a finished package into `beta-builds/<date>-<commit>/Nexus-Extension-1.5.0-beta.zip`. It refuses an uncommitted tree and never replaces a package.
+- **What's new** is remembered by number and by the date of its top entry, so a tester sees the note of a new build although the number is the same. A build with something to tell gets an entry with its date at the top of `CHANGES` in `views-settings.js`.
+
+How it came about: on 2026-12-30 the extension went back from 1.7.0 (manifest 1.12.0) to 1.5.0 with **one number** for people and Chrome. Chrome refuses a lower number only in the store, where nothing of ours has ever been; `version.py` allows this one restart and no second.
+Nothing stored, no sync message and no other program looks at the number. `tests/e2e/restart.py` updates a real Chrome from 1.6.0, 1.6.1 and 1.7.0 and compares every stored byte.
+
+**`beta-builds/Nexus-Extension-1.5.0-beta.zip` is another, older package** (manifest 1.10.0, commit `aeba5d8`, SHA-256 in the changelog). It stays where it is. Packages with a number of their own, up to 1.7.0, lie beside it.
 
 ## The numbers
 
@@ -33,7 +39,7 @@ Platforms do not all accept four parts, so each has its own number; `scripts/ver
 
 | Where | Value | Rule |
 |---|---|---|
-| Extension `version` and `version_name`, About page, backups | `extension.public` | 1 to 4 integers up to 65535, for people and for Chrome alike; only rises |
+| Extension `version` and `version_name`, About page, backups | `extension.public` | 1 to 4 integers up to 65535, for people and for Chrome alike; held at 1.5.0 |
 | `CFBundleShortVersionString` | the first three parts of `native.target` (Desk) or `native.mobile` | Apple allows three. 1.5.0.1 is given as 1.5.0 with a higher build |
 | `CFBundleVersion` | `native.build` | **one counter for Desk and Mobile**, only ever rises, never reset. Continues Desk's 22 |
 | Sync protocol, database schema, import and backup format | numbers of their own in code | sync.md, import-format.md |
@@ -43,11 +49,11 @@ Platforms do not all accept four parts, so each has its own number; `scripts/ver
 ## While developing
 
 - **A build that goes on a device or is handed to somebody** gets the next number first: `scripts/version.py build "what it is for"`, then commit. So a build number names one commit in either app. A build that only runs in a simulator needs none.
-- **A milestone** (a new `0.x.0` for Mobile, a new number for the extension) is named when a piece of work is complete: raise the number, add it to `milestones`, `scripts/version.py sync`.
+- **A milestone** (a new `0.x.0` for Mobile, not for the extension, which stays 1.5.0) is named when a piece of work is complete: raise the number, add it to `milestones`, `scripts/version.py sync`.
 
 ## Releasing, only when the owner says so
 
-1. Set `stage` to `release`; for the native track also `mobile` to the target. Raise `extension.public` or the build. `scripts/version.py sync`, `make check`.
+1. Set `stage` to `release`; for the extension also take out `hold`; for the native track also `mobile` to the target. Raise `extension.public` or the build. `scripts/version.py sync`, `make check`.
 2. The upgrade tests from the earlier packages, and the rest of `HANDOFF.md`, "Checking".
 3. Move the release into `history`, record the package in the changelog, tag with the track's name (`extension-v1.4.6`, `native-v1.5.0`).
 

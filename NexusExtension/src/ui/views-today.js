@@ -38,10 +38,12 @@
 
   /** Open work, oldest first: what is past due, then what is coming up. */
   function openWork(ctx) {
-    const late = ctx.rows.filter((r) => !r.courseHidden && r.pastDue && !r.completedLocal).sort(A.SORTS.due);
+    const own = myTasks(ctx).filter((r) => !r.courseHidden && !r.completedLocal), byDue = (a, b) => { const k = (r) => (r.due ? r.due.date + (r.due.time || '') : '9'); return k(a) < k(b) ? -1 : k(a) > k(b) ? 1 : 0; };
+    const late = [...ctx.rows.filter((r) => !r.courseHidden && r.pastDue && !r.completedLocal), ...own.filter((r) => r.pastDue)].sort(byDue);
     const upcoming = A.select(ctx.rows, { view: 'upcoming', offset: ctx.offset }, 'due', ctx.now).filter((r) => !r.courseHidden && !r.completedLocal && !r.pastDue);
-    return { late, upcoming };
+    const soon = own.filter((r) => !r.pastDue); return { late, upcoming: soon.length ? [...upcoming, ...soon].sort(byDue) : upcoming };
   }
+  const myTasks = (ctx) => root.NexusProgress.tasks(ctx.data.tasks, ctx.courseViews, A.nowKey(ctx.now, ctx.offset));
 
   // ---------- what the top of the screen says
   function headline(ctx, p, now) {
@@ -97,9 +99,10 @@
   const on = (ctx, id) => root.NexusSettings.shows(ctx.settings, id), dots = (ctx, k, id) => root.NexusViewsParts.menu(ctx, k, id);
   /** The student's own mark, for one thing or several, from any screen. It says so, says that Schoology was told nothing, and can be taken back. */
   function finish(ctx, rows, done, from) {
-    const set = (v) => Promise.all(rows.map((r) => ctx.act.op('toggleComplete', { id: r.id, done: v })));
+    if (done && root.NexusViewsProgress) root.NexusViewsProgress.ticked(ctx, rows, from);
+    const set = (v) => Promise.all(rows.map((r) => (r.task ? ctx.act.op('setTask', { id: r.id, patch: { doneAt: v ? Date.now() : 0 } }) : ctx.act.op('toggleComplete', { id: r.id, done: v }))));
     if (from) closeUp(from);
-    if (done) ctx.act.toast((rows.length > 1 ? `Marked ${rows.length} things done.` : `Marked “${rows[0].title.length > 44 ? rows[0].title.slice(0, 42).trim() + '…' : rows[0].title}” done.`) + ' Nothing was sent to Schoology.', ['Undo', () => set(false)]);
+    if (done) ctx.act.toast((rows.length > 1 ? `Marked ${rows.length} things done.` : `Marked “${rows[0].title.length > 44 ? rows[0].title.slice(0, 42).trim() + '…' : rows[0].title}” done.`) + (rows.every((r) => r.task) ? '' : ' Nothing was sent to Schoology.'), ['Undo', () => set(false)]);
     return set(done);
   }
   /** The rows below a finished one slide up into its place instead of jumping there. */
@@ -141,8 +144,33 @@
       r.priority || r.starred || !(r.completedLocal || A.isFinished(r)) ? k.star(r, ctx.act.op) : null);
   }
 
+  /** One thing in the to-do list: a card with its class's color along the edge, the class, the name, when it is due, and the circle that marks it done. */
+  function card(ctx, k, r, flag) {
+    const { h, btn, ico } = k, by = A.isFinished(r) && !r.completedLocal, d = r.due, time = d && d.time ? new Date(2000, 0, 1, ...d.time.split(':').map(Number)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+    const when = d ? `${dateOf(d.date, { month: 'short', day: 'numeric' })}${time && !(r.task && d.time === '23:59') ? ' at ' + time : ''}` : 'No due date';
+    return h('li', { class: 'wrow card', 'data-id': r.id, style: { '--c': r.courseColor } },
+      h('div', { class: 'what' }, h('span', { class: 'cname', title: r.courseName }, r.courseName), h('span', { class: 't', title: r.title }, r.url ? h('a', { href: new URL(r.url, ctx.origin || 'https://x.invalid').href }, r.title) : r.title),
+        h('span', { class: 'meta' }, h('span', {}, d ? h('b', {}, 'Due ') : null, when), by ? k.badge('Schoology: handed in', 'ok') : r.official === 'missing' ? k.badge('Missing', 'bad') : flag && r.pastDue ? k.badge('Overdue', 'bad') : null,
+          r.discrepancy ? h('span', { class: 'badge warn', title: A.why(r) }, 'Check date') : null, ctx.data.notes[r.key] ? k.badge('Has note') : null)),
+      h('div', { class: 'cardend' }, h('input', { type: 'checkbox', class: 'tick', checked: r.completedLocal || by, disabled: by, 'aria-label': `Mark "${r.title}" done`, title: by ? 'Schoology shows this as handed in.' : r.completedLocal ? 'You marked this done. Press to put it back.' : r.task ? 'Mark done.' : 'Mark done, only in Nexus. This does not submit it.', on: { change: (e) => finish(ctx, [r], e.target.checked, e.target.closest('.wrow')) } }),
+        r.task ? btn(ico('edit', 14), () => { ctx.ui.taskForm = r.id; ctx.act.rerender(); }, { kind: 'quiet icon', aria: `Edit "${r.title}"` }) : r.priority || r.starred || !(r.completedLocal || A.isFinished(r)) ? k.star(r, ctx.act.op) : null));
+  }
+
+  /** Adding a task of one's own, or changing one. Enter saves, Escape leaves. */
+  function taskForm(ctx, k) {
+    const { h, btn } = k, id = ctx.ui.taskForm, was = (id !== 'new' && (ctx.data.tasks || {})[id]) || null, shut = () => { ctx.ui.taskForm = null; ctx.act.rerender(); };
+    const title = h('input', { type: 'text', maxlength: '200', placeholder: 'What needs doing?', 'aria-label': 'Task', value: was ? was.title : '' }), date = h('input', { type: 'date', 'aria-label': 'Due date', value: was ? was.date : todayKey(ctx) }), time = h('input', { type: 'time', 'aria-label': 'Due time', value: was ? was.time : '' });
+    const course = h('select', { 'aria-label': 'Class' }, h('option', { value: '' }, 'No class'), ctx.courseViews.filter((c) => !c.hidden).map((c) => h('option', { value: c.id, selected: !!was && was.courseId === String(c.id) }, c.name)));
+    const save = async () => { if (!title.value.trim()) { title.focus(); return; } const patch = { title: title.value, date: date.value, time: time.value, courseId: course.value }; ctx.ui.taskForm = null; title.blur(); await ctx.act.op('setTask', { id: was ? id : 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), patch }); ctx.act.rerender(); };
+    const drop = async () => { const back = { ...was }; ctx.ui.taskForm = null; await ctx.act.op('setTask', { id, gone: true }); ctx.act.rerender(); ctx.act.toast('Task deleted.', ['Undo', () => ctx.act.op('setTask', { id, patch: back })]); };
+    const form = h('form', { class: 'taskform', on: { submit: (e) => { e.preventDefault(); save(); }, keydown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); shut(); } } } }, title, h('div', { class: 'taskwhen' }, date, time), course,
+      h('div', { class: 'row' }, h('button', { type: 'submit', class: 'btn primary' }, was ? 'Save' : 'Add'), btn('Cancel', shut, { kind: 'quiet' }), was ? btn('Delete', drop, { kind: 'quiet' }) : null));
+    if (!ctx.ui.make) ctx.doc.defaultView.requestAnimationFrame(() => { if (title.isConnected) title.focus({ preventScroll: true }); });
+    return form;
+  }
+
   /** Every unfinished thing, by when it is due. Course cards repeating some of it is intended: they answer "for this course". */
-  function todoPanel(ctx, k, withWeek) {
+  function todoPanel(ctx, k) {
     const { h, btn, ico } = k, today = todayKey(ctx), wish = ctx.settings.dashboard.todo, ROOM = wish.rows;      // rows it shows before it sends you to Assignments
     const work = openWork(ctx), rest = (r) => !r.priority;
     // What the student prioritized stands first, whenever it is due, and is not repeated under its day.
@@ -166,35 +194,39 @@
     add('Later', upcoming.filter((r) => r.due && r.due.date >= week), { to: 'upcoming' });
     add('No due date', upcoming.filter((r) => !r.due), { to: 'upcoming' });
     }
-    const at = (r) => +(ctx.data.completed || {})[r.id] || 0, done = wish.done ? ctx.rows.filter((r) => !r.courseHidden && r.completedLocal && (!r.pastDue && (!r.due || r.due.date >= today) || ctx.now - at(r) < 7 * 864e5)).sort((a, b) => at(b) - at(a)) : [];      // the last one marked stands first, so that it is easy to put back
+    const at = (r) => r.doneAt || +(ctx.data.completed || {})[r.id] || 0, done = wish.done ? [...ctx.rows, ...myTasks(ctx)].filter((r) => !r.courseHidden && (A.isFinished(r) && !r.completedLocal ? r.official !== 'exempt' && r.due && r.due.date >= addDays(today, -7) : r.completedLocal && (!r.pastDue && (!r.due || r.due.date >= today) || ctx.now - at(r) < 7 * 864e5))).sort((a, b) => at(b) - at(a)) : [];      // the last one marked stands first, so that it is easy to put back
     const unsure = ctx.rows.filter((r) => !r.courseHidden && (r.state === 'unverified' || r.state === 'review')).length;
     const open = gold.length + late.length + upcoming.length;
     const hidden = groups.reduce((n, g) => n + g.more, 0);
-    return h('aside', { class: 'panel todo ledger', 'aria-label': 'To do' },
-      h('div', { class: 'sechead' }, h('h2', {}, 'To do', open ? h('span', { class: 'count' }, String(open)) : null), h('span', { class: 'acts' }, btn('All assignments', () => ctx.act.go('assignments', { view: 'upcoming' }), { kind: 'quiet' }), dots(ctx, k, 'todo'))),
-      withWeek ? weekDays(ctx, k) : null,
-      h('div', { class: 'grps' }, gold.length ? h('div', { class: 'grp gold' }, h('h3', {}, h('span', { class: 'starred', 'aria-hidden': 'true' }, ico('star', 12)), 'Prioritized'), h('ul', {}, gold.map((r) => workRow(ctx, k, r, false, '', true)))) : null,
-      groups.filter((g) => g.list.length).map((g) => h('div', { class: 'grp' + (g.tone ? ' ' + g.tone : ''), 'data-nx-group': g.name }, h('h3', {}, g.tone === 'bad' ? `${g.name} (${g.list.length + g.more})` : g.name),
-        h('ul', {}, g.list.map((r) => workRow(ctx, k, r, false, g.course ? '' : g.name, false, g.course)))))),
-      hidden > 0 ? h('p', { class: 'quietline' }, btn(`${hidden} more in Assignments`, () => ctx.act.go('assignments', { view: late.length > 4 && hidden <= late.length - 4 ? 'overdue' : 'upcoming' }), { kind: 'quiet' })) : null,
-      !open ? h('div', { class: 'clear' }, h('span', { class: 'clearmark', 'aria-hidden': 'true' }, ico('check', 22)),
-        h('div', {}, h('b', {}, ctx.rows.length ? 'You’re clear' : 'Nothing collected yet'),
-          h('p', {}, ctx.rows.length ? 'Nothing Schoology has shown is waiting on you.' : 'Your work appears here after the first refresh.'))) : null,
-      done.length ? h('details', { class: 'donelist', open: ctx.ui.doneOpen ? true : null, on: { toggle: (e) => { ctx.ui.doneOpen = e.target.open; } } }, h('summary', {}, `Marked done (${done.length})`),
-        h('ul', {}, done.slice(0, 8).map((r) => workRow(ctx, k, r))), done.length > 8 ? h('p', { class: 'quietline' }, btn('All of them', () => ctx.act.go('assignments', { view: 'completed' }), { kind: 'quiet' })) : null) : null,
-      unsure ? h('p', { class: 'quietline' }, btn(`${unsure} past item${unsure === 1 ? '' : 's'} with status to check`, () => ctx.act.go('assignments', { view: 'review' }), { kind: 'quiet' })) : null);
+    const tab = done.length || wish.done ? ctx.ui.todoTab || 'open' : 'open', shut = ctx.ui.grpShut || (ctx.ui.grpShut = new Set());
+    const pick = (id, icon, name, n) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === id), 'aria-label': `${name} (${n})`, title: name, on: { click: () => { ctx.ui.todoTab = id; ctx.act.rerender(); } } }, ico(icon, 17));
+    const group = (name, title, list, cls, flag) => { const off = shut.has(name); return h('div', { class: 'grp ' + (cls || ''), 'data-nx-group': name }, h('h3', {}, h('button', { type: 'button', 'aria-expanded': String(!off), on: { click: () => { if (off) shut.delete(name); else shut.add(name); ctx.act.rerender(); } } }, h('span', {}, title), ico('down', 15))), off ? null : h('ul', {}, list.map((r) => card(ctx, k, r, flag)))); };
+    return h('aside', { class: 'panel todo ledger', 'aria-label': 'To-do list' },
+      h('div', { class: 'sechead' }, h('h2', {}, 'To-do list'), h('span', { class: 'acts' }, btn('All assignments', () => ctx.act.go('assignments', { view: 'upcoming' }), { kind: 'quiet' }), dots(ctx, k, 'todo'))),
+      wish.done ? h('div', { class: 'todotabs', role: 'tablist', 'aria-label': 'To-do list' }, pick('open', 'assignments', 'To do', open), pick('done', 'check', 'Done', done.length)) : null,
+      tab === 'done' ? [h('p', { class: 'tally' }, h('b', {}, String(done.length)), 'Done lately'), h('ul', { class: 'donelist' }, done.slice(0, 12).map((r) => card(ctx, k, r))), h('p', { class: 'quietline' }, btn('All finished work', () => ctx.act.go('assignments', { view: 'completed' }), { kind: 'quiet' }))]
+        : [open ? null : h('p', { class: 'tally' }, h('b', {}, '0'), ctx.rows.length ? 'Nothing to do' : 'Nothing collected yet'),
+          h('div', { class: 'grps' }, gold.length ? group('Prioritized', 'Prioritized', gold, 'gold', true) : null, groups.filter((g) => g.list.length).map((g) => group(g.name, g.tone === 'bad' ? `${g.name} (${g.list.length + g.more})` : g.name, g.list, g.tone))),
+          hidden > 0 ? h('p', { class: 'quietline' }, btn(`${hidden} more in Assignments`, () => ctx.act.go('assignments', { view: late.length > 4 && hidden <= late.length - 4 ? 'overdue' : 'upcoming' }), { kind: 'quiet' })) : null,
+          unsure ? h('p', { class: 'quietline' }, btn(`${unsure} past item${unsure === 1 ? '' : 's'} with status to check`, () => ctx.act.go('assignments', { view: 'review' }), { kind: 'quiet' })) : null],
+      ctx.ui.taskForm ? taskForm(ctx, k) : h('button', { type: 'button', class: 'btn addtask', on: { click: () => { ctx.ui.taskForm = 'new'; ctx.act.rerender(); } } }, '+ Add task'));
   }
 
-  /** Seven days at a glance: where the deadlines fall. The names are in To do, so this stays small however busy it gets. */
+  /** The days ahead: where the deadlines fall, as a strip of days or as a list of names. */
   function weekPanel(ctx, k) {
-    const { h, btn } = k, n = weekWork(ctx).inWeek.length;
-    return h('section', { class: 'panel', 'aria-label': 'The next seven days' },
-      h('div', { class: 'sechead' }, h('h2', {}, 'Next 7 days', n ? h('span', { class: 'count' }, String(n)) : null),
-        h('span', { class: 'acts' }, ctx.settings.features.assignments ? btn('Calendar', () => ctx.act.go('calendar'), { kind: 'quiet' }) : null, dots(ctx, k, 'week'))), weekDays(ctx, k));
+    const { h, btn } = k, soon = ctx.settings.dashboard.soon, n = weekWork(ctx).inWeek.length;
+    return h('section', { class: 'panel', 'aria-label': 'Upcoming deadlines' },
+      h('div', { class: 'sechead' }, h('h2', {}, `Next ${soon.days} days`, n ? h('span', { class: 'count' }, String(n)) : null),
+        h('span', { class: 'acts' }, ctx.settings.features.assignments ? btn('Calendar', () => ctx.act.go('calendar'), { kind: 'quiet' }) : null, dots(ctx, k, 'week'))), soon.as === 'list' && n ? weekList(ctx, k) : weekDays(ctx, k));
+  }
+  function weekList(ctx, k) {
+    const { h } = k, today = todayKey(ctx), { inWeek } = weekWork(ctx), days = [...new Set(inWeek.map((r) => r.due.date))].sort();
+    return h('ul', { class: 'duelist' }, days.map((date) => { const list = inWeek.filter((r) => r.due.date === date), link = (r) => (r.url ? h('a', { href: new URL(r.url, ctx.origin || 'https://x.invalid').href }, r.title) : r.title);
+      return h('li', {}, h('span', { class: 'd' + (date === today ? ' now' : '') }, dateOf(date, { weekday: 'short' }), h('b', {}, String(+date.slice(8)))), h('div', {}, list.slice(0, 4).map((r) => h('p', { style: { '--c': r.courseColor }, title: `${r.title}, ${r.courseName}` }, h('i', { 'aria-hidden': 'true' }), h('span', {}, link(r)))), list.length > 4 ? h('p', { class: 'muted small' }, `and ${list.length - 4} more`) : null)); }));
   }
   function weekWork(ctx) {
-    const today = todayKey(ctx), { upcoming } = openWork(ctx), days = [...Array(7)].map((_, i) => addDays(today, i));
-    return { days, inWeek: upcoming.filter((r) => r.due && r.due.date >= today && r.due.date <= days[6]), after: upcoming.find((r) => r.due && r.due.date > days[6]) };
+    const today = todayKey(ctx), { upcoming } = openWork(ctx), days = [...Array(ctx.settings.dashboard.soon.days)].map((_, i) => addDays(today, i)), end = days[days.length - 1];
+    return { days, inWeek: upcoming.filter((r) => r.due && r.due.date >= today && r.due.date <= end), after: upcoming.find((r) => r.due && r.due.date > end) };
   }
   function weekDays(ctx, k) {
     const { h } = k; const today = todayKey(ctx);
@@ -208,7 +240,7 @@
           h('span', { class: 'wd' }, dateOf(date, { weekday: 'short' })), h('b', {}, String(d)),
           h('span', { class: 'pips', 'aria-hidden': 'true' }, list.slice(0, 4).map((r) => h('i', { style: { '--c': r.courseColor } })), list.length > 4 ? h('em', {}, '+' + (list.length - 4)) : null));
       })),
-      !inWeek.length ? h('p', { class: 'weeknote' }, after ? `A clear week. Next: ${after.title}, ${dateOf(after.due.date, { weekday: 'short', month: 'short', day: 'numeric' })}.` : ctx.rows.length ? 'A clear week.' : 'Deadlines appear here after the first refresh.') : null);
+      !inWeek.length ? h('p', { class: 'weeknote' }, after ? `${days.length === 7 ? 'A clear week.' : 'Two clear weeks.'} Next: ${after.title}, ${dateOf(after.due.date, { weekday: 'short', month: 'short', day: 'numeric' })}.` : ctx.rows.length ? (days.length === 7 ? 'A clear week.' : 'Two clear weeks.') : 'Deadlines appear here after the first refresh.') : null);
   }
 
   function gradePanel(ctx, k) {
@@ -312,9 +344,8 @@
   /** The parts that are on, in the places and the order the student gave them: [main column, side column, across the top]. */
   const named = (el, id) => { for (const x of [el].flat()) if (x && x.dataset && !x.dataset.panel) x.dataset.panel = id; return el; };
   function arranged(ctx, k, { courses }) {
-    const draw = { schedule: () => nowPanel(ctx, k), todo: () => todoPanel(ctx, k), week: () => weekPanel(ctx, k), grades: () => gradePanel(ctx, k), gpa: () => root.NexusViewsDashboard.gpaPanel(ctx, k), courses };
-    return root.NexusSettings.arrangement(ctx.settings).map((col) => { const shown = col.filter((id) => on(ctx, id)), both = shown.includes('todo') && shown[shown.indexOf('todo') + 1] === 'week';   // one panel only while they stand together
-      return col.map((id) => (id === 'courses' || on(ctx, id) ? named(id === 'todo' && both ? todoPanel(ctx, k, true) : id === 'week' && both ? null : draw[id](), id) : null)).flat().filter(Boolean); });
+    const draw = { schedule: () => nowPanel(ctx, k), progress: () => root.NexusViewsProgress.progressPanel(ctx, k), feedback: () => root.NexusViewsProgress.feedbackPanel(ctx, k), todo: () => todoPanel(ctx, k), week: () => weekPanel(ctx, k), grades: () => gradePanel(ctx, k), gpa: () => root.NexusViewsDashboard.gpaPanel(ctx, k), courses };
+    return root.NexusSettings.arrangement(ctx.settings).map((col) => col.map((id) => (id === 'courses' || on(ctx, id) ? named(draw[id](), id) : null)).flat().filter(Boolean));
   }
 
   /** Home: every part in the place the student gave it. */
@@ -349,5 +380,5 @@
     return true;
   }
 
-  root.NexusViewsToday = { columns, arranged, today, tick, header, topline, on, todoPanel, weekPanel, gradePanel, nowPanel, openWork, whenText, workRow, finish, addDays, dateOf };
+  root.NexusViewsToday = { columns, arranged, today, tick, header, topline, on, todoPanel, weekPanel, gradePanel, myTasks, nowPanel, openWork, whenText, workRow, finish, addDays, dateOf };
 })(globalThis);

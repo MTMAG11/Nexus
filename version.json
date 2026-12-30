@@ -1,6 +1,7 @@
 {
   "extension": {
     "public": "1.5.0",
+    "hold": "1.5.0",
     "stage": "development"
   },
   "native": {
