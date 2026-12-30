@@ -123,7 +123,7 @@ export class Account extends DurableObject {
     const parts = []; let buf = new Uint8Array(MAX.part), at = 0, n = 0;
     if (request.body) for await (const c of request.body) { n += c.byteLength; if (n > MAX.file) throw tooLarge(); let from = 0; while (from < c.byteLength) { const k = Math.min(MAX.part - at, c.byteLength - from); buf.set(c.subarray(from, from + k), at); at += k; from += k; if (at === MAX.part) { parts.push(buf); buf = new Uint8Array(MAX.part); at = 0; } } }
     if (said && said !== n) throw new Refuse(400, 'cut-off', 'The file did not arrive whole.'); if (at) parts.push(buf.slice(0, at));
-    const now = this.one('SELECT * FROM file WHERE space = ? AND name = ?', space, name); if ((now ? now.tag : 0) !== (old ? old.tag : 0) && want) return empty(412);      // while it came in, another was put there
+    const now = this.one('SELECT * FROM file WHERE space = ? AND name = ?', space, name); if ((now ? now.tag : 0) !== (old ? old.tag : 0) && (want || request.headers.get('if-none-match') === '*')) return empty(412);      // while it came in, another was put there
     if (this.used() - (now ? now.size : 0) + n > MAX.whole) throw full();
     const tag = this.ctx.storage.transactionSync(() => { const t = this.meta('tag') + 1; this.meta('tag', t); if (now) this.forget(now); this.sql.exec('INSERT INTO file VALUES (?, ?, ?, ?, ?, ?)', space, name, n, t, Date.now(), t); parts.forEach((p, i) => this.sql.exec('INSERT INTO part VALUES (?, ?, ?)', t, i, p.byteLength === p.buffer.byteLength ? p.buffer : p.slice().buffer)); return t; });
     if (!name.startsWith('.')) this.tell({ space, name }, dev); return empty(now ? 204 : 201, { etag: `"${tag}"` });

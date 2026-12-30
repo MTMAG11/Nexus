@@ -1,6 +1,6 @@
 # Cloudflare: architecture, setup and order of work
 
-Prepared 2026-12-30. **Nothing is deployed, bought or switched on.** Limits are from Cloudflare's own documentation that day; read them again before relying on one.
+Prepared 2026-12-30. **The service is built and tested on this computer (`Cloud/`). Nothing is deployed, bought or switched on.** Limits are from Cloudflare's own documentation that day; read them again before relying on one.
 
 ## Rules this has to keep
 - Nexus works whole without an account and without the network. Everything here is an extra that can be off or gone.
@@ -8,7 +8,36 @@ Prepared 2026-12-30. **Nothing is deployed, bought or switched on.** Limits are 
 - No feeds, followers, messages or public profiles. No dependency on anybody's home server.
 - Released programs are signed on the owner's machines. The signing keys are never on Cloudflare or in GitHub.
 
-## The parts
+## What exists (2026-12-30)
+
+`Cloud/README.md` says how it is run. Three Workers in plain JavaScript, one D1 database, one Durable Object class; each with a `dev` and a `production` part in its `wrangler.jsonc`, whose database numbers are still empty.
+
+| Worker | Does | Can reach |
+|---|---|---|
+| `nexus-api` | feedback, themes, schedules, reports, updates, notices, accounts, sealed files | the database, the accounts |
+| `nexus-admin` | the owner's dashboard: feedback, moderation, releases, notices, switches, limits, faults, record of actions | the database. **No binding to the accounts** |
+| `nexus-site` | the website | files only |
+
+- **Development stays shut:** the service lies behind `/~<DEV_KEY>/`, the site behind a password, the dashboard behind its passkeys. A development service whose key was forgotten answers 404 to everything.
+- **Production cannot start by accident:** no push deploys anything, `workers_dev` is off, there is no address, and without `PEPPER` and Turnstile's secret it refuses.
+- **The dashboard signs in with a passkey of its own,** so it needs neither Access nor a payment method. Access can still stand in front of it later.
+- **Pictures in feedback** lie in D1 (three of 1.5 MB at most), taken apart and rebuilt without place, camera or anything hidden. R2 is not needed for that.
+- **Limits:** 1,000 reports and 300 new accounts a day in all, fewer for one address; 60 MB, 64 files and 12 devices an account. When the free day is used up, requests fail and every Nexus goes on with what it has.
+- **To begin on Cloudflare** (`wrangler login` needs the owner's click): `wrangler d1 create nexus-dev`, its number into the three files, `wrangler d1 migrations apply`, the secrets, then `wrangler deploy --env dev` for each. The setup word of the dashboard is used up by the first passkey.
+
+### Cost
+Today: nothing. Development: nothing. Public: what counts is requests, 100,000 a day free for all students together. Estimated, not measured on real students:
+
+| Open for a day | Requests |
+|---|---|
+| Extension: a look every 15 minutes while Chrome is open (8 hours), and an exchange after changes | about 65 |
+| Phone or tablet, half an hour | about 25 |
+| A Mac or Windows window open for 8 hours: a look each minute at first, every five when nothing moves (`ExchangeWatch`) | about 140 |
+| No account | 1 to 3 |
+
+So the free plan carries **about 1,100 students a day with extension and phone, about 400 with a computer app open all day as well.** Then requests fail until midnight UTC and every Nexus goes on with what it has. Workers Paid, from $5 a month, carries 10 million requests a month (about 330,000 a day). The dashboard shows the share of the day that is used. What costs money sooner is outside Cloudflare: a domain, Apple's membership, a certificate for Windows.
+
+## The plan it was built from
 
 | Part | Built from | Notes |
 |---|---|---|
@@ -69,8 +98,8 @@ Durable Objects work without them. Before R2 is switched on: a limit on upload s
 | R2; Zero Trust Access | Neither is switched on |
 | Two-step sign-in | Not enforced for the account. Whether the owner's own sign-in has it cannot be seen from here |
 | Cloudflare's GitHub app on `MTMAG11/Nexus` | Installed: it receives every push (a waiting entry "Cloudflare Workers and Pages" on each commit). No build has ever run on the two commits looked at. From Cloudflare's side the repository is "not found" and there is no build token: GitHub's half is there, but that Cloudflare can build from it is **not proven** until a first Worker is connected |
-| Configuration in the repository | None, on purpose |
-| Command line (`wrangler` or `cf`) | Not installed; there is no Node on this Mac. Needed for local work, not before |
+| Configuration in the repository | `Cloud/*/wrangler.jsonc`, without database numbers, addresses or secrets |
+| Command line (`wrangler`) | In `Cloud/node_modules`, with Node from Homebrew. Not signed in |
 
 **Do not connect the repository to a Worker yet.** Connected, every push to `main` is published by itself. When it is time: watch only `Website/` (and later the service's folder), and keep the address behind Access or off until the owner says it is public.
 
@@ -78,7 +107,7 @@ Durable Objects work without them. Before R2 is switched on: a limit on upload s
 1. **Owner, now:** two-step sign-in on the Cloudflare account, if it is not on. It will hold the updates of every program.
 2. **Owner, before anything public:** the domain (cookies, passkeys, update addresses and the extension's permission all hang on it; changing it later is expensive), the five open places of the website, a licence, the terms, a workers.dev name if `nexusdesk-dev` should not be seen by testers, and a privacy policy for a service used by minors.
 3. **Owner, before downloads and the dashboard:** a payment method for R2 and Access, if wanted.
-4. **Next session:** Node and the command line; a folder `Cloud/` with local tests only.
+4. **Owner, for a protected development address:** `npx wrangler login` in `Cloud/`, and Allow.
 5. **Extension:** a permission for the service's address, optional and asked for when a student first uses it, with a new `TERMS` and privacy policy.
 
 ## Order of work

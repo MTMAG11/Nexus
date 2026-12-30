@@ -2,10 +2,21 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## 1.5.0, build of 2026-12-31: Floating World, tasks that travel, the optional service prepared (private beta, not released)
+
+PACKAGE
+
+- **Covers:** the collection Floating World, eight moving woodblock prints by Hokusai and Hiroshige, with the themes Floating World and Moonlit Road. Sources and rights: `docs/artwork-sources.md`.
+- **Fixed:** the collections "Gardens" and Nocturne's night gardens had the same name inside, so Gardens, Hanami, Forest, Rose and others wore Nocturne's pictures. Covers a student chose were never touched. Saved looks made from Nocturne keep Nocturne's pictures.
+- **The student's own tasks** are shared with Nexus Desk and through it with the phone (sharing protocol 4): new, changed, done and deleted, both ways, with repeats and what Desk alone knows kept. They were kept in this browser only.
+- **Prepared and shown nowhere:** the optional Nexus account with sealed sharing, feedback with pictures, themes and school schedules by others, notices. All of it waits for an address in `NexusService.BASE`, which is empty, and `check.sh` refuses an address
+  before the agreement's text says so.
+- New stored data (`nx:account`, `nx:feedback`, `nx:service`): the account's key is deliberately not in backups; feedback receipts are only good for asking after a report.
+
 ## 1.5.0, build of 2026-12-30: progress, tasks, Studio only (private beta, not released)
 
 Package: `beta-builds/2026-12-30-91a7518/Nexus-Extension-1.5.0-beta.zip` from commit `91a7518`, 11,248,674 bytes,
-SHA-256 `dc6850b1b0196ca68966cf74efa3d88a543f6f676c5050bb1dbbf370c087bddb`. Manifest key kept, no new permission. Not published or distributed. **This is the one to hand out.**
+SHA-256 `dc6850b1b0196ca68966cf74efa3d88a543f6f676c5050bb1dbbf370c087bddb`. Manifest key kept, no new permission. Not published or distributed.
 Checked on it: upgrades from all 42 earlier packages, a real Reload over 1.7.0, `parts.py`, the page suites on GitHub's server.
 
 An earlier build of the same evening, with one fault: the confetti for a hand-in could be lost when Home was drawn twice in a row, as on a slow computer.

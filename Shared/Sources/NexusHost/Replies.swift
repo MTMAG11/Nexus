@@ -66,7 +66,7 @@ extension Engine {
         case "sharing.begin": try beginSharing(q)
         case "sharing.stop": try await stopSharing()
         case "sharing.now": try await shareNow()
-        case "sharing.look": return ["news": await lookForNews()]
+        case "sharing.look": if q.flag("again") == true { watch.stirred() }; return ["news": await lookForNews()]
         case "sharing.join": try await join(q)
         case "sharing.code": return try newCode(q)
         case "sharing.round": return try await joiningRound()

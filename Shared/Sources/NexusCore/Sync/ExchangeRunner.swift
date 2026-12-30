@@ -45,18 +45,19 @@ import Foundation
 /// Notices, while an app is open, that another device has left something. A look at names and times is cheap, so it is done often; an exchange follows
 /// only when something is different, or after a while anyway, since a place may not tell.
 @CoreActor public final class ExchangeWatch {
-    private var seen: String?, tried = Date.distantPast, looked = Date.distantPast, isLooking = false
+    private var seen: String?, tried = Date.distantPast, looked = Date.distantPast, isLooking = false, quiet = 0
     public init() {}
     /// The place itself said that something moved: the next look need not wait its turn.
-    public func stirred() { looked = .distantPast }
+    public func stirred() { looked = .distantPast; quiet = 0 }
     /// Before an exchange begins, not after it: what arrives while it runs is then still news.
-    public func begins(_ place: SyncTransport, mine: String) async { tried = Date(); seen = await place.glance(except: mine) }
+    public func begins(_ place: SyncTransport, mine: String) async { tried = Date(); quiet = 0; seen = await place.glance(except: mine) }
     public func hasNews(_ place: SyncTransport, mine: String, anywayAfter wait: Double, now: Date = Date(), between: Double = 10) async -> Bool {
-        let wait = max(wait, place.pace * 15), between = max(between, place.pace)
+        // A window left open all day asks a shared place less and less, down to a fifth, until something moves again.
+        let wait = max(wait, place.pace * 15 * Double(quiet >= 10 ? 4 : 1)), between = max(between, place.pace * Double(min(5, 1 + quiet / 5)))
         if now.timeIntervalSince(tried) >= wait { return true }
         guard !isLooking, now.timeIntervalSince(looked) >= between else { return false }
         isLooking = true; defer { isLooking = false }; looked = now
         guard let g = await place.glance(except: mine) else { return false }
-        return g != seen
+        if g == seen { quiet += 1 }; return g != seen
     }
 }

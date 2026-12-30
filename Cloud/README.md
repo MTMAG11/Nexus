@@ -1,0 +1,30 @@
+# The Nexus service
+
+Optional. Nexus works without it, and nothing here is deployed. Why it is built this way: [docs/cloudflare.md](../docs/cloudflare.md), [docs/accounts.md](../docs/accounts.md), [docs/updates.md](../docs/updates.md).
+
+| | |
+|---|---|
+| `src/api.js` | the public side: `/v1/…` and the sealed files under `/dav/…` |
+| `src/account.js` | one account, a Durable Object with its own database |
+| `src/admin.js`, `src/passkeys.js`, `admin/public/` | the owner's dashboard |
+| `src/community.js`, `src/feedback.js`, `src/image.js`, `src/updates.js` | themes and schedules, feedback, attached pictures, releases and notices |
+| `src/shared-core.js` | the extension's own checks for themes and schedules, so there is one truth |
+| `src/site.js` | the password in front of the website while it is being built |
+| `migrations/` | the database |
+| `release.mjs` | signing a release, on the owner's Mac only |
+
+```bash
+npm ci
+```
+```bash
+npm test
+```
+```bash
+npm run dev
+```
+
+`npm run dev` starts the service on `http://localhost:8787` and the dashboard on `http://localhost:8788`, with Cloudflare's own runtime and an empty database in `.data` (not in Git). It prints the setup word for the first passkey.
+
+To try it with the programs: the extension takes `http://localhost:8787` in `chrome.storage.local` under `nx:service`; the apps take it from the environment (`NEXUS_SERVICE`), or on Windows and Android under Settings, Report a problem, Test service.
+
+`npm run check` builds all three the way they would be sent, and sends nothing. The secrets (`PEPPER`, `DEV_KEY`, `TURNSTILE_SECRET`, `ADMIN_BOOTSTRAP`) are set with `wrangler secret put` and are never written down here.

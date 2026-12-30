@@ -243,7 +243,7 @@ final class AppModel {
             MainActor.assumeIsolated { self?.externalChanged() }
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.tick() }
+            MainActor.assumeIsolated { if let self { self.devices.returned(self); self.tick() } }
         }
         // After sleep or a change of zone, "now" and the pending alerts must be recomputed from the clock.
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in

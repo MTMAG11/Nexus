@@ -49,7 +49,7 @@ sealed class Shell : Window
         if (!System_.Here || double.IsNaN(Prefs.Num("x", double.NaN)) || App.Args.Contains("--pictures")) return false; var p = new PixelPoint((int)Prefs.Num("x", 0), (int)Prefs.Num("y", 0));
         if (!Screens.All.Any(s => s.WorkingArea.Contains(p + new PixelPoint(60, 20)))) return false; Position = p; return true;
     }
-    void Wake(bool on) { if (on == IsAwake) return; IsAwake = on; Awake?.Invoke(); if (on) _ = Live(); }
+    void Wake(bool on) { if (on == IsAwake) return; IsAwake = on; Awake?.Invoke(); if (on) _ = Live(true); }
 
     // MARK: Asking and doing
 
@@ -71,13 +71,13 @@ sealed class Shell : Window
     void Soon() { sharing?.Cancel(); sharing = new(); var t = sharing.Token; _ = Task.Delay(3000, t).ContinueWith(_ => Dispatcher.UIThread.Post(() => _ = Share()), t, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default); }
     static async Task Share() { try { if ((await Engine.Ask("sharing")).Flag("on")) { await Engine.Ask("sharing.now"); await Refresh(); } } catch (Refused) { } }
     /// <summary>Every few seconds while the program runs: the browser may have said something, the minute has turned, another device may have left something.</summary>
-    public async Task Live()
+    public async Task Live(bool back = false)
     {
         try
         {
             if (Account == null) return; if (Directory.Exists(Path.Combine(Bridge.Home() ?? "", "Inbox"))) await Engine.Ask("inbox");
             var s = await Engine.Ask("state"); if (s.Int("revision") != revision && !Occupied) { await Refresh(); _ = Reminders.Plan(); }
-            if ((await Engine.Ask("sharing.look")).Flag("news")) await Share();
+            if ((await Engine.Ask("sharing.look", ("again", back))).Flag("news")) await Share();
         }
         catch (Refused) { }
     }

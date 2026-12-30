@@ -57,6 +57,8 @@ async function files(request, env, path) {
 async function route(request, env) {
   const url = new URL(request.url); let p = url.pathname;
   // While it is being built the whole service stands behind a key, in front of the path because the folder of the apps has no place for another header.
+  // Without that key it stays shut, so forgetting to set it opens nothing.
+  if (env.STAGE === 'dev' && !env.DEV_KEY) return empty(404);
   if (env.STAGE !== 'production' && env.DEV_KEY) { const k = '/~' + env.DEV_KEY; if (!p.startsWith(k + '/')) return empty(404); p = p.slice(k.length); }
   if (p.startsWith('/dav/')) return files(request, env, p.slice(5));
   if (!p.startsWith('/v1/')) throw new Refuse(404, 'not-there', 'There is nothing here.'); const path = p.slice(4).split('/').filter(Boolean), m = request.method, [a, b, c] = path;

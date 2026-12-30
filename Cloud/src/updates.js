@@ -8,11 +8,11 @@ export async function status(env) {
   return json({ service: 'ok', notices: n.map((x) => ({ ...x, products: x.products.split(' ').filter(Boolean) })), open: await switches(env) }, 200, { 'cache-control': 'public, max-age=300' });
 }
 /** The newest version that is out, signed on the owner's Mac: a program believes the signature, not this service. `rollout`: the program draws a number from 0 to 99 once and keeps it to itself;
- *  it takes the version when its number is below. `held`: builds that were taken back, so that a program that has one can say so. */
+ *  it takes the version when its number is below. `before`: the newest that is for everybody, while `latest` goes to a part only. `held`: builds that were taken back, so that a program that has one can say so. */
 export async function updates(env, product, channel) {
   if (!UPDATED.includes(product) || !CHANNELS.includes(channel)) throw new Refuse(404, 'not-there', 'There are no updates for that.');
-  const l = (await env.DB.prepare("SELECT channel, build, version, manifest, signature, rollout, status FROM releases WHERE product = ?1 AND (channel = 'stable' OR channel = ?2) AND status IN ('live', 'pulled') ORDER BY build DESC LIMIT 40").bind(product, channel).all()).results, live = l.find((r) => r.status === 'live');
-  return json({ product, channel, latest: live ? { build: live.build, version: live.version, manifest: live.manifest, signature: live.signature, rollout: live.rollout } : null, held: l.filter((r) => r.status === 'pulled').map((r) => r.build) }, 200, { 'cache-control': 'public, max-age=900' });
+  const l = (await env.DB.prepare("SELECT channel, build, version, manifest, signature, rollout, status FROM releases WHERE product = ?1 AND (channel = 'stable' OR channel = ?2) AND status IN ('live', 'pulled') ORDER BY build DESC LIMIT 40").bind(product, channel).all()).results, live = l.find((r) => r.status === 'live'), whole = l.find((r) => r.status === 'live' && r.rollout === 100), as = (r) => ({ build: r.build, version: r.version, manifest: r.manifest, signature: r.signature, rollout: r.rollout });
+  return json({ product, channel, latest: live ? as(live) : null, ...(whole && whole !== live ? { before: as(whole) } : {}), held: l.filter((r) => r.status === 'pulled').map((r) => r.build) }, 200, { 'cache-control': 'public, max-age=900' });
 }
 /** Once a day: what is no longer needed goes. */
 export async function tidy(env, now = Date.now()) {

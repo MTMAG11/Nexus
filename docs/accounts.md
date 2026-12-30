@@ -1,6 +1,6 @@
 # The optional Nexus account
 
-Status 2026-12-30: works in the extension and in the shared core, tested on this computer. **The service is not public.** Until it has an address (`NexusService.BASE` in the extension, `NexusService.home` in the shared core) nothing of it is on any screen.
+Status 2026-12-30: works in the extension and in the Mac, iPhone, iPad, Windows and Android apps, tested on this computer. **The service is not public.** Until it has an address (`NexusService.BASE` in the extension, `NexusService.home` in the shared core) nothing of it is on any screen.
 
 ## What it is for
 The same tasks, done marks, stars, events, school schedule, course looks and themes on every device, without a Mac at home that is on. Also: publishing a theme or a school's bell schedule, and withdrawing it later. Nexus is whole without one. There is no profile, no name, no email address and no password.
@@ -11,7 +11,7 @@ The same tasks, done marks, stars, events, school schedule, course looks and the
 |---|---|
 | A random account number and a random number for each device | The student's name, school, email or Schoology account |
 | Sealed files: their size and time | What is in them. The key never leaves the devices |
-| The name given to a device ("Chrome on Mac"; the student can change it) | Grades, unless shared by the student, and then only sealed |
+| The name given to a device ("Chrome on Mac", "iPhone"; never the name the system gives, which often holds a person's; the student can change it) | Grades, unless shared by the student, and then only sealed |
 | The hash of each device's token | The token, the recovery code or the key |
 | Requests, counted by a daily hash of the address, to stop abuse | A log of addresses |
 
@@ -25,13 +25,13 @@ Cloudflare, like any host, sees the internet address of whoever connects.
 
 ## Joining, leaving, losing
 - **Another device**: a code that works once, for ten minutes. It carries the service's address, a one-time secret and the key to what the first device left sealed for it. Whoever has it in that time can read what is shared: the screens say so.
-- **A device taken off**: its token stops at once. It keeps what it already had, and the master key is not changed, so someone who copied that key *and* gets hold of the sealed files elsewhere could still open them. The service gives those files to nobody without a token. For a stolen device: delete the account and make a new one; nothing on the other devices is lost.
+- **A device taken off**: its token stops at once. It keeps what it already had, and the master key is not changed, so someone who copied that key *and* gets hold of the sealed files elsewhere could still open them. The service gives those files to nobody without a token. For a stolen device: delete the account and make a new one; nothing on the other devices is lost. A device that is in can also remove the others and change the recovery code, so do it soon.
 - **Every device lost**: the recovery code. Without it nobody can open the account, us included.
 - **A new recovery code** makes the old one useless.
 - **Leaving or deleting** never removes anything from a device. Deleting removes the sealed files and everything published.
 
 ## How it fits what was there
-To the shared core the account is one more WebDAV folder (`<base>/dav/<place>/`, `NexusAccount.place(for:)`) with a `PairingKey` of its own, so `DeviceExchange`, its merge and its tests are unchanged. The extension is now a device of its own (`core/devices.js`) with the same merge as before (`core/sync.js`). A quiet round is one request that answers "nothing new"; the extension looks every 15 minutes and 4 seconds after a change, the apps once a minute while they are open.
+To the shared core the account is one more WebDAV folder (`<base>/dav/<place>/`, `NexusAccount.place(for:)`) with a `PairingKey` of its own, so `DeviceExchange`, its merge and its tests are unchanged. The extension is now a device of its own (`core/devices.js`) with the same merge as before (`core/sync.js`). A quiet round is one request that answers "nothing new"; the extension looks every 15 minutes and 4 seconds after a change, the apps once a minute while they are open, and down to every five minutes when nothing moves.
 
 - A browser joins for each Schoology account separately (`scopes`): somebody else who signs in on the same computer is not mixed in.
 - A browser with a look of its own keeps it when it joins, until the student says otherwise. One without takes the account's.

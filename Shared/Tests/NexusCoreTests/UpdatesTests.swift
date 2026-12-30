@@ -28,6 +28,8 @@ final class UpdatesTests: XCTestCase {
     }
     func testNobodyIsSentBackAndATenthGoesFirst() throws {
         XCTAssertNil(try find(list(70)).release); XCTAssertNil(try find(list(12)).release); XCTAssertNil(try find(list(rollout: 10), lot: 10).release); XCTAssertNotNil(try find(list(rollout: 10), lot: 9).release)
+        let both = JSONValue.object(["latest": try list(80, rollout: 10)["latest"]!, "before": try list(75)["latest"]!])
+        XCTAssertEqual(try find(both, lot: 5).release?.build, 80); XCTAssertEqual(try find(both, lot: 50).release?.build, 75, "whose turn it is not yet still gets the one before")
         let bad = try find(list(rollout: 0, held: [70])); XCTAssertTrue(bad.isHeld); XCTAssertNotNil(bad.release, "whoever has the version that was taken back need not wait")
         XCTAssertNil(try find(list(needs: "28.0")).release); XCTAssertNotNil(try find(list(needs: "9.10")).release)
         let none = try find(.object(["latest": .null, "held": .array([])])); XCTAssertNil(none.release); XCTAssertFalse(none.isHeld)

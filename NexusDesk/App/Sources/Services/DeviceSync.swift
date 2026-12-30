@@ -144,6 +144,8 @@ import NexusArt
 
     /// Soon after a change, as soon as another device's file is seen to differ, and every two minutes in any case.
     func soon(_ model: AppModel) { if isOn { runner.soon { await self.exchange(model) } } }
+    /// Somebody came back to the window: look now.
+    func returned(_ model: AppModel) { watch.stirred(); tick(model) }
     func tick(_ model: AppModel) { if isOn, introductions.isExpecting() { watch(model) }; if isOn, !runner.isDue { look(model) } }
     private func look(_ model: AppModel) {
         guard let place = try? meeting() else { if Date().timeIntervalSince(lastTry) >= Self.every { Task { await exchange(model) } }; return }

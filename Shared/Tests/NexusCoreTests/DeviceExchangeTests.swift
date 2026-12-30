@@ -269,6 +269,17 @@ import XCTest
         try await t.write("phone.x", Data([1, 2])); n = await news(25); XCTAssertFalse(n, "looked a moment ago"); w.stirred(); n = await news(25); XCTAssertTrue(n, "unless the folder itself said so"); n = await news(36); XCTAssertTrue(n, "the other device wrote")
         await w.begins(t, mine: "desk.x"); n = await news(44); XCTAssertFalse(n); n = await news(75); XCTAssertTrue(n, "and after a while in any case")
     }
+    /// The Nexus service answers many students, so a window left open must not ask it once a minute all day.
+    func testAQuietPlaceIsAskedLessAndLess() async throws {
+        final class Far: SyncTransport { var asked = 0, state = "a"; let pace = 60.0
+            func names() async throws -> [String] { [] }; func read(_ n: String) async throws -> Data { Data() }; func write(_ n: String, _ d: Data) async throws {}; func remove(_ n: String) async throws {}
+            func glance(except mine: String) async -> String? { asked += 1; return state } }
+        let t = Far(), w = ExchangeWatch(), start = Date(); await w.begins(t, mine: "desk.x"); var s = 5.0, rounds = 0, asked = 0
+        while s < 3600 { if await w.hasNews(t, mine: "desk.x", anywayAfter: 60, now: start.addingTimeInterval(s), between: 5) { rounds += 1; break }; s += 15 }
+        asked = t.asked - 1; XCTAssertLessThan(asked, 25, "an hour with nothing new"); XCTAssertGreaterThan(asked, 10); XCTAssertEqual(rounds, 0)
+        t.state = "b"; var found = 0.0; while found < 600 { found += 15; if await w.hasNews(t, mine: "desk.x", anywayAfter: 60, now: start.addingTimeInterval(s + found), between: 5) { break } }
+        XCTAssertLessThanOrEqual(found, 315, "news is still found within about five minutes")
+    }
     func testAChangeThatWaitsIsKnownToBeDue() async throws {
         let r = ExchangeRunner(); var ran = 0; XCTAssertFalse(r.isDue); r.soon(30) { ran += 100 }; XCTAssertTrue(r.isDue, "it waits a moment, and leaving the app must not lose it")
         await r.run({ ran += 1; return DeviceExchange.Report() }) { _ in }; XCTAssertEqual(ran, 1); XCTAssertFalse(r.isDue, "said now, so not once more later")

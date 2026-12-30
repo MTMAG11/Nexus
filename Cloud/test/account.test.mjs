@@ -57,3 +57,7 @@ test('twelve devices at most, and the recovery code gets in all the same', async
   const a = await account(s); for (let i = 0; i < 12; i++) eq((await s.fetch('/v1/recover', J({ find: a.find, proof: a.proof, device: { name: 'D' + i } }))).status, 200); const r = await read(await s.fetch('/v1/recover', J({ find: a.find, proof: a.proof, device: { name: 'Last' } }))); const me = await read(await s.fetch('/v1/account', { headers: { authorization: 'Bearer ' + r.token } })); eq(me.devices.length, 12); assert.ok(me.devices.some((d) => d.name === 'Last'));
 });
 test('the service can be switched off without an error page', async () => { await s.db.prepare("UPDATE flags SET value = 0 WHERE name = 'accounts'").run(); const r = await account(s); eq([r.status, r.error.code], [503, 'closed']); await s.db.prepare("UPDATE flags SET value = 1 WHERE name = 'accounts'").run(); });
+test('two devices that both make the same file: the second is told, and overwrites nothing', async () => {
+  const a = await account(s), S = '/dav/' + hex(rnd(16)) + '/x.nexus-sync', put = (b) => s.fetch(S, { method: 'PUT', headers: { ...a.basic, 'if-none-match': '*' }, body: b }), bodies = [0, 1, 2, 3].map((n) => Buffer.alloc(3_000_000, n + 1));
+  const r = await Promise.all(bodies.map(put)), won = r.findIndex((x) => x.status === 201); eq(r.map((x) => x.status).sort(), [201, 412, 412, 412]); assert.ok(Buffer.from(await (await s.fetch(S, { headers: a.basic })).arrayBuffer()).equals(bodies[won]));
+});

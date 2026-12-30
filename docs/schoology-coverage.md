@@ -45,3 +45,26 @@ account's own folder (never in a backup: it can be read again). A whole reading 
 nobody is checked against the school's first page), when that account is still open, and, for grades, when the permission it was asked under still holds. Pages younger than five minutes are not
 asked for again; pulling down does. Turning grades off removes the kept grade pages.
 Sections pinned beside Materials and Grades are `Preferences.courseSections`: in backups, the same for every course.
+
+## All products beside one another (audited 2026-12-30)
+
+*Native*: drawn by Nexus. *Page*: Schoology's own page, inside Nexus or, where it says so, in the browser. *From the browser*: shows what the extension read; without it, only what the calendar link gives.
+
+| | Extension | iPhone, iPad | Android | Mac | Windows |
+|---|---|---|---|---|---|
+| Reads Schoology by itself | yes | yes | yes | no: from the browser | no: from the browser |
+| Courses, work, due dates, calendar | Native | Native | Native | Native, from the browser | Native, from the browser |
+| Materials and folders | Native overview; the page itself redesigned | Native | Native | files belonging to work, otherwise the browser | the same |
+| An assignment's text and files | Page, redesigned | Native | Native | what the browser read | what the browser read |
+| Grades, history, what-if, GPA | Native | Native | Native | Native, once shared | Native, once shared |
+| Rubrics | Page | Page | Page | browser | browser |
+| Updates and announcements | Page, redesigned; feedback on Home | Native | Native | browser | browser |
+| Members | Page | Native | Native | browser | browser |
+| Messages | Page | Page | Native to read, Page to write | browser | browser |
+| Discussions | Page | Page | Native to read, Page to write | browser | browser |
+| Tests, tools of other companies | Page | Page | Page | browser | browser |
+| **Handing in** | **Schoology's own form** | **Schoology's own form** | **Schoology's own form** | browser | browser |
+
+There is no approved interface for students, so every reader works on the pages a signed-in student sees. Where a page cannot be read, the official page is one touch away, and what is missing is said.
+
+**Not built, and why.** On the Mac and Windows a reader of their own would mean a second sign-in beside the browser's; the extension already does it there. Tools for getting a file ready (joining PDFs, scanning, converting) are not built either: nothing in them needs Schoology, the phone's own scanner and Preview do them, and they come after the first real hand-in has been confirmed by the owner. Nexus says "handed in" only when Schoology's own page says so.

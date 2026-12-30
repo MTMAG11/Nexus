@@ -4,7 +4,7 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-30 (late), with extension 1.5.0 (beta, held at that number), Mobile 0.10.0 and Desk 1.5.0 as build 70 (the owner's phone still has build 69), Windows and Android 0.6.0 unpackaged, on `main`.
+Last updated: 2026-12-31, with extension 1.5.0 (beta, held at that number), Mobile 0.10.0 and Desk 1.5.0 (build 70; the owner's phone and Mac still have build 69), Windows and Android 0.7.0, on `main`.
 
 ## State
 
@@ -14,7 +14,7 @@ Last updated: 2026-12-30 (late), with extension 1.5.0 (beta, held at that number
 - **Progress and tasks (2026-12-30):** `core/progress.js` says what counts, `ui/views-progress.js` draws ring, confetti and Recent feedback. The owner asked for BetterCampus's exact look there: do not redesign it back. `handedAt` on an item (`shared.js`) is stamped only when an empty drop box was seen to fill; `nx:cheered` is this browser's memory of what was celebrated. Own tasks: `data.tasks`, op `setTask`; not shared with Desk or Mobile.
 - **Customize is Studio only.** From one of Schoology's pages it goes to Home and back (`nexus-ext-back` in the tab's sessionStorage; `openStudio`, `cameFrom`, `arrive` in `page.js`).
 - **The design of the first 1.5.0** (owner, 2026-12-30) carries what the owner approved on 2026-12-29 to every page: first section of `DESIGN.md`. 1.4.50's look was rejected and goes to no tester.
-  **The native apps are not redesigned yet:** the owner wants real students to use the extension first. Desk and the phone do not know the six living themes: they show their standard theme and standard pictures while one is worn, unless "same on all my devices" is off.
+  **The six living themes are on every product** (2026-12-30): in the browser they are drawn, in the apps they are films of the same drawings (`Artwork/living.py`, made anew when a drawing changes). Each app keeps its own system's manners; no extension page is copied into them.
 - **Extension 1.6.0 makes Nexus the student's own** (owner's brief, 2026-12-30): product principles at the top of `DESIGN.md`, permanent, for every feature. Parts of Home and the side bar are arranged by the student; Studio is where all of it is customized. For Chrome only: nothing of it is in Desk or on the phone, and the owner wants no port yet.
 - **Customizing in code:** `core/settings.js` holds the arrangement and is the only place that changes it (`arrangement` always has three columns: main, side, top; `movePanel`, `showPanel`, `homePatch`, `placeOrder`, `rememberLook`). `ui/views-parts.js` draws the lists, options and ⋯ menus, for Home, Customize and Settings alike. `views-make.js` is the editor: drawer and Studio are one draft (`ctx.ui.studio`) and one state (`ctx.ui.make`, `full` for Studio). `NexusKit.rail` draws the bar on Schoology's pages and on Studio's stage.
   Drafts are merged but not sanitized: a patch has to be whole. In Studio the tools wear plain Nexus and only `.stgpage` wears the theme.
@@ -23,13 +23,16 @@ Last updated: 2026-12-30 (late), with extension 1.5.0 (beta, held at that number
 - **Theme files:** `theme-format.md`, with the interfaces a gallery would need. No service is built.
 - **New artwork:** `docs/artwork-sources.md` recommends sources; nothing is chosen, bought or added. On hold (owner, 2026-12-30).
 - **Living artwork:** `core/live.js` (the catalog), `ui/stage.js` (one clock, only what is in sight, each picture at its measured pace), `ui/art-*.js` (one file for each theme). `NexusStage.adopt(host)` after canvases are inserted. `tests/artwork.html` shows them alone.
-- **Cloudflare** is the one provider for everything online (owner, 2026-12-30): `cloudflare.md` has the architecture, limits, state of the setup and order. Nothing is deployed; the repository must not be connected to a Worker yet, since that publishes every push. The account was read on 2026-12-30: empty, R2 and Access off.
-- **Community gallery:** `core/gallery.js` takes sources; only the built-in one exists. No server is built or chosen in code.
+- **The optional service** (`Cloud/`, 2026-12-30) is built and tested on this computer: feedback, community, notices, updates, accounts with sealed sync, the owner's dashboard. **Nothing is deployed**, and no product shows any of it, because each has an empty address: `NexusService.BASE` (extension), `NexusService.home` (Shared), `"service"` in `Website/site.json`, and `Updates.key`. `Cloud/README.md` says how to run it, `accounts.md` and `updates.md` how it works, `cloudflare.md` limits and cost. The repository must not be connected to a Worker: that publishes every push.
+  Next step there: the owner presses Allow after `npx wrangler login` in `Cloud/`; then a development copy behind its key. **Before the public:** the three points at the end of `accounts.md`, among them a security review by somebody else.
+- **A theme an app does not know** falls back to Nexus light or dark by the system, never to a stranger's look (`ThemeSpec`). Covers called `garden` are the painted gardens; the living night gardens are `nocturne` (files saved before are turned over by `themes.js`).
+- **The student's own tasks travel** between extension, Desk and phone since sharing protocol 4 (`sync.md`).
+- **Progress rings** in the apps: `WorkProgress.swift` counts, `ProgressRings.swift` and each app draw. No confetti there on purpose.
+- **Community gallery:** `core/gallery.js` takes sources; the service is one of them, shut until there is an address.
 - **The direction before that was Worlds** (owner, 2026-12-29): read the first section of `DESIGN.md` before changing anything a student sees. No mascot, no gamification.
 - **Appearance in code:** `worlds.js` / `Worlds.swift` (which picture a course wears; never stored), `views-make.js` (Studio), `voice.js` (the sentence on Home), `type.js` / `TypeFaces.swift` (typefaces),
   `NexusMedia.card` (films for cards; full films only on a page's one large picture). Artwork: `Artwork/pack.py` (`--cards`), `afterhours.py`, `type.py`, `mark.py`. Windows' copies: `xcrun swift Artwork/windows.swift` after new art.
-- **Website** rebuilt in the same direction, not published: `python3 -I -B Website/build.py`, pictures by `Website/shots.py` (needs Pillow with AVIF). Five placeholders are the owner's (date, age and schools, host, support address).
-- **Nexus Community** is not built. What it needs is ready: the `nexus-theme` file is data only, versioned and checked on import (colours, numbers, names from lists; no addresses, no code), and themes can be saved, exported and imported.
+- **Website** (`Website/`): homepage, downloads, a demo that is the extension's own screens with invented data, themes, schools, help, feedback, changes, privacy, status. Not published: `python3 -I -B Website/build.py`, `python3 -m http.server -d Website/site 8090` for a look. Five placeholders are the owner's (date, age and schools, host, support address).
 - **Versions in development:** extension 1.5.0 (held); Desk 1.5.0 and Mobile 0.10.0, one build counter (70). Before a build goes on a device: `scripts/version.py build "why"` (installing on the phone ends its sign-in; one touch on the Google account brings it back). `docs/versioning.md`.
 - **School timetables to start from** live in `PRESETS` of `src/core/timetable.js`. UPrep's dates are those of 2026-27: ask for the next year's in summer 2027. **The owner will give the schedule of the January intensive** when school is back; until then January 4 to 22 (dates assumed) is a named break without classes.
 - **Package for testers:** the newest `beta-builds/<date>-<commit>/Nexus-Extension-1.5.0-beta.zip` (an older file of the same name lies directly in `beta-builds/`); handing it out is the owner's step. Not 1.6.0: on Schoology's page its side bar covers Studio. 1.4.50 is kept for the record and not handed out. 1.4.18 and 1.4.19 lose what is typed into the school schedule on Schoology's own page: do not hand them out.
@@ -65,6 +68,7 @@ Last updated: 2026-12-30 (late), with extension 1.5.0 (beta, held at that number
 | What each product can and cannot do; what was thought before | `windows-and-android.md` |
 | The engine for other languages | `architecture.md`, "The other platforms" |
 | Defects found and fixed | `audit-mobile-alpha.md` |
+| The optional service: how it is run, its limits and cost; accounts; updates | `Cloud/README.md`, `cloudflare.md`, `accounts.md`, `updates.md` |
 | How fast and how hungry each product is, and how to measure it again | `performance.md` |
 | Agreement before anything is read; two copies in one Chrome; the store's ID | `NexusExtension/store/`, `src/core/util.js` (`agreed`, `TERMS`) |
 
@@ -157,6 +161,7 @@ Last updated: 2026-12-30 (late), with extension 1.5.0 (beta, held at that number
 
 ## Waiting for the owner
 
+- **The service:** `npx wrangler login` in `Cloud/` (one press on Allow), two-step sign-in on Cloudflare, the domain. **Updates:** the yes to make the release key (`updates.md`), once.
 - **The beta for Windows and Android:** sending it. **A copy of `~/.nexus-signing`** somewhere safe. The first sign-in on a real Android phone tells whether a school that uses Google can be read there. Then signing for Windows; the Widgets board and a quiet SmartScreen depend on it.
 - **The phone:** build 69, then the new things on it (`phone-session.md`, "New in build 68"); the list at the end of `phone-session.md`; the passcode, once, for `scripts/device.sh home`.
 - **Before any store:** the name "Nexus", Schoology's terms and a licence for the repository (`licensing.md`); a support address, a statement on age and schools, a place for `Website/` (built, never deployed; `Website/build.py --release` refuses while something is missing).

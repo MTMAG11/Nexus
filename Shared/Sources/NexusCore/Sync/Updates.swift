@@ -51,11 +51,15 @@ public enum Updates {
     /// The version to offer out of an answer of the service, if any: for this product, newer than this one, for this system, and this device's turn. An older one is never offered, so nobody can be sent back.
     public static func find(in a: JSONValue, product: String, build: Int, system: String, lot: Int, beta: Bool, key: String) throws -> (release: Release?, isHeld: Bool) {
         let held = (a["held"]?.list ?? []).contains { ($0["build"]?.amount ?? $0.amount) == Double(build) }
-        guard let l = a["latest"], let text = l["manifest"]?.text, let sign = l["signature"]?.text else { return (nil, held) }
-        let r = try read(text, signature: sign, key: key)
-        guard r.product == product, r.channel == "stable" || beta && r.channel == "beta" else { throw StoreError("The list of updates is for another program.") }
-        if let n = r.needs, system.compare(n, options: .numeric) == .orderedAscending { return (nil, held) }
-        return (r.build > build && (held || Double(lot) < l["rollout"]?.amount ?? 0) ? r : nil, held)
+        // The newest first; while that one goes to a part of the devices only, the one before it is still there for the rest.
+        for l in [a["latest"], a["before"]].compactMap({ $0 }) {
+            guard let text = l["manifest"]?.text, let sign = l["signature"]?.text else { continue }
+            let r = try read(text, signature: sign, key: key)
+            guard r.product == product, r.channel == "stable" || beta && r.channel == "beta" else { throw StoreError("The list of updates is for another program.") }
+            if let n = r.needs, system.compare(n, options: .numeric) == .orderedAscending { continue }
+            if r.build > build, held || Double(lot) < l["rollout"]?.amount ?? 0 { return (r, held) }
+        }
+        return (nil, held)
     }
     /// Asks the service. It learns which product and channel is asked about and nothing else.
     public static func check(at s: NexusService, product: String, build: Int, system: String, home: URL) async throws -> UpdateBook {
