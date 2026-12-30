@@ -88,14 +88,14 @@
     /** What to send: every value (a whole set is idempotent), and how many Desk has not yet confirmed. */
     async function outgoing() { const cal = await read(); return { wires: S.outgoing(cal.shared), pending: S.pending(cal.shared), on: cal.shared.on }; }
     /** Takes in what the other side saved. Returns how many things it changed here. */
-    function absorb(wires, host) {
+    function absorb(wires, host, { agree = true } = {}) {
       return mutate((cal) => {
         const touched = new Set();
         for (const w of wires) {
           if (!C.isValid(w, host) || !S.isStamp(w.at) || w.at[0] > Date.now() + S.MAX_FUTURE) continue;
           S.merge(cal.shared.values, [w]);
           const mine = cal.shared.values[w.key + '|' + w.field];
-          if (mine) mine.base = w.at;
+          if (mine && agree) mine.base = w.at;
           touched.add(w.key);
         }
         const kept = {};

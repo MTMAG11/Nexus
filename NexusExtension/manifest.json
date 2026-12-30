@@ -16,7 +16,7 @@
     "https://*.schoology.com/*"
   ],
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'; connect-src 'self' https://*.schoology.com:*"
+    "extension_pages": "script-src 'self'; object-src 'self'; connect-src 'self' https://*.schoology.com:* https://*.nexusdesk-dev.workers.dev http://localhost:8787"
   },
   "background": {
     "service_worker": "src/background.js"
@@ -116,7 +116,7 @@
         "src/ui/views-settings.js",
         "src/ui/views-library.js",
         "src/ui/views-studio.js",
-        "src/core/gallery.js", "src/ui/views-parts.js",
+        "src/core/service.js", "src/core/schoolplan.js", "src/core/gallery.js", "src/ui/views-parts.js", "src/ui/views-service.js",
         "src/ui/views-progress.js", "src/ui/views-make.js",
         "src/ui/app-core.js"
       ],

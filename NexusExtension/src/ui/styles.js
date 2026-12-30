@@ -687,7 +687,7 @@
 @media (max-width:760px){.nx[data-nx-schedule=blocks] .dayline .blk{padding:9px 12px 9px 15px}.nx[data-nx-schedule=blocks] .dayline .blk::before{width:4px;height:auto}}
 `;
 
-  const ALL = () => CSS + ((root.NexusSkins && root.NexusSkins.CSS) || '') + CHOICES + ((root.NexusStudioStyles) || '') + ((root.NexusLibraryStyles) || '') + ((root.NexusPartsStyles) || '') + ((root.NexusProgressStyles) || '') + ((root.NexusMakeStyles) || '');
+  const ALL = () => CSS + ((root.NexusSkins && root.NexusSkins.CSS) || '') + CHOICES + ((root.NexusStudioStyles) || '') + (root.NexusViewsServiceStyles || '') + ((root.NexusLibraryStyles) || '') + ((root.NexusPartsStyles) || '') + ((root.NexusProgressStyles) || '') + ((root.NexusMakeStyles) || '');
 
   /** One sheet for every panel of a page. It grows when the screens' own styles have arrived (see `load` in page.js). */
   const sheets = new WeakMap();

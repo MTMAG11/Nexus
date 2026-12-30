@@ -214,8 +214,7 @@
       const r = T().importTheme(await f.text());
       if (!r.ok) return say('Not imported: ' + r.errors.join(' '));
       if (s.customThemes.length >= NexusThemes.MAX_CUSTOM) return say('You already have ' + NexusThemes.MAX_CUSTOM + ' saved themes. Delete one first.');
-      ctx.ui.studio = null; ctx.ui.studioMsg = 'Imported “' + r.theme.name + '”.';
-      await ctx.act.settings({ customThemes: [...s.customThemes, r.theme], themeId: r.theme.id, looks: earlier(ctx) });
+      ctx.ui.studioMsg = 'Imported “' + r.theme.name + '”.'; await adopt(ctx, r.theme);
     } } });
     const rename = () => { const v = T().validate({ ...own, name: name.value }); if (!v.ok) return say(v.errors.join(' ')); ctx.ui.studioMsg = 'Renamed.'; ctx.act.settings({ customThemes: s.customThemes.map((t) => (t.id === own.id ? v.theme : t)) }); };
     const remove = () => {
@@ -227,10 +226,15 @@
     const save = async () => { const v = T().validate({ ...stored(), id: own.id, name: own.name }); if (!v.ok) return say(v.errors.join(' ')); const tweaks = { ...s.themeTweaks }; delete tweaks[own.id]; ctx.ui.studio = null; ctx.ui.studioMsg = 'Saved into “' + own.name + '”.'; await ctx.act.settings({ customThemes: s.customThemes.map((t) => (t.id === own.id ? v.theme : t)), themeId: own.id, themeTweaks: tweaks }); };
     return [
       h('div', { class: 'row' }, name, btn('Save as a new theme', () => add(U.uid('theme'), name.value), { kind: 'primary' }), own ? btn('Rename', rename) : null),
-      own ? h('div', { class: 'row' }, btn('Save changes into this theme', save), btn('Duplicate', () => add(U.uid('theme'), own.name + ' copy')), btn('Delete theme', remove, { kind: 'danger' })) : null,
+      own ? h('div', { class: 'row' }, btn('Save changes into this theme', save), btn('Duplicate', () => add(U.uid('theme'), own.name + ' copy')), btn('Delete theme', remove, { kind: 'danger' }), ctx.service ? btn('Publish', () => (ctx.env === 'page' ? ctx.act.openPage('app/app.html#studio') : root.NexusViewsService.publish(ctx, k, 'themes', own))) : null) : null,
       h('div', { class: 'row' }, btn('Export', () => download(ctx.doc, (theme.name || 'theme').replace(/[^\w-]+/g, '-') + '.nexus-theme.json', T().exportTheme(theme, root.NexusViewsSettings.version())), { title: 'Save this look as a file' }), h('label', { class: 'mkup', title: 'Bring in a theme file' }, 'Import', importer)),
       msg,
     ];
+  }
+  /** A theme from elsewhere becomes one of the student's own and is worn. */
+  async function adopt(ctx, theme) {
+    const v = T().validate({ ...theme, id: U.uid('theme') }); if (!v.ok) return ctx.act.toast(v.errors[0]);
+    ctx.ui.studio = null; await ctx.act.settings({ customThemes: [...ctx.settings.customThemes, v.theme], themeId: v.theme.id, looks: earlier(ctx) });
   }
   function download(doc, filename, text) {
     const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
@@ -263,5 +267,5 @@
 .nx .adv>.stack{margin-top:10px}
 `;
 
-  root.NexusViewsStudio = { reset, targetId, COLOR_NAMES, ownBackground, studio, preview, current, change, apply, cancel, choose, chosen, undo, state, draft, colorRow, slider, select, section, backgroundBody, mineBody };
+  root.NexusViewsStudio = { adopt, reset, targetId, COLOR_NAMES, ownBackground, studio, preview, current, change, apply, cancel, choose, chosen, undo, state, draft, colorRow, slider, select, section, backgroundBody, mineBody };
 })(globalThis);

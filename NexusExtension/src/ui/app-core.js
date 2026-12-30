@@ -93,6 +93,7 @@
       retryRefresh: async () => { await act.cancelRefresh(); setTimeout(() => act.refresh('quick'), 1500); },
       cancelRefresh: () => send(env === 'page' ? { type: 'nxCancel' } : { type: 'cancelSync' }),
       confirm: (text) => (options.confirm ? options.confirm(text) : root.confirm(text)),
+      ask: (text, was) => root.prompt(text, was),
       /** `way`: [label, run], one thing that can still be done about it, such as Undo. */
       toast(text, way) { for (const old of host.querySelectorAll(':scope>.toast')) old.remove(); const t = U.h(doc, 'div', { class: 'toast', role: 'status' }, text, way ? U.h(doc, 'button', { type: 'button', on: { click: () => { t.remove(); way[1](); } } }, way[0]) : null); host.append(t); life.timeout(() => t.remove(), way ? 8000 : 3500); },
       async bytes() { try { return await c.storage.local.getBytesInUse(null); } catch (_) { return null; } },
@@ -105,6 +106,9 @@
       restart: (grades) => send({ type: 'nxRestart', grades }),
       connectPending: (clear) => send({ type: 'nxConnectPending', clear }),
       openPage: (path) => send({ type: 'openPage', path }),
+      /** The optional Nexus service: `nxAccount`, `nxFeedback`, `nxCommunity`, `nxService`. */
+      service: (type, m) => send({ type, ...m }),
+      host: () => host,
       setFallback: options.setFallback || null,
     };
 
@@ -113,7 +117,8 @@
       const token = ++state.token;
       const ctx = await root.NexusModel.load(area, Date.now(), options.identity ? options.identity() : undefined);
       if (token !== state.token || state.destroyed) return;     // a newer load, or this view is gone: never draw stale data
-      Object.assign(ctx, { doc, act, ui: state.ui, env });
+      if (state.service === undefined || env !== 'page') state.service = root.NexusService ? !!(await root.NexusService.base(area)) : false;
+      Object.assign(ctx, { doc, act, ui: state.ui, env, service: state.service });
       state.ctx = ctx;
       rememberArt(ctx);
       shareCoverArt(ctx);
@@ -224,9 +229,9 @@
 
     /** Puts the screen in, without lifting Studio out of the page: it keeps its scroll, its focus and what is being pointed at. */
     function place(host, stay, kids) {
-      const here = stay.filter((x) => x && x.parentNode === host && kids.includes(x)), toast = host.querySelector(':scope>.toast');
-      if (!here.length) { const bye = host.querySelector(':scope>.mk.bye'); U.setChildren(host, kids); if (bye) host.append(bye); if (toast) host.append(toast); return; }
-      for (const c of [...host.childNodes]) if (!here.includes(c) && c !== toast) c.remove();
+      const here = stay.filter((x) => x && x.parentNode === host && kids.includes(x)), toast = host.querySelector(':scope>.toast'), over = [...host.querySelectorAll(':scope>.modalback.over')];
+      if (!here.length) { const bye = host.querySelector(':scope>.mk.bye'); U.setChildren(host, kids); if (bye) host.append(bye); if (toast) host.append(toast); host.append(...over); return; }
+      for (const c of [...host.childNodes]) if (!here.includes(c) && c !== toast && !over.includes(c)) c.remove();
       let at = host.firstChild; for (const c of kids) { if (c === at) { at = c.nextSibling; continue; } host.insertBefore(c, at); }
     }
 

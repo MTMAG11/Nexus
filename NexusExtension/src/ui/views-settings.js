@@ -512,9 +512,9 @@
   function settings(ctx, params) {
     const k = make(ctx.doc); const { h, tabs } = k;
     const tab = (params && params.tab) || 'appearance';
-    const panes = { workspace, schedule: (c, kk) => root.NexusViewsSchedule.pane(c, kk), general, appearance: (c, kk) => kk.h('div', { class: 'stack' }, kk.h('div', { class: 'card studiocall' }, kk.h('div', {}, kk.h('h2', {}, 'Customize'), kk.h('p', { class: 'small muted' }, 'Themes, colors, fonts, covers, layout and the side bar, tried on your own page.')), kk.btn('Open Studio', () => { root.NexusViewsMake.open(c); }, { kind: 'primary' })), root.NexusViewsLibrary.page(c, kk), togetherCard(c, kk), kk.h('details', { class: 'card advanced', open: c.ui.advanced ? true : null, on: { toggle: (e) => { if (e.target.classList.contains('advanced')) c.ui.advanced = e.target.open; } } }, kk.h('summary', {}, kk.h('h2', {}, 'Fine-tune')), kk.h('div', { class: 'stack' }, root.NexusViewsStudio.studio(c, kk), homeCard(c, kk), navCard(c, kk), cards(c, kk), pictures(c, kk), scheduleCard(c, kk)))), data, desk: (c, kk) => desk(c, kk), about };
+    const panes = { workspace, devices: (c, kk) => root.NexusViewsService.devices(c, kk), schedule: (c, kk) => root.NexusViewsSchedule.pane(c, kk), general, appearance: (c, kk) => kk.h('div', { class: 'stack' }, kk.h('div', { class: 'card studiocall' }, kk.h('div', {}, kk.h('h2', {}, 'Customize'), kk.h('p', { class: 'small muted' }, 'Themes, colors, fonts, covers, layout and the side bar, tried on your own page.')), kk.btn('Open Studio', () => { root.NexusViewsMake.open(c); }, { kind: 'primary' })), root.NexusViewsLibrary.page(c, kk), togetherCard(c, kk), kk.h('details', { class: 'card advanced', open: c.ui.advanced ? true : null, on: { toggle: (e) => { if (e.target.classList.contains('advanced')) c.ui.advanced = e.target.open; } } }, kk.h('summary', {}, kk.h('h2', {}, 'Fine-tune')), kk.h('div', { class: 'stack' }, root.NexusViewsStudio.studio(c, kk), homeCard(c, kk), navCard(c, kk), cards(c, kk), pictures(c, kk), scheduleCard(c, kk)))), data, desk: (c, kk) => desk(c, kk), about };
     return h('div', { class: 'stack settings' }, h('div', { class: 'head' }, h('h1', {}, 'Settings')),
-      tabs([['appearance', 'Appearance'], ['workspace', 'Workspace'], ['schedule', 'School schedule'], ['general', 'General'], ['data', 'Data and privacy'], ['desk', 'Nexus Desk'], ['about', 'About']], tab, (t) => ctx.act.go('settings', { tab: t }), 'Settings sections'),
+      tabs([['appearance', 'Appearance'], ['workspace', 'Workspace'], ['schedule', 'School schedule'], ['general', 'General'], ['data', 'Data and privacy'], ['desk', 'Nexus Desk'], ...(ctx.service || tab === 'devices' ? [['devices', 'Devices']] : []), ['about', 'About']], tab, (t) => ctx.act.go('settings', { tab: t }), 'Settings sections'),
       h('div', {}, panes[tab](ctx, k)),
       tab === 'general' ? h('div', { class: 'settings-foot row' }, k.btn('Reset all settings', () => { if (ctx.act.confirm('Reset every setting to its default? Your notes and bookmarks are kept.')) ctx.act.resetSettings(); }, { kind: 'danger' })) : null);
   }
@@ -596,7 +596,7 @@
     const diag = h('p', { class: 'small', role: 'status' });
     const entry = ([v, list]) => h('div', { class: 'stack', style: { gap: '4px' } }, h('h3', {}, 'Version ' + v), h('ul', { class: 'bullets small muted' }, list.map((t) => h('li', {}, t))));
     const recentChanges = CHANGES.slice(0, 3), olderChanges = CHANGES.slice(3);
-    return h('div', { class: 'stack' },
+    return h('div', { class: 'stack' }, ctx.service ? [root.NexusViewsService.sent(ctx, k), root.NexusViewsService.published(ctx, k)] : null,
       h('div', { class: 'card stack' }, h('h2', {}, 'Troubleshooting', k.help('Copies extension and browser versions, enabled features, and counts of read/missed items. Contains no names, grades, notes, account ids or web addresses, and sends nothing.')),
         h('div', { class: 'row' }, k.btn('Copy diagnostic information', async () => { try { await ctx.doc.defaultView.navigator.clipboard.writeText(diagnostics(ctx)); diag.textContent = 'Copied. Check it, then paste it where you are reporting the problem.'; } catch (_) { diag.textContent = diagnostics(ctx); } })), diag),
       h('div', { class: 'card stack' }, h('h2', {}, 'Nexus Extension ' + (m.version_name || m.version || '')), h('p', { class: 'small muted' }, BUILD ? 'Private beta, build ' + BUILD : 'Private beta, run from source'),
@@ -606,7 +606,7 @@
           h('li', {}, 'Grade calculations are estimates. Schoology’s own grade is the official one, and schools differ in how they calculate it.'),
           h('li', {}, 'Nexus reads your account number from Schoology’s page. If it cannot, it shows and saves nothing personal until it can.'),
           h('li', {}, 'It has not been verified against every school’s Schoology setup; pages Schoology changes may need an update.'),
-          h('li', {}, 'Your teachers’ and school’s settings (such as hidden grades) are respected.'))),
+          h('li', {}, 'Your teachers’ and school’s settings (such as hidden grades) are respected.')), root.NexusViewsService ? root.NexusViewsService.address(ctx, k) : null),
       h('div', { class: 'card stack' }, h('h2', {}, 'What’s new'),
         recentChanges.map(entry),
         olderChanges.length ? h('details', { class: 'fillbox' }, h('summary', {}, `Earlier versions (${olderChanges.length})`), h('div', { class: 'stack' }, olderChanges.map(entry))) : null));

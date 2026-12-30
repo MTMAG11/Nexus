@@ -29,7 +29,11 @@ public struct ArtFocus: Equatable, Sendable {
 
 public extension ThemeSpec {
     /// The artwork a theme is made with, if it is one of those. Whether it is also shown behind the pages is the student's choice (`background.enabled`).
-    var art: ArtItem? { background.kind == "library" ? ArtLibrary.find(background.media) : nil }
+    /// One that only names the pictures its courses get is told by the one of its own name.
+    var art: ArtItem? {
+        if background.kind == "library" { return ArtLibrary.find(background.media) }
+        return covers.isEmpty ? nil : ArtLibrary.find("art-" + id)
+    }
 }
 
 public extension ArtLibrary {

@@ -105,8 +105,8 @@ public struct SyncAccount: Codable, Equatable, Sendable {
 }
 
 public enum SharedSync {
-    /// 1: done marks. 2: also events and schedules. 3: also courses' looks, the active theme and presets. Earlier versions are still answered.
-    public static let protocolVersion = 3
+    /// 1: done marks. 2: also events and schedules. 3: also courses' looks, the active theme and presets. 4: also your own tasks. Earlier versions are still answered.
+    public static let protocolVersion = 4
     public static let done = "done"
     /// Prioritized: yes or no, on an assignment beside its done mark.
     public static let star = "star"
@@ -322,7 +322,10 @@ public enum SharedSync {
         let projectKeys = Set(good.map(\.key).filter(ProjectSync.isOurs))
         if !projectKeys.isEmpty { ProjectSync.project(&data, keys: projectKeys, now: now) }
         let taskKeys = Set(good.map(\.key).filter(TaskSync.isTask))
-        if !taskKeys.isEmpty { TaskSync.project(&data, keys: taskKeys, now: now) }
+        if !taskKeys.isEmpty {
+            TaskSync.project(&data, keys: taskKeys, now: now)
+            let was = data; if TaskSync.continueRepeats(&data, now: now) { capture(before: was, after: &data, replica: replica, now: now) }
+        }
         if good.contains(where: { $0.key.hasPrefix("ws:") }) { DeviceSync.project(&data, now: now) }
         data.syncLink?.lastExchange = now
         return true

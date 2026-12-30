@@ -1,0 +1,26 @@
+{
+ "about": "What the Nexus account works out from its codes. Made by the extension (src/core/sealed.js); NexusCore has to come to the same.",
+ "code": "ANFB-CGA9-E2YV-JQ4C-KFJF-QZVF-PT3Z-XANJ-T8MK-5KFM-YL66-BT8Q-4ZQL-Y",
+ "find": "209b41c0d7a0b9bc96499b71b1afbbd0",
+ "proof": "SttWJhDWxlq-mqhmqnivMyYwluEllpdPeBtrVPmNsIQ",
+ "wrapKey": "8s-StGHX-ypFROtwNIVY0I4Qfr89sLFzIlQ0gMRz68I",
+ "master": "WmFob3Z9hIuSmaCnrrW8w8rR2N_m7fT7AgkQFx4lLDM",
+ "wrapped": "TlhEMSVXjyLw4xqvuaJ4YHCSnu4Q1grSEL7FwDtq3zVqxwOwbV5BbxVgKscv0B0oAorBmPtywFZmC7gU71mG__zqeugCVNKJ",
+ "scope": "demo.schoology.com|4242",
+ "space": "c076c1fa53c38a7cffdb90c10fd11b48",
+ "syncKey": "WV_D49j12xc3bZg_-fjlCThYW0IiglCnhtkj_Zmnzj0",
+ "picture": "aaaaaaaaaaaaaaaaaaaaaaaa",
+ "pictureName": "p-37897501b0d99a4a2cd160c57084da83.nexus-sync",
+ "sealed": "TlhEMf73NHc6Xyac2IkhxX3l2CJQqpTAC3GwiVdjjcqAAZbBe3XSPhKFoHDsTnzL7M30cP-thWl_puE98aW8EfSzPlObryMlYDs",
+ "plain": "{\"v\":1,\"text\":\"Grüße 日本語\"}",
+ "link": {
+  "account": "050c131a21282f363d444b525960676e",
+  "link": "0910171e252c",
+  "secret": "KC82PURLUllgZ251fIOKkZifpq20u8LJ0Nfe5ezz-gE",
+  "key": "ERgfJi00O0JJUFdeZWxzeoGIj5adpKuyucDHztXc4-o",
+  "base": "https://service.example/~key"
+ },
+ "linkText": "NEXUS-LINK:1:050c131a21282f363d444b525960676e:0910171e252c:KC82PURLUllgZ251fIOKkZifpq20u8LJ0Nfe5ezz-gE:ERgfJi00O0JJUFdeZWxzeoGIj5adpKuyucDHztXc4-o:aHR0cHM6Ly9zZXJ2aWNlLmV4YW1wbGUvfmtleQ",
+ "linkWrapped": "TlhEMY_pg6tahyx4hTzk685feuXNN80uNEje_2bDn18_Lh3dv-dtHKpw2OQ-9TGn-WHYD9LE8WZ_wyl3eis9fiWOGYzumOE3",
+ "vault": "TlhEMd-Eu_lgUz2XNy4DX2XoziP2NOznu8lxXryZjV-g_wvuFjrSCxYHHi4-BEuJISqKxCQKrssUKt75xrCj8Dp4oQav3BQU0CoBxvEdhVs851HSqGdcilyTatOetDWztFsBoX2QMxV8"
+}

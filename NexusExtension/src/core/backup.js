@@ -185,9 +185,10 @@
    */
   function reshare(data, theirs, host, replica) {
     const S = root.NexusSync;
-    if (!S || !data.shared.linked) return;
+    if (!S || !S.tracks(data.shared)) return;
     S.merge(data.shared.values, S.outgoing(theirs.shared));
     S.merge(data.shared.values, S.enrolment(data, host, replica || 'ext-restored').filter((w) => !data.shared.values[w.key + '|' + w.field]));
+    if (root.NexusTaskSync) root.NexusTaskSync.enrol(data.shared.values, data.tasks, replica || 'ext-restored');
     S.project(data, host);
   }
 

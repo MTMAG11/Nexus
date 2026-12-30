@@ -1,0 +1,21 @@
+// The Nexus service: feedback, themes and school days others shared, and the optional account. Nothing is asked of it before the student does
+// something that needs it, and never anything from Schoology. docs/cloudflare.md says what runs there, docs/accounts.md what it can see.
+(function (root) {
+  'use strict';
+  /** Where it is. Empty until the owner opens it to the public: everything that needs it is then not shown at all. */
+  const BASE = '', KEY = 'nx:service';
+  const usable = (v) => { try { const u = new URL(v); return (u.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(u.hostname)) && !u.search && !u.hash && !u.username ? (u.origin + u.pathname).replace(/\/+$/, '') : ''; } catch (_) { return ''; } };
+  /** A test address entered in Settings comes before the built-in one. */
+  const base = async (area) => usable((await area.get(KEY))[KEY] || '') || usable(BASE);
+  class Refused extends Error { constructor(status, code, message, again) { super(message); this.status = status; this.code = code; this.again = again; } }
+  const SAY = { offline: 'The Nexus service could not be reached. Check the connection and try again.', busy: 'The Nexus service is busy. Nothing was lost; try again later.' };
+  async function call(at, path, { method = 'GET', token, body, raw, headers = {}, basic, wait = 25000 } = {}) {
+    const h = { ...headers }; if (token) h.authorization = 'Bearer ' + token; if (basic) h.authorization = basic; if (body !== undefined && !raw) h['content-type'] = 'application/json'; let r;
+    try { r = await root.fetch(at + path, { method, headers: h, body: body === undefined ? undefined : raw ? body : JSON.stringify(body), credentials: 'omit', redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(wait) }); } catch (_) { throw new Refused(0, 'offline', SAY.offline); }
+    if (raw) { if (r.ok || r.status === 304 || r.status === 404 || r.status === 412) return r; }
+    const v = raw && r.ok ? null : await r.json().catch(() => null); if (r.ok) return v;
+    const e = v && v.error, message = e && typeof e.message === 'string' ? e.message.slice(0, 300) : r.status === 429 || r.status >= 500 ? SAY.busy : 'The Nexus service did not accept this.';
+    throw new Refused(r.status, e && typeof e.code === 'string' ? e.code : 'refused', message, Number(r.headers.get('retry-after')) || 0);
+  }
+  root.NexusService = { BASE, KEY, usable, base, call, Refused };
+})(globalThis);

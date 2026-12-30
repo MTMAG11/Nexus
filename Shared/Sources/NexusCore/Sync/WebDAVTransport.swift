@@ -12,11 +12,14 @@ import FoundationNetworking
 /// sees sealed files. An address without https is allowed only on this machine and in a home network, since the password would travel readable.
 public struct WebDAVTransport: SyncTransport {
     let folder: URL, login: String
+    public let pace: Double
     public init(folder: String, user: String, password: String) throws {
         guard let u = URL(string: folder.hasSuffix("/") ? folder : folder + "/"), let h = u.host?.lowercased(), u.user == nil, u.query == nil else { throw StoreError("That is not the address of a folder.") }
         guard u.scheme == "https" || u.scheme == "http" && Self.isNear(h) else { throw StoreError("This address must begin with https://.") }
-        self.folder = u; login = user.isEmpty ? "" : "Basic " + Data("\(user):\(password)".utf8).base64EncodedString()
+        self.folder = u; pace = Self.isNexus(folder, user) ? 60 : 0; login = user.isEmpty ? "" : "Basic " + Data("\(user):\(password)".utf8).base64EncodedString()
     }
+    /// The student's Nexus account (docs/accounts.md): `…/dav/<place>/`, with the account's number for a name.
+    static func isNexus(_ folder: String, _ user: String) -> Bool { user.range(of: "^[a-f0-9]{32}$", options: .regularExpression) != nil && folder.range(of: "/dav/[a-f0-9]{32}/?$", options: .regularExpression) != nil }
     static func isNear(_ h: String) -> Bool {
         let n = h.split(separator: ".", omittingEmptySubsequences: false).map { Int($0) }
         if n.count == 4, !n.contains(nil) { return n[0] == 127 || n[0] == 10 || n[0] == 192 && n[1] == 168 || n[0] == 172 && (16...31).contains(n[1]!) }
@@ -114,9 +117,10 @@ public struct SyncServer: Codable, Equatable, Sendable {
     public init?(kept: String) { guard let s = try? JSONDecoder().decode(SyncServer.self, from: Data(kept.utf8)) else { return nil }; self = s }
     public var kept: String { (try? JSONEncoder().encode(self)).map { String(decoding: $0, as: UTF8.self) } ?? "" }
     /// A computer at home that keeps the folder itself (Nexus for Windows): its addresses, one after the other.
+    public var isNexus: Bool { WebDAVTransport.isNexus(address, user) }
     var addresses: [String] { address.split(separator: " ").map(String.init) }
     /// What it is called on the screen, and in a setup code. Never the name or the password.
-    public var name: String { URL(string: addresses.first ?? "")?.host ?? address }
+    public var name: String { isNexus ? "Nexus account" : URL(string: addresses.first ?? "")?.host ?? address }
     public func transport() throws -> SyncTransport { addresses.count > 1 ? try HomeTransport(folders: addresses, user: user, password: password) : try WebDAVTransport(folder: address, user: user, password: password) }
     /// Asked before it is kept: is the folder there, and may this person write in it?
     public func check() async throws {

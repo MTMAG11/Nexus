@@ -236,6 +236,16 @@ window) and only agree on these. Contract: `Contracts/look-sync-vectors.json`, r
   never replaces newer held grades with older ones.
 - **Status** (overdue and the rest) has one written meaning and `Contracts/status-vectors.json`, run by both products.
 
+
+## Your own tasks (protocol 4)
+A task that you added by hand is `tk:<uuid>` with one value a field: `title`, `notes`, `due`, `end`, `priority`, `category`, `rule`, `minutes`, `star`, `course` (a Schoology course id), `project`, `done`, `deleted`.
+Each field is merged by itself, like every other value: a new title here and a new date there both stay. `deleted` is a value too and stays, so an old copy cannot bring a task back. These are the values the paired devices have always used (`TaskValues.swift`);
+new is that the extension takes part.
+- Before this, a task added in the extension stayed in that browser. Both ways now: over the bridge to Nexus Desk, and through a Nexus account ([accounts.md](accounts.md)).
+- The extension shows and changes title, date, course, done and deleted. The other fields stay as they came and travel on.
+- A repeating task ticked in the extension is continued by the core (`TaskSync.continueRepeats`), once, by whichever device sees it first; the next one's id comes from the first one's, so two devices make the same one.
+- A peer that speaks protocol 3 is never sent these values.
+
 ## Adding a field later (notes, course colours)
 
 1. Choose a `field` name and the rule: *newer wins* (a value) or *keep both* (free text: store a conflict copy).

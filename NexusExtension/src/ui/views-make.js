@@ -136,11 +136,13 @@
   const ARRANGE = [['Right', 'right', 1, 0, false], ['Left', 'left', 1, 0, true], ['First', 'first', 0, 0, false], ['Below', 'under', 0, 1, false]];
   const withTodo = (s, col, end) => { const a = CFG().arrangement(s).map((c) => c.filter((x) => x !== 'todo' && x !== 'week')); a[col].splice(end ? a[col].length : a[col][0] === 'progress' ? 1 : 0, 0, 'todo', 'week'); return a; };
   const setArrange = (ctx, [, , col, end, flip]) => { const s = shown(ctx); setPatch(ctx, { dashboard: { ...CFG().arrangePatch(s, withTodo(s, col, end)), ...CFG().showPanel(s, 'todo', true), flip } }); };
+  /** What the gallery has answered so far. Without a service there is none, and nothing is asked. */
+  const shared = (ctx) => (ctx.service ? root.NexusViewsService.gallery(ctx, ctx.ui.make).items : []);
   const OFFERS = {
     themes: (ctx) => {
       const s = ctx.settings, own = s.customThemes, wear = (id) => ({ on: (c) => S().chosen(c) === id, do: (c) => setWorld(c, id) });
       const one = (t) => { const set = W().familyOf(t), l = L().THEMES.find((x) => x[0] === t.id); return { key: t.id, theme: t.id, name: t.name, sub: l ? l[2] : families()[set].name, tags: `${l ? l[3] : ''} ${t.base} ${families()[set].name}`, dark: t.base === 'dark', group: set, pic: (c) => posterOf(c, t.id), ...wear(t.id) }; };
-      if (ctx.ui.make.from === 'community') return root.NexusGallery ? root.NexusGallery.community.items.map((x) => ({ key: 'c:' + x.theme.id, name: x.theme.name, sub: x.by, tags: x.tags || '', dark: x.theme.base === 'dark', pic: (c) => poster(c, T().resolve({ ...c.settings, themeId: x.theme.id, customThemes: [x.theme], overrides: {} }, c.prefersDark)), on: () => false, now: () => true, do: null })) : [];
+      if (ctx.ui.make.from === 'community') return shared(ctx).map((x) => { const seen = (c) => poster(c, T().resolve({ ...c.settings, themeId: x.theme.id, customThemes: [x.theme], overrides: {}, themeTweaks: {} }, c.prefersDark)); return { key: 'c:' + x.id, name: x.theme.name, sub: x.by && 'By ' + x.by, tags: `${x.tags} ${ctx.ui.make.q || ''}`, dark: x.theme.base === 'dark', pic: seen, on: () => false, now: () => true, do: (c) => root.NexusViewsService.theme(c, root.NexusKit.make(c.doc), x, seen(c), (y) => S().adopt(c, y.theme)) }; });
       if (ctx.ui.make.from === 'mine') return own.map((t) => ({ ...one(t), sub: !t.about ? '' : t.about.by ? 'By ' + t.about.by : t.about.from ? 'From ' + t.about.from : '' }));
       const isLive = (x) => !!W().LIVE[x.covers]; return [...T().BUILTIN.filter(isLive).map(one), ...T().BUILTIN.filter((x) => !isLive(x)).map(one), { key: 'system', theme: 'system', name: 'Match my system', sub: 'Light by day, dark by night', tags: 'plain simple automatic', group: 'horizon', pic: (c) => posterOf(c, 'system'), ...wear('system') }];
     },
@@ -342,6 +344,10 @@
     if (m.tab === 'themes') { const n = changed(ctx).length; kids.push(h('div', { class: 'mkend' }, k.btn('Surprise me', () => shuffle(C(m)), { kind: 'quiet mklucky', title: 'A combination you have not seen' }), h('button', { type: 'button', class: 'mklook', 'aria-expanded': String(!!m.look), on: { click: () => { m.look = !m.look; again(); } } }, 'Save or share', n ? h('span', { class: 'count' }, String(n)) : null, ico(m.look ? 'close' : 'more', 14)))); }
     m.tools.hidden = !kids.length; U.setChildren(m.tools, U.kids(kids));
   }
+  function galleryNote(ctx, { h, btn }, m) {
+    const g = m.shared || {}; if (g.state === 'failed') return h('div', { class: 'mknone' }, h('b', {}, 'The gallery could not be opened.'), h('p', {}, g.error), btn('Try again', () => g.again()));
+    return h('p', { class: 'mknone', role: 'status' }, g.state !== 'ready' ? 'Looking…' : m.q ? 'Nothing by that name.' : 'No themes here yet. Make one, save it, and publish it from Save or share.');
+  }
   function cards(ctx, k, m) {
     const { h, ico } = k, all = list(ctx), W0 = ctx.doc.defaultView; m.shown = []; if (m.io) m.io.disconnect(); if (m.more) m.more.disconnect();
     m.io = W0.IntersectionObserver ? new W0.IntersectionObserver((es) => { let any = false; for (const e of es) if (e.isIntersecting) { m.io.unobserve(e.target); fillCard(m, e.target); any = true; } if (any && root.NexusStage) root.NexusStage.adopt(m.cards); }, { root: m.cards, rootMargin: '260px' }) : null;
@@ -351,9 +357,10 @@
       el.__fill = () => { const p = o.pic(C(m)); if (p) b.append(p); }; m.shown.push([o, b]); if (m.io) m.io.observe(el); else fillCard(m, el); return el;
     };
     const part = all.slice(0, m.n), rows = []; for (const o of part) { if (o.head || !rows.length) rows.push([o.head || '', []]); rows[rows.length - 1][1].push(card(o)); }
-    const empty = m.tab === 'motion' ? null : m.tab === 'themes' && m.from === 'community' ? h('div', { class: 'mknone' }, h('b', {}, 'Themes from other students will be here.'), h('p', {}, 'The gallery is not open yet. Until then a theme travels as a file: press Save or share to send yours, or to import one you were given.'))
+    const empty = m.tab === 'motion' ? null : m.tab === 'themes' && m.from === 'community' && ctx.service ? galleryNote(ctx, k, m) : m.tab === 'themes' && m.from === 'community' ? h('div', { class: 'mknone' }, h('b', {}, 'Themes from other students will be here.'), h('p', {}, 'The gallery is not open yet. Until then a theme travels as a file: press Save or share to send yours, or to import one you were given.'))
       : m.tab === 'themes' && m.from === 'mine' && !m.q ? h('div', { class: 'mknone' }, h('b', {}, 'Nothing saved yet.'), h('p', {}, 'Change anything you like, then press Save or share. It stays here.')) : h('p', { class: 'mknone' }, m.chip[m.tab] === 'fav' && !m.q ? 'Tap a heart to keep something here.' : 'Nothing by that name.');
-    const more = all.length > m.n ? h('button', { type: 'button', class: 'btn quiet mkmore', on: { click: () => { m.n += 24; const y = m.cards.scrollTop; cards(C(m), k, m); m.cards.scrollTop = y; } } }, 'More') : null;
+    const next = m.tab === 'themes' && m.from === 'community' && all.length <= m.n && m.shared && m.shared.more;
+    const more = next ? h('button', { type: 'button', class: 'btn quiet mkmore', on: { click: () => { m.n += 24; next(); } } }, 'More') : all.length > m.n ? h('button', { type: 'button', class: 'btn quiet mkmore', on: { click: () => { m.n += 24; const y = m.cards.scrollTop; cards(C(m), k, m); m.cards.scrollTop = y; } } }, 'More') : null;
     U.setChildren(m.cards, all.length ? rows.map(([title, l]) => [title ? h('h3', {}, title) : null, h('div', { class: 'mkgrid' }, l)]) : empty, more, h('span', { class: 'sr', role: 'status' }, all.length ? all.length + ' to choose from' : ''));
     if (more && W0.IntersectionObserver) { m.more = new W0.IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) more.click(); }, { root: m.cards, rootMargin: '300px' }); m.more.observe(more); }
   }

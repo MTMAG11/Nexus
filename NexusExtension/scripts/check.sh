@@ -39,8 +39,9 @@ for a in arts:
 if len(arts) < 50: sys.exit('the list of artwork could not be read')
 if any(not f.endswith('.woff2') and f != 'OFL.txt' for f in os.listdir('src/media/type')):
     sys.exit("src/media/type is web-accessible and may hold typefaces and their licence only")
-# The one custom policy: the extension's own requests can only reach itself and Schoology, so a redirect cannot leave.
-if m.get('content_security_policy') != {'extension_pages': "script-src 'self'; object-src 'self'; connect-src 'self' https://*.schoology.com:*"}:
+# The one custom policy: the extension's own requests can only reach itself, Schoology and the Nexus service (its test address and one on this computer
+# while it is not public; docs/cloudflare.md), so a redirect cannot leave.
+if m.get('content_security_policy') != {'extension_pages': "script-src 'self'; object-src 'self'; connect-src 'self' https://*.schoology.com:* https://*.nexusdesk-dev.workers.dev http://localhost:8787"}:
     sys.exit("the content security policy changed")
 if any(not x.startswith('https://*.schoology.com/') for c in m['content_scripts'] for x in c['matches']):
     sys.exit("content scripts must only run on Schoology")
@@ -77,8 +78,13 @@ PY
 # replaceChildren(null) writes the word "null" into the page: every interface file uses NexusUtil.setChildren instead
 if grep -rnE '\.replaceChildren\(' src/ui src/page src/popup.js src/app; then fail "use NexusUtil.setChildren instead of replaceChildren"; fi
 grep -rnE '\.(innerHTML|outerHTML)\s*=|insertAdjacentHTML|document\.write|\beval\(|new Function|importScripts\(.https?:' src --include=*.js && fail "unsafe DOM or code API in the extension"
-# The interface layers make no network requests of their own: no calls out, no analytics, no remote code.
-grep -rnE '\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource' src/core src/ui src/page src/app src/popup.js && fail "network access in the interface layers"
+# The interface layers make no network requests of their own: no calls out, no analytics, no remote code. The one place that asks the Nexus service is
+# core/service.js, and only the background worker uses it; a screen sends it a message.
+grep -rnE '\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource' src/core src/ui src/page src/app src/popup.js | grep -v '^src/core/service.js:' && fail "network access in the interface layers"
+[ "$(grep -cE '\bfetch\(' src/core/service.js)" = 1 ] || fail "core/service.js has one place that asks"
+# Once the service has an address of its own, the agreement has to say so first (docs/accounts.md).
+if ! grep -q "const BASE = ''," src/core/service.js && grep -q 'const TERMS = 1;' src/core/util.js; then fail "a built-in service address needs new terms"; fi
+grep -rnE 'NexusService\.call|NexusAccount\.call|nxAccount.*PAGE|core/(account|sealed|devices)\.js' src/ui src/page src/app src/popup.js src/content.js manifest.json && fail "the account belongs to the background worker" 
 
 [ $failed = 0 ] && echo "Extension static checks passed."
 exit $failed

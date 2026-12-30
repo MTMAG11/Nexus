@@ -77,7 +77,7 @@ async function route(request, env) {
 const allowed = (request, env) => { const o = request.headers.get('origin'); return o && (env.SITE_ORIGINS || '').split(' ').includes(o) ? o : ''; };
 export default {
   async fetch(request, env, ctx) {
-    const origin = allowed(request, env), cors = origin ? { 'access-control-allow-origin': origin, vary: 'origin', 'access-control-allow-headers': 'authorization, content-type, if-match, x-nexus-confirm', 'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE', 'access-control-max-age': '86400' } : null;
+    const origin = allowed(request, env), cors = origin ? { 'access-control-allow-origin': origin, vary: 'origin', 'access-control-allow-headers': 'authorization, content-type, if-match, if-none-match, x-nexus-confirm', 'access-control-expose-headers': 'etag, retry-after', 'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, PROPFIND', 'access-control-max-age': '86400' } : null;
     if (request.method === 'OPTIONS' && request.headers.get('access-control-request-method')) return empty(204, cors || {});
     let r; try { r = await route(request, env); } catch (e) { r = answer(e); if (!r) { const p = new URL(request.url).pathname.replace(/^\/~[^/]*/, '').replace(/[a-f0-9]{12,}/g, '…').slice(0, 60); ctx.waitUntil(fault(env, `${request.method} ${p}`, e)); r = json({ error: { code: 'ours', message: 'Something went wrong on our side. Nothing was lost; please try again later.' } }, 500); } }
     ctx.waitUntil(count(env, 'requests', 1, 20)); if (r.status >= 500) ctx.waitUntil(count(env, 'failed'));

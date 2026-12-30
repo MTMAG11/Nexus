@@ -69,10 +69,11 @@
     const shapes = [['fixedDaily', 'Same every day', 'Every school day has the same periods.'], ['weekly', 'Different each weekday', 'Monday is not Tuesday.'], ['alternatingDays', 'A / B days', 'Two day types that alternate.'], ['rotation', 'Rotating days', 'Three or more day types in turn.'], ['alternatingWeeks', 'Alternating weeks', 'A week 1 and a week 2.']];
     const input = (key, type, extra = {}) => h('input', { type, value: String(f[key]), ...extra, on: { change: (e) => { f[key] = type === 'number' ? Math.max(extra.min || 0, Math.min(extra.max || 999, Math.floor(+e.target.value) || 0)) : e.target.value; } } });
     const problem = h('p', { class: 'warn small', role: 'alert' });
-    const school = field('School', h('select', { on: { change: (e) => { f.preset = e.target.value; ctx.act.redraw(); } } }, h('option', { value: '', selected: !f.preset }, 'Not listed: set it up myself'), T.PRESETS.map((x) => h('option', { value: x.id, selected: f.preset === x.id }, x.name))));
+    const school = field('School', h('select', { on: { change: (e) => { f.preset = e.target.value; ctx.act.redraw(); } } }, h('option', { value: '', selected: !f.preset }, 'Not listed: set it up myself'), T.PRESETS.map((x) => h('option', { value: x.id, selected: f.preset === x.id }, x.name)), f.plan ? h('option', { value: 'shared', selected: f.preset === 'shared' }, f.plan.school.name) : null));
+    const find = ctx.service ? btn('Find your school', () => root.NexusViewsService.schools(ctx, k, (plan) => { f.plan = plan; f.preset = 'shared'; ctx.act.redraw(); })) : null;
     const create = async () => {
       if (f.preset) {
-        const r = await save({ ...T.fromPreset(f.preset, today), name: f.name.trim() || 'School year' });
+        const r = await save({ ...(f.preset === 'shared' ? T.fromPlan(f.plan, today) : T.fromPreset(f.preset, today)), name: f.name.trim() || 'School year' });
         if (r && r.ok) { ui.creating = false; ui.form = null; ui.id = r.id; ctx.ui.schedNote = 'Schedule created. Next, choose your classes.'; ctx.act.redraw(); }
         return;
       }
@@ -81,7 +82,7 @@
       const r = await save(t);
       if (r && r.ok) { ui.creating = false; ui.form = null; ui.id = r.id; ctx.ui.schedNote = 'Schedule created. Next, name your classes and check the times.'; ctx.act.redraw(); }
     };
-    return h('div', { class: 'card stack' }, h('h2', {}, hasOthers ? 'Another schedule' : 'Set up your schedule'), school, f.preset ? field('Name', input('name', 'text', { maxlength: 80 })) : [
+    return h('div', { class: 'card stack' }, h('h2', {}, hasOthers ? 'Another schedule' : 'Set up your schedule'), find ? h('div', { class: 'grid2 end' }, school, h('div', { class: 'row' }, find)) : school, f.preset ? field('Name', input('name', 'text', { maxlength: 80 })) : [
       h('div', { class: 'layoutpicks', role: 'group', 'aria-label': 'Shape of the school week' }, shapes.map(([id, name, line]) => h('button', { type: 'button', class: 'layoutpick', 'aria-pressed': String(f.kind === id), on: { click: () => { f.kind = id; ctx.act.redraw(); } } }, h('b', {}, name), h('small', {}, line)))),
       f.kind === 'rotation' ? field('Days in the rotation', input('rotationLength', 'number', { min: 2, max: 10 })) : null,
       h('div', { class: 'grid2' }, field('Name', input('name', 'text', { maxlength: 80 })), field('Periods a day', h('select', { on: { change: (e) => { f.periods = +e.target.value; } } }, Array.from({ length: 14 }, (_, i) => h('option', { value: String(i + 1), selected: f.periods === i + 1 }, String(i + 1)))))),
@@ -108,7 +109,9 @@
       h('option', { value: 'pause', selected: t.defaultClosure !== 'keep' }, 'Waits: next school day keeps same type'), h('option', { value: 'keep', selected: t.defaultClosure === 'keep' }, 'Counts: rotation moves on')), 'Default for new days off') : null;
     const fill = field('Fill in from a school', h('select', { on: { change: (e) => { const p = T.PRESETS.find((x) => x.id === e.target.value); if (!p) return;
       if (ctx.act.confirm(`Use the timetable of ${p.name}? It replaces the days, periods, times and dates here. Your classes and days off stay.`)) { ctx.ui.sched.tpl = null; edit((c) => { Object.assign(c, T.fromPreset(p.id, today, c)); }); } else e.target.value = ''; } } }, h('option', { value: '' }, 'Choose…'), T.PRESETS.map((x) => h('option', { value: x.id }, x.name))));
-    return h('div', { class: 'card stack' }, h('h2', {}, 'This schedule'), fill,
+    const others = ctx.service ? h('div', { class: 'row' }, btn('Find your school', () => root.NexusViewsService.schools(ctx, k, (plan) => { if (!ctx.act.confirm(`Use the timetable of ${plan.school.name}? It replaces the days, periods, times and dates here. Your classes and days off stay.`)) return; ctx.ui.sched.tpl = null; edit((c) => { Object.assign(c, T.fromPlan(plan, today, c)); }); })),
+      btn('Share this one with your school', () => (ctx.env === 'page' ? ctx.act.openPage('app/app.html#settings?' + encodeURIComponent(JSON.stringify({ tab: 'schedule' }))) : root.NexusViewsService.publish(ctx, k, 'schedules', t)), { kind: 'quiet' })) : null;
+    return h('div', { class: 'card stack' }, h('h2', {}, 'This schedule'), fill, others,
       closureField ? h('div', { class: 'grid2' }, nameField, closureField) : nameField,
       h('div', { class: 'grid2' }, field('First day', h('input', { type: 'date', value: t.start, on: { change: ({ target: { value } }) => value && edit((c) => { c.start = value; }) } })), field('Last day', h('input', { type: 'date', value: t.end || '', on: { change: ({ target: { value } }) => edit((c) => { if (value) c.end = value; else delete c.end; }) } }))),
       h('div', { class: 'row', role: 'group', 'aria-label': 'School days' }, h('span', { class: 'small muted' }, 'School days'), DAYS.map((n, i) => k.chip(n, (t.schoolWeekdays || []).includes(i + 1), () => edit((c) => { const s = new Set(c.schoolWeekdays || []); if (s.has(i + 1)) s.delete(i + 1); else s.add(i + 1); c.schoolWeekdays = [...s].sort(); })))),

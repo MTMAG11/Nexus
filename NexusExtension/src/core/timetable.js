@@ -278,19 +278,20 @@
       periods: ['1', '2', '3', '4', '5', '6', '7'], start: '2026-09-02', end: '2027-06-09', anchors: ['2026-09-02', '2027-01-25'], closed: [['Winter break', '2026-12-21', '2027-01-01'], ['Intensive', '2027-01-04', '2027-01-22']] };
   };
   const PRESETS = [{ id: 'uprep-us', name: 'UPrep, Upper School', plan: uprep(false) }, { id: 'uprep-ms', name: 'UPrep, Middle School', plan: uprep(true) }];
+  const fromPreset = (id, today, base) => { const found = PRESETS.find((x) => x.id === id); return found ? fromPlan(found.plan, today, base) : null; };
   /**
    * A schedule with a school's days, bells and dates. `base`: a schedule to change; its name, classes, rooms and days off stay, and each period
    * keeps its class. The dates are those of one school year, so once that is over only days and bells are filled in.
+   * `p` is one of the plans here or a checked one from others (core/schoolplan.js), which can also be weekly: a day for each school day.
    */
-  function fromPreset(id, today, base) {
-    const found = PRESETS.find((x) => x.id === id); if (!found) return null;
-    const p = found.plan, y = +String(today).slice(0, 4) - (String(today).slice(5) >= '07-01' ? 0 : 1), dated = today <= p.end;
+  function fromPlan(p, today, base) {
+    const weekly = p.pattern === 'weekly', weekdays = p.weekdays || [2, 3, 4, 5, 6], y = +String(today).slice(0, 4) - (String(today).slice(5) >= '07-01' ? 0 : 1), dated = today <= p.end;
     const t = base ? JSON.parse(JSON.stringify(base)) : starter({ kind: 'rotation', name: 'School year', start: `${y}-09-01`, end: `${y + 1}-06-15`, periods: 1 });
     const block = ([label, kind, startMinute, endMinute]) => (kind === 'classPeriod' ? { id: uuid(), label: String(label).length <= 2 ? 'Period ' + label : label, kind, startMinute, endMinute, period: label } : { id: uuid(), label, kind, startMinute, endMinute });
     const day = ([name, list]) => ({ id: uuid(), name, blocks: list.map(block).sort((a, b) => a.startMinute - b.startMinute) });
     const days = p.days.map(day);
     t.periods = p.periods.map((label) => all(t.periods).find((x) => low(x.label) === low(label)) || { label });
-    Object.assign(t, { pattern: 'rotation', cycleWeeks: 1, schoolWeekdays: [2, 3, 4, 5, 6], defaultClosure: 'pause', weeklyTemplates: {}, templates: days, rotationDays: days.map((d) => ({ id: uuid(), label: d.name, templateID: d.id })) });
+    Object.assign(t, { pattern: weekly ? 'weekly' : 'rotation', cycleWeeks: 1, schoolWeekdays: weekdays.slice(), defaultClosure: 'pause', weeklyTemplates: weekly ? Object.fromEntries(weekdays.map((d, i) => ['0-' + d, days[i].id])) : {}, templates: days, rotationDays: weekly ? [] : days.map((d) => ({ id: uuid(), label: d.name, templateID: d.id })) });
     const kept = all(t.exceptions).filter((e) => e.kind === 'closed' || (e.kind === 'positionOverride' && e.position < days.length));
     if (!dated) { t.exceptions = kept; t.anchors = [{ id: uuid(), date: t.start, position: 0 }]; return t; }
     const closed = ([name, start, end]) => ({ id: uuid(), start, end, name, kind: 'closed', rotation: 'pause', createdAt: 0 });
@@ -298,6 +299,18 @@
     // The student's own days come last: the last one that covers a date counts.
     t.exceptions = [...p.closed.filter(([, a, b]) => !kept.some((e) => e.kind === 'closed' && e.start <= a && (e.end || e.start) >= b)).map(closed), ...kept];
     return t;
+  }
+
+  /**
+   * What a school publishes, out of a student's schedule, for others at that school: days, bells and dates. Classes, rooms and teachers have no place in
+   * it. `closed`: the ids of the days off that are the school's; the others are the student's own and stay here. Null for a schedule of two different weeks.
+   */
+  function toPlan(t, school, closed) {
+    const by = new Map(all(t.templates).map((d) => [low(d.id), d])), weekly = t.pattern === 'weekly'; if (weekly && t.cycleWeeks > 1) return null;
+    const weekdays = all(t.schoolWeekdays).slice().sort(), blocks = (d) => all(d && d.blocks).slice().sort((a, b) => a.startMinute - b.startMinute).map((b) => [b.kind === 'classPeriod' ? String(b.period ?? b.label) : b.label, b.kind, b.startMinute, b.endMinute]);
+    const days = weekly ? weekdays.map((d) => by.get(low((t.weeklyTemplates || {})['0-' + d]))).map((d, i) => [d ? d.name : 'Day ' + (i + 1), blocks(d)]) : all(t.rotationDays).map((r) => [r.label, blocks(by.get(low(r.templateID)))]);
+    return { format: 'nexus-school-days', version: 1, school, start: t.start, end: t.end || '', pattern: weekly ? 'weekly' : 'rotation', weekdays, days, anchors: weekly ? [] : all(t.anchors).filter((a) => !a.position).map((a) => a.date),
+      closed: all(t.exceptions).filter((e) => e.kind === 'closed' && closed.includes(e.id)).map((e) => [e.name || 'No school', e.start, e.end || e.start]) };
   }
 
   // The breaks most schools have, on their likely dates, the next of each (as SchoolDays.usual in the apps). A start to correct, not a claim.
@@ -309,5 +322,5 @@
     }).filter((b) => b[2] >= now).sort((a, b) => a[1] - b[1]).filter((b) => !seen.has(b[0]) && seen.add(b[0])).map(([name, s, e]) => ({ name, start: iso(s), end: iso(e) }));
   }
 
-  root.NexusTimetable = { usualBreaks, parse, iso, weekdayOf, active, resolved, resolve, day, effective, rotationPosition, withException, closing, special, removingException, problems, uuid, starter, periodsOf, setPeriod, everydayPeriods, overlaps, copyTimes, PRESETS, fromPreset, STARTERS, dayPlan };
+  root.NexusTimetable = { usualBreaks, parse, iso, weekdayOf, active, resolved, resolve, day, effective, rotationPosition, withException, closing, special, removingException, problems, uuid, starter, periodsOf, setPeriod, everydayPeriods, overlaps, copyTimes, PRESETS, fromPreset, fromPlan, toPlan, STARTERS, dayPlan };
 })(globalThis);

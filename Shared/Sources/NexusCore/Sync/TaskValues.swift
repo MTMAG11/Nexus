@@ -6,7 +6,7 @@ import Crypto
 #endif
 
 /// How your own tasks travel between your devices, as small stamped values like events do: key `tk:<id>`, one value per field, the newer one
-/// kept. Only between devices that run NexusCore: the extension has no tasks, so `BridgeHost` never sends or takes them.
+/// kept. The extension knows title, due, course, done and deleted and carries the rest unread (src/core/tasksync.js); over the bridge from protocol 4.
 ///
 ///   title notes due end priority category rule minutes star course project done deleted
 ///
@@ -83,6 +83,19 @@ public enum TaskSync {
         if t.recurrence != nil { t.spawnedID = t.isCompleted ? nextID(id) : nil }
         if case .bool(true)? = v["deleted"] { t.deletedAt = t.deletedAt ?? now } else { t.deletedAt = nil }
         return t
+    }
+
+    /// A repeating task ticked in the extension, which does not know how it repeats: the next one is made here. Only then: what NexusCore ticks makes its own.
+    /// True when one was made, which is a change of this device's and has to be stamped.
+    static func continueRepeats(_ data: inout AppData, now: Date) -> Bool {
+        guard let account = data.syncLink?.account.scope else { return false }
+        let values = registers(data, account); var made = false
+        for v in values.values where v.field == "done" && v.at.by.hasPrefix("ext-") && v.value != .null {
+            guard let id = id(of: v.key), let i = data.tasks.firstIndex(where: { $0.id == id }), data.tasks[i].recurrence != nil, let at = data.tasks[i].completedAt, data.tasks[i].deletedAt == nil else { continue }
+            let next = nextID(id); guard !data.tasks.contains(where: { $0.id == next }), values["\(key(next))|title"] == nil else { continue }
+            data.tasks[i].completedAt = nil; data.tasks[i].spawnedID = nil; TaskActions.setCompleted(true, task: id, in: &data, now: now); data.tasks[i].completedAt = at; made = true
+        }
+        return made
     }
 
     private static func registers(_ data: AppData, _ account: String) -> [String: SharedValue] {

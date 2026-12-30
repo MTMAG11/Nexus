@@ -15,8 +15,10 @@ public protocol SyncTransport {
     func remove(_ name: String) async throws
     /// Something that differs when another device's file has changed, found without reading one. Nil when this place cannot say: then only an exchange can.
     func glance(except mine: String) async -> String?
+    /// Seconds to leave between two glances. A place many students share is looked at less often than a folder on this machine.
+    var pace: Double { get }
 }
-extension SyncTransport { public func glance(except mine: String) async -> String? { nil } }
+extension SyncTransport { public func glance(except mine: String) async -> String? { nil }; public var pace: Double { 0 } }
 
 /// What two devices of the same person share so they can read each other's files. Shown as text (or a code to scan) on one, entered on the other.
 public struct PairingKey: Equatable, Sendable {
@@ -264,6 +266,7 @@ public struct DeviceExchange {
             }
         }
         try store.mutate(stamping: false) { ProjectSync.project(&$0, keys: nil, now: now); TaskSync.project(&$0, keys: nil, now: now); ProjectSync.offer(&$0, account: account.scope, replica: store.replica); DeviceSync.project(&$0, now: now); DeviceSync.offer(&$0, account: account.scope, replica: store.replica); LookSync.offer(&$0, account: account.scope, replica: store.replica); LookSync.project(&$0, now: now) }        // a course that has only now arrived
+        var trial = store.data; if TaskSync.continueRepeats(&trial, now: now) { try store.mutate { _ = TaskSync.continueRepeats(&$0, now: now) } }
         try showScores(in: store, home: home)
         let (taken, broken) = try await pictures(store, home: home, names: Set(names), asked: asked, via: transport)
         report.pictures = taken

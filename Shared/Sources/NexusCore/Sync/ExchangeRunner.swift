@@ -52,6 +52,7 @@ import Foundation
     /// Before an exchange begins, not after it: what arrives while it runs is then still news.
     public func begins(_ place: SyncTransport, mine: String) async { tried = Date(); seen = await place.glance(except: mine) }
     public func hasNews(_ place: SyncTransport, mine: String, anywayAfter wait: Double, now: Date = Date(), between: Double = 10) async -> Bool {
+        let wait = max(wait, place.pace * 15), between = max(between, place.pace)
         if now.timeIntervalSince(tried) >= wait { return true }
         guard !isLooking, now.timeIntervalSince(looked) >= between else { return false }
         isLooking = true; defer { isLooking = false }; looked = now

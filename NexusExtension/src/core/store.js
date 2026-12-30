@@ -6,7 +6,7 @@
   const U = root.NexusUtil;
 
   const SCHEMA = 2;   // 2: course pictures live in separate asset keys (see images.js)
-  const K = { schema: 'nx:schema', settings: 'nx:settings', scope: 'nx:scope', bg: 'nx:bg', look: 'nx:look', replica: 'nx:replica', data: (scope) => 'nx:data:' + scope, asset: (scope, id) => 'nx:img:' + scope + ':' + id, assetPrefix: (scope) => 'nx:img:' + scope + ':', grades: (scope) => 'nx:grades:' + scope };
+  const K = { schema: 'nx:schema', settings: 'nx:settings', scope: 'nx:scope', bg: 'nx:bg', look: 'nx:look', replica: 'nx:replica', account: 'nx:account', data: (scope) => 'nx:data:' + scope, asset: (scope, id) => 'nx:img:' + scope + ':' + id, assetPrefix: (scope) => 'nx:img:' + scope + ':', grades: (scope) => 'nx:grades:' + scope };
   const LIMITS = { noteChars: 5000, notes: 1500, bookmarks: 600, history: 600, recent: 30, searches: 10, sims: 30, tasks: 1000 };
 
   const emptyData = () => ({ v: 1, notes: {}, bookmarks: [], completed: {}, starred: {}, tasks: {}, courses: {}, art: {}, pictures: [], sims: {}, official: {}, gradeConfig: {}, gpaCourses: [], officialGrades: {}, reportLinks: {}, schedule: null, shared: { linked: false, confirmed: false, values: {} }, gradeHistory: [], gradeChanges: [], setAside: [], gpaConfig: null, history: [], recent: [], searches: [], seenGrades: {} });
@@ -220,7 +220,7 @@
       d.courses[courseId] = c;
       // 1) the new picture, 2) the course that points at it, 3) only then remove pictures nothing refers to.
       if (Object.keys(writes).length) await area.set(writes).catch(() => { throw new Error('Chrome could not save that picture (storage may be full).'); });
-      if (d.shared && d.shared.linked && root.NexusLookSync) root.NexusLookSync.captureCourses(d.shared, hostOf(scope), wasCourses, d.courses, await replicaName(), Date.now(), (await getSettings()).share.art === false);
+      if (root.NexusSync.tracks(d.shared) && root.NexusLookSync) root.NexusLookSync.captureCourses(d.shared, hostOf(scope), wasCourses, d.courses, await replicaName(), Date.now(), (await getSettings()).share.art === false);
       try { await area.set({ [K.data(scope)]: sanitizeData(d) }); }
       catch (e) { if (newKey && writes[newKey]) await area.remove(newKey).catch(() => {}); throw new Error('Chrome could not save that picture (storage may be full).'); }
       await sweepAssets(scope, d);
@@ -290,7 +290,7 @@
       const next = root.NexusSettings.sanitize(typeof change === 'function' ? change(current) || current : { ...current, ...change });
       const writes = { [K.settings]: next };
       // While the Desk link is on, a change to the look (theme, tweaks, presets) is stamped so it can travel.
-      if (!quiet && root.NexusLookSync && root.NexusSync && (next.features.desk || current.features.desk)) {
+      if (!quiet && root.NexusLookSync && root.NexusSync && (next.features.desk || current.features.desk || (await get(K.account)))) {
         const look = await getLook();
         root.NexusLookSync.captureSettings(look, current, next, await replicaName(), Date.now(), { keepPresets });
         writes[K.look] = look;
@@ -299,10 +299,10 @@
       return next;
     });
     /** Takes in the look values (theme, tweaks, presets) the other side sent. Returns what was overridden. */
-    const absorbLook = (wires) => locked(async () => {
+    const absorbLook = (wires, how) => locked(async () => {
       const look = await getLook();
       const worn = () => (look.values['app:look|theme'] || {}).v, before = worn();
-      const overridden = root.NexusSync.absorbInto(look.values, wires);
+      const overridden = root.NexusSync.absorbInto(look.values, wires, how);
       const current = root.NexusSettings.sanitize(await get(K.settings));
       // Saved themes that did not fit earlier are looked at again whenever there is room for them.
       const slots = new Set(overridden.changed);
@@ -331,7 +331,7 @@
       if (what !== 'theme' && what !== 'art') return { ok: false };
       const L = root.NexusLookSync, was = root.NexusSettings.sanitize(await get(K.settings)), next = root.NexusSettings.sanitize({ ...was, share: { ...was.share, [what]: on } }), at = Date.now();
       if (was.share[what] === on) return { ok: true };
-      if (!on || !was.features.desk) { await area.set({ [K.settings]: next }); return { ok: true }; }
+      if (!on || !(was.features.desk || (await get(K.account)))) { await area.set({ [K.settings]: next }); return { ok: true }; }
       if (what === 'theme') {
         const look = await getLook();
         if (how === 'ask' && L.themeDiffers(look.values, was)) return { ok: true, differs: true };
@@ -341,7 +341,7 @@
       }
       const d = sanitizeData(await get(K.data(scope))), host = hostOf(scope);
       if (how === 'ask' && L.artDiffers(d.shared.values, host, d.courses)) return { ok: true, differs: true };
-      if (d.shared.linked) { if (how !== 'give') L.projectCourses(d, d.shared.values, host); L.giveArt(d.shared, host, d.courses, await replicaName(), at); }
+      if (root.NexusSync.tracks(d.shared)) { if (how !== 'give') L.projectCourses(d, d.shared.values, host); L.giveArt(d.shared, host, d.courses, await replicaName(), at); }
       await area.set({ [K.data(scope)]: sanitizeData(d), [K.settings]: next }); return { ok: true };
     });
     const getData = async (scope) => sanitizeData(await get(K.data(scope)));
@@ -351,11 +351,11 @@
       if (newer) throw new Error('This data was saved by a newer version of Nexus, so nothing was changed. Update the extension.');
       const d = sanitizeData(await get(K.data(scope)));
       const artApart = (await getSettings()).share.art === false; Object.defineProperty(d, 'artApart', { value: artApart });      // known to the change, never stored
-      const before = { completed: { ...d.completed }, starred: { ...d.starred } };
+      const before = { completed: { ...d.completed }, starred: { ...d.starred }, tasks: { ...d.tasks } };
       const beforeCourses = JSON.parse(JSON.stringify(d.courses || {}));
       const r = change(d);
       let next = r || d;
-      if (!quiet && root.NexusSync && next.shared?.linked) {
+      if (!quiet && root.NexusSync && root.NexusSync.tracks(next.shared)) {
         const host = hostOf(scope), by = await replicaName(), now = Date.now();
         root.NexusSync.capture(next, before, host, by, now);
         if (root.NexusLookSync) root.NexusLookSync.captureCourses(next.shared, host, beforeCourses, next.courses, by, now, artApart);

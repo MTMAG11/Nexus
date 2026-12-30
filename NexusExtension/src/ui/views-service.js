@@ -1,0 +1,171 @@
+// What Nexus offers over the network, all of it optional: your other devices and the account behind them, feedback, and themes and school days that
+// others published. Nothing here is drawn until the service has an address (core/service.js), and nothing is sent before a button says so.
+(function (root) {
+  'use strict';
+  const U = root.NexusUtil, days = (iso) => (iso ? new Date(iso + 'T12:00:00').toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''), when = (at) => new Date(at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const ask = (ctx, type, m) => ctx.act.service(type, m).then((r) => r || { ok: false, error: 'Nexus was just updated. Reload this page and try again.' });
+  /** A box over the page: { el, body, close }. Escape and the dark around it close it; the keyboard stays inside. */
+  function box(ctx, k, title, small) {
+    const { h, btn } = k, was = (ctx.act.host().getRootNode() || ctx.doc).activeElement, body = h('div', { class: 'stack' }), close = () => { el.remove(); if (was && was.focus) was.focus(); };
+    const m = h('div', { class: 'modal svc' + (small ? ' small1' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('div', { class: 'row between' }, h('h2', {}, title), btn('×', close, { kind: 'quiet icon', aria: 'Close' })), body), el = h('div', { class: 'modalback over', on: { mousedown: (e) => { if (e.target === el) close(); }, keydown: (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); close(); } if (e.key !== 'Tab') return; const all = [...m.querySelectorAll('button,input,select,textarea,a[href]')].filter((x) => !x.disabled && x.offsetParent), at = all.indexOf((el.getRootNode() || ctx.doc).activeElement), to = e.shiftKey ? (at <= 0 ? all.length - 1 : -1) : at === all.length - 1 ? 0 : -1; if (to >= 0) { e.preventDefault(); all[to].focus(); } } } }, m);
+    for (const o of ctx.act.host().querySelectorAll(':scope>.modalback.over')) o.remove();        // one at a time
+    ctx.act.host().append(el); return { el, body, close, ready: () => { const f = m.querySelector('textarea,input,select,.btn.primary'); if (f) f.focus(); } };
+  }
+  /** A pane that asks the service is made once for each visit: the screens are drawn anew at every change, and that must not ask again. */
+  const once = (ctx, name, make) => { const was = ctx.ui['svc-' + name]; if (was && was.isConnected) { if (was.__again) was.__again(ctx); return was; } return (ctx.ui['svc-' + name] = make()); };
+  const random = (n) => crypto.getRandomValues(new Uint8Array(n));
+  const busy = async (b, work) => { b.disabled = true; try { return await work(); } finally { b.disabled = false; } };
+
+  // ---------- your devices
+  /** A code to keep. It is shown once: Nexus does not have it afterwards. */
+  function codeBox(ctx, k, code, done) {
+    const { h, btn } = k, said = h('p', { class: 'small muted', role: 'status' }), ok = h('input', { type: 'checkbox', on: { change: () => { go.disabled = !ok.checked; } } }), go = btn('Done', done, { kind: 'primary' }); go.disabled = true;
+    return h('div', { class: 'stack' }, h('p', { class: 'small' }, 'This is your recovery code. It opens your account if you lose every device. Nobody can send it to you again, so keep it somewhere safe.'), h('p', { class: 'bigcode', tabindex: '0', 'aria-label': 'Recovery code' }, code),
+      h('div', { class: 'row' }, btn('Copy', async () => { try { await ctx.doc.defaultView.navigator.clipboard.writeText(code); said.textContent = 'Copied.'; } catch (_) { said.textContent = 'Select the code and copy it.'; } }), btn('Save as a file', () => { const a = ctx.doc.createElement('a'); a.href = URL.createObjectURL(new Blob(['Nexus recovery code\n\n' + code + '\n\nIt opens your Nexus account. Keep it to yourself.\n'], { type: 'text/plain' })); a.download = 'nexus-recovery-code.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); said.textContent = 'Saved to your downloads.'; })), said,
+      h('label', { class: 'check' }, ok, h('span', {}, 'I have kept this code')), h('div', { class: 'row' }, go));
+  }
+  const devices = (ctx, k) => once(ctx, 'devices', () => devicesPane(ctx, k)), sent = (ctx, k) => once(ctx, 'sent', () => sentCard(ctx, k)), published = (ctx, k) => once(ctx, 'published', () => publishedCard(ctx, k));
+  function devicesPane(ctx, k) {
+    const { h, btn, field } = k, pane = h('div', { class: 'stack' }), say = h('p', { class: 'small', role: 'status' }), line = h('p', { role: 'status' }); let s = null, look = null;
+    const told = (st) => { line.className = ['offline', 'attention', 'newer', 'full'].includes(st.state) ? 'notice small' : 'small'; line.textContent = !s.scope ? 'Open Schoology while signed in, so Nexus knows whose work this is.' : !s.here ? 'You are signed in to a different Schoology account now. It is not part of this Nexus account.' : st.state === 'ok' ? `Up to date. ${when(st.at)}.` : st.state === 'newer' ? 'Another device has a newer Nexus. Update this one.' : st.state === 'full' ? 'Your account is full, so some pictures stay on this browser.' : st.why || 'Getting ready…'; };
+    pane.__again = async (c) => { ctx = c; if (look && look.isConnected) { const n = looks(c, k); look.replaceWith(n); look = n; } const was = s, now = await go('status'); if (!was || !now.ok) return; s = now; if (was.signedIn !== now.signedIn || was.open !== now.open || was.here !== now.here) draw(); else if (now.signedIn) told(now.state || {}); };
+    const run = (label, work, kind) => { const b = btn(label, () => busy(b, async () => { say.textContent = ''; const r = await work(); if (r && !r.ok && r.error) say.textContent = r.error; }), { kind }); return b; }, go = (action, more) => ask(ctx, 'nxAccount', { action, ...more });
+    if (ctx.env === 'page') return h('div', { class: 'card stack' }, h('h2', {}, 'Your devices'), h('p', { class: 'small' }, 'Set this up on Nexus’s own page.'), h('div', { class: 'row' }, btn('Open Nexus', () => ctx.act.openPage('app/app.html#settings?' + encodeURIComponent(JSON.stringify({ tab: 'devices' }))), { kind: 'primary' })));
+    const draw = async () => {
+      s = await go('status'); if (!s.ok || (!s.open && !s.signedIn)) { U.setChildren(pane, U.kids([h('div', { class: 'card stack' }, h('h2', {}, 'Your devices'), h('p', { class: 'small' }, 'Nexus accounts are not open yet. Until then, Nexus Desk keeps this browser and your other devices the same.'))])); return; }
+      const st = s.state || {}; if (st.state === 'removed' && !s.signedIn) say.textContent = 'This browser was taken off the account on another device. Everything in it stayed.';
+      U.setChildren(pane, U.kids(s.signedIn ? inside(st) : outside()));
+    };
+    const outside = () => {
+      const code = h('textarea', { rows: 3, spellcheck: 'false', autocomplete: 'off', placeholder: 'NEXUS-LINK:… or your recovery code' });
+      return [h('div', { class: 'card stack' }, h('h2', {}, 'The same Nexus everywhere'), h('p', { class: 'small' }, 'An account keeps your tasks, done marks, events, schedule, course looks and themes the same on all your devices. It has no name, email or password. What you share is sealed on your device first: the service carries it and cannot read it.'),
+        h('p', { class: 'small muted' }, 'Nexus works the same without one. Your Schoology sign-in is never part of it, and grades only if you say so.'),
+        h('div', { class: 'row' }, run('Make an account', async () => { const r = await go('make'); if (r.ok) { const b = box(ctx, k, 'Your recovery code', true); b.body.append(codeBox(ctx, k, r.code, () => { b.close(); draw(); })); await draw(); } return r; }, 'primary'))),
+      h('div', { class: 'card stack' }, h('h2', {}, 'You have one already?'), field('Code', code, 'From another device under “Add a device”, or your recovery code.'), h('div', { class: 'row' }, run('Use this code', async () => { const t = code.value.trim(); if (!t) { code.focus(); return null; } const r = await go(/NEXUS-LINK/.test(t.toUpperCase()) ? 'join' : 'recover', { text: t }); if (r.ok) await draw(); return r; })), say)];
+    };
+    const inside = (st) => {
+      const list = h('ul', { class: 'list' }, h('li', { class: 'small muted' }, 'Looking…')), room = h('p', { class: 'small muted' });
+      go('show').then((r) => { if (r.removed) return draw(); if (!r.ok) { U.setChildren(list, [h('li', { class: 'small muted' }, r.error)]); return; } room.textContent = `${Math.max(0.1, r.bytes / 1e6).toFixed(1)} MB of ${Math.round(r.limit / 1e6)} MB used.`;
+        U.setChildren(list, r.devices.map((d) => h('li', { class: 'row between' }, h('span', {}, h('b', {}, d.name), h('span', { class: 'small muted' }, d.me ? ' This browser' : ' Last here ' + days(d.seen))), d.me ? run('Rename', async () => { const name = (ctx.act.ask('A name for this browser', d.name) || '').trim(); if (!name) return null; const x = await go('rename', { text: name }); await draw(); return x; }, 'quiet') : run('Remove', async () => { if (!ctx.act.confirm(`Take ${d.name} off your account? It gets nothing new from then on. What it already has stays on it.`)) return null; const x = await go('drop', { id: d.id }); await draw(); return x; }, 'quiet')))); });
+      told(st); look = looks(ctx, k);
+      return [h('div', { class: 'card stack' }, h('h2', {}, 'Your devices'), line, list,
+        h('div', { class: 'row' }, run('Add a device', async () => { const r = await go('link'); if (r.ok) linkBox(r); return r; }, 'primary'), s.scope && !s.here ? run('Add this Schoology account', async () => { const r = await go('here'); await draw(); return r; }) : run('Sync now', async () => { const r = await go('now'); await draw(); return r; })), say),
+      h('div', { class: 'card stack' }, h('h2', {}, 'What is shared'), h('p', { class: 'small' }, 'Tasks, done marks, stars, events, school schedule, course names, colors and covers, and themes.'),
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.grades, on: { change: async (e) => { const r = await go('grades', { on: e.target.checked }); if (!r.ok && r.error) say.textContent = r.error; } } }), h('span', {}, 'Also my grades and their recorded history. Turn it off and your other devices erase what this browser gave them.')),
+        look, room),
+      h('div', { class: 'card stack' }, h('h2', {}, 'Account'), h('div', { class: 'row' }, run('New recovery code', async () => { if (!ctx.act.confirm('Make a new recovery code? The one you have now stops working.')) return null; const r = await go('renew'); if (r.ok) { const b = box(ctx, k, 'Your new recovery code', true); b.body.append(codeBox(ctx, k, r.code, b.close)); } return r; }),
+        run('Leave on this browser', async () => { if (!ctx.act.confirm('Stop sharing on this browser? Everything in it stays. Your other devices go on.')) return null; const r = await go('leave'); await draw(); return r; }, 'quiet'),
+        run('Delete the account', async () => { if (!ctx.act.confirm('Delete your Nexus account? The sealed copy and everything you published are deleted. What is on your devices stays on them. This cannot be undone.')) return null; const r = await go('erase'); await draw(); return r; }, 'danger')))];
+    };
+    const linkBox = (r) => { const b = box(ctx, k, 'Add a device', true), left = h('p', { class: 'small muted', role: 'status' }), t = h('textarea', { class: 'linkcode', rows: 5, readonly: true, 'aria-label': 'Code for one device' }); t.value = r.text; const tick = () => { if (!b.el.isConnected) return; const n = Math.max(0, Math.round((r.ends - Date.now()) / 60000)); left.textContent = r.ends > Date.now() ? `Works once, for ${Math.max(1, n)} more minute${n > 1 ? 's' : ''}.` : 'This code has expired. Close this and make another.'; setTimeout(tick, 15000); };
+      b.body.append(h('p', { class: 'small' }, 'On the other device open Settings, then Devices, and paste this code. Whoever has it can read what your devices share, so give it to nobody.'), t, h('div', { class: 'row' }, btn('Copy', async () => { t.select(); try { await ctx.doc.defaultView.navigator.clipboard.writeText(r.text); left.textContent = 'Copied.'; } catch (_) { /* it is selected */ } }, { kind: 'primary' })), left); tick(); b.ready(); };
+    draw(); return pane;
+  }
+  /** Whether this browser wears what the others wear. The same two answers as with Nexus Desk. */
+  function looks(ctx, k) {
+    const { h } = k, one = (what, text) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: ctx.settings.share[what] !== false, on: { change: async (e) => { const on = e.target.checked; let r = await ctx.act.share(what, on, 'ask'); if (on && r.differs) r = await ctx.act.share(what, true, ctx.act.confirm('This browser looks different from your other devices. OK uses theirs here. Cancel uses this one everywhere.') ? 'take' : 'give'); if (!r.ok) e.target.checked = !on; } } }), h('span', {}, text));
+    return h('div', { class: 'stack', style: { gap: '6px' } }, one('theme', 'The same theme on every device'), one('art', 'The same course covers on every device'));
+  }
+
+  // ---------- feedback
+  const KINDS = [['bug', 'Something is wrong'], ['feature', 'An idea'], ['appearance', 'How it looks'], ['other', 'Something else']], STATE = { new: 'Sent', seen: 'Read', planned: 'Planned', doing: 'Being worked on', done: 'Done', declined: 'Not planned', gone: 'No longer kept' };
+  /** What goes along, in words the student can check. No address, name, course, grade or account number is ever in it. */
+  function facts(ctx) {
+    const w = ctx.doc.defaultView, n = w.navigator || {}, os = (n.userAgentData && n.userAgentData.platform) || '', ch = (/Chrome\/(\d+)/.exec(n.userAgent || '') || [])[1], t = root.NexusThemes.builtin(ctx.settings.themeId);
+    return { platform: [os, ch && 'Chrome ' + ch].filter(Boolean).join(', '), about: { page: (ctx.act.here() || {}).view || '', theme: ctx.settings.themeId === 'system' ? 'system' : t ? t.name : 'one of my own', screen: `${w.innerWidth} x ${w.innerHeight}`, zoom: String(Math.round((w.devicePixelRatio || 1) * 100) / 100), motion: ctx.settings.images.animate ? String(ctx.settings.images.animate) : '', language: n.language || '' } };
+  }
+  /** A picture made smaller and drawn anew, so that nothing but what is seen goes along. */
+  const image = (doc, url, alt) => { const i = doc.createElement('img'); i.alt = alt; i.src = url; return i; };
+  async function shrink(doc, file) {
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error('Choose a PNG, JPEG or WebP picture.'); if (file.size > 25e6) throw new Error('That picture is too large.');
+    const b = await doc.defaultView.createImageBitmap(file).catch(() => { throw new Error('That picture could not be opened.'); }), c = doc.createElement('canvas');
+    for (const [most, q] of [[1800, 0.86], [1400, 0.8], [1000, 0.72]]) { const f = Math.min(1, most / Math.max(b.width, b.height)); c.width = Math.max(1, Math.round(b.width * f)); c.height = Math.max(1, Math.round(b.height * f)); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(b, 0, 0, c.width, c.height); const u = c.toDataURL('image/jpeg', q); if (u.length < 1_900_000) return u; }
+    throw new Error('That picture is too large.');
+  }
+  function feedback(ctx, k, kind) {
+    const { h, btn, field } = k, d = ctx.ui.feedback = ctx.ui.feedback || { kind: kind || 'bug', text: '', contact: '', pictures: [], facts: true }, b = box(ctx, k, 'Send feedback'), say = h('p', { class: 'small', role: 'status' }), f = facts(ctx); if (kind) d.kind = kind;
+    const pics = h('div', { class: 'fbpics' }), names = { platform: 'System', page: 'Screen', theme: 'Theme', screen: 'Window', zoom: 'Scale', motion: 'Animation', language: 'Language' };
+    const show = () => { U.setChildren(pics, U.kids([d.pictures.map((u, i) => h('figure', {}, image(ctx.doc, u, 'Picture ' + (i + 1)), btn('×', () => { d.pictures.splice(i, 1); show(); }, { kind: 'quiet icon', aria: 'Remove picture ' + (i + 1) }))), d.pictures.length < 3 ? h('label', { class: 'btn fbadd' }, 'Add a picture', h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', class: 'sr', on: { change: async (e) => { const x = e.target.files[0]; e.target.value = ''; if (x) try { d.pictures.push(await shrink(ctx.doc, x)); say.textContent = ''; show(); } catch (er) { say.textContent = er.message; } } } })) : null, d.pictures.length ? h('p', { class: 'small muted' }, 'Look closely: grades, names or messages in a picture go along with it.') : null])); };
+    const text = h('textarea', { rows: 6, maxlength: 4000, placeholder: 'What happened, or what would you like?', on: { input: () => { d.text = text.value; } } }); text.value = d.text; const contact = h('input', { type: 'text', maxlength: 120, value: d.contact, autocomplete: 'off', on: { input: () => { d.contact = contact.value; } } });
+    const send = btn('Send', () => busy(send, async () => {
+      if (d.text.trim().length < 3) { say.textContent = 'Write a few words first.'; text.focus(); return; } say.textContent = 'Sending…'; d.id = d.id || [...random(16)].map((x) => x.toString(16).padStart(2, '0')).join(''); d.receipt = d.receipt || btoa(String.fromCharCode(...random(32)));
+      const r = await ask(ctx, 'nxFeedback', { action: 'send', item: { id: d.id, receipt: d.receipt, kind: d.kind, text: d.text.trim(), contact: d.contact.trim(), pictures: d.pictures, ...(d.facts ? f : {}) } }); if (!r.ok) { say.textContent = r.error; return; } ctx.ui.feedback = null; b.close(); ctx.act.toast('Sent. Thank you.'); const list = ctx.ui['svc-sent']; if (list && list.isConnected) list.__more(); }), { kind: 'primary' });
+    show(); b.body.append(h('div', { class: 'seg', role: 'group', 'aria-label': 'About' }, KINDS.map(([id, name]) => { const c = k.chip(name, d.kind === id, () => { d.kind = id; for (const x of c.parentElement.children) x.setAttribute('aria-pressed', String(x === c)); }); return c; })), field('Your message', text), pics, field('How to reach you (optional)', contact, 'Only if you want an answer there. The answer also appears in Settings, About.'),
+      h('details', { class: 'fillbox' }, h('summary', {}, 'Sent with it'), h('div', { class: 'stack' }, h('ul', { class: 'bullets small muted' }, h('li', {}, 'Nexus Extension ' + (root.chrome && chrome.runtime && chrome.runtime.getManifest ? chrome.runtime.getManifest().version : '')), [['platform', f.platform], ...Object.entries(f.about)].filter(([, v]) => v).map(([n, v]) => h('li', {}, `${names[n]}: ${v}`))), h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: d.facts, on: { change: (e) => { d.facts = e.target.checked; } } }), h('span', {}, 'Send these too')))),
+      h('p', { class: 'small muted' }, 'No courses, grades, schoolwork, messages or account numbers are sent.'), say, h('div', { class: 'row' }, send, btn('Cancel', b.close, { kind: 'quiet' }))); b.ready();
+  }
+  /** What was sent from here and what became of it. */
+  function sentCard(ctx, k) {
+    const { h, btn } = k, list = h('ul', { class: 'list' }), card = h('div', { class: 'card stack', hidden: true }, h('h2', {}, 'Feedback'), h('div', { class: 'row' }, btn('Send feedback', () => feedback(ctx, k), { kind: 'primary' })), list);
+    const draw = (l) => U.setChildren(list, l.slice(0, 8).map((x) => h('li', {}, h('div', { class: 'row between' }, h('span', { class: 'small' }, x.text), h('span', { class: 'row small muted' }, STATE[x.status] || 'Sent', x.status === 'gone' ? null : btn('Take back', async () => { if (!ctx.act.confirm('Delete this from the service? Its pictures go too.')) return; const r = await ask(ctx, 'nxFeedback', { action: 'takeBack', id: x.id }); if (r.ok) draw(l.filter((y) => y !== x)); else ctx.act.toast(r.error); }, { kind: 'quiet' }))), x.reply ? h('p', { class: 'small notice info' }, x.reply) : null)));
+    card.__more = () => ask(ctx, 'nxFeedback', { action: 'list' }).then((r) => { if (r.ok) draw(r.items); });
+    ask(ctx, 'nxFeedback', { action: 'list' }).then(async (r) => { if (!r.ok || !r.open) return; card.hidden = false; draw(r.items); if (r.items.length) { const c = await ask(ctx, 'nxFeedback', { action: 'check' }); if (c.ok) draw(c.items); } }); return card;
+  }
+
+  // ---------- themes from others
+  /** The gallery's state in Studio: loads a page at a time, asks again when the words change. */
+  function gallery(ctx, m) {
+    const g = m.shared = m.shared || { q: null, items: [], next: '', state: 'new' }, q = (m.q || '').trim(), load = async (fresh) => {
+      const mine = g.turn = (g.turn || 0) + 1; g.state = 'loading'; if (fresh) { g.q = q; g.items = []; g.next = ''; } const r = await ask(ctx, 'nxCommunity', { action: 'find', what: 'themes', query: q, cursor: g.next }); if (mine !== g.turn) return;
+      g.state = !r.ok ? 'failed' : r.open === false ? 'closed' : 'ready'; g.error = r.error || ''; if (r.ok) { g.items.push(...r.items.map(root.NexusGallery.check).filter(Boolean)); g.next = r.next || ''; } m.key = ''; ctx.act.rerender(); };
+    if (g.q !== q) { g.q = q; clearTimeout(g.wait); g.state = 'loading'; g.wait = setTimeout(() => load(true), g.items.length || q ? 300 : 0); } g.more = g.next && g.state === 'ready' ? () => load(false) : null; g.again = () => load(true); return g;
+  }
+  const LICENSE = { 'CC0': 'Do anything with it (CC0)', 'CC BY': 'Use and change it, naming you (CC BY)', 'CC BY-SA': 'Use and change it, naming you, on the same terms (CC BY-SA)', 'CC BY-NC': 'Use and change it, naming you, not for money (CC BY-NC)', 'All rights reserved': 'Only use it in Nexus' };
+  const REASONS = [['copied', 'It uses somebody’s work without permission'], ['offensive', 'It is hurtful or not fit for school'], ['personal', 'It gives away something private'], ['wrong', 'It is wrong or misleading'], ['other', 'Something else']];
+  function report(ctx, k, id, rev) {
+    const { h, btn, field } = k, b = box(ctx, k, 'Report this', true), why = h('select', {}, REASONS.map(([v, t]) => h('option', { value: v }, t))), text = h('textarea', { rows: 3, maxlength: 500 }), say = h('p', { class: 'small', role: 'status' });
+    const send = btn('Send report', () => busy(send, async () => { const r = await ask(ctx, 'nxCommunity', { action: 'report', id, rev, item: { reason: why.value, text: text.value } }); if (r.ok) { b.close(); ctx.act.toast('Thank you. It will be looked at.'); } else say.textContent = r.error; }), { kind: 'primary' }); b.body.append(field('What is wrong with it?', why), field('Anything to add (optional)', text), say, h('div', { class: 'row' }, send)); b.ready();
+  }
+  /** One theme from the gallery: seen large, then taken. It becomes one of your own, and the look worn before stays one press away. */
+  function theme(ctx, k, x, big, wear) {
+    const { h, btn } = k, b = box(ctx, k, x.theme.name), full = ctx.settings.customThemes.length >= root.NexusThemes.MAX_CUSTOM, use = btn('Use this theme', async () => { await wear(x); b.close(); }, { kind: 'primary' }); use.disabled = full;
+    b.body.append(...U.kids([h('div', { class: 'svcbig' }, big), h('p', { class: 'small muted' }, [x.by && 'By ' + x.by, x.license && 'You may ' + (LICENSE[x.license] || x.license).replace(/^\w/, (w) => w.toLowerCase())].filter(Boolean).join(' · ')), full ? h('p', { class: 'small' }, `You keep ${root.NexusThemes.MAX_CUSTOM} themes already. Delete one under Yours first.`) : null, h('div', { class: 'row' }, use, btn('Report', () => { b.close(); report(ctx, k, x.id, x.rev); }, { kind: 'quiet' }))])); use.focus();
+  }
+  /** Publishing one of your own themes, or your school's days. */
+  function publish(ctx, k, what, v) {
+    if (what === 'schedules' && !root.NexusTimetable.toPlan(v, {}, [])) return ctx.act.toast('A schedule of two different weeks cannot be shared yet.');
+    const { h, btn, field } = k, themeIt = what === 'themes', b = box(ctx, k, themeIt ? 'Publish “' + v.name + '”' : 'Share your school’s schedule'), say = h('p', { class: 'small', role: 'status' }), input = (o) => h('input', { type: 'text', autocomplete: 'off', ...o }), by = input({ maxlength: 40 }), tags = input({ maxlength: 80 }), license = h('select', {}, root.NexusThemes.LICENSES.map((l) => h('option', { value: l }, LICENSE[l] || l))), own = h('input', { type: 'checkbox' }), S = {};
+    // Which days off are the school's is for the student to say; a longer one most likely is.
+    const off = themeIt ? [] : (v.exceptions || []).filter((e) => e.kind === 'closed'), long = (e) => Date.parse(e.end || e.start) - Date.parse(e.start) >= 2 * 86400000, ticks = off.map((e) => h('input', { type: 'checkbox', checked: long(e) }));
+    const planNow = () => root.NexusTimetable.toPlan(v, Object.fromEntries(Object.entries(S).map(([n, e]) => [n, e.value])), off.filter((e, i) => ticks[i].checked).map((e) => e.id));
+    const part = (key, name, hint, o = {}) => field(name, S[key] = input({ maxlength: 80, ...o }), hint);
+    const send = btn('Send for review', () => busy(send, async () => {
+      let item; if (themeIt) { if (!own.checked) { say.textContent = 'Confirm that it is yours to share.'; return; } item = { theme: v, by: by.value, tags: tags.value, license: license.value, own: true }; }
+      else { const c = root.NexusSchoolPlan.check(planNow() || {}); if (!c.ok) { say.textContent = c.errors[0]; return; } item = { plan: c.plan }; }
+      say.textContent = 'Sending…'; const r = await ask(ctx, 'nxCommunity', { action: 'publish', what, item }); if (!r.ok) { say.textContent = r.error; return; } b.close(); ctx.act.toast('Sent. It appears once it has been looked at.'); }), { kind: 'primary' });
+    b.body.append(...U.kids(themeIt ? [field('Made by (optional)', by, 'A name others may see. Not your real one, if you prefer.'), field('Words to find it by', tags), field('Others may', license), h('label', { class: 'check' }, own, h('span', {}, 'I made this, and what it shows is mine or free to use'))]
+      : [h('p', { class: 'small' }, 'Day types, bell times and the first and last day are shared. Your classes, rooms and teachers are left out.'), part('name', 'School'), h('div', { class: 'grid2' }, part('city', 'City'), part('region', 'State')), part('part', 'Part of the school (optional)', 'Upper School, for example.'), part('source', 'Page where the school shows its bells (optional)', 'Makes checking it much faster.', { maxlength: 200, placeholder: 'https://' }),
+        off.length ? h('div', { class: 'stack', style: { gap: '6px' } }, h('h3', {}, 'Days the whole school is off'), off.map((e, i) => h('label', { class: 'check' }, ticks[i], h('span', {}, e.name || 'No school', h('span', { class: 'small muted' }, ' ' + days(e.start) + (e.end && e.end !== e.start ? ' – ' + days(e.end) : '')))))) : null,
+        h('details', { class: 'fillbox' }, h('summary', {}, 'Days and times that are sent'), h('ul', { class: 'bullets small muted' }, ((planNow() || {}).days || []).map(([n, l]) => h('li', {}, n + ': ' + l.map((b) => `${b[0]} ${new Date(2000, 0, 1, Math.floor(b[2] / 60), b[2] % 60).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`).join(', '))))) ]), h('p', { class: 'small muted' }, 'It is looked at before anyone else sees it. You can withdraw it at any time.'), say, h('div', { class: 'row' }, send, btn('Cancel', b.close, { kind: 'quiet' }))); b.ready();
+  }
+  /** Finds a school others have set up. `use(plan)` takes it. */
+  function schools(ctx, k, use) {
+    const { h, btn } = k, b = box(ctx, k, 'Find your school'), list = h('ul', { class: 'list' }), say = h('p', { class: 'small muted', role: 'status' }), q = h('input', { type: 'search', placeholder: 'School or city', 'aria-label': 'School or city', on: { input: () => { clearTimeout(t); t = setTimeout(find, 300); } } }); let t = null, turn = 0;
+    const find = async () => { const mine = ++turn, w = q.value.trim(); if (w.length < 2) { U.setChildren(list, []); say.textContent = ''; return; } say.textContent = 'Looking…'; const r = await ask(ctx, 'nxCommunity', { action: 'find', what: 'schedules', query: w }); if (mine !== turn) return; const l = r.ok ? r.items.map((x) => ({ ...x, c: root.NexusSchoolPlan.check(x.plan) })).filter((x) => x.c.ok) : []; say.textContent = !r.ok ? r.error : l.length ? '' : 'No school by that name yet. Set yours up, then share it for others.';
+      U.setChildren(list, l.map(({ c: { plan }, id, rev }) => h('li', { class: 'row between' }, h('span', {}, h('b', {}, root.NexusSchoolPlan.title(plan)), h('span', { class: 'small muted' }, ` ${plan.school.city}, ${plan.school.region} · ${root.NexusSchoolPlan.year(plan)} · ${plan.days.length === 1 ? 'same every day' : plan.days.length + ' day types'}`)), h('span', { class: 'row' }, btn('Use', () => { b.close(); use(plan); }, { kind: 'primary' }), btn('Report', () => { b.close(); report(ctx, k, id, rev); }, { kind: 'quiet' }))))); };
+    b.body.append(q, say, list); b.ready();
+  }
+  /** What you published, and what became of it. */
+  function publishedCard(ctx, k) {
+    const { h, btn } = k, list = h('ul', { class: 'list' }), card = h('div', { class: 'card stack', hidden: true }, h('h2', {}, 'What you published'), list), W = { waiting: 'Being looked at', approved: 'Published', refused: 'Not published', withdrawn: 'Withdrawn', removed: 'Taken down' };
+    if (ctx.env !== 'page') ask(ctx, 'nxCommunity', { action: 'mine' }).then((r) => { if (!r.ok || !(r.items || []).length) return; card.hidden = false; U.setChildren(list, r.items.map((x) => h('li', {}, h('div', { class: 'row between' }, h('span', {}, h('b', {}, x.title), h('span', { class: 'small muted' }, ' ' + (W[x.state === 'open' || !x.state ? x.status : x.state] || ''))), x.state && x.state !== 'open' ? null : btn('Withdraw', async (e) => { if (!ctx.act.confirm('Withdraw “' + x.title + '”? Nobody finds it any more. Those who have it keep it.')) return; const w = await ask(ctx, 'nxCommunity', { action: 'withdraw', what: x.kind === 'schedule' ? 'schedules' : 'themes', id: x.id }); if (w.ok) (e && e.target ? e.target.closest('li') : list.firstChild).remove(); else ctx.act.toast(w.error); }, { kind: 'quiet' })), x.reason ? h('p', { class: 'small' }, x.reason) : null))); }); return card;
+  }
+  /** Private beta: where the service is being tried out. Only on Nexus's own page; empty means the built-in address, which there is none of yet. */
+  function address(ctx, k) {
+    const { h, btn, field } = k; if (ctx.env === 'page') return null; const input = h('input', { type: 'text', spellcheck: 'false', autocomplete: 'off', placeholder: 'https://' }), say = h('p', { class: 'small', role: 'status' });
+    ctx.act.service('nxService', {}).then((r) => { if (r && r.ok && r.test) input.value = r.base; });
+    const save = btn('Use this address', () => busy(save, async () => { const r = await ask(ctx, 'nxService', { base: input.value.trim() }); say.textContent = r.ok ? (input.value.trim() ? 'Connected.' : 'Removed.') : r.error; if (r.ok) ctx.act.rerender(); }));
+    return h('details', { class: 'fillbox' }, h('summary', {}, 'Test service'), h('div', { class: 'stack' }, field('Address', input, 'Only for trying out accounts, feedback and the gallery before they open.'), h('div', { class: 'row' }, save), say));
+  }
+  root.NexusViewsServiceStyles = `
+.nx .modal.svc{width:min(640px,100%)}.nx .modal.svc.small1{width:min(500px,100%)}.nx .modal.svc>.between{flex-wrap:nowrap}.nx .modal.svc>.between h2{margin:0;overflow-wrap:anywhere;min-width:0}
+.nx .bigcode{font-family:ui-monospace,Menlo,monospace;font-size:1.12em;line-height:1.7;letter-spacing:.04em;overflow-wrap:anywhere;user-select:all;padding:12px 14px;border:1px solid var(--nx-border);border-radius:var(--nx-radius);background:var(--nx-surface2);margin:0}
+.nx .linkcode{font-family:ui-monospace,Menlo,monospace;font-size:.86em;min-height:110px;overflow-wrap:anywhere;word-break:break-all}
+.nx .fbpics{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.nx .fbpics figure{position:relative;margin:0}.nx .fbpics img{display:block;height:84px;max-width:150px;object-fit:cover;border-radius:var(--nx-radius);border:1px solid var(--nx-border)}.nx .fbpics figure .btn{position:absolute;top:4px;right:4px;min-width:26px;padding:0;background:var(--nx-surface)}.nx .fbpics>p{flex-basis:100%;margin:0}
+.nx .fbadd{position:relative;cursor:pointer}.nx .fbadd:focus-within{outline:3px solid var(--nx-focus);outline-offset:2px}
+.nx .svcbig{display:block;border-radius:var(--nx-card-radius);overflow:hidden;border:1px solid var(--nx-border);aspect-ratio:16/10}.nx .svcbig>*{width:100%;height:100%;display:block}
+.nx .grid2.end{align-items:end}.nx .modal.svc input[type=search]{width:100%}
+`;
+  root.NexusViewsService = { address, devices, feedback, sent, gallery, theme, publish, schools, published };
+})(globalThis);

@@ -32,7 +32,7 @@ over the size limit, nested more than nine levels, or that do not decode are ref
 | `sync` | `protocol`, `account`, `replica`, `values`, … | the app's saved `values`, `linked`. Your own changes both ways: see [sync.md](sync.md) |
 | `asset` | `protocol` (3), `account`, `action` (`list`, `get`, `put`), `asset` (`id`, `part`, `parts`, `data`) | `assets` (ids held), or one `part`. Course pictures by content: see [sync.md](sync.md) |
 
-`ping` also reports `protocols` (`{"sync": 3}`). `import` and `preview` answer `code: "other-account"` when Desk is
+`ping` also reports `protocols` (`{"sync": 4}`). `import` and `preview` answer `code: "other-account"` when Desk is
 linked to a different Schoology account than the payload's `account`.
 
 **Acknowledgements.** `import` only queues. The app applies a batch when it is running and later reports it through
@@ -49,7 +49,7 @@ Chrome not restarted). Everything else is an `ok: false` reply with a plain-lang
 - Nexus Extension V1.0.1 uses manifest `version` 1.5.1 (`version_name` 1.0.1) so Chrome's version ordering stays monotonic; nothing in this protocol depends on it.
 - The Chrome Web Store assigns its own extension ID; a store-installed copy needs a deliberate allowlist change in the app. See `NexusExtension/store/release-checklist.md`.
 - One public version for both products (`version.json`, see versioning.md). Both show the same public version; Chrome's manifest `version` and Apple's build number are separate, rising numbers derived from it.
-- Shared changes have their own version, `protocol` in `sync` requests (currently 3; 2 carries events and schedules, 1 done marks only, and each is still accepted); a different number is refused with `code: "version"`. An app without it answers `Unknown request.` and the extension offers imports only.
+- Shared changes have their own version, `protocol` in `sync` requests (currently 4: your own tasks; 3 looks, 2 events and schedules, 1 done marks only, and each is still accepted); a different number is refused with `code: "version"`. An app without it answers `Unknown request.` and the extension offers imports only.
 - Compatibility is carried by the import format (`formatVersion`, currently 1) and by the request types above.
   New optional fields may be added; changing or removing a field, a request type or a reply field needs a new
   `formatVersion` and an app that still understands the old one.
