@@ -2,8 +2,8 @@
 
 ## 2026-12-30: Extension 1.6.0 against the living artwork of 1.5.0
 
-Same script and window as below. The Mac was **not quiet**: a game was being played on it, so every figure is less certain than those below, and only runs of both versions one after
-the other are compared. "Before" is commit `dde614b`.
+Same script and window as below. The Mac was **not quiet**: a game was being played on it, so every figure is less certain than those below. The first table sets this
+run beside the quiet one and shows only that nothing is far off; the second has both versions one after the other. "Before" is commit `dde614b`.
 
 | Share of one core | Baseline (quiet Mac) | 1.6.0 |
 |---|---|---|
@@ -13,17 +13,23 @@ the other are compared. "Before" is commit `dde614b`.
 | Pop-up with 4, 8, 16 courses | 14.8, 17.6, 27.9 | 11.2, 13.7, 22.7 |
 | Hidden tab; still and untouched for 20 s | 2.2; 0.4 | 2.6; 1.2, no layout, no request |
 
-| Before and after in turn, on the busy Mac | Before | 1.6.0 |
+| Before and after in turn, twice (share of one core unless said) | Before | 1.6.0 |
 |---|---|---|
-| Home drawn, ms (plain, Neon Alley, Pop-up, Nocturne) | 166, 165, 199, 386 | 161, 170, 185, 397 |
-| Drawer open on Themes | 20.1 | 22.8 |
-| Studio open on Themes; on Home | none | 21.0 and 28.0; 18.3 and 16.1 |
-| Drawer grows to Studio | none | 57 and 143 ms |
+| Settings open | 6.1, 6.5 | 6.8, 6.9 |
+| Drawer open on Themes | 23.4, 22.9 | 23.7, 24.7 |
+| Drawer open on Covers | 24.5, 24.5 | 26.1, 31.6 |
+| Drawer opens, ms | 190, 162 | 105, 112 |
+| Scrolling the drawer, median frame, ms | 16.6, 16.7 | 16.6, 16.7 |
+| Drawer grows to Studio, ms | none | 49, 49 |
+| Studio open on Themes; on Home | none | 19.2, 19.6; 19.2, 19.5 |
+| Home drawn, ms, once (plain, Neon Alley, Pop-up, Nocturne) | 166, 165, 199, 386 | 161, 170, 185, 397 |
+
+Covers is somewhat heavier than before; the cause was not looked for. The rest is the same within what the busy Mac allows. Home took 48 to 82 ms on the quiet Mac; that was not measured again.
 
 Memory after the same round of screens and themes: 5.4 MB of script, 512 MB in the graphics process (5.2 to 5.7 and 494 to 654 before). Studio costs about what the drawer costs:
 the page on its stage is the only page there is, not a second one.
 
-**A trap:** the first pair of runs said that Home had become three to six times slower. Repeated in turn, both versions were equally slow. Never compare a run with one from another hour.
+**A trap:** single pairs taken while the game ran said that Home had become three to six times slower, and Settings and Covers twice as heavy. Repeated in turn, neither held. Measure old and new in turn, at least twice.
 
 ## 2026-12-30: the living artwork of Extension 1.5.0, before and after
 

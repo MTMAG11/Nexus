@@ -1095,3 +1095,5 @@ Prompt: "Nexus currently feels like it imposes the developer's vision of the per
 - **Found by looking and by the wider audit:** Done cut off in Studio below 1,240 px; shortcuts pushing Customize out of a low window; drawer text hard to read in Retro; a menu that swallowed the next press; the selected place in the bar just under 4.5 to 1 in two themes, hidden until then because colors were measured while they faded.
 - **Tests:** the audit now also opens Customize and Studio in every theme and presses their controls; the upgrade test arranges a Home in the old version first; the page tests run in a window wide enough for Studio.
 - **Not checked:** the owner's own Chrome and data, a real school's pages, a slow computer, a student who is not the owner.
+- **Speed:** old and new measured in turn: the same, except the Covers tab, a little heavier (24.5 to 26 to 32 percent of one core). A game ran on the Mac all the while: `docs/performance.md`.
+- **Package:** `Nexus-Extension-1.6.0-beta.zip` from `2e8ef98`; checks and hash in the extension's changelog. Parity walked after packaging: no function gone.

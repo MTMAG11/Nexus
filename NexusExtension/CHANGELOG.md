@@ -4,7 +4,11 @@ Beta packages are built locally, kept in `beta-builds/` (not in Git) and not pub
 
 ## 1.6.0, 2026-12-30 (manifest 1.11.0), beta package for private testing, not released
 
-Package, checks and what was not run: recorded with the package, in the commit after this version’s.
+Package: `beta-builds/Nexus-Extension-1.6.0-beta.zip` from commit `2e8ef98`, 11,228,359 bytes,
+SHA-256 `2ad0c03c2efd40b500c659ae4403370680ca442366407d72a9b3c2ddc4d0400b`. Every file is the commit's. Manifest key kept, no new permission. Not published or distributed.
+Checked on that commit: the eight page suites (1,805 checks), `audit.py` (1,276 screens in 55 themes, 1,160 controls pressed, 0 findings), fourteen real Chrome scripts, three of them with
+a Release build of Desk 1.5.0. Upgrades from all 38 earlier betas with this package, 0 failures, each with a complete backup restored into a clean profile. Speed: `docs/performance.md`.
+`parity.py`: 27 names of controls changed or not met by its walk, no function gone (`parity-1.6.0.md`). Not checked: the owner's own Chrome and data, a real school's pages, battery, a slow computer, students other than the owner.
 
 **Why:** 1.5.0 looked right and was rigid. A student could dress Nexus but not arrange it: the parts of Home were on or off, the side bar was fixed, and
 customizing was sorted by property and not by the place one was looking at. The principles this answers to are now in `DESIGN.md`.
