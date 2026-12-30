@@ -1076,4 +1076,4 @@ Prompt: "Approved. [...] begin integrating it into the actual extension. [...] D
 - **Learned:** Desk and `kit.js` recognize a problem by its sentence ("no list Nexus recognises"): never change the spelling of a stored message.
 - **Decided:** interface words in American English. The four older arrangements became one choice, where To do stands. Native products unchanged; living themes left out of `Contracts/`.
 - **Not checked:** the owner's own Chrome and data, a real school's pages, battery over a school day, older computers.
-- Owner feedback: none recorded yet.
+- Owner feedback: "pressing like anything bring up the bottom bar, the sid bar covers the bottom bar". Both fixed the same day (Customize drawer: its left edge, and the address that kept asking for it), with tests that fail on the code before.

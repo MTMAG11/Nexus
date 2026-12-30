@@ -70,6 +70,8 @@
       go(view, params, replace, silent) {
         if (state.ctx && view !== state.view) state.ctx.ui.cardMenu = null;      // an open card menu does not follow you
         const arriving = view !== state.view;
+        // The Customize drawer follows to another page only while it holds something not kept yet.
+        if (arriving && state.ctx && state.ctx.ui.make && !(params || {}).make && !root.NexusViewsStudio.preview(state.ctx)) state.ctx.ui.make = null;
         state.view = view; state.params = params || {};
         if (options.onRoute && !silent) options.onRoute(view, state.params, !!replace);
         draw();
@@ -227,7 +229,7 @@
       // A theme being tried on is shown on every page, with a bar to keep it or leave it.
       const studying = state.view === 'settings' && ((state.params || {}).tab || 'appearance') === 'appearance';      // Settings opens here
       if (!studying && !ctx.ui.make && !(ctx.ui.studio && ctx.ui.studio.away)) ctx.ui.studio = null;
-      if ((state.params || {}).make) { const { make, ...rest } = state.params; state.params = rest; if (!ctx.ui.make) ctx.ui.make = { tab: typeof make === 'string' ? make : 'themes' }; }
+      if ((state.params || {}).make) { const { make, ...rest } = state.params; state.params = rest; if (!ctx.ui.make) ctx.ui.make = { tab: typeof make === 'string' ? make : 'themes' }; if (options.onRoute) options.onRoute(state.view, rest, true); }      // said once: left in the address, it would open the drawer again and again
       const unsaved = root.NexusViewsStudio.preview(ctx);
       const theme = unsaved ? root.NexusThemes.resolve(unsaved.settings, ctx.prefersDark, unsaved.draft) : root.NexusThemes.resolve(ctx.settings, ctx.prefersDark);
       root.NexusStyles.themeElement(host, theme); state.worn = theme;

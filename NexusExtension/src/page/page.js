@@ -125,10 +125,11 @@ html[data-nexus-theme] [data-nx-ink~=barline]{stroke:var(--nx-sidebar-text)!impo
 html[data-nexus-dark] [data-nx-bg] a:not([data-nx-fg]):not([class*=btn]):not([class*=button]){color:var(--nx-accent)}
 html[data-nexus-rounded] [data-nx-bg=surface],html[data-nexus-rounded] [data-nx-bg=surface2]{border-radius:calc(var(--nx-radius) + 4px)!important}
 html[data-nexus-zoom] body{zoom:var(--nx-zoom)}
-html[data-nexus-rail="full"] body{margin-left:clamp(52px,(100vw - 760px)*99,84px)!important}
-html[data-nexus-rail="compact"] body{margin-left:52px!important}
-html[data-nexus-rail="float"] body{margin-left:clamp(0px,(100vw - 760px)*99,84px)!important}
-html[data-nexus-rail="wide"] body{margin-left:clamp(52px,(100vw - 900px)*99,var(--nx-rail-w,192px))!important}
+html[data-nexus-rail="full"]{--nx-rail-at:clamp(52px,(100vw - 760px)*99,84px)}
+html[data-nexus-rail="compact"]{--nx-rail-at:52px}
+html[data-nexus-rail="float"]{--nx-rail-at:clamp(0px,(100vw - 760px)*99,84px)}
+html[data-nexus-rail="wide"]{--nx-rail-at:clamp(52px,(100vw - 900px)*99,var(--nx-rail-w,192px))}
+html:is([data-nexus-rail="full"],[data-nexus-rail="compact"],[data-nexus-rail="float"],[data-nexus-rail="wide"]) body{margin-left:var(--nx-rail-at)!important}
 html[data-nexus-rail="top"] body{margin-top:56px!important}
 [${HIDDEN}]{display:none!important}
 html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;

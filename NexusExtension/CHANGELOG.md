@@ -2,6 +2,13 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## After the 1.5.0 beta package, not packaged yet
+
+From the owner's first use:
+
+- **The Customize drawer stands beside the side bar.** On Schoology's own page its left edge, with the Themes tab, was under the bar. The bar's width is now said once (`--nx-rail-at`) and used by both.
+- **It stays closed once closed.** The address kept asking for it, so nearly any press opened it again. It also no longer follows to another page unless something in it is not kept yet.
+
 ## 1.5.0, 2026-12-30 (manifest 1.10.0), beta package for private testing, not released
 
 Package: `beta-builds/Nexus-Extension-1.5.0-beta.zip` from commit `aeba5d8`, 11,211,726 bytes,

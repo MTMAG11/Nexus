@@ -228,7 +228,7 @@
   }
   const C = (m) => m.ctx;
   function build(ctx, k, m) {
-    const { h, btn, ico } = k, W0 = ctx.doc.defaultView, set = (v) => { m.tall = tall = Math.min(maxH(W0), Math.max(minH, v)); size(); }, size = () => { const x = heightOf(W0, m); m.el.style.height = x + 'px'; const host = m.el.parentNode; if (host && host.style) host.style.setProperty('--mk', x + 'px'); grip.setAttribute('aria-valuenow', String(Math.round(x))); };
+    const { h, btn, ico } = k, W0 = ctx.doc.defaultView, set = (v) => { m.tall = tall = Math.min(maxH(W0), Math.max(minH, v)); size(); }, size = () => { const x = heightOf(W0, m); m.el.style.height = x + 'px'; const host = m.el.parentNode; if (host && host.style) { host.style.setProperty('--mk', x + 'px'); const side = host.querySelector('.shell:not(.nav-hidden):not(.nav-top)>.side'), r = side && side.getBoundingClientRect(); if (side) host.style.setProperty('--nx-rail-at', (r.height > W0.innerHeight / 2 ? r.right : 0) + 'px'); else host.style.removeProperty('--nx-rail-at'); } grip.setAttribute('aria-valuenow', String(Math.round(x))); };
     let from = null;
     const grip = h('div', { class: 'mkgrip', role: 'separator', tabindex: '0', 'aria-orientation': 'horizontal', 'aria-label': 'Height of the drawer', 'aria-valuemin': String(minH), 'aria-valuemax': String(maxH(W0)), title: 'Drag to resize', on: {
       pointerdown: (e) => { from = { y: e.clientY, h: heightOf(W0, m) }; grip.setPointerCapture(e.pointerId); }, pointermove: (e) => { if (from) set(from.h + from.y - e.clientY); }, pointerup: () => { from = null; }, pointercancel: () => { from = null; }, dblclick: () => set(heightOf(W0, m) > W0.innerHeight * 0.6 ? W0.innerHeight * 0.44 : maxH(W0)),
@@ -299,7 +299,7 @@
     });
   }
   root.NexusMakeStyles = `
-.nx .mk{position:fixed;left:0;right:0;bottom:0;height:390px;z-index:2147482500;display:flex;flex-direction:column;background:color-mix(in srgb,var(--nx-bg) 97%,var(--nx-text));color:var(--nx-text);border-radius:18px 18px 0 0;box-shadow:0 -1px 0 var(--nx-line),0 -18px 50px -18px rgba(0,0,0,.42);animation:nx-mk .42s cubic-bezier(.2,.9,.25,1)}
+.nx .mk{position:fixed;left:var(--nx-rail-at,0px);right:0;bottom:0;height:390px;z-index:2147482500;display:flex;flex-direction:column;background:color-mix(in srgb,var(--nx-bg) 97%,var(--nx-text));color:var(--nx-text);border-radius:18px 18px 0 0;box-shadow:0 -1px 0 var(--nx-line),0 -18px 50px -18px rgba(0,0,0,.42);animation:nx-mk .42s cubic-bezier(.2,.9,.25,1)}
 @keyframes nx-mk{from{transform:translateY(105%)}}.nx .mk.bye{transform:translateY(105%);transition:transform .25s cubic-bezier(.5,0,.8,.4);animation:none}
 .nx.making .page,.nx.making .main{padding-bottom:calc(var(--mk,390px) + 30px);cursor:default}
 .nx .mkgrip{height:16px;flex:none;cursor:ns-resize;touch-action:none;position:relative}.nx .mkgrip::after{content:"";position:absolute;left:50%;top:7px;width:44px;height:4px;margin-left:-22px;border-radius:4px;background:color-mix(in srgb,var(--nx-text) 24%,transparent);transition:width .2s,margin .2s}.nx .mkgrip:hover::after{width:64px;margin-left:-32px}
