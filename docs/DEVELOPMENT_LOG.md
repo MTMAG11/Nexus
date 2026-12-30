@@ -1124,4 +1124,7 @@ Prompts (shortened): "Reset both the internal and public extension version to 1.
 - **The first ring was thrown away:** one ring cut into classes, a design of our own as the brief had asked. The owner wanted BetterCampus's: rebuilt from its public demo and film, by eye, with own code. Left out: streak (excluded by the owner before), their calendar sync button, the announcements tab (Nexus reads no announcements).
 - **Lower number:** Chrome takes it with Reload; the upgrade battery to the reset build passed from all 41 earlier packages, with a real Reload besides.
 - **Artwork:** researched, nothing downloaded: `artwork-sources.md`.
-CHECKED
+- **Checked:** the eight page suites (1,873 checks); eleven real Chrome scripts; `audit.py`; upgrades from all 41 earlier packages, with a complete backup restored into a clean profile; a real Reload over 1.7.0. Home at rest uses 0.5 percent of a core with the ring, one tick draws at 60 frames, no canvas stays.
+- **Found by the audit:** class names on the new cards were too faint in 26 themes (324 places, down to 2.25:1). They now move toward black or white as far as each card needs. Drawn again in all 55 themes: 0 findings.
+- **Corrected in the tests, not in the product:** the ring's percentage taken for an invented one of the reading, a replaced upload expected to be deleted, a dismissed notice expected under the bare number.
+- **Not checked:** the Desk scripts, a real school's page, the owner's own Chrome and data.

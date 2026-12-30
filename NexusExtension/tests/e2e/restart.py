@@ -11,6 +11,7 @@ def check(name, ok, detail=''):
     global bad, n; n += 1; bad += not ok; print(('ok   ' if ok else 'FAIL ') + name + ('' if ok else ' -> ' + str(detail)[:600]), flush=True)
 ver = lambda z: json.loads(zipfile.ZipFile(z).read('manifest.json'))['version']; named = lambda z: json.loads(zipfile.ZipFile(z).read('manifest.json'))['version_name']      # the name is what chrome://extensions shows
 SCOPE = 'test.schoology.com|12345'
+ADDED = tuple('/nx:settings/dashboard/%s: None -> ' % x for x in ('progress', 'showFeedback', 'soon'))      # settings 1.7.0 did not have: they may appear, nothing that was there may change
 def seed(cur):
     cur.update({'onboarded': True, 'mode': 'redesigned', 'themeId': 'popup', 'seenVersion': '1.6.1', 'keep': ['fonts']}); cur['features']['gradeHistory'] = True; cur['themeTweaks'] = {'popup': {'cardRadius': 22}}
     if 'agreement' in cur: cur['agreement'] = {'v': 1, 'at': 1}
@@ -48,8 +49,8 @@ def trip(old, other):
         time.sleep(3); info = json.loads(c.ev(m, "chrome.developerPrivate.getExtensionInfo('%s').then(i=>JSON.stringify([i.version,i.state,(i.manifestErrors||[]).length,(i.runtimeErrors||[]).length,i.prettifiedPath||i.path]))" % ext))
         check(name + 'Chrome runs it, the same extension, switched on and without an error', info[:4] == [named(NEW), 'ENABLED', 0, 0], info)
         s = page(app); c.ev(s, "chrome.runtime.sendMessage({type:'nxSettings', patch:{}}).then(()=>1)"); time.sleep(1.5); now = grab(s)
-        lost = [k for k in was if k not in now]; diff = paths(was, {k: now.get(k) for k in was})
-        check(name + 'all %d stored entries are the same, byte for byte' % len(was), not lost and not diff, (lost, diff))
+        lost = [k for k in was if k not in now]; diff = [x for x in paths(was, {k: now.get(k) for k in was}) if not x.startswith(ADDED)]
+        check(name + 'all %d stored entries are the same, but for the new settings' % len(was), not lost and not diff, (lost, diff))
         d = page('chrome-extension://%s/src/app/app.html' % ext); body = c.ev(d, 'document.body.innerText')
         check(name + 'Home opens with the course as named, no welcome, and says once what is new', 'Bio' in body and 'Welcome' not in body and 'what’s new' in body.lower(), body[:300])
         c.ev(m, "chrome.developerPrivate.reload('%s',{failQuietly:false}).then(()=>1)" % ext); time.sleep(2.5); s = page(app); again = grab(s)

@@ -4,7 +4,7 @@ files with the NEW package in the same folder (what a tester does), reloads the 
 survived. Uses a temporary Chrome profile and touches no real account.
 Usage: tests/e2e/update.py <old-package.zip> <new-package.zip> <screenshot-folder>
 """
-import sys, os, time, json, base64, struct, tempfile, zipfile, shutil
+import sys, os, re, time, json, base64, struct, tempfile, zipfile, shutil
 VER = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'version.json')))
 sys.dont_write_bytecode = True   # Chrome will not load a folder holding __pycache__
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -162,7 +162,7 @@ try:
     check('a small What’s new notice is shown', 'what’s new' in body.lower())
     c.ev(p, "(()=>{const b=[...document.querySelectorAll('[aria-label=\"What is new\"] button')].find(e=>e.textContent==='Dismiss');b.click();return true})()"); time.sleep(1.5)
     st = json.loads(c.ev(s2, "chrome.storage.local.get('nx:settings').then(r=>JSON.stringify(r['nx:settings']))"))
-    check('dismissing it is remembered', st['seenVersion'] == VER['extension']['public'] and 'what’s new' not in c.ev(p, 'document.body.innerText').lower())
+    check('dismissing it is remembered', re.fullmatch(re.escape(VER['extension']['public']) + r'-\d{4}-\d\d-\d\d', st['seenVersion']) and 'what’s new' not in c.ev(p, 'document.body.innerText').lower())
     c.send('Page.reload', session=p); time.sleep(3)
     check('it does not come back after a reload', 'what’s new' not in c.ev(p, 'document.body.innerText').lower() and 'Welcome' not in c.ev(p, 'document.body.innerText'))
     c.shot(p, OUT + '/update-after.png')
