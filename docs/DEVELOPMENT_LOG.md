@@ -1104,3 +1104,8 @@ Prompt (with a screenshot of Studio on the school's page): "hold off on artwork 
 - **Why no check saw it:** 1,276 screens were drawn on an invented page without such a layer, and the checks asked whether controls exist and can be read, not whether something lies on them. Screens of 1.6.0 were called good on that ground.
 - **Made:** the bar steps back by what is open; the invented pages are layered like the real one; checks at the pixel.
 - **Artwork is on hold** (owner).
+
+### 2026-12-30, Cloudflare prepared   (agent: Claude Code, Claude Opus 5.6)
+Prompt: "Let's finish setting up Cloudflare for Nexus [...] keep this session focused on infrastructure preparation. [...] Do not begin substantial backend implementation, publish anything, purchase a domain, enable paid services or deploy publicly."
+- **Made:** `docs/cloudflare.md`. **Decided:** sync over Cloudflare is one more transport for the sealed files that exist; accounts without passwords or addresses; website and service apart; accounts last.
+- **Found:** the GitHub app is installed; the tools are not signed in, so the account was not read. R2 and Access ask for a payment method even when free.

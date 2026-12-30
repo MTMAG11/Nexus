@@ -17,6 +17,9 @@ The agreed order of work. Nothing here is started until the owner says so; detai
 3. Overlap warnings and classes linked to courses, as the extension has them; bookmarks; dragging in Android's calendar.
 4. Before the public: a certificate for Windows, a Play account, and the same open questions about terms and the name as the others.
 
+## Online services (Cloudflare; prepared 2026-12-30, not begun)
+Website, feedback and dashboard, community, downloads, accounts and sync, in that order: `cloudflare.md`.
+
 ## After it
 - Historical grade reconstruction, letter-grade insights and multi-year GPA. Recorded grade history is never replaced by reconstructed values.
 

@@ -1,0 +1,87 @@
+# Cloudflare: architecture, setup and order of work
+
+Prepared 2026-12-30. **Nothing is deployed, bought or switched on.** Limits are from Cloudflare's own documentation that day; read them again before relying on one.
+
+## Rules this has to keep
+- Nexus works whole without an account and without the network. Everything here is an extra that can be off or gone.
+- Schoology passwords, sessions, pages, grades and handed-in work never reach the service, except inside a student's own sealed sync file, which the service cannot open.
+- No feeds, followers, messages or public profiles. No dependency on anybody's home server.
+- Released programs are signed on the owner's machines. The signing keys are never on Cloudflare or in GitHub.
+
+## The parts
+
+| Part | Built from | Notes |
+|---|---|---|
+| Website and demo | A Worker with static files only (`nexus-site`) | `Website/build.py` already makes the files. The demo is the extension's own screens with invented data. No code runs, so requests are free and unlimited |
+| Programming interface | One Worker (`nexus-api`): `/v1/themes`, `/schedules`, `/feedback`, `/reports`, `/sync`, `/updates` | Apart from the website, so that a day over the limit never takes the site down |
+| Community lists | D1 (`nexus-community`): entries, revisions, reports, moderation; R2 for artwork, named by content hash | The interface of `theme-format.md`. School schedules follow the same path: bell times and terms only, never a student's classes |
+| Accounts and sync | One Durable Object with SQLite for each account, holding sealed files | Below |
+| Feedback and bug reports | The same Worker into D1, with Turnstile where there is a web page and a rate limit everywhere | The student sees and can edit exactly what is sent. No screenshots or diagnostics unless added by hand |
+| Developer dashboard | A Worker of its own (`nexus-admin`) behind Cloudflare Access, the owner's address only | Moderation, feedback, releases, usage and health. It checks Access's token itself as well |
+| Downloads and updates | R2 (`nexus-releases`), signed update lists | Programs are 50 to 85 MB; a static file may be 25 MB at most |
+
+Not used: KV (1,000 writes a day), Queues and Analytics Engine (no need yet), Pages (Workers with static files do the same).
+
+### Accounts and encryption
+Nexus's devices already exchange sealed files (AES-GCM, one key shared by scanning a code) through a folder or WebDAV: `sync.md`, `mobile.md`. **Cloudflare becomes one more `SyncTransport`**; the values,
+the merge and the encryption stay.
+- An account is a random number and a device credential. No password, and no email address to begin with: nothing to leak, and no mail service needed. (Checking a password well does not fit in the free plan's 10 ms either.)
+- The service stores a sealed file for each device, its size and its time. The key never leaves the devices, so **a lost key cannot be recovered by us.** A printed recovery code is part of the first version.
+- Another device joins by the code Nexus already shows. One device can be removed, and deleting the account deletes its object.
+- Open: the extension has no sealed file today; it shares through Desk. It needs the same format in JavaScript (Web Crypto has AES-GCM), tested against `Contracts/`.
+- Open: a security review of the whole before a student's data goes through it.
+
+### Updates
+| Product | Way |
+|---|---|
+| Extension | The Chrome Web Store only. Chrome does not let an extension update itself |
+| Desk | Sparkle or the like: a list on R2 signed with a key of its own, and an app notarized by Apple (paid membership) |
+| Windows | The same idea; without a certificate Windows warns about every new version |
+| Android | The app says that a version is there; the system installs it only if it is signed with the same key. Not in a Play version |
+| iPhone | TestFlight and the App Store only |
+
+## What the free plan carries
+
+| Service | Free | What it means for us |
+|---|---|---|
+| Static files | Unlimited requests; 20,000 files, 25 MiB each | The site costs nothing at any size |
+| Workers | 100,000 requests a day, 10 ms of processor each | **The first limit reached.** All Workers with code share it; above it requests fail until 00:00 UTC |
+| Durable Objects | 100,000 requests and 100,000 rows written a day, 5 GB | At an assumed 120 exchanges a day per student: about 800 students a day. Fewer and larger exchanges raise that |
+| D1 | 5 million rows read, 100,000 written a day; 500 MB a database, 5 GB in all | Plenty for lists that are cached. Seven days of recovery |
+| R2 | 10 GB, 1 million writes and 10 million reads a month, no charge for traffic | About 40 releases of all programs at 225 MB; keep the last few |
+| Turnstile | 20 widgets, no limit on checks | Enough |
+| Access | Up to 50 users | One is needed |
+| Builds | 3,000 minutes a month, one at a time | Enough |
+| Email | Only to addresses confirmed in the account | Notes to the owner work; mail to students needs the paid plan |
+
+The first paid step would be Workers Paid (from $5 a month), when a normal day passes roughly half of 100,000 requests. Nothing before that needs it.
+
+**A payment method:** R2 and Access both go through a checkout even when free. R2 then charges for use above the free amount, without a stop. So neither is needed to begin: the website, D1 and
+Durable Objects work without them. Before R2 is switched on: a limit on upload sizes, old releases removed, and a billing alert.
+
+## Setup, as found on 2026-12-30
+
+| Matter | State |
+|---|---|
+| Cloudflare plugin for Claude Code | Installed (1.0.4), its skills load |
+| Its connection to the account (`mcp.cloudflare.com`) | **Not signed in.** Only the owner can: `/mcp`, then cloudflare |
+| The account itself: plan, existing Workers, buckets, domains | **Not looked at yet**, for that reason |
+| Cloudflare's GitHub app on `MTMAG11/Nexus` | Installed: it receives every push (a waiting entry "Cloudflare Workers and Pages" on each commit). No build has ever run on the two commits looked at |
+| Configuration in the repository | None, on purpose |
+| Command line (`wrangler` or `cf`) | Not installed; there is no Node on this Mac. Needed for local work, not before |
+
+**Do not connect the repository to a Worker yet.** Connected, every push to `main` is published by itself. When it is time: watch only `Website/` (and later the service's folder), and keep the address behind Access or off until the owner says it is public.
+
+## What is missing, and whose it is
+1. **Owner:** sign in to the Cloudflare tools (above). Then the account is read, nothing else.
+2. **Owner, before anything public:** the domain (cookies, passkeys, update addresses and the extension's permission all hang on it; changing it later is expensive), the five open places of the website, a licence, the terms and a privacy policy for a service used by minors.
+3. **Owner, before downloads and the dashboard:** a payment method for R2 and Access, if wanted.
+4. **Next session:** Node and the command line; a folder `Cloud/` with local tests only.
+5. **Extension:** a permission for the service's address, optional and asked for when a student first uses it, with a new `TERMS` and privacy policy.
+
+## Order of work
+1. **Website**, first on a private address. No service, no risk, all files exist.
+2. **Feedback and the dashboard's first page.** Small, useful during the beta, and it proves the path from Nexus to D1 to the owner.
+3. **Community themes and school schedules, reading only,** filled by the owner. Then sending in, with moderation from the first day. Artwork last (rights: `artwork-sources.md`).
+4. **Downloads and update lists**, once Desk can be notarized.
+5. **Accounts and sync.** The most to lose, so last: format in the extension, recovery code, security review, then a few testers. Until then the folder and WebDAV do this without us.
