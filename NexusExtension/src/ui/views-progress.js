@@ -114,7 +114,7 @@
           list.length ? [h('ul', { class: 'ringkey' }, list.map((c) => h('li', { style: { '--c': c.color } }, h('button', { type: 'button', on: { click: () => view(c.id, 'all') } }, h('i', { 'aria-hidden': 'true' }), h('span', { class: 'n' }, c.name), h('span', { class: 'v' + (c.done === c.total ? ' full' : '') }, `${c.done}/${c.total}`)))),
             m.courses.length > list.length ? h('li', { class: 'muted small' }, `and ${plural(m.courses.length - list.length, 'more class', 'more classes')}`) : null), h('p', { class: 'ringsum' }, said)] : null]);
     root.NexusViewsProgress.lastHost = panel;
-    if (news && w.confetti && ctx.doc.defaultView) ctx.doc.defaultView.requestAnimationFrame(() => { const box = panel.isConnected && panel.querySelector('.ringbox'); if (box) throwPaper(panel, middle(box), palette(ctx, news.rows), news.whole); });
+    if (news && w.confetti && ctx.doc.defaultView) ctx.doc.defaultView.requestAnimationFrame(() => { const at = root.NexusViewsProgress.lastHost, box = at.isConnected && at.querySelector('.ringbox'); if (box) throwPaper(at, middle(box), palette(ctx, news.rows), news.whole); });
     return panel;
   }
 

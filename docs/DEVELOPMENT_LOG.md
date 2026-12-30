@@ -1128,3 +1128,4 @@ Prompts (shortened): "Reset both the internal and public extension version to 1.
 - **Found by the audit:** class names on the new cards were too faint in 26 themes (324 places, down to 2.25:1). They now move toward black or white as far as each card needs. Drawn again in all 55 themes: 0 findings.
 - **Corrected in the tests, not in the product:** the ring's percentage taken for an invented one of the reading, a replaced upload expected to be deleted, a dismissed notice expected under the bare number.
 - **Not checked:** the Desk scripts, a real school's page, the owner's own Chrome and data.
+- **Found by CI:** confetti for a hand-in waited for a panel that a second drawing of Home had already replaced, and never came. Not a flaky test: forcing the second drawing repeats it. Fixed, with that drawing now in the test; packaged again in a folder of its own.

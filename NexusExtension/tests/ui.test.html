@@ -158,7 +158,10 @@ check('the dashboard shows one card per visible course', all('article.ccard').le
   one('Undo').click(); await wait(400); check('progress: Undo takes it back without a celebration', [say(), thrown.length], ['33%1/3', 1]);
   tick('p1').click(); await wait(400); check('progress: ticked again, it counts again and is not celebrated again', [say(), thrown.length], ['66%2/3', 1]);
   // Schoology shows a hand-in: the drop box was empty before, and now it is not.
+  // Home is drawn once more before the frame in which the paper starts, as on a slow computer: the paper must not be lost with the panel that was replaced.
+  const raf = window.requestAnimationFrame; let again = 1; window.requestAnimationFrame = (f) => raf.call(window, (at) => { if (again && /palette\(ctx, news/.test(String(f))) { again = 0; app.state.ctx.act.rerender(); } f(at); });
   await area.set({ items: { ...mem.items, p2: { ...item(2), submission: 'submitted', submissionAt: Date.now() + 5, handedAt: Date.now() + 5 } } }); await wait(600);
+  window.requestAnimationFrame = raf; check('progress: (Home was drawn again in between)', again, 0);
   check('progress: a hand-in Nexus saw happen completes the ring and is celebrated once', [say(), thrown.length], ['100%3/3', 2]);
   await area.set({ items: structuredClone(mem.items) }); await wait(300); app.go('grades'); await wait(150); app.go('home'); await wait(300); check('progress: a refresh, or coming back to Home, celebrates nothing', [say(), thrown.length], ['100%3/3', 2]);
   await area.set({ items: { ...mem.items, p4: item(4, { submission: 'submitted' }), p5: item(5, { due: '2020-01-01T10:00', overdueAt: 1 }) } }); await wait(400); check('progress: work first met already handed in is counted, not celebrated', [say(), thrown.length], ['100%4/4', 2]);
