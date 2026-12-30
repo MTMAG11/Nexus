@@ -2,6 +2,23 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## 1.7.0, 2026-12-30 (manifest 1.12.0), beta package for private testing, not released
+
+Package: `beta-builds/Nexus-Extension-1.7.0-beta.zip` from commit `eda002b`, 11,231,418 bytes,
+SHA-256 `320a055b1185bc132a60735efc8e952a8817a89cb4b79956483ba203eb33d417`. Every file is the commit's. Manifest key kept, no new permission. Not published or distributed.
+Checked on that commit: the eight page suites (1,828 checks), `audit.py` (1,276 screens, 1,177 controls pressed, 0 findings), eleven real Chrome scripts, upgrades from all 40 earlier betas with a complete backup restored into a clean profile, 0 failures. Not checked: the Desk scripts, a real school's page, the owner's own Chrome and data.
+
+A refinement of 1.6, nothing rebuilt (owner's brief).
+
+- **Studio has room.** In Themes the gallery takes the whole column; saving, sharing, changes, what to keep and earlier looks fold behind Save or share. The column grows with the window. Descriptions have two lines, collections are chosen from a list and no longer run off the edge, subjects have signs, what is chosen carries a tick.
+- **Customizing by pointing:** a part of the page says its name under the pointer, and a line says that it can be pressed.
+- **Surprise me** stands with the themes and stays in narrow windows, where Studio used to hide it.
+- **Finishing work** (a tester's wish): the control was there, a plain ring with its Undo at the foot of the list, often out of sight. Now a tick shows in the ring when the row is pointed at, the rows below slide up, and a message in sight offers Undo and says that nothing was sent to Schoology. The same on course cards and in Assignments. Marked done lists the latest first, and past work for a week.
+- **Assignments, Check status:** Mark all done, for past work Schoology never confirmed, with one Undo.
+- **Long names:** two lines on a card, one line in the to-do list, whole when pointed at. The day stays beside the course.
+- Grades, Overview: names and grades stand closer together. Empty lists in Assignments say what is empty. The ⋯ of a part and Add bookmark are easier to see.
+- **Covers gallery:** pointing at a collection plays one picture, not three (`docs/performance.md`).
+
 ## 1.6.1, 2026-12-30 (manifest 1.11.1), beta package for private testing, not released
 
 Package: `beta-builds/Nexus-Extension-1.6.1-beta.zip` from commit `268735e`, 11,228,699 bytes,

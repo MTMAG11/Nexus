@@ -1,5 +1,19 @@
 # Performance
 
+## 2026-12-30: the Covers gallery, Extension 1.7.0
+
+The cause of the increase noted below: pointing at a collection played its three pictures, each at twice the page's rate, and the earlier measurement had its pointer there. The gallery at rest was never the problem.
+Now only the large one plays, at the rate it has on a page. `tests/perf/live.py <folder> out.json covers`, Pop-up, share of one core, quiet Mac, four seconds each:
+
+| | Before (two runs) | 1.7.0 (one run) |
+|---|---|---|
+| Home, no drawer | 14.3, 13.2 | 13.9 |
+| Covers, pointer away | 15.0, 15.3 | 16.5, 18.3 |
+| Covers, pointed at | 25.2, 24.0 | 20.5 |
+
+The pointer-away figures differ between runs by about three points with nothing changed there. Skipping the drawing of cards out of sight (`content-visibility`) was tried and made no difference, so it was not kept.
+Just after the drawer opens, Themes costs about five points more than Home for some seconds; that was not looked into.
+
 ## 2026-12-30: Extension 1.6.0 against the living artwork of 1.5.0
 
 Same script and window as below. The Mac was **not quiet**: a game was being played on it, so every figure is less certain than those below. The first table sets this

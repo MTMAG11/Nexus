@@ -1109,3 +1109,11 @@ Prompt (with a screenshot of Studio on the school's page): "hold off on artwork 
 Prompt: "Let's finish setting up Cloudflare for Nexus [...] keep this session focused on infrastructure preparation. [...] Do not begin substantial backend implementation, publish anything, purchase a domain, enable paid services or deploy publicly."
 - **Made:** `docs/cloudflare.md`. **Decided:** sync over Cloudflare is one more transport for the sealed files that exist; accounts without passwords or addresses; website and service apart; accounts last.
 - **Found:** the GitHub app is installed; the owner then signed the tools in, and the account is empty. From Cloudflare's side the repository is not found yet. R2 and Access ask for a payment method even when free.
+
+### 2026-12-30, Extension 1.7.0: a refinement of 1.6   (agent: Claude Code, Claude Opus 5.6)
+Prompt: "this is by far the closest we've gotten to what I want. However, it still doesn't quite meet my standards for visual polish, personality and intuitiveness. This is a refinement pass, NOT another fundamental redesign. [...]" (shortened)
+- **Made:** what `NexusExtension/CHANGELOG.md` lists under 1.7.0.
+- **Found:** completing work existed on every screen, in three copies with two different ways back; now one function. The Covers cost was the pointer, not the gallery. Under Studio's gallery, the save section held 40 percent of the height for things needed once.
+- **Decided:** collections in a list and not a row of chips; no second completion control; no new artwork, themes or native work.
+- **Checked:** Checked on that commit: the eight page suites (1,828 checks), `audit.py` (1,276 screens, 1,177 controls pressed, 0 findings), eleven real Chrome scripts, upgrades from all 40 earlier betas with a complete backup restored into a clean profile, 0 failures. Not checked: the Desk scripts, a real school's page, the owner's own Chrome and data.
+- **Not checked:** the owner's own Chrome and data, a real school's page, the Desk scripts.
