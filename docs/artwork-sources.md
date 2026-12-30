@@ -63,4 +63,23 @@ reach; choice by users as a theme; no AI used; credit line wanted or not; and, s
 - **Rijksmuseum and National Gallery of Art:** not confirmed. Do not use before their own pages are read.
 - **Advice:** one collection first, not several: Japanese landscape prints (Hiroshige, Hokusai). They are made of flat layers, so rain, water, snow and mist can move the way the print suggests, eight different scenes belong together, and a class is told from another at a glance.
 - **How to move them:** the drawing done once into layers, and only the moving layer drawn again, on the one clock `ui/stage.js` already has. No good comparison of many small films against this was found, so the choice rests on our own measurements (`performance.md`).
-- **Not done:** nothing was downloaded. That needs the owner's yes, picture by picture with source and size.
+- **Correction:** the Art Institute's API answers automated requests with a bot check, and the Met's soon refuses them. Neither was worked around.
+
+## Added on 2026-12-30: the Floating World collection
+
+The owner allowed public-domain prints. Eight were taken from [The Cleveland Museum of Art's open access collection](https://www.clevelandart.org/open-access), whose
+API states the licence of every work; all eight say CC0. CC0 asks for nothing and allows changing and passing on, also in a gallery and for money. We show the credit anyway.
+`Artwork/prints.json` holds artist, date, accession number and the hash of the scan for each; `Artwork/prints.py` fetches the scans (not in the repository) and moves them.
+
+| Id | Print | Artist, date | Source | What moves |
+|---|---|---|---|---|
+| red-fuji | South Wind, Clear Sky | Hokusai, early 1830s | [1930.189](https://clevelandart.org/art/1930.189) | clouds |
+| night-rain | Night Rain at Karasaki | Hiroshige, c. 1835 | [1985.312](https://clevelandart.org/art/1985.312) | rain, lake |
+| evening-snow | Evening Snow at Kambara | Hiroshige, 1833 | [1985.317](https://clevelandart.org/art/1985.317) | snow |
+| moon-bridge | Nagakubo | Hiroshige, 1835 or 1836 | [1942.144](https://clevelandart.org/art/1942.144) | river, glow of the moon |
+| whirlpools | The Whirlpools of Awa | Hiroshige, 1857 | [1930.183](https://clevelandart.org/art/1930.183) | the sea |
+| white-sails | Scattered Pine Trees by the Tone River | Hiroshige, 1830s, printed 1919 | [1921.338](https://clevelandart.org/art/1921.338) | river |
+| storm-below | Rain Below the Mountain | Hokusai, early 1830s | [1940.1002](https://clevelandart.org/art/1940.1002) | clouds |
+| sudden-shower | Driving Rain at Shono | Hiroshige, 1833 | [1948.306](https://clevelandart.org/art/1948.306) | rain, trees |
+
+They are films like the rest of the library (60 pictures, 10 a second), so every product shows them; the drawn collections still move only in the browser.

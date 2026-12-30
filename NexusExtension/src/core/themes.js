@@ -74,6 +74,11 @@
     // One rainy city at night, drawn pixel by pixel (Artwork/afterhours.py).
     make('after-hours', 'After Hours', 'dark', { accent: '#ff5fb0', bg: '#06041a', surface: '#0d0a2a', surface2: '#1a1444', text: '#f4efff', textMuted: '#aaa0d6', border: '#2b2160', sidebar: '#2a0a3a', sidebarText: '#f0dcff', navActive: '#5a1a68', link: '#7ad7ff', positive: '#5ff0b8', warning: '#ffc27a', danger: '#ff7f8f' },
       { skin: 'neon', font: 'soft', headingFont: 'pixel', headingWeight: 500, radius: 4, cardRadius: 4, covers: 'neon', background: { ...noBackground(), kind: 'library', media: 'art-rooftop', opacity: 0.4 } }),
+    // Old woodblock prints that move (Artwork/prints.py). Paper, indigo and the red of the mountain are taken from the prints.
+    make('red-fuji', 'Floating World', 'light', { accent: '#a8412c', bg: '#f4ecdc', surface: '#fbf6ea', surface2: '#e9dfc9', text: '#1d2a3f', textMuted: '#5a6072', border: '#d3c5a8', sidebar: '#22375c', sidebarText: '#f3ead6', navActive: '#35507f', link: '#24508a', positive: '#2f6440', warning: '#855000', danger: '#9c2f1f' },
+      { font: 'humanist', headingFont: 'editorial', headingWeight: 600, radius: 4, cardRadius: 3, covers: 'woodblock', texture: 'grain' }),
+    make('moon-bridge', 'Moonlit Road', 'dark', { accent: '#e9b872', bg: '#101c2e', surface: '#17273e', surface2: '#213552', text: '#f1ebdc', textMuted: '#a9b6c9', border: '#33496a', sidebar: '#0b1524', sidebarText: '#e2dcca', navActive: '#263f63', link: '#94bfe8', positive: '#83c9a0', warning: '#edc07a', danger: '#f2958a' },
+      { font: 'humanist', headingFont: 'editorial', headingWeight: 600, radius: 4, cardRadius: 3, covers: 'woodblock' }),
     make('midnight', 'Nexus Midnight', 'dark', { bg: '#000000', surface: '#0a0a0e', surface2: '#14141b', border: '#24242e', sidebar: '#000000', accent: '#7dd3fc', text: '#f1f3fa', textMuted: '#a3a8bb' }, { headingFont: 'display' }),
     make('rose', 'Nexus Rose', 'light', { accent: '#be185d', bg: '#fff1f4', surface: '#ffffff', surface2: '#fde4ea', text: '#3a1522', textMuted: '#79465a', border: '#f0c4d1',
       sidebar: '#4a0f29', sidebarText: '#ffe4ec', positive: '#166534', warning: '#8a4b00', danger: '#b91c1c' }, { headingFont: 'story' }),

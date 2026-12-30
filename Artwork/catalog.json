@@ -1,5 +1,5 @@
 {"about": "The artwork of Nexus, drawn by Artwork/scenes and packed by Artwork/pack.py. Every product reads this list. An id is never reused or renamed: people's courses point at it.",
- "collections": [["afterhours", "After Hours"], ["cyberpunk", "Cyberpunk"], ["pixel", "Pixel Worlds"], ["cosmic", "Cosmic"], ["botanical", "Botanical"], ["retro", "Retro Computing"], ["cozy", "Cozy"], ["atmospheric", "Atmospheric"], ["minimal", "Minimal Studio"]],
+ "collections": [["afterhours", "After Hours"], ["cyberpunk", "Cyberpunk"], ["pixel", "Pixel Worlds"], ["cosmic", "Cosmic"], ["botanical", "Botanical"], ["retro", "Retro Computing"], ["cozy", "Cozy"], ["atmospheric", "Atmospheric"], ["minimal", "Minimal Studio"], ["woodblock", "Floating World"]],
  "art": [
  ["noodle-bar", "Noodle bar", "afterhours", "rain night city food lanterns street pixel neon"],
  ["rooftop", "Rooftop", "afterhours", "moon city cat headphones night pixel neon"],
@@ -53,5 +53,13 @@
  ["arcade", "Arcade", "minimal", "arches stairs architecture shadow pink blue"],
  ["silk", "Silk", "minimal", "fabric purple waves soft abstract"],
  ["zen-garden", "Zen garden", "minimal", "sand stones calm rake leaf"],
- ["pendulums", "Pendulums", "minimal", "balls physics rainbow wave motion"]
+ ["pendulums", "Pendulums", "minimal", "balls physics rainbow wave motion"],
+ ["red-fuji", "Red Fuji", "woodblock", "mountain clouds sky morning japan print hokusai calm"],
+ ["night-rain", "Night rain", "woodblock", "rain pine tree lake night grey japan print hiroshige calm"],
+ ["evening-snow", "Evening snow", "woodblock", "snow winter village night white japan print hiroshige"],
+ ["moon-bridge", "Moonlit bridge", "woodblock", "moon bridge pine tree river night blue japan print hiroshige"],
+ ["whirlpools", "Whirlpools", "woodblock", "sea water waves islands ocean japan print hiroshige"],
+ ["white-sails", "White sails", "woodblock", "boats sail river pines evening japan print hiroshige"],
+ ["storm-below", "Storm below", "woodblock", "mountain red volcano clouds storm japan print hokusai"],
+ ["sudden-shower", "Sudden shower", "woodblock", "rain wind trees travelers umbrella japan print hiroshige"]
  ]}

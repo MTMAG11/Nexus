@@ -125,6 +125,23 @@
     "horizon",
     "garden"
    ]
+  },
+  "woodblock": {
+   "name": "Floating world",
+   "art": [
+    "red-fuji",
+    "night-rain",
+    "evening-snow",
+    "moon-bridge",
+    "whirlpools",
+    "white-sails",
+    "storm-below",
+    "sudden-shower"
+   ],
+   "then": [
+    "horizon",
+    "garden"
+   ]
   }
  },
  "wears": {
@@ -176,7 +193,9 @@
   "cut-paper": "studio",
   "arcade": "studio",
   "silk": "studio",
-  "zen-garden": "studio"
+  "zen-garden": "studio",
+  "red-fuji": "woodblock",
+  "moon-bridge": "woodblock"
  },
  "examples": [
   {
@@ -249,6 +268,20 @@
     "55": "art-hearth",
     "101": "art-rainy-sill",
     "102": "art-tea-time"
+   }
+  },
+  {
+   "theme": "moon-bridge",
+   "courses": [
+    "11",
+    "12",
+    "13"
+   ],
+   "taken": [],
+   "covers": {
+    "11": "art-moon-bridge",
+    "12": "art-red-fuji",
+    "13": "art-night-rain"
    }
   }
  ]

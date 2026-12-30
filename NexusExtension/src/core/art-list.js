@@ -1,6 +1,6 @@
 // Made by Artwork/pack.py from Artwork/catalog.json. Change that, not this.
 (function (root) {
-  root.NexusArtList = { collections: [["afterhours", "After Hours"], ["cyberpunk", "Cyberpunk"], ["pixel", "Pixel Worlds"], ["cosmic", "Cosmic"], ["botanical", "Botanical"], ["retro", "Retro Computing"], ["cozy", "Cozy"], ["atmospheric", "Atmospheric"], ["minimal", "Minimal Studio"]],
+  root.NexusArtList = { collections: [["afterhours", "After Hours"], ["cyberpunk", "Cyberpunk"], ["pixel", "Pixel Worlds"], ["cosmic", "Cosmic"], ["botanical", "Botanical"], ["retro", "Retro Computing"], ["cozy", "Cozy"], ["atmospheric", "Atmospheric"], ["minimal", "Minimal Studio"], ["woodblock", "Floating World"]],
     art: [
       {"id": "art-noodle-bar", "name": "noodle-bar", "title": "Noodle bar", "category": "After Hours", "collection": "afterhours", "tags": "rain night city food lanterns street pixel neon", "pixel": true},
       {"id": "art-rooftop", "name": "rooftop", "title": "Rooftop", "category": "After Hours", "collection": "afterhours", "tags": "moon city cat headphones night pixel neon", "pixel": true},
@@ -54,6 +54,14 @@
       {"id": "art-arcade", "name": "arcade", "title": "Arcade", "category": "Minimal Studio", "collection": "minimal", "tags": "arches stairs architecture shadow pink blue"},
       {"id": "art-silk", "name": "silk", "title": "Silk", "category": "Minimal Studio", "collection": "minimal", "tags": "fabric purple waves soft abstract"},
       {"id": "art-zen-garden", "name": "zen-garden", "title": "Zen garden", "category": "Minimal Studio", "collection": "minimal", "tags": "sand stones calm rake leaf"},
-      {"id": "art-pendulums", "name": "pendulums", "title": "Pendulums", "category": "Minimal Studio", "collection": "minimal", "tags": "balls physics rainbow wave motion"}
+      {"id": "art-pendulums", "name": "pendulums", "title": "Pendulums", "category": "Minimal Studio", "collection": "minimal", "tags": "balls physics rainbow wave motion"},
+      {"id": "art-red-fuji", "name": "red-fuji", "title": "Red Fuji", "category": "Floating World", "collection": "woodblock", "tags": "mountain clouds sky morning japan print hokusai calm", "credit": "Katsushika Hokusai, early 1830s. The Cleveland Museum of Art, public domain"},
+      {"id": "art-night-rain", "name": "night-rain", "title": "Night rain", "category": "Floating World", "collection": "woodblock", "tags": "rain pine tree lake night grey japan print hiroshige calm", "credit": "Utagawa Hiroshige, c. 1835. The Cleveland Museum of Art, public domain"},
+      {"id": "art-evening-snow", "name": "evening-snow", "title": "Evening snow", "category": "Floating World", "collection": "woodblock", "tags": "snow winter village night white japan print hiroshige", "credit": "Utagawa Hiroshige, 1833. The Cleveland Museum of Art, public domain"},
+      {"id": "art-moon-bridge", "name": "moon-bridge", "title": "Moonlit bridge", "category": "Floating World", "collection": "woodblock", "tags": "moon bridge pine tree river night blue japan print hiroshige", "credit": "Utagawa Hiroshige, 1835 or 1836. The Cleveland Museum of Art, public domain"},
+      {"id": "art-whirlpools", "name": "whirlpools", "title": "Whirlpools", "category": "Floating World", "collection": "woodblock", "tags": "sea water waves islands ocean japan print hiroshige", "credit": "Utagawa Hiroshige, 1857. The Cleveland Museum of Art, public domain"},
+      {"id": "art-white-sails", "name": "white-sails", "title": "White sails", "category": "Floating World", "collection": "woodblock", "tags": "boats sail river pines evening japan print hiroshige", "credit": "Utagawa Hiroshige, design 1830s, this impression 1919. The Cleveland Museum of Art, public domain"},
+      {"id": "art-storm-below", "name": "storm-below", "title": "Storm below", "category": "Floating World", "collection": "woodblock", "tags": "mountain red volcano clouds storm japan print hokusai", "credit": "Katsushika Hokusai, early 1830s. The Cleveland Museum of Art, public domain"},
+      {"id": "art-sudden-shower", "name": "sudden-shower", "title": "Sudden shower", "category": "Floating World", "collection": "woodblock", "tags": "rain wind trees travelers umbrella japan print hiroshige", "credit": "Utagawa Hiroshige, 1833. The Cleveland Museum of Art, public domain"}
     ] };
 })(globalThis);

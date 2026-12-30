@@ -18,6 +18,7 @@ public enum Worlds {
         .init("cozy", "Indoors", ["rainy-sill", "tea-time", "hearth", "snow-globe", "knit", "lanterns"], then: ["garden", "horizon"]),
         .init("retro", "Old machines", ["mixtape", "chrome", "desktop-95", "vector-hills", "bulb-wall", "home-row"], then: ["pixel", "neon"]),
         .init("studio", "Studio shapes", ["still-life", "silk", "cut-paper", "arcade", "pendulums", "zen-garden"], then: ["horizon", "garden"]),
+        .init("woodblock", "Floating world", ["red-fuji", "night-rain", "evening-snow", "moon-bridge", "whirlpools", "white-sails", "storm-below", "sudden-shower"], then: ["horizon", "garden"]),
     ]
     private static let wears: [String: String] = [
         "horizon": "nexus-light ocean glass cloud-sea ridgelines northern-lake last-dune",
@@ -28,6 +29,7 @@ public enum Worlds {
         "pixel": "retro sky-islands crystal-cave side-scroller dungeon",
         "retro": "terminal y2k blueprint chrome vector-hills desktop-95 mixtape",
         "cozy": "paper rainy-sill hearth knit lanterns",
+        "woodblock": "red-fuji moon-bridge",
     ]
     private static let of: [String: String] = Dictionary(uniqueKeysWithValues: wears.flatMap { f, ids in ids.split(separator: " ").map { (String($0), f) } })
     public static func family(_ id: String) -> Family? { families.first { $0.id == id } }

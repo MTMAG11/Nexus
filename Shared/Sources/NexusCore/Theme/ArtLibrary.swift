@@ -4,7 +4,7 @@
 public struct ArtItem: Identifiable, Hashable, Sendable { public var name: String, title: String, collection: String, tags: String; public var id: String { "art-" + name }; public var isPixel: Bool { collection == "pixel" } }
 
 public enum ArtLibrary {
-    public static let collections: [(id: String, name: String)] = [("afterhours", "After Hours"), ("cyberpunk", "Cyberpunk"), ("pixel", "Pixel Worlds"), ("cosmic", "Cosmic"), ("botanical", "Botanical"), ("retro", "Retro Computing"), ("cozy", "Cozy"), ("atmospheric", "Atmospheric"), ("minimal", "Minimal Studio")]
+    public static let collections: [(id: String, name: String)] = [("afterhours", "After Hours"), ("cyberpunk", "Cyberpunk"), ("pixel", "Pixel Worlds"), ("cosmic", "Cosmic"), ("botanical", "Botanical"), ("retro", "Retro Computing"), ("cozy", "Cozy"), ("atmospheric", "Atmospheric"), ("minimal", "Minimal Studio"), ("woodblock", "Floating World")]
     public static let all: [ArtItem] = [
         ArtItem(name: "noodle-bar", title: "Noodle bar", collection: "afterhours", tags: "rain night city food lanterns street pixel neon"),
         ArtItem(name: "rooftop", title: "Rooftop", collection: "afterhours", tags: "moon city cat headphones night pixel neon"),
@@ -58,6 +58,14 @@ public enum ArtLibrary {
         ArtItem(name: "arcade", title: "Arcade", collection: "minimal", tags: "arches stairs architecture shadow pink blue"),
         ArtItem(name: "silk", title: "Silk", collection: "minimal", tags: "fabric purple waves soft abstract"),
         ArtItem(name: "zen-garden", title: "Zen garden", collection: "minimal", tags: "sand stones calm rake leaf"),
-        ArtItem(name: "pendulums", title: "Pendulums", collection: "minimal", tags: "balls physics rainbow wave motion")
+        ArtItem(name: "pendulums", title: "Pendulums", collection: "minimal", tags: "balls physics rainbow wave motion"),
+        ArtItem(name: "red-fuji", title: "Red Fuji", collection: "woodblock", tags: "mountain clouds sky morning japan print hokusai calm"),
+        ArtItem(name: "night-rain", title: "Night rain", collection: "woodblock", tags: "rain pine tree lake night grey japan print hiroshige calm"),
+        ArtItem(name: "evening-snow", title: "Evening snow", collection: "woodblock", tags: "snow winter village night white japan print hiroshige"),
+        ArtItem(name: "moon-bridge", title: "Moonlit bridge", collection: "woodblock", tags: "moon bridge pine tree river night blue japan print hiroshige"),
+        ArtItem(name: "whirlpools", title: "Whirlpools", collection: "woodblock", tags: "sea water waves islands ocean japan print hiroshige"),
+        ArtItem(name: "white-sails", title: "White sails", collection: "woodblock", tags: "boats sail river pines evening japan print hiroshige"),
+        ArtItem(name: "storm-below", title: "Storm below", collection: "woodblock", tags: "mountain red volcano clouds storm japan print hokusai"),
+        ArtItem(name: "sudden-shower", title: "Sudden shower", collection: "woodblock", tags: "rain wind trees travelers umbrella japan print hiroshige")
     ]
 }

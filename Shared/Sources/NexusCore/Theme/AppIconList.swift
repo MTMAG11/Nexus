@@ -51,6 +51,6 @@ extension AppIcons {
         "hanami": "blossom", "dahlia": "tulip", "meadow": "sunflower", "chrome": "outline", "vector-hills": "sunset", "desktop-95": "floppy",
         "mixtape": "cassette", "rainy-sill": "monstera", "hearth": "maple", "knit": "snowflake", "lanterns": "sunrise", "cloud-sea": "sun",
         "ridgelines": "maple", "northern-lake": "aurora", "last-dune": "cactus", "cut-paper": "confetti", "arcade": "handheld", "silk": "tulip",
-        "zen-garden": "blossom"
+        "zen-garden": "blossom", "red-fuji": "sunrise", "moon-bridge": "moon"
     ]
 }

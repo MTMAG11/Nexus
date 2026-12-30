@@ -13,8 +13,12 @@ from PIL import Image, ImageChops, ImageStat
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); OUT = os.path.join(ROOT, 'NexusExtension/src/media/art')
 C = json.load(open(os.path.join(HERE, 'catalog.json'), encoding='utf-8')); FRAMES, MS = 60, 67
 PIXEL, PAINTED = ('pixel', 'afterhours'), ('afterhours',)      # painted: made by painter.py (needs numpy) on a finer grid, ten pictures a second
+PRINTS = 'woodblock'      # old prints that move: prints.py (needs numpy)
 def lists():
+    C2 = json.load(open(os.path.join(HERE, 'prints.json'), encoding='utf-8'))
     rows = [dict(id='art-' + i, name=i, title=t, category=dict(C['collections'])[c], collection=c, tags=g, pixel=c in PIXEL) for i, t, c, g in C['art']]
+    by = {i: f"{p['artist'].split(' (')[0]}, {p['date']}. {C2['museum']}, public domain" for i, p in C2['prints'].items()}
+    for r in rows: r.update({'credit': by[r['name']]} if r['name'] in by else {})
     js = '// Made by Artwork/pack.py from Artwork/catalog.json. Change that, not this.\n(function (root) {\n  root.NexusArtList = { collections: %s,\n    art: [\n%s\n    ] };\n})(globalThis);\n' % (
         json.dumps(C['collections'], ensure_ascii=False), ',\n'.join('      ' + json.dumps({k: v for k, v in r.items() if v is not False}, ensure_ascii=False) for r in rows))
     open(os.path.join(ROOT, 'NexusExtension/src/core/art-list.js'), 'w', encoding='utf-8').write(js)
@@ -29,6 +33,12 @@ def painted(i):
     fn = getattr(afterhours, i.replace('-', '_')); fr = painter.play(fn, 320, 128, 40); wide = painter.play(fn, 384, 240, 40, only=[0])[0]; p = os.path.join(OUT, i); kw = dict(quality=72, subsampling='4:4:4', speed=3)
     inside = max(step(a, b) for a, b in zip(fr, fr[1:])); seam = step(fr[-1], fr[0]); ok = seam <= inside * 1.35 + .15      # at ten pictures a second a lamp that blinks is a larger part of every step
     fr[0].save(p + '.avif', save_all=True, append_images=fr[1:], duration=100, loop=0, **kw); fr[0].save(p + '-still.avif', **dict(kw, quality=85)); wide.save(p + '-wide.avif', **dict(kw, quality=85))
+    print(f"{i:16} {'ok  ' if ok else 'SEAM'} step {inside:5.2f} seam {seam:5.2f}  {' '.join(str(os.path.getsize(p + s) // 1024) + ' KB' for s in ('.avif', '-still.avif', '-wide.avif'))}", flush=True); return ok
+def printed(i):
+    sys.path.insert(0, HERE); sys.dont_write_bytecode = True
+    import prints
+    fr = prints.film(i); p = os.path.join(OUT, i); inside = max(step(a, b) for a, b in zip(fr, fr[1:])); seam = step(fr[-1], fr[0]); ok = seam <= inside * 1.15 + .15
+    fr[0].save(p + '.avif', save_all=True, append_images=fr[1:], duration=prints.MS, loop=0, quality=50, speed=3); fr[0].save(p + '-still.avif', quality=64, speed=3); prints.wide(i).save(p + '-wide.avif', quality=52, speed=3)
     print(f"{i:16} {'ok  ' if ok else 'SEAM'} step {inside:5.2f} seam {seam:5.2f}  {' '.join(str(os.path.getsize(p + s) // 1024) + ' KB' for s in ('.avif', '-still.avif', '-wide.avif'))}", flush=True); return ok
 def native(want):
     to = os.path.join(ROOT, 'Shared/Sources/NexusArt/Art'); os.makedirs(to, exist_ok=True)
@@ -57,6 +67,7 @@ def main():
         tool = os.path.join(tmp, 'render'); subprocess.run(['xcrun', 'swiftc', '-O', os.path.join(HERE, 'render.swift'), '-o', tool], check=True)
         for i, _, c, _ in C['art']:
             if want and i not in want: continue
+            if c == PRINTS: bad += not printed(i); continue
             if c in PAINTED: bad += not painted(i); continue
             n, px = i.replace('-', '_'), c == 'pixel'; env = dict(os.environ, ART=HERE)
             def draw(w, h, f, s, **e): d = tempfile.mkdtemp(dir=tmp); subprocess.run([tool, d, str(w), str(h), str(f), str(s), n], check=True, env=dict(env, **e), stdout=subprocess.DEVNULL); return [Image.open(x).convert('RGB') for x in sorted(glob.glob(d + '/*.png'))]

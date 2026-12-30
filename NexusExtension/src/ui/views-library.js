@@ -60,7 +60,7 @@
       img = h('img', { alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }); img.src = e.thumb;
     } else img = moving(ctx, e.id);
     const may = online && e.animated && e.kb <= 2500 && C().animationOn(ctx.settings, ctx.doc.defaultView);      // a large file is not fetched just for being pointed at
-    const b = h('button', { type: 'button', class: 'lpick medpick', title: e.title, 'aria-pressed': String(picked(spec) === (online ? e.url : e.id)), 'aria-label': e.title + (e.animated ? ', animated' : ''),
+    const b = h('button', { type: 'button', class: 'lpick medpick', title: e.credit ? `${e.title}\n${e.credit}` : e.title, 'aria-pressed': String(picked(spec) === (online ? e.url : e.id)), 'aria-label': e.title + (e.animated ? ', animated' : ''),
       on: { click: () => (online ? spec.onRemote(e) : press(b, () => spec.onPick(e.id))) } }, img, h('span', { class: 'lname over' }, e.title));
     if (may) { b.addEventListener('pointerenter', () => { img.src = e.url; }); b.addEventListener('pointerleave', () => { img.src = e.thumb; }); }
     const media = ctx.settings.media, fav = !online && media.favorites.includes(e.id);
@@ -176,7 +176,7 @@
     return h('div', { class: 'modalback', on: { mousedown: (ev) => { if (ev.target === ev.currentTarget) close(); } } },
       h('div', { class: 'modal stage', role: 'dialog', 'aria-modal': 'true', 'aria-label': e ? e.title : 'Your picture', tabindex: '-1', on: { keydown: (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); close(); } } } },
         pic,
-        h('div', { class: 'row between' }, h('h2', {}, e ? e.title : 'Your picture'), h('label', { class: 'row small' }, 'Zoom', h('input', { type: 'range', min: 1, max: 3, step: 0.1, value: d.style.zoom, 'aria-label': 'Zoom', on: { input: (ev) => { set({ zoom: Number(ev.target.value) }); label.textContent = d.style.zoom.toFixed(1) + '×'; } } }), label)),
+        h('div', { class: 'row between' }, h('h2', {}, e ? e.title : 'Your picture'), h('label', { class: 'row small' }, 'Zoom', h('input', { type: 'range', min: 1, max: 3, step: 0.1, value: d.style.zoom, 'aria-label': 'Zoom', on: { input: (ev) => { set({ zoom: Number(ev.target.value) }); label.textContent = d.style.zoom.toFixed(1) + '×'; } } }), label)), e && e.credit ? h('p', { class: 'small muted' }, e.credit) : null,
         h('div', { class: 'st-on', role: 'group', 'aria-label': 'Put it on' },
           courses.map((c) => h('button', { type: 'button', 'aria-pressed': String(!!d.on[c.id]), on: { click: () => { d.on[c.id] = !d.on[c.id]; ctx.act.rerender(); } } }, h('i', { style: { background: c.color } }), c.name)),
           h('button', { type: 'button', 'aria-pressed': String(d.pages), on: { click: () => { d.pages = !d.pages; ctx.act.rerender(); } } }, k.ico('grid', 13), 'Behind the pages')),

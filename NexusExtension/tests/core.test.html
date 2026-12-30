@@ -970,7 +970,7 @@ check('looking its own way is about this browser: a backup from elsewhere does n
 {
   const M = NexusMedia, T = NexusThemes, S = NexusSettings;
   const base = (extra) => S.sanitize(extra || {});
-  check('every preset keeps a skin from the fixed list, and the six earlier ids are still there', [T.BUILTIN.every((t) => T.SKINS.includes(t.skin)), ['nexus-light', 'nexus-dark', 'midnight', 'rose', 'forest', 'ocean'].every((id) => T.builtin(id)), T.builtin('nexus-light').skin, T.BUILTIN.length], [true, true, 'classic', 17 + NexusLive.THEMES.length + NexusArtThemes.length]);
+  check('every preset keeps a skin from the fixed list, and the six earlier ids are still there', [T.BUILTIN.every((t) => T.SKINS.includes(t.skin)), ['nexus-light', 'nexus-dark', 'midnight', 'rose', 'forest', 'ocean'].every((id) => T.builtin(id)), T.builtin('nexus-light').skin, T.BUILTIN.length], [true, true, 'classic', 19 + NexusLive.THEMES.length + NexusArtThemes.length]);
   check('every theme made with artwork is valid, readable and has a picture of its own', NexusArtThemes.map(([id]) => T.builtin(id)).filter((t) => !T.validate({ ...t, builtin: undefined }).ok || T.warnings(t).length || !NexusMedia.art(t.background.media)).map((t) => t.id), []);
   check('no two artwork themes share a picture, a ground or a set of colours', [new Set(NexusArtThemes.map(([, , , c]) => c.bg)).size, new Set(NexusArtThemes.map(([, , , , m]) => m.background.media)).size], [NexusArtThemes.length, NexusArtThemes.length]);
   check('presets differ in more than colour', new Set(T.BUILTIN.map((t) => [t.skin, t.font, t.headingFont, t.radius, t.cardRadius, t.borderWidth, t.shadow, t.density].join())).size >= 11, true);

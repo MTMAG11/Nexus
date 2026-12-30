@@ -1,0 +1,12 @@
+{ "about": "Japanese woodblock prints, public domain. Scans by The Cleveland Museum of Art, each marked CC0 1.0 there on 2026-12-30 (share_license_status in its open API). Free to change and redistribute, also commercially; no credit is required, one is given in the program. The scans are not in this repository: prints.py fetches them and checks the hash.",
+  "license": "CC0-1.0", "museum": "The Cleveland Museum of Art",
+  "prints": {
+    "red-fuji":      { "work": "South Wind, Clear Sky, from Thirty-Six Views of Mount Fuji", "artist": "Katsushika Hokusai (1760-1849)", "date": "early 1830s", "number": "1930.189", "sha256": "cfcc5c5b94307bf8d97ba0a9dfe0374e0fb541b49f2939b6cd16b33b4e0aaaf2" },
+    "night-rain":    { "work": "Night Rain at Karasaki, from Eight Views of Omi", "artist": "Utagawa Hiroshige (1797-1858)", "date": "c. 1835", "number": "1985.312", "sha256": "6355d61b1928c8e70e0d7d3e454320eebfb69ce9a9d6242b3f60014df77c7366" },
+    "evening-snow":  { "work": "Evening Snow at Kambara, from Fifty-Three Stations of the Tokaido", "artist": "Utagawa Hiroshige (1797-1858)", "date": "1833", "number": "1985.317", "sha256": "f94b8e4a5ccea711896f8c18b5eb86845b5d8fad90bd6342fe5bbe4dd3b653f6" },
+    "moon-bridge":   { "work": "Nagakubo, from Sixty-Nine Stations of the Kisokaido", "artist": "Utagawa Hiroshige (1797-1858)", "date": "1835 or 1836", "number": "1942.144", "sha256": "cb9158bd6402624aae8961ed13e43570ce6bcb55c8550298bebfa5262e2dcf64" },
+    "whirlpools":    { "work": "The Whirlpools of Awa", "artist": "Utagawa Hiroshige (1797-1858)", "date": "1857", "number": "1930.183", "sha256": "5c719340e9a61bf1c3415be92d9ecfea4f89becb175718db32506f46eb1b139c" },
+    "white-sails":   { "work": "Scattered Pine Trees by the Tone River, from The Road to Narita in Shimosa Province", "artist": "Utagawa Hiroshige (1797-1858)", "date": "design 1830s, this impression 1919", "number": "1921.338", "sha256": "dbc083e2ce6a9a4340e22c9e46ccbbaa18d887cafafb0c5ca94bc88e34e59270" },
+    "storm-below":   { "work": "Rain Below the Mountain, from Thirty-Six Views of Mount Fuji", "artist": "Katsushika Hokusai (1760-1849)", "date": "early 1830s", "number": "1940.1002", "sha256": "be02ca551bd82f8c074d2d7654dd0a7f401fa625af91a4f3500784828b55c9e4" },
+    "sudden-shower": { "work": "Driving Rain at Shono, from Fifty-Three Stations of the Tokaido", "artist": "Utagawa Hiroshige (1797-1858)", "date": "1833", "number": "1948.306", "sha256": "c00590f0e73a01bdcd4c48973f03b994649193a5b30c2f7cfe0b8cb51623715d" }
+  } }

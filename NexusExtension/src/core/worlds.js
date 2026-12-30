@@ -12,6 +12,7 @@
     cozy: { name: 'Indoors', art: ['rainy-sill', 'tea-time', 'hearth', 'snow-globe', 'knit', 'lanterns'], then: ['garden', 'horizon'] },
     retro: { name: 'Old machines', art: ['mixtape', 'chrome', 'desktop-95', 'vector-hills', 'bulb-wall', 'home-row'], then: ['pixel', 'neon'] },
     studio: { name: 'Studio shapes', art: ['still-life', 'silk', 'cut-paper', 'arcade', 'pendulums', 'zen-garden'], then: ['horizon', 'garden'] },
+    woodblock: { name: 'Floating world', art: ['red-fuji', 'night-rain', 'evening-snow', 'moon-bridge', 'whirlpools', 'white-sails', 'storm-below', 'sudden-shower'], then: ['horizon', 'garden'] },
   };
   /** Living collections (core/live.js). Kept apart from the families every product has (Contracts/worlds.json), since only the browser draws them. */
   const LIVE = Object.fromEntries(Object.entries((root.NexusLive || { SETS: {} }).SETS).map(([set, s]) => [set, { name: s.name, art: Object.keys(s.scenes).map((x) => `live-${set}-${x}`) }]));
@@ -19,7 +20,7 @@
   const pic = (n) => (n.startsWith('live-') ? n : 'art-' + n);
   const WEARS = { neon: 'after-hours neon-alley data-core wet-glass signal-tower', pixel: 'sky-islands crystal-cave side-scroller dungeon retro', space: 'event-horizon ringed-giant ice-moon star-nursery midnight lights-out nexus-dark',
     garden: 'understory hanami dahlia meadow forest rose', horizon: 'cloud-sea ridgelines northern-lake last-dune ocean glass nexus-light', cozy: 'rainy-sill hearth knit lanterns paper', retro: 'chrome vector-hills desktop-95 mixtape terminal y2k blueprint',
-    studio: 'cut-paper arcade silk zen-garden minimal pastel brutalist' };
+    studio: 'cut-paper arcade silk zen-garden minimal pastel brutalist', woodblock: 'red-fuji moon-bridge' };
   const OF = new Map(Object.entries(WEARS).flatMap(([set, ids]) => ids.split(' ').map((id) => [id, set])));
   /** The family a theme's courses wear: the one it names, the one Nexus gave it, or one that suits its ground. */
   const familyOf = (theme) => (has(theme.covers) ? theme.covers : OF.get(theme.id) || (theme.base === 'dark' ? 'space' : 'horizon'));
