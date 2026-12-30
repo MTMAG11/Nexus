@@ -73,7 +73,8 @@ else
   run unit "$DEVICE" || fail=1
   run look "$DEVICE" TourTests AccessTests CalendarTests AppearanceTests || fail=1
   run courses "$DEVICE" CourseTests DayTests || fail=1      # were in no list until 2026-12-28
-  run work "$DEVICE" WorkTests ProjectTests StateTests MoreTests FocusTests || fail=1
+  run work "$DEVICE" WorkTests StateTests MoreTests FocusTests || fail=1
+  run projects "$DEVICE" ProjectTests || fail=1      # by itself: after the focus tests XCTest twice missed the end of a keyboard's animation in it (2026-12-30), alone never
   run school "$DEVICE" SchoolTests || fail=1
   if [ -n "$SECOND" ]; then
     rm -rf /tmp/nexus-mobile-pair /tmp/nexus-mobile-pair-code.txt; mkdir -p /tmp/nexus-mobile-pair; up "$SECOND"      # this test's own folder, invented data only
